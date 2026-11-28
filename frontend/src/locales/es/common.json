@@ -263,7 +263,9 @@
       "subnets_one": "{{count}} subred",
       "subnets_other": "{{count}} subredes",
       "others_one": "{{count}} más",
-      "others_other": "{{count}} más"
+      "others_other": "{{count}} más",
+      "netbox_role_matches_one": "las correspondencias de roles de Netbox",
+      "netbox_role_matches_other": "las correspondencias de roles de Netbox"
     },
     "anyway": "Eliminar de todos modos",
     "assetWarning": {
@@ -1206,7 +1208,6 @@
     "remove": "Eliminar",
     "locked": "Integrado",
     "protectedHint": "Valor integrado: se puede retirar de la lista propuesta, pero no eliminar.",
-    "addValue": "Añadir valor",
     "noValues": "Aún no hay valores configurados.",
     "physical": "Físico",
     "category": "Categoría",
@@ -1244,7 +1245,9 @@
       "subnets_one": "{{count}} subred",
       "subnets_other": "{{count}} subredes",
       "technologies_one": "{{count}} tecnología",
-      "technologies_other": "{{count}} tecnologías"
+      "technologies_other": "{{count}} tecnologías",
+      "netbox_role_matches_one": "Correspondencias de roles de Netbox",
+      "netbox_role_matches_other": "Correspondencias de roles de Netbox"
     },
     "retiredSuffix": "ya no se propone",
     "translate": "Traducir",
@@ -1254,22 +1257,6 @@
     "description": "Descripción",
     "translationsHelp": "Deje un campo vacío para usar la traducción automática cuando exista; de lo contrario, el texto base.",
     "shownAs": "Se muestra: {{value}}",
-    "hostingTypes": {
-      "add": "Añadir tipo de alojamiento",
-      "empty": "No hay tipos de alojamiento definidos."
-    },
-    "assetTypes": {
-      "add": "Añadir tipo de activo",
-      "empty": "No hay tipos de activo definidos."
-    },
-    "serverRoles": {
-      "add": "Añadir rol de servidor",
-      "empty": "No hay roles de servidor definidos."
-    },
-    "entities": {
-      "add": "Añadir entidad",
-      "empty": "No hay entidades definidas."
-    },
     "graphTiers": {
       "top": "Superior",
       "upper": "Medio superior",
@@ -1980,5 +1967,19 @@
   "operationPanel": {
     "moreLines_one": "y {{count}} línea más",
     "moreLines_other": "y {{count}} líneas más"
+  },
+  "connectionCard": {
+    "test": "Probar",
+    "replace": "Reemplazar",
+    "replaceLabel": "Reemplazar {{name}}",
+    "setInFile": "Definido en el archivo de configuración",
+    "status": {
+      "testing": "Probando…",
+      "passed": "Última prueba correcta el {{date}} a las {{time}}",
+      "failed": "Última prueba fallida el {{date}} a las {{time}}",
+      "notSaved": "Cambios sin guardar",
+      "savedNotTested": "Guardado, aún sin probar",
+      "neverTested": "Nunca probado"
+    }
   }
 }

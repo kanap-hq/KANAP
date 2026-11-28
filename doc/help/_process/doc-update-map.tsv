@@ -96,6 +96,9 @@ locations.md	frontend/src/pages/it/LocationsPage.tsx
 locations.md	frontend/src/pages/it/LocationWorkspacePage.tsx
 it-ops-settings.md	frontend/src/pages/it/ItOperationsSettingsPage.tsx
 it-ops-settings.md	frontend/src/pages/it/components/DomainTrustsDialog.tsx
+it-ops-settings.md	frontend/src/pages/it/settings/**/*.tsx
+it-ops-settings.md	frontend/src/pages/it/settings/**/*.ts
+it-ops-settings.md	frontend/src/components/settings/EnumEditor.tsx
 admin.md	frontend/src/pages/UsersPage.tsx
 admin.md	frontend/src/pages/admin/RolesPage.tsx
 admin.md	frontend/src/pages/users/UserDialog.tsx
@@ -171,6 +174,8 @@ connected-apps.md	frontend/src/pages/settings/ConnectedAppsTab.tsx
 ai-models.md	frontend/src/pages/admin/AdminAiModelsPage.tsx
 ai-usage.md	frontend/src/pages/admin/AdminAiUsagePage.tsx
 integrations.md	frontend/src/pages/admin/AdminIntegrationsPage.tsx
+integrations.md	frontend/src/components/admin/MonitoringIntegrationCard.tsx
+integrations.md	frontend/src/components/admin/GlpiIntegrationCard.tsx
 scheduled-tasks.md	frontend/src/pages/admin/ScheduledTasksPage.tsx
 netbox.md	frontend/src/pages/it/NetboxSyncPage.tsx
 netbox.md	frontend/src/components/admin/NetboxIntegrationCard.tsx

@@ -105,7 +105,8 @@ describe('AllSettingsPage', () => {
     ]);
     expect(linksOf('IT landscape')).toEqual(['IT landscape settings', 'Netbox']);
     // The link opens the page, and the tab when it is in the address.
-    expect(hrefOf('Netbox')).toBe('/it/settings?tab=netbox');
+    expect(hrefOf('Netbox')).toBe('/it/settings/netbox');
+    expect(hrefOf('IT landscape settings')).toBe('/it/settings/lists');
     expect(hrefOf('Notifications')).toBe('/settings/notifications');
     expect(hrefOf('Currencies')).toBe('/ops/operations/currency');
     // A grey menu path beside the name.
@@ -216,6 +217,18 @@ describe('AllSettingsPage', () => {
     renderPage();
     fireEvent.change(screen.getByRole('textbox', { name: 'Search settings' }), { target: { value: 'Reporting  CURRENCY' } });
     expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['Currencies']);
+  });
+
+  it('finds the integrations page by the name of each connection card', () => {
+    as({ perms: {}, administrator: true });
+    renderPage();
+    const search = screen.getByRole('textbox', { name: 'Search settings' });
+    for (const value of ['PRTG', 'GLPI']) {
+      fireEvent.change(search, { target: { value } });
+      expect(screen.getAllByRole('link').map((link) => link.textContent), value).toEqual(['Integrations']);
+    }
+    fireEvent.change(search, { target: { value: 'Netbox inventory' } });
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['Integrations']);
   });
 
   it('searches in the language of the person, without accents', async () => {

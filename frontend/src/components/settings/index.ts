@@ -14,20 +14,41 @@ export type {
   OperationPreviewRow,
   OperationStat,
 } from './OperationPanel';
+export {
+  ConnectionCard,
+  ConnectionNotice,
+  ConnectionSecretField,
+  ConnectionSwitchField,
+  connectionStatusLine,
+  connectionTestCause,
+  connectionValueMissing,
+} from './ConnectionCard';
+export type {
+  ConnectionCardProps,
+  ConnectionCardFields,
+  ConnectionSecretFieldProps,
+  ConnectionSwitchFieldProps,
+  ConnectionStatus,
+  ConnectionTest,
+} from './ConnectionCard';
 export { useSettingsAutosave, SETTINGS_TEXT_DELAY_MS } from './useSettingsAutosave';
 export type { SettingsAutosave, SettingSave } from './useSettingsAutosave';
 
-export { EnumEditor, HostingTypeEditor, AssetKindEditor, ServerRoleEditor, EntityEditor } from './EnumEditor';
+export {
+  EnumEditor,
+  nameColumn,
+  retiredColumn,
+  hostingCategoryColumn,
+  physicalColumn,
+  graphTierColumn,
+  shownCatalogName,
+  renamedCatalogItem,
+} from './EnumEditor';
 export type {
   EnumItem,
+  EnumEditorCell,
+  EnumEditorChange,
   EnumEditorColumn,
   EnumEditorProps,
-  HostingTypeItem,
-  HostingTypeEditorProps,
-  AssetKindItem,
-  AssetKindEditorProps,
-  ServerRoleItem,
-  ServerRoleEditorProps,
-  EntityItem,
-  EntityEditorProps,
+  GraphTier,
 } from './EnumEditor';
