@@ -6,8 +6,9 @@ import { FreezeService } from '../freeze.service';
 
 const TENANT = 'tenant-1';
 
-function createService() {
+function createService(budgetColumns: unknown = null) {
   const rows: any[] = [];
+  const audit: any[] = [];
   const repo = {
     findOne: async ({ where }: any) =>
       rows.find((r) => Object.entries(where).every(([k, v]) => r[k] === v)) ?? null,
@@ -17,12 +18,24 @@ function createService() {
       if (!rows.includes(row)) rows.push(row);
       return row;
     },
+    update: async (where: any, patch: any) => {
+      for (const row of rows) if (Object.entries(where).every(([k, v]) => row[k] === v)) Object.assign(row, patch);
+    },
+    // The audit entries of the freezes (`writeAuditLog` inserts through the manager).
+    insert: async (row: any) => {
+      audit.push(row);
+      return { identifiers: [{ id: `audit-${audit.length}` }] };
+    },
   };
   // One tenant in the mocked session, no stored settings (Budget is the default column),
   // and no FX rate set: a Budget freeze refreshes FX but pins nothing.
   const manager = {
     getRepository: () => repo,
-    query: async (sql: string) => (sql.includes('current_setting') ? [{ tenant_id: TENANT }] : []),
+    query: async (sql: string) => {
+      if (sql.includes('current_setting')) return [{ tenant_id: TENANT }];
+      if (sql.includes('budget_columns')) return budgetColumns ? [{ value: budgetColumns }] : [];
+      return [];
+    },
   };
   const service = new FreezeService(
     repo as any,
@@ -30,7 +43,7 @@ function createService() {
     { getLatestRateSet: async () => null } as any,
     { getSettings: async () => ({ reportingCurrency: 'EUR' }) } as any,
   );
-  return { service, rows, opts: { manager: manager as any } };
+  return { service, rows, audit, opts: { manager: manager as any } };
 }
 
 function testSummarizeHasForecast() {
@@ -84,6 +97,8 @@ async function testFrozenForecastIsRefusedWithAReadableMessage() {
         && body.code === 'DATA_FROZEN'
         && body.variant === 'opex'
         && body.params?.column === 'Forecast'
+        && body.params?.columnKey === 'forecast'
+        && !('columnName' in body.params)
         && body.params?.year === 2026;
     },
   );
@@ -94,7 +109,8 @@ async function testFrozenForecastIsRefusedWithAReadableMessage() {
       return err.message === 'Copy not allowed: OPEX Forecast for 2026 is frozen'
         && body.code === 'DATA_FROZEN_ACTION'
         && body.variant === 'opex'
-        && body.params?.action === 'Copy';
+        && body.params?.action === 'Copy'
+        && body.params?.actionKey === 'copy';
     },
   );
   await service.freeze(2028, [{ scope: 'companies' }], 'user-1', opts);
@@ -105,10 +121,44 @@ async function testFrozenForecastIsRefusedWithAReadableMessage() {
       return err.message === 'COMPANIES data for 2028 is frozen'
         && body.code === 'DATA_FROZEN'
         && body.variant === 'companies'
-        && body.params?.year === 2028;
+        && body.params?.year === 2028
+        && !('columnKey' in body.params);
     },
   );
   await service.assertNotFrozen({ scope: 'opex', column: 'forecast', year: 2027 }, opts);
+}
+
+async function testRefusalNamesTheColumnTheWorkspaceGaveIt() {
+  const { service, opts } = createService({ labels: { committed: 'Révision T2' } });
+  await service.freeze(2026, [{ scope: 'capex', columns: ['revision', 'actual'] }], 'user-1', opts);
+  const bodyOf = async (params: any) => {
+    try {
+      await service.assertNotFrozen(params, opts);
+    } catch (err: any) {
+      return err.getResponse();
+    }
+    throw new Error('not refused');
+  };
+  const named = await bodyOf({ scope: 'capex', column: 'revision', year: 2026, action: 'Clear' });
+  assert.equal(named.message, 'Clear not allowed: CAPEX Révision T2 for 2026 is frozen');
+  assert.deepEqual(named.params, { scope: 'CAPEX', column: 'Révision T2', year: 2026, columnKey: 'revision', columnName: 'Révision T2', action: 'Clear', actionKey: 'clear' });
+  const product = await bodyOf({ scope: 'capex', column: 'actual', year: 2026 });
+  assert.deepEqual(product.params, { scope: 'CAPEX', column: 'Actuals', year: 2026, columnKey: 'actual' });
+}
+
+async function testOnlyAChangedStateIsAudited() {
+  // Not the default column (Budget): an unfreeze of it would unpin the year's rates.
+  const { service, audit, opts } = createService();
+  await service.freeze(2026, [{ scope: 'opex', columns: ['revision'] }, { scope: 'capex', columns: ['revision'] }], 'user-1', opts);
+  assert.equal(audit.length, 2, 'freezing both natures writes two entries');
+  await service.freeze(2026, [{ scope: 'opex', columns: ['revision'] }], 'user-1', opts);
+  assert.equal(audit.length, 2, 'freezing a frozen state again writes none');
+  await service.unfreeze(2026, [{ scope: 'opex', columns: ['revision', 'forecast'] }], 'user-1', opts);
+  assert.equal(audit.length, 3, 'only the frozen state opened is written');
+  assert.equal(audit[2].table_name, 'freeze_states');
+  assert.deepEqual(audit[2].before_json, { budget_year: 2026, scope: 'opex', column: 'revision', is_frozen: true });
+  assert.deepEqual(audit[2].after_json, { budget_year: 2026, scope: 'opex', column: 'revision', is_frozen: false });
+  assert.equal(audit[2].user_id, 'user-1');
 }
 
 async function main() {
@@ -117,6 +167,8 @@ async function main() {
   await testFreezeAllColumnsIncludesForecast();
   await testFrozenForecastIsRefusedWithAReadableMessage();
   await testFreezeStatesAreReadForTheSessionTenant();
+  await testRefusalNamesTheColumnTheWorkspaceGaveIt();
+  await testOnlyAChangedStateIsAudited();
   console.log('freeze.service.spec: ok');
 }
 

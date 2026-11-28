@@ -10,6 +10,7 @@ import { SpendVersion } from '../spend/spend-version.entity';
 import { AmountMeasure, AMOUNT_MEASURES, MEASURE_FREEZE_COLUMN } from '../spend/amounts-write.util';
 import { budgetColumnName, readBudgetColumns } from '../budget-columns/budget-columns.util';
 import { lockBudgetYear, lockTenantBudgetOperations } from '../spend/budget-locks';
+import { writeAuditLog } from '../audit/audit.service';
 
 export type FreezeColumn = 'budget' | 'revision' | 'forecast' | 'actual' | 'landing';
 export type FreezeTarget = { scope: FreezeScope; columns?: FreezeColumn[] };
@@ -27,6 +28,22 @@ const FREEZE_COLUMN_MEASURE = Object.fromEntries(
 ) as Record<FreezeColumn, AmountMeasure>;
 
 export const ALL_KEY = '__all__';
+
+/**
+ * The refused actions a freeze names, by their English word (`params.action`): the key the
+ * interface translates (`errors:frozenActions.<key>`).
+ */
+const FROZEN_ACTION_KEYS: Record<string, string> = { Copy: 'copy', Clear: 'clear' };
+
+/** What the audit log keeps of a freeze state: its year, scope and column (none for master data), frozen or not. */
+function auditedState(state: Pick<FreezeState, 'budget_year' | 'scope' | 'columnKey'>, frozen: boolean) {
+  return {
+    budget_year: state.budget_year,
+    scope: state.scope,
+    column: state.columnKey === ALL_KEY ? null : state.columnKey,
+    is_frozen: frozen,
+  };
+}
 
 function isColumn(value: any): value is FreezeColumn {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(COLUMN_MAP, value);
@@ -170,6 +187,8 @@ export class FreezeService {
     const now = new Date();
     for (const item of toProcess) {
       let state = await repo.findOne({ where: { tenant_id: tenantId, budget_year: year, scope: item.scope, columnKey: item.columnKey } as any });
+      const created = !state;
+      const wasFrozen = !!state?.is_frozen;
       if (!state) {
         state = repo.create({
           tenant_id: tenantId,
@@ -184,6 +203,17 @@ export class FreezeService {
       state.unfrozen_at = null;
       state.unfrozen_by = null;
       await repo.save(state);
+      // One entry per state that changes, in the transaction of the write; a frozen state frozen again writes none.
+      if (!wasFrozen) {
+        await writeAuditLog(mg, {
+          table: 'freeze_states',
+          recordId: state.id,
+          action: created ? 'create' : 'update',
+          before: created ? null : auditedState(state, false),
+          after: auditedState(state, true),
+          userId: userId ?? null,
+        });
+      }
     }
 
     if (pinOpex) {
@@ -228,11 +258,25 @@ export class FreezeService {
 
     const now = new Date();
     for (const item of toProcess) {
-      await repo.update({ tenant_id: tenantId, budget_year: year, scope: item.scope, columnKey: item.columnKey } as any, {
+      const where = { tenant_id: tenantId, budget_year: year, scope: item.scope, columnKey: item.columnKey } as any;
+      const state = await repo.findOne({ where });
+      const wasFrozen = !!state?.is_frozen;
+      await repo.update(where, {
         is_frozen: false,
         unfrozen_at: now,
         unfrozen_by: userId ?? null,
       });
+      // One entry per frozen state opened; an open state, stored or not, writes none.
+      if (state && wasFrozen) {
+        await writeAuditLog(mg, {
+          table: 'freeze_states',
+          recordId: state.id,
+          action: 'update',
+          before: auditedState(state, true),
+          after: auditedState(state, false),
+          userId: userId ?? null,
+        });
+      }
     }
 
     if (unpinOpex) {
@@ -274,11 +318,15 @@ export class FreezeService {
     const frozen = await this.isFrozen(params, opts);
     if (!frozen) return;
     const column = String(params.column ?? '').toLowerCase();
-    const columnLabel = isColumn(column) ? await this.columnName(column, this.manager(opts)) : 'data';
+    const names = isColumn(column) ? await this.columnNames(column, this.manager(opts)) : null;
+    const columnLabel = names?.label ?? 'data';
     const what = `${params.scope.toUpperCase()} ${columnLabel} for ${params.year} is frozen`;
     const message = params.action ? `${params.action} not allowed: ${what}` : what;
-    // `message` stays the English sentence API clients already match. `code` and `variant`
-    // (the scope) are what the interface translates (`errors:DATA_FROZEN` and `_ACTION`).
+    const actionKey = params.action ? FROZEN_ACTION_KEYS[params.action] : undefined;
+    // `message` and `params.column` stay the English sentence and name API clients already match.
+    // `code` and `variant` (the scope) are what the interface translates (`errors:DATA_FROZEN` and
+    // `_ACTION`), naming the column by `columnKey`, or by `columnName` the workspace gave it, and
+    // the action by `actionKey`, in the person's language.
     throw new ForbiddenException({
       statusCode: 403,
       error: 'Forbidden',
@@ -289,15 +337,18 @@ export class FreezeService {
         scope: params.scope.toUpperCase(),
         column: columnLabel,
         year: params.year,
+        ...(names ? { columnKey: column, ...(names.given ? { columnName: names.given } : {}) } : {}),
         ...(params.action ? { action: params.action } : {}),
+        ...(actionKey ? { actionKey } : {}),
       },
     });
   }
 
-  /** The tenant's name for a column. */
-  private async columnName(column: FreezeColumn, manager: EntityManager): Promise<string> {
+  /** The tenant's name for a column, else its English product name; and the name the tenant gave it, if any. */
+  private async columnNames(column: FreezeColumn, manager: EntityManager): Promise<{ label: string; given: string | null }> {
     const settings = await readBudgetColumns(manager, await this.requireTenantId(manager));
-    return budgetColumnName(settings, FREEZE_COLUMN_MEASURE[column]);
+    const measure = FREEZE_COLUMN_MEASURE[column];
+    return { label: budgetColumnName(settings, measure), given: settings.labels[measure]?.trim() || null };
   }
 
   /** Display names for freeze actors. Blank names are omitted. The id is never replaced. */
