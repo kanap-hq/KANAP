@@ -339,7 +339,7 @@ function leavesOf(key: string, path: AuditPathSegment[], field: string, value: u
   if (keyName) {
     for (const item of value as Record<string, unknown>[]) {
       const itemKey = `${key}[${String(item[keyName])}]`;
-      // The element itself: its name, so that an added or removed element reads "—" on one side.
+      // The element itself: its name, so that an added or removed element reads the empty-cell glyph on one side.
       out.set(itemKey, { key: itemKey, path, field, value: itemName(item, keyName) });
       for (const [child, inner] of Object.entries(item)) {
         leavesOf(`${itemKey}.${child}`, [...path, { item: itemName(item, keyName) }, { field: child }], child, inner, out);
