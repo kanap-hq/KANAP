@@ -107,7 +107,7 @@ async function testFullTenantCatalogAndToolPermission() {
     {
       assertSurfaceAccess: async () => undefined,
       assertEntityTypeReadAccess: async (...args: any[]) => permissionCalls.push(args),
-      listReadableEntityTypes: async () => ['applications'],
+      listReadableFamilies: async () => ({ readable: ['applications'], meeting: new Set<string>() }),
       canReadKnowledge: async () => false,
     } as any,
     {} as any, {} as any, { find: async () => ({ web_search_enabled: false }) } as any,

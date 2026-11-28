@@ -14,6 +14,7 @@ import { User } from '../../users/user.entity';
 import { AiPolicyService } from '../ai-policy.service';
 import { AI_RECORD_HISTORY_TABLES, AiRecordHistoryService, type GetRecordHistoryInput } from '../ai-record-history.service';
 import { AiQueryExecutor } from '../query/ai-query.executor';
+import { AI_QUERY_ENTITY_TYPES } from '../ai.types';
 import type { AiExecutionContextWithManager } from '../ai.types';
 import { PRODUCT_NAME } from '../../config/product';
 
@@ -42,6 +43,8 @@ type Seeded = {
   usersAdmin: Person;
   limitedUsersAdmin: Person;
   usersReader: Person;
+  /** An Administrator: every right, all data. */
+  administrator: Person;
   role: string;
 };
 
@@ -311,13 +314,44 @@ async function testPersonAndRole(seeded: Seeded) {
   }
   // The offer of the tool (`ai-tool.registry.ts`) asks the same requirement as the page: users at
   // admin level and access to all data.
-  const requirement = { level: 'admin' as const, unscopedOnly: true };
-  const meets = (person: Person, limited = false) => inTransaction(seeded.data.tenantId, person, { limited }, (context) =>
-    policy().canReadRecordHistoryFamily(context, 'users', context.manager, requirement));
+  const requirement = [{ entityType: 'users' as const, level: 'admin' as const, unscopedOnly: true }];
+  const meets = (person: Person, limited = false) => inTransaction(seeded.data.tenantId, person, { limited }, async (context) =>
+    (await policy().listReadableFamilies(context, ['users'], context.manager, requirement)).meeting.has('users'));
   assert.equal(await meets(seeded.usersAdmin), true, 'an administrator of the users with all data');
   assert.equal(await meets(seeded.usersReader), false, 'a users reader');
   assert.equal(await meets(seeded.limitedUsersAdmin, true), false, 'an administrator of the users in limited access');
   console.log('  a person and a role: their entries, no identifier, sign-in or email; reader and limited refused: OK');
+}
+
+/** The statements `fn` sends through the transaction of `person`. */
+function statementsOf(seeded: Seeded, person: Person, fn: (context: AiExecutionContextWithManager) => Promise<unknown>): Promise<number> {
+  return inTransaction(seeded.data.tenantId, person, {}, async (context) => {
+    const runner = context.manager.queryRunner!;
+    const query = runner.query.bind(runner);
+    let count = 0;
+    runner.query = (async (...args: Parameters<QueryRunner['query']>) => { count += 1; return query(...args); }) as QueryRunner['query'];
+    try {
+      await fn(context);
+    } finally {
+      runner.query = query;
+    }
+    return count;
+  });
+}
+
+/** The offer of the history reads nothing more than the families' read already did. */
+async function testHistoryOfferReadsNothingMore(seeded: Seeded) {
+  const families = [...AI_QUERY_ENTITY_TYPES];
+  const stricter = (['roles', 'users'] as const).map((entityType) => ({ entityType, level: 'admin' as const, unscopedOnly: true }));
+  for (const [who, person] of [['an Administrator', seeded.administrator], ['an administrator of the users', seeded.usersAdmin]] as const) {
+    const alone = await statementsOf(seeded, person, (context) => policy().listReadableEntityTypes(context, families, context.manager));
+    const withHistory = await statementsOf(seeded, person, async (context) => {
+      const { meeting } = await policy().listReadableFamilies(context, families, context.manager, stricter);
+      assert.deepEqual(Array.from(meeting).sort(), ['roles', 'users'], `${who} meets the requirement of both histories`);
+    });
+    console.log(`  ${who}: ${alone} statement(s) for the families, ${withHistory} with the history`);
+    assert.equal(withHistory - alone, 0, `${who}: the offer of the history reads nothing more`);
+  }
 }
 
 async function testReaderWithoutTheRight(seeded: Seeded) {
@@ -533,6 +567,7 @@ async function seedAll(tenantId: string, otherTenantId: string): Promise<Seeded>
     const usersAdmin = await seedPerson(runner, tenantId, { first: 'Thomas', last: 'Admin' }, { users: 'admin' });
     const limitedUsersAdmin = await seedPerson(runner, tenantId, { first: 'Lise', last: 'Limited' }, { users: 'admin' }, { mode: 'limited', nodeCompanyId: data.companyA });
     const usersReader = await seedPerson(runner, tenantId, { first: 'Rita', last: 'Reader' }, { users: 'reader' });
+    const administrator = await seedPerson(runner, tenantId, { first: 'Ada', last: 'Administrator' }, {}, { exactRoleName: 'Administrator' });
     const [role] = await runner.query(`INSERT INTO roles (tenant_id, role_name) VALUES ($1, 'Kad history role') RETURNING id`, [tenantId]);
     const budgetAdministrator = { id: randomUUID(), name: 'Budget Administrator' };
     const technology = await storedRow(runner, 'technologies', data.technology);
@@ -571,7 +606,7 @@ async function seedAll(tenantId: string, otherTenantId: string): Promise<Seeded>
     });
     return {
       data, successor: successor.id as string, reader, budgetOnly, limited, technology, line, costCenter: costCenter.id as string,
-      storedCenter, storedContract, named, nameless, francophone, storedTask, usersAdmin, limitedUsersAdmin, usersReader, role: role.id as string,
+      storedCenter, storedContract, named, nameless, francophone, storedTask, usersAdmin, limitedUsersAdmin, usersReader, administrator, role: role.id as string,
     };
   });
   // The owner changes from a named person to a person without a name, by that person.
@@ -619,7 +654,7 @@ async function seedAll(tenantId: string, otherTenantId: string): Promise<Seeded>
   return {
     data: base.data, successor: base.successor, reader: base.reader, budgetOnly: base.budgetOnly, limited: base.limited, otherTenantTechnology,
     costCenter: base.costCenter, nameless: base.nameless, named: base.named, francophone: base.francophone,
-    usersAdmin: base.usersAdmin, limitedUsersAdmin: base.limitedUsersAdmin, usersReader: base.usersReader, role: base.role,
+    usersAdmin: base.usersAdmin, limitedUsersAdmin: base.limitedUsersAdmin, usersReader: base.usersReader, administrator: base.administrator, role: base.role,
   };
 }
 
@@ -636,6 +671,7 @@ async function run() {
     await testFamilyWithoutHistory(seeded);
     await testReaderWithoutTheRight(seeded);
     await testPersonAndRole(seeded);
+    await testHistoryOfferReadsNothingMore(seeded);
     await testCostCenter(seeded);
     await testPeopleByTheirNameOnly(seeded);
     await testLimitedPerson(seeded);

@@ -30,7 +30,7 @@ async function withSingleTenant<T>(singleTenant: boolean, fn: () => T | Promise<
 function registry(helpManual: AiHelpManualService | undefined) {
   const policy = {
     assertSurfaceAccess: async () => undefined,
-    listReadableEntityTypes: async () => [],
+    listReadableFamilies: async () => ({ readable: [], meeting: new Set<string>() }),
     canReadKnowledge: async () => false,
     assertWriteAccess: async () => { throw new Error('no write'); },
   };

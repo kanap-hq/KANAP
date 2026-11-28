@@ -74,6 +74,13 @@ import {
 
 const QUERY_ENTITY_TYPE_SUMMARY = AI_QUERY_ENTITY_TYPES.join(', ');
 const CONTEXT_ENTITY_TYPE_SUMMARY = AI_CONTEXT_ENTITY_TYPES.join(', ');
+/** The families with a history whose page asks more than their read (a person's, a role's), with what it asks. */
+const STRICTER_RECORD_HISTORY = AI_RECORD_HISTORY_ENTITY_TYPES.flatMap((entityType) => {
+  const entry = recordHistoryEntry(AI_RECORD_HISTORY_TABLES.get(entityType) ?? '');
+  return entry && (entry.level !== 'reader' || entry.unscopedOnly === true)
+    ? [{ entityType, level: entry.level, unscopedOnly: entry.unscopedOnly === true }]
+    : [];
+});
 const QUICK_SEARCH_DESCRIPTION = 'Optional quick-search text, matched literally: a filter written here (status:in_progress, assignee=bob@example.com) is searched as words. Field filters go in `filters`.';
 const SCOPE_DESCRIPTION = 'Optional first-person scope for tasks, projects and requests: "me" or "my_team".';
 const FILTERS_DESCRIPTION = 'Optional field filters keyed by field name. describe_entity_filters lists the supported fields and value formats.';
@@ -1022,10 +1029,11 @@ export class AiToolRegistry {
   }
 
   private async loadAvailabilityContext(context: AiExecutionContextWithManager) {
-    const readableEntityTypes = await this.policy.listReadableEntityTypes(
+    const { readable: readableEntityTypes, meeting } = await this.policy.listReadableFamilies(
       context,
       [...AI_QUERY_ENTITY_TYPES],
       context.manager,
+      STRICTER_RECORD_HISTORY,
     );
     const canReadKnowledge = await this.policy.canReadKnowledge(context, context.manager);
     const settings = await this.settingsService.find(context.tenantId, { manager: context.manager });
@@ -1082,16 +1090,11 @@ export class AiToolRegistry {
 
     // The families whose history the person reads: a family they read, and, where the page asks for
     // more than its read (a person's and a role's history: users at admin level and access to all
-    // data), that requirement too.
-    const recordHistoryEntityTypes: string[] = [];
-    for (const entityType of AI_RECORD_HISTORY_ENTITY_TYPES) {
-      if (!readableEntityTypes.includes(entityType)) continue;
-      const entry = recordHistoryEntry(AI_RECORD_HISTORY_TABLES.get(entityType) ?? '');
-      if (!entry) continue;
-      const stricter = entry.level !== 'reader' || entry.unscopedOnly === true;
-      if (stricter && !(await this.policy.canReadRecordHistoryFamily(context, entityType, context.manager, entry))) continue;
-      recordHistoryEntityTypes.push(entityType);
-    }
+    // data), that requirement too, read with the families above.
+    const recordHistoryEntityTypes = AI_RECORD_HISTORY_ENTITY_TYPES.filter((entityType) =>
+      recordHistoryEntry(AI_RECORD_HISTORY_TABLES.get(entityType) ?? '')
+      && readableEntityTypes.includes(entityType)
+      && (!STRICTER_RECORD_HISTORY.some((family) => family.entityType === entityType) || meeting.has(entityType)));
 
     return { readableEntityTypes, canReadKnowledge, webSearchEnabled, writableMutationToolNames, canUndoPreview, recordHistoryEntityTypes };
   }
