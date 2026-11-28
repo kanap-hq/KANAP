@@ -94,7 +94,7 @@ Sign-in and session events are deleted after **365 days**. Data changes, role ch
   - Metadata chips (date, table, action, source, reason or source reference, record, user)
   - The record in the header: its business reference (for example `PRJ-3`, `APP-12`, `AST-31`, `LOC-4`, `CONN-2` or `INT-8`), else its name (for an integration connection, the system it connects to). When neither is known, the header has no record line
   - A table of the fields: **Field**, **Before** and **After** for an update, **Field** and **Value** for any other entry. Field names appear in your language when known. Dates, yes/no values and people are shown in readable form. A linked record (a supplier, a source, a company) shows its reference and name when you can read its module, **Deleted record** when it no longer exists, and **Identifier** otherwise, with the value in a tooltip. Technical fields such as `id`, `tenant_id` and `updated_at` are left out
-  - Settings read one line per value, the parts of the name joined by `›` (for example **Labels › Budget** for a budget column). An update shows only the values that changed. In a list such as the IT settings, an added or removed value shows **—** on the other side
+  - Settings read one line per value, the parts of the name joined by `›` (for example **Labels › Budget** for a budget column). An update shows only the values that changed. In a list such as the IT settings, an added or removed value shows a dash on the other side
   - **View raw data** shows the full JSON before and after
   - **Close** or `Escape` closes the details
 - Export the log to CSV or Excel (see below)
