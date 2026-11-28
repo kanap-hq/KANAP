@@ -106,6 +106,8 @@ export const AUDIT_LOG_EXPORT_HEADERS = [
 
 /** The comma-separated profile, whatever the user's language (see AUDIT_LOG_EXPORT_HEADERS). */
 const AUDIT_LOG_EXPORT_LANGUAGE = 'en' as const;
+/** The list and the detail name their tenant, on top of RLS; no tenant reads no row. */
+const AUDIT_TENANT_PREDICATE = `a.tenant_id = NULLIF(:auditTenantId, '')::uuid`;
 
 /** The sheet of the audit log workbook: English, as the rest of the file. */
 const AUDIT_LOG_SHEET = { en: 'Audit log', fr: 'Audit log', de: 'Audit log', es: 'Audit log' } as const;
@@ -582,7 +584,8 @@ export class AuditLogsService {
       viewer: opts?.viewer,
       tenantId,
       hiddenIncidents,
-    });
+    })
+      .andWhere(AUDIT_TENANT_PREDICATE, { auditTenantId: tenantId });
 
     const total = await qb.clone().getCount();
     const items = await qb
@@ -808,6 +811,7 @@ export class AuditLogsService {
       tenantId,
       hiddenIncidents,
     })
+      .andWhere(AUDIT_TENANT_PREDICATE, { auditTenantId: tenantId })
       .andWhere('a.id = :auditEntryId', { auditEntryId: id })
       .getOne();
     if (!found) throw new NotFoundException('Audit entry not found');

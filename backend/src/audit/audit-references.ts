@@ -153,19 +153,23 @@ export async function loadAuditReferences(
   const ids = auditReferenceIds(entry);
   if (ids.size === 0) return {};
   const { rows, deleted } = await resolveReferences(reader, ids, readable);
-  const records: Record<string, AuditReferencedRecord> = {};
+  // Every family that asks for an id: a link written from either side asks for it in two.
+  const familiesOf = new Map<string, FamilyKey[]>();
   for (const [family, wanted] of ids) {
-    for (const id of wanted) {
-      const row = rows.get(family)?.get(id);
-      if (row) records[id] = { ref: row.reference ?? null, name: row.label?.trim() || null };
-      // An id that is a record of another family is never "deleted" because one family lacks it.
-      else if (deleted.get(family)?.has(id) && !records[id]) records[id] = { deleted: true };
-    }
+    for (const id of wanted) familiesOf.set(id, [...(familiesOf.get(id) ?? []), family]);
   }
-  // The first candidate that is a record of its family; deleted only when no family holds it.
+  const records: Record<string, AuditReferencedRecord> = {};
+  for (const [id, families] of familiesOf) {
+    const row = families.map((family) => rows.get(family)?.get(id)).find((found) => found !== undefined);
+    if (row) records[id] = { ref: row.reference ?? null, name: row.label?.trim() || null };
+    // Deleted only when every family that asks for the id was read and holds no such record. A
+    // family the reader does not read, or a record outside their scope, leaves it unnamed.
+    else if (families.every((family) => deleted.get(family)?.has(id))) records[id] = { deleted: true };
+  }
+  // The first candidate that names a record; deleted only when every candidate is.
   const candidates = auditParentCandidates(entry);
-  const named = candidates.find((candidate) => rows.get(candidate.family)?.has(candidate.id));
-  const gone = candidates.length > 0 && candidates.every((candidate) => deleted.get(candidate.family)?.has(candidate.id));
+  const named = candidates.find((candidate) => { const record = records[candidate.id]; return !!record && 'ref' in record; });
+  const gone = candidates.length > 0 && candidates.every((candidate) => { const record = records[candidate.id]; return !!record && 'deleted' in record; });
   const parent = named ? records[named.id] : gone ? { deleted: true as const } : undefined;
   return { records, ...(parent ? { parent } : {}) };
 }

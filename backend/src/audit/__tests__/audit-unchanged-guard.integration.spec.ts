@@ -23,7 +23,9 @@ import { audit, seedHistoryData, seedPerson, seedRole, type HistorySeed, type Pe
 // the same roles with another main role write a row that names it;
 // the detail of an entry (`GET /audit-logs/:id`) names the request and its sources, keeps
 // "Identifier" for a family the reader does not read, and says a record was deleted; it names
-// the people, the record a child row belongs to, a line's dimensions and a document's library.
+// the people, the record a child row belongs to, a line's dimensions and a document's library;
+// a record asked for by two families is deleted only when both are read and lack it; the list and
+// the detail read the request's tenant even when the session sees another one.
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
 
 async function inTenant<T>(tenantId: string, fn: (runner: QueryRunner) => Promise<T>): Promise<T> {
@@ -245,9 +247,70 @@ async function testDetailNamesPeopleAndParents(
   assert.deepEqual(readAll.libraries, [ids.library.toLowerCase()]);
 }
 
+async function testDetailLinkReadFromTwoFamilies(tenantId: string, data: HistorySeed, people: { all: Person; contributor: Person }) {
+  const gone = randomUUID();
+  const ids = await inTenant(tenantId, async (runner) => ({
+    // A link row read from both sides: its record is asked for as an application and as a project.
+    link: await audit(runner, {
+      table: 'application_projects', recordId: data.application, action: 'update',
+      before: { project_id: null }, after: { project_id: data.project },
+    }),
+    goneLink: await audit(runner, {
+      table: 'application_projects', recordId: gone, action: 'update',
+      before: { project_id: null }, after: { project_id: data.project },
+    }),
+  }));
+  const service = new AuditLogsService(dataSource.getRepository(AuditLog));
+  const detail = (entryId: string, person: Person, permissions: Record<string, string>) => inTenant(tenantId, (runner) => service.getById(entryId, {
+    manager: runner.manager,
+    tenantId,
+    reader: { userId: person.id, isAdmin: false, permissions },
+  }));
+  const app = data.application.toLowerCase();
+  const both = { organization: 'reader', applications: 'reader', portfolio_projects: 'reader' };
+
+  const named = await detail(ids.link, people.all, both);
+  assert.equal((named.referenced_records?.[app] as any)?.ref?.startsWith('APP-'), true, 'a reader of both families gets the application named');
+  assert.equal((named.record_parent as any)?.ref?.startsWith('APP-'), true, 'and its parent');
+
+  const projectsOnly = await detail(ids.link, people.all, { organization: 'reader', portfolio_projects: 'reader' });
+  assert.equal(projectsOnly.referenced_records?.[app], undefined, 'an application the reader cannot read is not announced deleted');
+  assert.equal(projectsOnly.record_parent, undefined, 'nor is its parent');
+
+  const outOfScope = await detail(ids.link, people.contributor, both);
+  assert.equal(outOfScope.referenced_records?.[app], undefined, 'an application outside the reader\'s scope is not announced deleted');
+  assert.equal(outOfScope.record_parent, undefined, 'nor is its parent');
+
+  const deleted = await detail(ids.goneLink, people.all, both);
+  assert.deepEqual(deleted.referenced_records?.[gone], { deleted: true }, 'an id absent from every family that asks for it is deleted');
+  assert.deepEqual(deleted.record_parent, { deleted: true });
+}
+
+async function testListAndDetailNameTheirTenant(tenantId: string, otherTenantId: string) {
+  // A session bound to another tenant than the request's: RLS lets that tenant's rows through,
+  // so only the reads' own tenant predicate keeps them out.
+  const foreign = await inTenant(otherTenantId, (runner) => audit(runner, {
+    table: 'suppliers', recordId: randomUUID(), action: 'create', after: { name: 'Foreign supplier' },
+  }));
+  const service = new AuditLogsService(dataSource.getRepository(AuditLog));
+  const read = (requestTenant: string) => inTenant(otherTenantId, async (runner) => {
+    const list = await service.list({ limit: 100 }, { manager: runner.manager, tenantId: requestTenant });
+    const detail = await service.getById(foreign, { manager: runner.manager, tenantId: requestTenant }).then(() => 'found', (error) => error?.status);
+    return { ids: list.items.map((item: any) => item.id), total: list.total, detail };
+  });
+
+  const own = await read(otherTenantId);
+  assert.equal(own.ids.includes(foreign), true, 'the request\'s own tenant lists its row');
+  assert.equal(own.detail, 'found', 'and opens it');
+  const other = await read(tenantId);
+  assert.deepEqual({ ids: other.ids, total: other.total }, { ids: [], total: 0 }, 'the list reads the request\'s tenant only');
+  assert.equal(other.detail, 404, 'the detail of another tenant\'s row answers as missing');
+}
+
 async function run() {
   await dataSource.initialize();
   const tenantId = await createRaceTenant('audit-unchanged-guard');
+  const otherTenantId = await createRaceTenant('audit-unchanged-guard-other');
   try {
     const seeded = await seed(tenantId, async (runner) => {
       const data = await seedHistoryData(runner, tenantId);
@@ -256,15 +319,22 @@ async function run() {
       const passwordOwner = await seedPerson(runner, tenantId, { first: 'Paula', last: 'Password' }, { portfolio_requests: 'reader' });
       const roleOwner = await seedPerson(runner, tenantId, { first: 'Rosa', last: 'Roles' }, { portfolio_requests: 'reader' });
       const secondRole = await seedRole(runner, tenantId, 'Second role', { companies: 'reader' });
-      return { data, all, noCompanies, passwordOwner, roleOwner, secondRole };
+      const contributor = await seedPerson(
+        runner, tenantId, { first: 'Bea', last: 'Contributor' },
+        { applications: 'reader', portfolio_projects: 'reader' }, { exactRoleName: 'Business Contributor' },
+      );
+      return { data, all, noCompanies, passwordOwner, roleOwner, secondRole, contributor };
     });
     await testSupplierSavedUnchanged(tenantId, seeded.data);
     await testPasswordChange(tenantId, seeded.passwordOwner);
     await testMainRoleSwap(tenantId, seeded.roleOwner, seeded.secondRole, seeded.all);
     await testDetailNamesReferences(tenantId, seeded.data, { all: seeded.all, noCompanies: seeded.noCompanies });
     await testDetailNamesPeopleAndParents(tenantId, seeded.data, { all: seeded.all, noCompanies: seeded.noCompanies, roleOwner: seeded.roleOwner });
+    await testDetailLinkReadFromTwoFamilies(tenantId, seeded.data, { all: seeded.all, contributor: seeded.contributor });
+    await testListAndDetailNameTheirTenant(tenantId, otherTenantId);
     console.log('audit-unchanged-guard.integration.spec: ok');
   } finally {
+    await dropRaceTenant(otherTenantId);
     await dropRaceTenant(tenantId);
     await dataSource.destroy();
   }
