@@ -4,7 +4,6 @@ import { classificationText } from '../../utils/applicationClassification';
 import React from 'react';
 import {
   Alert,
-  Autocomplete,
   Box,
   Button,
   CircularProgress,
@@ -47,7 +46,8 @@ import { compareEnvironments, environmentLabelKey } from '../../utils/applicatio
 import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
 import { useApplicationNav } from '../../hooks/useApplicationNav';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
-import { drawerAutocompleteListboxSx, drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx } from '../../theme/formSx';
+import { drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx } from '../../theme/formSx';
+import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { CRITICALITY_COLORS, getDotColor, LIFECYCLE_COLORS } from '../../utils/statusColors';
 import { filterCountryOptions, useCountryOptions } from '../../i18n/countries';
@@ -1291,23 +1291,16 @@ export function OperationsTab({
         <SectionLabel>{t('workspace.application.technical.sectionTitle')}</SectionLabel>
         <Stack spacing={1.5} sx={{ mt: 1.25 }}>
           <PropertyRow label={t('workspace.application.technical.accessMethods')} sx={horizontalRowSx} labelSx={horizontalLabelSx} valueSx={{ maxWidth: 360 }}>
-            <Autocomplete
-              multiple
+            <MultiChoiceField<(typeof accessOptions)[number]>
               options={accessOptions}
               value={accessOptions.filter((option) => (app.access_methods || []).includes(option.code))}
               // The save shows its own refusal (a method retired meanwhile, rule P7): nothing left to throw.
-              onChange={(_, value) => { void onPatch({ access_methods: value.map((item) => item.code) } as Partial<ApplicationDetail>).catch(() => undefined); }}
+              onChange={(value) => { void onPatch({ access_methods: value.map((item) => item.code) } as Partial<ApplicationDetail>).catch(() => undefined); }}
               getOptionLabel={(option) => catalogOptionLabel(option, t)}
+              getOptionKey={(option) => option.code}
+              isOptionEqualToValue={(option, chosen) => option.code === chosen.code}
               disabled={!canManage}
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  variant="standard"
-                  placeholder={(app.access_methods || []).length === 0 ? t('common:selects.notSet') : undefined}
-                  sx={drawerFieldValueSx}
-                />
-              )}
-              ListboxProps={{ sx: drawerAutocompleteListboxSx }}
+              placeholder={t('common:selects.notSet')}
               sx={[drawerFieldValueSx, { width: '100%' }]}
             />
           </PropertyRow>
@@ -1403,11 +1396,10 @@ function ComplianceTab({
       error={error}
     >
         <PropertyRow label={<HelpLabel text="Data residency" help="Data residency help" />} sx={horizontalRowSx} labelSx={horizontalLabelSx} valueSx={compactValueSx}>
-          <Autocomplete
-            multiple
+          <MultiChoiceField<(typeof countryOptions)[number]>
             options={countryOptions}
             value={selectedCountries}
-            onChange={(_, value) => {
+            onChange={(value) => {
               void (async () => {
                 try {
                   await api.post(`/applications/${app.id}/data-residency/bulk-replace`, { countries: value.map((item) => item.code) });
@@ -1419,17 +1411,11 @@ function ComplianceTab({
               })();
             }}
             getOptionLabel={(option) => `${option.code} · ${option.name}`}
+            getOptionKey={(option) => option.code}
+            isOptionEqualToValue={(option, chosen) => option.code === chosen.code}
             filterOptions={filterCountryOptions}
             disabled={!canManage}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                variant="standard"
-                placeholder={selectedCountries.length === 0 ? t('common:selects.notSet') : undefined}
-                sx={drawerFieldValueSx}
-              />
-            )}
-            ListboxProps={{ sx: drawerAutocompleteListboxSx }}
+            placeholder={t('common:selects.notSet')}
             sx={[drawerFieldValueSx, { width: '100%' }]}
           />
         </PropertyRow>

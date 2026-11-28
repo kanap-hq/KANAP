@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -94,9 +94,6 @@ function warned(spy: { mock: { calls: unknown[][] } }) {
   return spy.mock.calls.map((call) => call.map((part) => String(part)).join(' ')).join('\n');
 }
 
-function fill(template: string, options?: Record<string, unknown>) {
-  return template.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(options?.[name] ?? ''));
-}
 
 describe('ConnectionMapPage server picker', () => {
   beforeEach(() => { get.mockReset(); translation.t = (key: string) => key; });
@@ -116,29 +113,28 @@ describe('ConnectionMapPage server picker', () => {
     }
   });
 
-  it('shows the overflow chip from the French locale', async () => {
-    const previous = translation.t;
-    translation.t = (key: string, options?: Record<string, unknown>) => {
-      if (key === 'pages.connectionMap.more') return fill(fr.pages.connectionMap.more, options);
-      if (key === 'pages.connectionMap.removeServer') return fill(fr.pages.connectionMap.removeServer, options);
-      return key;
+  it('reads the chosen starts as text, and lists them first, checked, with their groups below', async () => {
+    const map = {
+      ...MAP,
+      nodes: [
+        ...MAP.nodes,
+        { id: 'srv-2', name: 'QA-VM2', kind: 'server' as const, environment: 'prod', network_segment: null, hosting_category: null },
+      ],
     };
-    try {
-      const map = {
-        ...MAP,
-        nodes: [
-          ...MAP.nodes,
-          { id: 'srv-2', name: 'QA-VM2', kind: 'server' as const, environment: 'prod', network_segment: null, hosting_category: null },
-        ],
-      };
-      renderPage('/it/connection-map?rootIds=cl-1,srv-1,srv-2', map);
-      expect(await screen.findByRole('button', { name: '+2' })).toBeTruthy();
-      expect(screen.queryByText('+2 more')).toBeNull();
-      fireEvent.click(screen.getByRole('button', { name: '+2' }));
-      expect(await screen.findByRole('button', { name: 'Retirer QA-VM2' })).toBeTruthy();
-    } finally {
-      translation.t = previous;
-    }
+    renderPage('/it/connection-map?rootIds=cl-1,srv-2', map);
+    await screen.findByRole('button', { name: 'node QA-CL-A' });
+    const field = screen.getByRole('combobox', { name: 'pages.connectionMap.servers' });
+    expect(field.textContent).toBe('QA-CL-A, QA-VM2');
+    expect(document.querySelector('.MuiChip-root')).toBeNull();
+    fireEvent.mouseDown(field);
+    const listbox = await screen.findByRole('listbox');
+    const options = within(listbox).getAllByRole('option');
+    expect(options.slice(0, 2).map((option) => [option.textContent, option.getAttribute('aria-selected')])).toEqual([
+      ['QA-CL-A', 'true'],
+      ['QA-VM2', 'true'],
+    ]);
+    expect(within(listbox).getByText('it:pages.connectionMap.nodeGroups.server')).toBeTruthy();
+    expect(listbox.querySelectorAll('[data-multi-choice-separator]')).toHaveLength(1);
   });
 });
 
@@ -258,20 +254,10 @@ describe('map panel open labels', () => {
       'Cluster anzeigen',
       'Ver clúster',
     ]);
-    expect(maps.map((locale) => locale.pages.connectionMap.more)).toEqual([
-      '+{{count}}',
-      '+{{count}}',
-      '+{{count}}',
-      '+{{count}}',
-    ]);
-    expect(maps.map((locale) => locale.pages.connectionMap.removeServer)).toEqual([
-      'Remove {{name}}',
-      'Retirer {{name}}',
-      '{{name}} entfernen',
-      'Quitar {{name}}',
-    ]);
     for (const locale of maps) {
       expect(locale.pages.connectionMap).not.toHaveProperty('editServer');
+      expect(locale.pages.connectionMap).not.toHaveProperty('more');
+      expect(locale.pages.connectionMap).not.toHaveProperty('removeServer');
       expect(locale.pages.connectionMap).not.toHaveProperty('editConnection');
       expect(locale.pages.interfaceMap).not.toHaveProperty('editApplication');
       expect(locale.pages.interfaceMap).not.toHaveProperty('editInterface');

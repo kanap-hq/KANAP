@@ -4,7 +4,6 @@ import {
   Autocomplete,
   Box,
   Button,
-  Chip,
   IconButton,
   Link as MuiLink,
   Menu,
@@ -19,7 +18,6 @@ import {
   TextField,
   Tooltip,
   Typography,
-  CircularProgress,
   Switch,
   useTheme,
 } from '@mui/material';
@@ -74,6 +72,8 @@ import type { SxProps, Theme } from '@mui/material/styles';
 import { CreationActions, CreationPreview, saveEditsSince, useCreatedFromDraft, useCreationLeave, useCreationTitle, useDraftCreation } from '../../components/workspace/creation';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import { drawerAutocompleteListboxSx, drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx } from '../../theme/formSx';
+import MultiChoiceField from '../../components/fields/MultiChoiceField';
+import LookupListPaper, { type LookupListPaperProps } from '../../components/fields/LookupListPaper';
 import { getEnvDotColor } from '../../components/grid/renderers/StatusCellRenderer';
 import { getDotColor, LIFECYCLE_COLORS } from '../../utils/statusColors';
 import PortfolioDetailWorkspaceShell from '../portfolio/workspace/PortfolioDetailWorkspaceShell';
@@ -226,7 +226,8 @@ const ASSET_NAME_MAX = 200;
 
 const MEMBER_OPTIONS_LIMIT = 50;
 /** The last row of a full candidate list: not a choice, it asks to narrow the search. */
-const MORE_MEMBERS_ROW: ServerOption = { id: '__more__', name: '', environment: '', kind: '', provider: '' };
+/** The aliases of a server are typed: the list holds only the server's own. */
+const NO_ALIAS_SUGGESTIONS: string[] = [];
 
 const ENV_OPTION_KEYS = [
   { value: 'prod', labelKey: 'enums.environment.prod' },
@@ -1208,9 +1209,8 @@ function AssetWorkspaceRoute() {
     memberSelection.forEach((sel) => {
       if (!map.has(sel.id)) map.set(sel.id, sel);
     });
-    const list = Array.from(map.values());
-    return memberOptionsFull ? [...list, MORE_MEMBERS_ROW] : list;
-  }, [memberOptions, memberOptionsFull, memberSelection]);
+    return Array.from(map.values());
+  }, [memberOptions, memberSelection]);
   /** The provider code of an asset: a server provider, else a hosting type. */
   const providerName = (code: string) => (
     (byField.serverProvider || []).some((o) => o.code === code) ? labelFor('serverProvider', code) : labelFor('hostingType', code)
@@ -2663,34 +2663,25 @@ function AssetWorkspaceRoute() {
                       sx={contentFieldSx}
                     />
                   </PropertyRow>
-                  <Autocomplete
-                    multiple
-                    freeSolo
-                    options={[]}
-                    value={aliases}
-                    onChange={(_, newValue) => {
-                      const next = newValue.map((v) => String(v).trim().toLowerCase()).filter(Boolean);
-                      setAliases(next);
-                      if (!isCreate) savePatch({ aliases: next.length > 0 ? next : null });
-                    }}
-                    renderTags={(value, getTagProps) =>
-                      value.map((option, index) => (
-                        <Chip size="small" label={option} {...getTagProps({ index })} key={index} />
-                      ))
-                    }
-                    renderInput={(params) => (
-                      <PropertyRow label={t('workspace.asset.technical.aliases')} valueSx={{ maxWidth: 520 }}>
-                        <TextField
-                          {...params}
-                          placeholder={aliases.length === 0 ? t('workspace.asset.technical.aliasesExamplePlaceholder') : ''}
-                          size="small"
-                          variant="standard"
-                          sx={contentFieldSx}
-                        />
-                      </PropertyRow>
-                    )}
-                    disabled={!canManage}
-                  />
+                  <PropertyRow label={t('workspace.asset.technical.aliases')} valueSx={{ maxWidth: 520 }}>
+                    <MultiChoiceField<string>
+                      options={NO_ALIAS_SUGGESTIONS}
+                      value={aliases}
+                      onChange={(newValue) => {
+                        const next = Array.from(new Set(newValue.map((v) => String(v).trim().toLowerCase()).filter(Boolean)));
+                        setAliases(next);
+                        if (!isCreate) savePatch({ aliases: next.length > 0 ? next : null });
+                      }}
+                      getOptionLabel={(alias) => alias}
+                      createOption={(text) => text.trim().toLowerCase() || null}
+                      placeholder={t('workspace.asset.technical.aliasesExamplePlaceholder')}
+                      searchPlaceholder={t('workspace.asset.technical.aliasesExamplePlaceholder')}
+                      ariaLabel={t('workspace.asset.technical.aliases')}
+                      size="small"
+                      sx={contentFieldSx}
+                      disabled={!canManage}
+                    />
+                  </PropertyRow>
                 </Stack>
               </Box>
               {/* NETWORK INFORMATION SECTION */}
@@ -2886,81 +2877,51 @@ function AssetWorkspaceRoute() {
         sx={{ maxWidth: 560 }}
       >
           <Stack spacing={1.5}>
-            <Autocomplete
-              multiple
-              options={memberOptionsCombined}
-              loading={memberOptionsLoading}
-              value={memberSelection}
-              inputValue={memberSearch}
-              onInputChange={(_, v) => setMemberSearch(v)}
-              onChange={(_, vals) => {
-                setMemberSelection((vals as ServerOption[]).filter((val) => val.id !== MORE_MEMBERS_ROW.id));
-                setMemberSaveError(null);
-              }}
-              // The server filters on the search: its answer is shown whole.
-              filterOptions={(list) => list}
-              filterSelectedOptions
-              isOptionEqualToValue={(opt, val) => opt.id === val.id}
-              getOptionDisabled={(opt) => opt.id === MORE_MEMBERS_ROW.id || opt.id === id || !!opt.is_cluster}
-              getOptionLabel={(opt) => opt.name}
-              renderTags={(chosen, getTagProps) => chosen.map((option, index) => {
-                const { key, ...tagProps } = getTagProps({ index });
-                // A8: another environment than the cluster's is allowed, and flagged on the chip.
-                const differs = !!option.environment && !!data?.environment && option.environment !== data.environment;
-                return (
-                  <Chip
-                    key={key}
-                    label={option.name}
-                    icon={differs ? (
-                      <Tooltip title={t('workspace.asset.editMembersDialog.differentEnvironment')}>
-                        <WarningAmberOutlinedIcon
-                          role="img"
-                          aria-hidden={false}
-                          aria-label={t('workspace.asset.editMembersDialog.differentEnvironment')}
-                          sx={{ color: `${getDotColor('warning', theme.palette.mode)} !important` }}
-                        />
-                      </Tooltip>
-                    ) : undefined}
-                    {...tagProps}
-                  />
-                );
-              })}
-              renderOption={(props, option) => (
-                option.id === MORE_MEMBERS_ROW.id ? (
-                  <li {...props} key={option.id}>
-                    <Typography variant="body2" color="text.secondary">{t('workspace.asset.editMembersDialog.narrowSearch')}</Typography>
-                  </li>
-                ) : (
-                  <li {...props} key={option.id}>
-                    <div>
-                      <div style={{ fontWeight: 500 }}>{option.name}</div>
-                      <div style={{ fontSize: '0.8rem', opacity: 0.7 }}>
-                        {[environmentLabel(option.environment), labelFor('serverKind', option.kind) || option.kind, providerName(option.provider) || option.provider].join(' / ')}
-                      </div>
+            <PropertyRow label={t('workspace.asset.editMembersDialog.memberServers')} valueSx={{ width: '100%' }}>
+              <MultiChoiceField<ServerOption>
+                options={memberOptionsCombined}
+                loading={memberOptionsLoading}
+                value={memberSelection}
+                onInputChange={(_, v) => setMemberSearch(v)}
+                onChange={(vals) => {
+                  setMemberSelection(vals);
+                  setMemberSaveError(null);
+                }}
+                // The server filters on the search: its answer is shown whole.
+                filterOptions={(list) => list}
+                isOptionEqualToValue={(opt, val) => opt.id === val.id}
+                getOptionDisabled={(opt) => opt.id === id || !!opt.is_cluster}
+                getOptionLabel={(opt) => opt.name}
+                getOptionKey={(opt) => opt.id}
+                renderOption={(option) => (
+                  <div>
+                    <div style={{ fontWeight: 500 }}>{option.name}</div>
+                    <div style={{ fontSize: '0.8rem', opacity: 0.7 }}>
+                      {[environmentLabel(option.environment), labelFor('serverKind', option.kind) || option.kind, providerName(option.provider) || option.provider].join(' / ')}
                     </div>
-                  </li>
-                )
-              )}
-              renderInput={(params) => (
-                <PropertyRow label={t('workspace.asset.editMembersDialog.memberServers')} valueSx={{ width: '100%' }}>
-                  <TextField
-                    {...params}
-                    placeholder={t('workspace.asset.editMembersDialog.searchServers')}
-                    variant="standard"
-                    sx={drawerFieldValueSx}
-                    InputProps={{
-                      ...params.InputProps,
-                      endAdornment: (
-                        <>
-                          {memberOptionsLoading ? <CircularProgress color="inherit" size={16} /> : null}
-                          {params.InputProps.endAdornment}
-                        </>
-                      ),
-                    }}
-                  />
-                </PropertyRow>
-              )}
-            />
+                  </div>
+                )}
+                // A8: another environment than the cluster's is allowed, and flagged on its row.
+                getOptionNote={(option) => (
+                  !!option.environment && !!data?.environment && option.environment !== data.environment ? (
+                    <Tooltip title={t('workspace.asset.editMembersDialog.differentEnvironment')}>
+                      <WarningAmberOutlinedIcon
+                        role="img"
+                        aria-hidden={false}
+                        aria-label={t('workspace.asset.editMembersDialog.differentEnvironment')}
+                        sx={{ fontSize: 16, color: getDotColor('warning', theme.palette.mode) }}
+                      />
+                    </Tooltip>
+                  ) : null
+                )}
+                PaperComponent={LookupListPaper as React.JSXElementConstructor<React.HTMLAttributes<HTMLElement>>}
+                slotProps={{ paper: { moreResults: memberOptionsFull, moreResultsText: t('workspace.asset.editMembersDialog.narrowSearch') } as LookupListPaperProps }}
+                placeholder={t('workspace.asset.editMembersDialog.searchServers')}
+                searchPlaceholder={t('workspace.asset.editMembersDialog.searchServers')}
+                ariaLabel={t('workspace.asset.editMembersDialog.memberServers')}
+                sx={drawerFieldValueSx}
+              />
+            </PropertyRow>
             {memberSaveError && <Alert severity="error">{memberSaveError}</Alert>}
           </Stack>
       </KanapDialog>

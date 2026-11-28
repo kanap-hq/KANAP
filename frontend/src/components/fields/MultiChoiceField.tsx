@@ -38,6 +38,9 @@ import { OPTION_HINT_DELAY_MS } from './OptionWithHint';
  * Autocomplete kept open inside a popover, so a field in a dialog keeps the focus.
  */
 
+/** The group of the chosen rows, when the others are grouped: it has no header. */
+const CHOSEN_GROUP = '\u0000chosen';
+
 /** The gap between the last name shown and "+N", in pixels. */
 const MORE_GAP = 4;
 const SEPARATOR = ', ';
@@ -68,6 +71,8 @@ export type MultiChoiceFieldProps<T> = {
   getOptionNote?: (option: T) => React.ReactNode;
   /** A description of a row: a delayed tooltip, and the row's accessible description. */
   getOptionHint?: (option: T) => string | null | undefined;
+  /** Groups the rows that were not chosen under headers (sorted by group already). */
+  groupBy?: (option: T) => string;
   /** A separator after this row (among the rows that were not chosen). */
   separatorAfter?: (option: T) => boolean;
   /** Narrows the rows that were not chosen (a server search returns its own matches). */
@@ -81,7 +86,12 @@ export type MultiChoiceFieldProps<T> = {
   /** The list's surface (a lookup's "type to narrow down" line). */
   PaperComponent?: React.JSXElementConstructor<React.HTMLAttributes<HTMLElement>>;
   slotProps?: { paper?: Partial<PaperProps> };
-  /** The field takes new values: the typed text becomes the value this returns (null refuses it). */
+  /** While text is typed, the first row is highlighted: Enter picks it. */
+  autoHighlight?: boolean;
+  /**
+   * The field takes new values: the typed text becomes the value this returns, and null refuses
+   * it (no add row). Called while rendering too, so it must not change anything.
+   */
   createOption?: (text: string) => T | null | undefined;
   /** The text of the closed field while nothing is chosen. */
   placeholder?: string;
@@ -248,6 +258,7 @@ export default function MultiChoiceField<T>({
   getOptionDisabled,
   getOptionNote,
   getOptionHint,
+  groupBy,
   separatorAfter,
   filterOptions,
   onInputChange,
@@ -259,6 +270,7 @@ export default function MultiChoiceField<T>({
   PaperComponent,
   slotProps,
   createOption,
+  autoHighlight = false,
   placeholder,
   searchPlaceholder,
   ariaLabel,
@@ -290,6 +302,7 @@ export default function MultiChoiceField<T>({
   const highlightedRef = React.useRef<Row<T> | null>(null);
   const arrowsRef = React.useRef(false);
   const firstOtherRef = React.useRef<Row<T> | null>(null);
+  const headCountRef = React.useRef(0);
 
   const same = React.useCallback(
     (a: T, b: T) => (isOptionEqualToValue ? isOptionEqualToValue(a, b) : a === b),
@@ -299,7 +312,8 @@ export default function MultiChoiceField<T>({
   const valueLabels = value.map((item) => labelOf(item));
 
   const typed = inputValue.trim();
-  const addLabel = createOption && typed ? t('selects.multiChoiceAdd', { value: typed }) : '';
+  // The add row shows only for a text the field would take.
+  const addLabel = createOption && typed && createOption(typed) !== null && createOption(typed) !== undefined ? t('selects.multiChoiceAdd', { value: typed }) : '';
   const searchText = searchPlaceholder ?? t('selects.multiChoiceSearch');
 
   // Chosen values first (as they are now, so a label that loaded shows), then a value added
@@ -331,6 +345,7 @@ export default function MultiChoiceField<T>({
       ? filterOptions(tail, state as unknown as FilterOptionsState<T>)
       : matches(tail, state.inputValue);
     firstOtherRef.current = head.length > 0 && others.length > 0 ? others[0] : null;
+    headCountRef.current = head.length;
     const out: Row<T>[] = [...head, ...others];
     if (addLabel) {
       const needle = foldText(typed);
@@ -496,6 +511,7 @@ export default function MultiChoiceField<T>({
           multiple
           disableCloseOnSelect
           disableClearable
+          autoHighlight={autoHighlight && typed !== ''}
           forcePopupIcon={false}
           freeSolo={!!createOption}
           options={rows}
@@ -527,6 +543,21 @@ export default function MultiChoiceField<T>({
           loadingText={loadingText ?? t('selects.loading')}
           noOptionsText={noOptionsText}
           renderTags={() => null}
+          groupBy={groupBy ? (row) => {
+            if (row instanceof CreateRow || typeof row === 'string') return '';
+            return leading.some((item) => same(item, row)) ? CHOSEN_GROUP : groupBy(row);
+          } : undefined}
+          renderGroup={groupBy ? (params) => (
+            <li key={params.key}>
+              {params.group !== CHOSEN_GROUP && headCountRef.current > 0 && Number(params.key) === headCountRef.current ? (
+                <Divider role="presentation" data-multi-choice-separator="" sx={{ my: '4px' }} />
+              ) : null}
+              {params.group !== CHOSEN_GROUP && params.group ? (
+                <Box className="MuiAutocomplete-groupLabel" sx={{ px: '14px', pt: '6px', pb: '2px' }}>{params.group}</Box>
+              ) : null}
+              <ul style={{ margin: 0, padding: 0 }}>{params.children}</ul>
+            </li>
+          ) : undefined}
           PopperComponent={InlineList as unknown as React.JSXElementConstructor<PopperProps>}
           PaperComponent={PaperComponent}
           slotProps={{ paper: { ...paperSlot, sx: paperSx } as PaperProps }}
@@ -565,7 +596,7 @@ export default function MultiChoiceField<T>({
             );
             return (
               <React.Fragment key={key}>
-                {row === firstOtherRef.current ? (
+                {row === firstOtherRef.current && !groupBy ? (
                   <Divider component="li" role="presentation" data-multi-choice-separator="" sx={{ my: '4px' }} />
                 ) : null}
                 {hint ? (
