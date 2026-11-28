@@ -222,6 +222,21 @@ const REQUEST_ENUM_GROUPS: Record<string, string> = {
   status: 'portfolio:statuses.request',
 };
 
+/** A freeze state's scope and column (`freeze_states`), named as the freeze pages name them. */
+const FREEZE_SCOPE_LABEL_KEYS: Record<string, string> = {
+  opex: 'ops:operations.scope.opex',
+  capex: 'ops:operations.scope.capex',
+  companies: 'master-data:admin.freeze.scopeCompanies',
+  departments: 'master-data:admin.freeze.scopeDepartments',
+};
+const FREEZE_COLUMN_LABEL_KEYS: Record<string, string> = {
+  budget: 'ops:operations.budgetColumns.budget',
+  revision: 'ops:operations.budgetColumns.revision',
+  forecast: 'ops:operations.budgetColumns.forecast',
+  actual: 'ops:operations.budgetColumns.followUp',
+  landing: 'ops:operations.budgetColumns.landing',
+};
+
 /** `spread_profile_name` holds `flat` and `4-4-5`; its keys cannot use the stored code as is. */
 const SPREAD_PROFILE_KEYS: Record<string, string> = {
   flat: 'flat',
@@ -475,6 +490,10 @@ function enumerationLabel(field: string, code: string, context: AuditValueContex
     // The asset's provider is a hosting type when set, a server provider otherwise.
     return screenLabel(context, `it:catalogDefaults.hostingTypes.${code}`)
       ?? screenLabel(context, `it:catalogDefaults.serverProviders.${code}`);
+  }
+  if (context.table === 'freeze_states' && (field === 'scope' || field === 'column')) {
+    const key = (field === 'scope' ? FREEZE_SCOPE_LABEL_KEYS : FREEZE_COLUMN_LABEL_KEYS)[code];
+    return key ? screenLabel(context, key) : null;
   }
   if (field === 'spread_profile_name') {
     const key = SPREAD_PROFILE_KEYS[code];
