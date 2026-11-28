@@ -30,11 +30,11 @@ La page d'accueil affiche d'abord les paramètres, sous le titre de la page, pui
 | Cartes | Qui les voit |
 |---|---|
 | Devises | Paramètres et opérations du budget au niveau Administrateur (`budget_ops:admin`) |
-| Colonnes budgétaires, Méthode de ventilation par défaut, Geler / dégeler les données | Paramètres et opérations du budget au niveau Lecteur (`budget_ops:reader`), en lecture seule. Les modifier nécessite le niveau administrateur (`budget_ops:admin`) |
+| Colonnes budgétaires, Méthode de ventilation par défaut, Geler / dégeler les données | Paramètres et opérations du budget au niveau Lecteur (`budget_ops:reader`, comme le rôle intégré Membre budget), en lecture seule. Les modifier nécessite le niveau administrateur (`budget_ops:admin`) |
 | Copier les colonnes budgétaires, Vider une colonne budgétaire | Budget au niveau administrateur (`budget:admin`). Chaque **Type de ligne** (**Tout**, **OPEX**, **CAPEX**) s'ouvre avec ce niveau |
 | Geler les données de référence, Copier les indicateurs annuels | Utilisateurs ayant accès au budget qui sont administrateurs de Paramètres et opérations du budget, des sociétés ou des départements. Les administrateurs des sociétés et des départements agissent sur leur propre périmètre |
 
-Le rôle intégré Administrateur budget voit toutes les cartes. Membre budget et Lecteur budget voient les cartes **Colonnes budgétaires**, **Méthode de ventilation par défaut** et **Geler / dégeler les données**, qui s'ouvrent pour eux en lecture seule, et aucune opération. Une personne dont l'accès aux données est limité ne voit aucune de ces cartes.
+Le rôle intégré Administrateur budget voit toutes les cartes. Membre budget voit les cartes **Colonnes budgétaires**, **Méthode de ventilation par défaut** et **Geler / dégeler les données**, qui s'ouvrent en lecture seule, et aucune opération. Lecteur budget lit les lignes budgétaires et non leurs réglages : l'entrée **Paramètres** du menu Gestion budgétaire ne s'affiche pas pour lui. Une personne dont l'accès aux données est limité ne voit aucune de ces cartes.
 
 Les colonnes budgétaires sont Budget, Révision, Prévision, Réalisé et Atterrissage prévu. Ce sont les noms standard. Votre organisation peut les renommer, en masquer certaines et choisir une colonne par défaut dans [Colonnes budgétaires](#colonnes-budgetaires). Chaque page ci-dessous affiche les noms choisis par votre organisation.
 
@@ -331,7 +331,7 @@ La valeur par défaut est résolue à chaque affichage des ventilations : la mod
 
 ### Autorisations
 
-Modifier la méthode par défaut nécessite `budget_ops:admin`. Lecteur budget et Membre budget, qui lisent Paramètres et opérations du budget (`budget_ops:reader`), ouvrent la page en lecture seule : les mêmes champs, qu'ils ne peuvent pas modifier, et pas de bouton **Rétablir la ventilation par défaut**. Ils peuvent toujours choisir l'exercice à consulter. Une personne dont l'accès aux données est limité ne peut pas ouvrir la page.
+Modifier la méthode par défaut nécessite `budget_ops:admin`. Membre budget, qui lit Paramètres et opérations du budget (`budget_ops:reader`), ouvre la page en lecture seule : les mêmes champs, qu'il ne peut pas modifier, et pas de bouton **Rétablir la ventilation par défaut**. Il peut toujours choisir l'exercice à consulter. Lecteur budget et une personne dont l'accès aux données est limité ne peuvent pas ouvrir la page.
 
 Sans droit de lecture sur les sociétés, la page indique combien de sociétés contient la sélection, sans leurs noms, et la sélection ne peut pas être modifiée : **Sociétés sélectionnées** peut être conservé, pas choisi à nouveau. La répartition calculée n'est pas affichée, et l'avertissement sur les sociétés exclues faute de taux indique combien il y en a, sans leurs noms.
 
@@ -382,7 +382,7 @@ Une modification que le serveur refuse est annulée aussitôt : le nom ou l'inte
 
 ### Autorisations
 
-Modifier les paramètres nécessite le niveau Administrateur sur Paramètres et opérations du budget (`budget_ops:admin`). Lecteur budget et Membre budget, qui lisent Paramètres et opérations du budget (`budget_ops:reader`), ouvrent la page en lecture seule : le même tableau, qu'ils ne peuvent pas modifier. Une personne dont l'accès aux données est limité ne peut pas ouvrir la page.
+Modifier les paramètres nécessite le niveau Administrateur sur Paramètres et opérations du budget (`budget_ops:admin`). Membre budget, qui lit Paramètres et opérations du budget (`budget_ops:reader`), ouvre la page en lecture seule : le même tableau, qu'il ne peut pas modifier. Lecteur budget et une personne dont l'accès aux données est limité ne peuvent pas ouvrir la page.
 
 Si les paramètres ne peuvent pas être chargés, la page affiche une seule ligne, « Les paramètres des colonnes n'ont pas pu être chargés. », et aucun contrôle.
 
