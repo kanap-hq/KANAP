@@ -88,7 +88,7 @@ Freezing another column does not touch the rates. Changing the default column la
 
 Freezing and unfreezing need `budget_ops:admin`. Readers of Budget administration (`budget_ops:reader`), such as Budget Member, open the page read-only. The card is hidden from other users.
 
-Each freeze and each unfreeze is recorded in the audit log: who, the year, the type, the column, and the state before and after. Freezing a column that is already frozen records nothing.
+Each freeze and each unfreeze is recorded in the audit log: who, the year, the type, the column, and the state before and after. Freezing a column that is already frozen changes nothing: it keeps the person and the date of its first freeze, and nothing is recorded. Unfreezing an open column changes nothing either.
 
 ---
 
@@ -333,7 +333,7 @@ The default is resolved every time allocations are displayed, so editing it re-d
 
 Changing the default needs `budget_ops:admin`. Budget Reader and Budget Member, who read Budget administration (`budget_ops:reader`), open the page read-only: the same fields, which they cannot change, and no **Restore the default allocation** button. They can still choose the fiscal year to read. A person whose data access is limited cannot open the page.
 
-Without read access to companies, the page shows how many companies the selection holds, without their names, and the selection cannot be changed: **Selected companies** can be kept, not chosen anew. The computed split is not shown.
+Without read access to companies, the page shows how many companies the selection holds, without their names, and the selection cannot be changed: **Selected companies** can be kept, not chosen anew. The computed split is not shown, and the warning about companies left out for lack of a rate says how many there are, without their names.
 
 Each change writes its own entry in the audit log.
 

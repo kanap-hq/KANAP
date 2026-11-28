@@ -27,12 +27,14 @@ Use this tool to lock or unlock company and department metrics for a specific ye
 3. Click **Freeze data** to lock. A confirmation names the year and the scopes, and says that their metrics can no longer be entered or changed until they are unfrozen. Confirm with **Freeze data**
 4. Click **Unfreeze data** to unlock. It applies at once, without a confirmation
 
+**Freeze data** acts on the checked scopes that are still editable, and **Unfreeze data** on the checked scopes that are frozen: each button is disabled when none of the checked scopes would change. A scope already frozen keeps the person and the date of its first freeze.
+
 The outcome shows beside the buttons. Under the options, the page shows the state of each scope for the year:
 
 - **Frozen by**, then the name of the person who froze it and the date: data is read-only for that year. **Frozen** alone when the person has no name
 - **Editable**: data can still be modified
 
-Each freeze and each unfreeze is recorded in the audit log.
+Each freeze and each unfreeze is recorded in the audit log. Freezing a scope that is already frozen records nothing.
 
 ### What freezing affects
 
@@ -68,6 +70,8 @@ Copy company and department metrics from one fiscal year to another. A built-in 
 6. Review the preview
 7. Click **Copy data**, then confirm. The confirmation says how many existing values of the destination year the copy replaces
 
+The options stay locked while the dry run or the copy runs.
+
 The outcome shows beside the buttons: **Copy completed successfully.**, or the reason the copy was refused. Once the copy has run, **Copy data** stays disabled: run a new dry run to copy again.
 
 ### The preview
@@ -78,7 +82,7 @@ The dry run gives three numbers:
 - **Ready to copy**: rows that will be written
 - **Skipped**: rows left out, followed by their reasons and how many rows each one covers
 
-Then come the first five rows, in the order of the page (by company or department, then by metric), with **and N more lines** below them and a link that opens the full table under the panel. Under the rows, a sentence says how many existing values of the destination year the copy replaces, or that it replaces none.
+Then come the first five rows, in the order of the page (by company or department, then by metric), with **and N more lines** below them and a link that opens the full table under the panel. Under the rows, a sentence says how many existing values of the destination year the copy replaces, or that it replaces none. A value that already equals the new one is not counted as replaced.
 
 | Column | What it shows |
 |---|---|
@@ -174,7 +178,7 @@ Rows are skipped when the source year holds no metrics for the company or depart
 No. The tool copies all entities for the selected scopes and metrics. For selective updates, use the export and import of the Companies or Departments pages instead.
 
 **Does the copy create new companies or departments?**
-No. It only writes metrics for entities that already exist in both years. If a company exists in the source year but not the destination, that row is skipped.
+No. It copies the metrics of the companies and departments that already exist. A company or department with metrics in the source year and none in the destination year gets them in the destination year. A company's metrics of a year always hold a headcount: when **Headcount** is not selected, the copy still writes the source year's headcount for such a company, and the preview shows that row among the rows ready to copy. A company or department with no metrics in the source year is skipped.
 
 **Who can see freeze status?**
 Anyone who can open this page, that is people with access to the budget who are admins of companies, departments or Budget administration. Each admin freezes or unfreezes their own scope. The freeze of the budget columns has its own page, which readers of Budget administration open read-only. See [Freeze / Unfreeze Data](budget-operations.md#freeze-unfreeze-data).
