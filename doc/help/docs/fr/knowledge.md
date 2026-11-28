@@ -89,7 +89,7 @@ Lors de la navigation dans la bibliothèque **Modèles**, les administrateurs ou
 
 - **Ajouter un type** ajoute une ligne en bas, avec le curseur dans son nom. Le type est créé une fois son nom enregistré ; une ligne laissée vide n'est jamais créée. Un nom déjà porté par un autre type est refusé.
 - Le nom, la description et l'ordre s'enregistrent quand vous quittez le champ, ou un instant après que vous avez cessé de taper. **Ne plus proposer** s'enregistre aussitôt : le type reste sur les documents qui l'ont et n'est plus proposé pour les nouveaux.
-- Un type intégré garde son nom, affiché avec **Intégré** ; sa description et son ordre se modifient toujours. Les types intégrés sont toujours proposés, car Kadratis crée lui-même leurs documents. Le type par défaut porte la mention **Par défaut**.
+- Un type intégré garde son nom, affiché avec **Intégré** ; sa description et son ordre se modifient toujours. Les types intégrés sont toujours proposés, car Kadratis s'en sert lui-même. Le type par défaut porte la mention **Par défaut**.
 - L'icône de suppression retire sans question un type qu'aucun document n'utilise. Un type utilisé par des documents ne peut pas être supprimé : Kadratis indique combien de documents l'utilisent et offre à la place de ne plus le proposer. Les types intégrés n'ont pas d'icône de suppression.
 - **Fermer** ou Échap envoie d'abord ce qui attend encore. Quand une modification est refusée à ce moment, la fenêtre reste ouverte, le champ affiche de nouveau sa valeur enregistrée et la raison apparaît dessous. Un refus déjà affiché ne retient rien : **Fermer** ou Échap ferme la fenêtre et abandonne la valeur refusée.
 
