@@ -194,6 +194,36 @@ async function testAiSettingsModelKey() {
   assert.ok(!JSON.stringify(inserted).includes('new-key') && !JSON.stringify(inserted).includes('old-key'), 'never the key, nor its cipher');
 }
 
+async function testAiSettingsGlpiTokens() {
+  const { manager, inserted } = recordingManager();
+  const settings = aiSettings({
+    glpi_enabled: true, glpi_url: 'https://glpi.example.com/', glpi_user_token_encrypted: 'enc:old-user-token',
+    glpi_app_token_encrypted: 'enc:old-app-token', glpi_last_test: null,
+  } as Partial<AiSettings>);
+  manager.getRepository = (target: unknown) => (target === AiSettings
+    ? { createQueryBuilder: () => chain(() => settings), save: async (value: AiSettings) => value, create: (data: any) => ({ ...settings, ...data }) }
+    : { insert: async (row: any) => { inserted.push(row); return { identifiers: [{ id: 'row' }] }; } });
+  const service = new AiSettingsService(
+    { manager } as any,
+    providerRegistry as any,
+    cipher as any,
+    { isConfigured: async () => true } as any,
+    { readiness: async () => ({ errors: [], errorCode: null, usesBuiltin: false, builtinIdentity: null }) } as any,
+    auditServiceOn(manager),
+  );
+  await service.update('tenant-1', { glpi_enabled: true, glpi_url: 'https://glpi.example.com' });
+  assert.equal(inserted.length, 0, 'the connection saved with the same values writes nothing');
+  await service.update('tenant-1', { glpi_url: 'https://glpi.example.com', glpi_user_token: 'rotated-user-token' });
+  assert.equal(inserted.length, 1, 'a replaced token keeps its row');
+  assert.equal(inserted[0].after_json.glpi_user_token_replaced, true);
+  assert.equal(inserted[0].after_json.glpi_app_token_replaced, undefined);
+  assert.equal(inserted[0].after_json.llm_api_key_replaced, undefined);
+  await service.update('tenant-1', { glpi_app_token: 'rotated-app-token' });
+  assert.equal(inserted.length, 2, 'a replaced application token keeps its row');
+  assert.equal(inserted[1].after_json.glpi_app_token_replaced, true);
+  assert.ok(!/rotated-|old-user-token|old-app-token|enc:/.test(JSON.stringify(inserted)), 'never a token, nor its cipher');
+}
+
 async function testModelConfigKey() {
   const { manager, inserted } = recordingManager();
   const config: any = {
@@ -290,6 +320,7 @@ async function run() {
   testTheDatingSharesTheDefinition();
   await testAccountImportLines();
   await testAiSettingsModelKey();
+  await testAiSettingsGlpiTokens();
   await testModelConfigKey();
   await testPlatformKey();
   testChildListFlagsShowInTheHistory();
