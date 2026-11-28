@@ -103,6 +103,20 @@ function testDeploymentsByTheirEnvironment() {
   console.log('  a deployment by its environment, in its title, its line and the record\'s field; a server\'s role: OK');
 }
 
+/** A person's status and data access, a role's rights: the words of the user dialog and the roles screen. */
+function testPeopleAndRolesInThePersonsWords() {
+  const status = withStateLabels({ field: 'status', before: 'invited', after: 'disabled' }, 'users', record, 'de') as any;
+  assert.deepEqual([status.before_label, status.after_label], ['Eingeladen', 'Deaktiviert']);
+  const set = { kind: 'set' } as any;
+  const mode = withStateLabels({ field: 'data_access_mode', before: 'all', after: 'limited' }, 'users', set, 'fr') as any;
+  assert.deepEqual([mode.before_label, mode.after_label], ['Toutes les données', 'Limité à']);
+  const node = withStateLabels({ field: 'data_access_node', node: { type: 'company', name: 'Alpha Co' }, before: 'edit', after: 'read' }, 'users', set, 'fr') as any;
+  assert.deepEqual([node.before_label, node.after_label], ['Saisie', 'Lecture']);
+  const right = withStateLabels({ field: 'permission', resource: 'budget', event: 'added', after: 'member' }, 'roles', record, 'es') as any;
+  assert.equal(right.after_label, 'Miembro');
+  console.log('  a person\'s status and data access, a role\'s rights: OK');
+}
+
 function testListsAreTheHistoryTabs() {
   for (const [table, fields] of Object.entries(RECORD_HISTORY_LISTS.records)) {
     assert.ok(table in RECORD_HISTORY, `${table} has a History tab`);
@@ -123,6 +137,7 @@ function run() {
   testCatalogAndChildListsInThePersonsWords();
   testSecondPassListsInThePersonsWords();
   testDeploymentsByTheirEnvironment();
+  testPeopleAndRolesInThePersonsWords();
   testListsAreTheHistoryTabs();
   console.log('ai-record-history-labels.spec: ok');
 }

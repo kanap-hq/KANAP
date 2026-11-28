@@ -179,6 +179,9 @@ export const RECORD_HISTORY_LISTS: {
     },
     connections: { lifecycle: L.lifecycle, criticality: L.businessCriticality, data_class: L.dataClass, topology: L.topology, risk_mode: L.riskMode },
     technologies: { lifecycle: L.lifecycle, family: L.technologyFamily, hosting_type: L.hostingType, admin_zone: L.adminZone },
+    users: { status: L.userStatus },
+    // A right of the role, added, removed or moved from one level to another.
+    roles: { permission: L.rightLevel },
   },
   recordChildren: {
     // An application's and an interface's data residency rows: a country each. A deployment
@@ -187,6 +190,8 @@ export const RECORD_HISTORY_LISTS: {
     interfaces: { country_iso: L.country },
     [BUDGET_LINE_TABLE]: { allocation_method: L.allocationMethod, role: L.contactRole },
     contracts: { role: L.contactRole },
+    // A person's data access: its mode, and the level of a node that changed.
+    users: { data_access_mode: L.dataAccessMode, data_access_node: L.dataAccessLevel },
   },
   children: {
     vulnerability_state: L.vulnerabilityState,

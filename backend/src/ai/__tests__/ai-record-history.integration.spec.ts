@@ -38,6 +38,11 @@ type Seeded = {
   named: Person;
   /** A person who reads the screens in French (Plaid L7: the states in their words). */
   francophone: Person;
+  /** Administrators of the users, with all data and limited; a users reader; a role with history. */
+  usersAdmin: Person;
+  limitedUsersAdmin: Person;
+  usersReader: Person;
+  role: string;
 };
 
 const SECOND_TENANT_NAME = 'Other tenant Postgres';
@@ -170,10 +175,13 @@ async function testBudgetLineByEveryReference(seeded: Seeded) {
 
 async function testFamilyWithoutHistory(seeded: Seeded) {
   await assert.rejects(
-    read(seeded.data.tenantId, seeded.reader, { entity_type: 'users', entity_id: randomUUID() }),
+    read(seeded.data.tenantId, seeded.reader, { entity_type: 'vulnerabilities', entity_id: randomUUID() }),
     (error: any) => {
       assert.equal(error.status, 400);
-      assert.match(error.message, new RegExp(`^This record has no history in ${PRODUCT_NAME}: users have no History tab\\.`));
+      assert.match(error.message, new RegExp(`^This record has no history in ${PRODUCT_NAME}: vulnerabilities have no History tab\\.`));
+      // A person and a role have theirs (the user dialog, the role's card).
+      assert.match(error.message, /\busers\b/);
+      assert.match(error.message, /\broles\b/);
       assert.match(error.message, /budget lines/);
       assert.match(error.message, /technologies/);
       // Cost centers, working-day calendars and analytics dimensions have their History tab (Plaid L9).
@@ -184,13 +192,8 @@ async function testFamilyWithoutHistory(seeded: Seeded) {
       return true;
     },
   );
-  for (const entityType of ['vulnerabilities', 'roles'] as const) {
-    await assert.rejects(
-      read(seeded.data.tenantId, seeded.reader, { entity_type: entityType, entity_id: randomUUID() }),
-      new RegExp(`no history in ${PRODUCT_NAME}`),
-      entityType,
-    );
-  }
+  assert.equal(AI_RECORD_HISTORY_TABLES.get('users'), 'users');
+  assert.equal(AI_RECORD_HISTORY_TABLES.get('roles'), 'roles');
   // A project and a request read their History tab under their own family names.
   assert.equal(AI_RECORD_HISTORY_TABLES.get('projects'), 'portfolio_projects');
   assert.equal(AI_RECORD_HISTORY_TABLES.get('requests'), 'portfolio_requests');
@@ -243,6 +246,60 @@ async function testPeopleByTheirNameOnly(seeded: Seeded) {
     }
   }
   console.log('  a person by their name only, a person without a name said so, by the chat and MCP: OK');
+}
+
+/**
+ * A person's and a role's history, for an administrator of the users with access to all data, by
+ * the chat and MCP: the entries of the History tab, never the Microsoft identifier, a sign-in or
+ * the author's email. A users reader is refused with the right it needs, a limited administrator
+ * with the reserved message.
+ */
+async function testPersonAndRole(seeded: Seeded) {
+  for (const surface of ['chat', 'mcp'] as const) {
+    const person = await read(seeded.data.tenantId, seeded.usersAdmin, { entity_type: 'users', entity_id: seeded.named.id }, false, surface);
+    const changes = person.items.flatMap((item) => item.changes) as any[];
+    assert.ok(changes.some((change) => change.field === 'job_title' && change.after === 'Controller'), `${surface}: the job title`);
+    assert.ok(changes.some((change) => change.field === 'role' && change.event === 'added' && change.after === 'Budget Administrator'), `${surface}: the role added`);
+    const provider = changes.find((change) => change.field === 'external_auth_provider');
+    assert.deepEqual(provider, { field: 'external_auth_provider', before: null, after: 'entra' }, `${surface}: the account type`);
+    const status = changes.find((change) => change.field === 'status');
+    assert.equal(status?.after_label, 'Disabled', `${surface}: the status in the person's words`);
+    const serialized = JSON.stringify(person);
+    for (const absent of ['oid-kad-7781', 'external_subject', '198.51.100.20', seeded.nameless.email, '"login"']) {
+      assert.ok(!serialized.includes(absent), `${surface}: never in a person's history: ${absent}`);
+    }
+    const author = person.items.find((item) => item.changes.some((change: any) => change.field === 'job_title'))!.actor;
+    assert.deepEqual(author, { kind: 'user', name: '(person without a name)' }, `${surface}: the author without a name, never by their email`);
+
+    const role = await read(seeded.data.tenantId, seeded.usersAdmin, { entity_type: 'roles', entity_id: seeded.role }, false, surface);
+    const right = role.items.flatMap((item) => item.changes).find((change: any) => change.field === 'permission') as any;
+    assert.deepEqual(right, { field: 'permission', resource: 'budget', before: 'reader', after: 'member', before_label: 'Reader', after_label: 'Member' }, `${surface}: a right by its level`);
+  }
+  await assert.rejects(
+    read(seeded.data.tenantId, seeded.usersReader, { entity_type: 'users', entity_id: seeded.named.id }),
+    (error: any) => {
+      assert.equal(error.status, 403);
+      assert.match(error.message, /^You need the right to /);
+      assert.match(error.message, /users/);
+      return true;
+    },
+  );
+  await assert.rejects(
+    read(seeded.data.tenantId, seeded.usersReader, { entity_type: 'roles', entity_id: seeded.role }),
+    (error: any) => error.status === 403,
+  );
+  for (const [entityType, entityId] of [['users', seeded.named.id], ['roles', seeded.role]] as const) {
+    await assert.rejects(
+      read(seeded.data.tenantId, seeded.limitedUsersAdmin, { entity_type: entityType, entity_id: entityId }, true),
+      (error: any) => {
+        assert.equal(error.status, 403, entityType);
+        assert.equal(error.getResponse?.().code, 'DATA_ACCESS_LIMITED', entityType);
+        assert.match(error.message, /reserved to people with access to all data/);
+        return true;
+      },
+    );
+  }
+  console.log('  a person and a role: their entries, no identifier, sign-in or email; reader and limited refused: OK');
 }
 
 async function testReaderWithoutTheRight(seeded: Seeded) {
@@ -455,6 +512,11 @@ async function seedAll(tenantId: string, otherTenantId: string): Promise<Seeded>
     const nameless = await seedPerson(runner, tenantId, { first: '', last: '' }, {});
     const budgetOnly = await seedPerson(runner, tenantId, { first: 'Bob', last: 'Budget' }, { budget: 'reader' });
     const limited = await seedPerson(runner, tenantId, { first: 'Lila', last: 'Limited' }, { budget: 'reader' }, { mode: 'limited', nodeCompanyId: data.companyA });
+    const usersAdmin = await seedPerson(runner, tenantId, { first: 'Thomas', last: 'Admin' }, { users: 'admin' });
+    const limitedUsersAdmin = await seedPerson(runner, tenantId, { first: 'Lise', last: 'Limited' }, { users: 'admin' }, { mode: 'limited', nodeCompanyId: data.companyA });
+    const usersReader = await seedPerson(runner, tenantId, { first: 'Rita', last: 'Reader' }, { users: 'reader' });
+    const [role] = await runner.query(`INSERT INTO roles (tenant_id, role_name) VALUES ($1, 'Kad history role') RETURNING id`, [tenantId]);
+    const budgetAdministrator = { id: randomUUID(), name: 'Budget Administrator' };
     const technology = await storedRow(runner, 'technologies', data.technology);
     await audit(runner, { table: 'technologies', recordId: data.technology, action: 'create', after: technology, userId: reader.id });
     const line = await storedRow(runner, 'spend_items', data.opexLine);
@@ -470,9 +532,28 @@ async function seedAll(tenantId: string, otherTenantId: string): Promise<Seeded>
     const storedCenter = (await runner.query(`SELECT to_jsonb(t) AS row FROM cost_centers t WHERE t.id = $1`, [costCenter.id]))[0].row;
     await audit(runner, { table: 'cost_centers', recordId: costCenter.id, action: 'create', after: storedCenter, userId: reader.id });
     const storedContract = (await runner.query(`SELECT to_jsonb(t) AS row FROM contracts t WHERE t.id = $1`, [data.contractA]))[0].row;
+    // The named person's history: a save by the person without a name, the Microsoft link, a role,
+    // and a sign-in that never enters it; the role's rights.
+    const storedNamed = (await runner.query(`SELECT to_jsonb(u) - 'password_hash' - 'mfa_secret' AS row FROM users u WHERE u.id = $1`, [named.id]))[0].row;
+    await audit(runner, {
+      table: 'users', recordId: named.id, action: 'update', userId: nameless.id,
+      before: storedNamed, after: { ...storedNamed, job_title: 'Controller', status: 'disabled' },
+    });
+    await audit(runner, {
+      table: 'users', recordId: named.id, action: 'update', userId: named.id, source: 'system',
+      before: { external_auth_provider: null, external_subject: null },
+      after: { external_auth_provider: 'entra', external_subject: 'oid-kad-7781', email: named.email },
+    });
+    await audit(runner, { table: 'user_roles', recordId: named.id, action: 'update', userId: nameless.id, before: { roles: [] }, after: { roles: [budgetAdministrator] } });
+    await audit(runner, { table: 'auth', recordId: named.id, action: 'login', userId: named.id, after: { ip: '198.51.100.20', user_agent: 'Spec' } });
+    await audit(runner, {
+      table: 'roles', recordId: role.id, action: 'update', userId: nameless.id,
+      before: { role_name: 'Kad history role', role_description: null, permissions: { budget: 'reader' } },
+      after: { role_name: 'Kad history role', role_description: null, permissions: { budget: 'member' } },
+    });
     return {
       data, successor: successor.id as string, reader, budgetOnly, limited, technology, line, costCenter: costCenter.id as string,
-      storedCenter, storedContract, named, nameless, francophone, storedTask,
+      storedCenter, storedContract, named, nameless, francophone, storedTask, usersAdmin, limitedUsersAdmin, usersReader, role: role.id as string,
     };
   });
   // The owner changes from a named person to a person without a name, by that person.
@@ -520,6 +601,7 @@ async function seedAll(tenantId: string, otherTenantId: string): Promise<Seeded>
   return {
     data: base.data, successor: base.successor, reader: base.reader, budgetOnly: base.budgetOnly, limited: base.limited, otherTenantTechnology,
     costCenter: base.costCenter, nameless: base.nameless, named: base.named, francophone: base.francophone,
+    usersAdmin: base.usersAdmin, limitedUsersAdmin: base.limitedUsersAdmin, usersReader: base.usersReader, role: base.role,
   };
 }
 
@@ -535,6 +617,7 @@ async function run() {
     await testBudgetLineByEveryReference(seeded);
     await testFamilyWithoutHistory(seeded);
     await testReaderWithoutTheRight(seeded);
+    await testPersonAndRole(seeded);
     await testCostCenter(seeded);
     await testPeopleByTheirNameOnly(seeded);
     await testLimitedPerson(seeded);

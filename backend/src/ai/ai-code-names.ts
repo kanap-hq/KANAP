@@ -238,6 +238,24 @@ export const ROLE_TYPE_LABELS = codeLabels({
   system: ['System', 'Système', 'System', 'Sistema'],
 });
 
+/** The level of a role's right, as the Roles screen names it (`admin:roles.levels`). */
+export const RIGHT_LEVEL_LABELS = codeLabels({
+  reader: ['Reader', 'Lecteur', 'Leser', 'Lector'],
+  contributor: ['Contributor', 'Contributeur', 'Mitwirkender', 'Colaborador'],
+  member: ['Member', 'Membre', 'Mitglied', 'Miembro'],
+  admin: ['Admin', 'Administrateur', 'Administrator', 'Administrador'],
+  none: ['None', 'Aucun', 'Keine', 'Ninguno'],
+});
+
+/** A person's status, as the users grid names it (`admin:users.status`). */
+export const USER_STATUS_LABELS = codeLabels({
+  enabled: ['Enabled', 'Activé', 'Aktiv', 'Activado'],
+  disabled: ['Disabled', 'Désactivé', 'Deaktiviert', 'Desactivado'],
+  invited: ['Invited', 'Invité', 'Eingeladen', 'Invitado'],
+  pending_access: ['Pending access', 'Accès en attente', 'Zugriff ausstehend', 'Acceso pendiente'],
+  contact: ['Contact', 'Contact', 'Kontakt', 'Contacto'],
+});
+
 /** The record a task belongs to, as the task's context names its family. */
 export const TASK_RELATED_LABELS = codeLabels({
   standalone: ['Standalone', 'Autonome', 'Eigenständig', 'Independiente'],
@@ -414,6 +432,8 @@ export const AI_CODE_LISTS = {
   dataAccessMode: fixed('admin:dataAccess', DATA_ACCESS_MODE_LABELS, { keys: { all: 'allData', limited: 'limitedTo' } }),
   documentStatus: fixed('knowledge:statuses', DOCUMENT_STATUS_LABELS),
   roleType: fixed('admin:roles.badges', ROLE_TYPE_LABELS, { keys: camelKeys(ROLE_TYPE_LABELS) }),
+  rightLevel: fixed('admin:roles.levels', RIGHT_LEVEL_LABELS),
+  userStatus: fixed('admin:users.status', USER_STATUS_LABELS),
   endOfSupportType: fixed('it:pages.endOfSupport.types', fromExport(END_OF_SUPPORT_EXPORT_LABELS,
     prefixed('type_', ['technology', 'operating_system', 'application', 'hardware']))),
   endOfSupportState: fixed('it:pages.endOfSupport.states', fromExport(END_OF_SUPPORT_EXPORT_LABELS,
