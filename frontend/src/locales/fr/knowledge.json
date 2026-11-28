@@ -410,6 +410,15 @@
       "deleteFailed": "Le type n'a pas pu être supprimé.",
       "loadFailed": "Échec du chargement des types de document.",
       "saveFailed": "La modification n'a pas pu être enregistrée."
+    },
+    "shippedDescriptions": {
+      "default": "Type de document utilisé par défaut",
+      "applicationOverview": "Type de document géré pour la présentation des applications",
+      "requestPurpose": "Type de document géré pour l'objectif des demandes",
+      "requestRisksMitigations": "Type de document géré pour les risques et atténuations des demandes",
+      "projectPurpose": "Type de document géré pour l'objectif des projets",
+      "interfaceSpecification": "Type de document géré pour la spécification des interfaces",
+      "incidentReview": "Type de document géré pour la revue des incidents"
     }
   },
   "typesPage": {

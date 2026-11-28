@@ -24,9 +24,29 @@ type DocumentTypeItem = {
   is_system: boolean;
   is_default: boolean;
   display_order: number;
+  system_key?: string | null;
 };
 
 type TypeChange = Partial<Pick<DocumentTypeItem, 'name' | 'description' | 'is_active' | 'display_order'>>;
+
+/**
+ * The description Kadratis ships with each built-in type (the default type, then the types of the
+ * documents kept on records, by their key), and the text that shows it in the language of the person.
+ */
+const SHIPPED_DESCRIPTIONS: Record<string, { source: string; key: string }> = {
+  default: { source: 'Default fallback document type', key: 'default' },
+  'application-overview': { source: 'Managed document type for application overview descriptions', key: 'applicationOverview' },
+  integrated_request_purpose: { source: 'Managed document type for request purpose integrated docs', key: 'requestPurpose' },
+  integrated_request_risks_mitigations: { source: 'Managed document type for request risks and mitigations integrated docs', key: 'requestRisksMitigations' },
+  integrated_project_purpose: { source: 'Managed document type for project purpose integrated docs', key: 'projectPurpose' },
+  integrated_interface_specification: { source: 'Managed document type for interface specification integrated docs', key: 'interfaceSpecification' },
+  integrated_incident_review: { source: 'Managed document type for incident review integrated docs', key: 'incidentReview' },
+};
+
+function shippedDescriptionOf(item: DocumentTypeItem | null) {
+  if (!item?.is_system) return null;
+  return SHIPPED_DESCRIPTIONS[item.is_default ? 'default' : item.system_key ?? ''] ?? null;
+}
 
 const TYPES_KEY = ['knowledge-types'];
 /** The key of a row added in the dialog, before and after the server creates it. */
@@ -290,7 +310,11 @@ type TypeRowProps = {
 function TypeRow({ rowKey, item, autosave, send, nameTaken, focusName, onFocused, onActive, onDelete }: TypeRowProps) {
   const { t } = useTranslation(['knowledge', 'common']);
   const storedName = item?.name ?? '';
-  const storedDescription = item?.description ?? '';
+  // A built-in type shows its shipped description in the language of the person until the
+  // organisation rewrites it; typing that text back gives the type its shipped description again.
+  const shipped = shippedDescriptionOf(item);
+  const shippedText = shipped ? t(`typesManager.shippedDescriptions.${shipped.key}`) : null;
+  const storedDescription = shipped && item?.description === shipped.source ? shippedText ?? '' : item?.description ?? '';
   const storedOrder = String(item?.display_order ?? 0);
   const name = useFieldDraft(storedName);
   const description = useFieldDraft(storedDescription);
@@ -344,7 +368,7 @@ function TypeRow({ rowKey, item, autosave, send, nameTaken, focusName, onFocused
     const next = value.trim();
     autosave.type(field('description'), next === storedDescription
       ? null
-      : textSave('description', value, { description: next || null }, () => description.setDraft(storedDescription)));
+      : textSave('description', value, { description: shipped && next === shippedText ? shipped.source : next || null }, () => description.setDraft(storedDescription)));
   };
 
   const onOrder = (value: string) => {

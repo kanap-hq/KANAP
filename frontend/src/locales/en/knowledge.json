@@ -410,6 +410,15 @@
       "deleteFailed": "The type could not be deleted.",
       "loadFailed": "Failed to load document types.",
       "saveFailed": "The change could not be saved."
+    },
+    "shippedDescriptions": {
+      "default": "Default fallback document type",
+      "applicationOverview": "Managed document type for application overview descriptions",
+      "requestPurpose": "Managed document type for request purpose integrated docs",
+      "requestRisksMitigations": "Managed document type for request risks and mitigations integrated docs",
+      "projectPurpose": "Managed document type for project purpose integrated docs",
+      "interfaceSpecification": "Managed document type for interface specification integrated docs",
+      "incidentReview": "Managed document type for incident review integrated docs"
     }
   },
   "typesPage": {

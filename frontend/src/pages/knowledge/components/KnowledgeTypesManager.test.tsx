@@ -6,31 +6,42 @@ import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../config/ThemeContext';
 
-// Texts come from the real English strings so the messages can be read.
+// The language of the person, English unless a test says otherwise.
+const language = vi.hoisted(() => ({ current: 'en' }));
+
+// Texts come from the real English and French strings so the messages can be read.
 vi.mock('react-i18next', async () => {
   const i18next = (await import('i18next')).default;
-  const knowledge = (await import('../../../locales/en/knowledge.json')).default;
-  const common = (await import('../../../locales/en/common.json')).default;
-  const errors = (await import('../../../locales/en/errors.json')).default;
+  const en = {
+    knowledge: (await import('../../../locales/en/knowledge.json')).default,
+    common: (await import('../../../locales/en/common.json')).default,
+    errors: (await import('../../../locales/en/errors.json')).default,
+  };
+  const fr = {
+    knowledge: (await import('../../../locales/fr/knowledge.json')).default,
+    common: (await import('../../../locales/fr/common.json')).default,
+    errors: (await import('../../../locales/fr/errors.json')).default,
+  };
   const real = i18next.createInstance();
   await real.init({
     lng: 'en',
-    resources: { en: { knowledge, common, errors } },
+    resources: { en, fr },
     ns: ['knowledge', 'common', 'errors'], defaultNS: 'knowledge',
     interpolation: { escapeValue: false },
   });
-  // One stable translation per namespace: the shared dialogs read `common`.
+  // One stable translation per language and namespace: the shared dialogs read `common`.
   const translations = new Map<string, unknown>();
   const translationOf = (ns?: string | string[]) => {
     const first = (Array.isArray(ns) ? ns[0] : ns) ?? 'knowledge';
-    if (!translations.has(first)) {
-      const fixed = real.getFixedT('en', first);
-      translations.set(first, {
-        t: (key: string, options?: unknown) => fixed(key, options as Record<string, unknown>),
-        i18n: { language: 'en', resolvedLanguage: 'en', exists: real.exists.bind(real) },
+    const key = `${language.current}:${first}`;
+    if (!translations.has(key)) {
+      const fixed = real.getFixedT(language.current, first);
+      translations.set(key, {
+        t: (name: string, options?: unknown) => fixed(name, options as Record<string, unknown>),
+        i18n: { language: language.current, resolvedLanguage: language.current, exists: real.exists.bind(real) },
       });
     }
-    return translations.get(first);
+    return translations.get(key);
   };
   return { useTranslation: translationOf };
 });
@@ -42,9 +53,9 @@ import KnowledgeTypesManager from './KnowledgeTypesManager';
 
 const mocked = api as unknown as Record<'get' | 'post' | 'patch' | 'delete', ReturnType<typeof vi.fn>>;
 
-type Row = { id: string; name: string; description: string | null; is_active: boolean; is_system: boolean; is_default: boolean; display_order: number };
+type Row = { id: string; name: string; description: string | null; is_active: boolean; is_system: boolean; is_default: boolean; display_order: number; system_key: string | null };
 const type = (id: string, name: string, extra: Partial<Row> = {}): Row => ({
-  id, name, description: null, is_active: true, is_system: false, is_default: false, display_order: 0, ...extra,
+  id, name, description: null, is_active: true, is_system: false, is_default: false, display_order: 0, system_key: null, ...extra,
 });
 let stored: Row[];
 
@@ -93,7 +104,10 @@ describe('KnowledgeTypesManager', () => {
       return { data: { ok: true } };
     });
   });
-  afterEach(() => vi.clearAllMocks());
+  afterEach(() => {
+    vi.clearAllMocks();
+    language.current = 'en';
+  });
 
   it('shows a built-in type as text, the default type marked, without delete or Stop offering', async () => {
     renderManager();
@@ -181,6 +195,50 @@ describe('KnowledgeTypesManager', () => {
     expect(await screen.findByText('Order refused by the server.')).toBeTruthy();
     expect(field('Order of Runbook').value).toBe('2');
     expect(screen.getByText('Not saved')).toBeTruthy();
+  });
+
+  it('shows the shipped description of a built-in type in the language of the person while it is untouched', async () => {
+    language.current = 'fr';
+    stored = [
+      type('doc', 'Document', { is_system: true, is_default: true, description: 'Default fallback document type' }),
+      type('overview', 'Application Overview', {
+        is_system: true, system_key: 'application-overview', description: 'Managed document type for application overview descriptions',
+      }),
+      type('purpose', 'Project Purpose', { is_system: true, system_key: 'integrated_project_purpose', description: 'Our own words' }),
+      type('policy', 'Policy', { description: 'Default fallback document type' }),
+    ];
+    renderManager();
+    const overview = await screen.findByLabelText('Description de Application Overview') as HTMLInputElement;
+    expect(field('Description de Document').value).toBe('Type de document utilisé par défaut');
+    expect(overview.value).toBe('Type de document géré pour la présentation des applications');
+    // Rewritten by the organisation, or a type of its own: its text as stored.
+    expect(field('Description de Project Purpose').value).toBe('Our own words');
+    expect(field('Description de Policy').value).toBe('Default fallback document type');
+
+    // Left as it is, nothing is sent.
+    fireEvent.focus(overview);
+    fireEvent.blur(overview);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(mocked.patch).not.toHaveBeenCalled();
+
+    // Retyped, the text typed is stored; typing the shipped text back gives the type its shipped description.
+    fireEvent.focus(overview);
+    fireEvent.change(overview, { target: { value: 'Fiche de présentation' } });
+    fireEvent.blur(overview);
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/knowledge-types/overview', { description: 'Fiche de présentation' }));
+    const purpose = field('Description de Project Purpose');
+    fireEvent.focus(purpose);
+    fireEvent.change(purpose, { target: { value: "Type de document géré pour l'objectif des projets" } });
+    fireEvent.blur(purpose);
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/knowledge-types/purpose', {
+      description: 'Managed document type for project purpose integrated docs',
+    }));
+  });
+
+  it('shows the shipped description of a built-in type in English as shipped', async () => {
+    stored = [type('doc', 'Document', { is_system: true, is_default: true, description: 'Default fallback document type' })];
+    renderManager();
+    expect((await screen.findByLabelText('Description of Document') as HTMLInputElement).value).toBe('Default fallback document type');
   });
 
   it('saves Stop offering at once', async () => {

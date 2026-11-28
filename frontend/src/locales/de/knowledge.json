@@ -410,6 +410,15 @@
       "deleteFailed": "Der Typ konnte nicht gelöscht werden.",
       "loadFailed": "Dokumenttypen konnten nicht geladen werden.",
       "saveFailed": "Die Änderung konnte nicht gespeichert werden."
+    },
+    "shippedDescriptions": {
+      "default": "Dokumenttyp, der standardmäßig verwendet wird",
+      "applicationOverview": "Verwalteter Dokumenttyp für die Übersicht von Anwendungen",
+      "requestPurpose": "Verwalteter Dokumenttyp für den Zweck von Anfragen",
+      "requestRisksMitigations": "Verwalteter Dokumenttyp für Risiken und Maßnahmen von Anfragen",
+      "projectPurpose": "Verwalteter Dokumenttyp für den Zweck von Projekten",
+      "interfaceSpecification": "Verwalteter Dokumenttyp für die Spezifikation von Schnittstellen",
+      "incidentReview": "Verwalteter Dokumenttyp für die Analyse von Vorfällen"
     }
   },
   "typesPage": {

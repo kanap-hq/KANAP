@@ -410,6 +410,15 @@
       "deleteFailed": "No se pudo eliminar el tipo.",
       "loadFailed": "No se pudieron cargar los tipos de documento.",
       "saveFailed": "No se pudo guardar el cambio."
+    },
+    "shippedDescriptions": {
+      "default": "Tipo de documento usado por defecto",
+      "applicationOverview": "Tipo de documento gestionado para la descripción general de las aplicaciones",
+      "requestPurpose": "Tipo de documento gestionado para el objetivo de las solicitudes",
+      "requestRisksMitigations": "Tipo de documento gestionado para los riesgos y mitigaciones de las solicitudes",
+      "projectPurpose": "Tipo de documento gestionado para el objetivo de los proyectos",
+      "interfaceSpecification": "Tipo de documento gestionado para la especificación de las interfaces",
+      "incidentReview": "Tipo de documento gestionado para la revisión de los incidentes"
     }
   },
   "typesPage": {
