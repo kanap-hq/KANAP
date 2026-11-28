@@ -230,9 +230,12 @@ export class UsersController {
       if (roleList) change.roleIds = roleList.roleIds;
       await assertKeepsAnActiveAdministrator(manager, [change]);
     }
+    // With `role_ids`, the main role is the first of them (`writeRoles`): a `role_id` beside them is
+    // not written first, so the one change of the main role is said once.
+    const { role_id: _mainRole, ...withoutMainRole } = body ?? {};
     const saved = await this.svc.updateUser(
       userId,
-      body,
+      roleList ? withoutMainRole : body,
       { actorUserId: req.user?.sub ?? null, canManageUsers },
       { manager: req?.queryRunner?.manager },
     );
@@ -297,8 +300,16 @@ export class UsersController {
       }));
     }
 
+    const previousMainRole = user.role_id;
     user.role_id = list.legacyRoleId;
     await userRepo.save(user);
+    // The main role is a right of its own: its change is the person's, as every writer of it says.
+    if (previousMainRole !== list.legacyRoleId) {
+      await this.audit.log(
+        { table: 'users', recordId: userId, action: 'update', before: { role_id: previousMainRole }, after: { role_id: list.legacyRoleId }, userId: req.user?.sub ?? null },
+        manager ? { manager } : undefined,
+      );
+    }
 
     // Role assignment changes a user's effective permissions — always audit it.
     await this.audit.log(

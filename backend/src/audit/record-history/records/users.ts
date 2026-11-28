@@ -5,8 +5,8 @@ import { hidden, shown } from '../field-rules';
 /**
  * A person of Administration › Users: the History tab of the user dialog. Its own audit label is
  * `users`; two children name the person in `record_id` and are read by it (`childReads: 'record'`):
- * - `user_roles`: the person's roles, one write per save (`{ roles: [{ id, name }] }`, with the
- *   main role's name in `primary_role` from the writer that names it);
+ * - `user_roles`: the person's roles, one write per save (`{ roles: [{ id, name }] }`); the main
+ *   role is the person's own `role_id`, read from this label's entries;
  * - `user_data_access`: the person's data access (`{ mode, nodes: [{ type, name, code?, access }] }`).
  *
  * No other label enters: the sign-in events (`auth`) also carry the account in `record_id`, but a
@@ -38,8 +38,9 @@ export const usersRecord = {
 
 /**
  * The person itself: what the user dialog shows (names, address, job title, phones, company,
- * department, status) and the account type. The sign-in secrets, the Microsoft identifier and the
- * sign-in dates never come out; the roles and the data access read from their own children.
+ * department, status), the account type and the main role. The sign-in secrets, the Microsoft
+ * identifier and the sign-in dates never come out; the other roles and the data access read from
+ * their own children.
  */
 const USER_FIELDS: HistoryFields = {
   first_name: shown(),
@@ -61,8 +62,10 @@ const USER_FIELDS: HistoryFields = {
   mfa_secret: hidden('sign-in secret (the writers leave it out of the payload)'),
   last_login_at: hidden('a sign-in date, never shown'),
   locale: hidden('the person\'s language, absent from the user dialog'),
-  role_id: hidden('the first role, kept for older reads: the user_roles child carries the roles'),
-  role: hidden('the first role, loaded with the person: the user_roles child carries the roles'),
+  // The main role: a right of its own, which some writers change alone (an import, `PATCH` with
+  // `role_id`); shown as the main role by the role it names (`userChanges`, `presenters.ts`).
+  role_id: shown('role'),
+  role: hidden('the main role loaded with the person: role_id carries it'),
   company: hidden('the company loaded with the person: company_id carries it'),
   department: hidden('the department loaded with the person: department_id carries it'),
   data_access_mode: hidden('the user_data_access child carries the data access'),

@@ -8,7 +8,7 @@ import { Role } from '../roles/role.entity';
 export type PermissionLevel = 'reader' | 'contributor' | 'member' | 'admin';
 
 // Permission level ranking for union logic (higher = more permissive)
-const LEVEL_RANK: Record<PermissionLevel, number> = { reader: 1, contributor: 2, member: 3, admin: 4 };
+export const LEVEL_RANK: Record<PermissionLevel, number> = { reader: 1, contributor: 2, member: 3, admin: 4 };
 
 /**
  * The rights with two levels only, reader and admin: a contributor or member level stored on them

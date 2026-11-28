@@ -451,10 +451,24 @@ function testPeopleAndRoles() {
     { field: 'role', event: 'added', after: 'Tasks Member' },
     { field: 'role', event: 'removed', before: 'Budget Reader' },
   ]);
+  // The main role is the person's own `role_id`: a roles entry that names it makes no second line.
   assert.deepEqual(changes('user_roles', { roles: [A], primary_role: A.name }, { roles: [A, B], primary_role: B.name }), [
     { field: 'role', event: 'added', after: 'Tasks Member' },
-    { field: 'primary_role', before: 'Budget Reader', after: 'Tasks Member' },
   ]);
+  const ROLE_RECORD_A = { id: A.id, label: 'Budget Reader' };
+  const ROLE_RECORD_B = { id: B.id, label: 'Tasks Member' };
+  const named = {
+    ...people,
+    readable: { role: true } as Record<FamilyKey, boolean>,
+    references: new Map([['role' as FamilyKey, new Map([[A.id, ROLE_RECORD_A], [B.id, ROLE_RECORD_B]])]]),
+  };
+  assert.deepEqual(changes('users', { role_id: A.id }, { role_id: B.id }, 'update', users, named), [
+    { field: 'primary_role', before: { kind: 'role', ...ROLE_RECORD_A }, after: { kind: 'role', ...ROLE_RECORD_B } },
+  ], 'the main role of the person, by the role it names');
+  assert.deepEqual(changes('users', null, { email: 'ada@example.invalid', role_id: A.id }, 'create', users, named), [
+    { field: 'email', after: 'ada@example.invalid' },
+    { field: 'primary_role', after: { kind: 'role', ...ROLE_RECORD_A } },
+  ], 'a creation names the role it gives');
   // The data access: back to all data, the "everything" node named by its type.
   assert.deepEqual(changes('user_data_access', { mode: 'limited', nodes: [{ type: 'all', name: null, access: 'read' }] }, { mode: 'all', nodes: [] }), [
     { field: 'data_access_mode', before: 'limited', after: 'all' },
@@ -470,6 +484,12 @@ function testPeopleAndRoles() {
   const roleCtx = { ...context(), entry: roles, recordId: PERSON };
   // Levels stored before the two-level rights read as the roles screen reads them: no change.
   assert.deepEqual(changes('roles', { role_name: 'R', permissions: { knowledge: 'contributor', organization: 'member' } }, { role_name: 'R', permissions: { knowledge: 'reader', organization: 'reader' } }, 'update', roles, roleCtx), []);
+  // The two rights of before the budget right fold on it at the higher level, whatever their order,
+  // as the rights service reads them.
+  assert.deepEqual(changes('roles', { role_name: 'R', permissions: { budget: 'reader' } }, { role_name: 'R', permissions: { opex: 'admin', capex: 'reader' } }, 'update', roles, roleCtx), [
+    { field: 'permission', resource: 'budget', before: 'reader', after: 'admin' },
+  ]);
+  assert.deepEqual(changes('roles', { role_name: 'R', permissions: { capex: 'member', opex: 'reader' } }, { role_name: 'R', permissions: { budget: 'member' } }, 'update', roles, roleCtx), []);
   // A rename writes no rights: none is removed.
   assert.deepEqual(changes('roles', { role_name: 'R', role_description: null }, { role_name: 'S', role_description: null }, 'update', roles, roleCtx), [
     { field: 'role_name', before: 'R', after: 'S' },

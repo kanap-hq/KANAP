@@ -11,7 +11,7 @@ import { taskRelatedFamily } from './records/tasks';
 import { PROJECT_NUMERIC_FIELDS } from './records/portfolio_projects';
 import { REQUEST_NUMERIC_FIELDS, requestAuditPayload } from './records/portfolio_requests';
 import { deepEqual, isPlainObject, isUuid, linkSetIds } from './values';
-import { normalizePermissionLevel, normalizeResource, type PermissionLevel } from '../../permissions/permissions.service';
+import { LEVEL_RANK, normalizePermissionLevel, normalizeResource, type PermissionLevel } from '../../permissions/permissions.service';
 
 /**
  * The presentation of one audit row: its action, its author, and the fields that changed, in words.
@@ -1384,33 +1384,18 @@ function roleNames(value: unknown): Map<string, string | null> {
   return names;
 }
 
-/** The main role's name, when the writer names it (`primary_role`); undefined for an entry without it. */
-function primaryRoleName(value: unknown): string | null | undefined {
-  if (!isPlainObject(value) || !Object.prototype.hasOwnProperty.call(value, 'primary_role')) return undefined;
-  return typeof value.primary_role === 'string' && value.primary_role.trim() ? value.primary_role.trim() : null;
-}
-
 /**
  * A person's roles: one line per role added or removed, by the name it had then; the same roles
- * written again, in whatever order, make no line. The main role is a line of its own when the
- * writer names it on both sides and it changed among several roles (with one role on each side,
- * that role is the main one and its own lines say it).
+ * written again, in whatever order, make no line. The main role is the person's own `role_id`,
+ * which every writer that changes it audits under `users` (`userChanges`): a `primary_role` this
+ * entry may carry makes no second line for the same change.
  */
 function userRoleChanges(row: AuditRow): RecordHistoryChange[] {
-  const before = roleNames(row.before_json);
-  const after = roleNames(row.after_json);
-  const { added, removed } = keyedChanges(before, after);
-  const changes: RecordHistoryChange[] = [
+  const { added, removed } = keyedChanges(roleNames(row.before_json), roleNames(row.after_json));
+  return [
     ...added.map(([, name]): RecordHistoryChange => ({ field: 'role', event: 'added', after: name })),
     ...removed.map(([, name]): RecordHistoryChange => ({ field: 'role', event: 'removed', before: name })),
   ];
-  const primaryBefore = primaryRoleName(row.before_json);
-  const primaryAfter = primaryRoleName(row.after_json);
-  if (typeof primaryBefore === 'string' && typeof primaryAfter === 'string' && primaryBefore !== primaryAfter
-    && (before.size > 1 || after.size > 1)) {
-    changes.push({ field: 'primary_role', before: primaryBefore, after: primaryAfter });
-  }
-  return changes;
 }
 
 const ACCESS_NODE_TYPES: ReadonlySet<string> = new Set(['all', 'company', 'cost_center']);
@@ -1468,8 +1453,9 @@ function dataAccessChanges(row: AuditRow): RecordHistoryChange[] {
 
 /**
  * A role's rights in its audit entry (`permissions: { budget: 'member' }`), by right, at the level
- * the roles screen reads (an alias folded, a level the right does not have read as reader); null
- * when the entry does not carry them (a rename writes only the name and the description).
+ * the rights service reads (`rolePermissionMap`): an alias folded on its right at the higher level
+ * of the two, a level the right does not have read as reader; null when the entry does not carry
+ * them (a rename writes only the name and the description).
  */
 function rightLevels(value: unknown): Map<string, string> | null {
   if (!isPlainObject(value) || !isPlainObject(value.permissions)) return null;
@@ -1477,10 +1463,13 @@ function rightLevels(value: unknown): Map<string, string> | null {
   for (const [raw, level] of Object.entries(value.permissions)) {
     if (typeof level !== 'string' || !level.trim()) continue;
     const resource = normalizeResource(raw);
-    out.set(resource, normalizePermissionLevel(resource, level.trim() as PermissionLevel));
+    const read = normalizePermissionLevel(resource, level.trim() as PermissionLevel);
+    const held = out.get(resource);
+    if (!held || (LEVEL_RANK[read] ?? 0) > (LEVEL_RANK[held as PermissionLevel] ?? 0)) out.set(resource, read);
   }
   return out;
 }
+
 
 /**
  * A role's own entry: its name and description, the role a copy was made from (by the name it had
@@ -1508,17 +1497,23 @@ function roleChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
 /**
  * A person's own entry, from the fields both sides of an update carry: a writer that changes a
  * few fields (the Microsoft link) writes those alone, and a field present on one side only is no
- * change of it. A creation and a deletion read their one side.
+ * change of it. A creation and a deletion read their one side. The person's `role_id` is their
+ * main role, a right of its own (`permission.guard.ts` joins it to the roles of `user_roles`): it
+ * reads as the main role, by the role it names, whichever writer changed it (the dialog, an
+ * import, `PATCH /users/:id`, a creation).
  */
 function userChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
+  const mainRole = (change: RecordHistoryChange): RecordHistoryChange => (
+    change.field === 'role_id' ? { ...change, field: 'primary_role' } : change
+  );
   if (row.action !== 'update' || !isPlainObject(row.before_json) || !isPlainObject(row.after_json)) {
-    return genericChanges(row, ctx, { label: row.table_name });
+    return genericChanges(row, ctx, { label: row.table_name }).map(mainRole);
   }
   const before = row.before_json;
   const after = row.after_json;
   const keys = Object.keys(before).filter((key) => Object.prototype.hasOwnProperty.call(after, key));
   const pick = (payload: Record<string, unknown>) => Object.fromEntries(keys.map((key) => [key, payload[key]]));
-  return genericChanges({ ...row, before_json: pick(before), after_json: pick(after) }, ctx, { label: row.table_name });
+  return genericChanges({ ...row, before_json: pick(before), after_json: pick(after) }, ctx, { label: row.table_name }).map(mainRole);
 }
 
 /**
