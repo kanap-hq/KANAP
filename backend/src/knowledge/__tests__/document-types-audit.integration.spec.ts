@@ -132,10 +132,60 @@ async function testRefusedDeleteWritesNothing() {
   });
 }
 
+// A built-in type is always offered: Kadratis creates its documents itself. Retiring it is refused;
+// one already retired (an earlier version allowed it) can be offered again, and its other fields
+// still save while it stays retired.
+async function testBuiltInTypeStaysOffered() {
+  await withRollback(async (runner, tenantId, userId) => {
+    const manager = runner.manager;
+    const svc = Object.create(KnowledgeService.prototype) as KnowledgeService;
+    Object.assign(svc, { audit: auditLikeTheService });
+    const as = { manager, userId };
+    const [offered] = await runner.query(
+      `INSERT INTO document_types (tenant_id, name, is_system, system_key) VALUES ($1, 'Project Purpose', true, 'integrated_project_purpose') RETURNING id`,
+      [tenantId],
+    );
+    const [retired] = await runner.query(
+      `INSERT INTO document_types (tenant_id, name, is_system, system_key, is_active) VALUES ($1, 'Interface Specification', true, 'integrated_interface_specification', false) RETURNING id`,
+      [tenantId],
+    );
+
+    await assert.rejects(
+      () => svc.updateType(offered.id, { is_active: false }, as),
+      (error: any) => {
+        assert.equal(error.getStatus?.(), 400);
+        assert.equal(error.getResponse?.().code, 'knowledge_built_in_type_offered');
+        return true;
+      },
+    );
+    const [kept] = await runner.query(`SELECT is_active FROM document_types WHERE id = $1`, [offered.id]);
+    assert.equal(kept.is_active, true, 'a refused retire leaves the type offered');
+    assert.equal((await entriesOf(runner, tenantId, offered.id)).length, 0, 'a refused retire writes no entry');
+
+    // Already retired: a save that sends it back as it is, with another field, goes through.
+    await svc.updateType(retired.id, { description: 'Exchanges between applications', is_active: false }, as);
+    let entries = await entriesOf(runner, tenantId, retired.id);
+    assert.equal(entries.length, 1, 'one entry for the description');
+    assert.equal(entries[0].after_json.description, 'Exchanges between applications');
+    assert.equal(entries[0].after_json.is_active, false);
+
+    await svc.updateType(retired.id, { is_active: true }, as);
+    entries = await entriesOf(runner, tenantId, retired.id);
+    assert.equal(entries.length, 2, 'one entry for offering it again');
+    assert.equal(entries[1].action, 'update');
+    assert.equal(entries[1].user_id, userId);
+    assert.equal(entries[1].before_json.is_active, false);
+    assert.equal(entries[1].after_json.is_active, true);
+
+    // Offered again, it cannot be retired a second time.
+    await assert.rejects(() => svc.updateType(retired.id, { is_active: false }, as), /always offered/);
+  });
+}
+
 async function run() {
   await dataSource.initialize();
   try {
-    for (const test of [testTypeChangesAreAudited, testEntryGoesWithAFailedWrite, testRefusedDeleteWritesNothing]) {
+    for (const test of [testTypeChangesAreAudited, testEntryGoesWithAFailedWrite, testRefusedDeleteWritesNothing, testBuiltInTypeStaysOffered]) {
       await test();
       console.log(`  ok ${test.name}`);
     }

@@ -5230,6 +5230,16 @@ export class KnowledgeService {
       if (existing.is_default && body.is_active === false) {
         throw new BadRequestException('The default document type must stay active');
       }
+      // Kadratis creates the documents of a built-in type itself: it is always offered. One retired
+      // by an earlier version may be offered again, and a save that leaves it retired still passes.
+      if (existing.is_system && existing.is_active && body.is_active === false) {
+        throw new BadRequestException({
+          statusCode: 400,
+          error: 'Bad Request',
+          code: 'knowledge_built_in_type_offered',
+          message: 'Built-in document types are always offered: Kadratis creates their documents itself.',
+        });
+      }
       existing.is_active = !!body.is_active;
     }
     if (body?.is_system !== undefined && !!body.is_system !== !!existing.is_system) {
