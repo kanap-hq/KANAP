@@ -85,7 +85,15 @@ Les types de documents sont importants car ils :
 
 Un comportement subtil mais important : si un document a été créé à partir d'un modèle et que vous changez ensuite son type de document pour un type différent, le lien vers le modèle est effacé. Cela empêche l'article de prétendre suivre encore un modèle qu'il ne respecte plus.
 
-Lors de la navigation dans la bibliothèque **Modèles**, les administrateurs peuvent ouvrir le panneau **Gérer les types** pour créer, renommer, désactiver ou réorganiser les types de documents.
+Lors de la navigation dans la bibliothèque **Modèles**, les administrateurs ouvrent **Gérer les types** pour modifier les types de documents. Chaque modification s'enregistre seule, et le bas de la fenêtre indique quand elle est enregistrée.
+
+- **Ajouter un type** ajoute une ligne en bas, avec le curseur dans son nom. Le type est créé une fois son nom enregistré ; une ligne laissée vide n'est jamais créée. Un nom déjà porté par un autre type est refusé.
+- Le nom, la description et l'ordre s'enregistrent quand vous quittez le champ, ou un instant après que vous avez cessé de taper. **Ne plus proposer** s'enregistre aussitôt : le type reste sur les documents qui l'ont et n'est plus proposé pour les nouveaux. Le type par défaut est toujours proposé.
+- Un type intégré garde son nom, affiché avec **Intégré** ; sa description, son ordre et **Ne plus proposer** se modifient toujours. Le type par défaut porte la mention **Par défaut**.
+- L'icône de suppression retire sans question un type qu'aucun document n'utilise. Un type utilisé par des documents ne peut pas être supprimé : Kadratis indique combien de documents l'utilisent et offre à la place de ne plus le proposer. Les types intégrés n'ont pas d'icône de suppression.
+- **Fermer** ou Échap envoie d'abord ce qui attend encore. Quand une modification est refusée à ce moment, la fenêtre reste ouverte, le champ affiche de nouveau sa valeur enregistrée et la raison apparaît dessous. Un refus déjà affiché ne retient rien : **Fermer** ou Échap ferme la fenêtre et abandonne la valeur refusée.
+
+Chaque modification d'un type de document est enregistrée dans le journal d'audit.
 
 ### Documents managés
 
@@ -162,7 +170,7 @@ Les déplacements de dossiers suivent la même idée que les déplacements de do
 - **Nouveau** (bouton à options) : crée un document vierge dans la bibliothèque active, ou ouvre le sélecteur de modèles pour créer à partir d'un modèle publié
 - **Déplacer** : déplace les documents sélectionnés vers un autre dossier ou bibliothèque
 - **Supprimer** : supprime définitivement les documents sélectionnés (admin uniquement ; indisponible pour les documents managés). Avant toute suppression, la confirmation liste les documents conservés, avec la raison
-- **Gérer les types** : visible uniquement à l'intérieur de la bibliothèque **Modèles** pour les administrateurs ; ouvre l'éditeur de types de documents
+- **Gérer les types** : visible uniquement à l'intérieur de la bibliothèque **Modèles** pour les administrateurs ; ouvre la liste des types de documents
 
 ## Créer et façonner un document
 
