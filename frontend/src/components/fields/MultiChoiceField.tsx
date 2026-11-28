@@ -78,6 +78,11 @@ export type MultiChoiceFieldProps<T> = {
   getOptionDisabled?: (option: T) => boolean;
   /** A short grey note at the right of a row (the reason a value is locked). */
   getOptionNote?: (option: T) => React.ReactNode;
+  /**
+   * A row ticked without being in the value: someone who has it anyway (the owner among the
+   * readers). Shown ticked, inactive and first; never added to what `onChange` receives.
+   */
+  getOptionImplied?: (option: T) => boolean;
   /** A description of a row: a delayed tooltip, and the row's accessible description. */
   getOptionHint?: (option: T) => string | null | undefined;
   /** Groups the rows that were not chosen under headers (sorted by group already). */
@@ -268,6 +273,7 @@ export default function MultiChoiceField<T>({
   renderOption,
   getOptionDisabled,
   getOptionNote,
+  getOptionImplied,
   getOptionHint,
   groupBy,
   separatorAfter,
@@ -386,7 +392,7 @@ export default function MultiChoiceField<T>({
 
   const handleOpen = () => {
     if (disabled || readOnly || open) return;
-    setPinned([...value]);
+    setPinned([...value, ...options.filter((option) => getOptionImplied?.(option) && !value.some((chosen) => same(option, chosen)))]);
     const width = anchorRef.current?.getBoundingClientRect().width ?? 0;
     setPaperWidth(Math.max(width, 240));
     setOpen(true);
@@ -400,7 +406,8 @@ export default function MultiChoiceField<T>({
     onInputChange?.(null, '', 'clear');
   };
 
-  const isDisabled = (row: Row<T>) => !(row instanceof CreateRow) && !!getOptionDisabled?.(row);
+  const isImplied = (row: Row<T>) => !(row instanceof CreateRow) && !!getOptionImplied?.(row);
+  const isDisabled = (row: Row<T>) => !(row instanceof CreateRow) && (!!getOptionDisabled?.(row) || isImplied(row));
 
   const toggle = (row: Row<T>) => {
     if (row instanceof CreateRow) {
@@ -585,13 +592,14 @@ export default function MultiChoiceField<T>({
             }
             const note = getOptionNote?.(row);
             const locked = isDisabled(row);
+            const ticked = state.selected || isImplied(row);
             const hint = getOptionHint?.(row)?.trim() || '';
             const hintId = hint ? `${listId}-hint-${String(optionProps.id ?? key)}` : undefined;
             const line = (
-              <li {...optionProps} aria-describedby={hintId}>
+              <li {...optionProps} aria-selected={ticked} aria-describedby={hintId}>
                 <Checkbox
                   size="small"
-                  checked={state.selected}
+                  checked={ticked}
                   disabled={locked}
                   disableRipple
                   tabIndex={-1}

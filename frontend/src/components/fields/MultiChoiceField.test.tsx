@@ -200,6 +200,25 @@ describe('MultiChoiceField open', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('shows a row held anyway ticked, inactive and first, and never sends it', () => {
+    const { onChange } = renderField({
+      value: [byCode('USD')],
+      getOptionImplied: (currency) => currency.code === 'GBP',
+      getOptionNote: (currency) => (currency.code === 'GBP' ? 'Always allowed' : undefined),
+    });
+    expect(screen.getByRole('combobox', { name: 'Allowed currencies' }).textContent).toBe('USD');
+    const listbox = open();
+    expect(optionNames(listbox).slice(0, 2)).toEqual(['USD US dollar', 'GBP Pound sterlingAlways allowed']);
+    const held = within(listbox).getByRole('option', { name: /GBP/ });
+    expect(held).toHaveAttribute('aria-selected', 'true');
+    expect(held).toHaveAttribute('aria-disabled', 'true');
+    expect((within(held).getByRole('checkbox', { hidden: true }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(held);
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(within(listbox).getByRole('option', { name: /EUR/ }));
+    expect(onChange.mock.calls[0][0].map((c: Currency) => c.code)).toEqual(['USD', 'EUR']);
+  });
+
   it('ticks with the keyboard and closes on Escape, back on the field', async () => {
     const { onChange } = renderField();
     const field = screen.getByRole('combobox', { name: 'Allowed currencies' });

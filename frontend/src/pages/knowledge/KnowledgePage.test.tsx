@@ -344,27 +344,49 @@ describe('KnowledgePage restricted library access', () => {
     await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
   }
 
-  it('shows the owner and the writers inactive among the readers, with their reason', async () => {
+  it('shows the owner and the writers ticked and inactive among the readers, and saves the readers alone', async () => {
+    vi.mocked(api.patch).mockResolvedValue({ data: { ...LIBRARIES[0] } } as any);
     renderPage('/knowledge?library=documents&allLibraries=0');
     fireEvent.click(await screen.findByText(frKnowledge.libraries.manage));
     const readers = await screen.findByRole('combobox', { name: frKnowledge.dialogs.editLibrary.fields.readers });
     await waitFor(() => expect(readers).toHaveTextContent('Rita Reader'));
 
     fireEvent.mouseDown(readers);
-    expect(row(/Wanda Writer/)).toHaveAttribute('aria-disabled', 'true');
-    expect(row(/Wanda Writer/)).toHaveTextContent(frKnowledge.dialogs.editLibrary.notes.writer);
-    expect(row(/^Me/)).toHaveAttribute('aria-disabled', 'true');
-    expect(row(/^Me/)).toHaveTextContent(frKnowledge.dialogs.editLibrary.fields.owner);
-    expect(row(/Olga Other/)).not.toHaveAttribute('aria-disabled', 'true');
+    const listed = within(screen.getByRole('listbox')).getAllByRole('option').map((option) => option.textContent);
+    // The chosen reader, then the people who read it anyway, ticked, then the others.
+    expect(listed.slice(0, 3)).toEqual([
+      'Rita Reader',
+      `Me ${frCommon.selects.meSuffix}${frKnowledge.dialogs.editLibrary.fields.owner}`,
+      `Wanda Writer${frKnowledge.dialogs.editLibrary.notes.writer}`,
+    ]);
+    for (const name of [/^Me/, /Wanda Writer/]) {
+      expect(row(name)).toHaveAttribute('aria-disabled', 'true');
+      expect(row(name)).toHaveAttribute('aria-selected', 'true');
+      expect((within(row(name)).getByRole('checkbox', { hidden: true }) as HTMLInputElement).checked).toBe(true);
+    }
+    expect(row(/Olga Other/)).toHaveAttribute('aria-selected', 'false');
+    fireEvent.click(row(/^Me/));
     fireEvent.click(row(/Olga Other/));
     await close();
+    // The closed field counts the readers only, as before.
     expect(readers).toHaveTextContent('Rita Reader, Olga Other');
 
     const writers = screen.getByRole('combobox', { name: frKnowledge.dialogs.editLibrary.fields.writers });
+    expect(writers).toHaveTextContent('Wanda Writer');
+    expect(writers).not.toHaveTextContent('Me');
     fireEvent.mouseDown(writers);
     expect(row(/^Me/)).toHaveAttribute('aria-disabled', 'true');
+    expect(row(/^Me/)).toHaveAttribute('aria-selected', 'true');
     expect(row(/^Me/)).toHaveTextContent(frKnowledge.dialogs.editLibrary.fields.owner);
     expect(row(/Olga Other/)).not.toHaveAttribute('aria-disabled', 'true');
     await close();
+
+    fireEvent.click(screen.getByRole('button', { name: frCommon.buttons.save }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(api.patch).mock.calls[0][1]).toMatchObject({
+      owner_user_id: 'user-1',
+      reader_user_ids: ['user-3', 'user-4'],
+      writer_user_ids: ['user-2'],
+    });
   });
 });
