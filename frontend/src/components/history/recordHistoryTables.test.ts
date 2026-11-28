@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { RECORD_HISTORY_TABLES } from './recordHistoryTables';
 
-// The record tables whose page has a history: the budget line in lot 1C, the account and cost
-// center in lot 2, the Knowledge document in lot 2 family E, the first masters of family A, the
-// asset and the technology of family D, the supplier and the contact of family B, the site, the
-// connection and the interface of family C, the application of the linked records lot, the person
-// and the role of the administration pages.
+// The record tables whose page has a history: the budget line, the account and the cost center,
+// the Knowledge document, the master data records, the asset and the technology, the supplier and
+// the contact, the site, the connection and the interface, the application, the person and the role
+// of the administration pages.
 describe('record history tables', () => {
   it('declares the budget line and the record pages of the families, unique and readable', () => {
     expect(RECORD_HISTORY_TABLES).toEqual([

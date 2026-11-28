@@ -4,7 +4,7 @@ import type { Translate } from '../../lib/audit/auditLogLabels';
 import { formatAuditValue, isPlainObject, type AuditValueContext } from '../../lib/audit/auditLogValues';
 import type { TFunction } from 'i18next';
 import { roleLabel } from '../../utils/roleLabel';
-import { moduleRightLabel, rightLevelLabel } from '../../utils/permissionLabels';
+import { RESOURCE_LABELS, moduleRightLabel, rightLevelLabel } from '../../utils/permissionLabels';
 import { accessLevelLabel, accessNodeReference, type DataAccessLevel } from '../dataAccess/dataAccess';
 
 /**
@@ -480,9 +480,21 @@ function has(object: RecordHistoryChange, key: 'before' | 'after'): boolean {
 /** The helpers of the users and roles screens take i18next's `t`; the history's reads the same keys. */
 const asTFunction = (t: Translate): TFunction => t as unknown as TFunction;
 
-/** A role a person holds, under the name stored then: a shipped role in the language on screen. */
+/**
+ * A role a person holds, under the name stored then, or the role their record names (the main
+ * role): a shipped role in the language on screen, a deleted one said so.
+ */
 function roleText(value: unknown, t: Translate): string {
-  return typeof value === 'string' && value.trim() ? roleLabel({ name: value.trim() }, asTFunction(t)) : unnamedRecord('role', t);
+  if (isHiddenReference(value)) return value.deleted ? deletedRecord('role', t) : unnamedRecord('role', t);
+  const name = isReference(value) ? value.label : value;
+  return typeof name === 'string' && name.trim() ? roleLabel({ name: name.trim() }, asTFunction(t)) : unnamedRecord('role', t);
+}
+
+/** A right of a role as the roles screen names it; one the screen does not show, in words. */
+function rightText(resource: string | undefined, t: Translate): string {
+  return resource && Object.prototype.hasOwnProperty.call(RESOURCE_LABELS, resource)
+    ? moduleRightLabel(asTFunction(t), resource)
+    : t('auditLogs.history.formerRight');
 }
 
 /** A level of a person's data access node ("Read", "Edit"), or the stored code. */
@@ -502,7 +514,7 @@ function accessNodeText(node: RecordHistoryAccessNode | undefined, t: Translate)
 function eventLabel(change: RecordHistoryChange, value: unknown, t: Translate): string | null {
   if (change.field === 'role') return roleText(value, t);
   if (change.field === 'permission') {
-    const right = moduleRightLabel(asTFunction(t), change.resource ?? '');
+    const right = rightText(change.resource, t);
     return typeof value === 'string' && value ? `${right} (${rightLevelLabel(asTFunction(t), value)})` : right;
   }
   if (change.field === 'data_access_node') {
@@ -790,7 +802,7 @@ function peopleLine(change: RecordHistoryChange, context: HistoryTextContext): H
     case 'data_access_node':
       return { label: t('dataAccess.accessLabel', { name: accessNodeText(change.node, t) }), ...sides(change, (value) => accessText(value, t)) };
     case 'permission':
-      return { label: moduleRightLabel(asTFunction(t), change.resource ?? ''), ...sides(change, (value) => (typeof value === 'string' && value ? rightLevelLabel(asTFunction(t), value) : DASH)) };
+      return { label: rightText(change.resource, t), ...sides(change, (value) => (typeof value === 'string' && value ? rightLevelLabel(asTFunction(t), value) : DASH)) };
     case 'duplicated_from':
       return typeof change.after === 'string' && change.after
         ? { text: t('auditLogs.history.duplicatedFrom', { name: roleText(change.after, t) }) }

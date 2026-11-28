@@ -648,6 +648,20 @@ describe('history of a person and of a role', () => {
     expect(historyLines(entry, frenchPeople)[0]).toEqual({ text: 'Rôle ajouté : Administrateur budget' });
   });
 
+  it('names the main role by the role the person\'s record names, a deleted one said so', () => {
+    const budgetAdministrator = { kind: 'role', id: '11111111-1111-4111-8111-111111111111', label: 'Budget Administrator' };
+    const lines = (before: unknown, after: unknown, context = people) =>
+      historyLines(item({ kind: 'record' }, [{ field: 'primary_role', before, after }]), context);
+    expect(lines(budgetAdministrator, { hidden: true, kind: 'role', deleted: true })).toEqual([
+      { label: 'Main role', before: 'Budget Administrator', after: 'a deleted role' },
+    ]);
+    expect(lines({ hidden: true, kind: 'role' }, budgetAdministrator, frenchPeople)).toEqual([
+      { label: 'Rôle principal', before: 'un rôle', after: 'Administrateur budget' },
+    ]);
+    const created = { ...item({ kind: 'record' }, [{ field: 'primary_role', after: budgetAdministrator }]), action: 'create' };
+    expect(historyLines(created, people)).toEqual([{ label: 'Main role', after: 'Budget Administrator' }]);
+  });
+
   it('names the data access mode and each node with its level', () => {
     expect(historyLines(item({ kind: 'set' }, [
       { field: 'data_access_mode', before: 'all', after: 'limited' },
@@ -688,6 +702,15 @@ describe('history of a person and of a role', () => {
       { text: 'Permission added: Budget (Member)' },
       { text: 'Permission removed: Tasks (Reader)' },
       { label: 'Contracts', before: 'Reader', after: 'Admin' },
+    ]);
+  });
+  it('names a right the roles screen does not show in words, never by its code', () => {
+    expect(historyLines(item({ kind: 'record' }, [
+      { field: 'permission', event: 'added', resource: 'projects', after: 'reader' },
+      { field: 'permission', resource: 'projects', before: 'reader', after: 'admin' },
+    ]), roles)).toEqual([
+      { text: 'Permission added: Former permission (Reader)' },
+      { label: 'Former permission', before: 'Reader', after: 'Admin' },
     ]);
   });
 });

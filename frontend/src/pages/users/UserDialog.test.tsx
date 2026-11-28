@@ -104,25 +104,28 @@ type DialogProps = React.ComponentProps<typeof UserDialog>;
 function renderDialog(props: Partial<DialogProps> = {}) {
   const onClose = props.onClose ?? vi.fn();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const view = render(
+  const tree = (open: boolean) => (
     <QueryClientProvider client={client}>
       <ThemeProvider theme={createAppTheme('light')}>
         <KanapDialogProvider>
           <MemoryRouter>
             <UserDialog
-              open
               mode="edit"
               userId="u-1"
               personName="Marta Ruiz"
               onClose={onClose}
               {...props}
+              open={open}
             />
           </MemoryRouter>
         </KanapDialogProvider>
       </ThemeProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
-  return { ...view, onClose };
+  const view = render(tree(props.open ?? true));
+  // The same dialog kept mounted, closed or opened again by its parent.
+  const setOpen = (open: boolean) => view.rerender(tree(open));
+  return { ...view, onClose, setOpen };
 }
 
 const saveButton = () => screen.getByRole('button', { name: 'buttons.save' }) as HTMLButtonElement;
@@ -177,6 +180,20 @@ describe('UserDialog tabs', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'auditLogs.history.title' }));
     expect(historyReads()).toBe(1);
     expect(screen.getByRole('button', { name: 'buttons.save' })).toBeDisabled();
+  });
+
+  it('opens again on Identity without reading the history when the parent keeps it mounted', async () => {
+    const { setOpen } = renderDialog();
+    await screen.findByRole('textbox', { name: 'userForm.fields.email' });
+    const historyReads = () => get.mock.calls.filter(([url]) => url === '/records/users/u-1/history').length;
+    fireEvent.click(screen.getByRole('tab', { name: 'auditLogs.history.title' }));
+    await waitFor(() => expect(historyReads()).toBe(1));
+    setOpen(false);
+    setOpen(true);
+    expect(await screen.findByRole('tab', { name: 'users.dialogs.identity' })).toHaveAttribute('aria-selected', 'true');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(historyReads()).toBe(1);
+    expect(screen.queryByRole('tabpanel', { name: 'auditLogs.history.title' })).toBeNull();
   });
 
   it('has no tab bar in create mode and keeps Save and invite', async () => {

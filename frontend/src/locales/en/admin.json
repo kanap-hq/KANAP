@@ -1480,6 +1480,7 @@
       "documentUpdated": "Document modified: {{label}}",
       "documentUpdatedNoName": "Document modified",
       "primaryRole": "Main role",
+      "formerRight": "Former permission",
       "dataAccessLimited": "Limited",
       "duplicatedFrom": "Copied from {{name}}"
     },

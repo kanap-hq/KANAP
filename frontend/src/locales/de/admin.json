@@ -1480,6 +1480,7 @@
       "documentUpdated": "Dokument geändert: {{label}}",
       "documentUpdatedNoName": "Dokument geändert",
       "primaryRole": "Hauptrolle",
+      "formerRight": "Frühere Berechtigung",
       "dataAccessLimited": "Begrenzt",
       "duplicatedFrom": "Kopiert von {{name}}"
     },

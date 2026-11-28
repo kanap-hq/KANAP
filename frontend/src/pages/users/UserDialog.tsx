@@ -98,10 +98,12 @@ export default function UserDialog({
   const resolvedTab: UserDialogTab = tabShown(activeTab) ? activeTab : 'identity';
 
   // A tab the person may not open shows the identity (`resolvedTab`), so the tab asked for applies
-  // once the person is read, without moving a viewer who already chose another tab.
+  // once the person is read, without moving a viewer who already chose another tab. Closed, the
+  // dialog forgets the tab and the history read: kept mounted and opened again, it opens on the tab
+  // asked for and reads the history only when that tab is opened.
   React.useEffect(() => {
-    if (open) setActiveTab(initialTab);
-    else setHistoryMounted(false);
+    setActiveTab(initialTab);
+    if (!open) setHistoryMounted(false);
   }, [initialTab, open]);
 
   React.useEffect(() => {
