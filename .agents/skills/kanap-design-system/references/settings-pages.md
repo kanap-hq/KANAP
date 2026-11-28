@@ -105,7 +105,7 @@ theme draws it on `kanap.bg.drawer`.
   - `choose(field, save)`: a choice, a switch, a date. Sent at once.
   - `type(field, save)`: a short text. Sent 700 ms after the last key, or at once when the field
     loses the focus (`commit()` in its `onBlur`).
-  - `hold(field, save)`: a long text whose every save makes a new version of the record (an agent's mission and instructions). Sent only when the field loses the focus (`commit()`), on `flush()` or on leaving; never after a pause.
+  - `hold(field, save)`: a long text whose every save makes a new version of the record (an agent's mission and instructions). Sent only when the field loses the focus (`commit()`), on `flush()` or on leaving; never after a pause. Meanwhile the state is `pending`, as for a text waiting for its pause.
   - `save` is `null` when the page's checks refuse the value: nothing is sent for that field and
     what waited for it is dropped. The refused value stays in the field with its error under it;
     the value before stays stored. A choice refused this way goes back to the stored value at the

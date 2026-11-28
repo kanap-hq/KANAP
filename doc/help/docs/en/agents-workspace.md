@@ -124,7 +124,7 @@ Automatic never means unsupervised. Hard safety limits, budgets, freshness check
 
 ## Settings
 
-The **Settings** tab is administrator-only and holds every configuration knob for the agent. It **autosaves**: there are no save buttons, and each section shows a small **Saving…** / **Saved** indicator next to its title as your edits are written. The **Purpose** and **Instructions** save when you leave them; the other fields save as you change them. If you switch tabs with a save still waiting, the save is completed first. If the server refuses a change, the section shows its saved values again, the reason appears under the field you changed, and the tab switch is cancelled.
+The **Settings** tab is administrator-only and holds every configuration knob for the agent. It **autosaves**: there are no save buttons, and each section shows a small **Saving…** / **Saved** indicator next to its title as your edits are written. The **Purpose** and **Instructions** save when you leave them, and their section shows **Saving…** while they wait; the other fields save as you change them. If you switch tabs with a save still waiting, the save is completed first, and a save still waiting when you open another agent goes to the agent you typed it on. If the server refuses a change while a tab switch sends it, the section shows its saved values again, the reason appears under the field you changed, and you stay on the tab. A refusal already shown holds nothing back: switching tabs leaves the refused value behind.
 
 The sections follow the order you actually set an agent up in: decide what it looks at, then what it may do, then what it is, then what it knows, then how hard it may work.
 
@@ -134,7 +134,7 @@ Targeting decides which tickets the agent watches. (Whether it watches at all is
 
 Quick presets (**New tickets**, **All open**, **Handled by this agent**) drop in a starting filter set; if you already have filters, you're asked before they're replaced. **New tickets** means tickets opened in the last N hours or days (shown under the preset), not tickets whose status is New. The filter builder lets you combine conditions: all filters are combined, and the available values come straight from the connected ticketing system. Selecting a category or an **Organization / site** includes everything beneath it, and the builder says so. **Inactive for at least** also lets the agent propose closing tickets that have been quiet that long.
 
-A live line under the filters tells you how many tickets currently match, in **Manual only** as in **Watching**. An agent set to **Off** shows no count. If another agent already watches some of those tickets, that count is mentioned too. That is the signal that two agents may fight over the same work. When the line says **at least N**, the real queue is larger than the preview (your per-check limits cap how many tickets are inspected).
+A live line under the filters tells you how many tickets currently match, in **Manual only** as in **Watching**, and updates once you pause typing. An agent set to **Off** shows no count. If another agent already watches some of those tickets, that count is mentioned too. That is the signal that two agents may fight over the same work. When the line says **at least N**, the real queue is larger than the preview (your per-check limits cap how many tickets are inspected).
 
 Monitoring agents have the same section, filtering on alert state, severity, acknowledgement, group, device and check type instead.
 
