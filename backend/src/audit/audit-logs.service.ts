@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, EntityManager, In, Repository } from 'typeorm';
 import { buildWhereFromAgFilters, parsePagination } from '../common/pagination';
@@ -11,7 +12,7 @@ import { writeListExportStream, type ListExportFile } from '../common/csv/list-e
 import { AUTH_EVENT_TABLE, EXPORT_EVENT_TABLE } from './security-events';
 import { loadAuditLinkedRecords, type AuditLinkedRecord } from './audit-linked-records';
 import { loadAuditReferences, type AuditReferencedRecord } from './audit-references';
-import { readableFamilies } from './record-history/families';
+import { readableFamilies, type FamilyCodeCheckKey, type ReferenceReader } from './record-history/families';
 import type { TenantRequest } from '../common/decorators/tenant.decorator';
 import {
   IncidentViewer,
@@ -40,6 +41,8 @@ type AuditListItem = {
    * record history rules), by id, under the reader's rights (`audit-references.ts`).
    */
   referenced_records?: Record<string, AuditReferencedRecord>;
+  /** The detail of a child row: the record it belongs to (a person's roles: the person), under the reader's rights. */
+  record_parent?: AuditReferencedRecord;
 };
 
 const AUDIT_FILTER_VALUE_FIELDS = ['table_name', 'action', 'source'] as const;
@@ -246,10 +249,36 @@ export class AuditLogsService {
   /** Rows read per query by the export (AUDIT_LOG_EXPORT_BATCH_ROWS). */
   exportBatchSize = AUDIT_LOG_EXPORT_BATCH_ROWS;
 
+  /**
+   * `moduleRef` finds the Knowledge service for the families whose screen right is code (a
+   * document's library ACL), as the record history does. It is looked up at request time: importing
+   * KnowledgeModule from AuditModule would close a module cycle (`record-history.service.ts`).
+   * Without it, a document, folder or library stays "Identifier".
+   */
   constructor(
     @InjectRepository(AuditLog)
     private readonly repo: Repository<AuditLog>,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
+
+  /** The code checks of the Knowledge families, for one reader in the request transaction. */
+  private async knowledgeChecks(manager: EntityManager, tenantId: string, userId: string): Promise<ReferenceReader['checks']> {
+    if (!this.moduleRef) return undefined;
+    const { KnowledgeService } = await import('../knowledge/knowledge.service');
+    let knowledge: InstanceType<typeof KnowledgeService> | undefined;
+    try {
+      knowledge = this.moduleRef.get(KnowledgeService, { strict: false });
+    } catch {
+      return undefined;
+    }
+    if (!knowledge) return undefined;
+    const service = knowledge;
+    return {
+      knowledge_document: (ids: readonly string[]) => service.readableDocumentIds(manager, tenantId, userId, ids),
+      knowledge_folder: (ids: readonly string[]) => service.readableFolderIds(manager, tenantId, userId, ids),
+      knowledge_library: (ids: readonly string[]) => service.readableLibraryIds(manager, tenantId, userId, ids),
+    } satisfies Partial<Record<FamilyCodeCheckKey, (ids: readonly string[]) => Promise<ReadonlySet<string>>>>;
+  }
 
   private getAuditRepo(manager?: EntityManager) {
     return manager ? manager.getRepository(AuditLog) : this.repo;
@@ -786,7 +815,7 @@ export class AuditLogsService {
     const usersById = await this.loadUsersById(found.user_id ? [found.user_id] : [], opts?.manager);
     const item = this.toAuditListItem(found, usersById);
     const linkedRecords = await loadAuditLinkedRecords(manager, tenantId, found);
-    const referencedRecords = opts?.reader
+    const references = opts?.reader
       ? await loadAuditReferences(
         {
           manager,
@@ -794,15 +823,17 @@ export class AuditLogsService {
           userId: opts.reader.userId,
           isAdmin: opts.reader.isAdmin === true,
           viewer: opts.viewer ?? { userId: opts.reader.userId, isAdmin: false },
+          checks: await this.knowledgeChecks(manager, tenantId, opts.reader.userId),
         },
         found,
         readableFamilies(opts.reader),
       )
-      : undefined;
+      : {};
     return {
       ...item,
       ...(linkedRecords ? { linked_records: linkedRecords } : {}),
-      ...(referencedRecords ? { referenced_records: referencedRecords } : {}),
+      ...(references.records ? { referenced_records: references.records } : {}),
+      ...(references.parent ? { record_parent: references.parent } : {}),
     };
   }
 }

@@ -22,7 +22,8 @@ import { audit, seedHistoryData, seedPerson, seedRole, type HistorySeed, type Pe
 // value writes one; a changed password writes its row with `password_changed` and never the hash;
 // the same roles with another main role write a row that names it;
 // the detail of an entry (`GET /audit-logs/:id`) names the request and its sources, keeps
-// "Identifier" for a family the reader does not read, and says a record was deleted.
+// "Identifier" for a family the reader does not read, and says a record was deleted; it names
+// the people, the record a child row belongs to, a line's dimensions and a document's library.
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
 
 async function inTenant<T>(tenantId: string, fn: (runner: QueryRunner) => Promise<T>): Promise<T> {
@@ -163,6 +164,87 @@ async function testDetailNamesReferences(tenantId: string, data: HistorySeed, re
   assert.equal(anonymous.referenced_records, undefined, 'without a reader, no name is read');
 }
 
+/**
+ * The detail names the people an entry holds for any reader of the log (the person family is open
+ * to everyone, as in the record history), the record a child row belongs to under the reader's
+ * rights, a line's dimensions, and a document's library through the Knowledge check.
+ */
+async function testDetailNamesPeopleAndParents(
+  tenantId: string,
+  data: HistorySeed,
+  people: { all: Person; noCompanies: Person; roleOwner: Person },
+) {
+  const ids = await inTenant(tenantId, async (runner) => {
+    const [library] = await runner.query(
+      `INSERT INTO document_libraries (tenant_id, name, slug) VALUES ($1, 'Procedures', 'procedures-audit') RETURNING id`,
+      [tenantId],
+    );
+    return {
+      roles: await audit(runner, {
+        table: 'user_roles', recordId: people.roleOwner.id, action: 'update',
+        before: { roles: [], primary_role: null }, after: { roles: [{ id: data.contractA, name: 'Budget Reader' }], primary_role: 'Budget Reader' },
+      }),
+      task: await audit(runner, {
+        table: 'tasks', recordId: data.task, action: 'create', after: { title: 'Call back', assignee_user_id: people.all.id },
+      }),
+      line: await audit(runner, {
+        table: 'spend_items', recordId: data.opexLine, action: 'create',
+        after: { product_name: 'Licences', owner_it_id: data.owner, analytics_values: { [data.axis]: data.categoryA } },
+      }),
+      phase: await audit(runner, {
+        table: 'portfolio_project_phases', recordId: randomUUID(), action: 'update',
+        before: { project_id: data.project, name: 'Build', planned_end: '2026-03-01' },
+        after: { project_id: data.project, name: 'Build', planned_end: '2026-04-01' },
+      }),
+      document: await audit(runner, {
+        table: 'documents', recordId: randomUUID(), action: 'update',
+        before: { title: 'Runbook', library_id: null }, after: { title: 'Runbook', library_id: library.id },
+      }),
+      library: library.id as string,
+    };
+  });
+  const readAll = { libraries: [] as string[] };
+  const knowledge = {
+    readableDocumentIds: async (_m: unknown, _t: unknown, _u: unknown, wanted: readonly string[]) => new Set(wanted),
+    readableFolderIds: async (_m: unknown, _t: unknown, _u: unknown, wanted: readonly string[]) => new Set(wanted),
+    readableLibraryIds: async (_m: unknown, _t: unknown, _u: unknown, wanted: readonly string[]) => {
+      readAll.libraries.push(...wanted);
+      return new Set(wanted);
+    },
+  };
+  const service = new AuditLogsService(dataSource.getRepository(AuditLog), { get: () => knowledge } as any);
+  const detail = (entryId: string, person: Person, permissions: Record<string, string>) => inTenant(tenantId, (runner) => service.getById(entryId, {
+    manager: runner.manager,
+    tenantId,
+    reader: { userId: person.id, isAdmin: false, permissions },
+  }));
+  const organizationOnly = { organization: 'reader' };
+
+  const roles = await detail(ids.roles, people.noCompanies, organizationOnly);
+  assert.deepEqual(roles.record_parent, { ref: null, name: 'Rosa Roles' }, 'a person\'s roles name the person, for any reader of the log');
+
+  const task = await detail(ids.task, people.noCompanies, organizationOnly);
+  assert.deepEqual(task.referenced_records?.[people.all.id.toLowerCase()], { ref: null, name: 'Alba All' }, 'an assignee is named by the server');
+
+  const line = await detail(ids.line, people.all, { ...organizationOnly, budget: 'reader', analytics: 'reader' });
+  const lineNames = line.referenced_records ?? {};
+  assert.equal((lineNames[data.owner.toLowerCase()] as any)?.name != null, true, 'a line\'s IT owner, a person, is named');
+  assert.equal((lineNames[data.axis.toLowerCase()] as any)?.name != null, true, 'the dimension, for a reader of the dimensions');
+  assert.equal((lineNames[data.categoryA.toLowerCase()] as any)?.name != null, true, 'its value');
+  const lineLimited = await detail(ids.line, people.noCompanies, { ...organizationOnly, budget: 'reader' });
+  assert.equal(lineLimited.referenced_records?.[data.axis.toLowerCase()], undefined, 'no dimension name without the dimensions');
+
+  const phase = await detail(ids.phase, people.all, { ...organizationOnly, portfolio_projects: 'reader' });
+  assert.equal((phase.record_parent as any)?.ref?.startsWith('PRJ-'), true, 'a phase names its project');
+  assert.equal((phase.referenced_records?.[data.project.toLowerCase()] as any)?.ref?.startsWith('PRJ-'), true, 'and its project field');
+  const phaseLimited = await detail(ids.phase, people.noCompanies, organizationOnly);
+  assert.equal(phaseLimited.record_parent, undefined, 'no project name without the portfolio');
+
+  const document = await detail(ids.document, people.all, { ...organizationOnly, knowledge: 'reader' });
+  assert.deepEqual(document.referenced_records?.[ids.library.toLowerCase()], { ref: null, name: 'Procedures' }, 'a library, through the Knowledge check');
+  assert.deepEqual(readAll.libraries, [ids.library.toLowerCase()]);
+}
+
 async function run() {
   await dataSource.initialize();
   const tenantId = await createRaceTenant('audit-unchanged-guard');
@@ -180,6 +262,7 @@ async function run() {
     await testPasswordChange(tenantId, seeded.passwordOwner);
     await testMainRoleSwap(tenantId, seeded.roleOwner, seeded.secondRole, seeded.all);
     await testDetailNamesReferences(tenantId, seeded.data, { all: seeded.all, noCompanies: seeded.noCompanies });
+    await testDetailNamesPeopleAndParents(tenantId, seeded.data, { all: seeded.all, noCompanies: seeded.noCompanies, roleOwner: seeded.roleOwner });
     console.log('audit-unchanged-guard.integration.spec: ok');
   } finally {
     await dropRaceTenant(tenantId);
