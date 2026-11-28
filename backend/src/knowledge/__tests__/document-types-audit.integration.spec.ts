@@ -36,6 +36,12 @@ async function withRollback(fn: (runner: QueryRunner, tenantId: string, userId: 
   }
 }
 
+// Like `AuditService.log`: without the caller's manager the entry goes through another connection,
+// outside the transaction of the write.
+const auditLikeTheService = {
+  log: (entry: any, opts?: { manager?: any }) => writeAuditLog(opts?.manager ?? dataSource.manager, entry),
+};
+
 type Entry = { action: string; user_id: string | null; before_json: any; after_json: any };
 
 async function entriesOf(runner: QueryRunner, tenantId: string, recordId: string): Promise<Entry[]> {
@@ -51,7 +57,7 @@ async function testTypeChangesAreAudited() {
   await withRollback(async (runner, tenantId, userId) => {
     const manager = runner.manager;
     const svc = Object.create(KnowledgeService.prototype) as KnowledgeService;
-    Object.assign(svc, { audit: { log: (entry: any, opts: any) => writeAuditLog(opts?.manager ?? manager, entry) } });
+    Object.assign(svc, { audit: auditLikeTheService });
     const as = { manager, userId };
 
     const created = await svc.createType({ name: 'Runbook', description: 'How to run it' }, as);
@@ -87,11 +93,32 @@ async function testTypeChangesAreAudited() {
   });
 }
 
+// The entry is written in the transaction of the write: when a later step of that transaction
+// fails, the change and its entry go together.
+async function testEntryGoesWithAFailedWrite() {
+  await withRollback(async (runner, tenantId, userId) => {
+    const manager = runner.manager;
+    const svc = Object.create(KnowledgeService.prototype) as KnowledgeService;
+    Object.assign(svc, { audit: auditLikeTheService });
+    const [type] = await runner.query(`INSERT INTO document_types (tenant_id, name) VALUES ($1, 'Guide') RETURNING id`, [tenantId]);
+    await assert.rejects(
+      () => manager.transaction(async (tx) => {
+        await svc.updateType(type.id, { name: 'Guides' }, { manager: tx, userId });
+        throw new Error('a later step of the write failed');
+      }),
+      /a later step of the write failed/,
+    );
+    assert.equal((await entriesOf(runner, tenantId, type.id)).length, 0, 'a failed write leaves no entry');
+    const [row] = await runner.query(`SELECT name FROM document_types WHERE id = $1`, [type.id]);
+    assert.equal(row.name, 'Guide');
+  });
+}
+
 async function testRefusedDeleteWritesNothing() {
   await withRollback(async (runner, tenantId, userId) => {
     const manager = runner.manager;
     const svc = Object.create(KnowledgeService.prototype) as KnowledgeService;
-    Object.assign(svc, { audit: { log: (entry: any, opts: any) => writeAuditLog(opts?.manager ?? manager, entry) } });
+    Object.assign(svc, { audit: auditLikeTheService });
     const [type] = await runner.query(`INSERT INTO document_types (tenant_id, name) VALUES ($1, 'Policy') RETURNING id`, [tenantId]);
     const [library] = await runner.query(`INSERT INTO document_libraries (tenant_id, name, slug) VALUES ($1, 'Docs', 'docs') RETURNING id`, [tenantId]);
     await runner.query(
@@ -108,7 +135,7 @@ async function testRefusedDeleteWritesNothing() {
 async function run() {
   await dataSource.initialize();
   try {
-    for (const test of [testTypeChangesAreAudited, testRefusedDeleteWritesNothing]) {
+    for (const test of [testTypeChangesAreAudited, testEntryGoesWithAFailedWrite, testRefusedDeleteWritesNothing]) {
       await test();
       console.log(`  ok ${test.name}`);
     }
