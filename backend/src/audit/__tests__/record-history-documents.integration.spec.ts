@@ -29,7 +29,8 @@ import { RolePermission } from '../../permissions/role-permission.entity';
 import { UserPageRole } from '../../permissions/user-page-role.entity';
 import { User } from '../../users/user.entity';
 import { resolveIncidentViewer } from '../../incidents/incident-visibility';
-import { writeAuditLog } from '../audit.service';
+import { AuditLog } from '../audit.entity';
+import { AuditService, writeAuditLog } from '../audit.service';
 import { RecordHistoryService, type RecordHistoryContext, type RecordHistoryPage } from '../record-history.service';
 import {
   loadReferences,
@@ -48,7 +49,7 @@ import {
 // (a cited document is named only when the reader may open it).
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
 
-function createKnowledgeService(manager: any): KnowledgeService {
+function createKnowledgeService(manager: any, audit: any = { log: async () => undefined }): KnowledgeService {
   const permissions = new PermissionsService(
     manager.getRepository(UserPageRole),
     manager.getRepository(RolePermission),
@@ -58,7 +59,6 @@ function createKnowledgeService(manager: any): KnowledgeService {
       .getRepository(User)
       .findOne({ where: { id }, relations: ['role'] }),
   };
-  const audit: any = { log: async () => undefined };
   const storage: any = {
     putObject: async () => undefined,
     deleteObject: async () => undefined,
@@ -524,6 +524,47 @@ async function testDocumentEntries(f: Fixture) {
   });
 }
 
+/**
+ * A document saved with the values it has still writes its row: every save takes a revision
+ * (`KnowledgeService.update`), and the revision is a field the history shows. The row's only
+ * change is the revision.
+ */
+async function testIdenticalSaveTakesARevision(f: Fixture) {
+  await withTenantRunner(f.tenantId, async (runner) => {
+    const knowledge = createKnowledgeService(runner.manager, new AuditService(runner.manager.getRepository(AuditLog)));
+    const documentId = await seedDocument(runner, f.tenantId, f.openLibrary, f.openFolder, f.documentType, `Saved again ${f.tag}`);
+    const [current] = await runner.query(
+      `SELECT title, summary, content_markdown, revision FROM documents WHERE tenant_id = $1 AND id = $2`,
+      [f.tenantId, documentId],
+    );
+    const { lock_token: token } = await knowledge.acquireLock(documentId, f.users.member, { manager: runner.manager }) as any;
+    await knowledge.update(
+      documentId,
+      { title: current.title, summary: current.summary, content_markdown: current.content_markdown, revision: current.revision },
+      f.users.member,
+      token,
+      { manager: runner.manager },
+    );
+    const rows: Array<{ before_json: Record<string, unknown>; after_json: Record<string, unknown> }> = await runner.query(
+      `SELECT before_json, after_json FROM audit_log
+        WHERE tenant_id = $1 AND table_name = 'documents' AND record_id = $2 AND action = 'update'`,
+      [f.tenantId, documentId],
+    );
+    assert.equal(rows.length, 1, 'the identical save writes its row');
+    const { before_json: before, after_json: after } = rows[0];
+    assert.equal(Number(after.revision), Number(current.revision) + 1);
+    const service = new RecordHistoryService(knowledge);
+    const page = await service.list(historyContext(f, f.users.member, { knowledge: 'member' }, runner), 'documents', documentId, { limit: '100' });
+    const update = findItem(page, 'update', 'record');
+    assert.deepEqual(
+      update.changes.map((change) => [change.field, change.before, change.after]),
+      [['revision', Number(before.revision), Number(after.revision)]],
+      'the revision is the only change the row shows',
+    );
+    console.log('  document saved with the values it has: one row, the revision its only change: OK');
+  });
+}
+
 async function testAttachmentEntries(f: Fixture) {
   await withTenantRunner(f.tenantId, async (runner) => {
     const service = new RecordHistoryService(createKnowledgeService(runner.manager));
@@ -623,6 +664,7 @@ async function run() {
     await testCrossTenant(fixture, foreign);
     await testDocumentEntries(fixture);
     await testAttachmentEntries(fixture);
+    await testIdenticalSaveTakesARevision(fixture);
     await testHistoryAccess(fixture, foreign);
     console.log('record-history-documents.integration.spec: ok');
   } finally {

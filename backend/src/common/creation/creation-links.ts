@@ -151,8 +151,10 @@ function linkCondition(link: CreationLink, recordTable: string): string {
  * in the editor. "Wrote" reads the document's own history: every save of a managed document that
  * changes it (a field, or its contributors, classifications or links, named by a flag) writes an
  * `update` row under its author (`KnowledgeService.update`, `updateManagedDocument`, so the source
- * routes, the import and Kad); a save that changes nothing writes none, and a revert writes a version. `updated_by` keeps only the
- * last writer, so it is not read. The rows of the document's provisioning do not count: its
+ * routes, the import and Kad); a save of the source routes or the import that changes nothing
+ * writes none, while a save in Knowledge always writes one (it takes a revision), and a revert
+ * writes a version. `updated_by` keeps only the last writer, so it is not read. The rows of the
+ * document's provisioning do not count: its
  * `create` row, its first version and its "created" activity carry whoever opened the record first.
  * A row of nobody (a title synced by the system) or of the creator does not count either.
  */
