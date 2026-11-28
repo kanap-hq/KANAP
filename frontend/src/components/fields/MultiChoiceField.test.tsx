@@ -219,6 +219,16 @@ describe('MultiChoiceField open', () => {
     expect(onChange.mock.calls[0][0].map((c: Currency) => c.code)).toEqual(['USD', 'EUR']);
   });
 
+  it('lists a row marked first above the chosen values, set apart, ticked or not', () => {
+    renderField({ getOptionFirst: (currency) => currency.code === 'JPY' });
+    const listbox = open();
+    expect(optionNames(listbox)).toEqual(['JPY Yen', 'EUR Euro', 'USD US dollar', 'CHF Swiss franc', 'GBP Pound sterling']);
+    expect(within(listbox).getByRole('option', { name: /JPY/ })).toHaveAttribute('aria-selected', 'false');
+    expect(listbox.querySelectorAll('[data-multi-choice-separator]')).toHaveLength(2);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search' }), { target: { value: 'eu' } });
+    expect(optionNames(screen.getByRole('listbox'))).toEqual(['EUR Euro']);
+  });
+
   it('ticks with the keyboard and closes on Escape, back on the field', async () => {
     const { onChange } = renderField();
     const field = screen.getByRole('combobox', { name: 'Allowed currencies' });

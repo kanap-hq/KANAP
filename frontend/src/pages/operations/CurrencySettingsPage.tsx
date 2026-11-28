@@ -203,7 +203,7 @@ const EVERY_CURRENCY: CurrencyOption = { code: '', name: '' };
 
 /**
  * The allowed currencies: their codes on one line, ticked in a list. Empty: every currency, said by
- * the "All currencies" row, ticked. A restricted list always holds the reporting and default
+ * the "All currencies" row, ticked; that row is always the first of the list. A restricted list always holds the reporting and default
  * currency (`locked`): their rows stay ticked and inactive, with the reason. Each tick saves the
  * list; ticking "All currencies" empties it, which allows every currency again.
  */
@@ -239,10 +239,8 @@ function AllowedCurrencies({ value, locked, onChange, readOnly, error, aria, lab
       isOptionEqualToValue={(option, current) => option.code === current.code}
       getOptionDisabled={(option) => (option.code ? locked.includes(option.code) : every)}
       getOptionNote={(option) => (option.code && locked.includes(option.code) ? t('operations.currency.allowedLocked') : undefined)}
-      separatorAfter={(option) => option.code === ''}
-      filterOptions={(listed, state) => (
-        state.inputValue.trim() ? filterCurrencyOptions(listed.filter((option) => option.code), state.inputValue) : listed
-      )}
+      getOptionFirst={(option) => option.code === ''}
+      filterOptions={(listed, state) => filterCurrencyOptions(listed, state.inputValue)}
       readOnly={readOnly}
       error={error}
       ariaLabel={label}

@@ -83,6 +83,11 @@ export type MultiChoiceFieldProps<T> = {
    * readers). Shown ticked, inactive and first; never added to what `onChange` receives.
    */
   getOptionImplied?: (option: T) => boolean;
+  /**
+   * A row always listed first, above the chosen values, ticked or not: a mode rather than a value
+   * ("every currency"). A search hides it unless its label matches.
+   */
+  getOptionFirst?: (option: T) => boolean;
   /** A description of a row: a delayed tooltip, and the row's accessible description. */
   getOptionHint?: (option: T) => string | null | undefined;
   /** Groups the rows that were not chosen under headers (sorted by group already). */
@@ -274,6 +279,7 @@ export default function MultiChoiceField<T>({
   getOptionDisabled,
   getOptionNote,
   getOptionImplied,
+  getOptionFirst,
   getOptionHint,
   groupBy,
   separatorAfter,
@@ -320,6 +326,8 @@ export default function MultiChoiceField<T>({
   const highlightedRef = React.useRef<Row<T> | null>(null);
   const arrowsRef = React.useRef(false);
   const firstOtherRef = React.useRef<Row<T> | null>(null);
+  // The first chosen row, when rows listed first come before it: a separator sets them apart.
+  const afterFirstRowsRef = React.useRef<Row<T> | null>(null);
   const headCountRef = React.useRef(0);
 
   const same = React.useCallback(
@@ -334,13 +342,18 @@ export default function MultiChoiceField<T>({
   const addLabel = createOption && typed && createOption(typed) !== null && createOption(typed) !== undefined ? t('selects.multiChoiceAdd', { value: typed }) : '';
   const searchText = searchPlaceholder ?? t('selects.multiChoiceSearch');
 
-  // Chosen values first (as they are now, so a label that loaded shows), then a value added
-  // meanwhile that no option holds, then the other options.
+  // The rows listed first whatever is chosen, then the chosen values (as they are now, so a label
+  // that loaded shows), then a value added meanwhile that no option holds, then the other options.
+  const firstRows = React.useMemo(
+    () => (getOptionFirst ? options.filter((option) => getOptionFirst(option)) : []),
+    [options, getOptionFirst],
+  );
   const leading = React.useMemo(() => {
-    const fromPin = pinned.map((item) => value.find((chosen) => same(item, chosen)) ?? item);
-    const extra = value.filter((chosen) => !fromPin.some((item) => same(item, chosen)) && !options.some((option) => same(option, chosen)));
-    return [...fromPin, ...extra];
-  }, [pinned, value, options, same]);
+    const isFirst = (item: T) => firstRows.some((row) => same(row, item));
+    const fromPin = pinned.filter((item) => !isFirst(item)).map((item) => value.find((chosen) => same(item, chosen)) ?? item);
+    const extra = value.filter((chosen) => !isFirst(chosen) && !fromPin.some((item) => same(item, chosen)) && !options.some((option) => same(option, chosen)));
+    return [...firstRows, ...fromPin, ...extra];
+  }, [firstRows, pinned, value, options, same]);
   const rows = React.useMemo<T[]>(
     () => [...leading, ...options.filter((option) => !leading.some((item) => same(option, item)))],
     [leading, options, same],
@@ -363,6 +376,8 @@ export default function MultiChoiceField<T>({
       ? filterOptions(tail, state as unknown as FilterOptionsState<T>)
       : matches(tail, state.inputValue);
     firstOtherRef.current = head.length > 0 && others.length > 0 ? others[0] : null;
+    const firstCount = head.filter((row) => firstRows.some((first) => same(first, row))).length;
+    afterFirstRowsRef.current = firstCount > 0 && head.length > firstCount ? head[firstCount] : null;
     headCountRef.current = head.length;
     const out: Row<T>[] = [...head, ...others];
     if (addLabel) {
@@ -619,6 +634,9 @@ export default function MultiChoiceField<T>({
             );
             return (
               <React.Fragment key={key}>
+                {row === afterFirstRowsRef.current ? (
+                  <Divider component="li" role="presentation" data-multi-choice-separator="" sx={{ my: '4px' }} />
+                ) : null}
                 {row === firstOtherRef.current && !groupBy ? (
                   <Divider component="li" role="presentation" data-multi-choice-separator="" sx={{ my: '4px' }} />
                 ) : null}

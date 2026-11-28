@@ -114,6 +114,7 @@ function openAllowed() {
 }
 const allowedRow = (code: string) => within(screen.getByRole('listbox')).getByRole('option', { name: new RegExp(`^${code} · `) });
 const allCurrenciesRow = () => within(screen.getByRole('listbox')).getByRole('option', { name: 'All currencies' });
+const listedRows = () => within(screen.getByRole('listbox')).getAllByRole('option').map((option) => option.textContent?.slice(0, 3));
 /** Closes the allowed currencies list, back to the page once the list has gone. */
 async function closeAllowed() {
   fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search' }), { key: 'Escape' });
@@ -280,7 +281,10 @@ describe('CurrencySettingsPage', () => {
     await waitForSettings();
 
     openAllowed();
+    // A mode, above the chosen currencies.
+    expect(listedRows().slice(0, 5)).toEqual(['All', 'CHF', 'EUR', 'USD', 'GBP']);
     expect(allCurrenciesRow()).toHaveAttribute('aria-selected', 'false');
+    expect(allCurrenciesRow()).not.toHaveAttribute('aria-disabled', 'true');
     await user.click(allCurrenciesRow());
     await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/currency/settings', { allowedCurrencies: [] }));
     await waitFor(() => expect(allCurrenciesRow()).toHaveAttribute('aria-selected', 'true'));
@@ -301,9 +305,16 @@ describe('CurrencySettingsPage', () => {
 
     expect(allowedText()).toBe('All currencies');
     openAllowed();
+    expect(listedRows()[0]).toBe('All');
     expect(allCurrenciesRow()).toHaveAttribute('aria-selected', 'true');
     expect(allCurrenciesRow()).toHaveAttribute('aria-disabled', 'true');
-    await user.type(screen.getByRole('combobox', { name: 'Search' }), 'SEK');
+    // A search keeps the row when it names it, and leaves it out otherwise.
+    const search = screen.getByRole('combobox', { name: 'Search' });
+    await user.type(search, 'all');
+    expect(listedRows()[0]).toBe('All');
+    await user.clear(search);
+    await user.type(search, 'SEK');
+    expect(within(screen.getByRole('listbox')).queryByRole('option', { name: 'All currencies' })).toBeNull();
     await user.click(allowedRow('SEK'));
     await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/currency/settings', { allowedCurrencies: ['SEK'] }));
     await closeAllowed();
