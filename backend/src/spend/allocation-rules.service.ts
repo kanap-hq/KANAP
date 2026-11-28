@@ -44,6 +44,26 @@ export type AllocationRuleResolution = {
   preview_warning: TurnoverFxMissingWarning | null;
 };
 
+/**
+ * The resolution for a person who does not read the companies: no company name, and no split by
+ * company. The warning keeps one item per company left out (its currency and year), so the screen
+ * says how many; `company_ids` stays, so the selection is counted and kept on a save of the method.
+ */
+export function withoutCompanyNames(resolution: AllocationRuleResolution): AllocationRuleResolution {
+  const warning = resolution.preview_warning;
+  return {
+    ...resolution,
+    shares: [],
+    preview_warning: warning
+      ? {
+        ...warning,
+        items: warning.items.map(({ currency, year }) => ({ companyId: '', companyName: '', currency, year })),
+        companiesWithheld: true,
+      }
+      : null,
+  };
+}
+
 export type AllocationRuleInput = {
   mode?: unknown;
   method?: unknown;

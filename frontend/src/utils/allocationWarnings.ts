@@ -18,6 +18,8 @@ export type TurnoverFxMissingWarning = {
   code: 'turnover_fx_missing';
   items: TurnoverFxMissingItem[];
   reportingCurrency: string;
+  /** Set for a person who does not read the companies: the items name none, the text counts them. */
+  companiesWithheld?: true;
 };
 
 /**
@@ -111,6 +113,15 @@ export function allocationWarningText(t: TFunction, warning: ReportWarning): str
       return t(key, { item: warning.item, year: warning.year, reason: chargebackReasonText(t, warning.reason) });
     }
     case 'turnover_fx_missing':
+      if (warning.companiesWithheld) {
+        const items = warning.items ?? [];
+        return t('ops:shared.allocationWarnings.turnoverFxMissingCount', {
+          count: items.length,
+          currencies: Array.from(new Set(items.map((item) => item.currency))).sort().join(', '),
+          year: items[0]?.year,
+          reportingCurrency: warning.reportingCurrency,
+        });
+      }
       return (warning.items ?? []).map((item) => t('ops:shared.allocationWarnings.turnoverFxMissing', {
         count: 1,
         company: item.companyName.trim() || t('master-data:companies.companyFallback'),

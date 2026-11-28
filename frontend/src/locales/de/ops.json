@@ -1254,7 +1254,9 @@
     },
     "allocationWarnings": {
       "turnoverFxMissing": "{{company}} ist von der Zuordnung ausgeschlossen: kein Wechselkurs von {{currency}} nach {{reportingCurrency}} für {{year}}.",
-      "turnoverFxMissing_one": "{{company}} ist von der Zuordnung ausgeschlossen: kein Wechselkurs von {{currency}} nach {{reportingCurrency}} für {{year}}."
+      "turnoverFxMissing_one": "{{company}} ist von der Zuordnung ausgeschlossen: kein Wechselkurs von {{currency}} nach {{reportingCurrency}} für {{year}}.",
+      "turnoverFxMissingCount_one": "{{count}} Unternehmen ist von der Zuordnung ausgeschlossen: kein Wechselkurs von {{currencies}} nach {{reportingCurrency}} für {{year}}.",
+      "turnoverFxMissingCount_other": "{{count}} Unternehmen sind von der Zuordnung ausgeschlossen: kein Wechselkurs von {{currencies}} nach {{reportingCurrency}} für {{year}}."
     },
     "fxMissing": {
       "excluding_one": "{{count}} Zeile ohne Wechselkurs ausgeschlossen: {{pairs}}.",

@@ -194,6 +194,8 @@ export type TurnoverFxMissingWarning = {
   code: 'turnover_fx_missing';
   items: TurnoverFxMissingItem[];
   reportingCurrency: string;
+  /** Set for a person who does not read the companies: `items` name none (empty id and name). */
+  companiesWithheld?: true;
 };
 
 /** Names for `turnoverFxMissingWarning`, from the companies the conversion just read. */

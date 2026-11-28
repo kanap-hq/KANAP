@@ -272,6 +272,20 @@ describe('AllocationDefaultPage settings', () => {
     expect(await screen.findByRole('listbox')).toBeInTheDocument();
   });
 
+  it('counts the companies left out without a rate, without naming them, for a person who does not read the companies', async () => {
+    auth.companies = false;
+    // The server names no company to that person (`companiesWithheld`).
+    serve({
+      code: 'turnover_fx_missing',
+      items: [{ companyId: '', companyName: '', currency: 'USD', year: YEAR }, { companyId: '', companyName: '', currency: 'JPY', year: YEAR }],
+      reportingCurrency: 'EUR',
+      companiesWithheld: true,
+    });
+    await renderPage();
+    expect(await screen.findByText(`2 companies are left out of the allocation: no exchange rate from JPY, USD to EUR for ${YEAR}.`)).toBeInTheDocument();
+    expect(screen.queryByText(/^Company is left out/)).toBeNull();
+  });
+
   it('offers no new company selection without the right to read the companies', async () => {
     auth.companies = false;
     mocked.get.mockImplementation(async (url: string) => {

@@ -1255,7 +1255,9 @@
     },
     "allocationWarnings": {
       "turnoverFxMissing": "{{company}} est exclue de la répartition : pas de taux de change {{currency}} vers {{reportingCurrency}} pour {{year}}.",
-      "turnoverFxMissing_one": "{{company}} est exclue de la répartition : pas de taux de change {{currency}} vers {{reportingCurrency}} pour {{year}}."
+      "turnoverFxMissing_one": "{{company}} est exclue de la répartition : pas de taux de change {{currency}} vers {{reportingCurrency}} pour {{year}}.",
+      "turnoverFxMissingCount_one": "{{count}} société est exclue de la répartition : pas de taux de change {{currencies}} vers {{reportingCurrency}} pour {{year}}.",
+      "turnoverFxMissingCount_other": "{{count}} sociétés sont exclues de la répartition : pas de taux de change {{currencies}} vers {{reportingCurrency}} pour {{year}}."
     },
     "fxMissing": {
       "excluding_one": "{{count}} ligne sans taux de change exclue : {{pairs}}.",

@@ -25,6 +25,24 @@ describe('allocationWarningText', () => {
     );
   });
 
+  it('counts the companies without naming them when the server withholds their names', () => {
+    const withheld = {
+      ...warning,
+      items: [{ companyId: '', companyName: '', currency: 'USD', year: 2026 }],
+      companiesWithheld: true as const,
+    };
+    for (const lng of ['en', 'fr', 'de', 'es']) {
+      const text = allocationWarningText(i18n.getFixedT(lng), withheld);
+      expect(text).not.toContain('shared.allocationWarnings');
+      expect(text).toContain('USD');
+      expect(text).toContain('2026');
+    }
+    expect(allocationWarningText(i18n.getFixedT('en'), withheld)).toBe('1 company is left out of the allocation: no exchange rate from USD to EUR for 2026.');
+    expect(allocationWarningText(i18n.getFixedT('fr'), { ...withheld, items: [...withheld.items, { ...withheld.items[0], currency: 'JPY' }] })).toBe(
+      '2 sociétés sont exclues de la répartition\u00a0: pas de taux de change JPY, USD vers EUR pour 2026.',
+    );
+  });
+
   it('names each company on its own line', () => {
     const text = allocationWarningText(i18n.getFixedT('fr'), {
       ...warning,
