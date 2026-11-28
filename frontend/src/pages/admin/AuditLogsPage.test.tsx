@@ -422,6 +422,26 @@ describe('AuditLogsPage', () => {
     expect(screen.queryByText('Identifier')).toBeNull();
   });
 
+  it('names the main role of a person by its name when it alone changes', async () => {
+    const roles = [
+      { id: '66666666-6666-4666-8666-666666666666', name: 'Budget administrator' },
+      { id: '77777777-7777-4777-8777-777777777777', name: 'Budget reader' },
+    ];
+    const entry = auditRow({
+      table_name: 'user_roles',
+      record_id: '88888888-8888-4888-8888-888888888888',
+      before_json: { roles, primary_role: 'Budget reader' },
+      after_json: { roles, primary_role: 'Budget administrator' },
+    });
+    const dialog = await openDetail(entry);
+
+    const row = (await within(dialog).findByText('Primary role')).closest('tr') as HTMLElement;
+    expect(within(row).getByText('Budget reader')).toBeTruthy();
+    expect(within(row).getByText('Budget administrator')).toBeTruthy();
+    expect(within(dialog).queryByText(/^Roles/)).toBeNull();
+    expect(within(dialog).queryByText('Identifier')).toBeNull();
+  });
+
   it('reads the settings of a workspace as lines, never as JSON', async () => {
     const entry = auditRow({
       table_name: 'tenants',

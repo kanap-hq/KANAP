@@ -11,12 +11,16 @@ import { AuditService } from '../audit.service';
 import { AuditLogsService } from '../audit-logs.service';
 import { Supplier } from '../../suppliers/supplier.entity';
 import { SuppliersService } from '../../suppliers/suppliers.service';
+import { Role } from '../../roles/role.entity';
 import { User } from '../../users/user.entity';
+import { UserRole } from '../../users/user-role.entity';
+import { UsersController } from '../../users/users.controller';
 import { UsersService } from '../../users/users.service';
-import { audit, seedHistoryData, seedPerson, type HistorySeed, type Person } from './record-history.fixtures';
+import { audit, seedHistoryData, seedPerson, seedRole, type HistorySeed, type Person } from './record-history.fixtures';
 
 // On the migrated database: a supplier saved with the values it has writes no audit row, a changed
 // value writes one; a changed password writes its row with `password_changed` and never the hash;
+// the same roles with another main role write a row that names it;
 // the detail of an entry (`GET /audit-logs/:id`) names the request and its sources, keeps
 // "Identifier" for a family the reader does not read, and says a record was deleted.
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
@@ -83,6 +87,42 @@ async function testPasswordChange(tenantId: string, person: Person) {
   });
 }
 
+/**
+ * The same roles with another one as the main role: the row is written and names the main role
+ * before and after; the same list saved again writes nothing.
+ */
+async function testMainRoleSwap(tenantId: string, person: Person, secondRole: string, actor: Person) {
+  const auditService = new AuditService(dataSource.getRepository(AuditLog));
+  const users = new UsersService(dataSource.getRepository(User), null as any, null as any, null as any, null as any, null as any, auditService);
+  const controller = new UsersController(
+    users,
+    null as any,
+    dataSource.getRepository(UserRole),
+    dataSource.getRepository(Role),
+    dataSource.getRepository(User),
+    auditService,
+  );
+  await inTenant(tenantId, async (runner) => {
+    const req = { queryRunner: runner, user: { sub: actor.id }, tenant: { id: tenantId }, isAdmin: true, permissionLevel: 'admin', permissions: {} };
+    const [{ role_id: firstRole }] = await runner.query(`SELECT role_id FROM users WHERE tenant_id = $1 AND id = $2`, [tenantId, person.id]);
+    const names: Record<string, string> = Object.fromEntries(
+      (await runner.query(`SELECT id, role_name FROM roles WHERE tenant_id = $1 AND id = ANY($2)`, [tenantId, [firstRole, secondRole]]))
+        .map((row: { id: string; role_name: string }) => [row.id, row.role_name]),
+    );
+    await controller.setUserRoles(person.id, { role_ids: [firstRole, secondRole] }, req);
+    const before = (await auditRows(runner, 'user_roles', person.id)).length;
+
+    await controller.setUserRoles(person.id, { role_ids: [secondRole, firstRole] }, req);
+    const rows = await auditRows(runner, 'user_roles', person.id);
+    assert.equal(rows.length, before + 1, 'a change of the main role alone writes its row');
+    assert.equal(rows.at(-1).before_json.primary_role, names[firstRole], 'the main role before, by its name');
+    assert.equal(rows.at(-1).after_json.primary_role, names[secondRole], 'the main role after, by its name');
+
+    await controller.setUserRoles(person.id, { role_ids: [secondRole, firstRole] }, req);
+    assert.equal((await auditRows(runner, 'user_roles', person.id)).length, before + 1, 'the same roles saved again write nothing');
+  });
+}
+
 async function testDetailNamesReferences(tenantId: string, data: HistorySeed, readers: { all: Person; noCompanies: Person }) {
   const ids = await inTenant(tenantId, async (runner) => {
     const [source] = await runner.query(
@@ -132,10 +172,13 @@ async function run() {
       const all = await seedPerson(runner, tenantId, { first: 'Alba', last: 'All' }, { portfolio_requests: 'reader', companies: 'reader' });
       const noCompanies = await seedPerson(runner, tenantId, { first: 'Nino', last: 'Companies' }, { portfolio_requests: 'reader' });
       const passwordOwner = await seedPerson(runner, tenantId, { first: 'Paula', last: 'Password' }, { portfolio_requests: 'reader' });
-      return { data, all, noCompanies, passwordOwner };
+      const roleOwner = await seedPerson(runner, tenantId, { first: 'Rosa', last: 'Roles' }, { portfolio_requests: 'reader' });
+      const secondRole = await seedRole(runner, tenantId, 'Second role', { companies: 'reader' });
+      return { data, all, noCompanies, passwordOwner, roleOwner, secondRole };
     });
     await testSupplierSavedUnchanged(tenantId, seeded.data);
     await testPasswordChange(tenantId, seeded.passwordOwner);
+    await testMainRoleSwap(tenantId, seeded.roleOwner, seeded.secondRole, seeded.all);
     await testDetailNamesReferences(tenantId, seeded.data, { all: seeded.all, noCompanies: seeded.noCompanies });
     console.log('audit-unchanged-guard.integration.spec: ok');
   } finally {

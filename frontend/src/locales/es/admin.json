@@ -520,6 +520,7 @@
       "planned_end": "Fin planificado",
       "planned_start": "Inicio planificado",
       "predecessor_id": "Predecesor",
+      "primary_role": "Rol principal",
       "priority": "Prioridad",
       "product_name": "Nombre del producto",
       "project_id": "Proyecto",
