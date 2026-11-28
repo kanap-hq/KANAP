@@ -46,6 +46,7 @@ vi.mock('../../hooks/useBudgetColumns', async (importOriginal) => {
 });
 
 import api from '../../api';
+import { KanapDialogProvider } from '../../components/design';
 import BudgetFreezePage from './BudgetFreezePage';
 import { DEFAULT_BUDGET_COLUMNS } from '../../services/budgetColumns';
 
@@ -56,7 +57,9 @@ function renderPage() {
   return render(
     <QueryClientProvider client={queryClient}>
       <ThemeProvider theme={createAppTheme('light')}>
-        <BudgetFreezePage />
+        <KanapDialogProvider>
+          <BudgetFreezePage />
+        </KanapDialogProvider>
       </ThemeProvider>
     </QueryClientProvider>,
   );
@@ -160,5 +163,35 @@ describe('BudgetFreezePage', () => {
     fireEvent.click(cell('A0', 'budget.opex'));
     expect(await screen.findByRole('alert')).toHaveTextContent('operations.freeze.freezeError');
     expect(cell('A0', 'budget.opex')).not.toBeDisabled();
+    expect(screen.getByText('common:status.notSaved')).toHaveAttribute('role', 'status');
+  });
+
+  it('says in the header that a change is being saved, then saved', async () => {
+    let resolve: (value: unknown) => void = () => {};
+    post.mockReturnValue(new Promise((r) => { resolve = r; }));
+    renderPage();
+    fireEvent.click(cell('A0', 'budget.opex'));
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(await within(heading.parentElement!).findByText('common:status.saving', {}, { timeout: 2000 })).toHaveAttribute('role', 'status');
+    // The year waits for the save: the states on screen are those of the year saved.
+    expect(screen.getByRole('tab', { name: '2027' })).toBeDisabled();
+    resolve({ data: { year: 2026, entries: [], summary: { year: 2026, scopes: {} } } });
+    expect(await within(heading.parentElement!).findByText('common:status.saved', {}, { timeout: 2000 })).toBeInTheDocument();
+  });
+
+  it('sends a change again when the server is busy, without a refusal', async () => {
+    post.mockRejectedValueOnce({ response: { status: 503, data: { code: 'busy' } } });
+    renderPage();
+    fireEvent.click(cell('A0', 'budget.opex'));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2), { timeout: 3000 });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(await screen.findByText('common:status.saved', {}, { timeout: 2000 })).toBeInTheDocument();
+  });
+
+  it('keeps the page to the settings width', () => {
+    renderPage();
+    // jsdom lays nothing out: the width is the one the page frame gives its content.
+    const frame = screen.getByRole('heading', { level: 1 }).parentElement!.parentElement!;
+    expect(getComputedStyle(frame).maxWidth).toBe('880px');
   });
 });
