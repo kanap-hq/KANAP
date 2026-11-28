@@ -301,3 +301,70 @@ describe('KnowledgePage library and folder names', () => {
     expect(empty.querySelector('button')).toBeNull();
   });
 });
+
+describe('KnowledgePage restricted library access', () => {
+  const PEOPLE = [
+    { id: 'user-1', email: 'me@example.test', label: 'Me' },
+    { id: 'user-2', email: 'wanda@example.test', label: 'Wanda Writer' },
+    { id: 'user-3', email: 'rita@example.test', label: 'Rita Reader' },
+    { id: 'user-4', email: 'olga@example.test', label: 'Olga Other' },
+  ];
+
+  beforeEach(() => {
+    grid.columns = [];
+    grid.props = null;
+    auth.level = 'admin';
+    scope.value = 'all';
+    get.mockReset();
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined });
+    get.mockImplementation(async (url: string) => {
+      if (url === '/knowledge-libraries') return { data: LIBRARIES } as any;
+      if (url === '/knowledge/contributor-options') return { data: PEOPLE } as any;
+      if (url === '/knowledge-libraries/lib-docs') {
+        return {
+          data: {
+            ...LIBRARIES[0],
+            can_manage: true,
+            is_restricted: true,
+            owner_user_id: 'user-1',
+            owner: PEOPLE[0],
+            readers: [PEOPLE[2]],
+            writers: [PEOPLE[1]],
+          },
+        } as any;
+      }
+      return { data: {} } as any;
+    });
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  const row = (name: RegExp) => within(screen.getByRole('listbox')).getByRole('option', { name });
+  async function close() {
+    fireEvent.keyDown(screen.getByRole('combobox', { name: frCommon.selects.multiChoiceSearch }), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
+  }
+
+  it('shows the owner and the writers inactive among the readers, with their reason', async () => {
+    renderPage('/knowledge?library=documents&allLibraries=0');
+    fireEvent.click(await screen.findByText(frKnowledge.libraries.manage));
+    const readers = await screen.findByRole('combobox', { name: frKnowledge.dialogs.editLibrary.fields.readers });
+    await waitFor(() => expect(readers).toHaveTextContent('Rita Reader'));
+
+    fireEvent.mouseDown(readers);
+    expect(row(/Wanda Writer/)).toHaveAttribute('aria-disabled', 'true');
+    expect(row(/Wanda Writer/)).toHaveTextContent(frKnowledge.dialogs.editLibrary.notes.writer);
+    expect(row(/^Me/)).toHaveAttribute('aria-disabled', 'true');
+    expect(row(/^Me/)).toHaveTextContent(frKnowledge.dialogs.editLibrary.fields.owner);
+    expect(row(/Olga Other/)).not.toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(row(/Olga Other/));
+    await close();
+    expect(readers).toHaveTextContent('Rita Reader, Olga Other');
+
+    const writers = screen.getByRole('combobox', { name: frKnowledge.dialogs.editLibrary.fields.writers });
+    fireEvent.mouseDown(writers);
+    expect(row(/^Me/)).toHaveAttribute('aria-disabled', 'true');
+    expect(row(/^Me/)).toHaveTextContent(frKnowledge.dialogs.editLibrary.fields.owner);
+    expect(row(/Olga Other/)).not.toHaveAttribute('aria-disabled', 'true');
+    await close();
+  });
+});

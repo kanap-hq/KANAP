@@ -787,6 +787,13 @@ export default function KnowledgePage() {
     setLibrarySettingsWriterIds((current) => current.filter((userId) => userId !== nextOwnerId));
   }, []);
 
+  // The owner and the writers read the library already: they are not listed among its readers.
+  const libraryReaderNote = useCallback((option: KnowledgeContributorOption) => {
+    if (option.id === librarySettingsOwnerId) return t('dialogs.editLibrary.fields.owner');
+    if (librarySettingsWriterIds.includes(option.id)) return t('dialogs.editLibrary.notes.writer');
+    return undefined;
+  }, [librarySettingsOwnerId, librarySettingsWriterIds, t]);
+
   const handleLibraryReadersChange = useCallback((nextUsers: KnowledgeContributorOption[]) => {
     const nextIds = Array.from(new Set(nextUsers.map((user) => user.id)))
       .filter((userId) => userId !== librarySettingsOwnerId && !librarySettingsWriterIds.includes(userId));
@@ -1559,6 +1566,8 @@ export default function KnowledgePage() {
                         options={librarySelectableUsers}
                         value={selectedLibraryReaders}
                         onChange={handleLibraryReadersChange}
+                        getOptionDisabled={(option) => libraryReaderNote(option) != null}
+                        getOptionNote={libraryReaderNote}
                         getOptionLabel={(option) => option.label || option.email || option.id}
                         isOptionEqualToValue={(option, value) => option.id === value.id}
                         renderOption={renderLibraryUserRow}
@@ -1573,6 +1582,8 @@ export default function KnowledgePage() {
                         options={librarySelectableUsers}
                         value={selectedLibraryWriters}
                         onChange={handleLibraryWritersChange}
+                        getOptionDisabled={(option) => option.id === librarySettingsOwnerId}
+                        getOptionNote={(option) => (option.id === librarySettingsOwnerId ? t('dialogs.editLibrary.fields.owner') : undefined)}
                         getOptionLabel={(option) => option.label || option.email || option.id}
                         isOptionEqualToValue={(option, value) => option.id === value.id}
                         renderOption={renderLibraryUserRow}
