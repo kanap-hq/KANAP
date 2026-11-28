@@ -167,12 +167,12 @@ Good to know:
 ## CSV import and export
 
 ### Export
-OPEX and CAPEX exports include line data and yearly amounts in each line's **own currency**, not the reporting currency. This preserves the original data for reimport or external analysis.
+The [budget file](budget-file.md#export) exported from the budget lines list writes each line's amounts in the line's **own currency**. The `currency` column names it. The file converts nothing to the reporting currency, so you can import it again as it is.
 
-**Example CSV row** (OPEX):
+**Example** (CSV in English, yearly totals of the `budget` column for 2026 and 2027, some columns left out as `...`):
 ```
-Item Name;Company;Account;Currency;Y-1;Y;Y+1;Y+2
-SaaS License;Acme UK;6200;GBP;10000;12000;12000;12000
+nature,item_number,name,...,currency,effective_start,end_of_validity,notes,budget_2026,budget_2027,kanap_token
+opex,BL-12,SaaS licence,...,GBP,2026-01-01,,,12000.00,12000.00,...
 ```
 
 ### Import

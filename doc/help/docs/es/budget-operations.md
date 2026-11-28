@@ -13,7 +13,7 @@ La página principal tiene dos secciones. Cada tarjeta enlaza a una herramienta 
 
 | Herramienta | Propósito |
 |-------------|-----------|
-| **Monedas** | Definir las monedas de reporting y predeterminadas, y consultar los tipos de cambio. Consulte [Configuración de monedas](currencies.md) |
+| **Monedas** | Definir las monedas de reporting y predeterminadas, y consultar los tipos de cambio. Consulte [Monedas](currencies.md) |
 | **Columnas presupuestarias** | Nombrar las cinco columnas presupuestarias, elegir cuáles se muestran y cuál es la columna por defecto |
 | **Método de asignación por defecto** | Definir el método que las líneas de OPEX y CAPEX siguen por defecto |
 
@@ -29,12 +29,12 @@ La página principal tiene dos secciones. Cada tarjeta enlaza a una herramienta 
 
 | Tarjetas | Quién las ve |
 |---|---|
-| Monedas, Congelar / descongelar datos | Administración presupuestaria con nivel de administrador (`budget_ops:admin`) |
-| Columnas presupuestarias, Método de asignación por defecto | Administración presupuestaria con nivel de lector (`budget_ops:reader`), en solo lectura. Para cambiarlos se necesita el nivel de administrador (`budget_ops:admin`) |
+| Congelar / descongelar datos | Administración presupuestaria con nivel de administrador (`budget_ops:admin`) |
+| Monedas, Columnas presupuestarias, Método de asignación por defecto | Administración presupuestaria con nivel de lector (`budget_ops:reader`), en solo lectura. Para cambiarlos se necesita el nivel de administrador (`budget_ops:admin`) |
 | Copiar columnas presupuestarias, Vaciar una columna presupuestaria | Presupuesto con nivel de administrador (`budget:admin`). Cada **Tipo de línea** (**Todo**, **OPEX**, **CAPEX**) se abre con este nivel |
 | Congelar datos maestros, Copiar indicadores anuales | Usuarios con acceso al presupuesto que son administradores de la administración presupuestaria, de empresas o de departamentos. Los administradores de empresas y departamentos actúan sobre su propio alcance |
 
-El rol integrado Administrador de presupuesto ve todas las tarjetas. Miembro de presupuesto y Lector de presupuesto ven las tarjetas **Columnas presupuestarias** y **Método de asignación por defecto**, que se abren para ellos en solo lectura, y ninguna operación. Una persona con acceso a los datos limitado no ve ninguna de estas tarjetas.
+El rol integrado Administrador de presupuesto ve todas las tarjetas. Miembro de presupuesto y Lector de presupuesto ven las tarjetas **Monedas**, **Columnas presupuestarias** y **Método de asignación por defecto**, que se abren para ellos en solo lectura, y ninguna operación. Una persona con acceso a los datos limitado no ve ninguna de estas tarjetas.
 
 Las columnas presupuestarias son Presupuesto, Revisión, Previsión, Realizado y Aterrizaje previsto. Son los nombres estándar. Su organización puede renombrarlas, ocultar algunas y elegir una columna por defecto en [Columnas presupuestarias](#columnas-presupuestarias). Cada página a continuación muestra los nombres que eligió su organización.
 

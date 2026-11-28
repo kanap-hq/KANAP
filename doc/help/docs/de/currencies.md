@@ -1,19 +1,22 @@
-# Währungseinstellungen
+# Währungen
 
-Die Seite Währungseinstellungen (**Budgetverwaltung > Administration > Währungen**) ist der Ort, an dem Sie konfigurieren, wie Währungen in Ihrem Arbeitsbereich gespeichert, angezeigt und umgerechnet werden. Sie steuert die mandantenweite Berichtswährung, Standardwährungen für neue Budgetzeilen und optionale Einschränkungen, welche Währungen verwendet werden können.
-
-Für Hintergrundinformationen zu Währungskonzepten und Umrechnungsmechanismen siehe den Leitfaden zur Währungsverwaltung.
+Die Seite Währungen (**Budgetverwaltung > Administration > Währungen**) ist der Ort, an dem Sie konfigurieren, wie Währungen in Ihrem Arbeitsbereich gespeichert, angezeigt und umgerechnet werden. Sie steuert die mandantenweite Berichtswährung, Standardwährungen für neue Budgetzeilen und optionale Einschränkungen, welche Währungen verwendet werden können.
 
 ## Wer sie sehen und ändern kann
 
 Währungen sind eine Budgeteinstellung. Die Seite steht bei den anderen Budgeteinstellungen in der [Budgetadministration](budget-operations.md).
 
-- **Die Seite öffnen, Einstellungen ändern, die Wechselkurssynchronisierung starten und manuelle Kurse eingeben**: Budgetadministration auf Administratorebene. Die Karte ist für andere Benutzer ausgeblendet.
+- **Die Seite öffnen**: Budgetadministration auf Leserebene (`budget_ops:reader`). Ein Leser sieht dieselben Felder und Kurse, schreibgeschützt, ohne den Abschnitt **Vorgänge** und ohne **Kurs eingeben**.
+- **Einstellungen ändern, die Kurse aktualisieren und manuelle Kurse eingeben**: Budgetadministration auf Administratorebene (`budget_ops:admin`).
 - **Währungen bei Zeilen verwenden**: OPEX- und CAPEX-Benutzer wählen in ihren Zeilenformularen aus den erlaubten Währungen, ohne diese Seite zu öffnen.
 
-Das Recht **Einstellungen** der IT-Landschaft gibt keinen Zugriff auf Währungen. Es umfasst nur die Einstellungen der IT-Landschaft.
+Eine Person mit eingeschränktem Datenzugriff sieht die Seite nicht. Das Recht **Einstellungen** der IT-Landschaft gibt keinen Zugriff auf Währungen. Es umfasst nur die Einstellungen der IT-Landschaft.
 
-## Das Formular für Währungseinstellungen
+Für Hintergrundinformationen zu Währungskonzepten und Umrechnungsmechanismen siehe den Leitfaden zur Währungsverwaltung.
+
+## Die Einstellungen
+
+Die drei Währungen werden aus der Liste der ISO-Währungen gewählt: Geben Sie einen Code oder einen Namen ein, zum Beispiel `CHF` oder `Schweizer`, und wählen Sie dann die Währung.
 
 ### Berichtswährung
 Die **mandantenweite Währung**, die für alle Berichte, Summen und Listenanzeigen verwendet wird. Wenn Sie diese Währung ändern:
@@ -36,12 +39,12 @@ Die Währung, die beim Erstellen einer neuen CAPEX-Zeile **vorausgefüllt** wird
 **Tipp**: Wenn Ihre CAPEX überwiegend in einer anderen Währung als der täglichen OPEX beschafft wird (z. B. USD für Hardwarekäufe), setzen Sie hier eine andere Standardwährung.
 
 ### Erlaubte Währungen (optional)
-Eine **kommagetrennte Liste** von ISO-Codes, die einschränkt, welche Währungen Benutzer beim Erstellen oder Bearbeiten von OPEX- und CAPEX-Zeilen auswählen können.
+Die Währungen, die Benutzer beim Erstellen oder Bearbeiten von OPEX- und CAPEX-Zeilen auswählen können, ein Chip pro Währung. Geben Sie einen Code oder einen Namen ein, um eine hinzuzufügen; klicken Sie auf das Kreuz eines Chips, um ihn zu entfernen.
 
-  - **Leer (Standard)**: Benutzer können jeden gültigen 3-stelligen ISO-Währungscode auswählen
-  - **Angegebene Liste** (z. B. `EUR, USD, GBP`): Nur diese Währungen erscheinen in Dropdowns
-  - **Berichtswährung ist immer zugelassen**: Auch wenn nicht aufgeführt, ist die Berichtswährung immer verfügbar
-  - **Standardwährungen sind immer zugelassen**: Standard-OPEX- und CAPEX-Währungen sind immer verfügbar
+  - **Leer (Standard)**: Benutzer können jede ISO-Währung auswählen. Das leere Feld zeigt **Alle Währungen**
+  - **Eine Liste** (z. B. EUR, USD, GBP): Nur diese Währungen erscheinen in den Zeilenformularen
+  - **Die Berichtswährung und die Standardwährungen sind immer erlaubt**: Sobald die Liste eine Währung enthält, fügt Kadratis ihr die Berichtswährung und die beiden Standardwährungen hinzu. Ihre Chips sind grau und haben kein Kreuz. Eine neu gewählte Standardwährung wird der Liste hinzugefügt
+  - **Zurück zu allen Währungen**: Die Schaltfläche zum Leeren am Ende des Feldes leert die Liste, und alle Währungen sind wieder erlaubt. Werden die anderen Chips einzeln entfernt, bleiben die Berichtswährung und die Standardwährungen in der Liste
 
 **Warum dies verwenden?**
 Die Einschränkung zugelassener Währungen hilft, wenn:
@@ -49,52 +52,49 @@ Die Einschränkung zugelassener Währungen hilft, wenn:
   - Sie Standardisierung über Teams hinweg durchsetzen möchten
   - Sie Fehler durch falsch eingegebene oder veraltete Codes verhindern müssen
 
-**Tipp**: Lassen Sie dieses Feld leer, es sei denn, Sie haben einen bestimmten Grund zur Einschränkung. Wenn Sie einschränken, schließen Sie alle Währungen ein, die Ihre Teams aktiv verwenden (z. B. `EUR, USD, GBP, CHF, PLN`).
+**Tipp**: Lassen Sie dieses Feld leer, es sei denn, Sie haben einen bestimmten Grund zur Einschränkung. Wenn Sie einschränken, schließen Sie alle Währungen ein, die Ihre Teams aktiv verwenden (z. B. EUR, USD, GBP, CHF, PLN).
 
 ## Änderungen speichern
 
-Klicken Sie auf **Speichern**, um Ihre Änderungen zu übernehmen. Das System:
-  1. Prüft alle Währungscodes (3-stellige ISO-Codes)
-  2. Aktualisiert die Einstellungen Ihres Arbeitsbereichs
-  3. Aktualisiert die Kurse des laufenden Jahres. Ein Wechsel der Berichtswährung aktualisiert stattdessen jedes verwendete Jahr (siehe [Berichtswährung wechseln](#berichtswahrung-wechseln))
-  4. Zeigt eine Erfolgsmeldung an
+Jedes Feld wird gespeichert, sobald Sie einen Wert wählen: Es gibt keine Schaltfläche Speichern. Die Kopfzeile der Seite zeigt **Wird gespeichert…**, dann **Gespeichert**. Jede Änderung wird im Audit-Protokoll festgehalten, mit den Einstellungen vorher und nachher.
 
-Klicken Sie auf **Zurücksetzen**, um nicht gespeicherte Änderungen zu verwerfen und zu den zuletzt gespeicherten Werten zurückzukehren.
+Lehnt der Server einen Wert ab, zeigt das Feld wieder den gespeicherten Wert, und der Grund erscheint darunter.
+
+Bringt eine Änderung eine Währung hinzu, die weder Berichtswährung noch Standardwährung noch erlaubte Währung war, ruft Kadratis für sie die Kurse des laufenden Jahres ab und schreibt das Ergebnis neben **Kurse aktualisieren** (siehe [Kurse aktualisieren](#kurse-aktualisieren)). Das Entfernen einer Währung oder das Leeren der Liste der erlaubten Währungen ruft nichts ab.
 
 **Wichtig**: Ein Wechsel der Berichtswährung wirkt sich sofort auf die Anzeige aller Listen und Berichte aus. Planen Sie ihn für einen Zeitpunkt, an dem keine Berichtsperiode läuft.
 
 ### Berichtswährung wechseln
 
-Wenn Sie eine neue Berichtswährung speichern, öffnet sich zuerst ein Bestätigungsdialog, zum Beispiel **Reporting-Währung in USD ändern?**. Er zeigt, was der Wechsel bewirkt:
+Wenn Sie eine neue Berichtswährung wählen, öffnet sich zuerst ein Bestätigungsdialog, zum Beispiel **Reporting-Währung in USD ändern?**. Er zeigt, was der Wechsel bewirkt:
 
   - Jeder Betrag wird zum Kurs seines Jahres in die neue Währung umgerechnet. Die Kurse werden für die verwendeten Jahre abgerufen.
   - Die manuellen Kurse, die für die aktuelle Berichtswährung erfasst wurden, gelten nicht mehr. Der Dialog listet sie mit Währung, Jahr und Kurs auf. Sie gelten wieder, wenn Sie später die aktuelle Währung erneut wählen.
   - Für jedes Jahr mit eingefrorenen Budgetversionen: Diese Versionen behalten die Kurse ihres Einfrierens, zum Kurs des Jahres in die neue Währung umgerechnet (siehe [Eingefrorene Jahre](#eingefrorene-jahre)).
   - Die neue Währung wird zu den erlaubten Währungen hinzugefügt, wenn die Liste sie noch nicht enthält.
 
-Die letzten drei Punkte erscheinen nur, wenn sie zutreffen. Klicken Sie auf **Währung ändern**, um zu speichern, oder auf **Abbrechen**, um die aktuellen Einstellungen beizubehalten.
+Die letzten drei Punkte erscheinen nur, wenn sie zutreffen. Klicken Sie auf **Währung ändern**, um zu speichern. **Abbrechen** oder die Escape-Taste setzt die aktuelle Währung wieder ins Feld und speichert nichts.
 
-Kadratis ruft dann die Kurse der neuen Währung für jedes verwendete Jahr ab: die Budgetjahre (eingefrorene eingeschlossen), die Jahre mit einem Unternehmensumsatz, die Jahre, die die Vertragsseite zeigt, sowie das laufende Kalenderjahr mit dem Vorjahr und dem Folgejahr. Die Seite wartet auf das Ergebnis und meldet es wie bei einer [erzwungenen Synchronisierung](#wechselkurssynchronisierung-erzwingen).
+Kadratis ruft dann die Kurse der neuen Währung für jedes verwendete Jahr ab: die Budgetjahre (eingefrorene eingeschlossen), die Jahre mit einem Unternehmensumsatz, die Jahre, die die Vertragsseite zeigt, sowie das laufende Kalenderjahr mit dem Vorjahr und dem Folgejahr. Die Seite wartet auf das Ergebnis und schreibt es neben **Kurse aktualisieren**, wie bei einer [Aktualisierung](#kurse-aktualisieren).
 
-## Wechselkurssynchronisierung erzwingen
+## Kurse aktualisieren
 
-Die Schaltfläche **Wechselkurssynchronisierung erzwingen** ruft die Kurse sofort ab: für das vorherige, das laufende und das nächste Kalenderjahr, für jedes Jahr im Block der fehlenden Kurse und für jedes Jahr, das bereits Budgetbeträge hat.
+Im Abschnitt **Vorgänge** ruft **Kurse aktualisieren** die Kurse sofort ab: für das vorherige, das laufende und das nächste Kalenderjahr, für jedes Jahr im Block der fehlenden Kurse und für jedes Jahr, das bereits Budgetbeträge hat. Es läuft ohne Bestätigung.
 
 **Wann verwenden**:
-  - Nach dem Hinzufügen neuer erlaubter Währungen
   - Wenn Sie aktuelle Tageskurse für das laufende Jahr benötigen
   - Wenn Sie veraltete oder fehlende Kurse vermuten
   - Vor der Erstellung von Berichten für die Geschäftsleitung
 
 **Was passiert**:
-  - Die Schaltfläche bleibt beschäftigt, während Kadratis die Kurse abruft, höchstens 20 Sekunden
-  - Eine Meldung über der Tabelle nennt dann das Ergebnis: die Zahl der abgerufenen Kurse, zum Beispiel **12 Kurse abgerufen.**, gefolgt von den Paaren, die noch keinen Kurs haben, zum Beispiel **Weiterhin fehlend: BRL 2026.**, oder von **Jede verwendete Währung hat einen Kurs.**
-  - Wenn der Abruf keinen neuen Kurs bringt und jede verwendete Währung bereits einen Kurs hat, lautet die Meldung **Die Wechselkurse sind aktuell.** Wenn noch Paare fehlen, lautet sie **Es wurde kein neuer Kurs abgerufen.** und nennt sie.
-  - Wenn die Quellen nicht geantwortet haben, sagt die Meldung das, und die bereits gespeicherten Kurse bleiben bestehen
-  - Dauert der Abruf länger, lautet die Meldung **Die Synchronisierung läuft im Hintergrund weiter.** Die Tabelle und der Block der fehlenden Kurse aktualisieren sich, sobald er endet
+  - Die Schaltfläche bleibt deaktiviert, während Kadratis die Kurse abruft, höchstens 20 Sekunden
+  - Das Ergebnis steht dann neben der Schaltfläche: die Zahl der abgerufenen Kurse, zum Beispiel **12 Kurse abgerufen.**, gefolgt von den Paaren, die noch keinen Kurs haben, zum Beispiel **Weiterhin fehlend: BRL 2026.**, oder von **Jede verwendete Währung hat einen Kurs.**
+  - Wenn der Abruf keinen neuen Kurs bringt und jede verwendete Währung bereits einen Kurs hat, lautet das Ergebnis **Die Wechselkurse sind aktuell.** Wenn noch Paare fehlen, lautet sie **Es wurde kein neuer Kurs abgerufen.** und nennt sie.
+  - Wenn die Quellen nicht geantwortet haben, sagt das Ergebnis das in Rot, und die bereits gespeicherten Kurse bleiben bestehen. Auf einer Installation ohne Zugang zu den Kursquellen ist das jedes Mal die Antwort: Geben Sie die Kurse von Hand ein (siehe [Manuelle Kurse](#manuelle-kurse))
+  - Dauert der Abruf länger, lautet das Ergebnis **Die Synchronisierung läuft im Hintergrund weiter.** Die Tabelle und der Block der fehlenden Kurse aktualisieren sich, sobald er endet
   - Läuft bereits eine Aktualisierung, fügt Kadratis ihr Ihre Jahre hinzu, sodass keine Anfrage verloren geht
 
-**Automatische Aktualisierung**: Das System aktualisiert die Kurse außerdem alle 30 Tage automatisch, wenn sich ein Benutzer anmeldet (J-1, J, J+1). Braucht eine Liste, ein Bericht oder die Vertragsseite einen Kurs, den der Snapshot seines Jahres nicht hat (eine seither verwendete Währung oder ein Jahr ohne Snapshot), ruft das System dieses Jahr im Hintergrund ab, sobald es gelesen wird, und die nächste Anzeige verwendet den neuen Kurs. Die erzwungene Synchronisierung dient dazu, das Ergebnis sofort zu erhalten.
+**Automatische Aktualisierung**: Das System aktualisiert die Kurse außerdem alle 30 Tage automatisch, wenn sich ein Benutzer anmeldet (J-1, J, J+1). Braucht eine Liste, ein Bericht oder die Vertragsseite einen Kurs, den der Snapshot seines Jahres nicht hat (eine seither verwendete Währung oder ein Jahr ohne Snapshot), ruft das System dieses Jahr im Hintergrund ab, sobald es gelesen wird, und die nächste Anzeige verwendet den neuen Kurs. Die manuelle Aktualisierung dient dazu, das Ergebnis sofort zu erhalten.
 
 **Welche Währungen abgerufen werden**: die Währungen der Budgetzeilen, Unternehmen und Verträge sowie die Berichts-, Standard- und erlaubten Währungen.
 
@@ -102,11 +102,11 @@ Die Schaltfläche **Wechselkurssynchronisierung erzwingen** ruft die Kurse sofor
 
 **Noch nicht veröffentlichte Jahre**: Die Weltbank veröffentlicht den Durchschnitt eines Jahres einige Monate nach dessen Ende (das gerade abgelaufene Jahr meist um die Jahresmitte). Bis dahin verwendet ein vergangenes Jahr das nächstgelegene veröffentlichte Jahr, und die Tabelle kennzeichnet diesen Kurs als **Schätzung**. Der echte Wert ersetzt ihn bei der ersten Aktualisierung nach der Veröffentlichung. Das laufende Jahr verwendet den Tageskurs. Ist er nicht verfügbar, verwendet es das zuletzt veröffentlichte Jahr, ebenfalls als Schätzung gekennzeichnet.
 
-**Tipp**: Wenn Sie eine neue Währung zu den erlaubten Währungen hinzufügen, führen Sie sofort **Wechselkurssynchronisierung erzwingen** aus, damit Kurse vorliegen, bevor Benutzer Budgetzeilen in dieser Währung anlegen.
+**Tipp**: Wenn Sie eine Währung zu den erlaubten Währungen hinzufügen, ruft Kadratis sofort ihre Kurse des laufenden Jahres ab. Führen Sie **Kurse aktualisieren** aus, um die übrigen Jahre abzurufen, bevor Benutzer Budgetzeilen in dieser Währung anlegen.
 
-## FX-Kurs-Snapshot-Tabelle
+## Wechselkurse
 
-Unter dem Einstellungsformular zeigt die Tabelle **Neueste Wechselkurs-Snapshots** die zuletzt erfassten Wechselkurse jedes Geschäftsjahres in der aktuellen Berichtswährung. Die Berichtswährung steht zuerst, danach die übrigen Währungen in alphabetischer Reihenfolge. Eine Zeile ist eine verwendete Währung: eine Standardwährung, eine erlaubte Währung oder die Währung einer Budgetzeile, eines Unternehmens oder eines Vertrags. Eine Währung mit manuellem Kurs bleibt in der Tabelle, auch wenn sie nicht mehr verwendet wird. Nach einem Wechsel der Berichtswährung erscheint die frühere auch für die Jahre eingefrorener Versionen, da deren Umrechnung über sie läuft. Kurse, die für eine frühere Berichtswährung gespeichert wurden, werden nicht angezeigt.
+Unter den Einstellungen zeigt der Abschnitt **Wechselkurse** die zuletzt erfassten Wechselkurse jedes Geschäftsjahres in der aktuellen Berichtswährung. Die Berichtswährung steht zuerst, danach die übrigen Währungen in alphabetischer Reihenfolge. Eine Zeile ist eine verwendete Währung: eine Standardwährung, eine erlaubte Währung oder die Währung einer Budgetzeile, eines Unternehmens oder eines Vertrags. Eine Währung mit manuellem Kurs bleibt in der Tabelle, auch wenn sie nicht mehr verwendet wird. Nach einem Wechsel der Berichtswährung erscheint die frühere auch für die Jahre eingefrorener Versionen, da deren Umrechnung über sie läuft. Kurse, die für eine frühere Berichtswährung gespeichert wurden, werden nicht angezeigt.
 
 **Spalten**:
   - **Währung**: Der 3-stellige ISO-Code
@@ -167,27 +167,23 @@ Gut zu wissen:
 ## CSV-Import und -Export
 
 ### Export
-OPEX- und CAPEX-Exporte enthalten Zeilendaten und Jahresbeträge in der **eigenen Währung** jeder Budgetzeile, nicht in der Berichtswährung. Dies bewahrt die Originaldaten für den Reimport oder externe Analysen.
+Die aus der Liste der Budgetzeilen exportierte [Budgetdatei](budget-file.md#export) schreibt die Beträge jeder Zeile in der **eigenen Währung** der Zeile. Die Spalte `currency` nennt sie. Die Datei rechnet nichts in die Berichtswährung um, Sie können sie also unverändert wieder importieren.
 
-**Beispiel-CSV-Zeile** (OPEX):
+**Beispiel** (CSV auf Englisch, Jahressummen der Spalte `budget` für 2026 und 2027, einige Spalten als `...` ausgelassen):
 ```
-Item Name;Company;Account;Currency;Y-1;Y;Y+1;Y+2
-SaaS License;Acme UK;6200;GBP;10000;12000;12000;12000
+nature,item_number,name,...,currency,effective_start,end_of_validity,notes,budget_2026,budget_2027,kanap_token
+opex,BL-12,SaaS licence,...,GBP,2026-01-01,,,12000.00,12000.00,...
 ```
 
 ### Import
-Beim Import von OPEX- oder CAPEX-Zeilen muss die Spalte `Currency` **Standard-3-stellige ISO-Codes** enthalten.
+Wenn Sie [ein Budget aus einer Tabellenkalkulation laden](budget-file.md), muss die Spalte `currency` **Standard-3-stellige ISO-Codes** enthalten.
 
 **Validierung**:
-  - Wenn **erlaubte Währungen** konfiguriert sind, werden Importe mit nicht gelisteten Codes abgelehnt
-  - Die Fehlerantwort enthält die Liste der `allowedCurrencies` zur Klarstellung
-  - Berichtswährung und Standardwährungen werden immer akzeptiert
+  - Wenn **erlaubte Währungen** konfiguriert sind, wird eine Zeile mit einem nicht gelisteten Code abgelehnt
+  - Berichtswährung und Standardwährungen werden immer akzeptiert, da die Liste sie immer enthält
 
 **Beispiel**:
-Wenn erlaubte Währungen = `EUR, USD, GBP` und Sie eine Budgetzeile mit `Currency=CHF` importieren, schlägt der Import fehl mit:
-```
-Currency "CHF" is not allowed. Allowed currencies: EUR, USD, GBP
-```
+Enthalten die erlaubten Währungen EUR, USD und GBP und hat eine Zeile der Datei `CHF` in ihrer Zelle `currency`, führt die Prüfung diese Zeile unter ihren **Fehlern** auf, in der Spalte `currency`, mit der Meldung **Die Währung CHF ist nicht zugelassen.** Eine Datei mit einem Fehler lädt nichts.
 
 **Tipp**: Exportieren Sie eine Vorlage, prüfen Sie die Liste der erlaubten Währungen und stellen Sie sicher, dass Ihre Importdatei nur diese Codes verwendet.
 
@@ -206,7 +202,7 @@ Beträge werden in ihrer eigenen Währung gespeichert und bei der Anzeige umgere
 Es werden Weltbank-Jahresdurchschnittskurse verwendet. Diese sind stabil und ändern sich nach Veröffentlichung nicht mehr. Solange die Weltbank ein Jahr noch nicht veröffentlicht hat, tritt das nächstgelegene veröffentlichte Jahr an seine Stelle, als Schätzung gekennzeichnet.
 
 ### Aktuelles Jahr
-Es wird der Live-Kassakurs von ExchangeRate-API verwendet (Fallback auf den neuesten Jahreskurs, als Schätzung gekennzeichnet, falls nicht verfügbar). Aktualisiert sich, wenn Sie **Wechselkurssynchronisierung erzwingen** ausführen, oder bei der automatischen 30-Tage-Aktualisierung.
+Es wird der Live-Kassakurs von ExchangeRate-API verwendet (Fallback auf den neuesten Jahreskurs, als Schätzung gekennzeichnet, falls nicht verfügbar). Aktualisiert sich, wenn Sie **Kurse aktualisieren** ausführen, oder bei der automatischen 30-Tage-Aktualisierung.
 
 ### Zukünftige Jahre
 Der Kurs des aktuellen Jahres wird als Forward-Schätzung wiederverwendet. Dies bietet Orientierung für die Budgetplanung, sollte aber überprüft werden, wenn diese Jahre näher rücken.
@@ -219,7 +215,7 @@ Das Einfrieren der Standard-Budgetspalte eines Jahres schreibt die Kurse dieses 
 - Ein einzeiliger Hinweis nennt, was ausgeschlossen ist, zum Beispiel „3 Zeilen ohne Wechselkurs ausgeschlossen: USD 2026.“ Er erscheint unter den Summen der Liste der Budgetzeilen, auf den Kacheln der Übersicht, oben in jedem Budget- und Leistungsverrechnungsbericht und unter den Budgetzahlen von Verträgen, Anwendungen und Technologien. Benutzer der Budgetadministration auf Administratorebene sehen außerdem **Kurs eingeben**, das diese Seite beim fehlenden Kurs öffnet.
 - In der Zeile selbst erscheint der Betrag in seiner eigenen Währung mit einer kleinen orangefarbenen Markierung. Fahren Sie mit der Maus über die Markierung, um zum Beispiel „Kein Wechselkurs für USD im Jahr 2026: nicht in den Summen enthalten.“ zu lesen.
 
-Kadratis ruft die Kurse dieses Jahres im Hintergrund ab (höchstens einmal alle sechs Stunden je Jahr), sodass die nächste Anzeige den neuen Kurs verwendet, sobald die Quelle ihn veröffentlicht. Um fehlende Kurse zu erkennen, prüfen Sie den Block der fehlenden Kurse über der FX-Kurs-Snapshot-Tabelle und führen Sie **Wechselkurssynchronisierung erzwingen** aus, um die Kurse sofort abzurufen. Ein [manueller Kurs](#manuelle-kurse) behebt das Problem umgehend.
+Kadratis ruft die Kurse dieses Jahres im Hintergrund ab (höchstens einmal alle sechs Stunden je Jahr), sodass die nächste Anzeige den neuen Kurs verwendet, sobald die Quelle ihn veröffentlicht. Um fehlende Kurse zu erkennen, prüfen Sie den Block der fehlenden Kurse über der Wechselkurstabelle und führen Sie **Kurse aktualisieren** aus, um die Kurse sofort abzurufen. Ein [manueller Kurs](#manuelle-kurse) behebt das Problem umgehend.
 
 ## Den Assistenten fragen
 
@@ -230,8 +226,8 @@ Kadratis ruft die Kurse dieses Jahres im Hintergrund ab (höchstens einmal alle 
   - **Berichtswährung einmal festlegen**: Eine Änderung mitten im Jahr betrifft alle Berichte. Wenn Sie sie ändern müssen, tun Sie dies am Jahresende.
   - **Standardwährungen sparen Zeit**: Setzen Sie sie auf die Währungen, die Ihre Teams am häufigsten verwenden.
   - **Währungen bewusst einschränken**: Verwenden Sie erlaubte Währungen nur, wenn Sie einen klaren Grund haben (z. B. FX-Datenabdeckung, Compliance, Standardisierung).
-  - **Wechselkurssynchronisierung vorausschauend erzwingen**: Nach dem Hinzufügen von Währungen, vor der Berichtserstellung oder wenn Kurse veraltet erscheinen.
-  - **FX-Snapshot-Tabelle prüfen**: Verwenden Sie sie, um zu überprüfen, ob Kurse plausibel und vollständig sind, bevor Sie Berichte finalisieren.
+  - **Kurse vorausschauend aktualisieren**: Vor der Berichtserstellung oder wenn Kurse veraltet erscheinen.
+  - **Wechselkurstabelle prüfen**: Verwenden Sie sie, um zu überprüfen, ob Kurse plausibel und vollständig sind, bevor Sie Berichte finalisieren.
   - **Konsistente ISO-Codes verwenden**: Verwenden Sie immer 3-stellige Codes (EUR, USD, GBP), niemals Symbole (€, $, £) oder numerische Codes.
 
 ## Häufige Szenarien
@@ -241,10 +237,10 @@ Ihr Konzern wechselt von EUR-basierter zu USD-basierter Berichterstattung.
 
 **Schritte**:
   1. Gehen Sie zu **Budgetverwaltung > Administration > Währungen**
-  2. Ändern Sie die Berichtswährung von `EUR` auf `USD`
-  3. Klicken Sie auf **Speichern**, lesen Sie den Bestätigungsdialog (manuelle Kurse, die nicht mehr gelten, eingefrorene Versionen) und klicken Sie dann auf **Währung ändern**
-  4. Lesen Sie das Ergebnis des Kursabrufs. Geben Sie für jedes noch fehlende Paar einen manuellen Kurs ein oder führen Sie später **Wechselkurssynchronisierung erzwingen** aus
-  5. Prüfen Sie, dass die FX-Kurs-Snapshot-Tabelle jetzt Kurse in USD zeigt (jeder Kurs ist relativ zu USD)
+  2. Wählen Sie `USD` als Berichtswährung
+  3. Lesen Sie den Bestätigungsdialog (manuelle Kurse, die nicht mehr gelten, eingefrorene Versionen) und klicken Sie dann auf **Währung ändern**
+  4. Lesen Sie das Ergebnis des Kursabrufs neben **Kurse aktualisieren**. Geben Sie für jedes noch fehlende Paar einen manuellen Kurs ein oder führen Sie später **Kurse aktualisieren** aus
+  5. Prüfen Sie, dass die Wechselkurstabelle jetzt Kurse in USD zeigt (jeder Kurs ist relativ zu USD)
   6. Prüfen Sie OPEX- und CAPEX-Listen: Summen und Jahresspalten zeigen nun USD
 
 **Ergebnis**: Alle Berichte, Dashboards und Listen zeigen USD. Ihre gespeicherten Zeilendaten (eigene Währung jeder Budgetzeile) bleiben unverändert.
@@ -254,9 +250,8 @@ Ihre Finanzabteilung verlangt, dass alle Ausgaben nur in EUR, USD oder GBP erfas
 
 **Schritte**:
   1. Gehen Sie zu **Budgetverwaltung > Administration > Währungen**
-  2. Setzen Sie erlaubte Währungen auf `EUR, USD, GBP`
-  3. Klicken Sie auf **Speichern**
-  4. Führen Sie **Wechselkurssynchronisierung erzwingen** durch, um sicherzustellen, dass Kurse für alle drei Währungen verfügbar sind
+  2. Fügen Sie EUR, USD und GBP zu den erlaubten Währungen hinzu. Jeder Chip wird beim Hinzufügen gespeichert, und für jede neue Währung werden die Kurse des laufenden Jahres abgerufen
+  3. Führen Sie **Kurse aktualisieren** aus, damit auch für die übrigen Jahre Kurse verfügbar sind
 
 **Ergebnis**: Benutzer können beim Erstellen oder Bearbeiten von Budgetzeilen nur EUR, USD oder GBP auswählen. Versuche, andere Währungen zu importieren, schlagen mit einer klaren Fehlermeldung fehl.
 
@@ -265,10 +260,9 @@ Ihr Unternehmen beginnt Geschäftstätigkeit in der Schweiz und muss CHF-Ausgabe
 
 **Schritte**:
   1. Gehen Sie zu **Budgetverwaltung > Administration > Währungen**
-  2. Fügen Sie `CHF` zu den erlaubten Währungen hinzu (z. B. `EUR, USD, GBP, CHF`)
-  3. Klicken Sie auf **Speichern**
-  4. Klicken Sie auf **Wechselkurssynchronisierung erzwingen**, um CHF-Kurse sofort abzurufen
-  5. Überprüfen Sie, dass CHF in der FX-Kurs-Snapshot-Tabelle mit gültigen Kursen erscheint
+  2. Fügen Sie CHF zu den erlaubten Währungen hinzu. Kadratis speichert sie und ruft ihre Kurse des laufenden Jahres ab
+  3. Klicken Sie auf **Kurse aktualisieren**, um die übrigen Jahre abzurufen
+  4. Überprüfen Sie, dass CHF in der Wechselkurstabelle mit gültigen Kursen erscheint
 
 **Ergebnis**: Benutzer können jetzt CHF für neue Budgetzeilen auswählen. Die FX-Kurs-Tabelle enthält CHF mit aktuellen und historischen Kursen für genaue Umrechnungen.
 
@@ -277,8 +271,8 @@ Es ist Dezember, und Sie bereiten die Budgetplanung für das nächste Jahr vor.
 
 **Schritte**:
   1. Gehen Sie zu **Budgetverwaltung > Administration > Währungen**
-  2. Klicken Sie auf **Wechselkurssynchronisierung erzwingen**, um die Kurse für das kommende Jahr zu aktualisieren
-  3. Prüfen Sie die FX-Kurs-Snapshot-Tabelle, um die Forward-Schätzungen für das nächste Jahr zu sehen
+  2. Klicken Sie auf **Kurse aktualisieren**, um die Kurse für das kommende Jahr zu aktualisieren
+  3. Prüfen Sie die Wechselkurstabelle, um die Forward-Schätzungen für das nächste Jahr zu sehen
   4. Beachten Sie, dass Kurse für zukünftige Jahre Forward-Schätzungen sind (Wiederverwendung des Kurses des aktuellen Jahres). Überprüfen Sie sie, wenn das Jahr näher rückt
 
 **Ergebnis**: Ihre Budgetprognosen für das nächste Jahr verwenden die aktuellsten verfügbaren Kurse. Teams können CAPEX und OPEX mit vernünftigen Währungsannahmen planen.
@@ -295,7 +289,7 @@ A: Nein. Die Berichtswährung ist mandantenweit. Alle Unternehmen, Berichte und 
 A: Die Datenquelle (Weltbank oder ExchangeRate-API) veröffentlicht diese Währung möglicherweise nicht. Prüfen Sie, ob der ISO-Code korrekt und allgemein veröffentlicht ist. Erwägen Sie bei Bedarf, erlaubte Währungen auf Codes mit zuverlässiger Datenabdeckung zu beschränken.
 
 **F: Wie oft werden FX-Kurse automatisch aktualisiert?**
-A: Alle 30 Tage, wenn sich ein Benutzer anmeldet, aktualisiert das System die Kurse für J-1, J und J+1. Ein Jahr, dem der Kurs einer verwendeten Währung fehlt, wird außerdem abgerufen, sobald eine Liste, ein Bericht oder die Vertragsseite ihn braucht, und wenn Sie diese Seite öffnen. Sie können auch jederzeit mit **Wechselkurssynchronisierung erzwingen** eine Aktualisierung auslösen.
+A: Alle 30 Tage, wenn sich ein Benutzer anmeldet, aktualisiert das System die Kurse für J-1, J und J+1. Ein Jahr, dem der Kurs einer verwendeten Währung fehlt, wird außerdem abgerufen, sobald eine Liste, ein Bericht oder die Vertragsseite ihn braucht, und wenn Sie diese Seite öffnen. Sie können auch jederzeit mit **Kurse aktualisieren** eine Aktualisierung auslösen.
 
 **F: Beeinflussen FX-Kursänderungen meine gespeicherten Daten?**
 A: Nein. Wechselkurse beeinflussen nur **Umrechnung und Anzeige**. Jede OPEX- und CAPEX-Zeile speichert ihre eigene Währung und Beträge, die sich bei Kursaktualisierungen nie ändern. Nur die angezeigten umgerechneten Werte in Berichten und Listen ändern sich.
@@ -304,7 +298,7 @@ A: Nein. Wechselkurse beeinflussen nur **Umrechnung und Anzeige**. Jede OPEX- un
 A: Ein Import von Kursen aus einer Datei ist nicht verfügbar. Sie können auf dieser Seite für jede Währung und jedes Jahr einen manuellen Kurs eingeben (siehe [Manuelle Kurse](#manuelle-kurse)). Ein manueller Kurs ersetzt den automatischen Kurs, bis Sie ihn entfernen.
 
 **F: Was, wenn ich eine Währung verwenden muss, die nicht in der erlaubten Liste steht?**
-A: Fügen Sie sie entweder zu den erlaubten Währungen hinzu oder lassen Sie die Liste leer (was alle Währungen zulässt). Denken Sie daran, nach dem Hinzufügen neuer Währungen **Wechselkurssynchronisierung erzwingen** auszuführen, um Kurse zu befüllen.
+A: Fügen Sie sie entweder zu den erlaubten Währungen hinzu oder leeren Sie die Liste mit ihrer Schaltfläche zum Leeren (was alle Währungen zulässt). Das Hinzufügen einer Währung ruft ihre Kurse des laufenden Jahres ab; führen Sie **Kurse aktualisieren** für die übrigen Jahre aus.
 
 **F: Sind Forward-Schätzungen für zukünftige Jahre genau?**
 A: Forward-Schätzungen verwenden den Kurs des aktuellen Jahres wieder und sollten als **Planungsannahmen** behandelt werden, nicht als Prognosen. Überprüfen Sie sie, wenn zukünftige Jahre näher rücken und Kurse aus offiziellen Quellen verfügbar werden.

@@ -1,19 +1,22 @@
-# Paramètres de devises
+# Devises
 
-La page des paramètres de devises (**Gestion budgétaire > Administration > Devises**) règle la manière dont Kadratis enregistre, affiche et convertit les devises. Elle fixe la devise de reporting de tout l'espace de travail, les devises proposées par défaut sur les nouvelles lignes et, si besoin, la liste des devises autorisées.
-
-Pour le fonctionnement détaillé des devises et des conversions, consultez le guide de gestion des devises.
+La page Devises (**Gestion budgétaire > Administration > Devises**) règle la manière dont Kadratis enregistre, affiche et convertit les devises. Elle fixe la devise de reporting de tout l'espace de travail, les devises proposées par défaut sur les nouvelles lignes et, si besoin, la liste des devises autorisées.
 
 ## Qui peut la consulter et la modifier
 
 Les devises sont un paramètre budgétaire. La page se trouve avec les autres paramètres budgétaires dans l'[Administration budgétaire](budget-operations.md).
 
-- **Ouvrir la page, modifier les paramètres, lancer la synchronisation des taux de change et saisir des taux manuels** : administration budgétaire au niveau administrateur. La carte est masquée pour les autres utilisateurs.
+- **Ouvrir la page** : administration budgétaire au niveau lecteur (`budget_ops:reader`). Un lecteur voit les mêmes champs et les mêmes taux, en lecture seule, sans la section **Opérations** et sans **Saisir un taux**.
+- **Modifier les paramètres, rafraîchir les taux et saisir des taux manuels** : administration budgétaire au niveau administrateur (`budget_ops:admin`).
 - **Utiliser les devises sur les lignes** : les utilisateurs OPEX et CAPEX choisissent parmi les devises autorisées dans leurs formulaires de ligne, sans ouvrir cette page.
 
-Le droit **Paramètres** de la cartographie SI ne donne pas accès aux devises. Il couvre uniquement les paramètres de la cartographie SI.
+Une personne dont l'accès aux données est limité ne voit pas la page. Le droit **Paramètres** de la cartographie SI ne donne pas accès aux devises. Il couvre uniquement les paramètres de la cartographie SI.
 
-## Le formulaire des paramètres de devises
+Pour le fonctionnement détaillé des devises et des conversions, consultez le guide de gestion des devises.
+
+## Les paramètres
+
+Les trois devises se choisissent dans la liste des devises ISO : tapez un code ou un nom, par exemple `CHF` ou `Suisse`, puis choisissez la devise.
 
 ### Devise de reporting
 La devise de **tout l'espace de travail**, dans laquelle s'affichent les rapports, les totaux et les listes. Quand vous la changez :
@@ -36,12 +39,12 @@ La devise **proposée** à la création d'une ligne CAPEX. Elle fonctionne comme
 **Conseil** : si vos investissements sont surtout achetés dans une autre devise que vos dépenses courantes (par exemple du matériel acheté en USD), choisissez ici une autre devise.
 
 ### Devises autorisées (facultatif)
-Une **liste de codes ISO séparés par des virgules** qui limite les devises proposées à la création ou à la modification des lignes OPEX et CAPEX.
+Les devises que les utilisateurs peuvent choisir à la création ou à la modification des lignes OPEX et CAPEX, une puce par devise. Tapez un code ou un nom pour en ajouter une ; cliquez sur la croix d'une puce pour la retirer.
 
-  - **Vide (par défaut)** : tout code ISO à 3 lettres valide peut être choisi
-  - **Liste renseignée** (par exemple `EUR, USD, GBP`) : seules ces devises apparaissent dans les listes déroulantes
-  - **La devise de reporting est toujours autorisée**, même absente de la liste
-  - **Les devises par défaut sont toujours autorisées** : les devises OPEX et CAPEX par défaut restent disponibles
+  - **Vide (par défaut)** : toute devise ISO peut être choisie. Le champ vide affiche **Toutes les devises**
+  - **Une liste** (par exemple EUR, USD, GBP) : seules ces devises apparaissent dans les formulaires de ligne
+  - **La devise de reporting et les devises par défaut sont toujours autorisées** : dès que la liste contient une devise, Kadratis y ajoute la devise de reporting et les deux devises par défaut. Leurs puces sont grises et n'ont pas de croix. Choisir une nouvelle devise par défaut l'ajoute à la liste
+  - **Revenir à toutes les devises** : le bouton d'effacement au bout du champ vide la liste, et toutes les devises sont de nouveau autorisées. Retirer les autres puces une à une laisse dans la liste la devise de reporting et les devises par défaut
 
 **Pourquoi la renseigner ?**
 Limiter les devises autorisées est utile quand :
@@ -49,52 +52,49 @@ Limiter les devises autorisées est utile quand :
   - vous voulez harmoniser les pratiques entre équipes
   - vous voulez éviter les codes mal saisis ou périmés
 
-**Conseil** : laissez ce champ vide sauf raison précise. Si vous le renseignez, incluez toutes les devises réellement utilisées par vos équipes (par exemple `EUR, USD, GBP, CHF, PLN`).
+**Conseil** : laissez ce champ vide sauf raison précise. Si vous le renseignez, incluez toutes les devises réellement utilisées par vos équipes (par exemple EUR, USD, GBP, CHF, PLN).
 
 ## Enregistrer les modifications
 
-Cliquez sur **Enregistrer** pour appliquer vos modifications. Kadratis :
-  1. Vérifie que chaque devise est un code ISO à 3 lettres
-  2. Enregistre les paramètres de l'espace de travail
-  3. Met à jour les taux de l'année en cours. Un changement de devise de reporting met à jour toutes les années utilisées (voir [Changer de devise de reporting](#changer-de-devise-de-reporting))
-  4. Affiche un message de confirmation
+Chaque champ est enregistré dès que vous choisissez une valeur : il n'y a pas de bouton Enregistrer. L'en-tête de la page affiche **Enregistrement…**, puis **Enregistré**. Chaque modification est inscrite dans le journal d'audit, avec les paramètres avant et après.
 
-Cliquez sur **Réinitialiser** pour abandonner les modifications non enregistrées et revenir aux dernières valeurs enregistrées.
+Quand le serveur refuse une valeur, le champ affiche de nouveau la valeur enregistrée et la raison apparaît dessous.
+
+Quand une modification fait entrer une devise qui n'était ni la devise de reporting, ni une devise par défaut, ni une devise autorisée, Kadratis récupère pour elle les taux de l'année en cours et écrit le résultat à côté de **Rafraîchir les taux** (voir [Rafraîchir les taux](#rafraichir-les-taux)). Retirer une devise, ou vider la liste des devises autorisées, ne récupère rien.
 
 **Important** : un changement de devise de reporting s'applique aussitôt à toutes les listes et à tous les rapports. Choisissez un moment où personne ne prépare de restitution.
 
 ### Changer de devise de reporting
 
-Quand vous enregistrez une nouvelle devise de reporting, une fenêtre de confirmation s'ouvre d'abord, par exemple **Changer la devise de reporting en USD ?**. Elle indique ce que le changement entraîne :
+Quand vous choisissez une nouvelle devise de reporting, une fenêtre de confirmation s'ouvre d'abord, par exemple **Changer la devise de reporting en USD ?**. Elle indique ce que le changement entraîne :
 
   - Chaque montant est converti dans la nouvelle devise au taux de son année. Les taux sont récupérés pour les années utilisées.
   - Les taux manuels saisis pour la devise de reporting actuelle ne s'appliquent plus. La fenêtre les liste par devise, année et taux. Ils s'appliquent de nouveau si vous revenez plus tard à la devise actuelle.
   - Pour chaque année qui a des versions budgétaires gelées : ces versions gardent les taux de leur gel, convertis dans la nouvelle devise au taux de l'année (voir [Années gelées](#annees-gelees)).
   - La nouvelle devise sera ajoutée aux devises autorisées, si la liste ne la contient pas encore.
 
-Les trois derniers points n'apparaissent que s'ils s'appliquent. Cliquez sur **Changer la devise** pour enregistrer, ou sur **Annuler** pour garder les paramètres actuels.
+Les trois derniers points n'apparaissent que s'ils s'appliquent. Cliquez sur **Changer la devise** pour enregistrer. **Annuler**, ou la touche Échap, remet la devise actuelle dans le champ et n'enregistre rien.
 
-Kadratis récupère ensuite les taux de la nouvelle devise pour toutes les années utilisées : les années budgétaires (années gelées comprises), les années où une société a un chiffre d'affaires, les années affichées sur la page des contrats, ainsi que l'année civile en cours, la précédente et la suivante. La page attend le résultat et l'affiche comme pour une [synchronisation forcée](#forcer-la-synchronisation-des-taux-de-change).
+Kadratis récupère ensuite les taux de la nouvelle devise pour toutes les années utilisées : les années budgétaires (années gelées comprises), les années où une société a un chiffre d'affaires, les années affichées sur la page des contrats, ainsi que l'année civile en cours, la précédente et la suivante. La page attend le résultat et l'écrit à côté de **Rafraîchir les taux**, comme pour un [rafraîchissement](#rafraichir-les-taux).
 
-## Forcer la synchronisation des taux de change
+## Rafraîchir les taux
 
-Le bouton **Forcer la synchronisation des taux de change** récupère tout de suite les taux de l'année civile en cours, de la précédente et de la suivante, de chaque année du bloc des taux manquants, et de chaque année qui a déjà des montants budgétaires.
+Dans la section **Opérations**, **Rafraîchir les taux** récupère tout de suite les taux de l'année civile en cours, de la précédente et de la suivante, de chaque année du bloc des taux manquants, et de chaque année qui a déjà des montants budgétaires. Il agit sans confirmation.
 
 **Quand l'utiliser** :
-  - après avoir ajouté des devises autorisées
   - quand vous avez besoin du taux du jour pour l'année en cours
   - si vous pensez que des taux sont anciens ou manquants
   - avant de présenter des rapports à la direction
 
 **Ce qui se passe** :
-  - Le bouton reste occupé pendant que Kadratis récupère les taux, 20 secondes au plus
-  - Un message au-dessus du tableau donne ensuite le résultat : le nombre de taux récupérés, par exemple **12 taux récupérés.**, suivi des paires toujours sans taux, par exemple **Toujours manquants : BRL 2026.**, ou de **Chaque devise utilisée a un taux.**
-  - Lorsque la récupération n'apporte aucun taux nouveau et que chaque devise utilisée a déjà un taux, le message dit **Les taux de change sont à jour.** Lorsque des paires manquent encore, il dit **Aucun nouveau taux n'a été récupéré.** et les nomme.
-  - Si les sources n'ont pas répondu, le message le signale, et les taux déjà enregistrés restent en place
-  - Si la récupération dure plus longtemps, le message indique **La synchronisation continue en arrière-plan.** Le tableau et le bloc des taux manquants se mettent à jour quand elle se termine
+  - Le bouton reste désactivé pendant que Kadratis récupère les taux, 20 secondes au plus
+  - Le résultat est ensuite écrit à côté du bouton : le nombre de taux récupérés, par exemple **12 taux récupérés.**, suivi des paires toujours sans taux, par exemple **Toujours manquants : BRL 2026.**, ou de **Chaque devise utilisée a un taux.**
+  - Lorsque la récupération n'apporte aucun taux nouveau et que chaque devise utilisée a déjà un taux, le résultat dit **Les taux de change sont à jour.** Lorsque des paires manquent encore, il dit **Aucun nouveau taux n'a été récupéré.** et les nomme.
+  - Si les sources n'ont pas répondu, le résultat le signale en rouge, et les taux déjà enregistrés restent en place. Sur une installation sans accès aux sources de taux, c'est la réponse à chaque fois : saisissez les taux à la main (voir [Taux manuels](#taux-manuels))
+  - Si la récupération dure plus longtemps, le résultat indique **La synchronisation continue en arrière-plan.** Le tableau et le bloc des taux manquants se mettent à jour quand elle se termine
   - Si une mise à jour des taux est déjà en cours, Kadratis lui ajoute vos années : aucune demande n'est perdue
 
-**Mise à jour automatique** : Kadratis met aussi à jour les taux tous les 30 jours, à la connexion d'un utilisateur (années A-1, A et A+1). Quand une liste, un rapport ou la page des contrats a besoin d'un taux que la capture de son année ne contient pas (une devise utilisée depuis, ou une année sans capture), Kadratis récupère cette année en arrière-plan dès la lecture, et l'affichage suivant utilise le nouveau taux. La synchronisation forcée sert quand vous voulez le résultat tout de suite.
+**Mise à jour automatique** : Kadratis met aussi à jour les taux tous les 30 jours, à la connexion d'un utilisateur (années A-1, A et A+1). Quand une liste, un rapport ou la page des contrats a besoin d'un taux que la capture de son année ne contient pas (une devise utilisée depuis, ou une année sans capture), Kadratis récupère cette année en arrière-plan dès la lecture, et l'affichage suivant utilise le nouveau taux. Le rafraîchissement manuel sert quand vous voulez le résultat tout de suite.
 
 **Devises récupérées** : celles des lignes budgétaires, des sociétés et des contrats, plus la devise de reporting, les devises par défaut et les devises autorisées.
 
@@ -102,11 +102,11 @@ Le bouton **Forcer la synchronisation des taux de change** récupère tout de su
 
 **Années pas encore publiées** : la Banque mondiale publie la moyenne d'une année quelques mois après sa fin (vers le milieu de l'année suivante, en général). En attendant, une année passée reprend l'année publiée la plus proche, et le tableau marque ce taux comme **estimation**. La valeur réelle la remplace à la première mise à jour qui suit sa publication. L'année en cours utilise le taux du jour. Quand il n'est pas disponible, elle reprend la dernière année publiée, marquée elle aussi comme estimation.
 
-**Conseil** : quand vous ajoutez une devise autorisée, lancez aussitôt **Forcer la synchronisation des taux de change**, pour que les taux existent avant les premières lignes dans cette devise.
+**Conseil** : quand vous ajoutez une devise autorisée, Kadratis récupère aussitôt ses taux de l'année en cours. Lancez **Rafraîchir les taux** pour récupérer les autres années avant les premières lignes dans cette devise.
 
-## Tableau des taux de change
+## Taux de change
 
-Sous le formulaire, le tableau **Dernières captures de taux de change** affiche, pour chaque exercice, les derniers taux enregistrés dans la devise de reporting actuelle. La devise de reporting vient en premier, puis les autres devises par ordre alphabétique. Chaque ligne est une devise utilisée : une devise par défaut, une devise autorisée, ou la devise d'une ligne budgétaire, d'une société ou d'un contrat. Une devise qui a un taux manuel reste dans le tableau même si elle n'est plus utilisée. Après un changement de devise de reporting, l'ancienne devise apparaît aussi pour les années des versions gelées, puisque leur conversion passe par elle. Les taux enregistrés pour une ancienne devise de reporting ne sont pas affichés.
+Sous les paramètres, la section **Taux de change** affiche, pour chaque exercice, les derniers taux enregistrés dans la devise de reporting actuelle. La devise de reporting vient en premier, puis les autres devises par ordre alphabétique. Chaque ligne est une devise utilisée : une devise par défaut, une devise autorisée, ou la devise d'une ligne budgétaire, d'une société ou d'un contrat. Une devise qui a un taux manuel reste dans le tableau même si elle n'est plus utilisée. Après un changement de devise de reporting, l'ancienne devise apparaît aussi pour les années des versions gelées, puisque leur conversion passe par elle. Les taux enregistrés pour une ancienne devise de reporting ne sont pas affichés.
 
 **Colonnes** :
   - **Devise** : le code ISO à 3 lettres
@@ -166,27 +166,23 @@ Bon à savoir :
 ## Import et export CSV
 
 ### Export
-Les exports OPEX et CAPEX contiennent les lignes et leurs montants annuels dans la **devise propre à chaque ligne**, et non dans la devise de reporting. Le fichier peut ainsi être réimporté ou analysé tel quel.
+Le [fichier budgétaire](budget-file.md#export) exporté depuis la liste des lignes budgétaires écrit les montants de chaque ligne dans la **devise propre à la ligne**. La colonne `currency` la nomme. Le fichier ne convertit rien dans la devise de reporting : vous pouvez donc le réimporter tel quel.
 
-**Exemple de ligne CSV** (OPEX) :
+**Exemple** (CSV en anglais, totaux annuels de la colonne `budget` pour 2026 et 2027, certaines colonnes remplacées par `...`) :
 ```
-Item Name;Company;Account;Currency;Y-1;Y;Y+1;Y+2
-SaaS License;Acme UK;6200;GBP;10000;12000;12000;12000
+nature,item_number,name,...,currency,effective_start,end_of_validity,notes,budget_2026,budget_2027,kanap_token
+opex,BL-12,SaaS licence,...,GBP,2026-01-01,,,12000.00,12000.00,...
 ```
 
 ### Import
-À l'import de lignes OPEX ou CAPEX, la colonne `Currency` doit contenir des **codes ISO à 3 lettres**.
+Quand vous [chargez un budget depuis un tableur](budget-file.md), la colonne `currency` doit contenir des **codes ISO à 3 lettres**.
 
 **Contrôles** :
-  - Si des **devises autorisées** sont définies, une ligne dans une devise absente de la liste est refusée
-  - Le message d'erreur rappelle la liste `allowedCurrencies`
-  - La devise de reporting et les devises par défaut sont toujours acceptées
+  - Si des **devises autorisées** sont définies, une ligne du fichier dans une devise absente de la liste est refusée
+  - La devise de reporting et les devises par défaut sont toujours acceptées, puisque la liste les contient toujours
 
 **Exemple** :
-avec les devises autorisées `EUR, USD, GBP`, l'import d'une ligne en `Currency=CHF` échoue avec :
-```
-Currency "CHF" is not allowed. Allowed currencies: EUR, USD, GBP
-```
+si les devises autorisées sont EUR, USD et GBP et qu'une ligne du fichier a `CHF` dans sa cellule `currency`, la vérification range cette ligne parmi ses **Erreurs**, sur la colonne `currency`, avec le message **La devise CHF n'est pas autorisée.** Un fichier qui a une erreur ne charge rien.
 
 **Conseil** : exportez un modèle, vérifiez la liste des devises autorisées et n'utilisez que ces codes dans votre fichier.
 
@@ -205,7 +201,7 @@ Les montants sont enregistrés dans leur propre devise et convertis à l'afficha
 Kadratis utilise les moyennes annuelles de la Banque mondiale. Elles ne changent plus une fois publiées. Tant que la Banque mondiale n'a pas publié une année, l'année publiée la plus proche la remplace, marquée comme estimation.
 
 ### Année en cours
-Kadratis utilise le taux du jour d'ExchangeRate-API (à défaut, le dernier taux annuel, marqué comme estimation). Il se met à jour quand vous lancez **Forcer la synchronisation des taux de change** et lors de la mise à jour automatique tous les 30 jours.
+Kadratis utilise le taux du jour d'ExchangeRate-API (à défaut, le dernier taux annuel, marqué comme estimation). Il se met à jour quand vous lancez **Rafraîchir les taux** et lors de la mise à jour automatique tous les 30 jours.
 
 ### Années futures
 Le taux de l'année en cours est repris comme estimation. Il sert de repère pour préparer le budget, à revoir à l'approche de ces années.
@@ -218,7 +214,7 @@ Geler la colonne budgétaire par défaut d'une année fige les taux de cette ann
 - Un avertissement d'une ligne indique ce qui est exclu, par exemple « 3 lignes sans taux de change exclues : USD 2026. » Il s'affiche sous les totaux de la liste des lignes budgétaires, sur les tuiles de la vue d'ensemble, en haut de chaque rapport budgétaire et de refacturation, et sous les chiffres budgétaires des contrats, des applications et des technologies. Les utilisateurs de l'administration budgétaire au niveau administrateur voient aussi **Saisir un taux**, qui ouvre cette page sur le taux manquant.
 - Sur la ligne elle-même, le montant s'affiche dans sa propre devise avec une petite marque orange. Survolez la marque pour lire, par exemple, « Pas de taux de change USD pour 2026 : exclu des totaux. »
 
-Kadratis récupère les taux de cette année en arrière-plan (au plus une fois toutes les six heures par année) : l'affichage suivant utilise le nouveau taux dès que la source le publie. Pour repérer les taux manquants, consultez le bloc des taux manquants au-dessus du tableau des taux, et lancez **Forcer la synchronisation des taux de change** pour les récupérer tout de suite. Saisir un [taux manuel](#taux-manuels) règle le problème immédiatement.
+Kadratis récupère les taux de cette année en arrière-plan (au plus une fois toutes les six heures par année) : l'affichage suivant utilise le nouveau taux dès que la source le publie. Pour repérer les taux manquants, consultez le bloc des taux manquants au-dessus du tableau des taux, et lancez **Rafraîchir les taux** pour les récupérer tout de suite. Saisir un [taux manuel](#taux-manuels) règle le problème immédiatement.
 
 ## Demander à l'assistant
 
@@ -229,7 +225,7 @@ Kadratis récupère les taux de cette année en arrière-plan (au plus une fois 
   - **Fixez la devise de reporting une fois pour toutes** : la changer en cours d'année modifie tous les rapports. Si vous devez la changer, faites-le en fin d'exercice.
   - **Les devises par défaut font gagner du temps** : choisissez celles que vos équipes utilisent le plus.
   - **Ne limitez les devises qu'à bon escient** : renseignez les devises autorisées seulement pour une raison claire (couverture des taux, conformité, harmonisation).
-  - **Synchronisez les taux par avance** : après l'ajout de devises, avant de présenter des rapports, ou quand des taux semblent anciens.
+  - **Rafraîchissez les taux par avance** : avant de présenter des rapports, ou quand des taux semblent anciens.
   - **Contrôlez le tableau des taux** : vérifiez que les taux sont plausibles et complets avant de finaliser les rapports.
   - **Utilisez les codes ISO** : toujours les codes à 3 lettres (EUR, USD, GBP), jamais les symboles (€, $, £) ni les codes numériques.
 
@@ -240,9 +236,9 @@ Votre groupe passe d'une consolidation en EUR à une consolidation en USD.
 
 **Étapes** :
   1. Allez dans **Gestion budgétaire > Administration > Devises**
-  2. Remplacez la devise de reporting `EUR` par `USD`
-  3. Cliquez sur **Enregistrer**, lisez la fenêtre de confirmation (taux manuels qui ne s'appliquent plus, versions gelées), puis cliquez sur **Changer la devise**
-  4. Lisez le résultat de la récupération des taux. Pour chaque paire encore manquante, saisissez un taux manuel ou relancez plus tard **Forcer la synchronisation des taux de change**
+  2. Choisissez `USD` dans la devise de reporting
+  3. Lisez la fenêtre de confirmation (taux manuels qui ne s'appliquent plus, versions gelées), puis cliquez sur **Changer la devise**
+  4. Lisez le résultat de la récupération des taux à côté de **Rafraîchir les taux**. Pour chaque paire encore manquante, saisissez un taux manuel ou relancez plus tard **Rafraîchir les taux**
   5. Vérifiez que le tableau des taux affiche désormais des taux en USD (chaque taux est exprimé par rapport à l'USD)
   6. Vérifiez les listes OPEX et CAPEX : les totaux et les colonnes annuelles s'affichent maintenant en USD
 
@@ -253,9 +249,8 @@ Votre direction financière impose que toutes les dépenses soient enregistrées
 
 **Étapes** :
   1. Allez dans **Gestion budgétaire > Administration > Devises**
-  2. Renseignez les devises autorisées : `EUR, USD, GBP`
-  3. Cliquez sur **Enregistrer**
-  4. Lancez **Forcer la synchronisation des taux de change** pour disposer des taux des trois devises
+  2. Ajoutez EUR, USD et GBP aux devises autorisées. Chaque puce est enregistrée dès son ajout, et les taux de l'année en cours sont récupérés pour chaque nouvelle devise
+  3. Lancez **Rafraîchir les taux** pour disposer aussi des taux des autres années
 
 **Résultat** : les utilisateurs ne peuvent choisir que EUR, USD ou GBP à la création ou à la modification des lignes. Un import dans une autre devise échoue avec un message d'erreur explicite.
 
@@ -264,10 +259,9 @@ Votre entreprise ouvre une activité en Suisse et doit suivre des dépenses en C
 
 **Étapes** :
   1. Allez dans **Gestion budgétaire > Administration > Devises**
-  2. Ajoutez `CHF` aux devises autorisées (par exemple `EUR, USD, GBP, CHF`)
-  3. Cliquez sur **Enregistrer**
-  4. Cliquez sur **Forcer la synchronisation des taux de change** pour récupérer aussitôt les taux du CHF
-  5. Vérifiez que CHF apparaît dans le tableau des taux avec des valeurs
+  2. Ajoutez CHF aux devises autorisées. Kadratis l'enregistre et récupère ses taux de l'année en cours
+  3. Cliquez sur **Rafraîchir les taux** pour récupérer les autres années
+  4. Vérifiez que CHF apparaît dans le tableau des taux avec des valeurs
 
 **Résultat** : les utilisateurs peuvent choisir CHF sur les nouvelles lignes. Le tableau des taux contient le CHF, avec ses taux actuels et passés.
 
@@ -276,7 +270,7 @@ En décembre, vous préparez le budget de l'année prochaine.
 
 **Étapes** :
   1. Allez dans **Gestion budgétaire > Administration > Devises**
-  2. Cliquez sur **Forcer la synchronisation des taux de change** pour mettre à jour les taux de l'année à venir
+  2. Cliquez sur **Rafraîchir les taux** pour mettre à jour les taux de l'année à venir
   3. Consultez dans le tableau des taux les estimations de l'année prochaine
   4. Gardez en tête que les taux des années futures reprennent celui de l'année en cours : revoyez-les à l'approche de l'année
 
@@ -294,7 +288,7 @@ R : Non. La devise de reporting vaut pour tout l'espace de travail : sociétés,
 R : Les sources (Banque mondiale ou ExchangeRate-API) ne publient peut-être pas cette devise. Vérifiez que le code ISO est correct et couramment publié. Au besoin, limitez les devises autorisées aux codes bien couverts, ou saisissez un [taux manuel](#taux-manuels).
 
 **Q : À quelle fréquence les taux se mettent-ils à jour automatiquement ?**
-R : Tous les 30 jours, à la connexion d'un utilisateur, Kadratis met à jour les taux des années A-1, A et A+1. Une année à laquelle manque le taux d'une devise utilisée est aussi récupérée dès qu'une liste, un rapport ou la page des contrats en a besoin, et à l'ouverture de cette page. Vous pouvez aussi lancer une mise à jour à tout moment avec **Forcer la synchronisation des taux de change**.
+R : Tous les 30 jours, à la connexion d'un utilisateur, Kadratis met à jour les taux des années A-1, A et A+1. Une année à laquelle manque le taux d'une devise utilisée est aussi récupérée dès qu'une liste, un rapport ou la page des contrats en a besoin, et à l'ouverture de cette page. Vous pouvez aussi lancer une mise à jour à tout moment avec **Rafraîchir les taux**.
 
 **Q : Les changements de taux modifient-ils mes données ?**
 R : Non. Les taux de change n'interviennent que dans la **conversion et l'affichage**. Chaque ligne OPEX et CAPEX garde sa devise et ses montants, qui ne bougent pas quand les taux changent. Seuls les montants convertis des rapports et des listes évoluent.
@@ -303,7 +297,7 @@ R : Non. Les taux de change n'interviennent que dans la **conversion et l'affich
 R : L'import de taux depuis un fichier n'existe pas. Vous pouvez saisir un taux manuel pour chaque devise et chaque année sur cette page (voir [Taux manuels](#taux-manuels)). Un taux manuel remplace le taux automatique jusqu'à ce que vous le retiriez.
 
 **Q : Que faire si j'ai besoin d'une devise absente de la liste autorisée ?**
-R : Ajoutez-la aux devises autorisées, ou videz la liste (toutes les devises sont alors autorisées). Lancez ensuite **Forcer la synchronisation des taux de change** pour récupérer ses taux.
+R : Ajoutez-la aux devises autorisées, ou videz la liste avec son bouton d'effacement (toutes les devises sont alors autorisées). Ajouter une devise récupère ses taux de l'année en cours ; lancez **Rafraîchir les taux** pour les autres années.
 
 **Q : Les estimations des années futures sont-elles fiables ?**
 R : Elles reprennent le taux de l'année en cours : ce sont des **hypothèses de construction budgétaire**. Revoyez-les à l'approche de ces années, quand les sources officielles publient leurs taux.
