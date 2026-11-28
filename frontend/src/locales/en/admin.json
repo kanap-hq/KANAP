@@ -1065,8 +1065,7 @@
       "default_environment": "Environment for new assets",
       "insecure_tls": "Ignore certificate errors",
       "request_timeout_seconds": "Request timeout (seconds)",
-      "server_timezone": "Server time zone",
-      "enabled": "Enabled"
+      "server_timezone": "Server time zone"
     },
     "history": {
       "empty": "No history yet",

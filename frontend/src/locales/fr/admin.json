@@ -1065,8 +1065,7 @@
       "default_environment": "Environnement des nouveaux actifs",
       "insecure_tls": "Ignorer les erreurs de certificat",
       "request_timeout_seconds": "Délai d'attente des requêtes (secondes)",
-      "server_timezone": "Fuseau horaire du serveur",
-      "enabled": "Activé"
+      "server_timezone": "Fuseau horaire du serveur"
     },
     "history": {
       "empty": "Aucun historique",
