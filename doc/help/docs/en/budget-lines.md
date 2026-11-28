@@ -600,7 +600,7 @@ The Allocations tab distributes the spend of a year across your companies and de
 
 **Turnover in several currencies**:
 
-- Each company enters its turnover in millions of its base currency. Before the split, Kadratis converts every turnover to the reporting currency, at the rates of the budget version of the year: the rates fixed when its default column was frozen, otherwise the current rates of the year. See [Currency Settings](currencies.md)
+- Each company enters its turnover in millions of its base currency. Before the split, Kadratis converts every turnover to the reporting currency, at the rates of the budget version of the year: the rates fixed when its default column was frozen, otherwise the current rates of the year. See [Currencies](currencies.md)
 - When a currency has no rate for the year, the companies in that currency are left out of the split: they get no share, and the other companies share 100%. A warning above the table names each company left out. Kadratis fetches the missing rate in the background, and the split corrects itself once the rate is available. A [manual rate](currencies.md#manual-rates) fixes it at once
 - With **Manual by company** and the Turnover driver, when none of the selected companies has a rate, the allocation is refused with a message naming the currencies and the year. Enter the rate, or choose another driver
 

@@ -116,7 +116,7 @@ Eine sechste Spalte gibt es nicht. Um mehrere Budgetrunden aufzubewahren, verwen
 
 Jede Spalte eines Budgetjahres enthält zwölf Monatsbeträge mit zwei Dezimalstellen, in der Währung der Budgetzeile. Die Jahressumme ist die Summe der Monate. Eine Datei kann die Jahressumme oder die zwölf Monate einer Spalte enthalten: Eine Jahressumme wird über den Zeitraum der Spalte verteilt, wie im Tab **Budget**.
 
-Jede Spalte speichert außerdem ihren Zeitraum innerhalb des Jahres und die Herkunft ihrer Beträge: eine Verteilung, eine Kopie, eine Eingabe von Hand oder ihre Zeilen unter Menge und Preis. Berichte rechnen die Beträge mit den Wechselkursen des Jahres in die Reportingwährung um. Siehe [Währungseinstellungen](currencies.md).
+Jede Spalte speichert außerdem ihren Zeitraum innerhalb des Jahres und die Herkunft ihrer Beträge: eine Verteilung, eine Kopie, eine Eingabe von Hand oder ihre Zeilen unter Menge und Preis. Berichte rechnen die Beträge mit den Wechselkursen des Jahres in die Reportingwährung um. Siehe [Währungen](currencies.md).
 
 ### Zeilen unter Menge und Preis
 

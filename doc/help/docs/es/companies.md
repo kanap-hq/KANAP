@@ -60,7 +60,7 @@ La lista muestra todas las empresas de su espacio de trabajo. Utilícela para re
 
 - Una métrica que nunca se introdujo para el año muestra **—**. Un cero introducido muestra **0**
 - Los números siguen el idioma de Kadratis: coma decimal en español, francés y alemán, punto decimal en inglés
-- La facturación de cada fila está en la moneda base de la empresa. La fila **Total** está en la moneda de reporte: cada facturación se convierte a los tipos del año. Cuando la columna presupuestaria por defecto del año está congelada, son los tipos que fijó. Si no, son los tipos actuales (consulte [Configuración de monedas](currencies.md))
+- La facturación de cada fila está en la moneda base de la empresa. La fila **Total** está en la moneda de reporte: cada facturación se convierte a los tipos del año. Cuando la columna presupuestaria por defecto del año está congelada, son los tipos que fijó. Si no, son los tipos actuales (consulte [Monedas](currencies.md))
 - Cuando una moneda no tiene tipo para el año, la facturación de las empresas en esa moneda queda fuera del total, y el total indica la moneda y el número de empresas excluidas. Kadratis obtiene el tipo que falta en segundo plano. Un [tipo manual](currencies.md#tipos-manuales) lo corrige al momento
 
 **Acciones**:

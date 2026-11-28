@@ -599,7 +599,7 @@ Der Tab Zuordnungen verteilt die Ausgabe eines Jahres auf Ihre Unternehmen und A
 
 **Umsatz in mehreren Währungen**:
 
-- Jedes Unternehmen erfasst seinen Umsatz in Millionen seiner Basiswährung. Vor der Aufteilung rechnet Kadratis jeden Umsatz in die Berichtswährung um, zu den Kursen der Budgetversion des Jahres: den beim Einfrieren ihrer Standardspalte festgeschriebenen Kursen, sonst den aktuellen Kursen des Jahres. Siehe [Währungseinstellungen](currencies.md)
+- Jedes Unternehmen erfasst seinen Umsatz in Millionen seiner Basiswährung. Vor der Aufteilung rechnet Kadratis jeden Umsatz in die Berichtswährung um, zu den Kursen der Budgetversion des Jahres: den beim Einfrieren ihrer Standardspalte festgeschriebenen Kursen, sonst den aktuellen Kursen des Jahres. Siehe [Währungen](currencies.md)
 - Hat eine Währung für das Jahr keinen Kurs, bleiben die Unternehmen in dieser Währung aus der Aufteilung heraus: Sie erhalten keinen Anteil, und die übrigen Unternehmen teilen sich 100 %. Eine Warnung über der Tabelle nennt jedes ausgelassene Unternehmen. Kadratis ruft den fehlenden Kurs im Hintergrund ab, und die Aufteilung korrigiert sich von selbst, sobald der Kurs verfügbar ist. Ein [manueller Kurs](currencies.md#manuelle-kurse) behebt es sofort
 - Bei **Manuell nach Unternehmen** mit dem Treiber Umsatz wird die Zuordnung abgelehnt, wenn keines der ausgewählten Unternehmen einen Kurs hat. Die Meldung nennt die Währungen und das Jahr. Geben Sie den Kurs ein oder wählen Sie einen anderen Treiber
 

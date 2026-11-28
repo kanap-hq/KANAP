@@ -11,7 +11,7 @@
 - **Manual rate** – one currency and one year, stored on that year's rate set with source `manual`. It outranks every automatic source while it is stored. See [Manual rates](#manual-rates).
 - **Freeze integration** – when you freeze the OPEX/CAPEX budget column for a year we capture the current rate set and pin it to the approved versions. Draft years continue to look up the latest live average until they are frozen.
 
-## Currency Settings (UI)
+## Currencies page (UI)
 
 Path: **Budget management → Administration → Settings → Currencies** (`/ops/operations/currency`; the old `/master-data/currency` redirects there)
 
