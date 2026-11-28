@@ -328,12 +328,15 @@ async function seedPerson(runner: QueryRunner, tenantId: string, roleId: string,
   return id;
 }
 
-/** The people and the roles (1856360000000), in two tenants: the second has no entry of its own. */
+/** The people and the roles (1856360000000), in two tenants: tenant A's rows also name tenant B's person and role. */
 async function testPeopleAndRoles(run: PeopleAndRoles) {
   await inRolledBackTransaction(async (runner) => {
     const tenantB = await seedTenant(runner, 'people-b');
     const roleB = await seedRole(runner, tenantB, 'Role B', T0);
     const personB = await seedPerson(runner, tenantB, roleB, 'b', T0);
+    // Tenant B's own entries, older than tenant A's rows naming the same records: its pass reads them.
+    await audit(runner, tenantB, { table: 'users', recordId: personB, action: 'update', before: { first_name: 'A' }, after: { first_name: 'B' }, at: T_B });
+    await audit(runner, tenantB, { table: 'roles', recordId: roleB, action: 'update', before: { role_name: 'Old' }, after: { role_name: 'Role B' }, at: T_B });
 
     const tenantA = await seedTenant(runner, 'people-a');
     const role = await seedRole(runner, tenantA, 'Role', T0);
@@ -385,8 +388,8 @@ async function testPeopleAndRoles(run: PeopleAndRoles) {
     assert.equal(await dateOf(runner, 'roles', renamed), T_OWN, 'its own change dates a role');
     assert.equal(await dateOf(runner, 'roles', role), T0, 'a role without an entry keeps its date');
     await setTenant(runner, tenantB);
-    assert.equal(await dateOf(runner, 'users', personB), T0, "a tenant's rows never date another tenant's person");
-    assert.equal(await dateOf(runner, 'roles', roleB), T0, "a tenant's rows never date another tenant's role");
+    assert.equal(await dateOf(runner, 'users', personB), T_B, "its own entry dates a person; a tenant's rows never date another tenant's person");
+    assert.equal(await dateOf(runner, 'roles', roleB), T_B, "its own entry dates a role; a tenant's rows never date another tenant's role");
 
     const indexAfter = await searchIndex(runner, [tenantA]);
     assert.equal(indexAfter.get(`users:${roles}`)?.source_updated_at, T_CHILD, 'the search entry of the person carries the new date');
