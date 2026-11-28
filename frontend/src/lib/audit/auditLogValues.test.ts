@@ -10,6 +10,7 @@ import {
   auditFieldLabel,
   auditFields,
   auditRowLabel,
+  auditRowField,
   auditHasNonObjectPayload,
   auditRecordLabel,
   auditRecordRef,
@@ -621,7 +622,7 @@ describe('audit entry helpers', () => {
 
   it('takes the reference or the name the API read when the payload has neither', () => {
     const row = { table_name: 'portfolio_requests', record_id: uuid.toUpperCase(), before_json: { status: 'a' }, after_json: { status: 'b' } };
-    expect(auditRecordLabel({ ...row, referenced_records: { [uuid]: { ref: 'REQ-3', name: 'New CRM' } } }, t)).toEqual({ text: 'REQ-3' });
+    expect(auditRecordLabel({ ...row, referenced_records: { [uuid]: { ref: 'REQ-3', name: 'New CRM' } } }, t)).toEqual({ text: 'REQ-3 New CRM' });
     expect(auditRecordLabel({ ...row, referenced_records: { [uuid]: { ref: null, name: 'Main site' } } }, t)).toEqual({ text: 'Main site' });
     expect(auditRecordLabel({ ...row, referenced_records: { [uuid]: { deleted: true } } }, t)).toEqual({ text: 'Deleted record' });
   });
@@ -973,5 +974,83 @@ describe('budget line link entries', () => {
     expect(value.text).toBe('TEC-4 Oracle Database\nDeleted record');
     expect(value.text).not.toContain(uuid);
     expect(formatAuditValue([], 'linked_records', context()).text).toBe('—');
+  });
+});
+
+describe('lists of names, flags and objects keyed by ids', () => {
+  const roleA = { id: '66666666-6666-4666-8666-666666666666', name: 'RP billing reader' };
+  const roleB = { id: '77777777-7777-4777-8777-777777777777', name: 'Budget Reader' };
+
+  it('reads a list of names whole, before and after, a shipped role in the reader language', () => {
+    const fields = auditFields({
+      action: 'update', table_name: 'user_roles',
+      before_json: { roles: [roleA], primary_role: 'RP billing reader' },
+      after_json: { roles: [roleA, roleB], primary_role: 'RP billing reader' },
+    });
+    expect(fields.rows).toEqual([{ key: 'roles', before: ['RP billing reader'], after: ['RP billing reader', 'Budget Reader'] }]);
+    const fr = context({ t: tFr, locale: 'fr', table: 'user_roles' });
+    expect(formatAuditValue(fields.rows[0].before, 'roles', fr).text).toBe('RP billing reader');
+    expect(formatAuditValue(fields.rows[0].after, 'roles', fr).text).toBe('RP billing reader, Lecteur budget');
+    expect(formatAuditValue('Budget Reader', 'primary_role', context({ table: 'user_roles' })).text).toBe('Budget Reader');
+    // Removing it reads the whole list on both sides too, never an empty "before".
+    const removed = auditFields({ action: 'update', table_name: 'user_roles', before_json: { roles: [roleA, roleB] }, after_json: { roles: [roleA] } });
+    expect(removed.rows).toEqual([{ key: 'roles', before: ['RP billing reader', 'Budget Reader'], after: ['RP billing reader'] }]);
+  });
+
+  it('keeps a list of objects that are more than a name, one line per element', () => {
+    const rows = auditFields({
+      action: 'update', table_name: 'tenants',
+      before_json: { serverRoles: [{ code: 'web', label: 'Web', deprecated: false }] },
+      after_json: { serverRoles: [{ code: 'web', label: 'Web', deprecated: false }, { code: 'db', label: 'Database', deprecated: false }] },
+    }).rows;
+    expect(rows.map((row) => [auditRowLabel(row, t), row.before ?? null, row.after ?? null])).toEqual([['Server roles', null, 'Database']]);
+  });
+
+  it('reads a person\'s data access as one value, whatever its nodes', () => {
+    const nodes = [{ type: 'cost_center', code: 'FR-600', name: 'Security', access: 'edit' }];
+    const fields = auditFields({ action: 'update', table_name: 'user_data_access', before_json: { mode: 'all', nodes: [] }, after_json: { mode: 'limited', nodes } });
+    expect(fields.rows.map((row) => row.key)).toEqual(['mode', 'nodes']);
+  });
+
+  it('reads a writer\'s flag as a sentence: its label alone, no before and no after', () => {
+    const update = auditFields({
+      action: 'update', table_name: 'interfaces',
+      before_json: { name: 'Orders' }, after_json: { name: 'Orders', protocols_changed: true, middleware_applications_changed: true },
+    });
+    expect(update.rows).toEqual([
+      { key: 'protocols_changed', flag: true },
+      { key: 'middleware_applications_changed', flag: true },
+    ]);
+    const users = auditFields({ action: 'update', table_name: 'users', before_json: { email: 'a@b.c' }, after_json: { email: 'a@b.c', password_changed: true } });
+    expect(users.rows).toEqual([{ key: 'password_changed', flag: true }]);
+    expect(auditRowLabel(users.rows[0], tFr)).toBe('Mot de passe modifié');
+    const created = auditFields({ action: 'create', table_name: 'ai_settings', after_json: { chat_enabled: true, llm_api_key_replaced: true } });
+    expect(created.rows).toEqual([{ key: 'chat_enabled', value: true }, { key: 'llm_api_key_replaced', flag: true }]);
+  });
+
+  it('never labels a line by an id: dimensions by the name the API gives, criteria as their count', () => {
+    const axis = '88888888-8888-4888-8888-888888888888';
+    const category = '99999999-9999-4999-8999-999999999999';
+    const criterion = '12121212-1212-4121-8121-121212121212';
+    const line = auditFields({ action: 'create', table_name: 'spend_items', after_json: { product_name: 'Licences', analytics_values: { [axis]: category } } });
+    const dimension = line.rows.find((row) => row.key.startsWith('analytics_values'))!;
+    const named = { [axis]: { ref: null, name: 'Purpose' }, [category]: { ref: null, name: 'Run' } };
+    expect(auditRowLabel(dimension, t, named)).toBe('Dimensions › Purpose');
+    expect(auditRowLabel(dimension, t)).toBe('Dimensions › Identifier');
+    expect(formatAuditValue(dimension.value, auditRowField(dimension), context({ referencedRecords: named })).text).toBe('Run');
+
+    const project = auditFields({ action: 'create', table_name: 'portfolio_projects', after_json: { name: 'CRM', criteria_values: { [criterion]: category, [axis]: category } } });
+    expect(project.rows).toEqual([
+      { key: 'name', value: 'CRM' },
+      { key: 'criteria_values', field: 'criteria_values', path: [{ field: 'criteria_values' }], value: 2 },
+    ]);
+    expect(auditRowLabel(project.rows[1], t)).toBe('Criteria values');
+    const changed = auditFields({ action: 'update', table_name: 'portfolio_projects', before_json: { criteria_values: { [criterion]: axis } }, after_json: { criteria_values: { [criterion]: category } } });
+    expect(changed.rows).toEqual([{ key: 'criteria_values', field: 'criteria_values', path: [{ field: 'criteria_values' }], flag: true }]);
+    const same = auditFields({ action: 'update', table_name: 'portfolio_projects', before_json: { criteria_values: { [criterion]: axis }, name: 'A' }, after_json: { criteria_values: { [criterion]: axis }, name: 'B' } });
+    expect(same.rows.map((row) => row.key)).toEqual(['name']);
+    for (const row of [...line.rows, ...project.rows, ...changed.rows]) {
+      for (const language of [t, tFr]) expect(auditRowLabel(row, language)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/);
+    }
   });
 });
