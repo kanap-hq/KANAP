@@ -7,6 +7,7 @@ Der Verlauf eines Datensatzes listet die Änderungen daran auf: wer was wann ge�
 - **Tab Verlauf**, der letzte Tab des Datensatzes: Budgetzeilen (siehe [Budgetzeilen](budget-lines.md#verlauf)), Verträge, Unternehmen, Abteilungen, Lieferanten, Standorte, Verbindungen, Schnittstellen, Anwendungen, Assets, Technologien, Vorfälle, Projekte, Anfragen und Aufgaben.
 - **Schaltfläche Verlauf** in der Kopfzeile, die den Verlauf in einem Seitenbereich öffnet: Konten, Kostenstellen, Arbeitstagekalender, Geschäftsprozesse, Analysedimensionen und ihre Werte sowie Kontakte.
 - **Tab Verlauf** im rechten Bereich eines Dokuments der Wissensdatenbank.
+- **Tab Verlauf** im Fenster einer Person, nach **Identität** und **Datenzugriff** (**Administration > Benutzer**), und **Schaltfläche Verlauf** in der Karte einer Rolle (**Administration > Rollen**).
 
 Ein Vorfall behält außerdem seinen Tab **Journal**. Das Journal erzählt, was während des Vorfalls geschah. Der Verlauf listet die Änderungen am Datensatz.
 
@@ -17,6 +18,8 @@ Der Aktivitäts-Stream eines Projekts, einer Anfrage oder einer Aufgabe zeigt nu
 - Wer den Datensatz öffnen kann, kann auch seinen Verlauf lesen. Es ist keine zusätzliche Berechtigung nötig.
 - Ist der Datenzugriff einer Person auf bestimmte Unternehmen oder Kostenstellen begrenzt, sieht sie nur den Verlauf der Datensätze innerhalb ihres Zugriffs. Siehe [Datenzugriff](data-access.md).
 - Ein eingeschränkter Vorfall bleibt für Personen verborgen, die ihn nicht sehen dürfen, ebenso der Verlauf seiner Aufgaben.
+- Der Verlauf einer Person und einer Rolle ist die Ausnahme: Nur wer Benutzer verwaltet und Zugriff auf alle Daten hat, kann ihn lesen. Er erscheint für jede Person, die Sie öffnen, auch für Ihr eigenes Konto und für eine Person mit mehr Rechten als Sie.
+- Ist eine Person oder eine Rolle gelöscht, öffnet sich ihr Verlauf nicht mehr über diese Bildschirme. Der Eintrag der Löschung bleibt im [Audit-Protokoll](admin.md#audit-protokoll).
 
 ## Was ein Eintrag zeigt
 
@@ -66,6 +69,8 @@ Bei einem Vertrag, einem Projekt oder einer Anfrage sieht eine Person mit begren
 ## Werte, die der Verlauf nicht zeigt
 
 - Eine Änderung der E-Mail, des Telefons, der Mobilnummer oder der Notizen eines Kontakts lautet **E-Mail geändert**, **Telefon geändert**, **Mobil geändert** oder **Notizen geändert**. Der Wert bleibt außerhalb des Verlaufs.
+- Der Verlauf einer Person zeigt ihren Namen, ihre E-Mail, ihre Funktion, ihre Telefonnummern, ihr Unternehmen, ihre Abteilung, ihren Status, ihren Kontotyp, ihre Rollen (die Hauptrolle eingeschlossen) und ihren Datenzugriff. Ihr Passwort, ihre Zwei-Faktor-Authentifizierung, ihre Microsoft-Kennung und ihre Anmeldungen bleiben außerhalb; die Anmeldungen stehen im [Audit-Protokoll](admin.md#audit-protokoll).
+- Der Verlauf einer Rolle zeigt ihren Namen, ihre Beschreibung, jedes Recht mit seiner Stufe vorher und nachher und die Rolle, von der sie kopiert wurde.
 - Bei langen Inhalten sagt der Eintrag nur, dass sie sich geändert haben: **Inhalt geändert** für den Text eines Dokuments der Wissensdatenbank, **Arbeitstage geändert** für die Tage eines Arbeitstagekalenders, **Beschreibung geändert**, **Zweck geändert** oder **Aktuelle Situation geändert** für die langen Texte der anderen Datensätze.
 
 ## Den Assistenten fragen

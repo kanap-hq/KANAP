@@ -217,6 +217,8 @@ Zeilenaktionen über das Menü am Ende jeder Zeile:
 
 Ohne die Rolle Administrator ändern Sie keine Person, die mehr Rechte hat als Sie (einen Administrator oder eine Person mit einer höheren Stufe als Ihrer in einem Modul): Ihr Menü bietet **Anzeigen** und **Passwort-Zurücksetzung senden**, ihr Benutzerfenster öffnet sich schreibgeschützt und ihre Zeile lässt sich nicht auswählen. In den Rollen eines Benutzers ist eine Rolle über Ihren Rechten ausgegraut, außer die Person hat sie bereits.
 
+Mit Zugriff auf alle Daten hat das Benutzerfenster auch einen Reiter **Verlauf**: die Änderungen an der Person, ihren Rollen und ihrem Datenzugriff. Siehe [Verlauf der Datensätze](record-history.md).
+
 ### CSV-Datei der Benutzer
 
 **Exportieren** lädt die Benutzerliste als CSV-Datei oder Excel-Arbeitsmappe herunter. **Importieren** liest eine Datei wieder ein. Der Importdialog bietet außerdem **Vorlage herunterladen**: eine Datei nur mit den Kopfzeilen.
@@ -465,6 +467,7 @@ Die Rollenseite hat ein zweispaltiges Layout:
 - **Löschen**: Benutzerdefinierte Rolle entfernen. Eine Rolle, die Benutzern zugewiesen ist, kann nicht gelöscht werden: Weisen Sie ihnen zuerst eine andere Rolle zu. Das Fenster weist vor jeder Bestätigung darauf hin.
 - **Details speichern**: Rollenname und -beschreibung aktualisieren
 - **Berechtigungen speichern**: Berechtigungsänderungen anwenden. Ohne die Rolle Administrator ist eine Stufe über Ihren Rechten ausgegraut, außer die Rolle gibt sie bereits.
+- **Verlauf**: Die Änderungen an der Rolle, Recht für Recht. Sichtbar für Personen mit Zugriff auf alle Daten. Siehe [Verlauf der Datensätze](record-history.md).
 
 Ein Benutzeradministrator mit Zugriff auf alle Daten kann [Kad](ai-assistant.md#tool-calls) auch nach den Rollen, ihrer Benutzerzahl und ihren Rechten fragen. Änderungen bleiben auf dieser Seite.
 

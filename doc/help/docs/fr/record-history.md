@@ -7,6 +7,7 @@ L'historique d'une fiche liste les modifications qui lui ont été apportées : 
 - **Onglet Historique**, le dernier onglet de la fiche : lignes budgétaires (voir [Lignes budgétaires](budget-lines.md#historique)), contrats, sociétés, départements, fournisseurs, sites, connexions, interfaces, applications, actifs, technologies, incidents, projets, demandes et tâches.
 - **Bouton Historique** dans l'en-tête, qui ouvre l'historique dans un panneau latéral : comptes, centres de coûts, calendriers de jours ouvrés, processus métier, dimensions et valeurs analytiques, et contacts.
 - **Onglet Historique** dans le panneau de droite d'un document de la base de connaissances.
+- **Onglet Historique** dans la fenêtre d'une personne, après **Identité** et **Accès aux données** (**Administration > Utilisateurs**), et **bouton Historique** dans la carte d'un rôle (**Administration > Rôles**).
 
 Un incident garde aussi son onglet **Journal**. Le journal raconte ce qui s'est passé pendant l'incident. L'historique liste les modifications de la fiche.
 
@@ -17,6 +18,8 @@ Le fil d'activité d'un projet, d'une demande ou d'une tâche ne montre que les 
 - Toute personne qui peut ouvrir la fiche peut lire son historique. Aucune autorisation supplémentaire n'est nécessaire.
 - Avec un accès aux données limité à certaines sociétés ou à certains centres de coûts, une personne ne voit que l'historique des fiches comprises dans son accès. Voir [Accès aux données](data-access.md).
 - Un incident restreint reste caché à qui ne peut pas le voir, de même que l'historique de ses tâches.
+- L'historique d'une personne et d'un rôle fait exception : seule une personne qui administre les utilisateurs et a accès à toutes les données peut le lire. Il s'affiche pour chaque personne que vous ouvrez, y compris votre propre compte et une personne qui a plus de droits que vous.
+- Une fois une personne ou un rôle supprimé, son historique ne s'ouvre plus depuis ces écrans. L'entrée de suppression reste dans le [Journal d'audit](admin.md#journal-daudit).
 
 ## Ce que montre une entrée
 
@@ -66,6 +69,8 @@ Sur un contrat, un projet ou une demande, une personne à l'accès aux données 
 ## Valeurs que l'historique ne montre pas
 
 - Un changement de l'adresse e-mail, du téléphone, du mobile ou des notes d'un contact se lit **E-mail modifié**, **Téléphone modifié**, **Mobile modifié** ou **Notes modifiées**. La valeur reste hors de l'historique.
+- L'historique d'une personne montre son nom, son adresse e-mail, sa fonction, ses téléphones, sa société, son département, son statut, son type de compte, ses rôles (rôle principal compris) et son accès aux données. Son mot de passe, son authentification à deux facteurs, son identifiant Microsoft et ses connexions en restent hors ; les connexions sont dans le [Journal d'audit](admin.md#journal-daudit).
+- L'historique d'un rôle montre son nom, sa description, chaque droit avec son niveau avant et après, et le rôle dont il est une copie.
 - Pour un contenu long, l'entrée indique seulement qu'il a changé : **Contenu modifié** pour le corps d'un document de la base de connaissances, **Jours ouvrés modifiés** pour les jours d'un calendrier de jours ouvrés, **Description modifiée**, **Objectif modifié** ou **Situation actuelle modifiée** pour les textes longs des autres fiches.
 
 ## Demander à l'assistant

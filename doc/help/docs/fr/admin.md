@@ -217,6 +217,8 @@ Actions de ligne, depuis le menu au bout de chaque ligne :
 
 Sans le rôle Administrateur, vous ne modifiez aucune personne qui a plus de droits que vous (un Administrateur, ou un niveau supérieur au vôtre sur un module) : son menu propose **Consulter** et **Envoyer une réinitialisation de mot de passe**, sa fenêtre s'ouvre en lecture seule et sa ligne ne peut pas être sélectionnée. Dans les rôles d'un utilisateur, un rôle au-dessus de vos droits est grisé, sauf si la personne le détient déjà.
 
+Avec un accès à toutes les données, la fenêtre de l'utilisateur a aussi un onglet **Historique** : les modifications apportées à la personne, à ses rôles et à son accès aux données. Voir [Historique des fiches](record-history.md).
+
 ### Fichier CSV des utilisateurs
 
 **Exporter** télécharge la liste des utilisateurs dans un fichier CSV ou un classeur Excel. **Importer** relit un fichier. La fenêtre d'import propose aussi **Télécharger le modèle** : un fichier avec les seuls en-têtes.
@@ -465,6 +467,7 @@ La page Rôles a une disposition à deux panneaux :
 - **Supprimer** : Supprimer un rôle personnalisé. Un rôle attribué à des utilisateurs ne peut pas être supprimé : attribuez-leur d'abord un autre rôle. La fenêtre l'indique avant toute confirmation.
 - **Enregistrer les détails** : Mettre à jour le nom et la description du rôle
 - **Enregistrer les autorisations** : Appliquer les modifications d'autorisations. Sans le rôle Administrateur, un niveau au-dessus de vos droits est grisé, sauf si le rôle le donne déjà.
+- **Historique** : Les modifications apportées au rôle, droit par droit. Affiché aux personnes qui ont accès à toutes les données. Voir [Historique des fiches](record-history.md).
 
 Un administrateur des utilisateurs qui a accès à toutes les données peut aussi interroger [Kad](ai-assistant.md#tool-calls) sur les rôles, leur nombre d'utilisateurs et leurs droits. Les modifications restent sur cette page.
 
