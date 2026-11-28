@@ -55,7 +55,7 @@ Each field is saved as soon as you choose a value: there is no Save button. The 
 
 When the server refuses a value, the field shows the stored value again and the reason appears under it.
 
-When a change brings in a currency that was not among the reporting, default and allowed currencies, Kadratis fetches the rates of the current year for it, and writes the result beside **Refresh rates** (see [Refresh rates](#refresh-rates)). Removing a currency, or emptying the allowed list, fetches nothing.
+When a change brings in a currency that was not among the reporting, default and allowed currencies, Kadratis fetches the rates of the current year for it, and writes the result beside **Refresh rates** (see [Refresh rates](#refresh-rates)). For the allowed currencies, the fetch starts when you close the list, once for every currency ticked. Removing a currency, or emptying the allowed list, fetches nothing.
 
 **Important**: Changing the reporting currency immediately affects how lists and reports display values. Plan this change during a maintenance window if you need consistent reporting periods.
 
@@ -97,7 +97,7 @@ In the **Operations** section, **Refresh rates** fetches the rates at once for t
 
 **Years not yet published**: the World Bank publishes the average of a year some months after it ends (the year just ended usually around mid-year). Until then, a past year uses the nearest published year, and the table marks that rate as an **estimate**. The real value replaces it on the first refresh after publication. The current year uses the live rate. When the live rate is unavailable, it uses the latest published year, also marked as an estimate.
 
-**Tip**: When you add a currency to Allowed Currencies, Kadratis fetches its rates of the current year right away. Run **Refresh rates** to fetch the other years before users start creating lines in that currency.
+**Tip**: When you add a currency to Allowed Currencies, Kadratis fetches its rates of the current year when you close the list. Run **Refresh rates** to fetch the other years before users start creating lines in that currency.
 
 ## Exchange rates
 
@@ -245,7 +245,7 @@ Your finance team requires all spend to be recorded in EUR, USD, or GBP only.
 
 **Steps**:
   1. Go to **Budget management > Settings > Currencies**
-  2. Tick EUR, USD and GBP in Allowed Currencies. Each tick is saved at once, and the rates of the current year are fetched for each new currency
+  2. Tick EUR, USD and GBP in Allowed Currencies. Each tick is saved at once. When you close the list, the rates of the current year are fetched for the new currencies, in one go
   3. Run **Refresh rates** to ensure rates are available for the other years too
 
 **Result**: Users can only select EUR, USD, or GBP when creating or editing lines. Attempts to import other currencies will fail with a clear error message.
@@ -255,7 +255,7 @@ Your company starts operations in Switzerland and needs to track CHF spend.
 
 **Steps**:
   1. Go to **Budget management > Settings > Currencies**
-  2. Add CHF to Allowed Currencies. Kadratis saves it and fetches its rates of the current year
+  2. Add CHF to Allowed Currencies. Kadratis saves it, then fetches its rates of the current year when you close the list
   3. Click **Refresh rates** to fetch the other years
   4. Verify CHF appears in the exchange rates table with valid rates
 

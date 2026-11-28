@@ -55,7 +55,7 @@ Chaque champ est enregistré dès que vous choisissez une valeur : il n'y a pas 
 
 Quand le serveur refuse une valeur, le champ affiche de nouveau la valeur enregistrée et la raison apparaît dessous.
 
-Quand une modification fait entrer une devise qui n'était ni la devise de reporting, ni la devise par défaut, ni une devise autorisée, Kadratis récupère pour elle les taux de l'année en cours et écrit le résultat à côté de **Rafraîchir les taux** (voir [Rafraîchir les taux](#rafraichir-les-taux)). Retirer une devise, ou vider la liste des devises autorisées, ne récupère rien.
+Quand une modification fait entrer une devise qui n'était ni la devise de reporting, ni la devise par défaut, ni une devise autorisée, Kadratis récupère pour elle les taux de l'année en cours et écrit le résultat à côté de **Rafraîchir les taux** (voir [Rafraîchir les taux](#rafraichir-les-taux)). Pour les devises autorisées, la récupération part quand vous fermez la liste, une seule fois pour toutes les devises cochées. Retirer une devise, ou vider la liste des devises autorisées, ne récupère rien.
 
 **Important** : un changement de devise de reporting s'applique aussitôt à toutes les listes et à tous les rapports. Choisissez un moment où personne ne prépare de restitution.
 
@@ -97,7 +97,7 @@ Dans la section **Opérations**, **Rafraîchir les taux** récupère tout de sui
 
 **Années pas encore publiées** : la Banque mondiale publie la moyenne d'une année quelques mois après sa fin (vers le milieu de l'année suivante, en général). En attendant, une année passée reprend l'année publiée la plus proche, et le tableau marque ce taux comme **estimation**. La valeur réelle la remplace à la première mise à jour qui suit sa publication. L'année en cours utilise le taux du jour. Quand il n'est pas disponible, elle reprend la dernière année publiée, marquée elle aussi comme estimation.
 
-**Conseil** : quand vous ajoutez une devise autorisée, Kadratis récupère aussitôt ses taux de l'année en cours. Lancez **Rafraîchir les taux** pour récupérer les autres années avant les premières lignes dans cette devise.
+**Conseil** : quand vous ajoutez une devise autorisée, Kadratis récupère ses taux de l'année en cours quand vous fermez la liste. Lancez **Rafraîchir les taux** pour récupérer les autres années avant les premières lignes dans cette devise.
 
 ## Taux de change
 
@@ -244,7 +244,7 @@ Votre direction financière impose que toutes les dépenses soient enregistrées
 
 **Étapes** :
   1. Allez dans **Gestion budgétaire > Paramètres > Devises**
-  2. Cochez EUR, USD et GBP dans les devises autorisées. Chaque case cochée est enregistrée aussitôt, et les taux de l'année en cours sont récupérés pour chaque nouvelle devise
+  2. Cochez EUR, USD et GBP dans les devises autorisées. Chaque case cochée est enregistrée aussitôt. Quand vous fermez la liste, les taux de l'année en cours sont récupérés en une fois pour les nouvelles devises
   3. Lancez **Rafraîchir les taux** pour disposer aussi des taux des autres années
 
 **Résultat** : les utilisateurs ne peuvent choisir que EUR, USD ou GBP à la création ou à la modification des lignes. Un import dans une autre devise échoue avec un message d'erreur explicite.
@@ -254,7 +254,7 @@ Votre entreprise ouvre une activité en Suisse et doit suivre des dépenses en C
 
 **Étapes** :
   1. Allez dans **Gestion budgétaire > Paramètres > Devises**
-  2. Ajoutez CHF aux devises autorisées. Kadratis l'enregistre et récupère ses taux de l'année en cours
+  2. Ajoutez CHF aux devises autorisées. Kadratis l'enregistre, puis récupère ses taux de l'année en cours quand vous fermez la liste
   3. Cliquez sur **Rafraîchir les taux** pour récupérer les autres années
   4. Vérifiez que CHF apparaît dans le tableau des taux avec des valeurs
 
