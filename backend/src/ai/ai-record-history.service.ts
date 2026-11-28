@@ -16,6 +16,9 @@ import { AiPolicyService, missingRightMessage } from './ai-policy.service';
 import { AiQueryExecutor } from './query/ai-query.executor';
 import { AI_PERSON_WITHOUT_NAME } from './query/ai-support.query';
 import { AI_CODE_LISTS as L, AiCodeNamer, aiNamesLanguage, type AiCodeList, type AiNamesLanguage } from './ai-code-names';
+import { aiResourceLabel } from './ai-role-labels';
+import type { AiScreenLanguage } from './ai-unread-families';
+import type { Resource } from '../permissions/permissions.service';
 import {
   AI_DETAIL_ENTITY_TYPES,
   type AiDetailEntityType,
@@ -179,7 +182,8 @@ export const RECORD_HISTORY_LISTS: {
     },
     connections: { lifecycle: L.lifecycle, criticality: L.businessCriticality, data_class: L.dataClass, topology: L.topology, risk_mode: L.riskMode },
     technologies: { lifecycle: L.lifecycle, family: L.technologyFamily, hosting_type: L.hostingType, admin_zone: L.adminZone },
-    users: { status: L.userStatus },
+    // A person's status, and their account type (no provider: a local account).
+    users: { status: L.userStatus, external_auth_provider: L.accountType },
     // A right of the role, added, removed or moved from one level to another.
     roles: { permission: L.rightLevel },
   },
@@ -202,7 +206,8 @@ export const RECORD_HISTORY_LISTS: {
 
 /**
  * A change of a list field with the History tab's words for its values (`before_label`,
- * `after_label`), in the namer's language; a bare language names the fixed lists only.
+ * `after_label`), in the namer's language; a bare language names the fixed lists only. A person's
+ * and a role's lines also name the codes they carry beside their values (`peopleAndRoleWords`).
  */
 export function withStateLabels(
   change: unknown,
@@ -217,11 +222,41 @@ export function withStateLabels(
     ?? (subject.kind === 'record'
       ? RECORD_HISTORY_LISTS.records[table]?.[field]
       : RECORD_HISTORY_LISTS.recordChildren[table]?.[field]);
-  if (!list) return change;
   const namer = typeof names === 'string' ? new AiCodeNamer(names) : names;
-  const before = namer.name(list, entry.before);
-  const after = namer.name(list, entry.after);
-  return { ...entry, ...(before ? { before_label: before } : {}), ...(after ? { after_label: after } : {}) };
+  const words = peopleAndRoleWords(change as Record<string, unknown>, table, subject, namer);
+  if (!list) return words ? { ...entry, ...words } : change;
+  // No provider is a local account, as the users grid says.
+  const code = (value: unknown) => (list === L.accountType && value === null ? 'local' : value);
+  const before = namer.name(list, code(entry.before));
+  const after = namer.name(list, code(entry.after));
+  return { ...entry, ...words, ...(before ? { before_label: before } : {}), ...(after ? { after_label: after } : {}) };
+}
+
+/**
+ * The codes a person's and a role's lines carry beside their values, in the History tab's words: the
+ * right of a role (`resource_label`; a right the Roles screen does not show is a former one), and
+ * the level and the type of a data access node added or removed (`access_label`, `node.type_label`).
+ */
+function peopleAndRoleWords(
+  change: Record<string, unknown>,
+  table: string,
+  subject: RecordHistorySubject,
+  namer: AiCodeNamer,
+): Record<string, unknown> | null {
+  if (table === 'roles' && subject.kind === 'record' && change.field === 'permission' && typeof change.resource === 'string') {
+    const label = aiResourceLabel(change.resource as Resource, namer.language as AiScreenLanguage) ?? namer.name(L.formerRight, 'former');
+    return label ? { resource_label: label } : null;
+  }
+  if (table === 'users' && subject.kind !== 'record' && change.field === 'data_access_node') {
+    const words: Record<string, unknown> = {};
+    const access = namer.name(L.dataAccessLevel, change.access);
+    if (access) words.access_label = access;
+    const node = change.node && typeof change.node === 'object' ? change.node as Record<string, unknown> : null;
+    const type = node ? namer.name(L.dataAccessNodeType, node.type) : null;
+    if (node && type) words.node = { ...node, type_label: type };
+    return words;
+  }
+  return null;
 }
 
 /**

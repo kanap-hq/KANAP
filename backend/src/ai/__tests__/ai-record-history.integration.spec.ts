@@ -261,7 +261,14 @@ async function testPersonAndRole(seeded: Seeded) {
     assert.ok(changes.some((change) => change.field === 'job_title' && change.after === 'Controller'), `${surface}: the job title`);
     assert.ok(changes.some((change) => change.field === 'role' && change.event === 'added' && change.after === 'Budget Administrator'), `${surface}: the role added`);
     const provider = changes.find((change) => change.field === 'external_auth_provider');
-    assert.deepEqual(provider, { field: 'external_auth_provider', before: null, after: 'entra' }, `${surface}: the account type`);
+    assert.deepEqual(provider, {
+      field: 'external_auth_provider', before: null, after: 'entra', before_label: 'Local', after_label: 'Microsoft Entra',
+    }, `${surface}: the account type in the person's words`);
+    // The main role, by the role the person's record names, as the History tab names it.
+    const mainRole = changes.find((change) => change.field === 'primary_role');
+    assert.match(String(mainRole?.before?.label), /^Olivier role/, `${surface}: the main role before`);
+    assert.equal(mainRole?.after?.label, 'Kad history role', `${surface}: the main role after`);
+    assert.ok(!changes.some((change) => change.field === 'role_id'), `${surface}: never the raw field of the main role`);
     const status = changes.find((change) => change.field === 'status');
     assert.equal(status?.after_label, 'Disabled', `${surface}: the status in the person's words`);
     const serialized = JSON.stringify(person);
@@ -273,7 +280,9 @@ async function testPersonAndRole(seeded: Seeded) {
 
     const role = await read(seeded.data.tenantId, seeded.usersAdmin, { entity_type: 'roles', entity_id: seeded.role }, false, surface);
     const right = role.items.flatMap((item) => item.changes).find((change: any) => change.field === 'permission') as any;
-    assert.deepEqual(right, { field: 'permission', resource: 'budget', before: 'reader', after: 'member', before_label: 'Reader', after_label: 'Member' }, `${surface}: a right by its level`);
+    assert.deepEqual(right, {
+      field: 'permission', resource: 'budget', before: 'reader', after: 'member', resource_label: 'Budget', before_label: 'Reader', after_label: 'Member',
+    }, `${surface}: a right and its level in the person's words`);
   }
   await assert.rejects(
     read(seeded.data.tenantId, seeded.usersReader, { entity_type: 'users', entity_id: seeded.named.id }),
@@ -288,12 +297,13 @@ async function testPersonAndRole(seeded: Seeded) {
     read(seeded.data.tenantId, seeded.usersReader, { entity_type: 'roles', entity_id: seeded.role }),
     (error: any) => error.status === 403,
   );
-  for (const [entityType, entityId] of [['users', seeded.named.id], ['roles', seeded.role]] as const) {
+  // A limited administrator of the users is refused by the chat and by MCP alike.
+  for (const surface of ['chat', 'mcp'] as const) for (const [entityType, entityId] of [['users', seeded.named.id], ['roles', seeded.role]] as const) {
     await assert.rejects(
-      read(seeded.data.tenantId, seeded.limitedUsersAdmin, { entity_type: entityType, entity_id: entityId }, true),
+      read(seeded.data.tenantId, seeded.limitedUsersAdmin, { entity_type: entityType, entity_id: entityId }, true, surface),
       (error: any) => {
-        assert.equal(error.status, 403, entityType);
-        assert.equal(error.getResponse?.().code, 'DATA_ACCESS_LIMITED', entityType);
+        assert.equal(error.status, 403, `${surface} ${entityType}`);
+        assert.equal(error.getResponse?.().code, 'DATA_ACCESS_LIMITED', `${surface} ${entityType}`);
         assert.match(error.message, /reserved to people with access to all data/);
         return true;
       },
@@ -537,7 +547,7 @@ async function seedAll(tenantId: string, otherTenantId: string): Promise<Seeded>
     const storedNamed = (await runner.query(`SELECT to_jsonb(u) - 'password_hash' - 'mfa_secret' AS row FROM users u WHERE u.id = $1`, [named.id]))[0].row;
     await audit(runner, {
       table: 'users', recordId: named.id, action: 'update', userId: nameless.id,
-      before: storedNamed, after: { ...storedNamed, job_title: 'Controller', status: 'disabled' },
+      before: storedNamed, after: { ...storedNamed, job_title: 'Controller', status: 'disabled', role_id: role.id },
     });
     await audit(runner, {
       table: 'users', recordId: named.id, action: 'update', userId: named.id, source: 'system',

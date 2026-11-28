@@ -256,6 +256,17 @@ export const USER_STATUS_LABELS = codeLabels({
   contact: ['Contact', 'Contact', 'Kontakt', 'Contacto'],
 });
 
+/** A person's account type, as the users grid names it (`admin:users.accountType`): no provider is a local account. */
+export const ACCOUNT_TYPE_LABELS = codeLabels({
+  entra: ['Microsoft Entra', 'Microsoft Entra', 'Microsoft Entra', 'Microsoft Entra'],
+  local: ['Local', 'Local', 'Lokal', 'Local'],
+});
+
+/** A right a role holds that the Roles screen does not show (`projects`), as the History tab names it. */
+export const FORMER_RIGHT_LABELS = codeLabels({
+  former: ['Former permission', 'Ancienne permission', 'Frühere Berechtigung', 'Permiso anterior'],
+});
+
 /** The record a task belongs to, as the task's context names its family. */
 export const TASK_RELATED_LABELS = codeLabels({
   standalone: ['Standalone', 'Autonome', 'Eigenständig', 'Independiente'],
@@ -434,6 +445,8 @@ export const AI_CODE_LISTS = {
   roleType: fixed('admin:roles.badges', ROLE_TYPE_LABELS, { keys: camelKeys(ROLE_TYPE_LABELS) }),
   rightLevel: fixed('admin:roles.levels', RIGHT_LEVEL_LABELS),
   userStatus: fixed('admin:users.status', USER_STATUS_LABELS),
+  accountType: fixed('admin:users.accountType', ACCOUNT_TYPE_LABELS),
+  formerRight: fixed('admin:', FORMER_RIGHT_LABELS, { keys: { former: 'auditLogs.history.formerRight' } }),
   endOfSupportType: fixed('it:pages.endOfSupport.types', fromExport(END_OF_SUPPORT_EXPORT_LABELS,
     prefixed('type_', ['technology', 'operating_system', 'application', 'hardware']))),
   endOfSupportState: fixed('it:pages.endOfSupport.states', fromExport(END_OF_SUPPORT_EXPORT_LABELS,

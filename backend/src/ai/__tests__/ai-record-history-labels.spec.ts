@@ -117,6 +117,45 @@ function testPeopleAndRolesInThePersonsWords() {
   console.log('  a person\'s status and data access, a role\'s rights: OK');
 }
 
+/**
+ * Every code of a person's and a role's entries in the person's words, added, removed or changed:
+ * the right of a role, the level and the type of a data access node, the account type.
+ */
+function testNoCodeLeftInPeopleAndRoles() {
+  const set = { kind: 'set' } as any;
+  const right = (change: Record<string, unknown>, language: 'en' | 'fr' | 'de' | 'es' = 'fr') =>
+    withStateLabels({ field: 'permission', ...change }, 'roles', record, language) as any;
+  assert.deepEqual(right({ resource: 'budget', event: 'added', after: 'member' }), {
+    field: 'permission', resource: 'budget', event: 'added', after: 'member', resource_label: 'Budget', after_label: 'Membre',
+  });
+  assert.deepEqual(right({ resource: 'contracts', event: 'removed', before: 'reader' }, 'de'), {
+    field: 'permission', resource: 'contracts', event: 'removed', before: 'reader', resource_label: 'Verträge', before_label: 'Leser',
+  });
+  assert.equal(right({ resource: 'portfolio_projects', before: 'reader', after: 'admin' }, 'es').resource_label, 'Proyectos de portafolio');
+  // A right the Roles screen no longer shows is named as the History tab names it, never by its code.
+  assert.equal(right({ resource: 'projects', event: 'added', after: 'reader' }, 'en').resource_label, 'Former permission');
+  assert.equal(right({ resource: 'projects', event: 'added', after: 'reader' }, 'fr').resource_label, 'Ancienne permission');
+
+  const node = (change: Record<string, unknown>, language: 'en' | 'fr' | 'de' | 'es' = 'fr') =>
+    withStateLabels({ field: 'data_access_node', ...change }, 'users', set, language) as any;
+  assert.deepEqual(node({ event: 'added', node: { type: 'company', name: 'Alpha Co' }, access: 'edit' }), {
+    field: 'data_access_node', event: 'added', node: { type: 'company', name: 'Alpha Co', type_label: 'Société' }, access: 'edit', access_label: 'Saisie',
+  });
+  assert.deepEqual(node({ event: 'removed', node: { type: 'cost_center', name: 'Security', code: 'FR-600' }, access: 'read' }, 'es'), {
+    field: 'data_access_node', event: 'removed', node: { type: 'cost_center', name: 'Security', code: 'FR-600', type_label: 'Centro de coste' }, access: 'read', access_label: 'Lectura',
+  });
+  const changed = node({ node: { type: 'all', name: null }, before: 'read', after: 'edit' }, 'de');
+  assert.deepEqual([changed.node.type_label, changed.before_label, changed.after_label], ['Alles', 'Lesen', 'Bearbeiten']);
+
+  const account = (before: unknown, after: unknown, language: 'en' | 'fr' | 'de' | 'es') =>
+    withStateLabels({ field: 'external_auth_provider', before, after }, 'users', record, language) as any;
+  assert.deepEqual([account(null, 'entra', 'de').before_label, account(null, 'entra', 'de').after_label], ['Lokal', 'Microsoft Entra']);
+  assert.equal(account('entra', null, 'en').after_label, 'Local');
+  const created = withStateLabels({ field: 'external_auth_provider', after: 'entra' }, 'users', record, 'fr') as any;
+  assert.deepEqual(created, { field: 'external_auth_provider', after: 'entra', after_label: 'Microsoft Entra' });
+  console.log('  a role\'s right, a node\'s level and type, the account type, added, removed and changed: OK');
+}
+
 function testListsAreTheHistoryTabs() {
   for (const [table, fields] of Object.entries(RECORD_HISTORY_LISTS.records)) {
     assert.ok(table in RECORD_HISTORY, `${table} has a History tab`);
@@ -138,6 +177,7 @@ function run() {
   testSecondPassListsInThePersonsWords();
   testDeploymentsByTheirEnvironment();
   testPeopleAndRolesInThePersonsWords();
+  testNoCodeLeftInPeopleAndRoles();
   testListsAreTheHistoryTabs();
   console.log('ai-record-history-labels.spec: ok');
 }
