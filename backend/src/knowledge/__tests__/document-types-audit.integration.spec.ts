@@ -178,14 +178,39 @@ async function testBuiltInTypeStaysOffered() {
     assert.equal(entries[1].after_json.is_active, true);
 
     // Offered again, it cannot be retired a second time.
-    await assert.rejects(() => svc.updateType(retired.id, { is_active: false }, as), /always offered/);
+    await assert.rejects(() => svc.updateType(retired.id, { is_active: false }, as), /always offered: Kadratis uses them itself/);
+  });
+}
+
+// A built-in type cannot be deleted, with a refusal of its own that gives no advice to retire it.
+async function testBuiltInTypeDeleteRefused() {
+  await withRollback(async (runner, tenantId, userId) => {
+    const manager = runner.manager;
+    const svc = Object.create(KnowledgeService.prototype) as KnowledgeService;
+    Object.assign(svc, { audit: auditLikeTheService });
+    const [builtIn] = await runner.query(
+      `INSERT INTO document_types (tenant_id, name, is_system, system_key) VALUES ($1, 'Incident Review', true, 'integrated_incident_review') RETURNING id`,
+      [tenantId],
+    );
+    await assert.rejects(
+      () => svc.deleteType(builtIn.id, { manager, userId }),
+      (error: any) => {
+        assert.equal(error.getStatus?.(), 400);
+        assert.equal(error.getResponse?.().code, 'knowledge_built_in_type_kept');
+        assert.equal(error.getResponse?.().message, 'Built-in document types cannot be deleted.');
+        return true;
+      },
+    );
+    const [row] = await runner.query(`SELECT count(*)::int AS n FROM document_types WHERE id = $1`, [builtIn.id]);
+    assert.equal(row.n, 1, 'the built-in type stays');
+    assert.equal((await entriesOf(runner, tenantId, builtIn.id)).length, 0, 'a refused delete writes no entry');
   });
 }
 
 async function run() {
   await dataSource.initialize();
   try {
-    for (const test of [testTypeChangesAreAudited, testEntryGoesWithAFailedWrite, testRefusedDeleteWritesNothing, testBuiltInTypeStaysOffered]) {
+    for (const test of [testTypeChangesAreAudited, testEntryGoesWithAFailedWrite, testRefusedDeleteWritesNothing, testBuiltInTypeStaysOffered, testBuiltInTypeDeleteRefused]) {
       await test();
       console.log(`  ok ${test.name}`);
     }

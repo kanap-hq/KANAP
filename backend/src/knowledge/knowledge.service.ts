@@ -5230,14 +5230,14 @@ export class KnowledgeService {
       if (existing.is_default && body.is_active === false) {
         throw new BadRequestException('The default document type must stay active');
       }
-      // Kadratis creates the documents of a built-in type itself: it is always offered. One retired
+      // Kadratis uses the built-in types itself: they are always offered. One retired
       // by an earlier version may be offered again, and a save that leaves it retired still passes.
       if (existing.is_system && existing.is_active && body.is_active === false) {
         throw new BadRequestException({
           statusCode: 400,
           error: 'Bad Request',
           code: 'knowledge_built_in_type_offered',
-          message: 'Built-in document types are always offered: Kadratis creates their documents itself.',
+          message: 'Built-in document types are always offered: Kadratis uses them itself.',
         });
       }
       existing.is_active = !!body.is_active;
@@ -5271,7 +5271,12 @@ export class KnowledgeService {
       throw new NotFoundException('Document type not found');
     }
     if (type.is_system || type.is_default) {
-      throw new RecordInUseException('BUILT_IN_RECORD', 'document type', type.name, [], 'System document types cannot be deleted. Disable it instead.');
+      throw new BadRequestException({
+        statusCode: 400,
+        error: 'Bad Request',
+        code: 'knowledge_built_in_type_kept',
+        message: 'Built-in document types cannot be deleted.',
+      });
     }
 
     const refs = await manager
