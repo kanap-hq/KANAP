@@ -275,6 +275,52 @@ describe('UserDialog validation', () => {
 });
 
 describe('UserDialog save', () => {
+  it('opens again on what the server holds after a save, as its parents open it with a new key', async () => {
+    // The application's cache keeps a read for 30 seconds (`appQueryClient.ts`).
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+    const SECOND_ROLE = { id: '22222222-2222-4222-8222-222222222222', role_name: 'Tasks member', role_description: '' };
+    const dialog = (opening: number | null) => (
+      <QueryClientProvider client={client}>
+        <ThemeProvider theme={createAppTheme('light')}>
+          <KanapDialogProvider>
+            <MemoryRouter>
+              {opening !== null && (
+                <UserDialog key={opening} open mode="edit" userId="u-1" personName="Marta Ruiz" onClose={vi.fn()} />
+              )}
+            </MemoryRouter>
+          </KanapDialogProvider>
+        </ThemeProvider>
+      </QueryClientProvider>
+    );
+    const view = render(dialog(1));
+    const firstName = await screen.findByRole('textbox', { name: 'userForm.fields.firstName' });
+    fireEvent.change(firstName, { target: { value: 'Marta2' } });
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    // The server now holds the new name and a second role.
+    get.mockImplementation(async (url: string) => {
+      if (url === '/users/u-1') return { data: { ...USER, first_name: 'Marta2', role_ids: [ROLE_ID, SECOND_ROLE.id] } };
+      if (url === '/users/u-1/roles') return { data: { items: [ROLE, SECOND_ROLE] } };
+      if (url === '/users/u-1/data-access') return { data: PERSON_ACCESS };
+      if (url === '/roles') return { data: { items: [ROLE, SECOND_ROLE] } };
+      return { data: { items: [] } };
+    });
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    view.rerender(dialog(null));
+    view.rerender(dialog(2));
+    // The reopened dialog has read the person again: a short wait, then what it shows.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(screen.getByRole('textbox', { name: 'userForm.fields.firstName' })).toHaveValue('Marta2');
+    // A second save sends the roles the server holds, never those of the first opening.
+    fireEvent.change(screen.getByRole('textbox', { name: 'userForm.fields.lastName' }), { target: { value: 'Ruiz2' } });
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
+    expect(patch.mock.calls[1][1]).toEqual(expect.objectContaining({ last_name: 'Ruiz2', role_ids: [ROLE_ID, SECOND_ROLE.id] }));
+  });
+
   it('saves only the identity when only it changed', async () => {
     renderDialog();
     const firstName = await screen.findByRole('textbox', { name: 'userForm.fields.firstName' });

@@ -122,6 +122,13 @@ export default function UserDialog({
   const identityRef = React.useRef<UserFormHandle>(null);
   const accessRef = React.useRef<DataAccessPanelHandle>(null);
 
+  // After a write, the person is read again: the list, and this dialog's own read, which a parent
+  // opening the dialog again would otherwise show from the cache as it was before the save.
+  const refreshPerson = React.useCallback((id: string | number | null | undefined) => {
+    void queryClient.invalidateQueries({ queryKey: ['users'] });
+    if (id != null) void queryClient.invalidateQueries({ queryKey: ['user-dialog', id] });
+  }, [queryClient]);
+
   const saveIdentity = React.useCallback(async (values: UserInput, intent: UserFormIntent): Promise<boolean> => {
     // Asked before the account is created: cancelling leaves the form as it is and sends nothing.
     let invite: InviteChoice = null;
@@ -137,7 +144,7 @@ export default function UserDialog({
         // invitation leaves either.
         const created = await api.post<{ id: string }>('/users', { ...userPayload, role_ids });
         const newId = created.data?.id;
-        void queryClient.invalidateQueries({ queryKey: ['users'] });
+        refreshPerson(newId);
         if (newId && invite) {
           try {
             await postInvite(newId, invite);
@@ -154,7 +161,7 @@ export default function UserDialog({
       if (personId == null) return false;
       // The profile and the roles in one request: a refusal of either writes neither.
       await api.patch(`/users/${personId}`, rolesUnread ? userPayload : { ...userPayload, role_ids });
-      void queryClient.invalidateQueries({ queryKey: ['users'] });
+      refreshPerson(personId);
       return true;
     } catch (e: any) {
       // A taken e-mail on a change answers 409 `duplicate`; the coded refusals (a taken e-mail on a
@@ -165,7 +172,7 @@ export default function UserDialog({
       );
       return false;
     }
-  }, [confirmInvite, isNew, onSaved, personId, queryClient, rolesUnread, t]);
+  }, [confirmInvite, isNew, onSaved, personId, refreshPerson, rolesUnread, t]);
 
   const handleSave = React.useCallback(async (intent: UserFormIntent) => {
     if (saving) return;
@@ -207,13 +214,15 @@ export default function UserDialog({
           setActiveTab('identity');
           return;
         }
+        // The invitation changes the person's status.
+        refreshPerson(createdId);
       }
       onSaved?.();
       onClose();
     } finally {
       setSaving(false);
     }
-  }, [accessState.dirty, confirmInvite, createdId, identityState.isDirty, isNew, onClose, onSaved, saving, showAccessTab, userQuery.data?.email]);
+  }, [accessState.dirty, confirmInvite, createdId, identityState.isDirty, isNew, onClose, onSaved, refreshPerson, saving, showAccessTab, userQuery.data?.email]);
 
   const hasChanges = identityState.isDirty || (showAccessTab && accessState.dirty);
   const identityMustBeValid = isNew || identityState.isDirty;
