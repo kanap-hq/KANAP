@@ -34,7 +34,8 @@ import { formatEuro } from '../../i18n/formatters';
 import { useLocale } from '../../i18n/useLocale';
 import { useAuth } from '../../auth/AuthContext';
 import { useFeatures } from '../../config/FeaturesContext';
-import useAutosave, { useAutosaveQueue, useAutosaveRegistry, type AutosaveQueue, type AutosaveRegistry } from '../../hooks/useAutosave';
+import { isTransientSaveFailure, useAutosaveQueue, useAutosaveRegistry, type AutosaveQueue, type AutosaveRegistry } from '../../hooks/useAutosave';
+import { SettingField, SettingsSection, useSettingsAutosave, type SettingsAutosave } from '../../components/settings';
 import {
   buildTicketGroups,
   EmptyState,
@@ -45,7 +46,6 @@ import {
   MetricBlock,
   providerBindingForDefinition,
   resolveAgentSummary,
-  SaveIndicator,
   Section,
   ticketingProviderKeyForDefinition,
   type TicketWorkGroup,
@@ -1533,6 +1533,30 @@ function knowledgeSourcesPayloadFromForm(current: ReturnType<typeof knowledgeFor
   };
 }
 
+/** The refusal of a save, under the field changed (kanap.danger, 12 px). */
+const refusalLineSx = { fontSize: 12, color: 'kanap.danger', mt: 0.5 } as const;
+/** A live note under a field: a character counter, today's usage, what a choice means. */
+const fieldNoteSx = { fontSize: 12, color: 'kanap.text.tertiary', mt: 0.25 } as const;
+
+/** The Objective section's form, from a stored agent: on opening, and when a save is refused. */
+function agentFormFromDefinition(definition: AiAgentControlAgentDefinition) {
+  const sharedContext = personaSharedContext(definition);
+  const instructions = personaText(definition, 'instructions');
+  const escalationGuidance = personaEscalationGuidance(definition);
+  const outputStyleTone = personaNestedText(definition, 'output_style', 'tone') || personaText(definition, 'tone');
+  return {
+    mission: personaText(definition, 'mission'),
+    outputStyleTone,
+    outputStyleLanguage: personaNestedText(definition, 'output_style', 'language') || 'auto',
+    instructions,
+    instructionsDraft: mergeInstructionsForDisplay({ instructions, escalationGuidance, outputStyleTone }),
+    instructionsTouched: false,
+    escalationGuidance,
+    sharedContextEnabled: sharedContext.enabled,
+    sharedContextProfileId: sharedContext.profileId,
+  };
+}
+
 function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
   definition: AiAgentControlAgentDefinition;
   autosaveRegistry: AutosaveRegistry;
@@ -1594,25 +1618,7 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
   const ticketCatalogs = !isHelpdesk || !legacyTicketProvider || !canReadTicketConnection
     || (connectionQuery.isSuccess && legacyTicketConnectionReady(connectionQuery.data.settings));
   const [pendingPreset, setPendingPreset] = React.useState<TargetingPresetKey | null>(null);
-  const sharedContext = personaSharedContext(definition);
-  const storedInstructions = personaText(definition, 'instructions');
-  const storedEscalationGuidance = personaEscalationGuidance(definition);
-  const storedOutputStyleTone = personaNestedText(definition, 'output_style', 'tone') || personaText(definition, 'tone');
-  const [agentForm, setAgentForm] = React.useState({
-    mission: personaText(definition, 'mission'),
-    outputStyleTone: storedOutputStyleTone,
-    outputStyleLanguage: personaNestedText(definition, 'output_style', 'language') || 'auto',
-    instructions: storedInstructions,
-    instructionsDraft: mergeInstructionsForDisplay({
-      instructions: storedInstructions,
-      escalationGuidance: storedEscalationGuidance,
-      outputStyleTone: storedOutputStyleTone,
-    }),
-    instructionsTouched: false,
-    escalationGuidance: storedEscalationGuidance,
-    sharedContextEnabled: sharedContext.enabled,
-    sharedContextProfileId: sharedContext.profileId,
-  });
+  const [agentForm, setAgentForm] = React.useState(() => agentFormFromDefinition(definition));
   const [sharedContextDialogOpen, setSharedContextDialogOpen] = React.useState(false);
   const [sharedContextDraftName, setSharedContextDraftName] = React.useState('');
   const [sharedContextDraftLines, setSharedContextDraftLines] = React.useState('');
@@ -1690,15 +1696,15 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
       return '';
     }
   }, [definition, form, isHelpdesk]);
-  // The server refuses the ticket check (403 AGENT_WATCHING_OFF) while the automatic watching is
-  // off: the screen does not ask then, and shows nothing about it.
-  const watching = policyObject(policyObject(definition.trigger_policy_json).scheduled_poll).enabled === true;
+  // The tickets the targeting matches, for an agent in Manual mode as under automatic watching. A
+  // stopped agent checks nothing: the screen does not ask then, and shows nothing about it.
+  const running = definition.status === 'enabled';
   const targetingPreviewQuery = useQuery({
     queryKey: ['ai-agent-targeting-preview', definition.id, previewScopeJson],
     queryFn: () => aiAgentControlApi.previewAgentTargeting(definition.id, {
       scope_policy_json: JSON.parse(previewScopeJson || '{}') as Record<string, unknown>,
     }),
-    enabled: isHelpdesk && watching && !!previewScopeJson,
+    enabled: isHelpdesk && running && !!previewScopeJson,
     staleTime: 30_000,
     placeholderData: (previousData) => previousData,
   });
@@ -1714,58 +1720,22 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
   );
   const presetStatusValuesKey = presetStatusValues.join('|');
 
-  // Autosave: one controller per section, surfacing a subtle "Saving…/Saved"
-  // indicator in each section header. No Save buttons — KANAP autosaves in-place
-  // edits of existing entities (design charter, anti-pattern #15).
-  // The alert is global, but it names the section that failed: five controllers
-  // share it, and "Could not save the agent." alone leaves the user hunting.
-  const reportSaveError = React.useCallback((err: unknown, section: string) => {
-    const reason = getApiErrorMessage(err, t, '');
-    const failure = t('messages.sectionSaveFailed', { section });
-    data.setError(reason ? `${reason} ${failure}` : failure);
-  }, [data, t]);
-  // One controller drives both the Targeting and the Operating settings sections;
-  // remember which one the user last edited so the alert points at the right one.
-  const settingsSectionRef = React.useRef<'targeting' | 'operating'>('operating');
-  const onIdentitySaveError = React.useCallback(
-    (err: unknown) => {
-      // A limit block is not an API failure: show its own plain-language
-      // message instead of the generic "section failed to save" wording.
-      if (err instanceof Error && (err as Error & { personaLimit?: boolean }).personaLimit) {
-        data.setError(err.message);
-        return;
-      }
-      reportSaveError(err, t('settings.objective'));
-    },
-    [data, reportSaveError, t],
-  );
-  const onSettingsSaveError = React.useCallback(
-    (err: unknown) => reportSaveError(err, t(settingsSectionRef.current === 'targeting' ? 'settings.targeting' : 'settings.operatingSettings')),
-    [reportSaveError, t],
-  );
-  const onKnowledgeSaveError = React.useCallback(
-    (err: unknown) => reportSaveError(err, t('settings.knowledgeSources')),
-    [reportSaveError, t],
-  );
-  const onCapabilitiesSaveError = React.useCallback(
-    (err: unknown) => reportSaveError(err, t('settings.capabilities')),
-    [reportSaveError, t],
-  );
-  // Every write to this agent goes through one queue: the backend replaces the
-  // policy JSON columns wholesale, so overlapping PATCHes lose updates.
-  const setModelMutation = useMutation({
-    mutationFn: (modelConfigId: string | null) => saveQueue.run(async () => {
-      const res = await aiAgentControlApi.updateAgent(definitionRef.current.id, { llm_model_config_id: modelConfigId });
-      applySavedDefinition(res.agent_definition);
-    }),
-    onError: onSettingsSaveError,
-  });
+  // One autosave per section, its save state on the right of the section title, all on the page's
+  // queue and registry: the backend rewrites the agent whole on each update, and a tab change sends
+  // what waits first. One field key per payload sent, so a payload is never sent twice.
   const autosaveOptions = { queue: saveQueue, registry: autosaveRegistry };
-  const identityAutosave = useAutosave({ ...autosaveOptions, onError: onIdentitySaveError });
-  const settingsAutosave = useAutosave({ ...autosaveOptions, onError: onSettingsSaveError });
-  const sreAutosave = useAutosave({ ...autosaveOptions, onError: onSettingsSaveError });
-  const knowledgeAutosave = useAutosave({ ...autosaveOptions, onError: onKnowledgeSaveError });
-  const capabilitiesAutosave = useAutosave({ ...autosaveOptions, onError: onCapabilitiesSaveError });
+  const identityAutosave = useSettingsAutosave(autosaveOptions);
+  const settingsAutosave = useSettingsAutosave(autosaveOptions);
+  const sreAutosave = useSettingsAutosave(autosaveOptions);
+  const knowledgeAutosave = useSettingsAutosave(autosaveOptions);
+  const capabilitiesAutosave = useSettingsAutosave(autosaveOptions);
+  // The field last changed for each payload: the server's refusal of the payload shows under it.
+  const changedFieldRef = React.useRef<Record<string, string>>({});
+  const refusalUnder = (autosave: SettingsAutosave, key: string, field: string): string | null => {
+    if (changedFieldRef.current[key] !== field) return null;
+    const failure = autosave.errorOf(key);
+    return failure ? getApiErrorMessage(failure, t, t('settings.saveFailed')) : null;
+  };
 
   // Refs mirror the latest form state so debounced flush thunks read current
   // values at execution time, not stale schedule-time values.
@@ -1799,19 +1769,6 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
 
   const persistIdentity = React.useCallback(async () => {
     const current = agentFormRef.current;
-    if (!canPersistIdentity({
-      mission: current.mission,
-      instructionsDraft: current.instructionsDraft,
-      instructionsTouched: current.instructionsTouched,
-    })) {
-      // Throw, never silently return: a swallowed flush would show "Saved"
-      // while dropping every pending change in this autosave group. The
-      // error state clears on the next schedule, i.e. as soon as the user
-      // edits the text back under the limit.
-      const blocked: Error & { personaLimit?: boolean } = new Error(t('settings.personaBlockedSave'));
-      blocked.personaLimit = true;
-      throw blocked;
-    }
     const res = await aiAgentControlApi.updateAgent(definitionRef.current.id, {
       persona_json: personaIdentitySavePatch({
         mission: current.mission,
@@ -1826,7 +1783,7 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
       }),
     });
     applySavedDefinition(res.agent_definition);
-  }, [applySavedDefinition, t]);
+  }, [applySavedDefinition]);
 
   const createSharedContextProfileMutation = useMutation({
     mutationFn: (payload: { name: string; lines: string[] }) => aiAgentControlApi.createSharedContextProfile({
@@ -1848,9 +1805,9 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
       setSharedContextDialogOpen(false);
       setSharedContextDraftName('');
       setSharedContextDraftLines('');
-      identityAutosave.schedule(persistIdentity);
+      changedFieldRef.current.persona = 'sharedContext';
+      identityAutosave.choose('persona', identitySaveFor(agentFormRef.current));
     },
-    onError: onIdentitySaveError,
   });
 
   const persistSettings = React.useCallback(async () => {
@@ -1951,23 +1908,47 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
     await queryClient.invalidateQueries({ queryKey: ['ai-agent-control-autonomy', definitionNow.id] });
   }, [applySavedDefinition, queryClient]);
 
-  const applyAgentForm = (patch: Partial<typeof agentForm>) => {
+  // A refused save puts the section back to the stored agent, unless something was changed in it
+  // since; a save the busy server put off keeps what is on screen, to be sent again.
+  const revertingOnRefusal = <T,>(save: () => Promise<void>, formNow: React.MutableRefObject<T>, revert: (stored: AiAgentControlAgentDefinition) => void) => async () => {
+    const sent = formNow.current;
+    try {
+      await save();
+    } catch (failure) {
+      if (!isTransientSaveFailure(failure) && formNow.current === sent) revert(definitionRef.current);
+      throw failure;
+    }
+  };
+  const saveIdentity = revertingOnRefusal(persistIdentity, agentFormRef, (stored) => {
+    agentFormRef.current = agentFormFromDefinition(stored);
+    setAgentForm(agentFormRef.current);
+  });
+  // Above its limit the persona is never sent: the stored one stays, the limit shows under the field.
+  const identitySaveFor = (next: typeof agentForm) => (canPersistIdentity({
+    mission: next.mission,
+    instructionsDraft: next.instructionsDraft,
+    instructionsTouched: next.instructionsTouched,
+  }) ? saveIdentity : null);
+  // The mission and the instructions wait for the field's exit (`held`): each save is a new version
+  // of the agent. The other fields of the section are sent when chosen.
+  const applyAgentForm = (patch: Partial<typeof agentForm>, field: string, held = false) => {
     const next = { ...agentFormRef.current, ...patch };
     agentFormRef.current = next;
     setAgentForm(next);
-    if (canPersistIdentity({
-      mission: next.mission,
-      instructionsDraft: next.instructionsDraft,
-      instructionsTouched: next.instructionsTouched,
-    })) {
-      identityAutosave.schedule(persistIdentity);
-    }
+    changedFieldRef.current.persona = field;
+    if (held) identityAutosave.hold('persona', identitySaveFor(next));
+    else identityAutosave.choose('persona', identitySaveFor(next));
   };
   const updateAgent = <K extends keyof typeof agentForm>(field: K, value: typeof agentForm[K]) => {
-    applyAgentForm({ [field]: value } as Partial<typeof agentForm>);
+    applyAgentForm({ [field]: value } as Partial<typeof agentForm>, field, field === 'mission');
   };
-  const updateAgentPatch = (patch: Partial<typeof agentForm>) => {
-    applyAgentForm(patch);
+  // The reference panel beside the instructions: moving into it does not leave the instructions,
+  // a name clicked there is typed into them.
+  const referencePanelRef = React.useRef<HTMLDivElement | null>(null);
+  const leaveInstructions = (next: EventTarget | null) => {
+    const target = next instanceof Node ? next : null;
+    if (target && (referencePanelRef.current?.contains(target) || instructionsInputRef.current === target)) return;
+    identityAutosave.commit();
   };
   // Clicking a name in the reference panel types it into the instructions at the
   // caret, through the same setter as the keyboard, so autosave and the character
@@ -1978,7 +1959,7 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
     const start = input ? input.selectionStart ?? current.length : current.length;
     const end = input ? input.selectionEnd ?? start : current.length;
     const next = insertAtCaret(current, start, end, name);
-    applyAgentForm({ instructionsDraft: next.text, instructionsTouched: true });
+    applyAgentForm({ instructionsDraft: next.text, instructionsTouched: true }, 'instructions', true);
     window.requestAnimationFrame(() => {
       const node = instructionsInputRef.current;
       if (!node) return;
@@ -1986,22 +1967,31 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
       node.setSelectionRange(next.caret, next.caret);
     });
   };
-  const update = <K extends keyof HelpdeskSettingsForm>(field: K, value: HelpdeskSettingsForm[K]) => {
-    settingsSectionRef.current = 'operating';
-    setForm((current) => ({ ...current, [field]: value }));
-    settingsAutosave.schedule(persistSettings);
+  const saveSettings = revertingOnRefusal(persistSettings, formRef, (stored) => {
+    formRef.current = settingsFormFromDefinition(stored);
+    setForm(formRef.current);
+  });
+  // A number is sent like a short text (on leaving the field, or after a pause); a choice at once.
+  const update = <K extends keyof HelpdeskSettingsForm>(field: K, value: HelpdeskSettingsForm[K], chosen = false) => {
+    formRef.current = { ...formRef.current, [field]: value };
+    setForm(formRef.current);
+    changedFieldRef.current.settings = field;
+    if (chosen) settingsAutosave.choose('settings', saveSettings);
+    else settingsAutosave.type('settings', saveSettings);
   };
   const updateFilters = (filters: TargetingFilter[]) => {
-    settingsSectionRef.current = 'targeting';
-    setForm((current) => ({
+    const current = formRef.current;
+    formRef.current = {
       ...current,
       filters,
       scopeMode: modeFromFilters(filters),
       categoryId: categoryFromFilters(filters),
       entityId: entityFromFilters(filters),
       horizonHours: String(createdHorizonHoursFromFilters(filters, current.horizonHours)),
-    }));
-    settingsAutosave.schedule(persistSettings);
+    };
+    setForm(formRef.current);
+    changedFieldRef.current.settings = 'filters';
+    settingsAutosave.type('settings', saveSettings);
   };
   const applyTargetingPreset = (preset: TargetingPresetKey) => {
     updateFilters(targetingPresetFilters(preset, positiveNumber(form.horizonHours, DEFAULT_HORIZON_HOURS), presetStatusValues));
@@ -2013,10 +2003,15 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
     }
     applyTargetingPreset(preset);
   };
+  const saveSre = revertingOnRefusal(persistSreSettings, sreFormRef, (stored) => {
+    sreFormRef.current = sreSettingsFormFromDefinition(stored);
+    setSreForm(sreFormRef.current);
+  });
   const updateSre = (patch: Partial<SreSettingsForm>) => {
-    settingsSectionRef.current = 'filters' in patch ? 'targeting' : 'operating';
-    setSreForm((current) => ({ ...current, ...patch }));
-    sreAutosave.schedule(persistSreSettings);
+    sreFormRef.current = { ...sreFormRef.current, ...patch };
+    setSreForm(sreFormRef.current);
+    changedFieldRef.current.sre = Object.keys(patch)[0] ?? '';
+    sreAutosave.type('sre', saveSre);
   };
   const requestMonitoringPreset = (preset: MonitoringTargetingPresetKey, filters: MonitoringTargetingFilter[]) => {
     if (sreForm.filters.length > 0) {
@@ -2025,13 +2020,27 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
     }
     updateSre({ filters });
   };
-  const updateKnowledge = (patch: Partial<typeof knowledgeForm>) => {
-    setKnowledgeForm((current) => ({ ...current, ...patch }));
-    knowledgeAutosave.schedule(persistKnowledge);
+  // The model is its own payload, sent at once; the select shows the stored model.
+  const chooseModel = (autosave: SettingsAutosave, modelConfigId: string | null) => {
+    changedFieldRef.current.model = 'model';
+    autosave.choose('model', async () => {
+      const res = await aiAgentControlApi.updateAgent(definitionRef.current.id, { llm_model_config_id: modelConfigId });
+      applySavedDefinition(res.agent_definition);
+    });
+  };
+  const saveKnowledge = revertingOnRefusal(persistKnowledge, knowledgeFormRef, (stored) => {
+    knowledgeFormRef.current = knowledgeFormFromDefinition(stored);
+    setKnowledgeForm(knowledgeFormRef.current);
+  });
+  const updateKnowledge = (patch: Partial<typeof knowledgeForm>, field: string) => {
+    knowledgeFormRef.current = { ...knowledgeFormRef.current, ...patch };
+    setKnowledgeForm(knowledgeFormRef.current);
+    changedFieldRef.current.knowledge = field;
+    knowledgeAutosave.choose('knowledge', saveKnowledge);
   };
   const switchKnowledgeSearch = (enabled: boolean) => {
     const noLibraryYet = knowledgeForm.libraryScope === 'some' && knowledgeForm.libraryIds.length === 0;
-    updateKnowledge(enabled && noLibraryYet ? { enabled, libraryScope: LIBRARY_SCOPE_WHEN_TURNED_ON } : { enabled });
+    updateKnowledge(enabled && noLibraryYet ? { enabled, libraryScope: LIBRARY_SCOPE_WHEN_TURNED_ON } : { enabled }, 'enabled');
   };
   // Displayed KANAP-data state: an absent block reads as the backend default
   // (disabled, all domains on). The block is only materialized (and therefore
@@ -2041,14 +2050,20 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
     domains: { applications: true, assets: true, interfaces: true, connections: true, locations: true },
   };
   const updateKanapData = (patch: Partial<AiAgentKanapDataSources>) => {
-    updateKnowledge({ kanapData: { ...kanapDataView, ...patch } });
+    updateKnowledge({ kanapData: { ...kanapDataView, ...patch } }, 'kanapData');
   };
   const updateKanapDataDomain = (domain: typeof KANAP_DATA_DOMAINS[number], enabled: boolean) => {
-    updateKnowledge({ kanapData: { ...kanapDataView, domains: { ...kanapDataView.domains, [domain]: enabled } } });
+    updateKnowledge({ kanapData: { ...kanapDataView, domains: { ...kanapDataView.domains, [domain]: enabled } } }, 'kanapData');
   };
+  const saveCapabilities = revertingOnRefusal(persistCapabilities, capabilityFormRef, (stored) => {
+    capabilityFormRef.current = capabilityEnabledState(stored);
+    setCapabilityForm(capabilityFormRef.current);
+  });
   const updateCapability = (groupKey: string, enabled: boolean) => {
-    setCapabilityForm((current) => ({ ...current, [groupKey]: enabled }));
-    capabilitiesAutosave.schedule(persistCapabilities);
+    capabilityFormRef.current = { ...capabilityFormRef.current, [groupKey]: enabled };
+    setCapabilityForm(capabilityFormRef.current);
+    changedFieldRef.current.capabilities = 'groups';
+    capabilitiesAutosave.choose('capabilities', saveCapabilities);
   };
   const sharedContextProfiles = (sharedContextProfilesQuery.data?.items ?? []).filter((profile) => profile.status === 'active');
   const selectedSharedContextProfile = sharedContextProfiles.find((profile) => profile.id === agentForm.sharedContextProfileId) ?? null;
@@ -2078,15 +2093,36 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
     createSharedContextProfileMutation.mutate({ name, lines });
   };
   const createdWithinFilter = form.filters.find((filter) => filter.field === 'created_at') ?? null;
+  // A number of the operating settings: the charter's field, sent on leaving it or after a pause.
+  const numberField = (autosave: SettingsAutosave, key: string, field: string, props: {
+    label: string;
+    hint: string;
+    value: string;
+    onChange: (value: string) => void;
+    below?: React.ReactNode;
+  }) => (
+    <SettingField label={props.label} hint={props.hint} error={refusalUnder(autosave, key, field)}>
+      {({ aria }) => (
+        <>
+          <TextField variant="standard" value={props.value} onChange={(event) => props.onChange(event.target.value)} onBlur={() => autosave.commit()} inputProps={aria} />
+          {props.below}
+        </>
+      )}
+    </SettingField>
+  );
+  const knowledgeRefusal = (field: string) => {
+    const refusal = refusalUnder(knowledgeAutosave, 'knowledge', field);
+    return refusal ? <Typography role="alert" sx={refusalLineSx}>{refusal}</Typography> : null;
+  };
 
   return (
-    <Stack spacing={2}>
+    <Stack spacing={1}>
       {data.error && <Alert severity="error" onClose={() => data.setError(null)}>{data.error}</Alert>}
       {data.message && <Alert severity="success" onClose={() => data.setMessage(null)}>{data.message}</Alert>}
       {isSre && !monitoringBinding && <Alert severity="warning">{t('settings.monitoringNotConnected')}</Alert>}
       {isHelpdesk && (
-        <Section title={t('settings.targeting')} actions={<SaveIndicator status={settingsAutosave.status} />}>
-        <Stack spacing={1.5} sx={{ p: 1.5 }}>
+        <SettingsSection variant="flat" title={t('settings.targeting')} status={settingsAutosave.status}>
+        <Stack spacing={1.5}>
           <Stack spacing={0.5}>
             <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
               {(['new_tickets', 'all_open', 'handled'] as TargetingPresetKey[]).map((preset) => (
@@ -2103,10 +2139,10 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
               </Typography>
             ) : null}
           </Stack>
-          <SettingsField label={t('settings.targetingBuilder.filters')} hint={t('settings.targetingBuilder.hint')}>
+          <SettingField label={t('settings.targetingBuilder.filters')} hint={t('settings.targetingBuilder.hint')} error={refusalUnder(settingsAutosave, 'settings', 'filters')}>
             <HelpdeskTargetingFilterBuilder agentId={definition.id} filters={form.filters} onChange={updateFilters} catalogsEnabled={ticketCatalogs} />
-          </SettingsField>
-          {watching ? (
+          </SettingField>
+          {running ? (
             <TargetingPreviewSummary
               loading={targetingPreviewQuery.isFetching}
               error={targetingPreviewQuery.isError}
@@ -2114,28 +2150,29 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
             />
           ) : null}
         </Stack>
-        </Section>
+        </SettingsSection>
       )}
       {isSre && (
-        <Section title={t('settings.targeting')} actions={<SaveIndicator status={sreAutosave.status} />}>
-          <Stack spacing={1.5} sx={{ p: 1.5 }}>
+        <SettingsSection variant="flat" title={t('settings.targeting')} status={sreAutosave.status}>
+          <Stack spacing={1.5}>
             <MonitoringTargetingPresetButtons onApply={requestMonitoringPreset} />
-            <SettingsField label={t('settings.targetingBuilder.filters')} hint={t('settings.monitoringBuilder.hint')}>
+            <SettingField label={t('settings.targetingBuilder.filters')} hint={t('settings.monitoringBuilder.hint')} error={refusalUnder(sreAutosave, 'sre', 'filters')}>
               <MonitoringTargetingFilterBuilder agentId={definition.id} filters={sreForm.filters} onChange={(filters) => updateSre({ filters })} />
-            </SettingsField>
+            </SettingField>
           </Stack>
-        </Section>
+        </SettingsSection>
       )}
 
       {/* What the agent is allowed to do comes first: it frames everything
           the objective below can ask for. */}
       {isHelpdesk && (
-        <Section
+        <SettingsSection
+          variant="flat"
           title={t('settings.capabilities')}
-          info={t('settings.capabilitiesInfo')}
-          actions={<SaveIndicator status={capabilitiesAutosave.status} />}
+          hint={t('settings.capabilitiesInfo')}
+          status={capabilitiesAutosave.status}
         >
-          <Box sx={{ p: 1.5, display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(3, minmax(0, 1fr))' }, columnGap: 2, rowGap: 0.25 }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(3, minmax(0, 1fr))' }, columnGap: 2, rowGap: 0.25 }}>
             {HELPDESK_CAPABILITY_GROUPS.map((group) => {
               const enabled = capabilityForm[group.key] === true;
               return (
@@ -2155,14 +2192,14 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
               );
             })}
           </Box>
-        </Section>
+          {refusalUnder(capabilitiesAutosave, 'capabilities', 'groups') && (
+            <Typography role="alert" sx={refusalLineSx}>{refusalUnder(capabilitiesAutosave, 'capabilities', 'groups')}</Typography>
+          )}
+        </SettingsSection>
       )}
 
-      <Section
-        title={t('settings.objective')}
-        actions={<SaveIndicator status={identityAutosave.status} />}
-      >
-        <Stack spacing={1.5} sx={{ p: 1.5 }}>
+      <SettingsSection variant="flat" title={t('settings.objective')} status={identityAutosave.status}>
+        <Stack spacing={1.5}>
           <Box
             sx={{
               display: 'grid',
@@ -2182,71 +2219,95 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
               gap: 1,
             }}
           >
-            <SettingsField
+            <SettingField
               label={t('settings.purpose')}
-              info={t('settings.purposeInfo')}
-              hint={personaLimits.purposeOverLimit
-                ? <Box component="span" sx={{ color: 'error.main' }}>{t('settings.purposeOverLimit', { max: MAX_PERSONA_PURPOSE_CHARS })}</Box>
-                : personaLimits.purposeNearLimit
-                  ? <span>{t('settings.charCounter', { used: personaLimits.purposeChars, max: MAX_PERSONA_PURPOSE_CHARS })}</span>
-                  : undefined}
+              hint={t('settings.purposeInfo')}
+              error={personaLimits.purposeOverLimit
+                ? t('settings.purposeOverLimit', { max: MAX_PERSONA_PURPOSE_CHARS })
+                : refusalUnder(identityAutosave, 'persona', 'mission')}
             >
-              {/* Wrapping display of a single logical line: Enter is swallowed
-                  so what the user sees matches what the backend stores. */}
-              <TextField
-                size="small"
-                variant="standard"
-                fullWidth
-                multiline
-                minRows={2}
-                maxRows={4}
-                value={agentForm.mission}
-                placeholder={t('settings.purposePlaceholder')}
-                sx={[drawerFieldValueSx, personaLimits.purposeOverLimit ? { '& .MuiInputBase-input': { color: 'error.main' } } : null]}
-                onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }}
-                onChange={(event) => updateAgent('mission', event.target.value.replace(/\n/g, ' '))}
-              />
-            </SettingsField>
-            <SettingsField
+              {({ aria }) => (
+                <>
+                  {/* Wrapping display of a single logical line: Enter is swallowed
+                      so what the user sees matches what the backend stores. */}
+                  <TextField
+                    size="small"
+                    variant="standard"
+                    fullWidth
+                    multiline
+                    minRows={2}
+                    maxRows={4}
+                    value={agentForm.mission}
+                    placeholder={t('settings.purposePlaceholder')}
+                    sx={[drawerFieldValueSx, personaLimits.purposeOverLimit ? { '& .MuiInputBase-input': { color: 'error.main' } } : null]}
+                    inputProps={aria}
+                    onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }}
+                    onChange={(event) => updateAgent('mission', event.target.value.replace(/\n/g, ' '))}
+                    onBlur={() => identityAutosave.commit()}
+                  />
+                  {!personaLimits.purposeOverLimit && personaLimits.purposeNearLimit && (
+                    <Typography sx={fieldNoteSx}>{t('settings.charCounter', { used: personaLimits.purposeChars, max: MAX_PERSONA_PURPOSE_CHARS })}</Typography>
+                  )}
+                </>
+              )}
+            </SettingField>
+            <SettingField
               label={t('settings.instructions')}
-              info={t('settings.instructionsInfo')}
-              hint={personaLimits.instructionsOverLimit
-                ? <Box component="span" sx={{ color: 'error.main' }}>{t('settings.instructionsOverLimit', { max: MAX_PERSONA_INSTRUCTIONS_TOTAL_CHARS.toLocaleString() })}</Box>
-                : personaLimits.instructionsNearLimit
-                  ? <span>{t('settings.charCounter', { used: personaLimits.instructionsChars.toLocaleString(), max: MAX_PERSONA_INSTRUCTIONS_TOTAL_CHARS.toLocaleString() })}</span>
-                  : undefined}
+              hint={t('settings.instructionsInfo')}
+              error={personaLimits.instructionsOverLimit
+                ? t('settings.instructionsOverLimit', { max: MAX_PERSONA_INSTRUCTIONS_TOTAL_CHARS.toLocaleString() })
+                : refusalUnder(identityAutosave, 'persona', 'instructions')}
             >
-              <TextField
-                size="small"
-                variant="standard"
-                multiline
-                minRows={5}
-                maxRows={24}
-                value={agentForm.instructionsDraft}
-                placeholder={t('settings.instructionsPlaceholder')}
-                sx={agentPersonaFieldSx}
-                inputRef={instructionsInputRef}
-                onChange={(event) => applyAgentForm({
-                  instructionsDraft: event.target.value,
-                  instructionsTouched: true,
-                })}
-              />
-            </SettingsField>
-            <SettingsField label={t('settings.replyLanguage')} info={t('settings.replyLanguageInfo')}>
-              <Select
-                variant="standard"
-                value={agentForm.outputStyleLanguage}
-                sx={pageSelectSx}
-                onChange={(event) => updateAgent('outputStyleLanguage', event.target.value)}
-                MenuProps={compactSelectMenuProps}
-              >
-                {['auto', 'fr', 'en', 'de', 'es'].map((value) => (
-                  <MenuItem key={value} value={value} sx={drawerMenuItemSx}>{t(`settings.outputStyleLanguageOptions.${value}`)}</MenuItem>
-                ))}
-              </Select>
-            </SettingsField>
+              {({ aria }) => (
+                <>
+                  <TextField
+                    size="small"
+                    variant="standard"
+                    multiline
+                    minRows={5}
+                    maxRows={24}
+                    value={agentForm.instructionsDraft}
+                    placeholder={t('settings.instructionsPlaceholder')}
+                    sx={agentPersonaFieldSx}
+                    inputRef={instructionsInputRef}
+                    inputProps={aria}
+                    onChange={(event) => applyAgentForm({
+                      instructionsDraft: event.target.value,
+                      instructionsTouched: true,
+                    }, 'instructions', true)}
+                    onBlur={(event) => leaveInstructions(event.relatedTarget)}
+                  />
+                  {!personaLimits.instructionsOverLimit && personaLimits.instructionsNearLimit && (
+                    <Typography sx={fieldNoteSx}>
+                      {t('settings.charCounter', { used: personaLimits.instructionsChars.toLocaleString(), max: MAX_PERSONA_INSTRUCTIONS_TOTAL_CHARS.toLocaleString() })}
+                    </Typography>
+                  )}
+                </>
+              )}
+            </SettingField>
+            <SettingField label={t('settings.replyLanguage')} hint={t('settings.replyLanguageInfo')} error={refusalUnder(identityAutosave, 'persona', 'outputStyleLanguage')}>
+              {({ aria }) => (
+                <Select
+                  variant="standard"
+                  value={agentForm.outputStyleLanguage}
+                  sx={pageSelectSx}
+                  SelectDisplayProps={aria as React.HTMLAttributes<HTMLDivElement>}
+                  onChange={(event) => updateAgent('outputStyleLanguage', event.target.value)}
+                  MenuProps={compactSelectMenuProps}
+                >
+                  {['auto', 'fr', 'en', 'de', 'es'].map((value) => (
+                    <MenuItem key={value} value={value} sx={drawerMenuItemSx}>{t(`settings.outputStyleLanguageOptions.${value}`)}</MenuItem>
+                  ))}
+                </Select>
+              )}
+            </SettingField>
           </Box>
           {!isSre && (
+            <Box
+              ref={referencePanelRef}
+              // Leaving the panel for anything but the instructions leaves the instructions too.
+              onBlur={(event: React.FocusEvent<HTMLDivElement>) => leaveInstructions(event.relatedTarget)}
+            >
             <InstructionsReferencePanel
               statuses={ticketCatalogs ? (referenceStatusesQuery.data?.options ?? null) : []}
               routingEnabled={routingGroupsEnabled}
@@ -2257,6 +2318,7 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
               catalogsEnabled={ticketCatalogs}
               onInsert={insertIntoInstructions}
             />
+            </Box>
           )}
           </Box>
 
@@ -2272,12 +2334,12 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
                     checked={agentForm.sharedContextEnabled}
                     onChange={(event) => {
                       const checked = event.target.checked;
-                      updateAgentPatch({
+                      applyAgentForm({
                         sharedContextEnabled: checked,
                         sharedContextProfileId: checked && !agentForm.sharedContextProfileId && sharedContextProfiles[0]
                           ? sharedContextProfiles[0].id
                           : agentForm.sharedContextProfileId,
-                      });
+                      }, 'sharedContext');
                     }}
                   />
                 )}
@@ -2295,7 +2357,7 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
                   displayEmpty
                   disabled={sharedContextProfiles.length === 0}
                   sx={pageSelectSx}
-                  onChange={(event) => updateAgent('sharedContextProfileId', event.target.value || null)}
+                  onChange={(event) => applyAgentForm({ sharedContextProfileId: event.target.value || null }, 'sharedContext')}
                   MenuProps={compactSelectMenuProps}
                 >
                   <MenuItem value="" sx={drawerMenuItemSx}>{t('settings.sharedContextNoProfile')}</MenuItem>
@@ -2329,6 +2391,9 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
                 </Box>
               </Stack>
             </Collapse>
+            {refusalUnder(identityAutosave, 'persona', 'sharedContext') && (
+              <Typography role="alert" sx={refusalLineSx}>{refusalUnder(identityAutosave, 'persona', 'sharedContext')}</Typography>
+            )}
           </Box>
 
           {(droppedSharedContextLines > 0 || droppedInstructionLines > 0 || truncatedSharedContextLines > 0 || guidanceCostVisible) && (
@@ -2431,22 +2496,23 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
             </Collapse>
           </Box>
         </Stack>
-      </Section>
+      </SettingsSection>
 
-      <Section title={t('settings.knowledgeSources')} actions={<SaveIndicator status={knowledgeAutosave.status} />}>
-        <Stack spacing={1.5} sx={{ p: 1.5 }}>
+      <SettingsSection variant="flat" title={t('settings.knowledgeSources')} status={knowledgeAutosave.status}>
+        <Stack spacing={1.5}>
           <FormControlLabel
             sx={featureSwitchRowSx}
             control={<Switch size="small" checked={knowledgeForm.enabled} onChange={(event) => switchKnowledgeSearch(event.target.checked)} />}
             label={t('settings.knowledgeEnabled')}
           />
+          {knowledgeRefusal('enabled')}
           {knowledgeForm.enabled && (
             <>
               <RadioGroup
                 row
                 aria-label={t('settings.specificLibraries')}
                 value={knowledgeForm.libraryScope}
-                onChange={(_event, value) => updateKnowledge({ libraryScope: value as LibraryScope })}
+                onChange={(_event, value) => updateKnowledge({ libraryScope: value as LibraryScope }, 'libraryScope')}
                 sx={{ columnGap: 2 }}
               >
                 {(['some', 'all'] as const).map((scope) => (
@@ -2459,8 +2525,9 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
                   />
                 ))}
               </RadioGroup>
+              {knowledgeRefusal('libraryScope')}
               {knowledgeForm.libraryScope === 'some' && (
-                <SettingsField label={t('settings.specificLibraries')}>
+                <SettingField label={t('settings.specificLibraries')} error={refusalUnder(knowledgeAutosave, 'knowledge', 'libraryIds')}>
                   <Select
                     multiple
                     variant="standard"
@@ -2482,23 +2549,26 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
                     }}
                     onChange={(event) => {
                       const value = event.target.value;
-                      updateKnowledge({ libraryIds: typeof value === 'string' ? value.split(',') : (value as unknown as string[]) });
+                      updateKnowledge({ libraryIds: typeof value === 'string' ? value.split(',') : (value as unknown as string[]) }, 'libraryIds');
                     }}
                     MenuProps={compactSelectMenuProps}
                   >
                     {(librariesQuery.data ?? []).map((lib) => <MenuItem key={lib.id} value={lib.id} sx={drawerMenuItemSx}>{knowledgeLibraryName(t, lib)}</MenuItem>)}
                   </Select>
-                </SettingsField>
+                </SettingField>
               )}
             </>
           )}
           {isHelpdesk && (
-            <SettingsField label={t('settings.internalNotes')} hint={t(`settings.internalNotesState.${knowledgeForm.internalNotes}`)}>
+            <SettingField label={t('settings.internalNotes')} error={refusalUnder(knowledgeAutosave, 'knowledge', 'internalNotes')}>
+              {({ aria }) => (
+              <>
               <RadioGroup
                 row
                 aria-label={t('settings.internalNotes')}
+                {...aria}
                 value={knowledgeForm.internalNotes}
-                onChange={(_event, value) => updateKnowledge({ internalNotes: value as InternalNotesSetting })}
+                onChange={(_event, value) => updateKnowledge({ internalNotes: value as InternalNotesSetting }, 'internalNotes')}
                 sx={{ columnGap: 2 }}
               >
                 {(['used', 'ignored'] as const).map((setting) => (
@@ -2511,7 +2581,10 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
                   />
                 ))}
               </RadioGroup>
-            </SettingsField>
+              <Typography sx={fieldNoteSx}>{t(`settings.internalNotesState.${knowledgeForm.internalNotes}`)}</Typography>
+              </>
+              )}
+            </SettingField>
           )}
           <FormControlLabel
             sx={featureSwitchRowSx}
@@ -2520,11 +2593,12 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
                 size="small"
                 checked={knowledgeForm.webEnabled && webSearchAvailable}
                 disabled={!webSearchAvailable}
-                onChange={(event) => updateKnowledge({ webEnabled: event.target.checked })}
+                onChange={(event) => updateKnowledge({ webEnabled: event.target.checked }, 'webEnabled')}
               />
             )}
             label={t('settings.webEnabled')}
           />
+          {knowledgeRefusal('webEnabled')}
           {!webSearchAvailable && (
             <Typography variant="caption" color="text.secondary">{t('settings.webUnavailableHint')}</Typography>
           )}
@@ -2555,34 +2629,31 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
                   ))}
                 </Box>
               )}
+              {knowledgeRefusal('kanapData')}
             </>
           )}
         </Stack>
-      </Section>
+      </SettingsSection>
 
-      {isHelpdesk && <Section title={t('settings.operatingSettings')} actions={<SaveIndicator status={settingsAutosave.status} />}>
-        <Stack spacing={1.5} sx={{ p: 1.5 }}>
+      {isHelpdesk && <SettingsSection variant="flat" title={t('settings.operatingSettings')} status={settingsAutosave.status}>
+        <Stack spacing={1.5}>
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, gap: 1.5 }}>
-            <SettingsField label={t('settings.checkInterval')} info={t('settings.checkIntervalInfo')}>
-              <TextField size="small" value={form.checkIntervalMinutes} onChange={(event) => update('checkIntervalMinutes', event.target.value)} />
-            </SettingsField>
-            <SettingsField label={t('settings.maxTickets')} info={t('settings.maxTicketsInfo')}>
-              <TextField size="small" value={form.maxTickets} onChange={(event) => update('maxTickets', event.target.value)} />
-            </SettingsField>
-            <SettingsField
-              label={t('settings.dailyRuns')}
-              info={t('settings.dailyRunsInfo')}
-              hint={dailyUsage ? <CapUsage>{t('settings.usageToday', { value: formatNumber(dailyUsage.runs ?? 0) })}</CapUsage> : undefined}
-            >
-              <TextField size="small" value={form.dailyRuns} onChange={(event) => update('dailyRuns', event.target.value)} />
-            </SettingsField>
-            <SettingsField
-              label={t('settings.dailyCost')}
-              info={t('settings.dailyCostInfo')}
-              hint={dailyUsage ? <CapUsage>{t('settings.usageToday', { value: formatEuro(dailyUsage.estimatedCostEur ?? 0, locale, 4) })}</CapUsage> : undefined}
-            >
-              <TextField size="small" value={form.dailyCost} onChange={(event) => update('dailyCost', event.target.value)} />
-            </SettingsField>
+            {numberField(settingsAutosave, 'settings', 'checkIntervalMinutes', { label: t('settings.checkInterval'), hint: t('settings.checkIntervalInfo'), value: form.checkIntervalMinutes, onChange: (value) => update('checkIntervalMinutes', value) })}
+            {numberField(settingsAutosave, 'settings', 'maxTickets', { label: t('settings.maxTickets'), hint: t('settings.maxTicketsInfo'), value: form.maxTickets, onChange: (value) => update('maxTickets', value) })}
+            {numberField(settingsAutosave, 'settings', 'dailyRuns', {
+              label: t('settings.dailyRuns'),
+              hint: t('settings.dailyRunsInfo'),
+              value: form.dailyRuns,
+              onChange: (value) => update('dailyRuns', value),
+              below: dailyUsage ? <CapUsage>{t('settings.usageToday', { value: formatNumber(dailyUsage.runs ?? 0) })}</CapUsage> : undefined,
+            })}
+            {numberField(settingsAutosave, 'settings', 'dailyCost', {
+              label: t('settings.dailyCost'),
+              hint: t('settings.dailyCostInfo'),
+              value: form.dailyCost,
+              onChange: (value) => update('dailyCost', value),
+              below: dailyUsage ? <CapUsage>{t('settings.usageToday', { value: formatEuro(dailyUsage.estimatedCostEur ?? 0, locale, 4) })}</CapUsage> : undefined,
+            })}
           </Box>
           <Box>
             <Button
@@ -2598,14 +2669,16 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
             <Collapse in={operatingMoreOpen} unmountOnExit>
               <Stack spacing={1.5} sx={{ pt: 1.5 }}>
                 <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, minmax(0, 1fr))' }, gap: 1.5 }}>
-                  <SettingsField label={t('settings.model')} info={t('settings.modelInfo')}>
+                  <SettingField label={t('settings.model')} hint={t('settings.modelInfo')} error={refusalUnder(settingsAutosave, 'model', 'model')}>
+                    {({ aria }) => (
+                    <>
                     <Select
                       variant="standard"
                       value={definition.llm_model_config_id ?? ''}
                       displayEmpty
-                      disabled={setModelMutation.isPending}
-                      onChange={(event) => setModelMutation.mutate(event.target.value ? String(event.target.value) : null)}
+                      onChange={(event) => chooseModel(settingsAutosave, event.target.value ? String(event.target.value) : null)}
                       sx={pageSelectSx}
+                      SelectDisplayProps={aria as React.HTMLAttributes<HTMLDivElement>}
                       MenuProps={compactSelectMenuProps}
                     >
                       <MenuItem value="" sx={drawerMenuItemSx}>{t('settings.modelTenantDefault')}</MenuItem>
@@ -2616,48 +2689,49 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
                     {modelConfigsQuery.isError && (
                       <Typography variant="caption" color="error.main">{t('settings.modelListError')}</Typography>
                     )}
-                  </SettingsField>
-                  <SettingsField label={t('settings.maxRequests')} info={t('settings.maxRequestsInfo')}>
-                    <TextField size="small" value={form.maxRequests} onChange={(event) => update('maxRequests', event.target.value)} />
-                  </SettingsField>
-                  <SettingsField label={t('settings.reviewCooldown')} info={t('settings.reviewCooldownInfo')}>
-                    <TextField size="small" value={form.reviewCooldownHours} onChange={(event) => update('reviewCooldownHours', event.target.value)} />
-                  </SettingsField>
-                  <SettingsField label={t('settings.agentPriority')} info={t('settings.agentPriorityInfo')}>
-                    <TextField size="small" value={form.agentPriority} onChange={(event) => update('agentPriority', event.target.value)} />
-                  </SettingsField>
-                  <SettingsField label={t('settings.onConflict')} info={t('settings.onConflictInfo')}>
-                    <Select variant="standard" value={form.onConflict} onChange={(event) => update('onConflict', event.target.value)} sx={pageSelectSx}
+                    </>
+                    )}
+                  </SettingField>
+                  {numberField(settingsAutosave, 'settings', 'maxRequests', { label: t('settings.maxRequests'), hint: t('settings.maxRequestsInfo'), value: form.maxRequests, onChange: (value) => update('maxRequests', value) })}
+                  {numberField(settingsAutosave, 'settings', 'reviewCooldownHours', { label: t('settings.reviewCooldown'), hint: t('settings.reviewCooldownInfo'), value: form.reviewCooldownHours, onChange: (value) => update('reviewCooldownHours', value) })}
+                  {numberField(settingsAutosave, 'settings', 'agentPriority', { label: t('settings.agentPriority'), hint: t('settings.agentPriorityInfo'), value: form.agentPriority, onChange: (value) => update('agentPriority', value) })}
+                  <SettingField label={t('settings.onConflict')} hint={t('settings.onConflictInfo')} error={refusalUnder(settingsAutosave, 'settings', 'onConflict')}>
+                    {({ aria }) => (
+                    <Select variant="standard" value={form.onConflict} onChange={(event) => update('onConflict', event.target.value, true)} sx={pageSelectSx}
+                      SelectDisplayProps={aria as React.HTMLAttributes<HTMLDivElement>}
                       MenuProps={compactSelectMenuProps}
                     >
                       <MenuItem value="defer" sx={drawerMenuItemSx}>{t('settings.conflictPolicies.defer')}</MenuItem>
                       <MenuItem value="supersede" sx={drawerMenuItemSx}>{t('settings.conflictPolicies.supersede')}</MenuItem>
                     </Select>
-                  </SettingsField>
-                  <SettingsField label={t('settings.approvalTtl')} info={t('settings.approvalTtlHint')}>
-                    <TextField size="small" value={form.approvalTtlHours} onChange={(event) => update('approvalTtlHours', event.target.value)} />
-                  </SettingsField>
-                  <SettingsField label={t('settings.onStale')} info={t('settings.onStaleInfo')}>
-                    <Select variant="standard" value={form.onStale} onChange={(event) => update('onStale', event.target.value)} sx={pageSelectSx}
+                    )}
+                  </SettingField>
+                  {numberField(settingsAutosave, 'settings', 'approvalTtlHours', { label: t('settings.approvalTtl'), hint: t('settings.approvalTtlHint'), value: form.approvalTtlHours, onChange: (value) => update('approvalTtlHours', value) })}
+                  <SettingField label={t('settings.onStale')} hint={t('settings.onStaleInfo')} error={refusalUnder(settingsAutosave, 'settings', 'onStale')}>
+                    {({ aria }) => (
+                    <Select variant="standard" value={form.onStale} onChange={(event) => update('onStale', event.target.value, true)} sx={pageSelectSx}
+                      SelectDisplayProps={aria as React.HTMLAttributes<HTMLDivElement>}
                       MenuProps={compactSelectMenuProps}
                     >
                       <MenuItem value="re_review" sx={drawerMenuItemSx}>{t('settings.stalePolicies.re_review')}</MenuItem>
                       <MenuItem value="cancel" sx={drawerMenuItemSx}>{t('settings.stalePolicies.cancel')}</MenuItem>
                       <MenuItem value="apply_anyway" sx={drawerMenuItemSx}>{t('settings.stalePolicies.apply_anyway')}</MenuItem>
                     </Select>
-                  </SettingsField>
-                  <SettingsField label={t('settings.ticketActorRole')} info={t('settings.ticketActorRoleInfo')}>
-                    <Select variant="standard" value={form.ticketActorRole} onChange={(event) => update('ticketActorRole', event.target.value)} sx={pageSelectSx}
+                    )}
+                  </SettingField>
+                  <SettingField label={t('settings.ticketActorRole')} hint={t('settings.ticketActorRoleInfo')} error={refusalUnder(settingsAutosave, 'settings', 'ticketActorRole')}>
+                    {({ aria }) => (
+                    <Select variant="standard" value={form.ticketActorRole} onChange={(event) => update('ticketActorRole', event.target.value, true)} sx={pageSelectSx}
+                      SelectDisplayProps={aria as React.HTMLAttributes<HTMLDivElement>}
                       MenuProps={compactSelectMenuProps}
                     >
                       {TICKET_ACTOR_ROLES.map((role) => (
                         <MenuItem key={role} value={role} sx={drawerMenuItemSx}>{t(`settings.ticketActorRoles.${role}`)}</MenuItem>
                       ))}
                     </Select>
-                  </SettingsField>
-                  <SettingsField label={t('settings.activityRetention')} info={t('settings.activityRetentionHint')}>
-                    <TextField size="small" value={form.activityRetentionDays} onChange={(event) => update('activityRetentionDays', event.target.value)} />
-                  </SettingsField>
+                    )}
+                  </SettingField>
+                  {numberField(settingsAutosave, 'settings', 'activityRetentionDays', { label: t('settings.activityRetention'), hint: t('settings.activityRetentionHint'), value: form.activityRetentionDays, onChange: (value) => update('activityRetentionDays', value) })}
                 </Box>
                 <Box>
                   <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mb: 0.5 }}>
@@ -2667,37 +2741,35 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
                     </Tooltip>
                   </Stack>
                   <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, minmax(0, 1fr))' }, gap: 1.5 }}>
-                    <SettingsField label={t('settings.perRunTokens')} info={t('settings.perRunTokensInfo')}>
-                      <TextField size="small" value={form.perRunTokens} onChange={(event) => update('perRunTokens', event.target.value)} />
-                    </SettingsField>
-                    <SettingsField label={t('settings.perRunCost')} info={t('settings.perRunCostInfo')}>
-                      <TextField size="small" value={form.perRunCost} onChange={(event) => update('perRunCost', event.target.value)} />
-                    </SettingsField>
-                    <SettingsField
-                      label={t('settings.dailyTokens')}
-                      info={t('settings.dailyTokensInfo')}
-                      hint={dailyUsage ? <CapUsage>{t('settings.usageToday', { value: formatNumber(dailyUsage.estimatedTokens ?? 0) })}</CapUsage> : undefined}
-                    >
-                      <TextField size="small" value={form.dailyTokens} onChange={(event) => update('dailyTokens', event.target.value)} />
-                    </SettingsField>
+                    {numberField(settingsAutosave, 'settings', 'perRunTokens', { label: t('settings.perRunTokens'), hint: t('settings.perRunTokensInfo'), value: form.perRunTokens, onChange: (value) => update('perRunTokens', value) })}
+                    {numberField(settingsAutosave, 'settings', 'perRunCost', { label: t('settings.perRunCost'), hint: t('settings.perRunCostInfo'), value: form.perRunCost, onChange: (value) => update('perRunCost', value) })}
+                    {numberField(settingsAutosave, 'settings', 'dailyTokens', {
+                      label: t('settings.dailyTokens'),
+                      hint: t('settings.dailyTokensInfo'),
+                      value: form.dailyTokens,
+                      onChange: (value) => update('dailyTokens', value),
+                      below: dailyUsage ? <CapUsage>{t('settings.usageToday', { value: formatNumber(dailyUsage.estimatedTokens ?? 0) })}</CapUsage> : undefined,
+                    })}
                   </Box>
                 </Box>
               </Stack>
             </Collapse>
           </Box>
         </Stack>
-      </Section>}
+      </SettingsSection>}
       {isSre && (
-        <Section title={t('settings.operatingSettings')} actions={<SaveIndicator status={sreAutosave.status} />}>
-          <Box sx={{ p: 1.5, display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 1.5 }}>
-            <SettingsField label={t('settings.model')} info={t('settings.modelInfo')}>
+        <SettingsSection variant="flat" title={t('settings.operatingSettings')} status={sreAutosave.status}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 1.5 }}>
+            <SettingField label={t('settings.model')} hint={t('settings.modelInfo')} error={refusalUnder(sreAutosave, 'model', 'model')}>
+              {({ aria }) => (
+              <>
               <Select
                 variant="standard"
                 value={definition.llm_model_config_id ?? ''}
                 displayEmpty
-                disabled={setModelMutation.isPending}
-                onChange={(event) => setModelMutation.mutate(event.target.value ? String(event.target.value) : null)}
+                onChange={(event) => chooseModel(sreAutosave, event.target.value ? String(event.target.value) : null)}
                 sx={pageSelectSx}
+                SelectDisplayProps={aria as React.HTMLAttributes<HTMLDivElement>}
                 MenuProps={compactSelectMenuProps}
               >
                 <MenuItem value="" sx={drawerMenuItemSx}>{t('settings.modelTenantDefault')}</MenuItem>
@@ -2708,21 +2780,15 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
               {modelConfigsQuery.isError && (
                 <Typography variant="caption" color="error.main">{t('settings.modelListError')}</Typography>
               )}
-            </SettingsField>
-            <SettingsField label={t('settings.checkInterval')} info={t('settings.checkIntervalAlertsInfo')}>
-              <TextField size="small" value={sreForm.checkIntervalMinutes} onChange={(event) => updateSre({ checkIntervalMinutes: event.target.value })} />
-            </SettingsField>
-            <SettingsField label={t('settings.maxAlerts')} info={t('settings.maxAlertsInfo')}>
-              <TextField size="small" value={sreForm.maxAlerts} onChange={(event) => updateSre({ maxAlerts: event.target.value })} />
-            </SettingsField>
-            <SettingsField label={t('settings.maxMonitoringRequests')} info={t('settings.maxMonitoringRequestsInfo')}>
-              <TextField size="small" value={sreForm.maxRequests} onChange={(event) => updateSre({ maxRequests: event.target.value })} />
-            </SettingsField>
-            <SettingsField label={t('settings.activityRetention')} info={t('settings.activityRetentionHint')}>
-              <TextField size="small" value={sreForm.activityRetentionDays} onChange={(event) => updateSre({ activityRetentionDays: event.target.value })} />
-            </SettingsField>
+              </>
+              )}
+            </SettingField>
+            {numberField(sreAutosave, 'sre', 'checkIntervalMinutes', { label: t('settings.checkInterval'), hint: t('settings.checkIntervalAlertsInfo'), value: sreForm.checkIntervalMinutes, onChange: (value) => updateSre({ checkIntervalMinutes: value }) })}
+            {numberField(sreAutosave, 'sre', 'maxAlerts', { label: t('settings.maxAlerts'), hint: t('settings.maxAlertsInfo'), value: sreForm.maxAlerts, onChange: (value) => updateSre({ maxAlerts: value }) })}
+            {numberField(sreAutosave, 'sre', 'maxRequests', { label: t('settings.maxMonitoringRequests'), hint: t('settings.maxMonitoringRequestsInfo'), value: sreForm.maxRequests, onChange: (value) => updateSre({ maxRequests: value }) })}
+            {numberField(sreAutosave, 'sre', 'activityRetentionDays', { label: t('settings.activityRetention'), hint: t('settings.activityRetentionHint'), value: sreForm.activityRetentionDays, onChange: (value) => updateSre({ activityRetentionDays: value }) })}
           </Box>
-        </Section>
+        </SettingsSection>
       )}
 
       {pendingPreset && (
@@ -2774,6 +2840,11 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
           saveLoading={createSharedContextProfileMutation.isPending}
         >
           <Stack spacing={1.5}>
+            {createSharedContextProfileMutation.isError && (
+              <Typography role="alert" sx={refusalLineSx}>
+                {getApiErrorMessage(createSharedContextProfileMutation.error, t, t('settings.saveFailed'))}
+              </Typography>
+            )}
             <SettingsField label={t('settings.sharedContextDialog.name')}>
               <TextField
                 size="small"

@@ -859,7 +859,6 @@
     },
     "charCounter": "{{used}} / {{max}} caractères",
     "instructionsOverLimit": "Les instructions sont limitées à {{max}} caractères. Au-delà, une partie ne serait plus transmise à l’agent. Cette section n’est pas enregistrée tant qu’elle dépasse.",
-    "personaBlockedSave": "Modifications non enregistrées : l’objectif ou les instructions dépassent leur limite. Raccourcissez le texte pour reprendre l’enregistrement.",
     "sharedContextTruncated": "{{count}} lignes de contexte partagé arrivent raccourcies au modèle (limite de 500 caractères par ligne).",
     "promptCostHint": "Les instructions et le contexte partagé occupent environ {{tokens}} tokens du budget de chaque étape ({{cap}} par exécution)."
   },

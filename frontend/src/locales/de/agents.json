@@ -859,7 +859,6 @@
     },
     "charCounter": "{{used}} / {{max}} Zeichen",
     "instructionsOverLimit": "Die Anweisungen sind auf {{max}} Zeichen begrenzt. Darüber hinaus würde ein Teil den Agenten nicht mehr erreichen. Dieser Abschnitt wird nicht gespeichert, solange er darüber liegt.",
-    "personaBlockedSave": "Änderungen nicht gespeichert: Zweck oder Anweisungen überschreiten ihr Limit. Kürzen Sie den Text, um das Speichern fortzusetzen.",
     "sharedContextTruncated": "{{count}} Zeilen des geteilten Kontexts erreichen das Modell gekürzt (Limit von 500 Zeichen pro Zeile).",
     "promptCostHint": "Anweisungen und geteilter Kontext belegen etwa {{tokens}} Tokens des Budgets jedes Schritts ({{cap}} pro Lauf)."
   },

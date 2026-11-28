@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AgentWorkspacePage from './AgentWorkspacePage';
 import { createAppTheme } from '../../config/ThemeContext';
 import i18n from '../../i18n';
+import { KanapDialogProvider } from '../../components/design';
 import type { AiAgentControlAgentDefinition } from '../../ai/aiApi';
 
 // An administrator can rename the agent from the header. A reader sees the same
@@ -118,11 +119,14 @@ function renderPage(path = '/agents/payroll') {
   return render(
     <ThemeProvider theme={createAppTheme('light')}>
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[path]}>
-          <Routes>
-            <Route path="/agents/:agentKey" element={<AgentWorkspacePage />} />
-          </Routes>
-        </MemoryRouter>
+        {/* Mounted once by the app around every page: the settings autosave asks through it before a page is left. */}
+        <KanapDialogProvider>
+          <MemoryRouter initialEntries={[path]}>
+            <Routes>
+              <Route path="/agents/:agentKey" element={<AgentWorkspacePage />} />
+            </Routes>
+          </MemoryRouter>
+        </KanapDialogProvider>
       </QueryClientProvider>
     </ThemeProvider>,
   );
@@ -450,9 +454,21 @@ describe('AgentWorkspacePage internal notes', { timeout: 20000 }, () => {
   });
 });
 
-// The mission is long-form text of the settings tab: it saves once typing pauses, not on each key.
+// The mission and the instructions make a new version of the agent at each save: they are sent when
+// the field is left (or the tab), never after a pause. The other fields keep their rhythm, and a
+// refusal shows under the field changed, the stored value back on screen.
 describe('AgentWorkspacePage mission', { timeout: 20000 }, () => {
   const PLACEHOLDER = 'e.g., draft a first response for new work';
+  const refused = Object.assign(new Error('Bad Request'), {
+    isAxiosError: true,
+    response: { status: 400, data: { message: 'The server refused this value.' } },
+  });
+
+  function rowInput(label: string): HTMLInputElement {
+    let row: HTMLElement | null = screen.getByText(label);
+    while (row && !row.querySelector('input')) row = row.parentElement;
+    return row!.querySelector('input')!;
+  }
 
   beforeEach(async () => {
     shownDefinition = definition;
@@ -464,23 +480,63 @@ describe('AgentWorkspacePage mission', { timeout: 20000 }, () => {
     await i18n.changeLanguage('en');
   });
 
-  it('saves the mission once after typing pauses, not on each key', async () => {
+  it('sends nothing while the mission is typed, even after a pause, and sends it once when the field is left', async () => {
     renderPage('/agents/payroll?tab=settings');
     const field = await screen.findByPlaceholderText(PLACEHOLDER, {}, { timeout: 5000 });
-    for (const text of ['P', 'PR', 'PRO']) {
-      fireEvent.change(field, { target: { value: text } });
-      await new Promise((resolve) => setTimeout(resolve, 150));
-    }
+    fireEvent.focus(field);
+    for (const text of ['P', 'PR', 'PRO']) fireEvent.change(field, { target: { value: text } });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1200)); });
     expect(harness.updateAgent).not.toHaveBeenCalled();
+    fireEvent.blur(field);
     await waitFor(() => {
       expect(harness.updateAgent).toHaveBeenCalledTimes(1);
     }, { timeout: 3000 });
     expect(harness.updateAgent.mock.lastCall![1].persona_json.mission).toBe('PRO');
   });
+
+  it('sends the instructions typed before the tab changes', async () => {
+    renderPage('/agents/payroll?tab=settings');
+    const field = await screen.findByPlaceholderText('e.g., Prefer internal notes when evidence is incomplete.', {}, { timeout: 5000 });
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: 'Answer in two lines.' } });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 900)); });
+    expect(harness.updateAgent).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('tab', { name: 'Monitor' }));
+    await waitFor(() => {
+      expect(harness.updateAgent).toHaveBeenCalledTimes(1);
+    }, { timeout: 3000 });
+    expect(harness.updateAgent.mock.lastCall![1].persona_json.instructions).toContain('Answer in two lines.');
+  });
+
+  it('never sends a mission over its limit, and says so under the field', async () => {
+    renderPage('/agents/payroll?tab=settings');
+    const field = await screen.findByPlaceholderText(PLACEHOLDER, {}, { timeout: 5000 });
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: 'x'.repeat(501) } });
+    fireEvent.blur(field);
+    expect(await screen.findByText(/Purpose is limited to 500 characters/)).toBeInTheDocument();
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 900)); });
+    expect(harness.updateAgent).not.toHaveBeenCalled();
+  });
+
+  it('shows a refusal under the field changed and puts the stored value back, without the page alert', async () => {
+    harness.updateAgent.mockRejectedValueOnce(refused);
+    shownDefinition = { ...definition, provider_bindings_json: { ticketing: { provider_kind: 'ticketing', provider_key: 'glpi' } } };
+    renderPage('/agents/payroll?tab=settings');
+    await screen.findByText('Tickets per check', {}, { timeout: 5000 });
+    const input = rowInput('Tickets per check');
+    const stored = input.value;
+    fireEvent.change(input, { target: { value: '7' } });
+    fireEvent.blur(input);
+    expect(await screen.findByText('The server refused this value.')).toBeInTheDocument();
+    expect(rowInput('Tickets per check').value).toBe(stored);
+    expect(rowInput('Tickets per check').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.queryByRole('alert', { name: /Couldn't save/ })).toBeNull();
+  });
 });
 
-// The ticket check of the targeting section needs the automatic watching to be on. With it off the
-// screen asks nothing and says nothing; a real failure of the check keeps its message.
+// The ticket check of the targeting section runs for an agent in Manual mode as under automatic
+// watching. A stopped agent asks nothing and says nothing; a real failure of the check keeps its message.
 describe('AgentWorkspacePage targeting preview', { timeout: 20000 }, () => {
   const UNAVAILABLE = "Couldn't check matching tickets.";
 
@@ -502,12 +558,18 @@ describe('AgentWorkspacePage targeting preview', { timeout: 20000 }, () => {
     await i18n.changeLanguage('en');
   });
 
-  it('asks nothing and shows no error when the watching is off', async () => {
-    harness.previewAgentTargeting.mockRejectedValue(Object.assign(new Error('Forbidden'), {
-      isAxiosError: true,
-      response: { status: 403, data: { code: 'AGENT_WATCHING_OFF' } },
-    }));
+  it('shows how many tickets match in Manual mode, the watching off', async () => {
+    harness.previewAgentTargeting.mockResolvedValue({ preview: { matchEstimate: 4, overlapEstimate: 0, capped: false } });
     shownDefinition = helpdesk(false);
+    renderPage('/agents/payroll?tab=settings');
+    await waitFor(() => {
+      expect(harness.previewAgentTargeting).toHaveBeenCalled();
+    }, { timeout: 5000 });
+    expect(await screen.findByText(/4 tickets? match/)).toBeInTheDocument();
+  });
+
+  it('asks nothing and shows nothing for a stopped agent', async () => {
+    shownDefinition = { ...helpdesk(false), status: 'disabled' };
     renderPage('/agents/payroll?tab=settings');
     expect(await screen.findByText('Targeting', {}, { timeout: 5000 })).toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 500));

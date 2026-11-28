@@ -859,7 +859,6 @@
     },
     "charCounter": "{{used}} / {{max}} characters",
     "instructionsOverLimit": "Instructions are limited to {{max}} characters. Beyond that, part of them would no longer reach the agent. This section is not saved while it is over the limit.",
-    "personaBlockedSave": "Changes not saved: Purpose or Instructions is over its limit. Shorten the text to resume saving.",
     "sharedContextTruncated": "{{count}} shared-context lines reach the model shortened (500-character limit per line).",
     "promptCostHint": "Instructions and shared context use about {{tokens}} tokens of each step’s budget ({{cap}} per run)."
   },

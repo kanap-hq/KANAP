@@ -2035,7 +2035,8 @@ export class AiAgentControlService {
       scope_policy_json: scopePolicy,
     } as AiAgentDefinition;
     const targeting = normalizeServiceDeskTargeting(scopePolicy);
-    const config = this.agentQueue.resolveScopeIngestionConfig(previewDefinition);
+    // Read on demand like "Check now": the preview shows in Manual mode as under automatic watching.
+    const config = this.agentQueue.resolveScopeIngestionConfig(previewDefinition, { trigger: 'manual' });
     const maxResults = Math.max(1, Math.min(config.maxTicketsPerCycle, config.maxProviderRequestsPerCycle, 20));
     const ticketingBinding = requireTicketingBinding(definition);
     const provider = await this.providers.ticketing(context, ticketingBinding.providerKey);

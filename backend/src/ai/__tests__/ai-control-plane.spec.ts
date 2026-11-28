@@ -7929,6 +7929,18 @@ async function testPhase135TargetingPreviewUsesControlPlaneAgentInvolvedAndRejec
     }),
     (error: unknown) => error instanceof ForbiddenException,
   );
+
+  // Watching off (Manual mode): the preview still reads the matching tickets, as "Check now" does.
+  const triggerPolicy = (definition.trigger_policy_json ?? {}) as Record<string, any>;
+  definition.trigger_policy_json = {
+    ...triggerPolicy,
+    scheduled_poll: { ...(triggerPolicy.scheduled_poll ?? {}), enabled: false },
+  };
+  await manager.getRepository(AiAgentDefinition).save(definition);
+  getCalls.length = 0;
+  const manual = await service.previewAgentTargeting(context, definition.id);
+  assert.deepEqual(getCalls.sort(), ['preview-1', 'preview-2']);
+  assert.equal(manual.preview.matchEstimate, 1);
 }
 
 async function testPhase135TargetStateSchedulingWakeOnChangeAndSelfWrite() {
