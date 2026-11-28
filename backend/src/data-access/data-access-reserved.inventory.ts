@@ -378,7 +378,7 @@ export const DATA_ACCESS_RESERVED_ROUTES: DataAccessReservedEntry[] = [
     controller: 'RecordHistoryController',
     reserved: [],
     allowed: {
-      list: 'a read of a record the person already opens: the record is read first under their access, and its audit rows follow (lot 1B); a person\'s and a role\'s history, whose pages are reserved, are refused by the service',
+      list: 'a read of a record the person already opens: the record is read first under their access, and its audit rows follow; a person\'s and a role\'s history, whose pages are reserved, are refused by the service',
     },
   },
   {

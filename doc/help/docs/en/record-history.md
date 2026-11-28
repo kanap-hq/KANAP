@@ -18,7 +18,8 @@ The activity feed of a project, a request or a task shows comments and decisions
 - Anyone who can open the record can read its history. No extra permission is needed.
 - With data access limited to some companies or cost centers, a person sees the history of the records within their access only. See [Data access](data-access.md).
 - A restricted incident stays hidden from people who cannot see it, and so does the history of its tasks.
-- The history of a person and of a role is the exception: it needs the administration of users (`users:admin`) and access to all data. It shows for every person you open, your own account and a person with more rights than you included.
+- The history of a person and of a role is the exception: only a person who administers users and has access to all data can read it. It shows for every person you open, your own account and a person with more rights than you included.
+- Once a person or a role is deleted, its history no longer opens from these screens. The deletion entry stays in the [Audit log](admin.md#audit-log).
 
 ## What an entry shows
 
@@ -68,7 +69,7 @@ On a contract, a project or a request, a person with limited data access sees th
 ## Values the history does not show
 
 - A change of the email, phone, mobile or notes of a contact reads as **Email changed**, **Phone changed**, **Mobile changed** or **Notes changed**. The value stays out of the history.
-- The history of a person shows their name, email, job title, phones, company, department, status, account type, roles and data access. Their password, two-step verification, Microsoft identifier and sign-ins stay out of it; sign-ins are in the [Audit log](admin.md#audit-log).
+- The history of a person shows their name, email, job title, phones, company, department, status, account type, roles (the main role included) and data access. Their password, two-step verification, Microsoft identifier and sign-ins stay out of it; sign-ins are in the [Audit log](admin.md#audit-log).
 - The history of a role shows its name, description, each right with its level before and after, and the role a copy was made from.
 - For long content, the entry says only that it changed: **Content changed** for the body of a knowledge document, **Working days changed** for the days of a working-day calendar, **Description changed**, **Purpose changed** or **Current situation changed** for the long texts of the other records.
 
