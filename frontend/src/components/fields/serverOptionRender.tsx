@@ -30,13 +30,13 @@ type ServerOptionRowProps = RenderServerOptionOptions & {
   option: ServerOption;
 };
 
+type EnumLabels = ReturnType<typeof useItOpsEnumOptions>;
+
 /**
  * The delayed tooltip: environment, server kind and provider, in the user's language.
  * A provider stored as a hosting type (on-prem, colocation) uses that catalog name.
  */
-function ServerOptionRow({ optionProps, option, noMembers, showReference }: ServerOptionRowProps) {
-  const { t } = useTranslation('it');
-  const { labelFor, byField } = useItOpsEnumOptions();
+export function serverOptionHint(option: ServerOption, t: (key: string) => string, { labelFor, byField }: Pick<EnumLabels, 'labelFor' | 'byField'>): string {
   const providerCode = option.provider || '';
   const providers = byField?.serverProvider ?? [];
   const provider = !providerCode
@@ -44,35 +44,43 @@ function ServerOptionRow({ optionProps, option, noMembers, showReference }: Serv
     : providers.some((item) => item.code === providerCode)
       ? labelFor('serverProvider', providerCode)
       : labelFor('hostingType', providerCode);
-  const hint = [
+  return [
     environmentLabel((key) => t(key), option.environment),
     option.kind ? labelFor('serverKind', option.kind) : '',
     provider,
   ].filter(Boolean).join(' · ');
+}
+
+/** The name of a server option, then for a cluster its mark and its members. */
+export function ServerOptionLabel({ option, noMembers, showReference }: RenderServerOptionOptions & { option: ServerOption }) {
   const name = showReference && option.asset_reference
     ? `${option.asset_reference} · ${option.name}`
     : option.name;
-  if (!option.is_cluster) {
-    return <OptionWithHint optionProps={optionProps} label={name} hint={hint} />;
-  }
+  if (!option.is_cluster) return <>{name}</>;
   const members = option.member_names;
+  return (
+    <Box component="span" sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+      <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        {name}
+        <ClusterMark />
+      </Box>
+      {members && (
+        <Box component="span" sx={(theme) => ({ fontSize: 11, color: theme.palette.kanap.text.tertiary, overflow: 'hidden', textOverflow: 'ellipsis' })}>
+          {members.length > 0 ? members.join(', ') : noMembers}
+        </Box>
+      )}
+    </Box>
+  );
+}
+
+function ServerOptionRow({ optionProps, option, noMembers, showReference }: ServerOptionRowProps) {
+  const { t } = useTranslation('it');
+  const enumLabels = useItOpsEnumOptions();
   return (
     <OptionWithHint
       optionProps={optionProps}
-      hint={hint}
-      label={(
-        <Box component="span" sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-          <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            {name}
-            <ClusterMark />
-          </Box>
-          {members && (
-            <Box component="span" sx={(theme) => ({ fontSize: 11, color: theme.palette.kanap.text.tertiary, overflow: 'hidden', textOverflow: 'ellipsis' })}>
-              {members.length > 0 ? members.join(', ') : noMembers}
-            </Box>
-          )}
-        </Box>
-      )}
+      hint={serverOptionHint(option, t, enumLabels)}
+      label={<ServerOptionLabel option={option} noMembers={noMembers} showReference={showReference} />}
     />
   );
 }

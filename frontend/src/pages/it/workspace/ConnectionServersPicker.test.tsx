@@ -49,7 +49,7 @@ describe('ConnectionServersPicker', () => {
     apiGet.mockResolvedValue({ data: { items: [SERVER, CLUSTER] } });
   });
 
-  it('adds a server from the search and removes it from its chip', async () => {
+  it('adds a server from the search and removes it by unticking it', async () => {
     const onChange = vi.fn();
     const { rerender } = renderPicker([], onChange);
     await waitFor(() => expect(apiGet).toHaveBeenCalled());
@@ -64,14 +64,14 @@ describe('ConnectionServersPicker', () => {
         </ThemeProvider>
       </QueryClientProvider>,
     );
-    fireEvent.click(screen.getByTestId('CancelIcon'));
+    fireEvent.mouseDown(screen.getByRole('combobox'));
+    fireEvent.click(await screen.findByRole('option', { name: 'AST-1 · PAR-SQL-01' }));
     expect(onChange.mock.calls[1][0]).toEqual([]);
   });
 
-  it('marks the chip of a cluster', () => {
-    renderPicker([CLUSTER]);
-    expect(screen.getByText('AST-10 · PAR-SQL-CL01')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Cluster' })).toBeInTheDocument();
+  it('reads a chosen cluster as text in the closed field', () => {
+    renderPicker([CLUSTER, SERVER]);
+    expect(screen.getByRole('combobox').textContent).toBe('AST-10 · PAR-SQL-CL01, AST-1 · PAR-SQL-01');
   });
 
   it('shows a cluster in the list with its members', async () => {

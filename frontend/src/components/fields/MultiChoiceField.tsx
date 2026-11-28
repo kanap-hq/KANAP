@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next';
 import { drawerAutocompleteListboxSx, drawerFieldValueSx } from '../../theme/formSx';
 import { foldText } from '../../utils/foldText';
 import { summarizeMultiChoice } from './multiChoiceSummary';
+import { OPTION_HINT_DELAY_MS } from './OptionWithHint';
 
 /**
  * The one field for a choice of several values.
@@ -65,6 +66,8 @@ export type MultiChoiceFieldProps<T> = {
   getOptionDisabled?: (option: T) => boolean;
   /** A short grey note at the right of a row (the reason a value is locked). */
   getOptionNote?: (option: T) => React.ReactNode;
+  /** A description of a row: a delayed tooltip, and the row's accessible description. */
+  getOptionHint?: (option: T) => string | null | undefined;
   /** A separator after this row (among the rows that were not chosen). */
   separatorAfter?: (option: T) => boolean;
   /** Narrows the rows that were not chosen (a server search returns its own matches). */
@@ -244,6 +247,7 @@ export default function MultiChoiceField<T>({
   renderOption,
   getOptionDisabled,
   getOptionNote,
+  getOptionHint,
   separatorAfter,
   filterOptions,
   onInputChange,
@@ -535,30 +539,47 @@ export default function MultiChoiceField<T>({
             }
             const note = getOptionNote?.(row);
             const locked = isDisabled(row);
+            const hint = getOptionHint?.(row)?.trim() || '';
+            const hintId = hint ? `${listId}-hint-${String(optionProps.id ?? key)}` : undefined;
+            const line = (
+              <li {...optionProps} aria-describedby={hintId}>
+                <Checkbox
+                  size="small"
+                  checked={state.selected}
+                  disabled={locked}
+                  disableRipple
+                  tabIndex={-1}
+                  inputProps={{ 'aria-hidden': true, tabIndex: -1 }}
+                  sx={{ p: 0, mr: 1, flex: 'none', '& .MuiSvgIcon-root': { fontSize: 18 } }}
+                />
+                <Box component="span" sx={{ minWidth: 0, flex: '1 1 auto' }}>
+                  {renderOption ? renderOption(row, { selected: state.selected }) : getOptionLabel(row)}
+                </Box>
+                {note ? (
+                  <Box component="span" sx={{ flex: 'none', ml: 'auto', pl: '12px', fontSize: 12, color: 'kanap.text.tertiary' }}>
+                    {note}
+                  </Box>
+                ) : null}
+                {hint ? <span id={hintId} hidden>{hint}</span> : null}
+              </li>
+            );
             return (
               <React.Fragment key={key}>
                 {row === firstOtherRef.current ? (
                   <Divider component="li" role="presentation" data-multi-choice-separator="" sx={{ my: '4px' }} />
                 ) : null}
-                <li {...optionProps}>
-                  <Checkbox
-                    size="small"
-                    checked={state.selected}
-                    disabled={locked}
-                    disableRipple
-                    tabIndex={-1}
-                    inputProps={{ 'aria-hidden': true, tabIndex: -1 }}
-                    sx={{ p: 0, mr: 1, flex: 'none', '& .MuiSvgIcon-root': { fontSize: 18 } }}
-                  />
-                  <Box component="span" sx={{ minWidth: 0, flex: '1 1 auto' }}>
-                    {renderOption ? renderOption(row, { selected: state.selected }) : getOptionLabel(row)}
-                  </Box>
-                  {note ? (
-                    <Box component="span" sx={{ flex: 'none', ml: 'auto', pl: '12px', fontSize: 12, color: 'kanap.text.tertiary' }}>
-                      {note}
-                    </Box>
-                  ) : null}
-                </li>
+                {hint ? (
+                  <Tooltip
+                    title={hint}
+                    placement="left"
+                    enterDelay={OPTION_HINT_DELAY_MS}
+                    enterNextDelay={OPTION_HINT_DELAY_MS}
+                    describeChild
+                    disableInteractive
+                  >
+                    {line}
+                  </Tooltip>
+                ) : line}
                 {separatorAfter?.(row) && !leading.some((item) => same(item, row)) ? (
                   <Divider component="li" role="presentation" sx={{ my: '4px' }} />
                 ) : null}

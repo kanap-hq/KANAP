@@ -1,8 +1,8 @@
 import React from 'react';
-import { Autocomplete, Chip, TextField } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import ClusterMark from '../../../components/workspace/ClusterMark';
-import { renderServerOption, type ServerOption } from '../../../components/fields/serverOptionRender';
+import MultiChoiceField from '../../../components/fields/MultiChoiceField';
+import { ServerOptionLabel, serverOptionHint, type ServerOption } from '../../../components/fields/serverOptionRender';
+import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
 import useAssetPickerOptions from './useAssetPickerOptions';
 
 type Props = {
@@ -20,6 +20,7 @@ const optionLabel = (option: ServerOption) => (
 export default function ConnectionServersPicker({ value, onChange, disabled = false, placeholder }: Props) {
   const { t } = useTranslation(['it', 'common']);
   const { options, loading, setSearch } = useAssetPickerOptions({ enabled: !disabled });
+  const enumLabels = useItOpsEnumOptions();
 
   // The chosen servers stay on screen while the search asks the server for other names.
   const shownOptions = React.useMemo(() => {
@@ -31,43 +32,24 @@ export default function ConnectionServersPicker({ value, onChange, disabled = fa
   }, [options, value]);
 
   return (
-    <Autocomplete
-      multiple
+    <MultiChoiceField<ServerOption>
       size="small"
       disabled={disabled}
       options={shownOptions}
       loading={loading}
       value={value}
       getOptionLabel={optionLabel}
+      getOptionKey={(option) => option.id}
       isOptionEqualToValue={(option, current) => option.id === current.id}
-      onChange={(_, next) => onChange(next as ServerOption[])}
+      onChange={onChange}
       onInputChange={(_, next, reason) => {
         if (reason !== 'reset') setSearch(next);
       }}
-      renderOption={(props, option) => renderServerOption(props, option, {
-        showReference: true,
-        noMembers: t('common:selects.noMembers'),
-      })}
-      renderTags={(chosen, getTagProps) => chosen.map((option, index) => {
-        const { key, ...tagProps } = getTagProps({ index });
-        return (
-          <Chip
-            key={key}
-            {...tagProps}
-            size="small"
-            label={optionLabel(option)}
-            icon={option.is_cluster ? <ClusterMark /> : undefined}
-          />
-        );
-      })}
-      renderInput={(params) => (
-        <TextField
-          {...params}
-          variant="standard"
-          placeholder={placeholder}
-          sx={{ '& input': { fontSize: 13, padding: '4px 0 !important' } }}
-        />
+      renderOption={(option) => (
+        <ServerOptionLabel option={option} showReference noMembers={t('common:selects.noMembers')} />
       )}
+      getOptionHint={(option) => serverOptionHint(option, (key) => t(key), enumLabels)}
+      placeholder={placeholder}
     />
   );
 }

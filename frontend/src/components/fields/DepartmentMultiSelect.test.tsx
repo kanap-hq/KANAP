@@ -27,7 +27,7 @@ describe('DepartmentMultiSelect', () => {
   });
   afterEach(cleanup);
 
-  it('shows the reference in the list and the name on the chip', async () => {
+  it('shows the reference in the list and the name in the closed field', async () => {
     const onChange = vi.fn();
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     function Harness() {
@@ -48,9 +48,10 @@ describe('DepartmentMultiSelect', () => {
         </ThemeProvider>
       </QueryClientProvider>,
     );
-    const input = screen.getByRole('combobox');
-    fireEvent.mouseDown(input);
-    fireEvent.change(input, { target: { value: 'DEPT-5' } });
+    const field = screen.getByRole('combobox');
+    fireEvent.mouseDown(field);
+    const search = screen.getByRole('combobox', { name: 'selects.multiChoiceSearch' });
+    fireEvent.change(search, { target: { value: 'DEPT-5' } });
     await waitFor(() => expect(apiGet).toHaveBeenCalledWith('/departments/lookup', expect.objectContaining({
       params: expect.objectContaining({ q: 'DEPT-5', company_id: 'c-3' }),
     })));
@@ -58,7 +59,8 @@ describe('DepartmentMultiSelect', () => {
     expect(within(option).getByText('DEPT-5')).toBeTruthy();
     fireEvent.click(option);
     await waitFor(() => expect(onChange).toHaveBeenCalledWith(['d-5']));
-    expect(screen.getByText('Finance')).toBeTruthy();
-    expect(screen.queryByText('DEPT-5')).toBeNull();
+    fireEvent.keyDown(search, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    expect(field.textContent).toBe('Finance');
   });
 });
