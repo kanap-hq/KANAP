@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useSearchParams } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
 
 // Texts come from the real English strings; `t` is created once so effects do not loop.
@@ -768,6 +768,100 @@ describe('CurrencySettingsPage', () => {
     resolvePost({ data: { ok: true, completed: true, years: [2024, 2025], fetched: 1, stillMissing: [{ currency: 'ZAR', year: 2028 }] } });
     expect(await screen.findByText('1 rate fetched. Still missing: ZAR 2028.')).toBeInTheDocument();
     expect(mocked.patch).toHaveBeenCalledTimes(1);
+  });
+
+  describe('when the busy server puts off the new reporting currency', () => {
+    // A 503 `busy` with a Retry-After of 9 s: every automatic retry waits 9 000 ms, and only those waits are held here.
+    const BUSY = { response: { status: 503, data: { code: 'busy' }, headers: { 'retry-after': '9' } } };
+    const RETRY_WAIT_MS = 9_000;
+    let retries: Array<() => void> = [];
+    let spy: { mockRestore: () => void } | null = null;
+
+    beforeEach(() => {
+      retries = [];
+      const realSetTimeout = window.setTimeout.bind(window);
+      spy = vi.spyOn(window, 'setTimeout').mockImplementation(((fn: TimerHandler, ms?: number, ...args: unknown[]) => {
+        if (ms === RETRY_WAIT_MS) {
+          retries.push(() => {
+            if (typeof fn === 'function') fn(...args);
+          });
+          return 900_002 as unknown as ReturnType<typeof setTimeout>;
+        }
+        return realSetTimeout(fn, ms as number, ...(args as []));
+      }) as typeof window.setTimeout);
+    });
+
+    afterEach(() => {
+      spy?.mockRestore();
+      spy = null;
+    });
+
+    const impactReads = () => mocked.get.mock.calls.filter(([url]) => url === '/currency/reporting-change-impact').length;
+
+    async function confirmNok(user: ReturnType<typeof userEvent.setup>) {
+      await pick(user, 'Reporting currency', 'NOK');
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Change the currency' }));
+      await waitFor(() => expect(retries).toHaveLength(1));
+    }
+
+    it('keeps the field closed to a second choice until the retry is stored, then shows what the server stored', async () => {
+      const user = userEvent.setup();
+      mocked.patch
+        .mockRejectedValueOnce(BUSY)
+        .mockResolvedValueOnce(saved({ reportingCurrency: 'NOK', allowedCurrencies: ['CHF', 'EUR', 'USD', 'GBP', 'NOK'] }));
+      renderPage();
+      await waitForSettings();
+
+      await confirmNok(user);
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(reportingField().value).toMatch(/^NOK · /);
+      expect(reportingField()).toBeDisabled();
+
+      retries[0]();
+      await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(reportingField()).toBeEnabled());
+      expect(mocked.patch.mock.calls.map(([, body]) => body)).toEqual([{ reportingCurrency: 'NOK' }, { reportingCurrency: 'NOK' }]);
+      expect(reportingField().value).toMatch(/^NOK · /);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(impactReads()).toBe(1);
+    });
+
+    it('opens the field again once the retries are spent, the new currency kept with the page error', async () => {
+      const user = userEvent.setup();
+      mocked.patch.mockRejectedValue(BUSY);
+      renderPage();
+      await waitForSettings();
+
+      await confirmNok(user);
+      for (let attempt = 1; attempt <= 3; attempt += 1) {
+        expect(reportingField()).toBeDisabled();
+        retries[attempt - 1]();
+        await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(attempt + 1));
+      }
+      await waitFor(() => expect(reportingField()).toBeEnabled());
+      expect(await screen.findByText('Not saved')).toBeInTheDocument();
+      // The page error of a save kept (its text lives in the `errors` namespace, not loaded here).
+      expect(screen.getByText('notSavedYet')).toBeInTheDocument();
+      expect(reportingField().value).toMatch(/^NOK · /);
+      expect(retries).toHaveLength(3);
+
+      // Another choice cancelled shows the currency whose save is kept again, and sends nothing.
+      await pick(user, 'Reporting currency', 'SEK');
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(reportingField().value).toMatch(/^NOK · /);
+      expect(mocked.patch).toHaveBeenCalledTimes(4);
+
+      // Choosing the stored currency again drops the save kept for NOK, without a question.
+      await pick(user, 'Reporting currency', 'CHF');
+      await waitFor(() => expect(reportingField().value).toMatch(/^CHF · /));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByText('notSavedYet')).not.toBeInTheDocument();
+      expect(impactReads()).toBe(2);
+      expect(mocked.patch).toHaveBeenCalledTimes(4);
+    });
   });
 
   it.each([['Cancel', 'the Cancel button'], ['Escape', 'Escape']])('puts the reporting currency back, sending nothing, on %s', async (gesture) => {

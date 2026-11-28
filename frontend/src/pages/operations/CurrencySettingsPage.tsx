@@ -293,7 +293,8 @@ export default function CurrencySettingsPage() {
     previous: string;
     impact: ReportingChangeImpact;
   } | null>(null);
-  const [reportingSaving, setReportingSaving] = React.useState(false);
+  // The reporting currency whose save is being sent, or waits for a retry of the busy server.
+  const [reportingSave, setReportingSave] = React.useState<string | null>(null);
   const [highlightKey, setHighlightKey] = React.useState<string | null>(null);
   const followRateSync = useRateSyncFollowUp();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -362,10 +363,16 @@ export default function CurrencySettingsPage() {
    * Saves one field, alone. The server's answer is the stored settings (a default it added to the
    * allowed list included); the rates of the years it names are then fetched, the result beside the
    * "Refresh rates" pill. A refused save shows the stored value again, the refusal under the field.
+   * `settled` follows each attempt; `putOff` says the busy server put it off and it goes again.
    */
-  const saveField = <K extends SettingKey>(field: K, value: CurrencySettings[K], settled?: () => void) => {
+  const saveField = <K extends SettingKey>(
+    field: K,
+    value: CurrencySettings[K],
+    settled?: (putOff: boolean) => void,
+  ) => {
     setDraft((current) => ({ ...current, [field]: value }));
     autosave.choose(field, async () => {
+      let putOff = false;
       try {
         const next = await updateCurrencySettings({ [field]: value } as Partial<CurrencySettings>);
         queryClient.setQueryData(['currency-settings'], storedSettings(next));
@@ -378,10 +385,11 @@ export default function CurrencySettingsPage() {
           invalidateCurrencyRateQueries(queryClient);
         }
       } catch (failure) {
-        if (!isTransientSaveFailure(failure)) dropDraft(field, value);
+        putOff = isTransientSaveFailure(failure);
+        if (!putOff) dropDraft(field, value);
         throw failure;
       } finally {
-        settled?.();
+        settled?.(putOff);
       }
     });
   };
@@ -398,10 +406,36 @@ export default function CurrencySettingsPage() {
     ? Array.from(new Set([reportingShown, spendShown, capexShown].filter(Boolean)))
     : [];
 
+  // A reporting currency whose save is sent or retried closes the field to another choice; a save
+  // still kept once the retries are spent opens it again, the page error saying it was not saved.
+  const reportingSaveWaits = reportingSave != null && !autosave.error;
+  // The dialog's currency is the one being sent.
+  const reportingSaving = reportingChange != null && reportingSave === reportingChange.to;
+
+  /** A choice dropped: the field shows the currency whose save is kept, else the stored one. */
+  const putReportingBack = (dropped: string) => {
+    setDraft((current) => {
+      if (current.reportingCurrency !== dropped) return current;
+      const next = { ...current };
+      if (reportingSave) next.reportingCurrency = reportingSave;
+      else delete next.reportingCurrency;
+      return next;
+    });
+  };
+
   /** A new reporting currency: its impact is read and confirmed first; nothing is sent before. */
   const chooseReporting = async (code: string) => {
     const previous = data?.reportingCurrency ?? '';
-    if (!data || code === previous) return;
+    if (!data) return;
+    if (code === previous) {
+      // The stored currency again: the save kept for another one is dropped.
+      if (reportingSave) {
+        autosave.choose('reportingCurrency', null);
+        dropDraft('reportingCurrency', reportingSave);
+        setReportingSave(null);
+      }
+      return;
+    }
     setImpactError('');
     setDraft((current) => ({ ...current, reportingCurrency: code }));
     setImpactPending(true);
@@ -409,7 +443,7 @@ export default function CurrencySettingsPage() {
       const impact = await fetchReportingChangeImpact(code);
       setReportingChange({ to: code, previous, impact });
     } catch (error) {
-      dropDraft('reportingCurrency', code);
+      putReportingBack(code);
       setImpactError(getApiErrorMessage(error, t, t(`${C}.failedToUpdate`)));
     } finally {
       setImpactPending(false);
@@ -418,16 +452,18 @@ export default function CurrencySettingsPage() {
 
   const cancelReporting = () => {
     if (reportingSaving || !reportingChange) return;
-    dropDraft('reportingCurrency', reportingChange.to);
+    putReportingBack(reportingChange.to);
     setReportingChange(null);
   };
 
   const confirmReporting = () => {
     if (!reportingChange || reportingSaving) return;
-    setReportingSaving(true);
-    saveField('reportingCurrency', reportingChange.to, () => {
-      setReportingSaving(false);
-      setReportingChange(null);
+    const code = reportingChange.to;
+    setReportingSave(code);
+    saveField('reportingCurrency', code, (putOff) => {
+      // Only the dialog of this currency closes; a save put off still waits for its retry.
+      setReportingChange((current) => (current?.to === code ? null : current));
+      if (!putOff) setReportingSave((current) => (current === code ? null : current));
     });
   };
 
@@ -466,7 +502,7 @@ export default function CurrencySettingsPage() {
             {...control}
             label={t(`${C}.reportingCurrency`)}
             value={reportingShown}
-            disabled={impactPending || reportingChange != null}
+            disabled={impactPending || reportingChange != null || reportingSaveWaits}
             onChoose={(code) => void chooseReporting(code)}
           />
         )}
