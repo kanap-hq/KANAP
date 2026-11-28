@@ -1,10 +1,12 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { TextField } from '@mui/material';
 import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
 import i18n from '../../i18n';
 import MultiChoiceField from './MultiChoiceField';
+import { drawerFieldValueSx } from '../../theme/formSx';
 
 type Currency = { code: string; name: string };
 
@@ -78,6 +80,32 @@ describe('MultiChoiceField closed', () => {
     expect(field.textContent).toBe('EUR+3');
     fireEvent.mouseOver(within(field).getByText('EUR'));
     expect(await screen.findByRole('tooltip')).toHaveTextContent('EUR, USD, GBP, CHF');
+  });
+
+  it('is as high as a single-choice field: its text box takes the line height of its own font', () => {
+    // A property row sets the field text to 13px, under the 14px of the field's root.
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <MultiChoiceField<Currency>
+          options={CURRENCIES}
+          value={[byCode('EUR')]}
+          onChange={() => undefined}
+          getOptionLabel={(currency) => currency.code}
+          ariaLabel="Allowed currencies"
+          sx={drawerFieldValueSx}
+        />
+        <TextField sx={drawerFieldValueSx} inputProps={{ 'aria-label': 'Reporting currency' }} />
+      </ThemeProvider>,
+    );
+    const text = getComputedStyle(screen.getByRole('combobox', { name: 'Allowed currencies' }));
+    const single = getComputedStyle(screen.getByRole('textbox', { name: 'Reporting currency' }));
+    // The single field's input is 1.4375em of its own 13px font high (18.6875px); the line height
+    // inherited from the root would be 1.4375em of 14px (20.125px), a pixel more.
+    expect(single.height).toBe('18.6875px');
+    expect(text.height).toBe(single.height);
+    expect(text.lineHeight).toBe(single.height);
+    expect(text.paddingTop).toBe(single.paddingTop);
+    expect(text.paddingBottom).toBe(single.paddingBottom);
   });
 
   it('shows the text without arrow nor list when read-only', () => {

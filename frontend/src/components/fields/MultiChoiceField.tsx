@@ -41,6 +41,15 @@ import { OPTION_HINT_DELAY_MS } from './OptionWithHint';
 /** The group of the chosen rows, when the others are grouped: it has no header. */
 const CHOSEN_GROUP = '\u0000chosen';
 
+/**
+ * The text box of the closed field is as high as the input of a single-choice field: 1.4375em of
+ * its own font. Without it the select takes the line height inherited from the field's root
+ * (1.4375em of the root's 14px), a pixel more where the field text is 13px (a property row).
+ */
+const closedTextSx = {
+  '& .MuiSelect-select.MuiSelect-select': { height: '1.4375em', minHeight: 0, lineHeight: '1.4375em' },
+} as const;
+
 /** The gap between the last name shown and "+N", in pixels. */
 const MORE_GAP = 4;
 const SEPARATOR = ', ';
@@ -476,7 +485,7 @@ export default function MultiChoiceField<T>({
         sx={sx}
         focused={open ? true : undefined}
         inputRef={triggerRef}
-        InputProps={{ readOnly, ref: anchorRef }}
+        InputProps={{ readOnly, ref: anchorRef, sx: closedTextSx }}
         SelectProps={{
           multiple: true,
           open: false,
