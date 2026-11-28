@@ -44,12 +44,11 @@ function textFirst(fields: HTMLElement[]): HTMLElement[] {
   return [...fields.filter((el) => el.matches(FREE_TEXT)), ...fields.filter((el) => !el.matches(FREE_TEXT))];
 }
 
-/** The field shows a value: typed text, a choice, or the chips of a list of several values. */
+/** The field shows a value: typed text, or a choice (one or several). */
 function hasValue(field: HTMLElement): boolean {
   if (field.isContentEditable) return !!field.textContent?.trim();
   if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement) {
-    if (field.value.trim()) return true;
-    return !!field.closest('.MuiAutocomplete-root')?.querySelector('.MuiChip-root');
+    return !!field.value.trim();
   }
   // A MUI select shows its choice in a div and keeps its value in the hidden input beside it.
   const native = field.parentElement?.querySelector<HTMLInputElement>('input.MuiSelect-nativeInput');
