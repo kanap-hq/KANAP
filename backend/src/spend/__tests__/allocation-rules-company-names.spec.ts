@@ -5,8 +5,8 @@ import { AllocationRuleResolution } from '../allocation-rules.service';
 /**
  * The default allocation names a company only to a person who reads the companies. The read is
  * open to every member: without that right, the turnover warning keeps one item per company left
- * out, without its id or name, and the split by company is left out; the selection's ids stay, so
- * the screen counts them and a save of the method keeps them.
+ * out, without its id or name, and the split by company is left out; the selection keeps one blank
+ * item per company, so the screen counts them, and a save of the method without it keeps it.
  */
 
 const TENANT = '11111111-1111-4111-8111-111111111111';
@@ -38,9 +38,10 @@ function resolution(): AllocationRuleResolution {
 
 /** The controller, with the person's roles granting `permissions` (or the Administrator role). */
 function controller(permissions: Record<string, string>, administrator = false) {
+  const saves: unknown[] = [];
   const svc = {
     resolve: async () => resolution(),
-    setTenantMethod: async () => resolution(),
+    setTenantMethod: async (_tenant: string, _year: number, input: unknown) => { saves.push(input); return resolution(); },
     clearTenantMethod: async () => resolution(),
   };
   const perms = { listForRoles: async () => new Map(Object.entries(permissions)) };
@@ -48,7 +49,7 @@ function controller(permissions: Record<string, string>, administrator = false) 
     query: async () => [{ role_id: 'role-1', role_name: administrator ? 'administrator' : 'budget member' }],
   };
   const req = { user: { sub: USER }, tenant: { id: TENANT }, queryRunner: { manager } };
-  return { ctrl: new AllocationRulesController(svc as any, perms as any, undefined as any), req };
+  return { ctrl: new AllocationRulesController(svc as any, perms as any, undefined as any), req, saves };
 }
 
 async function testANonReaderGetsNoCompanyName() {
@@ -60,7 +61,8 @@ async function testANonReaderGetsNoCompanyName() {
   assert.equal(body.preview_warning?.companiesWithheld, true);
   assert.deepEqual(body.preview_warning?.items.map((item) => [item.companyId, item.companyName, item.currency]), [['', '', 'USD'], ['', '', 'JPY']]);
   assert.deepEqual(body.shares, [], 'no split by company');
-  assert.deepEqual(body.company_ids, ['paris', 'newyork', 'tokyo'], 'the selection is kept: counted, and sent back on a save');
+  assert.ok(!json.includes('paris') && !json.includes('newyork') && !json.includes('tokyo'), `no company id: ${json}`);
+  assert.deepEqual(body.company_ids, ['', '', ''], 'the selection is counted, without its ids');
 }
 
 async function testACompaniesReaderGetsTheNames() {
@@ -84,10 +86,28 @@ async function testTheWritesFollowTheGuardsPermissions() {
   assert.equal((await ctrl.setActive('2026', {}, reader)).preview_warning?.items[0].companyName, 'Fromage & Co Inc.');
 }
 
+async function testASaveWithoutTheSelectionKeepsItForWhoDoesNotReadTheCompanies() {
+  const { ctrl, saves } = controller({});
+  const writer = { user: { sub: USER }, tenant: { id: TENANT }, isAdmin: false, permissions: { budget_ops: 'admin' } };
+  await ctrl.setActive('2026', { mode: 'manual_company', method: 'headcount' }, writer);
+  assert.deepEqual(saves[0], { mode: 'manual_company', method: 'headcount', company_ids: ['paris', 'newyork', 'tokyo'] }, 'the stored selection is kept');
+  // The automatic mode clears the selection, as for anyone.
+  await ctrl.setActive('2026', { mode: 'auto', method: 'headcount' }, writer);
+  assert.deepEqual(saves[1], { mode: 'auto', method: 'headcount' });
+  // A selection sent is the one saved.
+  await ctrl.setActive('2026', { mode: 'manual_company', method: 'headcount', company_ids: ['paris'] }, writer);
+  assert.deepEqual(saves[2], { mode: 'manual_company', method: 'headcount', company_ids: ['paris'] });
+  // Who reads the companies sends the selection: without it, the save goes as sent (and is refused).
+  const reader = { ...writer, permissions: { budget_ops: 'admin', companies: 'reader' } };
+  await ctrl.setActive('2026', { mode: 'manual_company', method: 'headcount' }, reader);
+  assert.deepEqual(saves[3], { mode: 'manual_company', method: 'headcount' });
+}
+
 async function main() {
   await testANonReaderGetsNoCompanyName();
   await testACompaniesReaderGetsTheNames();
   await testTheWritesFollowTheGuardsPermissions();
+  await testASaveWithoutTheSelectionKeepsItForWhoDoesNotReadTheCompanies();
   console.log('allocation-rules-company-names.spec: ok');
 }
 

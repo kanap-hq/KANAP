@@ -272,6 +272,29 @@ describe('AllocationDefaultPage settings', () => {
     expect(await screen.findByRole('listbox')).toBeInTheDocument();
   });
 
+  it('counts the selection from the blank items the server sends, and saves the method without it', async () => {
+    auth.companies = false;
+    // The server sends who does not read the companies one blank item per company of the selection.
+    mocked.get.mockImplementation(async (url: string) => {
+      if (url === '/allocation-rules/active') {
+        return { data: {
+          fiscal_year: YEAR, mode: 'manual_company', method: 'turnover', source: 'tenant',
+          standard_mode: 'auto', standard_method: 'headcount', tenant_mode: 'manual_company', tenant_method: 'turnover',
+          company_ids: ['', ''], shares: [], preview_error: null, preview_warning: null,
+        } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    mocked.patch.mockImplementation(async (_url: string, body: unknown) => answer({ company_ids: ['', ''], ...(body as object) }));
+    await renderPage();
+    expect(await screen.findByRole('combobox', { name: 'Companies' })).toHaveTextContent('2 companies selected');
+    fireEvent.mouseDown(combobox('Default method'));
+    fireEvent.click(await screen.findByRole('option', { name: 'Headcount' }));
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(1));
+    // The server keeps the selection in place.
+    expect(mocked.patch.mock.calls[0][1]).toEqual({ mode: 'manual_company', method: 'headcount' });
+  });
+
   it('counts the companies left out without a rate, without naming them, for a person who does not read the companies', async () => {
     auth.companies = false;
     // The server names no company to that person (`companiesWithheld`).

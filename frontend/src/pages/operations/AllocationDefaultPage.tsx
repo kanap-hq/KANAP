@@ -53,7 +53,8 @@ type RuleControl = 'mode' | 'companies' | 'method' | 'restore';
  * refusal under the field; a choice a busy server puts off stays on screen while it is sent again.
  * The year cannot change while a save of the rule is on its way or kept. A budget administration
  * reader sees the same fields, read-only. A person who does not read the companies sees how many
- * the rule keeps, never their names: the list is not asked for, the selection stays read-only.
+ * the rule keeps, never their names or ids: the list is not asked for, the selection stays
+ * read-only, and a change of the method keeps it.
  */
 export default function AllocationDefaultPage() {
   const { t } = useTranslation(['ops', 'common']);
@@ -127,8 +128,12 @@ export default function AllocationDefaultPage() {
       }
     });
   };
+  // Without the companies, the selection on screen is blank items: it is not sent, the server keeps the one in place.
   const save = (from: RuleControl, payload: { mode: AllocationRuleMode; method: AllocationMethod; companyIds: string[] | null }) =>
-    saveRule(from, (fiscalYear) => saveAllocationRule(fiscalYear, payload));
+    saveRule(from, (fiscalYear) => saveAllocationRule(
+      fiscalYear,
+      canReadCompanies || payload.mode !== 'manual_company' ? payload : { mode: payload.mode, method: payload.method },
+    ));
 
   const methodLabel = React.useCallback(
     (method: AllocationMethod | null | undefined) =>

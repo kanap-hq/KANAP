@@ -67,19 +67,26 @@ export class AllocationRulesController {
     }));
   }
 
-  /** Body: `{ mode?: 'auto' | 'manual_company', method, company_ids? }`. */
+  /**
+   * Body: `{ mode?: 'auto' | 'manual_company', method, company_ids? }`. A person who does not read the
+   * companies never receives the selection: a manual mode saved without `company_ids` keeps the
+   * selection in place.
+   */
   @ReservedToUnscopedDataAccess()
   @Patch('active')
   @UseGuards(PermissionGuard)
   @RequireLevel('budget_ops', 'admin')
   async setActive(@Query('year') yearRaw: string, @Body() body: any, @Req() req: any) {
-    return this.present(req, await this.svc.setTenantMethod(
-      req?.tenant?.id ?? null,
-      Number(yearRaw),
-      body ?? {},
-      req.user?.sub ?? null,
-      { manager: req?.queryRunner?.manager },
-    ));
+    const tenantId = req?.tenant?.id ?? null;
+    const opts = { manager: req?.queryRunner?.manager };
+    const readsCompanies = await this.readsCompanies(req);
+    let input = body ?? {};
+    if (!readsCompanies && input.mode === 'manual_company' && input.company_ids === undefined) {
+      const stored = await this.svc.resolve(tenantId, Number(yearRaw), opts);
+      input = { ...input, company_ids: stored.mode === 'manual_company' ? stored.company_ids ?? [] : [] };
+    }
+    const saved = await this.svc.setTenantMethod(tenantId, Number(yearRaw), input, req.user?.sub ?? null, opts);
+    return readsCompanies ? saved : withoutCompanyNames(saved);
   }
 
   @ReservedToUnscopedDataAccess()
