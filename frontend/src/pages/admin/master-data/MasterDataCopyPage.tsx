@@ -4,9 +4,8 @@ import {
   Alert,
   Box,
   Button,
-  CircularProgress,
+  Link,
   MenuItem,
-  Paper,
   SelectChangeEvent,
   Stack,
   TextField,
@@ -16,7 +15,12 @@ import {
 import { AgGridReact } from 'ag-grid-react';
 import { useAgGridLocaleText } from '../../../components/grid/useAgGridLocaleText';
 import type { ColDef, CellStyle } from 'ag-grid-community';
-import ReportLayout from '../../../components/reports/ReportLayout';
+import { ReportFilter, reportFilterMenuProps, reportFilterSelectSx } from '../../../components/reports/ReportLayout';
+import ReportExportButton from '../../../components/reports/ReportExportButton';
+import { SettingsPage } from '../../../components/settings/SettingsPage';
+import { SettingsSection } from '../../../components/settings/SettingsSection';
+import { OperationPanel } from '../../../components/settings/OperationPanel';
+import { drawerMenuItemSx } from '../../../theme/formSx';
 import AgGridBox from '../../../components/AgGridBox';
 import {
   copyMasterData,
@@ -29,7 +33,7 @@ import {
 import { useFreezeState } from '../../../hooks/useFreezeState';
 import { useAuth } from '../../../auth/AuthContext';
 import { useLocale } from '../../../i18n/useLocale';
-import { masterDataCopyName, masterDataCopyStatus } from './masterDataCopyRows';
+import { masterDataCopyName, masterDataCopyStatus, type MasterDataCopyStatusKey } from './masterDataCopyRows';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 
 const YEARS_SPAN = 7;
@@ -94,11 +98,14 @@ export default function MasterDataCopyPage() {
   const [previewData, setPreviewData] = React.useState<GridRow[]>([]);
   const [summary, setSummary] = React.useState<MasterDataCopyResponse['summary'] | null>(null);
   const [errors, setErrors] = React.useState<MasterDataCopyError[]>([]);
-  const [feedback, setFeedback] = React.useState<{ type: 'success' | 'error'; message: string } | null>(null);
-  const [isProcessing, setIsProcessing] = React.useState<boolean>(false);
+  const [result, setResult] = React.useState<{ ok: boolean; message: string } | null>(null);
+  // The operation on its way: the dry run or the copy.
+  const [running, setRunning] = React.useState<'dryRun' | 'copy' | null>(null);
   const [hasPreview, setHasPreview] = React.useState<boolean>(false);
   // The copy ran: the table shows what it did, which the export (a preview) no longer describes.
   const [copied, setCopied] = React.useState<boolean>(false);
+  // The grid of every line, under the panel: opened from the preview.
+  const [showAll, setShowAll] = React.useState(false);
 
   React.useEffect(() => {
     setSelectedScopes((prev) => {
@@ -116,7 +123,7 @@ export default function MasterDataCopyPage() {
     setErrors([]);
     setHasPreview(false);
     setCopied(false);
-    setFeedback(null);
+    setResult(null);
   }, [sourceYear, destinationYear, selectedScopes, companyMetrics]);
 
   const includeCompanies = selectedScopes.includes('companies') && canManageCompanies;
@@ -180,10 +187,10 @@ export default function MasterDataCopyPage() {
           return {
             color: theme.palette.warning.dark,
             backgroundColor: theme.palette.warning[50] || theme.palette.action.hover,
-            fontWeight: '600',
+            fontWeight: '500',
           };
         }
-        return { fontWeight: '600' };
+        return { fontWeight: '500' };
       },
     },
     {
@@ -221,8 +228,8 @@ export default function MasterDataCopyPage() {
   }), [sourceYear, destinationYear, includeCompanies, includeDepartments, companyMetrics]);
 
   const runOperation = async (dryRun: boolean) => {
-    setIsProcessing(true);
-    setFeedback(null);
+    setRunning(dryRun ? 'dryRun' : 'copy');
+    setResult(null);
     try {
       const response = await copyMasterData(buildPayload(dryRun));
       setPreviewData(response.results);
@@ -231,21 +238,19 @@ export default function MasterDataCopyPage() {
       setHasPreview(true);
       setCopied(!dryRun);
       if (!response.success && response.errors.length > 0) {
-        setFeedback({ type: 'error', message: t('admin.copy.copyErrors') });
-      } else {
-        setFeedback({ type: dryRun ? 'success' : 'success', message: dryRun ? t('admin.copy.dryRunCompleted') : t('admin.copy.copyCompleted') });
+        setResult({ ok: false, message: t('admin.copy.copyErrors') });
+      } else if (!dryRun) {
+        setResult({ ok: true, message: t('admin.copy.copyCompleted') });
       }
-    } catch (err: any) {
-      const message = getApiErrorMessage(err, t, t('admin.copy.operationFailed'));
-      setFeedback({ type: 'error', message });
+    } catch (err: unknown) {
+      // A frozen destination or another refusal of the server, beside the pill.
+      setResult({ ok: false, message: getApiErrorMessage(err, t, t('admin.copy.operationFailed')) });
     } finally {
-      setIsProcessing(false);
+      setRunning(null);
     }
   };
 
-  const handleDryRun = () => runOperation(true);
-  const handleCopy = () => runOperation(false);
-
+  const isProcessing = running !== null;
   const disableActions =
     isProcessing ||
     selectedScopes.length === 0 ||
@@ -254,162 +259,226 @@ export default function MasterDataCopyPage() {
     hasFrozenBlocking ||
     freezeLoading;
 
-  const disableCopy = disableActions || !hasPreview;
+  const ready = summary?.processed ?? 0;
+  // The values of the destination year the copy writes over.
+  const replaced = React.useMemo(() => previewData.filter((row) => !row.skipped && row.destinationValue != null).length, [previewData]);
+  // The lines left aside, counted by their reason.
+  const skippedReasons = React.useMemo(() => {
+    const counts = new Map<MasterDataCopyStatusKey, number>();
+    for (const row of previewData) {
+      if (!row.skipped) continue;
+      const key = masterDataCopyStatus(row);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return [...counts.entries()].map(([key, count]) => `${t(`admin.copy.status.${key}`)}: ${count.toLocaleString(locale)}`).join(', ');
+  }, [previewData, t, locale]);
 
-  const summaryCards = (
-    <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' } }}>
-      <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-        <Typography variant="body2" color="text.secondary">{t('admin.copy.summary.totalRows')}</Typography>
-        <Typography variant="subtitle2">{summary?.totalItems.toLocaleString(locale) ?? '0'}</Typography>
-      </Box>
-      <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-        <Typography variant="body2" color="text.secondary">{t('admin.copy.summary.readyToCopy')}</Typography>
-        <Typography variant="subtitle2" sx={{ color: 'success.main' }}>{summary?.processed.toLocaleString(locale) ?? '0'}</Typography>
-      </Box>
-      <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-        <Typography variant="body2" color="text.secondary">{t('admin.copy.summary.skipped')}</Typography>
-        <Typography variant="subtitle2" sx={{ color: 'warning.main' }}>{summary?.skipped.toLocaleString(locale) ?? '0'}</Typography>
-      </Box>
-      <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-        <Typography variant="body2" color="text.secondary">{t('admin.copy.summary.errors')}</Typography>
-        <Typography variant="subtitle2" sx={{ color: 'error.main' }}>{summary?.errors.toLocaleString(locale) ?? '0'}</Typography>
-      </Box>
-    </Box>
-  );
+  const bothScopes = includeCompanies && includeDepartments;
+  const formatRowValue = (row: GridRow, value: number | null) => formatValue(value, locale, row.metric);
+  const previewRows = previewData.map((row, index) => ({
+    id: `${row.entityType}:${row.entityId}:${row.metric}:${index}`,
+    cells: {
+      type: row.entityType === 'company' ? t('admin.copy.entityTypes.company') : t('admin.copy.entityTypes.department'),
+      name: copyEntityLabel(t, row),
+      metric: metricLabel(row.metric, t),
+      current: formatRowValue(row, row.destinationValue),
+      next: formatRowValue(row, row.newValue),
+      status: t(`admin.copy.status.${masterDataCopyStatus(row)}`),
+    },
+  }));
+
+  const allLinesLink = hasPreview && previewData.length > 0 ? (
+    <Link component="button" type="button" onClick={() => setShowAll((open) => !open)} aria-expanded={showAll} sx={{ fontSize: 13 }}>
+      {t(showAll ? 'admin.copy.hideAllLines' : 'admin.copy.showAllLines', { count: previewData.length })}
+    </Link>
+  ) : undefined;
+
+  let message: React.ReactNode;
+  if (running === 'dryRun' && !hasPreview) message = t('admin.copy.processing');
+  else if (!hasPreview) message = t('admin.copy.dryRunHint');
+  else if (previewData.length === 0) message = t('admin.copy.nothingToCopy', { year: sourceYear });
+
+  const consequence = hasPreview && !copied && ready > 0
+    ? (replaced > 0
+      ? t('admin.copy.replaceWarning', { count: replaced, year: destinationYear })
+      : t('admin.copy.writeWarning', { count: ready, year: destinationYear }))
+    : undefined;
 
   return (
-    <ReportLayout
-      title={t('admin.copy.title')}
-      filters={
-        <>
-          <TextField
-            select
-            size="small"
-            label={t('admin.copy.sourceYear')}
-            value={sourceYear}
-            onChange={(e) => setSourceYear(Number(e.target.value))}
-            sx={{ width: 150 }}
-          >
-            {years.map((year) => (
-              <MenuItem key={year} value={year}>{year}</MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            select
-            size="small"
-            label={t('admin.copy.dataSources')}
-            value={selectedScopes}
-            onChange={(event) => handleScopeChange(event as SelectChangeEvent<string[]>)}
-            SelectProps={{
-              multiple: true,
-              renderValue: (selected) => (selected as string[]).map((value) => value === 'companies' ? t('admin.freeze.scopeCompanies') : t('admin.freeze.scopeDepartments')).join(', '),
-            }}
-            sx={{ minWidth: 200 }}
-          >
-            <MenuItem value="companies" disabled={disabledScopes.companies}>
-              <Stack direction="row" spacing={1} alignItems="center">
-                <Typography variant="body2">{t('admin.freeze.scopeCompanies')}</Typography>
-                {disabledScopes.companies && <Typography variant="caption" color="text.secondary">{t('admin.copy.noAdminAccess')}</Typography>}
-              </Stack>
-            </MenuItem>
-            <MenuItem value="departments" disabled={disabledScopes.departments}>
-              <Stack direction="row" spacing={1} alignItems="center">
-                <Typography variant="body2">{t('admin.freeze.scopeDepartments')}</Typography>
-                {disabledScopes.departments && <Typography variant="caption" color="text.secondary">{t('admin.copy.noAdminAccess')}</Typography>}
-              </Stack>
-            </MenuItem>
-          </TextField>
-          <TextField
-            select
-            size="small"
-            label={t('admin.copy.destinationYear')}
-            value={destinationYear}
-            onChange={(e) => setDestinationYear(Number(e.target.value))}
-            sx={{ width: 170 }}
-          >
-            {years.map((year) => (
-              <MenuItem key={year} value={year}>{year}</MenuItem>
-            ))}
-          </TextField>
-          {includeCompanies && (
-            <TextField
-              select
-              size="small"
-              label={t('admin.copy.companyMetrics')}
-              value={companyMetrics}
-              onChange={(event) => handleMetricChange(event as SelectChangeEvent<string[]>)}
-              SelectProps={{
-                multiple: true,
-                renderValue: (selected) => (selected as MasterDataMetric[]).map((m) => metricLabel(m, t)).join(', '),
-              }}
-              sx={{ minWidth: 220 }}
-            >
-              {COMPANY_METRIC_KEYS.map((option) => (
-                <MenuItem key={option.value} value={option.value}>
-                  <Typography variant="body2">{t(option.labelKey)}</Typography>
+    <SettingsPage title={t('admin.copy.title')}>
+      <OperationPanel
+        options={
+          <>
+            <ReportFilter label={t('admin.copy.sourceYear')} width={120}>
+              <TextField
+                select
+                size="small"
+                value={sourceYear}
+                onChange={(e) => setSourceYear(Number(e.target.value))}
+                SelectProps={{ MenuProps: reportFilterMenuProps }}
+                inputProps={{ 'aria-label': t('admin.copy.sourceYear') }}
+                sx={reportFilterSelectSx}
+              >
+                {years.map((year) => (
+                  <MenuItem key={year} value={year} sx={drawerMenuItemSx}>{year}</MenuItem>
+                ))}
+              </TextField>
+            </ReportFilter>
+            <ReportFilter label={t('admin.copy.dataSources')} width={200}>
+              <TextField
+                select
+                size="small"
+                value={selectedScopes}
+                onChange={(event) => handleScopeChange(event as SelectChangeEvent<string[]>)}
+                SelectProps={{
+                  multiple: true,
+                  MenuProps: reportFilterMenuProps,
+                  renderValue: (selected) => (selected as string[]).map((value) => value === 'companies' ? t('admin.freeze.scopeCompanies') : t('admin.freeze.scopeDepartments')).join(', '),
+                }}
+                inputProps={{ 'aria-label': t('admin.copy.dataSources') }}
+                sx={reportFilterSelectSx}
+              >
+                <MenuItem value="companies" disabled={disabledScopes.companies} sx={drawerMenuItemSx}>
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <span>{t('admin.freeze.scopeCompanies')}</span>
+                    {disabledScopes.companies && <Typography component="span" sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{t('admin.copy.noAdminAccess')}</Typography>}
+                  </Stack>
                 </MenuItem>
-              ))}
-            </TextField>
-          )}
-        </>
-      }
-      actions={
-        <Stack direction="row" spacing={1}>
-          <Button
-            variant="action"
-            onClick={handleDryRun}
-            disabled={disableActions}
-            startIcon={isProcessing ? <CircularProgress size={16} /> : undefined}
-          >
-            {isProcessing && !hasPreview ? t('admin.copy.processing') : t('admin.copy.dryRunBtn')}
+                <MenuItem value="departments" disabled={disabledScopes.departments} sx={drawerMenuItemSx}>
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <span>{t('admin.freeze.scopeDepartments')}</span>
+                    {disabledScopes.departments && <Typography component="span" sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{t('admin.copy.noAdminAccess')}</Typography>}
+                  </Stack>
+                </MenuItem>
+              </TextField>
+            </ReportFilter>
+            <ReportFilter label={t('admin.copy.destinationYear')} width={120}>
+              <TextField
+                select
+                size="small"
+                value={destinationYear}
+                onChange={(e) => setDestinationYear(Number(e.target.value))}
+                SelectProps={{ MenuProps: reportFilterMenuProps }}
+                inputProps={{ 'aria-label': t('admin.copy.destinationYear') }}
+                sx={reportFilterSelectSx}
+              >
+                {years.map((year) => (
+                  <MenuItem key={year} value={year} sx={drawerMenuItemSx}>{year}</MenuItem>
+                ))}
+              </TextField>
+            </ReportFilter>
+            {includeCompanies && (
+              <ReportFilter label={t('admin.copy.companyMetrics')} width={220}>
+                <TextField
+                  select
+                  size="small"
+                  value={companyMetrics}
+                  onChange={(event) => handleMetricChange(event as SelectChangeEvent<string[]>)}
+                  SelectProps={{
+                    multiple: true,
+                    MenuProps: reportFilterMenuProps,
+                    renderValue: (selected) => (selected as MasterDataMetric[]).map((m) => metricLabel(m, t)).join(', '),
+                  }}
+                  inputProps={{ 'aria-label': t('admin.copy.companyMetrics') }}
+                  sx={reportFilterSelectSx}
+                >
+                  {COMPANY_METRIC_KEYS.map((option) => (
+                    <MenuItem key={option.value} value={option.value} sx={drawerMenuItemSx}>{t(option.labelKey)}</MenuItem>
+                  ))}
+                </TextField>
+              </ReportFilter>
+            )}
+          </>
+        }
+        // The preview of these parameters, written by the server (the dry run again): CSV or Excel.
+        exportSlot={(
+          <ReportExportButton
+            url="/master-data-operations/copy/export"
+            params={{
+              sourceYear,
+              destinationYear,
+              includeCompanies: String(includeCompanies),
+              includeDepartments: String(includeDepartments),
+              companyMetrics: includeCompanies ? companyMetrics.join(',') : '',
+            }}
+            fileBase={`master-data-copy-${sourceYear}-${destinationYear}`}
+            disabled={disableActions || copied}
+          />
+        )}
+        notices={(hasFrozenBlocking || (includeCompanies && companyMetrics.length === 0) || errors.length > 0) ? (
+          <Stack spacing={1}>
+            {hasFrozenBlocking && (
+              <Alert severity="error">
+                {blockedScopes.map((scope) => scope === 'companies'
+                  ? t('admin.copy.frozenCompanies', { year: destinationYear })
+                  : t('admin.copy.frozenDepartments', { year: destinationYear })
+                ).join(' ')}
+              </Alert>
+            )}
+            {includeCompanies && companyMetrics.length === 0 && (
+              <Alert severity="warning">{t('admin.copy.selectMetricWarning')}</Alert>
+            )}
+            {errors.length > 0 && (
+              <Alert severity="error">
+                {errors.length === 1 ? t('admin.copy.oneItemFailed') : t('admin.copy.multipleItemsFailed', { count: errors.length })}
+                {' '}{t('admin.copy.reviewTable')}
+              </Alert>
+            )}
+          </Stack>
+        ) : undefined}
+        message={message}
+        stats={hasPreview && summary && previewData.length > 0 ? [
+          { label: t('admin.copy.summary.totalRows'), value: summary.totalItems.toLocaleString(locale) },
+          { label: t('admin.copy.summary.readyToCopy'), value: summary.processed.toLocaleString(locale) },
+          {
+            label: t('admin.copy.summary.skipped'),
+            value: (
+              <>
+                {summary.skipped.toLocaleString(locale)}
+                {skippedReasons && (
+                  <Typography component="span" sx={{ ml: 1, fontSize: 12, fontWeight: 400, color: 'kanap.text.tertiary' }}>{skippedReasons}</Typography>
+                )}
+              </>
+            ),
+          },
+        ] : undefined}
+        preview={hasPreview && previewData.length > 0 ? {
+          columns: [
+            ...(bothScopes ? [{ key: 'type', label: t('admin.copy.columns.type') }] : []),
+            { key: 'name', label: t('admin.copy.columns.name') },
+            { key: 'metric', label: t('admin.copy.columns.metric') },
+            { key: 'current', label: t('admin.copy.columns.currentDestination'), align: 'right' as const },
+            { key: 'next', label: t('admin.copy.columns.newValue'), align: 'right' as const },
+            { key: 'status', label: t('admin.copy.columns.status') },
+          ],
+          // The page's order (company, then metric): the metrics mix units, a sort by amount would mean nothing.
+          rows: previewRows,
+          allLines: allLinesLink,
+        } : undefined}
+        consequence={consequence}
+        secondaryActions={(
+          <Button variant="action" onClick={() => void runOperation(true)} disabled={disableActions}>
+            {running === 'dryRun' ? t('admin.copy.processing') : t('admin.copy.dryRunBtn')}
           </Button>
-          <Button
-            variant="action-primary"
-            onClick={handleCopy}
-            disabled={disableCopy}
-            startIcon={isProcessing && hasPreview ? <CircularProgress size={16} /> : undefined}
-          >
-            {isProcessing && hasPreview ? t('admin.copy.copyingBtn') : t('admin.copy.copyDataBtn')}
-          </Button>
-        </Stack>
-      }
-      // The preview of these parameters, written by the server (the dry run again): CSV or Excel.
-      tableExport={{
-        url: '/master-data-operations/copy/export',
-        params: {
-          sourceYear,
-          destinationYear,
-          includeCompanies: String(includeCompanies),
-          includeDepartments: String(includeDepartments),
-          companyMetrics: includeCompanies ? companyMetrics.join(',') : '',
-        },
-        fileBase: `master-data-copy-${sourceYear}-${destinationYear}`,
-        disabled: disableActions || copied,
-      }}
-    >
-      <Stack spacing={2}>
-        {hasFrozenBlocking && (
-          <Alert severity="error">
-            {blockedScopes.map((scope) => scope === 'companies'
-              ? t('admin.copy.frozenCompanies', { year: destinationYear })
-              : t('admin.copy.frozenDepartments', { year: destinationYear })
-            ).join(' ')}
-          </Alert>
         )}
-        {includeCompanies && companyMetrics.length === 0 && (
-          <Alert severity="warning">{t('admin.copy.selectMetricWarning')}</Alert>
-        )}
-        {feedback && (
-          <Alert severity={feedback.type} onClose={() => setFeedback(null)}>{feedback.message}</Alert>
-        )}
-        {errors.length > 0 && (
-          <Alert severity="error">
-            {errors.length === 1 ? t('admin.copy.oneItemFailed') : t('admin.copy.multipleItemsFailed', { count: errors.length })}
-            {' '}{t('admin.copy.reviewTable')}
-          </Alert>
-        )}
-        <Paper variant="outlined" sx={{ p: 2 }}>
-          <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 1 }}>{t('admin.copy.dataPreview')}</Typography>
+        action={{
+          label: t('admin.copy.copyDataBtn'),
+          busyLabel: t('admin.copy.copyingBtn'),
+          intent: 'danger',
+          busy: running === 'copy',
+          disabled: disableActions || !hasPreview || copied || ready === 0,
+          confirm: {
+            title: t('admin.copy.confirmTitle', { source: sourceYear, destination: destinationYear }),
+            message: consequence,
+            cancelLabel: t('common:buttons.cancel'),
+          },
+          onRun: () => runOperation(false),
+        }}
+        result={result}
+      />
+
+      {showAll && hasPreview && (
+        <SettingsSection variant="flat" title={t('admin.copy.allLinesTitle')}>
           <Box component={AgGridBox}>
             <AgGridReact
               localeText={gridLocaleText}
@@ -420,17 +489,8 @@ export default function MasterDataCopyPage() {
               suppressRowClickSelection
             />
           </Box>
-          {summaryCards}
-        </Paper>
-        {previewData.length === 0 && (
-          <Typography variant="body2" color="text.secondary">
-            {t('admin.copy.dryRunHint')}
-          </Typography>
-        )}
-        {isProcessing && (
-          <Typography variant="body2" color="text.secondary">{t('admin.copy.processing')}</Typography>
-        )}
-      </Stack>
-    </ReportLayout>
+        </SettingsSection>
+      )}
+    </SettingsPage>
   );
 }

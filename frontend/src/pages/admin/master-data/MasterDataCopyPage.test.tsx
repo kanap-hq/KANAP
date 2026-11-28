@@ -1,11 +1,13 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../config/ThemeContext';
 
 vi.mock('react-i18next', () => {
-  const translation = { t: (key: string) => key, i18n: { language: 'en', resolvedLanguage: 'en' } };
+  // The key, with the count a sentence carries.
+  const t = (key: string, options?: { count?: number }) => (options?.count !== undefined ? `${key}:${options.count}` : key);
+  const translation = { t, i18n: { language: 'en', resolvedLanguage: 'en' } };
   return { useTranslation: () => translation };
 });
 vi.mock('ag-grid-react', () => ({ AgGridReact: () => null }));
@@ -23,6 +25,7 @@ import esOps from '../../../locales/es/ops.json';
 import frMasterData from '../../../locales/fr/master-data.json';
 import frOps from '../../../locales/fr/ops.json';
 import { copyMasterData } from '../../../services/masterDataOperations';
+import { KanapDialogProvider } from '../../../components/design';
 import MasterDataCopyPage, { copyEntityLabel, copyStatusLabel } from './MasterDataCopyPage';
 
 function opsT(ops: { reports: { shared: { unknownDepartment: string; unknownCompany: string } } }) {
@@ -49,13 +52,42 @@ function statusT(masterData: { admin: { copy: { status: {
   };
 }
 
-describe('MasterDataCopyPage header', () => {
-  it('shows its title alone, with no breadcrumb', () => {
-    const { container } = render(
-      <ThemeProvider theme={createAppTheme('light')}>
+function renderPage() {
+  return render(
+    <ThemeProvider theme={createAppTheme('light')}>
+      <KanapDialogProvider>
         <MasterDataCopyPage />
-      </ThemeProvider>,
-    );
+      </KanapDialogProvider>
+    </ThemeProvider>,
+  );
+}
+
+const row = (name: string, metric: string, destinationValue: number | null, extra: Record<string, unknown> = {}) => ({
+  entityType: 'company', entityId: name, entityName: name, metric, sourceValue: 10, destinationValue, newValue: 10, skipped: false, ...extra,
+});
+
+/** A dry run of seven company lines: two replace a value, three write a new one, two are skipped. */
+const PREVIEW = {
+  success: true,
+  dryRun: true,
+  summary: { totalItems: 7, processed: 5, skipped: 2, errors: 0 },
+  results: [
+    row('Alpha', 'headcount', 8),
+    row('Alpha', 'it_users', null),
+    row('Beta', 'headcount', 12),
+    row('Beta', 'it_users', null),
+    row('Gamma', 'headcount', null),
+    row('Delta', 'headcount', 4, { skipped: true, sourceValue: null, newValue: null, reason: 'no_data_for_source_year' }),
+    row('Delta', 'it_users', null, { skipped: true, sourceValue: null, newValue: null, reason: 'no_data_for_source_year' }),
+  ],
+  errors: [],
+};
+
+describe('MasterDataCopyPage header', () => {
+  beforeEach(() => vi.mocked(copyMasterData).mockReset());
+
+  it('shows its title alone, with no breadcrumb', () => {
+    const { container } = renderPage();
     expect(container.querySelector('nav[aria-label="breadcrumb"]')).toBeNull();
     expect(screen.getByText('admin.copy.title')).toBeTruthy();
     expect(screen.queryByText('admin.copy.subtitle')).toBeNull();
@@ -66,14 +98,11 @@ describe('MasterDataCopyPage header', () => {
 });
 
 describe('MasterDataCopyPage export', () => {
+  beforeEach(() => vi.mocked(copyMasterData).mockReset());
+
   it('offers the server export of the preview, held once the copy has run', async () => {
-    const answer = { success: true, dryRun: false, summary: { totalItems: 0, processed: 0, skipped: 0, errors: 0 }, results: [], errors: [] };
-    vi.mocked(copyMasterData).mockResolvedValue(answer as never);
-    render(
-      <ThemeProvider theme={createAppTheme('light')}>
-        <MasterDataCopyPage />
-      </ThemeProvider>,
-    );
+    vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
+    renderPage();
     const exportButton = screen.getByRole('button', { name: 'reports.shared.exportTable' });
     expect(exportButton).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'admin.copy.dryRunBtn' }));
@@ -81,8 +110,63 @@ describe('MasterDataCopyPage export', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' })).toBeEnabled());
     expect(screen.getByRole('button', { name: 'reports.shared.exportTable' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'admin.copy.copyDataBtn' }));
     await waitFor(() => expect(copyMasterData).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.getByRole('button', { name: 'reports.shared.exportTable' })).toBeDisabled());
+  });
+});
+
+describe('MasterDataCopyPage preview and copy', () => {
+  beforeEach(() => vi.mocked(copyMasterData).mockReset());
+
+  it('previews in three numbers, the skipped lines with their reason, and the first five lines in the page order', async () => {
+    vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
+    renderPage();
+    expect(screen.getByText('admin.copy.dryRunHint')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.dryRunBtn' }));
+    await screen.findByText('admin.copy.summary.totalRows');
+    expect(copyMasterData).toHaveBeenCalledWith(expect.objectContaining({ dryRun: true }));
+    expect(screen.getByText('admin.copy.summary.readyToCopy').nextSibling).toHaveTextContent('5');
+    expect(screen.getByText('admin.copy.summary.skipped').nextSibling).toHaveTextContent('2admin.copy.status.noDataForSourceYear: 2');
+    expect(screen.queryByText('admin.copy.summary.errors')).toBeNull();
+    const table = screen.getByRole('table');
+    const names = within(table).getAllByRole('row').slice(1, 6).map((tr) => tr.querySelector('td')?.textContent);
+    expect(names).toEqual(['Alpha', 'Alpha', 'Beta', 'Beta', 'Gamma']);
+    expect(within(table).getByText('common:operationPanel.moreLines:2')).toBeInTheDocument();
+    expect(within(table).getByRole('button', { name: 'admin.copy.showAllLines:7' })).toBeInTheDocument();
+    // Two of the five values written replace one the destination holds.
+    expect(screen.getByText('admin.copy.replaceWarning:2')).toBeInTheDocument();
+  });
+
+  it('copies once confirmed, the confirmation saying how many values it replaces', async () => {
+    vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.dryRunBtn' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('admin.copy.confirmTitle')).toBeInTheDocument();
+    expect(within(dialog).getByText('admin.copy.replaceWarning:2')).toBeInTheDocument();
+    expect(copyMasterData).toHaveBeenCalledTimes(1);
+    vi.mocked(copyMasterData).mockResolvedValue({ ...PREVIEW, dryRun: false } as never);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'admin.copy.copyDataBtn' }));
+    await waitFor(() => expect(copyMasterData).toHaveBeenLastCalledWith(expect.objectContaining({ dryRun: false })));
+    expect(await screen.findByText('admin.copy.copyCompleted')).toBeInTheDocument();
+    // What the copy did, no longer a preview: no second copy from it.
+    expect(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' })).toBeDisabled();
+  });
+
+  it('says a copy that writes over nothing, and a refusal of the server beside the pill', async () => {
+    const fresh = { ...PREVIEW, results: PREVIEW.results.map((r) => ({ ...r, destinationValue: null })) };
+    vi.mocked(copyMasterData).mockResolvedValueOnce(fresh as never);
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.dryRunBtn' }));
+    expect(await screen.findByText('admin.copy.writeWarning:5')).toBeInTheDocument();
+    vi.mocked(copyMasterData).mockRejectedValueOnce({ response: { status: 403, data: { code: 'DATA_FROZEN_ACTION', message: 'Copy not allowed', params: {} } } });
+    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'admin.copy.copyDataBtn' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(/.+/);
   });
 });
 

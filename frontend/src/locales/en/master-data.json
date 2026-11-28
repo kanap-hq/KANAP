@@ -1049,7 +1049,6 @@
       "frozenDepartments": "Department metrics for {{year}} are frozen. Unfreeze them before copying.",
       "selectMetricWarning": "Select at least one company metric to copy.",
       "copyErrors": "Copy operation encountered errors. Review the details below.",
-      "dryRunCompleted": "Dry run completed.",
       "copyCompleted": "Copy completed successfully.",
       "operationFailed": "Operation failed.",
       "oneItemFailed": "One item failed to copy.",
@@ -1059,14 +1058,23 @@
       "summary": {
         "totalRows": "Total rows",
         "readyToCopy": "Ready to copy",
-        "skipped": "Skipped",
-        "errors": "Errors"
+        "skipped": "Skipped"
       },
       "dryRunHint": "Run a dry run to preview the data that will be copied.",
       "processing": "Processing…",
       "dryRunBtn": "Dry run",
       "copyDataBtn": "Copy data",
-      "copyingBtn": "Copying…"
+      "copyingBtn": "Copying…",
+      "showAllLines_one": "Show the line",
+      "showAllLines_other": "Show all {{count}} lines",
+      "hideAllLines": "Hide the lines",
+      "allLinesTitle": "All lines",
+      "nothingToCopy": "No company or department has metrics for {{year}}.",
+      "replaceWarning_one": "Copying replaces {{count}} existing value of {{year}}. This cannot be undone.",
+      "replaceWarning_other": "Copying replaces {{count}} existing values of {{year}}. This cannot be undone.",
+      "writeWarning_one": "Copying writes {{count}} value into {{year}}. No existing value is replaced.",
+      "writeWarning_other": "Copying writes {{count}} values into {{year}}. No existing value is replaced.",
+      "confirmTitle": "Copy the metrics of {{source}} into {{destination}}?"
     },
     "freeze": {
       "title": "Freeze master data",

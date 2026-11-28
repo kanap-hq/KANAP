@@ -1049,7 +1049,6 @@
       "frozenDepartments": "Les indicateurs des départements pour {{year}} sont gelés. Dégelez-les avant de copier.",
       "selectMetricWarning": "Sélectionnez au moins un indicateur de société à copier.",
       "copyErrors": "L'opération de copie a rencontré des erreurs. Consultez les détails ci-dessous.",
-      "dryRunCompleted": "Simulation terminée.",
       "copyCompleted": "Copie effectuée avec succès.",
       "operationFailed": "Échec de l'opération.",
       "oneItemFailed": "Un élément n'a pas pu être copié.",
@@ -1059,14 +1058,23 @@
       "summary": {
         "totalRows": "Total des lignes",
         "readyToCopy": "Prêt à copier",
-        "skipped": "Ignoré",
-        "errors": "Erreurs"
+        "skipped": "Ignoré"
       },
       "dryRunHint": "Lancez une simulation pour prévisualiser les données qui seront copiées.",
       "processing": "Traitement en cours…",
       "dryRunBtn": "Simulation",
       "copyDataBtn": "Copier les données",
-      "copyingBtn": "Copie en cours…"
+      "copyingBtn": "Copie en cours…",
+      "showAllLines_one": "Voir la ligne",
+      "showAllLines_other": "Voir les {{count}} lignes",
+      "hideAllLines": "Masquer les lignes",
+      "allLinesTitle": "Toutes les lignes",
+      "nothingToCopy": "Aucune société ni aucun département n'a d'indicateurs pour {{year}}.",
+      "replaceWarning_one": "Copier remplace {{count}} valeur existante de {{year}}. Cette action est irréversible.",
+      "replaceWarning_other": "Copier remplace {{count}} valeurs existantes de {{year}}. Cette action est irréversible.",
+      "writeWarning_one": "Copier écrit {{count}} valeur dans {{year}}. Aucune valeur existante n'est remplacée.",
+      "writeWarning_other": "Copier écrit {{count}} valeurs dans {{year}}. Aucune valeur existante n'est remplacée.",
+      "confirmTitle": "Copier les indicateurs de {{source}} vers {{destination}} ?"
     },
     "freeze": {
       "title": "Geler les données de référence",

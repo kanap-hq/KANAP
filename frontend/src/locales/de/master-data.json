@@ -1049,7 +1049,6 @@
       "frozenDepartments": "Abteilungskennzahlen für {{year}} sind eingefroren. Heben Sie die Sperre auf, bevor Sie kopieren.",
       "selectMetricWarning": "Wählen Sie mindestens eine Unternehmenskennzahl zum Kopieren.",
       "copyErrors": "Beim Kopieren sind Fehler aufgetreten. Prüfen Sie die Details unten.",
-      "dryRunCompleted": "Testlauf abgeschlossen.",
       "copyCompleted": "Kopiervorgang erfolgreich abgeschlossen.",
       "operationFailed": "Vorgang fehlgeschlagen.",
       "oneItemFailed": "Ein Element konnte nicht kopiert werden.",
@@ -1059,14 +1058,23 @@
       "summary": {
         "totalRows": "Gesamtzeilen",
         "readyToCopy": "Bereit zum Kopieren",
-        "skipped": "Übersprungen",
-        "errors": "Fehler"
+        "skipped": "Übersprungen"
       },
       "dryRunHint": "Führen Sie einen Testlauf durch, um eine Vorschau der zu kopierenden Daten zu erhalten.",
       "processing": "Verarbeitung…",
       "dryRunBtn": "Testlauf",
       "copyDataBtn": "Daten kopieren",
-      "copyingBtn": "Wird kopiert…"
+      "copyingBtn": "Wird kopiert…",
+      "showAllLines_one": "Die Zeile anzeigen",
+      "showAllLines_other": "Alle {{count}} Zeilen anzeigen",
+      "hideAllLines": "Zeilen ausblenden",
+      "allLinesTitle": "Alle Zeilen",
+      "nothingToCopy": "Kein Unternehmen und keine Abteilung hat Kennzahlen für {{year}}.",
+      "replaceWarning_one": "Das Kopieren ersetzt {{count}} vorhandenen Wert von {{year}}. Dies kann nicht rückgängig gemacht werden.",
+      "replaceWarning_other": "Das Kopieren ersetzt {{count}} vorhandene Werte von {{year}}. Dies kann nicht rückgängig gemacht werden.",
+      "writeWarning_one": "Das Kopieren schreibt {{count}} Wert in {{year}}. Kein vorhandener Wert wird ersetzt.",
+      "writeWarning_other": "Das Kopieren schreibt {{count}} Werte in {{year}}. Kein vorhandener Wert wird ersetzt.",
+      "confirmTitle": "Kennzahlen von {{source}} nach {{destination}} kopieren?"
     },
     "freeze": {
       "title": "Stammdaten einfrieren",
