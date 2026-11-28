@@ -34,12 +34,12 @@ The currency that **prefills** when you create a new budget line, OPEX or CAPEX,
 **Example**: If most of your budget lines and contracts are in EUR, set this to EUR. Users can still manually select GBP, USD, or any other allowed currency.
 
 ### Allowed currencies
-The currencies users can select when creating or editing OPEX and CAPEX lines, one chip per currency. Type a code or a name to add one; click the cross of a chip to remove it.
+The currencies users can select when creating or editing OPEX and CAPEX lines. The field lists their codes on one line, with **+N** when they do not fit. Open it and tick a currency to add it, or untick it to remove it; type a code or a name to find one.
 
   - **Empty (default)**: Users can select any ISO currency. The empty field reads **All currencies**
   - **A list** (e.g., EUR, USD, GBP): Only these currencies appear in the line forms
-  - **The reporting currency and the default currency are always allowed**: as soon as the list holds a currency, Kadratis adds the reporting currency and the default currency to it. Their chips are grey and have no cross. Choosing a new default currency adds it to the list
-  - **Back to every currency**: the clear button at the end of the field empties the list, and every currency is allowed again. Removing the other chips one by one keeps the list to the reporting currency and the default currency
+  - **The reporting currency and the default currency are always allowed**: as soon as the list holds a currency, Kadratis adds the reporting currency and the default currency to it. Their rows stay ticked and inactive, with the reason on the right. Choosing a new default currency adds it to the list
+  - **Back to every currency**: tick **All currencies** at the top of the list. The list empties, and every currency is allowed again. Unticking the other currencies one by one keeps the list to the reporting currency and the default currency
 
 **Why use this?**
 Limiting allowed currencies helps when:
@@ -245,7 +245,7 @@ Your finance team requires all spend to be recorded in EUR, USD, or GBP only.
 
 **Steps**:
   1. Go to **Budget management > Settings > Currencies**
-  2. Add EUR, USD and GBP to Allowed Currencies. Each chip is saved as you add it, and the rates of the current year are fetched for each new currency
+  2. Tick EUR, USD and GBP in Allowed Currencies. Each tick is saved at once, and the rates of the current year are fetched for each new currency
   3. Run **Refresh rates** to ensure rates are available for the other years too
 
 **Result**: Users can only select EUR, USD, or GBP when creating or editing lines. Attempts to import other currencies will fail with a clear error message.

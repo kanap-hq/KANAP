@@ -34,12 +34,12 @@ La moneda que se **prerellena** cuando crea una nueva línea presupuestaria, OPE
 **Ejemplo**: Si la mayoría de sus líneas presupuestarias y contratos están en EUR, establézcala como EUR. Los usuarios aún pueden seleccionar manualmente GBP, USD o cualquier otra moneda permitida.
 
 ### Monedas permitidas
-Las monedas que los usuarios pueden seleccionar al crear o editar líneas OPEX y CAPEX, una etiqueta por moneda. Escriba un código o un nombre para añadir una; haga clic en la cruz de una etiqueta para quitarla.
+Las monedas que los usuarios pueden seleccionar al crear o editar líneas OPEX y CAPEX. El campo muestra sus códigos en una línea, con **+N** cuando no caben. Ábralo y marque una moneda para añadirla, o desmárquela para quitarla; escriba un código o un nombre para encontrarla.
 
   - **Vacío (predeterminado)**: Los usuarios pueden seleccionar cualquier moneda ISO. El campo vacío muestra **Todas las monedas**
   - **Una lista** (p. ej., EUR, USD, GBP): Solo estas monedas aparecen en los formularios de línea
-  - **La moneda de reporte y la moneda predeterminada siempre están permitidas**: en cuanto la lista contiene una moneda, Kadratis le añade la moneda de reporte y la moneda predeterminada. Sus etiquetas son grises y no tienen cruz. Elegir una nueva moneda predeterminada la añade a la lista
-  - **Volver a todas las monedas**: el botón de borrar al final del campo vacía la lista, y todas las monedas vuelven a estar permitidas. Quitar las demás etiquetas una a una deja en la lista la moneda de reporte y la moneda predeterminada
+  - **La moneda de reporte y la moneda predeterminada siempre están permitidas**: en cuanto la lista contiene una moneda, Kadratis le añade la moneda de reporte y la moneda predeterminada. Sus filas siguen marcadas e inactivas, con el motivo a la derecha. Elegir una nueva moneda predeterminada la añade a la lista
+  - **Volver a todas las monedas**: marque **Todas las monedas** al principio de la lista. La lista se vacía, y todas las monedas vuelven a estar permitidas. Desmarcar las demás monedas una a una deja en la lista la moneda de reporte y la moneda predeterminada
 
 **¿Por qué usar esto?**
 Limitar las monedas permitidas ayuda cuando:
@@ -245,7 +245,7 @@ Su equipo financiero exige que todo el gasto se registre solo en EUR, USD o GBP.
 
 **Pasos**:
   1. Vaya a **Gestión presupuestaria > Configuración > Monedas**
-  2. Añada EUR, USD y GBP a las monedas permitidas. Cada etiqueta se guarda al añadirla, y los tipos del año en curso se recuperan para cada nueva moneda
+  2. Marque EUR, USD y GBP en las monedas permitidas. Cada marca se guarda al momento, y los tipos del año en curso se recuperan para cada nueva moneda
   3. Ejecute **Actualizar los tipos** para disponer también de los tipos de los demás años
 
 **Resultado**: Los usuarios solo pueden seleccionar EUR, USD o GBP al crear o editar líneas. Un intento de importar otras monedas falla con un mensaje de error claro.

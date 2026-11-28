@@ -34,12 +34,12 @@ La devise **proposée** à la création d'une ligne budgétaire, OPEX ou CAPEX, 
 **Exemple** : si l'essentiel de vos lignes budgétaires et de vos contrats est en EUR, choisissez EUR. Les utilisateurs peuvent toujours sélectionner GBP, USD ou toute autre devise autorisée.
 
 ### Devises autorisées
-Les devises que les utilisateurs peuvent choisir à la création ou à la modification des lignes OPEX et CAPEX, une puce par devise. Tapez un code ou un nom pour en ajouter une ; cliquez sur la croix d'une puce pour la retirer.
+Les devises que les utilisateurs peuvent choisir à la création ou à la modification des lignes OPEX et CAPEX. Le champ affiche leurs codes sur une ligne, avec **+N** quand ils ne tiennent pas. Ouvrez-le et cochez une devise pour l'ajouter, ou décochez-la pour la retirer ; tapez un code ou un nom pour la trouver.
 
   - **Vide (par défaut)** : toute devise ISO peut être choisie. Le champ vide affiche **Toutes les devises**
   - **Une liste** (par exemple EUR, USD, GBP) : seules ces devises apparaissent dans les formulaires de ligne
-  - **La devise de reporting et la devise par défaut sont toujours autorisées** : dès que la liste contient une devise, Kadratis y ajoute la devise de reporting et la devise par défaut. Leurs puces sont grises et n'ont pas de croix. Choisir une nouvelle devise par défaut l'ajoute à la liste
-  - **Revenir à toutes les devises** : le bouton d'effacement au bout du champ vide la liste, et toutes les devises sont de nouveau autorisées. Retirer les autres puces une à une laisse dans la liste la devise de reporting et la devise par défaut
+  - **La devise de reporting et la devise par défaut sont toujours autorisées** : dès que la liste contient une devise, Kadratis y ajoute la devise de reporting et la devise par défaut. Leurs lignes restent cochées et inactives, avec la raison à droite. Choisir une nouvelle devise par défaut l'ajoute à la liste
+  - **Revenir à toutes les devises** : cochez **Toutes les devises** en haut de la liste. La liste se vide, et toutes les devises sont de nouveau autorisées. Décocher les autres devises une à une laisse dans la liste la devise de reporting et la devise par défaut
 
 **Pourquoi la renseigner ?**
 Limiter les devises autorisées est utile quand :
@@ -244,7 +244,7 @@ Votre direction financière impose que toutes les dépenses soient enregistrées
 
 **Étapes** :
   1. Allez dans **Gestion budgétaire > Paramètres > Devises**
-  2. Ajoutez EUR, USD et GBP aux devises autorisées. Chaque puce est enregistrée dès son ajout, et les taux de l'année en cours sont récupérés pour chaque nouvelle devise
+  2. Cochez EUR, USD et GBP dans les devises autorisées. Chaque case cochée est enregistrée aussitôt, et les taux de l'année en cours sont récupérés pour chaque nouvelle devise
   3. Lancez **Rafraîchir les taux** pour disposer aussi des taux des autres années
 
 **Résultat** : les utilisateurs ne peuvent choisir que EUR, USD ou GBP à la création ou à la modification des lignes. Un import dans une autre devise échoue avec un message d'erreur explicite.

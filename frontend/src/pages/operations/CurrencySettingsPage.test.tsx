@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useSearchParams } from 'react-router-dom';
@@ -102,8 +102,23 @@ function renderPage(initialEntry = '/ops/operations/currency') {
 
 const field = (name: string) => screen.getByRole('combobox', { name }) as HTMLInputElement;
 const reportingField = () => field('Reporting currency');
-const chipOf = (code: string) => screen.getByText(code, { selector: '.MuiChip-label' }).closest('.MuiChip-root') as HTMLElement;
-const chipCodes = () => Array.from(document.querySelectorAll('.MuiChip-label')).map((chip) => chip.textContent);
+const LOCKED_NOTE = 'Reporting or default currency: always allowed';
+/** The allowed currencies field, found while its list is open too (the list hides the page). */
+const allowedField = () => screen.getByRole('combobox', { name: 'Allowed currencies', hidden: true });
+/** What the closed allowed currencies field reads. */
+const allowedText = () => allowedField().textContent;
+/** Opens the allowed currencies list. */
+function openAllowed() {
+  fireEvent.mouseDown(allowedField());
+  return screen.getByRole('listbox');
+}
+const allowedRow = (code: string) => within(screen.getByRole('listbox')).getByRole('option', { name: new RegExp(`^${code} · `) });
+const allCurrenciesRow = () => within(screen.getByRole('listbox')).getByRole('option', { name: 'All currencies' });
+/** Closes the allowed currencies list, back to the page once the list has gone. */
+async function closeAllowed() {
+  fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search' }), { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
+}
 const refreshButton = () => screen.getByRole('button', { name: 'Refresh rates' });
 const saved = (value: Partial<Omit<typeof SETTINGS, 'allowedCurrencies'>> & { allowedCurrencies?: string[] | null; refreshYears?: number[] }) => ({
   data: { ...settings, refreshYears: [], ...value },
@@ -149,10 +164,15 @@ describe('CurrencySettingsPage', () => {
     expect(screen.queryByText('You need the “Admin” right on “Budget settings and operations” to use this page.')).not.toBeInTheDocument();
     const fields = screen.getAllByRole('combobox');
     expect(fields).toHaveLength(3);
-    for (const control of fields) expect(control).not.toHaveAttribute('readonly');
+    for (const control of fields) {
+      expect(control).not.toHaveAttribute('readonly');
+      expect(control).not.toHaveAttribute('aria-readonly', 'true');
+    }
     expect(field('Default currency').value).toMatch(/^EUR · /);
     expect(screen.queryByRole('combobox', { name: /OPEX|CAPEX/ })).not.toBeInTheDocument();
-    expect(chipCodes()).toEqual(['CHF', 'EUR', 'USD', 'GBP']);
+    // The allowed currencies read as their codes on one line, with no chip.
+    expect(allowedText()).toBe('CHF, EUR, USD, GBP');
+    expect(document.querySelector('.MuiChip-root')).toBeNull();
     // The reporting and default currencies share one row, the allowed list under it.
     let row = reportingField().parentElement as HTMLElement;
     while (!row.contains(field('Default currency'))) row = row.parentElement as HTMLElement;
@@ -190,10 +210,14 @@ describe('CurrencySettingsPage', () => {
 
     await pick(user, 'Default currency', 'SEK');
     await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/currency/settings', { defaultSpendCurrency: 'SEK' }));
-    await waitFor(() => expect(chipCodes()).toEqual(['CHF', 'EUR', 'USD', 'GBP', 'SEK']));
-    // The default moved to SEK: EUR is removable now, SEK is not.
-    expect(within(chipOf('SEK')).queryByTestId('CancelIcon')).not.toBeInTheDocument();
-    expect(within(chipOf('EUR')).getByTestId('CancelIcon')).toBeInTheDocument();
+    await waitFor(() => expect(allowedText()).toBe('CHF, EUR, USD, GBP, SEK'));
+    // The default moved to SEK: EUR may be unticked now, SEK may not.
+    openAllowed();
+    expect(allowedRow('SEK')).toHaveAttribute('aria-disabled', 'true');
+    expect(allowedRow('SEK')).toHaveTextContent(LOCKED_NOTE);
+    expect(allowedRow('EUR')).not.toHaveAttribute('aria-disabled', 'true');
+    expect(allowedRow('EUR')).not.toHaveTextContent(LOCKED_NOTE);
+    await closeAllowed();
     await waitFor(() => expect(mocked.post).toHaveBeenCalledWith('/currency/rates/refresh', { years: [2026] }));
     expect(await screen.findByText('1 rate fetched. Every currency in use has a rate.')).toBeInTheDocument();
   });
@@ -210,58 +234,80 @@ describe('CurrencySettingsPage', () => {
     expect(await screen.findByText('Not saved')).toBeInTheDocument();
   });
 
-  it('keeps the reporting and default currencies in a restricted list, and saves a chip added or removed', async () => {
+  it('keeps the reporting and default currencies ticked in a restricted list, and saves each currency ticked or unticked', async () => {
     const user = userEvent.setup();
     mocked.patch.mockImplementation(async (_url: string, body: { allowedCurrencies: string[] }) => saved({ allowedCurrencies: body.allowedCurrencies }));
     renderPage();
     await waitForSettings();
 
-    // The reporting and the default currency are locked; any other chip comes off.
+    // The reporting and the default currency are ticked and inactive, with their reason.
+    openAllowed();
     for (const code of ['CHF', 'EUR']) {
-      expect(within(chipOf(code)).queryByTestId('CancelIcon'), code).not.toBeInTheDocument();
+      expect(allowedRow(code), code).toHaveAttribute('aria-disabled', 'true');
+      expect(allowedRow(code), code).toHaveAttribute('aria-selected', 'true');
+      expect(allowedRow(code), code).toHaveTextContent(LOCKED_NOTE);
     }
-    await user.click(within(chipOf('GBP')).getByTestId('CancelIcon'));
-    await waitFor(() => expect(mocked.patch).toHaveBeenLastCalledWith('/currency/settings', { allowedCurrencies: ['CHF', 'EUR', 'USD'] }));
-    await waitFor(() => expect(chipCodes()).toEqual(['CHF', 'EUR', 'USD']));
-    await user.click(within(chipOf('USD')).getByTestId('CancelIcon'));
-    await waitFor(() => expect(mocked.patch).toHaveBeenLastCalledWith('/currency/settings', { allowedCurrencies: ['CHF', 'EUR'] }));
-    await waitFor(() => expect(chipCodes()).toEqual(['CHF', 'EUR']));
+    fireEvent.click(allowedRow('CHF'));
+    expect(mocked.patch).not.toHaveBeenCalled();
 
-    // Backspace in the field would take the last chip: a locked one stays, nothing is sent.
-    await user.click(field('Allowed currencies'));
+    // Each tick saves the list once; the list stays open.
+    await user.click(allowedRow('GBP'));
+    await waitFor(() => expect(mocked.patch).toHaveBeenLastCalledWith('/currency/settings', { allowedCurrencies: ['CHF', 'EUR', 'USD'] }));
+    await waitFor(() => expect(allowedText()).toBe('CHF, EUR, USD'));
+    await user.click(allowedRow('USD'));
+    await waitFor(() => expect(mocked.patch).toHaveBeenLastCalledWith('/currency/settings', { allowedCurrencies: ['CHF', 'EUR'] }));
+    await waitFor(() => expect(allowedText()).toBe('CHF, EUR'));
+
+    // Backspace in an empty search takes nothing.
+    const search = screen.getByRole('combobox', { name: 'Search' });
+    await user.click(search);
     await user.keyboard('{Backspace}');
-    expect(chipCodes()).toEqual(['CHF', 'EUR']);
+    expect(allowedText()).toBe('CHF, EUR');
     expect(mocked.patch).toHaveBeenCalledTimes(2);
 
-    await user.type(field('Allowed currencies'), 'SEK');
-    await user.click(await screen.findByRole('option', { name: /^SEK · / }));
+    await user.type(search, 'SEK');
+    await user.click(allowedRow('SEK'));
     await waitFor(() => expect(mocked.patch).toHaveBeenLastCalledWith('/currency/settings', { allowedCurrencies: ['CHF', 'EUR', 'SEK'] }));
     expect(mocked.patch).toHaveBeenCalledTimes(3);
+    await closeAllowed();
+    expect(allowedText()).toBe('CHF, EUR, SEK');
   });
 
-  it('clears the list with the clear button: every currency is allowed again', async () => {
+  it('allows every currency again with the All currencies row', async () => {
     const user = userEvent.setup();
     mocked.patch.mockResolvedValue(saved({ allowedCurrencies: null }));
     renderPage();
     await waitForSettings();
 
-    // The clear button shows once the field has the focus.
-    await user.click(field('Allowed currencies'));
-    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    openAllowed();
+    expect(allCurrenciesRow()).toHaveAttribute('aria-selected', 'false');
+    await user.click(allCurrenciesRow());
     await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/currency/settings', { allowedCurrencies: [] }));
-    await waitFor(() => expect(chipCodes()).toEqual([]));
-    expect(field('Allowed currencies')).toHaveAttribute('placeholder', 'All currencies');
+    await waitFor(() => expect(allCurrenciesRow()).toHaveAttribute('aria-selected', 'true'));
+    // Every currency allowed: nothing is locked any more.
+    expect(allowedRow('CHF')).not.toHaveAttribute('aria-disabled', 'true');
+    await closeAllowed();
+    expect(allowedText()).toBe('All currencies');
+    expect(mocked.patch).toHaveBeenCalledTimes(1);
     expect(mocked.post).not.toHaveBeenCalled();
   });
 
-  it('says every currency is allowed when no list is set', async () => {
+  it('says every currency is allowed when no list is set, and restricts it with a first tick', async () => {
+    const user = userEvent.setup();
     settings = { ...SETTINGS, allowedCurrencies: null };
+    mocked.patch.mockResolvedValue(saved({ allowedCurrencies: ['CHF', 'EUR', 'SEK'] }));
     renderPage();
     await waitForSettings();
 
-    expect(chipCodes()).toEqual([]);
-    expect(field('Allowed currencies')).toHaveAttribute('placeholder', 'All currencies');
-    expect(screen.queryByRole('button', { name: 'Clear', hidden: true })).not.toBeInTheDocument();
+    expect(allowedText()).toBe('All currencies');
+    openAllowed();
+    expect(allCurrenciesRow()).toHaveAttribute('aria-selected', 'true');
+    expect(allCurrenciesRow()).toHaveAttribute('aria-disabled', 'true');
+    await user.type(screen.getByRole('combobox', { name: 'Search' }), 'SEK');
+    await user.click(allowedRow('SEK'));
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/currency/settings', { allowedCurrencies: ['SEK'] }));
+    await closeAllowed();
+    await waitFor(() => expect(allowedText()).toBe('CHF, EUR, SEK'));
   });
 
   it('shows the currencies read-only to a budget administration reader, with no operation', async () => {
@@ -272,9 +318,12 @@ describe('CurrencySettingsPage', () => {
     expect(screen.queryByText('You need the “Admin” right on “Budget settings and operations” to use this page.')).not.toBeInTheDocument();
     const fields = screen.getAllByRole('combobox');
     expect(fields).toHaveLength(3);
-    for (const control of fields) expect(control).toHaveAttribute('readonly');
-    expect(chipCodes()).toEqual(['CHF', 'EUR', 'USD', 'GBP']);
-    expect(screen.queryAllByTestId('CancelIcon')).toHaveLength(0);
+    for (const control of fields) {
+      expect(control.hasAttribute('readonly') || control.getAttribute('aria-readonly') === 'true', control.getAttribute('aria-label') ?? '').toBe(true);
+    }
+    expect(allowedText()).toBe('CHF, EUR, USD, GBP');
+    fireEvent.mouseDown(allowedField());
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Clear', hidden: true })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Operations' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Refresh rates' })).not.toBeInTheDocument();

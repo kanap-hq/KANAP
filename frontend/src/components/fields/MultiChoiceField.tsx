@@ -97,6 +97,8 @@ export type MultiChoiceFieldProps<T> = {
   placeholder?: string;
   searchPlaceholder?: string;
   ariaLabel?: string;
+  /** Ids of the lines that describe the field (its error line, for one). */
+  describedBy?: string;
   disabled?: boolean;
   readOnly?: boolean;
   error?: boolean;
@@ -274,6 +276,7 @@ export default function MultiChoiceField<T>({
   placeholder,
   searchPlaceholder,
   ariaLabel,
+  describedBy,
   disabled = false,
   readOnly = false,
   error,
@@ -490,6 +493,9 @@ export default function MultiChoiceField<T>({
             'aria-expanded': open ? 'true' : 'false',
             'aria-controls': open ? listboxId : undefined,
             'aria-label': ariaLabel,
+            'aria-describedby': describedBy,
+            'aria-invalid': error ? 'true' : undefined,
+            'aria-readonly': readOnly ? 'true' : undefined,
           } as React.HTMLAttributes<HTMLDivElement>,
         }}
       >

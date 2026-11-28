@@ -34,12 +34,12 @@ Die Währung, die beim Erstellen einer neuen Budgetzeile, OPEX oder CAPEX, oder 
 **Beispiel**: Wenn der Großteil Ihrer Budgetzeilen und Verträge in EUR geführt wird, setzen Sie dies auf EUR. Benutzer können weiterhin manuell GBP, USD oder jede andere zugelassene Währung auswählen.
 
 ### Erlaubte Währungen
-Die Währungen, die Benutzer beim Erstellen oder Bearbeiten von OPEX- und CAPEX-Zeilen auswählen können, ein Chip pro Währung. Geben Sie einen Code oder einen Namen ein, um eine hinzuzufügen; klicken Sie auf das Kreuz eines Chips, um ihn zu entfernen.
+Die Währungen, die Benutzer beim Erstellen oder Bearbeiten von OPEX- und CAPEX-Zeilen auswählen können. Das Feld zeigt ihre Codes in einer Zeile, mit **+N**, wenn sie nicht hineinpassen. Öffnen Sie es und kreuzen Sie eine Währung an, um sie hinzuzufügen, oder entfernen Sie das Häkchen, um sie zu entfernen; geben Sie einen Code oder einen Namen ein, um eine zu finden.
 
   - **Leer (Standard)**: Benutzer können jede ISO-Währung auswählen. Das leere Feld zeigt **Alle Währungen**
   - **Eine Liste** (z. B. EUR, USD, GBP): Nur diese Währungen erscheinen in den Zeilenformularen
-  - **Die Berichtswährung und die Standardwährung sind immer erlaubt**: Sobald die Liste eine Währung enthält, fügt Kadratis ihr die Berichtswährung und die Standardwährung hinzu. Ihre Chips sind grau und haben kein Kreuz. Eine neu gewählte Standardwährung wird der Liste hinzugefügt
-  - **Zurück zu allen Währungen**: Die Schaltfläche zum Leeren am Ende des Feldes leert die Liste, und alle Währungen sind wieder erlaubt. Werden die anderen Chips einzeln entfernt, bleiben die Berichtswährung und die Standardwährung in der Liste
+  - **Die Berichtswährung und die Standardwährung sind immer erlaubt**: Sobald die Liste eine Währung enthält, fügt Kadratis ihr die Berichtswährung und die Standardwährung hinzu. Ihre Zeilen bleiben angekreuzt und inaktiv, mit dem Grund rechts. Eine neu gewählte Standardwährung wird der Liste hinzugefügt
+  - **Zurück zu allen Währungen**: Kreuzen Sie **Alle Währungen** oben in der Liste an. Die Liste wird geleert, und alle Währungen sind wieder erlaubt. Werden die Häkchen der anderen Währungen einzeln entfernt, bleiben die Berichtswährung und die Standardwährung in der Liste
 
 **Warum dies verwenden?**
 Die Einschränkung zugelassener Währungen hilft, wenn:
@@ -245,7 +245,7 @@ Ihre Finanzabteilung verlangt, dass alle Ausgaben nur in EUR, USD oder GBP erfas
 
 **Schritte**:
   1. Gehen Sie zu **Budgetverwaltung > Einstellungen > Währungen**
-  2. Fügen Sie EUR, USD und GBP zu den erlaubten Währungen hinzu. Jeder Chip wird beim Hinzufügen gespeichert, und für jede neue Währung werden die Kurse des laufenden Jahres abgerufen
+  2. Kreuzen Sie EUR, USD und GBP bei den erlaubten Währungen an. Jedes Häkchen wird sofort gespeichert, und für jede neue Währung werden die Kurse des laufenden Jahres abgerufen
   3. Führen Sie **Kurse aktualisieren** aus, damit auch für die übrigen Jahre Kurse verfügbar sind
 
 **Ergebnis**: Benutzer können beim Erstellen oder Bearbeiten von Budgetzeilen nur EUR, USD oder GBP auswählen. Versuche, andere Währungen zu importieren, schlagen mit einer klaren Fehlermeldung fehl.

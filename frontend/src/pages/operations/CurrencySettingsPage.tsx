@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Autocomplete, Box, Button, Chip, Stack, TextField, Tooltip, Typography } from '@mui/material';
+import { Alert, Autocomplete, Box, Button, Stack, TextField, Tooltip, Typography } from '@mui/material';
 import type { Theme } from '@mui/material/styles';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
@@ -26,6 +26,7 @@ import useCurrencyRates, {
 } from '../../hooks/useCurrencyRates';
 import { useAuth } from '../../auth/AuthContext';
 import KanapDialog from '../../components/design/KanapDialog';
+import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import { PropertyRow } from '../../components/design/PropertyRow';
 import { SettingsPage } from '../../components/settings/SettingsPage';
 import { SettingsSection } from '../../components/settings/SettingsSection';
@@ -162,8 +163,6 @@ const pairSx = {
   '@media (max-width: 760px)': { gridTemplateColumns: 'minmax(0, 1fr)' },
 } as const;
 
-const lockedChipSx = { color: 'kanap.text.tertiary' } as const;
-
 type ControlProps = Pick<SettingFieldControl, 'readOnly' | 'error' | 'aria'> & { label: string };
 
 function renderCurrencyOption(props: React.HTMLAttributes<HTMLLIElement>, option: CurrencyOption) {
@@ -199,10 +198,14 @@ function CurrencyChoice({ value, onChoose, disabled, readOnly, error, aria, labe
   );
 }
 
+/** The row that allows every currency: an empty list. */
+const EVERY_CURRENCY: CurrencyOption = { code: '', name: '' };
+
 /**
- * The allowed currencies, as chips. Empty: every currency, said in grey. A restricted list always
- * holds the reporting and default currency (`locked`): their chips cannot be removed. Adding or
- * removing a chip saves the list; the clear button empties it, which allows every currency again.
+ * The allowed currencies: their codes on one line, ticked in a list. Empty: every currency, said by
+ * the "All currencies" row, ticked. A restricted list always holds the reporting and default
+ * currency (`locked`): their rows stay ticked and inactive, with the reason. Each tick saves the
+ * list; ticking "All currencies" empties it, which allows every currency again.
  */
 function AllowedCurrencies({ value, locked, onChange, readOnly, error, aria, label }: ControlProps & {
   value: string[];
@@ -211,54 +214,39 @@ function AllowedCurrencies({ value, locked, onChange, readOnly, error, aria, lab
 }) {
   const { t } = useTranslation(['ops']);
   const options = useCurrencyOptions();
-  const selected = value.map((code) => options.find((option) => option.code === code) ?? { code, name: code });
+  const rows = React.useMemo(() => [EVERY_CURRENCY, ...options], [options]);
+  const every = value.length === 0;
+  const selected = every
+    ? [EVERY_CURRENCY]
+    : value.map((code) => options.find((option) => option.code === code) ?? { code, name: code });
+  const everyLabel = t('operations.currency.allowedAll');
   return (
-    <Autocomplete<CurrencyOption, true, false, false>
-      multiple
-      options={options}
+    <MultiChoiceField<CurrencyOption>
+      options={rows}
       value={selected}
-      filterSelectedOptions
-      onChange={(_event, next, reason) => {
-        if (reason === 'clear') {
+      onChange={(next) => {
+        if (!every && next.some((option) => option.code === '')) {
           onChange([]);
           return;
         }
-        const codes = next.map((option) => option.code);
-        // A locked currency stays, whatever removed it (Backspace in the field).
+        const codes = next.map((option) => option.code).filter(Boolean);
+        if (codes.length === 0) return;
         onChange([...codes, ...locked.filter((code) => !codes.includes(code))]);
       }}
-      getOptionLabel={currencyLabel}
-      filterOptions={(listed, state) => filterCurrencyOptions(listed, state.inputValue)}
-      renderOption={renderCurrencyOption}
+      getOptionLabel={(option) => (option.code ? currencyLabel(option) : everyLabel)}
+      getValueLabel={(option) => option.code || everyLabel}
+      getOptionKey={(option) => option.code || '*'}
       isOptionEqualToValue={(option, current) => option.code === current.code}
-      readOnly={readOnly}
-      ListboxProps={{ sx: drawerAutocompleteListboxSx }}
-      renderTags={(tags, getTagProps) => tags.map((option, index) => {
-        const { key, onDelete, ...tagProps } = getTagProps({ index }) as ReturnType<typeof getTagProps> & { key: string };
-        const isLocked = locked.includes(option.code);
-        const chip = (
-          <Chip
-            key={key}
-            size="small"
-            label={option.code}
-            {...tagProps}
-            onDelete={readOnly || isLocked ? undefined : onDelete}
-            sx={isLocked ? lockedChipSx : undefined}
-          />
-        );
-        return isLocked && !readOnly
-          ? <Tooltip key={key} title={t('operations.currency.allowedLocked')}>{chip}</Tooltip>
-          : chip;
-      })}
-      renderInput={(params) => (
-        <TextField
-          {...params}
-          variant="standard"
-          error={error}
-          placeholder={selected.length === 0 ? t('operations.currency.allowedAll') : undefined}
-          inputProps={{ ...params.inputProps, 'aria-label': label, ...aria }}
-        />
+      getOptionDisabled={(option) => (option.code ? locked.includes(option.code) : every)}
+      getOptionNote={(option) => (option.code && locked.includes(option.code) ? t('operations.currency.allowedLocked') : undefined)}
+      separatorAfter={(option) => option.code === ''}
+      filterOptions={(listed, state) => (
+        state.inputValue.trim() ? filterCurrencyOptions(listed.filter((option) => option.code), state.inputValue) : listed
       )}
+      readOnly={readOnly}
+      error={error}
+      ariaLabel={label}
+      describedBy={aria['aria-describedby']}
     />
   );
 }
