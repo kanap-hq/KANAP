@@ -227,11 +227,18 @@ export default function MasterDataCopyPage() {
     dryRun,
   }), [sourceYear, destinationYear, includeCompanies, includeDepartments, companyMetrics]);
 
+  // The options on screen: an answer to other options (changed before it came back) is not shown.
+  const optionsKey = JSON.stringify(buildPayload(false));
+  const optionsKeyRef = React.useRef(optionsKey);
+  optionsKeyRef.current = optionsKey;
+
   const runOperation = async (dryRun: boolean) => {
+    const sentFor = optionsKey;
     setRunning(dryRun ? 'dryRun' : 'copy');
     setResult(null);
     try {
       const response = await copyMasterData(buildPayload(dryRun));
+      if (optionsKeyRef.current !== sentFor) return;
       setPreviewData(response.results);
       setSummary(response.summary);
       setErrors(response.errors ?? []);
@@ -243,6 +250,7 @@ export default function MasterDataCopyPage() {
         setResult({ ok: true, message: t('admin.copy.copyCompleted') });
       }
     } catch (err: unknown) {
+      if (optionsKeyRef.current !== sentFor) return;
       // A frozen destination or another refusal of the server, beside the pill.
       setResult({ ok: false, message: getApiErrorMessage(err, t, t('admin.copy.operationFailed')) });
     } finally {
@@ -260,8 +268,11 @@ export default function MasterDataCopyPage() {
     freezeLoading;
 
   const ready = summary?.processed ?? 0;
-  // The values of the destination year the copy writes over.
-  const replaced = React.useMemo(() => previewData.filter((row) => !row.skipped && row.destinationValue != null).length, [previewData]);
+  // The values of the destination year the copy writes over: a value it leaves as it is is not one.
+  const replaced = React.useMemo(
+    () => previewData.filter((row) => !row.skipped && row.destinationValue != null && row.destinationValue !== row.newValue).length,
+    [previewData],
+  );
   // The lines left aside, counted by their reason.
   const skippedReasons = React.useMemo(() => {
     const counts = new Map<MasterDataCopyStatusKey, number>();
@@ -316,6 +327,7 @@ export default function MasterDataCopyPage() {
                 value={sourceYear}
                 onChange={(e) => setSourceYear(Number(e.target.value))}
                 SelectProps={{ MenuProps: reportFilterMenuProps }}
+                disabled={isProcessing}
                 inputProps={{ 'aria-label': t('admin.copy.sourceYear') }}
                 sx={reportFilterSelectSx}
               >
@@ -335,6 +347,7 @@ export default function MasterDataCopyPage() {
                   MenuProps: reportFilterMenuProps,
                   renderValue: (selected) => (selected as string[]).map((value) => value === 'companies' ? t('admin.freeze.scopeCompanies') : t('admin.freeze.scopeDepartments')).join(', '),
                 }}
+                disabled={isProcessing}
                 inputProps={{ 'aria-label': t('admin.copy.dataSources') }}
                 sx={reportFilterSelectSx}
               >
@@ -359,6 +372,7 @@ export default function MasterDataCopyPage() {
                 value={destinationYear}
                 onChange={(e) => setDestinationYear(Number(e.target.value))}
                 SelectProps={{ MenuProps: reportFilterMenuProps }}
+                disabled={isProcessing}
                 inputProps={{ 'aria-label': t('admin.copy.destinationYear') }}
                 sx={reportFilterSelectSx}
               >
@@ -379,7 +393,8 @@ export default function MasterDataCopyPage() {
                     MenuProps: reportFilterMenuProps,
                     renderValue: (selected) => (selected as MasterDataMetric[]).map((m) => metricLabel(m, t)).join(', '),
                   }}
-                  inputProps={{ 'aria-label': t('admin.copy.companyMetrics') }}
+                  disabled={isProcessing}
+                inputProps={{ 'aria-label': t('admin.copy.companyMetrics') }}
                   sx={reportFilterSelectSx}
                 >
                   {COMPANY_METRIC_KEYS.map((option) => (

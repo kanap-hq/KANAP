@@ -157,6 +157,41 @@ describe('MasterDataCopyPage preview and copy', () => {
     expect(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' })).toBeDisabled();
   });
 
+  it('does not count a value the copy leaves as it is among the values it replaces', async () => {
+    // Beta's headcount already holds the source's value.
+    const same = { ...PREVIEW, results: PREVIEW.results.map((r) => (r.entityName === 'Beta' && r.metric === 'headcount' ? { ...r, destinationValue: 10 } : r)) };
+    vi.mocked(copyMasterData).mockResolvedValue(same as never);
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.dryRunBtn' }));
+    expect(await screen.findByText('admin.copy.replaceWarning:1')).toBeInTheDocument();
+  });
+
+  it('keeps the options as they are while the preview runs: the numbers confirmed are those of the years shown', async () => {
+    const thisYear = new Date().getFullYear();
+    let answer!: (value: unknown) => void;
+    vi.mocked(copyMasterData).mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }) as never);
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.dryRunBtn' }));
+    await waitFor(() => expect(copyMasterData).toHaveBeenCalledTimes(1));
+    expect(copyMasterData).toHaveBeenCalledWith(expect.objectContaining({ sourceYear: thisYear - 1, destinationYear: thisYear }));
+    // The destination changed before the answer: refused, the year stays.
+    const destination = screen.getByRole('combobox', { name: 'admin.copy.destinationYear' });
+    expect(destination).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.mouseDown(destination);
+    const listbox = screen.queryByRole('listbox');
+    if (listbox) fireEvent.click(within(listbox).getByRole('option', { name: String(thisYear + 1) }));
+    for (const name of ['admin.copy.sourceYear', 'admin.copy.dataSources', 'admin.copy.companyMetrics']) {
+      expect(screen.getByRole('combobox', { name })).toHaveAttribute('aria-disabled', 'true');
+    }
+    answer(PREVIEW);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' })).toBeEnabled());
+    expect(destination).toHaveTextContent(String(thisYear));
+    vi.mocked(copyMasterData).mockResolvedValue({ ...PREVIEW, dryRun: false } as never);
+    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'admin.copy.copyDataBtn' }));
+    await waitFor(() => expect(copyMasterData).toHaveBeenLastCalledWith(expect.objectContaining({ dryRun: false, destinationYear: thisYear })));
+  });
+
   it('says a copy that writes over nothing, and a refusal of the server beside the pill', async () => {
     const fresh = { ...PREVIEW, results: PREVIEW.results.map((r) => ({ ...r, destinationValue: null })) };
     vi.mocked(copyMasterData).mockResolvedValueOnce(fresh as never);
