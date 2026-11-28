@@ -595,21 +595,6 @@ export function isUserIdField(field: string): boolean {
   return USER_ID_FIELDS.has(field) || field.endsWith('_user_id');
 }
 
-export function isUserIdValue(field: string, value: unknown): value is string {
-  return isUserIdField(field) && typeof value === 'string' && value.trim() !== '';
-}
-
-/** The people named by the field rows, for the one lookup of the dialog. */
-export function auditUserIds(fields: AuditFields): string[] {
-  const ids = new Set<string>();
-  for (const row of fields.rows) {
-    for (const value of [row.before, row.after, row.value]) {
-      if (isUserIdValue(auditRowField(row), value)) ids.add(value.trim());
-    }
-  }
-  return Array.from(ids).sort();
-}
-
 function storedTextRef(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const text = value.trim();

@@ -15,7 +15,6 @@ import {
   auditRecordLabel,
   auditRecordRef,
   auditSnapshot,
-  auditUserIds,
   formatAuditValue,
   sortAuditFields,
   type AuditValueContext,
@@ -647,15 +646,6 @@ describe('audit entry helpers', () => {
       before_json: { supplier_name: 'Acme', old: true },
       after_json: { supplier_id: uuid, new: true },
     })).toEqual({ supplier_name: 'Acme', old: true, supplier_id: uuid, new: true });
-  });
-
-  it('collects the people of the rows once each', () => {
-    const fields = auditFields({
-      action: 'update',
-      before_json: { user_id: uuid, owner_user_id: otherUuid },
-      after_json: { user_id: otherUuid, owner_user_id: otherUuid },
-    });
-    expect(auditUserIds(fields)).toEqual([uuid, otherUuid].sort());
   });
 });
 
