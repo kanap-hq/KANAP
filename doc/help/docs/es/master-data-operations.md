@@ -72,7 +72,7 @@ Copie métricas de empresas y departamentos de un ejercicio fiscal a otro. Una s
 
 Las opciones quedan bloqueadas mientras se ejecuta la simulación o la copia.
 
-El resultado aparece junto a los botones: **Copia completada correctamente.**, o el motivo por el que se rechazó la copia. Una vez hecha la copia, **Copiar datos** queda deshabilitado: ejecute una nueva simulación para volver a copiar.
+El resultado aparece junto a los botones y permanece hasta que cambie una opción o ejecute una nueva simulación: cuántos valores se escribieron en el año de destino (**5 valores escritos en 2027.**), luego las líneas omitidas con su motivo, o el motivo por el que se rechazó la copia. La vista previa desaparece una vez hecha la copia, y **Copiar datos** queda deshabilitado: ejecute una nueva simulación para volver a copiar.
 
 ### La vista previa
 

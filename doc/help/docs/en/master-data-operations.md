@@ -72,7 +72,7 @@ Copy company and department metrics from one fiscal year to another. A built-in 
 
 The options stay locked while the dry run or the copy runs.
 
-The outcome shows beside the buttons: **Copy completed successfully.**, or the reason the copy was refused. Once the copy has run, **Copy data** stays disabled: run a new dry run to copy again.
+The outcome shows beside the buttons and stays until you change an option or run a new dry run: how many values the copy wrote into the destination year (**5 values written into 2027.**), then the lines it skipped with their reason, or the reason the copy was refused. The preview goes once the copy has run, and **Copy data** stays disabled: run a new dry run to copy again.
 
 ### The preview
 

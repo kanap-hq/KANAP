@@ -26,7 +26,7 @@ import frMasterData from '../../../locales/fr/master-data.json';
 import frOps from '../../../locales/fr/ops.json';
 import { copyMasterData } from '../../../services/masterDataOperations';
 import { KanapDialogProvider } from '../../../components/design';
-import MasterDataCopyPage, { copyEntityLabel, copyStatusLabel } from './MasterDataCopyPage';
+import MasterDataCopyPage, { copyEntityLabel, copyResultMessage, copyStatusLabel } from './MasterDataCopyPage';
 
 function opsT(ops: { reports: { shared: { unknownDepartment: string; unknownCompany: string } } }) {
   return (key: string) => {
@@ -152,9 +152,33 @@ describe('MasterDataCopyPage preview and copy', () => {
     vi.mocked(copyMasterData).mockResolvedValue({ ...PREVIEW, dryRun: false } as never);
     fireEvent.click(within(dialog).getByRole('button', { name: 'admin.copy.copyDataBtn' }));
     await waitFor(() => expect(copyMasterData).toHaveBeenLastCalledWith(expect.objectContaining({ dryRun: false })));
-    expect(await screen.findByText('admin.copy.copyCompleted')).toBeInTheDocument();
+    expect(await screen.findByText(/^admin\.copy\.copyDone:5/, {}, { timeout: 2000 })).toHaveAttribute('role', 'status');
     // What the copy did, no longer a preview: no second copy from it.
     expect(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' })).toBeDisabled();
+  });
+
+  it('shows what the copy wrote in place of the preview, until an option changes', async () => {
+    const thisYear = new Date().getFullYear();
+    vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.dryRunBtn' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' })).toBeEnabled());
+    vi.mocked(copyMasterData).mockResolvedValue({ ...PREVIEW, dryRun: false } as never);
+    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'admin.copy.copyDataBtn' }));
+    // The values written, then the lines left aside with their reason.
+    expect(await screen.findByText('admin.copy.copyDone:5 admin.copy.copySkipped:2', {}, { timeout: 2000 })).toHaveAttribute('role', 'status');
+    // The preview described the destination before the copy: it goes, with its numbers and its warning.
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByText('admin.copy.summary.totalRows')).toBeNull();
+    expect(screen.queryByText(/admin\.copy\.(replace|write)Warning/)).toBeNull();
+    expect(screen.queryByText('admin.copy.dryRunHint')).toBeNull();
+    expect(screen.queryByText('admin.copy.copyCompleted')).toBeNull();
+    // Another option: the result goes.
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'admin.copy.destinationYear' }));
+    fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: String(thisYear + 1) }));
+    expect(await screen.findByText('admin.copy.dryRunHint')).toBeInTheDocument();
+    expect(screen.queryByText(/admin\.copy\.copyDone/)).toBeNull();
   });
 
   it('does not count a value the copy leaves as it is among the values it replaces', async () => {
@@ -202,6 +226,29 @@ describe('MasterDataCopyPage preview and copy', () => {
     fireEvent.click(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' }));
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'admin.copy.copyDataBtn' }));
     expect(await screen.findByRole('status')).toHaveTextContent(/.+/);
+  });
+});
+
+/** The locale file's sentence for a key and its count, with its values put in. */
+function sentenceT(masterData: { admin: { copy: Record<string, unknown> } }) {
+  return (key: string, options: Record<string, unknown> = {}) => {
+    const name = key.replace('admin.copy.', '');
+    const copy = masterData.admin.copy as Record<string, string>;
+    const text = copy[`${name}_${options.count === 1 ? 'one' : 'other'}`] ?? copy[name] ?? key;
+    return text.replace(/{{(\w+)}}/g, (_, value: string) => String(options[value]));
+  };
+}
+
+describe('copyResultMessage', () => {
+  it('says the values written into the destination year, then the lines skipped with their reason', () => {
+    const done = { written: 5, year: 2027, skipped: 2, reasons: 'No data for source year: 2' };
+    expect(copyResultMessage(sentenceT(enMasterData), done)).toBe('5 values written into 2027. 2 lines skipped (No data for source year: 2).');
+    expect(copyResultMessage(sentenceT(enMasterData), { ...done, written: 1, skipped: 0 })).toBe('1 value written into 2027.');
+    expect(copyResultMessage(sentenceT(frMasterData), { ...done, reasons: "Aucune donnée pour l'année source : 2" }))
+      .toBe("5 valeurs écrites dans 2027. 2 lignes ignorées (Aucune donnée pour l'année source : 2).");
+    for (const masterData of [deMasterData, esMasterData]) {
+      expect(copyResultMessage(sentenceT(masterData), { ...done, skipped: 1 })).toMatch(/^5 .*2027.*\. 1 .+\(No data for source year: 2\)\.$/);
+    }
   });
 });
 

@@ -24,7 +24,6 @@ import { drawerMenuItemSx } from '../../../theme/formSx';
 import AgGridBox from '../../../components/AgGridBox';
 import {
   copyMasterData,
-  MasterDataCopyError,
   MasterDataCopyRequest,
   MasterDataCopyResponse,
   MasterDataCopyResultItem,
@@ -73,6 +72,20 @@ export function copyStatusLabel(t: (key: string) => string, reason: string | nul
   return t(`admin.copy.status.${masterDataCopyStatus({ skipped: true, reason })}`);
 }
 
+/**
+ * What a copy did, beside the pill: the values written into the destination year, then the lines
+ * left aside with their reasons ("No data for source year: 2").
+ */
+export function copyResultMessage(
+  t: (key: string, options?: Record<string, unknown>) => string,
+  done: { written: number; year: number; skipped: number; reasons: string },
+): string {
+  return [
+    t('admin.copy.copyDone', { count: done.written, year: done.year }),
+    done.skipped > 0 ? t('admin.copy.copySkipped', { count: done.skipped, reasons: done.reasons }) : null,
+  ].filter(Boolean).join(' ');
+}
+
 function formatValue(value: number | null, locale: string, metric: MasterDataMetric) {
   if (value == null) return '—';
   const options = metric === 'turnover'
@@ -97,12 +110,11 @@ export default function MasterDataCopyPage() {
   const [companyMetrics, setCompanyMetrics] = React.useState<MasterDataMetric[]>(['headcount', 'it_users', 'turnover']);
   const [previewData, setPreviewData] = React.useState<GridRow[]>([]);
   const [summary, setSummary] = React.useState<MasterDataCopyResponse['summary'] | null>(null);
-  const [errors, setErrors] = React.useState<MasterDataCopyError[]>([]);
   const [result, setResult] = React.useState<{ ok: boolean; message: string } | null>(null);
   // The operation on its way: the dry run or the copy.
   const [running, setRunning] = React.useState<'dryRun' | 'copy' | null>(null);
   const [hasPreview, setHasPreview] = React.useState<boolean>(false);
-  // The copy ran: the table shows what it did, which the export (a preview) no longer describes.
+  // The copy ran: the result says what it did; the preview, which described the destination before it, is gone.
   const [copied, setCopied] = React.useState<boolean>(false);
   // The grid of every line, under the panel: opened from the preview.
   const [showAll, setShowAll] = React.useState(false);
@@ -120,7 +132,6 @@ export default function MasterDataCopyPage() {
   React.useEffect(() => {
     setPreviewData([]);
     setSummary(null);
-    setErrors([]);
     setHasPreview(false);
     setCopied(false);
     setResult(null);
@@ -227,6 +238,17 @@ export default function MasterDataCopyPage() {
     dryRun,
   }), [sourceYear, destinationYear, includeCompanies, includeDepartments, companyMetrics]);
 
+  // The lines left aside, counted by their reason.
+  const skippedReasonsOf = React.useCallback((rows: GridRow[]) => {
+    const counts = new Map<MasterDataCopyStatusKey, number>();
+    for (const row of rows) {
+      if (!row.skipped) continue;
+      const key = masterDataCopyStatus(row);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return [...counts.entries()].map(([key, count]) => `${t(`admin.copy.status.${key}`)}: ${count.toLocaleString(locale)}`).join(', ');
+  }, [t, locale]);
+
   // The options on screen: an answer to other options (changed before it came back) is not shown.
   const optionsKey = JSON.stringify(buildPayload(false));
   const optionsKeyRef = React.useRef(optionsKey);
@@ -239,16 +261,29 @@ export default function MasterDataCopyPage() {
     try {
       const response = await copyMasterData(buildPayload(dryRun));
       if (optionsKeyRef.current !== sentFor) return;
+      if (!dryRun) {
+        // What the copy did stays beside the pill until an option changes or a new dry run; a line
+        // it could not write is among the lines skipped, with its reason.
+        setResult({
+          ok: (response.errors ?? []).length === 0,
+          message: copyResultMessage(t, {
+            written: response.summary.processed,
+            year: destinationYear,
+            skipped: response.summary.skipped,
+            reasons: skippedReasonsOf(response.results),
+          }),
+        });
+        setPreviewData([]);
+        setSummary(null);
+        setHasPreview(false);
+        setShowAll(false);
+        setCopied(true);
+        return;
+      }
       setPreviewData(response.results);
       setSummary(response.summary);
-      setErrors(response.errors ?? []);
       setHasPreview(true);
-      setCopied(!dryRun);
-      if (!response.success && response.errors.length > 0) {
-        setResult({ ok: false, message: t('admin.copy.copyErrors') });
-      } else if (!dryRun) {
-        setResult({ ok: true, message: t('admin.copy.copyCompleted') });
-      }
+      setCopied(false);
     } catch (err: unknown) {
       if (optionsKeyRef.current !== sentFor) return;
       // A frozen destination or another refusal of the server, beside the pill.
@@ -273,16 +308,7 @@ export default function MasterDataCopyPage() {
     () => previewData.filter((row) => !row.skipped && row.destinationValue != null && row.destinationValue !== row.newValue).length,
     [previewData],
   );
-  // The lines left aside, counted by their reason.
-  const skippedReasons = React.useMemo(() => {
-    const counts = new Map<MasterDataCopyStatusKey, number>();
-    for (const row of previewData) {
-      if (!row.skipped) continue;
-      const key = masterDataCopyStatus(row);
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-    return [...counts.entries()].map(([key, count]) => `${t(`admin.copy.status.${key}`)}: ${count.toLocaleString(locale)}`).join(', ');
-  }, [previewData, t, locale]);
+  const skippedReasons = React.useMemo(() => skippedReasonsOf(previewData), [previewData, skippedReasonsOf]);
 
   const bothScopes = includeCompanies && includeDepartments;
   const formatRowValue = (row: GridRow, value: number | null) => formatValue(value, locale, row.metric);
@@ -306,7 +332,7 @@ export default function MasterDataCopyPage() {
 
   let message: React.ReactNode;
   if (running === 'dryRun' && !hasPreview) message = t('admin.copy.processing');
-  else if (!hasPreview) message = t('admin.copy.dryRunHint');
+  else if (!hasPreview && !copied) message = t('admin.copy.dryRunHint');
   else if (previewData.length === 0) message = t('admin.copy.nothingToCopy', { year: sourceYear });
 
   const consequence = hasPreview && !copied && ready > 0
@@ -420,7 +446,7 @@ export default function MasterDataCopyPage() {
             disabled={disableActions || copied}
           />
         )}
-        notices={(hasFrozenBlocking || (includeCompanies && companyMetrics.length === 0) || errors.length > 0) ? (
+        notices={(hasFrozenBlocking || (includeCompanies && companyMetrics.length === 0)) ? (
           <Stack spacing={1}>
             {hasFrozenBlocking && (
               <Alert severity="error">
@@ -432,12 +458,6 @@ export default function MasterDataCopyPage() {
             )}
             {includeCompanies && companyMetrics.length === 0 && (
               <Alert severity="warning">{t('admin.copy.selectMetricWarning')}</Alert>
-            )}
-            {errors.length > 0 && (
-              <Alert severity="error">
-                {errors.length === 1 ? t('admin.copy.oneItemFailed') : t('admin.copy.multipleItemsFailed', { count: errors.length })}
-                {' '}{t('admin.copy.reviewTable')}
-              </Alert>
             )}
           </Stack>
         ) : undefined}

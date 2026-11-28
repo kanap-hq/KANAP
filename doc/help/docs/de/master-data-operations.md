@@ -72,7 +72,7 @@ Kopieren Sie Unternehmens- und Abteilungskennzahlen von einem Geschäftsjahr in 
 
 Die Optionen bleiben gesperrt, solange der Testlauf oder das Kopieren läuft.
 
-Das Ergebnis erscheint neben den Schaltflächen: **Kopiervorgang erfolgreich abgeschlossen.** oder der Grund, warum das Kopieren abgelehnt wurde. Nach dem Kopieren bleibt **Daten kopieren** deaktiviert: Führen Sie einen neuen Testlauf durch, um erneut zu kopieren.
+Das Ergebnis erscheint neben den Schaltflächen und bleibt, bis Sie eine Option ändern oder einen neuen Testlauf starten: wie viele Werte in das Zieljahr geschrieben wurden (**5 Werte in 2027 geschrieben.**), dann die übersprungenen Zeilen mit ihrem Grund, oder der Grund, warum das Kopieren abgelehnt wurde. Die Vorschau verschwindet nach dem Kopieren, und **Daten kopieren** bleibt deaktiviert: Führen Sie einen neuen Testlauf durch, um erneut zu kopieren.
 
 ### Die Vorschau
 

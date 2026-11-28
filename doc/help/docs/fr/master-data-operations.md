@@ -72,7 +72,7 @@ Copiez les métriques des sociétés et départements d'un exercice fiscal à un
 
 Les options restent verrouillées pendant la simulation ou la copie.
 
-Le résultat s'affiche à côté des boutons : **Copie effectuée avec succès.**, ou la raison pour laquelle la copie a été refusée. Une fois la copie faite, **Copier les données** reste désactivé : lancez une nouvelle simulation pour copier à nouveau.
+Le résultat s'affiche à côté des boutons et reste jusqu'au prochain changement d'option ou à la prochaine simulation : le nombre de valeurs écrites dans l'année de destination (**5 valeurs écrites dans 2027.**), puis les lignes ignorées avec leur motif, ou la raison pour laquelle la copie a été refusée. L'aperçu disparaît une fois la copie faite, et **Copier les données** reste désactivé : lancez une nouvelle simulation pour copier à nouveau.
 
 ### L'aperçu
 
