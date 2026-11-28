@@ -298,6 +298,10 @@
   "DATA_FROZEN_ACTION_capex": "{{action}} no está permitido. La columna {{column}} (CAPEX) de {{year}} está congelada. Un administrador de presupuesto puede descongelarla.",
   "DATA_FROZEN_ACTION_companies": "{{action}} no está permitido. Los indicadores de las empresas de {{year}} están congelados. Un administrador de presupuesto puede descongelarlos.",
   "DATA_FROZEN_ACTION_departments": "{{action}} no está permitido. Los indicadores de los departamentos de {{year}} están congelados. Un administrador de presupuesto puede descongelarlos.",
+  "frozenActions": {
+    "copy": "Copiar",
+    "clear": "Vaciar"
+  },
   "DEPARTMENT_IN_USE": "Este departamento se usa en las asignaciones de {{usages}}. Desactívelo en lugar de eliminarlo.",
   "DEPARTMENT_OUTSIDE_COMPANY": "El departamento «{{child}}» pertenece a la empresa «{{childParent}}». No puede ir con la empresa «{{parent}}».",
   "STREAM_OUTSIDE_CATEGORY": "La línea «{{child}}» pertenece a la categoría «{{childParent}}». No puede ir con la categoría «{{parent}}».",

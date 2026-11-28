@@ -298,6 +298,10 @@
   "DATA_FROZEN_ACTION_capex": "{{action}} n'est pas autorisé. La colonne {{column}} (CAPEX) pour {{year}} est gelée. Un administrateur budgétaire peut la dégeler.",
   "DATA_FROZEN_ACTION_companies": "{{action}} n'est pas autorisé. Les indicateurs des sociétés pour {{year}} sont gelés. Un administrateur budgétaire peut les dégeler.",
   "DATA_FROZEN_ACTION_departments": "{{action}} n'est pas autorisé. Les indicateurs des départements pour {{year}} sont gelés. Un administrateur budgétaire peut les dégeler.",
+  "frozenActions": {
+    "copy": "Copier",
+    "clear": "Vider"
+  },
   "DEPARTMENT_IN_USE": "Ce département est utilisé dans les ventilations de {{usages}}. Désactivez-le plutôt que de le supprimer.",
   "DEPARTMENT_OUTSIDE_COMPANY": "Le département « {{child}} » appartient à la société « {{childParent}} ». Il ne peut pas aller avec la société « {{parent}} ».",
   "STREAM_OUTSIDE_CATEGORY": "La filière « {{child}} » appartient à la catégorie « {{childParent}} ». Elle ne peut pas aller avec la catégorie « {{parent}} ».",

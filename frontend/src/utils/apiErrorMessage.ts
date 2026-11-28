@@ -31,6 +31,15 @@ type ApiErrorLike = {
   };
 };
 
+/** A frozen budget column's product name (`ops:operations.budgetColumns.*`), by its freeze key. */
+const FROZEN_COLUMN_LABEL_KEYS: Record<string, string> = {
+  budget: 'budget',
+  revision: 'revision',
+  forecast: 'forecast',
+  actual: 'followUp',
+  landing: 'landing',
+};
+
 function stringifyErrorValue(value: unknown): string {
   if (typeof value === 'string') {
     return value.trim();
@@ -273,6 +282,19 @@ export function getApiErrorMessage(error: unknown, t: TFunction, fallback: strin
     // A family the sentence names (`applications`, `interface_bindings`) is shown by its plural name.
     if (typeof params.family === 'string' && params.family) {
       params.family = t(`errors:families.${params.family}`, { defaultValue: params.family });
+    }
+    // A frozen column (`DATA_FROZEN`) is named as the workspace named it, else by its product name in
+    // the screen's language; the action it refused (`Copy`) is named in that language too.
+    if (code.startsWith('DATA_FROZEN')) {
+      const columnKey = typeof params.columnKey === 'string' ? FROZEN_COLUMN_LABEL_KEYS[params.columnKey] : undefined;
+      if (typeof params.columnName === 'string' && params.columnName) {
+        params.column = params.columnName;
+      } else if (columnKey) {
+        params.column = t(`ops:operations.budgetColumns.${columnKey}`, { defaultValue: params.column });
+      }
+      if (typeof params.actionKey === 'string' && params.actionKey) {
+        params.action = t(`errors:frozenActions.${params.actionKey}`, { defaultValue: params.action });
+      }
     }
     // Modules the sentence names (`['applications', 'infrastructure']`) are shown as the roles screen
     // shows them, in a list written in the language of the screen.
