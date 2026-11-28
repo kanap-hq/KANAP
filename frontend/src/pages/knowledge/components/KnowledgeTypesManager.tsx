@@ -391,6 +391,9 @@ function TypeRow({ rowKey, item, autosave, send, nameTaken, focusName, onFocused
   const aria = (error: string | null, id: string) => (error ? { 'aria-describedby': id, 'aria-invalid': true as const } : {});
   const errorLine = (error: string | null, id: string) => (error ? <Typography id={id} sx={errorLineSx}>{error}</Typography> : null);
   const deletable = !builtIn && !item?.is_default;
+  // A built-in type is always offered: no box, except on one an earlier version let the
+  // organisation retire, so it can be offered again.
+  const retirable = !builtIn || !item?.is_active;
 
   return (
     <tr>
@@ -469,14 +472,16 @@ function TypeRow({ rowKey, item, autosave, send, nameTaken, focusName, onFocused
         {errorLine(orderError, errorIds.order)}
       </Box>
       <Box component="td" sx={cellSx}>
-        <Checkbox
-          size="small"
-          checked={!!item && !item.is_active}
-          disabled={!created || !!item?.is_default}
-          onChange={(event) => onActive(!event.target.checked)}
-          inputProps={{ 'aria-label': t('typesManager.fieldOf.stopOffering', { name: label }), ...aria(activeError, errorIds.active) }}
-          sx={{ p: 0.5 }}
-        />
+        {retirable && (
+          <Checkbox
+            size="small"
+            checked={!!item && !item.is_active}
+            disabled={!created || !!item?.is_default}
+            onChange={(event) => onActive(!event.target.checked)}
+            inputProps={{ 'aria-label': t('typesManager.fieldOf.stopOffering', { name: label }), ...aria(activeError, errorIds.active) }}
+            sx={{ p: 0.5 }}
+          />
+        )}
         {errorLine(activeError, errorIds.active)}
       </Box>
       <Box component="td" sx={(theme) => ({ ...cellSx(theme), textAlign: 'right' })}>

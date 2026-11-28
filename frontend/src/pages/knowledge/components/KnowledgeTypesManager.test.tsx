@@ -116,7 +116,7 @@ describe('KnowledgeTypesManager', () => {
     expect(within(builtIn).getByText('Default')).toBeTruthy();
     expect(within(builtIn).queryByRole('textbox', { name: /^Name of/ })).toBeNull();
     expect(within(builtIn).queryByRole('button', { name: /^Delete/ })).toBeNull();
-    expect((within(builtIn).getByLabelText('Stop offering Document') as HTMLInputElement).disabled).toBe(true);
+    expect(within(builtIn).queryByLabelText('Stop offering Document')).toBeNull();
     // Its description stays editable.
     expect(within(builtIn).getByLabelText('Description of Document')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Delete Policy' })).toBeTruthy();
@@ -239,6 +239,26 @@ describe('KnowledgeTypesManager', () => {
     stored = [type('doc', 'Document', { is_system: true, is_default: true, description: 'Default fallback document type' })];
     renderManager();
     expect((await screen.findByLabelText('Description of Document') as HTMLInputElement).value).toBe('Default fallback document type');
+  });
+
+  it('offers no Stop offering on a built-in type; one already retired shows it ticked until offered again', async () => {
+    stored = [
+      type('doc', 'Document', { is_system: true, is_default: true }),
+      type('overview', 'Application Overview', { is_system: true, system_key: 'application-overview' }),
+      type('spec', 'Interface Specification', { is_system: true, system_key: 'integrated_interface_specification', is_active: false }),
+      type('runbook', 'Runbook'),
+    ];
+    renderManager();
+    await screen.findByText('Application Overview');
+    expect(screen.queryByLabelText('Stop offering Application Overview')).toBeNull();
+    // A type the organisation added keeps its box.
+    expect((field('Stop offering Runbook') as HTMLInputElement).checked).toBe(false);
+
+    const retired = field('Stop offering Interface Specification');
+    expect(retired.checked).toBe(true);
+    fireEvent.click(retired);
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/knowledge-types/spec', { is_active: true }));
+    await waitFor(() => expect(screen.queryByLabelText('Stop offering Interface Specification')).toBeNull());
   });
 
   it('saves Stop offering at once', async () => {
