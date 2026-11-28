@@ -321,32 +321,65 @@ describe('CurrencySettingsPage', () => {
     await waitFor(() => expect(allowedText()).toBe('CHF, EUR, SEK'));
   });
 
-  it('fetches the rates once for currencies ticked one after the other, with every year named', async () => {
+  it('fetches the rates once, when the list closes, for currencies saved one after the other', async () => {
     const user = userEvent.setup();
-    const answers: Array<(value: unknown) => void> = [];
-    mocked.patch.mockImplementation(() => new Promise((resolve) => { answers.push(resolve); }));
-    mocked.post.mockResolvedValue({ data: { ok: true, completed: true, years: [2025, 2026], fetched: 3, stillMissing: [] } });
+    const years: Record<string, number[]> = { SEK: [2026], NOK: [2025, 2026], DKK: [2024] };
+    mocked.patch.mockImplementation(async (_url: string, body: { allowedCurrencies: string[] }) => {
+      const added = body.allowedCurrencies[body.allowedCurrencies.length - 1];
+      return saved({ allowedCurrencies: body.allowedCurrencies, refreshYears: years[added] ?? [] });
+    });
+    mocked.post.mockResolvedValue({ data: { ok: true, completed: true, years: [2024, 2025, 2026], fetched: 3, stillMissing: [] } });
     renderPage();
     await waitForSettings();
 
     openAllowed();
     const search = screen.getByRole('combobox', { name: 'Search' });
+    let saves = 0;
     for (const code of ['SEK', 'NOK', 'DKK']) {
       await user.clear(search);
       await user.type(search, code);
       await user.click(allowedRow(code));
+      // Each save ends before the next tick, as by hand.
+      saves += 1;
+      await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(saves));
+      await waitFor(() => expect(screen.getByText('Saved')).toBeInTheDocument());
     }
-    // The first save is on its way; the next ticks wait behind it, the latest list only.
-    await waitFor(() => expect(answers).toHaveLength(1));
-    answers[0](saved({ allowedCurrencies: ['CHF', 'EUR', 'USD', 'GBP', 'SEK'], refreshYears: [2026] }));
-    await waitFor(() => expect(answers).toHaveLength(2));
-    expect(mocked.patch).toHaveBeenLastCalledWith('/currency/settings', { allowedCurrencies: ['CHF', 'EUR', 'USD', 'GBP', 'SEK', 'NOK', 'DKK'] });
     expect(mocked.post).not.toHaveBeenCalled();
-    answers[1](saved({ allowedCurrencies: ['CHF', 'EUR', 'USD', 'GBP', 'SEK', 'NOK', 'DKK'], refreshYears: [2026, 2025] }));
-    await waitFor(() => expect(mocked.post).toHaveBeenCalledTimes(1));
-    expect(mocked.post).toHaveBeenCalledWith('/currency/rates/refresh', { years: [2025, 2026] });
     await closeAllowed();
+    await waitFor(() => expect(mocked.post).toHaveBeenCalledTimes(1));
+    expect(mocked.post).toHaveBeenCalledWith('/currency/rates/refresh', { years: [2024, 2025, 2026] });
     expect(await screen.findByText('3 rates fetched. Every currency in use has a rate.')).toBeInTheDocument();
+    expect(mocked.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('fetches the rates once after the save still on its way when the list closes', async () => {
+    const user = userEvent.setup();
+    let answer: (value: unknown) => void = () => undefined;
+    mocked.patch.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+    mocked.post.mockResolvedValue({ data: { ok: true, completed: true, years: [2026], fetched: 1, stillMissing: [] } });
+    renderPage();
+    await waitForSettings();
+
+    openAllowed();
+    await user.type(screen.getByRole('combobox', { name: 'Search' }), 'SEK');
+    await user.click(allowedRow('SEK'));
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(1));
+    await closeAllowed();
+    expect(mocked.post).not.toHaveBeenCalled();
+    answer(saved({ allowedCurrencies: ['CHF', 'EUR', 'USD', 'GBP', 'SEK'], refreshYears: [2026] }));
+    await waitFor(() => expect(mocked.post).toHaveBeenCalledWith('/currency/rates/refresh', { years: [2026] }));
+    expect(mocked.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('fetches the rates at once for a new default currency', async () => {
+    const user = userEvent.setup();
+    mocked.patch.mockResolvedValue(saved({ defaultSpendCurrency: 'SEK', allowedCurrencies: ['CHF', 'EUR', 'USD', 'GBP', 'SEK'], refreshYears: [2026] }));
+    mocked.post.mockResolvedValue({ data: { ok: true, completed: true, years: [2026], fetched: 1, stillMissing: [] } });
+    renderPage();
+    await waitForSettings();
+
+    await pick(user, 'Default currency', 'SEK');
+    await waitFor(() => expect(mocked.post).toHaveBeenCalledWith('/currency/rates/refresh', { years: [2026] }));
     expect(mocked.post).toHaveBeenCalledTimes(1);
   });
 
@@ -360,6 +393,8 @@ describe('CurrencySettingsPage', () => {
     openAllowed();
     await user.type(screen.getByRole('combobox', { name: 'Search' }), 'SEK');
     await user.click(allowedRow('SEK'));
+    await waitFor(() => expect(screen.getByText('Saved')).toBeInTheDocument());
+    await closeAllowed();
     await waitFor(() => expect(mocked.post).toHaveBeenCalledWith('/currency/rates/refresh', { years: [2026] }));
     expect(mocked.post).toHaveBeenCalledTimes(1);
   });
