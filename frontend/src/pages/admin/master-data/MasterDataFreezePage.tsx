@@ -75,9 +75,14 @@ export default function MasterDataFreezePage() {
     });
   };
 
-  const targets = (): FreezeTarget[] => selectedScopes.map((scope) => ({ scope }));
+  const scopes = data?.summary?.scopes;
+  // A freeze sends the checked scopes still open, an unfreeze those still frozen: the others stay as they are.
+  const isFrozen = (scope: FreezeScope) => (scope === 'companies' ? scopes?.companies : scopes?.departments)?.frozen === true;
+  const toFreeze = selectedScopes.filter((scope) => !isFrozen(scope));
+  const toUnfreeze = selectedScopes.filter(isFrozen);
+  const targets = (list: FreezeScope[]): FreezeTarget[] => list.map((scope) => ({ scope }));
   // The refusal is written beside the pill by `onError`: the promise is not left rejected.
-  const run = (mutation: typeof freezeMutation) => () => mutation.mutateAsync(targets()).then(() => undefined, () => undefined);
+  const run = (mutation: typeof freezeMutation, list: FreezeScope[]) => () => mutation.mutateAsync(targets(list)).then(() => undefined, () => undefined);
 
   const statusOf = (info: ScopeState) => {
     if (!info?.frozen) return t('admin.freeze.editable');
@@ -90,14 +95,13 @@ export default function MasterDataFreezePage() {
     return t('admin.freeze.frozen');
   };
 
-  const scopes = data?.summary?.scopes;
   const busy = freezeMutation.isPending || unfreezeMutation.isPending;
-  const unavailable = selectedScopes.length === 0 || busy || isLoading || isFetching || !data;
+  const unavailable = busy || isLoading || isFetching || !data;
   const canFreeze: Record<string, boolean> = { companies: canFreezeCompanies, departments: canFreezeDepartments };
-  const both = selectedScopes.length === 2;
+  const both = toFreeze.length === 2;
   const confirmTitle = both
     ? t('admin.freeze.confirmBoth', { year })
-    : selectedScopes[0] === 'departments'
+    : toFreeze[0] === 'departments'
       ? t('admin.freeze.confirmDepartments', { year })
       : t('admin.freeze.confirmCompanies', { year });
 
@@ -149,7 +153,7 @@ export default function MasterDataFreezePage() {
           { label: t('admin.freeze.departmentsMetrics'), value: statusOf(scopes.departments) },
         ] : undefined}
         secondaryActions={(
-          <Button variant="action" onClick={run(unfreezeMutation)} disabled={unavailable}>
+          <Button variant="action" onClick={run(unfreezeMutation, toUnfreeze)} disabled={unavailable || toUnfreeze.length === 0}>
             {unfreezeMutation.isPending ? t('admin.freeze.unfreezingBtn') : t('admin.freeze.unfreezeBtn')}
           </Button>
         )}
@@ -159,13 +163,13 @@ export default function MasterDataFreezePage() {
           // Reversible: the unfreeze puts it back.
           intent: 'primary',
           busy: freezeMutation.isPending,
-          disabled: unavailable,
+          disabled: unavailable || toFreeze.length === 0,
           confirm: {
             title: confirmTitle,
             message: t('admin.freeze.confirmMessage'),
             cancelLabel: t('common:buttons.cancel'),
           },
-          onRun: run(freezeMutation),
+          onRun: run(freezeMutation, toFreeze),
         }}
         result={result}
       />

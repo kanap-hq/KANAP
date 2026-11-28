@@ -69,6 +69,7 @@ describe('MasterDataFreezePage', () => {
 
   afterEach(async () => {
     state.companies.frozenByName = 'Claude Test';
+    state.companies.frozen = true;
     await i18n.changeLanguage('en');
   });
 
@@ -92,6 +93,7 @@ describe('MasterDataFreezePage', () => {
   });
 
   it('asks before freezing, naming the year and the scopes, and says what the freeze blocks', async () => {
+    state.companies.frozen = false;
     renderPage();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Companies' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Departments' }));
@@ -122,6 +124,36 @@ describe('MasterDataFreezePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Unfreeze data' }));
     await waitFor(() => expect(post).toHaveBeenCalledWith('/freeze-states/unfreeze', { year: YEAR, scopes: [{ scope: 'companies' }] }));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('freezes only the open scopes, and names only them in the question', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Companies' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Departments' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Freeze data' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(`Freeze the department metrics of ${YEAR}?`)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Freeze data' }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/freeze-states/freeze', { year: YEAR, scopes: [{ scope: 'departments' }] }));
+  });
+
+  it('keeps Freeze off when every checked scope is frozen, and Unfreeze off when every one is open', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Companies' }));
+    expect(screen.getByRole('button', { name: 'Freeze data' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Unfreeze data' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Companies' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Departments' }));
+    expect(screen.getByRole('button', { name: 'Unfreeze data' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Freeze data' })).toBeEnabled();
+  });
+
+  it('unfreezes only the frozen scopes', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Companies' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Departments' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Unfreeze data' }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/freeze-states/unfreeze', { year: YEAR, scopes: [{ scope: 'companies' }] }));
   });
 
   it('says a refused freeze beside the pill, without an unhandled rejection', async () => {
