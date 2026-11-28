@@ -9,10 +9,6 @@ import {
   ButtonGroup,
   CircularProgress,
   Divider,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   FormControlLabel,
   ListSubheader,
   Menu,
@@ -1610,15 +1606,7 @@ export default function KnowledgePage() {
         )}
       </KanapDialog>
 
-      <Dialog open={typesManagerOpen} onClose={() => setTypesManagerOpen(false)} fullWidth maxWidth="lg">
-        <DialogTitle>{t('dialogs.manageTypes.title')}</DialogTitle>
-        <DialogContent>
-          <KnowledgeTypesManager />
-        </DialogContent>
-        <DialogActions>
-          <Button variant="action" onClick={() => setTypesManagerOpen(false)}>{t('common:buttons.close')}</Button>
-        </DialogActions>
-      </Dialog>
+      <KnowledgeTypesManager open={typesManagerOpen} onClose={() => setTypesManagerOpen(false)} />
 
       <KanapDialog
         open={templatePickerOpen}

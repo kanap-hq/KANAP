@@ -1231,6 +1231,8 @@
       "interfaces_other": "{{count}} interfaces",
       "connections_one": "{{count}} connexion",
       "connections_other": "{{count}} connexions",
+      "documents_one": "{{count}} document",
+      "documents_other": "{{count}} documents",
       "app_instances_one": "{{count}} déploiement",
       "app_instances_other": "{{count}} déploiements",
       "interface_bindings_one": "{{count}} liaison d'interface",

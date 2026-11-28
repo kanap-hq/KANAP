@@ -385,41 +385,31 @@
     }
   },
   "typesManager": {
+    "add": "Ajouter un type",
     "columns": {
-      "actions": "Actions",
-      "active": "Actif",
       "description": "Description",
-      "flags": "Indicateurs",
       "name": "Nom",
-      "order": "Ordre"
+      "order": "Ordre",
+      "stopOffering": "Ne plus proposer"
     },
-    "confirmations": {
-      "delete": "Supprimer le type de document \"{{name}}\" ?"
-    },
-    "create": {
-      "title": "Créer un type"
-    },
-    "dialogs": {
-      "delete": {
-        "title": "Supprimer le type de document"
-      }
-    },
+    "delete": "Supprimer {{name}}",
     "empty": "Aucun type de document pour le moment.",
-    "fields": {
-      "description": "Description",
-      "name": "Nom"
+    "fieldOf": {
+      "description": "Description de {{name}}",
+      "name": "Nom de {{name}}",
+      "newName": "Nom du nouveau type",
+      "order": "Ordre de {{name}}",
+      "stopOffering": "Ne plus proposer {{name}}"
     },
     "flags": {
       "builtIn": "Intégré",
       "default": "Par défaut"
     },
+    "hint": "Les types classent les documents. Les modèles définissent la structure et le contenu. Le type intégré Document est celui des documents vierges.",
     "messages": {
-      "createFailed": "Échec de la création du type de document.",
-      "documentType": "Document",
-      "introPrefix": "Les types classifient les documents. Les modèles définissent la structure et le contenu. Le type intégré",
-      "introSuffix": "est le type par défaut pour les documents vierges.",
+      "deleteFailed": "Le type n'a pas pu être supprimé.",
       "loadFailed": "Échec du chargement des types de document.",
-      "updateFailed": "Échec de la mise à jour du type de document."
+      "saveFailed": "La modification n'a pas pu être enregistrée."
     }
   },
   "typesPage": {

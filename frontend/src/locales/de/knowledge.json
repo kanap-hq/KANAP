@@ -385,41 +385,31 @@
     }
   },
   "typesManager": {
+    "add": "Typ hinzufügen",
     "columns": {
-      "actions": "Aktionen",
-      "active": "Aktiv",
       "description": "Beschreibung",
-      "flags": "Kennzeichen",
       "name": "Name",
-      "order": "Reihenfolge"
+      "order": "Reihenfolge",
+      "stopOffering": "Nicht mehr anbieten"
     },
-    "confirmations": {
-      "delete": "Dokumenttyp \"{{name}}\" löschen?"
-    },
-    "create": {
-      "title": "Typ erstellen"
-    },
-    "dialogs": {
-      "delete": {
-        "title": "Dokumenttyp löschen"
-      }
-    },
+    "delete": "{{name}} löschen",
     "empty": "Noch keine Dokumenttypen.",
-    "fields": {
-      "description": "Beschreibung",
-      "name": "Name"
+    "fieldOf": {
+      "description": "Beschreibung von {{name}}",
+      "name": "Name von {{name}}",
+      "newName": "Name des neuen Typs",
+      "order": "Reihenfolge von {{name}}",
+      "stopOffering": "{{name}} nicht mehr anbieten"
     },
     "flags": {
       "builtIn": "Integriert",
       "default": "Standard"
     },
+    "hint": "Typen klassifizieren Dokumente. Vorlagen definieren Struktur und Inhalt. Der integrierte Typ Dokument gilt für leere Dokumente.",
     "messages": {
-      "createFailed": "Dokumenttyp konnte nicht erstellt werden.",
-      "documentType": "Dokument",
-      "introPrefix": "Typen klassifizieren Dokumente. Vorlagen definieren Struktur und Inhalt. Der integrierte",
-      "introSuffix": "Typ ist der Standard für leere Dokumente.",
+      "deleteFailed": "Der Typ konnte nicht gelöscht werden.",
       "loadFailed": "Dokumenttypen konnten nicht geladen werden.",
-      "updateFailed": "Dokumenttyp konnte nicht aktualisiert werden."
+      "saveFailed": "Die Änderung konnte nicht gespeichert werden."
     }
   },
   "typesPage": {

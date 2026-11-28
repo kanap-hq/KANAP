@@ -1,0 +1,125 @@
+import 'dotenv/config';
+import * as assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { QueryRunner } from 'typeorm';
+import dataSource from '../../data-source';
+import { writeAuditLog } from '../../audit/audit.service';
+import { KnowledgeService } from '../knowledge.service';
+
+// The document types of the knowledge base are a settings list: creating, changing and deleting a
+// type each write one audit entry (who, before, after), and a save that changes nothing writes none.
+// Runs under a throwaway tenant in a rolled-back transaction.
+// @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
+
+async function withRollback(fn: (runner: QueryRunner, tenantId: string, userId: string) => Promise<void>) {
+  const runner = dataSource.createQueryRunner();
+  await runner.connect();
+  await runner.startTransaction();
+  try {
+    const tenantId = randomUUID();
+    await runner.query(
+      `INSERT INTO tenants (id, slug, name, status, metadata, branding, created_at, updated_at)
+       VALUES ($1, $2, 'Document types audit', 'active', '{}'::jsonb, '{"logo_version":0,"use_logo_in_dark":true}'::jsonb, now(), now())`,
+      [tenantId, `doc-types-audit-${tenantId.slice(0, 8)}`],
+    );
+    await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [tenantId]);
+    const [role] = await runner.query(`INSERT INTO roles (tenant_id, role_name) VALUES ($1, 'Administrator') RETURNING id`, [tenantId]);
+    const [user] = await runner.query(
+      `INSERT INTO users (tenant_id, role_id, first_name, last_name, email, status)
+       VALUES ($1, $2, 'Types', 'Admin', $3, 'enabled') RETURNING id`,
+      [tenantId, role.id, `doc-types-audit-${randomUUID()}@example.invalid`],
+    );
+    await fn(runner, tenantId, user.id as string);
+  } finally {
+    await runner.rollbackTransaction();
+    await runner.release();
+  }
+}
+
+type Entry = { action: string; user_id: string | null; before_json: any; after_json: any };
+
+async function entriesOf(runner: QueryRunner, tenantId: string, recordId: string): Promise<Entry[]> {
+  return runner.query(
+    `SELECT action, user_id, before_json, after_json FROM audit_log
+      WHERE tenant_id = $1 AND table_name = 'document_types' AND record_id = $2
+      ORDER BY created_at, id`,
+    [tenantId, recordId],
+  );
+}
+
+async function testTypeChangesAreAudited() {
+  await withRollback(async (runner, tenantId, userId) => {
+    const manager = runner.manager;
+    const svc = Object.create(KnowledgeService.prototype) as KnowledgeService;
+    Object.assign(svc, { audit: { log: (entry: any, opts: any) => writeAuditLog(opts?.manager ?? manager, entry) } });
+    const as = { manager, userId };
+
+    const created = await svc.createType({ name: 'Runbook', description: 'How to run it' }, as);
+    let entries = await entriesOf(runner, tenantId, created.id);
+    assert.equal(entries.length, 1, 'one entry for the creation');
+    assert.equal(entries[0].action, 'create');
+    assert.equal(entries[0].user_id, userId);
+    assert.equal(entries[0].before_json, null);
+    assert.equal(entries[0].after_json.name, 'Runbook');
+
+    await svc.updateType(created.id, { name: 'Run book', is_active: false }, as);
+    entries = await entriesOf(runner, tenantId, created.id);
+    assert.equal(entries.length, 2, 'one entry for the change');
+    assert.equal(entries[1].action, 'update');
+    assert.equal(entries[1].user_id, userId);
+    assert.equal(entries[1].before_json.name, 'Runbook');
+    assert.equal(entries[1].before_json.is_active, true);
+    assert.equal(entries[1].after_json.name, 'Run book');
+    assert.equal(entries[1].after_json.is_active, false);
+
+    // The same values again: nothing changes, nothing is written.
+    await svc.updateType(created.id, { name: 'Run book', description: 'How to run it', is_active: false, display_order: 0 }, as);
+    entries = await entriesOf(runner, tenantId, created.id);
+    assert.equal(entries.length, 2, 'no entry for a save that changes nothing');
+
+    await svc.deleteType(created.id, as);
+    entries = await entriesOf(runner, tenantId, created.id);
+    assert.equal(entries.length, 3, 'one entry for the delete');
+    assert.equal(entries[2].action, 'delete');
+    assert.equal(entries[2].user_id, userId);
+    assert.equal(entries[2].before_json.name, 'Run book');
+    assert.equal(entries[2].after_json, null);
+  });
+}
+
+async function testRefusedDeleteWritesNothing() {
+  await withRollback(async (runner, tenantId, userId) => {
+    const manager = runner.manager;
+    const svc = Object.create(KnowledgeService.prototype) as KnowledgeService;
+    Object.assign(svc, { audit: { log: (entry: any, opts: any) => writeAuditLog(opts?.manager ?? manager, entry) } });
+    const [type] = await runner.query(`INSERT INTO document_types (tenant_id, name) VALUES ($1, 'Policy') RETURNING id`, [tenantId]);
+    const [library] = await runner.query(`INSERT INTO document_libraries (tenant_id, name, slug) VALUES ($1, 'Docs', 'docs') RETURNING id`, [tenantId]);
+    await runner.query(
+      `INSERT INTO documents (tenant_id, title, library_id, item_number, document_type_id) VALUES ($1, 'Used', $2, 900001, $3)`,
+      [tenantId, library.id, type.id],
+    );
+    await runner.query('SAVEPOINT refused_delete');
+    await assert.rejects(() => svc.deleteType(type.id, { manager, userId }));
+    await runner.query('ROLLBACK TO SAVEPOINT refused_delete');
+    assert.equal((await entriesOf(runner, tenantId, type.id)).length, 0, 'a refused delete writes no entry');
+  });
+}
+
+async function run() {
+  await dataSource.initialize();
+  try {
+    for (const test of [testTypeChangesAreAudited, testRefusedDeleteWritesNothing]) {
+      await test();
+      console.log(`  ok ${test.name}`);
+    }
+  } finally {
+    await dataSource.destroy();
+  }
+}
+
+run()
+  .then(() => console.log('document-types-audit.integration.spec.ts OK'))
+  .catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
