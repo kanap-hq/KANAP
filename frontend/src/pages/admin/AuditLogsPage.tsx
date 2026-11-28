@@ -5,16 +5,12 @@ import {
   Box,
   Button,
   CircularProgress,
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  IconButton,
   Stack,
   Typography,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import CloseIcon from '@mui/icons-material/Close';
 import PageHeader from '../../components/PageHeader';
+import KanapDialog from '../../components/design/KanapDialog';
 import ServerDataGrid, { EnhancedColDef } from '../../components/ServerDataGrid';
 import ForbiddenPage from '../ForbiddenPage';
 import { useAuth } from '../../auth/AuthContext';
@@ -22,7 +18,6 @@ import { useAuditLogReadable } from '../../auth/dataAccess';
 import api from '../../api';
 import CheckboxSetFilter from '../../components/CheckboxSetFilter';
 import CheckboxSetFloatingFilter from '../../components/CheckboxSetFloatingFilter';
-import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import { useLocale } from '../../i18n/useLocale';
 import { useLookupHydration } from '../../hooks/useLookupPicker';
 import { formatShortDateTime } from '../../lib/dateFormat';
@@ -47,11 +42,13 @@ import {
   auditFields as buildAuditFields,
   auditHasNonObjectPayload,
   auditRecordLabel,
+  auditRowField,
   auditSnapshot,
   auditUserIds,
   sortAuditFields,
   type AuditFields,
   type AuditLinkedRecord,
+  type AuditReferencedRecord,
   type AuditValueContext,
 } from '../../lib/audit/auditLogValues';
 import { AuditFieldsTable } from '../../components/history/AuditFieldsTable';
@@ -73,6 +70,8 @@ type AuditLogItem = {
   created_at: string;
   /** Only on the detail of a budget line's link entry: the linked records by id. */
   linked_records?: Record<string, AuditLinkedRecord>;
+  /** Only on the detail: the records the entry names, by id, under the reader's rights. */
+  referenced_records?: Record<string, AuditReferencedRecord>;
 };
 
 /** The header the server sets on an export that stopped at its row limit (the limit). */
@@ -220,16 +219,17 @@ export default function AuditLogsPage() {
   // The workspace's own labels of its catalog values, read only when a row names such a value.
   const catalogs = React.useMemo(() => {
     const lists = fields.rows
-      .map((row) => auditCatalogList(row.key, detail?.table_name || undefined))
+      .map((row) => auditCatalogList(auditRowField(row), detail?.table_name || undefined))
       .filter((list): list is NonNullable<typeof list> => list !== null);
     return { it: open && lists.some(isItCatalogList), classification: open && lists.some((list) => !isItCatalogList(list)) };
   }, [fields, detail?.table_name, open]);
   const catalogLabel = useCatalogLabel(catalogs);
   // The linked records of a budget line's link entry come with the detail, never from the list row.
   const linkedRecords = detailQuery.data?.linked_records;
+  const referencedRecords = detailQuery.data?.referenced_records;
   const valueContext = React.useMemo<AuditValueContext>(
-    () => ({ locale, t, snapshot, users: userNames, table: detail?.table_name || undefined, catalogLabel, linkedRecords }),
-    [locale, t, snapshot, userNames, detail?.table_name, catalogLabel, linkedRecords],
+    () => ({ locale, t, snapshot, users: userNames, table: detail?.table_name || undefined, catalogLabel, linkedRecords, referencedRecords }),
+    [locale, t, snapshot, userNames, detail?.table_name, catalogLabel, linkedRecords, referencedRecords],
   );
 
   const getFilterValues = React.useCallback((field: 'table_name' | 'action' | 'source') => {
@@ -409,70 +409,70 @@ export default function AuditLogsPage() {
         }}
       />
 
-      <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="xl">
-        <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Box component="span" sx={{ flex: 1, minWidth: 0 }}>{t('auditLogs.details.title')}</Box>
-          <IconButton aria-label={t('common:labels.closeDialog')} onClick={() => setOpen(false)} size="small">
-            <CloseIcon sx={{ fontSize: 18 }} />
-          </IconButton>
-        </DialogTitle>
-        <DialogContent dividers>
-          {detailQuery.isLoading && (
-            <Box sx={{ py: 4, display: 'flex', justifyContent: 'center' }}>
-              <CircularProgress size={24} />
-            </Box>
-          )}
+      <KanapDialog
+        open={open}
+        title={t('auditLogs.details.title')}
+        onClose={() => setOpen(false)}
+        onSave={() => setOpen(false)}
+        showSave={false}
+        cancelLabel={t('common:buttons.close')}
+        sx={{ maxWidth: 880 }}
+      >
+        {detailQuery.isLoading && (
+          <Box sx={{ py: 4, display: 'flex', justifyContent: 'center' }}>
+            <CircularProgress size={24} />
+          </Box>
+        )}
 
-          {detailQuery.isError && (
-            <Alert severity="error" sx={{ mb: 2 }}>
-              {t('auditLogs.messages.loadDetailsFailed')}
-            </Alert>
-          )}
+        {detailQuery.isError && (
+          <Alert severity="error" sx={{ mb: 2 }}>
+            {t('auditLogs.messages.loadDetailsFailed')}
+          </Alert>
+        )}
 
-          {detail && !detailQuery.isLoading && (
-            <Stack spacing={2}>
-              <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap alignItems="center">
-                <Typography variant="body2" color="text.secondary">{t('auditLogs.details.date', { value: formatShortDateTime(detail.created_at, locale) })}</Typography>
-                <Typography variant="body2" color="text.secondary">{t('auditLogs.details.table', { value: auditTableFilterLabel(detail.table_name, t) })}</Typography>
-                {detail.table_name === EXPORT_EVENT_TABLE && <Typography variant="body2" color="text.secondary">{t('auditLogs.details.exported', { value: auditTableLabel(detail, t) })}</Typography>}
-                <Typography variant="body2" color="text.secondary">{t('auditLogs.details.action', { value: t(`auditLogs.actions.${detail.action}`, { defaultValue: detail.action }) })}</Typography>
-                <Typography variant="body2" color="text.secondary">{t('auditLogs.details.source', { value: t(`auditLogs.sources.${detail.source || 'system'}`, { defaultValue: detail.source || 'system' }) })}</Typography>
-                {detail.source_ref && detail.table_name === AUTH_EVENT_TABLE && <Typography variant="body2" color="text.secondary">{t('auditLogs.details.reason', { value: auditReasonLabel(detail, t) })}</Typography>}
-                {detail.source_ref && detail.table_name !== AUTH_EVENT_TABLE && <Typography component="span" variant="body2" sx={{ fontFamily: "'JetBrains Mono Variable', ui-monospace, monospace", fontSize: '12px', color: 'text.secondary' }}>{t('auditLogs.details.sourceRef', { value: detail.source_ref })}</Typography>}
-                {recordLabel && <Typography component="span" variant="body2" title={recordLabel.title} sx={{ fontFamily: MONO_FONT_FAMILY, fontSize: '12px', color: 'text.secondary' }}>{t('auditLogs.details.record', { value: recordLabel.text })}</Typography>}
-                <Typography variant="body2" color="text.secondary">{t('auditLogs.details.user', { value: auditUserLabel(detail, t) })}</Typography>
-              </Stack>
-
-              {rawPayload ? (
-                <RawJsonBlocks before={detail.before_json} after={detail.after_json} t={t} />
-              ) : (
-                <>
-                  <Box>
-                    <Typography variant="subtitle2" sx={{ mb: 1 }}>{t('auditLogs.details.fields')}</Typography>
-                    {fields.rows.length === 0 ? (
-                      <Typography variant="body2" color="text.secondary">{t('auditLogs.details.noFieldChanges')}</Typography>
-                    ) : (
-                      <AuditFieldsTable fields={fields} t={t} context={valueContext} />
-                    )}
-                    <Box sx={{ mt: 1 }}>
-                      <Button
-                        size="small"
-                        variant="text"
-                        onClick={() => setShowRaw((value) => !value)}
-                        aria-expanded={rawVisible}
-                      >
-                        {rawVisible ? t('auditLogs.details.hideRawData') : t('auditLogs.details.rawData')}
-                      </Button>
-                    </Box>
-                  </Box>
-
-                  {rawVisible && <RawJsonBlocks before={detail.before_json} after={detail.after_json} t={t} />}
-                </>
-              )}
+        {detail && !detailQuery.isLoading && (
+          <Stack spacing={2}>
+            <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap alignItems="center">
+              <Typography variant="body2" color="text.secondary">{t('auditLogs.details.date', { value: formatShortDateTime(detail.created_at, locale) })}</Typography>
+              <Typography variant="body2" color="text.secondary">{t('auditLogs.details.table', { value: auditTableFilterLabel(detail.table_name, t) })}</Typography>
+              {detail.table_name === EXPORT_EVENT_TABLE && <Typography variant="body2" color="text.secondary">{t('auditLogs.details.exported', { value: auditTableLabel(detail, t) })}</Typography>}
+              <Typography variant="body2" color="text.secondary">{t('auditLogs.details.action', { value: t(`auditLogs.actions.${detail.action}`, { defaultValue: detail.action }) })}</Typography>
+              <Typography variant="body2" color="text.secondary">{t('auditLogs.details.source', { value: t(`auditLogs.sources.${detail.source || 'system'}`, { defaultValue: detail.source || 'system' }) })}</Typography>
+              {detail.source_ref && detail.table_name === AUTH_EVENT_TABLE && <Typography variant="body2" color="text.secondary">{t('auditLogs.details.reason', { value: auditReasonLabel(detail, t) })}</Typography>}
+              {detail.source_ref && detail.table_name !== AUTH_EVENT_TABLE && <Typography component="span" variant="body2" sx={{ fontFamily: "'JetBrains Mono Variable', ui-monospace, monospace", fontSize: '12px', color: 'text.secondary' }}>{t('auditLogs.details.sourceRef', { value: detail.source_ref })}</Typography>}
+              {recordLabel && <Typography component="span" variant="body2" color="text.secondary">{t('auditLogs.details.record', { value: recordLabel.text })}</Typography>}
+              <Typography variant="body2" color="text.secondary">{t('auditLogs.details.user', { value: auditUserLabel(detail, t) })}</Typography>
             </Stack>
-          )}
-        </DialogContent>
-      </Dialog>
+
+            {rawPayload ? (
+              <RawJsonBlocks before={detail.before_json} after={detail.after_json} t={t} />
+            ) : (
+              <>
+                <Box>
+                  <Typography variant="subtitle2" sx={{ mb: 1 }}>{t('auditLogs.details.fields')}</Typography>
+                  {fields.rows.length === 0 ? (
+                    <Typography variant="body2" color="text.secondary">{t('auditLogs.details.noFieldChanges')}</Typography>
+                  ) : (
+                    <AuditFieldsTable fields={fields} t={t} context={valueContext} />
+                  )}
+                  <Box sx={{ mt: 1 }}>
+                    <Button
+                      size="small"
+                      variant="text"
+                      onClick={() => setShowRaw((value) => !value)}
+                      aria-expanded={rawVisible}
+                    >
+                      {rawVisible ? t('auditLogs.details.hideRawData') : t('auditLogs.details.rawData')}
+                    </Button>
+                  </Box>
+                </Box>
+
+                {rawVisible && <RawJsonBlocks before={detail.before_json} after={detail.after_json} t={t} />}
+              </>
+            )}
+          </Stack>
+        )}
+      </KanapDialog>
     </>
   );
 }

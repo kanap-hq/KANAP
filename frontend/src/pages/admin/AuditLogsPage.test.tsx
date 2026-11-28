@@ -379,7 +379,7 @@ describe('AuditLogsPage', () => {
     expect(screen.queryByText(id)).toBeNull();
   });
 
-  it('shows an identifier, not a record uuid, and no tenant line', async () => {
+  it('shows no record line when nothing names the record, never its uuid, and no tenant line', async () => {
     const id = '55555555-5555-4555-8555-555555555555';
     const entry = auditRow({
       table_name: 'suppliers',
@@ -390,11 +390,73 @@ describe('AuditLogsPage', () => {
     });
     await openDetail(entry);
 
-    expect(screen.getByText('Record: Identifier')).toBeTruthy();
+    expect(screen.queryByText(/^Record: /)).toBeNull();
+    expect(screen.queryByText('Record: Identifier')).toBeNull();
     expect(screen.queryByText(id)).toBeNull();
-    expect(screen.getAllByTitle(id).length).toBeGreaterThan(0);
     expect(screen.queryByText(/Tenant:/)).toBeNull();
     expect(screen.queryByText(entry.tenant_id)).toBeNull();
+  });
+
+  it('names a request and both its sources from the detail the API returns', async () => {
+    const id = '55555555-5555-4555-8555-555555555555';
+    const sourceA = '12121212-1212-4121-8121-121212121212';
+    const sourceB = '34343434-3434-4343-8343-343434343434';
+    const entry = auditRow({
+      table_name: 'portfolio_requests',
+      record_id: id,
+      before_json: { source_id: sourceA },
+      after_json: { source_id: sourceB },
+    });
+    await openDetail({
+      ...entry,
+      referenced_records: {
+        [id]: { ref: 'REQ-7', name: 'New CRM' },
+        [sourceA]: { ref: null, name: 'Business request' },
+        [sourceB]: { deleted: true },
+      },
+    });
+
+    expect(await screen.findByText('Record: REQ-7')).toBeTruthy();
+    expect(screen.getByText('Business request')).toBeTruthy();
+    expect(screen.getByText('Deleted record')).toBeTruthy();
+    expect(screen.queryByText('Identifier')).toBeNull();
+  });
+
+  it('reads the settings of a workspace as lines, never as JSON', async () => {
+    const entry = auditRow({
+      table_name: 'tenants',
+      record_id: '55555555-5555-4555-8555-555555555555',
+      before_json: { labels: { planned: null, committed: null }, enabled: { planned: true, forecast: false }, default_column: 'planned' },
+      after_json: { labels: { planned: 'Initial budget', committed: null }, enabled: { planned: true, forecast: true }, default_column: 'committed' },
+    });
+    await openDetail(entry);
+
+    expect(await screen.findByText('Labels › Budget')).toBeTruthy();
+    expect(screen.getByText('Initial budget')).toBeTruthy();
+    expect(screen.getByText('Enabled › Forecast')).toBeTruthy();
+    expect(screen.getByText('Default column')).toBeTruthy();
+    expect(screen.getByText('Revision')).toBeTruthy();
+    expect(screen.queryByText(/\{"/)).toBeNull();
+    expect(screen.queryByText(/^Record: /)).toBeNull();
+  });
+
+  it('closes with its one Close button, or with Escape', async () => {
+    const entry = auditRow({ before_json: { status: 'draft' }, after_json: { status: 'active' } });
+    const dialog = await openDetail(entry);
+    const buttons = within(dialog).getAllByRole('button').map((button) => button.textContent?.trim() || button.getAttribute('aria-label'));
+    expect(buttons.filter((label) => label === 'Close')).toHaveLength(1);
+    expect(within(dialog).queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'View raw data' })).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    act(() => {
+      grid.props?.onCellClicked({ data: entry });
+    });
+    const reopened = await screen.findByRole('dialog');
+    fireEvent.keyDown(reopened, { key: 'Escape', code: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('names an application and an asset by their stored reference', async () => {

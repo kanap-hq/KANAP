@@ -5,9 +5,11 @@ import en from '../../locales/en/admin.json';
 import es from '../../locales/es/admin.json';
 import fr from '../../locales/fr/admin.json';
 import type { Translate } from './auditLogLabels';
+import { SETTINGS_AUDIT_PAYLOADS } from './__fixtures__/settingsAuditPayloads';
 import {
   auditFieldLabel,
   auditFields,
+  auditRowLabel,
   auditHasNonObjectPayload,
   auditRecordLabel,
   auditRecordRef,
@@ -607,12 +609,36 @@ describe('audit entry helpers', () => {
       .toEqual({ text: 'AST-31' });
   });
 
-  it('shows an identifier label, with the id in the title, when the record has no business reference', () => {
+  it('names the record by its reference, else its name, else not at all', () => {
     expect(auditRecordLabel({ table_name: 'suppliers', record_id: uuid, after_json: { name: 'Acme' } }, t))
-      .toEqual({ text: 'Identifier', title: uuid });
+      .toEqual({ text: 'Acme' });
     expect(auditRecordLabel({ table_name: 'tasks', record_id: uuid, after_json: { item_number: 4 } }, t))
       .toEqual({ text: 'T-4' });
     expect(auditRecordLabel({ table_name: 'suppliers', record_id: null }, t)).toBeNull();
+    // Nothing names it: no header line, never "Identifier"; the id stays in the raw data.
+    expect(auditRecordLabel({ table_name: 'suppliers', record_id: uuid, before_json: { status: 'a' }, after_json: { status: 'b' } }, t)).toBeNull();
+  });
+
+  it('takes the reference or the name the API read when the payload has neither', () => {
+    const row = { table_name: 'portfolio_requests', record_id: uuid.toUpperCase(), before_json: { status: 'a' }, after_json: { status: 'b' } };
+    expect(auditRecordLabel({ ...row, referenced_records: { [uuid]: { ref: 'REQ-3', name: 'New CRM' } } }, t)).toEqual({ text: 'REQ-3' });
+    expect(auditRecordLabel({ ...row, referenced_records: { [uuid]: { ref: null, name: 'Main site' } } }, t)).toEqual({ text: 'Main site' });
+    expect(auditRecordLabel({ ...row, referenced_records: { [uuid]: { deleted: true } } }, t)).toEqual({ text: 'Deleted record' });
+  });
+
+  it('names a person, and an integration connection by the system it links to', () => {
+    expect(auditRecordLabel({ table_name: 'users', record_id: uuid, after_json: { first_name: 'Ada', last_name: 'Lovelace', email: 'ada@example.com' } }, t))
+      .toEqual({ text: 'Ada Lovelace' });
+    expect(auditRecordLabel({ table_name: 'users', record_id: uuid, after_json: { email: 'ada@example.com' } }, t))
+      .toEqual({ text: 'ada@example.com' });
+    expect(auditRecordLabel({
+      table_name: 'ai_adapter_configs',
+      record_id: uuid,
+      before_json: { provider_key: 'prtg', request_timeout_seconds: 30 },
+      after_json: { provider_key: 'prtg', request_timeout_seconds: 60 },
+    }, t)).toEqual({ text: 'PRTG' });
+    expect(auditRecordLabel({ table_name: 'ai_adapter_configs', record_id: uuid, after_json: { provider_key: 'netbox' } }, t))
+      .toEqual({ text: 'Netbox' });
   });
 
   it('merges the two payloads for the readable neighbours', () => {
@@ -786,6 +812,98 @@ describe('audit field labels', () => {
       after_json: { id: 'x', tenant_id: 'y', updated_at: '2026-01-01', search_vector: 'v', content_plain: 'c', title: 'T' },
     });
     expect(fields.rows.map((row) => row.key)).toEqual(['title']);
+  });
+});
+
+/** A copy of a payload where every value differs, list elements keeping their key (`code`, `id`, `key`). */
+function changedEverywhere(value: unknown, key = ''): unknown {
+  if (Array.isArray(value)) return value.map((item) => changedEverywhere(item));
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([child, item]) => (
+      ['code', 'id', 'key'].includes(child) ? [child, item] : [child, changedEverywhere(item, child)]
+    )));
+  }
+  if (typeof value === 'boolean') return !value;
+  if (typeof value === 'number') return value + 1;
+  return `${String(value ?? '')}${key}-changed`;
+}
+
+describe('nested values', () => {
+  const rowsOf = (before: unknown, after: unknown, action = 'update') => auditFields({ action, table_name: 'tenants', before_json: before, after_json: after }).rows;
+  const labelled = (rows: ReturnType<typeof rowsOf>) => rows.map((row) => auditRowLabel(row, t));
+
+  it('reads the budget columns as one line per changed value, its column named', () => {
+    const before = SETTINGS_AUDIT_PAYLOADS.budgetColumns;
+    const after = { ...before, labels: { ...(before.labels as object), planned: 'Initial budget' }, enabled: { ...(before.enabled as object), forecast: true } };
+    const rows = rowsOf(before, after);
+    expect(labelled(rows)).toEqual(['Labels › Budget', 'Enabled › Forecast']);
+    expect(rows.map((row) => [row.before, row.after])).toEqual([['Budget', 'Initial budget'], [false, true]]);
+    expect(formatAuditValue('committed', 'default_column', context()).text).toBe('Revision');
+  });
+
+  it('reads an IT list as one line per element, the changed fields of an element under it', () => {
+    const before = { applicationCategories: [{ code: 'erp', label: 'ERP', deprecated: false }, { code: 'crm', label: 'CRM' }] };
+    const after = { applicationCategories: [{ code: 'erp', label: 'ERP', deprecated: true }, { code: 'bi', label: 'BI' }] };
+    const rows = rowsOf(before, after);
+    expect(rows.map((row) => [auditRowLabel(row, t), row.before ?? null, row.after ?? null])).toEqual([
+      ['Application categories › ERP › Retired', false, true],
+      ['Application categories', 'CRM', null],
+      ['Application categories', null, 'BI'],
+    ]);
+    expect(formatAuditValue(rows[1].after, rows[1].field!, context()).text).toBe('—');
+  });
+
+  it('names an element by its label or name, else its key', () => {
+    const rows = rowsOf({ entities: [{ id: 'x1', name: 'Server', graph_tier: 'top' }, { id: 'x2' }] }, undefined, 'create');
+    expect(rows.map((row) => [auditRowLabel(row, t), row.value])).toEqual([['Entities', 'Server'], ['Entities', 'x2']]);
+  });
+
+  it('keeps the currencies as they read today: their fields are already lines', () => {
+    const before = SETTINGS_AUDIT_PAYLOADS.currencies;
+    const rows = rowsOf(before, { ...before, allowedCurrencies: ['EUR', 'USD', 'CHF'] });
+    expect(labelled(rows)).toEqual(['Allowed currencies']);
+    expect(formatAuditValue(rows[0].after, 'allowedCurrencies', context()).text).toBe('EUR, USD, CHF');
+  });
+
+  it('reads the contract settings under their section', () => {
+    const rows = rowsOf({ contracts: { decision_window_days: 90 } }, { contracts: { decision_window_days: 60 } });
+    expect(rows.map((row) => [auditRowLabel(row, t), row.before, row.after])).toEqual([['Contracts › Decision window (days)', 90, 60]]);
+  });
+
+  it('keeps a list without a stable key, and what lies beyond three levels, as one value', () => {
+    const subnets = [{ cidr: '10.0.0.0/24' }];
+    const rows = rowsOf({ subnets, a: { b: { c: { d: 1 } } } }, { subnets: [{ cidr: '10.0.1.0/24' }], a: { b: { c: { d: 2 } } } });
+    expect(rows.map((row) => auditRowLabel(row, t))).toEqual(['Subnets', 'a › b › c']);
+    expect(formatAuditValue(rows[0].after, rows[0].field ?? rows[0].key, context()).text).toBe('[{"cidr":"10.0.1.0/24"}]');
+    expect(formatAuditValue(rows[1].after, rows[1].field!, context()).text).toBe('{"d":2}');
+  });
+
+  it('never splits an export query or a connection secret', () => {
+    const credential = auditFields({
+      action: 'update', table_name: 'ai_adapter_configs',
+      before_json: { credential: { present: true, shape: 'api_token' } }, after_json: { credential: { present: false, shape: 'none' } },
+    });
+    expect(credential.rows.map((row) => row.key)).toEqual(['credential']);
+  });
+
+  it('labels every line of every settings writer, distinct from its key, in the four languages', () => {
+    for (const [writer, payload] of Object.entries(SETTINGS_AUDIT_PAYLOADS)) {
+      const rows = [
+        ...rowsOf(payload, changedEverywhere(payload)),
+        ...rowsOf(undefined, payload, 'create'),
+      ];
+      expect(rows.length, writer).toBeGreaterThan(0);
+      const segments = new Set(rows.flatMap((row) => (row.path
+        ? row.path.flatMap((segment) => ('field' in segment ? [segment.field] : []))
+        : [row.key])));
+      for (const [language, admin] of Object.entries(ADMIN)) {
+        const missing = Array.from(segments).filter((key) => {
+          const label = admin.auditLogs.fields[key];
+          return typeof label !== 'string' || !label.trim() || label === key;
+        });
+        expect(missing, `${writer} (${language})`).toEqual([]);
+      }
+    }
   });
 });
 

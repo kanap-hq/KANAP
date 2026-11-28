@@ -2,7 +2,8 @@ import { Box } from '@mui/material';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import type { Translate } from '../../lib/audit/auditLogLabels';
 import {
-  auditFieldLabel,
+  auditRowField,
+  auditRowLabel,
   formatAuditValue,
   type AuditFields,
   type AuditValueContext,
@@ -80,7 +81,8 @@ export function AuditFieldsTable({ fields, t, context }: { fields: AuditFields; 
         </Box>
         <Box component="tbody">
           {fields.rows.map((row) => {
-            const label = auditFieldLabel(row.key, t);
+            const label = auditRowLabel(row, t);
+            const field = auditRowField(row);
             return (
               <Box component="tr" key={row.key}>
                 <Box component="td">
@@ -88,11 +90,11 @@ export function AuditFieldsTable({ fields, t, context }: { fields: AuditFields; 
                 </Box>
                 {twoSided ? (
                   <>
-                    <AuditValueCell value={row.before} field={row.key} context={context} />
-                    <AuditValueCell value={row.after} field={row.key} context={context} />
+                    <AuditValueCell value={row.before} field={field} context={context} />
+                    <AuditValueCell value={row.after} field={field} context={context} />
                   </>
                 ) : (
-                  <AuditValueCell value={row.value} field={row.key} context={context} />
+                  <AuditValueCell value={row.value} field={field} context={context} />
                 )}
               </Box>
             );
