@@ -137,6 +137,20 @@ describe('KnowledgeSidebar relations', () => {
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'sidebar.relations.labels.applications' }));
     expect(onRelationOpen).toHaveBeenCalledWith('applications');
   });
+
+  it('shows the relations as text to someone who may not manage the document, like its other fields', () => {
+    const onRelationOpen = vi.fn();
+    const selections = { ...relationSelections(), applications: [{ id: 'app-1', label: 'CheeseTrack' }] };
+    renderSidebar({ editMode: true, canManage: false, relationKeys: ['applications', 'projects'], relationSelections: selections, onRelationOpen });
+    const applications = screen.getByRole('combobox', { name: 'sidebar.relations.labels.applications' });
+    expect(applications).toHaveTextContent('CheeseTrack');
+    expect(applications).toHaveAttribute('aria-readonly', 'true');
+    expect(applications).not.toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('combobox', { name: 'sidebar.relations.labels.projects' })).not.toHaveTextContent('sidebar.relations.search');
+    fireEvent.mouseDown(applications);
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(onRelationOpen).not.toHaveBeenCalled();
+  });
 });
 
 describe('KnowledgeSidebar history tab', () => {

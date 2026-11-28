@@ -1114,10 +1114,10 @@ const KnowledgeSidebar = React.memo(function KnowledgeSidebar({
                             onOpen={() => onRelationOpen?.(key)}
                             isOptionEqualToValue={(option, value) => option.id === value.id}
                             getOptionLabel={(option) => option.label}
-                            placeholder={t('sidebar.relations.search', { value: key })}
+                            placeholder={canManage ? t('sidebar.relations.search', { value: key }) : undefined}
                             searchPlaceholder={t('sidebar.relations.search', { value: key })}
                             ariaLabel={t(`sidebar.relations.labels.${key}`)}
-                            disabled={!canManage}
+                            readOnly={!canManage}
                           />
                         </PropertyRow>
                       );
