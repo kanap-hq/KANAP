@@ -38,7 +38,7 @@ La devise **proposée** à la création d'une ligne CAPEX. Elle fonctionne comme
 
 **Conseil** : si vos investissements sont surtout achetés dans une autre devise que vos dépenses courantes (par exemple du matériel acheté en USD), choisissez ici une autre devise.
 
-### Devises autorisées (facultatif)
+### Devises autorisées
 Les devises que les utilisateurs peuvent choisir à la création ou à la modification des lignes OPEX et CAPEX, une puce par devise. Tapez un code ou un nom pour en ajouter une ; cliquez sur la croix d'une puce pour la retirer.
 
   - **Vide (par défaut)** : toute devise ISO peut être choisie. Le champ vide affiche **Toutes les devises**

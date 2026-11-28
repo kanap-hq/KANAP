@@ -38,7 +38,7 @@ The currency that **prefills** when you create a new CAPEX line. Works the same 
 
 **Tip**: If your CAPEX is mostly procured in a different currency than daily OPEX (e.g., USD for hardware purchases), set a different default here.
 
-### Allowed Currencies (optional)
+### Allowed currencies
 The currencies users can select when creating or editing OPEX and CAPEX lines, one chip per currency. Type a code or a name to add one; click the cross of a chip to remove it.
 
   - **Empty (default)**: Users can select any ISO currency. The empty field reads **All currencies**

@@ -38,7 +38,7 @@ La moneda que se **prerellena** cuando crea una nueva línea CAPEX. Funciona igu
 
 **Consejo**: Si su CAPEX se adquiere mayoritariamente en una moneda diferente al OPEX diario (p. ej., USD para compras de hardware), establezca un valor predeterminado diferente aquí.
 
-### Monedas permitidas (opcional)
+### Monedas permitidas
 Las monedas que los usuarios pueden seleccionar al crear o editar líneas OPEX y CAPEX, una etiqueta por moneda. Escriba un código o un nombre para añadir una; haga clic en la cruz de una etiqueta para quitarla.
 
   - **Vacío (predeterminado)**: Los usuarios pueden seleccionar cualquier moneda ISO. El campo vacío muestra **Todas las monedas**

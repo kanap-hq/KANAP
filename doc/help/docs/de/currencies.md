@@ -38,7 +38,7 @@ Die Währung, die beim Erstellen einer neuen CAPEX-Zeile **vorausgefüllt** wird
 
 **Tipp**: Wenn Ihre CAPEX überwiegend in einer anderen Währung als der täglichen OPEX beschafft wird (z. B. USD für Hardwarekäufe), setzen Sie hier eine andere Standardwährung.
 
-### Erlaubte Währungen (optional)
+### Erlaubte Währungen
 Die Währungen, die Benutzer beim Erstellen oder Bearbeiten von OPEX- und CAPEX-Zeilen auswählen können, ein Chip pro Währung. Geben Sie einen Code oder einen Namen ein, um eine hinzuzufügen; klicken Sie auf das Kreuz eines Chips, um ihn zu entfernen.
 
   - **Leer (Standard)**: Benutzer können jede ISO-Währung auswählen. Das leere Feld zeigt **Alle Währungen**
