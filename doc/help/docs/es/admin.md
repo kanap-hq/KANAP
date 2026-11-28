@@ -52,7 +52,7 @@ La página de Registro de auditoría conserva el historial de los cambios de dat
 
 ### Qué se registra
 
-**Cambios de datos**: creación, actualización, eliminación y desactivación de registros, con el usuario, la hora y los valores antes y después. Guardar un registro sin cambiar nada no escribe ninguna fila. Un documento guardado en la base de conocimiento genera una nueva revisión cada vez, así que cada guardado escribe su fila. Una contraseña o un secreto reemplazado escribe su fila, que indica que se reemplazó y nunca lo muestra. Un guardado que solo cambia una lista que se mantiene con el registro (los protocolos o servidores de una conexión, las aplicaciones middleware de una interfaz, los colaboradores, clasificaciones o relaciones de un documento) escribe su fila, que nombra la lista que cambió.
+**Cambios de datos**: creación, actualización, eliminación y desactivación de registros, con el usuario, la hora y los valores antes y después. Guardar un registro sin cambiar nada no escribe ninguna fila. Un documento guardado en la base de conocimiento genera una nueva revisión cada vez, así que cada guardado escribe su fila. Una contraseña o un secreto reemplazado escribe su fila, que indica que se reemplazó. Su valor no se escribe en el registro. Un guardado que solo cambia una lista que se mantiene con el registro (los protocolos o servidores de una conexión, las aplicaciones middleware de una interfaz, los colaboradores, clasificaciones o relaciones de un documento) escribe su fila, que nombra la lista que cambió.
 
 **Cambios de roles**: creación, cambio de nombre y eliminación de un rol, y cada cambio de sus permisos.
 

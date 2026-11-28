@@ -52,7 +52,7 @@ Die Seite Audit-Protokoll bewahrt die Historie der Datenänderungen und der Sich
 
 ### Was aufgezeichnet wird
 
-**Datenänderungen**: Erstellen, Aktualisieren, Löschen und Deaktivieren von Datensätzen, mit Benutzer, Zeitpunkt sowie den Werten vorher und nachher. Das Speichern eines Datensatzes ohne Änderung schreibt keine Zeile. Ein in der Wissensdatenbank gespeichertes Dokument erhält jedes Mal eine neue Revision, daher schreibt jedes Speichern seine Zeile. Ein ersetztes Passwort oder Geheimnis schreibt seine Zeile, die angibt, dass es ersetzt wurde, und es nie anzeigt. Ein Speichern, das nur eine mit dem Datensatz geführte Liste ändert (die Protokolle oder Server einer Verbindung, die Middleware-Anwendungen einer Schnittstelle, die Mitwirkenden, Klassifizierungen oder Beziehungen eines Dokuments), schreibt seine Zeile, die die geänderte Liste nennt.
+**Datenänderungen**: Erstellen, Aktualisieren, Löschen und Deaktivieren von Datensätzen, mit Benutzer, Zeitpunkt sowie den Werten vorher und nachher. Das Speichern eines Datensatzes ohne Änderung schreibt keine Zeile. Ein in der Wissensdatenbank gespeichertes Dokument erhält jedes Mal eine neue Revision, daher schreibt jedes Speichern seine Zeile. Ein ersetztes Passwort oder Geheimnis schreibt seine Zeile, die angibt, dass es ersetzt wurde. Sein Wert wird nicht ins Protokoll geschrieben. Ein Speichern, das nur eine mit dem Datensatz geführte Liste ändert (die Protokolle oder Server einer Verbindung, die Middleware-Anwendungen einer Schnittstelle, die Mitwirkenden, Klassifizierungen oder Beziehungen eines Dokuments), schreibt seine Zeile, die die geänderte Liste nennt.
 
 **Rollenänderungen**: Erstellen, Umbenennen und Löschen einer Rolle sowie jede Änderung ihrer Berechtigungen.
 

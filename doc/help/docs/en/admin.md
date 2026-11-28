@@ -52,7 +52,7 @@ The Audit Log page keeps the history of data changes and of security events in y
 
 ### What is recorded
 
-**Data changes**: creations, updates, deletions and disabling of records, with the user, the time and the values before and after. Saving a record without changing anything writes no row. A document saved in Knowledge takes a new revision every time, so each save writes its row. A replaced password or secret writes its row, which says it was replaced and never shows it. A save that changes only a list held with the record (a connection's protocols or servers, an interface's middleware applications, a document's contributors, classifications or relations) writes its row, which names the list that changed.
+**Data changes**: creations, updates, deletions and disabling of records, with the user, the time and the values before and after. Saving a record without changing anything writes no row. A document saved in Knowledge takes a new revision every time, so each save writes its row. A replaced password or secret writes its row, which says it was replaced. Its value is not written to the log. A save that changes only a list held with the record (a connection's protocols or servers, an interface's middleware applications, a document's contributors, classifications or relations) writes its row, which names the list that changed.
 
 **Role changes**: creating, renaming and deleting a role, and every change to its permissions.
 

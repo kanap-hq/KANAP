@@ -52,7 +52,7 @@ La page Journal d'audit conserve l'historique des modifications de données et d
 
 ### Ce qui est enregistré
 
-**Modifications de données** : créations, mises à jour, suppressions et désactivations d'enregistrements, avec l'utilisateur, l'heure et les valeurs avant et après. Enregistrer une fiche sans rien changer n'écrit aucune ligne. Un document enregistré dans la base de connaissances prend une nouvelle révision à chaque fois, donc chaque enregistrement écrit sa ligne. Un mot de passe ou un secret remplacé écrit sa ligne, qui indique qu'il a été remplacé et ne l'affiche jamais. Un enregistrement qui ne change qu'une liste tenue avec la fiche (les protocoles ou les serveurs d'une connexion, les applications middleware d'une interface, les contributeurs, classifications ou relations d'un document) écrit sa ligne, qui nomme la liste modifiée.
+**Modifications de données** : créations, mises à jour, suppressions et désactivations d'enregistrements, avec l'utilisateur, l'heure et les valeurs avant et après. Enregistrer une fiche sans rien changer n'écrit aucune ligne. Un document enregistré dans la base de connaissances prend une nouvelle révision à chaque fois, donc chaque enregistrement écrit sa ligne. Un mot de passe ou un secret remplacé écrit sa ligne, qui indique qu'il a été remplacé. Sa valeur n'est pas écrite au journal. Un enregistrement qui ne change qu'une liste tenue avec la fiche (les protocoles ou les serveurs d'une connexion, les applications middleware d'une interface, les contributeurs, classifications ou relations d'un document) écrit sa ligne, qui nomme la liste modifiée.
 
 **Modifications de rôles** : création, renommage et suppression d'un rôle, et chaque changement de ses autorisations.
 
