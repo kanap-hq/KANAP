@@ -217,6 +217,8 @@ Row actions, from the menu at the end of each row:
 
 Without the Administrator role, you change no person who has more rights than you (an Administrator, or a module level above yours): their menu offers **View** and **Send password reset**, their user window opens read-only, and their row cannot be selected. In the roles of a user, a role above your own rights is greyed out unless the person already holds it.
 
+With access to all data, the user window also has a **History** tab: the changes made to the person, their roles and their data access. See [Record history](record-history.md).
+
 ### Users CSV
 
 **Export** downloads the user list as a CSV file or an Excel workbook. **Import** reads a file back. The import dialog also carries **Download template**: a file with the headers only.
@@ -465,6 +467,7 @@ The Roles page has a two-panel layout:
 - **Delete**: Remove a custom role. A role given to users cannot be deleted: give them another role first. The window says so before any confirmation.
 - **Save Details**: Update the role name and description
 - **Save Permissions**: Apply permission changes. Without the Administrator role, a level above your own rights is greyed out unless the role already gives it.
+- **History**: The changes made to the role, right by right. Shown to people with access to all data. See [Record history](record-history.md).
 
 An administrator of users with access to all data can also ask [Kad](ai-assistant.md#tool-calls) about the roles, their user counts and their rights. Changes stay on this page.
 
