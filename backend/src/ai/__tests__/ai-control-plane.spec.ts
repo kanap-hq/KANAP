@@ -7941,6 +7941,30 @@ async function testPhase135TargetingPreviewUsesControlPlaneAgentInvolvedAndRejec
   const manual = await service.previewAgentTargeting(context, definition.id);
   assert.deepEqual(getCalls.sort(), ['preview-1', 'preview-2']);
   assert.equal(manual.preview.matchEstimate, 1);
+
+  // A stopped or archived agent checks nothing: refused before the ticket system is read.
+  let providerCalls = 0;
+  const countingService = new AiAgentControlService(
+    {} as any,
+    {} as any,
+    {} as any,
+    { findEnabledTargets: async () => [] } as any,
+    { ticketing: async () => { providerCalls += 1; return provider; } } as any,
+    queue,
+  );
+  for (const status of ['disabled', 'archived'] as const) {
+    definition.status = status;
+    await manager.getRepository(AiAgentDefinition).save(definition);
+    getCalls.length = 0;
+    listCalls = 0;
+    await assert.rejects(
+      () => countingService.previewAgentTargeting(context, definition.id),
+      refusedWith('AGENT_TURNED_OFF'),
+    );
+    assert.equal(providerCalls, 0);
+    assert.deepEqual(getCalls, []);
+    assert.equal(listCalls, 0);
+  }
 }
 
 async function testPhase135TargetStateSchedulingWakeOnChangeAndSelfWrite() {

@@ -2027,6 +2027,10 @@ export class AiAgentControlService {
     if (!definition) {
       throw new NotFoundException('Agent definition not found.');
     }
+    // A stopped or archived agent checks nothing: refused before the ticket system is read.
+    if (definition.status !== 'enabled') {
+      throw codedForbidden('AGENT_TURNED_OFF', 'This agent is turned off. Set its run mode to Manual or Watching first.');
+    }
     const scopePolicy = Object.prototype.hasOwnProperty.call(input, 'scope_policy_json')
       ? normalizeServiceDeskScopePolicy(input.scope_policy_json)
       : normalizeServiceDeskScopePolicy(definition.scope_policy_json);
