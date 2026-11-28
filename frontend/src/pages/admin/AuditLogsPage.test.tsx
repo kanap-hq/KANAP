@@ -21,6 +21,7 @@ import {
   auditTablesMatchingSearch,
   auditUserLabel,
 } from '../../lib/audit/auditLogLabels';
+import { DASH } from '../../components/workspace/relations/helpers';
 import AuditLogsPage from './AuditLogsPage';
 
 // `admin`: the reader holds organization:reader (and settings:reader); `usersAdmin`: users:admin
@@ -330,26 +331,25 @@ describe('AuditLogsPage', () => {
     expect(screen.getAllByTitle(id).length).toBeGreaterThan(0);
   });
 
-  it('names the people of its fields with one grouped lookup', async () => {
+  it('names the people of its fields from the detail, with no lookup a reader of the log may be refused', async () => {
     const previousOwner = '22222222-2222-4222-8222-222222222222';
     const nextOwner = '44444444-4444-4444-8444-444444444444';
     const entry = auditRow({
+      table_name: 'tasks',
       before_json: { owner_user_id: previousOwner },
-      after_json: { owner_user_id: nextOwner },
+      after_json: { owner_user_id: nextOwner, assignee_user_id: nextOwner },
     });
     getMock.mockImplementation(async (url: string) => {
-      if (url === '/users/lookup') {
-        return {
-          data: {
-            items: [
-              { id: previousOwner, first_name: 'Alice', last_name: 'Martin' },
-              { id: nextOwner, first_name: 'Bob', last_name: 'Durand' },
-            ],
-            has_more: false,
+      if (url === '/users/lookup') throw Object.assign(new Error('Forbidden'), { response: { status: 403 } });
+      return {
+        data: {
+          ...entry,
+          referenced_records: {
+            [previousOwner]: { ref: null, name: 'Alice Martin' },
+            [nextOwner]: { ref: null, name: 'Bob Durand' },
           },
-        };
-      }
-      return { data: entry };
+        },
+      };
     });
     renderPage();
     act(() => {
@@ -357,10 +357,9 @@ describe('AuditLogsPage', () => {
     });
 
     expect(await screen.findByText('Alice Martin')).toBeTruthy();
-    expect(await screen.findByText('Bob Durand')).toBeTruthy();
-    const lookups = getMock.mock.calls.filter(([url]) => url === '/users/lookup');
-    expect(lookups).toHaveLength(1);
-    expect(lookups[0][1]?.params).toEqual({ ids: [previousOwner, nextOwner].sort().join(',') });
+    expect((await screen.findAllByText('Bob Durand')).length).toBe(2);
+    expect(getMock.mock.calls.filter(([url]) => url === '/users/lookup')).toHaveLength(0);
+    expect(getMock.mock.calls.map(([url]) => url)).toEqual(['/audit-logs/a-1']);
     expect(screen.queryByText(previousOwner)).toBeNull();
     expect(screen.queryByText(nextOwner)).toBeNull();
   });
@@ -416,7 +415,7 @@ describe('AuditLogsPage', () => {
       },
     });
 
-    expect(await screen.findByText('Record: REQ-7')).toBeTruthy();
+    expect(await screen.findByText('Record: REQ-7 New CRM')).toBeTruthy();
     expect(screen.getByText('Business request')).toBeTruthy();
     expect(screen.getByText('Deleted record')).toBeTruthy();
     expect(screen.queryByText('Identifier')).toBeNull();
@@ -489,7 +488,7 @@ describe('AuditLogsPage', () => {
       after_json: { name: 'Atlas', sequential_id: 'APP-12' },
     });
     await openDetail(application);
-    expect(screen.getByText('Record: APP-12')).toBeTruthy();
+    expect(screen.getByText('Record: APP-12 Atlas')).toBeTruthy();
     expect(screen.queryByText(id)).toBeNull();
     expect(screen.queryByText(application.tenant_id)).toBeNull();
 
@@ -506,8 +505,8 @@ describe('AuditLogsPage', () => {
     act(() => {
       grid.props?.onCellClicked({ data: asset });
     });
-    expect(await screen.findByText('Record: AST-31')).toBeTruthy();
-    expect(screen.queryByText('Record: APP-12')).toBeNull();
+    expect(await screen.findByText('Record: AST-31 db01')).toBeTruthy();
+    expect(screen.queryByText('Record: APP-12 Atlas')).toBeNull();
     expect(screen.queryByText(assetId)).toBeNull();
     expect(screen.queryByText(/Tenant:/)).toBeNull();
   });
@@ -827,5 +826,59 @@ describe('AuditLogsPage', () => {
         expect(variables(text), `${language} ${key}`).toEqual(variables(english[key]));
       }
     }
+  });
+
+  describe('the detail of a child row, a flag and the raw data', () => {
+    it('names the person a row of roles belongs to, and a record by its reference and its name', async () => {
+      const person = '88888888-8888-4888-8888-888888888888';
+      await openDetail(auditRow({
+        table_name: 'user_roles', record_id: person,
+        before_json: { roles: [] }, after_json: { roles: [{ id: '66666666-6666-4666-8666-666666666666', name: 'Budget Reader' }] },
+        record_parent: { ref: null, name: 'Camille Roux' },
+      }));
+      expect(screen.getByText('Record: Camille Roux')).toBeTruthy();
+      cleanup();
+
+      const supplier = '55555555-5555-4555-8555-555555555555';
+      const entry = auditRow({ table_name: 'suppliers', record_id: supplier, before_json: { name: 'Adobe', notes: 'a' }, after_json: { name: 'Adobe', notes: 'b' } });
+      await openDetail({ ...entry, referenced_records: { [supplier]: { ref: 'SUP-25', name: 'Adobe' } } });
+      expect(screen.getByText('Record: SUP-25 Adobe')).toBeTruthy();
+      cleanup();
+
+      // A reader the API names nothing for still reads the name the row holds.
+      await openDetail(entry);
+      expect(screen.getByText('Record: Adobe')).toBeTruthy();
+    });
+
+    it('reads a flag as its label across the row, with no empty value and no "Yes"', async () => {
+      const dialog = await openDetail(auditRow({
+        table_name: 'interfaces',
+        before_json: { name: 'Orders' }, after_json: { name: 'Orders', protocols_changed: true },
+      }));
+      const cell = within(dialog).getByText('Protocols changed').closest('td') as HTMLElement;
+      expect(cell).toHaveAttribute('colspan', '3');
+      const row = cell.closest('tr') as HTMLElement;
+      expect(within(row).getAllByRole('cell')).toHaveLength(1);
+      expect(within(dialog).queryByText(DASH)).toBeNull();
+      expect(within(dialog).queryByText('Yes')).toBeNull();
+    });
+
+    it('keeps both raw panes inside the dialog: a long line wraps in its pane', async () => {
+      const long = 'x'.repeat(400);
+      const dialog = await openDetail(auditRow({ before_json: { notes: long }, after_json: { notes: `${long}y` } }));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'View raw data' }));
+      const panes = dialog.querySelectorAll('pre');
+      expect(panes).toHaveLength(2);
+      // jsdom lays nothing out: the styles that keep the panes inside the dialog are what is checked.
+      for (const pane of Array.from(panes)) {
+        expect(getComputedStyle(pane).whiteSpace).toBe('pre-wrap');
+        expect(getComputedStyle(pane).overflowWrap).toBe('anywhere');
+        expect(getComputedStyle(pane.parentElement as HTMLElement).minWidth).toBe('0px');
+      }
+      // The two columns sit under a breakpoint, which jsdom does not apply: their rule is read as written.
+      const rules = Array.from(document.querySelectorAll('style')).map((style) => style.textContent ?? '').join('');
+      expect(rules).toContain('grid-template-columns:minmax(0, 1fr)');
+      expect(rules).toContain('grid-template-columns:repeat(2, minmax(0, 1fr))');
+    });
   });
 });

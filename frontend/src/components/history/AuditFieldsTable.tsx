@@ -81,14 +81,15 @@ export function AuditFieldsTable({ fields, t, context }: { fields: AuditFields; 
         </Box>
         <Box component="tbody">
           {fields.rows.map((row) => {
-            const label = auditRowLabel(row, t);
+            const label = auditRowLabel(row, t, context.referencedRecords);
             const field = auditRowField(row);
             return (
               <Box component="tr" key={row.key}>
-                <Box component="td">
+                {/* A flag (`password_changed`) is a sentence: its label across the row, no value. */}
+                <Box component="td" colSpan={row.flag ? (twoSided ? 3 : 2) : undefined}>
                   <Box component="span" sx={label === row.key ? unknownFieldSx : undefined}>{label}</Box>
                 </Box>
-                {twoSided ? (
+                {row.flag ? null : twoSided ? (
                   <>
                     <AuditValueCell value={row.before} field={field} context={context} />
                     <AuditValueCell value={row.after} field={field} context={context} />

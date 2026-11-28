@@ -3,6 +3,7 @@ import { countryNameFor } from '../../i18n/countries';
 import { frenchSpacing } from '../../i18n/formatters';
 import { formatShortDate, formatShortDateTime } from '../../lib/dateFormat';
 import { formatItemRef } from '../../utils/item-ref';
+import { roleLabel } from '../../utils/roleLabel';
 import { EXPORT_EVENT_TABLE, exportResourceKey, IMPORT_EVENT_TABLE, importListKey, type Translate } from './auditLogLabels';
 
 /**
@@ -28,6 +29,11 @@ export type AuditFieldRow = {
   before?: unknown;
   after?: unknown;
   value?: unknown;
+  /**
+   * A flag of the writer (`protocols_changed: true`, `password_changed: true`) or a value that cannot
+   * be shown (an object keyed by ids, changed): the row is its label alone, a sentence, no value.
+   */
+  flag?: true;
 };
 
 /** One segment of a nested row's label: a field, labelled like a top-level one, or a list element, named by itself. */
@@ -290,11 +296,55 @@ function changedKeys(before: Record<string, unknown>, after: Record<string, unkn
 const MAX_PATH_DEPTH = 3;
 /** The keys that identify an element of a list of objects, in the order they are tried. */
 const STABLE_ITEM_KEYS = ['code', 'id', 'key'] as const;
+/** The keys of an element that is nothing but a name (a role `{ id, name }`): its list reads as names. */
+const NAME_ITEM_KEYS = new Set<string>([...STABLE_ITEM_KEYS, 'label', 'name']);
+/** A writer's flag that says something changed or was replaced, without a before and an after. */
+const FLAG_FIELD_PATTERN = /_(changed|replaced)$/;
 /** Objects `formatAuditValue` presents as one value: they are never split into lines. */
 const WHOLE_OBJECT_FIELDS = new Set(['credential', 'query']);
 
-/** One line of a nested value: its path key, its label segments, the field that reads it, its value. */
-type AuditLeaf = { key: string; path: AuditPathSegment[]; field: string; value: unknown };
+/**
+ * One line of a nested value: its path key, its label segments, the field that reads it, its value.
+ * `ids` holds an object keyed by ids (`criteria_values`) that is not split: `value` is its count.
+ */
+type AuditLeaf = { key: string; path: AuditPathSegment[]; field: string; value: unknown; ids?: Record<string, unknown> };
+
+/** Whether a key has the form of an id: it is never a label. */
+function isIdKey(key: string): boolean {
+  return UUID_PATTERN.test(key);
+}
+
+/** An object whose keys are ids (a project's criteria, a line's dimensions): never lines labelled by its ids. */
+function isIdKeyed(value: unknown): value is Record<string, unknown> {
+  return isPlainObject(value) && Object.keys(value).some(isIdKey);
+}
+
+/**
+ * The objects keyed by ids the API names: a line's dimensions (`analytics_values`, the dimension
+ * by its id, its value by the category's). Each one is a line, labelled by the dimension's name.
+ */
+const NAMED_ID_KEYED_FIELDS = new Set(['analytics_values']);
+
+/** A list of elements that are only a name (`{ id, name }`), as the list of their names; else null. */
+function nameList(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  const keyName = stableItemKey(value);
+  if (!keyName) return null;
+  const items = value as Record<string, unknown>[];
+  if (!items.every((item) => Object.keys(item).every((key) => NAME_ITEM_KEYS.has(key)))) return null;
+  if (!items.every((item) => ['label', 'name'].some((key) => typeof item[key] === 'string' && (item[key] as string).trim()))) return null;
+  return items.map((item) => itemName(item, keyName));
+}
+
+/** The value a line shows: a list of names as names (before → after, the whole list), anything else as stored. */
+function lineValue(value: unknown): unknown {
+  return nameList(value) ?? value;
+}
+
+/** Whether a field is a writer's flag set on this side: its row is a sentence. */
+function isFlag(key: string, value: unknown): boolean {
+  return value === true && FLAG_FIELD_PATTERN.test(key);
+}
 
 /** The key that identifies every element of a list of objects, unique across it, or null. */
 function stableItemKey(list: unknown[]): string | null {
@@ -316,9 +366,10 @@ function itemName(item: Record<string, unknown>, keyName: string): string {
   return String(item[keyName]);
 }
 
-/** Whether a value splits into lines: an object with keys, or a list of objects with a stable key. */
+/** Whether a value splits into lines: an object with keys, or a list of objects with a stable key that are more than names. */
 function nested(value: unknown): boolean {
-  return (isPlainObject(value) && Object.keys(value).length > 0) || (Array.isArray(value) && stableItemKey(value) !== null);
+  return (isPlainObject(value) && Object.keys(value).length > 0)
+    || (Array.isArray(value) && stableItemKey(value) !== null && nameList(value) === null);
 }
 
 /**
@@ -328,6 +379,17 @@ function nested(value: unknown): boolean {
  * stable key: the value stays whole (one-line JSON).
  */
 function leavesOf(key: string, path: AuditPathSegment[], field: string, value: unknown, out: Map<string, AuditLeaf>) {
+  if (isIdKeyed(value)) {
+    // Keyed by ids: a line per id the API names (labelled by its name), else one line, its count.
+    if (NAMED_ID_KEYED_FIELDS.has(field) && path.length < MAX_PATH_DEPTH) {
+      for (const [id, item] of Object.entries(value)) {
+        out.set(`${key}.${id}`, { key: `${key}.${id}`, path: [...path, { item: id }], field, value: lineValue(item) });
+      }
+      return;
+    }
+    out.set(key, { key, path, field, value: Object.keys(value).length, ids: value });
+    return;
+  }
   if (path.length < MAX_PATH_DEPTH && isPlainObject(value) && Object.keys(value).length > 0) {
     for (const [child, item] of Object.entries(value)) {
       leavesOf(`${key}.${child}`, [...path, { field: child }], child, item, out);
@@ -335,7 +397,7 @@ function leavesOf(key: string, path: AuditPathSegment[], field: string, value: u
     return;
   }
   // An element's fields sit two segments below its list: the list splits only if they fit.
-  const keyName = path.length + 2 <= MAX_PATH_DEPTH && Array.isArray(value) ? stableItemKey(value) : null;
+  const keyName = path.length + 2 <= MAX_PATH_DEPTH && Array.isArray(value) && nameList(value) === null ? stableItemKey(value) : null;
   if (keyName) {
     for (const item of value as Record<string, unknown>[]) {
       const itemKey = `${key}[${String(item[keyName])}]`;
@@ -347,18 +409,23 @@ function leavesOf(key: string, path: AuditPathSegment[], field: string, value: u
     }
     return;
   }
-  out.set(key, { key, path, field, value });
+  out.set(key, { key, path, field, value: lineValue(value) });
 }
 
 /** Whether a top-level field of the entry is split into lines. */
 function splits(key: string, table: string, before: unknown, after: unknown): boolean {
   if (WHOLE_OBJECT_FIELDS.has(key) || table === EXPORT_EVENT_TABLE || table === IMPORT_EVENT_TABLE) return false;
+  // A person's data access reads as one value: its mode, then its nodes with their access.
+  if (table === 'user_data_access') return false;
   return nested(before) || nested(after);
 }
 
-/** The line of a top-level field, as before: its key, no path. */
+/** The line of a top-level field, as before: its key, no path; a list of names reads as names. */
 function topRow(key: string, sides: Pick<AuditFieldRow, 'before' | 'after' | 'value'>): AuditFieldRow {
-  return { key, ...sides };
+  return Object.fromEntries([
+    ['key', key],
+    ...Object.entries(sides).map(([side, value]) => [side, lineValue(value)]),
+  ]) as AuditFieldRow;
 }
 
 /** The changed lines of a nested field: a leaf of either side whose value differs. */
@@ -373,6 +440,13 @@ function changedNestedRows(key: string, before: unknown, after: unknown): AuditF
     const to = afterLeaves.get(leafKey);
     // Within an element that is on both sides, its name line only changes with its name: the field below says it.
     if (from && to && from.path.length === to.path.length && leafKey.endsWith(']')) continue;
+    if (from?.ids || to?.ids) {
+      // Keyed by ids and not named: the line says the value changed, never how.
+      if (JSON.stringify(from?.ids ?? null) === JSON.stringify(to?.ids ?? null)) continue;
+      const leaf = (to ?? from)!;
+      rows.push({ key: leafKey, field: leaf.field, path: leaf.path, flag: true });
+      continue;
+    }
     if (JSON.stringify(from?.value) === JSON.stringify(to?.value)) continue;
     if (isEmptyValue(from?.value) && isEmptyValue(to?.value)) continue;
     // An element added or removed is its name line alone, never the fields under it.
@@ -390,7 +464,7 @@ function singleNestedRows(key: string, value: unknown): AuditFieldRow[] {
   leavesOf(key, [{ field: key }], key, value, leaves);
   return Array.from(leaves.values())
     // An element is its name line: the fields under it would repeat it, line by line.
-    .filter((leaf) => !leaf.path.some((segment) => 'item' in segment))
+    .filter((leaf) => !leaf.path.slice(0, -1).some((segment) => 'item' in segment))
     .map((leaf) => ({ key: leaf.key, field: leaf.field, path: leaf.path, value: leaf.value }));
 }
 
@@ -433,7 +507,7 @@ export function auditFields(row: AuditPayloadRow | null | undefined): AuditField
       rows: changedKeys(before, after)
         .filter((key) => !omitted(key, action, table))
         .filter((key) => !isEmptyValue(before[key]) || !isEmptyValue(after[key]))
-        .flatMap((key) => (splits(key, table, before[key], after[key])
+        .flatMap((key) => (isFlag(key, after[key]) ? [{ key, flag: true as const }] : splits(key, table, before[key], after[key])
           ? changedNestedRows(key, before[key], after[key])
           : [topRow(key, { before: before[key], after: after[key] })])),
     };
@@ -446,7 +520,7 @@ export function auditFields(row: AuditPayloadRow | null | undefined): AuditField
     mode: 'single',
     rows: Object.keys(source)
       .filter((key) => !omitted(key, action, table))
-      .flatMap((key) => (splits(key, table, source[key], undefined)
+      .flatMap((key) => (isFlag(key, source[key]) ? [{ key, flag: true as const }] : splits(key, table, source[key], undefined)
         ? singleNestedRows(key, source[key])
         : [topRow(key, { value: source[key] })])),
   };
@@ -461,11 +535,24 @@ export function auditFieldLabel(key: string, t: Translate): string {
 /** The separator of a nested row's label segments. */
 export const AUDIT_PATH_SEPARATOR = ' › ';
 
-/** The label of a row: its field's label, or the segments of a nested value joined (`Labels › Budget`). */
-export function auditRowLabel(row: Pick<AuditFieldRow, 'key' | 'path'>, t: Translate): string {
+/**
+ * The label of a row: its field's label, or the segments of a nested value joined (`Labels › Budget`).
+ * A segment that is an id is never shown: the record the API names (`referencedRecords`), else "Identifier".
+ */
+export function auditRowLabel(
+  row: Pick<AuditFieldRow, 'key' | 'path'>,
+  t: Translate,
+  referencedRecords?: AuditValueContext['referencedRecords'],
+): string {
   if (!row.path) return auditFieldLabel(row.key, t);
   return row.path
-    .map((segment) => ('field' in segment ? auditFieldLabel(segment.field, t) : segment.item))
+    .map((segment) => {
+      if ('field' in segment) return isIdKey(segment.field) ? t('auditLogs.values.identifier') : auditFieldLabel(segment.field, t);
+      if (!isIdKey(segment.item)) return segment.item;
+      const record = referencedRecords?.[segment.item.toLowerCase()];
+      const name = record && 'name' in record ? [record.ref, record.name].filter(Boolean).join(' ') : '';
+      return name || t('auditLogs.values.identifier');
+    })
     .join(AUDIT_PATH_SEPARATOR);
 }
 
@@ -582,18 +669,26 @@ function payloadRecordName(row: AuditPayloadRow): string | null {
  * `referenced_records`), else nothing. The id stays in the raw data.
  */
 export function auditRecordLabel(
-  row: (AuditPayloadRow & { referenced_records?: Readonly<Record<string, AuditReferencedRecord>> }) | null | undefined,
+  row: (AuditPayloadRow & {
+    referenced_records?: Readonly<Record<string, AuditReferencedRecord>>;
+    record_parent?: AuditReferencedRecord;
+  }) | null | undefined,
   t: Translate,
 ): { text: string } | null {
   if (!row) return null;
-  const ref = auditRecordRef(row);
-  if (ref) return { text: ref };
+  // A child row (a person's roles, a project's phase) is about the record it belongs to.
+  const parent = row.record_parent;
+  if (parent && 'ref' in parent) {
+    const text = [parent.ref, parent.name].filter(Boolean).join(' ');
+    if (text) return { text };
+  }
   const served = row.record_id ? row.referenced_records?.[row.record_id.toLowerCase()] : undefined;
-  if (served && 'ref' in served && served.ref) return { text: served.ref };
-  const name = payloadRecordName(row);
-  if (name) return { text: name };
-  if (served && 'name' in served && served.name) return { text: served.name };
-  if (served && 'deleted' in served) return { text: t('auditLogs.values.deletedRecord') };
+  const named = served && 'ref' in served ? served : undefined;
+  // The reference and the name, as a link value reads (`SUP-36 Orange Business`): the payload's own
+  // first, read by every reader of the log; the API's under the reader's rights.
+  const text = [auditRecordRef(row) ?? named?.ref, payloadRecordName(row) ?? named?.name].filter(Boolean).join(' ');
+  if (text) return { text };
+  if ((served && 'deleted' in served) || (parent && 'deleted' in parent)) return { text: t('auditLogs.values.deletedRecord') };
   return null;
 }
 
@@ -667,6 +762,10 @@ function enumerationLabel(field: string, code: string, context: AuditValueContex
     // The asset's provider is a hosting type when set, a server provider otherwise.
     return screenLabel(context, `it:catalogDefaults.hostingTypes.${code}`)
       ?? screenLabel(context, `it:catalogDefaults.serverProviders.${code}`);
+  }
+  // A person's roles: a shipped role in the reader's language, as the roles screen names it.
+  if (context.table === 'user_roles' && (field === 'roles' || field === 'primary_role')) {
+    return roleLabel({ name: code }, context.t as unknown as Parameters<typeof roleLabel>[1]);
   }
   // The default budget column, named as the column is (`planned` → "Budget").
   if (field === 'default_column') return screenLabel(context, `auditLogs.fields.${code}`);
@@ -1162,6 +1261,8 @@ export function formatAuditValue(value: unknown, field: string, context: AuditVa
     if (isUserIdField(field)) {
       const neighbour = neighbourName(context.snapshot, field);
       if (neighbour) return { text: neighbour };
+      const served = referencedText(context, text);
+      if (served) return served;
       const name = context.users?.get(text);
       return name ? { text: name } : identifier(context, text);
     }
