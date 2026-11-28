@@ -838,7 +838,7 @@
       "days_by_year": "Tage pro Jahr",
       "days_until_due": "Tage bis Fälligkeit",
       "defaultCapexCurrency": "Standardwährung CAPEX",
-      "defaultSpendCurrency": "Standardwährung OPEX",
+      "defaultSpendCurrency": "Standardwährung",
       "default_category_id": "Standardkategorie",
       "default_company_id": "Standardgesellschaft",
       "default_payment_method_brand": "Kartenmarke",

@@ -838,7 +838,7 @@
       "days_by_year": "Days by year",
       "days_until_due": "Days until due",
       "defaultCapexCurrency": "Default CAPEX currency",
-      "defaultSpendCurrency": "Default OPEX currency",
+      "defaultSpendCurrency": "Default currency",
       "default_category_id": "Default category",
       "default_company_id": "Default company",
       "default_payment_method_brand": "Payment card brand",

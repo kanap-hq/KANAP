@@ -141,8 +141,7 @@ export const MODULE_SETTINGS_PAGES: SettingsPageEntry[] = [
     'ops:operations.cards.currencyTitle',
     [
       'ops:operations.currency.reportingCurrency',
-      'ops:operations.currency.defaultOpexCurrency',
-      'ops:operations.currency.defaultCapexCurrency',
+      'ops:operations.currency.defaultCurrency',
       'ops:operations.currency.allowedCurrencies',
       'ops:operations.currency.fxRatesTitle',
     ],

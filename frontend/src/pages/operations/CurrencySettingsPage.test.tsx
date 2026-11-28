@@ -60,7 +60,6 @@ const mocked = api as unknown as { get: Mock; patch: Mock; post: Mock; put: Mock
 const SETTINGS = {
   reportingCurrency: 'CHF',
   defaultSpendCurrency: 'EUR',
-  defaultCapexCurrency: 'USD',
   allowedCurrencies: ['CHF', 'EUR', 'USD', 'GBP'],
 };
 
@@ -149,11 +148,16 @@ describe('CurrencySettingsPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Currencies' })).toBeInTheDocument();
     expect(screen.queryByText('You need the “Admin” right on “Budget settings and operations” to use this page.')).not.toBeInTheDocument();
     const fields = screen.getAllByRole('combobox');
-    expect(fields).toHaveLength(4);
+    expect(fields).toHaveLength(3);
     for (const control of fields) expect(control).not.toHaveAttribute('readonly');
-    expect(field('Default OPEX currency').value).toMatch(/^EUR · /);
-    expect(field('Default CAPEX currency').value).toMatch(/^USD · /);
+    expect(field('Default currency').value).toMatch(/^EUR · /);
+    expect(screen.queryByRole('combobox', { name: /OPEX|CAPEX/ })).not.toBeInTheDocument();
     expect(chipCodes()).toEqual(['CHF', 'EUR', 'USD', 'GBP']);
+    // The reporting and default currencies share one row, the allowed list under it.
+    let row = reportingField().parentElement as HTMLElement;
+    while (!row.contains(field('Default currency'))) row = row.parentElement as HTMLElement;
+    expect(window.getComputedStyle(row).display).toBe('grid');
+    expect(row.contains(field('Allowed currencies'))).toBe(false);
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Operations' })).toBeInTheDocument();
@@ -167,11 +171,11 @@ describe('CurrencySettingsPage', () => {
     renderPage();
     await waitForSettings();
 
-    await pick(user, 'Default OPEX currency', 'GBP');
+    await pick(user, 'Default currency', 'GBP');
     await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(1));
     expect(mocked.patch).toHaveBeenCalledWith('/currency/settings', { defaultSpendCurrency: 'GBP' });
     expect(await screen.findByText('Saved')).toBeInTheDocument();
-    expect(field('Default OPEX currency').value).toMatch(/^GBP · /);
+    expect(field('Default currency').value).toMatch(/^GBP · /);
     expect(mocked.get.mock.calls.some(([url]) => url === '/currency/reporting-change-impact')).toBe(false);
     expect(mocked.post).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -179,17 +183,17 @@ describe('CurrencySettingsPage', () => {
 
   it('shows what the server stored: a new default joins the restricted list, and its rates are fetched', async () => {
     const user = userEvent.setup();
-    mocked.patch.mockResolvedValue(saved({ defaultCapexCurrency: 'SEK', allowedCurrencies: ['CHF', 'EUR', 'USD', 'GBP', 'SEK'], refreshYears: [2026] }));
+    mocked.patch.mockResolvedValue(saved({ defaultSpendCurrency: 'SEK', allowedCurrencies: ['CHF', 'EUR', 'USD', 'GBP', 'SEK'], refreshYears: [2026] }));
     mocked.post.mockResolvedValue({ data: { ok: true, completed: true, years: [2026], fetched: 1, stillMissing: [] } });
     renderPage();
     await waitForSettings();
 
-    await pick(user, 'Default CAPEX currency', 'SEK');
-    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/currency/settings', { defaultCapexCurrency: 'SEK' }));
+    await pick(user, 'Default currency', 'SEK');
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/currency/settings', { defaultSpendCurrency: 'SEK' }));
     await waitFor(() => expect(chipCodes()).toEqual(['CHF', 'EUR', 'USD', 'GBP', 'SEK']));
-    // The capex default moved to SEK: USD is removable now, SEK is not.
+    // The default moved to SEK: EUR is removable now, SEK is not.
     expect(within(chipOf('SEK')).queryByTestId('CancelIcon')).not.toBeInTheDocument();
-    expect(within(chipOf('USD')).getByTestId('CancelIcon')).toBeInTheDocument();
+    expect(within(chipOf('EUR')).getByTestId('CancelIcon')).toBeInTheDocument();
     await waitFor(() => expect(mocked.post).toHaveBeenCalledWith('/currency/rates/refresh', { years: [2026] }));
     expect(await screen.findByText('1 rate fetched. Every currency in use has a rate.')).toBeInTheDocument();
   });
@@ -200,9 +204,9 @@ describe('CurrencySettingsPage', () => {
     renderPage();
     await waitForSettings();
 
-    await pick(user, 'Default OPEX currency', 'GBP');
-    await waitFor(() => expect(field('Default OPEX currency')).toHaveAttribute('aria-invalid', 'true'));
-    expect(field('Default OPEX currency').value).toMatch(/^EUR · /);
+    await pick(user, 'Default currency', 'GBP');
+    await waitFor(() => expect(field('Default currency')).toHaveAttribute('aria-invalid', 'true'));
+    expect(field('Default currency').value).toMatch(/^EUR · /);
     expect(await screen.findByText('Not saved')).toBeInTheDocument();
   });
 
@@ -212,23 +216,27 @@ describe('CurrencySettingsPage', () => {
     renderPage();
     await waitForSettings();
 
-    for (const code of ['CHF', 'EUR', 'USD']) {
+    // The reporting and the default currency are locked; any other chip comes off.
+    for (const code of ['CHF', 'EUR']) {
       expect(within(chipOf(code)).queryByTestId('CancelIcon'), code).not.toBeInTheDocument();
     }
     await user.click(within(chipOf('GBP')).getByTestId('CancelIcon'));
     await waitFor(() => expect(mocked.patch).toHaveBeenLastCalledWith('/currency/settings', { allowedCurrencies: ['CHF', 'EUR', 'USD'] }));
     await waitFor(() => expect(chipCodes()).toEqual(['CHF', 'EUR', 'USD']));
+    await user.click(within(chipOf('USD')).getByTestId('CancelIcon'));
+    await waitFor(() => expect(mocked.patch).toHaveBeenLastCalledWith('/currency/settings', { allowedCurrencies: ['CHF', 'EUR'] }));
+    await waitFor(() => expect(chipCodes()).toEqual(['CHF', 'EUR']));
 
     // Backspace in the field would take the last chip: a locked one stays, nothing is sent.
     await user.click(field('Allowed currencies'));
     await user.keyboard('{Backspace}');
-    expect(chipCodes()).toEqual(['CHF', 'EUR', 'USD']);
-    expect(mocked.patch).toHaveBeenCalledTimes(1);
+    expect(chipCodes()).toEqual(['CHF', 'EUR']);
+    expect(mocked.patch).toHaveBeenCalledTimes(2);
 
     await user.type(field('Allowed currencies'), 'SEK');
     await user.click(await screen.findByRole('option', { name: /^SEK · / }));
-    await waitFor(() => expect(mocked.patch).toHaveBeenLastCalledWith('/currency/settings', { allowedCurrencies: ['CHF', 'EUR', 'USD', 'SEK'] }));
-    expect(mocked.patch).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(mocked.patch).toHaveBeenLastCalledWith('/currency/settings', { allowedCurrencies: ['CHF', 'EUR', 'SEK'] }));
+    expect(mocked.patch).toHaveBeenCalledTimes(3);
   });
 
   it('clears the list with the clear button: every currency is allowed again', async () => {
@@ -263,7 +271,7 @@ describe('CurrencySettingsPage', () => {
 
     expect(screen.queryByText('You need the “Admin” right on “Budget settings and operations” to use this page.')).not.toBeInTheDocument();
     const fields = screen.getAllByRole('combobox');
-    expect(fields).toHaveLength(4);
+    expect(fields).toHaveLength(3);
     for (const control of fields) expect(control).toHaveAttribute('readonly');
     expect(chipCodes()).toEqual(['CHF', 'EUR', 'USD', 'GBP']);
     expect(screen.queryAllByTestId('CancelIcon')).toHaveLength(0);

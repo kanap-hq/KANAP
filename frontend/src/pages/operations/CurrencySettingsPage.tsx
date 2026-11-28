@@ -121,14 +121,13 @@ function apiErrorCode(error: unknown): string {
   return typeof code === 'string' ? code : '';
 }
 
-type SettingKey = 'reportingCurrency' | 'defaultSpendCurrency' | 'defaultCapexCurrency' | 'allowedCurrencies';
+type SettingKey = 'reportingCurrency' | 'defaultSpendCurrency' | 'allowedCurrencies';
 
 /** The settings as stored, from a save's answer (without the years it queued). */
 function storedSettings(next: CurrencySettingsUpdate): CurrencySettings {
   return {
     reportingCurrency: next.reportingCurrency,
     defaultSpendCurrency: next.defaultSpendCurrency,
-    defaultCapexCurrency: next.defaultCapexCurrency,
     allowedCurrencies: next.allowedCurrencies ?? null,
   };
 }
@@ -202,7 +201,7 @@ function CurrencyChoice({ value, onChoose, disabled, readOnly, error, aria, labe
 
 /**
  * The allowed currencies, as chips. Empty: every currency, said in grey. A restricted list always
- * holds the reporting and default currencies (`locked`): their chips cannot be removed. Adding or
+ * holds the reporting and default currency (`locked`): their chips cannot be removed. Adding or
  * removing a chip saves the list; the clear button empties it, which allows every currency again.
  */
 function AllowedCurrencies({ value, locked, onChange, readOnly, error, aria, label }: ControlProps & {
@@ -265,8 +264,8 @@ function AllowedCurrencies({ value, locked, onChange, readOnly, error, aria, lab
 }
 
 /**
- * The currencies of the budget: the reporting currency, the defaults of new lines and the allowed
- * list, each saved once chosen; the exchange rates of the years in use; and "Refresh rates". A new
+ * The currencies of the budget: the reporting currency, the default currency of new budget lines and
+ * contracts, and the allowed list, each saved once chosen; the exchange rates of the years in use; and "Refresh rates". A new
  * reporting currency is confirmed first, with what it changes, then the rates of the years in use
  * are fetched. A budget administration reader sees the same page, read-only, without the operations.
  */
@@ -398,12 +397,11 @@ export default function CurrencySettingsPage() {
     field in draft ? draft[field] as CurrencySettings[K] : data?.[field]
   );
   const reportingShown = shown('reportingCurrency') ?? '';
-  const spendShown = shown('defaultSpendCurrency') ?? '';
-  const capexShown = shown('defaultCapexCurrency') ?? '';
+  const defaultShown = shown('defaultSpendCurrency') ?? '';
   const allowedShown = shown('allowedCurrencies') ?? [];
-  // A restricted list always holds the reporting and default currencies.
+  // A restricted list always holds the reporting and default currency.
   const locked = allowedShown.length > 0
-    ? Array.from(new Set([reportingShown, spendShown, capexShown].filter(Boolean)))
+    ? Array.from(new Set([reportingShown, defaultShown].filter(Boolean)))
     : [];
 
   // A reporting currency whose save is sent or retried closes the field to another choice; a save
@@ -496,35 +494,25 @@ export default function CurrencySettingsPage() {
           {frozenNotice && <Alert severity="info">{frozenNotice}</Alert>}
         </Stack>
       )}
-      <SettingField label={t(`${C}.reportingCurrency`)} hint={t(`${C}.reportingCurrencyHelp`)} error={impactError || refusal('reportingCurrency')}>
-        {(control) => (
-          <CurrencyChoice
-            {...control}
-            label={t(`${C}.reportingCurrency`)}
-            value={reportingShown}
-            disabled={impactPending || reportingChange != null || reportingSaveWaits}
-            onChoose={(code) => void chooseReporting(code)}
-          />
-        )}
-      </SettingField>
       <Box sx={pairSx}>
-        <SettingField label={t(`${C}.defaultOpexCurrency`)} hint={t(`${C}.defaultOpexCurrencyHelp`)} error={refusal('defaultSpendCurrency')}>
+        <SettingField label={t(`${C}.reportingCurrency`)} hint={t(`${C}.reportingCurrencyHelp`)} error={impactError || refusal('reportingCurrency')}>
           {(control) => (
             <CurrencyChoice
               {...control}
-              label={t(`${C}.defaultOpexCurrency`)}
-              value={spendShown}
-              onChoose={(code) => saveField('defaultSpendCurrency', code)}
+              label={t(`${C}.reportingCurrency`)}
+              value={reportingShown}
+              disabled={impactPending || reportingChange != null || reportingSaveWaits}
+              onChoose={(code) => void chooseReporting(code)}
             />
           )}
         </SettingField>
-        <SettingField label={t(`${C}.defaultCapexCurrency`)} hint={t(`${C}.defaultCapexCurrencyHelp`)} error={refusal('defaultCapexCurrency')}>
+        <SettingField label={t(`${C}.defaultCurrency`)} hint={t(`${C}.defaultCurrencyHelp`)} error={refusal('defaultSpendCurrency')}>
           {(control) => (
             <CurrencyChoice
               {...control}
-              label={t(`${C}.defaultCapexCurrency`)}
-              value={capexShown}
-              onChoose={(code) => saveField('defaultCapexCurrency', code)}
+              label={t(`${C}.defaultCurrency`)}
+              value={defaultShown}
+              onChoose={(code) => saveField('defaultSpendCurrency', code)}
             />
           )}
         </SettingField>

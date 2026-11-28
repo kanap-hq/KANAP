@@ -838,7 +838,7 @@
       "days_by_year": "Días por año",
       "days_until_due": "Días hasta el vencimiento",
       "defaultCapexCurrency": "Moneda CAPEX por defecto",
-      "defaultSpendCurrency": "Moneda OPEX por defecto",
+      "defaultSpendCurrency": "Moneda predeterminada",
       "default_category_id": "Categoría por defecto",
       "default_company_id": "Empresa por defecto",
       "default_payment_method_brand": "Marca de la tarjeta de pago",
