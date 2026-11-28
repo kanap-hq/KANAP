@@ -1,7 +1,7 @@
 import type { AuditParentRule } from '../../audit-parent-rules';
 import type { RecordHistoryRecord } from '../../record-history.inventory';
 import type { HistoryFields } from '../field-rules';
-import { hidden, shown } from '../field-rules';
+import { hidden, listChanged, shown } from '../field-rules';
 
 /**
  * The connection (lot 2, family C): its page, its path segments and their allow-list.
@@ -39,6 +39,9 @@ const CONNECTION_FIELDS: HistoryFields = {
   data_class: shown(),
   contains_pii: shown(),
   risk_mode: shown(),
+  // Flags of a save that changed the protocols or the servers, rows of their own.
+  protocols_changed: listChanged(),
+  servers_changed: listChanged(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
   created_at: hidden('timestamp'),

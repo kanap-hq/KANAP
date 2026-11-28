@@ -466,15 +466,16 @@ export class ConnectionsCrudService extends ConnectionsBaseService {
     // not see: their change dates the connection, after the save (migration 1856270000000).
     const protocolsOf = (rows: Array<{ code: string; port_override: string | null }>) =>
       rows.map((row) => `${row.code}|${row.port_override ?? ''}`).sort().join(',');
-    let childrenChanged = protocolsOf(nextProtocols)
+    const protocolsChanged = protocolsOf(nextProtocols)
       !== protocolsOf(existingProtocols.map((row) => ({ code: row.connection_type_code, port_override: row.port_override ?? null })));
-    if (!childrenChanged && topology === 'multi_server' && before.topology === 'multi_server' && multiAssetIds) {
+    let serversChanged = false;
+    if (topology === 'multi_server' && before.topology === 'multi_server' && multiAssetIds) {
       const stored = (await this.getConnServerRepo(mg).find({ where: { connection_id: id } })).map((row) => row.asset_id);
-      childrenChanged = [...stored].sort().join(',') !== [...multiAssetIds].sort().join(',');
+      serversChanged = [...stored].sort().join(',') !== [...multiAssetIds].sort().join(',');
     }
 
     const saved = await repo.save(existing);
-    if (childrenChanged) await touchUpdatedAt(repo.manager, 'connections', saved.id);
+    if (protocolsChanged || serversChanged) await touchUpdatedAt(repo.manager, 'connections', saved.id);
 
     // Replace protocols
     await protoRepo.delete({ connection_id: id } as any);
@@ -507,7 +508,11 @@ export class ConnectionsCrudService extends ConnectionsBaseService {
 
     await this.audit.log(
       {
-        table: 'connections', recordId: id, action: 'update', before, after: saved, userId,
+        // A change of the protocols or the servers alone is named, so that the row records it
+        // (an update row whose sides are equal is not written, `audit.service.ts`).
+        table: 'connections', recordId: id, action: 'update', before,
+        after: { ...saved, ...(protocolsChanged ? { protocols_changed: true } : {}), ...(serversChanged ? { servers_changed: true } : {}) },
+        userId,
         ...(opts?.audit ? { source: opts.audit.source, sourceRef: opts.audit.sourceRef ?? null } : {}),
       },
       { manager: mg },

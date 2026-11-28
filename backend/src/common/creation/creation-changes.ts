@@ -41,7 +41,8 @@ function shownFieldChanges(label: string, before: unknown, after: unknown): stri
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
   return Array.from(keys).filter((key) => {
     const rule = rules[key];
-    if (!rule || (rule.hidden && !rule.changedWord)) return false;
+    // A flag of changed child rows is no field: the children are counted on their own.
+    if (!rule || rule.listChanged || (rule.hidden && !rule.changedWord)) return false;
     return !deepEqual(a[key], b[key]);
   });
 }

@@ -46,8 +46,10 @@ async function testCatalogs(payloadKeys: Record<string, string[]>) {
         `${label} columns neither shown nor hidden: ${unclassified.join(', ')}`,
       );
       for (const [field, rule] of Object.entries(catalog)) {
-        assert.ok(rule.hidden || rule.family || Object.keys(rule).length === 0, `${label}.${field}: shown or hidden`);
-        assert.ok(!(rule.hidden && rule.family), `${label}.${field}: a field is not both shown and hidden`);
+        // Shown (plain, as a reference, or as a writer's flag of changed rows of their own), or hidden.
+        const flag = rule.listChanged === true && Object.keys(rule).length === 1;
+        assert.ok(rule.hidden || rule.family || flag || Object.keys(rule).length === 0, `${label}.${field}: shown or hidden`);
+        assert.ok(!(rule.hidden && (rule.family || rule.listChanged)), `${label}.${field}: a field is not both shown and hidden`);
       }
       classified += real.length;
     }

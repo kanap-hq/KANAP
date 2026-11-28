@@ -300,6 +300,28 @@ async function testBudgetLineAndIncident() {
     await saveDocument([...author, { user_id: ids.other, role: 'reviewer' }]);
     outcome['document, a contributor added'] = await dateOf(r, 'documents', ids.documents);
 
+    // The history row of a save names the lists that changed, and only those (`*_changed`): the
+    // record's own fields did not, so without the flag the row would not be written.
+    const updates = async (table: string) => (await r.query(
+      `SELECT after_json FROM audit_log WHERE tenant_id = $1 AND table_name = $2 AND record_id = $3 AND action = 'update' ORDER BY created_at, id`,
+      [tenantId, table, ids[table]],
+    )).map((row: { after_json: Record<string, unknown> }) => row.after_json);
+    const flagsOf = (after: Record<string, unknown> | undefined) => Object.keys(after ?? {}).filter((key) => key.endsWith('_changed')).sort();
+    const documentRows = await updates('documents');
+    assert.deepEqual(flagsOf(documentRows.at(-1)), ['contributors_changed'], 'a contributor added: the row names the contributors');
+    assert.deepEqual(flagsOf(documentRows.at(-2)), [], 'the same contributors: no flag');
+
+    // An interface's middleware applications: rows of their own, named the same way.
+    const saveInterface = (middleware: string[]) => app.get(InterfacesCrudService, { strict: false })
+      .update(ids.interfaces, { middleware_application_ids: middleware }, tenantId, ids.user, { manager });
+    const before = (await updates('interfaces')).length;
+    await saveInterface([ids.applications]);
+    const afterAdd = await updates('interfaces');
+    assert.equal(afterAdd.length, before + 1, 'a middleware added writes one row');
+    assert.deepEqual(flagsOf(afterAdd.at(-1)), ['middleware_applications_changed']);
+    await saveInterface([ids.applications.toUpperCase()]);
+    assert.equal((await updates('interfaces')).length, before + 1, 'the same middleware (in another case) writes no row');
+
     const label = (date: string) => (date === 'now' ? 'dated' : date === OLD ? 'keeps its date' : date);
     console.log(Object.entries(outcome).map(([name, date]) => `  ${name}: ${label(date)}`).join('\n'));
     assert.deepEqual(
