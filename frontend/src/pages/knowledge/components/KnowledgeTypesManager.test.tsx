@@ -263,7 +263,7 @@ describe('KnowledgeTypesManager', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete Policy' }));
     expect(await screen.findByText('Value still in use')).toBeTruthy();
     expect(screen.getByText('3 documents')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'No longer offered' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop offering' }));
     await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/knowledge-types/policy', { is_active: false }));
     expect(screen.getByLabelText('Name of Policy')).toBeTruthy();
     await waitFor(() => expect(screen.queryByText('Value still in use')).toBeNull());
