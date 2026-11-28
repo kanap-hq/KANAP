@@ -23,7 +23,7 @@ Lorsque vous cliquez sur **Nouvelle**, la page de la tâche s'ouvre avec un titr
 3. **Remplissez les détails**. Tous les onglets et tous les champs sont maintenant disponibles, avec le panneau Propriétés à droite :
    - **Lié à** : Gardez **Autonome**, ou sélectionnez **Projet**, **Budget** (une ligne OPEX ou CAPEX), **Contrat** ou **Incident**, puis choisissez l'élément spécifique
    - **Type de tâche** : Une catégorie pour le travail (ex. : Tâche, Bug, Problème, Incident)
-   - **Étiquettes** : Mots libres, par exemple urgent ou suivi. Saisissez-en un et appuyez sur Entrée
+   - **Étiquettes** : Mots libres, par exemple urgent ou suivi. Ouvrez le champ, saisissez-en un et appuyez sur Entrée
    - **Description** : Ajoutez des informations détaillées avec l'éditeur markdown (prend en charge formatage, listes, liens, images)
    - **Phase** : Pour les tâches de projet, sélectionnez une phase ou laissez sur « Niveau projet »
    - **Dates** : Définir les dates de début et d'échéance
@@ -165,7 +165,7 @@ Le panneau est rétractable (cliquez sur l'onglet vertical **Propriétés** sur 
   - **Lié à** : Autonome, Projet, Budget (une ligne OPEX ou CAPEX), Contrat ou Incident. Vous pouvez changer le type et choisir un nouvel élément ; à l'enregistrement, Kadratis applique tous les effets secondaires associés (voir [Changer le contexte d'une tâche](#changer-le-contexte-dune-tache))
   - **Phase** (tâches de projet uniquement) : Par défaut sur **Niveau projet** sauf si vous choisissez une phase de projet
   - **Type de tâche** : Tâche, Bug, Problème, Incident, ou tout type personnalisé configuré par votre administrateur
-  - **Étiquettes** : Mots libres, par exemple urgent ou suivi. Saisissez-en un et appuyez sur Entrée. Ils s'affichent en pastilles. Une personne en lecture voit les pastilles
+  - **Étiquettes** : Mots libres, par exemple urgent ou suivi. Ouvrez le champ, saisissez-en un et appuyez sur Entrée. Le champ les affiche en texte ; une personne en lecture voit le même texte
 
 **Classification** (tâches autonomes et de projet uniquement) :
   - **Source** : Où le travail provient
