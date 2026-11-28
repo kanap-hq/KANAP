@@ -153,11 +153,30 @@ beforeEach(() => {
 });
 
 describe('UserDialog tabs', () => {
-  it('shows both tabs to a users administrator and opens on Identity', async () => {
+  it('shows the three tabs to a users administrator and opens on Identity', async () => {
     renderDialog();
     expect(await screen.findByRole('tab', { name: 'users.dialogs.identity' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: 'users.actions.dataAccess' })).toBeInTheDocument();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'users.dialogs.identity',
+      'users.actions.dataAccess',
+      'auditLogs.history.title',
+    ]);
     expect(await screen.findByRole('textbox', { name: 'userForm.fields.email' })).toBeInTheDocument();
+  });
+
+  it('reads the history on the first open of its tab only, and keeps it when the tab changes', async () => {
+    renderDialog();
+    await screen.findByRole('textbox', { name: 'userForm.fields.email' });
+    const historyUrl = '/records/users/u-1/history';
+    const historyReads = () => get.mock.calls.filter(([url]) => url === historyUrl).length;
+    expect(historyReads()).toBe(0);
+    fireEvent.click(screen.getByRole('tab', { name: 'auditLogs.history.title' }));
+    await waitFor(() => expect(historyReads()).toBe(1));
+    expect(screen.getByRole('tabpanel', { name: 'auditLogs.history.title' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'users.dialogs.identity' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'auditLogs.history.title' }));
+    expect(historyReads()).toBe(1);
+    expect(screen.getByRole('button', { name: 'buttons.save' })).toBeDisabled();
   });
 
   it('has no tab bar in create mode and keeps Save and invite', async () => {
@@ -167,11 +186,11 @@ describe('UserDialog tabs', () => {
     expect(screen.getByRole('button', { name: 'users.dialogs.saveAndInvite' })).toBeInTheDocument();
   });
 
-  it('has no tab bar on the viewer’s own account', async () => {
+  it('shows the history of the viewer’s own account, without its access', async () => {
     auth.profileId = 'u-1';
     renderDialog();
     expect(await screen.findByRole('textbox', { name: 'userForm.fields.email' })).toBeInTheDocument();
-    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['users.dialogs.identity', 'auditLogs.history.title']);
   });
 
   it('has no tab bar for a limited viewer', async () => {
@@ -391,6 +410,9 @@ describe('UserDialog rights of the reader', () => {
     expect(screen.queryByRole('button', { name: 'buttons.save' })).toBeNull();
     expect(screen.getByRole('button', { name: 'common:buttons.close' })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'users.actions.dataAccess' })).toBeNull();
+    // The history only reads: it is shown for a person above the reader's rights too.
+    fireEvent.click(screen.getByRole('tab', { name: 'auditLogs.history.title' }));
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/records/users/u-1/history', expect.anything()));
   });
 
   it('offers only the roles the reader may give, and keeps those the person holds', async () => {

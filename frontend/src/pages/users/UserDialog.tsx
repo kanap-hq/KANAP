@@ -6,6 +6,7 @@ import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { useDataAccessAdmin } from '../../auth/dataAccess';
 import { KanapDialog } from '../../components/design';
+import RecordHistoryTab from '../../components/history/RecordHistoryTab';
 import DataAccessPanel, {
   type DataAccessPanelHandle,
   type DataAccessPanelState,
@@ -19,7 +20,7 @@ import UserForm, {
 } from '../forms/UserForm';
 import { postInvite, useInviteConfirm, type InviteChoice } from './inviteConfirm';
 
-export type UserDialogTab = 'identity' | 'access';
+export type UserDialogTab = 'identity' | 'access' | 'history';
 
 type Props = {
   open: boolean;
@@ -37,6 +38,8 @@ type IdentityState = { isDirty: boolean; isValid: boolean; isSubmitting: boolean
  * The user dialog (spec §7.4): the identity on one tab and, for a viewer who administers data
  * access, the person's data access on another. One footer saves what changed, identity first and
  * then access, and opens the tab of the save that failed. A create keeps "Save and invite".
+ * The same viewer reads the person's history on a last tab, for every person they open, their own
+ * account and a person above their rights included: the history only reads.
  */
 export default function UserDialog({
   open,
@@ -81,19 +84,30 @@ export default function UserDialog({
   const readOnly = editing && userQuery.data?.above_own_rights === true;
   const rolesUnread = editing && userQuery.data?.rolesUnread === true;
   const showAccessTab = editing && canAdminDataAccess && !ownAccount && !readOnly;
+  // The history needs users at admin level and access to all data, as its route does.
+  const showHistoryTab = editing && canAdminDataAccess;
+  const showTabs = showAccessTab || showHistoryTab;
+  const tabShown = React.useCallback((tab: UserDialogTab) => (
+    tab === 'identity' || (tab === 'access' && showAccessTab) || (tab === 'history' && showHistoryTab)
+  ), [showAccessTab, showHistoryTab]);
 
   const [activeTab, setActiveTab] = React.useState<UserDialogTab>(initialTab);
   const [accessMounted, setAccessMounted] = React.useState(initialTab === 'access');
-  const resolvedTab: UserDialogTab = showAccessTab ? activeTab : 'identity';
+  // Read on first open of the tab only: opening a person never reads their history.
+  const [historyMounted, setHistoryMounted] = React.useState(false);
+  const resolvedTab: UserDialogTab = tabShown(activeTab) ? activeTab : 'identity';
 
+  // A tab the person may not open shows the identity (`resolvedTab`), so the tab asked for applies
+  // once the person is read, without moving a viewer who already chose another tab.
   React.useEffect(() => {
-    if (!open) return;
-    setActiveTab(initialTab === 'access' && showAccessTab ? 'access' : 'identity');
-  }, [initialTab, open, showAccessTab]);
+    if (open) setActiveTab(initialTab);
+    else setHistoryMounted(false);
+  }, [initialTab, open]);
 
   React.useEffect(() => {
     if (resolvedTab === 'access') setAccessMounted(true);
-  }, [resolvedTab]);
+    if (open && resolvedTab === 'history') setHistoryMounted(true);
+  }, [open, resolvedTab]);
 
   const [identityState, setIdentityState] = React.useState<IdentityState>({
     isDirty: false,
@@ -261,10 +275,10 @@ export default function UserDialog({
       secondaryActions={saveAndInvite}
       sx={{ maxWidth: 640 }}
     >
-      {showAccessTab && (
+      {showTabs && (
         <Tabs
           value={resolvedTab}
-          onChange={(_event, value) => setActiveTab(value === 'access' ? 'access' : 'identity')}
+          onChange={(_event, value: UserDialogTab) => setActiveTab(tabShown(value) ? value : 'identity')}
           sx={[textTabsSx, { mb: 2 }]}
         >
           <Tab
@@ -275,30 +289,42 @@ export default function UserDialog({
             label={t('users.dialogs.identity')}
             sx={textTabSx(resolvedTab === 'identity')}
           />
-          <Tab
-            id="user-tab-access"
-            aria-controls="user-tabpanel-access"
-            value="access"
-            disableRipple
-            label={t('users.actions.dataAccess')}
-            sx={textTabSx(resolvedTab === 'access')}
-          />
+          {showAccessTab && (
+            <Tab
+              id="user-tab-access"
+              aria-controls="user-tabpanel-access"
+              value="access"
+              disableRipple
+              label={t('users.actions.dataAccess')}
+              sx={textTabSx(resolvedTab === 'access')}
+            />
+          )}
+          {showHistoryTab && (
+            <Tab
+              id="user-tab-history"
+              aria-controls="user-tabpanel-history"
+              value="history"
+              disableRipple
+              label={t('auditLogs.history.title')}
+              sx={textTabSx(resolvedTab === 'history')}
+            />
+          )}
         </Tabs>
       )}
       {/* The body scrolls, the title and the footer stay in view; with tabs, one height for both so
           the dialog does not jump when the tab changes. */}
       <Box
         sx={{
-          height: showAccessTab ? 'min(600px, calc(100vh - 260px))' : undefined,
+          height: showTabs ? 'min(600px, calc(100vh - 260px))' : undefined,
           maxHeight: 'calc(100vh - 220px)',
           overflowY: 'auto',
         }}
       >
         <Box
-          role={showAccessTab ? 'tabpanel' : undefined}
-          id={showAccessTab ? 'user-tabpanel-identity' : undefined}
-          aria-labelledby={showAccessTab ? 'user-tab-identity' : undefined}
-          hidden={showAccessTab && resolvedTab !== 'identity'}
+          role={showTabs ? 'tabpanel' : undefined}
+          id={showTabs ? 'user-tabpanel-identity' : undefined}
+          aria-labelledby={showTabs ? 'user-tab-identity' : undefined}
+          hidden={showTabs && resolvedTab !== 'identity'}
         >
           {identityPanel}
         </Box>
@@ -316,6 +342,16 @@ export default function UserDialog({
               personName={accessName}
               onStateChange={setAccessState}
             />
+          </Box>
+        )}
+        {showHistoryTab && historyMounted && (
+          <Box
+            role="tabpanel"
+            id="user-tabpanel-history"
+            aria-labelledby="user-tab-history"
+            hidden={resolvedTab !== 'history'}
+          >
+            <RecordHistoryTab table="users" recordId={String(personId)} />
           </Box>
         )}
       </Box>
