@@ -134,7 +134,7 @@ describe('KnowledgeSidebar relations', () => {
     const onRelationOpen = vi.fn();
     renderSidebar({ editMode: true, relationKeys: ['applications', 'projects'], onRelationOpen });
     expect(onRelationOpen).not.toHaveBeenCalled();
-    fireEvent.mouseDown(screen.getAllByPlaceholderText('sidebar.relations.search')[0]);
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'sidebar.relations.labels.applications' }));
     expect(onRelationOpen).toHaveBeenCalledWith('applications');
   });
 });
