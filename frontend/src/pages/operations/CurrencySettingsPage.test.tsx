@@ -147,7 +147,7 @@ describe('CurrencySettingsPage', () => {
     await waitForSettings();
 
     expect(screen.getByRole('heading', { level: 1, name: 'Currencies' })).toBeInTheDocument();
-    expect(screen.queryByText('You need budget administrator rights to use this page.')).not.toBeInTheDocument();
+    expect(screen.queryByText('You need the “Admin” right on “Budget settings and operations” to use this page.')).not.toBeInTheDocument();
     const fields = screen.getAllByRole('combobox');
     expect(fields).toHaveLength(4);
     for (const control of fields) expect(control).not.toHaveAttribute('readonly');
@@ -261,7 +261,7 @@ describe('CurrencySettingsPage', () => {
     renderPage();
     await waitForSettings();
 
-    expect(screen.queryByText('You need budget administrator rights to use this page.')).not.toBeInTheDocument();
+    expect(screen.queryByText('You need the “Admin” right on “Budget settings and operations” to use this page.')).not.toBeInTheDocument();
     const fields = screen.getAllByRole('combobox');
     expect(fields).toHaveLength(4);
     for (const control of fields) expect(control).toHaveAttribute('readonly');

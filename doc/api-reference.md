@@ -2227,6 +2227,7 @@ One file for both natures since lot C1b: a `nature` column (`opex`, `capex`) say
 - GET `/freeze-states?year=YYYY`
   - Returns `{ year, entries: FreezeState[], summary }`
   - `entries` list raw rows (`scope`, optional `column`, timestamps, user IDs); `summary` aggregates by scope/column for quick status checks
+  - Requires `budget`, `budget_ops`, `companies` or `departments` at reader level (the padlocks of the budget lines read it)
 - POST `/freeze-states/freeze`
   - Body: `{ year: number, scopes: Array<{ scope: 'opex'|'capex'|'companies'|'departments', columns?: ('budget'|'revision'|'forecast'|'actual'|'landing')[] }> }`
   - Locks the requested year/scope combinations (OPEX/CAPEX without `columns` freezes all five; ignored for company/department metrics)
@@ -2294,7 +2295,8 @@ Requires JWT authentication. All endpoints operate on the current user's prefere
 
 ## Health
 
-- GET `/health` → `{ status: 'ok' }` — liveness probe
+- GET `/health` → `{ status: 'ok', text_processing }`: liveness probe. Public, no database query.
+- GET `/health/ready` → readiness probe. Public, no tenant lookup. 200 `{ status: 'ok' }` when `SELECT 1` answers within 2 s and no migration of the build is pending; 503 `{ status: 'unavailable' }` (no detail) on any database error, no answer within 2 s, a pending migration, or a saturated connection pool before the process was ever ready; 200 `{ status: 'ok', database: 'busy' }` when the pool is saturated once the process has been ready. Concurrent probes share one check.
 
 ### Recently viewed check
 

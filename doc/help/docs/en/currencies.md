@@ -1,13 +1,13 @@
 # Currencies
 
-The Currencies page (**Budget management > Administration > Currencies**) is where you configure how currencies are stored, displayed, and converted across your workspace. It controls the tenant-wide reporting currency, default currencies for new lines, and optional restrictions on which currencies can be used.
+The Currencies page (**Budget management > Settings > Currencies**) is where you configure how currencies are stored, displayed, and converted across your workspace. It controls the tenant-wide reporting currency, default currencies for new lines, and optional restrictions on which currencies can be used.
 
 ## Who can see and change it
 
-Currencies are a budget setting. The page sits with the other budget settings in [Budget Administration](budget-operations.md).
+Currencies are a budget setting. The page sits with the other budget settings in [Budget settings](budget-operations.md).
 
-- **Open the page**: Budget administration at reader level (`budget_ops:reader`). A reader sees the same fields and rates, read-only, without the **Operations** section and without **Enter a rate**.
-- **Change settings, refresh the rates and enter manual rates**: Budget administration at admin level (`budget_ops:admin`).
+- **Open the page**: Budget settings and operations at Reader level (`budget_ops:reader`), as the built-in Budget Member. A reader sees the same fields and rates, read-only, without the **Operations** section and without **Enter a rate**. The built-in Budget Reader reads the budget lines and not their settings: it does not see the page.
+- **Change settings, refresh the rates and enter manual rates**: Budget settings and operations at Admin level (`budget_ops:admin`).
 - **Use currencies on items**: OPEX and CAPEX users pick from the allowed currencies in their line forms, without opening this page.
 
 A person whose data access is limited does not see the page. The **Settings** permission of the IT landscape does not give access to currencies. It covers the IT landscape settings only.
@@ -158,7 +158,7 @@ A manual rate replaces the automatic rate for this year until you remove it. Lat
 When the year has frozen budget versions, a new or removed manual rate does not reach them, and the page says so, for example **The 2 frozen versions of 2026 keep the rate from when they were frozen.**
 
 Good to know:
-  - Only Budget administration users at admin level can enter, change or remove a manual rate.
+  - Only people with the Admin level on Budget settings and operations can enter, change or remove a manual rate.
   - Each entry, change and removal is recorded in the audit log.
   - A frozen year keeps the rates captured when it was frozen, manual and estimated ones included (see [Frozen years](#frozen-years)).
   - A manual rate is entered against the current reporting currency. After a change of reporting currency, manual rates entered for the old one no longer apply. They apply again if you change the reporting currency back to that one.
@@ -212,7 +212,7 @@ Freezing the default budget column of a year fixes that year's rates for the typ
 
 **Missing rate**: When a year has no rate for a currency in use, the budget line amounts in that currency are left out of every total in the reporting currency for that year. This covers the budget lines list, the Budget management section of the home page, the budget and chargeback reports, the contracts and the Relations tabs of applications and technologies. The screen says so where it matters:
 
-- A one-line warning names what is left out, for example "Excluding 3 lines with no exchange rate: USD 2026." It shows under the totals of the budget lines list, on the overview tiles, at the top of each budget and chargeback report, and under the budget figures of contracts, applications and technologies. Budget administration users at admin level also see **Enter a rate**, which opens this page on the missing rate.
+- A one-line warning names what is left out, for example "Excluding 3 lines with no exchange rate: USD 2026." It shows under the totals of the budget lines list, on the overview tiles, at the top of each budget and chargeback report, and under the budget figures of contracts, applications and technologies. People with the Admin level on Budget settings and operations also see **Enter a rate**, which opens this page on the missing rate.
 - On the line itself, the amount shows in its own currency with a small orange mark. Hover the mark to read, for example, "No USD exchange rate for 2026: left out of totals."
 
 Kadratis fetches the rates of that year in the background (at most once every six hours per year), so the next display uses the new rate once the source publishes it. To spot missing rates, check the missing rates block above the exchange rates table, and run **Refresh rates** to fetch the rates at once. Entering a [manual rate](#manual-rates) fixes it immediately.
@@ -236,7 +236,7 @@ Kadratis fetches the rates of that year in the background (at most once every si
 Your group switches from EUR-based to USD-based reporting.
 
 **Steps**:
-  1. Go to **Budget management > Administration > Currencies**
+  1. Go to **Budget management > Settings > Currencies**
   2. Choose `USD` in Reporting Currency
   3. Read the confirmation dialog (manual rates that stop applying, frozen versions), then click **Change the currency**
   4. Read the result of the rate fetch beside **Refresh rates**. For each pair still missing, enter a manual rate or run **Refresh rates** later
@@ -249,7 +249,7 @@ Your group switches from EUR-based to USD-based reporting.
 Your finance team requires all spend to be recorded in EUR, USD, or GBP only.
 
 **Steps**:
-  1. Go to **Budget management > Administration > Currencies**
+  1. Go to **Budget management > Settings > Currencies**
   2. Add EUR, USD and GBP to Allowed Currencies. Each chip is saved as you add it, and the rates of the current year are fetched for each new currency
   3. Run **Refresh rates** to ensure rates are available for the other years too
 
@@ -259,7 +259,7 @@ Your finance team requires all spend to be recorded in EUR, USD, or GBP only.
 Your company starts operations in Switzerland and needs to track CHF spend.
 
 **Steps**:
-  1. Go to **Budget management > Administration > Currencies**
+  1. Go to **Budget management > Settings > Currencies**
   2. Add CHF to Allowed Currencies. Kadratis saves it and fetches its rates of the current year
   3. Click **Refresh rates** to fetch the other years
   4. Verify CHF appears in the exchange rates table with valid rates
@@ -270,7 +270,7 @@ Your company starts operations in Switzerland and needs to track CHF spend.
 It's December, and you're preparing for next year's budget planning.
 
 **Steps**:
-  1. Go to **Budget management > Administration > Currencies**
+  1. Go to **Budget management > Settings > Currencies**
   2. Click **Refresh rates** to refresh rates for the upcoming year
   3. Check the exchange rates table to see the forward estimates for the next year
   4. Note that future year rates are forward estimates (reusing current year's rate). Review them as the year approaches

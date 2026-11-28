@@ -13,7 +13,7 @@
 
 ## Currencies page (UI)
 
-Path: **Budget management → Administration → Settings → Currencies** (`/ops/operations/currency`; the old `/master-data/currency` redirects there)
+Path: **Budget management → Settings → Currencies** (`/ops/operations/currency`; the old `/master-data/currency` redirects there)
 
 The page exposes three inputs and an optional list:
 
@@ -24,7 +24,7 @@ The page exposes three inputs and an optional list:
 | Default CAPEX currency | Pre-filled in the CAPEX editor. |
 | Allowed currencies (optional) | ISO codes, as chips. The OPEX and CAPEX selectors will limit their dropdown to this set, which always holds the reporting and default currencies (their chips cannot be removed). Empty, the field reads "All currencies" and every ISO currency is offered; the field's clear button empties the list. |
 
-Permissions: budget administration readers (`budget_ops:reader`) with access to all data see the page read-only, without the Operations section; budget administrators (`budget_ops:admin`) change the settings, refresh the rates and enter manual rates. The API also lets OPEX and CAPEX readers read the settings and rates (their forms' currency picker); the page itself needs `budget_ops`. The empty FX rates table suggests the refresh only to budget administrators.
+Permissions: readers of Budget settings and operations (`budget_ops:reader`: the built-in Budget Member, not the Budget Reader) with access to all data see the page read-only, without the Operations section; its admins (`budget_ops:admin`) change the settings, refresh the rates and enter manual rates. The API also lets readers of the budget lines (`budget:reader`) read the settings and rates, for the currency pickers of their forms and reports; the page itself needs `budget_ops`, so it does not open for them. The empty FX rates table suggests the refresh only to `budget_ops:admin`.
 
 The page saves and refreshes this way:
 
@@ -114,7 +114,7 @@ A manual rate belongs to the reporting currency of the set it was written on. Af
 
 ### API
 
-Readers are `budget_ops:reader` or `budget:reader` (`CURRENCY_READERS`). Writers are `budget_ops:admin`.
+The read routes accept `budget_ops:reader` or `budget:reader` (`CURRENCY_READERS`), so the built-in Budget Reader, who holds `budget:reader` and not `budget_ops`, reads the currencies of its forms and reports. Writers are `budget_ops:admin`.
 
 - `GET /currency/rates` returns `{ currencies, rates }`. `rates` is the latest set of each fiscal year whose `base_currency` is the current reporting currency (one object per year: `{ fiscalYear, baseCurrency, rates, rateSources, capturedAt, source }`). A set stored for a previous reporting currency is not read. `rateSources` is `rate_sources`, or `{}` when the column is null. `baseCurrency` is the stored code, trimmed. Each year's `rates` and `rateSources` keep the currencies in use (the reporting currency, the default currencies, the allowed list, and every currency of a budget line, a company turnover or a contract) plus any currency whose source on that set is `manual`. `currencies` is that row list, the reporting currency first and the rest in alphabetical order, including a currency in use that no set rates yet and a manual rate for a currency no longer in use. Example: `{ "currencies": ["EUR", "GBP", "USD"], "rates": [{ "fiscalYear": 2024, "baseCurrency": "EUR", "rates": { "EUR": 1, "USD": 1.08 }, "rateSources": { "EUR": "identity", "USD": "world-bank-annual" }, "capturedAt": "2024-06-01T00:00:00.000Z", "source": "world-bank-annual" }] }`.
 - `GET /currency/rates/missing` returns `{ items: Array<{ currency: string, year: number }> }`. Declared before the parameterised delete route.
@@ -141,8 +141,8 @@ Readers are `budget_ops:reader` or `budget:reader` (`CURRENCY_READERS`). Writers
 
 | Task | Command/UI |
 |------|------------|
-| Change reporting/default currencies | Budget management → Administration → Currencies (saved when chosen) |
-| Force refresh FX rates | Budget management → Administration → Currencies → Refresh rates <br> *(backend: `POST /currency/rates/refresh` with optional `{ "years": [2026, 2027] }`)* |
+| Change reporting/default currencies | Budget management → Settings → Currencies (saved when chosen) |
+| Force refresh FX rates | Budget management → Settings → Currencies → Refresh rates <br> *(backend: `POST /currency/rates/refresh` with optional `{ "years": [2026, 2027] }`)* |
 | Set a manual rate | `PUT /currency/rates/manual` with `{ "currency": "GBP", "year": 2024, "rate": 1.17 }` (`budget_ops:admin`) |
 | Remove a manual rate | `DELETE /currency/rates/manual/2024/GBP` |
 | List pairs with no rate | `GET /currency/rates/missing` |

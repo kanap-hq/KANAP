@@ -1,13 +1,13 @@
 # Monedas
 
-La página Monedas (**Gestión presupuestaria > Administración > Monedas**) es donde configura cómo se almacenan, muestran y convierten las monedas en su espacio de trabajo. Controla la moneda de reporte de todo el espacio de trabajo, las monedas predeterminadas para nuevos elementos y restricciones opcionales sobre qué monedas pueden utilizarse.
+La página Monedas (**Gestión presupuestaria > Configuración > Monedas**) es donde configura cómo se almacenan, muestran y convierten las monedas en su espacio de trabajo. Controla la moneda de reporte de todo el espacio de trabajo, las monedas predeterminadas para nuevos elementos y restricciones opcionales sobre qué monedas pueden utilizarse.
 
 ## Quién puede verla y modificarla
 
-Las monedas son un ajuste presupuestario. La página está junto a los demás ajustes presupuestarios, en la [Administración presupuestaria](budget-operations.md).
+Las monedas son un parámetro del presupuesto. La página está junto a los demás parámetros del presupuesto, en la [Configuración del presupuesto](budget-operations.md).
 
-- **Abrir la página**: administración presupuestaria con nivel de lector (`budget_ops:reader`). Un lector ve los mismos campos y tipos, en solo lectura, sin la sección **Operaciones** y sin **Introducir un tipo**.
-- **Cambiar los ajustes, actualizar los tipos e introducir tipos manuales**: administración presupuestaria con nivel de administrador (`budget_ops:admin`).
+- **Abrir la página**: Configuración y operaciones del presupuesto con nivel Lector (`budget_ops:reader`), como el rol integrado Miembro de presupuesto. Un lector ve los mismos campos y tipos, en solo lectura, sin la sección **Operaciones** y sin **Introducir un tipo**. El rol integrado Lector de presupuesto lee las líneas presupuestarias y no su configuración: no ve la página.
+- **Cambiar la configuración, actualizar los tipos e introducir tipos manuales**: Configuración y operaciones del presupuesto con nivel Administrador (`budget_ops:admin`).
 - **Usar monedas en las líneas**: los usuarios de OPEX y CAPEX eligen entre las monedas permitidas en los formularios de sus líneas, sin abrir esta página.
 
 Una persona con acceso a los datos limitado no ve la página. El permiso **Configuración** del panorama IT no da acceso a las monedas. Solo cubre la configuración del panorama IT.
@@ -158,7 +158,7 @@ Un tipo manual sustituye al tipo automático de ese año hasta que lo retire. La
 Cuando el año tiene versiones presupuestarias congeladas, un tipo manual introducido o retirado no les llega, y la página lo indica, por ejemplo **Las 2 versiones congeladas de 2026 conservan el tipo de su congelación.**
 
 A tener en cuenta:
-  - Solo los usuarios de la administración presupuestaria con nivel de administrador pueden introducir, cambiar o retirar un tipo manual.
+  - Solo las personas con el nivel Administrador en Configuración y operaciones del presupuesto pueden introducir, cambiar o retirar un tipo manual.
   - Cada introducción, cambio y retirada queda registrada en el registro de auditoría.
   - Un año congelado conserva los tipos capturados al congelarlo, manuales y estimados incluidos (consulte [Años congelados](#anos-congelados)).
   - Un tipo manual se introduce respecto a la moneda de reporte actual. Tras un cambio de moneda de reporte, los tipos manuales introducidos para la anterior dejan de aplicarse. Vuelven a aplicarse si vuelve a esa moneda de reporte.
@@ -212,7 +212,7 @@ Congelar la columna presupuestaria por defecto de un año fija los tipos de ese 
 
 **Tipo faltante**: Cuando un año no tiene tipo para una moneda en uso, los importes de las líneas presupuestarias en esa moneda quedan excluidos de todos los totales en la moneda de reporte de ese año. Esto afecta a la lista de líneas presupuestarias, a la sección Gestión presupuestaria de la página de inicio, a los informes presupuestarios y de contracargo, a los contratos y a las pestañas Relaciones de las aplicaciones y las tecnologías. La pantalla lo indica donde importa:
 
-- Un aviso de una línea indica lo que se excluye, por ejemplo «Se excluyen 3 líneas sin tipo de cambio: USD 2026.» Aparece bajo los totales de la lista de líneas presupuestarias, en los mosaicos de la vista general, en la parte superior de cada informe presupuestario y de contracargo, y bajo las cifras presupuestarias de contratos, aplicaciones y tecnologías. Los usuarios de la administración presupuestaria con nivel de administrador ven además **Introducir un tipo**, que abre esta página en el tipo faltante.
+- Un aviso de una línea indica lo que se excluye, por ejemplo «Se excluyen 3 líneas sin tipo de cambio: USD 2026.» Aparece bajo los totales de la lista de líneas presupuestarias, en los mosaicos de la vista general, en la parte superior de cada informe presupuestario y de contracargo, y bajo las cifras presupuestarias de contratos, aplicaciones y tecnologías. Las personas con el nivel Administrador en Configuración y operaciones del presupuesto ven además **Introducir un tipo**, que abre esta página en el tipo faltante.
 - En la propia línea, el importe aparece en su propia moneda con una pequeña marca naranja. Pase el cursor sobre la marca para leer, por ejemplo, «Sin tipo de cambio de USD para 2026: excluido de los totales.»
 
 Kadratis obtiene los tipos de ese año en segundo plano (como máximo una vez cada seis horas por año), de modo que la siguiente visualización usa el nuevo tipo en cuanto la fuente lo publica. Para detectar los tipos faltantes, consulte el bloque de tipos faltantes encima de la tabla de tipos de cambio y ejecute **Actualizar los tipos** para obtenerlos de inmediato. Introducir un [tipo manual](#tipos-manuales) lo corrige al momento.
@@ -236,7 +236,7 @@ Kadratis obtiene los tipos de ese año en segundo plano (como máximo una vez ca
 Su grupo pasa de un reporte en EUR a un reporte en USD.
 
 **Pasos**:
-  1. Vaya a **Gestión presupuestaria > Administración > Monedas**
+  1. Vaya a **Gestión presupuestaria > Configuración > Monedas**
   2. Elija `USD` en la moneda de reporte
   3. Lea el diálogo de confirmación (tipos manuales que dejan de aplicarse, versiones congeladas) y haga clic en **Cambiar la moneda**
   4. Lea el resultado de la recuperación de tipos junto a **Actualizar los tipos**. Para cada par que siga faltando, introduzca un tipo manual o ejecute más tarde **Actualizar los tipos**
@@ -249,7 +249,7 @@ Su grupo pasa de un reporte en EUR a un reporte en USD.
 Su equipo financiero exige que todo el gasto se registre solo en EUR, USD o GBP.
 
 **Pasos**:
-  1. Vaya a **Gestión presupuestaria > Administración > Monedas**
+  1. Vaya a **Gestión presupuestaria > Configuración > Monedas**
   2. Añada EUR, USD y GBP a las monedas permitidas. Cada etiqueta se guarda al añadirla, y los tipos del año en curso se recuperan para cada nueva moneda
   3. Ejecute **Actualizar los tipos** para disponer también de los tipos de los demás años
 
@@ -259,7 +259,7 @@ Su equipo financiero exige que todo el gasto se registre solo en EUR, USD o GBP.
 Su empresa inicia operaciones en Suiza y necesita registrar gasto en CHF.
 
 **Pasos**:
-  1. Vaya a **Gestión presupuestaria > Administración > Monedas**
+  1. Vaya a **Gestión presupuestaria > Configuración > Monedas**
   2. Añada CHF a las monedas permitidas. Kadratis la guarda y recupera sus tipos del año en curso
   3. Haga clic en **Actualizar los tipos** para recuperar los demás años
   4. Verifique que CHF aparece en la tabla de tipos de cambio con valores
@@ -270,7 +270,7 @@ Su empresa inicia operaciones en Suiza y necesita registrar gasto en CHF.
 Es diciembre y prepara el presupuesto del próximo año.
 
 **Pasos**:
-  1. Vaya a **Gestión presupuestaria > Administración > Monedas**
+  1. Vaya a **Gestión presupuestaria > Configuración > Monedas**
   2. Haga clic en **Actualizar los tipos** para actualizar los tipos del próximo año
   3. Consulte en la tabla de tipos de cambio las estimaciones del próximo año
   4. Tenga en cuenta que los tipos de los años futuros reutilizan el del año en curso: revíselos a medida que se acerque el año
