@@ -1,6 +1,6 @@
 # Monedas
 
-La página Monedas (**Gestión presupuestaria > Configuración > Monedas**) es donde configura cómo se almacenan, muestran y convierten las monedas en su espacio de trabajo. Controla la moneda de reporte de todo el espacio de trabajo, las monedas predeterminadas para nuevos elementos y restricciones opcionales sobre qué monedas pueden utilizarse.
+La página Monedas (**Gestión presupuestaria > Configuración > Monedas**) es donde configura cómo se almacenan, muestran y convierten las monedas en su espacio de trabajo. Controla la moneda de reporte de todo el espacio de trabajo, la moneda predeterminada de las nuevas líneas presupuestarias y contratos, y restricciones opcionales sobre qué monedas pueden utilizarse.
 
 ## Quién puede verla y modificarla
 
@@ -28,23 +28,18 @@ La **moneda de todo el espacio de trabajo** utilizada para todos los informes, t
 
 **Consejo**: Elija una moneda de reporte que coincida con el estándar de reporte financiero de su grupo (p. ej., EUR para sede europea, USD para grupos con sede en EE. UU.).
 
-### Moneda OPEX predeterminada
-La moneda que se **prerellena** cuando crea una nueva línea OPEX (gasto). Esto no restringe qué monedas puede seleccionar: solo ahorra tiempo ofreciendo un valor predeterminado sensato.
+### Moneda predeterminada
+La moneda que se **prerellena** cuando crea una nueva línea presupuestaria, OPEX o CAPEX, o un nuevo contrato. Esto no restringe qué monedas puede seleccionar: solo ahorra tiempo ofreciendo un valor predeterminado sensato.
 
-**Ejemplo**: Si la mayoría de su gasto recurrente es en EUR, establézcala como EUR. Los usuarios aún pueden seleccionar manualmente GBP, USD o cualquier otra moneda permitida.
-
-### Moneda CAPEX predeterminada
-La moneda que se **prerellena** cuando crea una nueva línea CAPEX. Funciona igual que la Moneda OPEX predeterminada, pero para gastos de capital.
-
-**Consejo**: Si su CAPEX se adquiere mayoritariamente en una moneda diferente al OPEX diario (p. ej., USD para compras de hardware), establezca un valor predeterminado diferente aquí.
+**Ejemplo**: Si la mayoría de sus líneas presupuestarias y contratos están en EUR, establézcala como EUR. Los usuarios aún pueden seleccionar manualmente GBP, USD o cualquier otra moneda permitida.
 
 ### Monedas permitidas
 Las monedas que los usuarios pueden seleccionar al crear o editar líneas OPEX y CAPEX, una etiqueta por moneda. Escriba un código o un nombre para añadir una; haga clic en la cruz de una etiqueta para quitarla.
 
   - **Vacío (predeterminado)**: Los usuarios pueden seleccionar cualquier moneda ISO. El campo vacío muestra **Todas las monedas**
   - **Una lista** (p. ej., EUR, USD, GBP): Solo estas monedas aparecen en los formularios de línea
-  - **La moneda de reporte y las monedas predeterminadas siempre están permitidas**: en cuanto la lista contiene una moneda, Kadratis le añade la moneda de reporte y las dos monedas predeterminadas. Sus etiquetas son grises y no tienen cruz. Elegir una nueva moneda predeterminada la añade a la lista
-  - **Volver a todas las monedas**: el botón de borrar al final del campo vacía la lista, y todas las monedas vuelven a estar permitidas. Quitar las demás etiquetas una a una deja en la lista la moneda de reporte y las monedas predeterminadas
+  - **La moneda de reporte y la moneda predeterminada siempre están permitidas**: en cuanto la lista contiene una moneda, Kadratis le añade la moneda de reporte y la moneda predeterminada. Sus etiquetas son grises y no tienen cruz. Elegir una nueva moneda predeterminada la añade a la lista
+  - **Volver a todas las monedas**: el botón de borrar al final del campo vacía la lista, y todas las monedas vuelven a estar permitidas. Quitar las demás etiquetas una a una deja en la lista la moneda de reporte y la moneda predeterminada
 
 **¿Por qué usar esto?**
 Limitar las monedas permitidas ayuda cuando:
@@ -60,7 +55,7 @@ Cada campo se guarda en cuanto elige un valor: no hay botón Guardar. La cabecer
 
 Cuando el servidor rechaza un valor, el campo vuelve a mostrar el valor guardado y el motivo aparece debajo.
 
-Cuando un cambio incorpora una moneda que no era la moneda de reporte, ni una predeterminada, ni una permitida, Kadratis recupera para ella los tipos del año en curso y escribe el resultado junto a **Actualizar los tipos** (consulte [Actualizar los tipos](#actualizar-los-tipos)). Quitar una moneda, o vaciar la lista de monedas permitidas, no recupera nada.
+Cuando un cambio incorpora una moneda que no era la moneda de reporte, ni la predeterminada, ni una permitida, Kadratis recupera para ella los tipos del año en curso y escribe el resultado junto a **Actualizar los tipos** (consulte [Actualizar los tipos](#actualizar-los-tipos)). Quitar una moneda, o vaciar la lista de monedas permitidas, no recupera nada.
 
 **Importante**: Cambiar la moneda de reporte afecta de inmediato a la visualización de todas las listas e informes. Planifique el cambio para un momento sin cierre de informes en curso.
 
@@ -96,7 +91,7 @@ En la sección **Operaciones**, **Actualizar los tipos** recupera los tipos de i
 
 **Actualización automática**: El sistema también actualiza los tipos automáticamente cada 30 días cuando un usuario inicia sesión (A-1, A, A+1). Cuando una lista, un informe o la página de contratos necesita un tipo que la captura de su año no tiene (una moneda usada desde entonces, o un año sin captura), el sistema recupera ese año en segundo plano en cuanto se lee, y la siguiente visualización usa el nuevo tipo. **Actualizar los tipos** da el resultado de inmediato cuando lo necesita.
 
-**Qué monedas se recuperan**: las monedas de las líneas presupuestarias, las empresas y los contratos, más la moneda de reporte, las predeterminadas y las permitidas.
+**Qué monedas se recuperan**: las monedas de las líneas presupuestarias, las empresas y los contratos, más la moneda de reporte, la predeterminada y las permitidas.
 
 **Los tipos ya conocidos se conservan**: cuando una fuente deja de devolver una moneda en una actualización posterior, el tipo guardado para ese año se mantiene.
 
@@ -106,7 +101,7 @@ En la sección **Operaciones**, **Actualizar los tipos** recupera los tipos de i
 
 ## Tipos de cambio
 
-Debajo de la configuración, la sección **Tipos de cambio** muestra los tipos más recientes capturados para cada ejercicio, en la moneda de reporte actual. La moneda de reporte aparece primero y después las demás monedas por orden alfabético. Cada fila es una moneda en uso: una moneda predeterminada, una moneda permitida, o la moneda de una línea presupuestaria, una empresa o un contrato. Una moneda con un tipo manual permanece en la tabla aunque ya no esté en uso. Tras un cambio de moneda de reporte, la anterior también aparece para los años de versiones congeladas, ya que su conversión pasa por ella. Los tipos guardados para una moneda de reporte anterior no se muestran.
+Debajo de la configuración, la sección **Tipos de cambio** muestra los tipos más recientes capturados para cada ejercicio, en la moneda de reporte actual. La moneda de reporte aparece primero y después las demás monedas por orden alfabético. Cada fila es una moneda en uso: la moneda predeterminada, una moneda permitida, o la moneda de una línea presupuestaria, una empresa o un contrato. Una moneda con un tipo manual permanece en la tabla aunque ya no esté en uso. Tras un cambio de moneda de reporte, la anterior también aparece para los años de versiones congeladas, ya que su conversión pasa por ella. Los tipos guardados para una moneda de reporte anterior no se muestran.
 
 **Columnas**:
   - **Moneda**: El código ISO de 3 letras
@@ -180,7 +175,7 @@ Cuando [carga un presupuesto desde una hoja de cálculo](budget-file.md), la col
 
 **Validación**:
   - Si las **Monedas permitidas** están configuradas, se rechaza una fila con un código no listado
-  - La moneda de reporte y las monedas predeterminadas siempre se aceptan, ya que la lista siempre las contiene
+  - La moneda de reporte y la moneda predeterminada siempre se aceptan, ya que la lista siempre las contiene
 
 **Ejemplo**:
 Si las monedas permitidas son EUR, USD y GBP y una fila del archivo tiene `CHF` en su celda `currency`, la comprobación incluye esa fila entre sus **Errores**, en la columna `currency`, con el mensaje **La moneda CHF no está permitida.** Un archivo con un error no carga nada.
@@ -191,7 +186,7 @@ Si las monedas permitidas son EUR, USD y GBP y una fila del archivo tiene `CHF` 
 
 Cuando cambia la configuración:
   - **Moneda de reporte**: Afecta la visualización inmediatamente; los importes guardados no cambian, y cada año se convierte a la nueva moneda con los tipos descritos en [Mecánicas de conversión](#mecanicas-de-conversion-referencia-rapida)
-  - **Monedas predeterminadas**: Solo afectan nuevos elementos; los elementos existentes conservan sus monedas
+  - **Moneda predeterminada**: Solo afecta a las nuevas líneas presupuestarias y contratos; los existentes conservan sus monedas
   - **Monedas permitidas**: Los elementos existentes no se validan retroactivamente: las restricciones solo se aplican a elementos nuevos o editados
 
 ## Mecánicas de conversión (referencia rápida)
@@ -224,7 +219,7 @@ Kadratis obtiene los tipos de ese año en segundo plano (como máximo una vez ca
 ## Consejos
 
   - **Fije la moneda de reporte una sola vez**: cambiarla a mitad de año afecta a todos los informes. Si debe cambiarla, hágalo al cierre del ejercicio.
-  - **Las monedas predeterminadas ahorran tiempo**: elija las que sus equipos usan con más frecuencia.
+  - **La moneda predeterminada ahorra tiempo**: elija la que sus equipos usan con más frecuencia.
   - **Restrinja las monedas a propósito**: use las monedas permitidas solo con un motivo claro (cobertura de tipos, conformidad, estandarización).
   - **Actualice los tipos con antelación**: antes de generar informes o cuando los tipos parezcan desactualizados.
   - **Revise la tabla de tipos de cambio**: compruebe que los tipos son razonables y completos antes de cerrar los informes.

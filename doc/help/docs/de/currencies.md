@@ -1,6 +1,6 @@
 # Währungen
 
-Die Seite Währungen (**Budgetverwaltung > Einstellungen > Währungen**) ist der Ort, an dem Sie konfigurieren, wie Währungen in Ihrem Arbeitsbereich gespeichert, angezeigt und umgerechnet werden. Sie steuert die mandantenweite Berichtswährung, Standardwährungen für neue Budgetzeilen und optionale Einschränkungen, welche Währungen verwendet werden können.
+Die Seite Währungen (**Budgetverwaltung > Einstellungen > Währungen**) ist der Ort, an dem Sie konfigurieren, wie Währungen in Ihrem Arbeitsbereich gespeichert, angezeigt und umgerechnet werden. Sie steuert die mandantenweite Berichtswährung, die Standardwährung neuer Budgetzeilen und Verträge und optionale Einschränkungen, welche Währungen verwendet werden können.
 
 ## Wer sie sehen und ändern kann
 
@@ -28,23 +28,18 @@ Die **mandantenweite Währung**, die für alle Berichte, Summen und Listenanzeig
 
 **Tipp**: Wählen Sie eine Berichtswährung, die dem Finanzberichtsstandard Ihres Konzerns entspricht (z. B. EUR für europäische Hauptsitze, USD für US-basierte Gruppen).
 
-### Standard-OPEX-Währung
-Die Währung, die beim Erstellen einer neuen OPEX-Zeile (Ausgabenzeile) **vorausgefüllt** wird. Dies schränkt nicht ein, welche Währungen Sie auswählen können. Es spart nur Zeit, indem ein sinnvoller Standard angeboten wird.
+### Standardwährung
+Die Währung, die beim Erstellen einer neuen Budgetzeile, OPEX oder CAPEX, oder eines neuen Vertrags **vorausgefüllt** wird. Dies schränkt nicht ein, welche Währungen Sie auswählen können. Es spart nur Zeit, indem ein sinnvoller Standard angeboten wird.
 
-**Beispiel**: Wenn der Großteil Ihrer wiederkehrenden Ausgaben in EUR anfällt, setzen Sie dies auf EUR. Benutzer können weiterhin manuell GBP, USD oder jede andere zugelassene Währung auswählen.
-
-### Standard-CAPEX-Währung
-Die Währung, die beim Erstellen einer neuen CAPEX-Zeile **vorausgefüllt** wird. Funktioniert genauso wie die Standard-OPEX-Währung, aber für Investitionsausgaben.
-
-**Tipp**: Wenn Ihre CAPEX überwiegend in einer anderen Währung als der täglichen OPEX beschafft wird (z. B. USD für Hardwarekäufe), setzen Sie hier eine andere Standardwährung.
+**Beispiel**: Wenn der Großteil Ihrer Budgetzeilen und Verträge in EUR geführt wird, setzen Sie dies auf EUR. Benutzer können weiterhin manuell GBP, USD oder jede andere zugelassene Währung auswählen.
 
 ### Erlaubte Währungen
 Die Währungen, die Benutzer beim Erstellen oder Bearbeiten von OPEX- und CAPEX-Zeilen auswählen können, ein Chip pro Währung. Geben Sie einen Code oder einen Namen ein, um eine hinzuzufügen; klicken Sie auf das Kreuz eines Chips, um ihn zu entfernen.
 
   - **Leer (Standard)**: Benutzer können jede ISO-Währung auswählen. Das leere Feld zeigt **Alle Währungen**
   - **Eine Liste** (z. B. EUR, USD, GBP): Nur diese Währungen erscheinen in den Zeilenformularen
-  - **Die Berichtswährung und die Standardwährungen sind immer erlaubt**: Sobald die Liste eine Währung enthält, fügt Kadratis ihr die Berichtswährung und die beiden Standardwährungen hinzu. Ihre Chips sind grau und haben kein Kreuz. Eine neu gewählte Standardwährung wird der Liste hinzugefügt
-  - **Zurück zu allen Währungen**: Die Schaltfläche zum Leeren am Ende des Feldes leert die Liste, und alle Währungen sind wieder erlaubt. Werden die anderen Chips einzeln entfernt, bleiben die Berichtswährung und die Standardwährungen in der Liste
+  - **Die Berichtswährung und die Standardwährung sind immer erlaubt**: Sobald die Liste eine Währung enthält, fügt Kadratis ihr die Berichtswährung und die Standardwährung hinzu. Ihre Chips sind grau und haben kein Kreuz. Eine neu gewählte Standardwährung wird der Liste hinzugefügt
+  - **Zurück zu allen Währungen**: Die Schaltfläche zum Leeren am Ende des Feldes leert die Liste, und alle Währungen sind wieder erlaubt. Werden die anderen Chips einzeln entfernt, bleiben die Berichtswährung und die Standardwährung in der Liste
 
 **Warum dies verwenden?**
 Die Einschränkung zugelassener Währungen hilft, wenn:
@@ -96,7 +91,7 @@ Im Abschnitt **Vorgänge** ruft **Kurse aktualisieren** die Kurse sofort ab: fü
 
 **Automatische Aktualisierung**: Das System aktualisiert die Kurse außerdem alle 30 Tage automatisch, wenn sich ein Benutzer anmeldet (J-1, J, J+1). Braucht eine Liste, ein Bericht oder die Vertragsseite einen Kurs, den der Snapshot seines Jahres nicht hat (eine seither verwendete Währung oder ein Jahr ohne Snapshot), ruft das System dieses Jahr im Hintergrund ab, sobald es gelesen wird, und die nächste Anzeige verwendet den neuen Kurs. **Kurse aktualisieren** liefert das Ergebnis sofort, wenn Sie es brauchen.
 
-**Welche Währungen abgerufen werden**: die Währungen der Budgetzeilen, Unternehmen und Verträge sowie die Berichts-, Standard- und erlaubten Währungen.
+**Welche Währungen abgerufen werden**: die Währungen der Budgetzeilen, Unternehmen und Verträge sowie die Berichtswährung, die Standardwährung und die erlaubten Währungen.
 
 **Bereits bekannte Kurse bleiben erhalten**: Liefert eine Quelle eine Währung bei einer späteren Aktualisierung nicht mehr, bleibt der für dieses Jahr gespeicherte Kurs bestehen.
 
@@ -106,7 +101,7 @@ Im Abschnitt **Vorgänge** ruft **Kurse aktualisieren** die Kurse sofort ab: fü
 
 ## Wechselkurse
 
-Unter den Einstellungen zeigt der Abschnitt **Wechselkurse** die zuletzt erfassten Wechselkurse jedes Geschäftsjahres in der aktuellen Berichtswährung. Die Berichtswährung steht zuerst, danach die übrigen Währungen in alphabetischer Reihenfolge. Eine Zeile ist eine verwendete Währung: eine Standardwährung, eine erlaubte Währung oder die Währung einer Budgetzeile, eines Unternehmens oder eines Vertrags. Eine Währung mit manuellem Kurs bleibt in der Tabelle, auch wenn sie nicht mehr verwendet wird. Nach einem Wechsel der Berichtswährung erscheint die frühere auch für die Jahre eingefrorener Versionen, da deren Umrechnung über sie läuft. Kurse, die für eine frühere Berichtswährung gespeichert wurden, werden nicht angezeigt.
+Unter den Einstellungen zeigt der Abschnitt **Wechselkurse** die zuletzt erfassten Wechselkurse jedes Geschäftsjahres in der aktuellen Berichtswährung. Die Berichtswährung steht zuerst, danach die übrigen Währungen in alphabetischer Reihenfolge. Eine Zeile ist eine verwendete Währung: die Standardwährung, eine erlaubte Währung oder die Währung einer Budgetzeile, eines Unternehmens oder eines Vertrags. Eine Währung mit manuellem Kurs bleibt in der Tabelle, auch wenn sie nicht mehr verwendet wird. Nach einem Wechsel der Berichtswährung erscheint die frühere auch für die Jahre eingefrorener Versionen, da deren Umrechnung über sie läuft. Kurse, die für eine frühere Berichtswährung gespeichert wurden, werden nicht angezeigt.
 
 **Spalten**:
   - **Währung**: Der 3-stellige ISO-Code
@@ -180,7 +175,7 @@ Wenn Sie [ein Budget aus einer Tabellenkalkulation laden](budget-file.md), muss 
 
 **Validierung**:
   - Wenn **erlaubte Währungen** konfiguriert sind, wird eine Zeile mit einem nicht gelisteten Code abgelehnt
-  - Berichtswährung und Standardwährungen werden immer akzeptiert, da die Liste sie immer enthält
+  - Die Berichtswährung und die Standardwährung werden immer akzeptiert, da die Liste sie immer enthält
 
 **Beispiel**:
 Enthalten die erlaubten Währungen EUR, USD und GBP und hat eine Zeile der Datei `CHF` in ihrer Zelle `currency`, führt die Prüfung diese Zeile unter ihren **Fehlern** auf, in der Spalte `currency`, mit der Meldung **Die Währung CHF ist nicht zugelassen.** Eine Datei mit einem Fehler lädt nichts.
@@ -191,7 +186,7 @@ Enthalten die erlaubten Währungen EUR, USD und GBP und hat eine Zeile der Datei
 
 Wenn Sie Einstellungen ändern:
   - **Berichtswährung**: Wirkt sich sofort auf die Anzeige aus; gespeicherte Beträge ändern sich nicht, und jedes Jahr wird mit den unter [Umrechnungsmechanismen](#umrechnungsmechanismen-kurzreferenz) beschriebenen Kursen in die neue Währung umgerechnet
-  - **Standardwährungen**: Betreffen nur neue Budgetzeilen; bestehende Budgetzeilen behalten ihre Währungen
+  - **Standardwährung**: Betrifft nur neue Budgetzeilen und Verträge; bestehende behalten ihre Währungen
   - **Erlaubte Währungen**: Bestehende Budgetzeilen werden nicht rückwirkend validiert. Einschränkungen gelten nur für neue oder bearbeitete Budgetzeilen
 
 ## Umrechnungsmechanismen (Kurzreferenz)
@@ -224,7 +219,7 @@ Kadratis ruft die Kurse dieses Jahres im Hintergrund ab (höchstens einmal alle 
 ## Tipps
 
   - **Berichtswährung einmal festlegen**: Eine Änderung mitten im Jahr betrifft alle Berichte. Wenn Sie sie ändern müssen, tun Sie dies am Jahresende.
-  - **Standardwährungen sparen Zeit**: Setzen Sie sie auf die Währungen, die Ihre Teams am häufigsten verwenden.
+  - **Die Standardwährung spart Zeit**: Setzen Sie sie auf die Währung, die Ihre Teams am häufigsten verwenden.
   - **Währungen bewusst einschränken**: Verwenden Sie erlaubte Währungen nur, wenn Sie einen klaren Grund haben (z. B. FX-Datenabdeckung, Compliance, Standardisierung).
   - **Kurse vorausschauend aktualisieren**: Vor der Berichtserstellung oder wenn Kurse veraltet erscheinen.
   - **Wechselkurstabelle prüfen**: Verwenden Sie sie, um zu überprüfen, ob Kurse plausibel und vollständig sind, bevor Sie Berichte finalisieren.

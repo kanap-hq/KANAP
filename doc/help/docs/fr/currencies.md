@@ -1,6 +1,6 @@
 # Devises
 
-La page Devises (**Gestion budgétaire > Paramètres > Devises**) règle la manière dont Kadratis enregistre, affiche et convertit les devises. Elle fixe la devise de reporting de tout l'espace de travail, les devises proposées par défaut sur les nouvelles lignes et, si besoin, la liste des devises autorisées.
+La page Devises (**Gestion budgétaire > Paramètres > Devises**) règle la manière dont Kadratis enregistre, affiche et convertit les devises. Elle fixe la devise de reporting de tout l'espace de travail, la devise proposée par défaut sur les nouvelles lignes budgétaires et les nouveaux contrats et, si besoin, la liste des devises autorisées.
 
 ## Qui peut la consulter et la modifier
 
@@ -28,23 +28,18 @@ La devise de **tout l'espace de travail**, dans laquelle s'affichent les rapport
 
 **Conseil** : retenez la devise de la consolidation financière de votre groupe (par exemple EUR pour un siège européen, USD pour un groupe américain).
 
-### Devise OPEX par défaut
-La devise **proposée** à la création d'une ligne OPEX. Elle ne limite pas le choix : elle évite seulement de la ressaisir.
+### Devise par défaut
+La devise **proposée** à la création d'une ligne budgétaire, OPEX ou CAPEX, ou d'un contrat. Elle ne limite pas le choix : elle évite seulement de la ressaisir.
 
-**Exemple** : si l'essentiel de vos dépenses récurrentes est en EUR, choisissez EUR. Les utilisateurs peuvent toujours sélectionner GBP, USD ou toute autre devise autorisée.
-
-### Devise CAPEX par défaut
-La devise **proposée** à la création d'une ligne CAPEX. Elle fonctionne comme la devise OPEX par défaut, pour les investissements.
-
-**Conseil** : si vos investissements sont surtout achetés dans une autre devise que vos dépenses courantes (par exemple du matériel acheté en USD), choisissez ici une autre devise.
+**Exemple** : si l'essentiel de vos lignes budgétaires et de vos contrats est en EUR, choisissez EUR. Les utilisateurs peuvent toujours sélectionner GBP, USD ou toute autre devise autorisée.
 
 ### Devises autorisées
 Les devises que les utilisateurs peuvent choisir à la création ou à la modification des lignes OPEX et CAPEX, une puce par devise. Tapez un code ou un nom pour en ajouter une ; cliquez sur la croix d'une puce pour la retirer.
 
   - **Vide (par défaut)** : toute devise ISO peut être choisie. Le champ vide affiche **Toutes les devises**
   - **Une liste** (par exemple EUR, USD, GBP) : seules ces devises apparaissent dans les formulaires de ligne
-  - **La devise de reporting et les devises par défaut sont toujours autorisées** : dès que la liste contient une devise, Kadratis y ajoute la devise de reporting et les deux devises par défaut. Leurs puces sont grises et n'ont pas de croix. Choisir une nouvelle devise par défaut l'ajoute à la liste
-  - **Revenir à toutes les devises** : le bouton d'effacement au bout du champ vide la liste, et toutes les devises sont de nouveau autorisées. Retirer les autres puces une à une laisse dans la liste la devise de reporting et les devises par défaut
+  - **La devise de reporting et la devise par défaut sont toujours autorisées** : dès que la liste contient une devise, Kadratis y ajoute la devise de reporting et la devise par défaut. Leurs puces sont grises et n'ont pas de croix. Choisir une nouvelle devise par défaut l'ajoute à la liste
+  - **Revenir à toutes les devises** : le bouton d'effacement au bout du champ vide la liste, et toutes les devises sont de nouveau autorisées. Retirer les autres puces une à une laisse dans la liste la devise de reporting et la devise par défaut
 
 **Pourquoi la renseigner ?**
 Limiter les devises autorisées est utile quand :
@@ -60,7 +55,7 @@ Chaque champ est enregistré dès que vous choisissez une valeur : il n'y a pas 
 
 Quand le serveur refuse une valeur, le champ affiche de nouveau la valeur enregistrée et la raison apparaît dessous.
 
-Quand une modification fait entrer une devise qui n'était ni la devise de reporting, ni une devise par défaut, ni une devise autorisée, Kadratis récupère pour elle les taux de l'année en cours et écrit le résultat à côté de **Rafraîchir les taux** (voir [Rafraîchir les taux](#rafraichir-les-taux)). Retirer une devise, ou vider la liste des devises autorisées, ne récupère rien.
+Quand une modification fait entrer une devise qui n'était ni la devise de reporting, ni la devise par défaut, ni une devise autorisée, Kadratis récupère pour elle les taux de l'année en cours et écrit le résultat à côté de **Rafraîchir les taux** (voir [Rafraîchir les taux](#rafraichir-les-taux)). Retirer une devise, ou vider la liste des devises autorisées, ne récupère rien.
 
 **Important** : un changement de devise de reporting s'applique aussitôt à toutes les listes et à tous les rapports. Choisissez un moment où personne ne prépare de restitution.
 
@@ -96,7 +91,7 @@ Dans la section **Opérations**, **Rafraîchir les taux** récupère tout de sui
 
 **Mise à jour automatique** : Kadratis met aussi à jour les taux tous les 30 jours, à la connexion d'un utilisateur (années A-1, A et A+1). Quand une liste, un rapport ou la page des contrats a besoin d'un taux que la capture de son année ne contient pas (une devise utilisée depuis, ou une année sans capture), Kadratis récupère cette année en arrière-plan dès la lecture, et l'affichage suivant utilise le nouveau taux. **Rafraîchir les taux** donne le résultat tout de suite quand vous en avez besoin.
 
-**Devises récupérées** : celles des lignes budgétaires, des sociétés et des contrats, plus la devise de reporting, les devises par défaut et les devises autorisées.
+**Devises récupérées** : celles des lignes budgétaires, des sociétés et des contrats, plus la devise de reporting, la devise par défaut et les devises autorisées.
 
 **Les taux déjà connus sont conservés** : quand une source ne renvoie plus une devise lors d'une mise à jour ultérieure, le taux enregistré pour cette année reste en place.
 
@@ -106,7 +101,7 @@ Dans la section **Opérations**, **Rafraîchir les taux** récupère tout de sui
 
 ## Taux de change
 
-Sous les paramètres, la section **Taux de change** affiche, pour chaque exercice, les derniers taux enregistrés dans la devise de reporting actuelle. La devise de reporting vient en premier, puis les autres devises par ordre alphabétique. Chaque ligne est une devise utilisée : une devise par défaut, une devise autorisée, ou la devise d'une ligne budgétaire, d'une société ou d'un contrat. Une devise qui a un taux manuel reste dans le tableau même si elle n'est plus utilisée. Après un changement de devise de reporting, l'ancienne devise apparaît aussi pour les années des versions gelées, puisque leur conversion passe par elle. Les taux enregistrés pour une ancienne devise de reporting ne sont pas affichés.
+Sous les paramètres, la section **Taux de change** affiche, pour chaque exercice, les derniers taux enregistrés dans la devise de reporting actuelle. La devise de reporting vient en premier, puis les autres devises par ordre alphabétique. Chaque ligne est une devise utilisée : la devise par défaut, une devise autorisée, ou la devise d'une ligne budgétaire, d'une société ou d'un contrat. Une devise qui a un taux manuel reste dans le tableau même si elle n'est plus utilisée. Après un changement de devise de reporting, l'ancienne devise apparaît aussi pour les années des versions gelées, puisque leur conversion passe par elle. Les taux enregistrés pour une ancienne devise de reporting ne sont pas affichés.
 
 **Colonnes** :
   - **Devise** : le code ISO à 3 lettres
@@ -179,7 +174,7 @@ Quand vous [chargez un budget depuis un tableur](budget-file.md), la colonne `cu
 
 **Contrôles** :
   - Si des **devises autorisées** sont définies, une ligne du fichier dans une devise absente de la liste est refusée
-  - La devise de reporting et les devises par défaut sont toujours acceptées, puisque la liste les contient toujours
+  - La devise de reporting et la devise par défaut sont toujours acceptées, puisque la liste les contient toujours
 
 **Exemple** :
 si les devises autorisées sont EUR, USD et GBP et qu'une ligne du fichier a `CHF` dans sa cellule `currency`, la vérification range cette ligne parmi ses **Erreurs**, sur la colonne `currency`, avec le message **La devise CHF n'est pas autorisée.** Un fichier qui a une erreur ne charge rien.
@@ -190,7 +185,7 @@ si les devises autorisées sont EUR, USD et GBP et qu'une ligne du fichier a `CH
 
 Quand vous changez les paramètres :
   - **Devise de reporting** : s'applique aussitôt à l'affichage ; les montants enregistrés ne changent pas, et chaque année est convertie dans la nouvelle devise avec les taux décrits dans [Mécanismes de conversion](#mecanismes-de-conversion-reference-rapide)
-  - **Devises par défaut** : ne concernent que les nouvelles lignes ; les lignes existantes gardent leur devise
+  - **Devise par défaut** : ne concerne que les nouvelles lignes budgétaires et les nouveaux contrats ; ceux qui existent gardent leur devise
   - **Devises autorisées** : les lignes existantes ne sont pas contrôlées après coup ; la restriction s'applique aux lignes créées ou modifiées
 
 ## Mécanismes de conversion (référence rapide)
@@ -223,7 +218,7 @@ Kadratis récupère les taux de cette année en arrière-plan (au plus une fois 
 ## Conseils
 
   - **Fixez la devise de reporting une fois pour toutes** : la changer en cours d'année modifie tous les rapports. Si vous devez la changer, faites-le en fin d'exercice.
-  - **Les devises par défaut font gagner du temps** : choisissez celles que vos équipes utilisent le plus.
+  - **La devise par défaut fait gagner du temps** : choisissez celle que vos équipes utilisent le plus.
   - **Ne limitez les devises qu'à bon escient** : renseignez les devises autorisées seulement pour une raison claire (couverture des taux, conformité, harmonisation).
   - **Rafraîchissez les taux par avance** : avant de présenter des rapports, ou quand des taux semblent anciens.
   - **Contrôlez le tableau des taux** : vérifiez que les taux sont plausibles et complets avant de finaliser les rapports.

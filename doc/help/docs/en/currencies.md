@@ -1,6 +1,6 @@
 # Currencies
 
-The Currencies page (**Budget management > Settings > Currencies**) is where you configure how currencies are stored, displayed, and converted across your workspace. It controls the tenant-wide reporting currency, default currencies for new lines, and optional restrictions on which currencies can be used.
+The Currencies page (**Budget management > Settings > Currencies**) is where you configure how currencies are stored, displayed, and converted across your workspace. It controls the tenant-wide reporting currency, the default currency of new budget lines and contracts, and optional restrictions on which currencies can be used.
 
 ## Who can see and change it
 
@@ -28,23 +28,18 @@ The **tenant-wide currency** used for all reports, totals, and list displays. Wh
 
 **Tip**: Choose a reporting currency that matches your group's financial reporting standard (e.g., EUR for European headquarters, USD for US-based groups).
 
-### Default OPEX Currency
-The currency that **prefills** when you create a new OPEX (spend) line. This doesn't restrict what currencies you can select. It just saves time by offering a sensible default.
+### Default currency
+The currency that **prefills** when you create a new budget line, OPEX or CAPEX, or a new contract. This doesn't restrict what currencies you can select. It just saves time by offering a sensible default.
 
-**Example**: If most of your recurring spend is in EUR, set this to EUR. Users can still manually select GBP, USD, or any other allowed currency.
-
-### Default CAPEX Currency
-The currency that **prefills** when you create a new CAPEX line. Works the same as Default OPEX Currency, but for capital expenditure.
-
-**Tip**: If your CAPEX is mostly procured in a different currency than daily OPEX (e.g., USD for hardware purchases), set a different default here.
+**Example**: If most of your budget lines and contracts are in EUR, set this to EUR. Users can still manually select GBP, USD, or any other allowed currency.
 
 ### Allowed currencies
 The currencies users can select when creating or editing OPEX and CAPEX lines, one chip per currency. Type a code or a name to add one; click the cross of a chip to remove it.
 
   - **Empty (default)**: Users can select any ISO currency. The empty field reads **All currencies**
   - **A list** (e.g., EUR, USD, GBP): Only these currencies appear in the line forms
-  - **The reporting and default currencies are always allowed**: as soon as the list holds a currency, Kadratis adds the reporting currency and the two default currencies to it. Their chips are grey and have no cross. Choosing a new default currency adds it to the list
-  - **Back to every currency**: the clear button at the end of the field empties the list, and every currency is allowed again. Removing the other chips one by one keeps the list to the reporting and default currencies
+  - **The reporting currency and the default currency are always allowed**: as soon as the list holds a currency, Kadratis adds the reporting currency and the default currency to it. Their chips are grey and have no cross. Choosing a new default currency adds it to the list
+  - **Back to every currency**: the clear button at the end of the field empties the list, and every currency is allowed again. Removing the other chips one by one keeps the list to the reporting currency and the default currency
 
 **Why use this?**
 Limiting allowed currencies helps when:
@@ -106,7 +101,7 @@ In the **Operations** section, **Refresh rates** fetches the rates at once for t
 
 ## Exchange rates
 
-Below the settings, the **Exchange rates** section shows the most recent exchange rates captured for each fiscal year, in the current reporting currency. The reporting currency comes first, then the other currencies in alphabetical order. A row is a currency in use: a default currency, an allowed currency, or a currency of a budget line, a company or a contract. A currency with a manual rate stays in the table even when it is no longer in use. After a change of reporting currency, the former one also shows for the years of frozen versions, since they convert through it. Rates stored for a previous reporting currency are not shown.
+Below the settings, the **Exchange rates** section shows the most recent exchange rates captured for each fiscal year, in the current reporting currency. The reporting currency comes first, then the other currencies in alphabetical order. A row is a currency in use: the default currency, an allowed currency, or a currency of a budget line, a company or a contract. A currency with a manual rate stays in the table even when it is no longer in use. After a change of reporting currency, the former one also shows for the years of frozen versions, since they convert through it. Rates stored for a previous reporting currency are not shown.
 
 **Columns**:
   - **Currency**: The ISO 3-letter code
@@ -180,7 +175,7 @@ When you [load a budget from a spreadsheet](budget-file.md), the `currency` colu
 
 **Validation**:
   - If **Allowed Currencies** are configured, a row with an unlisted code is refused
-  - Reporting currency and default currencies are always accepted, since the list always holds them
+  - The reporting currency and the default currency are always accepted, since the list always holds them
 
 **Example**:
 If Allowed Currencies holds EUR, USD and GBP and a row of the file has `CHF` in its `currency` cell, the check lists that row among its **Errors**, on the `currency` column, with the message **Currency CHF is not allowed.** A file with one error loads nothing.
@@ -191,7 +186,7 @@ If Allowed Currencies holds EUR, USD and GBP and a row of the file has `CHF` in 
 
 When you change settings:
   - **Reporting currency**: Affects display immediately; stored amounts do not change, and each year is converted to the new currency with the rates described in [Conversion mechanics](#conversion-mechanics-quick-reference)
-  - **Default currencies**: Only affect new lines; existing lines keep their currencies
+  - **Default currency**: Only affects new budget lines and contracts; existing ones keep their currencies
   - **Allowed currencies**: Existing lines are not validated retroactively. Restrictions apply only to new or edited lines
 
 ## Conversion mechanics (quick reference)
@@ -224,7 +219,7 @@ Kadratis fetches the rates of that year in the background (at most once every si
 ## Tips
 
   - **Set reporting currency once**: Changing it mid-year affects all reports. If you must change it, do so at year-end.
-  - **Default currencies save time**: Set them to the currencies your teams use most frequently.
+  - **The default currency saves time**: Set it to the currency your teams use most frequently.
   - **Restrict currencies intentionally**: Only use Allowed Currencies if you have a clear reason (e.g., FX data coverage, compliance, standardization).
   - **Refresh rates proactively**: Before generating reports, or when rates seem stale.
   - **Check the exchange rates table**: Use it to verify rates are reasonable and complete before finalizing reports.
