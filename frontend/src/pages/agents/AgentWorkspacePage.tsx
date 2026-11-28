@@ -3015,7 +3015,9 @@ export default function AgentWorkspacePage() {
         {activeTab === 'monitor' && <MonitorTab agentKey={definition.agent_key} />}
         {activeTab === 'approvals' && <AgentsApprovalsPage agentKey={definition.agent_key} />}
         {activeTab === 'performance' && <PerformanceTab agentKey={definition.agent_key} />}
-        {activeTab === 'settings' && canAdmin && <SettingsTab definition={definition} autosaveRegistry={autosaveRegistry} saveQueue={agentSaveQueue} />}
+        {/* One form per agent: a move to another agent mounts a new one, and what the previous one
+            still waits for goes to the agent it was typed on. */}
+        {activeTab === 'settings' && canAdmin && <SettingsTab key={definition.id} definition={definition} autosaveRegistry={autosaveRegistry} saveQueue={agentSaveQueue} />}
       </Stack>
     </Box>
   );

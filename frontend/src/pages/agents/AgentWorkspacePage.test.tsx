@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -99,10 +99,12 @@ const definition: AiAgentControlAgentDefinition = {
 };
 
 let shownDefinition: AiAgentControlAgentDefinition = definition;
+// Other agents of the space, listed after the one shown.
+let otherDefinitions: AiAgentControlAgentDefinition[] = [];
 
 harness.snapshot = () => ({
   queueQuery: {
-    data: { definitions: [shownDefinition] },
+    data: { definitions: [shownDefinition, ...otherDefinitions] },
     isLoading: false,
   },
   actionPool: [],
@@ -113,6 +115,13 @@ harness.snapshot = () => ({
   setMessage: vi.fn(),
   invalidate: vi.fn(),
 });
+
+// The app's own move to another address, the page staying mounted (a link, the browser's back button).
+let navigateTo: (to: string) => void = () => undefined;
+function NavigateHandle() {
+  navigateTo = useNavigate();
+  return null;
+}
 
 function renderPage(path = '/agents/payroll') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -125,6 +134,7 @@ function renderPage(path = '/agents/payroll') {
             <Routes>
               <Route path="/agents/:agentKey" element={<AgentWorkspacePage />} />
             </Routes>
+            <NavigateHandle />
           </MemoryRouter>
         </KanapDialogProvider>
       </QueryClientProvider>
@@ -472,12 +482,67 @@ describe('AgentWorkspacePage mission', { timeout: 20000 }, () => {
 
   beforeEach(async () => {
     shownDefinition = definition;
+    otherDefinitions = [];
     harness.canAdmin = true;
     harness.updateAgent.mockReset();
     harness.updateAgent.mockImplementation(async () => ({ agent_definition: shownDefinition, diff: {} }));
     harness.listKnowledgeLibraries.mockReset();
     harness.listKnowledgeLibraries.mockResolvedValue([]);
     await i18n.changeLanguage('en');
+  });
+
+  const billing: AiAgentControlAgentDefinition = {
+    ...definition,
+    id: 'agent-2',
+    agent_key: 'billing',
+    name: 'Billing agent',
+    provider_bindings_json: { ticketing: { provider_kind: 'ticketing', provider_key: 'glpi' } },
+    persona_json: { mission: 'Answer billing questions' },
+  };
+  const sentTo = (id: string) => harness.updateAgent.mock.calls.filter((call) => call[0] === id);
+
+  it('sends a mission typed on one agent to that agent only, when the page moves to another agent', async () => {
+    otherDefinitions = [billing];
+    harness.updateAgent.mockImplementation(async (id: string) => ({ agent_definition: id === billing.id ? billing : definition, diff: {} }));
+    try {
+      renderPage('/agents/payroll?tab=settings');
+      const field = await screen.findByPlaceholderText(PLACEHOLDER, {}, { timeout: 5000 });
+      fireEvent.focus(field);
+      fireEvent.change(field, { target: { value: 'Draft payroll replies' } });
+      await act(async () => { navigateTo('/agents/billing?tab=settings'); });
+      const shown = await screen.findByDisplayValue('Answer billing questions', {}, { timeout: 5000 });
+      expect(screen.queryByDisplayValue('Draft payroll replies')).toBeNull();
+      fireEvent.blur(shown);
+      fireEvent.click(screen.getByRole('tab', { name: 'Monitor' }));
+      await waitFor(() => {
+        expect(sentTo(definition.id)).toHaveLength(1);
+      }, { timeout: 3000 });
+      expect(sentTo(definition.id)[0][1].persona_json.mission).toBe('Draft payroll replies');
+      expect(sentTo(billing.id)).toHaveLength(0);
+    } finally {
+      otherDefinitions = [];
+    }
+  });
+
+  it('sends a targeting number typed on one agent to that agent only, when the page moves to another agent', async () => {
+    shownDefinition = { ...definition, provider_bindings_json: billing.provider_bindings_json };
+    otherDefinitions = [billing];
+    harness.updateAgent.mockImplementation(async (id: string) => ({ agent_definition: id === billing.id ? billing : shownDefinition, diff: {} }));
+    try {
+      renderPage('/agents/payroll?tab=settings');
+      await screen.findByText('Tickets per check', {}, { timeout: 5000 });
+      fireEvent.change(rowInput('Tickets per check'), { target: { value: '7' } });
+      await act(async () => { navigateTo('/agents/billing?tab=settings'); });
+      await screen.findByDisplayValue('Answer billing questions', {}, { timeout: 5000 });
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 900)); });
+      fireEvent.click(screen.getByRole('tab', { name: 'Monitor' }));
+      await waitFor(() => {
+        expect(sentTo(shownDefinition.id)).toHaveLength(1);
+      }, { timeout: 3000 });
+      expect(sentTo(billing.id)).toHaveLength(0);
+    } finally {
+      otherDefinitions = [];
+    }
   });
 
   it('sends nothing while the mission is typed, even after a pause, and sends it once when the field is left', async () => {
