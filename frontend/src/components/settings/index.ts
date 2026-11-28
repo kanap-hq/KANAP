@@ -15,7 +15,7 @@ export type {
   OperationStat,
 } from './OperationPanel';
 export { useSettingsAutosave, SETTINGS_TEXT_DELAY_MS } from './useSettingsAutosave';
-export type { SettingsAutosave, SettingSave } from './useSettingsAutosave';
+export type { SettingsAutosave, SettingsAutosaveOptions, SettingSave } from './useSettingsAutosave';
 
 export { EnumEditor, HostingTypeEditor, AssetKindEditor, ServerRoleEditor, EntityEditor } from './EnumEditor';
 export type {

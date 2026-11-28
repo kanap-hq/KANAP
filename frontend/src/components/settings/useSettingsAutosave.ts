@@ -1,6 +1,12 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import useAutosave, { isTransientSaveFailure, useAutosaveRegistry, type AutosaveStatus } from '../../hooks/useAutosave';
+import useAutosave, {
+  isTransientSaveFailure,
+  useAutosaveRegistry,
+  type AutosaveQueue,
+  type AutosaveRegistry,
+  type AutosaveStatus,
+} from '../../hooks/useAutosave';
 import { useLeaveGuard } from '../../hooks/leaveGuard';
 import { useKanapDialogs } from '../design';
 
@@ -33,12 +39,31 @@ export interface SettingsAutosave {
    * (`commit`). `null` when the value is refused (or back to the stored one): nothing waits for the field.
    */
   type: (field: string, save: SettingSave | null) => void;
+  /**
+   * A long text whose every save counts (each one makes a new version of the record): sent only when
+   * the field loses the focus (`commit`), on `flush` or on leaving the page, never after a pause. It
+   * waits meanwhile (`isBusy`). `null` as for `type`.
+   */
+  hold: (field: string, save: SettingSave | null) => void;
   /** The text field lost the focus: what waits is sent now. */
   commit: () => void;
   /** Sends what waits; false when a save failed. */
   flush: () => Promise<boolean>;
   /** Something waits or is being sent. */
   isBusy: () => boolean;
+}
+
+export interface SettingsAutosaveOptions {
+  /**
+   * The queue of the page's other writes to the same record: these saves run in its order, after
+   * what is already in it (a record whose every update rewrites it whole).
+   */
+  queue?: AutosaveQueue;
+  /**
+   * The page's registry, when the page has several autosaves (one per section): its flushes (a tab
+   * change) and its warning on a reload see this one too. Without it the hook keeps its own.
+   */
+  registry?: AutosaveRegistry;
 }
 
 /**
@@ -52,20 +77,24 @@ export interface SettingsAutosave {
  * keeps the person on the page, its refusal under its field; a save still kept (busy server) asks
  * before leaving. A reload or a closed tab warns while something waits (`useAutosaveRegistry`).
  */
-export function useSettingsAutosave(): SettingsAutosave {
+export function useSettingsAutosave(options?: SettingsAutosaveOptions): SettingsAutosave {
   const { t } = useTranslation(['common']);
   const dialogs = useKanapDialogs();
-  const registry = useAutosaveRegistry();
+  const ownRegistry = useAutosaveRegistry();
+  const registry = options?.registry ?? ownRegistry;
   const [error, setError] = React.useState<unknown>(null);
   const [refusals, setRefusals] = React.useState<Record<string, unknown>>({});
   // The refusals are kept by field as the run meets them; `useAutosave` only reports the kept save.
   const onError = React.useCallback((failure: unknown) => {
     if (isTransientSaveFailure(failure)) setError(failure);
   }, []);
-  const autosave = useAutosave({ delay: SETTINGS_TEXT_DELAY_MS, registry, onError });
-  const { schedule, flush: flushAutosave, discard, isBusy, status } = autosave;
+  // The hook registers itself below: the registry must also see the saves held for a field's exit.
+  const autosave = useAutosave({ delay: SETTINGS_TEXT_DELAY_MS, queue: options?.queue, onError });
+  const { schedule, flush: flushAutosave, discard, isBusy: autosaveBusy, status } = autosave;
   // Field -> its latest save, in the order the fields changed.
   const pendingRef = React.useRef(new Map<string, SettingSave>());
+  // The fields of `pendingRef` whose save waits for the field's exit (`hold`), not for a pause.
+  const heldRef = React.useRef(new Set<string>());
   // A run of the waiting saves is on its way: its outcome must not be dropped.
   const runningRef = React.useRef(false);
   const scheduleRef = React.useRef(schedule);
@@ -76,8 +105,8 @@ export function useSettingsAutosave(): SettingsAutosave {
   // newer value of its field came meanwhile. The first refusal is raised once the run ends (the
   // page's state says "Not saved"); a put off save is raised otherwise, so `useAutosave` retries it.
   const runPending = React.useCallback(async function run(): Promise<void> {
-    const entries = [...pendingRef.current.entries()];
-    pendingRef.current.clear();
+    const entries = [...pendingRef.current.entries()].filter(([field]) => !heldRef.current.has(field));
+    for (const [field] of entries) pendingRef.current.delete(field);
     let refusal: unknown = null;
     let putOff: unknown = null;
     runningRef.current = true;
@@ -108,7 +137,7 @@ export function useSettingsAutosave(): SettingsAutosave {
     if (putOff) throw putOff;
   }, []);
 
-  const put = React.useCallback((field: string, save: SettingSave | null): boolean => {
+  const put = React.useCallback((field: string, save: SettingSave | null, held = false): boolean => {
     setError(null);
     setRefusals((current) => {
       if (!(field in current)) return current;
@@ -117,16 +146,28 @@ export function useSettingsAutosave(): SettingsAutosave {
       return next;
     });
     pendingRef.current.delete(field);
-    if (save) pendingRef.current.set(field, save);
-    if (pendingRef.current.size > 0) {
+    heldRef.current.delete(field);
+    if (save) {
+      pendingRef.current.set(field, save);
+      if (held) heldRef.current.add(field);
+    }
+    if (pendingRef.current.size > heldRef.current.size) {
       schedule(runPending);
       return true;
     }
-    // Nothing left to send: only what waited is dropped. A run on its way keeps its outcome (its
-    // refusal, the retry of a save the busy server put off).
+    // Nothing left to send now (a held save waits for its field's exit): only what waited is
+    // dropped. A run on its way keeps its outcome (its refusal, the retry of a save the busy server
+    // put off).
     if (!runningRef.current) discard();
     return false;
   }, [schedule, runPending, discard]);
+
+  // The held saves go with the others: the field was left, or the page sends everything.
+  const release = React.useCallback(() => {
+    if (heldRef.current.size === 0) return;
+    heldRef.current.clear();
+    schedule(runPending);
+  }, [schedule, runPending]);
 
   const choose = React.useCallback((field: string, save: SettingSave | null) => {
     if (put(field, save)) void flushAutosave();
@@ -136,14 +177,30 @@ export function useSettingsAutosave(): SettingsAutosave {
     put(field, save);
   }, [put]);
 
-  const commit = React.useCallback(() => {
-    if (pendingRef.current.size > 0) void flushAutosave();
-  }, [flushAutosave]);
+  const hold = React.useCallback((field: string, save: SettingSave | null) => {
+    put(field, save, true);
+  }, [put]);
 
-  const flush = React.useCallback(() => flushAutosave(), [flushAutosave]);
+  const commit = React.useCallback(() => {
+    release();
+    if (pendingRef.current.size > 0) void flushAutosave();
+  }, [release, flushAutosave]);
+
+  const flush = React.useCallback(() => {
+    release();
+    return flushAutosave();
+  }, [release, flushAutosave]);
+
+  const isBusy = React.useCallback(() => autosaveBusy() || pendingRef.current.size > 0, [autosaveBusy]);
+
+  const discardAll = React.useCallback(() => {
+    pendingRef.current.clear();
+    heldRef.current.clear();
+    discard();
+  }, [discard]);
 
   const leave = React.useCallback(async (): Promise<boolean> => {
-    if (await flushAutosave()) return true;
+    if (await flush()) return true;
     // Refused: the person stays and reads the refusal under its field, like on a budget line.
     if (!isBusy()) return false;
     const confirmed = await dialogs.confirm({
@@ -153,16 +210,29 @@ export function useSettingsAutosave(): SettingsAutosave {
       intent: 'danger',
     });
     if (!confirmed) return false;
-    pendingRef.current.clear();
-    discard();
+    discardAll();
     return true;
-  }, [flushAutosave, isBusy, dialogs, t, discard]);
+  }, [flush, isBusy, dialogs, t, discardAll]);
 
   useLeaveGuard(isBusy, leave);
 
+  // In the registry under the hook's own busy state and flush, held saves included.
+  const latestRef = React.useRef({ flush, isBusy, discardAll });
+  latestRef.current = { flush, isBusy, discardAll };
+  React.useEffect(() => registry.register({
+    flush: () => latestRef.current.flush(),
+    isBusy: () => latestRef.current.isBusy(),
+    discard: () => latestRef.current.discardAll(),
+  }), [registry]);
+
+  // Unmounted without a flush (the browser's way back): a held save goes anyway, like the others.
+  React.useEffect(() => () => {
+    if (heldRef.current.size > 0) void latestRef.current.flush().catch(() => undefined);
+  }, []);
+
   const errorOf = React.useCallback((field: string) => refusals[field] ?? null, [refusals]);
 
-  return { status, error, errorOf, choose, type, commit, flush, isBusy };
+  return { status, error, errorOf, choose, type, hold, commit, flush, isBusy };
 }
 
 export default useSettingsAutosave;

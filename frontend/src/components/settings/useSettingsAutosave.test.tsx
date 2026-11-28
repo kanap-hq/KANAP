@@ -9,12 +9,13 @@ vi.mock('react-i18next', () => {
 const confirm = vi.fn(async (_options: unknown) => true);
 vi.mock('../design', () => ({ useKanapDialogs: () => ({ confirm }) }));
 
-import { useSettingsAutosave, type SettingsAutosave } from './useSettingsAutosave';
+import { useSettingsAutosave, type SettingsAutosave, type SettingsAutosaveOptions } from './useSettingsAutosave';
 import { confirmLeave } from '../../hooks/leaveGuard';
+import { createAutosaveQueue, createAutosaveRegistry } from '../../hooks/useAutosave';
 
 let current: SettingsAutosave;
-function Probe() {
-  current = useSettingsAutosave();
+function Probe({ options }: { options?: SettingsAutosaveOptions }) {
+  current = useSettingsAutosave(options);
   return <span data-testid="status">{current.status}</span>;
 }
 
@@ -249,5 +250,112 @@ describe('useSettingsAutosave', () => {
     const event = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
+  });
+
+  describe('hold: a text sent when its field is left', () => {
+    it('sends nothing after a pause, waits meanwhile, and sends the last value once the field is left', async () => {
+      const save = vi.fn(async (_value: string) => undefined);
+      const { getByTestId } = render(<Probe />);
+      act(() => current.hold('mission', () => save('A')));
+      act(() => current.hold('mission', () => save('AB')));
+      await act(async () => { vi.advanceTimersByTime(5000); });
+      await flushPromises();
+      expect(save).not.toHaveBeenCalled();
+      expect(current.isBusy()).toBe(true);
+      expect(getByTestId('status').textContent).toBe('idle');
+      act(() => current.commit());
+      await flushPromises();
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(save).toHaveBeenCalledWith('AB');
+      expect(current.isBusy()).toBe(false);
+    });
+
+    it('sends a held text on flush', async () => {
+      const save = vi.fn(async () => undefined);
+      render(<Probe />);
+      act(() => current.hold('mission', save));
+      let saved = false;
+      await act(async () => { saved = await current.flush(); });
+      expect(saved).toBe(true);
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps holding a text while another field is chosen and sent', async () => {
+      const held = vi.fn(async () => undefined);
+      const choice = vi.fn(async () => undefined);
+      render(<Probe />);
+      act(() => current.hold('mission', held));
+      act(() => current.choose('language', choice));
+      await flushPromises();
+      expect(choice).toHaveBeenCalledTimes(1);
+      expect(held).not.toHaveBeenCalled();
+      expect(current.isBusy()).toBe(true);
+    });
+
+    it('drops a held text the page refuses', async () => {
+      const save = vi.fn(async () => undefined);
+      render(<Probe />);
+      act(() => current.hold('mission', save));
+      act(() => current.hold('mission', null));
+      expect(current.isBusy()).toBe(false);
+      act(() => current.commit());
+      await flushPromises();
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it('sends a held text before the page is left, and warns on a reload while it waits', async () => {
+      const save = vi.fn(async () => undefined);
+      render(<Probe />);
+      act(() => current.hold('mission', save));
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+      await flushPromises();
+      let allowed = false;
+      await act(async () => { allowed = await confirmLeave(); });
+      expect(allowed).toBe(true);
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends a held text when the page goes without a flush', async () => {
+      const save = vi.fn(async () => undefined);
+      const { unmount } = render(<Probe />);
+      act(() => current.hold('mission', save));
+      unmount();
+      await flushPromises();
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('options', () => {
+    it('joins the page registry: its flush sends the held and the typed saves, its busy state sees them', async () => {
+      const registry = createAutosaveRegistry();
+      const held = vi.fn(async () => undefined);
+      const typed = vi.fn(async () => undefined);
+      render(<Probe options={{ registry }} />);
+      act(() => current.hold('mission', held));
+      expect(registry.isBusy()).toBe(true);
+      act(() => current.type('tone', typed));
+      let saved = false;
+      await act(async () => { saved = await registry.flushAll(); });
+      expect(saved).toBe(true);
+      expect(held).toHaveBeenCalledTimes(1);
+      expect(typed).toHaveBeenCalledTimes(1);
+      expect(registry.isBusy()).toBe(false);
+    });
+
+    it('runs its saves in the page queue, after what is already in it', async () => {
+      const queue = createAutosaveQueue();
+      const order: string[] = [];
+      let releaseFirst: () => void = () => undefined;
+      void queue.run(() => new Promise<void>((resolve) => { releaseFirst = () => { order.push('header'); resolve(); }; }));
+      render(<Probe options={{ queue }} />);
+      act(() => current.choose('mode', async () => { order.push('section'); }));
+      await flushPromises();
+      expect(order).toEqual([]);
+      await act(async () => { releaseFirst(); });
+      await flushPromises();
+      expect(order).toEqual(['header', 'section']);
+    });
   });
 });
