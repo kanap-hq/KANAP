@@ -88,8 +88,8 @@ One subtle but important behavior: if a document was created from a template and
 When browsing the **Templates** library, administrators open **Manage types** to change the document types. Each change saves by itself, and the bottom of the dialog says when it is saved.
 
 - **Add a type** adds a row at the bottom, with the cursor in its name. The type is created once its name is saved; a row left empty is never created. A name another type already has is refused.
-- Name, description and order save when you leave the field, or a moment after you stop typing. **Stop offering** saves at once: the type stays on the documents that have it and is no longer proposed for new ones. The default type is always offered.
-- A built-in type keeps its name, shown with **Built-in**; its description, order and **Stop offering** still change. The default type is marked **Default**.
+- Name, description and order save when you leave the field, or a moment after you stop typing. **Stop offering** saves at once: the type stays on the documents that have it and is no longer proposed for new ones.
+- A built-in type keeps its name, shown with **Built-in**; its description and order still change. Built-in types are always offered, because Kadratis creates their documents itself. The default type is marked **Default**.
 - The delete icon removes a type that no document uses, without a question. A type that documents use cannot be deleted: Kadratis says how many documents use it and offers to stop offering it instead. Built-in types have no delete icon.
 - **Close** or Escape sends what is still waiting first. When a change is refused at that moment, the dialog stays open, the field shows its saved value again and the reason shows under it. A refusal already shown holds nothing back: **Close** or Escape closes the dialog and leaves the refused value behind.
 

@@ -88,8 +88,8 @@ Un comportamiento sutil pero importante: si un documento se creó a partir de un
 Al navegar por la biblioteca **Plantillas**, los administradores abren **Gestionar tipos** para cambiar los tipos de documento. Cada cambio se guarda solo, y la parte inferior del diálogo indica cuándo está guardado.
 
 - **Añadir un tipo** añade una fila al final, con el cursor en su nombre. El tipo se crea en cuanto se guarda su nombre; una fila que se deja vacía nunca se crea. Se rechaza un nombre que ya tiene otro tipo.
-- El nombre, la descripción y el orden se guardan cuando sale del campo, o un momento después de que deje de escribir. **Dejar de proponer** se guarda al instante: el tipo se mantiene en los documentos que lo tienen y ya no se propone para los nuevos. El tipo predeterminado siempre se propone.
-- Un tipo integrado conserva su nombre, mostrado con **Integrado**; su descripción, su orden y **Dejar de proponer** siguen pudiendo cambiarse. El tipo predeterminado lleva la marca **Predeterminado**.
+- El nombre, la descripción y el orden se guardan cuando sale del campo, o un momento después de que deje de escribir. **Dejar de proponer** se guarda al instante: el tipo se mantiene en los documentos que lo tienen y ya no se propone para los nuevos.
+- Un tipo integrado conserva su nombre, mostrado con **Integrado**; su descripción y su orden siguen pudiendo cambiarse. Los tipos integrados siempre se proponen, porque Kadratis crea sus documentos por sí mismo. El tipo predeterminado lleva la marca **Predeterminado**.
 - El icono de eliminar quita sin preguntar un tipo que ningún documento usa. Un tipo que usan documentos no puede eliminarse: Kadratis indica cuántos documentos lo usan y ofrece dejar de proponerlo en su lugar. Los tipos integrados no tienen icono de eliminar.
 - **Cerrar** o Escape envía primero lo que aún está en espera. Cuando un cambio se rechaza en ese momento, el diálogo sigue abierto, el campo vuelve a mostrar su valor guardado y el motivo aparece debajo. Un rechazo ya mostrado no retiene nada: **Cerrar** o Escape cierra el diálogo y el valor rechazado se queda atrás.
 
