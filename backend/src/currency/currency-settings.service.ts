@@ -29,6 +29,24 @@ export interface CurrencySettings {
   allowedCurrencies: string[] | null;
 }
 
+/**
+ * Which rates a settings save has to fetch: every year in use when the reporting currency changes,
+ * the current year when a currency enters the set {reporting, defaults, allowed}, otherwise none.
+ * A currency that leaves the set, or a list cleared to allow every currency, needs no rate.
+ */
+export function settingsRefreshScope(before: CurrencySettings, after: CurrencySettings): 'all-years' | 'current-year' | 'none' {
+  if (after.reportingCurrency !== before.reportingCurrency) return 'all-years';
+  const named = (settings: CurrencySettings) => new Set([
+    settings.reportingCurrency,
+    settings.defaultSpendCurrency,
+    settings.defaultCapexCurrency,
+    ...(settings.allowedCurrencies ?? []),
+  ]);
+  const known = named(before);
+  for (const code of named(after)) if (!known.has(code)) return 'current-year';
+  return 'none';
+}
+
 type MetadataShape = {
   reporting_currency?: string;
   default_spend_currency?: string;
