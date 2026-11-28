@@ -82,6 +82,42 @@ async function testFreezeAndUnfreezeEachWriteOneEntry() {
   });
 }
 
+/** A freeze of a frozen state, by someone else, leaves its author and date: those of the first freeze. */
+async function testFreezingAgainKeepsTheFirstAuthorAndDate() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'freeze-audit-again');
+    const first = await seedUser(runner, tenantId, 'freeze-audit-first@example.test');
+    const second = await seedUser(runner, tenantId, 'freeze-audit-second@example.test');
+    const freeze = freezeService();
+    const opts = { manager: runner.manager };
+    const stateOf = async () => {
+      const [row] = await runner.query(
+        `SELECT frozen_by, frozen_at, unfrozen_by, unfrozen_at FROM freeze_states WHERE tenant_id = $1 AND budget_year = $2 AND scope = 'companies'`,
+        [tenantId, YEAR],
+      );
+      return row;
+    };
+
+    await freeze.freeze(YEAR, [{ scope: 'companies' }], first, opts);
+    const frozen = await stateOf();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await freeze.freeze(YEAR, [{ scope: 'companies' }], second, opts);
+    const again = await stateOf();
+    assert.equal(again.frozen_by, first, 'the author stays the first one');
+    assert.equal(again.frozen_at.toISOString(), frozen.frozen_at.toISOString(), 'the date stays the first one');
+    assert.equal((await entries(runner, tenantId)).length, 1, 'and the log keeps the first entry only');
+
+    await freeze.unfreeze(YEAR, [{ scope: 'companies' }], first, opts);
+    const opened = await stateOf();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await freeze.unfreeze(YEAR, [{ scope: 'companies' }], second, opts);
+    const openedAgain = await stateOf();
+    assert.equal(openedAgain.unfrozen_by, first, 'an unfreeze of an open state keeps the first author');
+    assert.equal(openedAgain.unfrozen_at.toISOString(), opened.unfrozen_at.toISOString(), 'and the first date');
+    assert.equal((await entries(runner, tenantId)).length, 2);
+  });
+}
+
 async function testFreezeBothWritesTwoEntries() {
   await inRolledBackTransaction(async (runner) => {
     const tenantId = await seedTenant(runner, 'freeze-audit-both');
@@ -127,6 +163,7 @@ async function testEachTenantKeepsItsOwnEntries() {
 
 void runSpecs('freeze-audit.integration.spec', [
   ['testFreezeAndUnfreezeEachWriteOneEntry', testFreezeAndUnfreezeEachWriteOneEntry],
+  ['testFreezingAgainKeepsTheFirstAuthorAndDate', testFreezingAgainKeepsTheFirstAuthorAndDate],
   ['testFreezeBothWritesTwoEntries', testFreezeBothWritesTwoEntries],
   ['testEachTenantKeepsItsOwnEntries', testEachTenantKeepsItsOwnEntries],
 ]);

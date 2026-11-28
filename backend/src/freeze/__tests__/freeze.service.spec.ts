@@ -29,11 +29,29 @@ function createService(budgetColumns: unknown = null) {
   };
   // One tenant in the mocked session, no stored settings (Budget is the default column),
   // and no FX rate set: a Budget freeze refreshes FX but pins nothing.
+  // The freeze writes are conditional statements: changed only when not already as asked.
+  const writeState = (sql: string, params: any[]) => {
+    const [tenant_id, budget_year, scope, columnKey, at, user] = params;
+    const row = rows.find((r) => r.tenant_id === tenant_id && r.budget_year === budget_year && r.scope === scope && r.columnKey === columnKey);
+    if (/^\s*INSERT INTO freeze_states/.test(sql)) {
+      if (row) return [];
+      const created = { id: `state-${rows.length + 1}`, tenant_id, budget_year, scope, columnKey, is_frozen: true, frozen_at: at, frozen_by: user };
+      rows.push(created);
+      return [{ id: created.id }];
+    }
+    const frozen = sql.includes('SET is_frozen = true');
+    if (!row || row.is_frozen === frozen) return [];
+    Object.assign(row, frozen
+      ? { is_frozen: true, frozen_at: at, frozen_by: user, unfrozen_at: null, unfrozen_by: null }
+      : { is_frozen: false, unfrozen_at: at, unfrozen_by: user });
+    return [{ id: row.id }];
+  };
   const manager = {
     getRepository: () => repo,
-    query: async (sql: string) => {
+    query: async (sql: string, params: any[] = []) => {
       if (sql.includes('current_setting')) return [{ tenant_id: TENANT }];
       if (sql.includes('budget_columns')) return budgetColumns ? [{ value: budgetColumns }] : [];
+      if (sql.includes('freeze_states')) return writeState(sql, params);
       return [];
     },
   };
@@ -161,6 +179,23 @@ async function testOnlyAChangedStateIsAudited() {
   assert.equal(audit[2].user_id, 'user-1');
 }
 
+async function testFreezingAFrozenStateKeepsItsAuthorAndDate() {
+  const { service, rows, opts } = createService();
+  await service.freeze(2026, [{ scope: 'companies' }], 'user-a', opts);
+  const [state] = rows;
+  const { frozen_by, frozen_at } = state;
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  await service.freeze(2026, [{ scope: 'companies' }], 'user-b', opts);
+  assert.equal(state.frozen_by, frozen_by, 'the author of the first freeze stays');
+  assert.equal(state.frozen_at, frozen_at, 'the date of the first freeze stays');
+  await service.unfreeze(2026, [{ scope: 'companies' }], 'user-a', opts);
+  const { unfrozen_by, unfrozen_at } = state;
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  await service.unfreeze(2026, [{ scope: 'companies' }], 'user-b', opts);
+  assert.equal(state.unfrozen_by, unfrozen_by, 'the author of the first unfreeze stays');
+  assert.equal(state.unfrozen_at, unfrozen_at, 'the date of the first unfreeze stays');
+}
+
 async function main() {
   testSummarizeHasForecast();
   testNormalizeColumnAcceptsForecast();
@@ -169,6 +204,7 @@ async function main() {
   await testFreezeStatesAreReadForTheSessionTenant();
   await testRefusalNamesTheColumnTheWorkspaceGaveIt();
   await testOnlyAChangedStateIsAudited();
+  await testFreezingAFrozenStateKeepsItsAuthorAndDate();
   console.log('freeze.service.spec: ok');
 }
 

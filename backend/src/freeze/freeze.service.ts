@@ -154,18 +154,12 @@ export class FreezeService {
       .execute();
   }
 
-  async freeze(year: number, targets: FreezeTarget[], userId?: string | null, opts?: { manager?: EntityManager }) {
-    if (!Number.isInteger(year)) throw new BadRequestException('Year is required');
-    if (!Array.isArray(targets) || targets.length === 0) throw new BadRequestException('No targets provided');
-    const mg = this.manager(opts);
-    const repo = mg.getRepository(FreezeState);
-
-    const toProcess: Array<{ scope: FreezeScope; columnKey: string }> = [];
-    const tenantId = await this.requireTenantId(mg);
-    const pinColumn = await this.fxPinColumn(mg, tenantId);
-    let pinOpex = false;
-    let pinCapex = false;
-
+  /**
+   * The states the targets name, each once, in a fixed order: two writers that name the same
+   * states lock their rows in the same order.
+   */
+  private resolveTargets(targets: FreezeTarget[]): Array<{ scope: FreezeScope; columnKey: string }> {
+    const items = new Map<string, { scope: FreezeScope; columnKey: string }>();
     for (const target of targets) {
       const scope = this.normalizeScope(target.scope);
       if (scope === 'opex' || scope === 'capex') {
@@ -175,45 +169,88 @@ export class FreezeService {
         }
         for (const col of cols) {
           const columnKey = this.normalizeColumn(scope, col);
-          if (scope === 'opex' && columnKey === pinColumn) pinOpex = true;
-          if (scope === 'capex' && columnKey === pinColumn) pinCapex = true;
-          toProcess.push({ scope, columnKey });
+          items.set(`${scope}:${columnKey}`, { scope, columnKey });
         }
       } else {
-        toProcess.push({ scope, columnKey: this.normalizeColumn(scope) });
+        const columnKey = this.normalizeColumn(scope);
+        items.set(`${scope}:${columnKey}`, { scope, columnKey });
       }
     }
+    return [...items.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, item]) => item);
+  }
+
+  /**
+   * Freezes or opens one state, only if it is not already so: the row changes in one conditional
+   * statement, which waits for a concurrent writer of the same row and then sees its result. A
+   * state already as asked is left as it is (author, date). Returns the changed row's id, and
+   * whether it was created; null when nothing changed.
+   */
+  private async setFrozen(
+    mg: EntityManager,
+    state: { tenantId: string; year: number; scope: FreezeScope; columnKey: string },
+    frozen: boolean,
+    at: Date,
+    userId: string | null,
+  ): Promise<{ id: string; created: boolean } | null> {
+    const params = [state.tenantId, state.year, state.scope, state.columnKey, at, userId];
+    const update = frozen
+      ? `WITH changed AS (
+           UPDATE freeze_states
+              SET is_frozen = true, frozen_at = $5, frozen_by = $6, unfrozen_at = NULL, unfrozen_by = NULL, updated_at = now()
+            WHERE tenant_id = $1 AND budget_year = $2 AND scope = $3 AND column_key = $4 AND is_frozen = false
+           RETURNING id
+         ) SELECT id FROM changed`
+      : `WITH changed AS (
+           UPDATE freeze_states
+              SET is_frozen = false, unfrozen_at = $5, unfrozen_by = $6, updated_at = now()
+            WHERE tenant_id = $1 AND budget_year = $2 AND scope = $3 AND column_key = $4 AND is_frozen = true
+           RETURNING id
+         ) SELECT id FROM changed`;
+    const [updated] = await mg.query(update, params);
+    if (updated) return { id: updated.id, created: false };
+    // An open state may have no row yet: opening it changes nothing.
+    if (!frozen) return null;
+    // A concurrent first freeze of the same state: the insert waits for it, then does nothing.
+    const [inserted] = await mg.query(
+      `INSERT INTO freeze_states (tenant_id, budget_year, scope, column_key, is_frozen, frozen_at, frozen_by)
+       VALUES ($1, $2, $3, $4, true, $5, $6)
+       ON CONFLICT (tenant_id, budget_year, scope, column_key) DO NOTHING
+       RETURNING id`,
+      params,
+    );
+    if (inserted) return { id: inserted.id, created: true };
+    // The row a concurrent writer inserted, open again by now: freeze it.
+    const [again] = await mg.query(update, params);
+    return again ? { id: again.id, created: false } : null;
+  }
+
+  async freeze(year: number, targets: FreezeTarget[], userId?: string | null, opts?: { manager?: EntityManager }) {
+    if (!Number.isInteger(year)) throw new BadRequestException('Year is required');
+    if (!Array.isArray(targets) || targets.length === 0) throw new BadRequestException('No targets provided');
+    const mg = this.manager(opts);
+    const tenantId = await this.requireTenantId(mg);
+    const pinColumn = await this.fxPinColumn(mg, tenantId);
+    const toProcess = this.resolveTargets(targets);
+    let pinOpex = false;
+    let pinCapex = false;
 
     const now = new Date();
     for (const item of toProcess) {
-      let state = await repo.findOne({ where: { tenant_id: tenantId, budget_year: year, scope: item.scope, columnKey: item.columnKey } as any });
-      const created = !state;
-      const wasFrozen = !!state?.is_frozen;
-      if (!state) {
-        state = repo.create({
-          tenant_id: tenantId,
-          budget_year: year,
-          scope: item.scope,
-          columnKey: item.columnKey,
-        });
-      }
-      state.is_frozen = true;
-      state.frozen_at = now;
-      state.frozen_by = userId ?? null;
-      state.unfrozen_at = null;
-      state.unfrozen_by = null;
-      await repo.save(state);
-      // One entry per state that changes, in the transaction of the write; a frozen state frozen again writes none.
-      if (!wasFrozen) {
-        await writeAuditLog(mg, {
-          table: 'freeze_states',
-          recordId: state.id,
-          action: created ? 'create' : 'update',
-          before: created ? null : auditedState(state, false),
-          after: auditedState(state, true),
-          userId: userId ?? null,
-        });
-      }
+      const changed = await this.setFrozen(mg, { tenantId, year, ...item }, true, now, userId ?? null);
+      // A state already frozen keeps its author, date and pinned rates, and writes no entry.
+      if (!changed) continue;
+      if (item.scope === 'opex' && item.columnKey === pinColumn) pinOpex = true;
+      if (item.scope === 'capex' && item.columnKey === pinColumn) pinCapex = true;
+      // One entry per state that changes, in the transaction of the write.
+      const state = { budget_year: year, scope: item.scope, columnKey: item.columnKey };
+      await writeAuditLog(mg, {
+        table: 'freeze_states',
+        recordId: changed.id,
+        action: changed.created ? 'create' : 'update',
+        before: changed.created ? null : auditedState(state, false),
+        after: auditedState(state, true),
+        userId: userId ?? null,
+      });
     }
 
     if (pinOpex) {
@@ -230,53 +267,28 @@ export class FreezeService {
     if (!Number.isInteger(year)) throw new BadRequestException('Year is required');
     if (!Array.isArray(targets) || targets.length === 0) throw new BadRequestException('No targets provided');
     const mg = this.manager(opts);
-    const repo = mg.getRepository(FreezeState);
-
-    const toProcess: Array<{ scope: FreezeScope; columnKey: string }> = [];
     const tenantId = await this.requireTenantId(mg);
     const pinColumn = await this.fxPinColumn(mg, tenantId);
+    const toProcess = this.resolveTargets(targets);
     let unpinOpex = false;
     let unpinCapex = false;
 
-    for (const target of targets) {
-      const scope = this.normalizeScope(target.scope);
-      if (scope === 'opex' || scope === 'capex') {
-        const cols = Array.from(new Set(target.columns || Object.keys(COLUMN_MAP))) as FreezeColumn[];
-        if (cols.length === 0) {
-          throw new BadRequestException(`Columns are required for scope '${scope}'`);
-        }
-        for (const col of cols) {
-          const columnKey = this.normalizeColumn(scope, col);
-          if (scope === 'opex' && columnKey === pinColumn) unpinOpex = true;
-          if (scope === 'capex' && columnKey === pinColumn) unpinCapex = true;
-          toProcess.push({ scope, columnKey });
-        }
-      } else {
-        toProcess.push({ scope, columnKey: this.normalizeColumn(scope) });
-      }
-    }
-
     const now = new Date();
     for (const item of toProcess) {
-      const where = { tenant_id: tenantId, budget_year: year, scope: item.scope, columnKey: item.columnKey } as any;
-      const state = await repo.findOne({ where });
-      const wasFrozen = !!state?.is_frozen;
-      await repo.update(where, {
-        is_frozen: false,
-        unfrozen_at: now,
-        unfrozen_by: userId ?? null,
+      const changed = await this.setFrozen(mg, { tenantId, year, ...item }, false, now, userId ?? null);
+      // An open state, stored or not, stays as it is and writes no entry.
+      if (!changed) continue;
+      if (item.scope === 'opex' && item.columnKey === pinColumn) unpinOpex = true;
+      if (item.scope === 'capex' && item.columnKey === pinColumn) unpinCapex = true;
+      const state = { budget_year: year, scope: item.scope, columnKey: item.columnKey };
+      await writeAuditLog(mg, {
+        table: 'freeze_states',
+        recordId: changed.id,
+        action: 'update',
+        before: auditedState(state, true),
+        after: auditedState(state, false),
+        userId: userId ?? null,
       });
-      // One entry per frozen state opened; an open state, stored or not, writes none.
-      if (state && wasFrozen) {
-        await writeAuditLog(mg, {
-          table: 'freeze_states',
-          recordId: state.id,
-          action: 'update',
-          before: auditedState(state, true),
-          after: auditedState(state, false),
-          userId: userId ?? null,
-        });
-      }
     }
 
     if (unpinOpex) {
