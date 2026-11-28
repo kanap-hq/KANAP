@@ -82,8 +82,9 @@ export const MODULE_SETTINGS_PAGES: SettingsPageEntry[] = [
       'ops:operations.currency.allowedCurrencies',
       'ops:operations.currency.fxRatesTitle',
     ],
-    budgetSettingsAdmin,
+    budgetSettingsReader,
     { page: 'currencies' },
+    budgetSettingsAdmin,
   ),
   budgetOperation(
     'budget.columns',
