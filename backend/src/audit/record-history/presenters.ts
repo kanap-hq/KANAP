@@ -11,6 +11,7 @@ import { taskRelatedFamily } from './records/tasks';
 import { PROJECT_NUMERIC_FIELDS } from './records/portfolio_projects';
 import { REQUEST_NUMERIC_FIELDS, requestAuditPayload } from './records/portfolio_requests';
 import { deepEqual, isPlainObject, isUuid, linkSetIds } from './values';
+import { normalizePermissionLevel, normalizeResource, type PermissionLevel } from '../../permissions/permissions.service';
 
 /**
  * The presentation of one audit row: its action, its author, and the fields that changed, in words.
@@ -72,7 +73,16 @@ export type RecordHistoryChange = {
   lineNumber?: number;
   /** The working-day calendar whose days of the year changed (`calendar_days`). */
   calendar?: string | null;
+  /** The right of a role a `permission` change names (`budget`, `contracts`...). */
+  resource?: string;
+  /** The data access node a `data_access_node` change names: its type, its name, a cost center's code. */
+  node?: RecordHistoryAccessNode;
+  /** The level of a data access node added or removed (`read`, `edit`). */
+  access?: string;
 };
+
+/** A node of a person's data access as its audit entry stores it: names, never ids. */
+export type RecordHistoryAccessNode = { type: 'all' | 'company' | 'cost_center'; name: string | null; code?: string | null };
 
 export type RecordHistorySubject = {
   kind: 'record' | RecordHistoryChildKind;
@@ -1344,12 +1354,183 @@ function interfaceLegRef(entry: Record<string, unknown>): RecordHistoryReference
 }
 
 /**
+ * The before and after of two keyed lists, by key: what was added, what was removed, and what a
+ * key holds on both sides with another value. One reading for a person's roles (by role, its name
+ * as stored then), a role's rights (by right, its level) and a person's data access (by node, its
+ * level); the order of either side never makes a change.
+ */
+function keyedChanges<T>(before: ReadonlyMap<string, T>, after: ReadonlyMap<string, T>) {
+  const added: Array<[string, T]> = [];
+  const removed: Array<[string, T]> = [];
+  const changed: Array<[string, T, T]> = [];
+  for (const [key, value] of after) {
+    if (!before.has(key)) added.push([key, value]);
+    else if (!deepEqual(before.get(key), value)) changed.push([key, before.get(key) as T, value]);
+  }
+  for (const [key, value] of before) {
+    if (!after.has(key)) removed.push([key, value]);
+  }
+  return { added, removed, changed };
+}
+
+/** A person's roles in their audit entry (`{ roles: [{ id, name }] }`), by role id: the name stored then. */
+function roleNames(value: unknown): Map<string, string | null> {
+  const roles = isPlainObject(value) && Array.isArray(value.roles) ? value.roles : [];
+  const names = new Map<string, string | null>();
+  for (const role of roles) {
+    if (!isPlainObject(role) || !isUuid(role.id)) continue;
+    names.set(role.id.toLowerCase(), typeof role.name === 'string' && role.name.trim() ? role.name.trim() : null);
+  }
+  return names;
+}
+
+/** The main role's name, when the writer names it (`primary_role`); undefined for an entry without it. */
+function primaryRoleName(value: unknown): string | null | undefined {
+  if (!isPlainObject(value) || !Object.prototype.hasOwnProperty.call(value, 'primary_role')) return undefined;
+  return typeof value.primary_role === 'string' && value.primary_role.trim() ? value.primary_role.trim() : null;
+}
+
+/**
+ * A person's roles: one line per role added or removed, by the name it had then; the same roles
+ * written again, in whatever order, make no line. The main role is a line of its own when the
+ * writer names it on both sides and it changed among several roles (with one role on each side,
+ * that role is the main one and its own lines say it).
+ */
+function userRoleChanges(row: AuditRow): RecordHistoryChange[] {
+  const before = roleNames(row.before_json);
+  const after = roleNames(row.after_json);
+  const { added, removed } = keyedChanges(before, after);
+  const changes: RecordHistoryChange[] = [
+    ...added.map(([, name]): RecordHistoryChange => ({ field: 'role', event: 'added', after: name })),
+    ...removed.map(([, name]): RecordHistoryChange => ({ field: 'role', event: 'removed', before: name })),
+  ];
+  const primaryBefore = primaryRoleName(row.before_json);
+  const primaryAfter = primaryRoleName(row.after_json);
+  if (typeof primaryBefore === 'string' && typeof primaryAfter === 'string' && primaryBefore !== primaryAfter
+    && (before.size > 1 || after.size > 1)) {
+    changes.push({ field: 'primary_role', before: primaryBefore, after: primaryAfter });
+  }
+  return changes;
+}
+
+const ACCESS_NODE_TYPES: ReadonlySet<string> = new Set(['all', 'company', 'cost_center']);
+
+/** A person's data access nodes in their audit entry, by type and name (a cost center by its code). */
+function accessNodes(value: unknown): Map<string, { node: RecordHistoryAccessNode; access: string | null }> {
+  const nodes = isPlainObject(value) && Array.isArray(value.nodes) ? value.nodes : [];
+  const out = new Map<string, { node: RecordHistoryAccessNode; access: string | null }>();
+  const text = (entry: unknown) => (typeof entry === 'string' && entry.trim() ? entry.trim() : null);
+  for (const entry of nodes) {
+    if (!isPlainObject(entry) || typeof entry.type !== 'string' || !ACCESS_NODE_TYPES.has(entry.type)) continue;
+    const type = entry.type as RecordHistoryAccessNode['type'];
+    const name = type === 'all' ? null : text(entry.name);
+    const code = type === 'cost_center' ? text(entry.code) : null;
+    const key = `${type}:${(code ?? name ?? '').toLowerCase()}`;
+    out.set(key, {
+      node: { type, name, ...(type === 'cost_center' ? { code } : {}) },
+      access: text(entry.access),
+    });
+  }
+  return out;
+}
+
+function accessMode(value: unknown): string | null {
+  return isPlainObject(value) && typeof value.mode === 'string' ? value.mode : null;
+}
+
+/**
+ * A person's data access: the mode before and after (all data, limited), then each node added or
+ * removed with its level, and the level of a node kept on both sides when it changed.
+ */
+function dataAccessChanges(row: AuditRow): RecordHistoryChange[] {
+  const changes: RecordHistoryChange[] = [];
+  const modeBefore = accessMode(row.before_json);
+  const modeAfter = accessMode(row.after_json);
+  if (modeBefore !== modeAfter && (modeBefore || modeAfter)) {
+    changes.push({ field: 'data_access_mode', before: modeBefore, after: modeAfter });
+  }
+  const levels = (nodes: Map<string, { node: RecordHistoryAccessNode; access: string | null }>) =>
+    new Map(Array.from(nodes, ([key, entry]) => [key, entry.access]));
+  const before = accessNodes(row.before_json);
+  const after = accessNodes(row.after_json);
+  const { added, removed, changed } = keyedChanges(levels(before), levels(after));
+  for (const [key, access] of added) {
+    changes.push({ field: 'data_access_node', event: 'added', node: after.get(key)!.node, ...(access ? { access } : {}) });
+  }
+  for (const [key, access] of removed) {
+    changes.push({ field: 'data_access_node', event: 'removed', node: before.get(key)!.node, ...(access ? { access } : {}) });
+  }
+  for (const [key, previous, next] of changed) {
+    changes.push({ field: 'data_access_node', node: after.get(key)!.node, before: previous, after: next });
+  }
+  return changes;
+}
+
+/**
+ * A role's rights in its audit entry (`permissions: { budget: 'member' }`), by right, at the level
+ * the roles screen reads (an alias folded, a level the right does not have read as reader); null
+ * when the entry does not carry them (a rename writes only the name and the description).
+ */
+function rightLevels(value: unknown): Map<string, string> | null {
+  if (!isPlainObject(value) || !isPlainObject(value.permissions)) return null;
+  const out = new Map<string, string>();
+  for (const [raw, level] of Object.entries(value.permissions)) {
+    if (typeof level !== 'string' || !level.trim()) continue;
+    const resource = normalizeResource(raw);
+    out.set(resource, normalizePermissionLevel(resource, level.trim() as PermissionLevel));
+  }
+  return out;
+}
+
+/**
+ * A role's own entry: its name and description, the role a copy was made from (by the name it had
+ * then), and its rights one by one: added, removed, or from one level to another. A deletion is the
+ * entry itself, its rights are not removed one by one.
+ */
+function roleChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
+  const changes = genericChanges(row, ctx, { label: row.table_name });
+  const after = isPlainObject(row.after_json) ? row.after_json : null;
+  const source = after && isPlainObject(after.duplicated_from) ? after.duplicated_from.role_name : null;
+  if (row.action === 'create' && typeof source === 'string' && source.trim()) {
+    changes.push({ field: 'duplicated_from', after: source.trim() });
+  }
+  if (row.action === 'delete') return changes;
+  const levelsAfter = rightLevels(row.after_json);
+  if (!levelsAfter) return changes;
+  const levelsBefore = rightLevels(row.before_json) ?? new Map<string, string>();
+  const { added, removed, changed } = keyedChanges(levelsBefore, levelsAfter);
+  for (const [resource, level] of added) changes.push({ field: 'permission', event: 'added', resource, after: level });
+  for (const [resource, level] of removed) changes.push({ field: 'permission', event: 'removed', resource, before: level });
+  for (const [resource, previous, next] of changed) changes.push({ field: 'permission', resource, before: previous, after: next });
+  return changes;
+}
+
+/**
+ * A person's own entry, from the fields both sides of an update carry: a writer that changes a
+ * few fields (the Microsoft link) writes those alone, and a field present on one side only is no
+ * change of it. A creation and a deletion read their one side.
+ */
+function userChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
+  if (row.action !== 'update' || !isPlainObject(row.before_json) || !isPlainObject(row.after_json)) {
+    return genericChanges(row, ctx, { label: row.table_name });
+  }
+  const before = row.before_json;
+  const after = row.after_json;
+  const keys = Object.keys(before).filter((key) => Object.prototype.hasOwnProperty.call(after, key));
+  const pick = (payload: Record<string, unknown>) => Object.fromEntries(keys.map((key) => [key, payload[key]]));
+  return genericChanges({ ...row, before_json: pick(before), after_json: pick(after) }, ctx, { label: row.table_name });
+}
+
+/**
  * A set the interface's writers replace as a whole: every element added or removed is one line,
  * the removed elements keep their readable label. The interface legs also report the fields a
  * leg changed, so an edit inside the Flow tab is not silent.
  */
 function setChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
   const label = row.table_name;
+  // A person's roles and data access, each written as a whole on every save.
+  if (label === 'user_roles') return userRoleChanges(row);
+  if (label === 'user_data_access') return dataAccessChanges(row);
   if (label === 'interface_links' && !Array.isArray(row.before_json) && !Array.isArray(row.after_json)) {
     // A single-row write: the link presenter reads its address and description.
     return linkChanges(row);
@@ -1984,6 +2165,8 @@ function recordChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
     if (sync) return sync;
   }
   if (row.table_name === 'tasks' && ctx.entry.table === 'tasks') return taskRecordChanges(row, ctx);
+  if (row.table_name === 'users' && ctx.entry.table === 'users') return userChanges(row, ctx);
+  if (row.table_name === 'roles' && ctx.entry.table === 'roles') return roleChanges(row, ctx);
   if (row.table_name === 'contracts') return [...renewalChanges(row, ctx), ...genericChanges(row, ctx, { label: row.table_name })];
   if (row.table_name === 'portfolio_projects') {
     return [...genericChanges(row, ctx, { label: row.table_name, numeric: PROJECT_NUMERIC_FIELDS }), ...scoringChanges(row, ctx)];

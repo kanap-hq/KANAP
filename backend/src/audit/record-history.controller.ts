@@ -12,7 +12,9 @@ import { RecordHistoryService } from './record-history.service';
  * any-level list only lets a caller through to the table they read). The record is then read under
  * the request transaction before any audit row; an out-of-access record is a 404, as its page.
  *
- * Not reserved to unscoped persons: the history of a record follows the record.
+ * Not reserved to unscoped persons: the history of a record follows the record. A person's and a
+ * role's history are the exception, as their pages: the service refuses them to a limited person
+ * (`unscopedOnly` in the inventory).
  */
 @UseGuards(JwtAuthGuard)
 @Controller('records')
