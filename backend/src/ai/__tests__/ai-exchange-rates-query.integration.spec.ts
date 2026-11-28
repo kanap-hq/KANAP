@@ -23,7 +23,7 @@ process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
 //   another base is left out, a currency of the set not in use has no row;
 // - `inverse_rate` and, with `against`, `cross_rate` computed by the server; a year without the
 //   rate of either currency says so, with no value;
-// - the settings (reporting currency, defaults, allowed currencies, empty said in words) and the
+// - the settings (reporting currency, default currency, allowed currencies, empty said in words) and the
 //   missing pairs (`listMissingPairs`) in every response;
 // - a read writes nothing and starts no download: no statement but reads, the counts of the rate
 //   sets, the currencies and the tenant metadata unchanged, `reportMissingYears` never called;
