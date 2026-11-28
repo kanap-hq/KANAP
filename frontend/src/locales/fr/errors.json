@@ -288,6 +288,7 @@
   "ANALYTICS_DIMENSION_HAS_VALUES_other": "Cette dimension contient encore {{usages}}. Supprimez-les d’abord, ou supprimez la dimension avec ses valeurs depuis sa page.",
   "ANALYTICS_DEFAULT_DIMENSION": "Cette dimension ne peut pas être supprimée : d’anciens fichiers et des questions à l’IA l’utilisent. Désactivez plutôt ses valeurs.",
   "BUDGET_LINE_FROZEN": "Cette ligne a des montants dans {{column}} {{year}}, une colonne budgétaire gelée. Dégelez d’abord la colonne, ou indiquez une fin de validité plutôt que de supprimer la ligne.",
+  "budget_frozen": "Cette ligne a des montants dans {{column}} {{year}}, une colonne {{nature}} gelée. Dégelez d’abord la colonne, ou changez le type à partir d’une année suivante.",
   "DATA_FROZEN": "{{scope}} {{column}} pour {{year}} est gelé. Un administrateur budgétaire peut le dégeler.",
   "DATA_FROZEN_opex": "La colonne {{column}} (OPEX) pour {{year}} est gelée. Un administrateur budgétaire peut la dégeler.",
   "DATA_FROZEN_capex": "La colonne {{column}} (CAPEX) pour {{year}} est gelée. Un administrateur budgétaire peut la dégeler.",

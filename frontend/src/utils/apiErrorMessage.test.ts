@@ -637,6 +637,34 @@ describe('getApiErrorMessage', () => {
     expect(getApiErrorMessage(frozen, i18n.getFixedT('fr'), 'fallback')).toMatch(/^Cette ligne a des montants dans Budget 2026/);
   });
 
+  it('names the frozen column of a refused line delete in the person\'s language', () => {
+    const frozen = (params: Record<string, unknown>) => ({ response: { status: 409, data: { code: 'BUDGET_LINE_FROZEN', message: 'English', usages: [], params } } });
+    expect(getApiErrorMessage(frozen({ column: 'Actuals', columnKey: 'actual', year: 2026 }), i18n.getFixedT('fr'), 'fallback'))
+      .toMatch(/^Cette ligne a des montants dans Réalisé 2026/);
+    expect(getApiErrorMessage(frozen({ column: 'Réel T2', columnKey: 'actual', columnName: 'Réel T2', year: 2026 }), i18n.getFixedT('de'), 'fallback'))
+      .toMatch(/^Diese Zeile hat Beträge in Réel T2 2026/);
+  });
+
+  it('words a type change refused by a frozen column in the person\'s language', () => {
+    const refused = {
+      response: {
+        status: 409,
+        data: {
+          code: 'budget_frozen',
+          message: 'This line has amounts in Actuals 2026, a frozen OPEX column. Unfreeze the column first, or change the type from a later year.',
+          params: { column: 'Actuals', columnKey: 'actual', year: 2026, nature: 'OPEX' },
+        },
+      },
+    };
+    expect(getApiErrorMessage(refused, i18n.getFixedT('fr'), 'fallback')).toBe(
+      'Cette ligne a des montants dans Réalisé 2026, une colonne OPEX gelée. Dégelez d’abord la colonne, ou changez le type à partir d’une année suivante.',
+    );
+    expect(getApiErrorMessage(refused, i18n.getFixedT('es'), 'fallback')).toMatch(/^Esta línea tiene importes en .* 2026, una columna OPEX congelada\./);
+    expect(getApiErrorMessage(refused, t, 'fallback')).toBe(
+      'This line has amounts in Actuals 2026, a frozen OPEX column. Unfreeze the column first, or change the type from a later year.',
+    );
+  });
+
   it('translates a refused company metric', () => {
     const refused = {
       response: {

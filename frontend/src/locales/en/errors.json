@@ -288,6 +288,7 @@
   "ANALYTICS_DIMENSION_HAS_VALUES_other": "This dimension still has {{usages}}. Delete them first, or delete the dimension from its page with its values.",
   "ANALYTICS_DEFAULT_DIMENSION": "This dimension cannot be deleted: older files and AI questions use it. Disable its values instead.",
   "BUDGET_LINE_FROZEN": "This line has amounts in {{column}} {{year}}, a frozen budget column. Unfreeze the column first, or set an end of validity date instead of deleting the line.",
+  "budget_frozen": "This line has amounts in {{column}} {{year}}, a frozen {{nature}} column. Unfreeze the column first, or change the type from a later year.",
   "DATA_FROZEN": "{{scope}} {{column}} for {{year}} is frozen. A budget administrator can unfreeze it.",
   "DATA_FROZEN_opex": "OPEX {{column}} for {{year}} is frozen. A budget administrator can unfreeze it.",
   "DATA_FROZEN_capex": "CAPEX {{column}} for {{year}} is frozen. A budget administrator can unfreeze it.",

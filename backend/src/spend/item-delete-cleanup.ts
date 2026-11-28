@@ -1,7 +1,8 @@
 import { HttpException, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { AuditService, AuditSourceOptions } from '../audit/audit.service';
-import { budgetColumnName, readBudgetColumns } from '../budget-columns/budget-columns.util';
+import { readBudgetColumns } from '../budget-columns/budget-columns.util';
+import { frozenColumnParams } from '../freeze/frozen-column';
 import { AmountMeasure, AMOUNT_MEASURES, MEASURE_FREEZE_COLUMN } from './amounts-write.util';
 import { RecordInUseException } from '../common/record-in-use';
 import { withSavepoint } from '../common/savepoint.util';
@@ -103,14 +104,15 @@ export async function frozenAmountsRefusal(
 ): Promise<RecordInUseException | null> {
   const [frozen] = await findFrozenAmounts(manager, tenantId, itemId, { scopes: [scope], limit: 1 });
   if (!frozen) return null;
-  const label = budgetColumnName(await readBudgetColumns(manager, tenantId), frozen.measure);
+  // `column` names it in English for the message; the interface names it in the person's language.
+  const names = frozenColumnParams(await readBudgetColumns(manager, tenantId), frozen.measure);
   return new RecordInUseException(
     'BUDGET_LINE_FROZEN',
     'budget line',
     '',
     [],
-    `This line has amounts in ${label} ${frozen.budget_year}, a frozen budget column. Unfreeze the column first, or set an end of validity date instead of deleting the line.`,
-    { column: label, year: Number(frozen.budget_year) },
+    `This line has amounts in ${names.column} ${frozen.budget_year}, a frozen budget column. Unfreeze the column first, or set an end of validity date instead of deleting the line.`,
+    { ...names, year: Number(frozen.budget_year) },
   );
 }
 

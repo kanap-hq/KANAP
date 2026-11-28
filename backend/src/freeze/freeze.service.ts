@@ -8,7 +8,8 @@ import { FxRateService } from '../currency/fx-rate.service';
 import { CurrencySettingsService } from '../currency/currency-settings.service';
 import { SpendVersion } from '../spend/spend-version.entity';
 import { AmountMeasure, AMOUNT_MEASURES, MEASURE_FREEZE_COLUMN } from '../spend/amounts-write.util';
-import { budgetColumnName, readBudgetColumns } from '../budget-columns/budget-columns.util';
+import { readBudgetColumns } from '../budget-columns/budget-columns.util';
+import { frozenColumnParams } from './frozen-column';
 import { lockBudgetYear, lockTenantBudgetOperations } from '../spend/budget-locks';
 import { writeAuditLog } from '../audit/audit.service';
 
@@ -331,7 +332,7 @@ export class FreezeService {
     if (!frozen) return;
     const column = String(params.column ?? '').toLowerCase();
     const names = isColumn(column) ? await this.columnNames(column, this.manager(opts)) : null;
-    const columnLabel = names?.label ?? 'data';
+    const columnLabel = names?.column ?? 'data';
     const what = `${params.scope.toUpperCase()} ${columnLabel} for ${params.year} is frozen`;
     const message = params.action ? `${params.action} not allowed: ${what}` : what;
     const actionKey = params.action ? FROZEN_ACTION_KEYS[params.action] : undefined;
@@ -349,18 +350,17 @@ export class FreezeService {
         scope: params.scope.toUpperCase(),
         column: columnLabel,
         year: params.year,
-        ...(names ? { columnKey: column, ...(names.given ? { columnName: names.given } : {}) } : {}),
+        ...(names ? { columnKey: names.columnKey, ...(names.columnName ? { columnName: names.columnName } : {}) } : {}),
         ...(params.action ? { action: params.action } : {}),
         ...(actionKey ? { actionKey } : {}),
       },
     });
   }
 
-  /** The tenant's name for a column, else its English product name; and the name the tenant gave it, if any. */
-  private async columnNames(column: FreezeColumn, manager: EntityManager): Promise<{ label: string; given: string | null }> {
+  /** How the refusal names the column (`frozenColumnParams`). */
+  private async columnNames(column: FreezeColumn, manager: EntityManager) {
     const settings = await readBudgetColumns(manager, await this.requireTenantId(manager));
-    const measure = FREEZE_COLUMN_MEASURE[column];
-    return { label: budgetColumnName(settings, measure), given: settings.labels[measure]?.trim() || null };
+    return frozenColumnParams(settings, FREEZE_COLUMN_MEASURE[column]);
   }
 
   /** Display names for freeze actors. Blank names are omitted. The id is never replaced. */

@@ -40,6 +40,18 @@ const FROZEN_COLUMN_LABEL_KEYS: Record<string, string> = {
   landing: 'landing',
 };
 
+/**
+ * A frozen budget column as the person reads it: the name the workspace gave it (`columnName`), else
+ * its product name in the screen's language (`columnKey`), else the name the server sent (`column`).
+ * Every refusal that names a frozen column goes through it: a frozen column, a line delete, a type change.
+ */
+export function frozenColumnLabel(t: TFunction, names: { column?: unknown; columnKey?: unknown; columnName?: unknown }): string {
+  if (typeof names.columnName === 'string' && names.columnName) return names.columnName;
+  const fallback = typeof names.column === 'string' ? names.column : '';
+  const labelKey = typeof names.columnKey === 'string' ? FROZEN_COLUMN_LABEL_KEYS[names.columnKey] : undefined;
+  return labelKey ? t(`ops:operations.budgetColumns.${labelKey}`, { defaultValue: fallback }) : fallback;
+}
+
 function stringifyErrorValue(value: unknown): string {
   if (typeof value === 'string') {
     return value.trim();
@@ -283,15 +295,12 @@ export function getApiErrorMessage(error: unknown, t: TFunction, fallback: strin
     if (typeof params.family === 'string' && params.family) {
       params.family = t(`errors:families.${params.family}`, { defaultValue: params.family });
     }
-    // A frozen column (`DATA_FROZEN`) is named as the workspace named it, else by its product name in
-    // the screen's language; the action it refused (`Copy`) is named in that language too.
+    // A frozen column (`DATA_FROZEN`, `BUDGET_LINE_FROZEN`, `budget_frozen`) is named in the screen's
+    // language (`frozenColumnLabel`); the action it refused (`Copy`) is named in that language too.
+    if (code.startsWith('DATA_FROZEN') || code === 'BUDGET_LINE_FROZEN' || code === 'budget_frozen') {
+      params.column = frozenColumnLabel(t, params);
+    }
     if (code.startsWith('DATA_FROZEN')) {
-      const columnKey = typeof params.columnKey === 'string' ? FROZEN_COLUMN_LABEL_KEYS[params.columnKey] : undefined;
-      if (typeof params.columnName === 'string' && params.columnName) {
-        params.column = params.columnName;
-      } else if (columnKey) {
-        params.column = t(`ops:operations.budgetColumns.${columnKey}`, { defaultValue: params.column });
-      }
       if (typeof params.actionKey === 'string' && params.actionKey) {
         params.action = t(`errors:frozenActions.${params.actionKey}`, { defaultValue: params.action });
       }
