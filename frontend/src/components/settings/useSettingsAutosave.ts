@@ -7,7 +7,7 @@ import useAutosave, {
   type AutosaveRegistry,
   type AutosaveStatus,
 } from '../../hooks/useAutosave';
-import { useLeaveGuard } from '../../hooks/leaveGuard';
+import { registerLeaveGuard } from '../../hooks/leaveGuard';
 import { useKanapDialogs } from '../design';
 
 /** The save of one field: the page's call to its API. */
@@ -17,7 +17,10 @@ export type SettingSave = () => Promise<unknown>;
 export const SETTINGS_TEXT_DELAY_MS = 700;
 
 export interface SettingsAutosave {
-  /** The page's one save state, shown by `SettingsPage` in its header. */
+  /**
+   * The page's one save state, shown by `SettingsPage` in its header. `pending` while a text waits
+   * (`hold`), like a text waiting for its pause.
+   */
   status: AutosaveStatus;
   /**
    * A save the busy server put off and that is still kept once its automatic retries are spent: it
@@ -61,9 +64,53 @@ export interface SettingsAutosaveOptions {
   queue?: AutosaveQueue;
   /**
    * The page's registry, when the page has several autosaves (one per section): its flushes (a tab
-   * change) and its warning on a reload see this one too. Without it the hook keeps its own.
+   * change) and its warning on a reload see this one too, and leaving the page asks one question for
+   * all of them. Without it the hook keeps its own.
    */
   registry?: AutosaveRegistry;
+}
+
+/** What leaving the page needs from one autosave of a registry. */
+type LeaveMember = {
+  flush: () => Promise<boolean>;
+  isBusy: () => boolean;
+  discard: () => void;
+  ask: () => Promise<boolean>;
+};
+
+// The autosaves of each registry, behind one leave guard: leaving sends what each one waits for,
+// then asks once for all of them.
+const leaveMembers = new WeakMap<AutosaveRegistry, { members: Set<LeaveMember>; unregister: () => void }>();
+
+function joinLeaveGuard(registry: AutosaveRegistry, member: LeaveMember): () => void {
+  let entry = leaveMembers.get(registry);
+  if (!entry) {
+    const members = new Set<LeaveMember>();
+    const unregister = registerLeaveGuard({
+      isBusy: () => [...members].some((one) => one.isBusy()),
+      leave: async () => {
+        const all = [...members];
+        const results = await Promise.all(all.map((one) => one.flush().catch(() => false)));
+        if (results.every(Boolean)) return true;
+        // Refused: the person stays and reads the refusal under its field, like on a budget line.
+        if (all.some((one, index) => !results[index] && !one.isBusy())) return false;
+        // What the busy server put off is still kept: one question for all of them.
+        if (!(await all[0].ask())) return false;
+        for (const one of all) one.discard();
+        return true;
+      },
+    });
+    entry = { members, unregister };
+    leaveMembers.set(registry, entry);
+  }
+  const joined = entry;
+  joined.members.add(member);
+  return () => {
+    joined.members.delete(member);
+    if (joined.members.size > 0) return;
+    joined.unregister();
+    if (leaveMembers.get(registry) === joined) leaveMembers.delete(registry);
+  };
 }
 
 /**
@@ -73,9 +120,10 @@ export interface SettingsAutosaveOptions {
  * server answers the others: a refusal is kept for its field (`errorOf`), a field the busy server
  * puts off is sent again.
  *
- * Leaving the page through the app's links (`useLeaveGuard`) first sends what waits. A refused save
+ * Leaving the page through the app's links (the leave guard) first sends what waits. A refused save
  * keeps the person on the page, its refusal under its field; a save still kept (busy server) asks
- * before leaving. A reload or a closed tab warns while something waits (`useAutosaveRegistry`).
+ * before leaving, once for every autosave of the registry. A reload or a closed tab warns while
+ * something waits (`useAutosaveRegistry`).
  */
 export function useSettingsAutosave(options?: SettingsAutosaveOptions): SettingsAutosave {
   const { t } = useTranslation(['common']);
@@ -95,6 +143,9 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
   const pendingRef = React.useRef(new Map<string, SettingSave>());
   // The fields of `pendingRef` whose save waits for the field's exit (`hold`), not for a pause.
   const heldRef = React.useRef(new Set<string>());
+  // Something waits for its field's exit: the state says a change is not sent yet.
+  const [holding, setHolding] = React.useState(false);
+  const syncHolding = React.useCallback(() => setHolding(heldRef.current.size > 0), []);
   // A run of the waiting saves is on its way: its outcome must not be dropped.
   const runningRef = React.useRef(false);
   const scheduleRef = React.useRef(schedule);
@@ -151,6 +202,7 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
       pendingRef.current.set(field, save);
       if (held) heldRef.current.add(field);
     }
+    syncHolding();
     if (pendingRef.current.size > heldRef.current.size) {
       schedule(runPending);
       return true;
@@ -160,14 +212,15 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
     // put off).
     if (!runningRef.current) discard();
     return false;
-  }, [schedule, runPending, discard]);
+  }, [schedule, runPending, discard, syncHolding]);
 
   // The held saves go with the others: the field was left, or the page sends everything.
   const release = React.useCallback(() => {
     if (heldRef.current.size === 0) return;
     heldRef.current.clear();
+    syncHolding();
     schedule(runPending);
-  }, [schedule, runPending]);
+  }, [schedule, runPending, syncHolding]);
 
   const choose = React.useCallback((field: string, save: SettingSave | null) => {
     if (put(field, save)) void flushAutosave();
@@ -196,34 +249,34 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
   const discardAll = React.useCallback(() => {
     pendingRef.current.clear();
     heldRef.current.clear();
+    syncHolding();
     discard();
-  }, [discard]);
+  }, [discard, syncHolding]);
 
-  const leave = React.useCallback(async (): Promise<boolean> => {
-    if (await flush()) return true;
-    // Refused: the person stays and reads the refusal under its field, like on a budget line.
-    if (!isBusy()) return false;
-    const confirmed = await dialogs.confirm({
-      title: t('common:autosave.leaveTitle'),
-      message: t('common:autosave.leaveMessage'),
-      confirmLabel: t('common:autosave.leaveConfirm'),
-      intent: 'danger',
-    });
-    if (!confirmed) return false;
-    discardAll();
-    return true;
-  }, [flush, isBusy, dialogs, t, discardAll]);
+  const ask = React.useCallback(() => dialogs.confirm({
+    title: t('common:autosave.leaveTitle'),
+    message: t('common:autosave.leaveMessage'),
+    confirmLabel: t('common:autosave.leaveConfirm'),
+    intent: 'danger',
+  }), [dialogs, t]);
 
-  useLeaveGuard(isBusy, leave);
-
-  // In the registry under the hook's own busy state and flush, held saves included.
-  const latestRef = React.useRef({ flush, isBusy, discardAll });
-  latestRef.current = { flush, isBusy, discardAll };
-  React.useEffect(() => registry.register({
-    flush: () => latestRef.current.flush(),
-    isBusy: () => latestRef.current.isBusy(),
-    discard: () => latestRef.current.discardAll(),
-  }), [registry]);
+  // In the registry under the hook's own busy state and flush, held saves included; behind the
+  // registry's one leave guard.
+  const latestRef = React.useRef({ flush, isBusy, discardAll, ask });
+  latestRef.current = { flush, isBusy, discardAll, ask };
+  React.useEffect(() => {
+    const member = {
+      flush: () => latestRef.current.flush(),
+      isBusy: () => latestRef.current.isBusy(),
+      discard: () => latestRef.current.discardAll(),
+    };
+    const leaveRegistration = joinLeaveGuard(registry, { ...member, ask: () => latestRef.current.ask() });
+    const unregister = registry.register(member);
+    return () => {
+      unregister();
+      leaveRegistration();
+    };
+  }, [registry]);
 
   // Unmounted without a flush (the browser's way back): a held save goes anyway, like the others.
   React.useEffect(() => () => {
@@ -232,7 +285,9 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
 
   const errorOf = React.useCallback((field: string) => refusals[field] ?? null, [refusals]);
 
-  return { status, error, errorOf, choose, type, hold, commit, flush, isBusy };
+  const shownStatus: AutosaveStatus = holding && (status === 'idle' || status === 'saved') ? 'pending' : status;
+
+  return { status: shownStatus, error, errorOf, choose, type, hold, commit, flush, isBusy };
 }
 
 export default useSettingsAutosave;

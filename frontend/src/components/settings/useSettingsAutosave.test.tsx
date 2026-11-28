@@ -262,12 +262,30 @@ describe('useSettingsAutosave', () => {
       await flushPromises();
       expect(save).not.toHaveBeenCalled();
       expect(current.isBusy()).toBe(true);
-      expect(getByTestId('status').textContent).toBe('idle');
+      expect(getByTestId('status').textContent).toBe('pending');
       act(() => current.commit());
       await flushPromises();
       expect(save).toHaveBeenCalledTimes(1);
       expect(save).toHaveBeenCalledWith('AB');
       expect(current.isBusy()).toBe(false);
+    });
+
+    it('says a held text is not sent yet, then Saving while it goes, then Saved', async () => {
+      let release: () => void = () => undefined;
+      const save = vi.fn(() => new Promise<void>((resolve) => { release = resolve; }));
+      const { getByTestId } = render(<Probe />);
+      act(() => current.hold('mission', save));
+      expect(getByTestId('status').textContent).toBe('pending');
+      act(() => current.choose('language', async () => undefined));
+      await flushPromises();
+      expect(getByTestId('status').textContent).toBe('pending');
+      act(() => current.commit());
+      await flushPromises();
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(getByTestId('status').textContent).toBe('saving');
+      await act(async () => { release(); });
+      await flushPromises();
+      expect(getByTestId('status').textContent).toBe('saved');
     });
 
     it('sends a held text on flush', async () => {
@@ -342,6 +360,54 @@ describe('useSettingsAutosave', () => {
       expect(held).toHaveBeenCalledTimes(1);
       expect(typed).toHaveBeenCalledTimes(1);
       expect(registry.isBusy()).toBe(false);
+    });
+
+    it('asks one question for the autosaves of a registry when each keeps a save put off', async () => {
+      const registry = createAutosaveRegistry();
+      const sections: SettingsAutosave[] = [];
+      function Section({ index }: { index: number }) {
+        sections[index] = useSettingsAutosave({ registry });
+        return null;
+      }
+      render(<><Section index={0} /><Section index={1} /></>);
+      const first = vi.fn(async () => { throw busy; });
+      const second = vi.fn(async () => { throw busy; });
+      act(() => sections[0].type('mission', first));
+      act(() => sections[1].type('targeting', second));
+      let allowed: boolean | null = null;
+      const leaving = confirmLeave().then((value) => { allowed = value; });
+      // The three automatic retries of a busy server, then the question.
+      for (let i = 0; i < 6; i += 1) {
+        await act(async () => { vi.advanceTimersByTime(4000); });
+        await flushPromises();
+      }
+      await act(async () => { await leaving; });
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(allowed).toBe(true);
+      expect(sections[0].isBusy()).toBe(false);
+      expect(sections[1].isBusy()).toBe(false);
+    });
+
+    it('stays without a question when one autosave of the registry is refused and another put off', async () => {
+      const registry = createAutosaveRegistry();
+      const sections: SettingsAutosave[] = [];
+      function Section({ index }: { index: number }) {
+        sections[index] = useSettingsAutosave({ registry });
+        return null;
+      }
+      render(<><Section index={0} /><Section index={1} /></>);
+      act(() => sections[0].type('mission', async () => { throw refused; }));
+      act(() => sections[1].type('targeting', async () => { throw busy; }));
+      let allowed: boolean | null = null;
+      const leaving = confirmLeave().then((value) => { allowed = value; });
+      for (let i = 0; i < 6; i += 1) {
+        await act(async () => { vi.advanceTimersByTime(4000); });
+        await flushPromises();
+      }
+      await act(async () => { await leaving; });
+      expect(allowed).toBe(false);
+      expect(confirm).not.toHaveBeenCalled();
+      expect(sections[0].errorOf('mission')).toBe(refused);
     });
 
     it('runs its saves in the page queue, after what is already in it', async () => {
