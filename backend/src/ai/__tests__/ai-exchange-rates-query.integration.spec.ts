@@ -241,8 +241,7 @@ async function testMatrixAsTheScreen(): Promise<void> {
     // The settings and the missing pairs, in every response.
     assert.deepEqual(listed.exchange_rates.settings, {
       reporting_currency: 'EUR',
-      default_opex_currency: 'EUR',
-      default_capex_currency: 'EUR',
+      default_currency: 'EUR',
       allowed_currencies: [],
       allowed_currencies_note: 'Every currency is allowed: no list restricts the currencies of the budget lines.',
     });

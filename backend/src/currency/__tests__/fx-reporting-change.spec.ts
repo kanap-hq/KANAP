@@ -14,7 +14,6 @@ import { CurrencyController } from '../currency.controller';
 type Settings = {
   reportingCurrency: string;
   defaultSpendCurrency: string;
-  defaultCapexCurrency: string;
   allowedCurrencies: string[] | null;
 };
 
@@ -22,7 +21,6 @@ function settings(reportingCurrency: string): Settings {
   return {
     reportingCurrency,
     defaultSpendCurrency: 'EUR',
-    defaultCapexCurrency: 'EUR',
     allowedCurrencies: null,
   };
 }
@@ -108,7 +106,7 @@ async function testAllowedListClearedByAnEmptyListOrNull() {
     assert.deepEqual(patches[0], { allowedCurrencies: value === null ? null : [] }, `${JSON.stringify(value)} reaches the service`);
   }
   const { api, req, patches } = harness({ before: 'EUR', after: 'EUR' });
-  await api.updateSettings({ defaultCapexCurrency: 'EUR' }, req);
+  await api.updateSettings({ defaultSpendCurrency: 'EUR' }, req);
   assert.equal('allowedCurrencies' in patches[0], false, 'absent: the list is left as it is');
   console.log('ok - an empty list or null clears the allowed currencies; an absent list leaves them');
 }
@@ -142,7 +140,6 @@ async function testUnknownReportingCurrencyIsRefused() {
   const bodies = [
     ...['XYZ', 'EU', '12A'].map((code) => ({ reportingCurrency: code })),
     { defaultSpendCurrency: 'XTS' },
-    { defaultCapexCurrency: 'ABC' },
     { allowedCurrencies: ['EUR', 'XTS'] },
   ];
   for (const body of bodies) {

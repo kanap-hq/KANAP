@@ -191,7 +191,7 @@ async function testTenantContextCoversCompanyCurrencies() {
     {} as any,
     {} as any,
     {
-      getSettings: async () => ({ reportingCurrency: 'EUR', defaultCapexCurrency: 'EUR', defaultSpendCurrency: 'EUR', allowedCurrencies: [] }),
+      getSettings: async () => ({ reportingCurrency: 'EUR', defaultSpendCurrency: 'EUR', allowedCurrencies: [] }),
       ensureCurrencyRecords: async (codes: Set<string>) => { ensured.push(Array.from(codes)); },
     } as any,
     {} as any,
@@ -221,7 +221,7 @@ async function testTenantContextCoversContractCurrencies() {
     {} as any,
     {} as any,
     {
-      getSettings: async () => ({ reportingCurrency: 'EUR', defaultCapexCurrency: 'EUR', defaultSpendCurrency: 'EUR', allowedCurrencies: [] }),
+      getSettings: async () => ({ reportingCurrency: 'EUR', defaultSpendCurrency: 'EUR', allowedCurrencies: [] }),
       ensureCurrencyRecords: async () => undefined,
     } as any,
     {} as any,

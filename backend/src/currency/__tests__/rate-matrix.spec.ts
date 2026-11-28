@@ -20,7 +20,6 @@ type SetRow = {
 type Settings = {
   reportingCurrency: string;
   defaultSpendCurrency: string;
-  defaultCapexCurrency: string;
   allowedCurrencies: string[] | null;
 };
 
@@ -73,7 +72,6 @@ function matrixService(settings: Settings, rows: SetRow[], used: {
 const settings = (patch: Partial<Settings> = {}): Settings => ({
   reportingCurrency: 'EUR',
   defaultSpendCurrency: 'EUR',
-  defaultCapexCurrency: 'EUR',
   allowedCurrencies: null,
   ...patch,
 });
@@ -139,7 +137,7 @@ async function testManualRateCurrencyIsKept() {
 async function testCurrenciesAreSortedWithTheReportingCurrencyFirst() {
   const at = new Date('2024-06-01T00:00:00.000Z');
   const { controller, manager } = matrixService(
-    settings({ defaultSpendCurrency: 'CHF', defaultCapexCurrency: 'EUR', allowedCurrencies: ['GBP', 'CHF'] }),
+    settings({ defaultSpendCurrency: 'CHF', allowedCurrencies: ['GBP', 'CHF'] }),
     [
       {
         fiscal_year: 2024,

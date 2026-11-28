@@ -81,10 +81,10 @@ export class CurrencyController {
     const tenantId = this.requireTenantId(req);
     const payload: any = {};
 
-    // Checked against the ISO list before any lock or write: 400 `currency_invalid`.
+    // Checked against the ISO list before any lock or write: 400 `currency_invalid`. Any other
+    // field (the former `defaultCapexCurrency` included) is ignored.
     if (body.reportingCurrency) payload.reportingCurrency = parseCurrency(String(body.reportingCurrency));
     if (body.defaultSpendCurrency) payload.defaultSpendCurrency = parseCurrency(String(body.defaultSpendCurrency));
-    if (body.defaultCapexCurrency) payload.defaultCapexCurrency = parseCurrency(String(body.defaultCapexCurrency));
     // Null or an empty list allows every currency; absent, the list is left as it is.
     if (body.allowedCurrencies === null) payload.allowedCurrencies = null;
     else if (Array.isArray(body.allowedCurrencies)) {

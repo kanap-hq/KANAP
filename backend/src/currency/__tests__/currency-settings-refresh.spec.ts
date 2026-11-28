@@ -2,19 +2,18 @@ import * as assert from 'node:assert/strict';
 import { CurrencySettings, settingsRefreshScope } from '../currency-settings.service';
 
 // Which rates a settings save fetches: every year in use for a new reporting currency, the current
-// year when a currency enters the set {reporting, defaults, allowed}, nothing otherwise.
+// year when a currency enters the set {reporting, default, allowed}, nothing otherwise.
 
 const BASE: CurrencySettings = {
   reportingCurrency: 'EUR',
   defaultSpendCurrency: 'EUR',
-  defaultCapexCurrency: 'USD',
   allowedCurrencies: ['EUR', 'GBP', 'USD'],
 };
 
 const cases: Array<[string, Partial<CurrencySettings>, ReturnType<typeof settingsRefreshScope>]> = [
   ['the reporting currency changed', { reportingCurrency: 'CHF', allowedCurrencies: ['EUR', 'GBP', 'USD', 'CHF'] }, 'all-years'],
   ['a currency entered the allowed list', { allowedCurrencies: ['EUR', 'GBP', 'USD', 'SEK'] }, 'current-year'],
-  ['a new default currency', { defaultCapexCurrency: 'SEK', allowedCurrencies: ['EUR', 'GBP', 'USD', 'SEK'] }, 'current-year'],
+  ['a new default currency', { defaultSpendCurrency: 'SEK', allowedCurrencies: ['EUR', 'GBP', 'USD', 'SEK'] }, 'current-year'],
   ['a default moved to a currency already allowed', { defaultSpendCurrency: 'GBP' }, 'none'],
   ['a currency left the allowed list', { allowedCurrencies: ['EUR', 'USD'] }, 'none'],
   ['nothing changed', {}, 'none'],
@@ -32,9 +31,9 @@ assert.equal(
   'current-year',
 );
 assert.equal(
-  settingsRefreshScope({ ...BASE, allowedCurrencies: null }, { ...BASE, allowedCurrencies: ['EUR', 'USD'] }),
+  settingsRefreshScope({ ...BASE, allowedCurrencies: null }, { ...BASE, allowedCurrencies: ['EUR'] }),
   'none',
-  'a list of the reporting and default currencies brings nothing in',
+  'a list of the reporting and default currency brings nothing in',
 );
 console.log('ok - a list set on every currency allowed fetches only for the currencies it brings in');
 console.log('currency-settings-refresh.spec: ok');

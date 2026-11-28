@@ -55,8 +55,8 @@ export type AiExchangeRateRow = {
 
 export type AiExchangeRatesSettings = {
   reporting_currency: string;
-  default_opex_currency: string;
-  default_capex_currency: string;
+  /** The currency every new budget line, whatever its nature, and every new contract receive. */
+  default_currency: string;
   /** Empty: every currency is allowed (`allowed_currencies_note`). */
   allowed_currencies: string[];
   allowed_currencies_note?: string;
@@ -234,12 +234,11 @@ function sortRows(rows: AiExchangeRateRow[], sort: string | undefined): AiExchan
     .map((entry) => entry.row);
 }
 
-function settingsBlock(settings: { reportingCurrency: string; defaultSpendCurrency: string; defaultCapexCurrency: string; allowedCurrencies: string[] | null }): AiExchangeRatesSettings {
+function settingsBlock(settings: { reportingCurrency: string; defaultSpendCurrency: string; allowedCurrencies: string[] | null }): AiExchangeRatesSettings {
   const allowed = settings.allowedCurrencies ?? [];
   return {
     reporting_currency: settings.reportingCurrency,
-    default_opex_currency: settings.defaultSpendCurrency,
-    default_capex_currency: settings.defaultCapexCurrency,
+    default_currency: settings.defaultSpendCurrency,
     allowed_currencies: [...allowed],
     ...(allowed.length ? {} : { allowed_currencies_note: 'Every currency is allowed: no list restricts the currencies of the budget lines.' }),
   };

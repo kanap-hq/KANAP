@@ -22,16 +22,19 @@ export async function readReportingCurrency(manager: EntityManager, tenantId: st
   return normalizeCurrencyCode(row?.code);
 }
 
+/**
+ * `defaultSpendCurrency` is the one default currency: every new budget line, whatever its nature,
+ * and every new contract receive it.
+ */
 export interface CurrencySettings {
   reportingCurrency: string;
   defaultSpendCurrency: string;
-  defaultCapexCurrency: string;
   allowedCurrencies: string[] | null;
 }
 
 /**
  * Which rates a settings save has to fetch: every year in use when the reporting currency changes,
- * the current year when a currency enters the set {reporting, defaults, allowed}, otherwise none.
+ * the current year when a currency enters the set {reporting, default, allowed}, otherwise none.
  * A currency that leaves the set, or a list cleared to allow every currency, needs no rate.
  */
 export function settingsRefreshScope(before: CurrencySettings, after: CurrencySettings): 'all-years' | 'current-year' | 'none' {
@@ -39,7 +42,6 @@ export function settingsRefreshScope(before: CurrencySettings, after: CurrencySe
   const named = (settings: CurrencySettings) => new Set([
     settings.reportingCurrency,
     settings.defaultSpendCurrency,
-    settings.defaultCapexCurrency,
     ...(settings.allowedCurrencies ?? []),
   ]);
   const known = named(before);
@@ -50,6 +52,7 @@ export function settingsRefreshScope(before: CurrencySettings, after: CurrencySe
 type MetadataShape = {
   reporting_currency?: string;
   default_spend_currency?: string;
+  /** A former CAPEX default, read by nothing: the next save of these settings removes it. */
   default_capex_currency?: string;
   allowed_currencies?: string[];
 };
@@ -127,11 +130,10 @@ export class CurrencySettingsService {
     const metadata = (tenant.metadata as MetadataShape | undefined) ?? {};
     const reportingCurrency = this.normalizeCode(metadata.reporting_currency);
     const defaultSpendCurrency = this.normalizeDefault(metadata.default_spend_currency, reportingCurrency, tenantId);
-    const defaultCapexCurrency = this.normalizeDefault(metadata.default_capex_currency, reportingCurrency, tenantId);
     const allowedCurrencies = this.normalizeList(metadata.allowed_currencies, tenantId);
     // A read writes nothing: the currency rows are ensured where these settings are saved
     // (updateSettings, the only writer of this metadata) and by the FX refresh.
-    return { reportingCurrency, defaultSpendCurrency, defaultCapexCurrency, allowedCurrencies };
+    return { reportingCurrency, defaultSpendCurrency, allowedCurrencies };
   }
 
   async updateSettings(
@@ -152,6 +154,7 @@ export class CurrencySettingsService {
 
     const existing = (tenant.metadata as MetadataShape | undefined) ?? {};
     const merged: MetadataShape = { ...existing };
+    delete merged.default_capex_currency;
 
     if (patch.reportingCurrency) {
       merged.reporting_currency = this.normalizeCode(patch.reportingCurrency);
@@ -160,11 +163,6 @@ export class CurrencySettingsService {
     if (patch.defaultSpendCurrency) {
       const normalized = this.normalizeCode(patch.defaultSpendCurrency, merged.reporting_currency);
       merged.default_spend_currency = normalized;
-    }
-
-    if (patch.defaultCapexCurrency) {
-      const normalized = this.normalizeCode(patch.defaultCapexCurrency, merged.reporting_currency);
-      merged.default_capex_currency = normalized;
     }
 
     if (patch.allowedCurrencies !== undefined) {
@@ -178,14 +176,12 @@ export class CurrencySettingsService {
 
     const finalReporting = this.normalizeCode(merged.reporting_currency, 'EUR');
     const finalDefaultSpend = this.normalizeCode(merged.default_spend_currency, finalReporting);
-    const finalDefaultCapex = this.normalizeCode(merged.default_capex_currency, finalReporting);
     if (merged.allowed_currencies && merged.allowed_currencies.length) {
       const allowedSet = new Set(
         merged.allowed_currencies.map((code) => this.normalizeCode(code, finalReporting)),
       );
       allowedSet.add(finalReporting);
       allowedSet.add(finalDefaultSpend);
-      allowedSet.add(finalDefaultCapex);
       merged.allowed_currencies = Array.from(allowedSet);
     }
 
@@ -194,7 +190,6 @@ export class CurrencySettingsService {
       [
         finalReporting,
         finalDefaultSpend,
-        finalDefaultCapex,
         ...((merged.allowed_currencies ?? []).map((code) => code.trim().toUpperCase())),
       ],
       { manager: repo.manager },

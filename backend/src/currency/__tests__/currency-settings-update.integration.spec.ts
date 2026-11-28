@@ -27,7 +27,7 @@ async function main() {
       [
         tenantId,
         `currency-update-${tenantId.slice(0, 8)}`,
-        JSON.stringify({ reporting_currency: 'EUR', default_spend_currency: 'EUR', default_capex_currency: 'EUR', allowed_currencies: ['EUR', 'GBP'] }),
+        JSON.stringify({ reporting_currency: 'EUR', default_spend_currency: 'EUR', allowed_currencies: ['EUR', 'GBP'] }),
       ],
     );
     await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [tenantId]);
@@ -67,7 +67,7 @@ async function main() {
 
     await runner.query(`UPDATE tenants SET metadata = metadata || '{"allowed_currencies":["EUR","GBP"]}'::jsonb WHERE id = $1`, [tenantId]);
     reset();
-    saved = await controller.updateSettings({ defaultCapexCurrency: 'EUR' }, req);
+    saved = await controller.updateSettings({ defaultSpendCurrency: 'EUR' }, req);
     assert.deepEqual(saved.allowedCurrencies, ['EUR', 'GBP'], 'an absent list is left as it is');
     assert.deepEqual(saved.refreshYears, []);
     assert.deepEqual(queued, []);
