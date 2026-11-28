@@ -709,7 +709,7 @@
     },
     "cards": {
       "freezeTitle": "Daten einfrieren / auftauen",
-      "freezeDesc": "Sperren Sie Budgetspalten oder Mitarbeiterzahl-Metriken für ein bestimmtes Jahr",
+      "freezeDesc": "Sperren Sie Budgetspalten für ein bestimmtes Jahr",
       "copyBudgetTitle": "Budgetspalten kopieren",
       "copyBudgetDesc": "Kopieren Sie Beträge zwischen Jahren und Spalten, mit optionalem Prozentsatz, und Zuordnungen in ein anderes Jahr",
       "resetColumnTitle": "Budgetspalte leeren",

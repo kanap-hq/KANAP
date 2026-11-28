@@ -190,8 +190,9 @@ export const MODULE_SETTINGS_PAGES: SettingsPageEntry[] = [
       'ops:operations.freeze.freezeBoth',
       'ops:operations.freeze.frozen',
     ],
-    budgetSettingsAdmin,
+    budgetSettingsReader,
     { page: 'budget-operations', section: 'Freeze / Unfreeze Data' },
+    budgetSettingsAdmin,
   ),
   budgetOperation(
     'budget.copy-budget',

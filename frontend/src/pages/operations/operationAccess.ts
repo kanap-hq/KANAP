@@ -25,7 +25,7 @@ const OPERATION_ACCESS: Record<string, (hasLevel: HasLevel) => boolean> = {
   currency: budgetAdmin,
   columns: budgetSettingsReader,
   'allocation-default': budgetSettingsReader,
-  freeze: budgetAdmin,
+  freeze: budgetSettingsReader,
   'copy-budget': itemsAdmin,
   'column-reset': itemsAdmin,
   'master-data-freeze': masterDataAdmin,

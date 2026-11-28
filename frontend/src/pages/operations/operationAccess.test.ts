@@ -11,10 +11,11 @@ const BUDGET_MEMBER = grants({ budget: 'member', budget_ops: 'reader', companies
 const BUDGET_ADMIN = grants({ budget: 'admin', budget_ops: 'admin' });
 
 describe('who opens the budget administration pages', () => {
-  it.each([['reader', BUDGET_READER], ['member', BUDGET_MEMBER]])('opens the budget columns and the default allocation to a budget %s, read-only, and no operation', (_name, hasLevel) => {
+  it.each([['reader', BUDGET_READER], ['member', BUDGET_MEMBER]])('opens the budget columns, the default allocation and the freeze to a budget %s, read-only, and no operation', (_name, hasLevel) => {
     expect(canUseOperation('columns', hasLevel)).toBe(true);
     expect(canUseOperation('allocation-default', hasLevel)).toBe(true);
-    for (const page of ['column-reset', 'copy-budget', 'currency', 'freeze', 'master-data-freeze', 'metrics-copy']) {
+    expect(canUseOperation('freeze', hasLevel)).toBe(true);
+    for (const page of ['column-reset', 'copy-budget', 'currency', 'master-data-freeze', 'metrics-copy']) {
       expect(canUseOperation(page, hasLevel), page).toBe(false);
     }
     expect(canUseAnyOperation(hasLevel)).toBe(true);
@@ -29,7 +30,7 @@ describe('who opens the budget administration pages', () => {
   it('opens nothing to a person whose data access is limited, whatever the role', () => {
     for (const hasLevel of [BUDGET_READER, BUDGET_MEMBER, BUDGET_ADMIN]) {
       expect(canUseAnyOperation(hasLevel, true)).toBe(false);
-      for (const page of ['columns', 'allocation-default', 'column-reset']) expect(canUseOperation(page, hasLevel, true), page).toBe(false);
+      for (const page of ['columns', 'allocation-default', 'freeze', 'column-reset']) expect(canUseOperation(page, hasLevel, true), page).toBe(false);
     }
   });
 

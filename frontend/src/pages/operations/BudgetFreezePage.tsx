@@ -5,8 +5,7 @@ import {
 } from '@mui/material';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined';
-import PageHeader from '../../components/PageHeader';
-import { PropertyRow } from '../../components/design/PropertyRow';
+import { SettingsPage } from '../../components/settings/SettingsPage';
 import YearTabs from '../../components/navigation/YearTabs';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../auth/AuthContext';
@@ -76,19 +75,17 @@ export default function BudgetFreezePage() {
   const isFrozen = (nature: Nature, col: FreezeColumn) => !!data?.summary.scopes[nature]?.[col]?.frozen;
   const editable = canModify && budgetColumns.ready && !!data;
 
+  // A reader of the budget settings sees the states, read-only: no toggle, no action column.
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <PageHeader title={t('operations.freeze.title')} />
-      {!canModify && <Alert severity="info">{t('operations.budgetAdminOnly')}</Alert>}
-      {errorMessage && <Alert severity="error" onClose={() => setErrorMessage(null)}>{errorMessage}</Alert>}
-      {error && <Alert severity="error">{t('operations.freeze.loadError')}</Alert>}
-      {/* The year tabs sit centred over the matrix, which keeps its width. */}
-      <Box sx={{ maxWidth: 640, display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <SettingsPage title={t('operations.freeze.title')} readOnly={!canModify}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        {errorMessage && <Alert severity="error" onClose={() => setErrorMessage(null)}>{errorMessage}</Alert>}
+        {/* Another year may load: the tabs stay. */}
+        {error && <Alert severity="error">{t('operations.freeze.loadError')}</Alert>}
         <YearTabs currentYear={year} availableYears={years} disabled={pending.size > 0}
           onYearChange={(y) => { setYear(y); setErrorMessage(null); }} />
         <Box sx={{ overflowX: 'auto' }}>
           <Table size="small" aria-label={t('operations.freeze.title')} sx={{
-            maxWidth: 640,
             '& th': { fontSize: 12, fontWeight: 500, color: 'kanap.text.tertiary', borderColor: 'kanap.border.default' },
             '& tbody th': { fontSize: 13, fontWeight: 400, color: 'kanap.text.primary', borderColor: 'kanap.border.soft' },
             '& td': { fontSize: 13, fontWeight: 400, color: 'kanap.text.primary', borderColor: 'kanap.border.soft' },
@@ -144,6 +141,6 @@ export default function BudgetFreezePage() {
           </Table>
         </Box>
       </Box>
-    </Box>
+    </SettingsPage>
   );
 }

@@ -12,7 +12,6 @@ vi.mock('react-i18next', () => {
 vi.mock('../../api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 const auth = vi.hoisted(() => ({ admin: true }));
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => auth.admin }) }));
-vi.mock('../../components/PageHeader', () => ({ default: () => null }));
 
 // Freeze state of the selected year: the columns frozen for OPEX.
 const frozenOpex = vi.hoisted(() => ({ columns: [] as string[] }));
@@ -140,12 +139,16 @@ describe('BudgetFreezePage', () => {
     ] });
   });
 
-  it('lets a reader see the states without toggling them', () => {
+  it('lets a reader see the states without toggling them, and without a notice', () => {
     auth.admin = false;
     frozenOpex.columns = ['budget'];
     renderPage();
-    expect(screen.getByText('operations.budgetAdminOnly')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('operations.freeze.title');
+    expect(screen.queryByText('operations.budgetAdminOnly')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(within(screen.getByRole('table')).queryAllByRole('button')).toHaveLength(0);
+    // No action column for a reader.
+    expect(screen.getAllByRole('columnheader').map((el) => el.textContent)).toEqual(['operations.freeze.column', 'budget.opex', 'budget.capex']);
     expect(screen.getByLabelText('A0, budget.opex: operations.freeze.frozen')).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('A0, budget.capex: operations.freeze.open'));
     expect(post).not.toHaveBeenCalled();

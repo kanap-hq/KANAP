@@ -709,7 +709,7 @@
     },
     "cards": {
       "freezeTitle": "Freeze / unfreeze data",
-      "freezeDesc": "Lock budget columns or headcount metrics for a specific year",
+      "freezeDesc": "Lock budget columns for a specific year",
       "copyBudgetTitle": "Copy budget columns",
       "copyBudgetDesc": "Copy amounts between years and columns, with an optional percentage, and allocations to another year",
       "resetColumnTitle": "Clear a budget column",
