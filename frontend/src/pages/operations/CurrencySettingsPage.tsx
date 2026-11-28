@@ -165,16 +165,6 @@ const pairSx = {
 
 const lockedChipSx = { color: 'kanap.text.tertiary' } as const;
 
-// A property row puts the typing zone of a chip field on its own line under the chips. Here it keeps
-// MUI's own sizing beside them: the field is one line high while the chips fit, and grows as they wrap.
-const allowedFieldSx = {
-  '& .MuiAutocomplete-inputRoot .MuiAutocomplete-tag ~ .MuiAutocomplete-input': {
-    flexBasis: 'auto !important',
-    width: '0 !important',
-    minWidth: '30px !important',
-  },
-} as const;
-
 type ControlProps = Pick<SettingFieldControl, 'readOnly' | 'error' | 'aria'> & { label: string };
 
 function renderCurrencyOption(props: React.HTMLAttributes<HTMLLIElement>, option: CurrencyOption) {
@@ -243,7 +233,6 @@ function AllowedCurrencies({ value, locked, onChange, readOnly, error, aria, lab
       renderOption={renderCurrencyOption}
       isOptionEqualToValue={(option, current) => option.code === current.code}
       readOnly={readOnly}
-      sx={allowedFieldSx}
       ListboxProps={{ sx: drawerAutocompleteListboxSx }}
       renderTags={(tags, getTagProps) => tags.map((option, index) => {
         const { key, onDelete, ...tagProps } = getTagProps({ index }) as ReturnType<typeof getTagProps> & { key: string };
