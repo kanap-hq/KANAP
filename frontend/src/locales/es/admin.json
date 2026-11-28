@@ -1296,6 +1296,18 @@
         "business_team": {
           "added": "Miembro del equipo de negocio añadido: {{label}}",
           "removed": "Miembro del equipo de negocio eliminado: {{label}}"
+        },
+        "role": {
+          "added": "Rol añadido: {{label}}",
+          "removed": "Rol eliminado: {{label}}"
+        },
+        "permission": {
+          "added": "Permiso añadido: {{label}}",
+          "removed": "Permiso eliminado: {{label}}"
+        },
+        "data_access_node": {
+          "added": "Acceso a los datos añadido: {{label}}",
+          "removed": "Acceso a los datos eliminado: {{label}}"
         }
       },
       "unnamed": {
@@ -1359,7 +1371,8 @@
         "criterion_value": "una opción",
         "portfolio_source": "un origen",
         "portfolio_category": "una categoría",
-        "portfolio_stream": "una línea"
+        "portfolio_stream": "una línea",
+        "role": "un rol"
       },
       "deleted": {
         "record": "un registro eliminado",
@@ -1419,7 +1432,8 @@
         "time_entry": "un registro de tiempo eliminado",
         "team": "un equipo eliminado",
         "dependency": "una dependencia eliminada",
-        "criterion_value": "una opción eliminada"
+        "criterion_value": "una opción eliminada",
+        "role": "un rol eliminado"
       },
       "title": "Historial",
       "metricsYear": "Indicadores {{year}}",
@@ -1464,7 +1478,10 @@
       "effortAllocationIt": "Parte del esfuerzo IT, {{name}}",
       "effortAllocationBusiness": "Parte del esfuerzo de negocio, {{name}}",
       "documentUpdated": "Documento modificado: {{label}}",
-      "documentUpdatedNoName": "Documento modificado"
+      "documentUpdatedNoName": "Documento modificado",
+      "primaryRole": "Rol principal",
+      "dataAccessLimited": "Limitado",
+      "duplicatedFrom": "Copiado de {{name}}"
     },
     "messages": {
       "loadDetailsFailed": "No se pudieron cargar los detalles de la entrada de auditoría."

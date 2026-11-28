@@ -622,3 +622,72 @@ describe('costed line causes of a budget input (H1)', () => {
     ]);
   });
 });
+
+describe('history of a person and of a role', () => {
+  const people: HistoryTextContext = { t, locale: 'en', table: 'users' };
+  const roles: HistoryTextContext = { t, locale: 'en', table: 'roles' };
+  const frenchPeople: HistoryTextContext = {
+    t: i18n.getFixedT('fr', ['admin', 'ops', 'common']) as unknown as Translate,
+    locale: 'fr',
+    table: 'users',
+  };
+
+  it('names the roles under their shown name, and the main role when it changed', () => {
+    const entry = item({ kind: 'set' }, [
+      { field: 'role', event: 'added', after: 'Budget Administrator' },
+      { field: 'role', event: 'removed', before: 'Buyers' },
+      { field: 'role', event: 'added', after: null },
+      { field: 'primary_role', before: 'Buyers', after: 'Budget Administrator' },
+    ]);
+    expect(historyLines(entry, people)).toEqual([
+      { text: 'Role added: Budget Administrator' },
+      { text: 'Role removed: Buyers' },
+      { text: 'Role added: a role' },
+      { label: 'Main role', before: 'Buyers', after: 'Budget Administrator' },
+    ]);
+    expect(historyLines(entry, frenchPeople)[0]).toEqual({ text: 'Rôle ajouté : Administrateur budget' });
+  });
+
+  it('names the data access mode and each node with its level', () => {
+    expect(historyLines(item({ kind: 'set' }, [
+      { field: 'data_access_mode', before: 'all', after: 'limited' },
+      { field: 'data_access_node', event: 'added', node: { type: 'company', name: 'Alpha Spain' }, access: 'edit' },
+      { field: 'data_access_node', event: 'removed', node: { type: 'all', name: null }, access: 'read' },
+      { field: 'data_access_node', node: { type: 'cost_center', name: 'Infrastructure', code: 'INF' }, before: 'read', after: 'edit' },
+    ]), people)).toEqual([
+      { label: 'Data access', before: 'All data', after: 'Limited' },
+      { text: 'Data access added: Alpha Spain (Edit)' },
+      { text: 'Data access removed: Everything (Read)' },
+      { label: 'Access to Infrastructure (INF)', before: 'Read', after: 'Edit' },
+    ]);
+  });
+
+  it('names the status and the account type as the users screen does', () => {
+    expect(historyLines(item({ kind: 'record' }, [
+      { field: 'status', before: 'invited', after: 'enabled' },
+      { field: 'external_auth_provider', before: null, after: 'entra' },
+      { field: 'job_title', before: 'CFO', after: 'CEO' },
+    ]), people)).toEqual([
+      { label: 'Status', before: 'Invited', after: 'Enabled' },
+      { label: 'Account type', before: 'Local', after: 'Microsoft Entra' },
+      { label: 'Job title', before: 'CFO', after: 'CEO' },
+    ]);
+  });
+
+  it('names a role\'s rights right by right, with the levels of the roles screen, and its copy source', () => {
+    const entry = { ...item({ kind: 'record' }, [
+      { field: 'role_name', after: 'Buyers (copy)' },
+      { field: 'duplicated_from', after: 'Buyers' },
+      { field: 'permission', event: 'added', resource: 'budget', after: 'member' },
+      { field: 'permission', event: 'removed', resource: 'tasks', before: 'reader' },
+      { field: 'permission', resource: 'contracts', before: 'reader', after: 'admin' },
+    ]), action: 'create' };
+    expect(historyLines(entry, roles)).toEqual([
+      { label: 'Role name', after: 'Buyers (copy)' },
+      { text: 'Copied from Buyers' },
+      { text: 'Permission added: Budget (Member)' },
+      { text: 'Permission removed: Tasks (Reader)' },
+      { label: 'Contracts', before: 'Reader', after: 'Admin' },
+    ]);
+  });
+});

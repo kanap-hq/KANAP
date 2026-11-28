@@ -2,6 +2,10 @@ import { DASH } from '../workspace/relations/helpers';
 import { formatAmount } from '../../i18n/formatters';
 import type { Translate } from '../../lib/audit/auditLogLabels';
 import { formatAuditValue, isPlainObject, type AuditValueContext } from '../../lib/audit/auditLogValues';
+import type { TFunction } from 'i18next';
+import { roleLabel } from '../../utils/roleLabel';
+import { moduleRightLabel, rightLevelLabel } from '../../utils/permissionLabels';
+import { accessLevelLabel, accessNodeReference, type DataAccessLevel } from '../dataAccess/dataAccess';
 
 /**
  * The words of a record history entry: who wrote it, what it was, and what changed, from the
@@ -47,7 +51,13 @@ export type RecordHistoryChange = {
   lineNumber?: number;
   /** The working-day calendar whose days of the year changed (`calendar_days`). */
   calendar?: string | null;
+  /** The module right of a role a change names (`permission`), as the roles screen keys it. */
+  resource?: string;
+  /** The data access node of a person a change names (`data_access_node`), and its level. */
+  node?: RecordHistoryAccessNode;
+  access?: string;
 };
+export type RecordHistoryAccessNode = { type: 'all' | 'company' | 'cost_center'; name: string | null; code?: string | null };
 export type RecordHistorySubject = {
   kind: 'record' | 'version' | 'amounts' | 'allocations' | 'round_input' | 'link' | 'attachment'
     | 'contact' | 'application' | 'technology' | 'asset' | 'contract' | 'project' | 'request' | 'task' | 'metrics' | 'value'
@@ -104,6 +114,7 @@ const EVENT_KINDS = new Set([
   'sub_item', 'person', 'owner', 'company', 'dependency', 'country', 'key_identifier', 'interface_leg',
   'mapping_set', 'mapping_group', 'mapping_rule', 'middleware', 'renewal_task', 'instance', 'assignment', 'department', 'suite', 'business_process',
   'task_owner', 'task_viewer', 'phase', 'milestone', 'time_entry', 'it_team', 'business_team',
+  'role', 'permission', 'data_access_node',
 ]);
 
 /**
@@ -133,7 +144,7 @@ const UNNAMED_KINDS = [
   'document', 'document_folder', 'document_library', 'document_type',
   'relation', 'member', 'hardware', 'support', 'technology_version', 'owner', 'vulnerability',
   'sub_item', 'leg', 'set', 'binding', 'person', 'instance', 'assignment',
-  'phase', 'milestone', 'time_entry', 'team', 'dependency', 'criterion_value',
+  'phase', 'milestone', 'time_entry', 'team', 'dependency', 'criterion_value', 'role',
 ] as const;
 
 export function isHiddenReference(value: unknown): value is RecordHistoryHiddenReference {
@@ -466,14 +477,49 @@ function has(object: RecordHistoryChange, key: 'before' | 'after'): boolean {
   return Object.prototype.hasOwnProperty.call(object, key);
 }
 
+/** The helpers of the users and roles screens take i18next's `t`; the history's reads the same keys. */
+const asTFunction = (t: Translate): TFunction => t as unknown as TFunction;
+
+/** A role a person holds, under the name stored then: a shipped role in the language on screen. */
+function roleText(value: unknown, t: Translate): string {
+  return typeof value === 'string' && value.trim() ? roleLabel({ name: value.trim() }, asTFunction(t)) : unnamedRecord('role', t);
+}
+
+/** A level of a person's data access node ("Read", "Edit"), or the stored code. */
+function accessText(value: unknown, t: Translate): string {
+  if (value === 'read' || value === 'edit') return accessLevelLabel(value as DataAccessLevel, asTFunction(t));
+  return typeof value === 'string' && value ? value : DASH;
+}
+
+/** A data access node as the data access dialog names it: "Everything", a company, "Infrastructure (INF)". */
+function accessNodeText(node: RecordHistoryAccessNode | undefined, t: Translate): string {
+  if (!node) return unnamedRecord('record', t);
+  return accessNodeReference({ type: node.type, id: null, name: node.name, code: node.code ?? null, access: 'read' }, asTFunction(t))
+    || unnamedRecord('record', t);
+}
+
+/** The label of an added or removed element of a person or a role, when it is not a plain name. */
+function eventLabel(change: RecordHistoryChange, value: unknown, t: Translate): string | null {
+  if (change.field === 'role') return roleText(value, t);
+  if (change.field === 'permission') {
+    const right = moduleRightLabel(asTFunction(t), change.resource ?? '');
+    return typeof value === 'string' && value ? `${right} (${rightLevelLabel(asTFunction(t), value)})` : right;
+  }
+  if (change.field === 'data_access_node') {
+    const node = accessNodeText(change.node, t);
+    return change.access ? `${node} (${accessText(change.access, t)})` : node;
+  }
+  return null;
+}
+
 function eventLine(change: RecordHistoryChange, t: Translate): HistoryLine | null {
   if (change.event !== 'added' && change.event !== 'removed') return null;
   if (!EVENT_KINDS.has(change.field)) return null;
   const value = change.event === 'added' ? change.after : change.before;
   // A deployment reads as its environment, named as the Deployments tab names it.
-  const label = change.field === 'instance' && typeof value === 'string' && value.trim()
+  const label = eventLabel(change, value, t) ?? (change.field === 'instance' && typeof value === 'string' && value.trim()
     ? environmentText(value.trim(), t)
-    : namedValue(value, change.field, t);
+    : namedValue(value, change.field, t));
   return {
     text: t(`auditLogs.history.events.${change.field}.${change.event}`, { label }),
   };
@@ -702,6 +748,64 @@ function calcLine(change: RecordHistoryChange, context: HistoryTextContext): His
   return null;
 }
 
+/** A person's account type, as the users grid names it: Microsoft Entra, or Local when none. */
+function accountTypeText(value: unknown, t: Translate): string {
+  return t(value === 'entra' ? 'users.accountType.entra' : 'users.accountType.local');
+}
+
+/** A person's status, from the users screen's own list (`users.status.*`). */
+function userStatusText(value: unknown, t: Translate): string {
+  if (typeof value !== 'string' || !value) return DASH;
+  const key = `users.status.${value}`;
+  const label = t(key, { defaultValue: '' });
+  return label && label !== key ? label : value;
+}
+
+/** A person's data access mode, in the words of the data access dialog. */
+function accessModeText(value: unknown, t: Translate): string {
+  if (value === 'all') return t('dataAccess.allData');
+  if (value === 'limited') return t('auditLogs.history.dataAccessLimited');
+  return DASH;
+}
+
+function sides(change: RecordHistoryChange, text: (value: unknown) => string): Pick<HistoryLine, 'before' | 'after'> {
+  return {
+    ...(has(change, 'before') ? { before: text(change.before) } : {}),
+    ...(has(change, 'after') ? { after: text(change.after) } : {}),
+  };
+}
+
+/**
+ * The lines of a person and of a role in the words of their screens: the roles under their shown
+ * name, the main role, the data access mode and the level of a node, a right from one level to
+ * another, the role a copy was made from, the status and the account type. Null for any other field.
+ */
+function peopleLine(change: RecordHistoryChange, context: HistoryTextContext): HistoryLine | null {
+  const { t } = context;
+  switch (change.field) {
+    case 'primary_role':
+      return { label: t('auditLogs.history.primaryRole'), ...sides(change, (value) => roleText(value, t)) };
+    case 'data_access_mode':
+      return { label: t('dataAccess.title'), ...sides(change, (value) => accessModeText(value, t)) };
+    case 'data_access_node':
+      return { label: t('dataAccess.accessLabel', { name: accessNodeText(change.node, t) }), ...sides(change, (value) => accessText(value, t)) };
+    case 'permission':
+      return { label: moduleRightLabel(asTFunction(t), change.resource ?? ''), ...sides(change, (value) => (typeof value === 'string' && value ? rightLevelLabel(asTFunction(t), value) : DASH)) };
+    case 'duplicated_from':
+      return typeof change.after === 'string' && change.after
+        ? { text: t('auditLogs.history.duplicatedFrom', { name: roleText(change.after, t) }) }
+        : null;
+    default:
+      break;
+  }
+  if (context.table !== 'users') return null;
+  if (change.field === 'status') return { label: historyFieldLabel('status', t), ...sides(change, (value) => userStatusText(value, t)) };
+  if (change.field === 'external_auth_provider') {
+    return { label: t('users.columns.accountType'), ...sides(change, (value) => accountTypeText(value, t)) };
+  }
+  return null;
+}
+
 /** A changed field: its label, and the side(s) the write carried, or the full sentence of an event. */
 function fieldLine(change: RecordHistoryChange, context: HistoryTextContext): HistoryLine | null {
   // A hidden value speaks through its word: a document body changed, never its text.
@@ -734,6 +838,10 @@ function fieldLine(change: RecordHistoryChange, context: HistoryTextContext): Hi
   if (calc) return calc;
   const event = eventLine(change, context.t);
   if (event) return event;
+  if (context.table === 'users' || context.table === 'roles') {
+    const people = peopleLine(change, context);
+    if (people) return people;
+  }
   if (change.field === 'dimension') return dimensionLine(change, context);
   if (change.field === 'criterion') return criterionLine(change, context);
   if (change.field === 'link') return linkChangedLine(change, context);
