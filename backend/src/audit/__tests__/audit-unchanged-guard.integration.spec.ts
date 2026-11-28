@@ -1,0 +1,150 @@
+// @database-spec
+import 'dotenv/config';
+import 'reflect-metadata';
+import * as assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import type { QueryRunner } from 'typeorm';
+import dataSource from '../../data-source';
+import { createRaceTenant, dropRaceTenant, seed } from '../../spend/__tests__/race-harness';
+import { AuditLog } from '../audit.entity';
+import { AuditService } from '../audit.service';
+import { AuditLogsService } from '../audit-logs.service';
+import { Supplier } from '../../suppliers/supplier.entity';
+import { SuppliersService } from '../../suppliers/suppliers.service';
+import { User } from '../../users/user.entity';
+import { UsersService } from '../../users/users.service';
+import { audit, seedHistoryData, seedPerson, type HistorySeed, type Person } from './record-history.fixtures';
+
+// On the migrated database: a supplier saved with the values it has writes no audit row, a changed
+// value writes one; a changed password writes its row with `password_changed` and never the hash;
+// the detail of an entry (`GET /audit-logs/:id`) names the request and its sources, keeps
+// "Identifier" for a family the reader does not read, and says a record was deleted.
+// @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
+
+async function inTenant<T>(tenantId: string, fn: (runner: QueryRunner) => Promise<T>): Promise<T> {
+  const runner = dataSource.createQueryRunner();
+  await runner.connect();
+  await runner.startTransaction();
+  try {
+    await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [tenantId]);
+    const result = await fn(runner);
+    await runner.commitTransaction();
+    return result;
+  } catch (error) {
+    if (runner.isTransactionActive) await runner.rollbackTransaction().catch(() => undefined);
+    throw error;
+  } finally {
+    await runner.release();
+  }
+}
+
+async function auditRows(runner: QueryRunner, table: string, recordId: string) {
+  return runner.query(
+    `SELECT action, before_json, after_json FROM audit_log
+      WHERE tenant_id = $1 AND table_name = $2 AND record_id = $3 ORDER BY created_at, id`,
+    [await currentTenant(runner), table, recordId],
+  );
+}
+
+async function currentTenant(runner: QueryRunner): Promise<string> {
+  const [row] = await runner.query(`SELECT current_setting('app.current_tenant') AS id`);
+  return row.id;
+}
+
+async function testSupplierSavedUnchanged(tenantId: string, data: HistorySeed) {
+  const auditService = new AuditService(dataSource.getRepository(AuditLog));
+  const suppliers = new SuppliersService(dataSource.getRepository(Supplier), auditService);
+  await inTenant(tenantId, async (runner) => {
+    const [current] = await runner.query(`SELECT name, notes FROM suppliers WHERE tenant_id = $1 AND id = $2`, [tenantId, data.supplier]);
+    const before = (await auditRows(runner, 'suppliers', data.supplier)).length;
+    await suppliers.update(data.supplier, { name: current.name, notes: current.notes ?? null } as any, undefined, { manager: runner.manager });
+    assert.equal((await auditRows(runner, 'suppliers', data.supplier)).length, before, 'the same values write no row');
+    await suppliers.update(data.supplier, { notes: 'Changed on purpose' } as any, undefined, { manager: runner.manager });
+    const rows = await auditRows(runner, 'suppliers', data.supplier);
+    assert.equal(rows.length, before + 1, 'a changed value writes one row');
+    assert.equal(rows.at(-1).after_json.notes, 'Changed on purpose');
+  });
+}
+
+async function testPasswordChange(tenantId: string, person: Person) {
+  const auditService = new AuditService(dataSource.getRepository(AuditLog));
+  const users = new UsersService(dataSource.getRepository(User), null as any, null as any, null as any, null as any, null as any, auditService);
+  await inTenant(tenantId, async (runner) => {
+    await users.updateUser(person.id, { password: 'A-new-password-0f-length' } as any, null, { manager: runner.manager });
+    const rows = await auditRows(runner, 'users', person.id);
+    assert.equal(rows.length, 1, 'the change of password keeps its row');
+    assert.equal(rows[0].after_json.password_changed, true);
+    assert.equal(rows[0].before_json.password_changed, undefined);
+    const text = JSON.stringify(rows);
+    assert.ok(!text.includes('password_hash') && !text.includes('$argon2'), 'never the hash');
+    // The same person saved again with nothing changed: no row.
+    await users.updateUser(person.id, {}, null, { manager: runner.manager });
+    assert.equal((await auditRows(runner, 'users', person.id)).length, 1, 'a save that changes nothing writes nothing');
+  });
+}
+
+async function testDetailNamesReferences(tenantId: string, data: HistorySeed, readers: { all: Person; noCompanies: Person }) {
+  const ids = await inTenant(tenantId, async (runner) => {
+    const [source] = await runner.query(
+      `INSERT INTO portfolio_sources (tenant_id, name) VALUES ($1, 'Business request') RETURNING id`,
+      [tenantId],
+    );
+    const goneSource = randomUUID();
+    const entryId = await audit(runner, {
+      table: 'portfolio_requests',
+      recordId: data.request,
+      action: 'update',
+      before: { source_id: source.id, company_id: data.companyA },
+      after: { source_id: goneSource, company_id: data.companyB },
+    });
+    return { entryId, source: source.id as string, goneSource };
+  });
+  const service = new AuditLogsService(dataSource.getRepository(AuditLog));
+  const detail = (person: Person, permissions: Record<string, string>) => inTenant(tenantId, (runner) => service.getById(ids.entryId, {
+    manager: runner.manager,
+    tenantId,
+    reader: { userId: person.id, isAdmin: false, permissions },
+  }));
+
+  const all = await detail(readers.all, { organization: 'reader', portfolio_requests: 'reader', companies: 'reader' });
+  const named = all.referenced_records ?? {};
+  assert.deepEqual(named[data.request.toLowerCase()], { ref: 'REQ-11', name: 'Request Alpha' }, 'the request itself');
+  assert.deepEqual(named[ids.source.toLowerCase()], { ref: null, name: 'Business request' }, 'the source before');
+  assert.deepEqual(named[ids.goneSource.toLowerCase()], { deleted: true }, 'a source that no longer exists');
+  assert.equal((named[data.companyA.toLowerCase()] as any)?.name != null, true, 'a company, for a reader of companies');
+
+  const limited = await detail(readers.noCompanies, { organization: 'reader', portfolio_requests: 'reader' });
+  const limitedNames = limited.referenced_records ?? {};
+  assert.equal(limitedNames[data.companyA.toLowerCase()], undefined, 'a company stays "Identifier" for a reader without companies');
+  assert.equal(limitedNames[data.companyB.toLowerCase()], undefined);
+  assert.deepEqual(limitedNames[ids.source.toLowerCase()], { ref: null, name: 'Business request' }, 'the sources are open to every reader');
+
+  const anonymous = await inTenant(tenantId, (runner) => service.getById(ids.entryId, { manager: runner.manager, tenantId }));
+  assert.equal(anonymous.referenced_records, undefined, 'without a reader, no name is read');
+}
+
+async function run() {
+  await dataSource.initialize();
+  const tenantId = await createRaceTenant('audit-unchanged-guard');
+  try {
+    const seeded = await seed(tenantId, async (runner) => {
+      const data = await seedHistoryData(runner, tenantId);
+      const all = await seedPerson(runner, tenantId, { first: 'Alba', last: 'All' }, { portfolio_requests: 'reader', companies: 'reader' });
+      const noCompanies = await seedPerson(runner, tenantId, { first: 'Nino', last: 'Companies' }, { portfolio_requests: 'reader' });
+      const passwordOwner = await seedPerson(runner, tenantId, { first: 'Paula', last: 'Password' }, { portfolio_requests: 'reader' });
+      return { data, all, noCompanies, passwordOwner };
+    });
+    await testSupplierSavedUnchanged(tenantId, seeded.data);
+    await testPasswordChange(tenantId, seeded.passwordOwner);
+    await testDetailNamesReferences(tenantId, seeded.data, { all: seeded.all, noCompanies: seeded.noCompanies });
+    console.log('audit-unchanged-guard.integration.spec: ok');
+  } finally {
+    await dropRaceTenant(tenantId);
+    await dataSource.destroy();
+  }
+}
+
+run().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
