@@ -368,6 +368,14 @@ describe('formatAuditValue', () => {
     expect(formatAuditValue('business', 'category', { locale: 'en', t: tEnAll, table: 'suppliers' }).text).toBe('business');
   });
 
+  it('names the one default currency of the currency settings, and keeps a former CAPEX entry readable', () => {
+    const expected = { en: 'Default currency', fr: 'Devise par défaut', de: 'Standardwährung', es: 'Moneda predeterminada' };
+    for (const [locale, label] of Object.entries(expected)) {
+      expect(auditFieldLabel('defaultSpendCurrency', i18n.getFixedT(locale, 'admin') as unknown as Translate)).toBe(label);
+    }
+    expect(auditFieldLabel('defaultCapexCurrency', t)).toBe('Default CAPEX currency');
+  });
+
   it('names a request status from the request list', () => {
     const request = (locale: 'en' | 'fr') => ({
       locale,

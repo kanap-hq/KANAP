@@ -6,14 +6,14 @@ import { CurrencyController } from '../currency.controller';
  * Saving the settings never waits for the fetch: it saves (currency rows in the
  * request transaction), queues the refresh to start after the response and
  * after the follow-up has read the pairs already stored, and answers the
- * settings with the years queued. A reporting currency outside the ISO list is
- * refused before any read or write.
+ * settings with the years queued. Only a save that brings a currency in, or
+ * changes the reporting currency, queues anything. A reporting currency outside
+ * the ISO list is refused before any read or write.
  */
 
 type Settings = {
   reportingCurrency: string;
   defaultSpendCurrency: string;
-  defaultCapexCurrency: string;
   allowedCurrencies: string[] | null;
 };
 
@@ -21,15 +21,16 @@ function settings(reportingCurrency: string): Settings {
   return {
     reportingCurrency,
     defaultSpendCurrency: 'EUR',
-    defaultCapexCurrency: 'EUR',
     allowedCurrencies: null,
   };
 }
 
-function harness(opts: { before: string; after: string }) {
+function harness(opts: { before: string; after: string; afterSettings?: Partial<Settings> }) {
   const order: string[] = [];
   const ensured: string[][] = [];
   const queued: Array<{ years: number[]; opts: any }> = [];
+  const patches: any[] = [];
+  let holds = 0;
   const years = [2019, 2024, 2025, 2026, 2027, 2028];
   let releaseSnapshot: () => void = () => undefined;
   const snapshotHold = new Promise<void>((resolve) => { releaseSnapshot = resolve; });
@@ -38,9 +39,10 @@ function harness(opts: { before: string; after: string }) {
       order.push('read');
       return settings(opts.before);
     },
-    updateSettings: async () => {
+    updateSettings: async (_tenantId: string, patch: any) => {
       order.push('update');
-      return settings(opts.after);
+      patches.push(patch);
+      return { ...settings(opts.after), ...opts.afterSettings };
     },
     ensureCurrencyRecords: async (codes: Iterable<string>) => {
       order.push('ensure');
@@ -48,7 +50,10 @@ function harness(opts: { before: string; after: string }) {
     },
   };
   const fxIngestion = {
-    holdForRateSnapshot: () => snapshotHold,
+    holdForRateSnapshot: () => {
+      holds += 1;
+      return snapshotHold;
+    },
     queueManualRefresh: async (_tenantId: string, calledYears: number[], callOpts: any) => {
       order.push('queue');
       queued.push({ years: calledYears, opts: callOpts });
@@ -68,19 +73,42 @@ function harness(opts: { before: string; after: string }) {
   const api = new CurrencyController(currency as any, fxIngestion as any, manualRates as any, { manager } as any);
   const res = new EventEmitter() as EventEmitter & { writableFinished?: boolean };
   const req = { tenant: { id: 'tenant-1' }, user: { sub: null }, queryRunner: { manager }, res };
-  return { api, req, res, order, ensured, queued, years, releaseSnapshot };
+  return { api, req, res, order, ensured, queued, patches, holds: () => holds, years, releaseSnapshot };
 }
 
-async function testUnchangedReportingCurrencyQueuesTheCurrentYear() {
-  const { api, req, order, ensured, queued } = harness({ before: 'EUR', after: 'EUR' });
+async function testNewCurrencyQueuesTheCurrentYear() {
+  const { api, req, order, ensured, queued, holds } = harness({ before: 'EUR', after: 'EUR', afterSettings: { defaultSpendCurrency: 'USD' } });
   const saved = await api.updateSettings({ defaultSpendCurrency: 'USD' }, req);
   assert.equal(saved.reportingCurrency, 'EUR');
   assert.deepEqual(saved.refreshYears, [new Date().getFullYear()]);
   assert.deepEqual(ensured, [], 'no insert outside the settings save');
   assert.deepEqual(order, ['read', 'update', 'queue']);
+  assert.equal(holds(), 1, 'the run waits for the follow-up');
   assert.deepEqual(queued[0].years, [new Date().getFullYear()]);
   assert.equal(queued[0].opts.label, 'currency-settings');
-  console.log('ok - a save that keeps the reporting currency queues the current year and answers at once');
+  console.log('ok - a save that brings a currency in queues the current year and answers at once');
+}
+
+async function testSaveWithoutNewCurrencyQueuesNothing() {
+  const { api, req, order, queued, holds } = harness({ before: 'EUR', after: 'EUR' });
+  const saved = await api.updateSettings({ defaultSpendCurrency: 'EUR' }, req);
+  assert.deepEqual(saved.refreshYears, [], 'nothing to fetch: the page sends no follow-up');
+  assert.deepEqual(order, ['read', 'update']);
+  assert.deepEqual(queued, []);
+  assert.equal(holds(), 0, 'no hold waits for a follow-up that never comes');
+  console.log('ok - a save that brings no currency in queues nothing and takes no hold');
+}
+
+async function testAllowedListClearedByAnEmptyListOrNull() {
+  for (const value of [[], null]) {
+    const { api, req, patches } = harness({ before: 'EUR', after: 'EUR' });
+    await api.updateSettings({ allowedCurrencies: value }, req);
+    assert.deepEqual(patches[0], { allowedCurrencies: value === null ? null : [] }, `${JSON.stringify(value)} reaches the service`);
+  }
+  const { api, req, patches } = harness({ before: 'EUR', after: 'EUR' });
+  await api.updateSettings({ defaultSpendCurrency: 'EUR' }, req);
+  assert.equal('allowedCurrencies' in patches[0], false, 'absent: the list is left as it is');
+  console.log('ok - an empty list or null clears the allowed currencies; an absent list leaves them');
 }
 
 async function testChangedCurrencyQueuesEveryYearAfterTheResponse() {
@@ -112,7 +140,6 @@ async function testUnknownReportingCurrencyIsRefused() {
   const bodies = [
     ...['XYZ', 'EU', '12A'].map((code) => ({ reportingCurrency: code })),
     { defaultSpendCurrency: 'XTS' },
-    { defaultCapexCurrency: 'ABC' },
     { allowedCurrencies: ['EUR', 'XTS'] },
   ];
   for (const body of bodies) {
@@ -131,7 +158,9 @@ async function testUnknownReportingCurrencyIsRefused() {
 }
 
 (async () => {
-  await testUnchangedReportingCurrencyQueuesTheCurrentYear();
+  await testNewCurrencyQueuesTheCurrentYear();
+  await testSaveWithoutNewCurrencyQueuesNothing();
+  await testAllowedListClearedByAnEmptyListOrNull();
   await testChangedCurrencyQueuesEveryYearAfterTheResponse();
   await testUnknownReportingCurrencyIsRefused();
   console.log('fx-reporting-change.spec: ok');

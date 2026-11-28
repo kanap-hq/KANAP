@@ -294,7 +294,6 @@ async function testEstimatedBaseStillStoresTheYear() {
     {
       getSettings: async () => ({
         reportingCurrency: 'CHF',
-        defaultCapexCurrency: 'CHF',
         defaultSpendCurrency: 'CHF',
         allowedCurrencies: ['EUR'],
       }),

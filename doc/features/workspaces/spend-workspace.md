@@ -29,7 +29,7 @@ Major Components (paths)
   - Overview (edit existing): `frontend/src/pages/opex/editors/SpendInfoEditor.tsx`
     - All general fields (product, description, supplier, currency, account, dates, owners, analytics category, notes)
     - Explicit Save (PATCH `/spend-items/:id`), Reset to baseline, dirty tracking
-    - Currency field uses the tenant’s allowed list + default from Currency Settings; error messaging mirrors backend validation when a disallowed code is selected.
+    - Currency field uses the tenant’s allowed list + default from the Currencies page; error messaging mirrors backend validation when a disallowed code is selected.
   - Overview (create new): `frontend/src/pages/opex/editors/SpendInfoCreateEditor.tsx`
     - Performs POST to `/spend-items`, then redirects to the new id and enables all tabs
     - Prefills currency with the tenant default; autocomplete exposes allowed ISO codes only.

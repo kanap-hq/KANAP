@@ -20,8 +20,8 @@ export function currencySettingsHref(pair: { currency: string; year: number }): 
 /**
  * One line saying which amounts the totals leave out for lack of an exchange rate: the currencies
  * and years in the order received, with their line counts. `message` replaces that sentence (a
- * turnover total words companies, not lines) and still links to the first pair. Users who can open
- * the currency settings get a link to enter a rate. Nothing when there is neither a message nor a pair.
+ * turnover total words companies, not lines) and still links to the first pair. Budget administrators
+ * get a link to enter a rate. Nothing when there is neither a message nor a pair.
  */
 export default function FxMissingNotice({
   items,
@@ -41,7 +41,8 @@ export default function FxMissingNotice({
   const list = items ?? [];
   if (!message && !list.length) return null;
   const text = message || fxMissingText(t, list);
-  const canEnterRate = canUseOperation('currency', hasLevel, dataAccessLimited);
+  // The page opens read-only to budget administration readers: entering a rate is for its administrators.
+  const canEnterRate = canUseOperation('currency', hasLevel, dataAccessLimited) && hasLevel('budget_ops', 'admin');
   return (
     <Box
       role="status"

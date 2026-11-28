@@ -1,10 +1,10 @@
 import React from 'react';
-import { Alert, Box, Button, CircularProgress, Paper, Stack, TextField, Tooltip, Typography } from '@mui/material';
+import { Alert, Autocomplete, Box, Button, Chip, Stack, TextField, Tooltip, Typography } from '@mui/material';
 import type { Theme } from '@mui/material/styles';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import PageHeader from '../../components/PageHeader';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import useCurrencySettings from '../../hooks/useCurrencySettings';
 import {
   updateCurrencySettings,
@@ -14,6 +14,7 @@ import {
   type CurrencySettings,
   type CurrencySettingsUpdate,
   type MissingRatePair,
+  type RefreshCurrencyRatesResponse,
   type ReportingChangeImpact,
 } from '../../services/currency';
 import useCurrencyRates, {
@@ -26,8 +27,17 @@ import useCurrencyRates, {
 import { useAuth } from '../../auth/AuthContext';
 import KanapDialog from '../../components/design/KanapDialog';
 import { PropertyRow } from '../../components/design/PropertyRow';
+import { SettingsPage } from '../../components/settings/SettingsPage';
+import { SettingsSection } from '../../components/settings/SettingsSection';
+import { SettingField, type SettingFieldControl } from '../../components/settings/SettingField';
+import { OperationPanel } from '../../components/settings/OperationPanel';
+import { useSettingsAutosave } from '../../components/settings/useSettingsAutosave';
+import { autosaveErrorMessage, isTransientSaveFailure } from '../../hooks/useAutosave';
+import type { CurrencyOption } from '../../constants/isoOptions';
+import { currencyLabel, filterCurrencyOptions, useCurrencyOptions } from '../../i18n/currencies';
 import { formatDecimal } from '../../i18n/formatters';
 import { useLocale } from '../../i18n/useLocale';
+import { drawerAutocompleteListboxSx } from '../../theme/formSx';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 
 /** Up to 6 decimals, trailing zeros trimmed, in the separators of the language. */
@@ -111,99 +121,183 @@ function apiErrorCode(error: unknown): string {
   return typeof code === 'string' ? code : '';
 }
 
-type SyncNotice =
-  | { completed: true; failed: boolean; fetched: number; stillMissing: MissingRatePair[] }
-  | { completed: false };
+type SettingKey = 'reportingCurrency' | 'defaultSpendCurrency' | 'allowedCurrencies';
 
-/**
- * Editors keep this region mounted so a result can be announced. It takes no
- * room while empty, and the table moves down once a result appears.
- * Readers have no sync button and no slot.
- */
-function SyncResult({ notice }: { notice: SyncNotice | null }) {
-  const { t } = useTranslation(['ops']);
+/** The settings as stored, from a save's answer (without the years it queued). */
+function storedSettings(next: CurrencySettingsUpdate): CurrencySettings {
+  return {
+    reportingCurrency: next.reportingCurrency,
+    defaultSpendCurrency: next.defaultSpendCurrency,
+    allowedCurrencies: next.allowedCurrencies ?? null,
+  };
+}
+
+/** The outcome of a rate refresh, written beside the "Refresh rates" pill. */
+function refreshResult(
+  t: TFunction,
+  outcome: RefreshCurrencyRatesResponse | undefined,
+  failure: unknown,
+): { ok: boolean; message: string } | null {
   const C = 'operations.currency';
-  const pairs = notice?.completed
-    ? notice.stillMissing.map((pair) => `${pair.currency} ${pair.year}`).join(', ')
-    : '';
+  if (failure) return { ok: false, message: getApiErrorMessage(failure, t, t(`${C}.failedToRefreshFx`)) };
+  if (!outcome) return null;
+  if (!outcome.completed) return { ok: true, message: t(`${C}.syncContinues`) };
+  const stillMissing = outcome.stillMissing ?? [];
+  const pairs = stillMissing.map((pair) => `${pair.currency} ${pair.year}`).join(', ');
+  const missingLine = stillMissing.length > 0 ? t(`${C}.syncStillMissing`, { pairs }) : '';
+  if (outcome.failed) {
+    return { ok: false, message: [t(`${C}.syncSourceUnreachable`), missingLine].filter(Boolean).join(' ') };
+  }
+  const first = outcome.fetched > 0
+    ? t(`${C}.syncFetched`, { count: outcome.fetched })
+    : stillMissing.length > 0 ? t(`${C}.syncNoneFetched`) : t(`${C}.syncUpToDate`);
+  const second = outcome.fetched > 0 || stillMissing.length > 0 ? (missingLine || t(`${C}.missingNone`)) : '';
+  return { ok: true, message: [first, second].filter(Boolean).join(' ') };
+}
+
+const pairSx = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+  columnGap: 2,
+  '@media (max-width: 760px)': { gridTemplateColumns: 'minmax(0, 1fr)' },
+} as const;
+
+const lockedChipSx = { color: 'kanap.text.tertiary' } as const;
+
+type ControlProps = Pick<SettingFieldControl, 'readOnly' | 'error' | 'aria'> & { label: string };
+
+function renderCurrencyOption(props: React.HTMLAttributes<HTMLLIElement>, option: CurrencyOption) {
+  const { key, ...rest } = props as React.HTMLAttributes<HTMLLIElement> & { key: string };
+  return <li key={key} {...rest}>{currencyLabel(option)}</li>;
+}
+
+/** One currency, chosen in the ISO list: saved once chosen. */
+function CurrencyChoice({ value, onChoose, disabled, readOnly, error, aria, label }: ControlProps & {
+  value: string;
+  onChoose: (code: string) => void;
+  disabled?: boolean;
+}) {
+  const options = useCurrencyOptions();
+  const selected = options.find((option) => option.code === value) ?? { code: value, name: value };
   return (
-    <Box data-testid="sync-result" aria-live="polite" sx={{ '&:empty': { display: 'none' } }}>
-      {notice?.completed === true && notice.failed && (
-        <Alert severity="warning">
-          <Box>{t(`${C}.syncSourceUnreachable`)}</Box>
-          {notice.stillMissing.length > 0 && <Box>{t(`${C}.syncStillMissing`, { pairs })}</Box>}
-        </Alert>
+    <Autocomplete<CurrencyOption, false, true, false>
+      options={options}
+      value={selected}
+      disableClearable
+      onChange={(_event, option) => { if (option?.code && option.code !== value) onChoose(option.code); }}
+      getOptionLabel={currencyLabel}
+      filterOptions={(listed, state) => filterCurrencyOptions(listed, state.inputValue)}
+      renderOption={renderCurrencyOption}
+      isOptionEqualToValue={(option, current) => option.code === current.code}
+      readOnly={readOnly}
+      disabled={disabled}
+      ListboxProps={{ sx: drawerAutocompleteListboxSx }}
+      renderInput={(params) => (
+        <TextField {...params} variant="standard" error={error} inputProps={{ ...params.inputProps, 'aria-label': label, ...aria }} />
       )}
-      {notice?.completed === true && !notice.failed && (
-        <Alert severity="success">
-          <Box>
-            {notice.fetched > 0
-              ? t(`${C}.syncFetched`, { count: notice.fetched })
-              : notice.stillMissing.length > 0
-                ? t(`${C}.syncNoneFetched`)
-                : t(`${C}.syncUpToDate`)}
-          </Box>
-          {(notice.fetched > 0 || notice.stillMissing.length > 0) && (
-            <Box>
-              {notice.stillMissing.length > 0
-                ? t(`${C}.syncStillMissing`, { pairs })
-                : t(`${C}.missingNone`)}
-            </Box>
-          )}
-        </Alert>
-      )}
-      {notice?.completed === false && <Alert severity="info">{t(`${C}.syncContinues`)}</Alert>}
-    </Box>
+    />
   );
 }
 
-function normalizeList(value: string): string[] | null {
-  if (!value) return null;
-  const parts = value
-    .split(',')
-    .map((code) => code.trim().toUpperCase())
-    .filter((code) => code.length === 3);
-  return parts.length ? Array.from(new Set(parts)) : null;
+/**
+ * The allowed currencies, as chips. Empty: every currency, said in grey. A restricted list always
+ * holds the reporting and default currency (`locked`): their chips cannot be removed. Adding or
+ * removing a chip saves the list; the clear button empties it, which allows every currency again.
+ */
+function AllowedCurrencies({ value, locked, onChange, readOnly, error, aria, label }: ControlProps & {
+  value: string[];
+  locked: string[];
+  onChange: (codes: string[]) => void;
+}) {
+  const { t } = useTranslation(['ops']);
+  const options = useCurrencyOptions();
+  const selected = value.map((code) => options.find((option) => option.code === code) ?? { code, name: code });
+  return (
+    <Autocomplete<CurrencyOption, true, false, false>
+      multiple
+      options={options}
+      value={selected}
+      filterSelectedOptions
+      onChange={(_event, next, reason) => {
+        if (reason === 'clear') {
+          onChange([]);
+          return;
+        }
+        const codes = next.map((option) => option.code);
+        // A locked currency stays, whatever removed it (Backspace in the field).
+        onChange([...codes, ...locked.filter((code) => !codes.includes(code))]);
+      }}
+      getOptionLabel={currencyLabel}
+      filterOptions={(listed, state) => filterCurrencyOptions(listed, state.inputValue)}
+      renderOption={renderCurrencyOption}
+      isOptionEqualToValue={(option, current) => option.code === current.code}
+      readOnly={readOnly}
+      ListboxProps={{ sx: drawerAutocompleteListboxSx }}
+      renderTags={(tags, getTagProps) => tags.map((option, index) => {
+        const { key, onDelete, ...tagProps } = getTagProps({ index }) as ReturnType<typeof getTagProps> & { key: string };
+        const isLocked = locked.includes(option.code);
+        const chip = (
+          <Chip
+            key={key}
+            size="small"
+            label={option.code}
+            {...tagProps}
+            onDelete={readOnly || isLocked ? undefined : onDelete}
+            sx={isLocked ? lockedChipSx : undefined}
+          />
+        );
+        return isLocked && !readOnly
+          ? <Tooltip key={key} title={t('operations.currency.allowedLocked')}>{chip}</Tooltip>
+          : chip;
+      })}
+      renderInput={(params) => (
+        <TextField
+          {...params}
+          variant="standard"
+          error={error}
+          placeholder={selected.length === 0 ? t('operations.currency.allowedAll') : undefined}
+          inputProps={{ ...params.inputProps, 'aria-label': label, ...aria }}
+        />
+      )}
+    />
+  );
 }
 
+/**
+ * The currencies of the budget: the reporting currency, the default currency of new budget lines and
+ * contracts, and the allowed list, each saved once chosen; the exchange rates of the years in use; and "Refresh rates". A new
+ * reporting currency is confirmed first, with what it changes, then the rates of the years in use
+ * are fetched. A budget administration reader sees the same page, read-only, without the operations.
+ */
 export default function CurrencySettingsPage() {
   const { t } = useTranslation(['ops', 'common']);
   const queryClient = useQueryClient();
   const { hasLevel } = useAuth();
   const canEdit = hasLevel('budget_ops', 'admin');
+  const autosave = useSettingsAutosave();
+  const C = 'operations.currency';
   const { data, isLoading, isError } = useCurrencySettings();
   const { data: rateMatrix, isLoading: ratesLoading, isError: ratesError } = useCurrencyRates();
   const rateRows = rateMatrix?.rates;
   const { data: missingPairs, isLoading: missingLoading, isError: missingError } = useMissingRates();
   const [manualTarget, setManualTarget] = React.useState<{ currency: string; year: number } | null>(null);
-  const [reportingCurrency, setReportingCurrency] = React.useState('EUR');
-  const [defaultSpendCurrency, setDefaultSpendCurrency] = React.useState('EUR');
-  const [defaultCapexCurrency, setDefaultCapexCurrency] = React.useState('EUR');
-  const [allowedCurrencies, setAllowedCurrencies] = React.useState('');
-  const [successMessage, setSuccessMessage] = React.useState('');
+  // The values chosen and not stored yet, by field. The stored settings are the query's data.
+  const [draft, setDraft] = React.useState<Partial<Pick<CurrencySettings, SettingKey>>>({});
+  const [manualNotice, setManualNotice] = React.useState('');
   const [frozenNotice, setFrozenNotice] = React.useState('');
-  const [syncNotice, setSyncNotice] = React.useState<SyncNotice | null>(null);
   const [impactPending, setImpactPending] = React.useState(false);
   const [impactError, setImpactError] = React.useState('');
   const [reportingChange, setReportingChange] = React.useState<{
     to: string;
     previous: string;
-    payload: Partial<CurrencySettings>;
     impact: ReportingChangeImpact;
   } | null>(null);
+  // The reporting currency whose save is being sent, or waits for a retry of the busy server.
+  const [reportingSave, setReportingSave] = React.useState<string | null>(null);
   const [highlightKey, setHighlightKey] = React.useState<string | null>(null);
   const followRateSync = useRateSyncFollowUp();
   const [searchParams, setSearchParams] = useSearchParams();
   const handledDeepLink = React.useRef(false);
-
-  React.useEffect(() => {
-    if (data) {
-      setReportingCurrency(data.reportingCurrency);
-      setDefaultSpendCurrency(data.defaultSpendCurrency);
-      setDefaultCapexCurrency(data.defaultCapexCurrency);
-      setAllowedCurrencies((data.allowedCurrencies ?? []).join(', '));
-    }
-  }, [data]);
 
   // `?currency=ZAR&year=2028` opens the manual dialog when that pair has no rate and the user
   // can edit. Otherwise the missing row, or the matrix cell, stays highlighted for a few seconds.
@@ -251,211 +345,229 @@ export default function CurrencySettingsPage() {
 
   const syncMutation = useMutation({
     mutationFn: (years?: number[]) => refreshCurrencyRates(years?.length ? { years } : {}),
-    onSuccess: (result) => {
-      setSyncNotice(result.completed
-        ? { completed: true, failed: result.failed === true, fetched: result.fetched, stillMissing: result.stillMissing ?? [] }
-        : { completed: false });
-      followRateSync(result.completed);
-    },
+    onSuccess: (result) => followRateSync(result.completed),
   });
 
-  const mutation = useMutation({
-    mutationFn: updateCurrencySettings,
-    onSuccess: (next: CurrencySettingsUpdate) => {
-      queryClient.invalidateQueries({ queryKey: ['currency-settings'] });
-      setReportingChange(null);
-      setReportingCurrency(next.reportingCurrency);
-      setDefaultSpendCurrency(next.defaultSpendCurrency);
-      setDefaultCapexCurrency(next.defaultCapexCurrency);
-      setAllowedCurrencies((next.allowedCurrencies ?? []).join(', '));
-      const years = Array.isArray(next.refreshYears) ? next.refreshYears.filter((year) => Number.isInteger(year)) : [];
-      if (years.length > 0) {
-        setSuccessMessage('');
-        setSyncNotice(null);
-        syncMutation.mutate(years);
-        return;
-      }
-      invalidateCurrencyRateQueries(queryClient);
-      setSuccessMessage(t('operations.currency.saveSuccess'));
-    },
-  });
+  /** Drops the value chosen for a field once it is stored, or refused, unless a newer one waits. */
+  const dropDraft = React.useCallback(<K extends SettingKey>(field: K, value: CurrencySettings[K]) => {
+    setDraft((current) => {
+      if (!(field in current) || current[field] !== value) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  }, []);
 
-  const submitting = mutation.isPending;
-  const saving = submitting || impactPending;
-  const errorMessage = impactError
-    || (mutation.error ? getApiErrorMessage(mutation.error, t, t('operations.currency.failedToUpdate')) : '');
-  const syncError = syncMutation.error ? getApiErrorMessage(syncMutation.error, t, t('operations.currency.failedToRefreshFx')) : null;
-
-  const settingsPayload = (): Partial<CurrencySettings> => ({
-    reportingCurrency: reportingCurrency.trim().toUpperCase(),
-    defaultSpendCurrency: defaultSpendCurrency.trim().toUpperCase(),
-    defaultCapexCurrency: defaultCapexCurrency.trim().toUpperCase(),
-    allowedCurrencies: normalizeList(allowedCurrencies),
-  });
-
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!canEdit || saving) return;
-    setSuccessMessage('');
-    setImpactError('');
-    const payload = settingsPayload();
-    const nextReporting = payload.reportingCurrency ?? '';
-    const currentReporting = (data?.reportingCurrency ?? '').trim().toUpperCase();
-    if (data && nextReporting !== currentReporting && /^[A-Z]{3}$/.test(nextReporting)) {
-      setImpactPending(true);
+  /**
+   * Saves one field, alone. The server's answer is the stored settings (a default it added to the
+   * allowed list included); the rates of the years it names are then fetched, the result beside the
+   * "Refresh rates" pill. A refused save shows the stored value again, the refusal under the field.
+   * `settled` follows each attempt; `putOff` says the busy server put it off and it goes again.
+   */
+  const saveField = <K extends SettingKey>(
+    field: K,
+    value: CurrencySettings[K],
+    settled?: (putOff: boolean) => void,
+  ) => {
+    setDraft((current) => ({ ...current, [field]: value }));
+    autosave.choose(field, async () => {
+      let putOff = false;
       try {
-        const impact = await fetchReportingChangeImpact(nextReporting);
-        setReportingChange({ to: nextReporting, previous: currentReporting, payload, impact });
-      } catch (error) {
-        setImpactError(getApiErrorMessage(error, t, t('operations.currency.failedToUpdate')));
+        const next = await updateCurrencySettings({ [field]: value } as Partial<CurrencySettings>);
+        queryClient.setQueryData(['currency-settings'], storedSettings(next));
+        dropDraft(field, value);
+        const years = Array.isArray(next.refreshYears) ? next.refreshYears.filter((year) => Number.isInteger(year)) : [];
+        if (years.length > 0) {
+          syncMutation.reset();
+          syncMutation.mutate(years);
+        } else {
+          invalidateCurrencyRateQueries(queryClient);
+        }
+      } catch (failure) {
+        putOff = isTransientSaveFailure(failure);
+        if (!putOff) dropDraft(field, value);
+        throw failure;
       } finally {
-        setImpactPending(false);
+        settled?.(putOff);
+      }
+    });
+  };
+
+  const shown = <K extends SettingKey>(field: K): CurrencySettings[K] | undefined => (
+    field in draft ? draft[field] as CurrencySettings[K] : data?.[field]
+  );
+  const reportingShown = shown('reportingCurrency') ?? '';
+  const defaultShown = shown('defaultSpendCurrency') ?? '';
+  const allowedShown = shown('allowedCurrencies') ?? [];
+  // A restricted list always holds the reporting and default currency.
+  const locked = allowedShown.length > 0
+    ? Array.from(new Set([reportingShown, defaultShown].filter(Boolean)))
+    : [];
+
+  // A reporting currency whose save is sent or retried closes the field to another choice; a save
+  // still kept once the retries are spent opens it again, the page error saying it was not saved.
+  const reportingSaveWaits = reportingSave != null && !autosave.error;
+  // The dialog's currency is the one being sent.
+  const reportingSaving = reportingChange != null && reportingSave === reportingChange.to;
+
+  /** A choice dropped: the field shows the currency whose save is kept, else the stored one. */
+  const putReportingBack = (dropped: string) => {
+    setDraft((current) => {
+      if (current.reportingCurrency !== dropped) return current;
+      const next = { ...current };
+      if (reportingSave) next.reportingCurrency = reportingSave;
+      else delete next.reportingCurrency;
+      return next;
+    });
+  };
+
+  /** A new reporting currency: its impact is read and confirmed first; nothing is sent before. */
+  const chooseReporting = async (code: string) => {
+    const previous = data?.reportingCurrency ?? '';
+    if (!data) return;
+    if (code === previous) {
+      // The stored currency again: the save kept for another one is dropped.
+      if (reportingSave) {
+        autosave.choose('reportingCurrency', null);
+        dropDraft('reportingCurrency', reportingSave);
+        setReportingSave(null);
       }
       return;
     }
-    setSyncNotice(null);
-    mutation.mutate(payload);
+    setImpactError('');
+    setDraft((current) => ({ ...current, reportingCurrency: code }));
+    setImpactPending(true);
+    try {
+      const impact = await fetchReportingChangeImpact(code);
+      setReportingChange({ to: code, previous, impact });
+    } catch (error) {
+      putReportingBack(code);
+      setImpactError(getApiErrorMessage(error, t, t(`${C}.failedToUpdate`)));
+    } finally {
+      setImpactPending(false);
+    }
   };
 
-  const fieldDisabled = isLoading || saving;
+  const cancelReporting = () => {
+    if (reportingSaving || !reportingChange) return;
+    putReportingBack(reportingChange.to);
+    setReportingChange(null);
+  };
+
+  const confirmReporting = () => {
+    if (!reportingChange || reportingSaving) return;
+    const code = reportingChange.to;
+    setReportingSave(code);
+    saveField('reportingCurrency', code, (putOff) => {
+      // Only the dialog of this currency closes; a save put off still waits for its retry.
+      setReportingChange((current) => (current?.to === code ? null : current));
+      if (!putOff) setReportingSave((current) => (current === code ? null : current));
+    });
+  };
+
+  const chooseAllowed = (codes: string[]) => {
+    const unchanged = codes.length === allowedShown.length && codes.every((code) => allowedShown.includes(code));
+    if (!unchanged) saveField('allowedCurrencies', codes);
+  };
+
+  const refusal = (field: SettingKey) => {
+    const failure = autosave.errorOf(field);
+    return failure ? getApiErrorMessage(failure, t, t(`${C}.failedToUpdate`)) : null;
+  };
+  // A save the busy server put off, kept once its retries are spent: it goes with the next change.
+  const keptError = autosave.error ? autosaveErrorMessage(autosave.error, t, t(`${C}.failedToUpdate`)) : null;
   const reporting = (data?.reportingCurrency || rateRows?.[0]?.baseCurrency || '').trim().toUpperCase();
-  const C = 'operations.currency';
+  const syncResult = refreshResult(t, syncMutation.data, syncMutation.error);
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <PageHeader title={t(`${C}.title`)} />
-      {!canEdit && <Alert severity="info" sx={{ maxWidth: 720 }}>{t('operations.budgetAdminOnly')}</Alert>}
-      {isError && <Alert severity="error">{t(`${C}.loadError`)}</Alert>}
-      {successMessage && <Alert severity="success">{successMessage}</Alert>}
-      {frozenNotice && <Alert severity="info">{frozenNotice}</Alert>}
-      {errorMessage && !reportingChange && <Alert severity="error">{errorMessage}</Alert>}
-      {syncError && <Alert severity="error">{syncError}</Alert>}
-      <Paper variant="outlined" component="form" onSubmit={handleSubmit} noValidate sx={{ p: 2, maxWidth: 640 }}>
-        <Stack spacing={1}>
-          <PropertyRow label={t(`${C}.reportingCurrency`)} hint={t(`${C}.reportingCurrencyHelp`)} required>
-            <TextField
-              variant="standard"
-              value={reportingCurrency}
-              onChange={(e) => setReportingCurrency(e.target.value)}
-              inputProps={{ maxLength: 3, 'aria-label': t(`${C}.reportingCurrency`) }}
-              required
-              disabled={fieldDisabled}
-              InputProps={{ readOnly: !canEdit }}
-              placeholder="EUR"
-              sx={{ width: 120 }}
-            />
-          </PropertyRow>
-          <PropertyRow label={t(`${C}.defaultOpexCurrency`)} hint={t(`${C}.defaultOpexCurrencyHelp`)} required>
-            <TextField
-              variant="standard"
-              value={defaultSpendCurrency}
-              onChange={(e) => setDefaultSpendCurrency(e.target.value)}
-              inputProps={{ maxLength: 3, 'aria-label': t(`${C}.defaultOpexCurrency`) }}
-              required
-              disabled={fieldDisabled}
-              InputProps={{ readOnly: !canEdit }}
-              placeholder="EUR"
-              sx={{ width: 120 }}
-            />
-          </PropertyRow>
-          <PropertyRow label={t(`${C}.defaultCapexCurrency`)} hint={t(`${C}.defaultCapexCurrencyHelp`)} required>
-            <TextField
-              variant="standard"
-              value={defaultCapexCurrency}
-              onChange={(e) => setDefaultCapexCurrency(e.target.value)}
-              inputProps={{ maxLength: 3, 'aria-label': t(`${C}.defaultCapexCurrency`) }}
-              required
-              disabled={fieldDisabled}
-              InputProps={{ readOnly: !canEdit }}
-              placeholder="EUR"
-              sx={{ width: 120 }}
-            />
-          </PropertyRow>
-          <PropertyRow label={t(`${C}.allowedCurrencies`)}>
-            <TextField
-              variant="standard"
-              value={allowedCurrencies}
-              onChange={(e) => setAllowedCurrencies(e.target.value)}
-              inputProps={{ 'aria-label': t(`${C}.allowedCurrencies`) }}
-              disabled={fieldDisabled}
-              InputProps={{ readOnly: !canEdit }}
-              placeholder="EUR, USD, GBP"
-              fullWidth
-            />
-          </PropertyRow>
+    <SettingsPage
+      title={t(`${C}.title`)}
+      status={autosave.status}
+      readOnly={!canEdit}
+      loading={isLoading}
+      error={isError && !data ? t(`${C}.loadError`) : undefined}
+    >
+      {(keptError || manualNotice || frozenNotice) && (
+        <Stack spacing={1.5} sx={{ mb: 1 }}>
+          {keptError && <Alert severity="error">{keptError}</Alert>}
+          {manualNotice && <Alert severity="info">{manualNotice}</Alert>}
+          {frozenNotice && <Alert severity="info">{frozenNotice}</Alert>}
         </Stack>
-        {canEdit && (
-          <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
-            <Button
-              type="submit"
-              variant="contained"
-              disabled={isLoading || saving || syncMutation.isPending || reportingChange != null}
-              aria-busy={saving || undefined}
-              startIcon={saving ? <CircularProgress size={14} color="inherit" /> : undefined}
-            >
-              {t('common:buttons.save')}
-            </Button>
-            <Button
-              variant="action"
-              disabled={isLoading || submitting || syncMutation.isPending}
-              onClick={() => {
-                if (!data) return;
-                setReportingCurrency(data.reportingCurrency);
-                setDefaultSpendCurrency(data.defaultSpendCurrency);
-                setDefaultCapexCurrency(data.defaultCapexCurrency);
-                setAllowedCurrencies((data.allowedCurrencies ?? []).join(', '));
-                setSuccessMessage('');
-              }}
-            >
-              {t('common:buttons.reset')}
-            </Button>
-            <Button
-              variant="action"
-              disabled={isLoading || syncMutation.isPending}
-              aria-busy={syncMutation.isPending || undefined}
-              startIcon={syncMutation.isPending ? <CircularProgress size={14} color="inherit" /> : undefined}
-              onClick={() => {
-                setSuccessMessage('');
-                setSyncNotice(null);
-                syncMutation.reset();
-                syncMutation.mutate();
-              }}
-            >
-              {t(`${C}.forceFxSync`)}
-            </Button>
-          </Stack>
+      )}
+      <Box sx={pairSx}>
+        <SettingField label={t(`${C}.reportingCurrency`)} hint={t(`${C}.reportingCurrencyHelp`)} error={impactError || refusal('reportingCurrency')}>
+          {(control) => (
+            <CurrencyChoice
+              {...control}
+              label={t(`${C}.reportingCurrency`)}
+              value={reportingShown}
+              disabled={impactPending || reportingChange != null || reportingSaveWaits}
+              onChoose={(code) => void chooseReporting(code)}
+            />
+          )}
+        </SettingField>
+        <SettingField label={t(`${C}.defaultCurrency`)} hint={t(`${C}.defaultCurrencyHelp`)} error={refusal('defaultSpendCurrency')}>
+          {(control) => (
+            <CurrencyChoice
+              {...control}
+              label={t(`${C}.defaultCurrency`)}
+              value={defaultShown}
+              onChoose={(code) => saveField('defaultSpendCurrency', code)}
+            />
+          )}
+        </SettingField>
+      </Box>
+      <SettingField label={t(`${C}.allowedCurrencies`)} error={refusal('allowedCurrencies')}>
+        {(control) => (
+          <AllowedCurrencies
+            {...control}
+            label={t(`${C}.allowedCurrencies`)}
+            value={allowedShown}
+            locked={locked}
+            onChange={chooseAllowed}
+          />
         )}
-      </Paper>
-      {canEdit && <SyncResult notice={syncNotice} />}
-      <CurrencyRatesTable
-        currencies={rateMatrix?.currencies}
-        rows={rateRows}
-        missing={missingPairs}
-        loading={ratesLoading}
-        missingLoading={missingLoading}
-        error={ratesError}
-        missingError={missingError}
-        canEdit={canEdit}
-        reportingCurrency={reporting}
-        highlightKey={highlightKey}
-        onEdit={setManualTarget}
-      />
+      </SettingField>
+      <SettingsSection variant="flat" title={t(`${C}.fxRatesTitle`)}>
+        <CurrencyRatesTable
+          currencies={rateMatrix?.currencies}
+          rows={rateRows}
+          missing={missingPairs}
+          loading={ratesLoading}
+          missingLoading={missingLoading}
+          error={ratesError}
+          missingError={missingError}
+          canEdit={canEdit}
+          reportingCurrency={reporting}
+          highlightKey={highlightKey}
+          onEdit={setManualTarget}
+        />
+      </SettingsSection>
+      {canEdit && (
+        <SettingsSection variant="flat" title={t(`${C}.operationsTitle`)}>
+          <OperationPanel
+            options={null}
+            action={{
+              label: t(`${C}.refreshRates`),
+              intent: 'primary',
+              busy: syncMutation.isPending,
+              onRun: () => {
+                syncMutation.reset();
+                syncMutation.mutate(undefined);
+              },
+            }}
+            result={syncResult}
+          />
+        </SettingsSection>
+      )}
       {reportingChange && (
         <ReportingChangeDialog
           previous={reportingChange.previous}
           to={reportingChange.to}
           impact={reportingChange.impact}
-          saving={submitting}
-          error={mutation.error ? errorMessage : ''}
-          onClose={() => {
-            if (submitting) return;
-            setReportingChange(null);
-          }}
-          onConfirm={() => {
-            setSuccessMessage('');
-            setSyncNotice(null);
-            mutation.mutate(reportingChange.payload);
-          }}
+          saving={reportingSaving}
+          onClose={cancelReporting}
+          onConfirm={confirmReporting}
         />
       )}
       {manualTarget && (
@@ -468,7 +580,7 @@ export default function CurrencySettingsPage() {
           onClose={() => setManualTarget(null)}
           onApplied={(result) => {
             if (result.removed) {
-              setSuccessMessage(t(`${C}.manualRateRemoved`));
+              setManualNotice(t(`${C}.manualRateRemoved`));
               // The automatic rate comes back from the fetch the removal queued: wait for it (the
               // refresh answers within 20 s), then read the rates again, so the cell never stays empty.
               if (result.refreshQueued) {
@@ -486,7 +598,7 @@ export default function CurrencySettingsPage() {
           }}
         />
       )}
-    </Box>
+    </SettingsPage>
   );
 }
 
@@ -495,13 +607,12 @@ type ReportingChangeDialogProps = {
   to: string;
   impact: ReportingChangeImpact;
   saving: boolean;
-  error: string;
   onClose: () => void;
   onConfirm: () => void;
 };
 
 /** Confirms a new reporting currency: what is converted, which manual rates pause, which frozen versions stay. */
-function ReportingChangeDialog({ previous, to, impact, saving, error, onClose, onConfirm }: ReportingChangeDialogProps) {
+function ReportingChangeDialog({ previous, to, impact, saving, onClose, onConfirm }: ReportingChangeDialogProps) {
   const { t } = useTranslation(['ops', 'common']);
   const locale = useLocale();
   const C = 'operations.currency';
@@ -550,9 +661,6 @@ function ReportingChangeDialog({ previous, to, impact, saving, error, onClose, o
           <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>
             {t(`${C}.changeReportingAllowed`, { currency: to })}
           </Typography>
-        )}
-        {error && (
-          <Typography role="alert" sx={{ fontSize: 12, color: 'error.main' }}>{error}</Typography>
         )}
       </Stack>
     </KanapDialog>
@@ -868,10 +976,7 @@ function CurrencyRatesTable({
   return (
     <>
       {noRates}
-      <Paper variant="outlined" sx={{ p: 2, maxWidth: '100%' }}>
-        <Typography component="h2" sx={{ fontSize: 14, fontWeight: 500, color: 'kanap.text.primary', mb: 1 }}>
-          {t(`${C}.fxRatesTitle`)}
-        </Typography>
+      <Box sx={{ maxWidth: '100%' }}>
         <MissingRates
           missing={missingPairs}
           loading={missingLoading}
@@ -963,7 +1068,7 @@ function CurrencyRatesTable({
             * {t(`${C}.manualFootnote`)}
           </Typography>
         )}
-      </Paper>
+      </Box>
     </>
   );
 }

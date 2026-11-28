@@ -286,7 +286,7 @@ export const VULNERABILITY_FEED_LABELS = codeLabels({
 });
 
 /**
- * Where an exchange rate comes from, as the Currency settings name it: the source of a year's set
+ * Where an exchange rate comes from, as the Currencies page names it: the source of a year's set
  * under its year, the estimate mark and the manual footnote. The reporting currency's own rate
  * (`identity`) shows no source and has no name.
  */

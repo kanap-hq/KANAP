@@ -46,8 +46,8 @@ const NEW_ROUTES = [
   '/ops/operations/column-reset',
 ];
 
-/** The two settings pages of the landing, open read-only to every reader of budget administration (the Budget Member). */
-const SETTINGS_ROUTES = ['/ops/operations/columns', '/ops/operations/allocation-default'];
+/** The three settings pages of the landing, open read-only to every reader of budget administration (the Budget Member). */
+const SETTINGS_ROUTES = ['/ops/operations/currency', '/ops/operations/columns', '/ops/operations/allocation-default'];
 
 /** A page stub that shows its path and query, so a redirect's parameters can be read. */
 function PageStub({ route }: { route: string }) {
@@ -159,7 +159,7 @@ describe('budget administration access', () => {
     ]);
   });
 
-  it('opens the landing to a budget member with only the two settings pages they read', () => {
+  it('opens the landing to a budget member with only the three settings pages they read', () => {
     auth.grants = BUDGET_MEMBER;
     renderAt('/ops/operations');
     expect(screen.getByRole('heading', { name: 'operations.title' })).toBeInTheDocument();
@@ -191,7 +191,7 @@ describe('budget administration access', () => {
     expect(screen.getByText('forbidden')).toBeInTheDocument();
   });
 
-  it.each(NEW_ROUTES)('keeps %s closed to a budget member', (route) => {
+  it.each(NEW_ROUTES.filter((route) => !SETTINGS_ROUTES.includes(route)))('keeps %s closed to a budget member', (route) => {
     auth.grants = BUDGET_MEMBER;
     renderAt(route);
     expect(screen.getByText('forbidden')).toBeInTheDocument();
@@ -209,8 +209,8 @@ describe('budget administration access', () => {
     expect(screen.getByText('page /ops/operations/master-data-freeze')).toBeInTheDocument();
   });
 
-  it('keeps the budget settings closed to a budget lines administrator', () => {
-    auth.grants = { budget: 'admin', budget_ops: 'reader' };
+  it('keeps the budget settings closed to a budget lines administrator without budget administration', () => {
+    auth.grants = { budget: 'admin' };
     renderAt('/ops/operations/currency');
     expect(screen.getByText('forbidden')).toBeInTheDocument();
   });

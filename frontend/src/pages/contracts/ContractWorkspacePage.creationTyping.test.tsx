@@ -116,7 +116,7 @@ describe('ContractWorkspacePage typing while the contract is created', () => {
     vi.clearAllMocks();
     resetCreationStore();
     mocked.get.mockImplementation(async (url: string) => {
-      if (url === '/currency/settings') return { data: { reportingCurrency: 'EUR', defaultSpendCurrency: 'EUR', defaultCapexCurrency: 'EUR', allowedCurrencies: ['EUR', 'USD'] } };
+      if (url === '/currency/settings') return { data: { reportingCurrency: 'EUR', defaultSpendCurrency: 'EUR', allowedCurrencies: ['EUR', 'USD'] } };
       // The server reads the contract by its uuid or its reference alike.
       if (url === '/contracts/c-new' || url === '/contracts/CTR-7') return { data: STORED };
       if (url === '/contracts/c-new/relation-counts') return { data: { budget_lines: 0, relations: 0 } };

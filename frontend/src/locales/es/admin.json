@@ -833,7 +833,7 @@
       "days_by_year": "Días por año",
       "days_until_due": "Días hasta el vencimiento",
       "defaultCapexCurrency": "Moneda CAPEX por defecto",
-      "defaultSpendCurrency": "Moneda OPEX por defecto",
+      "defaultSpendCurrency": "Moneda predeterminada",
       "default_category_id": "Categoría por defecto",
       "default_company_id": "Empresa por defecto",
       "default_payment_method_brand": "Marca de la tarjeta de pago",
@@ -1033,8 +1033,7 @@
       "default_environment": "Entorno de los nuevos activos",
       "insecure_tls": "Ignorar los errores de certificado",
       "request_timeout_seconds": "Tiempo de espera de las solicitudes (segundos)",
-      "server_timezone": "Zona horaria del servidor",
-      "enabled": "Activado"
+      "server_timezone": "Zona horaria del servidor"
     },
     "history": {
       "empty": "Todavía no hay historial",

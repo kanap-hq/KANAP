@@ -76,11 +76,12 @@ describe('BudgetOperationsLandingPage', () => {
     expect(screen.getByRole('link', { name: /operations\.cards\.currencyTitle/ })).toHaveAttribute('href', '/ops/operations/currency');
   });
 
-  it('shows a budget member the two settings tiles it reads, and no operation', () => {
+  it('shows a budget member the three settings tiles it reads, and no operation', () => {
     auth.grants = BUDGET_MEMBER;
     renderPage();
 
     expect(hrefs(section('operations.sections.settings'))).toEqual([
+      '/ops/operations/currency',
       '/ops/operations/columns',
       '/ops/operations/allocation-default',
     ]);

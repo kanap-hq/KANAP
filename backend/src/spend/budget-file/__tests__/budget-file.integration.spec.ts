@@ -1452,7 +1452,7 @@ async function main() {
       [tenantId, versionId],
     );
     const service = new BudgetFileService({
-      getSettings: async () => ({ allowedCurrencies: null, reportingCurrency: 'EUR', defaultSpendCurrency: 'EUR', defaultCapexCurrency: 'EUR' }),
+      getSettings: async () => ({ allowedCurrencies: null, reportingCurrency: 'EUR', defaultSpendCurrency: 'EUR' }),
     } as unknown as CurrencySettingsService);
     const caller = { manager: runner.manager, tenantId, userId: null };
     const exported = await service.exportFile('opex', [itemId], caller, {

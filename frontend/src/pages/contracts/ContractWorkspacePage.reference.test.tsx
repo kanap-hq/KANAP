@@ -93,7 +93,7 @@ describe('ContractWorkspacePage by reference', () => {
       if (['/contracts/c-5', '/contracts/CTR-5', '/contracts/ctr-5'].includes(url)) return { data: server };
       if (url === '/contracts/c-5/relation-counts') return { data: { budget_lines: 0, relations: 0 } };
       if (/^\/contracts\/[^/]+$/.test(url)) throw Object.assign(new Error('Not found'), { response: { status: 404 } });
-      if (url === '/currency/settings') return { data: { reportingCurrency: 'EUR', defaultSpendCurrency: 'EUR', defaultCapexCurrency: 'EUR', allowedCurrencies: ['EUR'] } };
+      if (url === '/currency/settings') return { data: { reportingCurrency: 'EUR', defaultSpendCurrency: 'EUR', allowedCurrencies: ['EUR'] } };
       if (url.endsWith('/tasks')) return { data: [] };
       return { data: { items: [] } };
     });

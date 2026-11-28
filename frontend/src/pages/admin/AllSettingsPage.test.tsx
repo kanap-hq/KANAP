@@ -135,11 +135,11 @@ describe('AllSettingsPage', () => {
     expect(linksOf('My account')).not.toContain('Connected apps');
   });
 
-  it('shows a reader of budget administration the two budget settings pages, and no operation', () => {
+  it('shows a reader of budget administration the three budget settings pages, and no operation', () => {
     as({ perms: { budget: 'reader', budget_ops: 'reader' } });
     renderPage();
     expect(groupNames()).toEqual(['My account', 'Budget management']);
-    expect(linksOf('Budget management')).toEqual(['Settings', 'Budget columns', 'Default allocation method']);
+    expect(linksOf('Budget management')).toEqual(['Settings', 'Currencies', 'Budget columns', 'Default allocation method']);
   });
 
   it('shows an IT landscape reader the lists, which open read only, and not Netbox', () => {
