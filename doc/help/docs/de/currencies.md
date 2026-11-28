@@ -94,7 +94,7 @@ Im Abschnitt **Vorgänge** ruft **Kurse aktualisieren** die Kurse sofort ab: fü
   - Dauert der Abruf länger, lautet das Ergebnis **Die Synchronisierung läuft im Hintergrund weiter.** Die Tabelle und der Block der fehlenden Kurse aktualisieren sich, sobald er endet
   - Läuft bereits eine Aktualisierung, fügt Kadratis ihr Ihre Jahre hinzu, sodass keine Anfrage verloren geht
 
-**Automatische Aktualisierung**: Das System aktualisiert die Kurse außerdem alle 30 Tage automatisch, wenn sich ein Benutzer anmeldet (J-1, J, J+1). Braucht eine Liste, ein Bericht oder die Vertragsseite einen Kurs, den der Snapshot seines Jahres nicht hat (eine seither verwendete Währung oder ein Jahr ohne Snapshot), ruft das System dieses Jahr im Hintergrund ab, sobald es gelesen wird, und die nächste Anzeige verwendet den neuen Kurs. Die manuelle Aktualisierung dient dazu, das Ergebnis sofort zu erhalten.
+**Automatische Aktualisierung**: Das System aktualisiert die Kurse außerdem alle 30 Tage automatisch, wenn sich ein Benutzer anmeldet (J-1, J, J+1). Braucht eine Liste, ein Bericht oder die Vertragsseite einen Kurs, den der Snapshot seines Jahres nicht hat (eine seither verwendete Währung oder ein Jahr ohne Snapshot), ruft das System dieses Jahr im Hintergrund ab, sobald es gelesen wird, und die nächste Anzeige verwendet den neuen Kurs. **Kurse aktualisieren** liefert das Ergebnis sofort, wenn Sie es brauchen.
 
 **Welche Währungen abgerufen werden**: die Währungen der Budgetzeilen, Unternehmen und Verträge sowie die Berichts-, Standard- und erlaubten Währungen.
 

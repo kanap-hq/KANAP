@@ -94,7 +94,7 @@ In the **Operations** section, **Refresh rates** fetches the rates at once for t
   - When the fetch takes longer, the result reads **Synchronisation continues in the background.** The table and the missing rates block update once it ends
   - When a refresh is already running, Kadratis adds your years to it, so no request is lost
 
-**Automatic refresh**: The system also refreshes rates automatically every 30 days when a user logs in (covers Y-1, Y, Y+1). When a list, a report or the contracts page needs a rate that the snapshot of its year does not have (a currency first used since, or a year without a snapshot), the system fetches that year in the background as soon as it is read, and the next display uses the new rate. Manual sync gives you control when you need immediate updates.
+**Automatic refresh**: The system also refreshes rates automatically every 30 days when a user logs in (covers Y-1, Y, Y+1). When a list, a report or the contracts page needs a rate that the snapshot of its year does not have (a currency first used since, or a year without a snapshot), the system fetches that year in the background as soon as it is read, and the next display uses the new rate. **Refresh rates** gives you the result at once when you need it.
 
 **Which currencies are fetched**: the currencies of budget lines, companies and contracts, plus the reporting, default and allowed currencies.
 

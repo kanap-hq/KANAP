@@ -94,7 +94,7 @@ En la sección **Operaciones**, **Actualizar los tipos** recupera los tipos de i
   - Si la recuperación tarda más, el resultado indica **La sincronización continúa en segundo plano.** La tabla y el bloque de tipos faltantes se actualizan cuando termina
   - Si ya hay una actualización en curso, Kadratis le añade sus años, de modo que ninguna solicitud se pierde
 
-**Actualización automática**: El sistema también actualiza los tipos automáticamente cada 30 días cuando un usuario inicia sesión (A-1, A, A+1). Cuando una lista, un informe o la página de contratos necesita un tipo que la captura de su año no tiene (una moneda usada desde entonces, o un año sin captura), el sistema recupera ese año en segundo plano en cuanto se lee, y la siguiente visualización usa el nuevo tipo. La actualización manual sirve para obtener el resultado de inmediato.
+**Actualización automática**: El sistema también actualiza los tipos automáticamente cada 30 días cuando un usuario inicia sesión (A-1, A, A+1). Cuando una lista, un informe o la página de contratos necesita un tipo que la captura de su año no tiene (una moneda usada desde entonces, o un año sin captura), el sistema recupera ese año en segundo plano en cuanto se lee, y la siguiente visualización usa el nuevo tipo. **Actualizar los tipos** da el resultado de inmediato cuando lo necesita.
 
 **Qué monedas se recuperan**: las monedas de las líneas presupuestarias, las empresas y los contratos, más la moneda de reporte, las predeterminadas y las permitidas.
 

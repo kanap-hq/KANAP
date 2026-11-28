@@ -94,7 +94,7 @@ Dans la section **Opérations**, **Rafraîchir les taux** récupère tout de sui
   - Si la récupération dure plus longtemps, le résultat indique **La synchronisation continue en arrière-plan.** Le tableau et le bloc des taux manquants se mettent à jour quand elle se termine
   - Si une mise à jour des taux est déjà en cours, Kadratis lui ajoute vos années : aucune demande n'est perdue
 
-**Mise à jour automatique** : Kadratis met aussi à jour les taux tous les 30 jours, à la connexion d'un utilisateur (années A-1, A et A+1). Quand une liste, un rapport ou la page des contrats a besoin d'un taux que la capture de son année ne contient pas (une devise utilisée depuis, ou une année sans capture), Kadratis récupère cette année en arrière-plan dès la lecture, et l'affichage suivant utilise le nouveau taux. Le rafraîchissement manuel sert quand vous voulez le résultat tout de suite.
+**Mise à jour automatique** : Kadratis met aussi à jour les taux tous les 30 jours, à la connexion d'un utilisateur (années A-1, A et A+1). Quand une liste, un rapport ou la page des contrats a besoin d'un taux que la capture de son année ne contient pas (une devise utilisée depuis, ou une année sans capture), Kadratis récupère cette année en arrière-plan dès la lecture, et l'affichage suivant utilise le nouveau taux. **Rafraîchir les taux** donne le résultat tout de suite quand vous en avez besoin.
 
 **Devises récupérées** : celles des lignes budgétaires, des sociétés et des contrats, plus la devise de reporting, les devises par défaut et les devises autorisées.
 
