@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AgentWorkspacePage from './AgentWorkspacePage';
 import { createAppTheme } from '../../config/ThemeContext';
 import i18n from '../../i18n';
@@ -22,6 +22,11 @@ const harness = vi.hoisted(() => ({
   getSettings: vi.fn(async () => ({
     settings: { glpi_enabled: false, glpi_url: null as string | null, has_glpi_user_token: false },
   })),
+  getAgentAutonomy: vi.fn(),
+  getHelpdeskEvaluationDaily: vi.fn(async () => ({ days: [] })),
+  setAutonomyMutate: vi.fn(),
+  // The agent of each mount of the control bar and of the approvals tab, in order.
+  mounts: { controlBar: [] as string[], approvals: [] as string[] },
   webSearch: false,
   snapshot: (): Record<string, unknown> => ({}),
 }));
@@ -53,6 +58,8 @@ vi.mock('../../ai/aiApi', async () => {
       previewAgentTargeting: harness.previewAgentTargeting,
       listKnowledgeLibraries: harness.listKnowledgeLibraries,
       getAgentTargetingOptions: harness.getAgentTargetingOptions,
+      getAgentAutonomy: harness.getAgentAutonomy,
+      getHelpdeskEvaluationDaily: harness.getHelpdeskEvaluationDaily,
     },
     aiAdminApi: {
       ...actual.aiAdminApi,
@@ -66,7 +73,25 @@ vi.mock('./useAgentControlData', () => ({
   useAgentControlData: () => harness.snapshot(),
 }));
 
-vi.mock('../../components/agents/AgentControlBar', () => ({ default: () => null }));
+// The control bar and the approvals tab hold dialogs that act on their agent: each mount is recorded.
+vi.mock('../../components/agents/AgentControlBar', async () => {
+  const { useState } = await import('react');
+  return {
+    default: function ControlBarMock({ agentKey }: { agentKey: string }) {
+      useState(() => harness.mounts.controlBar.push(agentKey));
+      return null;
+    },
+  };
+});
+vi.mock('./AgentsApprovalsPage', async () => {
+  const { useState } = await import('react');
+  return {
+    default: function ApprovalsMock({ agentKey }: { agentKey: string }) {
+      useState(() => harness.mounts.approvals.push(agentKey));
+      return null;
+    },
+  };
+});
 vi.mock('../../components/agents/AgentStatusStrip', () => ({ default: () => null }));
 vi.mock('./AgentsActivityPage', () => ({ default: () => null }));
 
@@ -114,6 +139,7 @@ harness.snapshot = () => ({
   setError: vi.fn(),
   setMessage: vi.fn(),
   invalidate: vi.fn(),
+  setAutonomyMutation: { mutate: harness.setAutonomyMutate, isPending: false },
 });
 
 // The app's own move to another address, the page staying mounted (a link, the browser's back button).
@@ -215,6 +241,132 @@ describe('AgentWorkspacePage header', () => {
     expect(screen.getByText('Payroll agent')).toBeInTheDocument();
     expect(screen.getByText('Drafts first replies')).toBeInTheDocument();
     expect(document.querySelector('.editable-title-cue')).toBeNull();
+  });
+});
+
+// The page moves to another agent while something is being typed or confirmed on the first one
+// (the browser's back button, a link): nothing typed or confirmed there is ever written on the second.
+describe('AgentWorkspacePage moving to another agent', { timeout: 20000 }, () => {
+  const billing: AiAgentControlAgentDefinition = {
+    ...definition,
+    id: 'agent-2',
+    agent_key: 'billing',
+    name: 'Billing agent',
+    description: 'Answers billing questions',
+  };
+  const sentTo = (id: string) => harness.updateAgent.mock.calls.filter((call) => call[0] === id);
+  const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+
+  beforeEach(async () => {
+    shownDefinition = definition;
+    otherDefinitions = [billing];
+    harness.canAdmin = true;
+    harness.updateAgent.mockReset();
+    harness.updateAgent.mockImplementation(async (id: string) => ({ agent_definition: id === billing.id ? billing : definition, diff: {} }));
+    harness.setAutonomyMutate.mockReset();
+    harness.mounts.controlBar = [];
+    harness.mounts.approvals = [];
+    await i18n.changeLanguage('en');
+  });
+
+  afterEach(() => {
+    otherDefinitions = [];
+  });
+
+  it('never sends a title typed on one agent to the next one', async () => {
+    renderPage();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Edit title' }), { key: 'Enter' });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edit title' }), { target: { value: 'Payroll renamed' } });
+    await act(async () => { navigateTo('/agents/billing'); });
+    // The field left afterwards, as a click elsewhere would.
+    const left = screen.queryByRole('textbox', { name: 'Edit title' });
+    if (left) fireEvent.blur(left);
+    await settle();
+    expect(sentTo(billing.id)).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Edit title' })).toHaveTextContent('Billing agent');
+  });
+
+  it('never sends a description typed on one agent to the next one', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit description' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edit description' }), { target: { value: 'Payroll summary' } });
+    await act(async () => { navigateTo('/agents/billing'); });
+    const left = screen.queryByRole('textbox', { name: 'Edit description' });
+    if (left) fireEvent.blur(left);
+    await settle();
+    expect(sentTo(billing.id)).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Edit description' })).toHaveTextContent('Answers billing questions');
+  });
+
+  it('sends a title saved just before the move to its own agent, and keeps its refusal off the next one', async () => {
+    let refuse: (reason: unknown) => void = () => undefined;
+    harness.updateAgent.mockImplementationOnce(() => new Promise((_resolve, reject) => { refuse = reject; }));
+    renderPage();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Edit title' }), { key: 'Enter' });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edit title' }), { target: { value: 'Payroll renamed' } });
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Edit title' }), { key: 'Enter' });
+    await act(async () => { navigateTo('/agents/billing'); });
+    await act(async () => {
+      refuse(Object.assign(new Error('Bad Request'), {
+        isAxiosError: true,
+        response: { status: 400, data: { message: 'The server refused this name.' } },
+      }));
+    });
+    await settle();
+    expect(sentTo(definition.id)).toEqual([[definition.id, { name: 'Payroll renamed' }]]);
+    expect(sentTo(billing.id)).toHaveLength(0);
+    expect(screen.queryByText('The server refused this name.')).toBeNull();
+  });
+
+  it('never confirms on the next agent an automatic mode opened on the first one', async () => {
+    harness.getAgentAutonomy.mockImplementation(async (id: string) => ({
+      agent_definition: id === billing.id ? billing : definition,
+      riskTiers: {},
+      thresholds: { minimumDecided: 20, minimumAcceptanceRate: 0.8, minimumObservationDays: 7 },
+      items: [{
+        actionClass: 'internal_note',
+        capabilityName: null,
+        mode: 'ask_first',
+        riskTier: 'low',
+        acknowledgementRequired: false,
+        eligible: true,
+        reasons: [],
+        progress: { decided: 30, required: 20, acceptanceRate: 0.9, requiredRate: 0.8, daysActive: 10, requiredDays: 7 },
+        effectiveCeiling: null,
+        demotion: null,
+        policy: {},
+      }],
+    }));
+    renderPage('/agents/payroll?tab=performance');
+    fireEvent.click(await screen.findByRole('button', { name: 'Allow without asking' }, { timeout: 5000 }));
+    expect(await screen.findByRole('button', { name: 'Enable automatic' })).toBeInTheDocument();
+    await act(async () => { navigateTo('/agents/billing?tab=performance'); });
+    await waitFor(() => {
+      expect(harness.getAgentAutonomy).toHaveBeenCalledWith(billing.id);
+    }, { timeout: 5000 });
+    await settle();
+    const confirm = screen.queryByRole('button', { name: 'Enable automatic' });
+    if (confirm) fireEvent.click(confirm);
+    await settle();
+    expect(harness.setAutonomyMutate.mock.calls.filter((call) => call[0].id === billing.id)).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Enable automatic' })).toBeNull();
+  });
+
+  it('starts the test of a ticket afresh on the next agent', async () => {
+    renderPage();
+    fireEvent.change(screen.getByPlaceholderText('Ticket number (e.g. 64)'), { target: { value: '64' } });
+    await act(async () => { navigateTo('/agents/billing'); });
+    await screen.findByRole('button', { name: 'Edit title' });
+    expect(screen.getByRole('button', { name: 'Edit title' })).toHaveTextContent('Billing agent');
+    expect(screen.getByPlaceholderText('Ticket number (e.g. 64)')).toHaveValue('');
+  });
+
+  it('opens the control bar and the approvals afresh on the next agent, with their dialogs closed', async () => {
+    renderPage('/agents/payroll?tab=approvals');
+    await act(async () => { navigateTo('/agents/billing?tab=approvals'); });
+    await settle();
+    expect(harness.mounts.controlBar).toEqual(['payroll', 'billing']);
+    expect(harness.mounts.approvals).toEqual(['payroll', 'billing']);
   });
 });
 

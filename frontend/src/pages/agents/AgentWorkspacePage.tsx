@@ -2903,7 +2903,8 @@ export default function AgentWorkspacePage() {
   // Settings-tab autosaves below — because the backend replaces the row
   // wholesale on each update.
   const agentSaveQueue = useAutosaveQueue();
-  const [headerError, setHeaderError] = React.useState<string | null>(null);
+  // A refusal of the header belongs to the agent it was typed on: the page may have moved on since.
+  const [headerError, setHeaderError] = React.useState<{ agentId: string; message: string } | null>(null);
   const [flushingTab, setFlushingTab] = React.useState(false);
   const [pendingAnchor, setPendingAnchor] = React.useState<string | null>(null);
 
@@ -2938,12 +2939,13 @@ export default function AgentWorkspacePage() {
 
   const persistHeaderField = React.useCallback(async (payload: { name?: string; description?: string | null }) => {
     if (!definition) return;
+    const agentId = definition.id;
     try {
       // Same queue as the Settings tab's autosaves: the backend update is a
       // whole-entity read-modify-write, so a header PATCH racing a persona
       // PATCH would clobber whichever landed first.
       await agentSaveQueue.run(async () => {
-        const res = await aiAgentControlApi.updateAgent(definition.id, payload);
+        const res = await aiAgentControlApi.updateAgent(agentId, payload);
         let patched = false;
         queryClient.setQueryData<AiAgentControlQueueOverview>(['ai-agent-control-queue'], (old) => {
           if (!old?.definitions?.some((item) => item.id === res.agent_definition.id)) return old;
@@ -2955,9 +2957,12 @@ export default function AgentWorkspacePage() {
         });
         if (!patched) void queryClient.invalidateQueries({ queryKey: ['ai-agent-control-queue'] });
       });
-      setHeaderError(null);
+      setHeaderError((current) => (current?.agentId === agentId ? null : current));
     } catch (err) {
-      setHeaderError(getApiErrorMessage(err, t, t('messages.sectionSaveFailed', { section: t('workspace.tabs.settings') })));
+      setHeaderError({
+        agentId,
+        message: getApiErrorMessage(err, t, t('messages.sectionSaveFailed', { section: t('workspace.tabs.settings') })),
+      });
     }
   }, [agentSaveQueue, definition, queryClient, t]);
 
@@ -2978,7 +2983,10 @@ export default function AgentWorkspacePage() {
   }
 
   return (
-    <Box sx={{ p: 2 }}>
+    // One page per agent: a move to another agent mounts a new one. What the previous one was typing
+    // or confirming (the title, the description, a dialog) is dropped with it, and what its settings
+    // still wait for goes to the agent it was typed on.
+    <Box key={definition.id} sx={{ p: 2 }}>
       <PageHeader
         title={definition.name}
         titleContent={(
@@ -3005,8 +3013,8 @@ export default function AgentWorkspacePage() {
         placeholder={t('workspace.descriptionPlaceholder')}
         onSave={(description) => { void persistHeaderField({ description: description || null }); }}
       />
-      {headerError && (
-        <Alert severity="error" onClose={() => setHeaderError(null)} sx={{ mb: 1 }}>{headerError}</Alert>
+      {headerError?.agentId === definition.id && (
+        <Alert severity="error" onClose={() => setHeaderError(null)} sx={{ mb: 1 }}>{headerError.message}</Alert>
       )}
       {/* Transverse control bar: one place for the run mode, checks, tests and
           the emergency brake — visible on every tab. Actions only; the agent's
@@ -3019,9 +3027,7 @@ export default function AgentWorkspacePage() {
         {activeTab === 'monitor' && <MonitorTab agentKey={definition.agent_key} />}
         {activeTab === 'approvals' && <AgentsApprovalsPage agentKey={definition.agent_key} />}
         {activeTab === 'performance' && <PerformanceTab agentKey={definition.agent_key} />}
-        {/* One form per agent: a move to another agent mounts a new one, and what the previous one
-            still waits for goes to the agent it was typed on. */}
-        {activeTab === 'settings' && canAdmin && <SettingsTab key={definition.id} definition={definition} autosaveRegistry={autosaveRegistry} saveQueue={agentSaveQueue} />}
+        {activeTab === 'settings' && canAdmin && <SettingsTab definition={definition} autosaveRegistry={autosaveRegistry} saveQueue={agentSaveQueue} />}
       </Stack>
     </Box>
   );
