@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { QueryRunner } from 'typeorm';
 import { RecordDatesFromHistory1856277000000 as Migration } from '../1856277000000-record-dates-from-history';
 import { RecordDatesRequestLinks1856290000000 } from '../1856290000000-record-dates-request-links';
+import { RecordDatesPeopleAndRoles1856360000000 as PeopleAndRoles } from '../1856360000000-record-dates-people-and-roles';
 import { historyShowsRow, recordsToDate } from '../../audit/record-dating';
 import { RECORD_HISTORY, type RecordHistoryRecord } from '../../audit/record-history.inventory';
 import { UPDATED_AT_TABLES } from '../../common/updated-at.inventory';
@@ -12,7 +13,8 @@ import { assert, inRolledBackTransaction, runSpecs, seedItem, seedTenant, setTen
 // Migration 1856277000000 (the records that existed before their history dated them take the date
 // of their latest history entry), against a real database, in a transaction rolled back at the end:
 // - correspondence: the copy frozen in the migration is the dating code's (`audit/record-dating.ts`),
-//   with applications and assets from 1856290000000, which widened them (lot K2f);
+//   with applications and assets from 1856290000000, which widened them, and the people
+//   and the roles from 1856360000000, which dates them once they have a history;
 // - a dirty database of two tenants: an entry later than the date moves it to that exact instant,
 //   a date later than every entry stays, a record without an entry stays, an entry in the future
 //   is capped at now(), a child entry (a contact added to a contract, an amount of a budget line)
@@ -20,7 +22,9 @@ import { assert, inRolledBackTransaction, runSpecs, seedItem, seedTenant, setTen
 //   export event date nothing, a row naming a deleted record raises nothing, a tenant's rows never
 //   date another tenant's record;
 // - the search entry of a dated record carries the new date, and nothing else of the index moves;
-// - a second run changes nothing.
+// - a second run changes nothing;
+// - 1856360000000 on a dirty database of two tenants: a person's roles and data access date the
+//   person, a role's own change dates the role, with the same rules (cap, no move back, no entry).
 
 const migration = new Migration();
 
@@ -60,11 +64,12 @@ function codeDating(): Record<string, Dating> {
 
 /**
  * The migrations' copy, sorted the same way: 1856277000000's, with the families a later dating
- * migration widened taken from that one (1856290000000: applications and assets, lot K2f).
+ * migration widened taken from that one (1856290000000: applications and assets), and
+ * the families a later one dated first (1856360000000: people and roles).
  */
 function migrationDating(): Record<string, Dating> {
   const out: Record<string, Dating> = {};
-  const latest = { ...migration.dating, ...new RecordDatesRequestLinks1856290000000().dating };
+  const latest = { ...migration.dating, ...new RecordDatesRequestLinks1856290000000().dating, ...new PeopleAndRoles().dating };
   for (const [table, dating] of Object.entries(latest)) {
     const copy: Dating = { own: [...dating.own].sort() };
     if (dating.byRecord?.length) copy.byRecord = [...dating.byRecord].sort();
@@ -87,7 +92,7 @@ async function testCorrespondenceIsTheCode() {
   assert.deepEqual(
     problems,
     [],
-    'audit/record-dating.ts and migrations 1856277000000 / 1856290000000 no longer date the same records. Do not edit them: they '
+    'audit/record-dating.ts and migrations 1856277000000 / 1856290000000 / 1856360000000 no longer date the same records. Do not edit them: they '
       + 'have run on installed databases. When the change of the dating is deliberate, decide whether the records that '
       + 'already exist must take the dates of the rows the new correspondence reads; if so, write a new migration that '
       + 'does it with its own frozen copy, as 1856277000000 does, and point this comparison at that migration for its families.',
@@ -178,7 +183,7 @@ async function searchIndex(runner: QueryRunner, tenantIds: string[]): Promise<Ma
 }
 
 /** Runs up() as a release does: no tenant set; returns its log lines. */
-async function up(runner: QueryRunner, run: Migration = migration): Promise<string[]> {
+async function up(runner: QueryRunner, run: Pick<Migration, 'up'> = migration): Promise<string[]> {
   await runner.query(`SELECT set_config('app.current_tenant', '', true)`);
   const lines: string[] = [];
   const log = console.log;
@@ -305,6 +310,105 @@ async function testDirtyDatabase(run: Migration) {
   });
 }
 
+/** A role of `tenantId`, dated `at`. */
+async function seedRole(runner: QueryRunner, tenantId: string, name: string, at: string): Promise<string> {
+  const id = await insertId(runner, `INSERT INTO roles (tenant_id, role_name) VALUES ($1, $2)`, [tenantId, name]);
+  await setDate(runner, 'roles', id, at);
+  return id;
+}
+
+/** A person of `tenantId` holding `roleId`, dated `at`. */
+async function seedPerson(runner: QueryRunner, tenantId: string, roleId: string, tag: string, at: string): Promise<string> {
+  const id = await insertId(
+    runner,
+    `INSERT INTO users (tenant_id, email, first_name, last_name, role_id) VALUES ($1, $2, 'Person', $3, $4)`,
+    [tenantId, `dates-${tag}-${tenantId.slice(0, 8)}@example.test`, tag, roleId],
+  );
+  await setDate(runner, 'users', id, at);
+  return id;
+}
+
+/** The people and the roles (1856360000000), in two tenants: the second has no entry of its own. */
+async function testPeopleAndRoles(run: PeopleAndRoles) {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantB = await seedTenant(runner, 'people-b');
+    const roleB = await seedRole(runner, tenantB, 'Role B', T0);
+    const personB = await seedPerson(runner, tenantB, roleB, 'b', T0);
+
+    const tenantA = await seedTenant(runner, 'people-a');
+    const role = await seedRole(runner, tenantA, 'Role', T0);
+    const renamed = await seedRole(runner, tenantA, 'Renamed', T0);
+    const roles = await seedPerson(runner, tenantA, role, 'roles', T0);
+    const access = await seedPerson(runner, tenantA, role, 'access', T0);
+    const none = await seedPerson(runner, tenantA, role, 'none', T0);
+    const future = await seedPerson(runner, tenantA, role, 'future', T0);
+    const later = await seedPerson(runner, tenantA, role, 'later', T_LATER_DATE);
+    const same = await seedPerson(runner, tenantA, role, 'same', T0);
+
+    // Its own change, then a change of its roles: the later one dates the person.
+    await audit(runner, tenantA, { table: 'users', recordId: roles, action: 'update', before: { first_name: 'A' }, after: { first_name: 'B' }, at: T_OWN });
+    await audit(runner, tenantA, {
+      table: 'user_roles', recordId: roles, action: 'update',
+      before: { roles: [{ id: role, name: 'Role' }] }, after: { roles: [{ id: role, name: 'Role' }, { id: renamed, name: 'Renamed' }] }, at: T_CHILD,
+    });
+    await audit(runner, tenantA, {
+      table: 'user_data_access', recordId: access, action: 'update',
+      before: { mode: 'all', nodes: [] }, after: { mode: 'limited', nodes: [{ type: 'company', name: 'Company A', access: 'edit' }] }, at: T_AMOUNT,
+    });
+    // A sign-in names the person and is no change of it; its creation dates nothing either.
+    await audit(runner, tenantA, { table: 'auth', recordId: none, action: 'login', after: { ip: '127.0.0.1' }, at: T_HIDDEN });
+    await audit(runner, tenantA, { table: 'users', recordId: none, action: 'create', after: { email: 'none@example.test' }, at: T_HIDDEN });
+    await audit(runner, tenantA, { table: 'users', recordId: future, action: 'update', before: { last_name: 'A' }, after: { last_name: 'B' }, at: '2999-01-01T00:00:00Z' });
+    await audit(runner, tenantA, { table: 'users', recordId: later, action: 'update', before: { last_name: 'A' }, after: { last_name: 'B' }, at: T_OWN });
+    // A save that leaves the roles as they were dates nothing.
+    await audit(runner, tenantA, {
+      table: 'user_roles', recordId: same, action: 'update',
+      before: { roles: [{ id: role, name: 'Role' }] }, after: { roles: [{ id: role, name: 'Role' }] }, at: T_HIDDEN,
+    });
+    await audit(runner, tenantA, { table: 'roles', recordId: renamed, action: 'update', before: { role_name: 'Old' }, after: { role_name: 'Renamed' }, at: T_OWN });
+    // A row of tenant A naming tenant B's person and role.
+    await audit(runner, tenantA, { table: 'user_roles', recordId: personB, action: 'update', before: { roles: [] }, after: { roles: [{ id: roleB, name: 'Role B' }] }, at: T_CROSS });
+    await audit(runner, tenantA, { table: 'roles', recordId: roleB, action: 'update', before: { role_name: 'Old' }, after: { role_name: 'Role B' }, at: T_CROSS });
+
+    const indexBefore = await searchIndex(runner, [tenantA]);
+    assert.ok(indexBefore.has(`users:${roles}`), 'the person has a search entry to follow its date');
+
+    const first = await up(runner, run);
+    const now = await nowText(runner);
+    await setTenant(runner, tenantA);
+    assert.equal(await dateOf(runner, 'users', roles), T_CHILD, 'a change of its roles after its own change dates the person');
+    assert.equal(await dateOf(runner, 'users', access), T_AMOUNT, 'a change of its data access dates the person');
+    assert.equal(await dateOf(runner, 'users', none), T0, 'a person without an entry keeps its date: a sign-in and its creation date nothing');
+    assert.equal(await dateOf(runner, 'users', future), now, 'an entry in the future is capped at now()');
+    assert.equal(await dateOf(runner, 'users', later), T_LATER_DATE, 'a date later than every entry stays');
+    assert.equal(await dateOf(runner, 'users', same), T0, 'a save that leaves the roles as they were dates nothing');
+    assert.equal(await dateOf(runner, 'roles', renamed), T_OWN, 'its own change dates a role');
+    assert.equal(await dateOf(runner, 'roles', role), T0, 'a role without an entry keeps its date');
+    await setTenant(runner, tenantB);
+    assert.equal(await dateOf(runner, 'users', personB), T0, "a tenant's rows never date another tenant's person");
+    assert.equal(await dateOf(runner, 'roles', roleB), T0, "a tenant's rows never date another tenant's role");
+
+    const indexAfter = await searchIndex(runner, [tenantA]);
+    assert.equal(indexAfter.get(`users:${roles}`)?.source_updated_at, T_CHILD, 'the search entry of the person carries the new date');
+    assert.equal(indexAfter.get(`users:${none}`)?.ctid, indexBefore.get(`users:${none}`)?.ctid, 'the entry of a person not dated is not rewritten');
+
+    assert.ok(first.some((line) => /users: \d+ record\(s\) dated/.test(line)), `the count of people is logged: ${first.join(' | ')}`);
+    assert.ok(first.some((line) => /roles: \d+ record\(s\) dated/.test(line)), `the count of roles is logged: ${first.join(' | ')}`);
+    const second = await up(runner, run);
+    assert.ok(second.some((line) => / 0 record\(s\) dated in \d+ tenant\(s\)/.test(line)), `a second run dates nothing: ${second.join(' | ')}`);
+    await setTenant(runner, tenantA);
+    assert.equal(await dateOf(runner, 'users', roles), T_CHILD, 'a second run leaves the dates');
+  });
+}
+
+/** The people and roles migration with tiny bounds. */
+function smallPeopleAndRoles(): PeopleAndRoles {
+  const small = new PeopleAndRoles();
+  small.batchSize = 2;
+  small.perRecord = 2;
+  return small;
+}
+
 /** An update where only the case of a uuid changed shows no change, so it dates nothing. */
 async function testUuidCase() {
   const id = randomUUID();
@@ -347,6 +451,8 @@ runSpecs('record-dates-from-history migration', [
   ['the frozen correspondence is the dating code', testCorrespondenceIsTheCode],
   ['a dirty database of two tenants', () => testDirtyDatabase(migration)],
   ['the same, by batches of 2 records and 2 rows per record', () => testDirtyDatabase(smallBounds())],
+  ['people and roles on a dirty database of two tenants', () => testPeopleAndRoles(new PeopleAndRoles())],
+  ['people and roles, by batches of 2 records and 2 rows per record', () => testPeopleAndRoles(smallPeopleAndRoles())],
   ['an update where only the case of a uuid changed dates nothing', testUuidCase],
   ['a failure in the middle of the loop raises its own cause', testFailureMidLoop],
   ['down() leaves the dates', testDownDoesNothing],
