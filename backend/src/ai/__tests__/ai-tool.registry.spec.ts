@@ -734,9 +734,18 @@ async function testTaskReadersSeeEntityCommentsTool() {
  * answers that applications have no history. The record's own right is checked on the call.
  */
 async function testRecordHistoryOfferFollowsTheFamilyRights() {
-  const offered = async (readable: string[], recordHistory?: any) => {
+  // `historyFamilies`: the families whose history the person meets the page's own requirement for
+  // (a person's and a role's: users at admin level and access to all data), as the policy answers.
+  const asked: string[] = [];
+  const offered = async (readable: string[], recordHistory?: any, historyFamilies: string[] = []) => {
     const registry = createRegistry({
-      policy: { listReadableEntityTypes: async () => readable },
+      policy: {
+        listReadableEntityTypes: async () => readable,
+        canReadRecordHistoryFamily: async (_context: any, entityType: string) => {
+          asked.push(entityType);
+          return historyFamilies.includes(entityType);
+        },
+      },
       ...(recordHistory === undefined ? {} : { recordHistory }),
     });
     return (await registry.listAvailableTools(createContext())).some((tool) => tool.name === 'get_record_history');
@@ -744,7 +753,14 @@ async function testRecordHistoryOfferFollowsTheFamilyRights() {
   assert.equal(await offered(['technologies']), true, 'a reader of technologies');
   assert.equal(await offered(['budget_lines']), true, 'a reader of the budget');
   assert.equal(await offered(['projects']), true, 'a reader of projects');
-  assert.equal(await offered(['users', 'vulnerabilities', 'roles']), false, 'no family with a history');
+  assert.equal(await offered(['vulnerabilities']), false, 'no family with a history');
+  assert.deepEqual(asked, [], 'a family whose history needs no more than its own read is not asked again');
+  // A person's and a role's history need users at admin level and access to all data: a users
+  // reader, or an administrator of the users in limited access, reads the people's names but is
+  // not offered their history; an administrator of the users with all data is.
+  assert.equal(await offered(['users', 'vulnerabilities']), false, 'a users reader');
+  assert.deepEqual(asked, ['users'], 'the history requirement of a person is asked');
+  assert.equal(await offered(['users', 'roles'], undefined, ['users', 'roles']), true, 'an administrator of the users with all data');
   // Master data (Plaid L9): a calendar's History tab is its table working_day_profiles, a dimension's analytics_axes.
   assert.equal(await offered(['working_day_calendars']), true, 'a reader of working-day calendars');
   assert.equal(await offered(['analytics_axes']), true, 'a reader of analytics dimensions');

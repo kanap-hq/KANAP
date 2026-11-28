@@ -467,6 +467,21 @@ export class AiPolicyService {
   }
 
   /**
+   * Whether the user reads the history of `entityType`'s records, as its page requires it (the
+   * record history inventory): the family at the page's level, and access to all data when the
+   * history is reserved to it (a person's and a role's: users at admin level, unscoped).
+   */
+  async canReadRecordHistoryFamily(
+    context: AiExecutionContext,
+    entityType: AiQueryEntityType | AiContextEntityType,
+    manager: EntityManager,
+    requirement: { level: PermissionLevel; unscopedOnly?: boolean },
+  ): Promise<boolean> {
+    if (!(await this.canReadEntityType(context, entityType, manager, requirement.level))) return false;
+    return !requirement.unscopedOnly || (await dataAccessModeOf({ manager, userId: context.userId })) !== 'limited';
+  }
+
+  /**
    * The rights, among `resources`, the user holds at reader level, without the surface checks: the
    * pages of the application a read tool may link to (`ai-page-urls.ts`).
    */

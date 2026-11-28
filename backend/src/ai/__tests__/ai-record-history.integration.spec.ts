@@ -309,6 +309,14 @@ async function testPersonAndRole(seeded: Seeded) {
       },
     );
   }
+  // The offer of the tool (`ai-tool.registry.ts`) asks the same requirement as the page: users at
+  // admin level and access to all data.
+  const requirement = { level: 'admin' as const, unscopedOnly: true };
+  const meets = (person: Person, limited = false) => inTransaction(seeded.data.tenantId, person, { limited }, (context) =>
+    policy().canReadRecordHistoryFamily(context, 'users', context.manager, requirement));
+  assert.equal(await meets(seeded.usersAdmin), true, 'an administrator of the users with all data');
+  assert.equal(await meets(seeded.usersReader), false, 'a users reader');
+  assert.equal(await meets(seeded.limitedUsersAdmin, true), false, 'an administrator of the users in limited access');
   console.log('  a person and a role: their entries, no identifier, sign-in or email; reader and limited refused: OK');
 }
 

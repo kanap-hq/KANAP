@@ -10,7 +10,8 @@ import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service
 import { AiMutationPreviewService } from './ai-mutation-preview.service';
 import { AiEntityService } from './ai-entity.service';
 import { AiPolicyService } from './ai-policy.service';
-import { AI_RECORD_HISTORY_ENTITY_TYPES, AI_RECORD_HISTORY_FAMILY_WORDS, AiRecordHistoryService } from './ai-record-history.service';
+import { AI_RECORD_HISTORY_ENTITY_TYPES, AI_RECORD_HISTORY_FAMILY_WORDS, AI_RECORD_HISTORY_TABLES, AiRecordHistoryService } from './ai-record-history.service';
+import { recordHistoryEntry } from '../audit/record-history.inventory';
 import { AiSettingsService } from './ai-settings.service';
 import { AiProviderToolDef } from './providers/ai-provider.types';
 import { BraveSearchService } from './web-search/brave-search.service';
@@ -926,6 +927,7 @@ export class AiToolRegistry {
       webSearchEnabled: boolean;
       writableMutationToolNames: Set<AiToolName>;
       canUndoPreview: boolean;
+      recordHistoryEntityTypes: string[];
     },
   ): Promise<boolean> {
     // Lazy-load availability context if not pre-computed
@@ -951,8 +953,9 @@ export class AiToolRegistry {
       case 'get_entity_comments':
         return avail.readableEntityTypes.includes('projects') || avail.readableEntityTypes.includes('tasks');
       case 'get_record_history':
-        // Offered to a person who reads one family with a history; the record's own right is checked on the call.
-        return !!this.recordHistory && AI_RECORD_HISTORY_ENTITY_TYPES.some((type) => avail.readableEntityTypes.includes(type));
+        // Offered to a person who reads the history of one family (`recordHistoryEntityTypes`); the
+        // record's own right is checked on the call.
+        return !!this.recordHistory && avail.recordHistoryEntityTypes.length > 0;
       case 'search_knowledge':
       case 'get_document':
         return avail.canReadKnowledge;
@@ -1077,7 +1080,20 @@ export class AiToolRegistry {
       ? await this.previews.hasExecutedUndoablePreviewInConversation(context, context.conversationId ?? null)
       : false;
 
-    return { readableEntityTypes, canReadKnowledge, webSearchEnabled, writableMutationToolNames, canUndoPreview };
+    // The families whose history the person reads: a family they read, and, where the page asks for
+    // more than its read (a person's and a role's history: users at admin level and access to all
+    // data), that requirement too.
+    const recordHistoryEntityTypes: string[] = [];
+    for (const entityType of AI_RECORD_HISTORY_ENTITY_TYPES) {
+      if (!readableEntityTypes.includes(entityType)) continue;
+      const entry = recordHistoryEntry(AI_RECORD_HISTORY_TABLES.get(entityType) ?? '');
+      if (!entry) continue;
+      const stricter = entry.level !== 'reader' || entry.unscopedOnly === true;
+      if (stricter && !(await this.policy.canReadRecordHistoryFamily(context, entityType, context.manager, entry))) continue;
+      recordHistoryEntityTypes.push(entityType);
+    }
+
+    return { readableEntityTypes, canReadKnowledge, webSearchEnabled, writableMutationToolNames, canUndoPreview, recordHistoryEntityTypes };
   }
 
   async listAvailableTools(context: AiExecutionContextWithManager): Promise<AiToolListItemDto[]> {
