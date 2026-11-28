@@ -633,6 +633,33 @@ describe('AgentWorkspacePage targeting preview', { timeout: 20000 }, () => {
     expect(await screen.findByText(/4 tickets? match/)).toBeInTheDocument();
   });
 
+  it('checks the tickets once the typing of a targeting number pauses, not at each key', async () => {
+    harness.previewAgentTargeting.mockResolvedValue({ preview: { matchEstimate: 4, overlapEstimate: 0, capped: false } });
+    shownDefinition = helpdesk(false);
+    renderPage('/agents/payroll?tab=settings');
+    await waitFor(() => {
+      expect(harness.previewAgentTargeting).toHaveBeenCalledTimes(1);
+    }, { timeout: 5000 });
+    let row: HTMLElement | null = screen.getByText('Tickets per check');
+    while (row && !row.querySelector('input')) row = row.parentElement;
+    const input = row!.querySelector('input')!;
+    vi.useFakeTimers();
+    try {
+      for (const value of ['7', '78', '789']) {
+        fireEvent.change(input, { target: { value } });
+        await act(async () => { vi.advanceTimersByTime(200); });
+      }
+      expect(harness.previewAgentTargeting).toHaveBeenCalledTimes(1);
+      await act(async () => { vi.advanceTimersByTime(500); });
+      await act(async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve(); });
+      expect(harness.previewAgentTargeting).toHaveBeenCalledTimes(2);
+      const scope = harness.previewAgentTargeting.mock.lastCall![1].scope_policy_json;
+      expect(JSON.stringify(scope)).toContain('789');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('asks nothing and shows nothing for a stopped agent', async () => {
     shownDefinition = { ...helpdesk(false), status: 'disabled' };
     renderPage('/agents/payroll?tab=settings');

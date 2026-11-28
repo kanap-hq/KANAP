@@ -136,6 +136,8 @@ const MAX_ACTIVITY_RETENTION_DAYS = 90;
 // Check frequency (minutes). Mirror of the backend bounds in
 // ai-agent-check-interval.ts — stored in trigger_policy_json.scheduled_poll,
 // which every writer here spreads rather than replaces.
+// The tickets the targeting matches are read from the ticket system once the typing pauses.
+const TARGETING_PREVIEW_DEBOUNCE_MS = 500;
 const DEFAULT_CHECK_INTERVAL_MINUTES = 5;
 const MIN_CHECK_INTERVAL_MINUTES = 5;
 const MAX_CHECK_INTERVAL_MINUTES = 1440;
@@ -1699,12 +1701,14 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
   // The tickets the targeting matches, for an agent in Manual mode as under automatic watching. A
   // stopped agent checks nothing: the screen does not ask then, and shows nothing about it.
   const running = definition.status === 'enabled';
+  // Each key typed in a number of the targeting changes the scope: the check waits for a pause.
+  const previewScopeJsonSettled = useDebouncedValue(previewScopeJson, TARGETING_PREVIEW_DEBOUNCE_MS);
   const targetingPreviewQuery = useQuery({
-    queryKey: ['ai-agent-targeting-preview', definition.id, previewScopeJson],
+    queryKey: ['ai-agent-targeting-preview', definition.id, previewScopeJsonSettled],
     queryFn: () => aiAgentControlApi.previewAgentTargeting(definition.id, {
-      scope_policy_json: JSON.parse(previewScopeJson || '{}') as Record<string, unknown>,
+      scope_policy_json: JSON.parse(previewScopeJsonSettled || '{}') as Record<string, unknown>,
     }),
-    enabled: isHelpdesk && running && !!previewScopeJson,
+    enabled: isHelpdesk && running && !!previewScopeJsonSettled,
     staleTime: 30_000,
     placeholderData: (previousData) => previousData,
   });
