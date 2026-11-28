@@ -231,6 +231,17 @@ describe('CurrencySettingsPage', () => {
     expect(mocked.patch).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps the typing zone beside the chips, so the field is one line high while they fit', async () => {
+    renderPage();
+    await waitForSettings();
+
+    // A field of the property rows puts the typing zone on its own line under the chips.
+    const style = window.getComputedStyle(field('Allowed currencies'));
+    expect(style.flexBasis).not.toBe('100%');
+    expect(style.width).not.toBe('100%');
+    expect(style.minWidth).toBe('30px');
+  });
+
   it('clears the list with the clear button: every currency is allowed again', async () => {
     const user = userEvent.setup();
     mocked.patch.mockResolvedValue(saved({ allowedCurrencies: null }));
