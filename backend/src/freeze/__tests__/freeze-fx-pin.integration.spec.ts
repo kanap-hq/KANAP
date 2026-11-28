@@ -33,10 +33,11 @@ async function testDefaultColumnPinsFx() {
       [tenantId, YEAR],
     );
     const refreshed: number[] = [];
+    let latestRateSetId = rateSetId;
     const freeze = new FreezeService(
       undefined as any,
       { refreshTenant: async (_tenant: string, year: number) => { refreshed.push(year); } } as any,
-      { getLatestRateSet: async () => ({ id: rateSetId }) } as any,
+      { getLatestRateSet: async () => ({ id: latestRateSetId }) } as any,
       { getSettings: async () => ({ reportingCurrency: 'EUR' }) } as any,
     );
     const opts = { manager: runner.manager };
@@ -66,6 +67,21 @@ async function testDefaultColumnPinsFx() {
     await freeze.unfreeze(YEAR, [{ scope: 'capex' }], null, opts);
     assert.equal(await pinnedRateSet(runner, capex.versionId), null, 'the CAPEX unfreeze unpins the CAPEX versions');
     assert.equal(await pinnedRateSet(runner, opex.versionId), rateSetId, 'and keeps the pin of the OPEX versions');
+
+    // Freezing the frozen default column again changes nothing: the rates pinned at the first
+    // freeze stay, even once newer rates exist. Unfreezing an open column unpins nothing.
+    const [{ id: newerRateSetId }] = await runner.query(
+      `INSERT INTO currency_rate_sets (tenant_id, fiscal_year, base_currency, rates) VALUES ($1, $2, 'USD', '{}'::jsonb) RETURNING id`,
+      [tenantId, YEAR],
+    );
+    latestRateSetId = newerRateSetId;
+    const refreshes = refreshed.length;
+    await freeze.freeze(YEAR, [{ scope: 'opex', columns: ['revision'] }], null, opts);
+    assert.equal(await pinnedRateSet(runner, opex.versionId), rateSetId, 'a freeze of the frozen default column keeps the first pin');
+    assert.equal(refreshed.length, refreshes, 'and refreshes no rate');
+    await runner.query(`UPDATE spend_versions SET fx_rate_set_id = $2 WHERE id = $1`, [capex.versionId, rateSetId]);
+    await freeze.unfreeze(YEAR, [{ scope: 'capex' }], null, opts);
+    assert.equal(await pinnedRateSet(runner, capex.versionId), rateSetId, 'an unfreeze of open columns unpins nothing');
   });
 }
 

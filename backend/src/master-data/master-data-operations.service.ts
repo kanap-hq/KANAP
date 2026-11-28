@@ -268,6 +268,11 @@ export class MasterDataOperationsService {
           const nextHeadcount = companyMetricSet.has('headcount')
             ? toInt(source.headcount)
             : toInt(destination?.headcount ?? source.headcount);
+          // A company with no row in the destination year gets one, and a row needs its headcount: the
+          // source's is written, so the preview counts it and shows it, even when headcount is not chosen.
+          const written: CompanyMetricKey[] = !destination && !companyMetricSet.has('headcount')
+            ? ['headcount', ...companyMetricSet]
+            : [...companyMetricSet];
           const nextItUsers = companyMetricSet.has('it_users')
             ? (source.it_users != null ? toInt(source.it_users) : null)
             : (destination?.it_users != null ? toInt(destination.it_users) : null);
@@ -284,7 +289,7 @@ export class MasterDataOperationsService {
               }, userId ?? undefined, { manager });
             } catch (err: any) {
               errors.push({ entityType: 'company', entityId: companyId, entityName: companyName, message: err?.message ?? 'Unable to copy metrics' });
-              for (const metric of companyMetricSet) {
+              for (const metric of written) {
                 results.push({
                   entityType: 'company',
                   entityId: companyId,
@@ -302,7 +307,7 @@ export class MasterDataOperationsService {
             }
           }
 
-          for (const metric of companyMetricSet) {
+          for (const metric of written) {
             const sourceValue = toNumber(getCompanyMetricValue(source, metric)) ?? null;
             const destinationValue = toNumber(getCompanyMetricValue(destination, metric)) ?? null;
             let newValue: number | null = destinationValue;

@@ -31,6 +31,27 @@ type ApiErrorLike = {
   };
 };
 
+/** A frozen budget column's product name (`ops:operations.budgetColumns.*`), by its freeze key. */
+const FROZEN_COLUMN_LABEL_KEYS: Record<string, string> = {
+  budget: 'budget',
+  revision: 'revision',
+  forecast: 'forecast',
+  actual: 'followUp',
+  landing: 'landing',
+};
+
+/**
+ * A frozen budget column as the person reads it: the name the workspace gave it (`columnName`), else
+ * its product name in the screen's language (`columnKey`), else the name the server sent (`column`).
+ * Every refusal that names a frozen column goes through it: a frozen column, a line delete, a type change.
+ */
+export function frozenColumnLabel(t: TFunction, names: { column?: unknown; columnKey?: unknown; columnName?: unknown }): string {
+  if (typeof names.columnName === 'string' && names.columnName) return names.columnName;
+  const fallback = typeof names.column === 'string' ? names.column : '';
+  const labelKey = typeof names.columnKey === 'string' ? FROZEN_COLUMN_LABEL_KEYS[names.columnKey] : undefined;
+  return labelKey ? t(`ops:operations.budgetColumns.${labelKey}`, { defaultValue: fallback }) : fallback;
+}
+
 function stringifyErrorValue(value: unknown): string {
   if (typeof value === 'string') {
     return value.trim();
@@ -273,6 +294,16 @@ export function getApiErrorMessage(error: unknown, t: TFunction, fallback: strin
     // A family the sentence names (`applications`, `interface_bindings`) is shown by its plural name.
     if (typeof params.family === 'string' && params.family) {
       params.family = t(`errors:families.${params.family}`, { defaultValue: params.family });
+    }
+    // A frozen column (`DATA_FROZEN`, `BUDGET_LINE_FROZEN`, `budget_frozen`) is named in the screen's
+    // language (`frozenColumnLabel`); the action it refused (`Copy`) is named in that language too.
+    if (code.startsWith('DATA_FROZEN') || code === 'BUDGET_LINE_FROZEN' || code === 'budget_frozen') {
+      params.column = frozenColumnLabel(t, params);
+    }
+    if (code.startsWith('DATA_FROZEN')) {
+      if (typeof params.actionKey === 'string' && params.actionKey) {
+        params.action = t(`errors:frozenActions.${params.actionKey}`, { defaultValue: params.action });
+      }
     }
     // Modules the sentence names (`['applications', 'infrastructure']`) are shown as the roles screen
     // shows them, in a list written in the language of the screen.

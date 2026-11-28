@@ -288,6 +288,7 @@
   "ANALYTICS_DIMENSION_HAS_VALUES_other": "This dimension still has {{usages}}. Delete them first, or delete the dimension from its page with its values.",
   "ANALYTICS_DEFAULT_DIMENSION": "This dimension cannot be deleted: older files and AI questions use it. Disable its values instead.",
   "BUDGET_LINE_FROZEN": "This line has amounts in {{column}} {{year}}, a frozen budget column. Unfreeze the column first, or set an end of validity date instead of deleting the line.",
+  "budget_frozen": "This line has amounts in {{column}} {{year}}, a frozen {{nature}} column. Unfreeze the column first, or change the type from a later year.",
   "DATA_FROZEN": "{{scope}} {{column}} for {{year}} is frozen. A budget administrator can unfreeze it.",
   "DATA_FROZEN_opex": "OPEX {{column}} for {{year}} is frozen. A budget administrator can unfreeze it.",
   "DATA_FROZEN_capex": "CAPEX {{column}} for {{year}} is frozen. A budget administrator can unfreeze it.",
@@ -298,6 +299,10 @@
   "DATA_FROZEN_ACTION_capex": "{{action}} is not allowed. CAPEX {{column}} for {{year}} is frozen. A budget administrator can unfreeze it.",
   "DATA_FROZEN_ACTION_companies": "{{action}} is not allowed. Company metrics for {{year}} are frozen. A budget administrator can unfreeze them.",
   "DATA_FROZEN_ACTION_departments": "{{action}} is not allowed. Department metrics for {{year}} are frozen. A budget administrator can unfreeze them.",
+  "frozenActions": {
+    "copy": "Copy",
+    "clear": "Clear"
+  },
   "DEPARTMENT_IN_USE": "This department is used in the allocations of {{usages}}. Disable it instead of deleting it.",
   "DEPARTMENT_OUTSIDE_COMPANY": "The department \"{{child}}\" belongs to the company \"{{childParent}}\". It cannot go with the company \"{{parent}}\".",
   "STREAM_OUTSIDE_CATEGORY": "The stream \"{{child}}\" belongs to the category \"{{childParent}}\". It cannot go with the category \"{{parent}}\".",

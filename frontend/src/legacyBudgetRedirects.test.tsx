@@ -41,13 +41,12 @@ const NEW_ROUTES = [
   '/ops/operations/currency',
   '/ops/operations/master-data-freeze',
   '/ops/operations/metrics-copy',
-  '/ops/operations/freeze',
   '/ops/operations/copy-budget',
   '/ops/operations/column-reset',
 ];
 
-/** The two settings pages of the landing, open read-only to every reader of budget administration (the Budget Member). */
-const SETTINGS_ROUTES = ['/ops/operations/columns', '/ops/operations/allocation-default'];
+/** The settings pages of the landing, open read-only to every reader of budget administration (the Budget Member). */
+const SETTINGS_ROUTES = ['/ops/operations/columns', '/ops/operations/allocation-default', '/ops/operations/freeze'];
 
 /** A page stub that shows its path and query, so a redirect's parameters can be read. */
 function PageStub({ route }: { route: string }) {
@@ -159,7 +158,7 @@ describe('budget administration access', () => {
     ]);
   });
 
-  it('opens the landing to a budget member with only the two settings pages they read', () => {
+  it('opens the landing to a budget member with only the settings pages they read', () => {
     auth.grants = BUDGET_MEMBER;
     renderAt('/ops/operations');
     expect(screen.getByRole('heading', { name: 'operations.title' })).toBeInTheDocument();

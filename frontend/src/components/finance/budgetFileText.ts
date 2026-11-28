@@ -1,4 +1,5 @@
-import { dataAccessSentence } from '../../utils/apiErrorMessage';
+import type { TFunction } from 'i18next';
+import { dataAccessSentence, getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { BudgetFileFailure, BudgetFileSentence, DECODE_SENTENCE_CODES, OLD_LAYOUT_SENTENCE, XLSX_TOO_LARGE_START } from './budgetFile';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
@@ -35,6 +36,8 @@ export function failureText(failure: BudgetFileFailure, t: Translate, action: 'e
       return t(`${K}forbidden`);
     case 'dataAccess':
       return dataAccessSentence(failure.text, t) ?? (failure.text || t(`${K}forbidden`));
+    case 'frozen':
+      return getApiErrorMessage(failure.refusal, t as TFunction, t(`${K}${action}Failed`));
     case 'message':
       return serverSentence(failure.text, t);
     default:

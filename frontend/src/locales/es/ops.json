@@ -709,7 +709,7 @@
     },
     "cards": {
       "freezeTitle": "Congelar / descongelar datos",
-      "freezeDesc": "Bloquee columnas presupuestarias o métricas de plantilla para un año determinado",
+      "freezeDesc": "Bloquee columnas presupuestarias para un año determinado",
       "copyBudgetTitle": "Copiar columnas presupuestarias",
       "copyBudgetDesc": "Copie importes entre años y columnas, con un porcentaje opcional, y asignaciones a otro año",
       "resetColumnTitle": "Vaciar una columna presupuestaria",
@@ -1254,7 +1254,9 @@
     },
     "allocationWarnings": {
       "turnoverFxMissing": "{{company}} queda excluida de la asignación: no hay tipo de cambio de {{currency}} a {{reportingCurrency}} para {{year}}.",
-      "turnoverFxMissing_one": "{{company}} queda excluida de la asignación: no hay tipo de cambio de {{currency}} a {{reportingCurrency}} para {{year}}."
+      "turnoverFxMissing_one": "{{company}} queda excluida de la asignación: no hay tipo de cambio de {{currency}} a {{reportingCurrency}} para {{year}}.",
+      "turnoverFxMissingCount_one": "{{count}} sociedad queda excluida de la asignación: no hay tipo de cambio de {{currencies}} a {{reportingCurrency}} para {{year}}.",
+      "turnoverFxMissingCount_other": "{{count}} sociedades quedan excluidas de la asignación: no hay tipo de cambio de {{currencies}} a {{reportingCurrency}} para {{year}}."
     },
     "fxMissing": {
       "excluding_one": "Se excluye {{count}} línea sin tipo de cambio: {{pairs}}.",
