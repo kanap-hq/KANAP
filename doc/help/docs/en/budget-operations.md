@@ -13,7 +13,7 @@ The landing page has two sections. Each card links to a dedicated tool. An empty
 
 | Tool | Purpose |
 |------|---------|
-| **Currencies** | Set the reporting and default currencies, and review the FX rates. See [Currency Settings](currencies.md) |
+| **Currencies** | Set the reporting and default currencies, and review the FX rates. See [Currencies](currencies.md) |
 | **Budget columns** | Name the five budget columns, choose which ones are shown and which one is the default |
 | **Default allocation method** | Set the method OPEX and CAPEX lines follow by default |
 
@@ -29,12 +29,12 @@ The landing page has two sections. Each card links to a dedicated tool. An empty
 
 | Cards | Who sees them |
 |---|---|
-| Currencies, Freeze / unfreeze data | Budget administration at admin level (`budget_ops:admin`) |
-| Budget columns, Default allocation method | Budget administration at reader level (`budget_ops:reader`), read-only. Changing them needs the admin level (`budget_ops:admin`) |
+| Freeze / unfreeze data | Budget administration at admin level (`budget_ops:admin`) |
+| Currencies, Budget columns, Default allocation method | Budget administration at reader level (`budget_ops:reader`), read-only. Changing them needs the admin level (`budget_ops:admin`) |
 | Copy budget columns, Clear a budget column | Budget at admin level (`budget:admin`). Every **Line type** (**All**, **OPEX**, **CAPEX**) opens with it |
 | Freeze master data, Copy yearly metrics | Users with access to the budget who are admins of Budget administration, companies or departments. Company and department admins act on their own scope |
 
-The built-in Budget Administrator role sees every card. Budget Member and Budget Reader see the **Budget columns** and **Default allocation method** cards, which open read-only for them, and no operation. A person whose data access is limited sees none of these cards.
+The built-in Budget Administrator role sees every card. Budget Member and Budget Reader see the **Currencies**, **Budget columns** and **Default allocation method** cards, which open read-only for them, and no operation. A person whose data access is limited sees none of these cards.
 
 The budget columns are Budget, Revision, Forecast, Actuals and Expected landing. These are the standard names. Your organisation can rename them, hide some and choose a default column in [Budget columns](#budget-columns). Every page below shows the names your organisation chose.
 

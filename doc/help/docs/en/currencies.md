@@ -1,19 +1,22 @@
-# Currency Settings
+# Currencies
 
-The Currency Settings page (**Budget management > Administration > Currencies**) is where you configure how currencies are stored, displayed, and converted across your workspace. It controls the tenant-wide reporting currency, default currencies for new lines, and optional restrictions on which currencies can be used.
+The Currencies page (**Budget management > Administration > Currencies**) is where you configure how currencies are stored, displayed, and converted across your workspace. It controls the tenant-wide reporting currency, default currencies for new lines, and optional restrictions on which currencies can be used.
 
 ## Who can see and change it
 
 Currencies are a budget setting. The page sits with the other budget settings in [Budget Administration](budget-operations.md).
 
-- **Open the page, change settings, run the FX rates sync and enter manual rates**: Budget administration at admin level. The card is hidden from other users.
+- **Open the page**: Budget administration at reader level (`budget_ops:reader`). A reader sees the same fields and rates, read-only, without the **Operations** section and without **Enter a rate**.
+- **Change settings, refresh the rates and enter manual rates**: Budget administration at admin level (`budget_ops:admin`).
 - **Use currencies on items**: OPEX and CAPEX users pick from the allowed currencies in their line forms, without opening this page.
 
-The **Settings** permission of the IT landscape does not give access to currencies. It covers the IT landscape settings only.
+A person whose data access is limited does not see the page. The **Settings** permission of the IT landscape does not give access to currencies. It covers the IT landscape settings only.
 
 For background on currency concepts and conversion mechanics, see the Currency Management guide.
 
-## The Currency Settings form
+## The settings
+
+The three currencies are chosen in the list of ISO currencies: type a code or a name, for example `CHF` or `Swiss`, then pick the currency.
 
 ### Reporting Currency
 The **tenant-wide currency** used for all reports, totals, and list displays. When you change this currency:
@@ -36,12 +39,12 @@ The currency that **prefills** when you create a new CAPEX line. Works the same 
 **Tip**: If your CAPEX is mostly procured in a different currency than daily OPEX (e.g., USD for hardware purchases), set a different default here.
 
 ### Allowed Currencies (optional)
-A **comma-separated list** of ISO codes that restricts which currencies users can select when creating or editing OPEX and CAPEX lines.
+The currencies users can select when creating or editing OPEX and CAPEX lines, one chip per currency. Type a code or a name to add one; click the cross of a chip to remove it.
 
-  - **Empty (default)**: Users can select any valid ISO 3-letter currency code
-  - **Specified list** (e.g., `EUR, USD, GBP`): Only these currencies appear in dropdowns
-  - **Reporting currency is always allowed**: Even if not listed, the reporting currency is always available
-  - **Default currencies are always allowed**: Default OPEX and CAPEX currencies are always available
+  - **Empty (default)**: Users can select any ISO currency. The empty field reads **All currencies**
+  - **A list** (e.g., EUR, USD, GBP): Only these currencies appear in the line forms
+  - **The reporting and default currencies are always allowed**: as soon as the list holds a currency, Kadratis adds the reporting currency and the two default currencies to it. Their chips are grey and have no cross. Choosing a new default currency adds it to the list
+  - **Back to every currency**: the clear button at the end of the field empties the list, and every currency is allowed again. Removing the other chips one by one keeps the list to the reporting and default currencies
 
 **Why use this?**
 Limiting allowed currencies helps when:
@@ -49,49 +52,46 @@ Limiting allowed currencies helps when:
   - You want to enforce standardization across teams
   - You need to prevent errors from mistyped or outdated codes
 
-**Tip**: Leave this empty unless you have a specific reason to restrict. If you do restrict, include all currencies your teams actively use (e.g., `EUR, USD, GBP, CHF, PLN`).
+**Tip**: Leave this empty unless you have a specific reason to restrict. If you do restrict, include all currencies your teams actively use (e.g., EUR, USD, GBP, CHF, PLN).
 
 ## Saving changes
 
-Click **Save** to apply your updates. The system will:
-  1. Validate all currency codes (must be 3-letter ISO codes)
-  2. Update your tenant settings
-  3. Refresh the rates of the current year. A change of reporting currency refreshes every year in use instead (see [Changing the reporting currency](#changing-the-reporting-currency))
-  4. Show a success message
+Each field is saved as soon as you choose a value: there is no Save button. The page header says **Saving…**, then **Saved**. Each change is recorded in the audit log, with the settings before and after.
 
-Click **Reset** to discard unsaved changes and revert to the last saved values.
+When the server refuses a value, the field shows the stored value again and the reason appears under it.
+
+When a change brings in a currency that was not among the reporting, default and allowed currencies, Kadratis fetches the rates of the current year for it, and writes the result beside **Refresh rates** (see [Refresh rates](#refresh-rates)). Removing a currency, or emptying the allowed list, fetches nothing.
 
 **Important**: Changing the reporting currency immediately affects how lists and reports display values. Plan this change during a maintenance window if you need consistent reporting periods.
 
 ### Changing the reporting currency
 
-When you save a new reporting currency, a confirmation dialog opens first, for example **Change the reporting currency to USD?**. It lists what the change does:
+When you choose a new reporting currency, a confirmation dialog opens first, for example **Change the reporting currency to USD?**. It lists what the change does:
 
   - Every amount is converted to the new currency at that year's rate. Rates are fetched for the years in use.
   - The manual rates entered against the current reporting currency no longer apply. The dialog lists them by currency, year and rate. They apply again if you choose the current currency again later.
   - For each year with frozen budget versions: these versions keep the rates from when they were frozen, converted to the new currency at that year's rate (see [Frozen years](#frozen-years)).
   - The new currency will be added to the allowed currencies, when the list does not hold it yet.
 
-The last three points show only when they apply. Click **Change the currency** to save, or **Cancel** to keep the current settings.
+The last three points show only when they apply. Click **Change the currency** to save. **Cancel**, or the Escape key, puts the current currency back in the field and saves nothing.
 
-Kadratis then fetches the rates of the new currency for every year in use: the budget years (frozen ones included), the years with a company turnover, the years the contracts page shows, and the current calendar year with the year before and the year after. The page waits for the result and reports it as for a [forced sync](#force-fx-rates-sync).
+Kadratis then fetches the rates of the new currency for every year in use: the budget years (frozen ones included), the years with a company turnover, the years the contracts page shows, and the current calendar year with the year before and the year after. The page waits for the result and writes it beside **Refresh rates**, as for a [refresh](#refresh-rates).
 
-## Force FX rates sync
+## Refresh rates
 
-The **Force FX rates sync** button fetches the rates at once for the previous, current and next calendar years, every year of the missing rates block, and every year that already has budget amounts.
+In the **Operations** section, **Refresh rates** fetches the rates at once for the previous, current and next calendar years, every year of the missing rates block, and every year that already has budget amounts. It runs without a confirmation.
 
 **When to use it**:
-  - After adding new allowed currencies
   - When you need up-to-date spot rates for the current year
   - If you suspect rates are stale or missing
   - Before generating reports for stakeholders
 
 **What happens**:
-  - The button stays busy while Kadratis fetches the rates, for up to 20 seconds
-  - A message above the table then gives the result: the number of rates fetched, for example **12 rates fetched.**, followed by the pairs still without a rate, for example **Still missing: BRL 2026.**, or by **Every currency in use has a rate.**
-  - When the fetch brings in no new rate and every currency in use already has one, the message says **Exchange rates are up to date.** When some pairs are still missing, it says **No new rate was fetched.** and names them.
-  - When the sources did not answer, the message says so, and the rates already stored stay in place
-  - When the fetch takes longer, the message reads **Synchronisation continues in the background.** The table and the missing rates block update once it ends
+  - The button stays off while Kadratis fetches the rates, for up to 20 seconds
+  - The result is then written beside the button: the number of rates fetched, for example **12 rates fetched.**, followed by the pairs still without a rate, for example **Still missing: BRL 2026.**, or by **Every currency in use has a rate.**
+  - When the fetch brings in no new rate and every currency in use already has one, the result says **Exchange rates are up to date.** When some pairs are still missing, it says **No new rate was fetched.** and names them.
+  - When the sources did not answer, the result says so in red, and the rates already stored stay in place. On an installation without access to the rate sources, this is the answer every time: enter the rates by hand (see [Manual rates](#manual-rates))
+  - When the fetch takes longer, the result reads **Synchronisation continues in the background.** The table and the missing rates block update once it ends
   - When a refresh is already running, Kadratis adds your years to it, so no request is lost
 
 **Automatic refresh**: The system also refreshes rates automatically every 30 days when a user logs in (covers Y-1, Y, Y+1). When a list, a report or the contracts page needs a rate that the snapshot of its year does not have (a currency first used since, or a year without a snapshot), the system fetches that year in the background as soon as it is read, and the next display uses the new rate. Manual sync gives you control when you need immediate updates.
@@ -102,11 +102,11 @@ The **Force FX rates sync** button fetches the rates at once for the previous, c
 
 **Years not yet published**: the World Bank publishes the average of a year some months after it ends (the year just ended usually around mid-year). Until then, a past year uses the nearest published year, and the table marks that rate as an **estimate**. The real value replaces it on the first refresh after publication. The current year uses the live rate. When the live rate is unavailable, it uses the latest published year, also marked as an estimate.
 
-**Tip**: If you add a new currency to Allowed Currencies, run **Force FX rates sync** immediately to populate rates before users start creating lines in that currency.
+**Tip**: When you add a currency to Allowed Currencies, Kadratis fetches its rates of the current year right away. Run **Refresh rates** to fetch the other years before users start creating lines in that currency.
 
-## FX Rate Snapshots table
+## Exchange rates
 
-Below the settings form, the **Latest FX rate snapshots** table shows the most recent exchange rates captured for each fiscal year, in the current reporting currency. The reporting currency comes first, then the other currencies in alphabetical order. A row is a currency in use: a default currency, an allowed currency, or a currency of a budget line, a company or a contract. A currency with a manual rate stays in the table even when it is no longer in use. After a change of reporting currency, the former one also shows for the years of frozen versions, since they convert through it. Rates stored for a previous reporting currency are not shown.
+Below the settings, the **Exchange rates** section shows the most recent exchange rates captured for each fiscal year, in the current reporting currency. The reporting currency comes first, then the other currencies in alphabetical order. A row is a currency in use: a default currency, an allowed currency, or a currency of a budget line, a company or a contract. A currency with a manual rate stays in the table even when it is no longer in use. After a change of reporting currency, the former one also shows for the years of frozen versions, since they convert through it. Rates stored for a previous reporting currency are not shown.
 
 **Columns**:
   - **Currency**: The ISO 3-letter code
@@ -176,18 +176,14 @@ SaaS License;Acme UK;6200;GBP;10000;12000;12000;12000
 ```
 
 ### Import
-When importing OPEX or CAPEX lines, the `Currency` column must contain **standard ISO 3-letter codes**.
+When you [load a budget from a spreadsheet](budget-file.md), the `currency` column must contain **standard ISO 3-letter codes**.
 
 **Validation**:
-  - If **Allowed Currencies** are configured, imports using unlisted codes are rejected
-  - The error response includes the `allowedCurrencies` list for clarity
-  - Reporting currency and default currencies are always accepted
+  - If **Allowed Currencies** are configured, a row with an unlisted code is refused
+  - Reporting currency and default currencies are always accepted, since the list always holds them
 
 **Example**:
-If Allowed Currencies = `EUR, USD, GBP` and you import a line with `Currency=CHF`, the import fails with:
-```
-Currency "CHF" is not allowed. Allowed currencies: EUR, USD, GBP
-```
+If Allowed Currencies holds EUR, USD and GBP and a row of the file has `CHF` in its `currency` cell, the check lists that row among its **Errors**, on the `currency` column, with the message **Currency CHF is not allowed.** A file with one error loads nothing.
 
 **Tip**: Export a template, check the allowed currencies list, and ensure your import file uses only those codes.
 
@@ -206,7 +202,7 @@ Amounts are stored in their own currency and converted when they are displayed. 
 World Bank annual average rates are used. These are stable and don't change once published. Until the World Bank publishes a year, the nearest published year stands in, marked as an estimate.
 
 ### Current year
-Live spot rate from ExchangeRate-API is used (falls back to the latest annual rate, marked as an estimate, if unavailable). Refreshes when you run **Force FX rates sync** or during automatic 30-day refresh.
+Live spot rate from ExchangeRate-API is used (falls back to the latest annual rate, marked as an estimate, if unavailable). Refreshes when you run **Refresh rates** or during automatic 30-day refresh.
 
 ### Future years
 Reuse the current year's rate as a forward estimate. This provides budget planning guidance but should be reviewed as those years approach.
@@ -219,7 +215,7 @@ Freezing the default budget column of a year fixes that year's rates for the typ
 - A one-line warning names what is left out, for example "Excluding 3 lines with no exchange rate: USD 2026." It shows under the totals of the budget lines list, on the overview tiles, at the top of each budget and chargeback report, and under the budget figures of contracts, applications and technologies. Budget administration users at admin level also see **Enter a rate**, which opens this page on the missing rate.
 - On the line itself, the amount shows in its own currency with a small orange mark. Hover the mark to read, for example, "No USD exchange rate for 2026: left out of totals."
 
-Kadratis fetches the rates of that year in the background (at most once every six hours per year), so the next display uses the new rate once the source publishes it. To spot missing rates, check the missing rates block above the FX Rate Snapshots table, and run **Force FX rates sync** to fetch the rates at once. Entering a [manual rate](#manual-rates) fixes it immediately.
+Kadratis fetches the rates of that year in the background (at most once every six hours per year), so the next display uses the new rate once the source publishes it. To spot missing rates, check the missing rates block above the exchange rates table, and run **Refresh rates** to fetch the rates at once. Entering a [manual rate](#manual-rates) fixes it immediately.
 
 ## Ask the assistant
 
@@ -230,8 +226,8 @@ Kadratis fetches the rates of that year in the background (at most once every si
   - **Set reporting currency once**: Changing it mid-year affects all reports. If you must change it, do so at year-end.
   - **Default currencies save time**: Set them to the currencies your teams use most frequently.
   - **Restrict currencies intentionally**: Only use Allowed Currencies if you have a clear reason (e.g., FX data coverage, compliance, standardization).
-  - **Run Force FX rates sync proactively**: After adding currencies, before generating reports, or when rates seem stale.
-  - **Check the FX snapshots table**: Use it to verify rates are reasonable and complete before finalizing reports.
+  - **Refresh rates proactively**: Before generating reports, or when rates seem stale.
+  - **Check the exchange rates table**: Use it to verify rates are reasonable and complete before finalizing reports.
   - **Use consistent ISO codes**: Always use 3-letter codes (EUR, USD, GBP), never symbols (€, $, £) or numeric codes.
 
 ## Common scenarios
@@ -241,10 +237,10 @@ Your group switches from EUR-based to USD-based reporting.
 
 **Steps**:
   1. Go to **Budget management > Administration > Currencies**
-  2. Change Reporting Currency from `EUR` to `USD`
-  3. Click **Save**, read the confirmation dialog (manual rates that stop applying, frozen versions), then click **Change the currency**
-  4. Read the result of the rate fetch. For each pair still missing, enter a manual rate or run **Force FX rates sync** later
-  5. Verify that the FX Rate Snapshots table now shows rates in USD (every rate is relative to USD)
+  2. Choose `USD` in Reporting Currency
+  3. Read the confirmation dialog (manual rates that stop applying, frozen versions), then click **Change the currency**
+  4. Read the result of the rate fetch beside **Refresh rates**. For each pair still missing, enter a manual rate or run **Refresh rates** later
+  5. Verify that the exchange rates table now shows rates in USD (every rate is relative to USD)
   6. Check OPEX and CAPEX lists: totals and yearly columns now display in USD
 
 **Result**: All reports, dashboards, and lists show USD. Your stored line data (each line's own currency) remains unchanged.
@@ -254,9 +250,8 @@ Your finance team requires all spend to be recorded in EUR, USD, or GBP only.
 
 **Steps**:
   1. Go to **Budget management > Administration > Currencies**
-  2. Set Allowed Currencies to `EUR, USD, GBP`
-  3. Click **Save**
-  4. Run **Force FX rates sync** to ensure rates are available for all three currencies
+  2. Add EUR, USD and GBP to Allowed Currencies. Each chip is saved as you add it, and the rates of the current year are fetched for each new currency
+  3. Run **Refresh rates** to ensure rates are available for the other years too
 
 **Result**: Users can only select EUR, USD, or GBP when creating or editing lines. Attempts to import other currencies will fail with a clear error message.
 
@@ -265,10 +260,9 @@ Your company starts operations in Switzerland and needs to track CHF spend.
 
 **Steps**:
   1. Go to **Budget management > Administration > Currencies**
-  2. Add `CHF` to Allowed Currencies (e.g., `EUR, USD, GBP, CHF`)
-  3. Click **Save**
-  4. Click **Force FX rates sync** to fetch CHF rates immediately
-  5. Verify CHF appears in the FX Rate Snapshots table with valid rates
+  2. Add CHF to Allowed Currencies. Kadratis saves it and fetches its rates of the current year
+  3. Click **Refresh rates** to fetch the other years
+  4. Verify CHF appears in the exchange rates table with valid rates
 
 **Result**: Users can now select CHF for new lines. The FX rates table includes CHF with current and historical rates for accurate conversions.
 
@@ -277,8 +271,8 @@ It's December, and you're preparing for next year's budget planning.
 
 **Steps**:
   1. Go to **Budget management > Administration > Currencies**
-  2. Click **Force FX rates sync** to refresh rates for the upcoming year
-  3. Check the FX Rate Snapshots table to see the forward estimates for the next year
+  2. Click **Refresh rates** to refresh rates for the upcoming year
+  3. Check the exchange rates table to see the forward estimates for the next year
   4. Note that future year rates are forward estimates (reusing current year's rate). Review them as the year approaches
 
 **Result**: Your budget forecasts for the next year use the latest available rates. Teams can plan CAPEX and OPEX with reasonable currency assumptions.
@@ -295,7 +289,7 @@ A: No. The reporting currency is tenant-wide. All companies, reports, and totals
 A: The data source (World Bank or ExchangeRate-API) may not publish that currency. Check the ISO code is correct and commonly published. If needed, limit Allowed Currencies to codes with reliable data coverage.
 
 **Q: How often do FX rates refresh automatically?**
-A: Every 30 days, when any user logs in, the system refreshes rates for Y-1, Y, and Y+1. A year that lacks the rate of a currency in use is also fetched as soon as a list, a report or the contracts page needs it, and when you open this page. You can also trigger a refresh at any time with **Force FX rates sync**.
+A: Every 30 days, when any user logs in, the system refreshes rates for Y-1, Y, and Y+1. A year that lacks the rate of a currency in use is also fetched as soon as a list, a report or the contracts page needs it, and when you open this page. You can also trigger a refresh at any time with **Refresh rates**.
 
 **Q: Do FX rate changes affect my stored data?**
 A: No. Exchange rates only affect **conversion and display**. Each OPEX and CAPEX line stores its own currency and amounts, which never change when rates update. Only the displayed converted values in reports and lists change.
@@ -304,7 +298,7 @@ A: No. Exchange rates only affect **conversion and display**. Each OPEX and CAPE
 A: Importing rates from a file is not available. You can enter a manual rate for each currency and year on this page (see [Manual rates](#manual-rates)). A manual rate replaces the automatic rate until you remove it.
 
 **Q: What if I need to use a currency not in the allowed list?**
-A: Either add it to Allowed Currencies or leave the list empty (which allows all currencies). Remember to run **Force FX rates sync** after adding new currencies to populate rates.
+A: Either add it to Allowed Currencies or empty the list with its clear button (which allows all currencies). Adding a currency fetches its rates of the current year; run **Refresh rates** for the other years.
 
 **Q: Are forward estimates for future years accurate?**
 A: Forward estimates reuse the current year's rate and should be treated as **planning assumptions**, not forecasts. Review them as future years approach and rates become available from official sources.
