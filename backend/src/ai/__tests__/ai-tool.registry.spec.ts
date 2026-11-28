@@ -3,6 +3,7 @@ import { BadRequestException } from '@nestjs/common';
 import { Features } from '../../config/features';
 import { AiAggregateExecutor } from '../query/ai-aggregate.executor';
 import { AiQueryExecutor } from '../query/ai-query.executor';
+import { describeAiEntityFilters } from '../query/ai-filter-description.util';
 import { BUDGET_DELTA_FAMILY, budgetReportMetricFamilies } from '../query/registries/budget-amount-fields';
 import { AiToolRegistry } from '../ai-tool.registry';
 import { AiDocumentMutationSupportService } from '../mutation/ai-document-mutation-support.service';
@@ -2078,6 +2079,19 @@ async function testReferenceDataFamiliesAreDescribed() {
   assert.doesNotMatch(history, /applications, contracts, projects, requests, tasks, incidents, users and more/);
 }
 
+/** The currency settings come with every exchange rates answer: the model knows it before it calls a tool. */
+async function testExchangeRatesNameTheCurrencySettings() {
+  const registry = createRegistry();
+  const tools = await registry.listAvailableTools(createContext());
+  const settings = /Every `exchange_rates` answer also carries the currency settings \(`exchange_rates\.settings`\): the reporting currency, `default_currency` \(the currency of new budget lines and contracts\) and the allowed currencies\./;
+  for (const name of ['query_entities', 'aggregate_entities', 'describe_entity_filters']) {
+    const description = tools.find((tool) => tool.name === name)?.description || '';
+    assert.match(description, settings, name);
+  }
+  const currency = describeAiEntityFilters('exchange_rates').fields.find((field) => field.field === 'currency');
+  assert.match(currency?.description ?? '', /The currency settings \(reporting, default and allowed currencies\) are in `exchange_rates\.settings` of every answer, whatever the filters\./);
+}
+
 async function testAggregateEntitiesPassesDirection() {
   const calls: unknown[] = [];
   const registry = createRegistry({
@@ -2530,6 +2544,7 @@ async function run() {
   await testAggregateEntitiesDescribesChangesAndMonthlyFte();
   await testWithheldFieldsAndChargebackAreDescribed();
   await testReferenceDataFamiliesAreDescribed();
+  await testExchangeRatesNameTheCurrencySettings();
   await testAggregateEntitiesPassesDirection();
   await testGetFilterValuesDelegatesToQueryExecutor();
   await testGetEntityContextDelegatesToEntityTools();

@@ -25,7 +25,7 @@ export const exchangeRatesRegistry: AiEntityFilterRegistry = {
       ai: 'currency',
       grid: 'currency',
       type: 'set',
-      description: 'The currency of the row, a 3-letter ISO code compared exactly (USD). Its rate is in the reporting currency for 1 unit of it. A currency not in use and without a manual rate has no row.',
+      description: 'The currency of the row, a 3-letter ISO code compared exactly (USD). Its rate is in the reporting currency for 1 unit of it. A currency not in use and without a manual rate has no row. The currency settings (reporting, default and allowed currencies) are in `exchange_rates.settings` of every answer, whatever the filters.',
       examples: ['USD', 'CHF'],
       sortable: true,
       groupable: true,
