@@ -334,6 +334,31 @@ export default function CurrencySettingsPage() {
     onSuccess: (result) => followRateSync(result.completed),
   });
 
+  // The years the stored answers named, fetched in one refresh once nothing waits to be saved:
+  // currencies ticked one after the other make one call to the rate sources, not one each.
+  const dueYearsRef = React.useRef(new Set<number>());
+  const mountedRef = React.useRef(true);
+  const refreshDueYears = React.useCallback(() => {
+    if (dueYearsRef.current.size === 0) return;
+    const years = [...dueYearsRef.current].sort((a, b) => a - b);
+    dueYearsRef.current.clear();
+    syncMutation.reset();
+    syncMutation.mutate(years);
+  }, [syncMutation]);
+  React.useEffect(() => {
+    if (!autosave.isBusy()) refreshDueYears();
+  }, [autosave.status, autosave, refreshDueYears]);
+  const refreshDueYearsRef = React.useRef(refreshDueYears);
+  refreshDueYearsRef.current = refreshDueYears;
+  React.useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      // Years already named when the page goes are fetched all the same.
+      refreshDueYearsRef.current();
+    };
+  }, []);
+
   /** Drops the value chosen for a field once it is stored, or refused, unless a newer one waits. */
   const dropDraft = React.useCallback(<K extends SettingKey>(field: K, value: CurrencySettings[K]) => {
     setDraft((current) => {
@@ -346,8 +371,8 @@ export default function CurrencySettingsPage() {
 
   /**
    * Saves one field, alone. The server's answer is the stored settings (a default it added to the
-   * allowed list included); the rates of the years it names are then fetched, the result beside the
-   * "Refresh rates" pill. A refused save shows the stored value again, the refusal under the field.
+   * allowed list included); the rates of the years it names are then fetched, with those of the
+   * saves that follow it at once, the result beside the "Refresh rates" pill. A refused save shows the stored value again, the refusal under the field.
    * `settled` follows each attempt; `putOff` says the busy server put it off and it goes again.
    */
   const saveField = <K extends SettingKey>(
@@ -364,8 +389,9 @@ export default function CurrencySettingsPage() {
         dropDraft(field, value);
         const years = Array.isArray(next.refreshYears) ? next.refreshYears.filter((year) => Number.isInteger(year)) : [];
         if (years.length > 0) {
-          syncMutation.reset();
-          syncMutation.mutate(years);
+          years.forEach((year) => dueYearsRef.current.add(year));
+          // A save that ends once the page has gone still fetches its years, as it always did.
+          if (!mountedRef.current) refreshDueYears();
         } else {
           invalidateCurrencyRateQueries(queryClient);
         }

@@ -321,6 +321,64 @@ describe('CurrencySettingsPage', () => {
     await waitFor(() => expect(allowedText()).toBe('CHF, EUR, SEK'));
   });
 
+  it('fetches the rates once for currencies ticked one after the other, with every year named', async () => {
+    const user = userEvent.setup();
+    const answers: Array<(value: unknown) => void> = [];
+    mocked.patch.mockImplementation(() => new Promise((resolve) => { answers.push(resolve); }));
+    mocked.post.mockResolvedValue({ data: { ok: true, completed: true, years: [2025, 2026], fetched: 3, stillMissing: [] } });
+    renderPage();
+    await waitForSettings();
+
+    openAllowed();
+    const search = screen.getByRole('combobox', { name: 'Search' });
+    for (const code of ['SEK', 'NOK', 'DKK']) {
+      await user.clear(search);
+      await user.type(search, code);
+      await user.click(allowedRow(code));
+    }
+    // The first save is on its way; the next ticks wait behind it, the latest list only.
+    await waitFor(() => expect(answers).toHaveLength(1));
+    answers[0](saved({ allowedCurrencies: ['CHF', 'EUR', 'USD', 'GBP', 'SEK'], refreshYears: [2026] }));
+    await waitFor(() => expect(answers).toHaveLength(2));
+    expect(mocked.patch).toHaveBeenLastCalledWith('/currency/settings', { allowedCurrencies: ['CHF', 'EUR', 'USD', 'GBP', 'SEK', 'NOK', 'DKK'] });
+    expect(mocked.post).not.toHaveBeenCalled();
+    answers[1](saved({ allowedCurrencies: ['CHF', 'EUR', 'USD', 'GBP', 'SEK', 'NOK', 'DKK'], refreshYears: [2026, 2025] }));
+    await waitFor(() => expect(mocked.post).toHaveBeenCalledTimes(1));
+    expect(mocked.post).toHaveBeenCalledWith('/currency/rates/refresh', { years: [2025, 2026] });
+    await closeAllowed();
+    expect(await screen.findByText('3 rates fetched. Every currency in use has a rate.')).toBeInTheDocument();
+    expect(mocked.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('fetches the rates once for one new currency', async () => {
+    const user = userEvent.setup();
+    mocked.patch.mockResolvedValue(saved({ allowedCurrencies: ['CHF', 'EUR', 'USD', 'GBP', 'SEK'], refreshYears: [2026] }));
+    mocked.post.mockResolvedValue({ data: { ok: true, completed: true, years: [2026], fetched: 1, stillMissing: [] } });
+    renderPage();
+    await waitForSettings();
+
+    openAllowed();
+    await user.type(screen.getByRole('combobox', { name: 'Search' }), 'SEK');
+    await user.click(allowedRow('SEK'));
+    await waitFor(() => expect(mocked.post).toHaveBeenCalledWith('/currency/rates/refresh', { years: [2026] }));
+    expect(mocked.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('fetches nothing for a refused save', async () => {
+    const user = userEvent.setup();
+    mocked.patch.mockRejectedValue({ response: { status: 400, data: { code: 'currency_invalid', message: 'Unknown currency' } } });
+    renderPage();
+    await waitForSettings();
+
+    openAllowed();
+    await user.type(screen.getByRole('combobox', { name: 'Search' }), 'SEK');
+    await user.click(allowedRow('SEK'));
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(1));
+    await closeAllowed();
+    expect(await screen.findByText('Not saved')).toBeInTheDocument();
+    expect(mocked.post).not.toHaveBeenCalled();
+  });
+
   it('shows the currencies read-only to a budget administration reader, with no operation', async () => {
     auth.budgetAdmin = false;
     renderPage();
