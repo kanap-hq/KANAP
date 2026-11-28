@@ -435,6 +435,17 @@ For finite lists (a few dozen options or fewer — companies, locations, hosting
 - Include a leading `— Clear —` MenuItem when the current value is non-null and the field is nullable, instead of a separate clear icon. This rule applies to **Menu-based finite-list pickers only** (decision 2026-08-04); search-popover pickers such as `MetadataUserPicker` keep their dedicated Clear button.
 - Reserve `<Autocomplete>` for large catalogs (knowledge documents, users at scale, country search) where typed filtering is necessary.
 
+### Multiple-choice fields
+
+Every field that takes several values goes through `MultiChoiceField` (`frontend/src/components/fields/MultiChoiceField.tsx`), directly or through a shared picker built on it (`UserMultiSelect`, `ApplicationMultiSelect`, `MultiRoleSelect`...). Never chips in a field.
+
+- Closed, the field is one line high, like a single-choice field: the chosen names as text separated by ", ", in their stored order. What does not fit becomes "+N", and a tooltip lists every value. Nothing chosen shows the field's placeholder.
+- Open, a list of check boxes under a search field: the chosen values first, checked, a separator, then the others. A tick never closes the list; Escape, Tab or a click outside does. Arrows move, Space or Enter ticks.
+- A value the person may not remove (a locked value) stays checked and inactive, with its reason in grey on the right of its row (`getOptionDisabled`, `getOptionNote`).
+- Read-only, the field shows the text alone, with no arrow and no list.
+- The closed field shows the short name; the list row may show more (a reference, a path, a sub-line). A field that takes new values (labels, aliases, addresses) offers an "Add “x”" row once the typed text is acceptable.
+- This is the one picker that holds a search inside an anchored popover: it opens in one click and ticks in the list, so the two-click rule above does not apply to it.
+
 ### Status display — two patterns
 
 **Pattern 1: dot + text (tables and lists)**
