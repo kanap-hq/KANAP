@@ -1033,8 +1033,7 @@
       "default_environment": "Umgebung für neue Assets",
       "insecure_tls": "Zertifikatsfehler ignorieren",
       "request_timeout_seconds": "Anfrage-Timeout (Sekunden)",
-      "server_timezone": "Zeitzone des Servers",
-      "enabled": "Aktiviert"
+      "server_timezone": "Zeitzone des Servers"
     },
     "history": {
       "empty": "Noch kein Verlauf",
