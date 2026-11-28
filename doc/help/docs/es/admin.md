@@ -52,7 +52,7 @@ La página de Registro de auditoría conserva el historial de los cambios de dat
 
 ### Qué se registra
 
-**Cambios de datos**: creación, actualización, eliminación y desactivación de registros, con el usuario, la hora y los valores antes y después.
+**Cambios de datos**: creación, actualización, eliminación y desactivación de registros, con el usuario, la hora y los valores antes y después. Guardar un registro sin cambiar nada no escribe ninguna fila. Un documento guardado en la base de conocimiento genera una nueva revisión cada vez, así que cada guardado escribe su fila. Una contraseña o un secreto reemplazado escribe su fila, que indica que se reemplazó y nunca lo muestra. Un guardado que solo cambia una lista que se mantiene con el registro (los protocolos o servidores de una conexión, las aplicaciones middleware de una interfaz, los colaboradores, clasificaciones o relaciones de un documento) escribe su fila, que nombra la lista que cambió.
 
 **Cambios de roles**: creación, cambio de nombre y eliminación de un rol, y cada cambio de sus permisos.
 
@@ -92,9 +92,11 @@ Los eventos de acceso y de sesión se eliminan después de **365 días**. Los ca
   - Origen (`user`, `system`, `webhook`)
 - Abrir cualquier fila para ver los detalles completos:
   - Chips de metadatos (fecha, tabla, acción, origen, motivo o referencia de origen, registro, usuario)
-  - La referencia de negocio del registro en el encabezado (por ejemplo `PRJ-3`, `APP-12`, `AST-31`, `LOC-4`, `CONN-2` o `INT-8`), cuando la entrada la incluye. Sin referencia, el encabezado muestra **Identificador** y conserva el id almacenado en una información emergente
-  - Una tabla de los campos: **Campo**, **Antes** y **Después** para una modificación, **Campo** y **Valor** para cualquier otra entrada. Los nombres de los campos aparecen en su idioma cuando se conocen. Las fechas, los valores sí/no y las personas se muestran de forma legible; los demás identificadores aparecen como **Identificador**, con el valor en una información emergente. Los campos técnicos como `id`, `tenant_id` y `updated_at` se omiten
+  - El registro en el encabezado: su referencia de negocio (por ejemplo `PRJ-3`, `APP-12`, `AST-31`, `LOC-4`, `CONN-2` o `INT-8`), si no su nombre (para una conexión de integración, el sistema al que se conecta). Cuando no se conoce ninguno de los dos, el encabezado no tiene línea de registro
+  - Una tabla de los campos: **Campo**, **Antes** y **Después** para una modificación, **Campo** y **Valor** para cualquier otra entrada. Los nombres de los campos aparecen en su idioma cuando se conocen. Las fechas, los valores sí/no y las personas se muestran de forma legible. Un registro vinculado (un proveedor, un origen, una empresa) muestra su referencia y su nombre cuando usted puede leer su módulo, **Registro eliminado** cuando ya no existe, y **Identificador** en los demás casos, con el valor en una información emergente. Los campos técnicos como `id`, `tenant_id` y `updated_at` se omiten
+  - Los ajustes se leen en una línea por valor, con las partes del nombre unidas por `›` (por ejemplo **Etiquetas › Presupuesto** para una columna del presupuesto). Una modificación muestra solo los valores que cambiaron. En una lista como la configuración de IT, un valor añadido o eliminado muestra un guion en el otro lado
   - **Ver datos sin formato** muestra el JSON completo antes y después
+  - **Cerrar** o `Escape` cierra los detalles
 - Exportar el registro a CSV o Excel (véase más abajo)
 
 ### Columnas

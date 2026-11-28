@@ -52,7 +52,7 @@ La page Journal d'audit conserve l'historique des modifications de données et d
 
 ### Ce qui est enregistré
 
-**Modifications de données** : créations, mises à jour, suppressions et désactivations d'enregistrements, avec l'utilisateur, l'heure et les valeurs avant et après.
+**Modifications de données** : créations, mises à jour, suppressions et désactivations d'enregistrements, avec l'utilisateur, l'heure et les valeurs avant et après. Enregistrer une fiche sans rien changer n'écrit aucune ligne. Un document enregistré dans la base de connaissances prend une nouvelle révision à chaque fois, donc chaque enregistrement écrit sa ligne. Un mot de passe ou un secret remplacé écrit sa ligne, qui indique qu'il a été remplacé et ne l'affiche jamais. Un enregistrement qui ne change qu'une liste tenue avec la fiche (les protocoles ou les serveurs d'une connexion, les applications middleware d'une interface, les contributeurs, classifications ou relations d'un document) écrit sa ligne, qui nomme la liste modifiée.
 
 **Modifications de rôles** : création, renommage et suppression d'un rôle, et chaque changement de ses autorisations.
 
@@ -92,9 +92,11 @@ Les événements de connexion et de session sont supprimés après **365 jours**
   - Source (`user`, `system`, `webhook`)
 - Ouvrir n'importe quelle ligne pour voir les détails complets :
   - Pastilles de métadonnées (date, table, action, source, motif ou référence source, enregistrement, utilisateur)
-  - La référence métier de l'enregistrement dans l'en-tête (par exemple `PRJ-3`, `APP-12`, `AST-31`, `LOC-4`, `CONN-2` ou `INT-8`), quand l'entrée en porte une. Sans référence, l'en-tête affiche **Identifiant** et garde l'identifiant stocké dans une infobulle
-  - Un tableau des champs : **Champ**, **Avant** et **Après** pour une modification, **Champ** et **Valeur** pour toute autre entrée. Les noms des champs s'affichent dans votre langue quand ils sont connus. Les dates, les valeurs oui/non et les personnes s'affichent sous une forme lisible ; les autres identifiants s'affichent comme **Identifiant**, avec la valeur dans une infobulle. Les champs techniques comme `id`, `tenant_id` et `updated_at` sont omis
+  - La fiche dans l'en-tête : sa référence métier (par exemple `PRJ-3`, `APP-12`, `AST-31`, `LOC-4`, `CONN-2` ou `INT-8`), sinon son nom (pour une connexion d'intégration, le système qu'elle connecte). Quand ni l'une ni l'autre n'est connue, l'en-tête n'a pas de ligne de fiche
+  - Un tableau des champs : **Champ**, **Avant** et **Après** pour une modification, **Champ** et **Valeur** pour toute autre entrée. Les noms des champs s'affichent dans votre langue quand ils sont connus. Les dates, les valeurs oui/non et les personnes s'affichent sous une forme lisible. Une fiche liée (un fournisseur, une source, une société) affiche sa référence et son nom quand vous pouvez lire son module, **Fiche supprimée** quand elle n'existe plus, et **Identifiant** sinon, avec la valeur dans une infobulle. Les champs techniques comme `id`, `tenant_id` et `updated_at` sont omis
+  - Les paramètres se lisent sur une ligne par valeur, les parties du nom jointes par `›` (par exemple **Étiquettes › Budget** pour une colonne du budget). Une modification n'affiche que les valeurs qui ont changé. Dans une liste comme les paramètres de l'IT, une valeur ajoutée ou retirée affiche un tiret de l'autre côté
   - **Voir les données brutes** affiche le JSON complet avant et après
+  - **Fermer** ou `Escape` ferme les détails
 - Exporter le journal en CSV ou Excel (voir ci-dessous)
 
 ### Colonnes
