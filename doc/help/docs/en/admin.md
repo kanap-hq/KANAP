@@ -52,7 +52,7 @@ The Audit Log page keeps the history of data changes and of security events in y
 
 ### What is recorded
 
-**Data changes**: creations, updates, deletions and disabling of records, with the user, the time and the values before and after.
+**Data changes**: creations, updates, deletions and disabling of records, with the user, the time and the values before and after. Saving a record without changing anything writes no row. A replaced password or secret writes its row, which says it was replaced and never shows it. A save that changes only a list held with the record (a connection's protocols or servers, an interface's middleware applications, a document's contributors, classifications or relations) writes its row, which names the list that changed.
 
 **Role changes**: creating, renaming and deleting a role, and every change to its permissions.
 
@@ -92,9 +92,11 @@ Sign-in and session events are deleted after **365 days**. Data changes, role ch
   - Source (`user`, `system`, `webhook`)
 - Open any row to view full details:
   - Metadata chips (date, table, action, source, reason or source reference, record, user)
-  - The record's business reference in the header (for example `PRJ-3`, `APP-12`, `AST-31`, `LOC-4`, `CONN-2` or `INT-8`), when the entry carries one. With no reference, the header shows **Identifier** and keeps the stored id in a tooltip
-  - A table of the fields: **Field**, **Before** and **After** for an update, **Field** and **Value** for any other entry. Field names appear in your language when known. Dates, yes/no values and people are shown in readable form; other identifiers show as **Identifier**, with the value in a tooltip. Technical fields such as `id`, `tenant_id` and `updated_at` are left out
+  - The record in the header: its business reference (for example `PRJ-3`, `APP-12`, `AST-31`, `LOC-4`, `CONN-2` or `INT-8`), else its name (for an integration connection, the system it connects to). When neither is known, the header has no record line
+  - A table of the fields: **Field**, **Before** and **After** for an update, **Field** and **Value** for any other entry. Field names appear in your language when known. Dates, yes/no values and people are shown in readable form. A linked record (a supplier, a source, a company) shows its reference and name when you can read its module, **Deleted record** when it no longer exists, and **Identifier** otherwise, with the value in a tooltip. Technical fields such as `id`, `tenant_id` and `updated_at` are left out
+  - Settings read one line per value, the parts of the name joined by `›` (for example **Labels › Budget** for a budget column). An update shows only the values that changed. In a list such as the IT settings, an added or removed value shows **—** on the other side
   - **View raw data** shows the full JSON before and after
+  - **Close** or `Escape` closes the details
 - Export the log to CSV or Excel (see below)
 
 ### Columns
