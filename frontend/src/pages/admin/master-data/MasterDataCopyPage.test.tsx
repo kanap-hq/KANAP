@@ -173,12 +173,22 @@ describe('MasterDataCopyPage preview and copy', () => {
     expect(screen.queryByText('admin.copy.summary.totalRows')).toBeNull();
     expect(screen.queryByText(/admin\.copy\.(replace|write)Warning/)).toBeNull();
     expect(screen.queryByText('admin.copy.dryRunHint')).toBeNull();
+    // The copy just read the source's metrics: nothing says there are none.
+    expect(screen.queryByText('admin.copy.nothingToCopy')).toBeNull();
     expect(screen.queryByText('admin.copy.copyCompleted')).toBeNull();
     // Another option: the result goes.
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'admin.copy.destinationYear' }));
     fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: String(thisYear + 1) }));
     expect(await screen.findByText('admin.copy.dryRunHint')).toBeInTheDocument();
     expect(screen.queryByText(/admin\.copy\.copyDone/)).toBeNull();
+  });
+
+  it('says there is nothing to copy when a dry run answers no line', async () => {
+    vi.mocked(copyMasterData).mockResolvedValue({ ...PREVIEW, summary: { totalItems: 0, processed: 0, skipped: 0, errors: 0 }, results: [] } as never);
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.dryRunBtn' }));
+    expect(await screen.findByText('admin.copy.nothingToCopy', {}, { timeout: 2000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' })).toBeDisabled();
   });
 
   it('does not count a value the copy leaves as it is among the values it replaces', async () => {

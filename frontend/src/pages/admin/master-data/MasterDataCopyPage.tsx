@@ -333,7 +333,8 @@ export default function MasterDataCopyPage() {
   let message: React.ReactNode;
   if (running === 'dryRun' && !hasPreview) message = t('admin.copy.processing');
   else if (!hasPreview && !copied) message = t('admin.copy.dryRunHint');
-  else if (previewData.length === 0) message = t('admin.copy.nothingToCopy', { year: sourceYear });
+  // Only a dry run that answered no line: after a copy, the result beside the pill says what it did.
+  else if (hasPreview && previewData.length === 0) message = t('admin.copy.nothingToCopy', { year: sourceYear });
 
   const consequence = hasPreview && !copied && ready > 0
     ? (replaced > 0
