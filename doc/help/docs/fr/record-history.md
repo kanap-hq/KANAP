@@ -69,7 +69,7 @@ Sur un contrat, un projet ou une demande, une personne à l'accès aux données 
 ## Valeurs que l'historique ne montre pas
 
 - Un changement de l'adresse e-mail, du téléphone, du mobile ou des notes d'un contact se lit **E-mail modifié**, **Téléphone modifié**, **Mobile modifié** ou **Notes modifiées**. La valeur reste hors de l'historique.
-- L'historique d'une personne montre son nom, son adresse e-mail, sa fonction, ses téléphones, sa société, son département, son statut, son type de compte, ses rôles (rôle principal compris) et son accès aux données. Son mot de passe, son authentification à deux facteurs, son identifiant Microsoft et ses connexions en restent hors ; les connexions sont dans le [Journal d'audit](admin.md#journal-daudit).
+- L'historique d'une personne montre son nom, son adresse e-mail, son poste, ses téléphones, sa société, son département, son statut, son type de compte, ses rôles (rôle principal compris) et son accès aux données. Son mot de passe, son authentification à deux facteurs, son identifiant Microsoft et ses connexions en restent hors ; les connexions sont dans le [Journal d'audit](admin.md#journal-daudit).
 - L'historique d'un rôle montre son nom, sa description, chaque droit avec son niveau avant et après, et le rôle dont il est une copie.
 - Pour un contenu long, l'entrée indique seulement qu'il a changé : **Contenu modifié** pour le corps d'un document de la base de connaissances, **Jours ouvrés modifiés** pour les jours d'un calendrier de jours ouvrés, **Description modifiée**, **Objectif modifié** ou **Situation actuelle modifiée** pour les textes longs des autres fiches.
 

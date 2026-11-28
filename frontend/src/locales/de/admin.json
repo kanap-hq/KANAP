@@ -496,7 +496,7 @@
       "retired_date": "Datum der Außerbetriebnahme",
       "revocation_reason": "Widerrufsgrund",
       "revoked_by_user_id": "Widerrufen von",
-      "role_id": "Rolle",
+      "role_id": "Hauptrolle",
       "rows": "Zeilen",
       "rpo_minutes": "Datenverlustziel (Minuten)",
       "rto_minutes": "Wiederanlaufzeitziel (Minuten)",

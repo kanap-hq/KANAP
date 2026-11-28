@@ -496,7 +496,7 @@
       "retired_date": "Date de retrait",
       "revocation_reason": "Motif de révocation",
       "revoked_by_user_id": "Révoqué par",
-      "role_id": "Rôle",
+      "role_id": "Rôle principal",
       "rows": "Lignes",
       "rpo_minutes": "Objectif de perte de données (minutes)",
       "rto_minutes": "Objectif de délai de reprise (minutes)",

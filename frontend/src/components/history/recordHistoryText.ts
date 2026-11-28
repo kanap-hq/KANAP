@@ -253,6 +253,10 @@ export function historyFieldLabel(field: string, t: Translate, table?: string): 
   if (field === 'parent_id' && table === 'business_processes') {
     return t('master-data:businessProcesses.fields.parent', { defaultValue: 'Parent process' });
   }
+  // A person's job title, as the user form names it (a contact's keeps the contact form's word).
+  if (field === 'job_title' && table === 'users') {
+    return t('admin:userForm.fields.jobTitle', { defaultValue: 'Job title' });
+  }
   // The task screen names its creator the requestor.
   if (field === 'creator_id' && table === 'tasks') {
     return t('portfolio:workspace.task.sidebar.fields.requestor', { defaultValue: 'Requestor' });

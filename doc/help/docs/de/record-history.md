@@ -69,7 +69,7 @@ Bei einem Vertrag, einem Projekt oder einer Anfrage sieht eine Person mit begren
 ## Werte, die der Verlauf nicht zeigt
 
 - Eine Änderung der E-Mail, des Telefons, der Mobilnummer oder der Notizen eines Kontakts lautet **E-Mail geändert**, **Telefon geändert**, **Mobil geändert** oder **Notizen geändert**. Der Wert bleibt außerhalb des Verlaufs.
-- Der Verlauf einer Person zeigt ihren Namen, ihre E-Mail, ihre Funktion, ihre Telefonnummern, ihr Unternehmen, ihre Abteilung, ihren Status, ihren Kontotyp, ihre Rollen (die Hauptrolle eingeschlossen) und ihren Datenzugriff. Ihr Passwort, ihre Zwei-Faktor-Authentifizierung, ihre Microsoft-Kennung und ihre Anmeldungen bleiben außerhalb; die Anmeldungen stehen im [Audit-Protokoll](admin.md#audit-protokoll).
+- Der Verlauf einer Person zeigt ihren Namen, ihre E-Mail, ihre Position, ihre Telefonnummern, ihr Unternehmen, ihre Abteilung, ihren Status, ihren Kontotyp, ihre Rollen (die Hauptrolle eingeschlossen) und ihren Datenzugriff. Ihr Passwort, ihre Zwei-Faktor-Authentifizierung, ihre Microsoft-Kennung und ihre Anmeldungen bleiben außerhalb; die Anmeldungen stehen im [Audit-Protokoll](admin.md#audit-protokoll).
 - Der Verlauf einer Rolle zeigt ihren Namen, ihre Beschreibung, jedes Recht mit seiner Stufe vorher und nachher und die Rolle, von der sie kopiert wurde.
 - Bei langen Inhalten sagt der Eintrag nur, dass sie sich geändert haben: **Inhalt geändert** für den Text eines Dokuments der Wissensdatenbank, **Arbeitstage geändert** für die Tage eines Arbeitstagekalenders, **Beschreibung geändert**, **Zweck geändert** oder **Aktuelle Situation geändert** für die langen Texte der anderen Datensätze.
 

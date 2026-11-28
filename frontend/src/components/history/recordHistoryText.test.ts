@@ -13,6 +13,7 @@ import {
   type RecordHistoryItem,
 } from './recordHistoryText';
 import { AGENT_NAME } from '../../config/product';
+import { auditFieldLabel } from '../../lib/audit/auditLogValues';
 
 const t = i18n.getFixedT('en', ['admin', 'ops', 'common']) as unknown as Translate;
 const context: HistoryTextContext = { t, locale: 'en' };
@@ -704,6 +705,19 @@ describe('history of a person and of a role', () => {
       { label: 'Contracts', before: 'Reader', after: 'Admin' },
     ]);
   });
+  it('names a person\'s job title with the word of the user form, a contact\'s with its own', () => {
+    const jobTitle = (language: string, table: string) => historyLines(item({ kind: 'record' }, [
+      { field: 'job_title', before: 'CFO', after: 'CEO' },
+    ]), { t: i18n.getFixedT(language, ['admin', 'ops', 'common']) as unknown as Translate, locale: language, table })[0].label;
+    expect(['en', 'fr', 'de', 'es'].map((language) => jobTitle(language, 'users'))).toEqual(['Job title', 'Poste', 'Position', 'Cargo']);
+    expect(['en', 'fr', 'de', 'es'].map((language) => jobTitle(language, 'contacts'))).toEqual(['Job title', 'Fonction', 'Funktion', 'Cargo']);
+  });
+
+  it('names a person\'s role_id in the audit log as the main role, as the history does', () => {
+    const label = (language: string) => auditFieldLabel('role_id', i18n.getFixedT(language, ['admin']) as unknown as Translate);
+    expect(['en', 'fr', 'de', 'es'].map(label)).toEqual(['Main role', 'Rôle principal', 'Hauptrolle', 'Rol principal']);
+  });
+
   it('names a right the roles screen does not show in words, never by its code', () => {
     expect(historyLines(item({ kind: 'record' }, [
       { field: 'permission', event: 'added', resource: 'projects', after: 'reader' },

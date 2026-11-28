@@ -496,7 +496,7 @@
       "retired_date": "Fecha de retirada",
       "revocation_reason": "Motivo de revocación",
       "revoked_by_user_id": "Revocado por",
-      "role_id": "Rol",
+      "role_id": "Rol principal",
       "rows": "Filas",
       "rpo_minutes": "Objetivo de punto de recuperación (minutos)",
       "rto_minutes": "Objetivo de tiempo de recuperación (minutos)",

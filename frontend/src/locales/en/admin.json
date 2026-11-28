@@ -496,7 +496,7 @@
       "retired_date": "Retirement date",
       "revocation_reason": "Revocation reason",
       "revoked_by_user_id": "Revoked by",
-      "role_id": "Role",
+      "role_id": "Main role",
       "rows": "Rows",
       "rpo_minutes": "Recovery point objective (minutes)",
       "rto_minutes": "Recovery time objective (minutes)",
