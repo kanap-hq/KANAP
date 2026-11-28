@@ -134,7 +134,7 @@ const ENTITY_SCREEN: Partial<Record<AiQueryEntityType | AiContextEntityType, str
 /**
  * What a family's refusal says it reads, when the family is read with the right of another module
  * and its screen asks for more than its routes: the exchange rates are read with the budget right,
- * while the Currency settings page is a budget administration setting.
+ * while the Currencies page is a budget administration setting.
  */
 const ENTITY_READ_SUBJECT: Partial<Record<AiQueryEntityType | AiContextEntityType, string>> = {
   exchange_rates: 'the exchange rates and the currency settings',

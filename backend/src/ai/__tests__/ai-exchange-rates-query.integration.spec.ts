@@ -17,7 +17,7 @@ process.env.AWS_ACCESS_KEY_ID ||= 'test';
 process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
 
 // The family `exchange_rates` of Plaid and the MCP server (Plaid L9, lot D), against the database
-// and the real services of the Currency settings screen:
+// and the real services of the Currencies page:
 // - one row per year and currency of `ManualRatesService.listRateMatrix`, the reporting currency
 //   included, with the same rate and source; the latest set of a year wins, a set captured in
 //   another base is left out, a currency of the set not in use has no row;
@@ -235,7 +235,7 @@ async function testMatrixAsTheScreen(): Promise<void> {
     assert.equal(usd.metadata.captured_at, '2026-10-01T08:00:00.000Z', 'the latest set of the year');
     assert.equal(listed.items.find((item: any) => item.label === 'USD 2027').metadata.manual, true);
     assert.equal(listed.items.find((item: any) => item.label === 'CHF 2027').summary, 'No CHF rate is recorded for 2027, a year where CHF is used (missing_rates).');
-    assert.ok(!('page_url' in usd), 'no page link: the Currency settings page is an administration setting');
+    assert.ok(!('page_url' in usd), 'no page link: the Currencies page is an administration setting');
     assert.doesNotMatch(JSON.stringify(listed.items), /GBP|JPY|NOK|"2028/, 'no currency outside the matrix, no set in another base, nothing of another tenant');
 
     // The settings and the missing pairs, in every response.
@@ -345,7 +345,7 @@ async function testCrossRate(): Promise<void> {
     const usdInJpy: any = await query.execute(ctx, { entity_type: 'exchange_rates', filters: { year: { op: 'eq', value: 2026 }, currency: ['USD', 'JPY'], against: 'JPY' } });
     const jpy2026 = usdInJpy.items.find((item: any) => item.label === 'JPY 2026');
     const usd2026 = usdInJpy.items.find((item: any) => item.label === 'USD 2026');
-    const empty = 'The rate matrix of the Currency settings screen has no JPY rate for 2026 (the screen leaves the cell empty)';
+    const empty = 'The rate matrix of the Currencies page has no JPY rate for 2026 (the page leaves the cell empty)';
     assert.equal(jpy2026.metadata.rate, null);
     assert.equal(jpy2026.summary, `${empty}.`);
     assert.equal(usd2026.metadata.cross_rate, null);
@@ -417,7 +417,7 @@ async function testWorkspaceWithoutRates(): Promise<void> {
     assert.deepEqual(listed.exchange_rates.missing_rates, []);
     assert.equal(listed.exchange_rates.missing_rates_note, 'No rate is missing: every currency in use has a rate for every year it is used in.');
     const notes = listed.exchange_rates.notes.join('\n');
-    assert.match(notes, /No exchange rate is recorded in this workspace\. Rates come from the configured rate sources or are entered by hand on the Currency settings screen; on an installation without a rate source they stay empty/);
+    assert.match(notes, /No exchange rate is recorded in this workspace\. Rates come from the configured rate sources or are entered by hand on the Currencies page; on an installation without a rate source they stay empty/);
     assert.doesNotMatch(notes, /For example/, 'no figure to give');
     assert.equal(listed.exchange_rates.settings.reporting_currency, 'EUR');
 
