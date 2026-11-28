@@ -11184,6 +11184,33 @@ async function testAgentSaveWithoutChangeCreatesNoVersionNorAuditLine() {
   assert.deepEqual(Object.keys(changed.diff), ['persona_json', 'config_version']);
 }
 
+// A save that only turns a capability off (or changes the provider bindings) is a change: it
+// gets a new version, a line in the audit trail, and stays saved.
+async function testAgentCapabilityOrBindingChangeAloneIsSaved() {
+  const { manager, stores } = createMemoryManager();
+  const context = createContext(manager);
+  const { queue, definition } = await seedAgentDefinitionForAutonomy(context);
+  const service = new AiAgentControlService({} as any, {} as any, {} as any, {} as any, {} as any, queue);
+  const stored = () => (stores.get(AiAgentDefinition.name) ?? []).find((row: AiAgentDefinition) => row.id === definition.id);
+  const names = (value: unknown) => (Array.isArray(value) ? value : []).map((entry: any) => entry?.name);
+  const versionBefore = stored().config_version;
+  const allowedBefore = Array.isArray(stored().allowed_capabilities_json) ? stored().allowed_capabilities_json : [];
+  const participantNames = names(allowedBefore).filter((name: string) => name.startsWith('ticketing.ticket.participant_'));
+  assert.equal(participantNames.length > 0, true);
+
+  const withoutParticipants = allowedBefore.filter((entry: any) => !participantNames.includes(entry?.name));
+  const changed = await service.updateAgentDefinition(context, definition.id, { allowed_capabilities_json: withoutParticipants });
+  assert.equal(stored().config_version, versionBefore + 1);
+  assert.equal(names(stored().allowed_capabilities_json).some((name: string) => participantNames.includes(name)), false);
+  assert.deepEqual(Object.keys(changed.diff), ['allowed_capabilities_json', 'config_version']);
+
+  const bound = await service.updateAgentDefinition(context, definition.id, {
+    provider_bindings_json: { ticketing: { provider_kind: 'ticketing', provider_key: 'another-glpi' } },
+  });
+  assert.equal(stored().config_version, versionBefore + 2);
+  assert.deepEqual(Object.keys(bound.diff), ['provider_bindings_json', 'config_version']);
+}
+
 async function testAgentPersonaRejectsOverLimitAndClearsEmptyFields() {
   const { manager, stores } = createMemoryManager();
   const context = createContext(manager);
@@ -18744,6 +18771,7 @@ async function run() {
   await testAttentionRerunEnqueuesWithManualTrigger();
   await testAgentPersonaCannotWidenCapabilityFrameAndSeedingSkipsUserEdits();
   await testAgentSaveWithoutChangeCreatesNoVersionNorAuditLine();
+  await testAgentCapabilityOrBindingChangeAloneIsSaved();
   await testAgentPersonaRejectsOverLimitAndClearsEmptyFields();
   await testEffectivePromptExposesBoundsApplied();
   await testAgentConfigRejectsCapabilityBeyondFrame();

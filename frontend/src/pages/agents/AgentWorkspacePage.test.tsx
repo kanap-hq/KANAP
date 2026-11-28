@@ -769,6 +769,45 @@ describe('AgentWorkspacePage mission', { timeout: 20000 }, () => {
   });
 });
 
+// A capability turned off is sent alone, without its actions, and stays off once saved.
+describe('AgentWorkspacePage capabilities', { timeout: 20000 }, () => {
+  const INTERNAL_NOTE = [
+    { name: 'ticketing.ticket.internal_note.prepare', max_autonomy_level: 'A2' },
+    { name: 'ticketing.ticket.internal_note.add_approved', max_autonomy_level: 'A3' },
+  ];
+  const PARTICIPANT = [
+    { name: 'ticketing.ticket.participant_context.get', max_autonomy_level: 'A1' },
+    { name: 'ticketing.ticket.participant_update.prepare', max_autonomy_level: 'A2' },
+    { name: 'ticketing.ticket.participant_update.approved', max_autonomy_level: 'A3' },
+  ];
+
+  beforeEach(async () => {
+    harness.canAdmin = true;
+    shownDefinition = { ...definition, allowed_capabilities_json: [...INTERNAL_NOTE, ...PARTICIPANT] };
+    harness.updateAgent.mockReset();
+    harness.updateAgent.mockImplementation(async (_id: string, payload: Partial<AiAgentControlAgentDefinition>) => ({
+      agent_definition: { ...shownDefinition, ...payload, config_version: 2 },
+      diff: { allowed_capabilities_json: {}, config_version: {} },
+    }));
+    harness.listKnowledgeLibraries.mockReset();
+    harness.listKnowledgeLibraries.mockResolvedValue([]);
+    await i18n.changeLanguage('en');
+  });
+
+  it('sends Observers turned off once, without its actions, and keeps the box clear', async () => {
+    renderPage('/agents/payroll?tab=settings');
+    const observers = await screen.findByLabelText('Observers', {}, { timeout: 5000 });
+    expect(observers).toBeChecked();
+    fireEvent.click(observers);
+    await waitFor(() => {
+      expect(harness.updateAgent).toHaveBeenCalledTimes(1);
+    }, { timeout: 3000 });
+    expect(harness.updateAgent).toHaveBeenCalledWith('agent-1', { allowed_capabilities_json: INTERNAL_NOTE });
+    expect(screen.getByLabelText('Observers')).not.toBeChecked();
+    expect(screen.getByLabelText('Internal notes')).toBeChecked();
+  });
+});
+
 // The ticket check of the targeting section runs for an agent in Manual mode as under automatic
 // watching. A stopped agent asks nothing and says nothing; a real failure of the check keeps its message.
 describe('AgentWorkspacePage targeting preview', { timeout: 20000 }, () => {
