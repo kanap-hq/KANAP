@@ -386,6 +386,8 @@ export class AiSettingsService {
       }
       settings.llm_provider = provider;
     }
+    // A stored key replaced by a typed one leaves both sides of the entry alike: the entry says so.
+    const llmKeyReplaced = !!existing && !!settings.llm_api_key_encrypted && !!normalizeNullableString(input.llm_api_key);
     if (Object.prototype.hasOwnProperty.call(input, 'llm_api_key')) {
       const raw = normalizeNullableString(input.llm_api_key);
       settings.llm_api_key_encrypted = raw ? this.cipher.encrypt(raw) : null;
@@ -529,7 +531,7 @@ export class AiSettingsService {
           recordId: saved.id,
           action: beforeView ? 'update' : 'create',
           before: beforeView,
-          after: await this.toView(saved, opts),
+          after: { ...(await this.toView(saved, opts)), ...(llmKeyReplaced ? { llm_api_key_replaced: true } : {}) },
           userId: opts?.userId ?? null,
           sourceRef: opts?.sourceRef ?? null,
         },
