@@ -1070,7 +1070,6 @@
     },
     "freeze": {
       "title": "Congelar datos maestros",
-      "noPermission": "Necesita los permisos adecuados para congelar o descongelar los datos maestros. Aún puede revisar el estado actual a continuación.",
       "loadError": "Error al cargar el estado de congelación. Intente seleccionar un año diferente.",
       "frozenSuccessfully": "Datos congelados correctamente.",
       "unfrozenSuccessfully": "Datos descongelados correctamente.",
@@ -1080,14 +1079,17 @@
       "unfreezeBtn": "Descongelar datos",
       "freezingBtn": "Congelando…",
       "unfreezingBtn": "Descongelando…",
-      "updatingStatus": "Actualizando el estado de congelación…",
       "scopeCompanies": "Empresas",
       "scopeDepartments": "Departamentos",
       "companiesMetrics": "Indicadores de empresas",
       "departmentsMetrics": "Indicadores de departamentos",
       "frozen": "Congelado",
       "editable": "Editable",
-      "frozenBy": "Congelado por {{name}} el {{date}}"
+      "frozenBy": "Congelado por {{name}} el {{date}}",
+      "confirmCompanies": "¿Congelar los indicadores de las empresas de {{year}}?",
+      "confirmDepartments": "¿Congelar los indicadores de los departamentos de {{year}}?",
+      "confirmBoth": "¿Congelar los indicadores de las empresas y los departamentos de {{year}}?",
+      "confirmMessage": "Sus indicadores de este año ya no podrán introducirse ni modificarse hasta que se descongelen."
     }
   },
   "formSchemas": {

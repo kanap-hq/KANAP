@@ -1070,7 +1070,6 @@
     },
     "freeze": {
       "title": "Freeze master data",
-      "noPermission": "You need the appropriate permissions to freeze or unfreeze master data. You can still review the current status below.",
       "loadError": "Failed to load freeze status. Try selecting a different year.",
       "frozenSuccessfully": "Data frozen successfully.",
       "unfrozenSuccessfully": "Data unfrozen successfully.",
@@ -1080,14 +1079,17 @@
       "unfreezeBtn": "Unfreeze data",
       "freezingBtn": "Freezing…",
       "unfreezingBtn": "Unfreezing…",
-      "updatingStatus": "Updating freeze status…",
       "scopeCompanies": "Companies",
       "scopeDepartments": "Departments",
       "companiesMetrics": "Companies metrics",
       "departmentsMetrics": "Departments metrics",
       "frozen": "Frozen",
       "editable": "Editable",
-      "frozenBy": "Frozen by {{name}} on {{date}}"
+      "frozenBy": "Frozen by {{name}} on {{date}}",
+      "confirmCompanies": "Freeze the company metrics of {{year}}?",
+      "confirmDepartments": "Freeze the department metrics of {{year}}?",
+      "confirmBoth": "Freeze the company and department metrics of {{year}}?",
+      "confirmMessage": "Their metrics of this year can no longer be entered or changed until they are unfrozen."
     }
   },
   "formSchemas": {

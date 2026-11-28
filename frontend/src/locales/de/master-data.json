@@ -1070,7 +1070,6 @@
     },
     "freeze": {
       "title": "Stammdaten einfrieren",
-      "noPermission": "Sie benötigen die entsprechenden Berechtigungen, um Stammdaten einzufrieren oder freizugeben. Sie können den aktuellen Status unten einsehen.",
       "loadError": "Fehler beim Laden des Einfrierstatus. Versuchen Sie, ein anderes Jahr auszuwählen.",
       "frozenSuccessfully": "Daten erfolgreich eingefroren.",
       "unfrozenSuccessfully": "Daten erfolgreich freigegeben.",
@@ -1080,14 +1079,17 @@
       "unfreezeBtn": "Daten freigeben",
       "freezingBtn": "Wird eingefroren…",
       "unfreezingBtn": "Wird freigegeben…",
-      "updatingStatus": "Einfrierstatus wird aktualisiert…",
       "scopeCompanies": "Unternehmen",
       "scopeDepartments": "Abteilungen",
       "companiesMetrics": "Unternehmenskennzahlen",
       "departmentsMetrics": "Abteilungskennzahlen",
       "frozen": "Eingefroren",
       "editable": "Bearbeitbar",
-      "frozenBy": "Eingefroren von {{name}} am {{date}}"
+      "frozenBy": "Eingefroren von {{name}} am {{date}}",
+      "confirmCompanies": "Kennzahlen der Unternehmen für {{year}} einfrieren?",
+      "confirmDepartments": "Kennzahlen der Abteilungen für {{year}} einfrieren?",
+      "confirmBoth": "Kennzahlen der Unternehmen und Abteilungen für {{year}} einfrieren?",
+      "confirmMessage": "Ihre Kennzahlen dieses Jahres können nicht mehr erfasst oder geändert werden, bis sie freigegeben werden."
     }
   },
   "formSchemas": {

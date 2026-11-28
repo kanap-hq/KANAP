@@ -1070,7 +1070,6 @@
     },
     "freeze": {
       "title": "Geler les données de référence",
-      "noPermission": "Vous devez disposer des autorisations appropriées pour geler ou dégeler les données de référence. Vous pouvez toutefois consulter le statut actuel ci-dessous.",
       "loadError": "Échec du chargement du statut de gel. Essayez de sélectionner une autre année.",
       "frozenSuccessfully": "Données gelées avec succès.",
       "unfrozenSuccessfully": "Données dégelées avec succès.",
@@ -1080,14 +1079,17 @@
       "unfreezeBtn": "Dégeler les données",
       "freezingBtn": "Gel en cours…",
       "unfreezingBtn": "Dégel en cours…",
-      "updatingStatus": "Mise à jour du statut de gel…",
       "scopeCompanies": "Sociétés",
       "scopeDepartments": "Départements",
       "companiesMetrics": "Indicateurs des sociétés",
       "departmentsMetrics": "Indicateurs des départements",
       "frozen": "Gelé",
       "editable": "Modifiable",
-      "frozenBy": "Gelé par {{name}} le {{date}}"
+      "frozenBy": "Gelé par {{name}} le {{date}}",
+      "confirmCompanies": "Geler les indicateurs des sociétés pour {{year}} ?",
+      "confirmDepartments": "Geler les indicateurs des départements pour {{year}} ?",
+      "confirmBoth": "Geler les indicateurs des sociétés et des départements pour {{year}} ?",
+      "confirmMessage": "Leurs indicateurs de cette année ne pourront plus être saisis ni modifiés jusqu'au dégel."
     }
   },
   "formSchemas": {
