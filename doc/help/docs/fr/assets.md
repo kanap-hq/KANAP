@@ -303,7 +303,7 @@ Sur un actif géré par Netbox, une ligne en haut indique que Netbox remplit les
 - **Nom d'hôte** : Le nom d'hôte réseau de l'actif. Dérivé du titre à la création de l'actif. Vous pouvez le changer à tout moment. Obligatoire lorsqu'un domaine est sélectionné. Il accepte les lettres, les chiffres, les traits d'union et les points, chaque partie entre deux points étant limitée à 63 caractères : un nom comme `DL3.ROBOT-15MS.IE2000` est donc valide tel quel.
 - **Domaine** : Le domaine Active Directory ou DNS auquel l'actif appartient. Choisissez parmi les domaines configurés dans **Cartographie SI > Paramètres**. Les options système incluent « Workgroup » (autonome) et « N/A » (non applicable).
 - **FQDN** : Fully Qualified Domain Name, calculé automatiquement à partir du nom d'hôte et du suffixe DNS du domaine. Lecture seule.
-- **Alias** : Noms DNS ou alias supplémentaires pour cet actif. Tapez et appuyez sur Entrée pour ajouter.
+- **Alias** : Noms DNS ou alias supplémentaires pour cet actif. Ouvrez le champ, tapez un alias et appuyez sur Entrée pour l'ajouter.
 
 **Adresses IP** :
 

@@ -34,12 +34,12 @@ La moneda que se **prerellena** cuando crea una nueva línea presupuestaria, OPE
 **Ejemplo**: Si la mayoría de sus líneas presupuestarias y contratos están en EUR, establézcala como EUR. Los usuarios aún pueden seleccionar manualmente GBP, USD o cualquier otra moneda permitida.
 
 ### Monedas permitidas
-Las monedas que los usuarios pueden seleccionar al crear o editar líneas OPEX y CAPEX, una etiqueta por moneda. Escriba un código o un nombre para añadir una; haga clic en la cruz de una etiqueta para quitarla.
+Las monedas que los usuarios pueden seleccionar al crear o editar líneas OPEX y CAPEX. El campo muestra sus códigos en una línea, con **+N** cuando no caben. Ábralo y marque una moneda para añadirla, o desmárquela para quitarla; escriba un código o un nombre para encontrarla.
 
   - **Vacío (predeterminado)**: Los usuarios pueden seleccionar cualquier moneda ISO. El campo vacío muestra **Todas las monedas**
   - **Una lista** (p. ej., EUR, USD, GBP): Solo estas monedas aparecen en los formularios de línea
-  - **La moneda de reporte y la moneda predeterminada siempre están permitidas**: en cuanto la lista contiene una moneda, Kadratis le añade la moneda de reporte y la moneda predeterminada. Sus etiquetas son grises y no tienen cruz. Elegir una nueva moneda predeterminada la añade a la lista
-  - **Volver a todas las monedas**: el botón de borrar al final del campo vacía la lista, y todas las monedas vuelven a estar permitidas. Quitar las demás etiquetas una a una deja en la lista la moneda de reporte y la moneda predeterminada
+  - **La moneda de reporte y la moneda predeterminada siempre están permitidas**: en cuanto la lista contiene una moneda, Kadratis le añade la moneda de reporte y la moneda predeterminada. Sus filas siguen marcadas e inactivas, con el motivo a la derecha. Elegir una nueva moneda predeterminada la añade a la lista
+  - **Volver a todas las monedas**: marque **Todas las monedas** al principio de la lista. La lista se vacía, y todas las monedas vuelven a estar permitidas. Desmarcar las demás monedas una a una deja en la lista la moneda de reporte y la moneda predeterminada
 
 **¿Por qué usar esto?**
 Limitar las monedas permitidas ayuda cuando:
@@ -55,7 +55,7 @@ Cada campo se guarda en cuanto elige un valor: no hay botón Guardar. La cabecer
 
 Cuando el servidor rechaza un valor, el campo vuelve a mostrar el valor guardado y el motivo aparece debajo.
 
-Cuando un cambio incorpora una moneda que no era la moneda de reporte, ni la predeterminada, ni una permitida, Kadratis recupera para ella los tipos del año en curso y escribe el resultado junto a **Actualizar los tipos** (consulte [Actualizar los tipos](#actualizar-los-tipos)). Quitar una moneda, o vaciar la lista de monedas permitidas, no recupera nada.
+Cuando un cambio incorpora una moneda que no era la moneda de reporte, ni la predeterminada, ni una permitida, Kadratis recupera para ella los tipos del año en curso y escribe el resultado junto a **Actualizar los tipos** (consulte [Actualizar los tipos](#actualizar-los-tipos)). Para las monedas permitidas, la recuperación empieza al cerrar la lista, una sola vez para todas las monedas marcadas. Quitar una moneda, o vaciar la lista de monedas permitidas, no recupera nada.
 
 **Importante**: Cambiar la moneda de reporte afecta de inmediato a la visualización de todas las listas e informes. Planifique el cambio para un momento sin cierre de informes en curso.
 
@@ -97,7 +97,7 @@ En la sección **Operaciones**, **Actualizar los tipos** recupera los tipos de i
 
 **Años aún no publicados**: el Banco Mundial publica la media de un año unos meses después de su cierre (el año recién terminado, normalmente hacia mediados de año). Mientras tanto, un año pasado usa el año publicado más cercano, y la tabla marca ese tipo como **estimación**. El valor real lo sustituye en la primera actualización tras la publicación. El año en curso usa el tipo del día. Cuando no está disponible, usa el último año publicado, también marcado como estimación.
 
-**Consejo**: Cuando añade una moneda a las monedas permitidas, Kadratis recupera de inmediato sus tipos del año en curso. Ejecute **Actualizar los tipos** para recuperar los demás años antes de que los usuarios creen líneas en esa moneda.
+**Consejo**: Cuando añade una moneda a las monedas permitidas, Kadratis recupera sus tipos del año en curso al cerrar la lista. Ejecute **Actualizar los tipos** para recuperar los demás años antes de que los usuarios creen líneas en esa moneda.
 
 ## Tipos de cambio
 
@@ -245,7 +245,7 @@ Su equipo financiero exige que todo el gasto se registre solo en EUR, USD o GBP.
 
 **Pasos**:
   1. Vaya a **Gestión presupuestaria > Configuración > Monedas**
-  2. Añada EUR, USD y GBP a las monedas permitidas. Cada etiqueta se guarda al añadirla, y los tipos del año en curso se recuperan para cada nueva moneda
+  2. Marque EUR, USD y GBP en las monedas permitidas. Cada marca se guarda al momento. Al cerrar la lista, los tipos del año en curso se recuperan de una vez para las nuevas monedas
   3. Ejecute **Actualizar los tipos** para disponer también de los tipos de los demás años
 
 **Resultado**: Los usuarios solo pueden seleccionar EUR, USD o GBP al crear o editar líneas. Un intento de importar otras monedas falla con un mensaje de error claro.
@@ -255,7 +255,7 @@ Su empresa inicia operaciones en Suiza y necesita registrar gasto en CHF.
 
 **Pasos**:
   1. Vaya a **Gestión presupuestaria > Configuración > Monedas**
-  2. Añada CHF a las monedas permitidas. Kadratis la guarda y recupera sus tipos del año en curso
+  2. Añada CHF a las monedas permitidas. Kadratis la guarda y recupera sus tipos del año en curso al cerrar la lista
   3. Haga clic en **Actualizar los tipos** para recuperar los demás años
   4. Verifique que CHF aparece en la tabla de tipos de cambio con valores
 

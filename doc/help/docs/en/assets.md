@@ -303,7 +303,7 @@ On an asset managed by Netbox, a line at the top says that Netbox fills in the f
 - **Hostname**: The asset's network hostname. Derived from the title when the asset is created. You can change it at any time. Required when a domain is selected. It accepts letters, digits, hyphens and dots, with each part between dots limited to 63 characters, so a name such as `DL3.ROBOT-15MS.IE2000` is valid as it stands.
 - **Domain**: The Active Directory or DNS domain the asset belongs to. Choose from domains configured in **IT Landscape > Settings**. System options include "Workgroup" (standalone) and "N/A" (not applicable).
 - **FQDN**: Fully Qualified Domain Name, automatically computed from hostname and domain DNS suffix. Read-only.
-- **Aliases**: Additional DNS names or aliases for this asset. Type and press Enter to add.
+- **Aliases**: Additional DNS names or aliases for this asset. Open the field, type an alias and press Enter to add it.
 
 **IP addresses**:
 

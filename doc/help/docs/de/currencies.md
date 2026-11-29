@@ -34,12 +34,12 @@ Die Währung, die beim Erstellen einer neuen Budgetzeile, OPEX oder CAPEX, oder 
 **Beispiel**: Wenn der Großteil Ihrer Budgetzeilen und Verträge in EUR geführt wird, setzen Sie dies auf EUR. Benutzer können weiterhin manuell GBP, USD oder jede andere zugelassene Währung auswählen.
 
 ### Erlaubte Währungen
-Die Währungen, die Benutzer beim Erstellen oder Bearbeiten von OPEX- und CAPEX-Zeilen auswählen können, ein Chip pro Währung. Geben Sie einen Code oder einen Namen ein, um eine hinzuzufügen; klicken Sie auf das Kreuz eines Chips, um ihn zu entfernen.
+Die Währungen, die Benutzer beim Erstellen oder Bearbeiten von OPEX- und CAPEX-Zeilen auswählen können. Das Feld zeigt ihre Codes in einer Zeile, mit **+N**, wenn sie nicht hineinpassen. Öffnen Sie es und kreuzen Sie eine Währung an, um sie hinzuzufügen, oder entfernen Sie das Häkchen, um sie zu entfernen; geben Sie einen Code oder einen Namen ein, um eine zu finden.
 
   - **Leer (Standard)**: Benutzer können jede ISO-Währung auswählen. Das leere Feld zeigt **Alle Währungen**
   - **Eine Liste** (z. B. EUR, USD, GBP): Nur diese Währungen erscheinen in den Zeilenformularen
-  - **Die Berichtswährung und die Standardwährung sind immer erlaubt**: Sobald die Liste eine Währung enthält, fügt Kadratis ihr die Berichtswährung und die Standardwährung hinzu. Ihre Chips sind grau und haben kein Kreuz. Eine neu gewählte Standardwährung wird der Liste hinzugefügt
-  - **Zurück zu allen Währungen**: Die Schaltfläche zum Leeren am Ende des Feldes leert die Liste, und alle Währungen sind wieder erlaubt. Werden die anderen Chips einzeln entfernt, bleiben die Berichtswährung und die Standardwährung in der Liste
+  - **Die Berichtswährung und die Standardwährung sind immer erlaubt**: Sobald die Liste eine Währung enthält, fügt Kadratis ihr die Berichtswährung und die Standardwährung hinzu. Ihre Zeilen bleiben angekreuzt und inaktiv, mit dem Grund rechts. Eine neu gewählte Standardwährung wird der Liste hinzugefügt
+  - **Zurück zu allen Währungen**: Kreuzen Sie **Alle Währungen** oben in der Liste an. Die Liste wird geleert, und alle Währungen sind wieder erlaubt. Werden die Häkchen der anderen Währungen einzeln entfernt, bleiben die Berichtswährung und die Standardwährung in der Liste
 
 **Warum dies verwenden?**
 Die Einschränkung zugelassener Währungen hilft, wenn:
@@ -55,7 +55,7 @@ Jedes Feld wird gespeichert, sobald Sie einen Wert wählen: Es gibt keine Schalt
 
 Lehnt der Server einen Wert ab, zeigt das Feld wieder den gespeicherten Wert, und der Grund erscheint darunter.
 
-Bringt eine Änderung eine Währung hinzu, die weder Berichtswährung noch Standardwährung noch erlaubte Währung war, ruft Kadratis für sie die Kurse des laufenden Jahres ab und schreibt das Ergebnis neben **Kurse aktualisieren** (siehe [Kurse aktualisieren](#kurse-aktualisieren)). Das Entfernen einer Währung oder das Leeren der Liste der erlaubten Währungen ruft nichts ab.
+Bringt eine Änderung eine Währung hinzu, die weder Berichtswährung noch Standardwährung noch erlaubte Währung war, ruft Kadratis für sie die Kurse des laufenden Jahres ab und schreibt das Ergebnis neben **Kurse aktualisieren** (siehe [Kurse aktualisieren](#kurse-aktualisieren)). Für die erlaubten Währungen beginnt der Abruf, wenn Sie die Liste schließen, einmal für alle angekreuzten Währungen. Das Entfernen einer Währung oder das Leeren der Liste der erlaubten Währungen ruft nichts ab.
 
 **Wichtig**: Ein Wechsel der Berichtswährung wirkt sich sofort auf die Anzeige aller Listen und Berichte aus. Planen Sie ihn für einen Zeitpunkt, an dem keine Berichtsperiode läuft.
 
@@ -97,7 +97,7 @@ Im Abschnitt **Vorgänge** ruft **Kurse aktualisieren** die Kurse sofort ab: fü
 
 **Noch nicht veröffentlichte Jahre**: Die Weltbank veröffentlicht den Durchschnitt eines Jahres einige Monate nach dessen Ende (das gerade abgelaufene Jahr meist um die Jahresmitte). Bis dahin verwendet ein vergangenes Jahr das nächstgelegene veröffentlichte Jahr, und die Tabelle kennzeichnet diesen Kurs als **Schätzung**. Der echte Wert ersetzt ihn bei der ersten Aktualisierung nach der Veröffentlichung. Das laufende Jahr verwendet den Tageskurs. Ist er nicht verfügbar, verwendet es das zuletzt veröffentlichte Jahr, ebenfalls als Schätzung gekennzeichnet.
 
-**Tipp**: Wenn Sie eine Währung zu den erlaubten Währungen hinzufügen, ruft Kadratis sofort ihre Kurse des laufenden Jahres ab. Führen Sie **Kurse aktualisieren** aus, um die übrigen Jahre abzurufen, bevor Benutzer Budgetzeilen in dieser Währung anlegen.
+**Tipp**: Wenn Sie eine Währung zu den erlaubten Währungen hinzufügen, ruft Kadratis ihre Kurse des laufenden Jahres ab, wenn Sie die Liste schließen. Führen Sie **Kurse aktualisieren** aus, um die übrigen Jahre abzurufen, bevor Benutzer Budgetzeilen in dieser Währung anlegen.
 
 ## Wechselkurse
 
@@ -245,7 +245,7 @@ Ihre Finanzabteilung verlangt, dass alle Ausgaben nur in EUR, USD oder GBP erfas
 
 **Schritte**:
   1. Gehen Sie zu **Budgetverwaltung > Einstellungen > Währungen**
-  2. Fügen Sie EUR, USD und GBP zu den erlaubten Währungen hinzu. Jeder Chip wird beim Hinzufügen gespeichert, und für jede neue Währung werden die Kurse des laufenden Jahres abgerufen
+  2. Kreuzen Sie EUR, USD und GBP bei den erlaubten Währungen an. Jedes Häkchen wird sofort gespeichert. Wenn Sie die Liste schließen, werden die Kurse des laufenden Jahres für die neuen Währungen in einem Schritt abgerufen
   3. Führen Sie **Kurse aktualisieren** aus, damit auch für die übrigen Jahre Kurse verfügbar sind
 
 **Ergebnis**: Benutzer können beim Erstellen oder Bearbeiten von Budgetzeilen nur EUR, USD oder GBP auswählen. Versuche, andere Währungen zu importieren, schlagen mit einer klaren Fehlermeldung fehl.
@@ -255,7 +255,7 @@ Ihr Unternehmen beginnt Geschäftstätigkeit in der Schweiz und muss CHF-Ausgabe
 
 **Schritte**:
   1. Gehen Sie zu **Budgetverwaltung > Einstellungen > Währungen**
-  2. Fügen Sie CHF zu den erlaubten Währungen hinzu. Kadratis speichert sie und ruft ihre Kurse des laufenden Jahres ab
+  2. Fügen Sie CHF zu den erlaubten Währungen hinzu. Kadratis speichert sie und ruft ihre Kurse des laufenden Jahres ab, wenn Sie die Liste schließen
   3. Klicken Sie auf **Kurse aktualisieren**, um die übrigen Jahre abzurufen
   4. Überprüfen Sie, dass CHF in der Wechselkurstabelle mit gültigen Kursen erscheint
 

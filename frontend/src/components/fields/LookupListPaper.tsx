@@ -3,12 +3,16 @@ import { Box, Paper, type PaperProps } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 
 /** What a lookup picker hands its list (`slotProps.paper`): more matches exist than the page shows. */
-export type LookupListPaperProps = PaperProps & { moreResults?: boolean };
+export type LookupListPaperProps = PaperProps & {
+  moreResults?: boolean;
+  /** The words of the hint, when a list says it in its own words. */
+  moreResultsText?: React.ReactNode;
+};
 
 const moreResultsSx = { px: '14px', py: '6px', fontSize: 12, lineHeight: 1.35, color: 'kanap.text.tertiary' } as const;
 
 /** The quiet last line of a lookup list whose page does not hold every match. */
-export function MoreResultsHint() {
+export function MoreResultsHint({ text }: { text?: React.ReactNode }) {
   const { t } = useTranslation('common');
   return (
     <Box
@@ -17,7 +21,7 @@ export function MoreResultsHint() {
       onMouseDown={(event) => event.preventDefault()}
       sx={moreResultsSx}
     >
-      {t('selects.moreResults')}
+      {text ?? t('selects.moreResults')}
     </Box>
   );
 }
@@ -27,13 +31,13 @@ export function MoreResultsHint() {
  * type more when the server holds more matches than the page shows.
  */
 const LookupListPaper = React.forwardRef<HTMLDivElement, LookupListPaperProps>(function LookupListPaper(
-  { moreResults, children, ...props },
+  { moreResults, moreResultsText, children, ...props },
   ref,
 ) {
   return (
     <Paper ref={ref} {...props}>
       {children}
-      {moreResults ? <MoreResultsHint /> : null}
+      {moreResults ? <MoreResultsHint text={moreResultsText} /> : null}
     </Paper>
   );
 });

@@ -1135,7 +1135,9 @@
     "allDepartments": "Todos los departamentos",
     "newCategoryName": "Nombre de la nueva categoría",
     "removeNamed": "Quitar {{name}}",
-    "chooseServer": "Elegir un servidor"
+    "chooseServer": "Elegir un servidor",
+    "multiChoiceSearch": "Buscar",
+    "multiChoiceAdd": "Añadir «{{value}}»"
   },
   "documentEditor": {
     "expandDocument": "Expandir documento",

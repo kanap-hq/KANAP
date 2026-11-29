@@ -41,7 +41,7 @@ La lista proporciona una visión filtrable de todas las conexiones en su registr
   - **Nombre**: Nombre de la conexión (haga clic para abrir el espacio de trabajo)
   - **Topología**: Servidor a servidor o Multi-servidor
   - **Origen** / **Destino**: Los puntos de conexión
-  - **Protocolos**: Protocolos de red mostrados como chips
+  - **Protocolos**: Protocolos de red, marcados en una lista
   - **Criticidad**: Importancia para el negocio. Puede derivarse de interfaces vinculadas
   - **Clase de datos**: Nivel de sensibilidad de los datos
   - **PII**: Si datos personales atraviesan esta conexión

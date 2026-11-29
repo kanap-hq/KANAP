@@ -41,7 +41,7 @@ Die Liste gibt Ihnen einen filterbaren Überblick über jede Verbindung in Ihrem
   - **Name**: Verbindungsname (klicken, um Arbeitsbereich zu öffnen)
   - **Topologie**: Server zu Server oder Multi-Server
   - **Quelle** / **Ziel**: Die verbundenen Endpunkte
-  - **Protokolle**: Netzwerkprotokolle als Chips angezeigt
+  - **Protokolle**: Netzwerkprotokolle, in einer Liste angekreuzt
   - **Kritikalität**: Geschäftliche Bedeutung; kann von verknüpften Schnittstellen abgeleitet sein
   - **Datenklasse**: Datensensibilitätsstufe
   - **PII**: Ob personenbezogene Daten über diese Verbindung übertragen werden

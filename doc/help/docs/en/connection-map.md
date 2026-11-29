@@ -55,7 +55,7 @@ Directly pick servers, clusters, or entities to focus on:
 2. Pick items (grouped by **Entities**, **Clusters**, **Servers**)
 3. Use the **Depth** filter to control how many hops to show
 
-When many items are selected, only the first chip is shown along with a **+N more** chip. Click **+N more** to open a popover that lists every selected item, with a remove icon next to each.
+The field lists the selected items as text. When they do not fit, it ends with **+N**, and hovering the field shows them all. Open the field and untick an item to remove it.
 
 ### Depth
 

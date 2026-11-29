@@ -730,6 +730,16 @@ describe('Asset workspace: section placement', () => {
       fireEvent.keyDown(input, { key: 'ArrowDown' });
     };
 
+    const search = () => screen.getByRole('combobox', { name: 'workspace.asset.editMembersDialog.searchServers' });
+
+    /** Ticks a server in the list, then closes the list, back to the dialog. */
+    const pick = async (dialog: HTMLElement, input: HTMLElement, name: RegExp) => {
+      open(input);
+      fireEvent.click(await screen.findByRole('option', { name }));
+      fireEvent.keyDown(search(), { key: 'Escape' });
+      await waitFor(() => expect(within(dialog).getByRole('button', { name: 'common:buttons.save' })).toBeInTheDocument());
+    };
+
     it('searches the servers that are not clusters, with the grid filter, and lists them in plain words without the asset itself', async () => {
       wire.candidates = CANDIDATES;
       const original = enumOptions.labelFor;
@@ -760,9 +770,11 @@ describe('Asset workspace: section placement', () => {
       wire.candidates = Array.from({ length: 50 }, (_, i) => ({ id: `s${i}`, name: `server-${i}`, environment: 'prod', kind: 'virtual_machine', provider: 'on_prem', is_cluster: false }));
       const { input } = await openDialog();
       open(input);
+      // The hint closes the list: it is no row to tick.
       const more = await screen.findByText('workspace.asset.editMembersDialog.narrowSearch');
-      expect(more.closest('[role="option"]')).toHaveAttribute('aria-disabled', 'true');
-      fireEvent.change(input, { target: { value: 'sql' } });
+      expect(more.closest('[role="option"]')).toBeNull();
+      expect(screen.getAllByRole('option')).toHaveLength(50);
+      fireEvent.change(search(), { target: { value: 'sql' } });
       await waitFor(() => expect(get).toHaveBeenCalledWith('/assets', expect.objectContaining({ params: expect.objectContaining({ q: 'sql' }) })));
     });
 
@@ -783,8 +795,7 @@ describe('Asset workspace: section placement', () => {
       wire.candidates = CANDIDATES;
       post.mockResolvedValue({ data: { items: [] } });
       const { dialog, input } = await openDialog({ ...CLUSTER, operating_system: 'Windows Server 2022' } as never);
-      open(input);
-      fireEvent.click(await screen.findByRole('option', { name: /srv-2/ }));
+      await pick(dialog, input, /srv-2/);
       fireEvent.click(within(dialog).getByRole('button', { name: 'common:buttons.save' }));
       const ask = await dialogTitled('workspace.asset.editMembersDialog.removeOsTitle');
       expect(post).not.toHaveBeenCalled();
@@ -795,8 +806,7 @@ describe('Asset workspace: section placement', () => {
     it('writes nothing, and keeps the dialog open, when the removal of the operating system is cancelled', async () => {
       wire.candidates = CANDIDATES;
       const { dialog, input } = await openDialog({ ...CLUSTER, operating_system: 'Windows Server 2022' } as never);
-      open(input);
-      fireEvent.click(await screen.findByRole('option', { name: /srv-2/ }));
+      await pick(dialog, input, /srv-2/);
       fireEvent.click(within(dialog).getByRole('button', { name: 'common:buttons.save' }));
       const ask = await dialogTitled('workspace.asset.editMembersDialog.removeOsTitle');
       fireEvent.click(within(ask).getByRole('button', { name: 'buttons.cancel' }));
@@ -809,8 +819,7 @@ describe('Asset workspace: section placement', () => {
       wire.candidates = CANDIDATES;
       post.mockResolvedValue({ data: { items: [] } });
       const { dialog, input } = await openDialog();
-      open(input);
-      fireEvent.click(await screen.findByRole('option', { name: /srv-2/ }));
+      await pick(dialog, input, /srv-2/);
       fireEvent.click(within(dialog).getByRole('button', { name: 'common:buttons.save' }));
       await waitFor(() => expect(post).toHaveBeenCalledWith('/assets/asset-1/members', { server_ids: ['srv-2'] }));
     });
@@ -820,8 +829,7 @@ describe('Asset workspace: section placement', () => {
       post.mockRejectedValueOnce({ response: { status: 400, data: { code: 'cluster_os_with_members', params: { os: 'Debian' } } } });
       post.mockResolvedValueOnce({ data: { items: [] } });
       const { dialog, input } = await openDialog();
-      open(input);
-      fireEvent.click(await screen.findByRole('option', { name: /srv-2/ }));
+      await pick(dialog, input, /srv-2/);
       fireEvent.click(within(dialog).getByRole('button', { name: 'common:buttons.save' }));
       const ask = await dialogTitled('workspace.asset.editMembersDialog.removeOsTitle');
       fireEvent.click(within(ask).getByRole('button', { name: 'workspace.asset.editMembersDialog.removeOsConfirm' }));

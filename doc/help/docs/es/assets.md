@@ -303,7 +303,7 @@ En un activo gestionado por Netbox, una línea en la parte superior indica que N
 - **Nombre de host**: El nombre de host de red del activo. Se deriva del título al crear el activo. Puede cambiarlo en cualquier momento. Obligatorio cuando se selecciona un dominio. Admite letras, dígitos, guiones y puntos, y cada parte entre puntos puede tener 63 caracteres como máximo, de modo que un nombre como `DL3.ROBOT-15MS.IE2000` es válido tal cual.
 - **Dominio**: El dominio Active Directory o DNS al que pertenece el activo. Elija entre los dominios configurados en **Panorama IT > Configuración**. Las opciones del sistema incluyen "Workgroup" (independiente) y "N/A" (no aplicable).
 - **FQDN**: Nombre de Dominio Completamente Cualificado, calculado automáticamente desde el nombre de host y el sufijo DNS del dominio. Solo lectura.
-- **Alias**: Nombres DNS o alias adicionales para este activo. Escriba y pulse Enter para añadir.
+- **Alias**: Nombres DNS o alias adicionales para este activo. Abra el campo, escriba un alias y pulse Enter para añadirlo.
 
 **Direcciones IP**:
 
