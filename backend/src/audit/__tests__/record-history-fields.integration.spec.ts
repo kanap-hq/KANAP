@@ -49,7 +49,8 @@ async function testCatalogs(payloadKeys: Record<string, string[]>) {
         // Shown (plain, as a reference, or as a writer's flag of changed rows of their own), or hidden.
         const flag = rule.listChanged === true && Object.keys(rule).length === 1;
         assert.ok(rule.hidden || rule.family || flag || Object.keys(rule).length === 0, `${label}.${field}: shown or hidden`);
-        assert.ok(!(rule.hidden && (rule.family || rule.listChanged)), `${label}.${field}: a field is not both shown and hidden`);
+        // A hidden id may declare its family: the history never presents it, the audit log detail names it.
+        assert.ok(!(rule.hidden && rule.listChanged), `${label}.${field}: a field is not both shown and hidden`);
       }
       classified += real.length;
     }
