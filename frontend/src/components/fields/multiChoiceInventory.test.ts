@@ -118,18 +118,44 @@ function checkboxLists(text: string): number[] {
  * The names a file gives to the props `useHeldChoices` returns, and the names it fails to spread
  * into a `MultiChoiceField` (or takes apart instead of spreading).
  */
-function heldChoicesNotSpread(text: string): string[] {
+/** The keys of `HeldChoiceProps`, read from the hook's own type. */
+function heldChoiceKeys(source: string): string[] {
+  const block = /export type HeldChoiceProps<\w+> = \{([^]*?)\n\};/.exec(source)?.[1] ?? '';
+  return Array.from(block.matchAll(/^\s*(\w+)\??:/gm), (key) => key[1]);
+}
+
+/** The attribute names of a piece of an opening tag, outside its `{…}` expressions. */
+function attributeNames(tag: string): string[] {
+  let depth = 0;
+  let outside = '';
+  for (const char of tag) {
+    if (char === '{') depth += 1;
+    else if (char === '}') depth -= 1;
+    else if (depth === 0) outside += char;
+  }
+  return Array.from(outside.matchAll(/(?:^|\s)(\w+)\s*=(?![=>])/g), (name) => name[1]);
+}
+
+function heldChoicesNotSpread(text: string, keys: string[]): string[] {
   // Only the hook of the common field (another page may hold a hook of the same name).
   if (!/import\s*\{[^}]*\buseHeldChoices\b[^}]*\}\s*from\s*'[^']*\/useHeldChoices'/.test(text)) return [];
   const missing: string[] = [];
   if (/const\s*\{[^}]*\}\s*=\s*useHeldChoices\b/.test(text)) missing.push('destructured');
+  const helds = Array.from(text.matchAll(/const\s+(\w+)\s*=\s*useHeldChoices\b/g), (held) => held[1]);
   const spreads = new Set<string>();
   const tag = /<MultiChoiceField\b/g;
   for (let match = tag.exec(text); match; match = tag.exec(text)) {
-    for (const spread of openingTag(text, match.index).matchAll(/\{\s*\.\.\.\s*(\w+)\s*\}/g)) spreads.add(spread[1]);
+    const opening = openingTag(text, match.index);
+    for (const spread of opening.matchAll(/\{\s*\.\.\.\s*(\w+)\s*\}/g)) {
+      spreads.add(spread[1]);
+      if (!helds.includes(spread[1])) continue;
+      // A prop written after the spread would silently replace what the hook hands over.
+      const after = attributeNames(opening.slice((spread.index ?? 0) + spread[0].length)).filter((name) => keys.includes(name));
+      missing.push(...after.map((name) => `${name} after {...${spread[1]}}`));
+    }
   }
-  for (const held of text.matchAll(/const\s+(\w+)\s*=\s*useHeldChoices\b/g)) {
-    if (!spreads.has(held[1])) missing.push(held[1]);
+  for (const held of helds) {
+    if (!spreads.has(held)) missing.push(held);
   }
   return missing;
 }
@@ -137,6 +163,7 @@ function heldChoicesNotSpread(text: string): string[] {
 describe('multiple-choice fields', () => {
   const fs = nodeProcess.getBuiltinModule('node:fs');
   const root = `${nodeProcess.cwd()}/src`;
+  const heldKeys = heldChoiceKeys(fs.readFileSync(`${root}/components/fields/useHeldChoices.ts`, 'utf8'));
   const found = Object.fromEntries(
     sourceFiles(root)
       .map((file) => [file, multipleChoices(fs.readFileSync(`${root}/${file}`, 'utf8'))] as const)
@@ -175,10 +202,14 @@ describe('multiple-choice fields', () => {
     expect(others).toEqual([]);
   });
 
-  it('spreads the props of useHeldChoices into the field, never recomposing them by hand', () => {
+  it('reads the props the hook hands over', () => {
+    expect(heldKeys).toEqual(expect.arrayContaining(['options', 'value', 'onChange', 'getOptionWaiting', 'loading', 'loadError']));
+  });
+
+  it('spreads the props of useHeldChoices into the field, never recomposing or replacing them by hand', () => {
     const recomposed = sourceFiles(root)
       .filter((file) => !file.endsWith('useHeldChoices.ts'))
-      .map((file) => [file, heldChoicesNotSpread(fs.readFileSync(`${root}/${file}`, 'utf8'))] as const)
+      .map((file) => [file, heldChoicesNotSpread(fs.readFileSync(`${root}/${file}`, 'utf8'), heldKeys)] as const)
       .filter(([, names]) => names.length > 0)
       .map(([file, names]) => `${file}: ${names.join(', ')}`);
     expect(recomposed).toEqual([]);
