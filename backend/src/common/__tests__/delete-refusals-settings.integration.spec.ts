@@ -445,6 +445,42 @@ async function testDuplicateNames() {
   });
 }
 
+/**
+ * A contract type or a task type the app shows translated (built in, or coded, keeping its shipped
+ * name) holds that name in each of the four languages: creating or renaming another value under any
+ * of them is refused as a taken name, whatever the case and the edge spaces. A renamed one shows its
+ * own name and frees the shipped ones; another word stays free.
+ */
+async function testShippedNamesTaken() {
+  await withRollback(async (runner, t) => {
+    const opts = { manager: runner.manager };
+    const svc = new PortfolioClassificationService(null as any, null as any, null as any, null as any);
+    const types = new PortfolioEmploymentTypesService(null as any);
+    const internal = await one(runner, `INSERT INTO portfolio_employment_types (tenant_id, name, is_system) VALUES ($1, 'Internal', true) RETURNING id`, [t]);
+    const external = await one(runner, `INSERT INTO portfolio_employment_types (tenant_id, name, is_system) VALUES ($1, 'Staff', true) RETURNING id`, [t]);
+    const custom = await types.create(t, { name: 'Contractor' }, opts);
+    for (const name of ['Interne', 'Intern', 'Interno', 'internal', '  INTERNE ']) {
+      await expectDuplicate(runner, () => types.create(t, { name }, opts), /already exists/);
+      await expectDuplicate(runner, () => types.update(custom.id, t, { name }, opts), /already exists/);
+    }
+    // The built-in type itself may take one of its own names.
+    assert.equal((await types.update(internal, t, { name: 'Interne' }, opts)).name, 'Interne');
+    // Renamed, it frees its shipped names; "External" is renamed to "Staff", so "Externe" is free.
+    assert.equal((await types.create(t, { name: 'Internal' }, opts)).name, 'Internal');
+    assert.equal((await types.create(t, { name: 'Externe' }, opts)).name, 'Externe');
+    assert.equal((await types.update(custom.id, t, { name: 'Interim' }, opts)).name, 'Interim');
+    void external;
+
+    await one(runner, `INSERT INTO portfolio_task_types (tenant_id, name, code) VALUES ($1, 'Task', 'task') RETURNING id`, [t]);
+    const review = await svc.createTaskType(t, { name: 'Review' }, opts);
+    for (const name of ['Tâche', 'Aufgabe', 'Tarea', ' task ']) {
+      await expectDuplicate(runner, () => svc.createTaskType(t, { name }, opts), /already exists/);
+      await expectDuplicate(runner, () => svc.updateTaskType(review.id, t, { name }, opts), /already exists/);
+    }
+    assert.equal((await svc.createTaskType(t, { name: 'Tâches' }, opts)).name, 'Tâches');
+  });
+}
+
 /** The counts the teams and contract types lists carry are the tenant's own. */
 async function testListCounts() {
   await withRollback(async (runner, t) => {
@@ -664,7 +700,7 @@ async function testApplications() {
 async function run() {
   await dataSource.initialize();
   try {
-    for (const test of [testClassification, testTeamsAndContractTypes, testFormerlyShippedValues, testDuplicateNames, testListCounts, testRolesAndProcessCategories, testAppInstances, testKnowledge, testRequestsAndTasks, testInterfaces, testApplications]) {
+    for (const test of [testClassification, testTeamsAndContractTypes, testFormerlyShippedValues, testDuplicateNames, testShippedNamesTaken, testListCounts, testRolesAndProcessCategories, testAppInstances, testKnowledge, testRequestsAndTasks, testInterfaces, testApplications]) {
       await test();
       console.log(`  ok ${test.name}`);
     }

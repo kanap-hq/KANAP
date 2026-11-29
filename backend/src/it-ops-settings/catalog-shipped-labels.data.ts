@@ -32,6 +32,14 @@ export const SHIPPED_TASK_TYPE_LABELS: Record<string, ShippedLabels> = shipped.t
  */
 export const SHIPPED_EMPLOYMENT_TYPE_LABELS: Record<string, ShippedLabelText> = shipped.employmentTypes;
 
+const nameKey = (name: string) => name.trim().toLocaleLowerCase();
+
+/** Whether `name`, trimmed and whatever its case, is one of the names a shipped value shows in a language. */
+export function isShippedLabelOf(labels: ShippedLabelText, name: string): boolean {
+  const key = nameKey(name);
+  return [labels.source, labels.en, labels.fr, labels.de, labels.es].some((label) => nameKey(label) === key);
+}
+
 /** The name of a contract type in `language`: translated while it is a built-in type that keeps its shipped English name. */
 export function employmentTypeLabel(type: { name: string; is_system?: boolean | null }, language: 'en' | 'fr' | 'de' | 'es'): string {
   if (!type.is_system) return type.name;

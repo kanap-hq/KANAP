@@ -12,6 +12,7 @@ import { duplicateNameException } from '../common/duplicate-name';
 import { assertMemberMoveAllowed } from '../common/record-membership-moves';
 import { writeAuditLog, writeAuditLogs, type AuditEntry } from '../audit/audit.service';
 import { assignFields } from './settings-fields';
+import { isShippedLabelOf, SHIPPED_TASK_TYPE_LABELS } from '../it-ops-settings/catalog-shipped-labels.data';
 
 /** The classification lists whose items a check before the delete answers (`POST .../<kind>/delete-check`). */
 export type ClassificationKind = 'sources' | 'categories' | 'streams' | 'task-types';
@@ -582,6 +583,7 @@ export class PortfolioClassificationService {
     if (existing) {
       throw duplicateNameException(`Task type with name "${data.name}" already exists`);
     }
+    await this.assertShippedTaskTypeNameFree(mg, tenantId, data.name);
 
     // Get max display_order if not provided
     let displayOrder = data.display_order;
@@ -627,6 +629,7 @@ export class PortfolioClassificationService {
       if (existing) {
         throw duplicateNameException(`Task type with name "${data.name}" already exists`);
       }
+      await this.assertShippedTaskTypeNameFree(mg, tenantId, data.name, id);
     }
 
     const before = { ...taskType };
@@ -640,6 +643,25 @@ export class PortfolioClassificationService {
     const saved = await repo.save(taskType);
     await writeAuditLog(mg, { table: 'portfolio_task_types', recordId: id, action: 'update', before, after: saved, userId: opts?.userId ?? null });
     return saved;
+  }
+
+  /**
+   * A task type that keeps its code and shipped name is shown in each person's language: it holds
+   * that name in the four languages, so another type may not take one of them (trimmed, whatever
+   * the case). `selfId`, the type renamed, may take its own.
+   */
+  private async assertShippedTaskTypeNameFree(mg: EntityManager, tenantId: string, name: string, selfId?: string): Promise<void> {
+    const coded: Array<{ id: string; code: string; name: string }> = await mg.query(
+      `SELECT id::text AS id, code, name FROM portfolio_task_types WHERE tenant_id = $1 AND code IS NOT NULL`,
+      [tenantId],
+    );
+    for (const row of coded) {
+      if (selfId && row.id === selfId.toLowerCase()) continue;
+      const shipped = SHIPPED_TASK_TYPE_LABELS[row.code];
+      if (shipped && shipped.source === row.name && isShippedLabelOf(shipped, name)) {
+        throw duplicateNameException(`Task type with name "${name}" already exists`);
+      }
+    }
   }
 
   async deleteTaskType(id: string, tenantId: string, opts?: ServiceOpts): Promise<void> {

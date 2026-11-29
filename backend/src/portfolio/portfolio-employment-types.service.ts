@@ -6,6 +6,7 @@ import { checkIds, RecordInUseException, refusalsFrom, type DeleteRefusal } from
 import { duplicateNameException } from '../common/duplicate-name';
 import { writeAuditLog, writeAuditLogs } from '../audit/audit.service';
 import { assignFields } from './settings-fields';
+import { isShippedLabelOf, SHIPPED_EMPLOYMENT_TYPE_LABELS } from '../it-ops-settings/catalog-shipped-labels.data';
 
 interface CreateEmploymentTypeDto {
   name: string;
@@ -68,6 +69,7 @@ export class PortfolioEmploymentTypesService {
     if (existing) {
       throw duplicateNameException(`Contract type "${data.name}" already exists`);
     }
+    await this.assertShippedNameFree(mg, tenantId, data.name);
 
     let displayOrder = data.display_order;
     if (displayOrder === undefined) {
@@ -111,6 +113,7 @@ export class PortfolioEmploymentTypesService {
       if (existing) {
         throw duplicateNameException(`Contract type "${data.name}" already exists`);
       }
+      await this.assertShippedNameFree(mg, tenantId, data.name, id);
     }
 
     const before = { ...type };
@@ -120,6 +123,25 @@ export class PortfolioEmploymentTypesService {
     const saved = await repo.save(type);
     await writeAuditLog(mg, { table: 'portfolio_employment_types', recordId: id, action: 'update', before, after: saved, userId: opts?.userId ?? null });
     return saved;
+  }
+
+  /**
+   * A built-in type that keeps its shipped name is shown in each person's language: it holds that
+   * name in the four languages, so another type may not take one of them (trimmed, whatever the
+   * case). `selfId`, the type renamed, may take its own.
+   */
+  private async assertShippedNameFree(mg: EntityManager, tenantId: string, name: string, selfId?: string): Promise<void> {
+    const builtIn: Array<{ id: string; name: string }> = await mg.query(
+      `SELECT id::text AS id, name FROM portfolio_employment_types WHERE tenant_id = $1 AND is_system = true`,
+      [tenantId],
+    );
+    for (const row of builtIn) {
+      if (selfId && row.id === selfId.toLowerCase()) continue;
+      const shipped = Object.values(SHIPPED_EMPLOYMENT_TYPE_LABELS).find((entry) => entry.source === row.name);
+      if (shipped && isShippedLabelOf(shipped, name)) {
+        throw duplicateNameException(`Contract type "${name}" already exists`);
+      }
+    }
   }
 
   async delete(id: string, tenantId: string, opts?: { manager?: EntityManager; userId?: string | null }): Promise<void> {
