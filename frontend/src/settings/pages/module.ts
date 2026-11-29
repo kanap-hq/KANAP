@@ -280,10 +280,10 @@ export const MODULE_SETTINGS_PAGES: SettingsPageEntry[] = [
     labelKey: 'it:pages.settings.title',
     menuKeys: ['nav:workspaces.itOperations', 'nav:sidebar.it.settings'],
     settingKeys: [
+      'it:pages.settings.lists.businessCriticalityLevels.title',
       'it:pages.settings.lists.applicationCategories.title',
       'it:pages.settings.lists.lifecycleStates.title',
       'it:pages.settings.lists.hostingTypes.title',
-      'it:pages.settings.lists.serverRoles.title',
       'it:pages.settings.lists.networkSegments.title',
       'it:pages.settings.lists.connectionTypes.title',
       'it:pages.settings.lists.technologyFamilies.title',
