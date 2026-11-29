@@ -114,10 +114,6 @@ function checkboxLists(text: string): number[] {
   return lines;
 }
 
-/**
- * The names a file gives to the props `useHeldChoices` returns, and the names it fails to spread
- * into a `MultiChoiceField` (or takes apart instead of spreading).
- */
 /** The keys of `HeldChoiceProps`, read from the hook's own type. */
 function heldChoiceKeys(source: string): string[] {
   const block = /export type HeldChoiceProps<\w+> = \{([^]*?)\n\};/.exec(source)?.[1] ?? '';
@@ -136,6 +132,10 @@ function attributeNames(tag: string): string[] {
   return Array.from(outside.matchAll(/(?:^|\s)(\w+)\s*=(?![=>])/g), (name) => name[1]);
 }
 
+/**
+ * The names a file gives to the props `useHeldChoices` returns, and the names it fails to spread
+ * into a `MultiChoiceField` (takes apart instead of spreading, or replaces after the spread).
+ */
 function heldChoicesNotSpread(text: string, keys: string[]): string[] {
   // Only the hook of the common field (another page may hold a hook of the same name).
   if (!/import\s*\{[^}]*\buseHeldChoices\b[^}]*\}\s*from\s*'[^']*\/useHeldChoices'/.test(text)) return [];
