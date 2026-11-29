@@ -14,7 +14,10 @@ export const EMPLOYMENT_TYPE_SOURCE: Record<string, string> = {
   other: 'Other',
 };
 
-export type EmploymentTypeLike = { name: string; is_system?: boolean | null };
+export type EmploymentTypeLike = { id?: string; name: string; is_system?: boolean | null };
+
+/** Whether two names are the same for a person: trimmed, whatever their case (the backend's `sameName`). */
+const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
 
 function shippedKey(type: EmploymentTypeLike): string | undefined {
   if (!type.is_system) return undefined;
@@ -26,10 +29,16 @@ export function keepsShippedEmploymentTypeName(type: EmploymentTypeLike): boolea
   return shippedKey(type) !== undefined;
 }
 
-/** The name of a contract type as shown in `locale`. */
-export function employmentTypeLabel(type: EmploymentTypeLike, locale: CatalogLocale): string {
+/**
+ * The name of a contract type as shown in `locale`, among the types of its list (`types`): a built-in
+ * type is translated unless another type of the list already holds that name; it then shows its
+ * stored name, so that two types never show the same name. The backend's export follows the same rule.
+ */
+export function employmentTypeLabel(type: EmploymentTypeLike, locale: CatalogLocale, types: readonly EmploymentTypeLike[]): string {
   const key = shippedKey(type);
   if (!key) return type.name;
   const value = i18n.getResource(locale, 'common', `employmentTypes.${key}`);
-  return typeof value === 'string' && value ? value : type.name;
+  if (typeof value !== 'string' || !value) return type.name;
+  const others = types.filter((other) => other !== type && (type.id === undefined || other.id !== type.id));
+  return others.some((other) => sameName(other.name, value)) ? type.name : value;
 }

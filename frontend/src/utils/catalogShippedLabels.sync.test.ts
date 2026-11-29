@@ -85,7 +85,7 @@ describe.skipIf(!shipped)('shipped catalog labels shared with the backend import
     expect(Object.fromEntries(Object.entries(SHIPPED_EMPLOYMENT_TYPE_LABELS).map(([key, entry]) => [key, entry.source]))).toEqual(EMPLOYMENT_TYPE_SOURCE);
     for (const [key, entry] of Object.entries(SHIPPED_EMPLOYMENT_TYPE_LABELS)) {
       for (const locale of LOCALES) {
-        expect(`${key}.${locale}: ${employmentTypeLabel({ name: entry.source, is_system: true }, locale)}`).toBe(`${key}.${locale}: ${entry[locale]}`);
+        expect(`${key}.${locale}: ${employmentTypeLabel({ name: entry.source, is_system: true }, locale, [])}`).toBe(`${key}.${locale}: ${entry[locale]}`);
       }
     }
   });

@@ -308,7 +308,7 @@ export default function ContributorsPage() {
                   .filter((type) => type.is_active)
                   .map((type) => (
                     <MenuItem key={type.id} value={type.id} sx={drawerMenuItemSx}>
-                      {employmentTypeLabel(type, catalogLocale)}
+                      {employmentTypeLabel(type, catalogLocale, employmentTypes)}
                     </MenuItem>
                   ))}
               </TextField>

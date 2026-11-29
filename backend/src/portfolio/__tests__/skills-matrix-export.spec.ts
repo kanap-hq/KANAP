@@ -25,6 +25,8 @@ const DATA = '22222222-2222-4222-8222-222222222222';
 const EMPLOYEE = '33333333-3333-4333-8333-333333333333';
 const CONTRACTOR = '44444444-4444-4444-8444-444444444444';
 const INTERNAL = '66666666-6666-4666-8666-666666666666';
+// Built in, while a custom type of the workspace is named "Externe".
+const EXTERNAL = '77777777-7777-4777-8777-777777777777';
 
 // The three answers, as the API sends them (the order of `GET /portfolio/team-members`: first name, last name).
 const members = [
@@ -48,7 +50,8 @@ const manager = {
   query: async (sql: string, params?: unknown[]) => {
     if (sql.includes('FROM portfolio_employment_types')) {
       if (params?.[1] === EMPLOYEE) return [{ name: 'Employee', is_system: false }];
-      return params?.[1] === INTERNAL ? [{ name: 'Internal', is_system: true }] : [];
+      if (params?.[1] === EXTERNAL) return [{ name: 'External', is_system: true, others: ['Internal', 'Externe'] }];
+      return params?.[1] === INTERNAL ? [{ name: 'Internal', is_system: true, others: ['External', 'Externe'] }] : [];
     }
     if (sql.includes('split_part(email')) return [{ name: 'Claire Martin' }];
     if (sql.includes('user_notification_preferences')) return [];
@@ -198,6 +201,13 @@ async function testBuiltInContractType() {
     const parameters = [...zip.readAsText('xl/worksheets/sheet2.xml').matchAll(/<t xml:space="preserve">([^<]*)<\/t>/g)].map((m) => m[1]);
     const at = parameters.indexOf(label);
     assert.deepEqual(parameters.slice(at, at + 2), [label, name], language);
+  }
+  // Another type of the list already shows "Externe": the built-in one keeps its stored name in French.
+  for (const [language, name] of [['fr', 'External'], ['de', 'Extern']] as const) {
+    const out = fakeResponse();
+    await controller().exportSkillsMatrix({ format: 'xlsx', language, tz: 'Europe/Paris', employmentTypeId: EXTERNAL }, ctx, out.res);
+    const parameters = [...new AdmZip(out.body()).readAsText('xl/worksheets/sheet2.xml').matchAll(/<t xml:space="preserve">([^<]*)<\/t>/g)].map((m) => m[1]);
+    assert.ok(parameters.includes(name), `${language}: ${parameters.join(' | ')}`);
   }
 }
 

@@ -110,7 +110,7 @@ export default function ContributorsOrgChart({ contributors, employmentTypes, on
   // The contract type each person shows, from the list (a built-in type in the user's language).
   const catalogLocale = useCatalogLocale();
   const typeLabelById = React.useMemo(
-    () => new Map(employmentTypes.map((type) => [type.id, employmentTypeLabel(type, catalogLocale)])),
+    () => new Map(employmentTypes.map((type) => [type.id, employmentTypeLabel(type, catalogLocale, employmentTypes)])),
     [catalogLocale, employmentTypes],
   );
   const contractTypeOf = React.useCallback(

@@ -57,9 +57,18 @@ export function shippedEmploymentTypeLabels(name: string): ShippedLabelText | un
   return Object.values(SHIPPED_EMPLOYMENT_TYPE_LABELS).find((entry) => entry.source === name);
 }
 
-/** The name of a contract type in `language`: translated while it is a built-in type that keeps its shipped English name. */
-export function employmentTypeLabel(type: { name: string; is_system?: boolean | null }, language: 'en' | 'fr' | 'de' | 'es'): string {
+/**
+ * The name of a contract type in `language`: translated while it is a built-in type that keeps its
+ * shipped English name, unless another type of the list (`otherNames`) already holds that name;
+ * then its stored name, so that two types never show the same name.
+ */
+export function employmentTypeLabel(
+  type: { name: string; is_system?: boolean | null },
+  language: 'en' | 'fr' | 'de' | 'es',
+  otherNames: readonly string[],
+): string {
   if (!type.is_system) return type.name;
-  const shippedType = shippedEmploymentTypeLabels(type.name);
-  return shippedType ? shippedType[language] : type.name;
+  const shown = shippedEmploymentTypeLabels(type.name)?.[language];
+  if (!shown || otherNames.some((name) => sameName(name, shown))) return type.name;
+  return shown;
 }

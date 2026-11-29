@@ -249,7 +249,7 @@ export default function ContributorPropertiesDrawer({
             >
               {activeEmploymentTypes.map((type) => (
                 <MenuItem key={type.id} value={type.id} sx={drawerMenuItemSx}>
-                  {employmentTypeLabel(type, catalogLocale)}
+                  {employmentTypeLabel(type, catalogLocale, employmentTypes)}
                 </MenuItem>
               ))}
             </TextField>

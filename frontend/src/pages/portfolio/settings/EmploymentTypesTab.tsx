@@ -62,7 +62,7 @@ export default function EmploymentTypesTab({ canEdit }: SettingsTabProps) {
     id,
     name: (() => {
       const type = employmentTypes.find((entry) => entry.id === id);
-      return type ? employmentTypeLabel(type, locale) : '';
+      return type ? employmentTypeLabel(type, locale, employmentTypes) : '';
     })(),
     base: '/portfolio/employment-types',
     check: true,
@@ -180,7 +180,7 @@ function EmploymentTypesSection({
             {employmentTypes.map((type) => (
               <ValueRow
                 key={type.id}
-                label={employmentTypeLabel(type, locale)}
+                label={employmentTypeLabel(type, locale, employmentTypes)}
                 meta={t('settings.employmentTypes.usageCount', { count: type.usage_count })}
                 builtIn={type.is_system}
                 active={type.is_active}
