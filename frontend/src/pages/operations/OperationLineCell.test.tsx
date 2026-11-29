@@ -30,4 +30,9 @@ describe('OperationLineCell', () => {
     expect(isCut()).toBe(false);
     cell.remove();
   });
+  it('writes a total at the foot of the grid as text, without a link', () => {
+    const { container } = render(<OperationLineCell {...({ value: 'Total EUR', data: { id: 'total-EUR' }, node: { rowPinned: 'bottom' } } as any)} />);
+    expect(container.querySelector('a')).toBeNull();
+    expect(container.textContent).toBe('Total EUR');
+  });
 });

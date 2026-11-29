@@ -111,11 +111,16 @@ function useOperationTextMetrics(): [OperationTextMetrics | null, (probe: HTMLDi
   return [metrics, setProbe];
 }
 
-type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'defaultColDef' | 'domLayout' | 'onGridSizeChanged' | 'localeText' | 'tooltipShowMode' | 'tooltipShowDelay'> & {
+type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'defaultColDef' | 'domLayout' | 'onGridSizeChanged' | 'localeText' | 'tooltipShowMode' | 'tooltipShowDelay' | 'loading' | 'overlayLoadingTemplate'> & {
   columns: OperationColumnDef<Row>[];
   /** The column that names the line (its `colId` or `field`), out of any group: kept in view when the columns do not fit. */
   pinnedColumn: string;
+  /** The operation is calculating its lines: `loadingText` shows over them, which stay in place. */
+  loading?: boolean;
+  loadingText?: string;
 };
+
+const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /**
  * The grid of every line under an operation panel. Its columns take their widths from the texts of every
@@ -126,14 +131,19 @@ type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'defau
  * horizontal scrollbar is in view without going down to the last line. A name cut short reads whole in a
  * tooltip.
  */
-export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, ...gridProps }: OperationGridProps<Row>) {
+export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loading, loadingText, ...gridProps }: OperationGridProps<Row>) {
   const localeText = useAgGridLocaleText();
   const [metrics, setProbe] = useOperationTextMetrics();
   const [gridWidth, setGridWidth] = useState<number | null>(null);
   const onGridSizeChanged = useCallback((event: Pick<GridSizeChangedEvent, 'clientWidth'>) => setGridWidth(event.clientWidth), []);
 
-  // Measured once per list, language and font: never while scrolling.
-  const sizes = useMemo(() => (metrics ? operationColumnSizes(columns, rowData ?? [], metrics) : []), [columns, rowData, metrics]);
+  // Measured once per list, language and font: never while scrolling. The totals at the grid's foot
+  // are measured with the lines.
+  const footer = gridProps.pinnedBottomRowData;
+  const sizes = useMemo(
+    () => (metrics ? operationColumnSizes(columns, [...(rowData ?? []), ...(footer ?? [])], metrics) : []),
+    [columns, rowData, footer, metrics],
+  );
   const minWidth = operationGridMinWidth(sizes);
   const narrow = gridWidth != null && gridWidth < minWidth;
 
@@ -193,6 +203,8 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, ...
           domLayout={narrow ? 'normal' : 'autoHeight'}
           tooltipShowMode="whenTruncated"
           tooltipShowDelay={TOOLTIP_DELAY}
+          loading={!!loading}
+          overlayLoadingTemplate={`<span class="ag-overlay-loading-center">${escapeHtml(loadingText ?? '')}</span>`}
           onGridSizeChanged={onGridSizeChanged}
         />
       )}

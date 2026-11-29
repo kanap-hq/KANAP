@@ -64,6 +64,12 @@ export interface OperationPanelProps {
   result?: { ok: boolean; message: string } | null;
   /** The place of the export of the operation's table (`ReportExportButton`), at the end of the options. */
   exportSlot?: React.ReactNode;
+  /**
+   * The summary of a page that shows every line in its own grid: one sentence (what the operation does,
+   * or why it cannot run), with the pill on its right and the result under it. Given, it takes the place
+   * of `message`, `stats`, `preview` and `consequence`.
+   */
+  summary?: React.ReactNode;
 }
 
 const statLabelSx = { fontSize: 12, color: 'kanap.text.tertiary' } as const;
@@ -72,8 +78,9 @@ const headSx = { fontSize: 11, fontWeight: 500, color: 'kanap.text.secondary', p
 const cellSx = { fontSize: 13, color: 'kanap.text.primary', px: 1, py: 0.75 } as const;
 
 /**
- * An operation (design-ecrans.md §7): options in a row, a preview in numbers and its first five
- * lines, the consequence, then a pill that carries the verb, confirmed first, and the result beside
+ * An operation (`settings-pages.md` §7): options in a row, then either the summary of a page whose grid
+ * shows every line, the pill on its right, or a preview in numbers and its first five lines, the
+ * consequence, then the pill. The pill carries the verb, is confirmed first, and has the result beside
  * it. A frame: the page computes the preview, runs the operation and writes the result.
  */
 export function OperationPanel({
@@ -87,6 +94,7 @@ export function OperationPanel({
   action,
   result,
   exportSlot,
+  summary,
 }: OperationPanelProps) {
   const { t } = useTranslation(['common']);
   const dialogs = useKanapDialogs();
@@ -104,15 +112,53 @@ export function OperationPanel({
     await action.onRun();
   };
 
+  const pill = (
+    <Button
+      variant={intent === 'danger' ? 'action-danger' : 'action-primary'}
+      onClick={() => void run()}
+      disabled={action.disabled || action.busy}
+    >
+      {action.busy && action.busyLabel ? action.busyLabel : action.label}
+    </Button>
+  );
+  // Always there, so a screen reader announces the result when it is written.
+  const resultLine = (
+    <Typography role="status" aria-live="polite" sx={{ fontSize: 13, color: result && !result.ok ? 'kanap.danger' : 'kanap.text.secondary' }}>
+      {result?.message ?? ''}
+    </Typography>
+  );
+  const optionsRow = (
+    <Stack direction="row" spacing={2} useFlexGap alignItems="flex-end" sx={{ flexWrap: 'wrap', rowGap: 1.5 }}>
+      {options}
+      {exportSlot && <Box sx={{ ml: 'auto', alignSelf: 'flex-end' }}>{exportSlot}</Box>}
+    </Stack>
+  );
+
+  if (summary !== undefined) {
+    return (
+      <Stack spacing={2} alignItems="stretch">
+        {optionsRow}
+        {notices}
+        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
+          <Box sx={{ flex: '1 1 auto', minWidth: 0 }}>
+            <Typography aria-live="polite" sx={{ fontSize: 13, color: 'kanap.text.primary' }}>{summary}</Typography>
+            {resultLine}
+          </Box>
+          <Stack direction="row" spacing={1.5} sx={{ flexShrink: 0 }}>
+            {secondaryActions}
+            {pill}
+          </Stack>
+        </Box>
+      </Stack>
+    );
+  }
+
   const shown = preview?.rows.slice(0, OPERATION_PREVIEW_LINES) ?? [];
   const more = preview ? Math.max(0, (preview.total ?? preview.rows.length) - shown.length) : 0;
 
   return (
     <Stack spacing={2} alignItems="stretch">
-      <Stack direction="row" spacing={2} useFlexGap alignItems="flex-end" sx={{ flexWrap: 'wrap', rowGap: 1.5 }}>
-        {options}
-        {exportSlot && <Box sx={{ ml: 'auto', alignSelf: 'flex-end' }}>{exportSlot}</Box>}
-      </Stack>
+      {optionsRow}
 
       {notices}
 
@@ -171,17 +217,8 @@ export function OperationPanel({
 
       <Stack direction="row" spacing={1.5} alignItems="center">
         {secondaryActions}
-        <Button
-          variant={intent === 'danger' ? 'action-danger' : 'action-primary'}
-          onClick={() => void run()}
-          disabled={action.disabled || action.busy}
-        >
-          {action.busy && action.busyLabel ? action.busyLabel : action.label}
-        </Button>
-        {/* Always there, so a screen reader announces the result when it is written. */}
-        <Typography role="status" aria-live="polite" sx={{ fontSize: 13, color: result && !result.ok ? 'kanap.danger' : 'kanap.text.secondary' }}>
-          {result?.message ?? ''}
-        </Typography>
+        {pill}
+        {resultLine}
       </Stack>
     </Stack>
   );

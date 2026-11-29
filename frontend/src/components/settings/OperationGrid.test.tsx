@@ -143,6 +143,22 @@ describe('OperationGrid', () => {
     expect(setTooltip).toHaveBeenCalledWith('Amounts: 2026 → 2027', expect.any(Function));
   });
 
+  it('says it is calculating over its lines, and sizes its columns for the totals at its foot', () => {
+    const total = { id: 'total', name: 'Total EUR', nature: '', source: 99999999999999, status: '', method: '' };
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <OperationGrid<Row> columns={COLUMNS} rowData={ROWS} pinnedColumn="name" pinnedBottomRowData={[total]} loading loadingText="Calculating…" />
+      </ThemeProvider>,
+    );
+    expect(grid.props.loading).toBe(true);
+    expect(grid.props.overlayLoadingTemplate).toContain('Calculating…');
+    expect(grid.props.pinnedBottomRowData).toEqual([total]);
+    const probe = document.querySelector('[data-font="cell"]')!.parentElement!.parentElement as HTMLElement;
+    const withTotal = operationColumnSizes(COLUMNS, [...ROWS, total], createOperationTextMetrics(probe));
+    expect(byField().source.minWidth).toBe(withTotal.find((size) => size.id === 'source')!.min);
+    expect(byField().source.minWidth).toBeGreaterThan(measured().size.source.min);
+  });
+
   it('measures each text in the real font of its cell, on a probe inside the grid box', () => {
     // The probe's spans lay out: each font gives its own width per character.
     const PER_CHAR: Record<string, number> = { cell: 7, strong: 8, figures: 9, strongFigures: 10, header: 5, note: 6 };

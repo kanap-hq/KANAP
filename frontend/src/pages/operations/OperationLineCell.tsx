@@ -26,5 +26,7 @@ export default function OperationLineCell(props: ICellRendererParams & { notes?:
   useEffect(() => {
     setTooltip?.(name, () => nameIsCut(eGridCell));
   }, [setTooltip, eGridCell, name]);
+  // A total at the grid's foot names no line.
+  if (cell.node?.rowPinned) return <span>{name}</span>;
   return <LinkCellRenderer {...cell} newTab getHref={operationLineHref} endAdornment={notes} />;
 }

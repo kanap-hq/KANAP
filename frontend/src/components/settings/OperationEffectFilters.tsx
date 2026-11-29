@@ -1,0 +1,42 @@
+import { Box } from '@mui/material';
+import ChipToggleBar from '../ChipToggleBar';
+
+/** An effect of the operation on the lines ("To copy"), and how many lines it has. */
+export type OperationEffect = { id: string; label: string; count: number };
+
+/** The filter that keeps every line. */
+export const ALL_EFFECTS = 'all';
+
+/**
+ * The filters by effect above an operation's grid: every line, then each effect the lines have, with
+ * their counts. A click keeps the lines of one effect. An effect without lines is left out, and lines
+ * with a single effect need no filter.
+ */
+export default function OperationEffectFilters({ effects, value, onChange, ariaLabel, allLabel }: {
+  effects: OperationEffect[];
+  value: string;
+  onChange: (id: string) => void;
+  ariaLabel: string;
+  allLabel: string;
+}) {
+  const present = effects.filter((effect) => effect.count > 0);
+  if (present.length < 2) return null;
+  const total = present.reduce((sum, effect) => sum + effect.count, 0);
+  const item = (id: string, label: string, count: number) => ({
+    id,
+    label: (
+      <>
+        {label}{' '}
+        <Box component="span" sx={{ fontVariantNumeric: 'tabular-nums' }}>{count}</Box>
+      </>
+    ),
+  });
+  return (
+    <ChipToggleBar
+      ariaLabel={ariaLabel}
+      items={[item(ALL_EFFECTS, allLabel, total), ...present.map((effect) => item(effect.id, effect.label, effect.count))]}
+      selectedId={value}
+      onSelect={onChange}
+    />
+  );
+}
