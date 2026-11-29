@@ -128,7 +128,7 @@ function createImport(permissions: Record<string, string>, locale: string) {
     { findById: async () => ({ id: USER, status: 'enabled', role_id: 'role-1', role: { role_name: 'Member', is_system: false } }) } as any,
     { listForRoles: async () => new Map(Object.entries({ ai_chat: 'member', ...permissions })) } as any,
     {
-      get: async () => ({ tenant_id: TENANT, chat_enabled: true, mcp_enabled: true, provider_source: 'custom' }),
+      get: async () => ({ tenant_id: TENANT, chat_enabled: true, mcp_enabled: true }),
       getProviderValidationErrors: async () => [],
       getProviderErrorsWithoutConfirmation: async () => [],
     } as any,

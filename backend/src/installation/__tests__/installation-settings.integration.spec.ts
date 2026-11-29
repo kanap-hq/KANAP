@@ -14,6 +14,7 @@ import { AiSecretCipherService } from '../../ai/ai-secret-cipher.service';
 import { Features } from '../../config/features';
 import { assertThrowawayConnection, assertThrowawayDatabase } from '../../common/__tests__/throwaway-database';
 import { missingEncryptionSecretWarning } from '../settings-encryption-secret';
+import { BraveSearchService } from '../../ai/web-search/brave-search.service';
 import { InstallationAiSettings1856320000000 as Migration } from '../../migrations/1856320000000-installation-ai-settings';
 import { EmailService } from '../../email/email.service';
 import { InstallationSettingsController } from '../installation-settings.controller';
@@ -358,7 +359,7 @@ async function testSnapshotFollowsTheCommit(seeded: Seeded) {
   await each([
     ['a rolled back write leaves the snapshot and the switch', async () => {
       const { service, snapshot } = services();
-      const controller = new InstallationSettingsController(service, new EmailService());
+      const controller = new InstallationSettingsController(service, new BraveSearchService(), new EmailService());
       await service.refresh();
       const switchBefore = Features.AI_WEB_SEARCH_READY;
       const refreshes = watchRefreshes(service);
@@ -378,7 +379,7 @@ async function testSnapshotFollowsTheCommit(seeded: Seeded) {
     }],
     ['a committed write reaches the snapshot once the response is sent', async () => {
       const { service, snapshot } = services();
-      const controller = new InstallationSettingsController(service, new EmailService());
+      const controller = new InstallationSettingsController(service, new BraveSearchService(), new EmailService());
       await service.refresh();
       const refreshes = watchRefreshes(service);
       const runner = await begin(seeded.tenantId);
@@ -397,7 +398,7 @@ async function testSnapshotFollowsTheCommit(seeded: Seeded) {
     }],
     ['a refresh begun before a commit does not bring the former row back', async () => {
       const { service, snapshot } = services();
-      const controller = new InstallationSettingsController(service, new EmailService());
+      const controller = new InstallationSettingsController(service, new BraveSearchService(), new EmailService());
       await service.refresh();
       const formerValue = chat(snapshot);
       const [former] = await dataSource.query(
@@ -507,10 +508,12 @@ async function testMissingKeyWarning(seeded: Seeded) {
   assert.ok(await warn(true), 'on-premise too');
   await dataSource.query(`DELETE FROM installation_ai_settings`);
 
+  // A GLPI token alone: the read names only the columns ai_settings still has (a failed read
+  // would be a silent null).
   const runner = await begin(seeded.tenantId);
-  await runner.query(`INSERT INTO ai_settings (tenant_id, llm_api_key_encrypted) VALUES ($1, 'v1:a:b:c')`, [seeded.tenantId]);
+  await runner.query(`INSERT INTO ai_settings (tenant_id, glpi_user_token_encrypted) VALUES ($1, 'v1:a:b:c')`, [seeded.tenantId]);
   await finish(runner, 'commit');
-  assert.ok(await warn(true), "on-premise: the workspace's secrets");
+  assert.ok(await warn(true), "on-premise: the workspace's GLPI token");
   if (platformRows === 0) assert.equal(await warn(false), null, "cloud: the workspaces' secrets are not read");
 }
 

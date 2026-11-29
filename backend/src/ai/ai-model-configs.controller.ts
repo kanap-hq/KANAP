@@ -231,7 +231,6 @@ export class AiModelConfigsController {
         await this.policy.assertSettingsAccess(context, manager);
         const config = id ? await this.modelConfigs.getById(context.tenantId, id, manager) : null;
         return this.providerTest.testModelDraft(
-          context.tenantId,
           {
             provider: body?.provider,
             model: body?.model,
@@ -248,7 +247,6 @@ export class AiModelConfigsController {
               reasoning_effort: config.reasoning_effort ?? null,
             }
             : null,
-          { manager },
         );
       },
       { transaction: false },

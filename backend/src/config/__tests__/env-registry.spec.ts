@@ -333,6 +333,7 @@ function testCoverage() {
   }
 }
 
+const AI_INSTALLATION_SCREEN = new Set(['BRAVE_SEARCH_API_KEY', 'AI_CHAT_MAX_TOKENS', 'AI_AGENT_VISION_MAX_IMAGES', 'AI_AGENT_VISION_MAX_IMAGE_BYTES']);
 const EMAIL_INSTALLATION_SCREEN = new Set([
   'RESEND_API_KEY', 'RESEND_FROM_EMAIL', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_USER', 'SMTP_PASSWORD', 'SMTP_PASS', 'SMTP_FROM',
 ]);
@@ -345,8 +346,9 @@ function testRegistryShape() {
     assert.match(label, /^[A-Z][A-Z0-9_]*(\*[A-Z0-9_]*)*$/, label);
     assert.equal(variable.family, label.includes('*'), label);
     assert.ok(variable.modes.length > 0, `${label}: modes`);
-    // The e-mail settings of the installation are set on its Email page (on-premise, by the operator).
-    assert.equal(variable.screen, EMAIL_INSTALLATION_SCREEN.has(label) ? 'ops.email' : null, `${label}: screen`);
+    // The installation's settings set on a screen: AI on the Kad page, e-mail on the Email page.
+    const screen = AI_INSTALLATION_SCREEN.has(label) ? 'org.ai' : EMAIL_INSTALLATION_SCREEN.has(label) ? 'ops.email' : null;
+    assert.equal(variable.screen, screen, `${label}: screen`);
     if (!variable.family) {
       const families = ENV_REGISTRY.filter((other) => other.family && envNamePattern(other.name).test(label)).map((other) => other.name);
       assert.deepEqual(families, [], `${label} is not also a member of a family`);

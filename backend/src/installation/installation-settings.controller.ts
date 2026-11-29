@@ -1,7 +1,8 @@
-import { Body, Controller, Get, HttpCode, Logger, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Logger, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { EntityManager } from 'typeorm';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { BraveSearchService } from '../ai/web-search/brave-search.service';
 import { Tenant, TenantRequest } from '../common/decorators';
 import { createRequestCommitThenRun } from '../common/import-connection';
 import { RATE_LIMITS } from '../common/rate-limit';
@@ -39,6 +40,7 @@ export class InstallationSettingsController {
 
   constructor(
     private readonly settings: InstallationSettingsService,
+    private readonly braveSearch: BraveSearchService,
     private readonly email: EmailService,
   ) {}
 
@@ -57,6 +59,25 @@ export class InstallationSettingsController {
     const state = await this.settings.update('ai', body, { manager: requestManager(ctx), userId: ctx.userId || null });
     this.refreshAfterResponse(req);
     return state;
+  }
+
+  /**
+   * Tests a web search key: `{ web_search_api_key }`, typed and not saved, else the key that
+   * applies (the file, else the database). One search goes to Brave Search with it; the key is
+   * never kept, logged or returned, and nothing is written (no audit entry). Limited per user.
+   * The guards read in the request's transaction; the search (up to 5 seconds) runs once that
+   * transaction is committed and its connection given back, as the user invitation sends its mail.
+   */
+  @Post('ai/test-web-search')
+  @UseGuards(UserRateLimitGuard)
+  @Throttle({ default: RATE_LIMITS.webSearchKeyTest })
+  async testWebSearch(@Body() body: Record<string, unknown> | undefined, @Req() req: any) {
+    const key = typedWebSearchKey(body);
+    let result!: Awaited<ReturnType<BraveSearchService['testConnectivity']>>;
+    await createRequestCommitThenRun(req)(async () => {
+      result = await this.braveSearch.testConnectivity(key);
+    });
+    return result;
   }
 
   @Get('email')
@@ -101,6 +122,20 @@ export class InstallationSettingsController {
       .then(() => this.settings.refresh())
       .catch((error) => this.logger.warn(`Installation settings refresh after a write failed: ${error instanceof Error ? error.message : String(error)}`));
   }
+}
+
+const WEB_SEARCH_KEY_MAX_LENGTH = 4096;
+
+/** The key a test brings, or null to test the key that applies. Refuses anything but text. */
+function typedWebSearchKey(body: Record<string, unknown> | undefined): string | null {
+  const raw = body?.web_search_api_key;
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== 'string') throw new BadRequestException('web_search_api_key must be text.');
+  const key = raw.trim();
+  if (key.length > WEB_SEARCH_KEY_MAX_LENGTH) {
+    throw new BadRequestException(`web_search_api_key must be at most ${WEB_SEARCH_KEY_MAX_LENGTH} characters.`);
+  }
+  return key || null;
 }
 
 /** The request's transaction (TenantInitGuard): the reads and the audit entry go through it. */

@@ -3,6 +3,7 @@ import { ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
 import {
   AiChatOrchestratorService,
   extractMentionContextItems,
+  answerCutText,
   resolveChatProviderTimeoutMs,
   resolveProviderMaxTokens,
 } from '../ai-chat-orchestrator.service';
@@ -104,14 +105,8 @@ function createOrchestrator(options?: {
 
   const mockSettings = {
     get: async () => ({
-      provider_source: 'custom',
-      llm_provider: options?.providerId ?? 'openai',
-      llm_model: options?.model ?? 'gpt-4o',
-      llm_api_key_encrypted: 'encrypted-key',
-      llm_endpoint_url: options?.endpointUrl ?? null,
       chat_enabled: true,
     }),
-    getEffectiveProviderSource: () => 'custom',
   };
 
   const mockCipher = {
@@ -464,6 +459,50 @@ async function testSimpleTextResponse() {
   ) as any;
   assert.ok(finalTimingEvent, 'Expected final timing context event.');
   assert.equal(finalTimingEvent.context.timings.iterations, 1);
+}
+
+async function testAnswerCutAtTheLongestAnswerSaysSo() {
+  const cases = [
+    { name: 'after some text', language: 'en', text: 'The twenty largest lines are', expected: (notice: string) => `The twenty largest lines are\n\n${notice}` },
+    { name: 'with no text', language: 'fr', text: '', expected: (notice: string) => notice },
+  ] as const;
+  for (const c of cases) {
+    const { orchestrator, persistedMessages } = createOrchestrator({
+      userLocale: c.language,
+      historyMessages: [{ role: 'user', content: 'Describe the budget.' }],
+      providerEventBatches: [[
+        ...(c.text ? [{ type: 'text_delta', text: c.text }] : []),
+        // The provider stopped at the longest answer (Anthropic's max_tokens, OpenAI's length).
+        { type: 'done', usage: { input_tokens: 100, output_tokens: 2048 }, finish_reason: 'length' },
+      ]],
+    });
+    const events = await collectEvents(orchestrator.stream({
+      context: { tenantId: 'tenant-1', userId: 'user-1', isPlatformHost: false, surface: 'chat', authMethod: 'jwt' },
+      userMessage: 'Describe the budget.',
+    }));
+    const notice = answerCutText(c.language);
+    const streamed = events.filter((e) => e.type === 'text_delta').map((e: any) => e.text).join('');
+    assert.equal(streamed, c.expected(notice), `${c.name}: the person reads the answer and why it stops`);
+    const stored = persistedMessages.filter((m) => m.role === 'assistant').map((m) => m.content);
+    assert.deepEqual(stored, [c.expected(notice)], `${c.name}: the conversation reloaded shows the same`);
+    assert.ok(events.some((e) => e.type === 'done'), `${c.name}: the turn still ends normally`);
+  }
+  assert.equal(answerCutText('fr'), 'La réponse a été coupée : elle dépasse la longueur maximale réglée pour Kad.');
+}
+
+async function testAnswerEndedNormallyGetsNoNotice() {
+  const { orchestrator, persistedMessages } = createOrchestrator({
+    historyMessages: [{ role: 'user', content: 'Hello' }],
+    providerEventBatches: [[
+      { type: 'text_delta', text: 'Hello there!' },
+      { type: 'done', usage: { input_tokens: 10, output_tokens: 3 }, finish_reason: 'stop' },
+    ]],
+  });
+  await collectEvents(orchestrator.stream({
+    context: { tenantId: 'tenant-1', userId: 'user-1', isPlatformHost: false, surface: 'chat', authMethod: 'jwt' },
+    userMessage: 'Hello',
+  }));
+  assert.deepEqual(persistedMessages.filter((m) => m.role === 'assistant').map((m) => m.content), ['Hello there!']);
 }
 
 async function testAssistantMessagesRecordTheirModelPricesAndCost() {
@@ -5159,6 +5198,8 @@ async function run() {
   );
   await testFailedApprovalStatesTheErrorOnce();
   await testSimpleTextResponse();
+  await testAnswerCutAtTheLongestAnswerSaysSo();
+  await testAnswerEndedNormallyGetsNoNotice();
   await testToolCallFlow();
   await testAssistantMessagesRecordTheirModelPricesAndCost();
   await testIncludedModelMessagesRecordAZeroCost();

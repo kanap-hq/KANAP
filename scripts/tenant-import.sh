@@ -493,7 +493,6 @@ WHERE tenant_id = '$SOURCE_TENANT_ID';
 # constraint refuses the encrypted kind today, and the update keeps it covered
 # if that changes.
 import_sql+="UPDATE ai_settings SET
-  llm_api_key_encrypted = NULL,
   glpi_user_token_encrypted = NULL,
   glpi_app_token_encrypted = NULL
 WHERE tenant_id = '$SOURCE_TENANT_ID';

@@ -575,7 +575,7 @@ export const DATA_ACCESS_RESERVED_ROUTES: DataAccessReservedEntry[] = [
     controller: 'AiSettingsController',
     reservedClass: AI_SETTINGS,
     reserved: [
-        'getBuiltinUsage', 'getSettings', 'testGlpi', 'testProvider', 'testWebSearch', 'updateSettings',
+        'getBuiltinUsage', 'getSettings', 'testGlpi', 'updateSettings',
     ],
     allowed: {},
   },
@@ -677,7 +677,7 @@ export const DATA_ACCESS_RESERVED_ROUTES: DataAccessReservedEntry[] = [
     controller: 'InstallationSettingsController',
     reservedClass: 'installation settings (the operator of the installation): an installation setting (spec §2.7)',
     reserved: [
-        'getAi', 'getEmail', 'testEmail', 'updateAi', 'updateEmail',
+        'getAi', 'getEmail', 'testEmail', 'testWebSearch', 'updateAi', 'updateEmail',
     ],
     allowed: {},
   },

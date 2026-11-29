@@ -161,17 +161,16 @@ function chain(result: () => unknown): any {
 
 function aiSettings(overrides: Partial<AiSettings> = {}): AiSettings {
   return {
-    id: 'settings-1', tenant_id: 'tenant-1', chat_enabled: false, mcp_enabled: false, provider_source: 'custom',
-    chat_model_config_id: null, llm_provider: 'openai', llm_api_key_encrypted: 'enc:old-key', llm_endpoint_url: null,
-    llm_model: 'gpt', mcp_key_max_lifetime_days: null, conversation_retention_days: null, web_search_enabled: false,
-    llm_supports_vision: true, glpi_enabled: false, glpi_url: null, glpi_user_token_encrypted: null,
+    id: 'settings-1', tenant_id: 'tenant-1', chat_enabled: false, mcp_enabled: false,
+    chat_model_config_id: null, mcp_key_max_lifetime_days: null, conversation_retention_days: 30, web_search_enabled: false,
+    glpi_enabled: false, glpi_url: null, glpi_user_token_encrypted: null,
     glpi_app_token_encrypted: null, builtin_accepted_key: null, builtin_accepted_at: null, builtin_accepted_by: null,
     created_at: new Date('2026-01-01T00:00:00Z'), updated_at: new Date('2026-01-01T00:00:00Z'),
     ...overrides,
   } as AiSettings;
 }
 
-async function testAiSettingsModelKey() {
+async function testAiSettingsSameValues() {
   const { manager, inserted } = recordingManager();
   const settings = aiSettings();
   manager.getRepository = (target: unknown) => (target === AiSettings
@@ -185,13 +184,14 @@ async function testAiSettingsModelKey() {
     { readiness: async () => ({ errors: [], errorCode: null, usesBuiltin: false, builtinIdentity: null }) } as any,
     auditServiceOn(manager),
   );
-  await service.update('tenant-1', { llm_model: 'gpt' });
-  assert.equal(inserted.length, 0, 'a save with the same values and no key typed writes nothing');
-  await service.update('tenant-1', { llm_api_key: 'new-key' });
-  assert.equal(inserted.length, 1, 'a replaced key keeps its row');
-  assert.equal(inserted[0].after_json.llm_api_key_replaced, true);
-  assert.equal(inserted[0].before_json.llm_api_key_replaced, undefined);
-  assert.ok(!JSON.stringify(inserted).includes('new-key') && !JSON.stringify(inserted).includes('old-key'), 'never the key, nor its cipher');
+  await service.update('tenant-1', { conversation_retention_days: 30 });
+  assert.equal(inserted.length, 0, 'a save with the same values writes nothing');
+  await service.update('tenant-1', { conversation_retention_days: 60 });
+  assert.equal(inserted.length, 1, 'a changed value writes its entry');
+  assert.deepEqual([inserted[0].before_json.conversation_retention_days, inserted[0].after_json.conversation_retention_days], [30, 60]);
+  for (const removed of ['llm_provider', 'llm_model', 'llm_endpoint_url', 'provider_source', 'llm_supports_vision', 'has_llm_api_key']) {
+    assert.equal(removed in inserted[0].after_json, false, `${removed} is no longer in the entry`);
+  }
 }
 
 async function testAiSettingsGlpiTokens() {
@@ -319,7 +319,7 @@ async function run() {
   await testWriteAuditLogsKeepsTheChangedEntriesOfABatch();
   testTheDatingSharesTheDefinition();
   await testAccountImportLines();
-  await testAiSettingsModelKey();
+  await testAiSettingsSameValues();
   await testAiSettingsGlpiTokens();
   await testModelConfigKey();
   await testPlatformKey();

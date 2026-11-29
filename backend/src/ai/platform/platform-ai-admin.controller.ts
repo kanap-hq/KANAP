@@ -24,6 +24,7 @@ import { UpdatePlatformAiConfigDto } from './dto/update-platform-ai-config.dto';
 import { UpdateFreeMessageLimitDto } from './dto/update-free-message-limit.dto';
 import { AiBuiltinUsageService } from './ai-builtin-usage.service';
 import { BUILTIN_REASONING_EFFORT, PlatformAiConfigService } from './platform-ai-config.service';
+import { PLATFORM_AI_LIMIT_BOUNDS } from './platform-ai-limits';
 import { LongRunningRequest, OUTSIDE_WORK_TIMEOUTS } from '../../common/request-db-timeouts';
 
 @UseGuards(MultiTenantOnlyGuard, JwtAuthGuard, PlatformAdminGuard)
@@ -47,6 +48,8 @@ export class PlatformAiAdminController {
       config,
       available_providers: this.providerRegistry.list(),
       free_monthly_message_limit: freeMessageLimit,
+      // The bounds the limits are refused out of: the page refuses the same before sending.
+      limit_bounds: PLATFORM_AI_LIMIT_BOUNDS,
       usage,
     };
   }

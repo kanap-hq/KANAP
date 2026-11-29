@@ -436,13 +436,13 @@ export const ENV_REGISTRY: readonly EnvVariable[] = [
   // The web search key and three limits are installation settings (installation/ai-installation-settings.domain.ts):
   // the file wins; unset, a value stored for the installation applies within 30 seconds.
   entry('BRAVE_SEARCH_API_KEY', {
-    domain: 'ai', modes: BOTH, kind: 'operator', secret: true, takesEffect: 'immediate', default: 'the key stored for the installation, if any',
+    domain: 'ai', modes: BOTH, kind: 'operator', secret: true, takesEffect: 'immediate', default: 'the key stored for the installation, if any', screen: 'org.ai',
     example: commented('ai', '', [
       'BRAVE_SEARCH_API_KEY: lets Kad search the web. Each search sends its words to the Brave Search',
       'API (api.search.brave.com): open that host on the firewall.',
     ]),
   }),
-  entry('AI_CHAT_MAX_TOKENS', { domain: 'ai', modes: BOTH, kind: 'operator', takesEffect: 'immediate', default: 'the value stored for the installation, else 16384', example: commented('ai-tuning', '16384') }),
+  entry('AI_CHAT_MAX_TOKENS', { domain: 'ai', modes: BOTH, kind: 'operator', takesEffect: 'immediate', default: 'the value stored for the installation, else 16384', screen: 'org.ai', example: commented('ai-tuning', '16384') }),
   entry('AI_CHAT_REASONING_MAX_TOKENS', { domain: 'ai', modes: BOTH, kind: 'operator', default: '16384, and never less than the longest answer of Kad (AI_CHAT_MAX_TOKENS, else the value stored for the installation)', example: commented('ai-tuning', '16384') }),
   entry('AI_CHAT_PROVIDER_TIMEOUT_MS', { domain: 'ai', modes: BOTH, kind: 'operator', reason: 'tuning', default: '300000', example: commented('ai-tuning', '300000') }),
   entry('AI_CHAT_MAX_TOOL_ITERATIONS', { domain: 'ai', modes: BOTH, kind: 'operator', reason: 'tuning', default: '40', example: commented('ai-tuning', '40') }),
@@ -462,8 +462,8 @@ export const ENV_REGISTRY: readonly EnvVariable[] = [
   entry('AI_AGENT_KNOWLEDGE_LLM_TIMEOUT_MS', { domain: 'ai', modes: BOTH, kind: 'operator', reason: 'tuning', default: '120000', example: commented('ai-tuning', '120000') }),
   entry('AI_AGENT_REPLY_SYNTHESIS_TIMEOUT_MS', { domain: 'ai', modes: BOTH, kind: 'operator', reason: 'tuning', default: '120000', example: commented('ai-tuning', '120000') }),
   entry('AI_AGENT_VISION_EXTRACTION_TIMEOUT_MS', { domain: 'ai', modes: BOTH, kind: 'operator', reason: 'tuning', default: '120000', example: commented('ai-tuning', '120000') }),
-  entry('AI_AGENT_VISION_MAX_IMAGES', { domain: 'ai', modes: BOTH, kind: 'operator', takesEffect: 'immediate', default: 'the value stored for the installation, else 5; 10 at most', example: commented('ai-tuning', '5') }),
-  entry('AI_AGENT_VISION_MAX_IMAGE_BYTES', { domain: 'ai', modes: BOTH, kind: 'operator', takesEffect: 'immediate', default: 'the value stored for the installation, else 20971520 (20 MiB)', example: commented('ai-tuning', '20971520') }),
+  entry('AI_AGENT_VISION_MAX_IMAGES', { domain: 'ai', modes: BOTH, kind: 'operator', takesEffect: 'immediate', default: 'the value stored for the installation, else 5; 10 at most', screen: 'org.ai', example: commented('ai-tuning', '5') }),
+  entry('AI_AGENT_VISION_MAX_IMAGE_BYTES', { domain: 'ai', modes: BOTH, kind: 'operator', takesEffect: 'immediate', default: 'the value stored for the installation, else 20971520 (20 MiB)', screen: 'org.ai', example: commented('ai-tuning', '20971520') }),
   entry('AI_AGENT_INGESTION_PROCESS_BUDGET_MS', { domain: 'ai', modes: BOTH, kind: 'operator', reason: 'tuning', default: '210000', example: commented('ai-tuning', '210000') }),
   entry('AI_AGENT_MONITORING_PROCESS_BUDGET_MS', { domain: 'ai', modes: BOTH, kind: 'operator', reason: 'tuning', default: '210000', example: commented('ai-tuning', '210000') }),
   entry('AI_AGENT_ACTION_PLANNER', { domain: 'ai', modes: BOTH, kind: 'operator', reason: 'tuning', default: 'on', example: commented('ai-tuning', '') }),

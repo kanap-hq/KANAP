@@ -4,16 +4,15 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { SkipTenantTransaction } from '../common/skip-tenant-transaction.decorator';
 import { Features } from '../config/features';
 import { AiPolicyService } from './ai-policy.service';
-import { AiProviderTestService } from './ai-provider-test.service';
 import { AiSettingsService } from './ai-settings.service';
 import { UpdateAiSettingsDto } from './dto/update-ai-settings.dto';
 import { AiTenantExecutionService } from './execution/ai-tenant-execution.service';
 import { AiBuiltinUsageService } from './platform/ai-builtin-usage.service';
 import { AiProviderRegistry } from './providers/ai-provider-registry.service';
 import { GlpiService } from './glpi/glpi.service';
-import { BraveSearchService } from './web-search/brave-search.service';
 import { AiExecutionContext } from './ai.types';
 import { ReservedToUnscopedDataAccess } from '../data-access/reserved-operations';
+import { AI_SETTINGS_DAY_BOUNDS } from './ai-limit-bounds';
 
 type AiSettingsRequest = {
   tenant?: { id?: string };
@@ -31,9 +30,7 @@ export class AiSettingsController {
     private readonly tenantExecutor: AiTenantExecutionService,
     private readonly policy: AiPolicyService,
     private readonly settingsService: AiSettingsService,
-    private readonly providerTest: AiProviderTestService,
     private readonly providerRegistry: AiProviderRegistry,
-    private readonly braveSearch: BraveSearchService,
     private readonly glpi: GlpiService,
     private readonly builtinUsage: AiBuiltinUsageService,
   ) {}
@@ -75,6 +72,7 @@ export class AiSettingsController {
           },
           settings: await this.settingsService.toView(settings, { manager }),
           available_providers: this.providerRegistry.list(),
+          day_bounds: AI_SETTINGS_DAY_BOUNDS,
         };
       },
     );
@@ -111,40 +109,6 @@ export class AiSettingsController {
       async (manager) => {
         await this.policy.assertSettingsAccess(context, manager);
         return this.builtinUsage.getCurrentUsage(context.tenantId, manager);
-      },
-      { transaction: false },
-    );
-  }
-
-  @Post('test-provider')
-  async testProvider(
-    @Body() body: {
-      llm_provider?: string | null;
-      llm_model?: string | null;
-      llm_endpoint_url?: string | null;
-      llm_api_key?: string | null;
-    },
-    @Req() req: AiSettingsRequest,
-  ) {
-    const context = this.buildContext(req);
-    return this.tenantExecutor.run(
-      context.tenantId,
-      async (manager) => {
-        await this.policy.assertSettingsAccess(context, manager);
-        return this.providerTest.testProvider(context.tenantId, body, { manager });
-      },
-      { transaction: false },
-    );
-  }
-
-  @Post('test-web-search')
-  async testWebSearch(@Req() req: AiSettingsRequest) {
-    const context = this.buildContext(req);
-    return this.tenantExecutor.run(
-      context.tenantId,
-      async (manager) => {
-        await this.policy.assertSettingsAccess(context, manager);
-        return this.braveSearch.testConnectivity();
       },
       { transaction: false },
     );

@@ -1,9 +1,7 @@
 import { HttpException, Injectable } from '@nestjs/common';
-import { EntityManager } from 'typeorm';
 import { modelKeyDestination } from '../common/secret-destination';
 import { assertPublicHttpTarget } from '../common/ssrf-guard';
 import { AiSecretCipherService } from './ai-secret-cipher.service';
-import { AiSettingsService } from './ai-settings.service';
 import {
   PROVIDER_TEST_MAX_RETRIES,
   PROVIDER_TEST_MAX_TOKENS,
@@ -58,46 +56,17 @@ function normalizeNullableString(value: unknown): string | null {
 @Injectable()
 export class AiProviderTestService {
   constructor(
-    private readonly settingsService: AiSettingsService,
     private readonly cipher: AiSecretCipherService,
     private readonly providerRegistry: AiProviderRegistry,
   ) {}
 
-  async testProvider(
-    tenantId: string,
-    input: AiProviderTestInput,
-    // skipStoredFallback tests the input exactly as given (registry entries carry
-    // their own credentials); by default missing fields fall back to the tenant's
-    // stored settings so the legacy ad-hoc settings test keeps working.
-    opts?: { manager?: EntityManager; skipStoredFallback?: boolean },
-  ): Promise<AiProviderTestResult> {
+  /** Tests the provider settings exactly as given: the caller brings the key (`testModelDraft`). */
+  async testProvider(input: AiProviderTestInput): Promise<AiProviderTestResult> {
     const startedAt = Date.now();
-    const currentSettings = opts?.skipStoredFallback
-      ? null
-      : await this.settingsService.find(tenantId, { manager: opts?.manager });
-    const provider = normalizeNullableString(input.llm_provider) ?? currentSettings?.llm_provider ?? null;
-    const model = normalizeNullableString(input.llm_model) ?? currentSettings?.llm_model ?? null;
-    const endpointUrl = normalizeNullableString(input.llm_endpoint_url) ?? currentSettings?.llm_endpoint_url ?? null;
-
-    // The stored key is only sent to the destination it was saved for: testing another
-    // provider or address needs the key in the request.
-    const storedKeyApplies = !!currentSettings
-      && modelKeyDestination(provider, endpointUrl)
-        === modelKeyDestination(currentSettings.llm_provider, currentSettings.llm_endpoint_url);
-    let apiKey = normalizeNullableString(input.llm_api_key);
-    if (!apiKey && storedKeyApplies && currentSettings?.llm_api_key_encrypted) {
-      try {
-        apiKey = this.cipher.decrypt(currentSettings.llm_api_key_encrypted);
-      } catch (error) {
-        return this.fail({
-          provider,
-          model,
-          startedAt,
-          message: this.getErrorMessage(error),
-          validationErrors: [this.getErrorMessage(error)],
-        });
-      }
-    }
+    const provider = normalizeNullableString(input.llm_provider);
+    const model = normalizeNullableString(input.llm_model);
+    const endpointUrl = normalizeNullableString(input.llm_endpoint_url);
+    const apiKey = normalizeNullableString(input.llm_api_key);
 
     if (endpointUrl) {
       try {
@@ -231,10 +200,8 @@ export class AiProviderTestService {
    * otherwise the key must be typed, as on save, and the saved one is never sent.
    */
   async testModelDraft(
-    tenantId: string,
     draft: AiModelTestDraft,
     stored: AiModelTestStoredEntry | null,
-    opts?: { manager?: EntityManager },
   ): Promise<AiProviderTestResult> {
     const pick = <K extends keyof AiModelTestDraft & keyof AiModelTestStoredEntry>(key: K) =>
       (draft[key] !== undefined ? draft[key] : stored?.[key] ?? null) as AiModelTestStoredEntry[K];
@@ -262,17 +229,13 @@ export class AiProviderTestService {
         });
       }
     }
-    return this.testProvider(
-      tenantId,
-      {
-        llm_provider: provider,
-        llm_model: model,
-        llm_endpoint_url: endpointUrl,
-        llm_api_key: apiKey,
-        reasoning_effort: pick('reasoning_effort'),
-      },
-      { manager: opts?.manager, skipStoredFallback: true },
-    );
+    return this.testProvider({
+      llm_provider: provider,
+      llm_model: model,
+      llm_endpoint_url: endpointUrl,
+      llm_api_key: apiKey,
+      reasoning_effort: pick('reasoning_effort'),
+    });
   }
 
   private fail(input: {

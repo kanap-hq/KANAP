@@ -12,6 +12,7 @@ import dataSource from '../../data-source';
 import { AuditLog } from '../../audit/audit.entity';
 import { AuditService } from '../../audit/audit.service';
 import { AiSecretCipherService } from '../../ai/ai-secret-cipher.service';
+import { BraveSearchService } from '../../ai/web-search/brave-search.service';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { RATE_LIMITS } from '../../common/rate-limit';
 import { Features } from '../../config/features';
@@ -410,7 +411,7 @@ async function routeContext(seeded: Seeded, userId = seeded.userId): Promise<Rou
 }
 
 function controller(service: InstallationSettingsService, email = new EmailService()) {
-  return new InstallationSettingsController(service, email);
+  return new InstallationSettingsController(service, new BraveSearchService(), email);
 }
 
 async function testRoute(service: InstallationSettingsService, body: unknown, seeded: Seeded, options: { userId?: string; email?: EmailService } = {}) {
