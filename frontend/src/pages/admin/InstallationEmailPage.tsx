@@ -122,7 +122,10 @@ function smtpFormOf(state: InstallationEmailState): SmtpForm {
   return {
     host: storedText(s.smtp_host),
     port: storedText(s.smtp_port),
-    secure: s.smtp_secure?.source === 'database' ? !!s.smtp_secure.value : null,
+    // A saved mode equal to the saved port's own mode reads as following the port.
+    secure: s.smtp_secure?.source === 'database' && !!s.smtp_secure.value !== ((s.smtp_port?.value ?? 587) === 465)
+      ? !!s.smtp_secure.value
+      : null,
     user: storedText(s.smtp_user),
     from: storedText(s.smtp_from),
     password: '',
@@ -155,6 +158,9 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
     setForm((current) => ({ ...current, [field]: value }));
     setSessionTest(null);
     card.clear(key);
+    // The user and the password hold each other: a refusal of one goes when the other changes.
+    if (key === 'smtp_user') card.clear('smtp_password');
+    if (key === 'smtp_password') card.clear('smtp_user');
   };
 
   const portText = form.port.trim();
@@ -175,17 +181,22 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
   const addressChanged = !locked && passwordStored && (
     !sameHost(form.host, host.value ?? '') || portApplied !== port.value || secureApplied !== secure.value
   );
-  // Emptying the user removes the saved password with it: the server keeps them together.
-  const clearsPassword = !locked && passwordStored && !!stored.user && !userSet && !typed;
+  // Emptying the user removes the saved password with it: the server keeps them together. The
+  // field stays open (no dots) while the user is empty, typed into or not.
+  const passwordRemoved = !locked && passwordStored && !!stored.user && !userSet;
+  const clearsPassword = passwordRemoved && !typed;
   const passwordTooLong = tooLong(typed, password);
   // A user name needs a password: none typed, none saved that still applies.
   const passwordMissing = !locked && userSet && !typed && !passwordStored;
+  // A password needs a user name.
+  const userMissing = !locked && !userSet && !!typed;
   const textTooLong = !locked && (tooLong(form.host, host) || tooLong(form.user, user) || tooLong(form.from, from));
 
   const changed: Partial<Record<EmailSettingKey, boolean>> = {
     smtp_host: form.host.trim() !== stored.host,
     smtp_port: portText !== stored.port,
-    smtp_secure: secureSent !== stored.secure,
+    // Also when a mode saved explicitly no longer matches what the screen applies (a new port).
+    smtp_secure: secureSent !== stored.secure || (secure.source === 'database' && secureApplied !== secure.value),
     smtp_user: form.user.trim() !== stored.user,
     smtp_from: form.from.trim() !== stored.from,
   };
@@ -255,10 +266,15 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
     },
   });
 
-  // A user name without a password is refused here, under the password field: nothing is sent.
+  // A user name without a password, or a password without a user name, is refused here, under
+  // the field to fill: nothing is sent.
   const save = () => {
     if (passwordMissing) {
       card.setErrors((current) => ({ ...current, smtp_password: t('errors:email_smtp_password_required') }));
+      return;
+    }
+    if (userMissing) {
+      card.setErrors((current) => ({ ...current, smtp_user: t('errors:email_smtp_user_required') }));
       return;
     }
     saveMutation.mutate();
@@ -360,9 +376,9 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
         stored={passwordStored}
         value={form.password}
         onChange={(value) => edit('password', value, 'smtp_password')}
-        addressChanged={addressChanged || clearsPassword}
+        addressChanged={addressChanged || passwordRemoved}
         optional={!userSet}
-        emptiedNote={clearsPassword ? t('emailSettings.smtp.passwordRemoved') : undefined}
+        emptiedNote={passwordRemoved ? t('emailSettings.smtp.passwordRemoved') : undefined}
         locked={locked}
         error={passwordError}
         onReplace={() => setReplacing(true)}

@@ -229,6 +229,52 @@ describe('InstallationEmailPage', () => {
     expect((api.patch as any).mock.calls[0][1]).not.toHaveProperty('smtp_secure');
   });
 
+  it('reads a saved TLS mode equal to the port\'s as following the port: nothing to save on opening', async () => {
+    state = siteState({ ...STORED_SMTP, smtp_port: { value: 587, default: 587, source: 'database', locked: false, file_unreadable: false, min: 1, max: 65535 }, smtp_secure: value(false) });
+    renderPage();
+    const smtp = await card('SMTP server');
+    expect(button(smtp, 'Save').disabled).toBe(true);
+    expect(within(smtp).queryByRole('button', { name: 'Cancel' })).toBeNull();
+    // A new port gives its own mode: the saved explicit mode is sent back to following the port.
+    typeIn('Port', '465');
+    expect((within(smtp).getByLabelText('Implicit TLS') as HTMLInputElement).checked).toBe(true);
+    typeIn('Password', 'new-secret');
+    fireEvent.click(button(smtp, 'Save'));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    expect((api.patch as any).mock.calls[0][1]).toMatchObject({ smtp_port: 465, smtp_secure: null });
+  });
+
+  it('keeps the password field open while a password is typed after emptying the user, and refuses it without a user', async () => {
+    state = siteState(STORED_SMTP);
+    renderPage();
+    const smtp = await card('SMTP server');
+    typeIn('User name', '');
+    typeIn('Password', 'x');
+    expect((within(smtp).getByLabelText('Password') as HTMLInputElement).value).toBe('x');
+    expect(within(smtp).queryByRole('button', { name: /Replace/ })).toBeNull();
+    fireEvent.click(button(smtp, 'Save'));
+    expect(await within(smtp).findByText('A password needs a user name.')).toBeTruthy();
+    expect(api.patch).not.toHaveBeenCalled();
+    expect((within(smtp).getByLabelText('Password') as HTMLInputElement).value).toBe('x');
+  });
+
+  it('drops a refusal of the screen as soon as its field or the field it pairs with changes', async () => {
+    renderPage();
+    const smtp = await card('SMTP server');
+    typeIn('Server address', 'relay.example.test');
+    typeIn('User name', 'mailer');
+    fireEvent.click(button(smtp, 'Save'));
+    expect(await within(smtp).findByText('Enter the password for this user.')).toBeTruthy();
+    typeIn('User name', '');
+    expect(within(smtp).queryByText('Enter the password for this user.')).toBeNull();
+    typeIn('Password', 'typed-secret');
+    fireEvent.click(button(smtp, 'Save'));
+    expect(await within(smtp).findByText('A password needs a user name.')).toBeTruthy();
+    typeIn('Password', '');
+    expect(within(smtp).queryByText('A password needs a user name.')).toBeNull();
+    expect(api.patch).not.toHaveBeenCalled();
+  });
+
   it('saves a TLS mode contrary to the port', async () => {
     renderPage();
     const smtp = await card('SMTP server');
