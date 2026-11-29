@@ -86,10 +86,23 @@ vi.mock('./onboarding/onboardingApi', async () => {
   };
 });
 
-const tenant = vi.hoisted(() => ({ logoUrl: null as string | null, isPlatformHost: false }));
+const tenant = vi.hoisted(() => ({
+  logoUrl: null as string | null,
+  darkLogoUrl: null as string | null,
+  isPlatformHost: false,
+  useWorkspaceName: false,
+}));
 
 vi.mock('../tenant/TenantContext', () => ({
-  useTenant: () => ({ isPlatformHost: tenant.isPlatformHost, tenantName: 'Acme', organisationName: 'Acme Industries', logoUrl: tenant.logoUrl, useLogoInDark: false }),
+  useTenant: () => ({
+    isPlatformHost: tenant.isPlatformHost,
+    tenantName: 'Acme',
+    organisationName: 'Acme Industries',
+    logoUrl: tenant.logoUrl,
+    darkLogoUrl: tenant.darkLogoUrl,
+    useLogoInDark: false,
+    useWorkspaceName: tenant.useWorkspaceName,
+  }),
 }));
 
 vi.mock('../config/FeaturesContext', () => ({
@@ -154,11 +167,43 @@ function renderShell() {
 }
 
 describe('Layout header', () => {
-  it('names the workspace\'s organisation when the tenant has no logo', () => {
+  it('shows the full product logo, in the box of a workspace logo, when the tenant has no logo', () => {
     renderShell();
-    const home = screen.getByRole('link', { name: 'Acme Industries' });
-    expect(home).toHaveAttribute('href', '/');
-    expect(screen.queryByText('KANAP')).not.toBeInTheDocument();
+    const logo = screen.getByRole('img', { name: 'Kadratis' });
+    expect(logo).toHaveAttribute('src', '/brand/kadratis-logo-couleur.svg');
+    expect(logo.closest('a')).toHaveAttribute('href', '/');
+    // A fixed box in the logo's proportions (603 x 145), within the 120 x 36 of a workspace logo:
+    // the header keeps its width before the file loads, and the logo is not squeezed.
+    expect(getComputedStyle(logo).width).toBe('120px');
+    expect(parseFloat(getComputedStyle(logo).height)).toBeCloseTo(120 * 145 / 603, 1);
+    expect(screen.queryByText('Acme Industries')).not.toBeInTheDocument();
+  });
+
+  it('shows the product logo of the mode when the workspace has a dark mode logo only', () => {
+    tenant.darkLogoUrl = '/dark.png';
+    try {
+      renderShell();
+      expect(screen.getByRole('img', { name: 'Kadratis' })).toHaveAttribute('src', '/brand/kadratis-logo-couleur.svg');
+      expect(screen.queryByText('Acme Industries')).not.toBeInTheDocument();
+    } finally {
+      tenant.darkLogoUrl = null;
+    }
+  });
+
+  it('names the workspace\'s organisation in place of any logo when it chose its name', () => {
+    for (const logoUrl of [null, '/logo.png']) {
+      tenant.logoUrl = logoUrl;
+      tenant.useWorkspaceName = true;
+      try {
+        const { unmount } = renderShell();
+        expect(screen.getByRole('link', { name: 'Acme Industries' })).toHaveAttribute('href', '/');
+        expect(screen.queryByRole('img', { name: /Acme Industries|Kadratis/ })).not.toBeInTheDocument();
+        unmount();
+      } finally {
+        tenant.logoUrl = null;
+        tenant.useWorkspaceName = false;
+      }
+    }
   });
 
   it('keeps the logo at one size, however little room the section tabs leave', () => {

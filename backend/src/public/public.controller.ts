@@ -292,6 +292,8 @@ export class PublicController {
         darkLogoPath: branding.logo_dark_storage_path ? '/public/branding/logo?variant=dark' : null,
         logoVersion: hasLogo ? branding.logo_version : null,
         useLogoInDark: branding.use_logo_in_dark,
+        // The workspace name in place of any logo (the header, the sign-in page).
+        useWorkspaceName: branding.use_workspace_name,
         primaryColorLight: branding.primary_color_light,
         primaryColorDark: branding.primary_color_dark,
         // Whether "Sign in with Microsoft" works here: the installation has it and the workspace is
@@ -976,6 +978,7 @@ export class PublicController {
     logo_dark_storage_path?: string;
     logo_version: number;
     use_logo_in_dark: boolean;
+    use_workspace_name: boolean;
     primary_color_light: string | null;
     primary_color_dark: string | null;
   } {
@@ -986,6 +989,7 @@ export class PublicController {
       logo_dark_storage_path: typeof source.logo_dark_storage_path === 'string' ? source.logo_dark_storage_path : undefined,
       logo_version: Number.isFinite(logoVersion) && logoVersion >= 0 ? logoVersion : 0,
       use_logo_in_dark: source.use_logo_in_dark !== false,
+      use_workspace_name: source.use_workspace_name === true,
       primary_color_light: typeof source.primary_color_light === 'string' ? source.primary_color_light : null,
       primary_color_dark: typeof source.primary_color_dark === 'string' ? source.primary_color_dark : null,
     };

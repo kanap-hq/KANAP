@@ -66,6 +66,7 @@ Verwenden Sie **Administration → Branding**, um Ihre Unternehmensidentität in
 Mit Branding können Sie:
 - Ihr Mandanten-Logo hochladen oder entfernen
 - Steuern, ob das Logo im Dunkelmodus angezeigt wird
+- Den Namen des Arbeitsbereichs anstelle jedes Logos zeigen (**Namen des Arbeitsbereichs verwenden**)
 - Separate Primärfarben für Hell- und Dunkelmodus festlegen
 - Alle Branding-Einstellungen auf die Standardwerte zurücksetzen
 

@@ -1158,6 +1158,14 @@
       "insecure_tls": "Ignorer les erreurs de certificat",
       "request_timeout_seconds": "Délai d'attente des requêtes (secondes)",
       "server_timezone": "Fuseau horaire du serveur",
+      "primary_color_light": "Couleur primaire mode clair",
+      "primary_color_dark": "Couleur primaire mode sombre",
+      "use_logo_in_dark": "Logo du mode clair en mode sombre",
+      "has_logo": "Logo du mode clair",
+      "has_dark_logo": "Logo du mode sombre",
+      "logo_replaced": "Logo du mode clair remplacé",
+      "dark_logo_replaced": "Logo du mode sombre remplacé",
+      "use_workspace_name": "Utiliser le nom de l'espace de travail",
       "provider_validation_codes": "Erreurs de validation du fournisseur"
     },
     "history": {
@@ -2197,68 +2205,64 @@
   "branding": {
     "actions": {
       "clear": "Effacer",
-      "discard": "Annuler",
       "removeLogo": "Supprimer le logo",
-      "removingLogo": "Suppression en cours…",
-      "replaceSelectedFile": "Remplacer le fichier sélectionné",
-      "resetToDefault": "Réinitialiser par défaut",
-      "resetting": "Réinitialisation en cours…",
-      "uploadLogo": "Téléverser le logo"
+      "uploadLogo": "Téléverser le logo",
+      "restoreDefault": "Rétablir l'identité visuelle par défaut"
     },
     "colors": {
-      "darkHelper": "Utilisé en mode sombre. Si vide, la couleur du mode clair est réutilisée.",
       "darkModePrimary": "Couleur primaire mode sombre",
-      "description": "Définissez une couleur pour le mode clair et une pour le mode sombre. Laissez vide pour garder les couleurs par défaut.",
-      "lightHelper": "Utilisée pour la barre d'application, les boutons principaux et les liens en mode clair.",
       "lightModePrimary": "Couleur primaire mode clair",
-      "lowDarkContrast": "Le contraste en mode sombre est faible ({{ratio}}:1 vs texte {{tone}}{{fallback}}). ",
-      "lowLightContrast": "Le contraste en mode clair est faible ({{ratio}}:1 vs texte {{tone}}{{fallback}}). ",
-      "openColorPicker": "Ouvrir le sélecteur de couleurs",
-      "readabilityWarning": "Vous pouvez toujours enregistrer, mais la lisibilité peut être affectée.",
-      "selectedText": "sélectionné",
-      "swatch": "Nuancier",
+      "lowDarkContrast": "Le contraste en mode sombre est faible ({{ratio}}:1 vs {{text}}{{fallback}}).",
+      "lowLightContrast": "Le contraste en mode clair est faible ({{ratio}}:1 vs {{text}}{{fallback}}).",
       "title": "Couleurs primaires",
       "usingDarkFallback": ", utilise la couleur de repli du mode sombre",
-      "usingLightFallback": ", utilise la couleur de repli du mode clair"
-    },
-    "confirmations": {
-      "reset": "Réinitialiser la personnalisation aux paramètres par défaut ? Le logo et les couleurs personnalisées seront supprimés."
+      "usingLightFallback": ", utilise la couleur de repli du mode clair",
+      "hint": "Utilisées pour la barre d'application, les boutons principaux et les liens. Un mode laissé vide prend la couleur de l'autre ; si les deux sont vides, les couleurs par défaut s'appliquent.",
+      "openLightPicker": "Choisir la couleur du mode clair",
+      "openDarkPicker": "Choisir la couleur du mode sombre",
+      "clearLight": "Effacer la couleur du mode clair",
+      "clearDark": "Effacer la couleur du mode sombre",
+      "textTone": {
+        "white": "texte blanc",
+        "dark": "texte sombre"
+      }
     },
     "fields": {
       "organizationName": "Nom de l'espace de travail",
-      "organizationNameHelper": "Affiché dans l'en-tête quand il n'y a pas de logo, dans l'onglet du navigateur, dans les e-mails et quand un outil d'IA se connecte. L'adresse de l'espace de travail reste la même.",
+      "organizationNameHelper": "Affiché dans l'en-tête quand « Utiliser le nom de l'espace de travail » est coché, dans l'onglet du navigateur, dans les e-mails et quand un outil d'IA se connecte. L'adresse de l'espace de travail reste la même.",
       "organizationNamePlaceholder": "p. ex. Northwind",
-      "useLightLogoInDark": "Utiliser le logo du mode clair"
+      "useLightLogoInDark": "Utiliser le logo du mode clair",
+      "useWorkspaceName": "Utiliser le nom de l'espace de travail",
+      "useWorkspaceNameHint": "Tant que cette case est cochée, les logos et l'interrupteur du mode sombre sont sans effet."
     },
     "logo": {
       "alt": "Aperçu du logo",
       "darkAlt": "Aperçu du logo du mode sombre",
-      "description": "Logos de l'en-tête de l'application et de la page de connexion, un par mode. Meilleurs résultats : PNG transparent, JPG, GIF ou WEBP avec un format large. Le logo du mode sombre est facultatif.",
       "previews": {
         "dark": "Aperçu en-tête sombre",
-        "darkHidden": "Aperçu en-tête sombre (logo masqué)",
         "light": "Aperçu en-tête clair"
       },
       "title": "Logo",
       "uploadDark": "Logo du mode sombre",
       "uploadLight": "Logo du mode clair",
-      "version": "Version du logo : {{count}}"
+      "hint": "PNG, JPG, GIF ou WEBP, 20 Mo au plus. Un logo large sur fond transparent donne le meilleur résultat. Le logo du mode sombre est facultatif."
     },
     "messages": {
       "loadFailed": "Impossible de charger les paramètres de personnalisation.",
-      "logoRemoved": "Logo supprimé.",
-      "noChanges": "Aucune modification à enregistrer.",
-      "removeLogoFailed": "Impossible de supprimer le logo.",
-      "resetDone": "Personnalisation réinitialisée par défaut.",
-      "resetFailed": "Impossible de réinitialiser la personnalisation.",
-      "saveFailed": "Impossible d'enregistrer les paramètres de personnalisation.",
-      "selectedFile": "Fichier sélectionné : {{name}}. Enregistrez les modifications pour le publier.",
-      "updated": "Personnalisation mise à jour."
+      "saveFailed": "Impossible d'enregistrer les paramètres de personnalisation."
     },
     "title": "Personnalisation",
     "validation": {
       "hexColorFormat": "Utilisez le format #RRGGBB (exemple : #1F3A5F)",
-      "organizationNameLength": "Utilisez de 1 à 120 caractères."
+      "organizationNameLength": "Utilisez de 1 à 120 caractères.",
+      "fileTooLarge": "Ce fichier dépasse 20 Mo."
+    },
+    "restore": {
+      "title": "Rétablir l'identité visuelle par défaut ?",
+      "message": "Les deux logos et les couleurs personnalisées sont retirés, et l'en-tête affiche le logo {{product}}. Le nom de l'espace de travail reste.",
+      "confirm": "Rétablir",
+      "done": "Identité visuelle par défaut rétablie.",
+      "failed": "L'identité visuelle par défaut n'a pas pu être rétablie."
     }
   },
   "coaTemplates": {

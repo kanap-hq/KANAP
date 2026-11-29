@@ -6,8 +6,8 @@ import { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useThemeMode } from '../config/ThemeContext';
 import { useTenant } from '../tenant/TenantContext';
-import { headerLogoUrl } from '../tenant/headerLogo';
-import { PRODUCT_NAME, productSymbolUrl } from '../config/product';
+import { headerLogo } from '../tenant/headerLogo';
+import { PRODUCT_LOGO_RATIO, PRODUCT_NAME, productSymbolUrl } from '../config/product';
 
 interface AuthFrameProps {
   children: ReactNode;
@@ -25,8 +25,9 @@ export default function AuthFrame({ children }: AuthFrameProps) {
     : mode === 'light'
       ? <LightModeOutlinedIcon />
       : <BrightnessAutoIcon />;
-  const logoUrl = headerLogoUrl(tenant, resolvedMode);
-  const showLogo = !!logoUrl;
+  // The workspace's logo, else the product's; the name in their place when the workspace chose it.
+  const logo = headerLogo(tenant, resolvedMode);
+  const showLogo = !!logo;
 
   return (
     <Box
@@ -50,9 +51,12 @@ export default function AuthFrame({ children }: AuthFrameProps) {
             {showLogo ? (
               <Box
                 component="img"
-                src={logoUrl || undefined}
-                alt={organisationName}
-                sx={{ height: 32, maxWidth: 140, objectFit: 'contain' }}
+                src={logo?.url}
+                alt={logo?.product ? PRODUCT_NAME : organisationName}
+                // The product logo takes a fixed box in its proportions, as high as a workspace logo.
+                sx={logo?.product
+                  ? { height: 32, width: 32 * PRODUCT_LOGO_RATIO, objectFit: 'contain' }
+                  : { height: 32, maxWidth: 140, objectFit: 'contain' }}
               />
             ) : (
               <>

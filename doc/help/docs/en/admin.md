@@ -66,6 +66,7 @@ Use **Administration → Branding** to apply your company identity in Kadratis.
 Branding lets you:
 - Upload or remove your tenant logo
 - Control whether the logo is shown in dark mode
+- Show the workspace name in place of any logo (**Use the workspace name**)
 - Set separate primary colors for light and dark mode
 - Reset all branding back to default
 

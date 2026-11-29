@@ -10,6 +10,8 @@ export interface EmailBranding {
   logoCid: string;
   /** True when `logoBuffer` is the tenant's own logo, false for the product logo. */
   hasTenantLogo: boolean;
+  /** The workspace chose its name in place of any logo (Admin > Branding). */
+  useWorkspaceName?: boolean;
   /** The workspace's organisation name, null when none was chosen (`config/product.ts`). */
   organisationName?: string | null;
 }
@@ -52,6 +54,7 @@ export function getDefaultEmailBranding(): EmailBranding {
     logoContentType: 'image/png',
     logoCid: LOGO_CID,
     hasTenantLogo: false,
+    useWorkspaceName: false,
     organisationName: null,
   };
 }
@@ -62,7 +65,7 @@ export function getDefaultEmailBranding(): EmailBranding {
  * Falls back to the product defaults. `tenantName` gives the organisation name.
  */
 export async function resolveEmailBranding(
-  branding: { logo_storage_path?: string; primary_color_light?: string | null } | null | undefined,
+  branding: { logo_storage_path?: string; primary_color_light?: string | null; use_workspace_name?: boolean } | null | undefined,
   storage: StorageService,
   tenantName?: string | null,
 ): Promise<EmailBranding> {
@@ -70,8 +73,10 @@ export async function resolveEmailBranding(
   if (!branding) return { ...getDefaultEmailBranding(), organisationName };
 
   const primaryColor = branding.primary_color_light || DEFAULT_EMAIL_PRIMARY_COLOR;
+  const useWorkspaceName = branding.use_workspace_name === true;
 
-  if (branding.logo_storage_path) {
+  // The workspace's name in place of its logo: the logo is not read.
+  if (branding.logo_storage_path && !useWorkspaceName) {
     try {
       const obj = await storage.getObjectStream(branding.logo_storage_path);
       const chunks: Buffer[] = [];
@@ -86,6 +91,7 @@ export async function resolveEmailBranding(
           logoContentType: obj.contentType || 'image/png',
           logoCid: LOGO_CID,
           hasTenantLogo: true,
+          useWorkspaceName,
           organisationName,
         };
       }
@@ -101,6 +107,7 @@ export async function resolveEmailBranding(
     logoContentType: 'image/png',
     logoCid: LOGO_CID,
     hasTenantLogo: false,
+    useWorkspaceName,
     organisationName,
   };
 }

@@ -6,7 +6,15 @@ import * as path from 'path';
 import { Features } from '../config/features';
 import { CSV_DECODE_MESSAGES, CsvDecodeErrorCode } from './csv-sheet/decode';
 import { XLSX_CONTENT_TYPE } from './xlsx/write';
-import { AI_ATTACHMENT_TYPE_MESSAGE, isUploadTypeAllowedForScope, UploadValidationScope } from './upload-validation';
+import {
+  AI_ATTACHMENT_TYPE_MESSAGE,
+  codedUploadRefusal,
+  emptyUploadRefusal,
+  INLINE_IMAGE_TYPE_MESSAGE,
+  isUploadTypeAllowedForScope,
+  UPLOAD_IMAGE_TYPE,
+  UploadValidationScope,
+} from './upload-validation';
 
 export const ATTACHMENT_MAX_BYTES = 20 * 1024 * 1024; // 20 MB
 export const CSV_IMPORT_MAX_BYTES = 1 * 1024 * 1024; // 1 MB
@@ -34,7 +42,7 @@ export type MultipartLimits = typeof MULTIPART_LIMITS & { fileSize: number };
  */
 export function uploadedBytes(file: Express.Multer.File | undefined): Buffer {
   if (!file) throw new BadRequestException('No file uploaded');
-  if (!file.buffer) throw new BadRequestException('Empty upload');
+  if (!file.buffer) throw emptyUploadRefusal();
   return file.buffer;
 }
 
@@ -70,7 +78,7 @@ const buildFileFilter = (scope: UploadValidationScope): NonNullable<MulterOption
     }
 
     if (scope === 'inline-image') {
-      cb(new BadRequestException('Unsupported image type. Allowed: PNG, JPG, JPEG, GIF, WEBP'), false);
+      cb(codedUploadRefusal(INLINE_IMAGE_TYPE_MESSAGE, UPLOAD_IMAGE_TYPE), false);
       return;
     }
     if (scope === 'ai-attachment') {
