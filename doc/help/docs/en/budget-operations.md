@@ -270,7 +270,7 @@ Clicking **Clear column** opens a confirmation that asks "Clear the Budget colum
 - That the lines and their other columns are kept
 - That this action cannot be undone
 
-Click **Clear column** in the dialog to proceed, or **Cancel** to abort. The result shows under the sentence, beside the button, for example "Column cleared on 45 lines." It counts the lines whose amounts were removed, as **Lines with an amount** did. When no line held an amount, it says "Column cleared: no line held an amount."
+Click **Clear column** in the dialog to proceed, or **Cancel** to abort. The result shows under the sentence, beside the button, for example "Column cleared on 45 lines." It counts the lines whose amounts were removed. When no line held an amount, it says "Column cleared: no line held an amount." The grid then shows the amounts removed (**Cleared**) until an option changes.
 
 ### Safety features
 

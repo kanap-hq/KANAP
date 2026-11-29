@@ -270,7 +270,7 @@ Al hacer clic en **Vaciar la columna** se abre una confirmación que pregunta «
 - Que las líneas y sus demás columnas se conservan
 - Que esta acción no se puede deshacer
 
-Haga clic en **Vaciar la columna** en el diálogo para continuar, o en **Cancelar** para abandonar. El resultado aparece bajo la frase, junto al botón, por ejemplo «Columna vaciada en 45 líneas.» Cuenta las líneas cuyos importes se han quitado, como **Líneas con un importe**. Si ninguna línea tenía importe, lo indica: «Columna vaciada: ninguna línea tenía importe.»
+Haga clic en **Vaciar la columna** en el diálogo para continuar, o en **Cancelar** para abandonar. El resultado aparece bajo la frase, junto al botón, por ejemplo «Columna vaciada en 45 líneas.» Cuenta las líneas cuyos importes se han quitado. Si ninguna línea tenía importe, lo indica: «Columna vaciada: ninguna línea tenía importe.» La cuadrícula muestra entonces los importes quitados (**Vaciadas**) hasta el próximo cambio de opción.
 
 ### Medidas de seguridad
 

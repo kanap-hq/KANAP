@@ -270,7 +270,7 @@ Cliquer sur **Vider la colonne** ouvre une confirmation qui demande « Vider la 
 - Que les lignes et leurs autres colonnes sont conservées
 - Que cette action est irréversible
 
-Cliquez sur **Vider la colonne** dans la boîte de dialogue pour continuer, ou sur **Annuler** pour abandonner. Le résultat s'affiche sous la phrase, à côté du bouton, par exemple « Colonne vidée sur 45 lignes. » Il compte les lignes dont les montants ont été retirés, comme **Lignes avec un montant**. Quand aucune ligne ne portait de montant, il le dit : « Colonne vidée : aucune ligne ne portait de montant. »
+Cliquez sur **Vider la colonne** dans la boîte de dialogue pour continuer, ou sur **Annuler** pour abandonner. Le résultat s'affiche sous la phrase, à côté du bouton, par exemple « Colonne vidée sur 45 lignes. » Il compte les lignes dont les montants ont été retirés. Quand aucune ligne ne portait de montant, il le dit : « Colonne vidée : aucune ligne ne portait de montant. » La grille montre alors les montants retirés (**Vidées**) jusqu'au prochain changement d'option.
 
 ### Dispositifs de sécurité
 
