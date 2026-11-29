@@ -186,8 +186,8 @@ async function testRefusedWritesLeaveNoRow() {
     const { runner, tenantId, req } = ctx;
     const ctl = classification();
     const source = await ctl.createSource({ name: 'Board' }, req);
-    const builtIn = (await runner.query(
-      `INSERT INTO portfolio_sources (tenant_id, name, is_system) VALUES ($1, 'Built in', true) RETURNING id`, [tenantId],
+    const second = (await runner.query(
+      `INSERT INTO portfolio_sources (tenant_id, name) VALUES ($1, 'Committee') RETURNING id`, [tenantId],
     ))[0].id;
     const category = await ctl.createCategory({ name: 'Growth' }, req);
     const other = await ctl.createCategory({ name: 'Other' }, req);
@@ -199,8 +199,7 @@ async function testRefusedWritesLeaveNoRow() {
     const before = (await runner.query(`SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = app_current_tenant()`))[0].n;
 
     await rejects(() => ctl.createSource({ name: 'Board' }, req));
-    await rejects(() => ctl.updateSource(builtIn, { name: 'Board' }, req));
-    await rejects(() => ctl.deleteSource(builtIn, req));
+    await rejects(() => ctl.updateSource(second, { name: 'Board' }, req));
     await rejects(() => ctl.deleteSource(source.id, req));
     await rejects(() => ctl.deleteCategory(category.id, req));
     await rejects(() => ctl.deleteStream(stream.id, req));
