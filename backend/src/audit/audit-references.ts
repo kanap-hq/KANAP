@@ -1,4 +1,5 @@
 import { hasLevel } from '../common/relations/relations-access';
+import { BUDGET_LINE_TABLE, BUDGET_NATURES, naturesAnd } from '../spend/budget-nature';
 import { RECORD_HISTORY, recordHistoryChildKind, recordHistoryEntry, type RecordHistoryRecord } from './record-history.inventory';
 import { historyFields } from './record-history/fields';
 import { recordIsVisible, REFERENCE_FAMILIES, resolveReferences, type FamilyKey, type ReferenceReader } from './record-history/families';
@@ -270,10 +271,15 @@ export function auditPayloadUnreadable(entry: Pick<AuditEntryPayload, 'before_js
   return unreadableSide(entry.before_json) || unreadableSide(entry.after_json);
 }
 
+/** The nature predicate of a read of `table`: the budget lines of both natures, named; empty for another table. */
+function linesOfBothNatures(table: string): string {
+  return table === BUDGET_LINE_TABLE ? naturesAnd(null, BUDGET_NATURES) : '';
+}
+
 /** Whether the record a candidate names exists in the tenant (one row, its id only). */
 async function recordExists(reader: ReferenceReader, candidate: AuditRecordKey): Promise<boolean> {
   const rows: unknown[] = await reader.manager.query(
-    `SELECT 1 FROM ${candidate.entry.table} WHERE tenant_id = $1 AND id = $2 LIMIT 1`,
+    `SELECT 1 FROM ${candidate.entry.table} WHERE tenant_id = $1 AND id = $2${linesOfBothNatures(candidate.entry.table)} LIMIT 1`,
     [reader.tenantId, candidate.id],
   );
   return rows.length > 0;
@@ -309,8 +315,9 @@ async function candidateByPayload(
   candidates.forEach((candidate, index) => {
     const kind = recordHistoryChildKind(candidate.entry, entry.table_name);
     if (!isFamilyKey(kind)) return;
+    const table = REFERENCE_FAMILIES[kind].table;
     branches.push(`SELECT ${index} AS candidate WHERE EXISTS (
-      SELECT 1 FROM ${REFERENCE_FAMILIES[kind].table} WHERE tenant_id = $1 AND id = ANY($2::uuid[]))`);
+      SELECT 1 FROM ${table} WHERE tenant_id = $1 AND id = ANY($2::uuid[])${linesOfBothNatures(table)})`);
   });
   if (branches.length === 0) return null;
   const rows: Array<{ candidate: number }> = await reader.manager.query(branches.join(' UNION ALL '), [reader.tenantId, ids]);

@@ -395,6 +395,33 @@ async function testHiddenFieldsOnHistoryTab(tenantId: string, data: HistorySeed)
   console.log('  the History tab presents no hidden field that declares a family, and reads none of their ids: OK');
 }
 
+/**
+ * Every read of `spend_items` by the detail names the nature of the lines it reads: the existence
+ * of a line written as the record of a link set, and the lines a set lists from a deleted record.
+ */
+async function testLineNature(tenantId: string, data: HistorySeed) {
+  await withRunner(tenantId, async (runner) => {
+    const fromLine = await audit(runner, {
+      table: 'application_spend_items', recordId: data.opexLine, parent: { table: 'spend_items', id: data.opexLine },
+      action: 'update', before: [], after: [data.application],
+    });
+    const fromDeleted = await audit(runner, {
+      table: 'application_spend_items', recordId: randomUUID(), parent: { table: 'spend_items', id: randomUUID() },
+      action: 'update', before: [], after: [data.opexLine],
+    });
+    const lines: string[] = [];
+    for (const [entryId, table] of [[fromLine, 'spend_items'], [fromDeleted, 'applications']] as const) {
+      const { presented, statements } = await presentWithStatements(runner, tenantId, entryId, {});
+      assert.equal(presented?.table, table, `the link set reads on ${table}`);
+      lines.push(...statements.filter((sql) => /\bFROM\s+spend_items\b/i.test(sql)));
+    }
+    assert.ok(lines.some((sql) => /^\s*SELECT 1 FROM spend_items/i.test(sql)), 'the existence of the line is read');
+    assert.ok(lines.some((sql) => /WHERE EXISTS/i.test(sql)), 'the lines the set lists are looked up');
+    for (const sql of lines) assert.match(sql, /\bnature\b/, `a read of the budget lines without their nature: ${sql}`);
+  });
+  console.log('  every read of the budget lines names their nature: OK');
+}
+
 /** Every statement the presentation sends names its tenant. */
 async function testTenantPredicate(tenantId: string, entries: Entries) {
   await withRunner(tenantId, async (runner) => {
@@ -451,6 +478,7 @@ async function run() {
     await testForeignIdAndOwnData(tenantId, data, entries, foreignAsset);
     await testNamedIdentifiers(tenantId, data);
     await testHiddenFieldsOnHistoryTab(tenantId, data);
+    await testLineNature(tenantId, data);
     console.log('audit-log-detail-history.integration.spec: ok');
   } finally {
     await dropRaceTenant(foreignTenant);
