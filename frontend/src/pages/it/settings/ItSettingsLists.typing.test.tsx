@@ -70,6 +70,74 @@ describe('A save answered while another field of the list is typed', () => {
     handed.subnets.length = 0;
   });
 
+  /** The page with its stored settings; every PATCH waits for `answer()`, which replies to the latest one. */
+  async function openSubnets() {
+    get.mockImplementation(async (url: string) => {
+      if (url === '/it-ops/settings') return { data: settings };
+      if (String(url).startsWith('/locations')) return { data: { items: LOCATIONS } };
+      return { data: { total: 0, usage: [] } };
+    });
+    const server = { answer: () => undefined as void };
+    patch.mockImplementation((_url: string, body: Partial<ItOpsSettings>) => new Promise((resolve) => {
+      server.answer = () => resolve({ data: { ...settings, ...body } });
+    }));
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <MemoryRouter>
+            <KanapDialogProvider>
+              <ItOperationsSettingsPage />
+            </KanapDialogProvider>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </ThemeProvider>,
+    );
+    const title = await screen.findByRole('button', { name: /^Subnets/ });
+    await wait(50);
+    fireEvent.click(title);
+    return { section: title.closest('.MuiAccordion-root') as HTMLElement, answer: () => server.answer() };
+  }
+
+  const vlanOf = (call: number) => (patch.mock.calls[call][1] as { subnets: Array<{ vlan_number: unknown }> }).subnets[0].vlan_number;
+
+  it('sends a VLAN typed while the CIDR left before is on its way once, after its pause', async () => {
+    const { section, answer } = await openSubnets();
+    const cidr = within(section).getByDisplayValue('10.1.0.0/24');
+    fireEvent.change(cidr, { target: { value: '10.3.0.0/24' } });
+    fireEvent.blur(cidr);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    const vlan = within(section).getByRole('spinbutton', { name: 'VLAN 10.3.0.0/24' }) as HTMLInputElement;
+    fireEvent.focus(vlan);
+    fireEvent.change(vlan, { target: { value: '1' } });
+    await act(async () => { answer(); });
+    await wait(100);
+    fireEvent.change(vlan, { target: { value: '12' } });
+    await wait(100);
+    fireEvent.change(vlan, { target: { value: '125' } });
+    await wait(800);
+    await act(async () => { answer(); });
+    await wait(800);
+    expect(patch).toHaveBeenCalledTimes(2);
+    expect(vlanOf(1)).toBe(125);
+    expect(vlan.value).toBe('125');
+  }, 20000);
+
+  it('sends the stored VLAN again when it is typed back while the VLAN before is on its way', async () => {
+    const { section, answer } = await openSubnets();
+    const vlan = within(section).getByRole('spinbutton', { name: 'VLAN 10.1.0.0/24' }) as HTMLInputElement;
+    fireEvent.focus(vlan);
+    fireEvent.change(vlan, { target: { value: '21' } });
+    await wait(800);
+    expect(patch).toHaveBeenCalledTimes(1);
+    expect(vlanOf(0)).toBe(21);
+    fireEvent.change(vlan, { target: { value: '20' } });
+    await act(async () => { answer(); });
+    await wait(800);
+    expect(patch).toHaveBeenCalledTimes(2);
+    expect(vlanOf(1)).toBe(20);
+    expect(vlan.value).toBe('20');
+  }, 20000);
+
   it('never hands the editor rows older than the value just typed', async () => {
     get.mockImplementation(async (url: string) => {
       if (url === '/it-ops/settings') return { data: settings };

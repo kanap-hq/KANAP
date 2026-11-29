@@ -10,6 +10,7 @@ import InfoHint from '../../../components/workspace/InfoHint';
 import CatalogUsageDialog from '../../../components/settings/CatalogUsageDialog';
 import { SettingsSaveStatus } from '../../../components/settings/SettingsPage';
 import { useSettingsAutosave, type SettingsAutosave } from '../../../components/settings/useSettingsAutosave';
+import { useRequestedValues, type RequestedValues } from '../../../components/settings/useRequestedValues';
 import { autosaveErrorMessage, isTransientSaveFailure } from '../../../hooks/useAutosave';
 import { useFieldDraft } from '../../../hooks/useFieldDraft';
 import { tableCellFieldSx, tableCellTextFieldSx, tealLinkSx } from '../../../theme/formSx';
@@ -89,6 +90,7 @@ function TypesDialog({ open, onClose, onExited }: Props & { onExited: () => void
   const { t } = useTranslation(['knowledge', 'common']);
   const qc = useQueryClient();
   const autosave = useSettingsAutosave();
+  const requested = useRequestedValues();
   const { data, isLoading, error } = useQuery({
     queryKey: TYPES_KEY,
     queryFn: async () => (await api.get('/knowledge-types')).data as DocumentTypeItem[],
@@ -240,6 +242,7 @@ function TypesDialog({ open, onClose, onExited }: Props & { onExited: () => void
                   rowKey={key}
                   item={item}
                   autosave={autosave}
+                  requested={requested}
                   send={send}
                   nameTaken={nameTaken}
                   focusName={focusKey === key}
@@ -298,6 +301,8 @@ type TypeRowProps = {
   /** Null for a row added in the dialog that the server has not created yet. */
   item: DocumentTypeItem | null;
   autosave: SettingsAutosave;
+  /** The values asked of the server: a text typed is compared with the one it holds or was last asked for. */
+  requested: RequestedValues;
   send: (key: string, change: TypeChange) => Promise<void>;
   nameTaken: (name: string, key: string) => boolean;
   focusName: boolean;
@@ -307,7 +312,15 @@ type TypeRowProps = {
 };
 
 /** One type: its name, description and order saved as they are typed, Stop offering saved when ticked. */
-function TypeRow({ rowKey, item, autosave, send, nameTaken, focusName, onFocused, onActive, onDelete }: TypeRowProps) {
+/** A text as the server stores it: trimmed. */
+const trimmed = (text: string) => text.trim();
+/** An order as the server stores it, when it is one. */
+const orderForm = (text: string) => {
+  const next = Number(text);
+  return text.trim() !== '' && Number.isInteger(next) && next >= 0 ? String(next) : text;
+};
+
+function TypeRow({ rowKey, item, autosave, requested, send, nameTaken, focusName, onFocused, onActive, onDelete }: TypeRowProps) {
   const { t } = useTranslation(['knowledge', 'common']);
   const storedName = item?.name ?? '';
   // A built-in type shows its shipped description in the language of the person until the
@@ -316,13 +329,13 @@ function TypeRow({ rowKey, item, autosave, send, nameTaken, focusName, onFocused
   const shippedText = shipped ? t(`typesManager.shippedDescriptions.${shipped.key}`) : null;
   const storedDescription = shipped && item?.description === shipped.source ? shippedText ?? '' : item?.description ?? '';
   const storedOrder = String(item?.display_order ?? 0);
-  const name = useFieldDraft(storedName);
-  const description = useFieldDraft(storedDescription);
-  const order = useFieldDraft(storedOrder);
+  const name = useFieldDraft(storedName, trimmed);
+  const description = useFieldDraft(storedDescription, trimmed);
+  const order = useFieldDraft(storedOrder, orderForm);
   const nameRef = React.useRef<HTMLInputElement | null>(null);
   const errorIds = { name: React.useId(), description: React.useId(), order: React.useId(), active: React.useId() };
 
-  // Read when the server answers: the text then in the field.
+  // Read when a field is left: the text then in it.
   const drafts = React.useRef({ name: name.draft, description: description.draft, order: order.draft });
   drafts.current = { name: name.draft, description: description.draft, order: order.draft };
 
@@ -337,13 +350,16 @@ function TypeRow({ rowKey, item, autosave, send, nameTaken, focusName, onFocused
   const builtIn = !!item?.is_system;
   const label = item?.name ?? '';
 
-  /** A save of one text field: refused, the stored value shows again (unless typed since). */
-  const textSave = (part: 'name' | 'description' | 'order', value: string, change: TypeChange, restore: () => void) => async () => {
+  /**
+   * A save of one text field, asking the server for `asked` (the field's value as compared with
+   * `held`): refused, the stored value shows again (unless typed since).
+   */
+  const textSave = (part: 'name' | 'description' | 'order', value: string, asked: string, change: TypeChange, draft: { revert: (refused?: string) => void }) => async () => {
     try {
-      await send(rowKey, change);
+      await requested.send(field(part), asked, () => send(rowKey, change));
     } catch (failure) {
       // A row not created yet has no stored value: the name typed stays, with its refusal.
-      if (!isTransientSaveFailure(failure) && created && drafts.current[part] === value) restore();
+      if (!isTransientSaveFailure(failure) && created) draft.revert(value);
       throw failure;
     }
   };
@@ -358,26 +374,26 @@ function TypeRow({ rowKey, item, autosave, send, nameTaken, focusName, onFocused
     name.setDraft(value);
     const next = value.trim();
     const refused = !next || nameTaken(next, rowKey);
-    autosave.type(field('name'), refused || next === storedName
+    autosave.type(field('name'), refused || next === requested.held(field('name'), storedName)
       ? null
-      : textSave('name', value, { name: next }, () => name.setDraft(storedName)));
+      : textSave('name', value, next, { name: next }, name));
   };
 
   const onDescription = (value: string) => {
     description.setDraft(value);
     const next = value.trim();
-    autosave.type(field('description'), next === storedDescription
+    autosave.type(field('description'), next === requested.held(field('description'), storedDescription)
       ? null
-      : textSave('description', value, { description: shipped && next === shippedText ? shipped.source : next || null }, () => description.setDraft(storedDescription)));
+      : textSave('description', value, next, { description: shipped && next === shippedText ? shipped.source : next || null }, description));
   };
 
   const onOrder = (value: string) => {
     order.setDraft(value);
     const next = Number(value);
     const valid = value.trim() !== '' && Number.isInteger(next) && next >= 0;
-    autosave.type(field('order'), !valid || String(next) === storedOrder
+    autosave.type(field('order'), !valid || String(next) === requested.held(field('order'), storedOrder)
       ? null
-      : textSave('order', value, { display_order: next }, () => order.setDraft(storedOrder)));
+      : textSave('order', value, String(next), { display_order: next }, order));
   };
 
   const refusal = (part: string) => {

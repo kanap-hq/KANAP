@@ -9,6 +9,7 @@ import { AMOUNT_COLUMNS } from '../../components/finance/amountColumns';
 import type { AmountMeasure } from '../../components/finance/roundPeriod';
 import { SettingsPage } from '../../components/settings/SettingsPage';
 import { useSettingsAutosave, type SettingsAutosave } from '../../components/settings/useSettingsAutosave';
+import { useRequestedValues, type RequestedValues } from '../../components/settings/useRequestedValues';
 import { BUDGET_COLUMNS_QUERY_KEY, useBudgetColumns, type BudgetColumnView } from '../../hooks/useBudgetColumns';
 import { autosaveErrorMessage, isTransientSaveFailure } from '../../hooks/useAutosave';
 import { useFieldDraft } from '../../hooks/useFieldDraft';
@@ -156,6 +157,8 @@ type ColumnRowProps = {
   draft: BudgetColumnsDraft;
   readOnly: boolean;
   autosave: SettingsAutosave;
+  /** The names asked of the server: a name typed is compared with the one it holds or was last asked for. */
+  requested: RequestedValues;
   /** The refusal of a name typed for the column, or null when the server would take it. */
   nameErrorOf: (measure: AmountMeasure, typed: string) => string | null;
   /** The refusal of a choice of this row (the page's checks or the server's), under it. */
@@ -169,21 +172,19 @@ type ColumnRowProps = {
 };
 
 /** One column of the table: its name, saved as it is typed, and its three choices, saved when chosen. */
-function ColumnRow({ column, draft, readOnly, autosave, nameErrorOf, choiceError, serverErrorOf, choose, send, defaultErrorId }: ColumnRowProps) {
+/** A name as the server stores it, '' for the standard name: the form compared when the field is left. */
+const storedFormOfName = (text: string) => normalizeColumnName(text) ?? '';
+
+function ColumnRow({ column, draft, readOnly, autosave, requested, nameErrorOf, choiceError, serverErrorOf, choose, send, defaultErrorId }: ColumnRowProps) {
   const { t } = useTranslation(['ops', 'common']);
   const { measure } = column;
   const savedLabel = column.customLabel ?? '';
-  const name = useFieldDraft(savedLabel);
+  const name = useFieldDraft(savedLabel, storedFormOfName);
   const productName = t(column.labelKey);
   const nameError = (normalizeColumnName(name.draft) === (column.customLabel ?? null) ? null : nameErrorOf(measure, name.draft))
     ?? serverErrorOf(`labels.${measure}`);
   const nameErrorId = React.useId();
   const shownName = column.label;
-  // Read when the server answers: the text then in the field, and the stored name.
-  const draftRef = React.useRef(name.draft);
-  draftRef.current = name.draft;
-  const savedLabelRef = React.useRef(savedLabel);
-  savedLabelRef.current = savedLabel;
   const rowId = React.useId();
   const errorIdOf = (field: ChoiceField) => (field === 'default_column' ? defaultErrorId : `${rowId}-${field}`);
   const errorOf = (field: ChoiceField) => {
@@ -198,17 +199,18 @@ function ColumnRow({ column, draft, readOnly, autosave, nameErrorOf, choiceError
   const onName = (value: string) => {
     name.setDraft(value);
     const label = normalizeColumnName(value);
-    // A refused name, or the stored one again: nothing to send, the stored name stays.
+    const field = `labels.${measure}`;
+    // A refused name, or the one the server holds or was last asked for: nothing to send.
     const refused = label !== (column.customLabel ?? null) && nameErrorOf(measure, value);
-    autosave.type(`labels.${measure}`, refused || label === (column.customLabel ?? null)
+    autosave.type(field, refused || label === requested.held(field, column.customLabel ?? null)
       ? null
       : async () => {
         try {
-          await send({ labels: { [measure]: label } });
+          await requested.send(field, label, () => send({ labels: { [measure]: label } }));
         } catch (failure) {
           // Refused by the server: the stored name shows again, unless something else was typed
           // since. A save the busy server put off keeps the name typed: it is sent again.
-          if (!isTransientSaveFailure(failure) && draftRef.current === value) name.setDraft(savedLabelRef.current);
+          if (!isTransientSaveFailure(failure)) name.revert(value);
           throw failure;
         }
       });
@@ -316,6 +318,7 @@ export default function BudgetColumnsSettingsPage() {
   const budgetColumns = useBudgetColumns();
   const saved = budgetColumns.settings;
   const autosave = useSettingsAutosave();
+  const requested = useRequestedValues();
 
   const [overlay, setOverlay] = React.useState<Overlay>({});
   const [refused, setRefused] = React.useState<{ field: ChoiceField; error: string } | null>(null);
@@ -419,6 +422,7 @@ export default function BudgetColumnsSettingsPage() {
                 draft={draft}
                 readOnly={readOnly}
                 autosave={autosave}
+                requested={requested}
                 nameErrorOf={nameErrorOf}
                 choiceError={(field) => (refused?.field === field ? refused.error : serverErrorOf(field))}
                 serverErrorOf={serverErrorOf}

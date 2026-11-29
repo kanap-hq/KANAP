@@ -13,6 +13,7 @@ import {
   SettingsGroup,
   SettingsPage,
   SettingsSection,
+  useRequestedValues,
   useSettingsAutosave,
 } from '../../../components/settings';
 import type { EnumEditorColumn, EnumEditorProps, EnumEditorRowIdentity, EnumEditorRowIssue, EnumItem } from '../../../components/settings';
@@ -150,6 +151,10 @@ function subnetIdentity(stored: Map<string, SubnetKey>): EnumEditorRowIdentity<a
   };
 }
 
+/** A list's rows as compared with the stored ones (`sameAsStored`): what the server holds or is asked for. */
+const rowsKeyOf = (rows: any[]) => JSON.stringify(stripLocalIds(rows));
+const storedKeyOf = (state: SettingsState, id: ListId) => JSON.stringify((state.baseline as Record<string, unknown> | null)?.[id] || []);
+
 /** The checks of a list's own columns (subnets, classification levels), by row. */
 function ownIssues(id: ListId, rows: any[]): Map<number, ListIssue[]> {
   if (id === 'subnets') return subnetIssues(rows);
@@ -218,6 +223,7 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
   const queryClient = useQueryClient();
   const { data, isError } = useItOpsSettings();
   const autosave = useSettingsAutosave();
+  const requested = useRequestedValues();
   const [state, applyAction] = React.useReducer(reducer, initialState);
   // The editors hand their rows to the page inside a transition, which React may not have rendered yet when
   // the page is left. This copy takes each action as it is sent, so a save reads the rows as last typed.
@@ -243,7 +249,7 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
     const rows = sendableRows(latestStateRef.current, id);
     if (!listReady(latestStateRef.current, id, rows, locale) || sameAsStored(latestStateRef.current, id, rows)) return;
     try {
-      const next = await updateItOpsSettings({ [id]: stripLocalIds(rows) } as Partial<ItOpsSettings>);
+      const next = await requested.send(id, rowsKeyOf(rows), () => updateItOpsSettings({ [id]: stripLocalIds(rows) } as Partial<ItOpsSettings>));
       queryClient.setQueryData(['it-ops-settings'], next);
       dispatch({ type: 'saved', id, sent: rows, saved: next });
       if (CLASSIFICATION_LISTS.has(id)) {
@@ -255,7 +261,7 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
       if (!isTransientSaveFailure(error)) dispatch({ type: 'revertList', id });
       throw error;
     }
-  }, [dispatch, locale, queryClient]);
+  }, [dispatch, locale, queryClient, requested]);
 
   /** A list changed: it waits to be sent (a text) or goes at once (a choice), unless the checks refuse it. */
   const changeList = React.useCallback((id: ListId, items: any[], how: 'type' | 'choose' = 'type') => {
@@ -263,10 +269,11 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
     dispatch({ type: 'setList', id, items });
     const current = latestStateRef.current;
     const rows = sendableRows(current, id);
-    const save = listReady(current, id, rows, locale) && !sameAsStored(current, id, rows) ? saveOf(id) : null;
+    // The rows the server holds or was last asked for again: nothing to send.
+    const save = listReady(current, id, rows, locale) && rowsKeyOf(rows) !== requested.held(id, storedKeyOf(current, id)) ? saveOf(id) : null;
     if (how === 'choose') autosave.choose(id, save);
     else autosave.type(id, save);
-  }, [autosave, dispatch, locale, readOnly, saveOf]);
+  }, [autosave, dispatch, locale, readOnly, requested, saveOf]);
 
   const refusal = (id: ListId) => {
     const error = autosave.errorOf(id);

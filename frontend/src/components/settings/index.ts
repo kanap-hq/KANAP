@@ -33,6 +33,8 @@ export type {
 } from './ConnectionCard';
 export { useSettingsAutosave, SETTINGS_TEXT_DELAY_MS } from './useSettingsAutosave';
 export type { SettingsAutosave, SettingsAutosaveOptions, SettingSave } from './useSettingsAutosave';
+export { useRequestedValues } from './useRequestedValues';
+export type { RequestedValues } from './useRequestedValues';
 
 export {
   EnumEditor,

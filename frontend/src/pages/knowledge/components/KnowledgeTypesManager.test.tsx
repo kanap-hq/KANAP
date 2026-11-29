@@ -197,6 +197,51 @@ describe('KnowledgeTypesManager', () => {
     expect(screen.getByText('Not saved')).toBeTruthy();
   });
 
+  it('shows the stored name again when the server refuses a name sent after its pause, the field still focused', async () => {
+    mocked.patch.mockRejectedValueOnce(refused('Name refused by the server.'));
+    renderManager();
+    const name = await screen.findByLabelText('Name of Policy');
+    fireEvent.focus(name);
+    fireEvent.change(name, { target: { value: 'Guide' } });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 800)); });
+    expect(mocked.patch).toHaveBeenCalledWith('/knowledge-types/policy', { name: 'Guide' });
+    expect(await screen.findByText('Name refused by the server.')).toBeTruthy();
+    expect(field('Name of Policy').value).toBe('Policy');
+  });
+
+  it('shows on leaving the field the name as stored once a name typed with a trailing space is saved', async () => {
+    renderManager();
+    const name = await screen.findByLabelText('Name of Policy');
+    fireEvent.focus(name);
+    fireEvent.change(name, { target: { value: 'Guide ' } });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 800)); });
+    expect(mocked.patch).toHaveBeenCalledWith('/knowledge-types/policy', { name: 'Guide' });
+    await waitFor(() => expect(screen.getByLabelText('Name of Guide')).toBeTruthy());
+    fireEvent.blur(field('Name of Guide'));
+    expect(field('Name of Guide').value).toBe('Guide');
+    expect(mocked.patch).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the stored description again when it is typed back while the one before is on its way', async () => {
+    let release: () => void = () => undefined;
+    mocked.patch.mockImplementationOnce((url: string, body: Partial<Row>) => new Promise((resolve) => {
+      release = () => { void echoPatch(url, body).then(resolve); };
+    }));
+    renderManager();
+    const description = await screen.findByLabelText('Description of Policy');
+    fireEvent.focus(description);
+    fireEvent.change(description, { target: { value: 'House rules' } });
+    fireEvent.blur(description);
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(1));
+    fireEvent.focus(description);
+    fireEvent.change(description, { target: { value: 'Rules' } });
+    fireEvent.blur(description);
+    await act(async () => { release(); });
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(2));
+    expect(mocked.patch).toHaveBeenLastCalledWith('/knowledge-types/policy', { description: 'Rules' });
+    expect(field('Description of Policy').value).toBe('Rules');
+  });
+
   it('shows the shipped description of a built-in type in the language of the person while it is untouched', async () => {
     language.current = 'fr';
     stored = [

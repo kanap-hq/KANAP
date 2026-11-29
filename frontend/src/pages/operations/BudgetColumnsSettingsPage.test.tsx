@@ -196,6 +196,86 @@ describe('BudgetColumnsSettingsPage', () => {
     expect(field).toHaveValue('A1');
   });
 
+  it('sends the stored name again when it is typed back while the name before is on its way', async () => {
+    let answer: () => void = () => undefined;
+    mocked.patch.mockImplementationOnce((url: string, body: any) => new Promise((resolve) => {
+      answer = () => { void echo(url, body).then(resolve); };
+    }));
+    renderPage();
+    await waitForSetting();
+    const advance = simulatedTime();
+
+    const field = row(2).getByRole('textbox');
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: 'A' } });
+    await advance(700);
+    expect(sent()).toEqual([{ labels: { committed: 'A' } }]);
+    // Back to the stored name (the standard one) before the server answers: the server gets it too.
+    fireEvent.change(field, { target: { value: '' } });
+    await act(async () => { answer(); });
+    await advance(700);
+    expect(sent()).toEqual([{ labels: { committed: 'A' } }, { labels: { committed: null } }]);
+    expect(field).toHaveValue('');
+  });
+
+  it('sends a name typed while a switch is on its way once, after its pause, and the switch at once', async () => {
+    let answer: () => void = () => undefined;
+    mocked.patch.mockImplementationOnce((url: string, body: any) => new Promise((resolve) => {
+      answer = () => { void echo(url, body).then(resolve); };
+    }));
+    renderPage();
+    await waitForSetting();
+    const advance = simulatedTime();
+
+    fireEvent.click(row(3).getByRole('checkbox', { name: 'Show Forecast' }));
+    await advance(0);
+    expect(sent()).toEqual([{ enabled: { forecast: true } }]);
+    const field = row(2).getByRole('textbox');
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: 'R' } });
+    await act(async () => { answer(); });
+    await advance(100);
+    fireEvent.change(field, { target: { value: 'Re' } });
+    await advance(699);
+    expect(sent()).toHaveLength(1);
+    await advance(1);
+    expect(sent()).toEqual([{ enabled: { forecast: true } }, { labels: { committed: 'Re' } }]);
+  });
+
+  it('shows the stored name again when the server refuses a name sent after its pause, the field still focused', async () => {
+    mocked.patch.mockImplementation(async (url: string, body: any) => {
+      if (body.labels) throw refusedBy('Refused by the server.');
+      return echo(url, body);
+    });
+    renderPage();
+    await waitForSetting();
+    const advance = simulatedTime();
+
+    const field = row(2).getByRole('textbox');
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: 'Zed' } });
+    await advance(700);
+    expect(sent()).toEqual([{ labels: { committed: 'Zed' } }]);
+    expect(row(2).getByText('Refused by the server.')).toBeInTheDocument();
+    expect(field).toHaveValue('');
+  });
+
+  it('shows on leaving the field the name as stored once a name typed with extra spaces is saved', async () => {
+    renderPage();
+    await waitForSetting();
+    const advance = simulatedTime();
+
+    const field = row(2).getByRole('textbox');
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: ' Two   words ' } });
+    await advance(700);
+    expect(sent()).toEqual([{ labels: { committed: 'Two words' } }]);
+    fireEvent.blur(field);
+    await advance(0);
+    expect(field).toHaveValue('Two words');
+    expect(sent()).toHaveLength(1);
+  });
+
   it('refuses to hide the last shown column, under its switch, and sends nothing', async () => {
     stored = { ...DEFAULT_BUDGET_COLUMNS, enabled: { planned: true, committed: false, forecast: false, actual: false, expected_landing: false } };
     renderPage();
