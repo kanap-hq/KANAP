@@ -221,40 +221,54 @@ audit it.
 
 ## 7. The operation: `OperationPanel`
 
-- The options on one line (type, year, column), then a preview in numbers as soon as the choice is
-  complete: three numbers (lines, lines with an amount, total value), the first five lines, "and
-  40 more lines", and a link to every line when the page has a full grid.
-- A consequence sentence when the action cannot be undone: "Clearing removes the Revision amounts
-  and period of 2026 for 45 lines. This cannot be undone."
+- From top to bottom: the options on one line (type, year, column), the export beside them; the
+  banners that block or ask for a choice; the summary sentence with the operation's pill on its
+  right; the filters by effect; the grid of every line, its totals at the foot.
+- No Preview or dry run button. The preview runs by itself as soon as the options are complete and
+  again on each change, after a short pause for a typed field. An answer that arrives after a
+  change is dropped.
+- One grid (`OperationGrid`), every line at once, with the same columns from the first load to the
+  result: what the line holds, what it holds after the operation, its effect. While the preview
+  runs, the grid says "Calculating…" without the page moving. A failed preview is said in place of
+  the summary, with a retry.
+- The summary sentence replaces the blocks of numbers: "118 amounts will be written into Budget
+  2027, 102 of them replacing an existing amount. 16 lines are not copied. This action cannot be
+  undone." Options incomplete: one sentence says what to choose, the pill is off.
+- Filters by effect under the sentence (`OperationEffectFilters`): "All 134", "To copy 16", "To
+  replace 102", "Not copied 16". Pressed buttons (`aria-pressed`) named with their count; an
+  empty group is hidden, and a page with one effect shows none.
+- The reason of a line left aside reads on the line, in a few words ("Not valid in 2027",
+  "Already an amount"), its sentence in a tooltip. A line without effect is grey; a value the
+  operation changes is bold.
+- The totals per currency sit at the foot of the grid, under their columns, and follow the
+  filter. Two currencies are never added.
+- Banners only for what blocks or asks for a choice: a frozen column, a calendar change with its
+  "Copy anyway" box. "118 lines already have an amount" is a filter and a reason on each line.
 - A danger pill that carries the verb: "Clear column". Off when there is nothing to do.
 - The confirmation asks with the verb ("Clear the Revision column of 2026?"), says the effect in
   numbers and what is kept ("The lines and their other columns are kept."), and its button
-  repeats the verb.
-- The result is written beside the pill: "Column cleared on 45 lines." Its live region
-  (`role="status"`) is there before the result, so a screen reader announces it. The state with
-  nothing to do fits in one sentence: "The Revision column of 2026 holds no amount."
-- The result counts the lines the preview counted ("lines with an amount"). It names a number of
-  lines left aside only with a reason the person understands (for a copy, a destination that
-  already holds amounts); lines
-  passed over because they hold nothing to change are not counted.
-- The preview lines are the largest amounts by size, a negative amount included.
+  repeats the verb. Cancel sends nothing.
+- The result is written under the summary, beside the pill: "Column cleared on 45 lines." Its live
+  region (`role="status"`) is there before the result, so a screen reader announces it. The
+  summary is a live region too (`aria-live="polite"`). The grid then shows what the operation did
+  ("Copied", "Replaced") until an option changes.
+- The result names a number of lines left aside only with a reason the person understands (for a
+  copy, a destination that already holds amounts).
 - A page whose operation depends on a setting it could not read (the column names, the freeze)
   shows `SettingsPage` `error`: no option, no pill.
 - A refusal (a frozen column in `notices`, another operation running in `result`) reads as a
   refusal, never as a silent failure.
 - The panel is a frame: the page computes the preview, runs the operation and writes the result.
+  Without `summary`, the panel keeps its earlier layout (numbers, first lines, consequence), which
+  the freeze of master data and the currency operations still use.
 
 ```tsx
-<SettingsPage title={t('…title')}>
+<SettingsPage title={t('…title')} wide={<Stack spacing={1.5}><OperationEffectFilters … /><OperationGrid … /></Stack>}>
   <OperationPanel
     options={<>…ReportFilter fields…</>}
     exportSlot={<ReportExportButton url="…/export" params={…} fileBase="…" />}
     notices={frozen ? <Alert severity="error">…</Alert> : undefined}
-    message={!complete ? t('…chooseFirst') : undefined}
-    stats={[{ label, value }, …]}
-    preview={{ columns, rows /* page order, the panel shows five */, total, allLines: <Link …/> }}
-    consequence={t('…warning', { count })}
-    secondaryActions={<Button variant="action">Preview</Button>}   // a dry run, when there is one
+    summary={!complete ? t('…chooseFirst') : calculating ? t('…calculating') : bilan}
     action={{ label: t('…verb'), intent: 'danger', disabled, busy, confirm: { title, message }, onRun }}
     result={result}
   />
