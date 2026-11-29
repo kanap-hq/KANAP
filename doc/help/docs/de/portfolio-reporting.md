@@ -226,15 +226,17 @@ Die Formulierung entspricht dem Verlauf am Element selbst. Felder, die bei jedem
 ### Filter
 
 - **Startdatum** und **Enddatum** (Standard: die letzten 7 Tage)
-- **Quelle** (Mehrfachauswahl)
-- **Kategorie** (Mehrfachauswahl)
-- **Stream** (Mehrfachauswahl; beschränkt auf die gewählten Kategorien)
-- **Aufgabentypen** (Mehrfachauswahl; gilt für den Abschnitt Aufgaben)
-- **Erreichter Status** (Mehrfachauswahl, gruppiert nach Anfragen, Projekten und Aufgaben)
+- **Typ**: Anfragen, Projekte oder Aufgaben. In der Sicht nach Person nicht angezeigt
+- **Quelle**
+- **Kategorie**
+- **Stream** (beschränkt auf die gewählten Kategorien)
+- **Erreichter Status** (gruppiert nach Anfragen, Projekten und Aufgaben)
+- **Projekt** und **Team**
+- **Aufgabentypen** (gilt für den Abschnitt Aufgaben)
 
 Die Filter gelten für alle neun Listen und für die Sicht nach Person.
 
-Jeder dieser Filter außer den Daten beginnt mit allen Werten angekreuzt und zeigt **Alle Quellen**, **Alle Kategorien** und so weiter. Entfernen Sie Häkchen, um ihn einzugrenzen. Wenn Sie das letzte Häkchen entfernen oder den letzten fehlenden Wert ankreuzen, gilt der Filter wieder für alle Werte.
+**Typ**, **Quelle**, **Kategorie**, **Stream**, **Erreichter Status** und **Aufgabentypen** beginnen mit allen Werten angekreuzt und zeigen **Alle Typen**, **Alle Quellen** und so weiter. Entfernen Sie Häkchen, um sie einzugrenzen. Wenn Sie das letzte Häkchen entfernen oder den letzten fehlenden Wert ankreuzen, gilt der Filter wieder für alle Werte. **Projekt** und **Team** beginnen ohne Häkchen und zeigen **Alle Projekte** und **Alle Teams**. Kreuzen Sie Werte an, um sie einzugrenzen.
 
 **Erreichter Status** behält die Elemente, die der letzte Statuswechsel des Zeitraums in einem der gewählten Status zurückgelassen hat. Die Erstellung zählt als Statuswechsel: Ein Element, das im Zeitraum erstellt und danach nie verschoben wurde, hat den Status erreicht, mit dem es erstellt wurde. Ein Element, dessen Status sich im Zeitraum nicht geändert hat, passt zu keinem Status und fällt heraus, sobald Sie das Häkchen bei einem Status entfernen. Die Spalte Status zeigt den Status, den das Element heute hat, und der kann abweichen: Eine Aufgabe, die im Zeitraum geschlossen und seitdem wieder geöffnet wurde, hat **Erledigt** erreicht und zeigt **Offen**.
 

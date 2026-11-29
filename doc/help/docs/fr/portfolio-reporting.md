@@ -226,15 +226,17 @@ La formulation reprend celle du fil d'historique de l'élément. Les champs ré�
 ### Filtres
 
 - **Date de début** et **Date de fin** (7 derniers jours par défaut)
-- **Source** (sélection multiple)
-- **Catégorie** (sélection multiple)
-- **Filière** (sélection multiple ; limitée aux catégories sélectionnées)
-- **Types de tâche** (sélection multiple ; s'applique à la section Tâches)
-- **Statut d'arrivée** (sélection multiple, groupée par demandes, projets et tâches)
+- **Type** : demandes, projets ou tâches. Absent de la lecture par personne
+- **Source**
+- **Catégorie**
+- **Filière** (limitée aux catégories sélectionnées)
+- **Statut d'arrivée** (groupé par demandes, projets et tâches)
+- **Projet** et **Équipe**
+- **Types de tâche** (s'applique à la section Tâches)
 
 Les filtres s'appliquent aux neuf listes, ainsi qu'à la lecture par personne.
 
-Chacun de ces filtres, sauf les dates, démarre avec toutes les valeurs cochées et affiche **Toutes les sources**, **Toutes les catégories**, etc. Décochez des valeurs pour le restreindre. Décocher la dernière, ou cocher la dernière qui manque, revient à toutes les valeurs.
+**Type**, **Source**, **Catégorie**, **Filière**, **Statut d'arrivée** et **Types de tâche** démarrent avec toutes les valeurs cochées et affichent **Tous les types**, **Toutes les sources**, etc. Décochez des valeurs pour les restreindre. Décocher la dernière, ou cocher la dernière qui manque, revient à toutes les valeurs. **Projet** et **Équipe** démarrent sans rien de coché et affichent **Tous les projets** et **Toutes les équipes**. Cochez des valeurs pour les restreindre.
 
 **Statut d'arrivée** conserve les éléments que le dernier changement de statut de la période a laissés dans l'un des statuts sélectionnés. La création compte comme un changement de statut : un élément créé pendant la période et jamais déplacé ensuite a atteint le statut avec lequel il a été créé. Un élément dont le statut n'a pas changé pendant la période ne correspond à aucun statut : il disparaît dès que vous décochez un statut. Le statut affiché dans la colonne Statut est celui que l'élément porte aujourd'hui, et il peut être différent : une tâche clôturée pendant la période puis rouverte depuis a atteint **Terminé**, et affiche **Ouvert**.
 
