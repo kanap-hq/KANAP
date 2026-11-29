@@ -199,6 +199,7 @@ export class PortfolioClassificationService {
     const mg = opts?.manager ?? this.sourceRepo.manager;
     const repo = mg.getRepository(PortfolioSource);
 
+    await this.lockForDelete('sources', id, tenantId, mg);
     const source = await repo.findOne({
       where: { id, tenant_id: tenantId },
     });
@@ -233,6 +234,19 @@ export class PortfolioClassificationService {
         );
         return usedByRefusal('task type', row.name, used?.n > 0 ? [{ type: 'tasks', total: used.n }] : []);
       }
+    }
+  }
+
+  /**
+   * Locks the value before its delete counts what names it, and a category's streams with it, in
+   * the delete's transaction: a record that takes it meanwhile (its foreign key takes `FOR KEY
+   * SHARE`) is either counted, or waits and then fails on its key (409), as `record-membership-moves.ts`.
+   */
+  private async lockForDelete(kind: ClassificationKind, id: string, tenantId: string, mg: EntityManager): Promise<void> {
+    if (!mg.queryRunner?.isTransactionActive) return;
+    await mg.query(`SELECT id FROM ${CLASSIFICATION_TABLES[kind]} WHERE tenant_id = $1 AND id = $2 FOR UPDATE`, [tenantId, id]);
+    if (kind === 'categories') {
+      await mg.query(`SELECT id FROM portfolio_streams WHERE tenant_id = $1 AND category_id = $2 FOR UPDATE`, [tenantId, id]);
     }
   }
 
@@ -373,6 +387,7 @@ export class PortfolioClassificationService {
     const mg = opts?.manager ?? this.categoryRepo.manager;
     const repo = mg.getRepository(PortfolioCategory);
 
+    await this.lockForDelete('categories', id, tenantId, mg);
     const category = await repo.findOne({
       where: { id, tenant_id: tenantId },
     });
@@ -522,6 +537,7 @@ export class PortfolioClassificationService {
     const mg = opts?.manager ?? this.streamRepo.manager;
     const repo = mg.getRepository(PortfolioStream);
 
+    await this.lockForDelete('streams', id, tenantId, mg);
     const stream = await repo.findOne({
       where: { id, tenant_id: tenantId },
     });
@@ -630,6 +646,7 @@ export class PortfolioClassificationService {
     const mg = opts?.manager ?? this.taskTypeRepo.manager;
     const repo = mg.getRepository(PortfolioTaskType);
 
+    await this.lockForDelete('task-types', id, tenantId, mg);
     const taskType = await repo.findOne({
       where: { id, tenant_id: tenantId },
     });

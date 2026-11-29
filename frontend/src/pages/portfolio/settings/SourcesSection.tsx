@@ -18,7 +18,8 @@ export function SourcesSection({
   canEdit: boolean;
   onEditSource: (source: PortfolioSource) => void;
   onCreateSource: () => void;
-  onDeleteSource: (id: string) => void;
+  /** Absent: no delete offered. */
+  onDeleteSource?: (id: string) => void;
   onToggleSource: (source: PortfolioSource) => void;
 }) {
   const { t } = useTranslation(['portfolio', 'common']);
@@ -43,7 +44,7 @@ export function SourcesSection({
             canEdit={canEdit}
             onToggle={() => onToggleSource(source)}
             onEdit={() => onEditSource(source)}
-            onDelete={() => onDeleteSource(source.id)}
+            onDelete={onDeleteSource ? () => onDeleteSource(source.id) : undefined}
           />
         ))}
         {sources.length === 0 && (

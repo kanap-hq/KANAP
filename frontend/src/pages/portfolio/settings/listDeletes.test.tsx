@@ -21,7 +21,8 @@ vi.mock('react-i18next', () => {
     useTranslation: () => ({ t, i18n: { language: 'en', resolvedLanguage: 'en' } }),
   };
 });
-vi.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true }) }));
+const auth = vi.hoisted(() => ({ dataAccess: undefined as undefined | { available: boolean; mode: 'all' | 'limited'; nodes: unknown[]; modules: string[] } }));
+vi.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true, dataAccess: auth.dataAccess }) }));
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const item = (n: number, name: string, extra: Record<string, unknown> = {}) => ({ id: id(n), name, is_active: true, is_system: false, display_order: n, ...extra });
@@ -72,6 +73,7 @@ const refusal = (n: number, name: string, code: string, usages: Array<{ type: st
 describe('portfolio SettingsPage deletes', () => {
   beforeEach(() => {
     for (const fn of Object.values(api)) fn.mockReset();
+    auth.dataAccess = undefined;
     api.get.mockImplementation(async (url: string) => ({ data: DATA[url] }));
     api.delete.mockResolvedValue({ data: {} });
   });
@@ -123,6 +125,18 @@ describe('portfolio SettingsPage deletes', () => {
     expect(within(row).queryByRole('button', { name: 'common:buttons.delete Internal' })).toBeNull();
     expect(within(row).getByRole('button', { name: 'common:buttons.edit Internal' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'common:buttons.delete Intern' })).toBeInTheDocument();
+  });
+
+  it('offers a person with limited data access no delete of a classification value, the edits kept', async () => {
+    auth.dataAccess = { available: true, mode: 'limited', nodes: [], modules: [] };
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: 'settings.tabs.classification' }));
+    for (const name of ['Board', 'Growth', 'Sales', 'Review']) {
+      expect(await screen.findByRole('button', { name: `common:buttons.edit ${name}` })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: `common:buttons.delete ${name}` })).toBeNull();
+    }
+    // Teams and contract types count no task: their delete stays.
+    expect(await trashOf('settings.tabs.teams', 'Spare')).toBeInTheDocument();
   });
 
   it('marks no value of the classification and the teams, a formerly shipped one included', async () => {

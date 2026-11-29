@@ -31,11 +31,13 @@ export function CategoriesSection({
   canEdit: boolean;
   onEditCategory: (category: PortfolioCategory) => void;
   onCreateCategory: () => void;
-  onDeleteCategory: (id: string) => void;
+  /** Absent: no delete offered. */
+  onDeleteCategory?: (id: string) => void;
   onToggleCategory: (category: PortfolioCategory) => void;
   onEditStream: (stream: PortfolioStream) => void;
   onCreateStream: (categoryId: string) => void;
-  onDeleteStream: (id: string) => void;
+  /** Absent: no delete offered. */
+  onDeleteStream?: (id: string) => void;
   onToggleStream: (stream: PortfolioStream) => void;
 }) {
   const { t } = useTranslation(['portfolio', 'common']);
@@ -112,19 +114,21 @@ export function CategoriesSection({
                           <EditIcon fontSize="small" />
                         </IconButton>
                       </Tooltip>
-                      <Tooltip title={t('common:buttons.delete')}>
-                        <IconButton
-                          size="small"
-                          color="error"
-                          aria-label={`${t('common:buttons.delete')} ${category.name}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onDeleteCategory(category.id);
-                          }}
-                        >
-                          <DeleteIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
+                      {onDeleteCategory && (
+                        <Tooltip title={t('common:buttons.delete')}>
+                          <IconButton
+                            size="small"
+                            color="error"
+                            aria-label={`${t('common:buttons.delete')} ${category.name}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDeleteCategory(category.id);
+                            }}
+                          >
+                            <DeleteIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      )}
                     </>
                   )}
                 </Stack>
@@ -141,7 +145,7 @@ export function CategoriesSection({
                           canEdit={canEdit}
                           onToggle={() => onToggleStream(stream)}
                           onEdit={() => onEditStream(stream)}
-                          onDelete={() => onDeleteStream(stream.id)}
+                          onDelete={onDeleteStream ? () => onDeleteStream(stream.id) : undefined}
                         />
                       ))}
                       {category.streams.length === 0 && (

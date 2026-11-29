@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Stack } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import api from '../../../api';
+import { useDataAccessLimited } from '../../../auth/dataAccess';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { keepsShippedName } from '../../../utils/taskTypeLocalization';
 import { CategoriesSection } from './CategoriesSection';
@@ -18,6 +19,8 @@ import { useSettingsDelete } from './useSettingsDelete';
 export default function ClassificationTab({ canEdit }: SettingsTabProps) {
   const { t } = useTranslation(['portfolio', 'common']);
   const invalidate = useInvalidateSharedLists();
+  // The delete counts the tasks, which a limited data access filters: reserved to people with access to all data.
+  const canDelete = canEdit && !useDataAccessLimited();
   const [sources, setSources] = useState<PortfolioSource[]>([]);
   const [categories, setCategories] = useState<PortfolioCategory[]>([]);
   const [taskTypes, setTaskTypes] = useState<PortfolioTaskType[]>([]);
@@ -195,7 +198,7 @@ export default function ClassificationTab({ canEdit }: SettingsTabProps) {
           canEdit={canEdit}
           onEditSource={handleEditSource}
           onCreateSource={handleCreateSource}
-          onDeleteSource={handleDeleteSource}
+          onDeleteSource={canDelete ? handleDeleteSource : undefined}
           onToggleSource={handleToggleSource}
         />
         <CategoriesSection
@@ -203,11 +206,11 @@ export default function ClassificationTab({ canEdit }: SettingsTabProps) {
           canEdit={canEdit}
           onEditCategory={handleEditCategory}
           onCreateCategory={handleCreateCategory}
-          onDeleteCategory={handleDeleteCategory}
+          onDeleteCategory={canDelete ? handleDeleteCategory : undefined}
           onToggleCategory={handleToggleCategory}
           onEditStream={handleEditStream}
           onCreateStream={handleCreateStream}
-          onDeleteStream={handleDeleteStream}
+          onDeleteStream={canDelete ? handleDeleteStream : undefined}
           onToggleStream={handleToggleStream}
         />
         <TaskTypesSection
@@ -215,7 +218,7 @@ export default function ClassificationTab({ canEdit }: SettingsTabProps) {
           canEdit={canEdit}
           onEditTaskType={handleEditTaskType}
           onCreateTaskType={handleCreateTaskType}
-          onDeleteTaskType={handleDeleteTaskType}
+          onDeleteTaskType={canDelete ? handleDeleteTaskType : undefined}
           onToggleTaskType={handleToggleTaskType}
         />
       </Stack>

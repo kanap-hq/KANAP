@@ -13,6 +13,7 @@ import {
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionGuard } from '../auth/permission.guard';
 import { RequireAnyLevel, RequireLevel } from '../auth/require-level.decorator';
+import { ReservedToUnscopedDataAccess } from '../data-access/reserved-operations';
 import { PortfolioClassificationService, type ClassificationKind } from './portfolio-classification.service';
 
 const PORTFOLIO_READER_REQUIREMENTS = [
@@ -24,6 +25,12 @@ const PORTFOLIO_READER_REQUIREMENTS = [
   { resource: 'portfolio_settings', level: 'reader' as const },
 ];
 
+/**
+ * The delete of a source, a category, a stream or a task type, and its check, count the tasks that
+ * name the value; the tasks of budget lines and contracts are filtered by the person's data access.
+ * Both are reserved to people with access to all data, so the count is never short
+ * (`data-access-reserved.inventory.ts`). Creating and renaming are not.
+ */
 @UseGuards(JwtAuthGuard)
 @Controller('portfolio/classification')
 export class PortfolioClassificationController {
@@ -64,6 +71,7 @@ export class PortfolioClassificationController {
   /** The check before a delete: the items of `ids` it would refuse, and why. Nothing is written. */
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_settings', 'admin')
+  @ReservedToUnscopedDataAccess()
   @Post('sources/delete-check')
   deleteCheckSources(@Body() body: { ids?: unknown }, @Req() req: any) {
     return this.deleteCheck('sources', body, req);
@@ -94,6 +102,7 @@ export class PortfolioClassificationController {
 
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_settings', 'admin')
+  @ReservedToUnscopedDataAccess()
   @Delete('sources/:id')
   deleteSource(@Param('id') id: string, @Req() req: any) {
     const tenantId = req?.tenant?.id ?? '';
@@ -131,6 +140,7 @@ export class PortfolioClassificationController {
   /** The check before a delete: the items of `ids` it would refuse, and why. Nothing is written. */
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_settings', 'admin')
+  @ReservedToUnscopedDataAccess()
   @Post('categories/delete-check')
   deleteCheckCategories(@Body() body: { ids?: unknown }, @Req() req: any) {
     return this.deleteCheck('categories', body, req);
@@ -161,6 +171,7 @@ export class PortfolioClassificationController {
 
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_settings', 'admin')
+  @ReservedToUnscopedDataAccess()
   @Delete('categories/:id')
   deleteCategory(@Param('id') id: string, @Req() req: any) {
     const tenantId = req?.tenant?.id ?? '';
@@ -190,6 +201,7 @@ export class PortfolioClassificationController {
   /** The check before a delete: the items of `ids` it would refuse, and why. Nothing is written. */
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_settings', 'admin')
+  @ReservedToUnscopedDataAccess()
   @Post('streams/delete-check')
   deleteCheckStreams(@Body() body: { ids?: unknown }, @Req() req: any) {
     return this.deleteCheck('streams', body, req);
@@ -234,6 +246,7 @@ export class PortfolioClassificationController {
 
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_settings', 'admin')
+  @ReservedToUnscopedDataAccess()
   @Delete('streams/:id')
   deleteStream(@Param('id') id: string, @Req() req: any) {
     const tenantId = req?.tenant?.id ?? '';
@@ -263,6 +276,7 @@ export class PortfolioClassificationController {
   /** The check before a delete: the items of `ids` it would refuse, and why. Nothing is written. */
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_settings', 'admin')
+  @ReservedToUnscopedDataAccess()
   @Post('task-types/delete-check')
   deleteCheckTaskTypes(@Body() body: { ids?: unknown }, @Req() req: any) {
     return this.deleteCheck('task-types', body, req);
@@ -293,6 +307,7 @@ export class PortfolioClassificationController {
 
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_settings', 'admin')
+  @ReservedToUnscopedDataAccess()
   @Delete('task-types/:id')
   deleteTaskType(@Param('id') id: string, @Req() req: any) {
     const tenantId = req?.tenant?.id ?? '';

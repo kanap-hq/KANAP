@@ -20,7 +20,8 @@ export function TaskTypesSection({
   canEdit: boolean;
   onEditTaskType: (taskType: PortfolioTaskType) => void;
   onCreateTaskType: () => void;
-  onDeleteTaskType: (id: string) => void;
+  /** Absent: no delete offered. */
+  onDeleteTaskType?: (id: string) => void;
   onToggleTaskType: (taskType: PortfolioTaskType) => void;
 }) {
   const { t } = useTranslation(['portfolio', 'common']);
@@ -48,7 +49,7 @@ export function TaskTypesSection({
               canEdit={canEdit}
               onToggle={() => onToggleTaskType(taskType)}
               onEdit={() => onEditTaskType(taskType)}
-              onDelete={() => onDeleteTaskType(taskType.id)}
+              onDelete={onDeleteTaskType ? () => onDeleteTaskType(taskType.id) : undefined}
             />
           );
         })}
