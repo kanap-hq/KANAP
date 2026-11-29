@@ -58,7 +58,7 @@ Wenn Sie nur für einen Bereich Administrator sind, ist der andere Bereich ausge
 
 ## Jahreskennzahlen kopieren
 
-Kopieren Sie Unternehmens- und Abteilungskennzahlen von einem Geschäftsjahr in ein anderes. Ein integrierter Testlauf ermöglicht Ihnen die Vorschau jeder Zeile vor dem Festschreiben, sodass Sie immer wissen, was überschrieben wird.
+Kopieren Sie Unternehmens- und Abteilungskennzahlen von einem Geschäftsjahr in ein anderes. Die Seite zeigt vor dem Kopieren eine Vorschau jeder Zeile, sodass Sie immer wissen, was überschrieben wird.
 
 ### Funktionsweise
 
@@ -66,39 +66,36 @@ Kopieren Sie Unternehmens- und Abteilungskennzahlen von einem Geschäftsjahr in 
 2. Wählen Sie **Datenquellen**: Unternehmen, Abteilungen oder beides
 3. Wählen Sie ein **Zieljahr** (wohin die Werte geschrieben werden)
 4. Wenn Unternehmen ausgewählt ist, wählen Sie, welche **Unternehmenskennzahlen** kopiert werden sollen: jede Kombination aus Mitarbeiterzahl, IT-Benutzer und Umsatz
-5. Klicken Sie auf **Testlauf**, um eine Vorschau zu erstellen
-6. Überprüfen Sie die Vorschau
-7. Klicken Sie auf **Daten kopieren** und bestätigen Sie. Die Bestätigung nennt, wie viele vorhandene Werte des Zieljahres das Kopieren ersetzt
+5. Überprüfen Sie die Vorschau, die die Seite von selbst berechnet
+6. Klicken Sie auf **Daten kopieren** und bestätigen Sie. Die Bestätigung wiederholt den Satz der Vorschau
 
-Die Optionen bleiben gesperrt, solange der Testlauf oder das Kopieren läuft.
+Die Optionen bleiben gesperrt, solange das Kopieren läuft.
 
-Das Ergebnis erscheint neben den Schaltflächen und bleibt, bis Sie eine Option ändern oder einen neuen Testlauf starten: wie viele Werte in das Zieljahr geschrieben wurden (**5 Werte in 2027 geschrieben.**), dann die übersprungenen Zeilen mit ihrem Grund, oder der Grund, warum das Kopieren abgelehnt wurde. Die Vorschau verschwindet nach dem Kopieren, und **Daten kopieren** bleibt deaktiviert: Führen Sie einen neuen Testlauf durch, um erneut zu kopieren.
+Das Ergebnis erscheint neben der Schaltfläche und bleibt, bis Sie eine Option ändern: wie viele Werte in das Zieljahr geschrieben wurden (**5 Werte in 2027 geschrieben.**), dann die übersprungenen Zeilen mit ihrem Grund, oder der Grund, warum das Kopieren abgelehnt wurde. Das Raster zeigt dann, was das Kopieren getan hat, und **Daten kopieren** bleibt deaktiviert, bis sich eine Option ändert.
 
 ### Die Vorschau
 
-Der Testlauf liefert drei Zahlen:
+Die Seite berechnet die Vorschau, sobald die Optionen vollständig sind, und erneut bei jeder geänderten Option. Während der Berechnung zeigt das Raster **Berechnung…**. Schlägt sie fehl, sagt ein Satz dies, mit **Erneut versuchen**.
 
-- **Gesamtzeilen**: alles, was die Operation ausgewertet hat
-- **Bereit zum Kopieren**: Zeilen, die geschrieben werden
-- **Übersprungen**: ausgelassene Zeilen, gefolgt von ihren Gründen und der Anzahl der Zeilen je Grund
+Ein Satz fasst die Vorschau zusammen, mit **Daten kopieren** rechts daneben, zum Beispiel „118 Werte werden in 2027 geschrieben, 102 davon anstelle eines vorhandenen Werts. 16 Zeilen werden nicht kopiert. Dies kann nicht rückgängig gemacht werden.“ Ein Wert, der bereits dem neuen entspricht, zählt nicht als ersetzt. Ohne Datenquelle oder ohne Unternehmenskennzahl fragt der Satz danach.
 
-Danach folgen die ersten fünf Zeilen, in der Reihenfolge der Seite (nach Unternehmen oder Abteilung, dann nach Kennzahl), darunter **und N weitere Zeilen** und ein Link, der die vollständige Tabelle unter dem Bereich öffnet. Unter den Zeilen nennt ein Satz, wie viele vorhandene Werte des Zieljahres das Kopieren ersetzt, oder dass es keinen ersetzt. Ein Wert, der bereits dem neuen entspricht, zählt nicht als ersetzt.
+Unter dem Satz filtern Schaltflächen die Zeilen, jede mit ihrer Anzahl: **Alle**, **Zu kopieren**, **Zu ersetzen** und **Nicht kopiert**. Eine Gruppe ohne Zeilen erscheint nicht. Das Raster zeigt alle Zeilen, in der Reihenfolge der Seite (nach Unternehmen oder Abteilung, dann nach Kennzahl). Eine Zeile, die das Kopieren unverändert lässt, erscheint grau, und ein neuer Wert, der einen vorhandenen ersetzt, ist fett.
 
 | Spalte | Was sie zeigt |
 |--------|---------------|
-| **Typ** | Unternehmen oder Abteilung (in den Zeilen der Vorschau nur, wenn beide Quellen ausgewählt sind) |
 | **Name** | Entitätsname |
+| **Typ** | Unternehmen oder Abteilung |
 | **Kennzahl** | Mitarbeiterzahl, IT-Benutzer oder Umsatz |
-| **Quellwert** | Der Wert aus dem Quelljahr (nur in der vollständigen Tabelle) |
+| **Quellwert** | Der Wert aus dem Quelljahr |
 | **Aktuelles Ziel** | Der bestehende Wert im Zieljahr (falls vorhanden) |
 | **Neuer Wert** | Der Wert, der geschrieben wird |
-| **Status** | „Bereit zum Kopieren" oder der Grund, warum die Zeile übersprungen wurde |
+| **Status** | „Bereit zum Kopieren“, „Kopiert“ nach dem Kopieren, oder der Grund, warum die Zeile übersprungen wurde |
 
 Zeilen werden übersprungen, wenn das Quelljahr keine Kennzahlen für das Unternehmen oder die Abteilung enthält (**Keine Daten für das Quelljahr**) oder wenn ihr Schreiben beim Kopieren fehlgeschlagen ist (**Die Kennzahlen konnten nicht kopiert werden**).
 
 ### Schutz eingefrorener Daten
 
-Sie können keine Daten in ein eingefrorenes Jahr kopieren. Wenn das Zieljahr für Unternehmen oder Abteilungen eingefroren ist, erscheint ein Fehlerbanner, und **Testlauf** und **Daten kopieren** werden deaktiviert. Geben Sie zuerst das Zieljahr mit **Stammdaten einfrieren** frei.
+Sie können keine Daten in ein eingefrorenes Jahr kopieren. Wenn das Zieljahr für Unternehmen oder Abteilungen eingefroren ist, erscheint ein Fehlerbanner, es wird keine Vorschau berechnet, und **Daten kopieren** ist deaktiviert. Geben Sie zuerst das Zieljahr mit **Stammdaten einfrieren** frei.
 
 ### Export
 
@@ -138,7 +135,7 @@ Sie möchten die 2026-Planung mit der Mitarbeiterzahl und dem Umsatz von 2025 al
 2. Setzen Sie **Quelljahr** auf **2025** und **Zieljahr** auf **2026**
 3. Wählen Sie unter **Datenquellen** **Unternehmen**
 4. Wählen Sie unter **Unternehmenskennzahlen** **Mitarbeiterzahl** und **Umsatz** (deaktivieren Sie IT-Benutzer, wenn nicht benötigt)
-5. Klicken Sie auf **Testlauf** und überprüfen Sie die Vorschau
+5. Überprüfen Sie die Vorschau
 6. Klicken Sie auf **Daten kopieren** und bestätigen Sie
 
 Alle Unternehmen tragen jetzt die Mitarbeiterzahl und den Umsatz von 2025 ins Jahr 2026. Passen Sie einzelne Werte nach Bedarf an.
@@ -178,7 +175,7 @@ Zeilen werden übersprungen, wenn das Quelljahr keine Kennzahlen für das Untern
 Nein. Das Werkzeug kopiert alle Entitäten für die ausgewählten Bereiche und Kennzahlen. Für selektive Aktualisierungen verwenden Sie stattdessen Export und Import der Seiten Unternehmen oder Abteilungen.
 
 **Erstellt die Kopie neue Unternehmen oder Abteilungen?**
-Nein. Es kopiert die Kennzahlen der Unternehmen und Abteilungen, die bereits existieren. Ein Unternehmen oder eine Abteilung mit Kennzahlen im Quelljahr und ohne Kennzahlen im Zieljahr erhält sie im Zieljahr. Die Kennzahlen eines Unternehmens für ein Jahr enthalten immer eine Mitarbeiterzahl: Wenn **Mitarbeiterzahl** nicht ausgewählt ist, schreibt das Kopieren für ein solches Unternehmen trotzdem die Mitarbeiterzahl des Quelljahres, und die Vorschau zeigt diese Zeile unter den Zeilen, die bereit zum Kopieren sind. Ein Unternehmen oder eine Abteilung ohne Kennzahlen im Quelljahr wird übersprungen.
+Nein. Es kopiert die Kennzahlen der Unternehmen und Abteilungen, die bereits existieren. Ein Unternehmen oder eine Abteilung mit Kennzahlen im Quelljahr und ohne Kennzahlen im Zieljahr erhält sie im Zieljahr. Die Kennzahlen eines Unternehmens für ein Jahr enthalten immer eine Mitarbeiterzahl: Wenn **Mitarbeiterzahl** nicht ausgewählt ist, schreibt das Kopieren für ein solches Unternehmen trotzdem die Mitarbeiterzahl des Quelljahres, und die Vorschau zeigt diese Zeile unter den Zeilen, die kopiert werden. Ein Unternehmen oder eine Abteilung ohne Kennzahlen im Quelljahr wird übersprungen.
 
 **Wer kann den Einfrierstatus sehen?**
 Jeder, der diese Seite öffnen kann, also Personen mit Zugriff auf das Budget, die Administratoren von Unternehmen, Abteilungen oder von Budgeteinstellungen und -operationen sind. Jeder Administrator friert seinen eigenen Bereich ein oder gibt ihn frei. Das Einfrieren der Budgetspalten hat eine eigene Seite, die Leser von Budgeteinstellungen und -operationen schreibgeschützt öffnen. Siehe [Daten einfrieren / auftauen](budget-operations.md#daten-einfrieren-auftauen).
@@ -190,7 +187,7 @@ Ja. Die Jahrauswahl umfasst einen Bereich vom letzten Jahr bis fünf Jahre vorau
 
 ## Tipps
 
-- **Immer zuerst einen Testlauf durchführen**: überprüfen Sie die Vorschautabelle vor dem Festschreiben, um versehentliche Überschreibungen zu vermeiden
+- **Immer die Vorschau lesen**: Prüfen Sie die Zeilen **Zu ersetzen** vor dem Festschreiben, um versehentliche Überschreibungen zu vermeiden
 - **Nach Genehmigung einfrieren**: sperren Sie Daten, sobald Budgets unterzeichnet sind, um Abweichungen zu verhindern
 - **Vorübergehend freigeben**: nehmen Sie Ihre Korrektur vor und frieren Sie dann sofort wieder ein
 - **Früh kopieren**: starten Sie den nächsten Planungszyklus, indem Sie die Kennzahlen des aktuellen Jahres nach vorne kopieren und dann für erwartete Änderungen anpassen

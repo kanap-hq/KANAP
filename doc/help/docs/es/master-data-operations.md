@@ -58,7 +58,7 @@ Si es administrador de un solo alcance, el otro alcance aparece atenuado. El est
 
 ## Copiar indicadores anuales
 
-Copie métricas de empresas y departamentos de un ejercicio fiscal a otro. Una simulación integrada le permite previsualizar cada fila antes de confirmar, para que siempre sepa qué se sobrescribirá.
+Copie métricas de empresas y departamentos de un ejercicio fiscal a otro. La página muestra una vista previa de cada fila antes de copiar, para que siempre sepa qué se sobrescribirá.
 
 ### Cómo funciona
 
@@ -66,39 +66,36 @@ Copie métricas de empresas y departamentos de un ejercicio fiscal a otro. Una s
 2. Seleccione **Fuentes de datos**: Empresas, Departamentos o ambos
 3. Seleccione un **Año de destino** (dónde escribir los valores)
 4. Si se selecciona Empresas, elija qué **Indicadores de la empresa** copiar: cualquier combinación de Plantilla, Usuarios IT y Facturación
-5. Haga clic en **Simulación** para generar una vista previa
-6. Revise la vista previa
-7. Haga clic en **Copiar datos** y confirme. La confirmación indica cuántos valores existentes del año de destino reemplaza la copia
+5. Revise la vista previa, que la página calcula por sí sola
+6. Haga clic en **Copiar datos** y confirme. La confirmación repite la frase de la vista previa
 
-Las opciones quedan bloqueadas mientras se ejecuta la simulación o la copia.
+Las opciones quedan bloqueadas mientras se ejecuta la copia.
 
-El resultado aparece junto a los botones y permanece hasta que cambie una opción o ejecute una nueva simulación: cuántos valores se escribieron en el año de destino (**5 valores escritos en 2027.**), luego las líneas omitidas con su motivo, o el motivo por el que se rechazó la copia. La vista previa desaparece una vez hecha la copia, y **Copiar datos** queda deshabilitado: ejecute una nueva simulación para volver a copiar.
+El resultado aparece junto al botón y permanece hasta que cambie una opción: cuántos valores se escribieron en el año de destino (**5 valores escritos en 2027.**), luego las filas omitidas con su motivo, o el motivo por el que se rechazó la copia. La cuadrícula muestra entonces lo que hizo la copia, y **Copiar datos** sigue desactivado hasta que cambie una opción.
 
 ### La vista previa
 
-La simulación da tres cifras:
+La página calcula la vista previa en cuanto las opciones están completas, y de nuevo cada vez que cambia una opción. Mientras calcula, la cuadrícula muestra **Calculando…**. Cuando falla, una frase lo dice, con **Reintentar**.
 
-- **Total de filas**: todo lo que la operación evaluó
-- **Listo para copiar**: filas que se escribirán
-- **Omitido**: filas descartadas, seguidas de sus motivos y de cuántas filas abarca cada uno
+Una frase resume la vista previa, con **Copiar datos** a su derecha, por ejemplo «Se escribirán 118 valores en 2027, 102 de ellos en lugar de un valor existente. 16 líneas no se copian. No se puede deshacer.» Un valor que ya es igual al nuevo no cuenta como reemplazado. Sin fuente de datos, o sin indicador de empresa, la frase pide uno.
 
-Después vienen las cinco primeras filas, en el orden de la página (por empresa o departamento, y luego por indicador), con **y N líneas más** debajo y un enlace que abre la tabla completa bajo el panel. Bajo las filas, una frase indica cuántos valores existentes del año de destino reemplaza la copia, o que no reemplaza ninguno. Un valor que ya es igual al nuevo no cuenta como reemplazado.
+Bajo la frase, unos botones filtran las filas, cada uno con su número: **Todas**, **Por copiar**, **Por sustituir** y **No copiadas**. Un grupo sin filas no aparece. La cuadrícula muestra todas las filas, en el orden de la página (por empresa o departamento, y luego por indicador). Una fila que la copia deja tal cual aparece en gris, y un valor nuevo que reemplaza uno existente aparece en negrita.
 
 | Columna | Qué muestra |
 |---------|-------------|
-| **Tipo** | Empresa o Departamento (en las filas de la vista previa, solo cuando ambas fuentes están seleccionadas) |
 | **Nombre** | Nombre de la entidad |
+| **Tipo** | Empresa o Departamento |
 | **Indicador** | Plantilla, Usuarios IT o Facturación |
-| **Valor de origen** | El valor del año de origen (solo en la tabla completa) |
+| **Valor de origen** | El valor del año de origen |
 | **Destino actual** | El valor existente en el año de destino (si existe) |
 | **Nuevo valor** | El valor que se escribirá |
-| **Estado** | "Listo para copiar" o la razón por la que se omitió la fila |
+| **Estado** | «Listo para copiar», «Copiado» tras la copia, o la razón por la que se omitió la fila |
 
 Las filas se omiten cuando el año de origen no contiene indicadores para la empresa o el departamento (**No hay datos para el año de origen**), o cuando su escritura falló durante la copia (**No se pudieron copiar los indicadores**).
 
 ### Protección de datos congelados
 
-No puede copiar datos a un año congelado. Si el año de destino está congelado para Empresas o Departamentos, aparece un banner de error y **Simulación** y **Copiar datos** se deshabilitan. Descongele primero el año de destino con **Congelar datos maestros**.
+No puede copiar datos a un año congelado. Si el año de destino está congelado para Empresas o Departamentos, aparece un banner de error, no se calcula ninguna vista previa y **Copiar datos** queda desactivado. Descongele primero el año de destino con **Congelar datos maestros**.
 
 ### Exportación
 
@@ -138,7 +135,7 @@ Desea comenzar la planificación de 2026 usando la plantilla y facturación de 2
 2. Establezca **Año de origen** en **2025** y **Año de destino** en **2026**
 3. En **Fuentes de datos**, seleccione **Empresas**
 4. En **Indicadores de la empresa**, seleccione **Plantilla** y **Facturación** (deseleccione Usuarios IT si no lo necesita)
-5. Haga clic en **Simulación** y revise la vista previa
+5. Revise la vista previa
 6. Haga clic en **Copiar datos** y confirme
 
 Todas las empresas ahora llevan la plantilla y facturación de 2025 a 2026. Ajuste los valores individuales según sea necesario.
@@ -178,7 +175,7 @@ Las filas se omiten cuando el año de origen no contiene indicadores para la emp
 No. La herramienta copia todas las entidades para los alcances y métricas seleccionados. Para actualizaciones selectivas, utilice la exportación y la importación de las páginas Empresas o Departamentos.
 
 **¿La copia crea nuevas empresas o departamentos?**
-No. Copia los indicadores de las empresas y los departamentos que ya existen. Una empresa o un departamento con indicadores en el año de origen y ninguno en el año de destino los recibe en el año de destino. Los indicadores de una empresa para un año siempre contienen una plantilla: cuando **Plantilla** no está seleccionada, la copia escribe igualmente la plantilla del año de origen para esa empresa, y la vista previa muestra esa fila entre las filas listas para copiar. Una empresa o un departamento sin indicadores en el año de origen se omite.
+No. Copia los indicadores de las empresas y los departamentos que ya existen. Una empresa o un departamento con indicadores en el año de origen y ninguno en el año de destino los recibe en el año de destino. Los indicadores de una empresa para un año siempre contienen una plantilla: cuando **Plantilla** no está seleccionada, la copia escribe igualmente la plantilla del año de origen para esa empresa, y la vista previa muestra esa fila entre las filas por copiar. Una empresa o un departamento sin indicadores en el año de origen se omite.
 
 **¿Quién puede ver el estado de congelación?**
 Cualquier persona que pueda abrir esta página, es decir, las personas con acceso al presupuesto que son administradores de empresas, de departamentos o de Configuración y operaciones del presupuesto. Cada administrador congela o descongela su propio alcance. La congelación de las columnas presupuestarias tiene su propia página, que los lectores de Configuración y operaciones del presupuesto abren en solo lectura. Consulte [Congelar / descongelar datos](budget-operations.md#congelar-descongelar-datos).
@@ -190,7 +187,7 @@ Sí. El selector de año cubre un rango desde el año pasado hasta cinco años a
 
 ## Consejos
 
-- **Siempre haga una simulación primero**: revise la tabla de vista previa antes de confirmar para evitar sobrescrituras accidentales
+- **Lea siempre la vista previa**: revise las filas **Por sustituir** antes de confirmar para evitar sobrescrituras accidentales
 - **Congele después de la aprobación**: bloquee los datos tan pronto como los presupuestos se firmen para prevenir desviaciones
 - **Descongele temporalmente**: haga su corrección, luego vuelva a congelar inmediatamente
 - **Copie temprano**: inicie el próximo ciclo de planificación copiando las métricas del año actual hacia adelante, luego ajuste para los cambios esperados
