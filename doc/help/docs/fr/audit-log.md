@@ -1,0 +1,112 @@
+# Journal d'audit
+
+La page Journal d'audit conserve l'historique des modifications de données et des événements de sécurité de votre espace de travail. Elle vous permet de voir qui a changé quoi et quand, qui s'est connecté et qui a exporté des données.
+
+## Accès
+
+- Route : `/admin/audit-logs`
+- Autorisation requise : `organization:reader` et l'accès à toutes les données. Une personne dont l'accès aux données est limité ne voit pas le Journal d'audit, quels que soient ses rôles.
+- Le journal est en lecture seule. Vous pouvez le parcourir, le filtrer et l'exporter, mais vous ne pouvez ni modifier ni supprimer des entrées.
+
+## Ce qui est enregistré
+
+**Modifications de données** : créations, mises à jour, suppressions et désactivations d'enregistrements, avec l'utilisateur, l'heure et les valeurs avant et après. Enregistrer une fiche sans rien changer n'écrit aucune ligne. Un document enregistré dans la base de connaissances prend une nouvelle révision à chaque fois, donc chaque enregistrement écrit sa ligne. Un mot de passe ou un secret remplacé écrit sa ligne, qui indique qu'il a été remplacé. Sa valeur n'est pas écrite au journal. Un enregistrement qui ne change qu'une liste tenue avec la fiche (les protocoles ou les serveurs d'une connexion, les applications middleware d'une interface, les contributeurs, classifications ou relations d'un document) écrit sa ligne, qui nomme la liste modifiée.
+
+**Modifications de rôles** : création, renommage et suppression d'un rôle, et chaque changement de ses autorisations.
+
+**Changements d'accès aux données** (table **Accès aux données**) : le mode et les nœuds d'une personne avant et après, avec la source **Écran** ou **Import**. Voir [Accès aux données](data-access.md#audit-log).
+
+**Événements de connexion et de session** (table **Connexion et session**) :
+
+| Événement | Enregistré quand |
+|-----------|------------------|
+| **Connexion** | Quelqu'un se connecte |
+| **Échec de connexion** | Une connexion est refusée. Le **motif** en donne la raison, par exemple mot de passe incorrect, compte désactivé ou aucun compte avec cette adresse |
+| **Déconnexion** | Quelqu'un se déconnecte |
+| **Renouvellement de session refusé** | La session n'a pas pu être renouvelée, par exemple parce qu'elle a expiré |
+| **Réinitialisation du mot de passe demandée** / **Réinitialisation du mot de passe terminée** | Quelqu'un demande un lien de réinitialisation, puis définit un nouveau mot de passe avec ce lien. Si l'e-mail contenant le lien n'a pas pu être envoyé, le **motif** le signale |
+| **Connexion avec Microsoft** / **Échec de connexion avec Microsoft** | Une connexion via Microsoft Entra ID réussit ou échoue |
+| **Confirmation de liaison Microsoft demandée** | Une connexion Microsoft a trouvé un compte existant avec la même adresse e-mail, et un lien de confirmation lui a été envoyé. Quand l'e-mail n'a pas pu être envoyé, la **Raison** l'indique |
+
+**Exports** (table **Export**) : chaque fichier que Kadratis produit à partir de vos données : exports de listes et de rapports en CSV ou Excel, documents et rapports PDF. La ligne indique ce qui a été exporté et par qui. Ses détails donnent le format, les paramètres de l'export (filtres, recherche, tri, année, etc.) et, pour un fichier de lignes, le nombre de lignes écrites. L'export du journal d'audit est lui aussi enregistré.
+
+**Imports** (table **Import**) : chaque fichier chargé par un import : les listes, le fichier budgétaire, les utilisateurs et l'accès aux données. La ligne indique quelle liste a été importée et par qui : la personne, ou Kad pour cette personne quand l'import a été approuvé dans le chat IA. Ses détails donnent le nom du fichier et le nombre de lignes créées, mises à jour et inchangées. Vérifier un fichier sans le charger n'écrit aucune ligne.
+
+Les lignes de connexion, de session et d'export conservent aussi l'**adresse IP** d'où venait la demande et le **navigateur** utilisé. Ouvrez la ligne pour les lire dans les lignes **Adresse IP** et **Navigateur** de son tableau. Derrière un reverse proxy, c'est l'adresse IP de la personne elle-même, tant que le proxy la transmet (on-premise : voir l'[exemple de reverse proxy](on-premise/installation.md#reverse-proxy-example-nginx)).
+
+Les mots de passe, les liens de connexion et les jetons ne sont jamais écrits dans le journal. Quand quelqu'un tente de se connecter avec une adresse e-mail sans compte, la ligne affiche **Compte inconnu** et ne conserve pas l'adresse saisie.
+
+## Durée de conservation
+
+Les événements de connexion et de session sont supprimés après **365 jours**. Les modifications de données, les modifications de rôles et les exports sont conservés sans limite de durée.
+
+## Ce que vous pouvez faire
+
+- Rechercher dans la table (son nom tel qu'affiché dans votre langue, par exemple **Fournisseurs**), l'action et l'acteur (e-mail/nom)
+- Filtrer par :
+  - Date
+  - Table
+  - Action
+  - Source (`user`, `system`, `webhook`)
+- Ouvrir n'importe quelle ligne pour voir les détails complets :
+  - Pastilles de métadonnées (date, table, action, source, motif ou référence source, enregistrement, utilisateur)
+  - La fiche dans l'en-tête : sa référence métier et son nom (par exemple `SUP-25 Adobe` ou `APP-12 Atlas`), ou celui des deux qui est connu (pour une connexion d'intégration, le système qu'elle connecte). Une ligne qui appartient à une autre fiche, comme les rôles d'une personne ou la phase d'un projet, nomme cette fiche. Quand rien n'est connu, l'en-tête n'a pas de ligne de fiche
+  - Un tableau des champs : **Champ**, **Avant** et **Après** pour une modification, **Champ** et **Valeur** pour toute autre entrée. Les noms des champs s'affichent dans votre langue quand ils sont connus. Les dates, les valeurs oui/non et les personnes s'affichent sous une forme lisible. Une fiche liée (un fournisseur, une source, une société) affiche sa référence et son nom quand vous pouvez lire son module, **Fiche supprimée** quand elle n'existe plus, et **Identifiant** sinon, avec la valeur dans une infobulle. Les champs techniques comme `id`, `tenant_id` et `updated_at` sont omis
+  - Les paramètres se lisent sur une ligne par valeur, les parties du nom jointes par `›` (par exemple **Étiquettes › Budget** pour une colonne du budget). Une modification n'affiche que les valeurs qui ont changé. Dans une liste comme les paramètres de l'IT, une valeur ajoutée ou retirée affiche un tiret de l'autre côté
+  - **Voir les données brutes** affiche le JSON complet avant et après
+  - **Fermer** ou `Escape` ferme les détails
+- Exporter le journal en CSV ou Excel (voir ci-dessous)
+
+## Colonnes
+
+**Colonnes par défaut** :
+- **Date** : Quand la modification ou l'événement a eu lieu
+- **Table** : Le type d'enregistrement concerné, sous son nom dans l'application (par exemple **Fournisseurs** ou **Liens de contrat**). Le filtre et le détail affichent les mêmes noms. Les événements de connexion et de session affichent **Connexion et session**, et un export affiche ce qui a été exporté (par exemple **Fournisseurs**)
+- **Action** : Le type de modification ou d'événement (créer, mettre à jour, supprimer, désactiver, restaurer, connexion, export, etc.). **Restaurer** marque une colonne budgétaire ramenée à ses valeurs d'ouverture depuis l'onglet Budget d'une ligne
+- **Source** : Qui ou quoi a déclenché la modification (utilisateur, système, webhook)
+- **Utilisateur** : Nom de l'utilisateur qui a fait la modification, ou son adresse e-mail s'il n'a pas de nom. Affiche « Système » ou « Webhook » pour les sources non-utilisateur, et « Compte inconnu » pour une tentative de connexion sur une adresse inconnue.
+
+**Colonnes supplémentaires** (via le sélecteur de colonnes) :
+- **ID enregistrement** : Identifiant de l'enregistrement affecté
+- **ID utilisateur** : UUID de l'utilisateur agissant
+- **Nom d'utilisateur** : Nom d'affichage de l'utilisateur agissant
+- **Réf. source** : Référence externe pour les modifications provenant de webhooks, ou motif d'une connexion refusée
+- **ID tenant** : Le tenant auquel cette entrée appartient
+
+## Pagination
+
+- La grille utilise une pagination explicite avec **100 lignes par page**.
+- Les filtres et la recherche s'appliquent à l'ensemble des données, pas seulement à la page actuelle.
+
+## Export
+
+Cliquez sur **Exporter** en haut de la page, puis choisissez **CSV** ou **Excel (.xlsx)**, pour télécharger le journal sous forme de fichier. Votre navigateur mémorise ce choix pour l'export suivant.
+
+- Le fichier contient les entrées qui correspondent aux filtres, à la recherche et au tri affichés à l'écran. Effacez les filtres pour exporter tout le journal.
+- Un fichier contient au plus **100 000 entrées**, les plus récentes d'abord par défaut. Quand le journal est plus grand, Kadratis vous indique que le fichier s'arrête là. Affinez les filtres (une plage de dates, par exemple) et exportez à nouveau pour obtenir le reste.
+- Vous ne pouvez lancer que quelques exports par minute. Si vous cliquez de nouveau trop tôt, Kadratis vous demande d'attendre une minute.
+- L'export est enregistré dans le journal, comme tout autre export.
+
+Le fichier CSV a toujours le même format, quelle que soit votre langue, pour qu'un outil de collecte de journaux puisse le lire sans réglage :
+
+- séparé par des virgules, en UTF-8 sans marque d'ordre des octets ;
+- noms de colonnes en anglais : `date`, `action`, `table`, `record_id`, `user`, `source`, `source_ref`, `ip`, `user_agent`, `before`, `after` ;
+- codes d'actions et de tables en anglais (par exemple `login_failed`), tels qu'ils sont stockés ;
+- dates au format ISO 8601, en UTC (par exemple `2026-10-09T14:32:05.000Z`) ;
+- colonnes `before` et `after` en JSON compact.
+
+Si Excel utilise le point-virgule comme séparateur de liste sur votre poste (fréquent avec les paramètres régionaux français ou allemands), ne double-cliquez pas sur le fichier CSV. Utilisez **Données > À partir d'un fichier texte/CSV**, choisissez UTF-8 comme origine du fichier et la virgule comme délimiteur, ou exportez plutôt en Excel.
+
+Le fichier Excel contient les mêmes colonnes et les mêmes valeurs sur une feuille, toutes en texte : les dates gardent leur forme ISO 8601, avec l'heure.
+
+## Qui peut voir quoi
+
+Les valeurs **Avant** et **Après** contiennent l'enregistrement complet tel qu'il a été sauvegardé, y compris les données personnelles comme les noms, les adresses e-mail et les numéros de téléphone. L'écran de détail et le fichier exporté montrent les mêmes valeurs, et les deux exigent `organization:reader` : le niveau Lecteur d'Organisation montre tout le journal, données personnelles comprises. Les empreintes de mots de passe et les secrets d'authentification multifacteur ne sont jamais écrits dans le journal. Traitez un fichier exporté comme le journal lui-même : conservez-le avec le même soin.
+
+## Comprendre la source et l'acteur
+
+- **Source = user** : modification déclenchée par l'action d'un utilisateur authentifié. Les événements de connexion, de session et d'export utilisent aussi cette source.
+- **Source = webhook** : modification déclenchée par un webhook externe (par exemple des événements de synchronisation de facturation). Utilisez **Réf. source** pour faire le lien avec les identifiants d'événements en amont.
+- **Source = system** : processus interne de la plateforme, sans acteur utilisateur direct.
+
+Si un compte utilisateur n'est plus identifiable dans le contexte actuel, la colonne Utilisateur peut afficher un UUID de repli (`Inconnu (xxxx...)`) au lieu d'un nom.

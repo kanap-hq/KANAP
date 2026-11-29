@@ -126,7 +126,7 @@ Diez minutos por recorrido, con el ejemplo Fromage & Co o con sus propios datos:
 - [Historial de los registros](record-history.md): Quién cambió un registro, qué y cuándo, desde su pestaña Historial
 - [Personalización](branding.md): Personalización del logotipo del espacio de trabajo y colores primarios claro/oscuro
 - [Datos de ejemplo](sample-data.md): Descubra Kadratis con una empresa ficticia, bórrela después y empiece de cero
-- [Registro de auditoría](admin.md#registro-de-auditoria): Revisión de los cambios de datos, los accesos y las exportaciones con filtros, vista detallada y exportación CSV o Excel
+- [Registro de auditoría](audit-log.md): Revisión de los cambios de datos, los accesos y las exportaciones con filtros, vista detallada y exportación CSV o Excel
 - [Modelos IA](ai-models.md): Registro de los modelos IA que usa su organización, con sus precios, y definición del predeterminado
 - [Configuración de Kad](ai-settings.md): Elección del modelo que usa Kad, funcionalidades de chat, retención y claves MCP
 - [Uso y costes](ai-usage.md): Uso de la IA y costes reales en chat y agentes, por agente y por modelo

@@ -155,7 +155,7 @@ Der Assistent und die [Netbox-Synchronisation](netbox.md#clusters) folgen densel
 
 ### Einen Cluster oder ein Mitglied löschen { #deleting-a-cluster-or-a-member }
 
-Bevor Sie ein Asset löschen, sagt die Bestätigung, was mit ihm verschwindet: die Cluster, die es verlässt, die Mitglieder, die ihren Cluster verlieren, und die Beziehungen zu anderen Assets, die entfernt werden. Bestätigen Sie mit **Trotzdem löschen**. Das [Audit-Protokoll](admin.md#audit-protokoll) erfasst diese Verluste: bei jedem Cluster, den es verlässt, und bei jedem Asset, das eine Beziehung zu ihm hatte, und für seine eigenen Mitglieder und Beziehungen im Eintrag seiner Löschung.
+Bevor Sie ein Asset löschen, sagt die Bestätigung, was mit ihm verschwindet: die Cluster, die es verlässt, die Mitglieder, die ihren Cluster verlieren, und die Beziehungen zu anderen Assets, die entfernt werden. Bestätigen Sie mit **Trotzdem löschen**. Das [Audit-Protokoll](audit-log.md) erfasst diese Verluste: bei jedem Cluster, den es verlässt, und bei jedem Asset, das eine Beziehung zu ihm hatte, und für seine eigenen Mitglieder und Beziehungen im Eintrag seiner Löschung.
 
 ---
 

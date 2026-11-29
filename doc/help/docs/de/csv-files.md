@@ -6,7 +6,7 @@ Jede Stammdatenseite hat **Exportieren** und **Importieren** in ihrer Symbolleis
 
 **Format.** Der Exportdialog bietet **CSV** oder **Excel (.xlsx)** an. Ihr Browser merkt sich die Wahl, und sie gilt für jeden Exportdialog und jedes Exportmenü. Die Datei enthält die Zeilen, die die Liste zeigt, mit ihren Filtern und ihrer Suche, sofern Sie im Dialog nicht das ganze Verzeichnis wählen.
 
-**Von Kadratis erstellt.** Kadratis schreibt jede Exportdatei, CSV oder Excel, und zeichnet sie im [Audit-Protokoll](admin.md#audit-protokoll) auf: wer was exportiert hat, mit welchen Filtern, in welchem Format und wie viele Zeilen.
+**Von Kadratis erstellt.** Kadratis schreibt jede Exportdatei, CSV oder Excel, und zeichnet sie im [Audit-Protokoll](audit-log.md) auf: wer was exportiert hat, mit welchen Filtern, in welchem Format und wie viele Zeilen.
 
 **Eine Excel-Datei** enthält ein Blatt, das nach der Liste benannt ist, mit denselben Spalten wie die CSV-Datei. Die Kopfzeile ist fett und bleibt beim Blättern stehen, mit einem Filter auf jeder Spalte. Zahlen sind Zahlen, Beträge sind centgenau, und Datumsangaben sind echte Datumswerte, die Excel und LibreOffice in der Tagesreihenfolge Ihrer Sprache anzeigen. Jede andere Zelle ist Text. Ein Text, der wie eine Formel beginnt, bleibt Text.
 

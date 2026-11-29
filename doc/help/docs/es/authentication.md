@@ -1,0 +1,67 @@
+# Autenticación
+
+Configure el inicio de sesión único (SSO) para su organización. Esta página solo está disponible cuando la funcionalidad SSO está habilitada y no es accesible desde el host de administración de la plataforma.
+
+Organización en el nivel Lector o Administrador muestra la conexión y los resultados de la sincronización, sin ninguna acción. Las acciones cambian las cuentas de todo el espacio de trabajo, o llevan a una sincronización que lo hace: una conexión a otro directorio, seguida de la sincronización, desactiva las cuentas vinculadas que ese directorio no conoce. **Conectar**, **Reconectar**, **Probar inicio de sesión**, **Conceder acceso en Microsoft Entra**, **Sincronizar ahora** y **Desconectar** requieren Organización en el nivel Administrador, `users:admin` y acceso a todos los datos.
+
+## Microsoft Entra ID
+
+Conecte Kadratis a su inquilino de Microsoft Entra ID para SSO:
+
+1. Haga clic en **Conectar**
+2. Inicie sesión con una cuenta de administrador de Microsoft
+3. Conceda los permisos solicitados
+4. Los usuarios ahora pueden iniciar sesión con sus cuentas de Microsoft
+
+## Estado del SSO
+
+- **Conectado**: Muestra su ID de inquilino de Entra
+- **No conectado**: Solo autenticación local
+
+## Acciones
+
+| Acción | Descripción |
+|--------|-------------|
+| **Conectar** | Iniciar el flujo de configuración de Microsoft Entra |
+| **Reconectar** | Volver a ejecutar el flujo de configuración (se muestra cuando ya está conectado) |
+| **Probar inicio de sesión** | Probar el inicio de sesión SSO con su cuenta de Microsoft |
+| **Desconectar** | Elimina la conexión. Cada cuenta de Microsoft Entra pasa a ser una cuenta local. Consulte [Desconexión](#desconexion) |
+
+Mientras el espacio de trabajo no está conectado, **Iniciar sesión con Microsoft** en la página de inicio de sesión aparece atenuado, con **El inicio de sesión con Microsoft no está configurado para este espacio de trabajo.** al pasar el cursor. Una instalación sin inicio de sesión con Microsoft no muestra este botón.
+
+## Desconexión
+
+**Desconectar** abre una confirmación con dos números: las cuentas que conservan su contraseña, y las cuentas que no tienen y crearán una con **Contraseña olvidada** en la página de inicio de sesión. No se les envía ningún correo. En una instalación sin correo, la segunda línea indica que un administrador define su contraseña, como se describe en [Restablecimiento de contraseña](on-premise/operations.md#restablecimiento-de-contrasena). Si su propia cuenta no tiene contraseña, la confirmación le pide una (al menos 8 caracteres).
+
+Tras la desconexión, cada cuenta vinculada a Microsoft es una cuenta local: conserva la contraseña que tiene, y su historial registra el cambio. Las sesiones ya abiertas siguen abiertas. La sincronización diaria del directorio se detiene y ya no modifica estas cuentas. Si vuelve a conectar el espacio de trabajo más adelante, las cuentas existentes se vinculan de nuevo como se describe en [Inicio de sesión inmediato con Microsoft](users.md#inicio-de-sesion-inmediato-con-microsoft).
+
+## Sincronización diaria del directorio
+
+Este bloque aparece debajo de la tarjeta de Entra una vez conectado el inicio de sesión único. Cada noche a las 03:00 hora del servidor, Kadratis actualiza nombres, cargos, teléfonos, departamentos y empresas desde Microsoft Entra, actualiza el responsable de las personas que son colaboradores, y desactiva las cuentas eliminadas o desactivadas en el directorio. El último administrador activo del espacio de trabajo sigue activo, aunque el directorio lo haya eliminado o desactivado: su cuenta pasa a ser una cuenta local y recupera el acceso con **Contraseña olvidada** en la página de inicio de sesión.
+
+Los departamentos y las empresas se comparan por nombre con los registros que ya existen en Kadratis. No se crea nada automáticamente. Los valores vacíos del directorio nunca borran lo que ya está almacenado en Kadratis.
+
+La sincronización necesita una aprobación única por parte de un administrador de Microsoft Entra. Hasta que se otorgue, el bloque muestra **Aún no autorizado. Un administrador de Microsoft Entra debe conceder a Kadratis permiso para leer los usuarios del directorio.**
+
+| Estado o acción | Qué significa |
+|-----------------|---------------|
+| **Aún no autorizado...** | Ningún administrador de Microsoft Entra ha aprobado la sincronización, o falta el permiso requerido en el registro de aplicación. |
+| **Conceder acceso en Microsoft Entra** | Le lleva a la página de aprobación de Microsoft. Se muestra mientras la sincronización no está autorizada. Vuelve con **Acceso concedido. La primera sincronización está en curso.** |
+| **Última sincronización {fecha}: N cuentas actualizadas, N desactivadas.** | Resultado de la última ejecución correcta. |
+| **Cuenta mantenida activa (último administrador): {nombre}** | El directorio eliminó o desactivó a esta persona. Su cuenta sigue activa porque es el último administrador activo del espacio de trabajo, y pasa a ser una cuenta local: **Contraseña olvidada** en la página de inicio de sesión le envía un enlace para definir una contraseña. Las sincronizaciones siguientes ya no modifican esta cuenta. |
+| **La última sincronización falló: {mensaje}** | La última ejecución no se completó. El mensaje proviene de Microsoft. |
+| **Sincronizar ahora** | Ejecuta la sincronización de inmediato en lugar de esperar a esta noche. Informa **Sincronización completada: N cuentas actualizadas, N desactivadas.** |
+| **Ya hay una sincronización en curso.** | Otra sincronización del espacio de trabajo está en curso (la nocturna, o una iniciada por otro administrador). **Sincronizar ahora** no hace nada; vuelva a intentarlo cuando haya terminado. |
+
+Los pasos de configuración del registro de aplicación de Entra están en [SSO con Microsoft Entra](on-premise/sso-entra.md).
+
+## Límites de inicio de sesión
+
+Kadratis limita las solicitudes de inicio de sesión repetidas:
+
+- **Inicio de sesión con contraseña**: 60 solicitudes por minuto desde la misma dirección IP. Tras 5 intentos fallidos en una cuenta desde la misma dirección IP en 15 minutos, esa cuenta no puede iniciar sesión desde esa dirección durante 15 minutos. La misma cuenta puede seguir iniciando sesión desde otra dirección, y las demás cuentas desde la misma dirección. Un inicio de sesión correcto pone el contador a cero.
+- **Inicio de sesión con Microsoft**: 60 solicitudes por minuto desde la misma dirección IP.
+
+Los límites por dirección son altos porque el personal de una misma organización suele acceder a Kadratis desde la misma dirección de salida. Cuando se alcanza un límite por dirección, la persona espera un minuto y vuelve a intentarlo. Detrás de un proxy inverso, Kadratis cuenta la dirección IP de cada persona, siempre que el proxy la transmita.
+
+Los inicios de sesión y los inicios de sesión fallidos aparecen en el [Registro de auditoría](audit-log.md). Cuando 5 intentos fallidos bloquean una cuenta desde una dirección, se registra un inicio de sesión fallido con el motivo **Demasiados intentos de inicio de sesión**. Restablecer la contraseña con **Contraseña olvidada** levanta el bloqueo de inmediato. Los intentos rechazados durante los 15 minutos siguientes no se registran, como tampoco las solicitudes bloqueadas por un límite por dirección.

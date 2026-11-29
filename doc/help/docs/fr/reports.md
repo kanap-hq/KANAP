@@ -594,7 +594,7 @@ Kadratis construit le fichier du tableau à partir des mêmes chiffres que l'éc
 - **Excel** : une feuille par tableau, avec les lignes de total en gras après les données. Un tri ou un filtre dans Excel laisse les totaux en place. Une dernière feuille, **Paramètres**, liste les filtres appliqués, la date et l'heure de l'export dans votre fuseau horaire, et votre nom.
 - **Accès limité aux données** : pour une personne dont l'[accès aux données](data-access.md) est limité, le fichier compte les lignes qu'elle voit et ne contient aucune ligne de total. La feuille **Paramètres** indique **Calculé sur vos accès**.
 
-Chaque export de tableau est enregistré dans le [journal d'audit](admin.md#journal-daudit).
+Chaque export de tableau est enregistré dans le [journal d'audit](audit-log.md).
 
 Les noms des fichiers exportés contiennent le nom de la colonne, par exemple `top10-opex-2026-budget-bar.png`, et un fichier de tableau se termine par le jour de l'export. Avec la mesure ETP, les noms contiennent `-fte`, avant le jour pour un fichier de tableau.
 

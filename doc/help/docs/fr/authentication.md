@@ -1,0 +1,67 @@
+# Authentification
+
+Configurez le single sign-on (SSO) pour votre organisation. Cette page n'est disponible que lorsque la fonctionnalité SSO est activée et n'est pas accessible depuis l'hôte platform-admin.
+
+Le niveau Lecteur ou Administrateur d'Organisation montre la connexion et les résultats de synchronisation, sans aucune action. Les actions modifient les comptes de tout l'espace de travail, ou mènent à une synchronisation qui le fait : une connexion à un autre annuaire, suivie de la synchronisation, désactive les comptes liés que cet annuaire ne connaît pas. **Connecter**, **Reconnecter**, **Tester la connexion**, **Autoriser dans Microsoft Entra**, **Synchroniser maintenant** et **Déconnecter** nécessitent Organisation au niveau Administrateur, `users:admin` et l'accès à toutes les données.
+
+## Microsoft Entra ID
+
+Connectez Kadratis à votre tenant Microsoft Entra ID pour le SSO :
+
+1. Cliquez sur **Connecter**
+2. Connectez-vous avec un compte administrateur Microsoft
+3. Accordez les autorisations demandées
+4. Les utilisateurs peuvent maintenant se connecter avec leurs comptes Microsoft
+
+## Statut SSO
+
+- **Connecté** : Affiche votre ID de tenant Entra
+- **Non connecté** : Authentification locale uniquement
+
+## Actions
+
+| Action | Description |
+|--------|-------------|
+| **Connecter** | Lancer le flux de configuration Microsoft Entra |
+| **Reconnecter** | Relancer le flux de configuration (affiché lorsque déjà connecté) |
+| **Tester la connexion** | Tester la connexion SSO avec votre compte Microsoft |
+| **Déconnecter** | Retire la connexion. Chaque compte Microsoft Entra devient un compte local. Voir [Déconnexion](#deconnexion) |
+
+Tant que l'espace de travail n'est pas connecté, **Se connecter avec Microsoft** sur la page de connexion est grisé, avec **La connexion avec Microsoft n'est pas configurée pour cet espace de travail.** au survol. Une installation sans connexion Microsoft n'affiche pas ce bouton.
+
+## Déconnexion
+
+**Déconnecter** ouvre une confirmation avec deux nombres : les comptes qui gardent leur mot de passe, et les comptes qui n'en ont pas et en créeront un avec **Mot de passe oublié** sur la page de connexion. Aucun e-mail ne leur est envoyé. Sur une installation sans e-mail, la seconde ligne indique qu'un administrateur définit leur mot de passe, comme décrit dans [Réinitialisation du mot de passe](on-premise/operations.md#reinitialisation-du-mot-de-passe). Si votre propre compte n'a pas de mot de passe, la confirmation vous en demande un (au moins 8 caractères).
+
+Après la déconnexion, chaque compte relié à Microsoft est un compte local : il garde le mot de passe qu'il a, et son historique enregistre le changement. Les sessions déjà ouvertes restent ouvertes. La synchronisation quotidienne de l'annuaire s'arrête et ne touche plus ces comptes. Si vous connectez de nouveau l'espace plus tard, les comptes existants sont reliés de nouveau comme décrit dans [Connexion à la volée avec Microsoft](users.md#connexion-a-la-volee-avec-microsoft).
+
+## Synchronisation quotidienne de l'annuaire
+
+Ce bloc apparaît sous la carte Entra une fois le single sign-on connecté. Chaque nuit à 03h00 (heure du serveur), Kadratis actualise les noms, postes, téléphones, départements et sociétés depuis Microsoft Entra, actualise le responsable des personnes qui sont contributeurs, et désactive les comptes supprimés ou désactivés dans l'annuaire. Le dernier administrateur actif de l'espace de travail reste actif, même quand l'annuaire l'a supprimé ou désactivé : son compte devient un compte local, et il retrouve l'accès avec **Mot de passe oublié** sur la page de connexion.
+
+Les départements et les sociétés sont rapprochés par leur nom des enregistrements qui existent déjà dans Kadratis. Rien n'est créé automatiquement. Les valeurs vides de l'annuaire n'effacent jamais ce qui est déjà stocké dans Kadratis.
+
+La synchronisation nécessite une approbation unique par un administrateur Microsoft Entra. Tant qu'elle n'est pas accordée, le bloc affiche **Pas encore autorisé. Un administrateur Microsoft Entra doit autoriser Kadratis à lire les utilisateurs de l'annuaire.**
+
+| État ou action | Signification |
+|----------------|---------------|
+| **Pas encore autorisé...** | Aucun administrateur Microsoft Entra n'a approuvé la synchronisation, ou l'autorisation requise manque dans l'enregistrement d'application. |
+| **Autoriser dans Microsoft Entra** | Vous envoie vers la page d'approbation de Microsoft. Affiché tant que la synchronisation n'est pas autorisée. Vous revenez avec **Accès accordé. La première synchronisation est en cours.** |
+| **Dernière synchronisation {date} : N comptes actualisés, N désactivés.** | Résultat de la dernière exécution réussie. |
+| **Compte gardé actif (dernier administrateur) : {nom}** | L'annuaire a supprimé ou désactivé cette personne. Son compte reste actif, car elle est le dernier administrateur actif de l'espace de travail, et devient un compte local : **Mot de passe oublié** sur la page de connexion lui envoie un lien pour définir un mot de passe. Les synchronisations suivantes ne touchent plus ce compte. |
+| **La dernière synchronisation a échoué : {message}** | La dernière exécution ne s'est pas terminée. Le message provient de Microsoft. |
+| **Synchroniser maintenant** | Lance la synchronisation immédiatement au lieu d'attendre la nuit. Affiche **Synchronisation terminée : N comptes actualisés, N désactivés.** |
+| **Une synchronisation est déjà en cours.** | Une autre synchronisation de l'espace de travail est en cours (celle de la nuit, ou celle lancée par un autre administrateur). **Synchroniser maintenant** ne fait rien ; réessayez une fois qu'elle est terminée. |
+
+Les étapes de configuration de l'enregistrement d'application Entra sont décrites dans [SSO Microsoft Entra](on-premise/sso-entra.md).
+
+## Limites de connexion
+
+Kadratis limite les demandes de connexion répétées :
+
+- **Connexion par mot de passe** : 60 demandes par minute depuis la même adresse IP. Après 5 échecs sur un compte depuis la même adresse IP en 15 minutes, ce compte ne peut plus se connecter depuis cette adresse pendant 15 minutes. Le même compte peut toujours se connecter depuis une autre adresse, et les autres comptes depuis la même adresse. Une connexion réussie remet le compteur à zéro.
+- **Connexion Microsoft** : 60 demandes par minute depuis la même adresse IP.
+
+Les limites par adresse sont hautes parce que les collaborateurs d'une même organisation accèdent souvent à Kadratis depuis la même adresse sortante. Une fois une limite par adresse atteinte, la personne patiente une minute et réessaie. Derrière un reverse proxy, Kadratis compte l'adresse IP de chaque personne, tant que le proxy la transmet.
+
+Les connexions et les échecs de connexion apparaissent dans le [Journal d'audit](audit-log.md). Quand 5 échecs bloquent un compte depuis une adresse, un échec de connexion avec le motif **Trop de tentatives de connexion** est enregistré. Réinitialiser le mot de passe avec **Mot de passe oublié** lève le blocage aussitôt. Les tentatives refusées pendant les 15 minutes qui suivent ne sont pas enregistrées, pas plus que les demandes bloquées par une limite par adresse.

@@ -126,7 +126,7 @@ Ten minutes per path, with the Fromage & Co example or with your own data:
 - [Record history](record-history.md): Who changed a record, what and when, from its History tab
 - [Branding](branding.md): Customize your tenant logo and light/dark primary colors
 - [Sample data](sample-data.md): Explore Kadratis with a fictional company, then erase it and start clean
-- [Audit Log](admin.md#audit-log): Review data changes, sign-ins and exports with filters, detail view and CSV or Excel export
+- [Audit Log](audit-log.md): Review data changes, sign-ins and exports with filters, detail view and CSV or Excel export
 - [AI models](ai-models.md): Register the AI models your organization uses, with their prices, and set the default
 - [Kad Settings](ai-settings.md): Choose the model Kad uses, plus chat features, retention, and MCP keys
 - [Usage & costs](ai-usage.md): AI usage and real costs across chat and agents, by agent and by model

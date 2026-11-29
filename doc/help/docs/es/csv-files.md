@@ -6,7 +6,7 @@ Cada página de datos maestros tiene **Exportar** e **Importar** en su barra de 
 
 **Formato.** El diálogo de exportación ofrece **CSV** o **Excel (.xlsx)**. Su navegador recuerda la elección, que vale para cada diálogo y cada menú de exportación. El archivo contiene las filas que muestra la lista, con sus filtros y su búsqueda, salvo que pida todo el registro en el diálogo.
 
-**Generado por Kadratis.** Kadratis escribe cada archivo de exportación, CSV o Excel, y lo anota en el [registro de auditoría](admin.md#registro-de-auditoria): quién exportó qué, con qué filtros, en qué formato y cuántas filas.
+**Generado por Kadratis.** Kadratis escribe cada archivo de exportación, CSV o Excel, y lo anota en el [registro de auditoría](audit-log.md): quién exportó qué, con qué filtros, en qué formato y cuántas filas.
 
 **Un archivo Excel** contiene una hoja con el nombre de la lista, con las mismas columnas que el CSV. La fila de encabezados está en negrita y queda fija al desplazarse, con un filtro en cada columna. Los números son números, los importes son exactos al céntimo, y las fechas son fechas que Excel y LibreOffice muestran en el orden de día y mes de su idioma. Cualquier otra celda es texto. Un texto que empieza como una fórmula sigue siendo texto.
 

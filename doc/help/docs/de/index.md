@@ -126,7 +126,7 @@ Zehn Minuten je Pfad, mit dem Beispiel Fromage & Co oder mit Ihren eigenen Daten
 - [Verlauf der Datensätze](record-history.md): Wer einen Datensatz wann und wie geändert hat, im Tab Verlauf
 - [Branding](branding.md): Ihr Mandanten-Logo und die Primärfarben für hell/dunkel anpassen
 - [Beispieldaten](sample-data.md): Kadratis mit einem fiktiven Unternehmen erkunden, dann alles löschen und neu beginnen
-- [Audit-Protokoll](admin.md#audit-protokoll): Datenänderungen, Anmeldungen und Exporte mit Filtern, Detailansicht und Export als CSV oder Excel prüfen
+- [Audit-Protokoll](audit-log.md): Datenänderungen, Anmeldungen und Exporte mit Filtern, Detailansicht und Export als CSV oder Excel prüfen
 - [KI-Modelle](ai-models.md): Die von Ihrer Organisation genutzten KI-Modelle mit ihren Preisen registrieren und den Standard festlegen
 - [Kad-Einstellungen](ai-settings.md): Das von Kad genutzte Modell wählen, dazu Chat-Funktionen, Aufbewahrung und MCP-Schlüssel
 - [Nutzung & Kosten](ai-usage.md): KI-Nutzung und reale Kosten über Chat und Agenten hinweg, pro Agent und pro Modell

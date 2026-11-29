@@ -184,7 +184,7 @@ The separator, the encoding and the two import steps are those of every CSV file
 
 ## Audit log
 
-Every change of a person's access is recorded in the [Audit log](admin.md#audit-log), in the table **Data access**. The entry names the person and shows the mode, the nodes and their access before and after. Its source is **Screen** or **Import**. A save that changes nothing is not recorded.
+Every change of a person's access is recorded in the [Audit log](audit-log.md), in the table **Data access**. The entry names the person and shows the mode, the nodes and their access before and after. Its source is **Screen** or **Import**. A save that changes nothing is not recorded.
 
 ## Ask the assistant
 

@@ -1,0 +1,112 @@
+# Audit log
+
+The Audit Log page keeps the history of data changes and of security events in your workspace. Use it to see who changed what and when, who signed in, and who exported data.
+
+## Access
+
+- Route: `/admin/audit-logs`
+- Required permission: `organization:reader`, and access to all data. A person whose data access is limited does not see the Audit Log, whatever their roles.
+- The log is read-only. You can browse it, filter it and export it, but you cannot edit or delete entries.
+
+## What is recorded
+
+**Data changes**: creations, updates, deletions and disabling of records, with the user, the time and the values before and after. Saving a record without changing anything writes no row. A document saved in Knowledge takes a new revision every time, so each save writes its row. A replaced password or secret writes its row, which says it was replaced. Its value is not written to the log. A save that changes only a list held with the record (a connection's protocols or servers, an interface's middleware applications, a document's contributors, classifications or relations) writes its row, which names the list that changed.
+
+**Role changes**: creating, renaming and deleting a role, and every change to its permissions.
+
+**Data access changes** (table **Data access**): the mode and the nodes of a person before and after, with the source **Screen** or **Import**. See [Data access](data-access.md#audit-log).
+
+**Sign-in and session events** (table **Sign-in and session**):
+
+| Event | Recorded when |
+|-------|---------------|
+| **Sign-in** | Someone signs in |
+| **Failed sign-in** | A sign-in is refused. The **Reason** says why, for example wrong password, disabled account or no account with this address |
+| **Sign-out** | Someone signs out |
+| **Session renewal refused** | The session could not be renewed, for example because it expired |
+| **Password reset requested** / **Password reset completed** | Someone asks for a reset link, then sets a new password with it. When the email with the link could not be sent, the **Reason** says so |
+| **Sign-in with Microsoft** / **Failed sign-in with Microsoft** | A sign-in through Microsoft Entra ID succeeds or fails |
+| **Microsoft link confirmation requested** | A Microsoft sign-in found an existing account with the same email address and a confirmation link was sent to it. When the email could not be sent, the **Reason** says so |
+
+**Exports** (table **Export**): every file Kadratis produces from your data: list and report exports in CSV or Excel, documents and PDF reports. The row says what was exported and by whom. Its details give the format, the parameters of the export (filters, search, sort, year and so on) and, for a file of rows, the number of rows written. Exporting the audit log is recorded too.
+
+**Imports** (table **Import**): every file loaded through an import: the lists, the budget file, users and data access. The row says which list was imported and by whom: the person, or Kad for that person when the import was approved in the AI chat. Its details give the file name and the number of rows created, updated and unchanged. Checking a file without loading it writes no row.
+
+Sign-in, session and export rows also keep the **IP address** the request came from and the **browser** it used. Open the row to read them in the **IP address** and **Browser** rows of its table. Behind a reverse proxy, this is the person's own IP address, as long as the proxy passes it on (on-premise: see the [reverse proxy example](on-premise/installation.md#reverse-proxy-example-nginx)).
+
+Passwords, sign-in links and tokens are never written to the log. When someone tries to sign in with an email address that has no account, the row shows **Unknown account** and does not keep the address they typed.
+
+## How long entries are kept
+
+Sign-in and session events are deleted after **365 days**. Data changes, role changes and exports are kept with no time limit.
+
+## What You Can Do
+
+- Search across the table (its name as shown in your language, for example **Suppliers**), action, and actor (email/name)
+- Filter by:
+  - Date
+  - Table
+  - Action
+  - Source (`user`, `system`, `webhook`)
+- Open any row to view full details:
+  - Metadata chips (date, table, action, source, reason or source reference, record, user)
+  - The record in the header: its business reference and its name (for example `SUP-25 Adobe` or `APP-12 Atlas`), or whichever of the two is known (for an integration connection, the system it connects to). A row that belongs to another record, such as a person's roles or a project's phase, names that record. When nothing is known, the header has no record line
+  - A table of the fields: **Field**, **Before** and **After** for an update, **Field** and **Value** for any other entry. Field names appear in your language when known. Dates, yes/no values and people are shown in readable form. A linked record (a supplier, a source, a company) shows its reference and name when you can read its module, **Deleted record** when it no longer exists, and **Identifier** otherwise, with the value in a tooltip. Technical fields such as `id`, `tenant_id` and `updated_at` are left out
+  - Settings read one line per value, the parts of the name joined by `›` (for example **Labels › Budget** for a budget column). An update shows only the values that changed. In a list such as the IT settings, an added or removed value shows a dash on the other side
+  - **View raw data** shows the full JSON before and after
+  - **Close** or `Escape` closes the details
+- Export the log to CSV or Excel (see below)
+
+## Columns
+
+**Default columns**:
+- **Date**: When the change or event occurred
+- **Table**: Which kind of record was affected, by its name in the app (for example **Suppliers** or **Contract links**). The same names appear in the filter and in the details. Sign-in and session events show **Sign-in and session**, and an export shows what was exported (for example **Suppliers**)
+- **Action**: The type of change or event (create, update, delete, disable, restore, sign-in, export and so on). **Restore** marks a budget column put back to its opening values from the Budget tab of a line
+- **Source**: Who or what triggered the change (user, system, webhook)
+- **User**: Name of the user who made the change, or their email address when they have no name. Shows "System" or "Webhook" for non-user sources, and "Unknown account" for a sign-in attempt on an unknown address.
+
+**Additional columns** (via column chooser):
+- **Record ID**: Identifier of the affected record
+- **User ID**: UUID of the acting user
+- **User Name**: Display name of the acting user
+- **Source Ref**: External reference for webhook-originated changes, or the reason for a refused sign-in
+- **Tenant ID**: The tenant this entry belongs to
+
+## Pagination
+
+- The grid uses explicit pagination with **100 rows per page**.
+- Filters and search apply to the full dataset, not only the current page.
+
+## Export
+
+Click **Export** at the top of the page, then choose **CSV** or **Excel (.xlsx)**, to download the log as a file. Your browser remembers the choice for the next export.
+
+- The file holds the entries that match the filters, the search and the sort currently shown on screen. Clear the filters to export the whole log.
+- A file holds at most **100,000 entries**, newest first by default. When the log is larger, Kadratis tells you that the file stops there. Narrow the filters (a date range, for example) and export again to get the rest.
+- You can start only a few exports per minute. If you click again too soon, Kadratis asks you to wait a minute.
+- The export is recorded in the log, like any other export.
+
+The CSV file always has the same format, whatever your language, so that a log collection tool can read it without setup:
+
+- comma-separated, UTF-8 without a byte order mark;
+- English column names: `date`, `action`, `table`, `record_id`, `user`, `source`, `source_ref`, `ip`, `user_agent`, `before`, `after`;
+- English codes for actions and tables (for example `login_failed`), as stored;
+- dates in ISO 8601, in UTC (for example `2026-10-09T14:32:05.000Z`);
+- the `before` and `after` columns as compact JSON.
+
+If Excel on your computer uses a semicolon as list separator (common with French or German regional settings), do not double-click the CSV file. Use **Data > From Text/CSV**, choose UTF-8 as the file origin and comma as the delimiter, or export in Excel instead.
+
+The Excel file holds the same columns and the same values on one sheet, all as text: the dates keep their ISO 8601 form, with the time.
+
+## Who can see what
+
+The **Before** and **After** values hold the complete record as it was saved, including personal data such as names, email addresses and phone numbers. The detail screen and the exported file show the same values, and both need `organization:reader`: the Reader level of Organization shows the whole log, personal data included. Password hashes and multi-factor secrets are never written to the log. Treat an exported file like the log itself: store it with the same care.
+
+## Understanding Source and Actor
+
+- **Source = user**: change initiated by an authenticated user action. Sign-in, session and export events also use this source.
+- **Source = webhook**: change initiated by an external webhook (for example billing sync events). Use **Source Ref** to correlate upstream event IDs.
+- **Source = system**: internal platform process without a direct user actor.
+
+If a user account is no longer resolvable in the current context, the User column may show a UUID fallback (`Unknown (xxxx...)`) instead of a name.

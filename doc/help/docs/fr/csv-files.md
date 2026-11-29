@@ -6,7 +6,7 @@ Chaque page de données de référence dispose de **Exporter** et **Importer** d
 
 **Format.** La fenêtre d'export propose **CSV** ou **Excel (.xlsx)**. Le choix est mémorisé par votre navigateur et vaut pour chaque fenêtre et chaque menu d'export. Le fichier contient les lignes que la liste affiche, avec ses filtres et sa recherche, sauf si vous demandez tout le référentiel dans la fenêtre.
 
-**Construit par Kadratis.** Kadratis écrit chaque fichier d'export, CSV ou Excel, et l'enregistre dans le [journal d'audit](admin.md#journal-daudit) : qui a exporté quoi, avec quels filtres, dans quel format, et combien de lignes.
+**Construit par Kadratis.** Kadratis écrit chaque fichier d'export, CSV ou Excel, et l'enregistre dans le [journal d'audit](audit-log.md) : qui a exporté quoi, avec quels filtres, dans quel format, et combien de lignes.
 
 **Un fichier Excel** contient une feuille nommée d'après la liste, avec les mêmes colonnes que le CSV. La ligne d'en-tête est en gras et reste en place au défilement, avec un filtre sur chaque colonne. Les nombres sont des nombres, les montants sont exacts au centime, et les dates sont des dates qu'Excel et LibreOffice affichent dans l'ordre jour-mois de votre langue. Toute autre cellule est du texte. Un texte qui commence comme une formule reste du texte.
 
