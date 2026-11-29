@@ -137,13 +137,15 @@ describe('MasterDataCopyPage preview and copy', () => {
     expect(copyButton()).toBeEnabled();
     expect(screen.queryByRole('table')).toBeNull();
     expect(grid.props.rowData).toHaveLength(7);
-    // A value left as it is (skipped) reads in grey; a value written over another one in bold.
+    // A value left as it is (skipped) reads in grey; every value that changes in bold, a first one included.
     const style = (data: any) => grid.props.getRowStyle({ data, node: {} });
     expect(style(PREVIEW.results[5])).toMatchObject({ color: expect.any(String) });
     expect(style(PREVIEW.results[0])).toBeUndefined();
     const newValue = grid.props.columnDefs.find((col: any) => col.field === 'newValue');
     expect(newValue.cellStyle({ data: PREVIEW.results[0] })).toMatchObject({ fontWeight: '500' });
-    expect(newValue.cellStyle({ data: PREVIEW.results[1] })).toMatchObject({ fontWeight: '400' });
+    expect(newValue.cellStyle({ data: PREVIEW.results[1] })).toMatchObject({ fontWeight: '500' });
+    expect(newValue.cellStyle({ data: PREVIEW.results[5] })).toMatchObject({ fontWeight: '400' });
+    expect(newValue.cellStyle({ data: row('Alpha', 'turnover', 10) })).toMatchObject({ fontWeight: '400' });
   });
 
   it('filters the lines by effect, each filter named with its count', async () => {

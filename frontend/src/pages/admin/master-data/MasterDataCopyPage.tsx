@@ -297,8 +297,10 @@ export default function MasterDataCopyPage() {
       ...valueColumn,
       fit: { kind: 'amount', strong: true },
       valueFormatter: (params) => formatValue(params.value ?? null, locale, params.data.metric),
-      // What changes stands out: a value the copy writes over another one, in bold.
-      cellStyle: (params): CellStyle => ({ fontWeight: params.data && effectOf(params.data) === 'replace' ? '500' : '400' }),
+      // What changes stands out, in bold: a value written over another one, or into an empty cell.
+      cellStyle: (params): CellStyle => ({
+        fontWeight: params.data && !params.data.skipped && params.data.newValue !== params.data.destinationValue ? '500' : '400',
+      }),
     },
     {
       field: 'reason',
