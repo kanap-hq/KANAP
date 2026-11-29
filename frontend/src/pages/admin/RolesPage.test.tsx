@@ -221,9 +221,9 @@ describe('RolesPage new role', () => {
     roles.items = [{ id: 'r1', role_name: 'Buyers', role_description: null, user_count: 0 }];
   });
 
-  async function openDialog() {
+  async function openDialog(first = 'Buyers') {
     renderPage();
-    await screen.findAllByText('Buyers');
+    await screen.findAllByText(first);
     fireEvent.click(screen.getByRole('button', { name: 'roles.actions.newRole' }));
     return screen.findByRole('dialog');
   }
@@ -253,24 +253,41 @@ describe('RolesPage new role', () => {
     await waitFor(() => expect(within(combobox('budget')).getByText('roles.levels.none')).toBeTruthy());
   });
 
-  it('brings the new role into sight in the list', async () => {
-    const scrolled: string[] = [];
-    const original = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = function scrollIntoView(this: Element) { scrolled.push(this.textContent ?? ''); };
+  it('brings the new role into sight by scrolling the list alone', async () => {
+    // A layout for jsdom: rows of 40 px, the list shows 480 px; the new role sorts last.
+    const proto = HTMLElement.prototype;
+    const saved = ['offsetTop', 'offsetHeight', 'clientHeight', 'scrollTop'].map((key) => [key, Object.getOwnPropertyDescriptor(proto, key)] as const);
+    const scrollTops = new WeakMap<Element, number>();
+    const isRow = (el: Element) => el.classList.contains('MuiListItemButton-root');
+    const pageScrolls = vi.fn();
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = pageScrolls;
+    Object.defineProperty(proto, 'offsetTop', { configurable: true, get() { return isRow(this) ? Array.from(this.parentElement?.children ?? []).indexOf(this) * 40 : 0; } });
+    Object.defineProperty(proto, 'offsetHeight', { configurable: true, get() { return isRow(this) ? 40 : 0; } });
+    Object.defineProperty(proto, 'clientHeight', { configurable: true, get() { return this.tagName === 'UL' ? 480 : 0; } });
+    Object.defineProperty(proto, 'scrollTop', { configurable: true, get() { return scrollTops.get(this) ?? 0; }, set(value: number) { scrollTops.set(this, value); } });
     try {
+      roles.items = Array.from({ length: 20 }, (_, index) => ({ id: `r${index + 10}`, role_name: `Buyers ${String(index + 10)}`, role_description: null, user_count: 0 }));
       api.post.mockImplementationOnce(async () => {
-        roles.items = [...roles.items, { id: 'r9', role_name: 'Zebra keepers', role_description: null, user_count: 0 }];
-        return { data: { id: 'r9', role_name: 'Zebra keepers', role_description: null } };
+        roles.items = [...roles.items, { id: 'r99', role_name: 'Zebra keepers', role_description: null, user_count: 0 }];
+        return { data: { id: 'r99', role_name: 'Zebra keepers', role_description: null } };
       });
-      const dialog = await openDialog();
+      const dialog = await openDialog('Buyers 10');
       fireEvent.change(within(dialog).getByLabelText('roles.fields.roleName'), { target: { value: 'Zebra keepers' } });
       fireEvent.click(within(dialog).getByRole('button', { name: 'common:buttons.create' }));
       await waitFor(() => expect((screen.getByLabelText('roles.fields.roleName') as HTMLInputElement).value).toBe('Zebra keepers'));
-      expect(scrolled[scrolled.length - 1], 'the row scrolled into sight last').toBe('Zebra keepers');
+      const list = document.querySelector('ul.MuiList-root') as HTMLElement;
+      // The 21st row (800 to 840 px) is in the 480 px the list shows.
+      expect(list.scrollTop, 'the list scrolled to the new role').toBe(840 - 480);
+      expect(pageScrolls, 'nothing else scrolled').not.toHaveBeenCalled();
     } finally {
-      Element.prototype.scrollIntoView = original;
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+      for (const [key, descriptor] of saved) {
+        if (descriptor) Object.defineProperty(proto, key, descriptor);
+        else delete (proto as any)[key];
+      }
     }
-  });
+  }, RULE_TEST_TIMEOUT);
 
   it('sends nothing without a name, and Escape cancels', async () => {
     const dialog = await openDialog();
@@ -488,20 +505,41 @@ describe('RolesPage name and description', () => {
   });
 });
 
+/** A right shown read-only: a read-only field with the level in words, no selector, no arrow. */
+async function readOnlyRight(resource: string, level: string) {
+  const field = await screen.findByLabelText(`roles.resources.${resource}`) as HTMLInputElement;
+  expect(field.tagName, 'a read-only field, not a selector').toBe('INPUT');
+  await waitFor(() => expect(field.value).toBe(level));
+  expect(field.readOnly).toBe(true);
+  return field;
+}
+
+/** No right can be chosen: no selector, no arrow, nothing opens on a click or a key. */
+function expectNoChoice() {
+  expect(screen.queryAllByRole('combobox'), 'no selector').toEqual([]);
+  expect(document.querySelectorAll('.MuiSelect-icon').length, 'no arrow').toBe(0);
+  for (const field of Array.from(document.querySelectorAll('input'))) {
+    fireEvent.mouseDown(field);
+    fireEvent.click(field);
+    fireEvent.keyDown(field, { key: 'ArrowDown' });
+    fireEvent.keyDown(field, { key: 'Enter' });
+  }
+  expect(screen.queryByRole('listbox'), 'nothing opens').toBeNull();
+}
+
 describe('RolesPage read-only', () => {
   it('shows a built-in role read-only: no name field, no delete, no choice', async () => {
     roles.items = [SHIPPED_BUDGET_ADMIN];
     serve({ 'built-in': { budget: 'admin' } });
     renderPage();
-    const budget = await screen.findByRole('combobox', { name: 'roles.resources.budget' });
-    await within(budget).findByText('roles.levels.admin');
-    fireEvent.mouseDown(budget);
-    expect(screen.queryByRole('listbox')).toBeNull();
+    await readOnlyRight('budget', 'roles.levels.admin');
+    await readOnlyRight('contracts', 'roles.levels.none');
+    expectNoChoice();
     expect(screen.queryByLabelText('roles.fields.roleName')).toBeNull();
     expect(screen.queryByRole('button', { name: 'common:buttons.delete' })).toBeNull();
     expect(screen.getByRole('button', { name: 'roles.actions.duplicate' })).toBeTruthy();
     expect(screen.getByText('roles.messages.builtInLocked')).toBeTruthy();
-  });
+  }, RULE_TEST_TIMEOUT);
 
   it('opens read-only for a reader of the organization, with only the two reads', async () => {
     reader.rights = { organization: 'reader' };
@@ -512,17 +550,15 @@ describe('RolesPage read-only', () => {
     serve({ r1: { budget: 'member' }, 'built-in': { budget: 'admin' } });
     renderPage();
     // The shipped role comes first: read-only, without the sentence that offers to duplicate it.
-    await within(await screen.findByRole('combobox', { name: 'roles.resources.budget' })).findByText('roles.levels.admin');
+    await readOnlyRight('budget', 'roles.levels.admin');
     expect(screen.queryByText('roles.messages.builtInLocked')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Buyers/ }));
-    await waitFor(() => expect(within(combobox('budget')).getByText('roles.levels.member')).toBeTruthy());
+    await waitFor(() => expect((screen.getByLabelText('roles.fields.roleName') as HTMLInputElement).value).toBe('Buyers'));
+    await readOnlyRight('budget', 'roles.levels.member');
     const name = screen.getByLabelText('roles.fields.roleName') as HTMLInputElement;
     expect(name.readOnly).toBe(true);
     expect((screen.getByLabelText('roles.fields.description') as HTMLInputElement).readOnly).toBe(true);
-    for (const select of screen.getAllByRole('combobox')) {
-      fireEvent.mouseDown(select);
-      expect(screen.queryByRole('listbox')).toBeNull();
-    }
+    expectNoChoice();
     expect(screen.queryByRole('status')).toBeNull();
     for (const action of ['roles.actions.newRole', 'roles.actions.duplicate', 'common:buttons.delete', 'admin:auditLogs.history.title']) {
       expect(screen.queryByRole('button', { name: action }), action).toBeNull();
@@ -531,7 +567,7 @@ describe('RolesPage read-only', () => {
     expect(api.put).not.toHaveBeenCalled();
     expect(api.post).not.toHaveBeenCalled();
     expect(api.delete).not.toHaveBeenCalled();
-  });
+  }, RULE_TEST_TIMEOUT);
 
   it('shows a failed read alone, with no list and no action', async () => {
     api.get.mockRejectedValue({ response: { status: 500, data: {} } });

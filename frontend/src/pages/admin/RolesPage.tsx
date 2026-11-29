@@ -73,6 +73,11 @@ function matrixAfterSave(current: Matrix | undefined, saved: Record<string, Perm
 
 const refusalSx = { fontSize: 12, color: 'kanap.danger' } as const;
 
+// A read-only field shows its value on the greyed background the theme gives `readOnly`, with the
+// plain pointer: nothing to open or type there. The settings base has no read-only `Select` (it
+// keeps the frame and the arrow), so a right read-only is a read-only field showing its level.
+const readOnlyFieldSx = { '& .MuiInputBase-input': { cursor: 'default' } } as const;
+
 export default function RolesPage() {
   const { hasLevel } = useAuth();
   const { t, i18n } = useTranslation(['admin', 'common']);
@@ -100,10 +105,18 @@ export default function RolesPage() {
     if (!selectedId && orderedRoles.length > 0) setSelectedId(orderedRoles[0].id);
   }, [orderedRoles, selectedId]);
 
-  // The role shown stays in sight in the list: a role just created or copied may sort below the fold.
+  // The role shown stays in sight in the list: a role just created or copied may sort below the
+  // fold. Only the list scrolls (`scrollIntoView` would also move the page under the top bar).
+  const listRef = React.useRef<HTMLUListElement | null>(null);
   const selectedRowRef = React.useRef<HTMLDivElement | null>(null);
   React.useEffect(() => {
-    selectedRowRef.current?.scrollIntoView?.({ block: 'nearest' });
+    const list = listRef.current;
+    const row = selectedRowRef.current;
+    if (!list || !row) return;
+    const top = row.offsetTop;
+    const bottom = top + row.offsetHeight;
+    if (top < list.scrollTop) list.scrollTop = top;
+    else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
   }, [selected?.id]);
 
   const permsQuery = useQuery({
@@ -345,6 +358,10 @@ export default function RolesPage() {
   const getGroupLabel = (groupName: string) => t(`roles.groups.${groupName}`, { defaultValue: groupName });
   const getResourceLabel = (resource: string) => t(`roles.resources.${resource}`, { defaultValue: RESOURCE_LABELS[resource] || resource });
   const getLevelLabel = (key: ConcretePermissionLevel) => t(`roles.levels.${key}`);
+  const levelText = (resource: string) => {
+    const level = shownLevel(resource);
+    return level ? getLevelLabel(level) : t('roles.levels.none');
+  };
   // A person gives only the rights they hold, as the server checks on save: a level above the
   // role's saved one and above the reader's own cannot be chosen (an Administrator holds every level).
   const levelAboveOwnRights = (resource: string, level: ConcretePermissionLevel) => {
@@ -390,7 +407,7 @@ export default function RolesPage() {
             <Card variant="outlined">
               <CardContent>
                 <Typography variant="subtitle2" sx={{ mb: 1 }}>{t('roles.sections.roles')}</Typography>
-                <List dense sx={{ maxHeight: 480, overflow: 'auto' }}>
+                <List ref={listRef} dense sx={{ maxHeight: 480, overflow: 'auto' }}>
                   {orderedRoles.map((r: Role) => (
                     <ListItemButton
                       key={r.id}
@@ -450,6 +467,7 @@ export default function RolesPage() {
                                 onChange={(e) => onName(e.target.value)}
                                 onBlur={() => autosave.commit()}
                                 InputProps={{ readOnly }}
+                                sx={readOnly ? readOnlyFieldSx : undefined}
                                 inputProps={{ 'aria-label': t('roles.fields.roleName'), ...aria }}
                               />
                             )}
@@ -463,6 +481,7 @@ export default function RolesPage() {
                                 onChange={(e) => onDescription(e.target.value)}
                                 onBlur={() => autosave.commit()}
                                 InputProps={{ readOnly }}
+                                sx={readOnly ? readOnlyFieldSx : undefined}
                                 inputProps={{ 'aria-label': t('roles.fields.description'), ...aria }}
                               />
                             )}
@@ -483,11 +502,19 @@ export default function RolesPage() {
                                 return (
                                   <Grid item xs={12} sm={6} md={4} key={r}>
                                     <SettingField label={label} error={error}>
-                                      {({ aria }) => (
+                                      {({ aria }) => (readOnly ? (
+                                        <TextField
+                                          variant="standard"
+                                          fullWidth
+                                          value={levelText(r)}
+                                          InputProps={{ readOnly: true }}
+                                          sx={readOnlyFieldSx}
+                                          inputProps={{ 'aria-label': label }}
+                                        />
+                                      ) : (
                                         <Select
                                           variant="standard"
                                           fullWidth
-                                          readOnly={readOnly}
                                           value={(shownLevel(r) ?? '') as string}
                                           displayEmpty
                                           SelectDisplayProps={{ 'aria-label': label, ...aria } as React.HTMLAttributes<HTMLDivElement>}
@@ -500,7 +527,7 @@ export default function RolesPage() {
                                             </MenuItem>
                                           ))}
                                         </Select>
-                                      )}
+                                      ))}
                                     </SettingField>
                                   </Grid>
                                 );
