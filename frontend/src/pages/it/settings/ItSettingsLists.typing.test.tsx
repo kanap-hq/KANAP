@@ -455,6 +455,26 @@ describe('A save answered while another field of the list is typed', () => {
     expect(cidr.value).toBe('10.4.0.0/24');
   }, 20000);
 
+  it('never says Saved when a refused value was typed over since with a value that cannot go', async () => {
+    const { section, refuse } = await openSubnets();
+    const cidr = within(section).getByDisplayValue('10.1.0.0/24') as HTMLInputElement;
+    fireEvent.change(cidr, { target: { value: '10.3.0.0/24' } });
+    fireEvent.blur(cidr);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    fireEvent.focus(cidr);
+    fireEvent.change(cidr, { target: { value: '10.3' } });
+    const shown: string[] = [];
+    const observer = new MutationObserver(() => shown.push(screen.getByRole('status').textContent ?? ''));
+    observer.observe(screen.getByRole('status'), { childList: true, characterData: true, subtree: true });
+    await act(async () => { refuse(refusal('CIDR refused.', 409)); });
+    await wait(900);
+    observer.disconnect();
+    shown.push(screen.getByRole('status').textContent ?? '');
+    expect(patch).toHaveBeenCalledTimes(1);
+    expect(within(section).queryByText('CIDR refused.')).toBeNull();
+    expect(shown).not.toContain('Saved');
+  }, 20000);
+
   it('writes the reason under every cell a refusal marks, read out once', async () => {
     const { section, refuse } = await openSubnets(twoSubnets);
     const office = within(section).getByDisplayValue('Office') as HTMLInputElement;

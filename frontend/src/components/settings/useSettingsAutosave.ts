@@ -13,6 +13,12 @@ import { useKanapDialogs } from '../design';
 /** The save of one field: the page's call to its API. */
 export type SettingSave = () => Promise<unknown>;
 
+/**
+ * What a save resolves to when it stored nothing (nothing left to send once it ran, or a refusal of a
+ * value no longer shown): a run of such saves alone never says "Saved".
+ */
+export const SETTINGS_NOTHING_SAVED = Symbol('settings-nothing-saved');
+
 /** Wait before a text being typed is sent, when the field keeps the focus (design-ecrans.md §4). */
 export const SETTINGS_TEXT_DELAY_MS = 700;
 
@@ -160,6 +166,8 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
   const heldRef = React.useRef(new Set<string>());
   // Something waits for its field's exit: the state says a change is not sent yet.
   const [holding, setHolding] = React.useState(false);
+  // The last run stored nothing (`SETTINGS_NOTHING_SAVED`): its end is not "Saved".
+  const [storedNothing, setStoredNothing] = React.useState(false);
   const syncHolding = React.useCallback(() => setHolding(heldRef.current.size > 0), []);
   // A run of the waiting saves is on its way: its outcome must not be dropped.
   const runningRef = React.useRef(false);
@@ -178,11 +186,12 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
     for (const [field] of entries) pendingRef.current.delete(field);
     let refusal: unknown = null;
     let putOff: unknown = null;
+    let stored = false;
     runningRef.current = true;
     try {
       for (const [field, save] of entries) {
         try {
-          await save();
+          if ((await save()) !== SETTINGS_NOTHING_SAVED) stored = true;
         } catch (failure) {
           // A newer value of the field waits: it is sent, and its own outcome counts.
           const replaced = pendingRef.current.has(field);
@@ -199,6 +208,7 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
       }
     } finally {
       runningRef.current = false;
+      setStoredNothing(!stored);
     }
     const standing = [...standingRef.current].filter((field) => refusalsRef.current.has(field));
     standingRef.current = new Set(standing);
@@ -322,7 +332,9 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
   const refusalStands = Object.keys(refusals).length > 0 || !!options?.refused;
   const progress: AutosaveStatus = holding && (status === 'idle' || status === 'saved') ? 'pending' : status;
   const busy = progress === 'pending' || progress === 'saving' || progress === 'conflict';
-  const shownStatus: AutosaveStatus = busy ? progress : refusalStands ? 'error' : progress === 'error' && !error ? 'idle' : progress;
+  const shownStatus: AutosaveStatus = busy ? progress
+    : refusalStands ? 'error'
+      : (progress === 'error' && !error) || (progress === 'saved' && storedNothing) ? 'idle' : progress;
 
   return { status: shownStatus, error, errorOf, choose, type, hold, commit, flush, isBusy };
 }

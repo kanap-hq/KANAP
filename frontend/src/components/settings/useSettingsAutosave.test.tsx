@@ -9,7 +9,7 @@ vi.mock('react-i18next', () => {
 const confirm = vi.fn(async (_options: unknown) => true);
 vi.mock('../design', () => ({ useKanapDialogs: () => ({ confirm }) }));
 
-import { useSettingsAutosave, type SettingsAutosave, type SettingsAutosaveOptions } from './useSettingsAutosave';
+import { SETTINGS_NOTHING_SAVED, useSettingsAutosave, type SettingsAutosave, type SettingsAutosaveOptions } from './useSettingsAutosave';
 import { confirmLeave } from '../../hooks/leaveGuard';
 import { createAutosaveQueue, createAutosaveRegistry } from '../../hooks/useAutosave';
 
@@ -47,6 +47,16 @@ describe('useSettingsAutosave', () => {
     expect(getByTestId('status').textContent).toBe('saved');
     await act(async () => { vi.advanceTimersByTime(1500); });
     expect(getByTestId('status').textContent).toBe('idle');
+  });
+
+  it('never says Saved after a run whose saves stored nothing', async () => {
+    const { getByTestId } = render(<Probe />);
+    act(() => current.choose('mode', async () => SETTINGS_NOTHING_SAVED));
+    await flushPromises();
+    expect(getByTestId('status').textContent).toBe('idle');
+    act(() => current.choose('mode', async () => undefined));
+    await flushPromises();
+    expect(getByTestId('status').textContent).toBe('saved');
   });
 
   it('sends a text 700 ms after the last key, once, with the last value', async () => {

@@ -15,6 +15,7 @@ import {
   SettingsSection,
   useRequestedValues,
   useSettingsAutosave,
+  SETTINGS_NOTHING_SAVED,
 } from '../../../components/settings';
 import type { EnumEditorColumn, EnumEditorProps, EnumEditorRowIdentity, EnumEditorRowIssue, EnumItem } from '../../../components/settings';
 import { catalogEditorIssues } from '../../../components/settings/catalogValidation';
@@ -270,7 +271,7 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
   // list then sends the codes the first one brought back.
   const saveOf = React.useCallback((id: ListId) => async () => {
     const rows = sendableRows(latestStateRef.current, id);
-    if (!listReady(latestStateRef.current, id, rows, locale) || sameAsStored(latestStateRef.current, id, rows)) return;
+    if (!listReady(latestStateRef.current, id, rows, locale) || sameAsStored(latestStateRef.current, id, rows)) return SETTINGS_NOTHING_SAVED;
     try {
       const next = await requested.send(id, rowsKeyOf(rows), () => updateItOpsSettings({ [id]: stripLocalIds(rows) } as Partial<ItOpsSettings>));
       queryClient.setQueryData(['it-ops-settings'], next);
@@ -291,7 +292,7 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
         const cells = failedWhole(error) ? [] : putBack;
         const shownBefore = listRows(latestStateRef.current, id);
         dispatch({ type: 'refused', id, sent: rows });
-        if (sameRows(listRows(latestStateRef.current, id), shownBefore)) return;
+        if (sameRows(listRows(latestStateRef.current, id), shownBefore)) return SETTINGS_NOTHING_SAVED;
         const refusal = {};
         setPutBacks((current) => {
           const next = new Map(current);
