@@ -26,26 +26,27 @@ La página tiene dos pestañas. Cada una tiene su propia dirección, así que un
 
 Los cambios se guardan solos. Un único indicador en el encabezado de la página dice si se están guardando, si están guardados o si no se han guardado. Cuando se rechaza una lista, el motivo aparece bajo esa lista y la lista vuelve a sus valores guardados.
 
-En la pestaña **Listas**, el editor **Clasificaciones y continuidad** está en la parte superior. Debajo, las listas se agrupan en cuatro secciones plegables:
+En la pestaña **Listas**, las listas se agrupan en cinco secciones plegables:
 
-1. **Ubicaciones**
-2. **Servidores y conexiones**
-3. **Aplicaciones, servicios e interfaces**
-4. **Incidentes**
+1. **Clasificaciones y continuidad**
+2. **Ubicaciones**
+3. **Servidores y conexiones**
+4. **Aplicaciones, servicios e interfaces**
+5. **Incidentes**
 
 Las listas de las tecnologías están en dos secciones: **Familias de tecnologías** y **Zonas de administración** en **Servidores y conexiones**, **Tipos de alojamiento** en **Ubicaciones**. Otras pantallas llaman a esta página los ajustes de TI.
 
-Dentro de una sección, las listas se ordenan por nombre. Cada lista aparece como un panel expandible con una breve indicación de dónde se usan sus valores (por ejemplo, *Aplicaciones / Selector de categoría*). Cuando los valores no dicen para qué sirve una lista, un icono de información junto a su nombre lo indica al pasar el ratón. Haga clic en el encabezado de un panel para expandirlo y ver los valores. Solo una sección carga su contenido cuando la expande por primera vez, lo que mantiene la página rápida incluso cuando tiene muchas listas.
+Dentro de una sección, las listas se ordenan por nombre, salvo los cuatro catálogos de **Clasificaciones y continuidad**, que mantienen su orden de negocio. Cada lista aparece como un panel expandible con una breve indicación de dónde se usan sus valores (por ejemplo, *Aplicaciones / Selector de categoría*). Cuando los valores no dicen para qué sirve una lista, un icono de información junto a su nombre lo indica al pasar el ratón. Haga clic en el encabezado de un panel para expandirlo y ver los valores. Solo una sección carga su contenido cuando la expande por primera vez, lo que mantiene la página rápida incluso cuando tiene muchas listas.
 
 ### Controles del editor
 
-Cada lista es una tabla: el nombre, las columnas propias de la lista, **Dejar de proponer** y, en cada fila, dos iconos, **Traducir** y **Eliminar**.
+Cada lista es una tabla: el nombre, las columnas propias de la lista, **Dejar de proponer** y, en cada fila, dos iconos, **Traducir** y **Eliminar**. Las subredes no tienen nombre: una subred se identifica por su ubicación y su CIDR, y no tiene icono **Traducir**.
 
 - **Añadir elemento**, bajo la tabla, añade una fila al final de la lista con el cursor en su nombre. Su campo de nombre muestra un ejemplo propio de esa lista. Una fila que se deja vacía nunca se guarda.
 - Los valores mantienen el orden que usted ve. Kadratis no los ordena.
 - Un nombre escrito se guarda poco después de su última pulsación, o cuando sale del campo. Una casilla marcada o una elección se guarda al instante. No se guarda nada mientras una fila de la lista incumpla una de las reglas siguientes.
-
-Las zonas de administración, los tipos de conexión, los dominios y las subredes tienen su propia disposición: su botón **Añadir elemento** está encima de la tabla. Añade la fila al final de la lista, con el cursor en ella, salvo en las zonas de administración, donde una zona nueva empieza arriba.
+- Las zonas de administración y los catálogos de clasificación tienen un asa al principio de cada fila: arrastre una fila por esa asa para moverla. Con el teclado, ponga el foco en el asa, pulse Espacio, mueva la fila con las flechas y vuelva a pulsar Espacio.
+- Un valor que no puede cambiar se muestra como una línea de texto, sin casilla ni icono.
 
 Para listas largas (más de 25 filas), la tabla virtualiza filas, mostrando unas 20 a la vez con desplazamiento suave y encabezados fijos.
 
@@ -73,7 +74,7 @@ Una lista muestra cada valor con el nombre que el resto de Kadratis muestra en s
 
 Escribir un nombre nuevo en la lista lo convierte en el nombre base del valor. La traducción que su espacio de trabajo escribió para su idioma desaparece, para que el campo conserve lo que usted escribió; las traducciones de los demás idiomas se mantienen. Escribir en su idioma el nombre que Kadratis incluye para un valor incluido devuelve al valor su nombre y sus traducciones incluidos.
 
-El icono **Traducir** abre los idiomas del valor: el nombre base (y la descripción en los niveles de clasificación) y un campo por idioma. Un campo vacío muestra lo que se ve en su lugar, también cuando es una traducción incluida con Kadratis. El icono destaca cuando el valor tiene una traducción escrita por su espacio de trabajo. Guardar las traducciones nunca cambia el texto base, y un nombre traducido se puede usar en los archivos CSV y en la API igual que el propio nombre, por lo que no debe duplicar otro valor de la lista.
+El icono **Traducir** abre los idiomas del valor: el nombre base (y la descripción, en las zonas de administración y los niveles de clasificación) y un campo por idioma. Un campo vacío muestra lo que se ve en su lugar, también cuando es una traducción incluida con Kadratis. El icono destaca cuando el valor tiene una traducción escrita por su espacio de trabajo. Guardar las traducciones nunca cambia el texto base, y un nombre traducido se puede usar en los archivos CSV y en la API igual que el propio nombre, por lo que no debe duplicar otro valor de la lista.
 
 ### Restablecer las listas por defecto
 
@@ -132,7 +133,7 @@ Las zonas de su modelo de administración. Kadratis incluye los tres tiers del m
 
 Cámbieles el nombre, añada los suyos o deje de proponerlos según su política de administración o su modelo de acceso privilegiado. Los tres tiers aparecen mientras la lista no se haya guardado nunca. Una vez guardada la lista, aunque esté vacía, Kadratis ya no los añade: añádalos usted mismo si los necesita.
 
-El orden de la lista importa: la primera zona es la más sensible. Arrastre una fila por su asa para moverla. Una zona nueva se añade arriba: muévala después a su lugar. La página [Zonas de administración](administration-view.md) muestra las zonas en este orden y compara los activos con la primera zona que todavía se propone.
+El orden de la lista importa: la primera zona es la más sensible. Arrastre una fila por su asa para moverla. Una zona nueva se añade al final, como la menos sensible: muévala después a su lugar. Una zona incluida con Kadratis muestra su nombre y su descripción en su idioma mientras usted no los cambie. La página [Zonas de administración](administration-view.md) muestra las zonas en este orden y compara los activos con la primera zona que todavía se propone.
 
 **Columnas**: Nombre, Grupo de administradores, Descripción, Dejar de proponer
 
@@ -162,12 +163,14 @@ La lista por defecto tiene una familia **Red** para conmutadores, routers y bala
 
 Un catálogo de dos niveles (categoría y entrada) de protocolos de conexión, con los puertos típicos.
 
-**Columnas**: Categoría (p. ej., Base de datos, Acceso remoto), Nombre, Puertos típicos, Dejar de proponer
+**Columnas**: Nombre, Categoría (p. ej., Base de datos, Acceso remoto), Puertos típicos, Dejar de proponer
 
 **Dónde se usa**:
 - Espacio de trabajo de Conexiones → selector de **Tipo de conexión**
 
-El campo **Puertos típicos** es texto libre: puede introducir puertos individuales (`443`), listas (`80, 443`), rangos (`9101-9103`) o marcadores de posición como `multiple` o `specify`.
+El campo **Puertos típicos** es texto libre: puede introducir puertos individuales (`443`), listas (`80, 443`), rangos (`9101-9103`) o una palabra como `multiple`. Los tipos personalizados incluidos con Kadratis no tienen puerto fijo: su campo está vacío y el puerto se indica en cada conexión.
+
+Una categoría incluida con Kadratis se muestra en su idioma. Si la escribe en su idioma, sigue siendo la categoría incluida.
 
 Las categorías predeterminadas incluyen: Aplicación, Autenticación, Respaldo, Base de datos, Correo, Compartir archivos, Transferencia de archivos, Mensajería, Monitorización, Servicios de red, Acceso remoto, Replicación, Almacenamiento, VPN / Túnel, Genérico.
 
@@ -188,7 +191,7 @@ Pase el cursor sobre los encabezados **Bosque**, **Número de cuentas** y **Núm
 - Espacio de trabajo de Activos → pestaña Red → **FQDN** (calculado automáticamente desde hostname + sufijo DNS)
 - **Panorama IT > Zonas de administración**: dominios agrupados por bosque, con sus confianzas, recuentos y controladores de dominio. Consulte [Zonas de administración](administration-view.md#servicios-de-directorio-y-dominios).
 
-**Entradas del sistema** (no pueden modificarse ni eliminarse):
+**Entradas del sistema** (no pueden modificarse ni eliminarse, y se muestran como una línea de texto):
 - **Workgroup**: Para activos independientes no unidos a un dominio
 - **N/A**: Para tipos de activo donde la pertenencia a dominio no aplica (p. ej., dispositivos de red, racks)
 
@@ -252,9 +255,12 @@ Defina las subredes con notación CIDR y, si procede, su VLAN. Cada subred perte
 - Espacio de trabajo de Activos → pestaña Red → selector de **Subred**
 
 **Reglas de validación**:
+- Cada subred necesita una ubicación y una zona de red
 - CIDR debe ser notación IPv4 válida (p. ej., `192.168.1.0/24`)
-- Los números de VLAN deben estar entre 1 y 4094
+- Los números de VLAN deben ser números enteros entre 1 y 4094
 - CIDR y números de VLAN son únicos por ubicación (los mismos valores pueden existir en diferentes ubicaciones)
+
+La regla que incumple una fila se muestra bajo su columna mientras escribe, y la lista se guarda en cuanto todas las filas la cumplen. Una subred nueva empieza en la primera ubicación, en la zona LAN, con el cursor en su CIDR.
 
 **Auto-rellenado**: Cuando selecciona una subred en un Activo, la Zona de red se rellena automáticamente desde la configuración de la subred.
 
@@ -316,16 +322,18 @@ Categorías que describen el propósito principal de cada aplicación o servicio
 
 ### Clasificaciones y continuidad
 
-Este editor configura los niveles utilizados para clasificar las aplicaciones, y las tecnologías en su pestaña Cumplimiento. Está disponible para usuarios `settings:admin` en la parte superior de la página y se abre como un único cuadro de diálogo con una lista por catálogo:
+La primera sección de la pestaña **Listas** contiene los niveles utilizados para clasificar las aplicaciones, y las tecnologías en su pestaña Cumplimiento. Tiene una lista por catálogo, en este orden, y cada una se guarda por separado:
 
-- **Criticidad de negocio**: los niveles que se pueden asignar a una aplicación. Cada nivel tiene un nombre, una descripción que se muestra bajo el nombre al elegir un nivel, una **duración máxima tolerable de interrupción (MTD)** opcional en minutos y una marca **Dejar de proponer**. La duración documenta el nivel y activa una advertencia en una aplicación cuyo RTO la alcanza; es un atributo del nivel, no un valor que se introduce en las aplicaciones.
+- **Criticidad de negocio**: los niveles que se pueden asignar a una aplicación. Cada nivel tiene un nombre, una descripción que se muestra bajo el nombre al elegir un nivel, una **duración máxima tolerable de interrupción (MTD)** opcional en minutos enteros (vacía significa sin límite) y la casilla **Dejar de proponer**. La duración documenta el nivel y activa una advertencia en una aplicación cuyo RTO la alcanza; es un atributo del nivel, no un valor que se introduce en las aplicaciones.
 - **Criticidad cibernética**: niveles de consecuencias independientes.
 - **Confidencialidad de los datos**: el catálogo de clases de datos, con descripciones.
 - **Olas de recuperación**: etapas ordenadas de restauración; el orden no representa gravedad ni duración.
 
-**El orden es la posición en la lista.** Los catálogos de gravedad se listan del nivel más crítico arriba al menos crítico abajo; las olas de recuperación, en orden de restauración. Use las flechas para mover un nivel; la posición determina el orden de las listas, la regla del "nivel más alto" que usan interfaces y conexiones, y el orden de los selectores. **Añadir nivel** añade al final de la lista.
+**El orden es la posición en la lista.** Los catálogos de gravedad se listan del nivel más crítico arriba al menos crítico abajo; las olas de recuperación, en orden de restauración. Arrastre un nivel por su asa para moverlo; la posición determina el orden de las listas, la regla del "nivel más alto" que usan interfaces y conexiones, y el orden de los selectores. **Añadir elemento** añade un nivel al final de la lista. Un catálogo admite 100 niveles como máximo.
 
-**Cambiar el catálogo nunca cambia las aplicaciones.** Una aplicación guarda el código de su nivel. Renombrar un nivel, editar su descripción o su duración y reordenar el catálogo dejan cada aplicación en el mismo nivel y no invalidan las revisiones. Un nivel que todavía usa una aplicación, interfaz o conexión no se puede eliminar; márquelo como **Dejar de proponer**: sigue visible en los registros existentes y ya no se propone para los nuevos.
+Cada catálogo mantiene al menos un nivel propuesto: la casilla **Dejar de proponer** del último no se puede marcar, y su eliminación se rechaza.
+
+**Cambiar el catálogo nunca cambia las aplicaciones.** Una aplicación guarda el código de su nivel. Renombrar un nivel, editar su descripción o su duración y reordenar el catálogo dejan cada aplicación en el mismo nivel y no invalidan las revisiones. Un nivel que todavía usa una aplicación, interfaz o conexión no se puede eliminar; en su lugar, marque **Dejar de proponer**: sigue visible en los registros existentes y ya no se propone para los nuevos.
 
 Los códigos se generan a partir de los nombres y nunca se muestran; se aplican las reglas de nombres indicadas arriba.
 
@@ -333,7 +341,7 @@ Los niveles de negocio también alimentan la criticidad operativa de interfaces 
 
 #### Confidencialidad de los datos
 
-La lista **Confidencialidad de los datos** contiene las clases de datos que usan las aplicaciones y las interfaces. Los niveles integrados (Público, Interno, Confidencial, Restringido) no pueden eliminarse ni marcarse como obsoletos.
+La lista **Confidencialidad de los datos** contiene las clases de datos que usan las aplicaciones y las interfaces. Kadratis incluye cuatro niveles (Público, Interno, Confidencial, Restringido); como los demás niveles, se pueden renombrar, retirar o eliminar mientras nada los use.
 
 **Dónde se usa**:
 - Espacio de trabajo de Aplicaciones → pestaña Conformidad → campo **Clase de datos**

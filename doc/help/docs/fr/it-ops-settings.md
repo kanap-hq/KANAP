@@ -26,26 +26,27 @@ La page compte deux onglets. Chacun a sa propre adresse : un lien ou un favori o
 
 Les modifications s'enregistrent d'elles-mêmes. Un seul indicateur, dans l'en-tête de la page, dit si elles sont en cours d'enregistrement, enregistrées ou non enregistrées. Quand une liste est refusée, la raison s'affiche sous cette liste et la liste revient à ses valeurs enregistrées.
 
-Dans l'onglet **Listes**, l'éditeur **Classifications et continuité** se trouve en haut. En dessous, les listes sont regroupées en quatre sections repliables :
+Dans l'onglet **Listes**, les listes sont regroupées en cinq sections repliables :
 
-1. **Sites**
-2. **Serveurs et connexions**
-3. **Applications, services et interfaces**
-4. **Incidents**
+1. **Classifications et continuité**
+2. **Sites**
+3. **Serveurs et connexions**
+4. **Applications, services et interfaces**
+5. **Incidents**
 
 Les listes des technologies sont dans deux sections : **Familles de technologies** et **Zones d'administration** sous **Serveurs et connexions**, **Types d'hébergement** sous **Sites**. Les autres écrans appellent cette page les paramètres de la cartographie SI.
 
-Dans une section, les listes sont triées par nom. Chaque liste apparaît comme un panneau extensible, avec une courte indication de l'endroit où ses valeurs sont utilisées (par exemple, *Applications / Choix de la catégorie*). Quand les valeurs ne disent pas à quoi sert une liste, une icône d'information à côté de son nom le dit au survol. Cliquez sur un en-tête de panneau pour le développer et voir les valeurs. Le contenu de chaque section ne se charge que lorsque vous la développez pour la première fois, ce qui maintient la rapidité de la page même avec de nombreuses listes.
+Dans une section, les listes sont triées par nom, sauf les quatre catalogues de **Classifications et continuité**, qui gardent leur ordre métier. Chaque liste apparaît comme un panneau extensible, avec une courte indication de l'endroit où ses valeurs sont utilisées (par exemple, *Applications / Choix de la catégorie*). Quand les valeurs ne disent pas à quoi sert une liste, une icône d'information à côté de son nom le dit au survol. Cliquez sur un en-tête de panneau pour le développer et voir les valeurs. Le contenu de chaque section ne se charge que lorsque vous la développez pour la première fois, ce qui maintient la rapidité de la page même avec de nombreuses listes.
 
 ### Contrôles de l'éditeur
 
-Chaque liste est un tableau : le nom, les colonnes propres à la liste, **Ne plus proposer**, puis deux icônes par ligne, **Traduire** et **Supprimer**.
+Chaque liste est un tableau : le nom, les colonnes propres à la liste, **Ne plus proposer**, puis deux icônes par ligne, **Traduire** et **Supprimer**. Les sous-réseaux n'ont pas de nom : un sous-réseau se reconnaît à son site et à son CIDR, et n'a pas d'icône **Traduire**.
 
 - **Ajouter un élément**, sous le tableau, ajoute une ligne en bas de la liste, le curseur dans son nom. Son champ de nom affiche un exemple propre à la liste. Une ligne laissée vide n'est jamais enregistrée.
 - Les valeurs gardent l'ordre affiché. Kadratis ne les trie pas.
 - Un nom saisi s'enregistre peu après votre dernière frappe, ou quand vous quittez le champ. Une case cochée ou un choix s'enregistre aussitôt. Rien ne s'enregistre tant qu'une ligne de la liste enfreint une règle ci-dessous.
-
-Les zones d'administration, les types de connexion, les domaines et les sous-réseaux ont leur propre disposition : leur bouton **Ajouter un élément** se trouve au-dessus du tableau. Il ajoute la ligne en bas de la liste, avec le curseur dedans, sauf pour les zones d'administration, où une nouvelle zone commence en haut.
+- Les zones d'administration et les catalogues de classification ont une poignée au début de chaque ligne : faites glisser une ligne par cette poignée pour la déplacer. Au clavier, placez le focus sur la poignée, appuyez sur Espace, déplacez la ligne avec les flèches et appuyez de nouveau sur Espace.
+- Une valeur qui ne peut pas changer s'affiche comme une ligne de texte, sans case ni icône.
 
 Pour les longues listes (plus de 25 lignes), le tableau virtualise les lignes, affichant environ 20 à la fois avec un défilement fluide et des en-têtes fixes.
 
@@ -73,7 +74,7 @@ Une liste affiche chaque valeur sous le nom que le reste de Kadratis affiche dan
 
 Saisir un nouveau nom dans la liste en fait le nom de base de la valeur. La traduction saisie par votre espace de travail pour votre langue disparaît, pour que le champ garde ce que vous avez saisi ; les traductions des autres langues restent. Saisir dans votre langue le nom que Kadratis livre pour une valeur livrée rend à la valeur son nom et ses traductions livrés.
 
-L'icône **Traduire** ouvre les langues de la valeur : le nom de base (et la description pour les niveaux de classification) ainsi qu'un champ par langue. Un champ laissé vide montre ce qui est affiché à la place, traduction livrée comprise. L'icône est mise en évidence quand la valeur a une traduction saisie par votre espace de travail. L'enregistrement des traductions ne modifie jamais le texte de base, et un nom traduit peut être utilisé dans les fichiers CSV et l'API au même titre que le nom lui-même ; c'est pourquoi il ne doit pas faire doublon avec une autre valeur de la liste.
+L'icône **Traduire** ouvre les langues de la valeur : le nom de base (et la description, pour les zones d'administration et les niveaux de classification) ainsi qu'un champ par langue. Un champ laissé vide montre ce qui est affiché à la place, traduction livrée comprise. L'icône est mise en évidence quand la valeur a une traduction saisie par votre espace de travail. L'enregistrement des traductions ne modifie jamais le texte de base, et un nom traduit peut être utilisé dans les fichiers CSV et l'API au même titre que le nom lui-même ; c'est pourquoi il ne doit pas faire doublon avec une autre valeur de la liste.
 
 ### Rétablir les listes par défaut
 
@@ -132,7 +133,7 @@ Les zones de votre modèle d'administration. Kadratis fournit les trois tiers du
 
 Renommez-les, ajoutez les vôtres ou retirez-les selon votre politique d'administration ou votre modèle d'accès à privilèges. Les trois tiers apparaissent tant que la liste n'a jamais été enregistrée. Une fois la liste enregistrée, même vide, Kadratis ne les ajoute plus : ajoutez-les vous-même si vous en avez besoin.
 
-L'ordre de la liste compte : la première zone est la plus sensible. Faites glisser une ligne par sa poignée pour la déplacer. Une nouvelle zone s'ajoute en haut : déplacez-la ensuite à sa place. La page [Zones d'administration](administration-view.md) affiche les zones dans cet ordre et contrôle les actifs par rapport à la première zone encore proposée.
+L'ordre de la liste compte : la première zone est la plus sensible. Faites glisser une ligne par sa poignée pour la déplacer. Une nouvelle zone s'ajoute en bas, comme la moins sensible : déplacez-la ensuite à sa place. Une zone livrée affiche son nom et sa description dans votre langue tant que vous ne les modifiez pas. La page [Zones d'administration](administration-view.md) affiche les zones dans cet ordre et contrôle les actifs par rapport à la première zone encore proposée.
 
 **Colonnes** : Nom, Groupe d'administrateurs, Description, Ne plus proposer
 
@@ -162,12 +163,14 @@ La liste par défaut a une famille **Réseau** pour les commutateurs, routeurs e
 
 Catalogue à deux niveaux (catégorie et entrée) des protocoles de connexion, avec les ports courants.
 
-**Colonnes** : Catégorie (ex. : Base de données, Accès distant), Nom, Ports courants, Ne plus proposer
+**Colonnes** : Nom, Catégorie (ex. : Base de données, Accès distant), Ports courants, Ne plus proposer
 
 **Où c'est utilisé** :
 - Espace de travail Connexions > Sélecteur **Type de connexion**
 
-Le champ **Ports courants** est en texte libre: vous pouvez saisir des ports uniques (`443`), des listes (`80, 443`), des plages (`9101-9103`), ou des indicateurs comme `multiple` ou `à préciser`.
+Le champ **Ports courants** est en texte libre: vous pouvez saisir des ports uniques (`443`), des listes (`80, 443`), des plages (`9101-9103`), ou un mot comme `multiple`. Les types personnalisés livrés n'ont pas de port fixe : leur champ est vide, et le port est indiqué sur chaque connexion.
+
+Une catégorie livrée s'affiche dans votre langue. La saisir dans votre langue la garde livrée.
 
 Les catégories par défaut incluent : Application, Authentification, Sauvegarde, Base de données, Email, Partage de fichiers, Transfert de fichiers, Messagerie, Supervision, Services réseau, Accès distant, Réplication, Stockage, VPN / Tunnel, Générique.
 
@@ -188,7 +191,7 @@ Survolez les en-têtes **Forêt**, **Nombre de comptes** et **Nombre d'ordinateu
 - Espace de travail Actifs > Onglet Réseau > **FQDN** (auto-calculé depuis hostname + suffixe DNS)
 - **Cartographie SI > Zones d'administration** : domaines groupés par forêt, avec leurs approbations, leurs comptages et leurs contrôleurs de domaine. Voir [Zones d'administration](administration-view.md#services-dannuaire-et-domaines).
 
-**Entrées système** (ne peuvent pas être modifiées ni supprimées) :
+**Entrées système** (ne peuvent pas être modifiées ni supprimées, et s'affichent comme une ligne de texte) :
 - **Workgroup**: Pour les actifs autonomes non joints à un domaine
 - **N/A**: Pour les types d'actifs où l'appartenance au domaine ne s'applique pas (ex. : équipements réseau, baies)
 
@@ -252,9 +255,12 @@ Définissez les sous-réseaux avec la notation CIDR et, si besoin, leur VLAN. Ch
 - Espace de travail Actifs > Onglet Réseau > Sélecteur **Sous-réseau**
 
 **Règles de validation** :
+- Chaque sous-réseau a besoin d'un site et d'une zone réseau
 - Le CIDR doit être une notation IPv4 valide (ex. : `192.168.1.0/24`)
-- Les numéros VLAN doivent être entre 1 et 4094
+- Les numéros VLAN doivent être des nombres entiers entre 1 et 4094
 - Les numéros CIDR et VLAN sont uniques par site (les mêmes valeurs peuvent exister à des sites différents)
+
+La règle qu'une ligne enfreint s'affiche sous sa colonne pendant la saisie, et la liste s'enregistre dès que toutes les lignes les respectent. Un nouveau sous-réseau commence au premier site, dans la zone LAN, avec le curseur dans son CIDR.
 
 **Auto-remplissage** : Lorsque vous sélectionnez un sous-réseau sur un actif, la zone réseau est automatiquement remplie depuis la configuration du sous-réseau.
 
@@ -316,16 +322,18 @@ Catégories qui décrivent la finalité principale de chaque application ou serv
 
 ### Classifications et continuité
 
-Cet éditeur configure les niveaux utilisés pour classifier les applications, et les technologies dans leur onglet Conformité. Il est disponible aux utilisateurs `settings:admin` en haut de la page et s'ouvre dans une seule boîte de dialogue, avec une liste par catalogue :
+La première section de l'onglet **Listes** contient les niveaux utilisés pour classifier les applications, et les technologies dans leur onglet Conformité. Elle a une liste par catalogue, dans cet ordre, chacune enregistrée à part :
 
-- **Criticité business** : les niveaux qu'une application peut recevoir. Chaque niveau a un nom, une description affichée sous le nom au moment du choix, une **durée maximale tolérable d'interruption (DMIA)** facultative en minutes et un indicateur **Ne plus proposer**. La DMIA documente le niveau et déclenche un avertissement sur une application dont le RTO l'atteint ; c'est un attribut du niveau, pas une valeur saisie sur les applications.
+- **Criticité business** : les niveaux qu'une application peut recevoir. Chaque niveau a un nom, une description affichée sous le nom au moment du choix, une **durée maximale tolérable d'interruption (DMIA)** facultative en minutes entières (vide signifie aucune limite) et la case **Ne plus proposer**. La DMIA documente le niveau et déclenche un avertissement sur une application dont le RTO l'atteint ; c'est un attribut du niveau, pas une valeur saisie sur les applications.
 - **Criticité cyber** : niveaux de conséquences indépendants.
 - **Confidentialité des données** : le catalogue des classes de données, avec descriptions.
 - **Vagues de reprise** : étapes ordonnées de restauration ; l'ordre n'est ni une gravité ni une estimation de durée.
 
-**L'ordre est la position dans la liste.** Les catalogues de gravité vont du niveau le plus critique en haut au moins critique en bas ; les vagues de reprise suivent l'ordre de restauration. Utilisez les flèches pour déplacer un niveau ; la position détermine l'ordre de tri des listes, la règle du « niveau le plus élevé » utilisée par les interfaces et les connexions, et l'ordre des menus de sélection. **Ajouter un niveau** ajoute en bas de la liste.
+**L'ordre est la position dans la liste.** Les catalogues de gravité vont du niveau le plus critique en haut au moins critique en bas ; les vagues de reprise suivent l'ordre de restauration. Faites glisser un niveau par sa poignée pour le déplacer ; la position détermine l'ordre de tri des listes, la règle du « niveau le plus élevé » utilisée par les interfaces et les connexions, et l'ordre des menus de sélection. **Ajouter un élément** ajoute un niveau en bas de la liste. Un catalogue compte au plus 100 niveaux.
 
-**Modifier le catalogue ne modifie jamais les applications.** Une application enregistre le code de son niveau. Renommer un niveau, modifier sa description ou sa DMIA et réordonner le catalogue laissent chaque application sur le même niveau et n'invalident pas les revues. Un niveau encore utilisé par une application, une interface ou une connexion ne peut pas être supprimé ; marquez-le plutôt **Ne plus proposer** : il reste visible sur les enregistrements existants et n'est plus proposé pour les nouveaux.
+Chaque catalogue garde au moins un niveau proposé : la case **Ne plus proposer** du dernier ne peut pas être cochée, et sa suppression est refusée.
+
+**Modifier le catalogue ne modifie jamais les applications.** Une application enregistre le code de son niveau. Renommer un niveau, modifier sa description ou sa DMIA et réordonner le catalogue laissent chaque application sur le même niveau et n'invalident pas les revues. Un niveau encore utilisé par une application, une interface ou une connexion ne peut pas être supprimé ; cochez plutôt **Ne plus proposer** : il reste visible sur les enregistrements existants et n'est plus proposé pour les nouveaux.
 
 Les codes sont générés à partir des noms et ne sont jamais affichés ; les règles de nommage ci-dessus s'appliquent.
 
@@ -333,7 +341,7 @@ Les niveaux business alimentent aussi la criticité opérationnelle des interfac
 
 #### Confidentialité des données
 
-La liste **Confidentialité des données** contient les classes de données utilisées par les applications et les interfaces. Les niveaux intégrés (Public, Interne, Confidentiel, Restreint) ne peuvent pas être supprimés ni rendus obsolètes.
+La liste **Confidentialité des données** contient les classes de données utilisées par les applications et les interfaces. Kadratis livre quatre niveaux (Public, Interne, Confidentiel, Restreint) ; comme les autres niveaux, ils peuvent être renommés, retirés, ou supprimés tant que rien ne les utilise.
 
 **Où c'est utilisé** :
 - Espace de travail Applications > Onglet Conformité > Champ **Classification données**
