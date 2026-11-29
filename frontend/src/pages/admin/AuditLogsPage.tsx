@@ -195,16 +195,19 @@ export default function AuditLogsPage() {
   const snapshot = React.useMemo(() => auditSnapshot(detail), [detail]);
   // The workspace's own labels of its catalog values, read only when a row names such a value; for
   // a child row presented as its record's History tab, the catalogs of that record's history.
+  // The classification catalog is read only by those its route lets read it (the applications or
+  // the infrastructure): for anyone else its levels read as shipped.
+  const readsClassification = hasLevel('applications', 'reader') || hasLevel('infrastructure', 'reader');
   const catalogs = React.useMemo(() => {
     if (history) {
       const needed = historyCatalogs(history.table);
-      return { it: open && needed.it, classification: open && needed.classification };
+      return { it: open && needed.it, classification: open && readsClassification && needed.classification };
     }
     const lists = fields.rows
       .map((row) => auditCatalogList(auditRowField(row), detail?.table_name || undefined))
       .filter((list): list is NonNullable<typeof list> => list !== null);
-    return { it: open && lists.some(isItCatalogList), classification: open && lists.some((list) => !isItCatalogList(list)) };
-  }, [fields, detail?.table_name, open, history]);
+    return { it: open && lists.some(isItCatalogList), classification: open && readsClassification && lists.some((list) => !isItCatalogList(list)) };
+  }, [fields, detail?.table_name, open, history, readsClassification]);
   const catalogLabel = useCatalogLabel(catalogs);
   // The linked records of a budget line's link entry come with the detail, never from the list row.
   const linkedRecords = detailQuery.data?.linked_records;

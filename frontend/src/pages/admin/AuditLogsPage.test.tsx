@@ -26,7 +26,7 @@ import AuditLogsPage from './AuditLogsPage';
 
 // `admin`: the reader holds organization:reader (and settings:reader); `usersAdmin`: users:admin
 // only; `limited`: their data access is limited.
-const auth = vi.hoisted(() => ({ admin: true, usersAdmin: false, limited: false }));
+const auth = vi.hoisted(() => ({ admin: true, usersAdmin: false, limited: false, applications: false }));
 const grid = vi.hoisted(() => ({ props: null as null | Record<string, any> }));
 
 vi.mock('../../api', () => ({
@@ -40,7 +40,8 @@ vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
     hasLevel: (resource: string, level: string) => (auth.admin
       && ((resource === 'organization' && level === 'reader') || (resource === 'settings' && level === 'reader')))
-      || (auth.usersAdmin && resource === 'users'),
+      || (auth.usersAdmin && resource === 'users')
+      || (auth.applications && resource === 'applications'),
     dataAccess: auth.limited ? { mode: 'limited' } : null,
   }),
 }));
@@ -115,6 +116,7 @@ describe('AuditLogsPage', () => {
     auth.admin = true;
     auth.usersAdmin = false;
     auth.limited = false;
+    auth.applications = false;
     grid.props = null;
     getMock.mockReset();
     vi.mocked(downloadBlob).mockReset();
@@ -557,6 +559,43 @@ describe('AuditLogsPage', () => {
 
     expect(await screen.findByText('Shop floor')).toBeTruthy();
     expect(screen.queryByText('custom_cat')).toBeNull();
+  });
+
+  it.each([
+    ['without', false, 'High', 0, false],
+    ['with', true, 'Cheese critical', 1, false],
+    ['without', false, 'High', 0, true],
+    ['with', true, 'Cheese critical', 1, true],
+  ])('reads the classification catalog %s the right to read it (as the History tab: %s)', async (_label, applications, shown, reads, asHistory) => {
+    auth.applications = applications;
+    const entry = auditRow({
+      table_name: 'applications', action: 'create', before_json: null, after_json: { name: 'CheeseTrack', criticality: 'high' },
+      ...(asHistory ? {
+        history: {
+          table: 'applications',
+          item: {
+            id: 'a-1', at: '2026-10-16T07:19:02Z', action: 'create', actor: { kind: 'user', name: null },
+            subject: { kind: 'record' }, changes: [{ field: 'criticality', before: null, after: 'high' }],
+          },
+        },
+      } : {}),
+    });
+    getMock.mockImplementation(async (url: string) => {
+      if (url === '/applications/classification-catalog') {
+        return { data: { businessCriticalityLevels: [{ code: 'high', label: 'Cheese critical', rank: 2 }], cyberCriticalityLevels: [], recoveryWaves: [] } } as never;
+      }
+      if (url === '/it-ops/settings') return { data: { applicationCategories: [], accessMethods: [], serverRoles: [] } } as never;
+      return { data: entry } as never;
+    });
+    renderPage();
+    act(() => {
+      grid.props?.onCellClicked({ data: entry });
+    });
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog.textContent).toContain(shown));
+    expect(getMock.mock.calls.filter(([url]) => url === '/applications/classification-catalog')).toHaveLength(reads);
+    expect(dialog.textContent).not.toContain('auditLogs.');
+    auth.applications = false;
   });
 
   it("names the records of a budget line's links, with no id and no raw JSON", async () => {
