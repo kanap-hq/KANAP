@@ -2291,17 +2291,17 @@
   },
   "platformAi": {
     "cards": {
-      "provider": "Built-in AI Provider",
-      "usage": "Current month usage",
+      "provider": "Fournisseur d'IA intégré",
+      "usage": "Consommation du mois en cours",
       "includedLimits": "Limites du modèle inclus"
     },
     "fields": {
-      "apiKey": "API Key",
-      "endpointUrl": "Endpoint URL",
-      "model": "Model",
-      "provider": "Provider",
-      "tenantRateLimit": "Tenant rate limit / minute",
-      "userRateLimit": "User rate limit / hour",
+      "apiKey": "Clé API",
+      "endpointUrl": "Adresse du serveur",
+      "model": "Modèle",
+      "provider": "Fournisseur",
+      "tenantRateLimit": "Limite par tenant / minute",
+      "userRateLimit": "Limite par utilisateur / heure",
       "disclosureName": "Nom du fournisseur affiché aux clients",
       "disclosureLocation": "Lieu de traitement des données"
     },
@@ -2312,19 +2312,19 @@
       "testFailed": "Le test de connexion a échoué."
     },
     "placeholders": {
-      "enterKey": "Enter API key"
+      "enterKey": "Saisissez la clé API"
     },
     "planLimits": {
       "hint": "S'applique à toutes les organisations utilisant le fournisseur IA intégré. Le compteur repart à zéro le 1er de chaque mois.",
       "monthlyLimit": "Messages mensuels inclus par organisation"
     },
-    "title": "Platform AI",
+    "title": "IA de la plateforme",
     "usage": {
-      "empty": "No tenant usage recorded yet.",
-      "limit": "Limit",
-      "percent": "Usage",
+      "empty": "Aucune consommation de tenant enregistrée pour l'instant.",
+      "limit": "Limite",
+      "percent": "Consommation",
       "tenant": "Tenant",
-      "used": "Used"
+      "used": "Utilisés"
     },
     "disclosure": {
       "namePlaceholder": "ex. Anthropic",

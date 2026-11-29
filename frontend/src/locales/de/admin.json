@@ -2291,17 +2291,17 @@
   },
   "platformAi": {
     "cards": {
-      "provider": "Built-in AI Provider",
-      "usage": "Current month usage",
+      "provider": "Integrierter KI-Anbieter",
+      "usage": "Nutzung im laufenden Monat",
       "includedLimits": "Grenzwerte des inklusiven Modells"
     },
     "fields": {
-      "apiKey": "API Key",
-      "endpointUrl": "Endpoint URL",
-      "model": "Model",
-      "provider": "Provider",
-      "tenantRateLimit": "Tenant rate limit / minute",
-      "userRateLimit": "User rate limit / hour",
+      "apiKey": "API-Schlüssel",
+      "endpointUrl": "Serveradresse",
+      "model": "Modell",
+      "provider": "Anbieter",
+      "tenantRateLimit": "Limit pro Mandant / Minute",
+      "userRateLimit": "Limit pro Benutzer / Stunde",
       "disclosureName": "Für Kunden angezeigter Anbietername",
       "disclosureLocation": "Ort der Datenverarbeitung"
     },
@@ -2312,19 +2312,19 @@
       "testFailed": "Verbindungstest fehlgeschlagen."
     },
     "placeholders": {
-      "enterKey": "Enter API key"
+      "enterKey": "API-Schlüssel eingeben"
     },
     "planLimits": {
       "hint": "Gilt für alle Organisationen, die den integrierten KI-Anbieter nutzen. Der Zähler wird am 1. jedes Monats zurückgesetzt.",
       "monthlyLimit": "Monatlich enthaltene Nachrichten pro Organisation"
     },
-    "title": "Platform AI",
+    "title": "Plattform-KI",
     "usage": {
-      "empty": "No tenant usage recorded yet.",
+      "empty": "Noch keine Nutzung durch Mandanten erfasst.",
       "limit": "Limit",
-      "percent": "Usage",
-      "tenant": "Tenant",
-      "used": "Used"
+      "percent": "Nutzung",
+      "tenant": "Mandant",
+      "used": "Verbraucht"
     },
     "disclosure": {
       "namePlaceholder": "z. B. Anthropic",

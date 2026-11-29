@@ -2291,17 +2291,17 @@
   },
   "platformAi": {
     "cards": {
-      "provider": "Built-in AI Provider",
-      "usage": "Current month usage",
+      "provider": "Proveedor de IA integrado",
+      "usage": "Consumo del mes en curso",
       "includedLimits": "Límites del modelo incluido"
     },
     "fields": {
-      "apiKey": "API Key",
-      "endpointUrl": "Endpoint URL",
-      "model": "Model",
-      "provider": "Provider",
-      "tenantRateLimit": "Tenant rate limit / minute",
-      "userRateLimit": "User rate limit / hour",
+      "apiKey": "Clave API",
+      "endpointUrl": "Dirección del servidor",
+      "model": "Modelo",
+      "provider": "Proveedor",
+      "tenantRateLimit": "Límite por espacio de trabajo / minuto",
+      "userRateLimit": "Límite por usuario / hora",
       "disclosureName": "Nombre del proveedor que ven los clientes",
       "disclosureLocation": "Dónde se tratan los datos"
     },
@@ -2312,19 +2312,19 @@
       "testFailed": "La prueba de conexión falló."
     },
     "placeholders": {
-      "enterKey": "Enter API key"
+      "enterKey": "Introduzca la clave API"
     },
     "planLimits": {
       "hint": "Se aplica a todas las organizaciones que usan el proveedor de IA integrado. El contador se reinicia el día 1 de cada mes.",
       "monthlyLimit": "Mensajes mensuales incluidos por organización"
     },
-    "title": "Platform AI",
+    "title": "IA de la plataforma",
     "usage": {
-      "empty": "No tenant usage recorded yet.",
-      "limit": "Limit",
-      "percent": "Usage",
-      "tenant": "Tenant",
-      "used": "Used"
+      "empty": "Aún no se ha registrado consumo de ningún espacio de trabajo.",
+      "limit": "Límite",
+      "percent": "Consumo",
+      "tenant": "Espacio de trabajo",
+      "used": "Usados"
     },
     "disclosure": {
       "namePlaceholder": "p. ej. Anthropic",
