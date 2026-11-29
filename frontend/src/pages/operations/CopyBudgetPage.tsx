@@ -244,8 +244,18 @@ export default function CopyBudgetPage() {
   // Lines not read: none is shown (the former ones would be taken for these), nothing can be copied.
   const linesFailed = linesQuery.isError;
   // While other lines are read, the former ones stay on screen under "Calculating…", and only then.
-  const read = useMemo(() => (lines ? { lines: readOperationLines(lines, scope), currencyOf: linesCurrency(lines) } : undefined), [lines, scope]);
+  // The lines keep the options they were read for: the grid's columns name them, and change with the lines.
+  const chosen = useMemo(
+    () => ({ scope, sourceYear, destinationYear, copyAmounts, sourceColumn, destinationColumn }),
+    [scope, sourceYear, destinationYear, copyAmounts, sourceColumn, destinationColumn],
+  );
+  const read = useMemo(
+    () => (lines ? { lines: readOperationLines(lines, chosen.scope), currencyOf: linesCurrency(lines), options: chosen } : undefined),
+    [lines, chosen],
+  );
   const held = useLastDefined(read);
+  // The options of the lines on screen; with none, those chosen.
+  const linesFor = !linesFailed && held ? held.options : chosen;
   const windowLines = useMemo(() => (linesFailed ? [] : held?.lines ?? []), [held, linesFailed]);
   const currencyOf = useMemo(() => held?.currencyOf ?? new Map<string, string>(), [held]);
 
@@ -358,7 +368,7 @@ export default function CopyBudgetPage() {
     () => (activeEffect === ALL_EFFECTS ? rows : rows.filter((row) => effectOf(row, context) === activeEffect)),
     [rows, activeEffect, context],
   );
-  const footer = useMemo<Row[]>(() => (copyAmounts
+  const footer = useMemo<Row[]>(() => (linesFor.copyAmounts
     ? currencyFooter(shownRows, currencyOf, {
       sourceValue: (row) => row.sourceValue,
       destinationValue: (row) => row.destinationValue,
@@ -374,7 +384,7 @@ export default function CopyBudgetPage() {
       total: true,
       afterTotal: outcome ? values.afterValue : null,
     }))
-    : []), [copyAmounts, shownRows, currencyOf, outcome, t]);
+    : []), [linesFor, shownRows, currencyOf, outcome, t]);
   // A line the copy leaves as it is reads in grey.
   const rowStyle = useMemo(() => (params: RowClassParams): RowStyle | undefined => {
     const row = params.data as Row | undefined;
@@ -491,6 +501,9 @@ export default function CopyBudgetPage() {
   // The line and its type, then a group per part: its title names the part, so the column titles under it
   // keep only what tells them apart.
   const columns = useMemo<OperationColumnDef<Row>[]>(() => {
+    // Titled by the options of the lines shown: while others are read, the former lines keep their titles.
+    const { scope, sourceYear, destinationYear, copyAmounts, sourceColumn, destinationColumn } = linesFor;
+    const copyAllocations = allocationsWanted && sourceYear !== destinationYear;
     // The notes after a line's name (`LineNotes`), measured with it.
     const lineNotes = (part: AmountsPart | undefined): string[] => (!outcome || !part || part.skipped ? [] : [
       ...(part.prorated ? [t('operations.copyBudget.prorated')] : []),
@@ -605,7 +618,7 @@ export default function CopyBudgetPage() {
       });
     }
     return defs;
-  }, [scope, copyAmounts, copyAllocations, outcome, sourceColumn, destinationColumn, sourceYear, destinationYear, budgetColumns, locale, theme, t, amountsStatus, allocationsStatus, toneStyle]);
+  }, [linesFor, allocationsWanted, outcome, budgetColumns, locale, theme, t, amountsStatus, allocationsStatus, toneStyle]);
 
   const checkboxLabelSx = { fontSize: 13 } as const;
   // Ticks and the switch sit in a box as tall as a field, so they line up with the selects of the bar.

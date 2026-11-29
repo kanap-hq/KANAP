@@ -130,17 +130,22 @@ export default function BudgetColumnResetPage() {
     // Each line in its own currency, as the clear reads it: a line ended before the year has one too.
     const currencyOf = linesCurrency(lines);
     for (const line of preview.data?.results ?? []) currencyOf.set(line.itemId, line.currency);
-    return { rows: [...rows, ...extra], currencyOf };
-  }, [lines, preview.data, column, scope]);
+    // The options the lines were read for: the grid's columns name them, and change with the lines.
+    return { rows: [...rows, ...extra], currencyOf, options: { scope, year, column } };
+  }, [lines, preview.data, column, scope, year]);
   // The former lines stay only while the new ones are calculated.
   const held = useLastDefined(read);
   // What the clear removed, as the grid showed it before: it stays readable until an option changes.
   const optionsKey = JSON.stringify([scope, year, column]);
-  const [cleared, setCleared] = useState<{ key: string; rows: ProcessedRow[]; currencyOf: Map<string, string> } | null>(null);
+  const [cleared, setCleared] = useState<({ key: string } & NonNullable<typeof read>) | null>(null);
   const done = cleared?.key === optionsKey;
   const shown = done ? cleared : linesFailed || previewFailed ? undefined : held;
   const processedData = useMemo(() => shown?.rows ?? [], [shown]);
   const currencyOf = useMemo(() => shown?.currencyOf ?? new Map<string, string>(), [shown]);
+  // The options of the lines on screen; before any, those chosen.
+  const shownScope = shown?.options.scope ?? scope;
+  const shownYear = shown?.options.year ?? year;
+  const shownColumn = shown ? shown.options.column : column;
 
   const stats = useMemo(() => {
     const totalItems = processedData.length;
@@ -155,6 +160,7 @@ export default function BudgetColumnResetPage() {
   }, [processedData, currencyOf]);
 
   const columnLabel = column ? budgetColumns.label(column) : '';
+  const shownColumnLabel = shownColumn ? budgetColumns.label(shownColumn) : '';
 
   // The filters by effect, once a column is read; the lines the filter keeps, and their totals per currency at the grid's foot.
   const filtersOffered = !!column && !isLoading;
@@ -168,7 +174,7 @@ export default function BudgetColumnResetPage() {
     () => (activeEffect === ALL_EFFECTS ? processedData : processedData.filter((row) => effectOf(row) === activeEffect)),
     [processedData, activeEffect],
   );
-  const footer = useMemo<ProcessedRow[]>(() => (column
+  const footer = useMemo<ProcessedRow[]>(() => (shownColumn
     ? currencyFooter(shownRows, currencyOf, { currentValue: (row) => row.currentValue }).map(({ currency, values }) => ({
       id: `total-${currency}`,
       itemNumber: null,
@@ -177,7 +183,7 @@ export default function BudgetColumnResetPage() {
       currentValue: values.currentValue,
       hasAmounts: values.currentValue !== 0,
     }))
-    : []), [column, shownRows, currencyOf, t]);
+    : []), [shownColumn, shownRows, currencyOf, t]);
   // A line the clear leaves as it is reads in grey.
   const rowStyle = useMemo(() => (params: RowClassParams<ProcessedRow>): RowStyle | undefined => (
     !params.node.rowPinned && params.data && effectOf(params.data) === 'none' ? { color: theme.palette.kanap.text.tertiary } : undefined
@@ -192,7 +198,7 @@ export default function BudgetColumnResetPage() {
       // The line's page opens in a new tab: the preview stays.
       cellRenderer: OperationLineCell,
     },
-    ...(scope === 'all' ? [{
+    ...(shownScope === 'all' ? [{
       field: 'nature',
       // One word, as on the list of budget lines: two lines and the sort arrow would take the name's room.
       headerName: t('budget.type'),
@@ -200,9 +206,9 @@ export default function BudgetColumnResetPage() {
       valueFormatter: (p: { value?: string | null }) => (p.value ? t(`operations.scope.${p.value}`) : ''),
       cellStyle: { color: theme.palette.kanap.text.secondary },
     } as OperationColumnDef<ProcessedRow>] : []),
-    ...(column ? [{
+    ...(shownColumn ? [{
       field: 'currentValue',
-      headerName: t(`operations.columnReset.${done ? 'clearedHeader' : 'currentHeader'}`, { column: columnLabel, year }),
+      headerName: t(`operations.columnReset.${done ? 'clearedHeader' : 'currentHeader'}`, { column: shownColumnLabel, year: shownYear }),
       fit: { kind: 'amount', strong: true },
       // The first sort lives on the column: a grid `initialState` would not follow the columns' widths.
       initialSort: 'desc',
@@ -218,12 +224,12 @@ export default function BudgetColumnResetPage() {
         ? { color: 'inherit', fontWeight: 500 }
         : { color: theme.palette.kanap.text.tertiary, fontWeight: 400 }),
     } as OperationColumnDef<ProcessedRow>] : []),
-  ], [column, columnLabel, year, locale, theme, t, scope, done]);
+  ], [shownColumn, shownColumnLabel, shownYear, shownScope, locale, theme, t, done]);
 
   const runClear = async () => {
     if (!column) return;
     const runKey = optionsKey;
-    const before = { rows: processedData, currencyOf };
+    const before = { rows: processedData, currencyOf, options: { scope, year, column } };
     setIsProcessing(true);
     setClearResult(null);
 

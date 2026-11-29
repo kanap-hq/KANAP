@@ -7,10 +7,11 @@ import { createAppTheme } from '../../config/ThemeContext';
 
 vi.mock('react-i18next', () => {
   // Counted messages come back as `key:count` so the summary can be read.
-  // A total the message names comes after the count: `key:count value`.
-  const t = (key: string, options?: { count?: number; value?: string }) => (typeof options?.count === 'number'
-    ? `${key}:${options.count}${options.value !== undefined ? ` ${options.value}` : ''}`
-    : key);
+  // A total the message names comes after the count: `key:count value`. A column title comes with its year: `key year`.
+  const t = (key: string, options?: { count?: number; value?: string; year?: number }) => {
+    if (typeof options?.count === 'number') return `${key}:${options.count}${options.value !== undefined ? ` ${options.value}` : ''}`;
+    return key.endsWith('Header') && options?.year !== undefined ? `${key} ${options.year}` : key;
+  };
   const translation = { t, i18n: { language: 'en', resolvedLanguage: 'en' } };
   return { useTranslation: () => translation };
 });
@@ -138,6 +139,9 @@ const post = (api as unknown as { post: ReturnType<typeof vi.fn> }).post;
 const operation = vi.fn();
 
 /** Picks a column in the column select (the second select, after the year). */
+/** The title of the grid's amount column. */
+const amountHeader = () => grid.props.columnDefs.find((col: any) => col.field === 'currentValue')?.headerName;
+
 async function chooseColumn(name: string) {
   fireEvent.mouseDown(screen.getAllByRole('combobox')[1]);
   fireEvent.click(await screen.findByRole('option', { name }));
@@ -401,11 +405,13 @@ describe('BudgetColumnResetPage', () => {
     expect(grid.props.rowData.length).toBeGreaterThan(0);
   });
 
-  it('keeps the lines under Calculating while another year is read, and holds Clear meanwhile', async () => {
+  it('keeps the lines under Calculating while another year is read, with their title, and holds Clear meanwhile', async () => {
+    const year = new Date().getFullYear();
     renderPage();
     fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
     await chooseColumn('ops:operations.budgetColumns.budget');
     await screen.findByTestId('row-c-1');
+    expect(amountHeader()).toBe(`operations.columnReset.currentHeader ${year}`);
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => { release = resolve; });
     post.mockImplementation(async (url: string, body: any) => {
@@ -416,9 +422,12 @@ describe('BudgetColumnResetPage', () => {
     fireEvent.click(await screen.findByRole('option', { name: String(new Date().getFullYear() + 1) }));
     expect(grid.props.rowData.map((row: any) => row.id)).toEqual(['c-1']);
     expect(grid.props.loading).toBe(true);
+    // The title names the year of the lines shown, and changes with them.
+    expect(amountHeader()).toBe(`operations.columnReset.currentHeader ${year}`);
     expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeDisabled();
     await act(async () => { release(); });
     await waitFor(() => expect(grid.props.loading).toBe(false));
+    expect(amountHeader()).toBe(`operations.columnReset.currentHeader ${year + 1}`);
   });
 
 
@@ -442,7 +451,7 @@ describe('BudgetColumnResetPage', () => {
     // The amounts the clear removed, under a header that says so; the effect says it is done.
     const amounts = () => Object.fromEntries(grid.props.rowData.map((row: any) => [row.id, row.currentValue]));
     expect(amounts()).toEqual({ 'c-0': 100, 'c-1': 0, 'c-2': 300 });
-    expect(grid.props.columnDefs.map((col: any) => col.headerName)).toContain('operations.columnReset.clearedHeader');
+    expect(amountHeader()).toMatch(/^operations\.columnReset\.clearedHeader /);
     expect(screen.getByRole('button', { name: 'operations.columnReset.effects.clearDone 2' })).toBeInTheDocument();
     expect(screen.queryByText(/operations\.columnReset\.clearWarning/)).toBeNull();
     expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeDisabled();
@@ -450,7 +459,7 @@ describe('BudgetColumnResetPage', () => {
     fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
     fireEvent.click(await screen.findByRole('option', { name: String(new Date().getFullYear() + 1) }));
     await waitFor(() => expect(amounts()).toEqual({ 'c-0': 0, 'c-1': 0, 'c-2': 0 }));
-    expect(grid.props.columnDefs.map((col: any) => col.headerName)).toContain('operations.columnReset.currentHeader');
+    expect(amountHeader()).toMatch(/^operations\.columnReset\.currentHeader /);
   });
 
 

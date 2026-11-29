@@ -1043,9 +1043,12 @@ describe('CopyBudgetPage', () => {
     expect(button('copy')).toBeDisabled();
   });
 
-  it('keeps the lines under Calculating while another year is read and previewed, and holds the summary and Copy meanwhile', async () => {
+  it('keeps the lines under Calculating while another year is read and previewed, with their titles, and holds the summary and Copy meanwhile', async () => {
     renderPage();
     await previewed();
+    const titles = () => gridGroups().map((col: any) => col.group).filter(Boolean);
+    const before = titles();
+    expect(before.join(' ')).toContain(`"destinationYear":${Y + 1}`);
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => { release = resolve; });
     post.mockImplementation(async (url: string, body: any) => {
@@ -1060,10 +1063,13 @@ describe('CopyBudgetPage', () => {
     expect(grid.props.loading).toBe(true);
     expect(screen.getByText('operations.calculating')).toBeInTheDocument();
     expect(screen.queryByText(BILAN)).toBeNull();
+    // The group titles name the years of the lines shown, and change with them.
+    expect(titles()).toEqual(before);
     expect(button('copy')).toBeDisabled();
     await act(async () => { release(); });
     await previewed();
     expect(grid.props.loading).toBe(false);
+    expect(titles().join(' ')).toContain(`"destinationYear":${Y + 2}`);
   });
 
 
