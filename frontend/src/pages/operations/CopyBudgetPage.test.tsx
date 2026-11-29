@@ -48,6 +48,16 @@ vi.mock('ag-grid-react', () => ({
   },
 }));
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true }) }));
+// Each drawing of the panel and the state of its action: a frame with Copy on over options not previewed shows here.
+const panelFrames = vi.hoisted(() => ({ current: [] as Array<boolean | undefined> }));
+vi.mock('../../components/settings/OperationPanel', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('../../components/settings/OperationPanel')>();
+  const OperationPanel = (props: React.ComponentProps<typeof mod.OperationPanel>) => {
+    panelFrames.current.push(props.action?.disabled);
+    return React.createElement(mod.OperationPanel, props);
+  };
+  return { ...mod, OperationPanel, default: OperationPanel };
+});
 vi.mock('../../components/AgGridBox', () => ({ default: ({ children }: { children?: React.ReactNode }) => <div>{children}</div> }));
 // The texts here are translation keys: measured, they take no room, and each column keeps the smallest
 // width of its kind (`operationGridSizes.test.ts` measures real texts).
@@ -1046,6 +1056,28 @@ describe('CopyBudgetPage', () => {
     const total = grid.props.pinnedBottomRowData[0];
     expect(total.destinationValue).toBe(300);
     expect(total.afterTotal).toBe(1560);
+  });
+
+
+  it('never draws Copy on over options it has not previewed, after a change or the pause in the percentage', async () => {
+    renderPage();
+    await previewed();
+    // Off from the first drawing after the change until the new preview answers, never on in between.
+    const offThenOn = () => {
+      const frames = panelFrames.current.map((disabled) => (disabled ? 'off' : 'on'));
+      expect(frames[0]).toBe('off');
+      expect(frames.slice(frames.indexOf('on'))).not.toContain('off');
+    };
+    panelFrames.current = [];
+    fireEvent.click(checkbox('overwrite')!);
+    await waitFor(() => expect(copyCalls()).toHaveLength(2));
+    await previewed();
+    offThenOn();
+    panelFrames.current = [];
+    typeOver(screen.getByRole('textbox', { name: 'operations.copyBudget.percentageIncrease' }) as HTMLInputElement, '5');
+    await waitFor(() => expect(copyCalls()).toHaveLength(3), { timeout: 2000 });
+    await previewed();
+    offThenOn();
   });
 
 });

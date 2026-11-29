@@ -194,7 +194,8 @@ export default function CopyBudgetPage() {
   const percentageIncrease = useDebouncedValue(typedPercentage, 300);
   const percentagePending = percentageIncrease !== typedPercentage;
   const [overwrite, setOverwrite] = useState<boolean>(false);
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // The answer and the options it answers (`paramsKey`, below).
+  const [answer, setAnswer] = useState<(Outcome & { key: string }) | null>(null);
   // The copy runs: the options are held.
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   // The preview runs, by itself; a failed one is said in place of the summary, with a retry (`attempt`).
@@ -256,10 +257,12 @@ export default function CopyBudgetPage() {
   const paramsKey = JSON.stringify([scope, sourceYear, destinationYear, copyAmounts, sourceColumn, destinationColumn, percentageIncrease, copyAllocations, overwrite]);
   const paramsKeyRef = useRef(paramsKey);
   paramsKeyRef.current = paramsKey;
+  // Only an answer to the options on screen shows: from the first drawing after a change, the former one is gone.
+  const outcome: Outcome | null = answer?.key === paramsKey ? answer : null;
   // The parameters of the copy shown in the grid: no preview runs for them until an option changes.
   const doneKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    setOutcome(null);
+    setAnswer(null);
     setAcceptCalendarChanges(false);
     setRunResult(null);
     setPreviewError(null);
@@ -415,10 +418,11 @@ export default function CopyBudgetPage() {
   useEffect(() => {
     if (!canPreview || doneKeyRef.current === paramsKey) return undefined;
     let live = true;
+    const sentFor = paramsKey;
     setCalculating(true);
     setPreviewError(null);
     copyBudget(operation(true))
-      .then((response) => { if (live) setOutcome({ mode: 'preview', response }); })
+      .then((response) => { if (live) setAnswer({ mode: 'preview', response, key: sentFor }); })
       .catch((error: unknown) => {
         console.error('Copy preview failed:', error);
         if (live) setPreviewError(previewFailure(error, t, { fallback: t('operations.copyBudget.previewFailed'), refused: t('operations.previewRefused') }));
@@ -454,7 +458,7 @@ export default function CopyBudgetPage() {
       // The grid shows what the copy did until an option changes.
       doneKeyRef.current = runKey;
       setEffect(ALL_EFFECTS);
-      setOutcome({ mode: 'done', response });
+      setAnswer({ mode: 'done', response, key: runKey });
     } catch (error) {
       console.error('Copy failed:', error);
       if (copyRefusedByServer(error)) {
@@ -463,7 +467,7 @@ export default function CopyBudgetPage() {
         return;
       }
       // Maybe saved: the budget is read again and the preview runs again on it.
-      setOutcome(null);
+      setAnswer(null);
       await refreshBudget();
       setRunResult({ ok: false, message: t('operations.copyBudget.copyUnknown') });
       setAttempt((n) => n + 1);
