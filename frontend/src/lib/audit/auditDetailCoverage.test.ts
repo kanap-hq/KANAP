@@ -1,16 +1,25 @@
 import { describe, expect, it } from 'vitest';
+import i18n from '../../i18n';
 import AUDIT_TABLES from './__fixtures__/audit-tables.json';
 import OBJECT_PAYLOADS from './__fixtures__/audit-object-payloads.json';
-import { auditFields, auditHasNonObjectPayload } from './auditLogValues';
+import { SETTINGS_AUDIT_PAYLOADS } from './__fixtures__/settingsAuditPayloads';
+import type { Translate } from './auditLogLabels';
+import {
+  auditFieldLabel, auditFields, auditHasNonObjectPayload, auditRowLabel, formatAuditValue, type AuditFieldRow,
+} from './auditLogValues';
 
 // Every table the audit log may name reads in the detail: either the record history declares it
 // (a record's own label, `auditLabels`, or a child label, `children`, of
 // `audit/record-history/records/*.ts`), and the detail presents a payload it cannot read as fields
 // the way the record's History tab does, or its writers store one object per entry, which the field
-// table reads without falling back to the raw data (a set of ids under `ids` or `members` is not
-// such an object). The fixture holds one such object per table of the second kind. A new audited table with neither fails here: declare it in the record history,
-// or add its object payload to the fixture. The table names are swept as `auditTableNames.test.ts`
-// sweeps them: its fixture plus the literal names of the backend sources. A checkout without the
+// table reads in words. The fixture holds, for each table of the second kind, the payloads its
+// writers pass to the audit (the writer's file and line beside each): every row has a label of its
+// own, never its stored key, and a code reads as its screen names it, never as stored. A new audited
+// table with neither fails here: declare it in the record history, or add its writers' payloads to
+// the fixture. The table names are swept as `auditTableNames.test.ts` sweeps them: its fixture plus
+// the literal names of the backend sources. A writer that passes its table through a variable is
+// not seen: none does today for these tables (the Knowledge relation tables of `RELATION_TABLE_MAP`
+// are not audited on their own; the document's entry holds its relations). A checkout without the
 // backend checks the fixture only.
 
 type NodeFs = {
@@ -31,13 +40,14 @@ function backendFiles(): string[] {
 }
 
 /** The table names the backend sources write to the audit log as literals (as `auditTableNames.test.ts` reads them). */
-function backendAuditTables(): Set<string> {
+function backendAuditTables({ capexLabels = true } = {}): Set<string> {
   const names = new Set<string>();
   for (const file of backendFiles()) {
     const source = fs.readFileSync(new URL(file, BACKEND_SRC), 'utf8');
     for (const match of source.matchAll(/\btable:\s*'([a-z_]+)'\s*,[^{}]{0,400}?\baction\s*[:,}]/g)) names.add(match[1]);
     for (const match of source.matchAll(/\blinkTable:\s*'([a-z_]+)'/g)) names.add(match[1]);
   }
+  if (!capexLabels) return names;
   const nature = fs.readFileSync(new URL('spend/budget-nature.ts', BACKEND_SRC), 'utf8');
   const capex = nature.slice(nature.indexOf('CAPEX_AUDIT_LABELS'), nature.indexOf('};', nature.indexOf('CAPEX_AUDIT_LABELS')));
   for (const match of capex.matchAll(/^\s*([a-z_]+):\s*'([a-z_]+)'/gm)) {
@@ -62,7 +72,80 @@ function historyLabels(): Set<string> {
   return names;
 }
 
-const payloads = OBJECT_PAYLOADS as Record<string, Record<string, unknown>>;
+type WriterPayload = { writer: string; action: string; before: unknown; after: unknown };
+
+/** The workspace settings writers of `tenants`, whose payloads `settingsAuditPayloads.ts` already holds. */
+const SETTINGS_WRITERS: Array<[keyof typeof SETTINGS_AUDIT_PAYLOADS, string]> = [
+  ['budgetColumns', 'budget-columns/budget-columns.service.ts:47'],
+  ['currencies', 'currency/currency-settings.service.ts:204'],
+  ['contracts', 'contracts/contract-settings.service.ts:98'],
+  ['itLists', 'it-ops-settings/it-ops-settings.service.ts:1397'],
+  ['billing', 'billing/billing.service.ts:338'],
+];
+
+const payloads: Record<string, WriterPayload[]> = { ...(OBJECT_PAYLOADS as unknown as Record<string, WriterPayload[]>) };
+payloads.tenants = [
+  ...(payloads.tenants ?? []),
+  ...SETTINGS_WRITERS.map(([name, writer]) => ({ writer, action: 'update', before: null, after: SETTINGS_AUDIT_PAYLOADS[name] })),
+];
+
+/**
+ * Names the log holds (`audit-tables.json`) that no writer of `backend/src` writes any more, or never
+ * wrote as an entry of their own: nothing to read.
+ */
+const NO_WRITER = new Set<string>([
+  // The AI run records: their rows are the agents' own trace, never an audit entry.
+  'ai_action_requests', 'ai_approvals', 'ai_evidence', 'ai_run_steps', 'ai_runs', 'ai_tool_executions',
+  'business_process_categories', 'business_process_category_links', 'capex_version_totals', 'connection_protocols',
+  'connection_servers', 'refresh_tokens',
+  // The former task tables of the budget lines and contracts: tasks write `tasks` now.
+  'contract_tasks', 'spend_tasks',
+  // A budget line's dimensions and the lines of a column's calculation are written within the line
+  // (`spend_items`) and the calculation (`spend_round_inputs`) entries, with their CAPEX labels.
+  'spend_item_analytics_values', 'capex_item_analytics_values', 'spend_round_input_lines', 'capex_round_input_lines',
+  // A document's relations, versions and activity are written within the document's entry.
+  'document_activities', 'document_applications', 'document_assets', 'document_connections', 'document_incidents',
+  'document_interfaces', 'document_locations', 'document_projects', 'document_requests', 'document_tasks', 'document_versions',
+]);
+
+/**
+ * Writers whose payload the field table cannot read in words with labels alone: they wait for a
+ * decision (a formatter, or a read by the server), and stay out of the fixture until then.
+ */
+const NOT_ESTABLISHED: Record<string, string> = {
+  // The Netbox mapping: its keys are the Netbox names of roles, sites, systems and clusters.
+  'netbox/netbox-config.service.ts:577': 'ai_adapter_configs',
+  // The reset of a workspace: `purged_tables` is keyed by the names of the tables it emptied.
+  'admin/tenants/tenant-reset.service.ts:146': 'tenants_admin',
+  // The deletion of template accounts: `before` is the list of the rows removed.
+  'admin/coa-templates/admin-coa-templates.service.ts:522': 'coa_template_accounts',
+  // The acceptance of the terms: `plan_key` names the plan by its key, whose name the server's plan list holds.
+  'billing/billing.service.ts:1174': 'tenants',
+};
+
+/**
+ * Fields whose value stays as stored on purpose: free text that looks like a code.
+ * Each one says why.
+ */
+const RAW_VALUE_FIELDS = new Set<string>([
+  // The first characters of a key, as the keys page shows them to tell the keys apart.
+  'ai_api_keys.key_prefix',
+  // The names of the server's MCP tools, as the connector names them to the assistant.
+  'ai_api_keys.mcp_allowed_capabilities',
+  'ai_api_keys.mcp_denied_capabilities',
+  // The payment provider's own code of a refused payment, stored beside its message in words.
+  'subscriptions.last_payment_error_code',
+  'tenants_plan.last_payment_error_code',
+  // Identifiers of other systems: the payment provider's customer, the connected app's client.
+  'tenants.stripe_customer_id',
+  'ai_api_keys.oauth_client_id',
+]);
+
+/** Nested values that stay as stored: the codes of the IT settings values in use, as the lists show their codes. */
+const RAW_VALUE_PATHS = new Set<string>(['tenants.lockedCodes', 'tenants.protectedCodes']);
+
+const t = i18n.getFixedT('en', 'admin') as unknown as Translate;
+const CODE = /^[a-z][a-z0-9_-]*$/;
 
 /** A set of ids (`{ ids }`, `{ members }`): the server presents it by the record history only (`auditPayloadUnreadable`). */
 function isIdSet(payload: unknown): boolean {
@@ -70,9 +153,40 @@ function isIdSet(payload: unknown): boolean {
     && ['ids', 'members'].some((key) => Array.isArray((payload as Record<string, unknown>)[key]));
 }
 
-function readsAsFields(table: string, payload: unknown = payloads[table]): boolean {
-  const entry = { action: 'create', table_name: table, before_json: null, after_json: payload };
-  return !auditHasNonObjectPayload(entry) && !isIdSet(payload) && auditFields(entry).rows.length > 0;
+/** The label segments of a row: its own field, or each field of its path. */
+function rowFields(row: AuditFieldRow): string[] {
+  if (!row.path) return [row.key];
+  return row.path.flatMap((segment) => ('field' in segment ? [segment.field] : []));
+}
+
+/** What the detail cannot read of one payload: raw keys, raw codes, or the payload itself. */
+function unread(table: string, payload: WriterPayload): string[] {
+  const entry = { action: payload.action, table_name: table, before_json: payload.before, after_json: payload.after };
+  if (auditHasNonObjectPayload(entry) || isIdSet(payload.before) || isIdSet(payload.after)) return [`${table}: raw payload`];
+  const fields = auditFields(entry);
+  if (fields.rows.length === 0) return [`${table}: no row`];
+  const out: string[] = [];
+  const snapshot = { ...(payload.before as object ?? {}), ...(payload.after as object ?? {}) };
+  for (const row of [...fields.rows, ...(fields.identity ?? [])]) {
+    if (!row.path && auditRowLabel(row, t, undefined, table) === row.key) out.push(`${table}.${row.key}: key`);
+    // A nested row: each field of its path has a label (an id segment reads as the record it names).
+    for (const field of row.path ? rowFields(row) : []) {
+      if (!/_id$/.test(field) && auditFieldLabel(field, t, table) === field) out.push(`${table}.${field}: key`);
+    }
+    if (row.flag) continue;
+    const field = row.field ?? row.key;
+    if (RAW_VALUE_FIELDS.has(`${table}.${field}`)) continue;
+    const first = row.path?.[0];
+    if (first && 'field' in first && RAW_VALUE_PATHS.has(`${table}.${first.field}`)) continue;
+    for (const value of [row.before, row.after, row.value]) {
+      for (const code of Array.isArray(value) ? value : [value]) {
+        if (typeof code !== 'string' || !CODE.test(code)) continue;
+        const text = formatAuditValue(code, field, { locale: 'en', t, table, snapshot }).text;
+        if (text === code) out.push(`${table}.${field}=${code}: code`);
+      }
+    }
+  }
+  return out;
 }
 
 describe('audit log detail coverage', () => {
@@ -86,13 +200,41 @@ describe('audit log detail coverage', () => {
   it.skipIf(!hasBackend)('reads every audited table as the History tab does or as fields', () => {
     const labels = historyLabels();
     const names = new Set<string>([...AUDIT_TABLES, ...backendAuditTables()]);
-    const uncovered = [...names].filter((name) => !labels.has(name) && !Object.prototype.hasOwnProperty.call(payloads, name));
+    const uncovered = [...names].filter((name) => !labels.has(name) && !NO_WRITER.has(name)
+      && !Object.prototype.hasOwnProperty.call(payloads, name));
     expect(uncovered, 'audited tables neither in the record history nor in audit-object-payloads.json').toEqual([]);
   });
 
-  it('reads the object payload of each table outside the record history as fields', () => {
-    for (const table of Object.keys(payloads)) {
-      expect(readsAsFields(table), table).toBe(true);
+  it.skipIf(!hasBackend)('finds no writer of the tables it leaves out', () => {
+    // The CAPEX names of `CAPEX_AUDIT_LABELS` are labels of the history, not writers.
+    const written = backendAuditTables({ capexLabels: false });
+    expect([...NO_WRITER].filter((name) => written.has(name))).toEqual([]);
+  });
+
+  it('reads every writer payload of the fixture in words: labels, never keys; screen names, never codes', () => {
+    const problems = Object.entries(payloads).flatMap(([table, list]) => list.flatMap((payload) => unread(table, payload)));
+    expect([...new Set(problems)]).toEqual([]);
+  });
+
+  it('names the writer of every payload, and leaves out the writers not established', () => {
+    for (const [table, list] of Object.entries(payloads)) {
+      expect(list.length, table).toBeGreaterThan(0);
+      for (const payload of list) {
+        expect(payload.writer, table).toMatch(/^[a-z0-9_/.-]+\.ts:\d+$/);
+        expect(NOT_ESTABLISHED[payload.writer], payload.writer).toBeUndefined();
+      }
+    }
+  });
+
+  it.skipIf(!hasBackend)('finds each writer at its line', () => {
+    const writers = [...Object.entries(payloads).flatMap(([table, list]) => list.map((payload) => [table, payload.writer])),
+      ...Object.entries(NOT_ESTABLISHED).map(([writer, table]) => [table, writer])];
+    for (const [table, writer] of writers) {
+      const [file, line] = writer.split(':');
+      const lines = fs.readFileSync(new URL(file, BACKEND_SRC), 'utf8').split('\n');
+      // The writer's line is its call to the audit, or the payload it hands to it.
+      const around = lines.slice(Math.max(0, Number(line) - 6), Number(line) + 6).join('\n');
+      expect(/audit\.log|logAudit|writeAuditLogs?|logTenantAction|AuditEntry|logSecurityEvent|this\.audit/.test(around), `${table} ${writer}`).toBe(true);
     }
   });
 
@@ -101,11 +243,11 @@ describe('audit log detail coverage', () => {
     expect(Object.keys(payloads).filter((name) => labels.has(name))).toEqual([]);
   });
 
-  it('fails a table whose payload is not an object, or a set of ids', () => {
-    expect(readsAsFields('some_new_table')).toBe(false);
-    expect(readsAsFields('some_new_table', ['11111111-1111-4111-8111-111111111111'])).toBe(false);
-    // The server presents a set of ids by the record history only: outside it, raw ids.
-    expect(readsAsFields('some_new_table', { ids: ['11111111-1111-4111-8111-111111111111'] })).toBe(false);
-    expect(readsAsFields('some_new_table', { members: [] })).toBe(false);
+  it('fails a raw key, a raw code, a payload that is not an object and a set of ids', () => {
+    const one = (before: unknown, after: unknown) => unread('some_new_table', { writer: 'x.ts:1', action: 'update', before, after });
+    expect(one({ some_raw_key: 'a' }, { some_raw_key: 'b' })).toContain('some_new_table.some_raw_key: key');
+    expect(one({ status: 'x' }, { status: 'some_raw_code' })).toContain('some_new_table.status=some_raw_code: code');
+    expect(one(null, ['11111111-1111-4111-8111-111111111111'])).toEqual(['some_new_table: raw payload']);
+    expect(one(null, { ids: ['11111111-1111-4111-8111-111111111111'] })).toEqual(['some_new_table: raw payload']);
   });
 });

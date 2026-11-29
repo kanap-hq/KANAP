@@ -1,232 +1,1781 @@
 {
-  "ai_action_requests": {
-    "status": "pending",
-    "tool_name": "update_task"
-  },
-  "ai_adapter_configs": {
-    "provider_key": "prtg",
-    "enabled": true
-  },
-  "ai_api_keys": {
-    "name": "Key",
-    "status": "active"
-  },
-  "ai_approvals": {
-    "status": "approved"
-  },
-  "ai_evidence": {
-    "kind": "note"
-  },
-  "ai_model_configs": {
-    "name": "Model",
-    "provider": "openai",
-    "model": "model-1"
-  },
-  "ai_run_steps": {
-    "status": "done"
-  },
-  "ai_runs": {
-    "status": "done"
-  },
-  "ai_settings": {
-    "chat_enabled": true
-  },
-  "ai_tool_executions": {
-    "tool_name": "search",
-    "status": "done"
-  },
-  "allocation_rules": {
-    "fiscal_year": 2026,
-    "mode": "auto"
-  },
-  "auth": {
-    "ip": "192.0.2.1",
-    "user_agent": "Browser"
-  },
-  "business_process_categories": {
-    "name": "Core"
-  },
-  "business_process_category_links": {
-    "category_id": "11111111-1111-4111-8111-111111111111"
-  },
-  "capex_item_analytics_values": {
-    "category_id": "11111111-1111-4111-8111-111111111111"
-  },
-  "capex_round_input_lines": {
-    "label": "Consultant",
-    "quantity": "1"
-  },
-  "capex_version_totals": {
-    "planned": "100"
-  },
-  "chart_of_accounts": {
-    "name": "Chart",
-    "code": "FR"
-  },
-  "coa_template_accounts": {
-    "account_number": "6000",
-    "account_name": "Purchases"
-  },
-  "coa_templates": {
-    "name": "Template",
-    "country_iso": "FR"
-  },
-  "connection_protocols": {
-    "protocol_code": "tcp"
-  },
-  "connection_servers": {
-    "role": "source"
-  },
-  "contract_tasks": {
-    "title": "Renew"
-  },
-  "currency_rate_sets": {
-    "fiscal_year": 2026,
-    "currency": "USD",
-    "rate": 1.1,
-    "source": "manual"
-  },
-  "document_activities": {
-    "type": "comment"
-  },
-  "document_applications": {
-    "application_id": "11111111-1111-4111-8111-111111111111"
-  },
-  "document_assets": {
-    "asset_id": "11111111-1111-4111-8111-111111111111"
-  },
-  "document_connections": {
-    "connection_id": "11111111-1111-4111-8111-111111111111"
-  },
-  "document_incidents": {
-    "incident_id": "11111111-1111-4111-8111-111111111111"
-  },
-  "document_interfaces": {
-    "interface_id": "11111111-1111-4111-8111-111111111111"
-  },
-  "document_locations": {
-    "location_id": "11111111-1111-4111-8111-111111111111"
-  },
-  "document_projects": {
-    "project_id": "11111111-1111-4111-8111-111111111111"
-  },
-  "document_requests": {
-    "request_id": "11111111-1111-4111-8111-111111111111"
-  },
-  "document_tasks": {
-    "task_id": "11111111-1111-4111-8111-111111111111"
-  },
-  "document_types": {
-    "name": "Procedure"
-  },
-  "document_versions": {
-    "version_number": 2
-  },
-  "export": {
-    "resource": "budget-lines",
-    "format": "csv",
-    "query": {
-      "scope": "opex"
+  "ai_adapter_configs": [
+    {
+      "action": "update",
+      "after": {
+        "base_url": "https://prtg.example.test",
+        "credential": {
+          "present": true,
+          "shape": "api_token"
+        },
+        "enabled": false,
+        "environment": "prod",
+        "implementation": "prtg_api",
+        "provider_key": "prtg",
+        "request_timeout_seconds": 60,
+        "secret_replaced": true,
+        "server_timezone": "Europe/Paris",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": {
+        "base_url": "https://prtg.example.test",
+        "credential": {
+          "present": true,
+          "shape": "api_token"
+        },
+        "enabled": true,
+        "environment": "prod",
+        "implementation": "prtg_api",
+        "provider_key": "prtg",
+        "request_timeout_seconds": 30,
+        "server_timezone": "Europe/Paris",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "writer": "ai/control-plane/providers/ai-monitoring-integrations.service.ts:362"
+    },
+    {
+      "action": "update",
+      "after": {
+        "auto_sync": false,
+        "base_url": "https://netbox.example.test",
+        "credential": {
+          "present": true
+        },
+        "default_environment": "test",
+        "enabled": true,
+        "insecure_tls": true,
+        "provider_key": "netbox",
+        "request_timeout_seconds": 30,
+        "secret_replaced": true
+      },
+      "before": {
+        "auto_sync": true,
+        "base_url": "https://netbox.example.test",
+        "credential": {
+          "present": true
+        },
+        "default_environment": "prod",
+        "enabled": true,
+        "insecure_tls": false,
+        "provider_key": "netbox",
+        "request_timeout_seconds": 30
+      },
+      "writer": "netbox/netbox-config.service.ts:433"
     }
-  },
-  "freeze_states": {
-    "budget_year": 2026,
-    "scope": "opex",
-    "column": "budget",
-    "is_frozen": true
-  },
-  "import": {
-    "list": "suppliers"
-  },
-  "installation_ai_settings": {
-    "web_search_enabled": true
-  },
-  "notification_preferences": {
-    "email_enabled": true
-  },
-  "onboarding": {
-    "mode": "example",
-    "previous": null
-  },
-  "platform_ai_config": {
-    "provider": "openai",
-    "model": "model-1"
-  },
-  "platform_ai_plan_limits": {
-    "monthly_message_limit": 100
-  },
-  "portfolio_activities": {
-    "type": "comment"
-  },
-  "portfolio_categories": {
-    "name": "Category"
-  },
-  "portfolio_criteria": {
-    "name": "Fit",
-    "values": [
-      {
+  ],
+  "ai_api_keys": [
+    {
+      "action": "create",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "created_by_user_id": "22222222-2222-4222-8222-222222222222",
+        "credential_kind": "api_key",
+        "expires_at": "2026-11-09T07:00:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "key_prefix": "kdr_ab12",
+        "label": "Laptop connector",
+        "last_used_at": null,
+        "mcp_allowed_capabilities": [
+          "search_all"
+        ],
+        "mcp_denied_capabilities": [],
+        "mcp_max_effect": "read",
+        "mcp_rate_limit_per_minute": 60,
+        "mcp_scopes": [
+          "mcp:tools:list"
+        ],
+        "oauth_client_id": null,
+        "oauth_client_name": null,
+        "oauth_redirect_host": null,
+        "revocation_reason": null,
+        "revoked_at": null,
+        "revoked_by_user_id": null,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "user_id": "22222222-2222-4222-8222-222222222222"
+      },
+      "before": null,
+      "writer": "ai/ai-api-keys.service.ts:209"
+    },
+    {
+      "action": "update",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "created_by_user_id": "22222222-2222-4222-8222-222222222222",
+        "credential_kind": "api_key",
+        "expires_at": "2026-11-09T07:00:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "key_prefix": "kdr_ab12",
+        "label": "Laptop connector",
+        "last_used_at": null,
+        "mcp_allowed_capabilities": [
+          "search_all"
+        ],
+        "mcp_denied_capabilities": [],
+        "mcp_max_effect": "read",
+        "mcp_rate_limit_per_minute": 60,
+        "mcp_scopes": [
+          "mcp:tools:list"
+        ],
+        "oauth_client_id": null,
+        "oauth_client_name": null,
+        "oauth_redirect_host": null,
+        "revocation_reason": "user_self_service",
+        "revoked_at": "2026-11-09T07:00:00.000Z",
+        "revoked_by_user_id": "22222222-2222-4222-8222-222222222222",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "user_id": "22222222-2222-4222-8222-222222222222"
+      },
+      "before": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "created_by_user_id": "22222222-2222-4222-8222-222222222222",
+        "credential_kind": "api_key",
+        "expires_at": "2026-11-09T07:00:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "key_prefix": "kdr_ab12",
+        "label": "Laptop connector",
+        "last_used_at": null,
+        "mcp_allowed_capabilities": [
+          "search_all"
+        ],
+        "mcp_denied_capabilities": [],
+        "mcp_max_effect": "read",
+        "mcp_rate_limit_per_minute": 60,
+        "mcp_scopes": [
+          "mcp:tools:list"
+        ],
+        "oauth_client_id": null,
+        "oauth_client_name": null,
+        "oauth_redirect_host": null,
+        "revocation_reason": null,
+        "revoked_at": null,
+        "revoked_by_user_id": null,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "user_id": "22222222-2222-4222-8222-222222222222"
+      },
+      "writer": "ai/ai-api-keys.service.ts:269"
+    },
+    {
+      "action": "update",
+      "after": {
+        "authentication": "failed",
+        "reason": "invalid_key_format"
+      },
+      "before": null,
+      "writer": "ai/ai-api-keys.service.ts:301"
+    },
+    {
+      "action": "update",
+      "after": {
+        "authentication": "failed",
+        "key_prefix": "kdr_ab12",
+        "reason": "invalid_key"
+      },
+      "before": null,
+      "writer": "ai/ai-api-keys.service.ts:322"
+    },
+    {
+      "action": "update",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "created_by_user_id": "22222222-2222-4222-8222-222222222222",
+        "credential_kind": "api_key",
+        "expires_at": "2026-11-09T07:00:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "key_prefix": "kdr_ab12",
+        "label": "Laptop connector",
+        "last_used_at": "2026-11-09T07:00:00.000Z",
+        "mcp_allowed_capabilities": [
+          "search_all"
+        ],
+        "mcp_denied_capabilities": [],
+        "mcp_max_effect": "read",
+        "mcp_rate_limit_per_minute": 60,
+        "mcp_scopes": [
+          "mcp:tools:list"
+        ],
+        "oauth_client_id": null,
+        "oauth_client_name": null,
+        "oauth_redirect_host": null,
+        "revocation_reason": null,
+        "revoked_at": null,
+        "revoked_by_user_id": null,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "user_id": "22222222-2222-4222-8222-222222222222"
+      },
+      "before": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "created_by_user_id": "22222222-2222-4222-8222-222222222222",
+        "credential_kind": "api_key",
+        "expires_at": "2026-11-09T07:00:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "key_prefix": "kdr_ab12",
+        "label": "Laptop connector",
+        "last_used_at": null,
+        "mcp_allowed_capabilities": [
+          "search_all"
+        ],
+        "mcp_denied_capabilities": [],
+        "mcp_max_effect": "read",
+        "mcp_rate_limit_per_minute": 60,
+        "mcp_scopes": [
+          "mcp:tools:list"
+        ],
+        "oauth_client_id": null,
+        "oauth_client_name": null,
+        "oauth_redirect_host": null,
+        "revocation_reason": null,
+        "revoked_at": null,
+        "revoked_by_user_id": null,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "user_id": "22222222-2222-4222-8222-222222222222"
+      },
+      "writer": "ai/ai-api-keys.service.ts:372"
+    },
+    {
+      "action": "update",
+      "after": {
+        "authentication": "failed",
+        "reason": "revoked"
+      },
+      "before": null,
+      "writer": "ai/auth/mcp-api-key-auth.guard.ts:171"
+    },
+    {
+      "action": "update",
+      "after": {
+        "authentication": "failed",
+        "reason": "expired"
+      },
+      "before": null,
+      "writer": "ai/auth/mcp-api-key-auth.guard.ts:171"
+    },
+    {
+      "action": "update",
+      "after": {
+        "authentication": "failed",
+        "reason": "owner_not_allowed"
+      },
+      "before": null,
+      "writer": "ai/auth/mcp-api-key-auth.guard.ts:171"
+    },
+    {
+      "action": "create",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "created_by_user_id": "22222222-2222-4222-8222-222222222222",
+        "credential_kind": "oauth",
+        "expires_at": "2026-11-09T07:00:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "key_prefix": "kdr_ab12",
+        "label": "Laptop connector",
+        "last_used_at": null,
+        "mcp_allowed_capabilities": [
+          "search_all"
+        ],
+        "mcp_denied_capabilities": [],
+        "mcp_max_effect": "read",
+        "mcp_rate_limit_per_minute": 60,
+        "mcp_scopes": [
+          "mcp:tools:list"
+        ],
+        "oauth": "granted",
+        "oauth_client_id": "c1a2b3",
+        "oauth_client_name": null,
+        "oauth_redirect_host": null,
+        "revocation_reason": null,
+        "revoked_at": null,
+        "revoked_by_user_id": null,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "user_id": "22222222-2222-4222-8222-222222222222"
+      },
+      "before": null,
+      "writer": "ai/oauth/mcp-oauth.service.ts:456"
+    },
+    {
+      "action": "update",
+      "after": {
+        "expires_at": "2026-11-09T07:00:00.000Z",
+        "oauth": "refreshed"
+      },
+      "before": null,
+      "writer": "ai/oauth/mcp-oauth.service.ts:544"
+    }
+  ],
+  "ai_model_configs": [
+    {
+      "action": "update",
+      "after": {
+        "api_key_replaced": true,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "endpoint_url": null,
+        "has_api_key": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_default": true,
+        "llm_timeout_ms": 120000,
+        "messages_this_month": 0,
+        "model": "gpt-5-mini",
+        "name": "Team model",
+        "price_cache_read_eur_per_mtok": null,
+        "price_input_eur_per_mtok": 0.2,
+        "price_output_eur_per_mtok": 1.6,
+        "provider": "openai",
+        "reasoning_effort": "high",
+        "status": "archived",
+        "supports_vision": true,
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "used_by": {
+          "agents": [],
+          "chat": false
+        },
+        "validation_errors": []
+      },
+      "before": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "endpoint_url": null,
+        "has_api_key": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_default": false,
+        "llm_timeout_ms": 120000,
+        "messages_this_month": 0,
+        "model": "gpt-5-mini",
+        "name": "Team model",
+        "price_cache_read_eur_per_mtok": null,
+        "price_input_eur_per_mtok": 0.2,
+        "price_output_eur_per_mtok": 1.6,
+        "provider": "openai",
+        "reasoning_effort": "medium",
+        "status": "active",
+        "supports_vision": true,
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "used_by": {
+          "agents": [],
+          "chat": false
+        },
+        "validation_errors": []
+      },
+      "writer": "ai/ai-model-config.service.ts:562"
+    }
+  ],
+  "ai_settings": [
+    {
+      "action": "update",
+      "after": {
+        "builtin_provider": {
+          "accepted": true,
+          "accepted_at": "2026-11-02T09:30:00.000Z",
+          "accepted_by_name": "Ava Admin",
+          "in_use": true,
+          "key": "k1",
+          "location": "EU",
+          "name": "Included model",
+          "used_by_assistant": true
+        },
+        "chat_enabled": true,
+        "chat_model_config_id": "22222222-2222-4222-8222-222222222222",
+        "chat_ready": true,
+        "conversation_retention_days": 30,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "glpi_enabled": true,
+        "glpi_url": "https://glpi.example.test",
+        "glpi_user_token_replaced": true,
+        "has_glpi_app_token": false,
+        "has_glpi_user_token": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "mcp_enabled": true,
+        "mcp_key_max_lifetime_days": 90,
+        "provider_secret_writable": true,
+        "provider_validation_codes": [],
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "web_search_enabled": true
+      },
+      "before": {
+        "builtin_provider": {
+          "accepted": true,
+          "accepted_at": "2026-11-02T09:30:00.000Z",
+          "accepted_by_name": "Ava Admin",
+          "in_use": true,
+          "key": "k1",
+          "location": "EU",
+          "name": "Included model",
+          "used_by_assistant": true
+        },
+        "chat_enabled": true,
+        "chat_model_config_id": "22222222-2222-4222-8222-222222222222",
+        "chat_ready": true,
+        "conversation_retention_days": 180,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "glpi_enabled": true,
+        "glpi_url": "https://glpi.example.test",
+        "has_glpi_app_token": false,
+        "has_glpi_user_token": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "mcp_enabled": false,
+        "mcp_key_max_lifetime_days": 90,
+        "provider_secret_writable": true,
+        "provider_validation_codes": [],
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "web_search_enabled": false
+      },
+      "writer": "ai/ai-settings.service.ts:474"
+    }
+  ],
+  "allocation_rules": [
+    {
+      "action": "update",
+      "after": {
+        "company_ids": [
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        "fiscal_year": 2026,
+        "method": "turnover",
+        "mode": "manual_company",
+        "status": "inactive"
+      },
+      "before": {
+        "company_ids": null,
+        "fiscal_year": 2026,
+        "method": "headcount",
+        "mode": "auto",
+        "status": "active"
+      },
+      "writer": "spend/allocation-rules.service.ts:248"
+    }
+  ],
+  "auth": [
+    {
+      "action": "login",
+      "after": {
+        "ip": "192.0.2.10",
+        "user_agent": "Mozilla/5.0"
+      },
+      "before": null,
+      "writer": "audit/security-events.ts:137"
+    }
+  ],
+  "chart_of_accounts": [
+    {
+      "action": "create",
+      "after": {
+        "code": "FR-PCG",
+        "country_iso": "FR",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_consolidation": false,
+        "is_default": true,
+        "is_global_default": false,
+        "name": "Plan comptable g\u00e9n\u00e9ral",
+        "scope": "COUNTRY",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": null,
+      "writer": "accounts/chart-of-accounts.service.ts:195"
+    },
+    {
+      "action": "update",
+      "after": {
+        "code": "FR-PCG",
+        "country_iso": "FR",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_consolidation": true,
+        "is_default": false,
+        "is_global_default": false,
+        "name": "PCG 2026",
+        "scope": "COUNTRY",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": {
+        "code": "FR-PCG",
+        "country_iso": "FR",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_consolidation": false,
+        "is_default": true,
+        "is_global_default": false,
+        "name": "Plan comptable g\u00e9n\u00e9ral",
+        "scope": "COUNTRY",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "writer": "accounts/chart-of-accounts.service.ts:260"
+    },
+    {
+      "action": "delete",
+      "after": null,
+      "before": {
+        "code": "FR-PCG",
+        "country_iso": null,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_consolidation": false,
+        "is_default": false,
+        "is_global_default": false,
+        "name": "Plan comptable g\u00e9n\u00e9ral",
+        "scope": "GLOBAL",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "writer": "accounts/chart-of-accounts.service.ts:316"
+    }
+  ],
+  "coa_template_accounts": [
+    {
+      "action": "create",
+      "after": {
+        "account_name": "Fournitures",
+        "account_number": "606100",
+        "consolidation_account_description": null,
+        "consolidation_account_name": "Purchases",
+        "consolidation_account_number": "6000",
+        "description": "Small supplies",
+        "native_name": "Fournitures non stockables",
+        "nature": "opex",
+        "status": "enabled"
+      },
+      "before": null,
+      "writer": "admin/coa-templates/admin-coa-templates.service.ts:432"
+    },
+    {
+      "action": "update",
+      "after": {
+        "account_name": "Petites fournitures",
+        "account_number": "606100",
+        "consolidation_account_description": null,
+        "consolidation_account_name": "Purchases",
+        "consolidation_account_number": "6000",
+        "description": "Small supplies",
+        "native_name": "Fournitures non stockables",
+        "nature": "capex",
+        "status": "enabled"
+      },
+      "before": {
+        "account_name": "Fournitures",
+        "account_number": "606100",
+        "consolidation_account_description": null,
+        "consolidation_account_name": "Purchases",
+        "consolidation_account_number": "6000",
+        "description": "Small supplies",
+        "native_name": "Fournitures non stockables",
+        "nature": "opex",
+        "status": "enabled"
+      },
+      "writer": "admin/coa-templates/admin-coa-templates.service.ts:461"
+    },
+    {
+      "action": "delete",
+      "after": null,
+      "before": {
+        "account_name": "Fournitures",
+        "account_number": "606100",
+        "consolidation_account_description": null,
+        "consolidation_account_name": "Purchases",
+        "consolidation_account_number": "6000",
+        "description": "Small supplies",
+        "native_name": "Fournitures non stockables",
+        "nature": "opex",
+        "status": "enabled"
+      },
+      "writer": "admin/coa-templates/admin-coa-templates.service.ts:484"
+    }
+  ],
+  "coa_templates": [
+    {
+      "action": "create",
+      "after": {
+        "country_iso": "FR",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "csv_payload_length": 18234,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_global": false,
+        "loaded_by_default": true,
+        "template_code": "PCG",
+        "template_name": "Plan comptable g\u00e9n\u00e9ral",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "version": "2026"
+      },
+      "before": null,
+      "writer": "admin/coa-templates/admin-coa-templates.service.ts:220"
+    },
+    {
+      "action": "update",
+      "after": {
+        "country_iso": "FR",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "csv_payload_length": 19001,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_global": false,
+        "loaded_by_default": false,
+        "template_code": "PCG",
+        "template_name": "Plan comptable g\u00e9n\u00e9ral",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "version": "2027"
+      },
+      "before": {
+        "country_iso": "FR",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "csv_payload_length": 18234,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_global": false,
+        "loaded_by_default": true,
+        "template_code": "PCG",
+        "template_name": "Plan comptable g\u00e9n\u00e9ral",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "version": "2026"
+      },
+      "writer": "admin/coa-templates/admin-coa-templates.service.ts:267"
+    },
+    {
+      "action": "delete",
+      "after": null,
+      "before": {
+        "country_iso": "FR",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "csv_payload_length": 18234,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_global": false,
+        "loaded_by_default": true,
+        "template_code": "PCG",
+        "template_name": "Plan comptable g\u00e9n\u00e9ral",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "version": "2026"
+      },
+      "writer": "admin/coa-templates/admin-coa-templates.service.ts:291"
+    }
+  ],
+  "currency_rate_sets": [
+    {
+      "action": "update",
+      "after": {
+        "currency": "USD",
+        "fiscal_year": 2026,
+        "rate": 1.1,
+        "source": "manual"
+      },
+      "before": {
+        "currency": "USD",
+        "fiscal_year": 2026,
+        "rate": 1.08,
+        "source": "world-bank-annual"
+      },
+      "writer": "currency/manual-rates.service.ts:276"
+    }
+  ],
+  "document_types": [
+    {
+      "action": "create",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "description": "How we run it",
+        "display_order": 2,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": true,
+        "is_default": false,
+        "is_system": false,
+        "name": "Procedure",
+        "system_key": null,
+        "template_content": "<h1>Steps</h1>",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": null,
+      "writer": "knowledge/knowledge.service.ts:5214"
+    },
+    {
+      "action": "update",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "description": "How we run it",
+        "display_order": 3,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": false,
+        "is_default": false,
+        "is_system": false,
+        "name": "Runbook",
+        "system_key": null,
+        "template_content": "<h1>Steps</h1>",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "description": "How we run it",
+        "display_order": 2,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": true,
+        "is_default": false,
+        "is_system": false,
+        "name": "Procedure",
+        "system_key": null,
+        "template_content": "<h1>Steps</h1>",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "writer": "knowledge/knowledge.service.ts:5281"
+    }
+  ],
+  "export": [
+    {
+      "action": "export",
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/suppliers/export",
+        "query": {
+          "format": "xlsx",
+          "scope": "all"
+        },
+        "resource": "suppliers",
+        "rows": 42,
+        "user_agent": "Mozilla/5.0"
+      },
+      "before": null,
+      "writer": "audit/security-events.ts:296"
+    }
+  ],
+  "freeze_states": [
+    {
+      "action": "update",
+      "after": {
+        "budget_year": 2026,
+        "column": "budget",
+        "is_frozen": true,
+        "scope": "opex"
+      },
+      "before": {
+        "budget_year": 2026,
+        "column": "budget",
+        "is_frozen": false,
+        "scope": "opex"
+      },
+      "writer": "freeze/freeze.service.ts:248"
+    }
+  ],
+  "import": [
+    {
+      "action": "import",
+      "after": {
+        "filename": "suppliers.csv",
+        "inserted": 10,
+        "list": "suppliers",
+        "rows": 12,
+        "unchanged": 1,
+        "updated": 1
+      },
+      "before": null,
+      "writer": "audit/security-events.ts:380"
+    }
+  ],
+  "installation_ai_settings": [
+    {
+      "action": "update",
+      "after": {
+        "chat_max_tokens": 32000,
+        "ticket_max_image_bytes": 10485760,
+        "ticket_max_images": 3,
+        "web_search_key_replaced": true,
+        "web_search_key_set": true
+      },
+      "before": {
+        "chat_max_tokens": 16384,
+        "ticket_max_image_bytes": 20971520,
+        "ticket_max_images": 5,
+        "web_search_key_set": false
+      },
+      "writer": "installation/installation-settings.service.ts:240"
+    }
+  ],
+  "notification_preferences": [
+    {
+      "action": "update",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "emails_enabled": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "timezone": "America/New_York",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "user_id": "22222222-2222-4222-8222-222222222222",
+        "weekly_review_day": 4,
+        "weekly_review_enabled": true,
+        "weekly_review_hour": 17,
+        "weekly_review_last_sent_at": "2026-11-09T07:00:00.000Z",
+        "workspace_settings": {
+          "budget": {
+            "comments": false,
+            "enabled": true,
+            "expiration_warnings": true,
+            "status_changes": false
+          },
+          "portfolio": {
+            "comments": false,
+            "enabled": true,
+            "status_changes": true,
+            "team_additions": true,
+            "team_changes_as_lead": false
+          },
+          "tasks": {
+            "as_assignee": true,
+            "as_requestor": false,
+            "as_viewer": false,
+            "comments": true,
+            "enabled": true,
+            "status_changes": true
+          }
+        }
+      },
+      "before": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "emails_enabled": false,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "timezone": "Europe/Paris",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "user_id": "22222222-2222-4222-8222-222222222222",
+        "weekly_review_day": 1,
+        "weekly_review_enabled": false,
+        "weekly_review_hour": 8,
+        "weekly_review_last_sent_at": null,
+        "workspace_settings": {
+          "budget": {
+            "comments": false,
+            "enabled": false,
+            "expiration_warnings": true,
+            "status_changes": false
+          },
+          "portfolio": {
+            "comments": false,
+            "enabled": true,
+            "status_changes": true,
+            "team_additions": true,
+            "team_changes_as_lead": false
+          },
+          "tasks": {
+            "as_assignee": true,
+            "as_requestor": false,
+            "as_viewer": false,
+            "comments": true,
+            "enabled": true,
+            "status_changes": true
+          }
+        }
+      },
+      "writer": "notifications/notification-preferences.service.ts:113"
+    }
+  ],
+  "onboarding": [
+    {
+      "action": "onboarding.angle_chosen",
+      "after": {
+        "angle": "cartography",
+        "previous": "budget"
+      },
+      "before": null,
+      "writer": "onboarding/onboarding.service.ts:246"
+    },
+    {
+      "action": "onboarding.mode_chosen",
+      "after": {
+        "mode": "own_data",
+        "previous": "example"
+      },
+      "before": null,
+      "writer": "onboarding/onboarding.service.ts:249"
+    },
+    {
+      "action": "onboarding.step_done",
+      "after": {
+        "angle": "budget",
+        "automatic": true,
+        "mode": "example",
+        "step_key": "budget_overview"
+      },
+      "before": null,
+      "writer": "onboarding/onboarding.service.ts:501"
+    },
+    {
+      "action": "onboarding.completed",
+      "after": {
+        "angle": "portfolio",
+        "mode": "own_data"
+      },
+      "before": null,
+      "writer": "onboarding/onboarding.service.ts:527"
+    }
+  ],
+  "platform_ai_config": [
+    {
+      "action": "update",
+      "after": {
+        "api_key_replaced": true,
+        "disclosure_key": "k1",
+        "disclosure_location": "EU",
+        "disclosure_name": "Included model",
+        "endpoint_url": null,
+        "has_api_key": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "model": "gpt-5-mini",
+        "provider": "openai",
+        "rate_limit_tenant_per_minute": 60,
+        "rate_limit_user_per_hour": 100,
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "updated_by": "22222222-2222-4222-8222-222222222222"
+      },
+      "before": {
+        "disclosure_key": "k1",
+        "disclosure_location": "EU",
+        "disclosure_name": "Included model",
+        "endpoint_url": null,
+        "has_api_key": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "model": "gpt-5-mini",
+        "provider": "openai",
+        "rate_limit_tenant_per_minute": 60,
+        "rate_limit_user_per_hour": 200,
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "updated_by": "22222222-2222-4222-8222-222222222222"
+      },
+      "writer": "ai/platform/platform-ai-config.service.ts:374"
+    }
+  ],
+  "platform_ai_plan_limits": [
+    {
+      "action": "update",
+      "after": {
+        "monthly_message_limit": 200
+      },
+      "before": {
+        "monthly_message_limit": 100
+      },
+      "writer": "ai/platform/platform-ai-config.service.ts:412"
+    }
+  ],
+  "portfolio_activities": [
+    {
+      "action": "create",
+      "after": {
+        "author_id": "22222222-2222-4222-8222-222222222222",
+        "changed_fields": null,
+        "content": "<p>Looks good</p>",
+        "context": null,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "decision_outcome": null,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "project_id": null,
+        "request_id": null,
+        "task_id": "11111111-1111-4111-8111-111111111111",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "type": "comment",
+        "updated_at": null
+      },
+      "before": null,
+      "writer": "tasks/task-activities.service.ts:135"
+    }
+  ],
+  "portfolio_categories": [
+    {
+      "action": "create",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "description": "From the yearly plan",
+        "display_order": 1,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": true,
+        "is_system": false,
+        "name": "Strategic plan",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": null,
+      "writer": "portfolio/portfolio-classification.service.ts:353"
+    }
+  ],
+  "portfolio_criteria": [
+    {
+      "action": "create",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "display_order": 0,
+        "enabled": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "inverted": false,
+        "name": "Strategic fit",
+        "system_key": null,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "values": [
+          {
+            "created_at": "2026-11-02T09:30:00.000Z",
+            "criterion_id": "33333333-3333-4333-8333-333333333333",
+            "id": "22222222-2222-4222-8222-222222222222",
+            "label": "High",
+            "position": 0,
+            "tenant_id": "11111111-1111-4111-8111-111111111111",
+            "triggers_mandatory_bypass": false,
+            "updated_at": "2026-11-02T09:30:00.000Z"
+          }
+        ],
+        "weight": "1.00"
+      },
+      "before": null,
+      "writer": "portfolio/portfolio-criteria.service.ts:362"
+    },
+    {
+      "action": "update",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "display_order": 0,
+        "enabled": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "inverted": true,
+        "name": "Strategic fit",
+        "system_key": null,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "values": [
+          {
+            "created_at": "2026-11-02T09:30:00.000Z",
+            "criterion_id": "33333333-3333-4333-8333-333333333333",
+            "id": "22222222-2222-4222-8222-222222222222",
+            "label": "Very high",
+            "position": 0,
+            "tenant_id": "11111111-1111-4111-8111-111111111111",
+            "triggers_mandatory_bypass": true,
+            "updated_at": "2026-11-02T09:30:00.000Z"
+          }
+        ],
+        "weight": "2.00"
+      },
+      "before": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "display_order": 0,
+        "enabled": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "inverted": false,
+        "name": "Strategic fit",
+        "system_key": null,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "values": [
+          {
+            "created_at": "2026-11-02T09:30:00.000Z",
+            "criterion_id": "33333333-3333-4333-8333-333333333333",
+            "id": "22222222-2222-4222-8222-222222222222",
+            "label": "High",
+            "position": 0,
+            "tenant_id": "11111111-1111-4111-8111-111111111111",
+            "triggers_mandatory_bypass": false,
+            "updated_at": "2026-11-02T09:30:00.000Z"
+          }
+        ],
+        "weight": "1.00"
+      },
+      "writer": "portfolio/portfolio-criteria.service.ts:523"
+    }
+  ],
+  "portfolio_employment_types": [
+    {
+      "action": "create",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "display_order": 1,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": true,
+        "is_system": false,
+        "name": "Contractor",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": null,
+      "writer": "portfolio/portfolio-employment-types.service.ts:93"
+    }
+  ],
+  "portfolio_phase_templates": [
+    {
+      "action": "create",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_system": false,
+        "items": [
+          {
+            "created_at": "2026-11-02T09:30:00.000Z",
+            "has_milestone": true,
+            "id": "22222222-2222-4222-8222-222222222222",
+            "milestone_name": "Go live",
+            "name": "Build",
+            "sequence": 1,
+            "template_id": "33333333-3333-4333-8333-333333333333",
+            "tenant_id": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "name": "Standard project",
+        "sequence": 0,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": null,
+      "writer": "portfolio/portfolio-phase-templates.service.ts:142"
+    },
+    {
+      "action": "update",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_system": false,
+        "items": [
+          {
+            "created_at": "2026-11-02T09:30:00.000Z",
+            "has_milestone": false,
+            "id": "22222222-2222-4222-8222-222222222222",
+            "milestone_name": null,
+            "name": "Build",
+            "sequence": 1,
+            "template_id": "33333333-3333-4333-8333-333333333333",
+            "tenant_id": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "name": "Light project",
+        "sequence": 0,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_system": false,
+        "items": [
+          {
+            "created_at": "2026-11-02T09:30:00.000Z",
+            "has_milestone": true,
+            "id": "22222222-2222-4222-8222-222222222222",
+            "milestone_name": "Go live",
+            "name": "Build",
+            "sequence": 1,
+            "template_id": "33333333-3333-4333-8333-333333333333",
+            "tenant_id": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "name": "Standard project",
+        "sequence": 0,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "writer": "portfolio/portfolio-phase-templates.service.ts:237"
+    }
+  ],
+  "portfolio_settings": [
+    {
+      "action": "update",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "mandatory_bypass_enabled": true,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "mandatory_bypass_enabled": false,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "writer": "portfolio/portfolio-settings.service.ts:50"
+    }
+  ],
+  "portfolio_skills": [
+    {
+      "action": "create",
+      "after": {
+        "category": "Data",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "display_order": 0,
+        "enabled": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "name": "SQL",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": null,
+      "writer": "portfolio/portfolio-skills.service.ts:82"
+    }
+  ],
+  "portfolio_sources": [
+    {
+      "action": "create",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "description": "From the yearly plan",
+        "display_order": 1,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": true,
+        "is_system": false,
+        "name": "Strategic plan",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": null,
+      "writer": "portfolio/portfolio-classification.service.ts:165"
+    }
+  ],
+  "portfolio_streams": [
+    {
+      "action": "create",
+      "after": {
+        "__category_name": "Growth",
+        "category_id": "22222222-2222-4222-8222-222222222222",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "description": null,
+        "display_order": 0,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": true,
+        "name": "Growth stream",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": null,
+      "writer": "portfolio/portfolio-classification.service.ts:487"
+    },
+    {
+      "action": "update",
+      "after": {
+        "category_id": "22222222-2222-4222-8222-222222222222",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "description": null,
+        "display_order": 0,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": false,
+        "name": "Run stream",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": {
+        "category_id": "22222222-2222-4222-8222-222222222222",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "description": null,
+        "display_order": 0,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": true,
+        "name": "Growth stream",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "writer": "portfolio/portfolio-classification.service.ts:536"
+    }
+  ],
+  "portfolio_task_types": [
+    {
+      "action": "create",
+      "after": {
+        "code": null,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "description": "From the yearly plan",
+        "display_order": 1,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": true,
+        "is_system": false,
+        "name": "Strategic plan",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": null,
+      "writer": "portfolio/portfolio-classification.service.ts:618"
+    }
+  ],
+  "portfolio_team_member_configs": [
+    {
+      "action": "create",
+      "after": {
+        "areas_of_expertise": [
+          "Finance"
+        ],
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "default_category_id": "22222222-2222-4222-8222-222222222222",
+        "default_company_id": "22222222-2222-4222-8222-222222222222",
+        "default_source_id": "22222222-2222-4222-8222-222222222222",
+        "default_stream_id": "22222222-2222-4222-8222-222222222222",
+        "employment_type_id": "22222222-2222-4222-8222-222222222222",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "item_number": 4,
+        "manager_source": "manual",
+        "manager_user_id": "22222222-2222-4222-8222-222222222222",
+        "notes": "Part time",
+        "project_availability": "3",
+        "skills": [
+          "SQL"
+        ],
+        "team_id": "22222222-2222-4222-8222-222222222222",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "user_id": "22222222-2222-4222-8222-222222222222"
+      },
+      "before": null,
+      "writer": "portfolio/team-member-config.service.ts:413"
+    },
+    {
+      "action": "update",
+      "after": {
+        "areas_of_expertise": [
+          "Finance"
+        ],
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "default_category_id": "22222222-2222-4222-8222-222222222222",
+        "default_company_id": "22222222-2222-4222-8222-222222222222",
+        "default_source_id": "22222222-2222-4222-8222-222222222222",
+        "default_stream_id": "22222222-2222-4222-8222-222222222222",
+        "employment_type_id": "22222222-2222-4222-8222-222222222222",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "item_number": 4,
+        "manager_source": "entra",
+        "manager_user_id": "22222222-2222-4222-8222-222222222222",
+        "notes": "Part time",
+        "project_availability": "5",
+        "skills": [
+          "SQL",
+          "Python"
+        ],
+        "team_id": "22222222-2222-4222-8222-222222222222",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "user_id": "22222222-2222-4222-8222-222222222222"
+      },
+      "before": {
+        "areas_of_expertise": [
+          "Finance"
+        ],
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "default_category_id": "22222222-2222-4222-8222-222222222222",
+        "default_company_id": "22222222-2222-4222-8222-222222222222",
+        "default_source_id": "22222222-2222-4222-8222-222222222222",
+        "default_stream_id": "22222222-2222-4222-8222-222222222222",
+        "employment_type_id": "22222222-2222-4222-8222-222222222222",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "item_number": 4,
+        "manager_source": "manual",
+        "manager_user_id": "22222222-2222-4222-8222-222222222222",
+        "notes": "Part time",
+        "project_availability": "3",
+        "skills": [
+          "SQL"
+        ],
+        "team_id": "22222222-2222-4222-8222-222222222222",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "user_id": "22222222-2222-4222-8222-222222222222"
+      },
+      "writer": "portfolio/team-member-config.service.ts:514"
+    }
+  ],
+  "portfolio_teams": [
+    {
+      "action": "create",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "description": "Reports and pipelines",
+        "display_order": 0,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": true,
+        "is_system": false,
+        "name": "Data team",
+        "parent_id": "22222222-2222-4222-8222-222222222222",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": null,
+      "writer": "portfolio/portfolio-teams.service.ts:109"
+    }
+  ],
+  "subscriptions": [
+    {
+      "action": "update",
+      "after": {
+        "active_seats": 12,
+        "amount": 120000,
+        "cancel_at": null,
+        "canceled_at": null,
+        "canceled_at_effective": null,
+        "collection_method": "charge_automatically",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "currency": "EUR",
+        "current_period_end": "2026-11-09T07:00:00.000Z",
+        "current_period_start": "2026-11-02T09:30:00.000Z",
+        "days_until_due": null,
+        "default_payment_method_brand": "visa",
+        "default_payment_method_id": "pm_123",
+        "default_payment_method_last4": "4242",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "last_payment_error_code": "card_declined",
+        "last_payment_error_message": "Your card was declined.",
+        "last_synced_at": "2026-11-02T09:30:00.000Z",
+        "latest_invoice_amount": 120000,
+        "latest_invoice_created": "2026-11-02T09:30:00.000Z",
+        "latest_invoice_currency": "EUR",
+        "latest_invoice_id": "in_123",
+        "latest_invoice_number": "K-0001",
+        "latest_invoice_pdf": "https://pay.example.test/in_123.pdf",
+        "latest_invoice_status": "open",
+        "latest_invoice_url": "https://pay.example.test/in_123",
+        "next_payment_at": "2026-11-09T07:00:00.000Z",
+        "notes": null,
+        "payment_mode": "card",
+        "plan_name": "Kadratis Cloud",
+        "seat_limit": null,
+        "status": "past_due",
+        "stripe_customer_id": "cus_123",
+        "stripe_price_id": "price_123",
+        "stripe_product_id": "prod_123",
+        "stripe_subscription_id": "sub_123",
+        "subscription_type": "annual",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "trial_end": null,
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": {
+        "active_seats": 12,
+        "amount": 120000,
+        "cancel_at": null,
+        "canceled_at": null,
+        "canceled_at_effective": null,
+        "collection_method": "charge_automatically",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "currency": "EUR",
+        "current_period_end": "2026-11-09T07:00:00.000Z",
+        "current_period_start": "2026-11-02T09:30:00.000Z",
+        "days_until_due": null,
+        "default_payment_method_brand": "visa",
+        "default_payment_method_id": "pm_123",
+        "default_payment_method_last4": "4242",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "last_payment_error_code": null,
+        "last_payment_error_message": null,
+        "last_synced_at": "2026-11-02T09:30:00.000Z",
+        "latest_invoice_amount": 120000,
+        "latest_invoice_created": "2026-11-02T09:30:00.000Z",
+        "latest_invoice_currency": "EUR",
+        "latest_invoice_id": "in_123",
+        "latest_invoice_number": "K-0001",
+        "latest_invoice_pdf": "https://pay.example.test/in_123.pdf",
+        "latest_invoice_status": "paid",
+        "latest_invoice_url": "https://pay.example.test/in_123",
+        "next_payment_at": "2026-11-09T07:00:00.000Z",
+        "notes": null,
+        "payment_mode": "card",
+        "plan_name": "Kadratis Cloud",
+        "seat_limit": null,
+        "status": "active",
+        "stripe_customer_id": "cus_123",
+        "stripe_price_id": "price_123",
+        "stripe_product_id": "prod_123",
+        "stripe_subscription_id": "sub_123",
+        "subscription_type": "annual",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "trial_end": null,
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "writer": "billing/stripe-webhook.service.ts:442"
+    },
+    {
+      "action": "update",
+      "after": {
+        "scheduled_change": {
+          "effective_at": "2026-11-09T07:00:00.000Z",
+          "interval": "monthly"
+        },
+        "stripe_subscription_id": "sub_123"
+      },
+      "before": {
+        "scheduled_change": null,
+        "stripe_subscription_id": "sub_123"
+      },
+      "writer": "billing/billing.service.ts:548"
+    },
+    {
+      "action": "update",
+      "after": {
+        "latest_invoice_id": "in_123",
+        "latest_invoice_status": "paid",
+        "payment": "paid"
+      },
+      "before": {
+        "latest_invoice_id": "in_123",
+        "latest_invoice_status": "open"
+      },
+      "writer": "billing/billing.service.ts:835"
+    }
+  ],
+  "tenants": [
+    {
+      "action": "update",
+      "after": {
+        "accounts_made_local": 4,
+        "entra_tenant_id": null,
+        "sso_enabled": false,
+        "sso_provider": "none"
+      },
+      "before": {
+        "entra_tenant_id": "22222222-2222-4222-8222-222222222222",
+        "sso_enabled": true,
+        "sso_provider": "entra"
+      },
+      "writer": "auth/entra-disconnect.service.ts:134"
+    },
+    {
+      "action": "update",
+      "after": {
+        "consented_directory": "22222222-2222-4222-8222-222222222222",
+        "directory_sync_consent": true,
+        "error": null
+      },
+      "before": null,
+      "writer": "auth/entra.controller.ts:446"
+    },
+    {
+      "action": "update",
+      "after": {
+        "primary_color_dark": "#8ab4f8",
+        "primary_color_light": "#1f4e79",
+        "use_workspace_name": true
+      },
+      "before": {
+        "primary_color_dark": null,
+        "primary_color_light": null,
+        "use_workspace_name": false
+      },
+      "writer": "admin/branding/admin-branding.controller.ts:340"
+    },
+    {
+      "action": "update",
+      "after": {
+        "has_logo": true,
+        "logo_replaced": true,
+        "logo_version": 1
+      },
+      "before": {
+        "has_logo": false,
+        "logo_version": 0
+      },
+      "writer": "admin/branding/admin-branding.controller.ts:340"
+    },
+    {
+      "action": "restored",
+      "after": {
+        "dark_logo_replaced": true,
+        "has_dark_logo": false,
+        "logo_version": 3,
+        "use_logo_in_dark": false
+      },
+      "before": {
+        "has_dark_logo": true,
+        "logo_version": 2,
+        "use_logo_in_dark": true
+      },
+      "writer": "admin/branding/admin-branding.controller.ts:340"
+    },
+    {
+      "action": "update",
+      "after": {
+        "entra_tenant_id": "22222222-2222-4222-8222-222222222222",
+        "sso_enabled": true,
+        "sso_provider": "entra"
+      },
+      "before": null,
+      "writer": "auth/entra.controller.ts:689"
+    }
+  ],
+  "tenants_admin": [
+    {
+      "action": "update",
+      "after": {
+        "billing_address": null,
+        "billing_company_name": "Brasserie du Port",
+        "billing_customer_info": null,
+        "billing_email": "billing@example.test",
+        "billing_invoice_info": null,
+        "billing_phone": null,
+        "billing_tax_id": "FR123",
+        "deleted_at": null,
+        "deletion_confirmed_at": null,
+        "deletion_reason": null,
+        "deletion_requested_at": null,
+        "deletion_requested_by": null,
+        "frozen_at": "2026-11-09T07:00:00.000Z",
+        "frozen_by": "22222222-2222-4222-8222-222222222222",
         "id": "11111111-1111-4111-8111-111111111111",
-        "label": "Low"
-      }
-    ]
-  },
-  "portfolio_employment_types": {
-    "name": "Employee"
-  },
-  "portfolio_phase_templates": {
-    "name": "Template",
-    "items": [
-      {
+        "metadata": {},
+        "name": "Brasserie du Port",
+        "notes": null,
+        "slug": "brasserie",
+        "status": "frozen",
+        "stripe_customer_id": "cus_123"
+      },
+      "before": {
+        "billing_address": null,
+        "billing_company_name": "Brasserie du Port",
+        "billing_customer_info": null,
+        "billing_email": "billing@example.test",
+        "billing_invoice_info": null,
+        "billing_phone": null,
+        "billing_tax_id": "FR123",
+        "deleted_at": null,
+        "deletion_confirmed_at": null,
+        "deletion_reason": null,
+        "deletion_requested_at": null,
+        "deletion_requested_by": null,
+        "frozen_at": null,
+        "frozen_by": null,
         "id": "11111111-1111-4111-8111-111111111111",
-        "name": "Phase"
-      }
-    ]
-  },
-  "portfolio_settings": {
-    "scheduling_mode": "manual"
-  },
-  "portfolio_skills": {
-    "name": "Skill"
-  },
-  "portfolio_sources": {
-    "name": "Source"
-  },
-  "portfolio_streams": {
-    "name": "Stream"
-  },
-  "portfolio_task_types": {
-    "name": "Type"
-  },
-  "portfolio_team_member_configs": {
-    "team_id": "11111111-1111-4111-8111-111111111111"
-  },
-  "portfolio_teams": {
-    "name": "Team"
-  },
-  "refresh_tokens": {
-    "revoked": true
-  },
-  "spend_item_analytics_values": {
-    "category_id": "11111111-1111-4111-8111-111111111111"
-  },
-  "spend_round_input_lines": {
-    "label": "Consultant",
-    "quantity": "1"
-  },
-  "spend_tasks": {
-    "title": "Review"
-  },
-  "subscriptions": {
-    "stripe_subscription_id": "sub_1",
-    "scheduled_change": null
-  },
-  "tenants": {
-    "name": "Workspace"
-  },
-  "tenants_admin": {
-    "status": "active"
-  },
-  "tenants_plan": {
-    "plan": "standard"
-  }
+        "metadata": {},
+        "name": "Brasserie du Port",
+        "notes": null,
+        "slug": "brasserie",
+        "status": "active",
+        "stripe_customer_id": "cus_123"
+      },
+      "writer": "admin/tenants/admin-tenants.service.ts:117"
+    },
+    {
+      "action": "update",
+      "after": {
+        "billing_address": null,
+        "billing_company_name": "Brasserie du Port",
+        "billing_customer_info": null,
+        "billing_email": "billing@example.test",
+        "billing_invoice_info": null,
+        "billing_phone": null,
+        "billing_tax_id": "FR123",
+        "deleted_at": null,
+        "deletion_confirmed_at": null,
+        "deletion_reason": "Closing the workspace",
+        "deletion_requested_at": "2026-11-09T07:00:00.000Z",
+        "deletion_requested_by": "22222222-2222-4222-8222-222222222222",
+        "frozen_at": null,
+        "frozen_by": null,
+        "id": "11111111-1111-4111-8111-111111111111",
+        "metadata": {},
+        "name": "Brasserie du Port",
+        "notes": null,
+        "slug": "brasserie",
+        "status": "deleting",
+        "stripe_customer_id": "cus_123"
+      },
+      "before": {
+        "billing_address": null,
+        "billing_company_name": "Brasserie du Port",
+        "billing_customer_info": null,
+        "billing_email": "billing@example.test",
+        "billing_invoice_info": null,
+        "billing_phone": null,
+        "billing_tax_id": "FR123",
+        "deleted_at": null,
+        "deletion_confirmed_at": null,
+        "deletion_reason": null,
+        "deletion_requested_at": null,
+        "deletion_requested_by": null,
+        "frozen_at": null,
+        "frozen_by": null,
+        "id": "11111111-1111-4111-8111-111111111111",
+        "metadata": {},
+        "name": "Brasserie du Port",
+        "notes": null,
+        "slug": "brasserie",
+        "status": "active",
+        "stripe_customer_id": "cus_123"
+      },
+      "writer": "admin/tenants/admin-tenants.service.ts:400"
+    }
+  ],
+  "tenants_plan": [
+    {
+      "action": "update",
+      "after": {
+        "active_seats": 12,
+        "amount": 120000,
+        "amount_currency": "EUR",
+        "cancel_at": null,
+        "canceled_at": null,
+        "canceled_at_effective": null,
+        "collection_method": "send_invoice",
+        "currency": "EUR",
+        "current_period_end": "2026-11-09T07:00:00.000Z",
+        "current_period_start": "2026-11-02T09:30:00.000Z",
+        "days_until_due": 30,
+        "default_payment_method_brand": null,
+        "default_payment_method_id": null,
+        "default_payment_method_last4": null,
+        "estimated_amount": 120000,
+        "estimated_currency": "EUR",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "last_payment_error_code": null,
+        "last_payment_error_message": null,
+        "last_synced_at": "2026-11-02T09:30:00.000Z",
+        "latest_invoice_amount": 120000,
+        "latest_invoice_created": "2026-11-02T09:30:00.000Z",
+        "latest_invoice_currency": "EUR",
+        "latest_invoice_id": "in_123",
+        "latest_invoice_number": "K-0001",
+        "latest_invoice_pdf": null,
+        "latest_invoice_status": "paid",
+        "latest_invoice_url": null,
+        "next_payment_at": "2026-11-09T07:00:00.000Z",
+        "notes": "Internal workspace",
+        "payment_mode": "bank_transfer",
+        "plan_name": "Kadratis Cloud",
+        "seat_limit": null,
+        "status": "active",
+        "stripe_customer_id": "cus_123",
+        "stripe_price_id": "price_123",
+        "stripe_product_id": "prod_123",
+        "stripe_subscription_id": "sub_123",
+        "subscription_type": "annual",
+        "trial_end": null
+      },
+      "before": {
+        "active_seats": 12,
+        "amount": 120000,
+        "amount_currency": "EUR",
+        "cancel_at": null,
+        "canceled_at": null,
+        "canceled_at_effective": null,
+        "collection_method": "send_invoice",
+        "currency": "EUR",
+        "current_period_end": "2026-11-09T07:00:00.000Z",
+        "current_period_start": "2026-11-02T09:30:00.000Z",
+        "days_until_due": 30,
+        "default_payment_method_brand": null,
+        "default_payment_method_id": null,
+        "default_payment_method_last4": null,
+        "estimated_amount": 120000,
+        "estimated_currency": "EUR",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "last_payment_error_code": null,
+        "last_payment_error_message": null,
+        "last_synced_at": "2026-11-02T09:30:00.000Z",
+        "latest_invoice_amount": 120000,
+        "latest_invoice_created": "2026-11-02T09:30:00.000Z",
+        "latest_invoice_currency": "EUR",
+        "latest_invoice_id": "in_123",
+        "latest_invoice_number": "K-0001",
+        "latest_invoice_pdf": null,
+        "latest_invoice_status": "paid",
+        "latest_invoice_url": null,
+        "next_payment_at": "2026-11-09T07:00:00.000Z",
+        "notes": null,
+        "payment_mode": "bank_transfer",
+        "plan_name": "Kadratis Cloud",
+        "seat_limit": null,
+        "status": "active",
+        "stripe_customer_id": "cus_123",
+        "stripe_price_id": "price_123",
+        "stripe_product_id": "prod_123",
+        "stripe_subscription_id": "sub_123",
+        "subscription_type": "annual",
+        "trial_end": null
+      },
+      "writer": "admin/tenants/admin-tenants.service.ts:293"
+    }
+  ]
 }
