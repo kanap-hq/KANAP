@@ -13,7 +13,7 @@ Les modifications s'appliquent uniquement à votre tenant courant.
 
 ## Ce que vous pouvez personnaliser
 
-La page comporte le champ **Nom de l'espace de travail** et deux sections, **Logo** et **Couleurs principales**. Le logo et les couleurs sont optionnels. Sans logo, l'en-tête affiche le nom de l'espace de travail. Sans couleurs personnalisées, Kadratis utilise les couleurs de thème par défaut.
+La page comporte le champ **Nom de l'espace de travail** et deux sections, **Logo** et **Couleurs primaires**. Le logo et les couleurs sont optionnels. Sans logo, l'en-tête affiche le nom de l'espace de travail. Sans couleurs personnalisées, Kadratis utilise les couleurs de thème par défaut.
 
 - **Nom de l'espace de travail**
   - Identifie votre espace de travail dans l'en-tête, l'onglet du navigateur, les e-mails et les outils d'IA (voir [Où le nom de l'espace de travail apparaît](#ou-le-nom-de-lespace-de-travail-apparait))
@@ -23,7 +23,7 @@ La page comporte le champ **Nom de l'espace de travail** et deux sections, **Log
   - Apparaît dans la barre supérieure de l'application (lorsque connecté)
   - Apparaît dans l'en-tête de la page de connexion
   - Un second logo facultatif pour le mode sombre
-- **Couleurs principales**
+- **Couleurs primaires**
   - Une couleur principale pour le **mode clair**
   - Une couleur principale pour le **mode sombre**
   - Utilisée par la barre d'application, les boutons principaux et les liens
@@ -75,7 +75,7 @@ Le mode sombre affiche le logo du mode sombre quand il existe. Le mode clair aff
 
 ## Configuration des couleurs principales
 
-Vous pouvez définir les couleurs pour **Couleur principale en mode clair** et **Couleur principale en mode sombre** indépendamment. Chaque couleur propose quatre façons de saisir une valeur :
+Vous pouvez définir les couleurs pour **Couleur primaire mode clair** et **Couleur primaire mode sombre** indépendamment. Chaque couleur propose quatre façons de saisir une valeur :
 
 - Saisie hexadécimale (`#RRGGBB`), enregistrée quand vous quittez le champ. Une valeur dans un autre format n'est pas enregistrée, et l'erreur reste sous le champ.
 - Une boîte de dialogue de sélecteur de couleur (icône palette), enregistrée à la fermeture du sélecteur
@@ -84,8 +84,8 @@ Vous pouvez définir les couleurs pour **Couleur principale en mode clair** et *
 
 ### Comportement clair/sombre
 
-- **Couleur principale en mode clair** est utilisée en mode clair.
-- **Couleur principale en mode sombre** est utilisée en mode sombre.
+- **Couleur primaire mode clair** est utilisée en mode clair.
+- **Couleur primaire mode sombre** est utilisée en mode sombre.
 - Si un seul mode a une couleur, Kadratis réutilise cette couleur dans l'autre mode comme repli.
 - Si les deux champs sont vides, Kadratis utilise ses couleurs de thème par défaut.
 

@@ -13,17 +13,17 @@ Los cambios se aplican únicamente a su espacio de trabajo actual.
 
 ## Qué puede personalizar
 
-La página tiene el campo **Nombre del espacio de trabajo** y dos secciones, **Logotipo** y **Colores principales**. El logotipo y los colores son opcionales. Sin logotipo, el encabezado muestra el nombre del espacio de trabajo. Sin colores personalizados, Kadratis usa los colores de tema predeterminados.
+La página tiene el campo **Nombre del espacio de trabajo** y dos secciones, **Logo** y **Colores primarios**. El logotipo y los colores son opcionales. Sin logotipo, el encabezado muestra el nombre del espacio de trabajo. Sin colores personalizados, Kadratis usa los colores de tema predeterminados.
 
 - **Nombre del espacio de trabajo**
   - Identifica su espacio de trabajo en el encabezado, la pestaña del navegador, los correos electrónicos y las herramientas de IA (vea [Dónde aparece el nombre del espacio de trabajo](#donde-aparece-el-nombre-del-espacio-de-trabajo))
   - De 1 a 120 caracteres
   - La dirección del espacio de trabajo sigue igual
-- **Logotipo**
+- **Logo**
   - Aparece en la barra superior de la app (cuando ha iniciado sesión)
   - Aparece en el encabezado de la página de inicio de sesión
   - Un segundo logotipo opcional para el modo oscuro
-- **Colores principales**
+- **Colores primarios**
   - Un color principal para el **modo claro**
   - Un color principal para el **modo oscuro**
   - Utilizado por la barra de la app, los botones principales y los enlaces
@@ -75,7 +75,7 @@ El modo oscuro muestra el logotipo del modo oscuro cuando existe. El modo claro 
 
 ## Configuración del color principal
 
-Puede establecer colores para **Principal del modo claro** y **Principal del modo oscuro** de forma independiente. Cada color ofrece cuatro formas de introducir un valor:
+Puede establecer colores para **Color primario modo claro** y **Color primario modo oscuro** de forma independiente. Cada color ofrece cuatro formas de introducir un valor:
 
 - Entrada hexadecimal (`#RRGGBB`), guardada cuando sale del campo. Un valor en otro formato no se guarda, y el error permanece bajo el campo.
 - Un diálogo de selección de color (icono de paleta), guardado al cerrarse el selector
@@ -84,8 +84,8 @@ Puede establecer colores para **Principal del modo claro** y **Principal del mod
 
 ### Comportamiento claro/oscuro
 
-- **Principal del modo claro** se utiliza en modo claro.
-- **Principal del modo oscuro** se utiliza en modo oscuro.
+- **Color primario modo claro** se utiliza en modo claro.
+- **Color primario modo oscuro** se utiliza en modo oscuro.
 - Si solo un modo tiene un color, Kadratis reutiliza ese color en el otro modo como respaldo.
 - Si ambos campos están vacíos, Kadratis utiliza sus colores de tema predeterminados.
 

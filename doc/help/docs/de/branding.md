@@ -75,7 +75,7 @@ Der Dunkelmodus zeigt das Logo für den Dunkelmodus, wenn es eines gibt. Der Hel
 
 ## Einrichtung der Primärfarbe
 
-Sie können Farben für **Primär Light-Modus** und **Primär Dark-Modus** unabhängig festlegen. Jede Farbe bietet vier Möglichkeiten, einen Wert einzugeben:
+Sie können Farben für **Primärfarbe Hellmodus** und **Primärfarbe Dunkelmodus** unabhängig festlegen. Jede Farbe bietet vier Möglichkeiten, einen Wert einzugeben:
 
 - Hex-Eingabe (`#RRGGBB`), gespeichert, wenn Sie das Feld verlassen. Ein Wert in einem anderen Format wird nicht gespeichert, und der Fehler bleibt unter dem Feld.
 - Ein Farbauswahldialog (Palettensymbol), gespeichert, wenn sich die Auswahl schließt
@@ -84,8 +84,8 @@ Sie können Farben für **Primär Light-Modus** und **Primär Dark-Modus** unabh
 
 ### Light/Dark-Verhalten
 
-- **Primär Light-Modus** wird im Light-Modus verwendet.
-- **Primär Dark-Modus** wird im Dark-Modus verwendet.
+- **Primärfarbe Hellmodus** wird im Light-Modus verwendet.
+- **Primärfarbe Dunkelmodus** wird im Dark-Modus verwendet.
 - Wenn nur ein Modus eine Farbe hat, verwendet Kadratis diese Farbe im anderen Modus als Fallback.
 - Wenn beide Felder leer sind, verwendet Kadratis seine Standard-Themenfarben.
 
