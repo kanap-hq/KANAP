@@ -29,5 +29,18 @@ describe('SettingsSection', () => {
     expect(screen.getByRole('img', { name: 'Percentages of the year.' })).toBeTruthy();
     expect(section.textContent).toBe('Computed splitrows');
     expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('shows the save state of a flat section with an autosave of its own, on the right of its title', () => {
+    const { rerender } = render(<SettingsSection variant="flat" title="Objective" status="saving"><p>fields</p></SettingsSection>);
+    const section = screen.getByRole('region', { name: 'Objective' });
+    const status = screen.getByRole('status');
+    expect(section.contains(status)).toBe(true);
+    expect(status.textContent).toBe('common:status.saving');
+    rerender(<SettingsSection variant="flat" title="Objective" status="error"><p>fields</p></SettingsSection>);
+    expect(screen.getByRole('status').textContent).toBe('common:status.notSaved');
+    rerender(<SettingsSection variant="flat" title="Objective" status="idle"><p>fields</p></SettingsSection>);
+    expect(screen.getByRole('status').textContent).toBe('');
   });
 });

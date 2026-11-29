@@ -85,7 +85,15 @@ Los tipos de documento importan porque:
 
 Un comportamiento sutil pero importante: si un documento se creó a partir de una plantilla y luego cambia su tipo de documento a otro distinto, el vínculo a la plantilla se borra. Eso evita que el artículo finja seguir una plantilla que ya no coincide con él.
 
-Al navegar por la biblioteca **Plantillas**, los administradores pueden abrir el panel **Gestionar tipos** para crear, renombrar, desactivar o reordenar tipos de documento.
+Al navegar por la biblioteca **Plantillas**, los administradores abren **Gestionar tipos** para cambiar los tipos de documento. Cada cambio se guarda solo, y la parte inferior del diálogo indica cuándo está guardado.
+
+- **Añadir un tipo** añade una fila al final, con el cursor en su nombre. El tipo se crea en cuanto se guarda su nombre; una fila que se deja vacía nunca se crea. Se rechaza un nombre que ya tiene otro tipo.
+- El nombre, la descripción y el orden se guardan cuando sale del campo, o un momento después de que deje de escribir. **Dejar de proponer** se guarda al instante: el tipo se mantiene en los documentos que lo tienen y ya no se propone para los nuevos.
+- Un tipo integrado conserva su nombre, mostrado con **Integrado**; su descripción y su orden siguen pudiendo cambiarse. Los tipos integrados siempre se proponen, porque Kadratis los usa por sí mismo. El tipo predeterminado lleva la marca **Predeterminado**.
+- El icono de eliminar quita sin preguntar un tipo que ningún documento usa. Un tipo que usan documentos no puede eliminarse: Kadratis indica cuántos documentos lo usan y ofrece dejar de proponerlo en su lugar. Los tipos integrados no tienen icono de eliminar.
+- **Cerrar** o Escape envía primero lo que aún está en espera. Cuando un cambio se rechaza en ese momento, el diálogo sigue abierto, el campo vuelve a mostrar su valor guardado y el motivo aparece debajo. Un rechazo ya mostrado no retiene nada: **Cerrar** o Escape cierra el diálogo y el valor rechazado se queda atrás.
+
+Cada cambio en un tipo de documento queda registrado en el registro de auditoría.
 
 ### Documentos gestionados
 
@@ -162,7 +170,7 @@ Los movimientos de carpetas siguen la misma idea que los movimientos de document
 - **Nuevo** (botón dividido): crea un documento en blanco en la biblioteca activa, o abre el selector de plantillas para crear desde una plantilla publicada
 - **Mover**: mueve los documentos seleccionados a una carpeta o biblioteca diferente
 - **Eliminar**: elimina permanentemente los documentos seleccionados (solo administradores; no disponible para documentos gestionados). Antes de eliminar nada, la confirmación enumera los documentos que se conservan, con el motivo
-- **Gestionar tipos**: visible solo dentro de la biblioteca **Plantillas** para administradores; abre el editor de tipos de documento
+- **Gestionar tipos**: visible solo dentro de la biblioteca **Plantillas** para administradores; abre la lista de tipos de documento
 
 ## Crear y dar forma a un documento
 

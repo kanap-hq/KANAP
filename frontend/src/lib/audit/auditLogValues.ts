@@ -138,8 +138,11 @@ const USER_ID_FIELDS = new Set([
 
 /** Noise that stays in the raw JSON (created_at stays in a create, where it is the record's date). */
 const OMITTED_FIELDS = new Set(['id', 'tenant_id', 'updated_at']);
-/** Derived or internal columns the table never shows; the raw JSON keeps them. */
-const NOISE_FIELDS = new Set(['search_vector', 'content_plain']);
+/**
+ * Derived or internal columns the table never shows; the raw JSON keeps them. `system_key` is the
+ * code name of a built-in value, which the Built-in field already tells a reader.
+ */
+const NOISE_FIELDS = new Set(['search_vector', 'content_plain', 'system_key']);
 
 /** Numeric identifiers a thousands separator would misread (an account number is not a quantity). */
 const NUMBER_IDENTIFIER_FIELDS = new Set(['account_number', 'consolidation_account_number']);

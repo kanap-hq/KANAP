@@ -800,7 +800,7 @@ const SAMPLE_AUDIT_FIELD_KEYS = [
   'vulnerability_alerts_effective', 'web_search_enabled', 'year', 'yearly_amount_at_signature', 'zone',
   'linked_records',
 ];
-const HIDDEN_AUDIT_FIELD_KEYS = new Set(['id', 'tenant_id', 'updated_at', 'search_vector', 'content_plain']);
+const HIDDEN_AUDIT_FIELD_KEYS = new Set(['id', 'tenant_id', 'updated_at', 'search_vector', 'content_plain', 'system_key']);
 /**
  * The columns of the portfolio settings lists the audit log records whole: `portfolio_sources`,
  * `portfolio_categories`, `portfolio_streams`, `portfolio_task_types`, `portfolio_teams`,
@@ -828,6 +828,24 @@ describe('audit field labels', () => {
       after_json: { id: 'x', tenant_id: 'y', updated_at: '2026-01-01', search_vector: 'v', content_plain: 'c', title: 'T' },
     });
     expect(fields.rows.map((row) => row.key)).toEqual(['title']);
+  });
+
+  it('hides the key of a built-in type, which the Built-in field already says', () => {
+    for (const table of ['document_types', 'document_folders', 'portfolio_criteria']) {
+      const fields = auditFields({
+        action: 'update',
+        table_name: table,
+        before_json: { name: 'Overview', system_key: 'application_overview', is_system: true },
+        after_json: { name: 'Summary', system_key: 'application_overview', is_system: true },
+      });
+      expect(fields.rows.map((row) => row.key), table).not.toContain('system_key');
+    }
+    const created = auditFields({
+      action: 'create',
+      table_name: 'document_types',
+      after_json: { name: 'Overview', system_key: 'application_overview', is_system: true },
+    });
+    expect(created.rows.map((row) => row.key)).toEqual(['name', 'is_system']);
   });
 });
 

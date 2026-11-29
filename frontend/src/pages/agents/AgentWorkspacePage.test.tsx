@@ -1,12 +1,13 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AgentWorkspacePage from './AgentWorkspacePage';
 import { createAppTheme } from '../../config/ThemeContext';
 import i18n from '../../i18n';
+import { KanapDialogProvider } from '../../components/design';
 import type { AiAgentControlAgentDefinition } from '../../ai/aiApi';
 
 // An administrator can rename the agent from the header. A reader sees the same
@@ -21,6 +22,11 @@ const harness = vi.hoisted(() => ({
   getSettings: vi.fn(async () => ({
     settings: { glpi_enabled: false, glpi_url: null as string | null, has_glpi_user_token: false },
   })),
+  getAgentAutonomy: vi.fn(),
+  getHelpdeskEvaluationDaily: vi.fn(async () => ({ days: [] })),
+  setAutonomyMutate: vi.fn(),
+  // The agent of each mount of the control bar and of the approvals tab, in order.
+  mounts: { controlBar: [] as string[], approvals: [] as string[] },
   webSearch: false,
   snapshot: (): Record<string, unknown> => ({}),
 }));
@@ -52,6 +58,8 @@ vi.mock('../../ai/aiApi', async () => {
       previewAgentTargeting: harness.previewAgentTargeting,
       listKnowledgeLibraries: harness.listKnowledgeLibraries,
       getAgentTargetingOptions: harness.getAgentTargetingOptions,
+      getAgentAutonomy: harness.getAgentAutonomy,
+      getHelpdeskEvaluationDaily: harness.getHelpdeskEvaluationDaily,
     },
     aiAdminApi: {
       ...actual.aiAdminApi,
@@ -65,7 +73,25 @@ vi.mock('./useAgentControlData', () => ({
   useAgentControlData: () => harness.snapshot(),
 }));
 
-vi.mock('../../components/agents/AgentControlBar', () => ({ default: () => null }));
+// The control bar and the approvals tab hold dialogs that act on their agent: each mount is recorded.
+vi.mock('../../components/agents/AgentControlBar', async () => {
+  const { useState } = await import('react');
+  return {
+    default: function ControlBarMock({ agentKey }: { agentKey: string }) {
+      useState(() => harness.mounts.controlBar.push(agentKey));
+      return null;
+    },
+  };
+});
+vi.mock('./AgentsApprovalsPage', async () => {
+  const { useState } = await import('react');
+  return {
+    default: function ApprovalsMock({ agentKey }: { agentKey: string }) {
+      useState(() => harness.mounts.approvals.push(agentKey));
+      return null;
+    },
+  };
+});
 vi.mock('../../components/agents/AgentStatusStrip', () => ({ default: () => null }));
 vi.mock('./AgentsActivityPage', () => ({ default: () => null }));
 
@@ -98,10 +124,12 @@ const definition: AiAgentControlAgentDefinition = {
 };
 
 let shownDefinition: AiAgentControlAgentDefinition = definition;
+// Other agents of the space, listed after the one shown.
+let otherDefinitions: AiAgentControlAgentDefinition[] = [];
 
 harness.snapshot = () => ({
   queueQuery: {
-    data: { definitions: [shownDefinition] },
+    data: { definitions: [shownDefinition, ...otherDefinitions] },
     isLoading: false,
   },
   actionPool: [],
@@ -111,18 +139,30 @@ harness.snapshot = () => ({
   setError: vi.fn(),
   setMessage: vi.fn(),
   invalidate: vi.fn(),
+  setAutonomyMutation: { mutate: harness.setAutonomyMutate, isPending: false },
 });
+
+// The app's own move to another address, the page staying mounted (a link, the browser's back button).
+let navigateTo: (to: string) => void = () => undefined;
+function NavigateHandle() {
+  navigateTo = useNavigate();
+  return null;
+}
 
 function renderPage(path = '/agents/payroll') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <ThemeProvider theme={createAppTheme('light')}>
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[path]}>
-          <Routes>
-            <Route path="/agents/:agentKey" element={<AgentWorkspacePage />} />
-          </Routes>
-        </MemoryRouter>
+        {/* Mounted once by the app around every page: the settings autosave asks through it before a page is left. */}
+        <KanapDialogProvider>
+          <MemoryRouter initialEntries={[path]}>
+            <Routes>
+              <Route path="/agents/:agentKey" element={<AgentWorkspacePage />} />
+            </Routes>
+            <NavigateHandle />
+          </MemoryRouter>
+        </KanapDialogProvider>
       </QueryClientProvider>
     </ThemeProvider>,
   );
@@ -201,6 +241,132 @@ describe('AgentWorkspacePage header', () => {
     expect(screen.getByText('Payroll agent')).toBeInTheDocument();
     expect(screen.getByText('Drafts first replies')).toBeInTheDocument();
     expect(document.querySelector('.editable-title-cue')).toBeNull();
+  });
+});
+
+// The page moves to another agent while something is being typed or confirmed on the first one
+// (the browser's back button, a link): nothing typed or confirmed there is ever written on the second.
+describe('AgentWorkspacePage moving to another agent', { timeout: 20000 }, () => {
+  const billing: AiAgentControlAgentDefinition = {
+    ...definition,
+    id: 'agent-2',
+    agent_key: 'billing',
+    name: 'Billing agent',
+    description: 'Answers billing questions',
+  };
+  const sentTo = (id: string) => harness.updateAgent.mock.calls.filter((call) => call[0] === id);
+  const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+
+  beforeEach(async () => {
+    shownDefinition = definition;
+    otherDefinitions = [billing];
+    harness.canAdmin = true;
+    harness.updateAgent.mockReset();
+    harness.updateAgent.mockImplementation(async (id: string) => ({ agent_definition: id === billing.id ? billing : definition, diff: {} }));
+    harness.setAutonomyMutate.mockReset();
+    harness.mounts.controlBar = [];
+    harness.mounts.approvals = [];
+    await i18n.changeLanguage('en');
+  });
+
+  afterEach(() => {
+    otherDefinitions = [];
+  });
+
+  it('never sends a title typed on one agent to the next one', async () => {
+    renderPage();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Edit title' }), { key: 'Enter' });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edit title' }), { target: { value: 'Payroll renamed' } });
+    await act(async () => { navigateTo('/agents/billing'); });
+    // The field left afterwards, as a click elsewhere would.
+    const left = screen.queryByRole('textbox', { name: 'Edit title' });
+    if (left) fireEvent.blur(left);
+    await settle();
+    expect(sentTo(billing.id)).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Edit title' })).toHaveTextContent('Billing agent');
+  });
+
+  it('never sends a description typed on one agent to the next one', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit description' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edit description' }), { target: { value: 'Payroll summary' } });
+    await act(async () => { navigateTo('/agents/billing'); });
+    const left = screen.queryByRole('textbox', { name: 'Edit description' });
+    if (left) fireEvent.blur(left);
+    await settle();
+    expect(sentTo(billing.id)).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Edit description' })).toHaveTextContent('Answers billing questions');
+  });
+
+  it('sends a title saved just before the move to its own agent, and keeps its refusal off the next one', async () => {
+    let refuse: (reason: unknown) => void = () => undefined;
+    harness.updateAgent.mockImplementationOnce(() => new Promise((_resolve, reject) => { refuse = reject; }));
+    renderPage();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Edit title' }), { key: 'Enter' });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edit title' }), { target: { value: 'Payroll renamed' } });
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Edit title' }), { key: 'Enter' });
+    await act(async () => { navigateTo('/agents/billing'); });
+    await act(async () => {
+      refuse(Object.assign(new Error('Bad Request'), {
+        isAxiosError: true,
+        response: { status: 400, data: { message: 'The server refused this name.' } },
+      }));
+    });
+    await settle();
+    expect(sentTo(definition.id)).toEqual([[definition.id, { name: 'Payroll renamed' }]]);
+    expect(sentTo(billing.id)).toHaveLength(0);
+    expect(screen.queryByText('The server refused this name.')).toBeNull();
+  });
+
+  it('never confirms on the next agent an automatic mode opened on the first one', async () => {
+    harness.getAgentAutonomy.mockImplementation(async (id: string) => ({
+      agent_definition: id === billing.id ? billing : definition,
+      riskTiers: {},
+      thresholds: { minimumDecided: 20, minimumAcceptanceRate: 0.8, minimumObservationDays: 7 },
+      items: [{
+        actionClass: 'internal_note',
+        capabilityName: null,
+        mode: 'ask_first',
+        riskTier: 'low',
+        acknowledgementRequired: false,
+        eligible: true,
+        reasons: [],
+        progress: { decided: 30, required: 20, acceptanceRate: 0.9, requiredRate: 0.8, daysActive: 10, requiredDays: 7 },
+        effectiveCeiling: null,
+        demotion: null,
+        policy: {},
+      }],
+    }));
+    renderPage('/agents/payroll?tab=performance');
+    fireEvent.click(await screen.findByRole('button', { name: 'Allow without asking' }, { timeout: 5000 }));
+    expect(await screen.findByRole('button', { name: 'Enable automatic' })).toBeInTheDocument();
+    await act(async () => { navigateTo('/agents/billing?tab=performance'); });
+    await waitFor(() => {
+      expect(harness.getAgentAutonomy).toHaveBeenCalledWith(billing.id);
+    }, { timeout: 5000 });
+    await settle();
+    const confirm = screen.queryByRole('button', { name: 'Enable automatic' });
+    if (confirm) fireEvent.click(confirm);
+    await settle();
+    expect(harness.setAutonomyMutate.mock.calls.filter((call) => call[0].id === billing.id)).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Enable automatic' })).toBeNull();
+  });
+
+  it('starts the test of a ticket afresh on the next agent', async () => {
+    renderPage();
+    fireEvent.change(screen.getByPlaceholderText('Ticket number (e.g. 64)'), { target: { value: '64' } });
+    await act(async () => { navigateTo('/agents/billing'); });
+    await screen.findByRole('button', { name: 'Edit title' });
+    expect(screen.getByRole('button', { name: 'Edit title' })).toHaveTextContent('Billing agent');
+    expect(screen.getByPlaceholderText('Ticket number (e.g. 64)')).toHaveValue('');
+  });
+
+  it('opens the control bar and the approvals afresh on the next agent, with their dialogs closed', async () => {
+    renderPage('/agents/payroll?tab=approvals');
+    await act(async () => { navigateTo('/agents/billing?tab=approvals'); });
+    await settle();
+    expect(harness.mounts.controlBar).toEqual(['payroll', 'billing']);
+    expect(harness.mounts.approvals).toEqual(['payroll', 'billing']);
   });
 });
 
@@ -450,12 +616,25 @@ describe('AgentWorkspacePage internal notes', { timeout: 20000 }, () => {
   });
 });
 
-// The mission is long-form text of the settings tab: it saves once typing pauses, not on each key.
+// The mission and the instructions make a new version of the agent at each save: they are sent when
+// the field is left (or the tab), never after a pause. The other fields keep their rhythm, and a
+// refusal shows under the field changed, the stored value back on screen.
 describe('AgentWorkspacePage mission', { timeout: 20000 }, () => {
   const PLACEHOLDER = 'e.g., draft a first response for new work';
+  const refused = Object.assign(new Error('Bad Request'), {
+    isAxiosError: true,
+    response: { status: 400, data: { message: 'The server refused this value.' } },
+  });
+
+  function rowInput(label: string): HTMLInputElement {
+    let row: HTMLElement | null = screen.getByText(label);
+    while (row && !row.querySelector('input')) row = row.parentElement;
+    return row!.querySelector('input')!;
+  }
 
   beforeEach(async () => {
     shownDefinition = definition;
+    otherDefinitions = [];
     harness.canAdmin = true;
     harness.updateAgent.mockReset();
     harness.updateAgent.mockImplementation(async () => ({ agent_definition: shownDefinition, diff: {} }));
@@ -464,23 +643,173 @@ describe('AgentWorkspacePage mission', { timeout: 20000 }, () => {
     await i18n.changeLanguage('en');
   });
 
-  it('saves the mission once after typing pauses, not on each key', async () => {
+  const billing: AiAgentControlAgentDefinition = {
+    ...definition,
+    id: 'agent-2',
+    agent_key: 'billing',
+    name: 'Billing agent',
+    provider_bindings_json: { ticketing: { provider_kind: 'ticketing', provider_key: 'glpi' } },
+    persona_json: { mission: 'Answer billing questions' },
+  };
+  const sentTo = (id: string) => harness.updateAgent.mock.calls.filter((call) => call[0] === id);
+
+  it('sends a mission typed on one agent to that agent only, when the page moves to another agent', async () => {
+    otherDefinitions = [billing];
+    harness.updateAgent.mockImplementation(async (id: string) => ({ agent_definition: id === billing.id ? billing : definition, diff: {} }));
+    try {
+      renderPage('/agents/payroll?tab=settings');
+      const field = await screen.findByPlaceholderText(PLACEHOLDER, {}, { timeout: 5000 });
+      fireEvent.focus(field);
+      fireEvent.change(field, { target: { value: 'Draft payroll replies' } });
+      await act(async () => { navigateTo('/agents/billing?tab=settings'); });
+      const shown = await screen.findByDisplayValue('Answer billing questions', {}, { timeout: 5000 });
+      expect(screen.queryByDisplayValue('Draft payroll replies')).toBeNull();
+      fireEvent.blur(shown);
+      fireEvent.click(screen.getByRole('tab', { name: 'Monitor' }));
+      await waitFor(() => {
+        expect(sentTo(definition.id)).toHaveLength(1);
+      }, { timeout: 3000 });
+      expect(sentTo(definition.id)[0][1].persona_json.mission).toBe('Draft payroll replies');
+      expect(sentTo(billing.id)).toHaveLength(0);
+    } finally {
+      otherDefinitions = [];
+    }
+  });
+
+  it('sends a targeting number typed on one agent to that agent only, when the page moves to another agent', async () => {
+    shownDefinition = { ...definition, provider_bindings_json: billing.provider_bindings_json };
+    otherDefinitions = [billing];
+    harness.updateAgent.mockImplementation(async (id: string) => ({ agent_definition: id === billing.id ? billing : shownDefinition, diff: {} }));
+    try {
+      renderPage('/agents/payroll?tab=settings');
+      await screen.findByText('Tickets per check', {}, { timeout: 5000 });
+      fireEvent.change(rowInput('Tickets per check'), { target: { value: '7' } });
+      await act(async () => { navigateTo('/agents/billing?tab=settings'); });
+      await screen.findByDisplayValue('Answer billing questions', {}, { timeout: 5000 });
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 900)); });
+      fireEvent.click(screen.getByRole('tab', { name: 'Monitor' }));
+      await waitFor(() => {
+        expect(sentTo(shownDefinition.id)).toHaveLength(1);
+      }, { timeout: 3000 });
+      expect(sentTo(billing.id)).toHaveLength(0);
+    } finally {
+      otherDefinitions = [];
+    }
+  });
+
+  it('sends nothing while the mission is typed, even after a pause, and sends it once when the field is left', async () => {
     renderPage('/agents/payroll?tab=settings');
     const field = await screen.findByPlaceholderText(PLACEHOLDER, {}, { timeout: 5000 });
-    for (const text of ['P', 'PR', 'PRO']) {
-      fireEvent.change(field, { target: { value: text } });
-      await new Promise((resolve) => setTimeout(resolve, 150));
-    }
+    fireEvent.focus(field);
+    for (const text of ['P', 'PR', 'PRO']) fireEvent.change(field, { target: { value: text } });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1200)); });
     expect(harness.updateAgent).not.toHaveBeenCalled();
+    fireEvent.blur(field);
     await waitFor(() => {
       expect(harness.updateAgent).toHaveBeenCalledTimes(1);
     }, { timeout: 3000 });
     expect(harness.updateAgent.mock.lastCall![1].persona_json.mission).toBe('PRO');
   });
+
+  it('says the mission waits while it is typed, then Saved once the field is left', async () => {
+    renderPage('/agents/payroll?tab=settings');
+    const field = await screen.findByPlaceholderText(PLACEHOLDER, {}, { timeout: 5000 });
+    const section = screen.getByRole('region', { name: 'Objective' });
+    const state = () => section.querySelector('[role="status"]')?.textContent;
+    expect(state()).toBe('');
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: 'PRO' } });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 900)); });
+    expect(harness.updateAgent).not.toHaveBeenCalled();
+    expect(state()).toBe('Saving…');
+    fireEvent.blur(field);
+    await waitFor(() => {
+      expect(state()).toBe('Saved');
+    }, { timeout: 3000 });
+  });
+
+  it('sends the instructions typed before the tab changes', async () => {
+    renderPage('/agents/payroll?tab=settings');
+    const field = await screen.findByPlaceholderText('e.g., Prefer internal notes when evidence is incomplete.', {}, { timeout: 5000 });
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: 'Answer in two lines.' } });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 900)); });
+    expect(harness.updateAgent).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('tab', { name: 'Monitor' }));
+    await waitFor(() => {
+      expect(harness.updateAgent).toHaveBeenCalledTimes(1);
+    }, { timeout: 3000 });
+    expect(harness.updateAgent.mock.lastCall![1].persona_json.instructions).toContain('Answer in two lines.');
+  });
+
+  it('never sends a mission over its limit, and says so under the field', async () => {
+    renderPage('/agents/payroll?tab=settings');
+    const field = await screen.findByPlaceholderText(PLACEHOLDER, {}, { timeout: 5000 });
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: 'x'.repeat(501) } });
+    fireEvent.blur(field);
+    expect(await screen.findByText(/Purpose is limited to 500 characters/)).toBeInTheDocument();
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 900)); });
+    expect(harness.updateAgent).not.toHaveBeenCalled();
+  });
+
+  it('shows a refusal under the field changed and puts the stored value back, without the page alert', async () => {
+    harness.updateAgent.mockRejectedValueOnce(refused);
+    shownDefinition = { ...definition, provider_bindings_json: { ticketing: { provider_kind: 'ticketing', provider_key: 'glpi' } } };
+    renderPage('/agents/payroll?tab=settings');
+    await screen.findByText('Tickets per check', {}, { timeout: 5000 });
+    const input = rowInput('Tickets per check');
+    const stored = input.value;
+    fireEvent.change(input, { target: { value: '7' } });
+    fireEvent.blur(input);
+    expect(await screen.findByText('The server refused this value.')).toBeInTheDocument();
+    expect(rowInput('Tickets per check').value).toBe(stored);
+    expect(rowInput('Tickets per check').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.queryByRole('alert', { name: /Couldn't save/ })).toBeNull();
+  });
 });
 
-// The ticket check of the targeting section needs the automatic watching to be on. With it off the
-// screen asks nothing and says nothing; a real failure of the check keeps its message.
+// A capability turned off is sent alone, without its actions, and stays off once saved.
+describe('AgentWorkspacePage capabilities', { timeout: 20000 }, () => {
+  const INTERNAL_NOTE = [
+    { name: 'ticketing.ticket.internal_note.prepare', max_autonomy_level: 'A2' },
+    { name: 'ticketing.ticket.internal_note.add_approved', max_autonomy_level: 'A3' },
+  ];
+  const PARTICIPANT = [
+    { name: 'ticketing.ticket.participant_context.get', max_autonomy_level: 'A1' },
+    { name: 'ticketing.ticket.participant_update.prepare', max_autonomy_level: 'A2' },
+    { name: 'ticketing.ticket.participant_update.approved', max_autonomy_level: 'A3' },
+  ];
+
+  beforeEach(async () => {
+    harness.canAdmin = true;
+    shownDefinition = { ...definition, allowed_capabilities_json: [...INTERNAL_NOTE, ...PARTICIPANT] };
+    harness.updateAgent.mockReset();
+    harness.updateAgent.mockImplementation(async (_id: string, payload: Partial<AiAgentControlAgentDefinition>) => ({
+      agent_definition: { ...shownDefinition, ...payload, config_version: 2 },
+      diff: { allowed_capabilities_json: {}, config_version: {} },
+    }));
+    harness.listKnowledgeLibraries.mockReset();
+    harness.listKnowledgeLibraries.mockResolvedValue([]);
+    await i18n.changeLanguage('en');
+  });
+
+  it('sends Observers turned off once, without its actions, and keeps the box clear', async () => {
+    renderPage('/agents/payroll?tab=settings');
+    const observers = await screen.findByLabelText('Observers', {}, { timeout: 5000 });
+    expect(observers).toBeChecked();
+    fireEvent.click(observers);
+    await waitFor(() => {
+      expect(harness.updateAgent).toHaveBeenCalledTimes(1);
+    }, { timeout: 3000 });
+    expect(harness.updateAgent).toHaveBeenCalledWith('agent-1', { allowed_capabilities_json: INTERNAL_NOTE });
+    expect(screen.getByLabelText('Observers')).not.toBeChecked();
+    expect(screen.getByLabelText('Internal notes')).toBeChecked();
+  });
+});
+
+// The ticket check of the targeting section runs for an agent in Manual mode as under automatic
+// watching. A stopped agent asks nothing and says nothing; a real failure of the check keeps its message.
 describe('AgentWorkspacePage targeting preview', { timeout: 20000 }, () => {
   const UNAVAILABLE = "Couldn't check matching tickets.";
 
@@ -502,12 +831,45 @@ describe('AgentWorkspacePage targeting preview', { timeout: 20000 }, () => {
     await i18n.changeLanguage('en');
   });
 
-  it('asks nothing and shows no error when the watching is off', async () => {
-    harness.previewAgentTargeting.mockRejectedValue(Object.assign(new Error('Forbidden'), {
-      isAxiosError: true,
-      response: { status: 403, data: { code: 'AGENT_WATCHING_OFF' } },
-    }));
+  it('shows how many tickets match in Manual mode, the watching off', async () => {
+    harness.previewAgentTargeting.mockResolvedValue({ preview: { matchEstimate: 4, overlapEstimate: 0, capped: false } });
     shownDefinition = helpdesk(false);
+    renderPage('/agents/payroll?tab=settings');
+    await waitFor(() => {
+      expect(harness.previewAgentTargeting).toHaveBeenCalled();
+    }, { timeout: 5000 });
+    expect(await screen.findByText(/4 tickets? match/)).toBeInTheDocument();
+  });
+
+  it('checks the tickets once the typing of a targeting number pauses, not at each key', async () => {
+    harness.previewAgentTargeting.mockResolvedValue({ preview: { matchEstimate: 4, overlapEstimate: 0, capped: false } });
+    shownDefinition = helpdesk(false);
+    renderPage('/agents/payroll?tab=settings');
+    await waitFor(() => {
+      expect(harness.previewAgentTargeting).toHaveBeenCalledTimes(1);
+    }, { timeout: 5000 });
+    let row: HTMLElement | null = screen.getByText('Tickets per check');
+    while (row && !row.querySelector('input')) row = row.parentElement;
+    const input = row!.querySelector('input')!;
+    vi.useFakeTimers();
+    try {
+      for (const value of ['7', '78', '789']) {
+        fireEvent.change(input, { target: { value } });
+        await act(async () => { vi.advanceTimersByTime(200); });
+      }
+      expect(harness.previewAgentTargeting).toHaveBeenCalledTimes(1);
+      await act(async () => { vi.advanceTimersByTime(500); });
+      await act(async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve(); });
+      expect(harness.previewAgentTargeting).toHaveBeenCalledTimes(2);
+      const scope = harness.previewAgentTargeting.mock.lastCall![1].scope_policy_json;
+      expect(JSON.stringify(scope)).toContain('789');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('asks nothing and shows nothing for a stopped agent', async () => {
+    shownDefinition = { ...helpdesk(false), status: 'disabled' };
     renderPage('/agents/payroll?tab=settings');
     expect(await screen.findByText('Targeting', {}, { timeout: 5000 })).toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 500));
