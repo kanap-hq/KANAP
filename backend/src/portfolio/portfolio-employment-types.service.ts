@@ -6,7 +6,7 @@ import { checkIds, RecordInUseException, refusalsFrom, type DeleteRefusal } from
 import { duplicateNameException } from '../common/duplicate-name';
 import { writeAuditLog, writeAuditLogs } from '../audit/audit.service';
 import { assignFields } from './settings-fields';
-import { isShippedLabelOf, SHIPPED_EMPLOYMENT_TYPE_LABELS } from '../it-ops-settings/catalog-shipped-labels.data';
+import { isShippedLabelOf, shippedEmploymentTypeLabels, shippedValueTaken } from '../it-ops-settings/catalog-shipped-labels.data';
 
 interface CreateEmploymentTypeDto {
   name: string;
@@ -137,7 +137,7 @@ export class PortfolioEmploymentTypesService {
     );
     for (const row of builtIn) {
       if (selfId && row.id === selfId.toLowerCase()) continue;
-      const shipped = Object.values(SHIPPED_EMPLOYMENT_TYPE_LABELS).find((entry) => entry.source === row.name);
+      const shipped = shippedEmploymentTypeLabels(row.name);
       if (shipped && isShippedLabelOf(shipped, name)) {
         throw duplicateNameException(`Contract type "${name}" already exists`);
       }
@@ -196,9 +196,10 @@ export class PortfolioEmploymentTypesService {
     const repo = mg.getRepository(PortfolioEmploymentType);
     const created: PortfolioEmploymentType[] = [];
 
+    const names = (await repo.find({ where: { tenant_id: tenantId }, select: { name: true } })).map((type) => type.name);
     for (const def of DEFAULT_EMPLOYMENT_TYPES) {
-      const existing = await repo.findOne({ where: { tenant_id: tenantId, name: def.name } });
-      if (!existing) {
+      // A type holding one of its shipped names, in any language, takes its place.
+      if (!shippedValueTaken(shippedEmploymentTypeLabels(def.name), names)) {
         created.push(await repo.save(repo.create({ tenant_id: tenantId, ...def })));
       }
     }

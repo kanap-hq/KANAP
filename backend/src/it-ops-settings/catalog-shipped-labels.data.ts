@@ -34,15 +34,32 @@ export const SHIPPED_EMPLOYMENT_TYPE_LABELS: Record<string, ShippedLabelText> = 
 
 const nameKey = (name: string) => name.trim().toLocaleLowerCase();
 
+/** Whether two names are the same for a person: trimmed, whatever their case. The one comparison of the rules below. */
+export function sameName(a: string, b: string): boolean {
+  return nameKey(a) === nameKey(b);
+}
+
 /** Whether `name`, trimmed and whatever its case, is one of the names a shipped value shows in a language. */
 export function isShippedLabelOf(labels: ShippedLabelText, name: string): boolean {
-  const key = nameKey(name);
-  return [labels.source, labels.en, labels.fr, labels.de, labels.es].some((label) => nameKey(label) === key);
+  return [labels.source, labels.en, labels.fr, labels.de, labels.es].some((label) => sameName(label, name));
+}
+
+/**
+ * Whether a seed must skip the shipped value `labels`: a value of the list already holds one of its
+ * shipped names (`names`, the stored names of the list), so creating it would show the same name twice.
+ */
+export function shippedValueTaken(labels: ShippedLabelText | undefined, names: readonly string[]): boolean {
+  return !!labels && names.some((name) => isShippedLabelOf(labels, name));
+}
+
+/** The shipped labels of the contract type stored as `name`, if it is one of the four. */
+export function shippedEmploymentTypeLabels(name: string): ShippedLabelText | undefined {
+  return Object.values(SHIPPED_EMPLOYMENT_TYPE_LABELS).find((entry) => entry.source === name);
 }
 
 /** The name of a contract type in `language`: translated while it is a built-in type that keeps its shipped English name. */
 export function employmentTypeLabel(type: { name: string; is_system?: boolean | null }, language: 'en' | 'fr' | 'de' | 'es'): string {
   if (!type.is_system) return type.name;
-  const shippedType = Object.values(SHIPPED_EMPLOYMENT_TYPE_LABELS).find((entry) => entry.source === type.name);
+  const shippedType = shippedEmploymentTypeLabels(type.name);
   return shippedType ? shippedType[language] : type.name;
 }

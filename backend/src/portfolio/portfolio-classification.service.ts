@@ -12,7 +12,7 @@ import { duplicateNameException } from '../common/duplicate-name';
 import { assertMemberMoveAllowed } from '../common/record-membership-moves';
 import { writeAuditLog, writeAuditLogs, type AuditEntry } from '../audit/audit.service';
 import { assignFields } from './settings-fields';
-import { isShippedLabelOf, SHIPPED_TASK_TYPE_LABELS } from '../it-ops-settings/catalog-shipped-labels.data';
+import { isShippedLabelOf, shippedValueTaken, SHIPPED_TASK_TYPE_LABELS } from '../it-ops-settings/catalog-shipped-labels.data';
 
 /** The classification lists whose items a check before the delete answers (`POST .../<kind>/delete-check`). */
 export type ClassificationKind = 'sources' | 'categories' | 'streams' | 'task-types';
@@ -697,15 +697,13 @@ export class PortfolioClassificationService {
     const repo = manager ? manager.getRepository(PortfolioTaskType) : this.taskTypeRepo;
     const created: PortfolioTaskType[] = [];
 
+    const present = await repo.find({ where: { tenant_id: tenantId }, select: { code: true, name: true } });
     for (const def of DEFAULT_TASK_TYPES) {
-      // A renamed default keeps its code: it is still there.
-      const existing = await repo.findOne({
-        where: [
-          { tenant_id: tenantId, name: def.name },
-          { tenant_id: tenantId, code: def.code },
-        ],
-      });
-      if (!existing) {
+      // A renamed default keeps its code: it is still there. A type holding one of its shipped
+      // names, in any language, takes its place: created, the two would show the same name.
+      const taken = present.some((type) => type.code === def.code)
+        || shippedValueTaken(SHIPPED_TASK_TYPE_LABELS[def.code], present.map((type) => type.name));
+      if (!taken) {
         const taskType = repo.create({
           tenant_id: tenantId,
           ...def,

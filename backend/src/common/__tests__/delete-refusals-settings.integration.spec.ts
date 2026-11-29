@@ -11,6 +11,7 @@ import { ItemNumberService } from '../item-number.service';
 import { PortfolioActivity } from '../../portfolio/portfolio-activity.entity';
 import { TaskActivitiesService } from '../../tasks/task-activities.service';
 import { TasksUnifiedService } from '../../tasks/tasks-unified.service';
+import { TenantsService } from '../../tenants/tenants.service';
 import { AppInstancesService } from '../../app-instances/app-instances.service';
 import { Application } from '../../applications/application.entity';
 import { ApplicationsDeleteService } from '../../applications/applications-delete.service';
@@ -481,6 +482,59 @@ async function testShippedNamesTaken() {
   });
 }
 
+/**
+ * "Add default values" and the workspace seed skip a shipped value when another value of the list
+ * already holds one of its shipped names (the rule of the names, in the four languages); replayed
+ * on an untouched workspace, they create nothing.
+ */
+async function testSeedsSkipTakenShippedNames() {
+  await withRollback(async (runner, t) => {
+    const m = runner.manager;
+    const opts = { manager: m };
+    const svc = new PortfolioClassificationService(null as any, null as any, null as any, null as any);
+    const types = new PortfolioEmploymentTypesService(null as any);
+    const tenants = Object.create(TenantsService.prototype) as any;
+    const taskTypes = async (): Promise<string[]> => (await runner.query(
+      `SELECT code, name FROM portfolio_task_types WHERE tenant_id = $1 ORDER BY display_order, name`, [t])).map((r: any) => `${r.code ?? '-'}:${r.name}`);
+    const contractTypes = async (): Promise<string[]> => (await runner.query(
+      `SELECT name, is_system FROM portfolio_employment_types WHERE tenant_id = $1 ORDER BY display_order, name`, [t])).map((r: any) => `${r.name}${r.is_system ? '*' : ''}`);
+
+    // "Task" deleted, then "Tâche" created: neither seed brings "Task" back.
+    await svc.seedAllDefaults(t, m);
+    const task = (await runner.query(`SELECT id FROM portfolio_task_types WHERE tenant_id = $1 AND code = 'task'`, [t]))[0].id;
+    await svc.deleteTaskType(task, t, opts);
+    await svc.createTaskType(t, { name: 'Tâche' }, opts);
+    await svc.seedAllDefaults(t, m);
+    await tenants.seedDefaultTaskTypes(m, t);
+    assert.deepEqual((await taskTypes()).filter((entry) => /task|Tâche/i.test(entry)), ['-:Tâche']);
+
+    // A custom "Interne": neither seed creates the built-in "Internal".
+    await types.create(t, { name: 'Interne' }, opts);
+    assert.deepEqual(await types.seedDefaults(t, m), { created: 3 });
+    await tenants.seedDefaultEmploymentTypes(m, t);
+    assert.deepEqual((await contractTypes()).sort(), ['Apprentice*', 'External*', 'Interne', 'Other*']);
+  });
+
+  // An untouched workspace: the seeds replayed change nothing.
+  await withRollback(async (runner, t) => {
+    const m = runner.manager;
+    const svc = new PortfolioClassificationService(null as any, null as any, null as any, null as any);
+    const types = new PortfolioEmploymentTypesService(null as any);
+    const tenants = Object.create(TenantsService.prototype) as any;
+    await svc.seedAllDefaults(t, m);
+    await types.seedDefaults(t, m);
+    const snapshot = async () => runner.query(
+      `SELECT (SELECT string_agg(code || ':' || name, ',' ORDER BY code) FROM portfolio_task_types WHERE tenant_id = $1) AS tasks,
+              (SELECT string_agg(name, ',' ORDER BY name) FROM portfolio_employment_types WHERE tenant_id = $1) AS contracts`, [t]);
+    const before = await snapshot();
+    await svc.seedAllDefaults(t, m);
+    assert.deepEqual(await types.seedDefaults(t, m), { created: 0 });
+    await tenants.seedDefaultTaskTypes(m, t);
+    await tenants.seedDefaultEmploymentTypes(m, t);
+    assert.deepEqual(await snapshot(), before);
+  });
+}
+
 /** The counts the teams and contract types lists carry are the tenant's own. */
 async function testListCounts() {
   await withRollback(async (runner, t) => {
@@ -700,7 +754,7 @@ async function testApplications() {
 async function run() {
   await dataSource.initialize();
   try {
-    for (const test of [testClassification, testTeamsAndContractTypes, testFormerlyShippedValues, testDuplicateNames, testShippedNamesTaken, testListCounts, testRolesAndProcessCategories, testAppInstances, testKnowledge, testRequestsAndTasks, testInterfaces, testApplications]) {
+    for (const test of [testClassification, testTeamsAndContractTypes, testFormerlyShippedValues, testDuplicateNames, testShippedNamesTaken, testSeedsSkipTakenShippedNames, testListCounts, testRolesAndProcessCategories, testAppInstances, testKnowledge, testRequestsAndTasks, testInterfaces, testApplications]) {
       await test();
       console.log(`  ok ${test.name}`);
     }
