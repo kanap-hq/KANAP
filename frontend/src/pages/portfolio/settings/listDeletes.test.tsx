@@ -170,13 +170,13 @@ describe('portfolio SettingsPage deletes', () => {
     fireEvent.click(chevron);
     expect(await screen.findByRole('button', { name: /settingsSection\.expand Growth$/ })).toHaveAttribute('aria-expanded', 'false');
 
-    // The sections' own chevron: named, its tooltip says what a click does.
-    const sources = screen.getByRole('button', { name: /settings\.classification\.sections\.sources/ });
-    const sectionChevron = within(sources).getByLabelText(/settingsSection\.collapse$/);
-    fireEvent.mouseOver(sectionChevron);
+    // The sections' own header folds them: a button named after the section, with its state.
+    const sources = screen.getByRole('button', { name: 'settings.classification.sections.sources' });
+    expect(sources).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.mouseOver(sources.querySelector('.MuiAccordionSummary-expandIconWrapper svg')!);
     expect(await screen.findByText(/settingsSection\.collapse$/, { selector: '.MuiTooltip-tooltip' })).toBeInTheDocument();
     fireEvent.click(sources);
-    await waitFor(() => expect(within(sources).getByLabelText(/settingsSection\.expand$/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'settings.classification.sections.sources' })).toHaveAttribute('aria-expanded', 'false'));
   });
 
   it('marks no value of the classification and the teams, a formerly shipped one included', async () => {

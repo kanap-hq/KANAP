@@ -83,6 +83,7 @@ function CollapsibleSettingsSection({
   const { t } = useTranslation('common');
   const [expanded, setExpanded] = React.useState(defaultExpanded);
   const [hasOpened, setHasOpened] = React.useState(defaultExpanded);
+  const descriptionId = React.useId();
 
   const handleChange = (_: React.SyntheticEvent, nextExpanded: boolean) => {
     setExpanded(nextExpanded);
@@ -105,6 +106,10 @@ function CollapsibleSettingsSection({
       }}
     >
       <AccordionSummary
+        // The header is the button that folds the section: named after the section, its state in
+        // aria-expanded, its description read as such. The chevron and its tooltip are for the eye.
+        aria-label={title}
+        aria-describedby={description ? descriptionId : undefined}
         expandIcon={(
           <Tooltip title={t(expanded ? 'settingsSection.collapse' : 'settingsSection.expand')}>
             <ExpandMoreIcon />
@@ -118,7 +123,7 @@ function CollapsibleSettingsSection({
               {hint && <InfoHint text={hint} />}
             </Stack>
             {description && (
-              <Typography variant="caption" color="text.secondary">{description}</Typography>
+              <Typography id={descriptionId} variant="caption" color="text.secondary">{description}</Typography>
             )}
           </Stack>
           {actions && (
