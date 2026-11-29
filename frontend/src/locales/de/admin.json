@@ -1158,6 +1158,14 @@
       "insecure_tls": "Zertifikatsfehler ignorieren",
       "request_timeout_seconds": "Anfrage-Timeout (Sekunden)",
       "server_timezone": "Zeitzone des Servers",
+      "primary_color_light": "Primärfarbe Hellmodus",
+      "primary_color_dark": "Primärfarbe Dunkelmodus",
+      "use_logo_in_dark": "Logo des Hellmodus im Dunkelmodus",
+      "has_logo": "Logo für den Hellmodus",
+      "has_dark_logo": "Logo für den Dunkelmodus",
+      "logo_replaced": "Logo für den Hellmodus ersetzt",
+      "dark_logo_replaced": "Logo für den Dunkelmodus ersetzt",
+      "use_workspace_name": "Namen des Arbeitsbereichs verwenden",
       "provider_validation_codes": "Validierungsfehler des Anbieters",
       "smtp_host": "SMTP-Serveradresse",
       "smtp_port": "SMTP-Port",
@@ -2208,68 +2216,64 @@
   "branding": {
     "actions": {
       "clear": "Leeren",
-      "discard": "Verwerfen",
       "removeLogo": "Logo entfernen",
-      "removingLogo": "Wird entfernt…",
-      "replaceSelectedFile": "Ausgewählte Datei ersetzen",
-      "resetToDefault": "Auf Standard zurücksetzen",
-      "resetting": "Wird zurückgesetzt…",
-      "uploadLogo": "Logo hochladen"
+      "uploadLogo": "Logo hochladen",
+      "restoreDefault": "Standard-Erscheinungsbild wiederherstellen"
     },
     "colors": {
-      "darkHelper": "Wird im Dunkelmodus verwendet. Wenn leer, wird die Hellmodus-Farbe wiederverwendet.",
       "darkModePrimary": "Primärfarbe Dunkelmodus",
-      "description": "Legen Sie eine Farbe für den Hellmodus und eine für den Dunkelmodus fest. Leer lassen, um die Standardfarben beizubehalten.",
-      "lightHelper": "Wird für die App-Leiste, Primärschaltflächen und Links im Hellmodus verwendet.",
       "lightModePrimary": "Primärfarbe Hellmodus",
-      "lowDarkContrast": "Dunkelmodus-Kontrast ist niedrig ({{ratio}}:1 vs. {{tone}} Text{{fallback}}). ",
-      "lowLightContrast": "Hellmodus-Kontrast ist niedrig ({{ratio}}:1 vs. {{tone}} Text{{fallback}}). ",
-      "openColorPicker": "Farbwähler öffnen",
-      "readabilityWarning": "Sie können trotzdem speichern, aber die Lesbarkeit kann beeinträchtigt sein.",
-      "selectedText": "ausgewählt",
-      "swatch": "Farbfeld",
+      "lowDarkContrast": "Dunkelmodus-Kontrast ist niedrig ({{ratio}}:1 vs. {{text}}{{fallback}}).",
+      "lowLightContrast": "Hellmodus-Kontrast ist niedrig ({{ratio}}:1 vs. {{text}}{{fallback}}).",
       "title": "Primärfarben",
       "usingDarkFallback": ", verwendet Dunkelmodus-Ersatzfarbe",
-      "usingLightFallback": ", verwendet Hellmodus-Ersatzfarbe"
-    },
-    "confirmations": {
-      "reset": "Branding auf die Standardeinstellungen zurücksetzen? Logo und benutzerdefinierte Farben werden entfernt."
+      "usingLightFallback": ", verwendet Hellmodus-Ersatzfarbe",
+      "hint": "Für die App-Leiste, Primärschaltflächen und Links. Ein leer gelassener Modus übernimmt die Farbe des anderen; sind beide leer, gelten die Standardfarben.",
+      "openLightPicker": "Farbe für den Hellmodus wählen",
+      "openDarkPicker": "Farbe für den Dunkelmodus wählen",
+      "clearLight": "Farbe für den Hellmodus leeren",
+      "clearDark": "Farbe für den Dunkelmodus leeren",
+      "textTone": {
+        "white": "weißer Text",
+        "dark": "dunkler Text"
+      }
     },
     "fields": {
       "organizationName": "Name des Arbeitsbereichs",
-      "organizationNameHelper": "Erscheint in der Kopfzeile, wenn kein Logo vorhanden ist, im Browser-Tab, in E-Mails und wenn sich ein KI-Werkzeug verbindet. Die Adresse des Arbeitsbereichs bleibt unverändert.",
+      "organizationNameHelper": "Erscheint in der Kopfzeile, wenn „Namen des Arbeitsbereichs verwenden“ aktiviert ist, im Browser-Tab, in E-Mails und wenn sich ein KI-Werkzeug verbindet. Die Adresse des Arbeitsbereichs bleibt unverändert.",
       "organizationNamePlaceholder": "z. B. Northwind",
-      "useLightLogoInDark": "Logo des Hellmodus verwenden"
+      "useLightLogoInDark": "Logo des Hellmodus verwenden",
+      "useWorkspaceName": "Namen des Arbeitsbereichs verwenden",
+      "useWorkspaceNameHint": "Solange dieses Kästchen aktiviert ist, haben die Logos und der Schalter für den Dunkelmodus keine Wirkung."
     },
     "logo": {
       "alt": "Logo-Vorschau",
       "darkAlt": "Vorschau des Logos für den Dunkelmodus",
-      "description": "Logos für die App-Kopfzeile und die Anmeldeseite, eines pro Modus. Beste Ergebnisse: transparentes PNG, JPG, GIF oder WEBP mit breitem Format. Das Logo für den Dunkelmodus ist optional.",
       "previews": {
         "dark": "Vorschau dunkle Kopfzeile",
-        "darkHidden": "Vorschau dunkle Kopfzeile (Logo ausgeblendet)",
         "light": "Vorschau helle Kopfzeile"
       },
       "title": "Logo",
       "uploadDark": "Logo für den Dunkelmodus",
       "uploadLight": "Logo für den Hellmodus",
-      "version": "Logo-Version: {{count}}"
+      "hint": "PNG, JPG, GIF oder WEBP, höchstens 20 MB. Ein breites Logo mit transparentem Hintergrund wirkt am besten. Das Logo für den Dunkelmodus ist optional."
     },
     "messages": {
       "loadFailed": "Branding-Einstellungen konnten nicht geladen werden.",
-      "logoRemoved": "Logo entfernt.",
-      "noChanges": "Keine Änderungen zum Speichern.",
-      "removeLogoFailed": "Logo konnte nicht entfernt werden.",
-      "resetDone": "Branding auf Standard zurückgesetzt.",
-      "resetFailed": "Branding konnte nicht zurückgesetzt werden.",
-      "saveFailed": "Branding-Einstellungen konnten nicht gespeichert werden.",
-      "selectedFile": "Ausgewählte Datei: {{name}}. Änderungen speichern, um sie zu veröffentlichen.",
-      "updated": "Branding aktualisiert."
+      "saveFailed": "Branding-Einstellungen konnten nicht gespeichert werden."
     },
     "title": "Branding",
     "validation": {
       "hexColorFormat": "Format #RRGGBB verwenden (Beispiel: #1F3A5F)",
-      "organizationNameLength": "Verwenden Sie 1 bis 120 Zeichen."
+      "organizationNameLength": "Verwenden Sie 1 bis 120 Zeichen.",
+      "fileTooLarge": "Diese Datei ist größer als 20 MB."
+    },
+    "restore": {
+      "title": "Standard-Erscheinungsbild wiederherstellen?",
+      "message": "Beide Logos und die eigenen Farben werden entfernt, und die Kopfzeile zeigt das {{product}}-Logo. Der Name des Arbeitsbereichs bleibt.",
+      "confirm": "Wiederherstellen",
+      "done": "Standard-Erscheinungsbild wiederhergestellt.",
+      "failed": "Das Standard-Erscheinungsbild konnte nicht wiederhergestellt werden."
     }
   },
   "coaTemplates": {

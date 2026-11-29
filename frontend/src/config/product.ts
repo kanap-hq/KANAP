@@ -16,3 +16,14 @@ export const AGENT_NAME = 'Kad';
 export function productSymbolUrl(mode: 'light' | 'dark'): string {
   return mode === 'dark' ? '/brand/kadratis-symbole-inverse.svg' : '/brand/kadratis-symbole-couleur.svg';
 }
+
+/**
+ * The product's full logo, the symbol and the name (`public/brand`, the site's files), for a
+ * background of the given mode: the logo of a workspace that has none of its own.
+ */
+/** The width over the height of the product's full logo (603 x 145): its box is set before the file loads. */
+export const PRODUCT_LOGO_RATIO = 603 / 145;
+
+export function productLogoUrl(mode: 'light' | 'dark'): string {
+  return mode === 'dark' ? '/brand/kadratis-logo-inverse.svg' : '/brand/kadratis-logo-couleur.svg';
+}

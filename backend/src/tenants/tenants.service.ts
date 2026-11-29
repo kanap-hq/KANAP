@@ -308,40 +308,48 @@ export class TenantsService {
    * increments the stored `logo_version`, read like `Number()` in the
    * controller: any finite number >= 0 (decimals floored) or a digit string;
    * a missing, negative, non-numeric or out-of-range (>= 1e15) one counts as 0.
-   * Returns the stored branding.
+   * Returns the branding stored before and after, both read under the row's lock
+   * in the same statement: a write that waited on a concurrent one sees its result
+   * as its `before`.
    */
   async mergeBranding(
     id: string,
     change: { set?: Partial<TenantBranding>; unset?: Array<keyof TenantBranding>; bumpLogoVersion?: boolean },
     opts?: { manager?: EntityManager },
-  ): Promise<TenantBranding> {
+  ): Promise<{ before: TenantBranding; after: TenantBranding }> {
     const repo = this.getRepo(opts?.manager);
     // The expressions read `branding` from the row being updated, so a write
     // that waited on a concurrent one merges onto its result. The numeric cast
     // sits in a nested CASE so it only runs on a JSON number.
-    const rows: Array<{ branding: TenantBranding }> = await repo.query(
-      `WITH updated AS (
-         UPDATE tenants
-         SET branding = (CASE WHEN jsonb_typeof(branding) = 'object' THEN branding ELSE '{}'::jsonb END - $2::text[])
+    // `locked` takes the row's lock first and reads its latest committed value: the `before`.
+    // NO KEY: a transaction of the workspace that created a row referencing it (FOR KEY SHARE)
+    // does not hold the write back.
+    const rows: Array<{ before: TenantBranding; after: TenantBranding }> = await repo.query(
+      `WITH locked AS (
+         SELECT id, branding FROM tenants WHERE id = $1 FOR NO KEY UPDATE
+       ), updated AS (
+         UPDATE tenants t
+         SET branding = (CASE WHEN jsonb_typeof(t.branding) = 'object' THEN t.branding ELSE '{}'::jsonb END - $2::text[])
            || $3::jsonb
            || CASE WHEN $4::boolean THEN jsonb_build_object(
                 'logo_version',
                 CASE
-                  WHEN jsonb_typeof(branding->'logo_version') = 'number' THEN
-                    CASE WHEN (branding->>'logo_version')::numeric >= 0 AND (branding->>'logo_version')::numeric < 1e15
-                      THEN floor((branding->>'logo_version')::numeric)::bigint ELSE 0 END
-                  WHEN branding->>'logo_version' ~ '^[0-9]{1,15}$' THEN (branding->>'logo_version')::bigint
+                  WHEN jsonb_typeof(t.branding->'logo_version') = 'number' THEN
+                    CASE WHEN (t.branding->>'logo_version')::numeric >= 0 AND (t.branding->>'logo_version')::numeric < 1e15
+                      THEN floor((t.branding->>'logo_version')::numeric)::bigint ELSE 0 END
+                  WHEN t.branding->>'logo_version' ~ '^[0-9]{1,15}$' THEN (t.branding->>'logo_version')::bigint
                   ELSE 0
                 END + 1
               ) ELSE '{}'::jsonb END
-         WHERE id = $1
-         RETURNING branding
+         FROM locked
+         WHERE t.id = locked.id
+         RETURNING locked.branding AS before, t.branding AS after
        )
-       SELECT branding FROM updated`,
+       SELECT before, after FROM updated`,
       [id, change.unset ?? [], JSON.stringify(change.set ?? {}), !!change.bumpLogoVersion],
     );
     if (!rows[0]) throw new NotFoundException('Tenant not found');
-    return rows[0].branding;
+    return { before: rows[0].before, after: rows[0].after };
   }
 
   /**

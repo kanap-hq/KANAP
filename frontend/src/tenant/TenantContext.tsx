@@ -47,6 +47,8 @@ export type TenantContextValue = {
   /** The logo for dark mode, when the tenant has one. */
   darkLogoUrl: string | null;
   useLogoInDark: boolean;
+  /** The workspace name in place of any logo (Admin > Branding). */
+  useWorkspaceName: boolean;
   primaryColorLight: string | null;
   primaryColorDark: string | null;
   /**
@@ -71,6 +73,7 @@ type State =
     darkLogoPath: string | null;
     logoVersion: number;
     useLogoInDark: boolean;
+    useWorkspaceName: boolean;
     primaryColorLight: string | null;
     primaryColorDark: string | null;
     microsoftSignIn: boolean;
@@ -103,6 +106,7 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
         darkLogoPath: typeof data.darkLogoPath === 'string' ? data.darkLogoPath : null,
         logoVersion: normalizeLogoVersion(data.logoVersion),
         useLogoInDark: data.useLogoInDark !== false,
+        useWorkspaceName: data.useWorkspaceName === true,
         primaryColorLight: normalizeHex(data.primaryColorLight),
         primaryColorDark: normalizeHex(data.primaryColorDark),
         microsoftSignIn: data.microsoftSignIn !== false,
@@ -122,6 +126,7 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
         darkLogoPath: null,
         logoVersion: 0,
         useLogoInDark: true,
+        useWorkspaceName: false,
         primaryColorLight: null,
         primaryColorDark: null,
         microsoftSignIn: true,
@@ -144,6 +149,7 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
         logoUrl: null,
         darkLogoUrl: null,
         useLogoInDark: true,
+        useWorkspaceName: false,
         primaryColorLight: null,
         primaryColorDark: null,
         microsoftSignIn: true,
@@ -162,6 +168,7 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
         logoUrl: toUrl(state.logoPath),
         darkLogoUrl: toUrl(state.darkLogoPath),
         useLogoInDark: state.useLogoInDark,
+        useWorkspaceName: state.useWorkspaceName,
         primaryColorLight: state.primaryColorLight,
         primaryColorDark: state.primaryColorDark,
         microsoftSignIn: state.microsoftSignIn,
@@ -176,6 +183,7 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
       logoUrl: null,
       darkLogoUrl: null,
       useLogoInDark: true,
+      useWorkspaceName: false,
       primaryColorLight: null,
       primaryColorDark: null,
       microsoftSignIn: true,

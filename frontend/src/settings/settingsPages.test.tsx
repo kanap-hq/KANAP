@@ -340,6 +340,11 @@ describe('settings page registry', () => {
     }
   });
 
+  it('names the logo choices of the branding page among its setting keys', () => {
+    const entry = SETTINGS_PAGES.find((item) => item.id === 'org.branding')!;
+    expect(entry.settingKeys).toEqual(expect.arrayContaining(['admin:branding.fields.useWorkspaceName', 'admin:branding.fields.useLightLogoInDark']));
+  });
+
   it('names every list of the IT landscape lists page, and its classification group, among its setting keys', () => {
     const entry = SETTINGS_PAGES.find((item) => item.id === LISTS_PAGE_ID)!;
     const titles = ['it:pages.settings.groups.classification.title', ...allListIds.map((id) => `it:pages.settings.lists.${id}.title`)];

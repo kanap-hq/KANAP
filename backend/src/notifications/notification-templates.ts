@@ -361,8 +361,8 @@ function buildToneBadge(label: string, tone: EmailTone): string {
 /**
  * Shared email wrapper.
  * Returns { html, attachments }; the logo the header shows is included as a CID inline attachment.
- * The header shows the tenant's logo, else its organisation name, else the product logo; the footer
- * says "Powered by" the product, once.
+ * The header shows the tenant's logo, else the product logo; its organisation name in their place
+ * when the tenant chose it (and has one). The footer says "Powered by" the product, once.
  * `footer` (the trial e-mails): a line under "Powered by", followed by a link that takes the place
  * of the notification preferences link (the unsubscribe link).
  */
@@ -379,8 +379,8 @@ export function emailWrapper(
   const strings = getEmailStrings(options?.locale);
   const pc = getPrimaryColor(branding);
   const organisationName = branding.organisationName ?? null;
-  // A tenant without its own logo is named in text rather than shown under the product logo.
-  const hasLogo = branding.logoBuffer.length > 0 && (branding.hasTenantLogo || !organisationName);
+  // A tenant that chose its name shows it in place of any logo; else its logo, or the product's.
+  const hasLogo = branding.logoBuffer.length > 0 && !(branding.useWorkspaceName && organisationName);
   const logoAlt = branding.hasTenantLogo ? emailWorkspaceName(branding) : PRODUCT_NAME;
   const footerLink = options?.footer?.link
     ?? (options?.preferencesUrl ? { label: strings.common.footer.managePreferencesLink, url: options.preferencesUrl } : null);

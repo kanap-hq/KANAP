@@ -440,6 +440,8 @@
   "AI_TABLE_TOO_MANY_ROWS": "Ce fichier a plus de {{max}} lignes.",
   "AI_TABLE_UNREADABLE": "Ce fichier n'a pas pu être lu comme un CSV.",
   "UPLOAD_CONTENT_MISMATCH": "Le contenu de ce fichier ne correspond pas à son extension. Enregistrez-le à nouveau dans son vrai format.",
+  "UPLOAD_IMAGE_TYPE": "Ce type d'image n'est pas accepté. Utilisez PNG, JPG, GIF ou WEBP.",
+  "UPLOAD_EMPTY": "Ce fichier est vide.",
   "AI_API_KEY_NOT_FOUND": "Cette clé n'existe pas, ou vous ne pouvez pas la gérer.",
   "AI_CONVERSATION_NOT_YOURS": "Cette conversation appartient à quelqu'un d'autre.",
   "AI_ATTACHMENT_NOT_YOURS": "Cette pièce jointe appartient à quelqu'un d'autre.",
