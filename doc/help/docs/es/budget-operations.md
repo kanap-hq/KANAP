@@ -257,7 +257,7 @@ Antes de elegir una columna, una línea indica: «Elija una columna para ver los
 
 - **Líneas**: las líneas del tipo elegido aún vigentes el 1 de enero del año
 - **Líneas con un importe**
-- **Valor total**
+- **Valor total**, en la moneda propia de las líneas, un total por moneda: los importes de dos monedas nunca se suman
 
 Debajo aparecen las cinco líneas con los importes más altos de la columna, con un importe negativo clasificado por su tamaño, y luego «y N líneas más». Con **Tipo de línea** en **Todo**, una columna **Tipo de línea** indica **OPEX** o **CAPEX**. Una frase dice a continuación qué se elimina al vaciar, para cuántas líneas, y que no se puede deshacer.
 

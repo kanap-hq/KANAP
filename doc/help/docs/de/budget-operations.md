@@ -257,7 +257,7 @@ Bevor Sie eine Spalte wählen, sagt eine einzige Zeile: „Wählen Sie eine Spal
 
 - **Zeilen**: die Zeilen des gewählten Typs, die am 1. Januar des Jahres noch gültig sind
 - **Zeilen mit einem Betrag**
-- **Gesamtwert**
+- **Gesamtwert**, in der eigenen Währung der Zeilen, eine Summe je Währung: Beträge in zwei Währungen werden nie zusammengezählt
 
 Darunter stehen die fünf Budgetzeilen mit den höchsten Beträgen in der Spalte, wobei ein negativer Betrag nach seiner Größe eingeordnet wird, dann „und N weitere Zeilen“. Steht **Zeilentyp** auf **Alle**, nennt eine Spalte **Zeilentyp** **OPEX** oder **CAPEX**. Ein Satz sagt dann, was das Leeren entfernt, für wie viele Zeilen, und dass es nicht rückgängig gemacht werden kann.
 

@@ -257,7 +257,7 @@ Before you choose a column, one line says: "Choose a column to see the amounts i
 
 - **Lines**: the lines of the chosen type still valid on January 1 of the year
 - **Lines with an amount**
-- **Total value**
+- **Total value**, in the lines' own currency, one total per currency: amounts in two currencies are never added together
 
 Under them, the five lines with the largest amounts in the column, a negative amount ranked by its size, then "and N more lines". With **Line type** on **All**, a **Line type** column says **OPEX** or **CAPEX**. A sentence then says what clearing removes, for how many lines, and that it cannot be undone.
 

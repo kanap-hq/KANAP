@@ -257,7 +257,7 @@ Tant que vous n'avez pas choisi de colonne, une ligne indique : « Choisissez un
 
 - **Lignes** : les lignes du type choisi encore valides au 1er janvier de l'année
 - **Lignes avec un montant**
-- **Valeur totale**
+- **Valeur totale**, dans la devise propre des lignes, un total par devise : des montants de deux devises ne s'additionnent jamais
 
 En dessous, les cinq lignes budgétaires qui portent les plus gros montants de la colonne, un montant négatif étant classé selon sa taille, puis « et N autres lignes ». Avec **Type de ligne** sur **Tout**, une colonne **Type de ligne** indique **OPEX** ou **CAPEX**. Une phrase dit ensuite ce que l'opération supprime, pour combien de lignes, et qu'elle est irréversible.
 
