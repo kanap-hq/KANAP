@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 // Every multiple choice of the interface goes through `MultiChoiceField`: the same closed text,
 // the same list (chosen values first, a search, keyboard moves) on every screen. This reads the
 // sources and refuses an `Autocomplete`, a `Select` or a `TextField select` that carries
-// `multiple` anywhere else, and a `Popover` or a `Menu` holding check boxes outside the files listed. A file input (`<input type="file" multiple>`) and the relation
+// `multiple` anywhere else, and a `Popover` or a `Menu` holding check boxes outside the files listed.
+// The floating filters of the grids (`CheckboxSetFilter`) are no choice fields: the grid hosts
+// their list of check boxes, and they are not searched. A file input (`<input type="file" multiple>`) and the relation
 // picker's own `multiple` prop are other elements: they are not read.
 // The frontend type-checks without Node's types: the two calls this test needs, typed here.
 type DirEntry = { name: string; isDirectory(): boolean };
