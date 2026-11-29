@@ -42,7 +42,7 @@ Exporting a list with no line gives the header row alone. That is your template.
 
 The import dialog also offers **Download an example**: three sample lines with the main columns on the first sheet, the other columns on the **Advanced** sheet, and what each column takes on the **Notes** sheet. See [Example files](csv-files.md#example-files).
 
-Every export is recorded in the [audit log](admin.md#audit-log), with its settings, its format and its number of lines.
+Every export is recorded in the [audit log](audit-log.md), with its settings, its format and its number of lines.
 
 ## The columns
 
@@ -237,7 +237,7 @@ A larger organisation adds the rest of the master data in between:
 
 1. The chart of accounts and its accounts
 2. The companies
-3. The users, in [Users](admin.md)
+3. The users, in [Users](users.md)
 4. The cost centers, in [Cost centers](cost-centers.md)
 5. The suppliers, in [Suppliers](suppliers.md)
 6. The dimension values, in [Analytics dimensions](analytics.md). The dimensions themselves are created on that page

@@ -184,7 +184,7 @@ Le séparateur, l'encodage et les deux étapes de l'import sont ceux de tous les
 
 ## Journal d'audit { #audit-log }
 
-Chaque changement de l'accès d'une personne est enregistré dans le [Journal d'audit](admin.md#journal-daudit), dans la table **Accès aux données**. L'entrée nomme la personne et montre le mode, les nœuds et leur accès avant et après. Sa source est **Écran** ou **Import**. Un enregistrement sans effet n'est pas journalisé.
+Chaque changement de l'accès d'une personne est enregistré dans le [Journal d'audit](audit-log.md), dans la table **Accès aux données**. L'entrée nomme la personne et montre le mode, les nœuds et leur accès avant et après. Sa source est **Écran** ou **Import**. Un enregistrement sans effet n'est pas journalisé.
 
 ## Demander à l'assistant
 

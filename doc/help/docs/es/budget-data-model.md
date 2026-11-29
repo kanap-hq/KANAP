@@ -192,7 +192,7 @@ Cada archivo de la tabla se exporta y se importa desde la página que gestiona e
 | Proveedores | Sí | Sí | `name` | [Proveedores](suppliers.md) |
 | Valores analíticos | Sí | Sí | `axis_code` y `name` | [Dimensiones analíticas](analytics.md) |
 | Calendarios laborales | Sí | Sí | `code`, una fila por calendario y año | [Calendarios laborales](working-day-calendars.md) |
-| Usuarios | Sí | Sí | `email` | [Archivo CSV de usuarios](admin.md#archivo-csv-de-usuarios) |
+| Usuarios | Sí | Sí | `email` | [Archivo CSV de usuarios](users.md#archivo-csv-de-usuarios) |
 | Contratos | Sí | Sí | `name` y `supplier_name` | [Contratos](contracts.md). El archivo no lleva los vínculos con las líneas presupuestarias |
 | Asignaciones | Desde los informes de contracargo | No | | [Informes](reports.md) |
 | Líneas de Cantidad y precio, configuración de las columnas presupuestarias, congelaciones, monedas | No | No | | Se configuran en pantalla |

@@ -45,6 +45,31 @@ describe('getDocUrl', () => {
     expect(getDocUrl('/admin/data-access', 'fr')).toBe('https://doc.kadratis.com/fr/data-access/');
   });
 
+  it('opens the users manual from the users list and a person', () => {
+    expect(getDocUrl('/admin/users')).toBe('https://doc.kadratis.com/users/');
+    expect(getDocUrl('/admin/users/3f1c', 'fr')).toBe('https://doc.kadratis.com/fr/users/');
+  });
+
+  it('opens the roles manual from its page', () => {
+    expect(getDocUrl('/admin/roles')).toBe('https://doc.kadratis.com/roles/');
+    expect(getDocUrl('/admin/roles', 'de')).toBe('https://doc.kadratis.com/de/roles/');
+  });
+
+  it('opens the audit log manual from its page', () => {
+    expect(getDocUrl('/admin/audit-logs')).toBe('https://doc.kadratis.com/audit-log/');
+    expect(getDocUrl('/admin/audit-logs', 'fr')).toBe('https://doc.kadratis.com/fr/audit-log/');
+  });
+
+  it('opens the billing manual from its page', () => {
+    expect(getDocUrl('/admin/billing')).toBe('https://doc.kadratis.com/billing/');
+    expect(getDocUrl('/admin/billing', 'es')).toBe('https://doc.kadratis.com/es/billing/');
+  });
+
+  it('opens the authentication manual from its page', () => {
+    expect(getDocUrl('/admin/auth')).toBe('https://doc.kadratis.com/authentication/');
+    expect(getDocUrl('/admin/auth', 'fr')).toBe('https://doc.kadratis.com/fr/authentication/');
+  });
+
   it('opens the all settings manual from its page', () => {
     expect(getDocUrl('/admin/all-settings')).toBe('https://doc.kadratis.com/all-settings/');
     expect(getDocUrl('/admin/all-settings', 'de')).toBe('https://doc.kadratis.com/de/all-settings/');
@@ -60,7 +85,7 @@ describe('getDocUrl', () => {
     expect(getDocUrl('/it/locations', 'fr', '?step=own_sites')).toBe('https://doc.kadratis.com/fr/first-steps/landscape-own-data/');
     expect(getDocUrl('/portfolio/projects/PRJ-3/relations', 'de', '?step=own_project_budget')).toBe('https://doc.kadratis.com/de/first-steps/portfolio-own-data/');
     expect(getDocUrl('/portfolio/contributors/me', 'es', '?step=own_invite')).toBe('https://doc.kadratis.com/es/first-steps/portfolio-own-data/');
-    // The colleague step on the users list names its path. Without that name, the Administration manual stays.
+    // The colleague step on the users list names its path. Without that name, the users page stays.
     expect(stepHref('own_invite', 'budget')).toBe('/admin/users?step=own_invite&angle=budget');
     expect(stepHref('own_invite', 'cartography')).toBe('/admin/users?step=own_invite&angle=cartography');
     expect(stepHref('own_invite', 'portfolio')).toBe('/portfolio/contributors/me?step=own_invite');
@@ -70,10 +95,10 @@ describe('getDocUrl', () => {
       const landscape = stepHref('own_invite', 'cartography') ?? '';
       expect(getDocUrl('/admin/users', locale, `?${budget.split('?')[1]}`)).toBe(`https://doc.kadratis.com${prefix}/first-steps/budget-own-data/`);
       expect(getDocUrl('/admin/users', locale, `?${landscape.split('?')[1]}`)).toBe(`https://doc.kadratis.com${prefix}/first-steps/landscape-own-data/`);
-      expect(getDocUrl('/admin/users', locale)).toBe(`https://doc.kadratis.com${prefix}/admin/`);
+      expect(getDocUrl('/admin/users', locale)).toBe(`https://doc.kadratis.com${prefix}/users/`);
     }
-    expect(getDocUrl('/admin/users', undefined, '?step=own_invite')).toBe('https://doc.kadratis.com/admin/');
-    expect(getDocUrl('/admin/users', 'fr', '?step=own_invite&angle=portfolio')).toBe('https://doc.kadratis.com/fr/admin/');
+    expect(getDocUrl('/admin/users', undefined, '?step=own_invite')).toBe('https://doc.kadratis.com/users/');
+    expect(getDocUrl('/admin/users', 'fr', '?step=own_invite&angle=portfolio')).toBe('https://doc.kadratis.com/fr/users/');
     expect(getDocUrl('/ops/budget', undefined, '?step=unknown')).toBe('https://doc.kadratis.com/budget-lines/');
   });
 

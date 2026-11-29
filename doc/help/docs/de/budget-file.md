@@ -42,7 +42,7 @@ Der Export einer Liste ohne Budgetzeilen ergibt die Kopfzeile allein. Das ist Ih
 
 Der Importdialog bietet außerdem **Beispiel herunterladen** an: drei Beispielzeilen mit den wichtigsten Spalten auf dem ersten Blatt, die übrigen Spalten auf dem Blatt **Erweitert** und was jede Spalte aufnimmt auf dem Blatt **Hinweise**. Siehe [Beispieldateien](csv-files.md#example-files).
 
-Jeder Export wird im [Audit-Protokoll](admin.md#audit-protokoll) aufgezeichnet, mit seinen Einstellungen, seinem Format und seiner Zeilenzahl.
+Jeder Export wird im [Audit-Protokoll](audit-log.md) aufgezeichnet, mit seinen Einstellungen, seinem Format und seiner Zeilenzahl.
 
 ## Die Spalten
 
@@ -237,7 +237,7 @@ Eine größere Organisation fügt dazwischen die übrigen Stammdaten hinzu:
 
 1. Den Kontenplan und seine Konten
 2. Die Unternehmen
-3. Die Benutzer, unter [Benutzer](admin.md)
+3. Die Benutzer, unter [Benutzer](users.md)
 4. Die Kostenstellen, unter [Kostenstellen](cost-centers.md)
 5. Die Lieferanten, unter [Lieferanten](suppliers.md)
 6. Die Dimensionswerte, unter [Analysedimensionen](analytics.md). Die Dimensionen selbst werden auf dieser Seite angelegt

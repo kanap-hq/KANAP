@@ -184,7 +184,7 @@ Trennzeichen, Kodierung und die zwei Importschritte sind die aller CSV-Dateien: 
 
 ## Audit-Protokoll { #audit-log }
 
-Jede Änderung des Zugriffs einer Person wird im [Audit-Protokoll](admin.md#audit-protokoll) in der Tabelle **Datenzugriff** erfasst. Der Eintrag nennt die Person und zeigt Modus, Knoten und deren Zugriff vorher und nachher. Seine Quelle ist **Bildschirm** oder **Import**. Ein Speichern ohne Änderung wird nicht erfasst.
+Jede Änderung des Zugriffs einer Person wird im [Audit-Protokoll](audit-log.md) in der Tabelle **Datenzugriff** erfasst. Der Eintrag nennt die Person und zeigt Modus, Knoten und deren Zugriff vorher und nachher. Seine Quelle ist **Bildschirm** oder **Import**. Ein Speichern ohne Änderung wird nicht erfasst.
 
 ## Den Assistenten fragen
 

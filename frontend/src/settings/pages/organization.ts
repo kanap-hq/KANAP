@@ -32,7 +32,7 @@ export const ORGANIZATION_SETTINGS_PAGES: SettingsPageEntry[] = [
     open: usersAdmin,
     change: usersAdmin,
     availability: {},
-    doc: { page: 'admin', section: 'Users & Access' },
+    doc: { page: 'users' },
   },
   {
     id: 'org.roles',
@@ -51,7 +51,7 @@ export const ORGANIZATION_SETTINGS_PAGES: SettingsPageEntry[] = [
     open: anyOf(usersAdmin, allOf(organizationReader, fullDataAccess)),
     change: usersAdmin,
     availability: {},
-    doc: { page: 'admin', section: 'Roles' },
+    doc: { page: 'roles' },
   },
   {
     id: 'org.data-access',
@@ -88,7 +88,7 @@ export const ORGANIZATION_SETTINGS_PAGES: SettingsPageEntry[] = [
     open: auditLogReader,
     change: auditLogReader,
     availability: {},
-    doc: { page: 'admin', section: 'Audit Log' },
+    doc: { page: 'audit-log' },
   },
   {
     id: 'org.billing',
@@ -106,7 +106,7 @@ export const ORGANIZATION_SETTINGS_PAGES: SettingsPageEntry[] = [
     open: level('billing', 'reader'),
     change: allOf(level('billing', 'reader'), custom('billingAdmin')),
     availability: { onprem: false, features: ['billing'] },
-    doc: { page: 'admin' },
+    doc: { page: 'billing' },
   },
   {
     id: 'org.auth',
@@ -125,7 +125,7 @@ export const ORGANIZATION_SETTINGS_PAGES: SettingsPageEntry[] = [
     open: organizationReader,
     change: directoryWriter,
     availability: { features: ['sso'] },
-    doc: { page: 'admin' },
+    doc: { page: 'authentication' },
   },
   {
     id: 'org.branding',

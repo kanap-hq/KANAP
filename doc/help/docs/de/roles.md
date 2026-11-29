@@ -1,0 +1,168 @@
+# Rollen
+
+Definieren Sie, was jede Rolle in Kadratis tun kann.
+
+## Wo Sie es finden
+
+- Modul: **Administration**
+- Pfad: **Administration → Rollen**
+- Route: `/admin/roles`
+- Berechtigung: `users:admin`, um die Seite zu öffnen und um Rollen zu ändern
+
+## Wie Rollen funktionieren
+
+Jede Rolle hat Berechtigungsstufen für verschiedene Ressourcen:
+- **Keine**: Kein Zugriff auf diese Ressource
+- **Leser**: Nur Ansicht
+- **Mitwirkender**: Ansicht und Bearbeitung bestehender Elemente, Kommentare und Anhänge hinzufügen, aber keine neuen übergeordneten Elemente erstellen. Der Rolleneditor bietet diese Stufe bei den meisten Ressourcen an (nicht bei Wissensdatenbank, KI-Einstellungen, Kad-Chat, MCP-Zugriff, Organisation und Einstellungen der IT-Landschaft). Portfolio-Projekte, Vorfälle und KI-Agenten nutzen sie heute. Bei allen anderen Ressourcen erfordern Änderungen die Stufe Mitglied, ein Mitwirkender hat dort also Leserechte.
+- **Mitglied**: Ansicht, Erstellen und Bearbeiten
+- **Administrator**: Vollzugriff einschließlich Löschen
+
+## Berechtigungsgruppen
+
+Ressourcen sind zur einfacheren Verwaltung in Gruppen organisiert:
+
+**Budget & Finanzen**
+| Ressource | Was sie steuert |
+|-----------|-----------------|
+| `budget` | Budgetzeilen, OPEX und CAPEX |
+| `budget_ops` | **Budgeteinstellungen und -operationen**, einschließlich der Währungseinstellungen |
+| `contracts` | Lieferantenverträge |
+| `analytics` | Analysedimensionen |
+| `reporting` | Berichtszugriff |
+
+Die Ressource Budget gilt für OPEX- und CAPEX-Zeilen gleichermaßen. Eine Rolle, die früher getrennte Stufen für OPEX und CAPEX hatte, behält die höhere der beiden auf Budget.
+
+Die Namen des Lieferanten, der Unternehmen und der Abteilungen, die eine Budgetzeile trägt, die Sie lesen dürfen, bleiben lesbar, auch wenn Ihre Rolle diese Listen nicht öffnen darf.
+
+**Portfolio**
+| Ressource | Was sie steuert |
+|-----------|-----------------|
+| `portfolio_requests` | Portfolio-Anfragen |
+| `portfolio_projects` | Portfolio-Projekte |
+| `portfolio_planning` | Portfolio-Planung |
+| `portfolio_reports` | Portfolio-Berichte |
+| `portfolio_settings` | Portfolio-Einstellungen |
+
+**IT-Landschaft**
+| Ressource | Was sie steuert |
+|-----------|-----------------|
+| `applications` | Anwendungen |
+| `infrastructure` | Server und Infrastruktur |
+| `locations` | Standort-Stammdaten |
+| `settings` | Nur die **Einstellungen der IT-Landschaft**. Leser oder Administrator |
+
+**Stammdaten**
+| Ressource | Was sie steuert |
+|-----------|-----------------|
+| `companies` | Unternehmens-Stammdaten |
+| `departments` | Abteilungs-Stammdaten |
+| `cost_centers` | Kostenstellen und ihre Gruppen |
+| `working_day_profiles` | Arbeitstagekalender, für Zeilen mit Preis pro Tag |
+| `suppliers` | Lieferanten-Stammdaten |
+| `contacts` | Kontaktverzeichnis |
+| `accounts` | Kontenplan |
+| `business_processes` | Geschäftsprozess-Katalog |
+
+**Aufgaben**
+| Ressource | Was sie steuert |
+|-----------|-----------------|
+| `tasks` | Aufgabenverwaltung |
+
+**Wissensdatenbank**
+| Ressource | Was sie steuert |
+|-----------|-----------------|
+| `knowledge` | Wissensdatenbank-Artikel |
+
+Die Wissensdatenbank-Ressource unterstützt die Stufen Leser, Mitglied und Administrator (Mitwirkender ist für diese Ressource nicht verfügbar).
+
+**Administration**
+| Ressource | Was sie steuert |
+|-----------|-----------------|
+| `users` | Benutzer- und Rollenverwaltung |
+| `organization` | **Organisation**: Authentifizierung, Branding und das Audit-Protokoll. Leser oder Administrator |
+| `billing` | Abrechnung und Abonnement |
+
+Organisation und Einstellungen der IT-Landschaft haben zwei Stufen, Leser und Administrator. Eine Rolle, die bei den Einstellungen der IT-Landschaft die Stufe Mitglied hatte, zeigt Leser an, mit demselben Zugriff wie zuvor.
+
+## Rollentypen
+
+Rollen werden nach ihrer Änderbarkeit kategorisiert:
+
+| Kennzeichnung | Beschreibung |
+|---------------|--------------|
+| **System** | Kann nicht geändert werden. Administrator hat Vollzugriff; Kontakt ist nur für Verzeichniseinträge. |
+| **Integriert** | Vorkonfigurierte Rollen mit Standard-Zugriffsmustern. Können nicht direkt geändert werden. Verwenden Sie **Duplizieren**, um eine anpassbare Kopie zu erstellen. |
+| _(keine Kennzeichnung)_ | Benutzerdefinierte Rollen, die Sie erstellen. Vollständig bearbeitbar. |
+
+## Integrierte Rollen
+
+Kadratis wird mit vorkonfigurierten Rollen ausgeliefert, die nach Funktionsbereichen organisiert sind:
+
+**Budget**: Budget-Administrator, Budget-Mitglied, Budget-Leser
+**Portfolio**: Portfolio-Administrator, Portfolio-Mitglied, Portfolio-Leser, **Fachbereichs-Mitwirkender**
+**IT-Landschaft**: IT-Landschaft-Administrator, IT-Landschaft-Mitglied, IT-Landschaft-Leser
+**Stammdaten**: Stammdaten-Administrator, Stammdaten-Mitglied, Stammdaten-Leser
+**Aufgaben**: Aufgaben-Administrator, Aufgaben-Mitglied, Aufgaben-Leser
+
+### Die Rolle Fachbereichs-Mitwirkender
+
+Die Rolle **Fachbereichs-Mitwirkender** ist für Fachbereichs-Stakeholder konzipiert, die am Portfolio-Prozess teilnehmen, ohne vollständige Projektmanagement-Rechte zu haben. Ein Fachbereichs-Mitwirkender kann:
+
+- **Portfolio-Anfragen einreichen und verwalten** (voller Mitgliederzugriff auf Anfragen)
+- **Bestehende Projekte bearbeiten**: Felder aktualisieren, Kommentare hinzufügen, Anhänge hochladen, Phasen, Meilensteine, Abhängigkeiten und Zeiteinträge verwalten
+- **Projektaufgaben erstellen und bearbeiten**: Aufgaben zu Projekten hinzufügen, Zeit erfassen und Kommentare posten
+- **Benutzer, Unternehmen, Abteilungen und Kontakte anzeigen** für Dropdown-Auswahlen
+
+Ein Fachbereichs-Mitwirkender **kann nicht**:
+- Neue Projekte erstellen (erfordert Mitglied-Stufe für Portfolio-Projekte)
+- Anfragen in Projekte umwandeln (erfordert Mitglied-Stufe)
+- Importieren und exportieren (erfordert Administrator-Stufe)
+
+Diese Rolle schließt die Lücke zwischen schreibgeschütztem Zugriff (Leser) und vollem Projektmanagement (Mitglied) und ermöglicht es Fachbereichsbenutzern, aktiv beizutragen, ohne neue Projekte erstellen zu können.
+
+## Die Rolle Kontakt
+
+Die Rolle **Kontakt** ist eine spezielle Systemrolle für Benutzer, die in Dropdown-Listen erscheinen, sich aber nicht anmelden müssen. Typische Verwendungen:
+
+- Antragsteller oder Sponsoren, die nur referenziert, nicht als aktive Benutzer benötigt werden
+- Externe Stakeholder, die zu Nachverfolgungszwecken aufgeführt sind
+- Platzhaltereinträge für die Organisationsstruktur
+
+**Kontakt-Benutzer:**
+- Können sich nicht bei Kadratis anmelden
+- Zählen nicht zur Gesamtzahl der aktivierten Benutzer
+- Erhalten keine E-Mail-Benachrichtigungen (auch wenn sie Projekten/Aufgaben zugewiesen sind)
+- Können in Benutzer-Dropdowns ausgewählt werden (z. B. als Projektsponsor)
+
+Wenn jemand mit der Kontakt-Rolle Kadratis aktiv nutzen muss, ändern Sie die Rolle zu einer regulären Rolle (z. B. Leser, Mitglied) und laden Sie die Person ein.
+
+Eine Ausnahme: Auch eine Person, die bei ihrer ersten Microsoft-Anmeldung automatisch angelegt wird, hat die Kontakt-Rolle. Sie kann sich anmelden, erreicht aber nur die Seite mit dem ausstehenden Zugriff, bis Sie ihr eine Rolle zuweisen. Im Grid erscheint sie als **Zugriff ausstehend**.
+
+## Rollen verwalten
+
+Die Rollenseite hat ein zweispaltiges Layout:
+- **Linke Spalte**: Liste aller Rollen mit Kennzeichnungen für den Typ und einer Benutzeranzahl für jede Rolle
+- **Rechte Spalte**: Details und Berechtigungen für die ausgewählte Rolle
+
+**Aktionen**:
+- **Neue Rolle**: Benutzerdefinierte Rolle von Grund auf erstellen. Eine neue oder umbenannte Rolle kann keinen Namen tragen, den die Seite für eine System- oder integrierte Rolle anzeigt, in einer ihrer Sprachen.
+- **Duplizieren**: Bestehende Rolle (einschließlich integrierter Rollen) als Ausgangspunkt kopieren. Das Fenster fragt nach dem Namen der Kopie. Nicht verfügbar für Systemrollen und, ohne die Rolle Administrator, für eine Rolle über Ihren Rechten.
+- **Löschen**: Benutzerdefinierte Rolle entfernen. Eine Rolle, die Benutzern zugewiesen ist, kann nicht gelöscht werden: Weisen Sie ihnen zuerst eine andere Rolle zu. Das Fenster weist vor jeder Bestätigung darauf hin.
+- **Details speichern**: Rollenname und -beschreibung aktualisieren
+- **Berechtigungen speichern**: Berechtigungsänderungen anwenden. Ohne die Rolle Administrator ist eine Stufe über Ihren Rechten ausgegraut, außer die Rolle gibt sie bereits.
+- **Verlauf**: Die Änderungen an der Rolle, Recht für Recht. Sichtbar für Personen mit Zugriff auf alle Daten. Siehe [Verlauf der Datensätze](record-history.md).
+
+Ein Benutzeradministrator mit Zugriff auf alle Daten kann [Kad](ai-assistant.md#tool-calls) auch nach den Rollen, ihrer Benutzerzahl und ihren Rechten fragen. Änderungen bleiben auf dieser Seite.
+
+## Benutzerdefinierte Rolle erstellen
+
+1. Klicken Sie auf **Neue Rolle**
+2. Geben Sie einen Namen und eine Beschreibung ein
+3. Klicken Sie auf **Erstellen**
+4. Legen Sie die Berechtigungsstufen für jede Ressourcengruppe fest
+5. Klicken Sie auf **Berechtigungen speichern**
+
+**Tipp**: Beginnen Sie damit, eine integrierte Rolle zu duplizieren, die Ihren Anforderungen nahekommt, und passen Sie dann die Berechtigungen an.
+
+Jede Änderung an einer Rolle (Erstellen, Umbenennen, Berechtigungen, Löschen) wird im [Audit-Protokoll](audit-log.md) aufgezeichnet, mit der Person, die sie vorgenommen hat, und den Werten vorher und nachher.
