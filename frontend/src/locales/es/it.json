@@ -1025,6 +1025,9 @@
         },
         "incidents": {
           "title": "Incidentes"
+        },
+        "classification": {
+          "title": "Clasificaciones y continuidad"
         }
       },
       "lists": {
@@ -1032,7 +1035,6 @@
           "title": "Zonas de administración",
           "description": "Las zonas de su modelo de administración, por ejemplo el Tier 0 para el directorio y sus controladores. Cada zona indica quién la administra. Encontrará estos datos en su política de administración o en su modelo de acceso privilegiado.",
           "orderHint": "La primera zona es la más sensible.",
-          "dragToReorder": "Arrastrar para reordenar",
           "usage": "Tecnologías / Resumen, vista de la administración"
         },
         "accessMethods": {
@@ -1125,6 +1127,26 @@
           "title": "Dominios",
           "description": "Dominios de Active Directory o DNS de sus activos. El bosque y las relaciones de confianza aparecen en Dominios y confianzas de Active Directory; el número de cuentas y de equipos en Usuarios y equipos de Active Directory. Las entradas integradas no se pueden modificar.",
           "usage": "Activos / Sección de identidad"
+        },
+        "businessCriticalityLevels": {
+          "title": "Criticidad de negocio",
+          "description": "Del nivel más crítico arriba al menos crítico abajo. El MTD documenta cada nivel y avisa cuando un RTO lo supera.",
+          "usage": "Aplicaciones, interfaces y conexiones / Criticidad de negocio"
+        },
+        "cyberCriticalityLevels": {
+          "title": "Criticidad cibernética",
+          "description": "Del nivel más crítico arriba al menos crítico abajo.",
+          "usage": "Aplicaciones / Criticidad cibernética"
+        },
+        "dataClasses": {
+          "title": "Confidencialidad de los datos",
+          "description": "Del nivel más crítico arriba al menos crítico abajo.",
+          "usage": "Aplicaciones / Confidencialidad de los datos"
+        },
+        "recoveryWaves": {
+          "title": "Olas de recuperación",
+          "description": "En orden de recuperación: la primera ola se restaura primero.",
+          "usage": "Aplicaciones / Ola de recuperación"
         }
       },
       "columns": {
@@ -1139,7 +1161,8 @@
         "accountCount": "Número de cuentas",
         "computerCount": "Número de equipos",
         "trusts": "Confianzas",
-        "adminGroup": "Grupo de administradores"
+        "adminGroup": "Grupo de administradores",
+        "maxDowntime": "MTD (minutos)"
       },
       "placeholders": {
         "connectionName": "p. ej., HTTPS",
@@ -1171,18 +1194,17 @@
         "interfaceAuthModeName": "p. ej., OAuth2",
         "accessMethodName": "p. ej., Web",
         "incidentCategoryName": "p. ej., Infraestructura",
-        "select": "Seleccionar…"
+        "select": "Seleccionar…",
+        "businessCriticalityName": "p. ej., Crítica",
+        "cyberCriticalityName": "p. ej., Alta",
+        "dataClassName": "p. ej., Confidencial",
+        "recoveryWaveName": "p. ej., Base",
+        "noLimit": "Sin límite"
       },
       "hints": {
         "forest": "Dominios y confianzas de Active Directory.",
         "accountCount": "Usuarios y equipos de Active Directory, o un recuento de los objetos de usuario del dominio.",
         "computerCount": "Usuarios y equipos de Active Directory, o un recuento de los objetos de equipo del dominio."
-      },
-      "empty": {
-        "adminZones": "No hay zonas de administración definidas.",
-        "connectionTypes": "No hay tipos de conexión definidos.",
-        "subnets": "No hay subredes definidas.",
-        "domains": "No hay dominios definidos."
       },
       "trusts": {
         "title": "Confianzas de {{name}}",
@@ -1209,6 +1231,17 @@
         "confirm": "Restablecer",
         "done": "Listas por defecto restablecidas.",
         "failed": "No se pudieron restablecer las listas por defecto."
+      },
+      "issues": {
+        "cidrRequired": "Introduzca el CIDR",
+        "cidrInvalid": "Un CIDR IPv4, por ejemplo 10.0.0.0/24",
+        "cidrTaken": "Esta subred ya figura en esta ubicación",
+        "vlanRange": "Un número de 1 a 4094",
+        "vlanTaken": "La VLAN {{vlan}} ya se usa en esta ubicación",
+        "siteRequired": "Elija una ubicación",
+        "zoneRequired": "Elija una zona de red",
+        "durationInvalid": "Un número entero de minutos, 1 o más",
+        "tooManyLevels": "{{max}} niveles como máximo"
       }
     },
     "netbox": {
@@ -3550,14 +3583,6 @@
     "hours": "horas",
     "days": "días",
     "weeks": "semanas",
-    "classifications_and_continuity": "Clasificaciones y continuidad",
-    "edit_catalog": "Editar catálogos",
-    "edit_classifications_and_continuity": "Editar clasificaciones y continuidad",
-    "recovery_waves": "Olas de recuperación",
-    "add_level": "Añadir nivel",
-    "description": "Descripción",
-    "no_limit": "Sin límite",
-    "the_catalog_could_not_be_saved_reload_settings_and_try_again": "No se pudieron guardar los catálogos. Vuelva a cargar la configuración.",
     "incomplete_inheritance": "Herencia incompleta",
     "data_residency": "Residencia de los datos",
     "data_residency_help": "Los países donde la aplicación almacena sus datos.",
@@ -3569,19 +3594,7 @@
     "rpo_help": "Objetivo de pérdida de datos expresado en duración. Cero significa ninguna pérdida aceptable. El RPO no tiene que ser inferior al RTO.",
     "complete_before_review": "Antes de revisar, complete: {{fields}}.",
     "view_linked_knowledge_documents": "Ver los documentos vinculados en la base de conocimiento",
-    "code": "Código",
-    "name": "Nombre",
-    "maximum_tolerable_downtime_minutes": "MTD (minutos)",
     "no_longer_offered": "Dejar de proponer",
-    "move_up": "Subir",
-    "move_down": "Bajar",
-    "shown_under_the_name_when_choosing_a_level": "Se muestra bajo el nombre al elegir un nivel",
-    "from_the_most_critical_level_at_the_top_to_the_least_critical_at_the_bottom": "Del nivel más crítico arriba al menos crítico abajo.",
-    "the_maximum_tolerable_downtime_documents_each_level_and_warns_when_an_rto_exceeds_it": "El MTD documenta cada nivel y avisa cuando un RTO lo supera.",
-    "in_restoration_order_the_first_wave_is_restored_first": "En orden de recuperación: la primera ola se restaura primero.",
-    "levels_used_to_classify_applications_business_levels_also_rate_the_operational_criticality_of_interfaces_and_connections": "Niveles usados para clasificar las aplicaciones. Los niveles de negocio también valoran la criticidad operativa de interfaces y conexiones.",
-    "save": "Guardar",
-    "renaming_reordering_or_retiring_a_level_never_changes_the_applications_that_use_it": "Renombrar, reordenar o retirar un nivel nunca modifica las aplicaciones que lo usan.",
     "clear": "Borrar",
     "choose_business_criticality": "Elegir la criticidad de negocio",
     "why_these_levels_were_chosen_and_what_the_recovery_plan_relies_on": "Por qué se eligieron estos niveles y en qué se apoya el plan de recuperación",
@@ -3599,10 +3612,6 @@
     "classification": "Clasificación",
     "data_at_the_highest_confidentiality_level_with_the_lowest_cyber_criticality_check_the_cyber_assessment": "Datos en el nivel de confidencialidad más alto con la criticidad cibernética más baja: compruebe la evaluación cibernética.",
     "no_recovery_test_in_the_last_twelve_months_for_an_application_at_the_most_critical_level": "Ninguna prueba de recuperación en los últimos doce meses para una aplicación en el nivel más crítico.",
-    "e_g_critical": "p. ej., Crítica",
-    "e_g_high": "p. ej., Alta",
-    "e_g_confidential": "p. ej., Confidencial",
-    "e_g_foundation": "p. ej., Base",
     "contains_personal_data_help": "Márquela si la aplicación almacena o trata datos de personas identificables.",
     "duration_positive_minutes": "Introduzca un número de minutos mayor que 0.",
     "duration_positive_hours": "Introduzca un número de horas mayor que 0.",
@@ -3822,6 +3831,10 @@
       "vpn_tunnel": "VPN / túnel",
       "backup": "Copia de seguridad",
       "generic": "Genérico"
+    },
+    "connectionTypePorts": {
+      "multiple": "varios",
+      "dynamic_135": "135 + dinámicos"
     }
   }
 }

@@ -126,7 +126,7 @@ Der Arbeitsbereich hat eine Kopfzeile, rechts einen Eigenschaftenbereich und sie
 
 Änderungen werden sofort gespeichert.
 
-**Nicht mehr angebotene Werte**: Familie, Hosting-Typ, Lebenszyklus, Administrationszone, Cyberkritikalität und Wiederanlaufwelle bieten die Werte an, die in den [IT-Landschaft-Einstellungen](it-ops-settings.md) noch angeboten werden. Ein als **Nicht mehr anbieten** markierter Wert bleibt bei den Technologien, die ihn bereits haben, und sie behalten ihn beim Speichern. Andere Technologien können ihn nicht übernehmen, weder auf dieser Seite noch über Kad. Eine aus dem Katalog hinzugefügte Technologie, deren Familie nicht mehr angeboten wird, erhält die Familie Sonstiges.
+**Nicht mehr angebotene Werte**: Familie, Hosting-Typ, Lebenszyklus, Administrationszone, Cyberkritikalität und Wiederanlaufwelle bieten die Werte an, die in den [IT-Landschaft-Einstellungen](it-ops-settings.md) noch angeboten werden. Ein Wert, bei dem **Nicht mehr anbieten** angekreuzt ist, bleibt bei den Technologien, die ihn bereits haben, und sie behalten ihn beim Speichern. Andere Technologien können ihn nicht übernehmen, weder auf dieser Seite noch über Kad. Eine aus dem Katalog hinzugefügte Technologie, deren Familie nicht mehr angeboten wird, erhält die Familie Sonstiges.
 
 #### Hosting-Typ
 
@@ -135,7 +135,7 @@ Der Hosting-Typ sagt, wo die Technologie läuft. Die Liste ist die der **Hosting
 - **Vor Ort** (On-Premise, Colocation): Die Technologie wird auf Ihren Servern erwartet. Eine, die auf keinem Server läuft, erscheint in den **Fehlenden Daten** des Berichts [Supportende](end-of-support.md#fehlende-daten).
 - **In der Cloud** (Public Cloud, Private Cloud, SaaS): Der Anbieter betreibt sie, zum Beispiel Entra ID oder ein verwalteter Kubernetes-Dienst. Deklarieren Sie sie bei den Anwendungen, die sie nutzen.
 
-Ein als **Nicht mehr anbieten** markierter Typ bleibt bei den Technologien, die ihn haben. Ein aus den Einstellungen entfernter Typ, oder eine Liste ohne Typ in Verwendung, lässt die Technologie ebenfalls in den **Fehlenden Daten** erscheinen.
+Ein Typ, bei dem **Nicht mehr anbieten** angekreuzt ist, bleibt bei den Technologien, die ihn haben. Ein aus den Einstellungen entfernter Typ, oder eine Liste ohne Typ in Verwendung, lässt die Technologie ebenfalls in den **Fehlenden Daten** erscheinen.
 
 ### Übersicht
 

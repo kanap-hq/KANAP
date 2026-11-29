@@ -586,13 +586,11 @@ type WorkingDayProfiles = {
   - Props: `title`, `description?`, `children`, `actions?`, `defaultExpanded?`
   - Defers rendering of collapsed sections until first expansion
 
-- `SettingsControls` - Standard Add/Save/Reset button bar
-  - Props: `onAdd?`, `onSave?`, `onReset?`, `addLabel?`, `saving?`, `dirty?`
-
 - `SettingsGroup` - Container for organizing related settings sections
 
 - `EnumEditor<T>` - Generic component for editing enum/lookup tables
   - Props: `title`, `description?`, `items`, `onChange`, `columns?`, `lockedCodes?`, `hideAddButton?`, `rowHeight?`
+  - Optional additions: `reorder` (a drag handle per row), `rowIdentity` (rows without a name, such as subnets), `translatable`, `translateDescription`, `focusKey` (the field a new row focuses), `rowIssues` (checks shown under their column), `keepOneOffered`
   - Supports customizable columns via `EnumEditorColumn` interface
   - Includes virtual scrolling via `useVirtualRows` hook
   - Pre-built specialized editors: `HostingTypeEditor`, `AssetKindEditor`

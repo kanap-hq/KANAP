@@ -26,26 +26,27 @@ Die Seite hat zwei Tabs. Jeder hat seine eigene Adresse, sodass ein Link oder ei
 
 Änderungen werden von selbst gespeichert. Eine einzige Anzeige in der Kopfzeile der Seite zeigt, ob sie gerade gespeichert werden, gespeichert oder nicht gespeichert sind. Wird eine Liste abgelehnt, erscheint der Grund unter dieser Liste, und die Liste kehrt zu ihren gespeicherten Werten zurück.
 
-Im Tab **Listen** steht der Editor **Einstufungen und Kontinuität** oben. Darunter sind die Listen in vier zusammenklappbare Abschnitte gruppiert:
+Im Tab **Listen** sind die Listen in fünf zusammenklappbare Abschnitte gruppiert:
 
-1. **Standorte**
-2. **Server und Verbindungen**
-3. **Anwendungen, Services und Schnittstellen**
-4. **Vorfälle**
+1. **Einstufungen und Kontinuität**
+2. **Standorte**
+3. **Server und Verbindungen**
+4. **Anwendungen, Services und Schnittstellen**
+5. **Vorfälle**
 
 Die Listen der Technologien stehen in zwei Abschnitten: **Technologiefamilien** und **Administrationszonen** unter **Server und Verbindungen**, **Hosting-Typen** unter **Standorte**. Andere Seiten nennen diese Seite die IT-Einstellungen.
 
-Innerhalb eines Abschnitts sind die Listen nach Namen sortiert. Jede Liste erscheint als aufklappbares Panel mit einem kurzen Hinweis, wo ihre Werte verwendet werden (zum Beispiel *Anwendungen / Kategorieauswahl*). Wenn die Werte allein nicht zeigen, wofür eine Liste dient, sagt es ein Informationssymbol neben ihrem Namen beim Überfahren mit der Maus. Klicken Sie auf die Kopfzeile eines Panels, um es aufzuklappen und die Werte zu sehen. Ein Abschnitt lädt seinen Inhalt erst beim ersten Aufklappen. So bleibt die Seite auch bei vielen Listen schnell.
+Innerhalb eines Abschnitts sind die Listen nach Namen sortiert, außer den vier Katalogen von **Einstufungen und Kontinuität**, die ihre fachliche Reihenfolge behalten. Jede Liste erscheint als aufklappbares Panel mit einem kurzen Hinweis, wo ihre Werte verwendet werden (zum Beispiel *Anwendungen / Kategorieauswahl*). Wenn die Werte allein nicht zeigen, wofür eine Liste dient, sagt es ein Informationssymbol neben ihrem Namen beim Überfahren mit der Maus. Klicken Sie auf die Kopfzeile eines Panels, um es aufzuklappen und die Werte zu sehen. Ein Abschnitt lädt seinen Inhalt erst beim ersten Aufklappen. So bleibt die Seite auch bei vielen Listen schnell.
 
 ### Editor-Steuerungen
 
-Jede Liste ist eine Tabelle: der Name, die eigenen Spalten der Liste, **Nicht mehr anbieten**, dann zwei Symbole pro Zeile, **Übersetzen** und **Löschen**.
+Jede Liste ist eine Tabelle: der Name, die eigenen Spalten der Liste, **Nicht mehr anbieten**, dann zwei Symbole pro Zeile, **Übersetzen** und **Löschen**. Subnetze haben keinen Namen: Ein Subnetz erkennt man an seinem Standort und seinem CIDR, und es hat kein Symbol **Übersetzen**.
 
 - **Element hinzufügen** unter der Tabelle fügt am Ende der Liste eine Zeile hinzu, mit dem Cursor in ihrem Namen. Ihr Namensfeld zeigt ein Beispiel für diese Liste. Eine leer gelassene Zeile wird nie gespeichert.
 - Die Werte behalten die angezeigte Reihenfolge. Kadratis sortiert sie nicht.
 - Ein eingegebener Name wird kurz nach Ihrem letzten Tastenanschlag gespeichert, oder wenn Sie das Feld verlassen. Ein gesetztes Häkchen oder eine Auswahl wird sofort gespeichert. Nichts wird gespeichert, solange eine Zeile der Liste gegen eine der folgenden Regeln verstößt.
-
-Administrationszonen, Verbindungstypen, Domänen und Subnetze haben ein eigenes Layout: Ihre Schaltfläche **Element hinzufügen** steht über der Tabelle. Sie fügt die Zeile am Ende der Liste ein, mit dem Cursor darin. Ausnahme sind die Administrationszonen: Dort beginnt eine neue Zone oben.
+- Administrationszonen und die Klassifizierungskataloge haben am Anfang jeder Zeile einen Griff: Ziehen Sie eine Zeile an diesem Griff, um sie zu verschieben. Mit der Tastatur setzen Sie den Fokus auf den Griff, drücken die Leertaste, verschieben die Zeile mit den Pfeiltasten und drücken erneut die Leertaste.
+- Ein Wert, der sich nicht ändern kann, erscheint als Textzeile, ohne Feld und ohne Symbol.
 
 Bei langen Listen (mehr als 25 Zeilen) virtualisiert die Tabelle die Zeilen: Sie zeigt etwa 20 Zeilen gleichzeitig, mit flüssigem Scrollen und fixierten Spaltenköpfen.
 
@@ -73,7 +74,7 @@ Eine Liste zeigt jeden Wert unter dem Namen, den der Rest von Kadratis in Ihrer 
 
 Ein neuer Name, den Sie in der Liste eingeben, wird zum Basisnamen des Werts. Die Übersetzung, die Ihr Arbeitsbereich für Ihre Sprache eingegeben hat, entfällt, damit das Feld behält, was Sie eingegeben haben; die Übersetzungen der anderen Sprachen bleiben. Geben Sie für einen gelieferten Wert den Namen ein, den Kadratis in Ihrer Sprache liefert, erhält der Wert seinen gelieferten Namen und seine gelieferten Übersetzungen zurück.
 
-Das Symbol **Übersetzen** öffnet die Sprachen des Werts: den Basisnamen (und bei Klassifizierungsstufen die Beschreibung) sowie ein Feld pro Sprache. Ein leer gelassenes Feld zeigt, was stattdessen angezeigt wird, eine gelieferte Übersetzung eingeschlossen. Das Symbol ist hervorgehoben, wenn der Wert eine Übersetzung hat, die Ihr Arbeitsbereich eingegeben hat. Das Speichern von Übersetzungen ändert den Basistext nie, und ein übersetzter Name kann in CSV-Dateien und in der API wie der Name selbst verwendet werden; deshalb darf er keinen anderen Wert der Liste duplizieren.
+Das Symbol **Übersetzen** öffnet die Sprachen des Werts: den Basisnamen (und die Beschreibung, bei Administrationszonen und Klassifizierungsstufen) sowie ein Feld pro Sprache. Ein leer gelassenes Feld zeigt, was stattdessen angezeigt wird, eine gelieferte Übersetzung eingeschlossen. Das Symbol ist hervorgehoben, wenn der Wert eine Übersetzung hat, die Ihr Arbeitsbereich eingegeben hat. Das Speichern von Übersetzungen ändert den Basistext nie, und ein übersetzter Name kann in CSV-Dateien und in der API wie der Name selbst verwendet werden; deshalb darf er keinen anderen Wert der Liste duplizieren.
 
 ### Standardlisten wiederherstellen
 
@@ -132,7 +133,7 @@ Die Zonen Ihres Administrationsmodells. Kadratis liefert die drei Tiers des Tier
 
 Benennen Sie sie um, ergänzen Sie eigene oder markieren Sie sie als **Nicht mehr anbieten**, passend zu Ihrer Administrationsrichtlinie oder Ihrem Modell für privilegierten Zugriff. Die drei Tiers erscheinen, solange die Liste nie gespeichert wurde. Sobald sie gespeichert wurde, auch leer, fügt Kadratis sie nicht mehr hinzu: Legen Sie sie bei Bedarf selbst an.
 
-Die Reihenfolge der Liste zählt: Die erste Zone ist die sensibelste. Ziehen Sie eine Zeile an ihrem Griff, um sie zu verschieben. Eine neue Zone wird oben eingefügt: Verschieben Sie sie danach an ihren Platz. Die Seite [Administrationszonen](administration-view.md) zeigt die Zonen in dieser Reihenfolge und prüft die Assets gegen die erste Zone, die noch angeboten wird.
+Die Reihenfolge der Liste zählt: Die erste Zone ist die sensibelste. Ziehen Sie eine Zeile an ihrem Griff, um sie zu verschieben. Eine neue Zone wird unten eingefügt, als die am wenigsten sensible: Verschieben Sie sie danach an ihren Platz. Eine gelieferte Zone zeigt ihren Namen und ihre Beschreibung in Ihrer Sprache, bis Sie sie ändern. Die Seite [Administrationszonen](administration-view.md) zeigt die Zonen in dieser Reihenfolge und prüft die Assets gegen die erste Zone, die noch angeboten wird.
 
 **Spalten**: Name, Administratorgruppe, Beschreibung, Nicht mehr anbieten
 
@@ -162,12 +163,14 @@ Die Standardliste hat eine Familie **Netzwerk** für Switches, Router und Load B
 
 Ein zweistufiger Katalog (Kategorie und Eintrag) von Verbindungsprotokollen, mit typischen Ports.
 
-**Spalten**: Kategorie (z. B. Datenbank, Fernzugriff), Name, Typische Ports, Nicht mehr anbieten
+**Spalten**: Name, Kategorie (z. B. Datenbank, Fernzugriff), Typische Ports, Nicht mehr anbieten
 
 **Verwendung**:
 - Verbindungen-Arbeitsbereich → Auswahl **Verbindungstyp**
 
-Das Feld **Typische Ports** ist Freitext: Sie können einzelne Ports (`443`), Listen (`80, 443`), Bereiche (`9101-9103`) oder Platzhalter wie `multiple` oder `specify` eingeben.
+Das Feld **Typische Ports** ist Freitext: Sie können einzelne Ports (`443`), Listen (`80, 443`), Bereiche (`9101-9103`) oder ein Wort wie `multiple` eingeben. Die gelieferten benutzerdefinierten Typen haben keinen festen Port: Ihr Feld ist leer, und der Port wird bei jeder Verbindung angegeben.
+
+Eine gelieferte Kategorie und die gelieferten, in Worten geschriebenen Ports (etwa `multiple`) erscheinen in Ihrer Sprache. Wenn Sie sie in Ihrer Sprache eingeben, bleiben sie die gelieferten Werte.
 
 Zu den Standardkategorien gehören: Anwendung, Authentifizierung, Backup, Datenbank, E-Mail, Dateifreigabe, Dateiübertragung, Messaging, Monitoring, Netzwerkdienste, Fernzugriff, Replikation, Speicher, VPN / Tunnel, Generisch.
 
@@ -188,7 +191,7 @@ Fahren Sie mit der Maus über die Spaltenköpfe **Gesamtstruktur**, **Anzahl der
 - Assets-Arbeitsbereich → Reiter Netzwerk → **FQDN** (automatisch aus Hostname + DNS-Suffix berechnet)
 - **IT-Landschaft > Administrationszonen**: Domänen nach Gesamtstruktur gruppiert, mit ihren Vertrauensstellungen, Anzahlen und Domänencontrollern. Siehe [Administrationszonen](administration-view.md#verzeichnisdienste-und-domanen).
 
-**Systemeinträge** (können weder geändert noch gelöscht werden):
+**Systemeinträge** (können weder geändert noch gelöscht werden und erscheinen als Textzeile):
 - **Workgroup**: Für eigenständige Assets, die keiner Domäne beigetreten sind
 - **N/A**: Für Asset-Typen, bei denen eine Domänenmitgliedschaft nicht zutrifft (z. B. Netzwerkgeräte, Racks)
 
@@ -252,9 +255,12 @@ Definieren Sie Subnetze in CIDR-Notation, mit optionaler VLAN-Zuordnung. Jedes S
 - Assets-Arbeitsbereich → Reiter Netzwerk → Auswahl **Subnetz**
 
 **Validierungsregeln**:
+- Jedes Subnetz braucht einen Standort und eine Netzwerkzone
 - CIDR muss eine gültige IPv4-Notation sein (z. B. `192.168.1.0/24`)
-- VLAN-Nummern müssen zwischen 1 und 4094 liegen
+- VLAN-Nummern müssen ganze Zahlen zwischen 1 und 4094 sein
 - CIDR und VLAN-Nummern sind pro Standort eindeutig (dieselben Werte können an verschiedenen Standorten vorkommen)
+
+Das Feld, das gegen eine Regel verstößt, wird bei der Eingabe rot markiert, mit der Regel unter seiner Spalte, und die Liste wird gespeichert, sobald alle Zeilen sie einhalten. Ein neues Subnetz beginnt am ersten Standort, in der Zone LAN, mit dem Cursor in seinem CIDR.
 
 **Automatisches Ausfüllen**: Wenn Sie bei einem Asset ein Subnetz auswählen, wird die Netzwerkzone automatisch aus der Konfiguration des Subnetzes übernommen.
 
@@ -316,16 +322,18 @@ Kategorien, die den Hauptzweck jeder Anwendung oder jedes Service beschreiben.
 
 ### Einstufungen und Kontinuität
 
-Dieser Editor konfiguriert die Stufen, mit denen Anwendungen klassifiziert werden, und Technologien in ihrem Reiter Compliance. Er steht Benutzern mit `settings:admin` oben auf der Seite zur Verfügung und öffnet sich als einzelner Dialog mit einer Liste pro Katalog:
+Der erste Abschnitt des Tabs **Listen** enthält die Stufen, mit denen Anwendungen klassifiziert werden, und Technologien in ihrem Reiter Compliance. Er hat eine Liste pro Katalog, in dieser Reihenfolge, und jede wird für sich gespeichert:
 
-- **Geschäftskritikalität**: die Stufen, die einer Anwendung zugewiesen werden können. Jede Stufe hat einen Namen, eine Beschreibung, die bei der Auswahl unter dem Namen angezeigt wird, eine optionale **maximal tolerierbare Ausfallzeit** in Minuten und die Markierung **Nicht mehr anbieten**. Die Ausfallzeit dokumentiert die Stufe und löst bei einer Anwendung, deren RTO sie erreicht, einen Hinweis aus; sie ist ein Attribut der Stufe, kein Wert, der auf Anwendungen eingegeben wird.
+- **Geschäftskritikalität**: die Stufen, die einer Anwendung zugewiesen werden können. Jede Stufe hat einen Namen, eine Beschreibung, die bei der Auswahl unter dem Namen angezeigt wird, eine optionale **maximal tolerierbare Ausfallzeit** in ganzen Minuten (leer heißt ohne Grenze) und das Kästchen **Nicht mehr anbieten**. Die Ausfallzeit dokumentiert die Stufe und löst bei einer Anwendung, deren RTO sie erreicht, einen Hinweis aus; sie ist ein Attribut der Stufe, kein Wert, der auf Anwendungen eingegeben wird.
 - **Cyberkritikalität**: unabhängige Folgenstufen.
 - **Datenvertraulichkeit**: der Datenklassenkatalog, mit Beschreibungen.
 - **Wiederherstellungswellen**: geordnete Wiederherstellungsstufen. Die Reihenfolge steht weder für einen Schweregrad noch für eine Zeitangabe.
 
-**Die Reihenfolge ist die Position in der Liste.** Schweregrad-Kataloge sind von der kritischsten Stufe oben bis zur am wenigsten kritischen unten sortiert, Wiederherstellungswellen in Wiederherstellungsreihenfolge. Verschieben Sie eine Stufe mit den Pfeilen; die Position bestimmt die Sortierung der Listen, die Regel „höchste Stufe“ für Schnittstellen und Verbindungen sowie die Reihenfolge in den Auswahlmenüs. **Stufe hinzufügen** fügt unten an.
+**Die Reihenfolge ist die Position in der Liste.** Schweregrad-Kataloge sind von der kritischsten Stufe oben bis zur am wenigsten kritischen unten sortiert, Wiederherstellungswellen in Wiederherstellungsreihenfolge. Ziehen Sie eine Stufe an ihrem Griff, um sie zu verschieben; die Position bestimmt die Sortierung der Listen, die Regel „höchste Stufe“ für Schnittstellen und Verbindungen sowie die Reihenfolge in den Auswahlmenüs. **Element hinzufügen** fügt unten eine Stufe an. Ein Katalog umfasst höchstens 100 Stufen.
 
-**Änderungen am Katalog ändern nie Anwendungen.** Eine Anwendung speichert den Code ihrer Stufe. Das Umbenennen einer Stufe, das Bearbeiten ihrer Beschreibung oder Ausfallzeit und das Umsortieren des Katalogs lassen jede Anwendung auf derselben Stufe und machen Reviews nicht ungültig. Eine Stufe, die noch von einer Anwendung, Schnittstelle oder Verbindung verwendet wird, kann nicht entfernt werden; markieren Sie sie stattdessen mit **Nicht mehr anbieten**: Sie bleibt bei bestehenden Datensätzen sichtbar und wird für neue nicht mehr vorgeschlagen.
+Jeder Katalog behält mindestens eine angebotene Stufe: Bei der letzten kann **Nicht mehr anbieten** nicht angekreuzt werden, und ihr Löschen wird abgelehnt.
+
+**Änderungen am Katalog ändern nie Anwendungen.** Eine Anwendung speichert den Code ihrer Stufe. Das Umbenennen einer Stufe, das Bearbeiten ihrer Beschreibung oder Ausfallzeit und das Umsortieren des Katalogs lassen jede Anwendung auf derselben Stufe und machen Reviews nicht ungültig. Eine Stufe, die noch von einer Anwendung, Schnittstelle oder Verbindung verwendet wird, kann nicht entfernt werden; kreuzen Sie stattdessen **Nicht mehr anbieten** an: Sie bleibt bei bestehenden Datensätzen sichtbar und wird für neue nicht mehr vorgeschlagen.
 
 Codes werden aus den Namen erzeugt und nie angezeigt; es gelten die oben beschriebenen Namensregeln.
 
@@ -333,7 +341,7 @@ Die Business-Stufen liefern auch die operative Kritikalität für Schnittstellen
 
 #### Datenvertraulichkeit
 
-Die Liste **Datenvertraulichkeit** enthält die Datenklassen, die Anwendungen und Schnittstellen verwenden. Die integrierten Stufen (Öffentlich, Intern, Vertraulich, Eingeschränkt) können weder gelöscht noch als veraltet markiert werden.
+Die Liste **Datenvertraulichkeit** enthält die Datenklassen, die Anwendungen und Schnittstellen verwenden. Kadratis liefert vier Stufen (Öffentlich, Intern, Vertraulich, Eingeschränkt); wie die anderen Stufen können sie umbenannt, zurückgezogen oder gelöscht werden, solange nichts sie verwendet.
 
 **Verwendung**:
 - Anwendungen-Arbeitsbereich → Reiter Compliance → Feld **Datenklasse**
