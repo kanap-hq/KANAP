@@ -121,7 +121,7 @@ Hidden columns are not offered. With nothing ticked under **To copy**, the page 
 
 ### Two steps: Preview, then Copy
 
-Once the lines are loaded, the page shows the numbers of the copy: **Total lines**, and with **Amounts** the **Amounts to copy**, the **Source total** and the **Current destination total**. Before the preview, **Amounts to copy** is an estimate from the totals: the preview decides month by month. Under them come the first five lines, then "and N more lines". With **Amounts**, they are the five largest source amounts, a negative amount ranked by its size. With the allocations alone, they are the first five lines of the list. With **Line type** on **All**, a **Line type** column says **OPEX** or **CAPEX**.
+Once the lines are loaded, the page shows the numbers of the copy: **Total lines**, and with **Amounts** the **Amounts to copy**, the **Source total** and the **Current destination total**. Each total is in the lines' own currency, one total per currency: amounts in two currencies are never added together. Before the preview, **Amounts to copy** is an estimate from the totals: the preview decides month by month. Under them come the first five lines, then "and N more lines". With **Amounts**, they are the five largest source amounts, a negative amount ranked by its size. With the allocations alone, they are the first five lines of the list. With **Line type** on **All**, a **Line type** column says **OPEX** or **CAPEX**.
 
 1. Click **Preview** to see what the copy does on each line, without changing any data. Until then, one sentence asks you to run it
 2. The five lines now show the destination column after the copy and the status of the amounts, or, with the allocations alone, the status of the allocations. The numbers add the **Total after the copy** and the **Allocations to copy**. A sentence sums up the preview, for example "136 lines in the preview. 6 lines not valid in 2027 are left out. Amounts: 120 to copy, 10 skipped. Allocations: 124 to copy, 6 skipped. This action cannot be undone." The line count matches the full grid. The lines not valid in the destination year are in it, and the amounts and allocations counts leave them out
@@ -131,7 +131,7 @@ Once the lines are loaded, the page shows the numbers of the copy: **Total lines
 
 The result shows beside the button, for example "Copy done. Amounts: 120 copied, 10 skipped. Allocations: 124 copied, 6 skipped." When some of the lines it copied show in the **To check** column of the budget lines list, it also says how many, for example "To check: 3". The numbers and the lines then show what the copy did.
 
-**Show all N lines** opens a grid of every line under the panel, titled **Preview**, or **Result** after the copy. **Hide the lines** closes it. The grid has one row per line, first sorted by the source amount, largest first, and sorts by any column:
+**Show all N lines** opens a grid of every line under the panel, titled **All lines**, then **Preview** once the preview is read, or **Result** after the copy. **Hide the lines** closes it. The grid has one row per line, first sorted by the source amount, largest first, and sorts by any column:
 
 - **Line**: the line's name, a link that opens it in a new tab so the preview stays in place. Lines marked **Prorated** start or end during the destination year and get only the months within their validity. Lines marked **Calendar** change calendar (see below)
 - **Line type**: **OPEX** or **CAPEX**, on the **All** tab
