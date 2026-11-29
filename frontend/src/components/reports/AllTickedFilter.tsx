@@ -8,8 +8,8 @@ export type AllTickedOption = { id: string; name?: string | null; group?: string
 /**
  * A report filter where every value ticked means every value: in that mode every box is
  * checked, and unticking one keeps the others. Unticking the last one, or ticking the last one
- * missing, goes back to every value (`onChange(null)`). Closed, the full filter reads `allLabel`;
- * otherwise the chosen names, with "+N". Identifiers from a link that the options do not hold
+ * missing, goes back to every value (`onChange(null)`). Closed, the filter reads `allLabel` exactly
+ * while it is on every value (it sends nothing); otherwise the chosen names, with "+N". Identifiers from a link that the options do not hold
  * stay in the filter and show (`useHeldChoices`). Two options may share an identifier (a status
  * shared by two groups): it is one value.
  */
@@ -57,7 +57,9 @@ export default function AllTickedFilter({
         getOptionKey={(option) => `${option.group ?? ''}\u0000${option.id}`}
         isOptionEqualToValue={(option, current) => option.id === current.id}
         groupBy={grouped ? (option) => option.group ?? '' : undefined}
-        allChosenLabel={allLabel}
+        // "All" only while the filter sends nothing: a choice that happens to hold every value
+        // offered (a list narrowed by another filter, a link naming them all) reads its names.
+        allChosenLabel={all ? allLabel : undefined}
         placeholder={all ? allLabel : undefined}
         ariaLabel={label}
         sx={reportFilterSelectSx}

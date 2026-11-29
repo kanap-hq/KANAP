@@ -981,3 +981,53 @@ describe('WeeklyReport task types', () => {
     }
   });
 });
+
+describe('WeeklyReport filters read what they send', { timeout: 20000 }, () => {
+  const VALUES = {
+    sources: [{ id: 'src-desk', name: 'Service desk' }, { id: 'src-mail', name: 'Email' }],
+    categories: [{ id: 'cat-run', name: 'Run' }, { id: 'cat-build', name: 'Build' }],
+    streams: [
+      { id: 'str-ops', name: 'Operations', categoryId: 'cat-run' },
+      { id: 'str-new', name: 'New products', categoryId: 'cat-build' },
+    ],
+    taskTypes: [{ id: 'tt-audit', name: 'Audit' }, { id: 'tt-review', name: 'Review' }],
+  };
+  const search = () => screen.getByRole('combobox', { name: i18n.t('common:selects.multiChoiceSearch') });
+
+  it('names the one stream kept once the categories narrow the list to it, and still sends it', async () => {
+    mockApi(report(), VALUES);
+    renderReport();
+    // The streams are offered once the catalogue is there.
+    await waitFor(() => expect(filterField('stream')).not.toHaveAttribute('aria-disabled'));
+    expect(filterField('stream').textContent).toBe('All streams');
+
+    fireEvent.mouseDown(filterField('stream'));
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'New products' }));
+    fireEvent.keyDown(search(), { key: 'Escape' });
+    fireEvent.mouseDown(filterField('category'));
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Build' }));
+    fireEvent.keyDown(search(), { key: 'Escape' });
+
+    await waitFor(() => expect(lastWeeklyParams()?.categoryIds).toBe('cat-run'));
+    expect(lastWeeklyParams()?.streamIds).toBe('str-ops');
+    expect(filterField('stream').textContent).toBe('Operations');
+  });
+
+  it('names a stream the link sends, when it is the only one its category offers', async () => {
+    mockApi(report(), VALUES);
+    renderReport('/portfolio/reports/weekly?categoryIds=cat-run&streamIds=str-ops');
+    await waitFor(() => expect(lastWeeklyParams()?.streamIds).toBe('str-ops'));
+    await waitFor(() => expect(filterField('stream').textContent).toBe('Operations'));
+  });
+
+  it('names every value of a link that lists them all, since it sends them', async () => {
+    mockApi(report(), VALUES);
+    renderReport('/portfolio/reports/weekly?sourceIds=src-desk,src-mail&categoryIds=cat-run,cat-build&taskTypeIds=tt-audit,tt-review');
+    await waitFor(() => expect(lastWeeklyParams()?.sourceIds).toBe('src-desk,src-mail'));
+    expect(lastWeeklyParams()?.categoryIds).toBe('cat-run,cat-build');
+    expect(lastWeeklyParams()?.taskTypeIds).toBe('tt-audit,tt-review');
+    await waitFor(() => expect(filterField('source').textContent).toBe('Service desk, Email'));
+    expect(filterField('category').textContent).toBe('Run, Build');
+    expect(filterField('taskTypes').textContent).toBe('Audit, Review');
+  });
+});
