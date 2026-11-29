@@ -181,10 +181,11 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
   const addressChanged = !locked && passwordStored && (
     !sameHost(form.host, host.value ?? '') || portApplied !== port.value || secureApplied !== secure.value
   );
-  // Emptying the user removes the saved password with it: the server keeps them together. The
-  // field stays open (no dots) while the user is empty, typed into or not.
-  const passwordRemoved = !locked && passwordStored && !!stored.user && !userSet;
-  const clearsPassword = passwordRemoved && !typed;
+  // Emptying the user always removes the saved password with it, readable or not: the server keeps
+  // them together. The field stays open (no dots) while the user is empty, typed into or not.
+  const userEmptied = !locked && !!stored.user && !userSet;
+  const passwordRemoved = userEmptied && (passwordStored || password.stored_unreadable);
+  const clearsPassword = userEmptied && !typed;
   const passwordTooLong = tooLong(typed, password);
   // A user name needs a password: none typed, none saved that still applies.
   const passwordMissing = !locked && userSet && !typed && !passwordStored;
@@ -291,7 +292,7 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
   const passwordError = card.errors.smtp_password
     ?? (passwordTooLong ? t('emailSettings.tooLong', { max: password.max_length }) : null)
     ?? (typed && !state.encryption_available ? t('errors:settings_encryption_unavailable') : null)
-    ?? (password.stored_unreadable && !typed && !locked ? t('emailSettings.smtp.passwordUnreadable') : null);
+    ?? (password.stored_unreadable && !typed && !locked && !passwordRemoved ? t('emailSettings.smtp.passwordUnreadable') : null);
 
   const missing = locked
     ? (host.value == null ? t('emailSettings.smtp.fileMissingHost') : from.value == null ? t('emailSettings.smtp.fileMissingFrom') : null)

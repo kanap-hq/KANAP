@@ -214,6 +214,17 @@ describe('InstallationEmailPage', () => {
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/installation/email', { provider: 'smtp', smtp_user: null, smtp_password: null }));
   });
 
+  it('removes an unreadable saved password with the user name', async () => {
+    state = siteState({ ...STORED_SMTP, smtp_password: secret(false, { stored_unreadable: true, source: 'database', max_length: 1024 }) });
+    renderPage();
+    const smtp = await card('SMTP server');
+    typeIn('User name', '');
+    expect(within(smtp).getByText('The saved password is removed with the user name.')).toBeTruthy();
+    fireEvent.click(button(smtp, 'Save'));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    expect(api.patch).toHaveBeenCalledWith('/admin/installation/email', { provider: 'smtp', smtp_user: null, smtp_password: null });
+  });
+
   it('keeps the TLS mode following the port when the switch goes back to what the port gives', async () => {
     renderPage();
     const smtp = await card('SMTP server');
