@@ -925,7 +925,9 @@
         "notCopied_one": "{{count}} Zeile wird nicht kopiert.",
         "notCopied_other": "{{count}} Zeilen werden nicht kopiert.",
         "nothing": "Mit diesen Optionen gibt es nichts zu kopieren."
-      }
+      },
+      "sameColumn": "Eine Spalte kann nicht auf sich selbst kopiert werden: Wählen Sie ein anderes Jahr oder eine andere Spalte.",
+      "percentageTooLow": "Der Prozentsatz muss über -100 % liegen."
     },
     "currency": {
       "title": "Währungen",
@@ -1196,7 +1198,8 @@
       "all": "Alle"
     },
     "footerTotal": "Summe {{currency}}",
-    "calculating": "Berechnung…"
+    "calculating": "Berechnung…",
+    "previewRefused": "Die Vorschau wurde abgelehnt: Prüfen Sie die Optionen."
   },
   "confirmations": {
     "unsavedNavigate": "Sie haben ungespeicherte Änderungen. Vor dem Navigieren speichern?",

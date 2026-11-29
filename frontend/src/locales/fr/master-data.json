@@ -1075,7 +1075,8 @@
         "skip": "Non copiées",
         "copyDone": "Copiées",
         "replaceDone": "Remplacées"
-      }
+      },
+      "sameYear": "Choisissez deux années différentes."
     },
     "freeze": {
       "title": "Geler les données de référence",

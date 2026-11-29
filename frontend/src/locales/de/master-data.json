@@ -1075,7 +1075,8 @@
         "skip": "Nicht kopiert",
         "copyDone": "Kopiert",
         "replaceDone": "Ersetzt"
-      }
+      },
+      "sameYear": "Wählen Sie zwei verschiedene Jahre."
     },
     "freeze": {
       "title": "Stammdaten einfrieren",

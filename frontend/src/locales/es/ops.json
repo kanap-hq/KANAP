@@ -925,7 +925,9 @@
         "notCopied_one": "{{count}} línea no se copia.",
         "notCopied_other": "{{count}} líneas no se copian.",
         "nothing": "No hay nada que copiar con estas opciones."
-      }
+      },
+      "sameColumn": "Una columna no se puede copiar sobre sí misma: elija otro año u otra columna.",
+      "percentageTooLow": "El porcentaje debe ser superior a -100 %."
     },
     "currency": {
       "title": "Monedas",
@@ -1196,7 +1198,8 @@
       "all": "Todas"
     },
     "footerTotal": "Total {{currency}}",
-    "calculating": "Calculando…"
+    "calculating": "Calculando…",
+    "previewRefused": "Se ha rechazado la vista previa: revise las opciones."
   },
   "confirmations": {
     "unsavedNavigate": "Tiene cambios sin guardar. ¿Desea guardar antes de navegar?",

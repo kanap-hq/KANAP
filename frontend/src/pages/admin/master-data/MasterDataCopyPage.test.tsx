@@ -318,6 +318,26 @@ describe('MasterDataCopyPage preview and copy', () => {
     expect(grid.props.rowData).toHaveLength(7);
   });
 
+  it('judges the same year on both sides on screen: nothing is sent, one sentence says why', async () => {
+    const thisYear = new Date().getFullYear();
+    vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
+    renderPage();
+    await screen.findByText(BILAN);
+    await pickYear('admin.copy.destinationYear', thisYear - 1);
+    expect(await screen.findByText('admin.copy.sameYear')).toBeInTheDocument();
+    expect(copyButton()).toBeDisabled();
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    expect(copyMasterData).toHaveBeenCalledTimes(1);
+  });
+
+  it('never shows the server sentence of a refused preview, and offers no retry of a refusal', async () => {
+    vi.mocked(copyMasterData).mockRejectedValueOnce({ response: { status: 400, data: { statusCode: 400, message: 'Unsupported company metric x' } } });
+    renderPage();
+    expect(await screen.findByText('ops:operations.previewRefused')).toBeInTheDocument();
+    expect(screen.queryByText(/Unsupported/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'common:buttons.retry' })).toBeNull();
+  });
+
 });
 
 /** The locale file's sentence for a key and its count, with its values put in. */

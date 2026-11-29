@@ -1075,7 +1075,8 @@
         "skip": "Not copied",
         "copyDone": "Copied",
         "replaceDone": "Replaced"
-      }
+      },
+      "sameYear": "Choose two different years."
     },
     "freeze": {
       "title": "Freeze master data",

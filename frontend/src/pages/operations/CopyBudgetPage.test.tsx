@@ -323,6 +323,9 @@ describe('CopyBudgetPage', () => {
     await previewed();
     fireEvent.click(checkbox('allocations')!);
     expect(checkbox('allocations')).not.toBeChecked();
+    // Within one year, the copy goes to another column.
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'operations.copyBudget.sourceColumn' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'ops:operations.budgetColumns.followUp' }));
     await pickYear('destinationYear', Y);
     expect(checkbox('allocations')).toBeNull();
     await waitFor(() => expect(lastCopyCall()).toMatchObject({ sourceYear: Y, destinationYear: Y, allocations: false }));
@@ -959,6 +962,44 @@ describe('CopyBudgetPage', () => {
     await waitFor(() => expect(result().textContent).toBe('operations.copyBudget.copyUnknown'));
     expect(await screen.findByText('operations.copyBudget.bilan.nothing')).toBeInTheDocument();
     expect(grid.props.rowData).toHaveLength(2);
+  });
+
+  it('judges a column copied onto itself on screen: nothing is sent, one sentence says why, the lines stay', async () => {
+    renderPage();
+    await previewed();
+    await pickYear('destinationYear', Y);
+    expect(await screen.findByText('operations.copyBudget.sameColumn')).toBeInTheDocument();
+    expect(button('copy')).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'common:buttons.retry' })).toBeNull();
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    expect(copyCalls()).toHaveLength(1);
+    expect(grid.props.rowData).toHaveLength(2);
+    expect(cell(screen.getByTestId('row-o-1'), 'amountsStatus')).toBe('');
+  });
+
+  it('judges a percentage of -100 or less on screen, as the server does', async () => {
+    renderPage();
+    await previewed();
+    typeOver(screen.getByRole('textbox', { name: 'operations.copyBudget.percentageIncrease' }) as HTMLInputElement, '-100');
+    expect(await screen.findByText('operations.copyBudget.percentageTooLow')).toBeInTheDocument();
+    expect(button('copy')).toBeDisabled();
+    await new Promise((resolve) => { setTimeout(resolve, 400); });
+    expect(copyCalls()).toHaveLength(1);
+    // Above -100, the preview runs.
+    typeOver(screen.getByRole('textbox', { name: 'operations.copyBudget.percentageIncrease' }) as HTMLInputElement, '-99,5');
+    await waitFor(() => expect(lastCopyCall()).toMatchObject({ amounts: { percentageIncrease: -99.5 } }));
+  });
+
+  it('never shows the server sentence of a refused preview, and offers no retry of a refusal', async () => {
+    operation.mockRejectedValueOnce(Object.assign(new Error('Request failed with status code 400'), {
+      isAxiosError: true,
+      response: { status: 400, data: { statusCode: 400, message: 'sourceColumn must be one of budget, revision.' } },
+    }));
+    renderPage();
+    expect(await screen.findByText('operations.previewRefused')).toBeInTheDocument();
+    expect(screen.queryByText(/must be one of/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'common:buttons.retry' })).toBeNull();
+    expect(button('copy')).toBeDisabled();
   });
 
 });

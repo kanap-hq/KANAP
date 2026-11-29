@@ -925,7 +925,9 @@
         "notCopied_one": "{{count}} ligne n'est pas copiée.",
         "notCopied_other": "{{count}} lignes ne sont pas copiées.",
         "nothing": "Rien à copier avec ces options."
-      }
+      },
+      "sameColumn": "Une colonne ne peut pas être copiée sur elle-même : choisissez une autre année ou une autre colonne.",
+      "percentageTooLow": "Le pourcentage doit être supérieur à -100 %."
     },
     "currency": {
       "title": "Devises",
@@ -1197,7 +1199,8 @@
       "all": "Toutes"
     },
     "footerTotal": "Total {{currency}}",
-    "calculating": "Calcul…"
+    "calculating": "Calcul…",
+    "previewRefused": "L'aperçu a été refusé : vérifiez les options."
   },
   "confirmations": {
     "unsavedNavigate": "Vous avez des modifications non enregistrées. Enregistrer avant de naviguer ?",

@@ -1075,7 +1075,8 @@
         "skip": "No copiadas",
         "copyDone": "Copiadas",
         "replaceDone": "Sustituidas"
-      }
+      },
+      "sameYear": "Elija dos años distintos."
     },
     "freeze": {
       "title": "Congelar datos maestros",

@@ -24,6 +24,7 @@ import { forgetAllAllocations } from '../../components/finance/allocationsCache'
 import { SettingsPage } from '../../components/settings/SettingsPage';
 import { OperationPanel } from '../../components/settings/OperationPanel';
 import OperationEffectFilters, { ALL_EFFECTS, shownEffect } from '../../components/settings/OperationEffectFilters';
+import { previewFailure, type PreviewFailure } from '../../components/settings/operationPreviewFailure';
 import OperationGrid, { type OperationColumn, type OperationColumnDef } from '../../components/settings/OperationGrid';
 import { OPERATION_NOTE_FONT_SIZE } from '../../components/settings/operationGridSizes';
 import { useBudgetColumns } from '../../hooks/useBudgetColumns';
@@ -197,7 +198,7 @@ export default function CopyBudgetPage() {
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   // The preview runs, by itself; a failed one is said in place of the summary, with a retry (`attempt`).
   const [calculating, setCalculating] = useState(false);
-  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState<PreviewFailure | null>(null);
   const [attempt, setAttempt] = useState(0);
   // Lines whose calendar has no days for the destination year: the user confirms the change after the preview.
   const [acceptCalendarChanges, setAcceptCalendarChanges] = useState<boolean>(false);
@@ -395,7 +396,11 @@ export default function CopyBudgetPage() {
 
   const loadFailed = !!budgetColumns.error || (freezeFailed && !freezeData);
   const blockedByFreeze = copyAmounts && (freezeLoading || frozenNatures.length > 0);
-  const canPreview = hasPart && budgetColumns.ready && !loadFailed && !blockedByFreeze;
+  // Options the server refuses, judged here as it does (`budget-column-operations.ts`): nothing is sent.
+  let optionsRefused: string | null = null;
+  if (copyAmounts && sourceYear === destinationYear && sourceColumn === destinationColumn) optionsRefused = t('operations.copyBudget.sameColumn');
+  else if (copyAmounts && typedPercentage <= -100) optionsRefused = t('operations.copyBudget.percentageTooLow');
+  const canPreview = hasPart && budgetColumns.ready && !loadFailed && !blockedByFreeze && !optionsRefused;
 
   // The preview runs once the options are complete, and again on each change; an answer that comes after a change is dropped.
   useEffect(() => {
@@ -407,7 +412,7 @@ export default function CopyBudgetPage() {
       .then((response) => { if (live) setOutcome({ mode: 'preview', response }); })
       .catch((error: unknown) => {
         console.error('Copy preview failed:', error);
-        if (live) setPreviewError(getApiErrorMessage(error, t, t('operations.copyBudget.previewFailed')));
+        if (live) setPreviewError(previewFailure(error, t, { fallback: t('operations.copyBudget.previewFailed'), refused: t('operations.previewRefused') }));
       })
       .finally(() => { if (live) setCalculating(false); });
     return () => {
@@ -652,13 +657,19 @@ export default function CopyBudgetPage() {
   if (!hasPart) summary = t('operations.copyBudget.chooseParts');
   // A load error says it at the top, a frozen column above.
   else if (loadFailed || blockedByFreeze) summary = '';
+  else if (optionsRefused) summary = optionsRefused;
   else if (previewError) {
     summary = (
       <>
-        {previewError}{' '}
-        <Link component="button" type="button" onClick={() => setAttempt((n) => n + 1)} sx={{ fontSize: 13, verticalAlign: 'baseline' }}>
-          {t('common:buttons.retry')}
-        </Link>
+        {previewError.message}
+        {previewError.retry && (
+          <>
+            {' '}
+            <Link component="button" type="button" onClick={() => setAttempt((n) => n + 1)} sx={{ fontSize: 13, verticalAlign: 'baseline' }}>
+              {t('common:buttons.retry')}
+            </Link>
+          </>
+        )}
       </>
     );
   } else if (calculating || percentagePending || !outcome) summary = t('operations.calculating');
@@ -838,7 +849,7 @@ export default function CopyBudgetPage() {
           busy: isProcessing,
           // The copy writes on the whole budget and cannot be undone: danger, as clearing a column.
           intent: 'danger',
-          disabled: outcome?.mode !== 'preview' || calculating || percentagePending || !!previewError || blockedByFreeze
+          disabled: outcome?.mode !== 'preview' || calculating || percentagePending || !!previewError || blockedByFreeze || !!optionsRefused
             || stats.allocationErrors > 0 || ready === 0 || (stats.calendarChanges > 0 && !acceptCalendarChanges),
           confirm: { title: confirmTitle, message: confirmMessage, cancelLabel: t('common:buttons.cancel') },
           onRun: handleCopy,

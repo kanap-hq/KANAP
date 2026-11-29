@@ -925,7 +925,9 @@
         "notCopied_one": "{{count}} line is not copied.",
         "notCopied_other": "{{count}} lines are not copied.",
         "nothing": "Nothing to copy with these options."
-      }
+      },
+      "sameColumn": "A column cannot be copied onto itself: choose another year or column.",
+      "percentageTooLow": "The percentage must be above -100%."
     },
     "currency": {
       "title": "Currencies",
@@ -1196,7 +1198,8 @@
       "all": "All"
     },
     "footerTotal": "Total {{currency}}",
-    "calculating": "Calculating…"
+    "calculating": "Calculating…",
+    "previewRefused": "The preview was refused: check the options."
   },
   "confirmations": {
     "unsavedNavigate": "You have unsaved changes. Save before navigating?",

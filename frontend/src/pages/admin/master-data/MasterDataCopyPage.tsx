@@ -16,6 +16,7 @@ import ReportExportButton from '../../../components/reports/ReportExportButton';
 import { SettingsPage } from '../../../components/settings/SettingsPage';
 import { OperationPanel } from '../../../components/settings/OperationPanel';
 import OperationEffectFilters, { ALL_EFFECTS, shownEffect } from '../../../components/settings/OperationEffectFilters';
+import { previewFailure, type PreviewFailure } from '../../../components/settings/operationPreviewFailure';
 import OperationGrid, { type OperationColumnDef } from '../../../components/settings/OperationGrid';
 import { drawerMenuItemSx } from '../../../theme/formSx';
 import {
@@ -120,7 +121,7 @@ export default function MasterDataCopyPage() {
   // The dry run of the options on screen, or what the copy did, line by line.
   const [outcome, setOutcome] = React.useState<{ mode: 'preview' | 'done'; response: MasterDataCopyResponse } | null>(null);
   const [calculating, setCalculating] = React.useState(false);
-  const [previewError, setPreviewError] = React.useState<string | null>(null);
+  const [previewError, setPreviewError] = React.useState<PreviewFailure | null>(null);
   // A new try of a failed preview.
   const [attempt, setAttempt] = React.useState(0);
   const [result, setResult] = React.useState<{ ok: boolean; message: string } | null>(null);
@@ -252,7 +253,9 @@ export default function MasterDataCopyPage() {
 
   const optionsIncomplete = selectedScopes.length === 0 || (!includeCompanies && !includeDepartments);
   const metricsMissing = includeCompanies && companyMetrics.length === 0;
-  const canPreview = !optionsIncomplete && !metricsMissing && !hasFrozenBlocking && !freezeLoading;
+  // A copy of a year onto itself writes nothing new: judged here, nothing is sent.
+  const sameYear = sourceYear === destinationYear;
+  const canPreview = !optionsIncomplete && !metricsMissing && !sameYear && !hasFrozenBlocking && !freezeLoading;
 
   // The preview runs by itself once the options are complete, and again on each change; an answer to
   // options changed meanwhile is not shown.
@@ -264,7 +267,7 @@ export default function MasterDataCopyPage() {
     copyMasterData(buildPayload(true)).then(
       (response) => { if (optionsKeyRef.current === sentFor) setOutcome({ mode: 'preview', response }); },
       (err: unknown) => {
-        if (optionsKeyRef.current === sentFor) setPreviewError(getApiErrorMessage(err, t, t('admin.copy.operationFailed')));
+        if (optionsKeyRef.current === sentFor) setPreviewError(previewFailure(err, t, { fallback: t('admin.copy.operationFailed'), refused: t('ops:operations.previewRefused') }));
       },
     ).finally(() => { if (optionsKeyRef.current === sentFor) setCalculating(false); });
     // `optionsKey` names the options; `buildPayload` and `t` follow them.
@@ -328,15 +331,21 @@ export default function MasterDataCopyPage() {
   let summary: React.ReactNode;
   if (optionsIncomplete) summary = t('admin.copy.bilan.chooseData');
   else if (metricsMissing) summary = t('admin.copy.selectMetricWarning');
+  else if (sameYear) summary = t('admin.copy.sameYear');
   // The frozen year says it above.
   else if (hasFrozenBlocking || freezeLoading) summary = '';
   else if (previewError) {
     summary = (
       <>
-        {previewError}{' '}
-        <Link component="button" type="button" onClick={() => setAttempt((n) => n + 1)} sx={{ fontSize: 13, verticalAlign: 'baseline' }}>
-          {t('common:buttons.retry')}
-        </Link>
+        {previewError.message}
+        {previewError.retry && (
+          <>
+            {' '}
+            <Link component="button" type="button" onClick={() => setAttempt((n) => n + 1)} sx={{ fontSize: 13, verticalAlign: 'baseline' }}>
+              {t('common:buttons.retry')}
+            </Link>
+          </>
+        )}
       </>
     );
   } else if (calculating || !outcome) summary = t('ops:operations.calculating');
