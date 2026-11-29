@@ -4,7 +4,7 @@ import { frenchSpacing } from '../../i18n/formatters';
 import { formatShortDate, formatShortDateTime } from '../../lib/dateFormat';
 import { formatItemRef } from '../../utils/item-ref';
 import { roleLabel } from '../../utils/roleLabel';
-import { EXPORT_EVENT_TABLE, exportResourceKey, IMPORT_EVENT_TABLE, importListKey, type Translate } from './auditLogLabels';
+import { EXPORT_EVENT_TABLE, exportResourceKey, IMPORT_EVENT_TABLE, importListKey, providerValidationSentenceCode, type Translate } from './auditLogLabels';
 import { auditIdentity } from './auditIdentity';
 
 /**
@@ -776,6 +776,11 @@ function enumerationLabel(field: string, code: string, context: AuditValueContex
   // A person's roles: a shipped role in the reader's language, as the roles screen names it.
   if (context.table === 'user_roles' && (field === 'roles' || field === 'primary_role')) {
     return roleLabel({ name: code }, context.t as unknown as Parameters<typeof roleLabel>[1]);
+  }
+  // A provider cause stored as the server's English sentence (rows written before the codes).
+  if (field === 'provider_validation_errors') {
+    const cause = providerValidationSentenceCode(code);
+    return cause ? screenLabel(context, `${ENUM_GROUPS.provider_validation_codes}.${cause}`) : null;
   }
   // The default budget column, named as the column is (`planned` → "Budget").
   if (field === 'default_column') return screenLabel(context, `auditLogs.fields.${code}`);
