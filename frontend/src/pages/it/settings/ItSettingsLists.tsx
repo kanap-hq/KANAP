@@ -246,12 +246,16 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
   const [cellRefusals, setCellRefusals] = React.useState<Partial<Record<ListId, CellRefusal[]>>>({});
   const [listRefusals, setListRefusals] = React.useState<Partial<Record<ListId, ListRefusal>>>({});
   // The sections open: a folded one does not show its refusals, a refusal that comes opens its own.
-  const [openSections, setOpenSections] = React.useState<ReadonlySet<ListId>>(() => new Set());
-  const sectionToggled = (id: ListId, open: boolean) => setOpenSections((current) => {
-    const next = new Set(current);
-    if (open) next.add(id); else next.delete(id);
-    return next;
-  });
+  // Kept in a ref: opening a section renders only that section, and the page again only when the
+  // section shows a refusal (rendering every open list at each click grows with the lists open).
+  const openSections = React.useRef<Set<ListId>>(new Set());
+  // The last refusal that opened each section: a new one opens it again.
+  const [openRequests, setOpenRequests] = React.useState<Partial<Record<ListId, object>>>({});
+  const [, renderPage] = React.useReducer((count: number) => count + 1, 0);
+  const sectionToggled = (id: ListId, open: boolean) => {
+    if (open) openSections.current.add(id); else openSections.current.delete(id);
+    if (listRefusals[id] || cellRefusals[id]?.length) renderPage();
+  };
   const requested = useRequestedValues();
   const [state, applyAction] = React.useReducer(reducer, initialState);
   // The editors hand their rows to the page inside a transition, which React may not have rendered yet when
@@ -269,8 +273,8 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
   });
   // The refusals on screen: on the lists tab, in an open section, a reason under a list or a mark.
   const refused = listsShown && (
-    (Object.entries(listRefusals) as Array<[ListId, ListRefusal | undefined]>).some(([id, one]) => !!one && openSections.has(id))
-    || marksShown.some(([id, marks]) => marks.length > 0 && openSections.has(id)));
+    (Object.entries(listRefusals) as Array<[ListId, ListRefusal | undefined]>).some(([id, one]) => !!one && openSections.current.has(id))
+    || marksShown.some(([id, marks]) => marks.length > 0 && openSections.current.has(id)));
   // The lists show their refusals themselves (marks, reasons under a list): only those count.
   const autosave = useSettingsAutosave({ refused, refusalShown: () => false });
 
@@ -317,8 +321,9 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
         dispatch({ type: 'refused', id, sent: rows });
         if (sameRows(listRows(latestStateRef.current, id), shownBefore)) return SETTINGS_NOTHING_SAVED;
         // A refusal shows: its section opens if folded (the person may fold it again).
-        setOpenSections((current) => (current.has(id) ? current : new Set(current).add(id)));
         const refusal = {};
+        openSections.current.add(id);
+        setOpenRequests((current) => ({ ...current, [id]: refusal }));
         setPutBacks((current) => {
           const next = new Map(current);
           for (const { localId, column } of putBack) next.set(putBackKey(id, localId, column), refusal);
@@ -515,7 +520,7 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
             return (
               <SettingsGroup key={groupId} title={t(`pages.settings.groups.${groupId}.title`)} showDivider={groupIndex > 0}>
                 {groupSections.map((section) => (
-                  <SettingsSection key={section.id} title={section.title} description={t(listUsageKey(section.id))} hint={hintOf(section.id)} expanded={openSections.has(section.id)} onExpandedChange={(open) => sectionToggled(section.id, open)}>
+                  <SettingsSection key={section.id} title={section.title} description={t(listUsageKey(section.id))} hint={hintOf(section.id)} openRequest={openRequests[section.id]} onExpandedChange={(open) => sectionToggled(section.id, open)}>
                     {editorOf(section)}
                   </SettingsSection>
                 ))}

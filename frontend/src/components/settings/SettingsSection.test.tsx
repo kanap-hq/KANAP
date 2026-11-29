@@ -37,17 +37,24 @@ describe('SettingsSection', () => {
     expect(onExpandedChange).toHaveBeenCalledTimes(2);
   });
 
-  it('opens and folds a collapsible section as its page says, the person still able to fold it', () => {
+  it('opens a collapsible section at each request of its page, the person still able to fold it', () => {
     const onExpandedChange = vi.fn();
-    const { rerender } = render(<SettingsSection title="Domains" expanded={false} onExpandedChange={onExpandedChange}><p>rows</p></SettingsSection>);
+    const { rerender } = render(<SettingsSection title="Domains" onExpandedChange={onExpandedChange}><p>rows</p></SettingsSection>);
     const title = screen.getByRole('button', { name: /^Domains/ });
     expect(title.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByText('rows')).toBeNull();
-    rerender(<SettingsSection title="Domains" expanded onExpandedChange={onExpandedChange}><p>rows</p></SettingsSection>);
+    const first = {};
+    rerender(<SettingsSection title="Domains" openRequest={first} onExpandedChange={onExpandedChange}><p>rows</p></SettingsSection>);
     expect(title.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByText('rows')).toBeTruthy();
     fireEvent.click(title);
     expect(onExpandedChange).toHaveBeenLastCalledWith(false);
+    expect(title.getAttribute('aria-expanded')).toBe('false');
+    // The same request again changes nothing; a new one opens it again.
+    rerender(<SettingsSection title="Domains" openRequest={first} onExpandedChange={onExpandedChange}><p>rows</p></SettingsSection>);
+    expect(title.getAttribute('aria-expanded')).toBe('false');
+    rerender(<SettingsSection title="Domains" openRequest={{}} onExpandedChange={onExpandedChange}><p>rows</p></SettingsSection>);
+    expect(title.getAttribute('aria-expanded')).toBe('true');
   });
 
   it('titles a group without a sentence under it', () => {

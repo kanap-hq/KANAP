@@ -37,8 +37,11 @@ export interface SettingsSectionProps {
   status?: AutosaveStatus;
   /** A collapsible section: told each time the person opens or folds it. */
   onExpandedChange?: (expanded: boolean) => void;
-  /** A collapsible section its page opens and folds (with `onExpandedChange`). Omitted, it keeps its own state. */
-  expanded?: boolean;
+  /**
+   * A collapsible section its page opens: each new value opens it (a refusal that comes for it),
+   * and the person still folds and opens it. The person's clicks render the section alone.
+   */
+  openRequest?: unknown;
   /** A grey word beside the title: "installation" on a section of the installation's settings. */
   tag?: string;
 }
@@ -94,12 +97,16 @@ function CollapsibleSettingsSection({
   actions,
   controls,
   onExpandedChange,
-  expanded: expandedByPage,
+  openRequest,
   tag,
 }: SettingsSectionProps) {
   const { t } = useTranslation('common');
-  const [ownExpanded, setExpanded] = React.useState(defaultExpanded);
-  const expanded = expandedByPage ?? ownExpanded;
+  const [expanded, setExpanded] = React.useState(defaultExpanded || openRequest !== undefined);
+  const [requestSeen, setRequestSeen] = React.useState(openRequest);
+  if (openRequest !== requestSeen) {
+    setRequestSeen(openRequest);
+    if (openRequest !== undefined) setExpanded(true);
+  }
   const [hasOpened, setHasOpened] = React.useState(expanded);
   if (expanded && !hasOpened) setHasOpened(true);
   const descriptionId = React.useId();
