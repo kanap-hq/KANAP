@@ -304,6 +304,20 @@ describe('MasterDataCopyPage preview and copy', () => {
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'admin.copy.copyDataBtn' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/.+/));
   });
+  it('shows every line again when the chosen effect has no line in a new preview', async () => {
+    const thisYear = new Date().getFullYear();
+    vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
+    renderPage();
+    await screen.findByText(BILAN);
+    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.effects.replace 2' }));
+    expect(grid.props.rowData).toHaveLength(2);
+    // The next preview replaces nothing.
+    vi.mocked(copyMasterData).mockResolvedValue({ ...PREVIEW, results: PREVIEW.results.map((r) => ({ ...r, destinationValue: null })) } as never);
+    await pickYear('admin.copy.destinationYear', thisYear + 1);
+    expect(await screen.findByText('admin.copy.bilan.write:5 admin.copy.bilan.notCopied:2 admin.copy.bilan.undo')).toBeInTheDocument();
+    expect(grid.props.rowData).toHaveLength(7);
+  });
+
 });
 
 /** The locale file's sentence for a key and its count, with its values put in. */

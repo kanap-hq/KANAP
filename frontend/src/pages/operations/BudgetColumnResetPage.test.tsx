@@ -345,6 +345,29 @@ describe('BudgetColumnResetPage', () => {
     await waitFor(() => expect(operation).toHaveBeenCalledTimes(1));
     expect(operation.mock.calls[0][1]).toMatchObject({ column: 'forecast' });
   });
+  it('shows every line again when the chosen effect has no line left after the clear', async () => {
+    const year = `y${new Date().getFullYear()}`;
+    const totals = (budget: number) => ({ [year]: { totals: { budget, revision: 0, follow_up: 0, landing: 0 } } });
+    capexRows.current = [100, 0, 300].map((amount, i) => ({ id: `c-${i}`, description: `Asset ${i}`, item_number: i + 1, line_number: 500100 + i, versions: totals(amount) }));
+    operation.mockImplementation(async () => {
+      // The column is cleared: the lines read again hold no amount.
+      capexRows.current = capexRows.current.map((row: any) => ({ ...row, versions: totals(0) }));
+      return { data: { success: true, summary: { totalItems: 3, cleared: 2, skipped: 1, errors: 0 } } };
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
+    await chooseColumn('ops:operations.budgetColumns.budget');
+    fireEvent.click(await screen.findByRole('button', { name: 'operations.columnReset.effects.clear 2' }));
+    expect(grid.props.rowData).toHaveLength(2);
+    const before = post.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' }));
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('operations.columnReset.clearDone:2'));
+    // The lines are read again after the clear.
+    await waitFor(() => expect(post.mock.calls.length).toBeGreaterThanOrEqual(before + 2));
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+    expect(grid.props.rowData.length).toBeGreaterThan(0);
+  });
+
 });
 
 

@@ -8,6 +8,16 @@ export type OperationEffect = { id: string; label: string; count: number };
 export const ALL_EFFECTS = 'all';
 
 /**
+ * The effect whose lines the grid shows: the chosen one while the filters offer it (`offered`, and at
+ * least two effects with lines), else every line. A chosen effect left without lines, after the
+ * operation or a new preview, brings every line back.
+ */
+export function shownEffect(value: string, effects: readonly OperationEffect[], offered = true): string {
+  const present = effects.filter((effect) => effect.count > 0);
+  return offered && present.length >= 2 && present.some((effect) => effect.id === value) ? value : ALL_EFFECTS;
+}
+
+/**
  * The filters by effect above an operation's grid: every line, then each effect the lines have, with
  * their counts. A click keeps the lines of one effect. An effect without lines is left out, and lines
  * with a single effect need no filter.
@@ -35,7 +45,7 @@ export default function OperationEffectFilters({ effects, value, onChange, ariaL
     <ChipToggleBar
       ariaLabel={ariaLabel}
       items={[item(ALL_EFFECTS, allLabel, total), ...present.map((effect) => item(effect.id, effect.label, effect.count))]}
-      selectedId={value}
+      selectedId={shownEffect(value, effects)}
       onSelect={onChange}
     />
   );

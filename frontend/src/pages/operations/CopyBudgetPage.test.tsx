@@ -942,4 +942,23 @@ describe('CopyBudgetPage', () => {
     expect(nameColumn().width).toBeGreaterThan(200);
     expect(grid.props.domLayout).toBe('autoHeight');
   });
+  it('shows every line again when the chosen effect has no line left after a copy whose result is unknown', async () => {
+    renderPage();
+    await previewed();
+    fireEvent.click(filter('operations.copyBudget.effects.replace 1'));
+    expect(grid.props.rowData.map((row: any) => row.id)).toEqual(['o-1']);
+    operation.mockRejectedValueOnce(Object.assign(new Error('timeout of 120000ms exceeded'), { isAxiosError: true, code: 'ECONNABORTED' }));
+    // The copy was saved after all: Licences now holds the copied amount and its allocation.
+    operation.mockImplementation(async (_url: string, body: any) => {
+      const answer = preview(body.dryRun);
+      Object.assign(answer.results[0].amounts, { currentDestinationValue: 1200, newValue: 1200, skipped: true, skip: 'destination_filled' });
+      Object.assign(answer.results[0].allocations, { action: 'skip_destination_has_data' });
+      return { data: answer };
+    });
+    fireEvent.click(button('copy'));
+    await waitFor(() => expect(result().textContent).toBe('operations.copyBudget.copyUnknown'));
+    expect(await screen.findByText('operations.copyBudget.bilan.nothing')).toBeInTheDocument();
+    expect(grid.props.rowData).toHaveLength(2);
+  });
+
 });

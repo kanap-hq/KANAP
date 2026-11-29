@@ -15,7 +15,7 @@ import { ReportFilter, reportFilterMenuProps, reportFilterSelectSx } from '../..
 import ReportExportButton from '../../../components/reports/ReportExportButton';
 import { SettingsPage } from '../../../components/settings/SettingsPage';
 import { OperationPanel } from '../../../components/settings/OperationPanel';
-import OperationEffectFilters, { ALL_EFFECTS } from '../../../components/settings/OperationEffectFilters';
+import OperationEffectFilters, { ALL_EFFECTS, shownEffect } from '../../../components/settings/OperationEffectFilters';
 import OperationGrid, { type OperationColumnDef } from '../../../components/settings/OperationGrid';
 import { drawerMenuItemSx } from '../../../theme/formSx';
 import {
@@ -301,7 +301,15 @@ export default function MasterDataCopyPage() {
 
   const rows = React.useMemo(() => outcome?.response.results ?? [], [outcome]);
   const counts = React.useMemo(() => Object.fromEntries(EFFECTS.map((id) => [id, rows.filter((row) => effectOf(row) === id).length])) as Record<Effect, number>, [rows]);
-  const shownRows = React.useMemo(() => (effect === ALL_EFFECTS ? rows : rows.filter((row) => effectOf(row) === effect)), [rows, effect]);
+  const effects = React.useMemo(
+    () => EFFECTS.map((id) => ({ id, label: t(`admin.copy.effects.${done && id !== 'skip' ? `${id}Done` : id}`), count: counts[id] })),
+    [counts, done, t],
+  );
+  const activeEffect = shownEffect(effect, effects, !!outcome && !calculating);
+  const shownRows = React.useMemo(
+    () => (activeEffect === ALL_EFFECTS ? rows : rows.filter((row) => effectOf(row) === activeEffect)),
+    [rows, activeEffect],
+  );
   const ready = counts.copy + counts.replace;
   // A line the copy leaves as it is reads in grey.
   const rowStyle = React.useMemo(() => (params: RowClassParams): RowStyle | undefined => (
@@ -349,7 +357,7 @@ export default function MasterDataCopyPage() {
             <OperationEffectFilters
               ariaLabel={t('ops:operations.effects.label')}
               allLabel={t('ops:operations.effects.all')}
-              effects={EFFECTS.map((id) => ({ id, label: t(`admin.copy.effects.${done && id !== 'skip' ? `${id}Done` : id}`), count: counts[id] }))}
+              effects={effects}
               value={effect}
               onChange={setEffect}
             />

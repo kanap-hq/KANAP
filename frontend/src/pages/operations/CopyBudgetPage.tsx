@@ -23,7 +23,7 @@ import ReportExportButton from '../../components/reports/ReportExportButton';
 import { forgetAllAllocations } from '../../components/finance/allocationsCache';
 import { SettingsPage } from '../../components/settings/SettingsPage';
 import { OperationPanel } from '../../components/settings/OperationPanel';
-import OperationEffectFilters, { ALL_EFFECTS } from '../../components/settings/OperationEffectFilters';
+import OperationEffectFilters, { ALL_EFFECTS, shownEffect } from '../../components/settings/OperationEffectFilters';
 import OperationGrid, { type OperationColumn, type OperationColumnDef } from '../../components/settings/OperationGrid';
 import { OPERATION_NOTE_FONT_SIZE } from '../../components/settings/operationGridSizes';
 import { useBudgetColumns } from '../../hooks/useBudgetColumns';
@@ -325,9 +325,15 @@ export default function CopyBudgetPage() {
     if (outcome) for (const row of rows) byEffect[effectOf(row, context)] += 1;
     return byEffect;
   }, [rows, outcome, context]);
+  const effects = useMemo(() => EFFECTS.map((id) => ({
+    id,
+    label: t(`operations.copyBudget.effects.${done && (id === 'copy' || id === 'replace') ? `${id}Done` : id}`),
+    count: counts[id],
+  })), [counts, done, t]);
+  const activeEffect = shownEffect(effect, effects, !!outcome && !calculating);
   const shownRows = useMemo(
-    () => (!outcome || effect === ALL_EFFECTS ? rows : rows.filter((row) => effectOf(row, context) === effect)),
-    [rows, outcome, effect, context],
+    () => (activeEffect === ALL_EFFECTS ? rows : rows.filter((row) => effectOf(row, context) === activeEffect)),
+    [rows, activeEffect, context],
   );
   const footer = useMemo<Row[]>(() => (copyAmounts
     ? currencyFooter(shownRows, currencyOf, {
@@ -719,11 +725,7 @@ export default function CopyBudgetPage() {
             <OperationEffectFilters
               ariaLabel={t('operations.effects.label')}
               allLabel={t('operations.effects.all')}
-              effects={EFFECTS.map((id) => ({
-                id,
-                label: t(`operations.copyBudget.effects.${done && (id === 'copy' || id === 'replace') ? `${id}Done` : id}`),
-                count: counts[id],
-              }))}
+              effects={effects}
               value={effect}
               onChange={setEffect}
             />

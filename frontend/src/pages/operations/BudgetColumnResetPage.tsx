@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next';
 import OperationGrid, { type OperationColumnDef } from '../../components/settings/OperationGrid';
 import { SettingsPage } from '../../components/settings/SettingsPage';
 import { OperationPanel } from '../../components/settings/OperationPanel';
-import OperationEffectFilters, { ALL_EFFECTS } from '../../components/settings/OperationEffectFilters';
+import OperationEffectFilters, { ALL_EFFECTS, shownEffect } from '../../components/settings/OperationEffectFilters';
 import { operationLinesRequest, readOperationLines } from '../reports/reportAggregates';
 import { SUMMARY_QUERY_KEY, useBudgetAggregate } from '../reports/useBudgetAggregate';
 import { useQueryClient } from '@tanstack/react-query';
@@ -111,10 +111,17 @@ export default function BudgetColumnResetPage() {
 
   const columnLabel = column ? budgetColumns.label(column) : '';
 
-  // The lines the filter keeps, and their totals per currency at the grid's foot.
+  // The filters by effect, once a column is read; the lines the filter keeps, and their totals per currency at the grid's foot.
+  const filtersOffered = !!column && !isLoading;
+  const effects = useMemo(() => (['clear', 'none'] as const).map((id) => ({
+    id,
+    label: t(`operations.columnReset.effects.${id}`),
+    count: processedData.filter((row) => effectOf(row) === id).length,
+  })), [processedData, t]);
+  const activeEffect = shownEffect(effect, effects, filtersOffered);
   const shownRows = useMemo(
-    () => (effect === ALL_EFFECTS ? processedData : processedData.filter((row) => effectOf(row) === effect)),
-    [processedData, effect],
+    () => (activeEffect === ALL_EFFECTS ? processedData : processedData.filter((row) => effectOf(row) === activeEffect)),
+    [processedData, activeEffect],
   );
   const footer = useMemo<ProcessedRow[]>(() => (column
     ? currencyFooter(shownRows, currencyOf, { currentValue: (row) => row.currentValue }).map(({ currency, values }) => ({
@@ -305,15 +312,11 @@ export default function BudgetColumnResetPage() {
       />
 
       <Stack spacing={1.5} sx={{ mt: 2 }}>
-        {column && !isLoading && (
+        {filtersOffered && (
           <OperationEffectFilters
             ariaLabel={t('operations.effects.label')}
             allLabel={t('operations.effects.all')}
-            effects={(['clear', 'none'] as const).map((id) => ({
-              id,
-              label: t(`operations.columnReset.effects.${id}`),
-              count: processedData.filter((row) => effectOf(row) === id).length,
-            }))}
+            effects={effects}
             value={effect}
             onChange={setEffect}
           />
