@@ -83,6 +83,8 @@ export default function KanapDialog({
   const saveLabel = saveLabelProp ?? t('buttons.save');
   const resolvedCancelLabel = cancelLabel ?? t('buttons.cancel');
   const saveButtonRef = React.useRef<HTMLButtonElement>(null);
+  // The title names the dialog for assistive technologies.
+  const titleId = React.useId();
   const handleSubmit = React.useCallback((event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     // A dialog opened from inside another one is its React child: its submit must not reach the outer form.
@@ -95,6 +97,7 @@ export default function KanapDialog({
     <Dialog
       open={open}
       onClose={onClose}
+      aria-labelledby={titleId}
       disableEscapeKeyDown={disableEscapeKeyDown}
       fullWidth
       maxWidth={false}
@@ -149,6 +152,7 @@ export default function KanapDialog({
         >
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography
+              id={titleId}
               component="h2"
               sx={(theme) => ({
                 fontSize: 16,
