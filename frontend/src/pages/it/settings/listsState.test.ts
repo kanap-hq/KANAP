@@ -227,6 +227,36 @@ describe('IT landscape settings lists after a refused save', () => {
   });
 });
 
+describe('IT landscape settings lists: a refused translated text', () => {
+  const translatedBoth = {
+    ...settings,
+    adminZones: [{ code: 'zone_a', label: 'Zone', description: 'Desc', deprecated: false, translations: { fr: { label: 'Zone FR', description: 'Desc FR' } } }],
+  } as unknown as ItOpsSettings;
+
+  it('puts back the translation of the refused description and leaves the name typed since', () => {
+    let state = reducer(initialState, { type: 'hydrate', payload: translatedBoth });
+    const [zone] = state.enums.adminZones as any[];
+    const retyped = { ...zone, description: 'Noyau', translations: { fr: { label: 'Zone FR' } } };
+    state = reducer(state, { type: 'setList', id: 'adminZones', items: [retyped] });
+    const sent = sendableRows(state, 'adminZones');
+    // The name retyped during the send: its own translation goes.
+    state = reducer(state, { type: 'setList', id: 'adminZones', items: [{ ...retyped, label: 'Zone Y', translations: undefined }] });
+    state = reducer(state, { type: 'refused', id: 'adminZones', sent });
+    expect(strip(state.enums.adminZones)).toEqual([{ code: 'zone_a', label: 'Zone Y', description: 'Desc', deprecated: false, translations: { fr: { description: 'Desc FR' } } }]);
+  });
+
+  it('puts back the translation of the refused name and leaves the description typed since', () => {
+    let state = reducer(initialState, { type: 'hydrate', payload: translatedBoth });
+    const [zone] = state.enums.adminZones as any[];
+    const renamed = { ...zone, label: 'Zone N', translations: { fr: { description: 'Desc FR' } } };
+    state = reducer(state, { type: 'setList', id: 'adminZones', items: [renamed] });
+    const sent = sendableRows(state, 'adminZones');
+    state = reducer(state, { type: 'setList', id: 'adminZones', items: [{ ...renamed, description: 'D', translations: undefined }] });
+    state = reducer(state, { type: 'refused', id: 'adminZones', sent });
+    expect(strip(state.enums.adminZones)).toEqual([{ code: 'zone_a', label: 'Zone', description: 'D', deprecated: false, translations: { fr: { label: 'Zone FR' } } }]);
+  });
+});
+
 describe('IT landscape settings lists: the cells of a refused translated text', () => {
   const translated = {
     ...settings,

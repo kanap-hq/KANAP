@@ -182,7 +182,9 @@ function afterRefusal(state: SettingsState, id: ListId, sent: any[]): any[] {
       const next: any = {};
       for (const key of new Set([...Object.keys(before), ...Object.keys(row)])) {
         if (key === 'localId') continue;
-        const value = cell(row[key]) === cell(asSent[key]) ? before[key] : row[key];
+        const value = key === 'translations'
+          ? translationsAfterRefusal(before, row, asSent)
+          : cell(row[key]) === cell(asSent[key]) ? before[key] : row[key];
         if (value !== undefined) next[key] = value;
       }
       rows.push({ ...next, localId: row.localId });
@@ -213,6 +215,21 @@ function cellValue(row: any, key: string, column: string): string {
     .map(([language, own]) => [language, own?.[column]])
     .filter(([, text]) => text !== undefined);
   return cell(Object.fromEntries(texts));
+}
+
+/**
+ * The translations of a row after a refused save, text by text: the translation of a text that still
+ * shows what was sent is the stored one again; that of a text changed since stays as shown.
+ */
+function translationsAfterRefusal(before: any, shown: any, sent: any): Record<string, Record<string, unknown>> | undefined {
+  const result: Record<string, Record<string, unknown>> = {};
+  for (const column of TRANSLATED_COLUMNS) {
+    const from = cellValue(shown, 'translations', column) === cellValue(sent, 'translations', column) ? before : shown;
+    for (const [language, own] of Object.entries((from?.translations ?? {}) as Record<string, Record<string, unknown>>)) {
+      if (own?.[column] !== undefined) result[language] = { ...result[language], [column]: own[column] };
+    }
+  }
+  return Object.keys(result).length ? result : undefined;
 }
 
 /** A cell (its keys, of one column) holds something else in `after` than in `before`. */

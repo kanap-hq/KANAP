@@ -162,6 +162,32 @@ describe('The IT landscape lists on the shared editor', () => {
     expect(sent('connectionTypes')[sent('connectionTypes').length - 1].connectionTypes[0].category).toBe('Database');
   }, 20000);
 
+  it('sends the untouched translation again when a description retyped is refused while the name is retyped', async () => {
+    await i18n.changeLanguage('fr');
+    const stored = {
+      ...settings,
+      adminZones: [{ code: 'zone_a', label: 'Zone', description: 'Desc', deprecated: false, translations: { fr: { label: 'Zone FR', description: 'Desc FR' } } }],
+    } as unknown as ItOpsSettings;
+    renderPage(stored);
+    let refuse: (failure: unknown) => void = () => undefined;
+    patch.mockImplementationOnce(() => new Promise((_, reject) => { refuse = reject; }));
+    const section = await openSection('adminZones');
+    const description = within(section).getByDisplayValue('Desc FR');
+    fireEvent.focus(description);
+    fireEvent.change(description, { target: { value: 'Noyau' } });
+    fireEvent.blur(description);
+    await waitFor(() => expect(sent('adminZones')).toHaveLength(1));
+    const name = within(section).getByDisplayValue('Zone FR');
+    fireEvent.focus(name);
+    fireEvent.change(name, { target: { value: 'Zone Y' } });
+    fireEvent.blur(name);
+    await act(async () => { refuse(Object.assign(new Error('No'), { response: { status: 409, data: { message: 'Description refused.' } } })); });
+    await waitFor(() => expect(sent('adminZones')).toHaveLength(2));
+    const zone = sent('adminZones')[1].adminZones[0];
+    expect([zone.label, zone.description, zone.translations]).toEqual(['Zone Y', 'Desc', { fr: { description: 'Desc FR' } }]);
+    expect(description).toHaveValue('Desc FR');
+  }, 20000);
+
   it('keeps the zones in their order after an edit, and saves a drag as shown', async () => {
     renderPage();
     layRowsOut();
