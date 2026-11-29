@@ -87,8 +87,6 @@ export default function RolesPage() {
   const canReadHistory = useDataAccessAdmin();
   const qc = useQueryClient();
   const dialogs = useKanapDialogs();
-  // One autosave for the page: a right goes when chosen, the name and description when their field is left.
-  const autosave = useSettingsAutosave();
   const rolesQuery = useQuery({ queryKey: ['roles'], queryFn: async () => (await api.get<{ items: Role[] }>('/roles')).data.items });
   const roles = rolesQuery.data;
   const language = i18n.resolvedLanguage || i18n.language;
@@ -100,6 +98,9 @@ export default function RolesPage() {
   }, [roles, t, language]);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const selected = orderedRoles.find((r: Role) => r.id === selectedId) ?? orderedRoles[0] ?? null;
+  // One autosave for the page: a right goes when chosen, the name and description when their field
+  // is left. Only the refusals of the role shown are on screen.
+  const autosave = useSettingsAutosave({ refusalShown: (field) => !!selected && field.startsWith(`${selected.id}:`) });
 
   React.useEffect(() => {
     if (!selectedId && orderedRoles.length > 0) setSelectedId(orderedRoles[0].id);

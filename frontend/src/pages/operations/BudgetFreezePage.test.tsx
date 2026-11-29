@@ -166,6 +166,37 @@ describe('BudgetFreezePage', () => {
     expect(screen.getByText('common:status.notSaved')).toHaveAttribute('role', 'status');
   });
 
+  const notSaved = () => screen.queryAllByRole('status').some((node) => node.textContent === 'common:status.notSaved');
+  async function refuseOne() {
+    post.mockRejectedValueOnce({ response: { status: 400, data: { message: 'refused' } } });
+    renderPage();
+    fireEvent.click(cell('A0', 'budget.opex'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('refused');
+    expect(notSaved()).toBe(true);
+  }
+
+  it('no longer says Not saved once another change goes through and the refusal is gone', async () => {
+    await refuseOne();
+    fireEvent.click(cell('A0', 'budget.capex'));
+    expect(await screen.findByText('common:status.saved', {}, { timeout: 2000 })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(notSaved()).toBe(false);
+  });
+
+  it('no longer says Not saved once the refusal is closed', async () => {
+    await refuseOne();
+    fireEvent.click(within(screen.getByRole('alert')).getByRole('button'));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(notSaved()).toBe(false);
+  });
+
+  it('no longer says Not saved once another year is shown', async () => {
+    await refuseOne();
+    fireEvent.click(screen.getByRole('tab', { name: '2027' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(notSaved()).toBe(false);
+  });
+
   it('says in the header that a change is being saved, then saved', async () => {
     let resolve: (value: unknown) => void = () => {};
     post.mockReturnValue(new Promise((r) => { resolve = r; }));

@@ -235,6 +235,20 @@ describe('CurrencySettingsPage', () => {
     expect(await screen.findByText('Not saved')).toBeInTheDocument();
   });
 
+  it('says Not saved while a refusal shows under its field, and no longer once the field is chosen again', async () => {
+    const user = userEvent.setup();
+    mocked.patch.mockRejectedValueOnce({ response: { status: 400, data: { code: 'currency_invalid', message: 'Unknown currency' } } });
+    mocked.patch.mockResolvedValue(saved({ defaultSpendCurrency: 'USD' }));
+    renderPage();
+    await waitForSettings();
+    await pick(user, 'Default currency', 'GBP');
+    expect(await screen.findByText('Not saved')).toBeInTheDocument();
+    await pick(user, 'Default currency', 'USD');
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    expect(screen.queryByText('Not saved')).not.toBeInTheDocument();
+    expect(field('Default currency')).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('keeps the reporting and default currencies ticked in a restricted list, and saves each currency ticked or unticked', async () => {
     const user = userEvent.setup();
     mocked.patch.mockImplementation(async (_url: string, body: { allowedCurrencies: string[] }) => saved({ allowedCurrencies: body.allowedCurrencies }));

@@ -678,3 +678,156 @@ describe('useAutosave on busy and conflicting answers', () => {
     expect(result.current.isBusy()).toBe(false);
   });
 });
+
+describe('useAutosave with waitForPause: a text typed while a save is on its way waits for its own pause', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** save1 sent and on its way. */
+  async function inFlight(result: { current: ReturnType<typeof useAutosave> }) {
+    const first = deferred();
+    const save1 = vi.fn(() => first.promise);
+    act(() => result.current.schedule(save1));
+    await advance(700);
+    expect(save1).toHaveBeenCalledTimes(1);
+    return first;
+  }
+
+  it('sends nothing on the answer, then the last value once, 700 ms after the last key; never Saved meanwhile', async () => {
+    const { result } = renderHook(() => useAutosave({ waitForPause: true }));
+    const first = await inFlight(result);
+    const save2 = vi.fn(async () => {});
+    const save3 = vi.fn(async () => {});
+    act(() => result.current.schedule(save2));
+    await advance(300);
+    act(() => result.current.schedule(save3));
+    first.resolve();
+    await settle();
+    expect(save2).not.toHaveBeenCalled();
+    expect(save3).not.toHaveBeenCalled();
+    expect(result.current.status).toBe('pending');
+    expect(result.current.isBusy()).toBe(true);
+    await advance(699);
+    expect(save3).not.toHaveBeenCalled();
+    expect(result.current.status).toBe('pending');
+    await advance(1);
+    await settle();
+    expect(save2).not.toHaveBeenCalled();
+    expect(save3).toHaveBeenCalledTimes(1);
+    expect(result.current.status).toBe('saved');
+    expect(result.current.isBusy()).toBe(false);
+  });
+
+  it('sends at once on the answer when the pause ran out while the save was on its way', async () => {
+    const { result } = renderHook(() => useAutosave({ waitForPause: true }));
+    const first = await inFlight(result);
+    const save2 = vi.fn(async () => {});
+    act(() => result.current.schedule(save2));
+    await advance(700);
+    expect(save2).not.toHaveBeenCalled();
+    first.resolve();
+    await settle();
+    expect(save2).toHaveBeenCalledTimes(1);
+    expect(result.current.status).toBe('saved');
+  });
+
+  it('flush sends what waits on the answer, even with a key typed after it, and resolves once it went', async () => {
+    const { result } = renderHook(() => useAutosave({ waitForPause: true }));
+    const first = await inFlight(result);
+    const save2 = vi.fn(async () => {});
+    const save3 = vi.fn(async () => {});
+    act(() => result.current.schedule(save2));
+    let flushed: Promise<boolean> | undefined;
+    act(() => { flushed = result.current.flush(); });
+    act(() => result.current.schedule(save3));
+    first.resolve();
+    let done: boolean | undefined;
+    await act(async () => { done = await flushed; });
+    expect(save2).not.toHaveBeenCalled();
+    expect(save3).toHaveBeenCalledTimes(1);
+    expect(done).toBe(true);
+    expect(result.current.isBusy()).toBe(false);
+  });
+
+  it('flush({ once }) sends what waits now; a key typed while it is on its way waits for its own pause', async () => {
+    const { result } = renderHook(() => useAutosave({ waitForPause: true }));
+    const first = deferred();
+    const save1 = vi.fn(() => first.promise);
+    act(() => result.current.schedule(save1));
+    act(() => { void result.current.flush({ once: true }); });
+    await settle();
+    expect(save1).toHaveBeenCalledTimes(1);
+    const save2 = vi.fn(async () => {});
+    act(() => result.current.schedule(save2));
+    first.resolve();
+    await settle();
+    expect(save2).not.toHaveBeenCalled();
+    await advance(700);
+    await settle();
+    expect(save2).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends what waits when unmounted while a save is on its way', async () => {
+    const { result, unmount } = renderHook(() => useAutosave({ waitForPause: true }));
+    const first = await inFlight(result);
+    const save2 = vi.fn(async () => {});
+    act(() => result.current.schedule(save2));
+    unmount();
+    first.resolve();
+    await settle();
+    expect(save2).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports the refusal of the save on its way at once; the text waiting behind it still goes after its pause', async () => {
+    const onError = vi.fn();
+    const { result } = renderHook(() => useAutosave({ waitForPause: true, onError }));
+    const first = await inFlight(result);
+    const save2 = vi.fn(async () => {});
+    act(() => result.current.schedule(save2));
+    first.reject(apiError(400));
+    await settle();
+    expect(result.current.status).toBe('error');
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(save2).not.toHaveBeenCalled();
+    await advance(700);
+    await settle();
+    expect(save2).toHaveBeenCalledTimes(1);
+    expect(result.current.status).toBe('saved');
+  });
+
+  it('unschedule drops what waits and leaves the save on its way its outcome', async () => {
+    const { result } = renderHook(() => useAutosave({ waitForPause: true }));
+    const first = await inFlight(result);
+    const save2 = vi.fn(async () => {});
+    act(() => result.current.schedule(save2));
+    act(() => result.current.unschedule());
+    first.resolve();
+    await settle();
+    await advance(700);
+    expect(save2).not.toHaveBeenCalled();
+    expect(result.current.status).toBe('saved');
+    expect(result.current.isBusy()).toBe(false);
+  });
+
+  it('retries a save the busy server put off as before', async () => {
+    const { result } = renderHook(() => useAutosave({ waitForPause: true }));
+    let calls = 0;
+    const save = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) throw apiError(503, 'busy');
+    });
+    act(() => result.current.schedule(save));
+    await advance(700);
+    await settle();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(result.current.status).toBe('saving');
+    await advance(1_000);
+    await settle();
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(result.current.status).toBe('saved');
+  });
+});

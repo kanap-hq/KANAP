@@ -41,6 +41,7 @@ function textColumn<T extends ItOpsEnumOption>(args: {
     render: (item, onChange, isLocked, isFocused, focusRef, cell) => (cell?.builtIn ? null : (
       <TypedTextField
         value={args.shown ? args.shown(item) : String((item as any)[args.key] ?? '')}
+        putBack={cell?.putBack(args.key)}
         onText={(text) => onChange(args.stored ? args.stored(text, item) : ({ [args.key]: text || undefined } as Partial<T>))}
         size="small"
         fullWidth
@@ -85,6 +86,7 @@ function numberColumn<T extends ItOpsEnumOption>(args: {
       return (
         <TypedTextField
           value={value === undefined || value === null ? '' : String(value)}
+          putBack={cell?.putBack(args.key)}
           onText={(text) => onChange({ [args.key]: parse(text) } as Partial<T>)}
           size="small"
           fullWidth
@@ -144,6 +146,7 @@ export function domainColumns(t: TFunction, tc: TFunction, openTrusts: (item: Do
         return (
           <TypedTextField
             value={cell.shownName}
+            putBack={cell.putBack('label')}
             onText={(text) => {
               const patch = cell.retype('label', text) as Partial<DomainOption>;
               const auto = (label: string) => label.toLowerCase().replace(/\s+/g, '');
@@ -181,7 +184,14 @@ export function domainColumns(t: TFunction, tc: TFunction, openTrusts: (item: Do
         if (cell.builtIn || !item.code) return null;
         if (readOnly) return <Typography sx={{ fontSize: 13, color: 'kanap.text.primary', py: '4px' }}>{trustLabel(item)}</Typography>;
         return (
-          <Box component="button" type="button" onClick={() => openTrusts(item, (trusts) => onChange({ trusts }, 'choose'))} aria-label={`${t('pages.settings.columns.trusts')} ${cell.shownName}`} sx={{ ...tealLinkSx, fontSize: 13, py: '4px' }}>
+          <Box
+            component="button"
+            type="button"
+            onClick={() => openTrusts(item, (trusts) => onChange({ trusts }, 'choose'))}
+            aria-label={`${t('pages.settings.columns.trusts')} ${cell.shownName}`}
+            {...(cell.issueProps('trusts').error ? { 'aria-invalid': true, 'aria-describedby': cell.issueProps('trusts').describedBy } : {})}
+            sx={{ ...tealLinkSx, fontSize: 13, py: '4px', ...(cell.issueProps('trusts').error ? { color: 'kanap.danger' } : {}) }}
+          >
             {trustLabel(item)}
           </Box>
         );
