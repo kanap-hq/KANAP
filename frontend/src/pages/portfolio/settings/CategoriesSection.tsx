@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  Alert, Box, Button, Card, CardContent, Collapse, IconButton, Stack, Switch, Typography,
+  Box, Button, Card, CardContent, Collapse, IconButton, Stack, Switch, Tooltip, Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -8,9 +8,13 @@ import EditIcon from '@mui/icons-material/Edit';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import { useTranslation } from 'react-i18next';
+import { SettingsSection } from '../../../components/settings';
 import type { PortfolioCategory, PortfolioStream } from './types';
+import { ValueRow } from './ValueRow';
 
-/** The categories of the classification tab, each with its streams. */
+const emptySx = { fontSize: 13, color: 'kanap.text.tertiary', m: 0 } as const;
+
+/** The categories of the classification tab, each with its streams, folding. */
 export function CategoriesSection({
   categories,
   canEdit,
@@ -38,19 +42,19 @@ export function CategoriesSection({
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
 
   const toggleCategory = (id: string) => {
-    setExpandedCategories((prev) => ({ ...prev, [id]: !prev[id] }));
+    setExpandedCategories((prev) => ({ ...prev, [id]: !(prev[id] ?? true) }));
   };
 
   return (
-    <Box>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
-        <Typography variant="h6">{t('settings.classification.sections.categoriesAndStreams')}</Typography>
-        {canEdit && (
-          <Button size="small" startIcon={<AddIcon />} onClick={onCreateCategory}>
-            {t('settings.actions.addCategory')}
-          </Button>
-        )}
-      </Stack>
+    <SettingsSection
+      title={t('settings.classification.sections.categoriesAndStreams')}
+      defaultExpanded
+      actions={canEdit ? (
+        <Button variant="action" startIcon={<AddIcon sx={{ fontSize: '14px !important' }} />} onClick={onCreateCategory}>
+          {t('settings.actions.addCategory')}
+        </Button>
+      ) : undefined}
+    >
       <Stack spacing={2}>
         {categories.map((category) => {
           const isExpanded = expandedCategories[category.id] ?? true;
@@ -66,7 +70,12 @@ export function CategoriesSection({
                   sx={{ cursor: 'pointer' }}
                   onClick={() => toggleCategory(category.id)}
                 >
-                  <IconButton size="small">
+                  <IconButton
+                    size="small"
+                    aria-label={category.name}
+                    aria-expanded={isExpanded}
+                    onClick={(e) => { e.stopPropagation(); toggleCategory(category.id); }}
+                  >
                     {isExpanded ? <ExpandLessIcon /> : <ExpandMoreIcon />}
                   </IconButton>
                   <Switch
@@ -78,6 +87,7 @@ export function CategoriesSection({
                     size="small"
                     disabled={!canEdit}
                     onClick={(e) => e.stopPropagation()}
+                    inputProps={{ 'aria-label': t('settings.labels.offer', { name: category.name }) }}
                   />
                   <Typography variant="subtitle1" sx={{ flex: 1 }}>
                     {category.name}
@@ -88,32 +98,33 @@ export function CategoriesSection({
                       total: category.streams.length,
                     })}
                   </Typography>
-                  {category.is_system && (
-                    <Typography variant="body2" color="info.main" sx={{ fontSize: '0.8125rem' }}>
-                      {t('settings.labels.system')}
-                    </Typography>
-                  )}
                   {canEdit && (
                     <>
-                      <IconButton
-                        size="small"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onEditCategory(category);
-                        }}
-                      >
-                        <EditIcon fontSize="small" />
-                      </IconButton>
-                      <IconButton
-                        size="small"
-                        color="error"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDeleteCategory(category.id);
-                        }}
-                      >
-                        <DeleteIcon fontSize="small" />
-                      </IconButton>
+                      <Tooltip title={t('common:buttons.edit')}>
+                        <IconButton
+                          size="small"
+                          aria-label={`${t('common:buttons.edit')} ${category.name}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEditCategory(category);
+                          }}
+                        >
+                          <EditIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title={t('common:buttons.delete')}>
+                        <IconButton
+                          size="small"
+                          color="error"
+                          aria-label={`${t('common:buttons.delete')} ${category.name}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDeleteCategory(category.id);
+                          }}
+                        >
+                          <DeleteIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
                     </>
                   )}
                 </Stack>
@@ -122,52 +133,26 @@ export function CategoriesSection({
                   <Box sx={{ mt: 2, pl: 5 }}>
                     <Stack spacing={1}>
                       {category.streams.map((stream) => (
-                        <Stack
+                        <ValueRow
                           key={stream.id}
-                          direction="row"
-                          alignItems="center"
-                          spacing={1}
-                          sx={{
-                            p: 1,
-                            bgcolor: 'action.hover',
-                            borderRadius: 1,
-                            opacity: stream.is_active ? 1 : 0.6,
-                          }}
-                        >
-                          <Switch
-                            checked={stream.is_active}
-                            onChange={() => onToggleStream(stream)}
-                            size="small"
-                            disabled={!canEdit}
-                          />
-                          <Typography variant="body2" sx={{ flex: 1 }}>
-                            {stream.name}
-                          </Typography>
-                          {canEdit && (
-                            <>
-                              <IconButton size="small" onClick={() => onEditStream(stream)}>
-                                <EditIcon fontSize="small" />
-                              </IconButton>
-                              <IconButton
-                                size="small"
-                                color="error"
-                                onClick={() => onDeleteStream(stream.id)}
-                              >
-                                <DeleteIcon fontSize="small" />
-                              </IconButton>
-                            </>
-                          )}
-                        </Stack>
+                          label={stream.name}
+                          description={stream.description}
+                          active={stream.is_active}
+                          canEdit={canEdit}
+                          onToggle={() => onToggleStream(stream)}
+                          onEdit={() => onEditStream(stream)}
+                          onDelete={() => onDeleteStream(stream.id)}
+                        />
                       ))}
                       {category.streams.length === 0 && (
-                        <Typography variant="body2" color="text.secondary">
+                        <Typography className="kanap-empty-state" sx={emptySx}>
                           {t('settings.classification.empty.streams')}
                         </Typography>
                       )}
                       {canEdit && (
                         <Button
-                          size="small"
-                          startIcon={<AddIcon />}
+                          variant="action"
+                          startIcon={<AddIcon sx={{ fontSize: '14px !important' }} />}
                           onClick={() => onCreateStream(category.id)}
                           sx={{ alignSelf: 'flex-start' }}
                         >
@@ -182,9 +167,9 @@ export function CategoriesSection({
           );
         })}
         {categories.length === 0 && (
-          <Alert severity="info">{t('settings.classification.empty.categories')}</Alert>
+          <Typography className="kanap-empty-state" sx={emptySx}>{t('settings.classification.empty.categories')}</Typography>
         )}
       </Stack>
-    </Box>
+    </SettingsSection>
   );
 }

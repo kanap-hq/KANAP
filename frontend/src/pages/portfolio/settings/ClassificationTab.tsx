@@ -3,13 +3,11 @@ import { Alert, Stack } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import api from '../../../api';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import { keepsShippedName } from '../../../utils/taskTypeLocalization';
 import { CategoriesSection } from './CategoriesSection';
-import { CategoryEditDialog } from './CategoryEditDialog';
+import { NameDescriptionDialog } from './NameDescriptionDialog';
 import { useInvalidateSharedLists } from './sharedLists';
-import { SourceEditDialog } from './SourceEditDialog';
 import { SourcesSection } from './SourcesSection';
-import { StreamEditDialog } from './StreamEditDialog';
-import { TaskTypeEditDialog } from './TaskTypeEditDialog';
 import { TaskTypesSection } from './TaskTypesSection';
 import type {
   PortfolioCategory, PortfolioSource, PortfolioStream, PortfolioTaskType, SettingsTabProps,
@@ -191,7 +189,7 @@ export default function ClassificationTab({ canEdit }: SettingsTabProps) {
         </Alert>
       )}
 
-      <Stack spacing={3}>
+      <Stack spacing={1.5}>
         <SourcesSection
           sources={sources}
           canEdit={canEdit}
@@ -222,37 +220,59 @@ export default function ClassificationTab({ canEdit }: SettingsTabProps) {
         />
       </Stack>
 
-      {/* Edit/Create Source Dialog */}
-      <SourceEditDialog
+      <NameDescriptionDialog
         open={sourceDialogOpen}
-        source={editingSource}
+        title={editingSource ? t('settings.classification.sourceDialog.editTitle') : t('settings.classification.sourceDialog.createTitle')}
+        initialName={editingSource?.name}
+        initialDescription={editingSource?.description}
+        duplicateMessage={t('settings.classification.messages.duplicateSource')}
+        save={(name, description) => (editingSource
+          ? api.patch(`/portfolio/classification/sources/${editingSource.id}`, { name, description })
+          : api.post('/portfolio/classification/sources', { name, description }))}
         onClose={() => setSourceDialogOpen(false)}
-        onSave={saved(() => setSourceDialogOpen(false))}
+        onSaved={saved(() => setSourceDialogOpen(false))}
       />
 
-      {/* Edit/Create Category Dialog */}
-      <CategoryEditDialog
+      <NameDescriptionDialog
         open={categoryDialogOpen}
-        category={editingCategory}
+        title={editingCategory ? t('settings.classification.categoryDialog.editTitle') : t('settings.classification.categoryDialog.createTitle')}
+        initialName={editingCategory?.name}
+        initialDescription={editingCategory?.description}
+        duplicateMessage={t('settings.classification.messages.duplicateCategory')}
+        save={(name, description) => (editingCategory
+          ? api.patch(`/portfolio/classification/categories/${editingCategory.id}`, { name, description })
+          : api.post('/portfolio/classification/categories', { name, description }))}
         onClose={() => setCategoryDialogOpen(false)}
-        onSave={saved(() => setCategoryDialogOpen(false))}
+        onSaved={saved(() => setCategoryDialogOpen(false))}
       />
 
-      {/* Edit/Create Stream Dialog */}
-      <StreamEditDialog
+      <NameDescriptionDialog
         open={streamDialogOpen}
-        stream={editingStream}
-        categoryId={streamCategoryId}
+        title={editingStream ? t('settings.classification.streamDialog.editTitle') : t('settings.classification.streamDialog.createTitle')}
+        initialName={editingStream?.name}
+        initialDescription={editingStream?.description}
+        duplicateMessage={t('settings.classification.messages.duplicateStream')}
+        save={(name, description) => (editingStream
+          ? api.patch(`/portfolio/classification/streams/${editingStream.id}`, { name, description })
+          : api.post('/portfolio/classification/streams', { category_id: streamCategoryId, name, description }))}
         onClose={() => setStreamDialogOpen(false)}
-        onSave={saved(() => setStreamDialogOpen(false))}
+        onSaved={saved(() => setStreamDialogOpen(false))}
       />
 
-      {/* Edit/Create Task Type Dialog */}
-      <TaskTypeEditDialog
+      <NameDescriptionDialog
         open={taskTypeDialogOpen}
-        taskType={editingTaskType}
+        title={editingTaskType ? t('settings.classification.taskTypeDialog.editTitle') : t('settings.classification.taskTypeDialog.createTitle')}
+        initialName={editingTaskType?.name}
+        initialDescription={editingTaskType?.description}
+        nameHint={(name) => (editingTaskType && keepsShippedName(name, editingTaskType.code)
+          ? t('settings.classification.taskTypeDialog.shippedNameHint')
+          : undefined)}
+        duplicateMessage={t('settings.classification.messages.duplicateTaskType')}
+        save={(name, description) => (editingTaskType
+          ? api.patch(`/portfolio/classification/task-types/${editingTaskType.id}`, { name, description })
+          : api.post('/portfolio/classification/task-types', { name, description }))}
         onClose={() => setTaskTypeDialogOpen(false)}
-        onSave={saved(() => setTaskTypeDialogOpen(false))}
+        onSaved={saved(() => setTaskTypeDialogOpen(false))}
       />
     </>
   );
