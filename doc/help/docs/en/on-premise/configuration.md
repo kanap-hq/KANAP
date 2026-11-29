@@ -52,7 +52,7 @@ To give Kadratis the look of your organization, set its name, logo and colors in
 
 **The administrator account is created once.** Kadratis reads `ADMIN_EMAIL` and `ADMIN_PASSWORD` at the first start and creates the account. Afterwards:
 
-- Changing either variable changes nothing while an active administrator exists. Change the password in the application (profile page, or **Forgot password** on the sign-in page).
+- Changing either variable changes nothing while an active administrator exists. Change the password in **My account** → **Security**, or with **Forgot password** on the sign-in page when email is set up.
 - If no active administrator remains (all disabled, or none holds the Administrator role), the next start restores the `ADMIN_EMAIL` account as an enabled administrator. Its existing password stays as it is. If the account does not exist, it is created with `ADMIN_PASSWORD`.
 - If `ADMIN_EMAIL` or `ADMIN_PASSWORD` is empty, no account is created and the log says nothing about it.
 

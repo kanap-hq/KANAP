@@ -26,4 +26,6 @@ When you have no connected application and no API key, the tab shows one line an
 
 Under the connections, the tab lists your own active MCP API keys, with their label, prefix, creation date, and the date and time of their last use.
 
-To stop a key, click **Revoke** and confirm. Every client that uses the key loses access at once, and this cannot be undone. An administrator creates keys on the [Kad Settings](ai-settings.md#mcp-keys-and-connections) page.
+To create a key, click **Create key** at the top of the tab, give it a label, then copy the key and the Claude Code command: the key is shown once. The button shows while MCP is switched on for your workspace. The list then shows the key's prefix only.
+
+To stop a key, click **Revoke** and confirm. Every client that uses the key loses access at once, and this cannot be undone. Administrators also see and revoke keys on the [Kad Settings](ai-settings.md#mcp-keys-and-connections) page.
