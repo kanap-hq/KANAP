@@ -313,7 +313,17 @@ async function testTheExecutorsCheckTheRight(h: Harness, runner: QueryRunner, s:
     ['aggregate role_permissions', () => h.aggregate.execute(context, { entity_type: 'role_permissions', group_by: 'level' })],
   ] as const;
   for (const [name, call] of calls(withoutRight)) {
-    await assert.rejects(call, /You need the right to administer users \(the right the Administration › Roles screen asks for\)/, `${name}: refused without the right`);
+    await assert.rejects(call, /You need the right to administer users or to read the organization \(the rights the Administration › Roles screen asks for\)/, `${name}: refused without the right`);
+  }
+  // A reader of the organization with access to all data reads them, as Admin › Roles opens to them read-only.
+  const organizationRole = await insertId(runner,
+    `INSERT INTO roles (tenant_id, role_name, is_system, is_built_in) VALUES ($1, 'Organization readers probe', false, false)`, [s.tenantId]);
+  await runner.query(`INSERT INTO role_permissions (tenant_id, role_id, resource, level) VALUES ($1, $2, 'organization', 'reader')`, [s.tenantId, organizationRole]);
+  const organizationReader = await insertId(runner,
+    `INSERT INTO users (tenant_id, email, first_name, last_name, role_id, status) VALUES ($1, $2, 'Organization', 'Reader', $3, 'enabled')`,
+    [s.tenantId, `organization-reader-${s.tenantId.slice(0, 8)}@example.test`, organizationRole]);
+  for (const [name, call] of calls({ ...ctx(runner, s, 'admin'), userId: organizationReader })) {
+    await call().catch((error: unknown) => assert.fail(`${name}: refused to the organization reader (${(error as Error).message})`));
   }
   for (const [name, call] of calls(ctx(runner, s, 'limited'))) {
     await assert.rejects(call, /reserved to people with access to all data/, `${name}: refused in limited access`);

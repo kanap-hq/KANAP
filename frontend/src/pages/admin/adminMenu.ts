@@ -12,8 +12,11 @@
 
 export type AdminLevel = 'reader' | 'contributor' | 'member' | 'admin';
 
-/** A module right. `allData` also refuses a person whose data access is limited. */
-export type AdminGrant = { resource: string; level: AdminLevel; allData?: true };
+/**
+ * A module right. `allData` also refuses a person whose data access is limited. `or`: a second right
+ * that also opens the page (Admin › Roles, read-only for a reader of the organization).
+ */
+export type AdminGrant = { resource: string; level: AdminLevel; allData?: true; or?: AdminGrant };
 
 export type AdminRequirement =
   | AdminGrant
@@ -107,7 +110,7 @@ export const LEGACY_INSTALLATION_PATHS: readonly string[] = ['/admin/scheduled-t
 
 export const ADMIN_MENU: readonly AdminMenuEntry[] = [
   { group: 'organization', to: '/admin/users', label: 'nav:sidebar.admin.users', icon: 'People', requires: { resource: 'users', level: 'admin' } },
-  { group: 'organization', to: '/admin/roles', label: 'nav:sidebar.admin.roles', icon: 'Security', requires: { resource: 'users', level: 'admin' } },
+  { group: 'organization', to: '/admin/roles', label: 'nav:sidebar.admin.roles', icon: 'Security', requires: { resource: 'users', level: 'admin', or: { resource: 'organization', level: 'reader', allData: true } } },
   { group: 'organization', to: '/admin/data-access', label: 'nav:sidebar.admin.dataAccess', icon: 'LockOutlined', requires: { resource: 'users', level: 'admin', allData: true } },
   { group: 'organization', to: '/admin/audit-logs', label: 'nav:sidebar.admin.auditLog', icon: 'History', requires: { resource: 'organization', level: 'reader', allData: true } },
   { group: 'organization', to: '/admin/billing', label: 'nav:sidebar.admin.billing', icon: 'CreditCard', requires: { resource: 'billing', level: 'reader' }, feature: 'billing' },
@@ -196,8 +199,13 @@ export function meetsAdminRequirement(requirement: AdminRequirement, ctx: AdminM
     case 'aiSettings': return ctx.hasLevel('ai_settings', 'admin');
     case 'integrations': return ctx.canShowIntegrations;
     default:
-      return ctx.hasLevel(requirement.resource, requirement.level) && !(requirement.allData && ctx.dataAccessLimited);
+      return meetsAdminGrant(requirement, ctx);
   }
+}
+
+function meetsAdminGrant(grant: AdminGrant, ctx: AdminMenuContext): boolean {
+  return (ctx.hasLevel(grant.resource, grant.level) && !(grant.allData && ctx.dataAccessLimited))
+    || (!!grant.or && meetsAdminGrant(grant.or, ctx));
 }
 
 function featureOn(feature: AdminFeature | undefined, ctx: AdminMenuContext): boolean {

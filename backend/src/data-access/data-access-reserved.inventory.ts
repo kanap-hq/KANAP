@@ -53,6 +53,7 @@ const OWN_PROFILE = 'the person\'s own profile';
 const OWN_MCP_KEY = 'the person\'s own MCP key';
 const MODEL_CONFIGS_LIST = 'the model configurations (no budget data); their writes are reserved';
 const AI_SETTINGS = 'AI settings screen: reserved to unscoped persons (data-access-paths.inventory.ts)';
+const ROLES_READ = 'a read: open to users administrators whatever their access; an organization reader is refused in the handler when limited (assertRolesReadable)';
 const CLASSIFICATION_WRITE = 'creating, renaming or switching a portfolio classification value, or adding the defaults: deletes nothing; the refusal of a stream move counts every task (record-membership-moves.ts, withFullDataAccess)';
 const AGENT_SCREENS = 'agent screens (control, observations, work items): reserved to unscoped persons (spec §2.7)';
 
@@ -393,8 +394,8 @@ export const DATA_ACCESS_RESERVED_ROUTES: DataAccessReservedEntry[] = [
     controller: 'RolesController',
     reserved: ['createRole', 'deleteRole', 'duplicateRole', 'setRolePermissions', 'updateRole'],
     allowed: {
-      getRolePermissions: READ, // GET :id/permissions
-      getRoles: READ, // GET (root)
+      getRolePermissions: ROLES_READ, // GET :id/permissions
+      getRoles: ROLES_READ, // GET (root)
     },
   },
   {

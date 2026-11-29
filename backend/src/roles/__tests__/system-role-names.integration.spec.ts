@@ -170,8 +170,8 @@ async function testOtherNamesStayFree(h: Harness, runner: QueryRunner, s: Seed) 
     await refusedAsTaken(() => h.roles.createRole({ role_name: name, role_description: 'Changed' }, req(runner, s)), `POST /roles exact "${name}"`);
   }
   assert.deepEqual(await descriptions(), before, 'system and built-in roles kept');
-  const same = await h.roles.createRole({ role_name: 'Analyst', role_description: 'Analyst role' }, req(runner, s));
-  assert.equal(same.id, s.analyst, 'the exact name of another role returns it');
+  // The exact name of another role is refused: the new role dialog never changes an existing role.
+  await refusedWith(() => h.roles.createRole({ role_name: 'Analyst', role_description: 'Analyst role' }, req(runner, s)), 'ROLE_NAME_TAKEN', 'POST /roles exact "Analyst"');
   const renamed = await h.roles.updateRole(s.analyst, { role_name: 'Administrators of finance' }, req(runner, s));
   assert.equal(renamed.role_name, 'Administrators of finance');
   // The other tenant's role names are not read here.

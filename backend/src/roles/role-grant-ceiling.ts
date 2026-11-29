@@ -252,6 +252,42 @@ export async function assertKeepsAnActiveAdministrator(manager: EntityManager, c
   }
 }
 
+export const ROLE_OWN_USERS_ADMIN_MESSAGE = 'This role gives you the administration of users, and none of your other roles does.';
+
+/**
+ * Setting the rights of a role (`PUT /roles/:id/permissions`): a person does not take the
+ * administration of users away from a role they hold while none of their other roles gives it (they
+ * would lose the page at once). 409 `ROLE_OWN_USERS_ADMIN`. An administrator, and a change that
+ * leaves the users right alone or keeps it at admin level, are not checked. Deleting a role the
+ * person holds is refused already (`ROLE_IN_USE`).
+ */
+export async function assertKeepsOwnUsersAdministration(
+  manager: EntityManager,
+  actor: RoleGrantActor,
+  actorUserId: string | null | undefined,
+  roleId: string,
+  requested: Record<string, PermissionLevel | null>,
+): Promise<void> {
+  if (actor.isAdmin || !actorUserId) return;
+  const keys = Object.keys(requested ?? {}).filter((key) => normalizeResource(key) === 'users');
+  if (keys.length === 0) return;
+  // The keys naming users merge as on the write: the highest level given wins.
+  const level = keys.reduce<string | null>((best, key) => {
+    const raw = requested[key];
+    if (raw == null) return best;
+    const next = normalizePermissionLevel('users', raw);
+    return best == null || (RANK[next] ?? 0) > (RANK[best] ?? 0) ? next : best;
+  }, null);
+  if (level != null && (RANK[level] ?? 0) >= RANK.admin) return;
+  const held = await heldRoleIds(manager, actorUserId);
+  if (!held.has(roleId)) return;
+  held.delete(roleId);
+  for (const rights of (await rolesRights(manager, [...held])).values()) {
+    if (rights.isAdmin || rights.permissions.users === 'admin') return;
+  }
+  throw new ConflictException({ statusCode: 409, error: 'Conflict', code: 'ROLE_OWN_USERS_ADMIN', message: ROLE_OWN_USERS_ADMIN_MESSAGE });
+}
+
 /**
  * Setting the rights of a role (`PUT /roles/:id/permissions`): a right raised above what the role
  * gives today stays within the giver's rights. Rights kept or lowered are not checked.

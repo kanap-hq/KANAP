@@ -7,7 +7,7 @@ Définissez ce que chaque rôle peut faire dans Kadratis.
 - Module : **Administration**
 - Chemin : **Administration → Rôles**
 - Route : `/admin/roles`
-- Autorisation : `users:admin`, pour ouvrir la page et pour modifier les rôles
+- Autorisation : `users:admin`, pour ouvrir la page et pour modifier les rôles ; `organization:reader` avec l'accès à toutes les données, pour l'ouvrir en lecture seule
 
 ## Comment fonctionnent les rôles
 
@@ -146,22 +146,27 @@ La page Rôles a une disposition à deux panneaux :
 - **Panneau droit** : Détails et autorisations pour le rôle sélectionné
 
 **Actions** :
-- **Nouveau rôle** : Créer un rôle personnalisé de zéro. Un rôle créé ou renommé ne peut pas prendre un nom que la page affiche pour un rôle système ou intégré, dans l'une de ses langues.
+- **Nouveau rôle** : Créer un rôle personnalisé de zéro. La fenêtre demande son nom et, en option, une description. Un rôle créé ou renommé ne peut prendre ni le nom d'un autre rôle, ni un nom que la page affiche pour un rôle système ou intégré, dans l'une de ses langues.
 - **Dupliquer** : Copier un rôle existant (y compris les rôles intégrés) comme point de départ. La fenêtre demande le nom de la copie. Non disponible pour les rôles Système, ni, sans le rôle Administrateur, pour un rôle au-dessus de vos droits.
 - **Supprimer** : Supprimer un rôle personnalisé. Un rôle attribué à des utilisateurs ne peut pas être supprimé : attribuez-leur d'abord un autre rôle. La fenêtre l'indique avant toute confirmation.
-- **Enregistrer les détails** : Mettre à jour le nom et la description du rôle
-- **Enregistrer les autorisations** : Appliquer les modifications d'autorisations. Sans le rôle Administrateur, un niveau au-dessus de vos droits est grisé, sauf si le rôle le donne déjà.
 - **Historique** : Les modifications apportées au rôle, droit par droit. Affiché aux personnes qui ont accès à toutes les données. Voir [Historique des fiches](record-history.md).
 
-Un administrateur des utilisateurs qui a accès à toutes les données peut aussi interroger [Kad](ai-assistant.md#tool-calls) sur les rôles, leur nombre d'utilisateurs et leurs droits. Les modifications restent sur cette page.
+Les modifications sont enregistrées au fur et à mesure : un droit quand vous choisissez son niveau, le nom et la description quand vous quittez le champ. Le statut à côté des actions indique quand la modification est enregistrée. Une modification refusée affiche sa raison sous son champ.
+
+Sans le rôle Administrateur, un niveau au-dessus de vos droits est grisé, sauf si le rôle le donne déjà. Vous ne pouvez pas baisser le droit Utilisateurs d'un rôle que vous détenez quand aucun autre de vos rôles ne vous donne l'administration des utilisateurs : demandez-le à un autre administrateur.
+
+Contacts ne propose pas le niveau Aucun tant que Fournisseurs est au niveau Contributeur ou au-dessus, car les contacts des fournisseurs viennent avec eux.
+
+Une personne qui lit l'organisation, avec l'accès à toutes les données, ouvre la page en lecture seule : les rôles, le nombre de personnes dans chacun et leurs droits, sans aucune action.
+
+Un administrateur des utilisateurs, ou un lecteur de l'organisation, qui a accès à toutes les données peut aussi interroger [Kad](ai-assistant.md#tool-calls) sur les rôles, leur nombre d'utilisateurs et leurs droits. Les modifications restent sur cette page.
 
 ## Créer un rôle personnalisé
 
 1. Cliquez sur **Nouveau rôle**
-2. Saisissez un nom et une description
+2. Saisissez un nom et, si vous le souhaitez, une description
 3. Cliquez sur **Créer**
-4. Définissez les niveaux d'autorisation pour chaque groupe de ressources
-5. Cliquez sur **Enregistrer les autorisations**
+4. Définissez les niveaux d'autorisation pour chaque groupe de ressources. Chaque niveau est enregistré dès que vous le choisissez.
 
 **Conseil** : Commencez par dupliquer un rôle intégré qui se rapproche de ce dont vous avez besoin, puis ajustez les autorisations.
 
