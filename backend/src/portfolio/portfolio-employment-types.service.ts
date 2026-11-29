@@ -1,8 +1,9 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
 import { PortfolioEmploymentType, DEFAULT_EMPLOYMENT_TYPES } from './portfolio-employment-type.entity';
 import { checkIds, RecordInUseException, refusalsFrom, type DeleteRefusal } from '../common/record-in-use';
+import { duplicateNameException } from '../common/duplicate-name';
 import { writeAuditLog, writeAuditLogs } from '../audit/audit.service';
 import { assignFields } from './settings-fields';
 
@@ -41,7 +42,7 @@ export class PortfolioEmploymentTypesService {
       LEFT JOIN (
         SELECT employment_type_id, COUNT(*) as usage_count
         FROM portfolio_team_member_configs
-        WHERE employment_type_id IS NOT NULL
+        WHERE tenant_id = $1 AND employment_type_id IS NOT NULL
         GROUP BY employment_type_id
       ) uc ON uc.employment_type_id = et.id
       WHERE et.tenant_id = $1
@@ -65,7 +66,7 @@ export class PortfolioEmploymentTypesService {
 
     const existing = await repo.findOne({ where: { tenant_id: tenantId, name: data.name } });
     if (existing) {
-      throw new BadRequestException(`Contract type "${data.name}" already exists`);
+      throw duplicateNameException(`Contract type "${data.name}" already exists`);
     }
 
     let displayOrder = data.display_order;
@@ -108,7 +109,7 @@ export class PortfolioEmploymentTypesService {
     if (data.name && data.name !== type.name) {
       const existing = await repo.findOne({ where: { tenant_id: tenantId, name: data.name } });
       if (existing) {
-        throw new BadRequestException(`Contract type "${data.name}" already exists`);
+        throw duplicateNameException(`Contract type "${data.name}" already exists`);
       }
     }
 

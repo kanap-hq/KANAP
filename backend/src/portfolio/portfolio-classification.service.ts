@@ -8,14 +8,10 @@ import { ensureStartingPortfolioClassification } from './starting-classification
 import { tenantSeedLanguage } from '../analytics/recommended-dimensions.seed';
 import { PortfolioTaskType, DEFAULT_TASK_TYPES } from './portfolio-task-type.entity';
 import { checkIds, RecordInUseException, refusalsFrom, type DeleteRefusal, type UsageCount } from '../common/record-in-use';
+import { duplicateNameException } from '../common/duplicate-name';
 import { assertMemberMoveAllowed } from '../common/record-membership-moves';
 import { writeAuditLog, writeAuditLogs, type AuditEntry } from '../audit/audit.service';
 import { assignFields } from './settings-fields';
-
-/** A built-in classification item cannot be deleted (`BUILT_IN_RECORD`): disable it instead. */
-function builtInRefusal(entity: string, name: string): RecordInUseException {
-  return new RecordInUseException('BUILT_IN_RECORD', entity, name, [], `Cannot delete system ${entity} "${name}". Disable it instead.`);
-}
 
 /** The classification lists whose items a check before the delete answers (`POST .../<kind>/delete-check`). */
 export type ClassificationKind = 'sources' | 'categories' | 'streams' | 'task-types';
@@ -27,9 +23,9 @@ const CLASSIFICATION_TABLES: Record<ClassificationKind, string> = {
   'task-types': 'portfolio_task_types',
 };
 
-type ClassificationRow = { id: string; name: string; is_system?: boolean };
+type ClassificationRow = { id: string; name: string };
 
-/** A classification item that requests, projects or tasks still name (`RECORD_USED_BY`, counted): disable it instead. */
+/** A classification item that records still name (`RECORD_USED_BY`, counted): disable it instead. */
 function usedByRefusal(entity: string, name: string, usages: UsageCount[]): RecordInUseException | null {
   if (usages.length === 0) return null;
   return new RecordInUseException('RECORD_USED_BY', entity, name, usages);
@@ -141,7 +137,7 @@ export class PortfolioClassificationService {
       where: { tenant_id: tenantId, name: data.name },
     });
     if (existing) {
-      throw new BadRequestException(`Source with name "${data.name}" already exists`);
+      throw duplicateNameException(`Source with name "${data.name}" already exists`);
     }
 
     // Get max display_order if not provided
@@ -186,7 +182,7 @@ export class PortfolioClassificationService {
         where: { tenant_id: tenantId, name: data.name },
       });
       if (existing) {
-        throw new BadRequestException(`Source with name "${data.name}" already exists`);
+        throw duplicateNameException(`Source with name "${data.name}" already exists`);
       }
     }
 
@@ -218,22 +214,19 @@ export class PortfolioClassificationService {
   }
 
   /**
-   * The refusal the delete of a classification item would throw, or null: a built-in item
-   * (`BUILT_IN_RECORD`), or one that requests, projects or tasks still name (`RECORD_USED_BY`).
+   * The refusal the delete of a classification item would throw, or null: one that records still
+   * name (`RECORD_USED_BY`, counted). A value an older version shipped is deleted like any other.
    * The delete and its check both ask it, so they agree.
    */
   private async refusalOf(kind: ClassificationKind, row: ClassificationRow, tenantId: string, mg: EntityManager): Promise<RecordInUseException | null> {
     switch (kind) {
       case 'sources':
-        if (row.is_system) return builtInRefusal('source', row.name);
-        return usedByRefusal('source', row.name, await this.portfolioUsages('source_id', row.id, tenantId, mg));
+        return usedByRefusal('source', row.name, await this.portfolioUsages('source', row.id, tenantId, mg));
       case 'categories':
-        if (row.is_system) return builtInRefusal('category', row.name);
-        return usedByRefusal('category', row.name, await this.portfolioUsages('category_id', row.id, tenantId, mg));
+        return usedByRefusal('category', row.name, await this.portfolioUsages('category', row.id, tenantId, mg));
       case 'streams':
-        return usedByRefusal('stream', row.name, await this.portfolioUsages('stream_id', row.id, tenantId, mg));
+        return usedByRefusal('stream', row.name, await this.portfolioUsages('stream', row.id, tenantId, mg));
       case 'task-types': {
-        if (row.is_system) return builtInRefusal('task type', row.name);
         const [used] = await mg.query(
           `SELECT count(*)::int AS n FROM tasks WHERE tenant_id = $1 AND task_type_id = $2`,
           [tenantId, row.id],
@@ -249,29 +242,44 @@ export class PortfolioClassificationService {
     const wanted = checkIds(ids);
     if (wanted.length === 0) return { refused: [] };
     const table = CLASSIFICATION_TABLES[kind];
-    const systemColumn = kind === 'streams' ? 'false' : 'is_system';
     const rows: ClassificationRow[] = await mg.query(
-      `SELECT id::text AS id, name, ${systemColumn} AS is_system FROM ${table} WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+      `SELECT id::text AS id, name FROM ${table} WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
       [tenantId, wanted],
     );
     return refusalsFrom(wanted, rows, (row) => row.name, (row) => this.refusalOf(kind, row, tenantId, mg));
   }
 
-  /** The requests and projects whose `column` names `id`, each kind only when not zero. */
+  /**
+   * What names the source, category or stream `id`, each kind only when not zero, in one statement:
+   * the requests, projects and tasks, the contributors through their default value, and the
+   * documents classified under it (a source classifies no document). A category also counts what
+   * names one of its streams, since its delete takes them along; a record is counted once.
+   */
   private async portfolioUsages(
-    column: 'source_id' | 'category_id' | 'stream_id',
+    kind: 'source' | 'category' | 'stream',
     id: string,
     tenantId: string,
     mg: EntityManager,
   ): Promise<UsageCount[]> {
+    const streamsOfCategory = `(SELECT s.id FROM portfolio_streams s WHERE s.tenant_id = $1 AND s.category_id = $2)`;
+    const names = (prefix: '' | 'default_') => (kind === 'category'
+      ? `(${prefix}category_id = $2 OR ${prefix}stream_id IN ${streamsOfCategory})`
+      : `${prefix}${kind}_id = $2`);
+    const documents = kind === 'source'
+      ? '0'
+      : `(SELECT count(DISTINCT document_id)::int FROM document_classifications WHERE tenant_id = $1 AND ${names('')})`;
     const [row] = await mg.query(
-      `SELECT (SELECT count(*)::int FROM portfolio_requests WHERE tenant_id = $1 AND ${column} = $2) AS requests,
-              (SELECT count(*)::int FROM portfolio_projects WHERE tenant_id = $1 AND ${column} = $2) AS projects`,
+      `SELECT (SELECT count(*)::int FROM portfolio_requests WHERE tenant_id = $1 AND ${names('')}) AS requests,
+              (SELECT count(*)::int FROM portfolio_projects WHERE tenant_id = $1 AND ${names('')}) AS projects,
+              (SELECT count(*)::int FROM tasks WHERE tenant_id = $1 AND ${names('')}) AS tasks,
+              (SELECT count(*)::int FROM portfolio_team_member_configs WHERE tenant_id = $1 AND ${names('default_')}) AS contributors,
+              ${documents} AS documents`,
       [tenantId, id],
     );
     const usages: UsageCount[] = [];
-    if (row?.requests > 0) usages.push({ type: 'requests', total: row.requests });
-    if (row?.projects > 0) usages.push({ type: 'projects', total: row.projects });
+    for (const type of ['requests', 'projects', 'tasks', 'contributors', 'documents'] as const) {
+      if (row?.[type] > 0) usages.push({ type, total: row[type] });
+    }
     return usages;
   }
 
@@ -303,7 +311,7 @@ export class PortfolioClassificationService {
       where: { tenant_id: tenantId, name: data.name },
     });
     if (existing) {
-      throw new BadRequestException(`Category with name "${data.name}" already exists`);
+      throw duplicateNameException(`Category with name "${data.name}" already exists`);
     }
 
     // Get max display_order if not provided
@@ -348,7 +356,7 @@ export class PortfolioClassificationService {
         where: { tenant_id: tenantId, name: data.name },
       });
       if (existing) {
-        throw new BadRequestException(`Category with name "${data.name}" already exists`);
+        throw duplicateNameException(`Category with name "${data.name}" already exists`);
       }
     }
 
@@ -430,7 +438,7 @@ export class PortfolioClassificationService {
       where: { tenant_id: tenantId, category_id: data.category_id, name: data.name },
     });
     if (existing) {
-      throw new BadRequestException(`Stream with name "${data.name}" already exists in this category`);
+      throw duplicateNameException(`Stream with name "${data.name}" already exists in this category`);
     }
 
     // Get max display_order if not provided
@@ -497,7 +505,7 @@ export class PortfolioClassificationService {
         },
       });
       if (existing && existing.id !== id) {
-        throw new BadRequestException(`Stream with name "${data.name ?? stream.name}" already exists in this category`);
+        throw duplicateNameException(`Stream with name "${data.name ?? stream.name}" already exists in this category`);
       }
     }
 
@@ -556,7 +564,7 @@ export class PortfolioClassificationService {
       where: { tenant_id: tenantId, name: data.name },
     });
     if (existing) {
-      throw new BadRequestException(`Task type with name "${data.name}" already exists`);
+      throw duplicateNameException(`Task type with name "${data.name}" already exists`);
     }
 
     // Get max display_order if not provided
@@ -601,7 +609,7 @@ export class PortfolioClassificationService {
         where: { tenant_id: tenantId, name: data.name },
       });
       if (existing) {
-        throw new BadRequestException(`Task type with name "${data.name}" already exists`);
+        throw duplicateNameException(`Task type with name "${data.name}" already exists`);
       }
     }
 
