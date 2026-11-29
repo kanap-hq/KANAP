@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminPlatformAiPage from './AdminPlatformAiPage';
 import { createAppTheme } from '../../config/ThemeContext';
 import api from '../../api';
+import { KanapDialogProvider } from '../../components/design';
 
 // The platform console names the included model's provider and where it processes data,
 // as workspaces see them; changing either asks every workspace to confirm again, so the
@@ -22,12 +23,25 @@ vi.mock('../../api', () => ({
 }));
 
 vi.mock('../../auth/AuthContext', () => ({
-  useAuth: () => ({ claims: { isPlatformAdmin: true } }),
+  useAuth: () => ({ claims: { isPlatformAdmin: true, isGlobalAdmin: true } }),
 }));
+const refresh = vi.hoisted(() => ({ fn: null as null | (() => Promise<boolean>) }));
+vi.mock('../../config/FeaturesContext', () => ({
+  useFeatures: () => ({ isSingleTenant: false, refresh: refresh.fn }),
+}));
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ isPlatformHost: true }) }));
+vi.mock('../../auth/dataAccess', () => ({ useDataAccessLimited: () => false }));
 
-vi.mock('../../components/PageHeader', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
-}));
+// As `GET admin/installation/ai` answers on the platform host.
+const INSTALLATION = {
+  encryption_available: true,
+  settings: {
+    web_search_api_key: { has_value: true, stored_unreadable: false, source: 'database', locked: false, file_unreadable: false },
+    chat_max_tokens: { value: 16384, default: 16384, source: 'default', locked: false, file_unreadable: false, min: 1024, max: 128000 },
+    ticket_max_images: { value: 5, default: 5, source: 'default', locked: false, file_unreadable: false, min: 1, max: 10 },
+    ticket_max_image_bytes: { value: 20971520, default: 20971520, source: 'default', locked: false, file_unreadable: false, min: 1048576, max: 52428800 },
+  },
+};
 
 let config: Record<string, unknown>;
 
@@ -55,7 +69,9 @@ function renderPage() {
     <ThemeProvider theme={createAppTheme('light')}>
       <QueryClientProvider client={client}>
         <MemoryRouter>
-          <AdminPlatformAiPage />
+          <KanapDialogProvider>
+            <AdminPlatformAiPage />
+          </KanapDialogProvider>
         </MemoryRouter>
       </QueryClientProvider>
     </ThemeProvider>,
@@ -76,14 +92,20 @@ async function renderLoadedPage() {
   await screen.findByDisplayValue(model);
 }
 
+/** The included model's card: its fields, Test and Save. */
+const providerCard = () => screen.getByRole('region', { name: 'Built-in AI provider' });
+const saveCard = () => fireEvent.click(within(providerCard()).getByRole('button', { name: 'Save' }));
+
 const ASK_AGAIN = 'Every workspace that uses the included model will be asked to confirm again before its next AI request.';
 const MISSING = 'Enter the provider name and the processing location shown to customers before saving.';
 
 describe('AdminPlatformAiPage included model identity', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    refresh.fn = vi.fn(async () => true);
     config = platformConfig({});
     (api.get as any).mockImplementation((url: string) => {
+      if (url === '/admin/installation/ai') return Promise.resolve({ data: INSTALLATION });
       if (url === '/admin/ai/config') {
         return Promise.resolve({
           data: {
@@ -96,7 +118,7 @@ describe('AdminPlatformAiPage included model identity', () => {
       }
       throw new Error(`Unexpected GET ${url}`);
     });
-    (api.patch as any).mockResolvedValue({ data: { config } });
+    (api.patch as any).mockImplementation(async (_url: string, body: Record<string, unknown>) => ({ data: { config: { ...config, ...body } } }));
   });
 
   it('shows the provider name and the processing location, with locations named in the interface language', async () => {
@@ -117,7 +139,7 @@ describe('AdminPlatformAiPage included model identity', () => {
     await renderLoadedPage();
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Where data is processed' }));
     fireEvent.click(await screen.findByRole('option', { name: 'European Union' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    saveCard();
 
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(ASK_AGAIN)).toBeInTheDocument();
@@ -130,7 +152,7 @@ describe('AdminPlatformAiPage included model identity', () => {
   it('saves a new model without asking: workspaces keep their confirmation', async () => {
     await renderLoadedPage();
     fireEvent.change(screen.getByLabelText('Model'), { target: { value: 'claude-included-2' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    saveCard();
 
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/ai/config', { model: 'claude-included-2' }));
     expect(screen.queryByText(ASK_AGAIN)).not.toBeInTheDocument();
@@ -139,7 +161,7 @@ describe('AdminPlatformAiPage included model identity', () => {
   it('sends the shown name and location again with a new endpoint, after asking', async () => {
     await renderLoadedPage();
     fireEvent.change(screen.getByLabelText('Endpoint URL'), { target: { value: 'https://llm-gateway.example.com/v1' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    saveCard();
 
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(ASK_AGAIN)).toBeInTheDocument();
@@ -165,7 +187,7 @@ describe('AdminPlatformAiPage included model identity', () => {
     await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
 
     fireEvent.change(screen.getByLabelText('Endpoint URL'), { target: { value: 'https://llm-gateway.example.com/v1' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    saveCard();
 
     expect(await screen.findByText(MISSING)).toBeInTheDocument();
     expect(api.patch).not.toHaveBeenCalled();
@@ -178,7 +200,7 @@ describe('AdminPlatformAiPage included model identity', () => {
     expect(screen.getByLabelText('Provider name shown to customers')).toHaveAttribute('aria-invalid', 'false');
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Where data is processed' }));
     fireEvent.click(await screen.findByRole('option', { name: 'United States' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    saveCard();
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/ai/config', {
       endpoint_url: 'https://llm-gateway.example.com/v1',
       disclosure_name: 'Anthropic',
@@ -189,7 +211,7 @@ describe('AdminPlatformAiPage included model identity', () => {
   it('stops a save that empties the shown name', async () => {
     await renderLoadedPage();
     fireEvent.change(screen.getByLabelText('Provider name shown to customers'), { target: { value: '  ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    saveCard();
 
     expect(await screen.findByText(MISSING)).toBeInTheDocument();
     expect(api.patch).not.toHaveBeenCalled();
@@ -203,12 +225,55 @@ describe('AdminPlatformAiPage included model identity', () => {
     fireEvent.change(screen.getByLabelText('Provider name shown to customers'), { target: { value: ' Anthropic ' } });
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Where data is processed' }));
     fireEvent.click(await screen.findByRole('option', { name: 'United States' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    saveCard();
 
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/ai/config', {
       disclosure_name: 'Anthropic',
       disclosure_location: 'US',
     }));
     expect(screen.queryByText(ASK_AGAIN)).not.toBeInTheDocument();
+  });
+
+  it('saves the rates and the included messages on their own, without a Save button', async () => {
+    (api.put as any).mockResolvedValue({ data: { free_monthly_message_limit: 250 } });
+    await renderLoadedPage();
+    const limits = screen.getByRole('region', { name: 'Limits of the included model' });
+    expect(within(limits).queryByRole('button')).not.toBeInTheDocument();
+    const type = (name: string, value: string) => {
+      const field = within(limits).getByRole('textbox', { name });
+      fireEvent.focus(field);
+      fireEvent.change(field, { target: { value } });
+      fireEvent.blur(field);
+      return field;
+    };
+    expect(within(limits).getByRole('textbox', { name: 'Tenant rate limit / minute' })).toHaveValue('30');
+    type('Tenant rate limit / minute', '45');
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/ai/config', { rate_limit_tenant_per_minute: 45 }));
+    const zero = type('User rate limit / hour', '0');
+    expect(await within(limits).findByText('Enter a whole number of 1 or more.')).toBeInTheDocument();
+    expect(zero).toHaveAttribute('aria-invalid', 'true');
+    type('Monthly messages included per organization', '250');
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/admin/ai/free-message-limit', { monthly_message_limit: 250 }));
+    expect(api.patch).toHaveBeenCalledTimes(1);
+  });
+
+  it('greys the rates until the included model is saved', async () => {
+    config = null as unknown as Record<string, unknown>;
+    renderPage();
+    const limits = await screen.findByRole('region', { name: 'Limits of the included model' });
+    expect(within(limits).getByRole('textbox', { name: 'Tenant rate limit / minute' })).toBeDisabled();
+    expect(within(limits).getByRole('textbox', { name: 'User rate limit / hour' })).toBeDisabled();
+    expect(within(limits).getAllByRole('img', { name: 'Available once the included model is saved.' })).toHaveLength(2);
+    expect(within(limits).getByRole('textbox', { name: 'Monthly messages included per organization' })).toBeEnabled();
+  });
+
+  it('sets the web search key and the three limits of the installation, without the word installation', async () => {
+    await renderLoadedPage();
+    const card = (await screen.findByRole('heading', { name: 'Web search key' })).closest('section') as HTMLElement;
+    expect(within(card).getByRole('button', { name: 'Replace Brave Search API key' })).toBeInTheDocument();
+    const limits = screen.getByRole('region', { name: 'Limits' });
+    expect(within(limits).getByRole('textbox', { name: 'Maximum length of a Kad answer (tokens)' })).toHaveAttribute('placeholder', '16384');
+    expect(screen.queryByText('installation')).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Current month usage' })).toBeInTheDocument();
   });
 });

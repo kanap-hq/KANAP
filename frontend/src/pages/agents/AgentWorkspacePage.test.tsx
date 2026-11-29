@@ -518,7 +518,7 @@ describe('AgentWorkspacePage knowledge libraries', { timeout: 20000 }, () => {
     harness.webSearch = false;
     shownDefinition = withKnowledge({ enabled: false, all_libraries: false, library_ids: [] });
     renderPage('/agents/payroll?tab=settings');
-    expect(await screen.findByText(/Web search isn't available on this platform yet/, {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByText('Web search is not available on this installation.', {}, { timeout: 5000 })).toBeInTheDocument();
   });
 });
 

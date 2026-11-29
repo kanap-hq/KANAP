@@ -2,11 +2,7 @@
   "aiAdmin": {
     "actions": {
       "createKey": "Créer une clé",
-      "creating": "Création en cours…",
-      "done": "Terminé",
-      "saveSettings": "Enregistrer les paramètres",
-      "testConnection": "Tester la connexion",
-      "testing": "Test en cours…"
+      "done": "Terminé"
     },
     "dialogs": {
       "claudeCodeHelper": "Exécutez-la dans un terminal pour connecter Claude Code avec cette clé.",
@@ -28,7 +24,8 @@
       "conversationRetentionDays": "Conservation des conversations (jours)",
       "keyMaxLifetimeDays": "Durée de vie maximale de la clé (jours)",
       "label": "Libellé",
-      "labelPlaceholder": "Ex. : Client MCP de bureau"
+      "labelPlaceholder": "Ex. : Client MCP de bureau",
+      "daysInvalid": "Saisissez un nombre entier de jours, 1 ou plus."
     },
     "glpi": {
       "description": "Configurez des identifiants GLPI propres à l'espace de travail pour que {{agent}} puisse importer des tickets GLPI sélectionnés en tâches après confirmation de l'utilisateur.",
@@ -89,10 +86,10 @@
         "title": "Révoquer {{name}} ?",
         "keyBody": "Tous les clients qui utilisent {{name}} perdent immédiatement leur accès. Cette action est définitive.",
         "connectionBody": "{{name}} perd immédiatement son accès. Pour l'utiliser à nouveau, son propriétaire doit la reconnecter."
-      }
+      },
+      "mcpOff": "MCP est désactivé pour cette organisation : aucune clé ne peut être créée."
     },
     "messages": {
-      "connectionTestFailed": "Le test de connexion a échoué.",
       "createMcpKeyFailed": "Impossible de créer la clé MCP.",
       "disabled": "Les paramètres d'IA sont désactivés pour cette instance.",
       "loadKeysFailed": "Impossible de charger les clés API MCP.",
@@ -100,9 +97,7 @@
       "loadSettingsFailed": "Impossible de charger les paramètres d'IA.",
       "revokeMcpKeyFailed": "Impossible de révoquer la clé MCP.",
       "saveFailed": "Impossible d'enregistrer.",
-      "settingsSaved": "Paramètres enregistrés.",
-      "testingWebSearch": "Test de la connectivité de recherche web…",
-      "webSearchTestFailed": "Le test de recherche web a échoué."
+      "settingsSaved": "Paramètres enregistrés."
     },
     "overview": {
       "columns": {
@@ -112,14 +107,12 @@
         "totalTokens": "Tokens totaux",
         "window": "Fenêtre"
       },
-      "description": "Conversations, consommation de tokens et messages IA de l'organisation. Un message correspond à une question posée à {{agent}} ou à un ticket examiné par un agent, l'unité comptée par le volume mensuel inclus.",
       "metrics": {
         "activeConversations30d": "Conversations actives (30j)",
         "activeConversations7d": "Conversations actives (7j)",
         "activeUsers30d": "Utilisateurs actifs (30j)",
         "allConversations": "Toutes les conversations"
       },
-      "title": "Vue d'ensemble de l'utilisation",
       "tokenUsage": "Utilisation des tokens",
       "windows": {
         "currentMonth": "Mois en cours",
@@ -133,10 +126,6 @@
         "storageUnavailable": "Le stockage sécurisé n'est pas configuré sur cette instance."
       },
       "chips": {
-        "chatDisabled": "Chat désactivé",
-        "chatEnabled": "Chat activé",
-        "mcpDisabled": "MCP désactivé",
-        "mcpEnabled": "MCP activé",
         "providerIncomplete": "Fournisseur incomplet",
         "providerReady": "Fournisseur prêt"
       },
@@ -148,7 +137,6 @@
         "summary": "{{count}} / {{limit}} messages utilisés ce mois-ci",
         "title": "Utilisation intégrée"
       },
-      "title": "Fournisseur",
       "validationErrorsTitle": "Erreurs de validation du fournisseur actuel",
       "modelSelector": {
         "label": "Modèle utilisé par {{agent}}",
@@ -195,11 +183,12 @@
     "sections": {
       "features": "Fonctionnalités",
       "integrations": "Intégrations",
-      "retention": "Conservation"
+      "retention": "Conservation",
+      "model": "Modèle",
+      "limits": "Limites"
     },
     "shared": {
-      "never": "Jamais",
-      "none": "Aucun"
+      "never": "Jamais"
     },
     "title": "{{agent}}",
     "includedModel": {
@@ -283,6 +272,22 @@
         "noArguments": "Aucun argument",
         "notRecorded": "Non enregistrés"
       }
+    },
+    "installationTag": "installation",
+    "webSearchKey": {
+      "title": "Clé de recherche web",
+      "field": "Clé d'API Brave Search",
+      "hint": "Dans le tableau de bord de l'API Brave Search, page API Keys.",
+      "fileHint": "Cette clé vient de BRAVE_SEARCH_API_KEY dans le fichier de configuration. Pour la définir ici, retirez cette ligne du fichier et redémarrez {{product}}.",
+      "testFailed": "Brave Search a refusé la clé ou n'a pas pu être joint.",
+      "storedUnreadable": "La clé enregistrée ne peut pas être lue avec la clé de chiffrement actuelle. Saisissez-la de nouveau."
+    },
+    "limits": {
+      "chatMaxTokens": "Longueur maximale d'une réponse de {{agent}} (jetons)",
+      "ticketMaxImages": "Images analysées par ticket",
+      "ticketMaxImageMb": "Taille maximale d'une image d'un ticket (Mo)",
+      "outOfBounds": "Saisissez un nombre entier de {{min}} à {{max}}.",
+      "fileUnreadable": "La valeur du fichier de configuration est illisible et n'est pas prise en compte."
     }
   },
   "auditLogs": {
@@ -2285,16 +2290,10 @@
     "title": "Modèles de plan comptable (Admin plateforme)"
   },
   "platformAi": {
-    "actions": {
-      "save": "Save",
-      "savePlanLimits": "Enregistrer la limite",
-      "test": "Test connection",
-      "testing": "Testing…"
-    },
     "cards": {
-      "planLimits": "Messages IA inclus",
       "provider": "Built-in AI Provider",
-      "usage": "Current month usage"
+      "usage": "Current month usage",
+      "includedLimits": "Limites du modèle inclus"
     },
     "fields": {
       "apiKey": "API Key",
@@ -2307,16 +2306,13 @@
       "disclosureLocation": "Lieu de traitement des données"
     },
     "messages": {
-      "loadFailed": "Failed to load platform AI settings.",
-      "planSaveFailed": "Échec de l'enregistrement de la limite de messages inclus.",
-      "planSaved": "Limite de messages inclus enregistrée.",
-      "saveFailed": "Failed to save platform AI settings.",
-      "saved": "Platform AI settings saved.",
-      "testFailed": "Connection test failed."
+      "loadFailed": "Échec du chargement des paramètres IA de la plateforme.",
+      "saveFailed": "Échec de l'enregistrement des paramètres IA de la plateforme.",
+      "saved": "Paramètres IA de la plateforme enregistrés.",
+      "testFailed": "Le test de connexion a échoué."
     },
     "placeholders": {
-      "enterKey": "Enter API key",
-      "keepKey": "Key configured (leave blank to keep)"
+      "enterKey": "Enter API key"
     },
     "planLimits": {
       "hint": "S'applique à toutes les organisations utilisant le fournisseur IA intégré. Le compteur repart à zéro le 1er de chaque mois.",
@@ -2331,7 +2327,6 @@
       "used": "Used"
     },
     "disclosure": {
-      "title": "Affiché aux clients",
       "namePlaceholder": "ex. Anthropic",
       "locationPlaceholder": "ex. États-Unis",
       "missing": "Saisissez le nom du fournisseur et le lieu de traitement affichés aux clients avant d'enregistrer.",
@@ -2340,6 +2335,10 @@
       "confirmBody": "Chaque espace de travail qui utilise le modèle inclus devra confirmer à nouveau avant sa prochaine requête d'IA.",
       "confirmShown": "Les espaces de travail verront : {{name}}, lieu de traitement : {{place}}.",
       "confirmSave": "Enregistrer et redemander"
+    },
+    "limits": {
+      "atLeast": "Saisissez un nombre entier d'au moins {{min}}.",
+      "needsModel": "Disponible une fois le modèle inclus enregistré."
     }
   },
   "opsDashboard": {

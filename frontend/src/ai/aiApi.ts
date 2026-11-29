@@ -1434,6 +1434,61 @@ export function legacyTicketConnectionReady(settings: {
     && settings.has_glpi_user_token === true;
 }
 
+/** Where an installation setting's value comes from. */
+export type InstallationSettingSource = 'file' | 'database' | 'default';
+
+/** A number of the installation as `GET admin/installation/ai` returns it: the value that applies, its default and bounds. */
+export type InstallationNumberSetting = {
+  value: number | null;
+  default: number | null;
+  source: InstallationSettingSource;
+  /** Set in the configuration file: not changeable on the screen. */
+  locked: boolean;
+  /** The file sets a value the code cannot read: it is ignored. */
+  file_unreadable: boolean;
+  min?: number;
+  max?: number;
+};
+
+/** A secret of the installation: whether one applies, never its value. */
+export type InstallationSecretSetting = {
+  has_value: boolean;
+  /** A stored secret cannot be decrypted: it does not apply. */
+  stored_unreadable: boolean;
+  source: InstallationSettingSource;
+  locked: boolean;
+  file_unreadable: boolean;
+};
+
+export type InstallationAiState = {
+  /** A secret can be stored (the encryption key is set). */
+  encryption_available: boolean;
+  settings: {
+    web_search_api_key: InstallationSecretSetting;
+    chat_max_tokens: InstallationNumberSetting;
+    ticket_max_images: InstallationNumberSetting;
+    ticket_max_image_bytes: InstallationNumberSetting;
+  };
+};
+
+/** The AI settings of the installation (the operator only): the web search key and three limits. */
+export const installationAiApi = {
+  async get(): Promise<InstallationAiState> {
+    const res = await api.get('/admin/installation/ai');
+    return res.data;
+  },
+  /** Sets the given settings; null clears one (the file or the default applies again). */
+  async update(payload: Partial<Record<keyof InstallationAiState['settings'], string | number | null>>): Promise<InstallationAiState> {
+    const res = await api.patch('/admin/installation/ai', payload);
+    return res.data;
+  },
+  /** Tests a key typed and not saved, else the key that applies. Nothing is written. */
+  async testWebSearchKey(key: string | null): Promise<AiWebSearchTestResult> {
+    const res = await api.post('/admin/installation/ai/test-web-search', key ? { web_search_api_key: key } : {});
+    return res.data;
+  },
+};
+
 export const aiAdminApi = {
   async getSettings(): Promise<AiSettingsPayload> {
     const res = await api.get('/ai/settings');
@@ -1441,10 +1496,6 @@ export const aiAdminApi = {
   },
   async updateSettings(payload: Record<string, unknown>): Promise<{ settings: AiSettingsPayload['settings'] }> {
     const res = await api.patch('/ai/settings', payload);
-    return res.data;
-  },
-  async testWebSearch(): Promise<AiWebSearchTestResult> {
-    const res = await api.post('/ai/settings/test-web-search');
     return res.data;
   },
   async testGlpi(payload: Record<string, unknown>): Promise<AiGlpiTestResult> {
