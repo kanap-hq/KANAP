@@ -95,7 +95,7 @@ Jedes Einfrieren und jedes Auftauen wird im Audit-Protokoll erfasst: wer, das Ja
 
 Kopieren Sie die Beträge einer Spalte in ein anderes Jahr oder eine andere Spalte, mit einem optionalen Prozentsatz, und die Zuordnungen eines Jahres in ein anderes Jahr. Dies ist das wichtigste Werkzeug, um das Budget des nächsten Jahres aus dem aktuellen zu befüllen.
 
-Die Registerkarten **Alle** / **OPEX** / **CAPEX** oben auf der Seite legen fest, auf welche Budgetzeilen die Kopie wirkt. **Alle**, die Voreinstellung, kopiert OPEX- und CAPEX-Zeilen zusammen.
+Die Registerkarten **Zeilentyp**, **Alle**, **OPEX** oder **CAPEX**, legen fest, auf welche Budgetzeilen die Kopie wirkt. **Alle**, die Voreinstellung, kopiert OPEX- und CAPEX-Zeilen zusammen.
 
 Erfordert die Admin-Stufe für Budget (`budget:admin`).
 
@@ -121,17 +121,24 @@ Ausgeblendete Spalten werden nicht angeboten. Ist unter **Zu kopieren** nichts a
 
 ### Zwei Schritte: Vorschau, dann Kopieren
 
-1. Klicken Sie auf **Vorschau**, um zu sehen, was die Kopie mit jeder Zeile macht, ohne Daten zu ändern
-2. Prüfen Sie die Tabelle, eine Zeile pro Budgetzeile:
-   - **Zeile**: der Name der Zeile, ein Link, der sie in einem neuen Tab öffnet, damit die Vorschau stehen bleibt. Mit **Anteilig** markierte Zeilen beginnen oder enden im Zieljahr und erhalten nur die Monate ihrer Gültigkeit. Mit **Kalender** markierte Zeilen wechseln den Kalender (siehe unten)
-   - **Zeilentyp**: **OPEX** oder **CAPEX**, in der Registerkarte **Alle**
-   - Für die Beträge: die Quellspalte, die aktuelle Zielspalte, die Zielspalte nach der Kopie und der Status der Beträge
-   - Für die Zuordnungen: die Quellzuordnung, die aktuelle Zielzuordnung, die Zuordnung nach der Kopie und der Status der Zuordnungen
-3. Wenn Sie zufrieden sind, klicken Sie auf **Kopieren**, um sie anzuwenden
+Sobald die Zeilen geladen sind, zeigt die Seite die Zahlen der Kopie: **Zeilen gesamt** und mit **Beträge** außerdem **Zu kopierende Beträge**, **Quelltotal** und **Aktuelles Zieltotal**. Vor der Vorschau ist **Zu kopierende Beträge** eine Schätzung aus den Summen: Die Vorschau entscheidet Monat für Monat. Darunter folgen die ersten fünf Zeilen, dann „und N weitere Zeilen“. Mit **Beträge** sind es die fünf größten Quellbeträge, wobei ein negativer Betrag nach seiner Höhe eingeordnet wird. Mit den Zuordnungen allein sind es die ersten fünf Zeilen der Liste. Steht **Zeilentyp** auf **Alle**, gibt eine Spalte **Zeilentyp** **OPEX** oder **CAPEX** an.
 
-**Kopieren** ist erst nach einer Vorschau aktiv. Jede Änderung eines Feldes verwirft die Vorschau: Starten Sie sie erneut. Nach der Kopie bleibt die Tabelle unter dem Titel **Ergebnis** sichtbar, mit dem, was jede Zeile getan hat.
+1. Klicken Sie auf **Vorschau**, um zu sehen, was die Kopie mit jeder Zeile macht, ohne Daten zu ändern. Bis dahin fordert Sie ein Satz auf, sie zu starten
+2. Die fünf Zeilen zeigen nun die Zielspalte nach der Kopie und den Status der Beträge oder, mit den Zuordnungen allein, den Status der Zuordnungen. Die Zahlen ergänzen **Total nach der Kopie** und **Zu kopierende Zuordnungen**. Ein Satz fasst die Vorschau zusammen, zum Beispiel „136 Zeilen in der Vorschau. 6 Zeilen, die 2027 nicht gültig sind, werden ausgelassen. Beträge: 120 zu kopieren, 10 übersprungen. Zuordnungen: 124 zu kopieren, 6 übersprungen. Diese Aktion kann nicht rückgängig gemacht werden.“ Die Zeilenzahl entspricht dem vollständigen Raster. Die im Zieljahr nicht gültigen Zeilen stehen darin, und die Zahlen für Beträge und Zuordnungen lassen sie aus
+3. Wenn Sie zufrieden sind, klicken Sie auf **Kopieren**. Eine Bestätigung fragt zum Beispiel: „Die Spalte Budget 2026 mit den Zuordnungen nach Budget 2027 kopieren?“ Sie nennt, wie viele Zeilen die kopierten Beträge und die kopierten Zuordnungen erhalten, mit **Vorhandene Daten überschreiben**, in wie vielen Zeilen die bereits in der Zielspalte vorhandenen Beträge ersetzt werden, und dass diese Aktion nicht rückgängig gemacht werden kann. Klicken Sie im Dialog auf **Kopieren**, um fortzufahren, oder auf **Abbrechen**, um abzubrechen: Es wird nichts gesendet
 
-**Tabelle exportieren** (Download-Symbol) lädt die Vorschau der angezeigten Felder als CSV- oder Excel-Datei herunter, eine Zeile pro Budgetzeile, mit den Spalten und Status der Tabelle. Nach dem Kopieren ist der Export deaktiviert: Die Tabelle zeigt dann, was das Kopieren getan hat, was eine Vorschau nicht mehr beschreibt. Die Beträge der Datei behalten ihre Cents.
+**Kopieren** ist erst nach einer Vorschau aktiv. Jede Änderung eines Feldes verwirft die Vorschau: Starten Sie sie erneut.
+
+Das Ergebnis erscheint neben der Schaltfläche, zum Beispiel „Kopie abgeschlossen. Beträge: 120 kopiert, 10 übersprungen. Zuordnungen: 124 kopiert, 6 übersprungen.“ Wenn kopierte Zeilen in der Spalte **Zu prüfen** der Liste der Budgetzeilen erscheinen, nennt es auch ihre Anzahl, zum Beispiel „Zu prüfen: 3“. Die Zahlen und die Zeilen zeigen dann, was die Kopie getan hat.
+
+**Alle N Zeilen anzeigen** öffnet unter dem Bereich ein Raster mit allen Zeilen, mit dem Titel **Vorschau** oder nach der Kopie **Ergebnis**. **Zeilen ausblenden** schließt es. Das Raster hat eine Zeile pro Budgetzeile, zunächst nach dem Quellbetrag sortiert, der größte zuerst, und lässt sich nach jeder Spalte sortieren:
+
+- **Zeile**: der Name der Zeile, ein Link, der sie in einem neuen Tab öffnet, damit die Vorschau stehen bleibt. Mit **Anteilig** markierte Zeilen beginnen oder enden im Zieljahr und erhalten nur die Monate ihrer Gültigkeit. Mit **Kalender** markierte Zeilen wechseln den Kalender (siehe unten)
+- **Zeilentyp**: **OPEX** oder **CAPEX**, in der Registerkarte **Alle**
+- Für die Beträge: die Quellspalte, die aktuelle Zielspalte und nach der Vorschau die Zielspalte nach der Kopie und der Status der Beträge
+- Für die Zuordnungen, nach der Vorschau: die Quellzuordnung, die aktuelle Zielzuordnung, die Zuordnung nach der Kopie und der Status der Zuordnungen
+
+**Tabelle exportieren** (Download-Symbol, neben den Optionen) lädt die Vorschau der angezeigten Felder als CSV- oder Excel-Datei herunter, eine Zeile pro Budgetzeile, mit den Spalten und Status des Rasters. Der Export wird im Audit-Protokoll festgehalten. Nach dem Kopieren ist der Export deaktiviert: Das Raster zeigt dann, was das Kopieren getan hat, was eine Vorschau nicht mehr beschreibt. Die Beträge der Datei behalten ihre Cents.
 
 Jeder Teil hat in jeder Zeile seinen eigenen Status:
 
@@ -147,18 +154,20 @@ Jeder Teil hat in jeder Zeile seinen eigenen Status:
 | **Übersprungen: 2027 hat eine von Hand erfasste Zuordnung** | Das Zieljahr hat eine von Hand erfasste Zuordnung, und **Vorhandene Daten überschreiben** ist aus |
 | **Fehler** | Die Zuordnungsregeln der Zeile lehnen die Kopie ab, mit dem Grund. **Kopieren** bleibt deaktiviert, solange eine Zeile einen Fehler hat |
 
-### Zusammenfassung
+### Warnungen und Ablehnungen
 
-Über der Tabelle fasst ein Banner die Vorschau zusammen, zum Beispiel „136 Zeilen in der Vorschau. 6 Zeilen, die 2027 nicht gültig sind, werden ausgelassen. Beträge: 120 zu kopieren, 10 übersprungen. Zuordnungen: 124 zu kopieren, 6 übersprungen.“ Die Zeilenzahl entspricht der Tabelle. Die im Zieljahr nicht gültigen Zeilen stehen darin, und die Zahlen für Beträge und Zuordnungen lassen sie aus. Nach der Kopie zeigt es „Kopie abgeschlossen.“ mit denselben Zahlen. Wenn kopierte Zeilen in der Spalte **Zu prüfen** der Liste der Budgetzeilen erscheinen, nennt es auch ihre Anzahl, zum Beispiel „Zu prüfen: 3“.
-
-Warnungen erscheinen, wenn sie zutreffen:
+Über den Zahlen erscheinen Warnungen, wenn sie zutreffen:
 
 - Zeilen, deren Zielspalte bereits einen Betrag hat und die ohne **Vorhandene Daten überschreiben** übersprungen werden
 - Zeilen, die ohne **Vorhandene Daten überschreiben** eine von Hand erfasste Zuordnung im Zieljahr behalten
 - Zeilen, deren Zuordnungsmethode sich im Zieljahr ändert. Ohne **Vorhandene Daten überschreiben** behält die Kopie nur die von Hand erfassten Zuordnungen: Eine Zeile, die einer Methode ohne von Hand erfasste Aufteilung folgt, übernimmt die Methode des Quelljahres
 - Zeilen auf der Standardzuordnung, wenn sich der Standard des Zieljahres von dem des Quelljahres unterscheidet. Kopierte Zeilen folgen weiterhin dem Standard ihres eigenen Jahres. Konfigurieren Sie ihn unter [Standard-Zuordnungsmethode](#standard-zuordnungsmethode), wenn die Basis gleich bleiben soll
 
-Unter der Tabelle zeigen die Summen die Anzahl der Zeilen, die zu kopierenden Beträge, das Quelltotal, das aktuelle Zieltotal und das Total nach der Kopie sowie die zu kopierenden Zuordnungen.
+- Zeilen, deren Zuordnungsregeln die Kopie ablehnen. **Kopieren** bleibt deaktiviert
+
+Die Kopie kann bei der Ausführung noch abgelehnt werden: wenn gleichzeitig ein anderer Budgetvorgang läuft (eine Kopie, ein Leeren, das Laden einer Budgetdatei, eine Änderung mehrerer Zeilen auf einmal, ein Einfrieren) oder wenn die Zielspalte inzwischen eingefroren wurde. Die Meldung neben der Schaltfläche nennt den Grund, zum Beispiel „Ein anderer Budgetvorgang läuft gerade. Bitte versuchen Sie es erneut, wenn er abgeschlossen ist.“ Es wird nichts geändert, und die Vorschau bleibt erhalten.
+
+Bestätigt der Server die Kopie nicht rechtzeitig, sagt die Meldung neben der Schaltfläche, dass ihr Ergebnis unbekannt ist: Die Kopie ist entweder vollständig ausgeführt oder gar nicht. Die Vorschau wird verworfen. Starten Sie sie erneut, um den aktuellen Stand zu sehen, bevor Sie erneut kopieren.
 
 ### Wie Beträge kopiert werden
 
@@ -214,7 +223,7 @@ Ein deaktivierter Kalender wird weiterhin verwendet. Die Vorschau vermerkt ihn u
 
 ### Schutz eingefrorener Spalten
 
-Umfasst die Kopie die Beträge und ist die Zielspalte eingefroren, sind **Vorschau** und **Kopieren** deaktiviert, und ein Fehlerbanner weist Sie an, zuerst aufzutauen. In der Registerkarte **Alle** nennt das Banner den Typ, wenn die Spalte nur für einen Typ eingefroren ist, zum Beispiel „Die Spalte Budget für 2027 ist für CAPEX eingefroren. Tauen Sie sie auf, oder kopieren Sie nur den anderen Typ.“ Die Zuordnungen allein hängen nicht vom Einfrieren ab.
+Umfasst die Kopie die Beträge und ist die Zielspalte eingefroren, sind **Vorschau** und **Kopieren** deaktiviert, und eine Meldung über den Zahlen weist Sie an, zuerst aufzutauen. In der Registerkarte **Alle** nennt die Meldung den Typ, wenn die Spalte nur für einen Typ eingefroren ist, zum Beispiel „Die Spalte Budget für 2027 ist für CAPEX eingefroren. Tauen Sie sie auf, oder kopieren Sie nur den anderen Typ.“ Die Zuordnungen allein hängen nicht vom Einfrieren ab.
 
 ---
 

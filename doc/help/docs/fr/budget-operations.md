@@ -95,7 +95,7 @@ Chaque gel et chaque dégel est inscrit au journal d'audit : qui, l'année, le t
 
 Copiez les montants d'une colonne vers une autre année ou une autre colonne, avec un pourcentage facultatif, et les ventilations d'une année vers une autre année. C'est l'outil principal pour alimenter le budget de l'année suivante à partir de l'année en cours.
 
-Les onglets **Tout** / **OPEX** / **CAPEX** en haut de la page choisissent les lignes budgétaires sur lesquelles la copie s'applique. **Tout**, l'onglet par défaut, copie ensemble les lignes OPEX et CAPEX.
+Les onglets **Type de ligne**, **Tout**, **OPEX** ou **CAPEX**, choisissent les lignes budgétaires sur lesquelles la copie s'applique. **Tout**, l'onglet par défaut, copie ensemble les lignes OPEX et CAPEX.
 
 Nécessite le niveau Admin sur Budget (`budget:admin`).
 
@@ -121,17 +121,24 @@ Les colonnes masquées ne sont pas proposées. Lorsque rien n'est coché sous **
 
 ### Deux étapes : Aperçu, puis Copier
 
-1. Cliquez sur **Aperçu** pour voir ce que la copie fait sur chaque ligne, sans modifier aucune donnée
-2. Relisez le tableau, une ligne par ligne budgétaire :
-   - **Ligne** : le nom de la ligne, un lien qui l'ouvre dans un nouvel onglet pour que l'aperçu reste en place. Les lignes marquées **Au prorata** commencent ou finissent pendant l'année de destination et ne reçoivent que les mois de leur validité. Les lignes marquées **Calendrier** changent de calendrier (voir plus bas)
-   - **Type de ligne** : **OPEX** ou **CAPEX**, dans l'onglet **Tout**
-   - Pour les montants : la colonne source, la colonne de destination actuelle, la colonne de destination après la copie, et le statut des montants
-   - Pour les ventilations : la ventilation source, la ventilation de destination actuelle, la ventilation après la copie, et le statut des ventilations
-3. Lorsque le résultat vous convient, cliquez sur **Copier** pour l'appliquer
+Une fois les lignes chargées, la page affiche les chiffres de la copie : **Total des lignes**, et avec **Montants** les **Montants à copier**, le **Total source** et le **Total actuel de destination**. Avant l'aperçu, **Montants à copier** est une estimation tirée des totaux : l'aperçu tranche mois par mois. En dessous viennent les cinq premières lignes, puis « et N autres lignes ». Avec **Montants**, ce sont les cinq plus gros montants source, un montant négatif étant classé selon sa valeur absolue. Avec les ventilations seules, ce sont les cinq premières lignes de la liste. Avec **Type de ligne** sur **Tout**, une colonne **Type de ligne** indique **OPEX** ou **CAPEX**.
 
-**Copier** n'est activé qu'après un aperçu. Modifier un champ efface l'aperçu : relancez-le. Après la copie, le tableau reste affiché sous le titre **Résultat**, avec ce que chaque ligne a fait.
+1. Cliquez sur **Aperçu** pour voir ce que la copie fait sur chaque ligne, sans modifier aucune donnée. D'ici là, une phrase vous invite à le lancer
+2. Les cinq lignes montrent alors la colonne de destination après la copie et le statut des montants, ou, avec les ventilations seules, le statut des ventilations. Les chiffres ajoutent le **Total après la copie** et les **Ventilations à copier**. Une phrase résume l'aperçu, par exemple « 136 lignes dans l'aperçu. 6 lignes non valides en 2027 sont laissées de côté. Montants : 120 à copier, 10 ignorés. Ventilations : 124 à copier, 6 ignorées. Cette action est irréversible. » Le nombre de lignes est celui de la grille complète. Les lignes non valides l'année de destination y figurent, et les comptes des montants et des ventilations les laissent de côté
+3. Lorsque le résultat vous convient, cliquez sur **Copier**. Une confirmation demande, par exemple, « Copier la colonne Budget 2026 vers Budget 2027, avec les ventilations ? » Elle indique combien de lignes reçoivent les montants copiés et les ventilations copiées, avec **Écraser les données existantes** sur combien de lignes les montants déjà présents dans la colonne de destination sont remplacés, et que cette action est irréversible. Cliquez sur **Copier** dans la fenêtre pour continuer, ou sur **Annuler** pour abandonner : rien n'est envoyé
 
-**Exporter le tableau** (icône de téléchargement) télécharge l'aperçu des champs à l'écran dans un fichier CSV ou Excel, une ligne par ligne budgétaire, avec les colonnes et les statuts du tableau. Après la copie, l'export est désactivé : le tableau montre alors ce que la copie a fait, ce qu'un aperçu ne décrit plus. Les montants du fichier gardent leurs centimes.
+**Copier** n'est activé qu'après un aperçu. Modifier un champ efface l'aperçu : relancez-le.
+
+Le résultat s'affiche à côté du bouton, par exemple « Copie terminée. Montants : 120 copiés, 10 ignorés. Ventilations : 124 copiées, 6 ignorées. » Quand des lignes copiées figurent dans la colonne **À vérifier** de la liste des lignes budgétaires, il dit aussi combien, par exemple « À vérifier : 3 ». Les chiffres et les lignes montrent alors ce que la copie a fait.
+
+**Voir les N lignes** ouvre sous le panneau une grille de toutes les lignes, intitulée **Aperçu**, ou **Résultat** après la copie. **Masquer les lignes** la ferme. La grille a une ligne par ligne budgétaire, triée d'abord par montant source, le plus gros en premier, et se trie par n'importe quelle colonne :
+
+- **Ligne** : le nom de la ligne, un lien qui l'ouvre dans un nouvel onglet pour que l'aperçu reste en place. Les lignes marquées **Au prorata** commencent ou finissent pendant l'année de destination et ne reçoivent que les mois de leur validité. Les lignes marquées **Calendrier** changent de calendrier (voir plus bas)
+- **Type de ligne** : **OPEX** ou **CAPEX**, dans l'onglet **Tout**
+- Pour les montants : la colonne source, la colonne de destination actuelle, et après l'aperçu la colonne de destination après la copie et le statut des montants
+- Pour les ventilations, après l'aperçu : la ventilation source, la ventilation de destination actuelle, la ventilation après la copie, et le statut des ventilations
+
+**Exporter le tableau** (icône de téléchargement, à côté des options) télécharge l'aperçu des champs à l'écran dans un fichier CSV ou Excel, une ligne par ligne budgétaire, avec les colonnes et les statuts de la grille. L'export est enregistré dans le journal d'audit. Après la copie, l'export est désactivé : la grille montre alors ce que la copie a fait, ce qu'un aperçu ne décrit plus. Les montants du fichier gardent leurs centimes.
 
 Chaque partie a son propre statut sur chaque ligne :
 
@@ -147,18 +154,20 @@ Chaque partie a son propre statut sur chaque ligne :
 | **Ignoré : 2027 a une ventilation saisie à la main** | L'année de destination a une ventilation saisie à la main, et **Écraser les données existantes** est désactivé |
 | **Erreur** | Les règles de ventilation de la ligne refusent la copie, avec la raison. **Copier** reste désactivé tant qu'une ligne est en erreur |
 
-### Résumé
+### Avertissements et refus
 
-Au-dessus du tableau, une bannière résume l'aperçu, par exemple « 136 lignes dans l'aperçu. 6 lignes non valides en 2027 sont laissées de côté. Montants : 120 à copier, 10 ignorés. Ventilations : 124 à copier, 6 ignorées. » Le nombre de lignes est celui du tableau. Les lignes non valides l'année de destination y figurent, et les comptes des montants et des ventilations les laissent de côté. Après la copie, elle indique « Copie terminée. » avec les mêmes comptes. Quand des lignes copiées figurent dans la colonne **À vérifier** de la liste des lignes budgétaires, elle dit aussi combien, par exemple « À vérifier : 3 ».
-
-Des avertissements s'affichent lorsqu'ils s'appliquent :
+Au-dessus des chiffres, des avertissements s'affichent lorsqu'ils s'appliquent :
 
 - Les lignes dont la colonne de destination a déjà un montant, et qui seront ignorées sans **Écraser les données existantes**
 - Les lignes qui gardent une ventilation saisie à la main dans l'année de destination, sans **Écraser les données existantes**
 - Les lignes dont la méthode de ventilation change dans l'année de destination. Sans **Écraser les données existantes**, la copie ne garde que les ventilations saisies à la main : une ligne qui suit une méthode, sans répartition saisie à la main, prend la méthode de l'année source
 - Les lignes laissées en ventilation par défaut, lorsque le défaut de l'année de destination diffère de celui de l'année source. Les lignes copiées continuent de suivre le défaut de leur propre année. Configurez-le dans [Méthode de ventilation par défaut](#methode-de-ventilation-par-defaut) si la base doit rester identique
 
-Sous le tableau, les totaux indiquent le nombre de lignes, les montants à copier, le total source, le total actuel de destination et le total après la copie, et les ventilations à copier.
+- Les lignes dont les règles de ventilation refusent la copie. **Copier** reste désactivé
+
+La copie peut encore être refusée au moment où elle s'exécute : quand une autre opération sur le budget s'exécute en même temps (une copie, un vidage, un chargement de fichier budgétaire, une modification de plusieurs lignes à la fois, un gel), ou quand la colonne de destination a été gelée entre-temps. Le message à côté du bouton dit pourquoi, par exemple « Une autre opération sur le budget est en cours. Réessayez quand elle sera terminée. » Rien n'est modifié et l'aperçu reste.
+
+Quand le serveur ne confirme pas la copie à temps, le message à côté du bouton indique que son résultat est inconnu : la copie est soit entièrement faite, soit pas faite du tout. L'aperçu est effacé. Relancez-le pour voir l'état actuel avant de copier à nouveau.
 
 ### Comment les montants sont copiés
 
@@ -214,7 +223,7 @@ Un calendrier désactivé reste utilisé. L'aperçu le signale et ne demande auc
 
 ### Protection des colonnes gelées
 
-Lorsque la copie comprend les montants et que la colonne de destination est gelée, **Aperçu** et **Copier** sont désactivés et une bannière d'erreur vous invite à dégeler d'abord. Dans l'onglet **Tout**, lorsque la colonne n'est gelée que pour un type, la bannière le nomme, par exemple « La colonne Budget de 2027 est gelée en CAPEX. Dégelez-la, ou copiez seulement l'autre type. » Les ventilations seules ne dépendent pas des gels.
+Lorsque la copie comprend les montants et que la colonne de destination est gelée, **Aperçu** et **Copier** sont désactivés et un message au-dessus des chiffres vous invite à dégeler d'abord. Dans l'onglet **Tout**, lorsque la colonne n'est gelée que pour un type, le message le nomme, par exemple « La colonne Budget de 2027 est gelée en CAPEX. Dégelez-la, ou copiez seulement l'autre type. » Les ventilations seules ne dépendent pas des gels.
 
 ---
 
