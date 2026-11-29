@@ -835,6 +835,14 @@
       "allocationCurrent": "Allocation {{year}}, current",
       "allocationAfter": "Allocation {{year}}, after the copy",
       "allocationsStatus": "Allocations",
+      "grid": {
+        "amounts": "Amounts",
+        "allocations": "Allocations",
+        "status": "Status",
+        "allocationSource": "{{year}}",
+        "allocationCurrent": "{{year}}, current",
+        "allocationAfter": "{{year}}, after the copy"
+      },
       "status": {
         "toCopy": "To copy",
         "copied": "Copied",

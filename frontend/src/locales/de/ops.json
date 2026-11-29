@@ -835,6 +835,14 @@
       "allocationCurrent": "Zuordnung {{year}}, aktuell",
       "allocationAfter": "Zuordnung {{year}}, nach der Kopie",
       "allocationsStatus": "Zuordnungen",
+      "grid": {
+        "amounts": "Beträge",
+        "allocations": "Zuordnungen",
+        "status": "Status",
+        "allocationSource": "{{year}}",
+        "allocationCurrent": "{{year}}, aktuell",
+        "allocationAfter": "{{year}}, nach der Kopie"
+      },
       "status": {
         "toCopy": "Zu kopieren",
         "copied": "Kopiert",

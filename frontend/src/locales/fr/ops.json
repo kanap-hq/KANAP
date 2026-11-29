@@ -835,6 +835,14 @@
       "allocationCurrent": "Ventilation {{year}}, actuelle",
       "allocationAfter": "Ventilation {{year}}, après la copie",
       "allocationsStatus": "Ventilations",
+      "grid": {
+        "amounts": "Montants",
+        "allocations": "Ventilations",
+        "status": "Statut",
+        "allocationSource": "{{year}}",
+        "allocationCurrent": "{{year}}, actuelle",
+        "allocationAfter": "{{year}}, après la copie"
+      },
       "status": {
         "toCopy": "À copier",
         "copied": "Copié",

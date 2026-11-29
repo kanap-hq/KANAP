@@ -15,7 +15,7 @@ import {
   Typography,
   useTheme,
 } from '@mui/material';
-import type { CellStyle, ColDef } from 'ag-grid-community';
+import type { CellStyle } from 'ag-grid-community';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -25,7 +25,7 @@ import { forgetAllAllocations } from '../../components/finance/allocationsCache'
 import { SettingsPage } from '../../components/settings/SettingsPage';
 import { SettingsSection } from '../../components/settings/SettingsSection';
 import { OperationPanel, type OperationPreviewColumn, type OperationPreviewRow, type OperationStat } from '../../components/settings/OperationPanel';
-import OperationGrid from '../../components/settings/OperationGrid';
+import OperationGrid, { type OperationColumn, type OperationColumnDef } from '../../components/settings/OperationGrid';
 import { useBudgetColumns } from '../../hooks/useBudgetColumns';
 import { useFreezeState } from '../../hooks/useFreezeState';
 import FormattedNumberField from '../../components/inputs/FormattedNumberField';
@@ -65,14 +65,16 @@ type Status = { text: string; tone: Tone };
 const noteSx = { fontSize: 12, color: 'kanap.text.tertiary', flexShrink: 0 } as const;
 
 /**
- * The smallest widths of the full grid's columns, on 10 px of cell padding: its ten columns (both parts,
- * both types) need 1,084 px, one part 748 px. An amount stays on one line (nine digits, their spaces and
- * two decimals) and keeps its width beside its header; the methods and the statuses wrap, and widen to a
- * line or two at most. The name takes the room left.
+ * The smallest widths of the full grid's columns, on 10 px of cell padding, from the texts they hold:
+ * "CAPEX" for the type; nine digits and their cents, on one line, for an amount; "À copier" on one line
+ * and "Non valide en 2027" on two for a status; "Par défaut" on one line and "Manuel par société" on two
+ * for a method. Ten columns need 1,082 px with the grid's borders. The room beyond goes four parts to the
+ * line and one to each method (up to 138 px) and status (up to 140 px); an amount keeps its width beside
+ * its header (`OperationGrid`).
  */
-const COLUMN_WIDTH = { name: 200, nature: 72, amount: 126, method: 80, methodMax: 200, status: 96, statusMax: 320 } as const;
+const COLUMN_WIDTH = { name: 200, nature: 64, amount: 120, method: 92, methodMax: 138, status: 90, statusMax: 140 } as const;
 const amountColumn = { width: COLUMN_WIDTH.amount, minWidth: COLUMN_WIDTH.amount, type: 'rightAligned' } as const;
-const wrappedColumn = (minWidth: number, maxWidth: number, flex: number) => ({ minWidth, maxWidth, flex, wrapText: true, autoHeight: true });
+const wrappedColumn = (minWidth: number, max: number) => ({ minWidth, room: { parts: 1, max }, wrapText: true, autoHeight: true });
 
 /** A calendar change the copy needs confirmed: a replacement calendar, or none. */
 export const needsCalendarConfirmation = (issues: CalendarIssue[] | undefined) => !!issues?.some((issue) => issue.kind !== 'disabled');
@@ -367,13 +369,15 @@ export default function CopyBudgetPage() {
   };
 
   const columnName = (value: BudgetColumn) => budgetColumns.label(value);
-  const columns = useMemo<ColDef<Row>[]>(() => {
-    const defs: ColDef<Row>[] = [
+  // The line and its type, then a group per part: its title names the part, so the column titles under it
+  // keep only what tells them apart.
+  const columns = useMemo<OperationColumnDef<Row>[]>(() => {
+    const defs: OperationColumnDef<Row>[] = [
       {
         field: 'name',
         headerName: t('operations.copyBudget.line'),
-        flex: 1,
         minWidth: COLUMN_WIDTH.name,
+        room: { parts: 4 },
         cellRenderer: (params: any) => (
           <OperationLineCell {...params} notes={outcome ? <LineNotes part={params.data?.amounts} year={destinationYear} /> : undefined} />
         ),
@@ -389,12 +393,12 @@ export default function CopyBudgetPage() {
       });
     }
     if (copyAmounts) {
-      defs.push(
+      const amounts: OperationColumn<Row>[] = [
         {
           field: 'sourceValue',
           headerName: t('operations.copyBudget.sourceHeader', { column: columnName(sourceColumn), year: sourceYear }),
           ...amountColumn,
-          // The first sort lives on the column: a grid `initialState` would drop the name's flex.
+          // The first sort lives on the column: a grid `initialState` would not follow the columns' widths.
           initialSort: 'desc',
           valueFormatter: (p) => formatOperationAmount(p.value, locale),
         },
@@ -404,9 +408,9 @@ export default function CopyBudgetPage() {
           ...amountColumn,
           valueFormatter: (p) => formatOperationAmount(p.value, locale),
         },
-      );
+      ];
       if (outcome) {
-        defs.push(
+        amounts.push(
           {
             colId: 'afterValue',
             headerName: t('operations.copyBudget.afterHeader', { column: columnName(destinationColumn), year: destinationYear }),
@@ -418,43 +422,48 @@ export default function CopyBudgetPage() {
           },
           {
             colId: 'amountsStatus',
-            headerName: t('operations.copyBudget.amountsStatus'),
-            ...wrappedColumn(COLUMN_WIDTH.status, COLUMN_WIDTH.statusMax, 0.5),
+            headerName: t('operations.copyBudget.grid.status'),
+            ...wrappedColumn(COLUMN_WIDTH.status, COLUMN_WIDTH.statusMax),
             valueGetter: (p) => amountsStatus(p.data)?.text ?? '',
             cellStyle: (p) => toneStyle(amountsStatus(p.data)),
           },
         );
       }
+      defs.push({ groupId: 'amounts', headerName: t('operations.copyBudget.grid.amounts'), children: amounts });
     }
     if (copyAllocations && outcome) {
       const method = (pick: (part: AllocationsPart) => string) => (row: Row | undefined) => (row?.allocations ? pick(row.allocations) || '—' : '—');
-      defs.push(
-        {
-          colId: 'allocationSource',
-          headerName: t('operations.copyBudget.allocationSource', { year: sourceYear }),
-          ...wrappedColumn(COLUMN_WIDTH.method, COLUMN_WIDTH.methodMax, 0.25),
-          valueGetter: (p) => method((part) => allocationMethodLabel(t, part.sourceMethod))(p.data),
-        },
-        {
-          colId: 'allocationCurrent',
-          headerName: t('operations.copyBudget.allocationCurrent', { year: destinationYear }),
-          ...wrappedColumn(COLUMN_WIDTH.method, COLUMN_WIDTH.methodMax, 0.25),
-          valueGetter: (p) => method((part) => allocationMethodLabel(t, part.destinationMethod))(p.data),
-        },
-        {
-          colId: 'allocationAfter',
-          headerName: t('operations.copyBudget.allocationAfter', { year: destinationYear }),
-          ...wrappedColumn(COLUMN_WIDTH.method, COLUMN_WIDTH.methodMax, 0.25),
-          valueGetter: (p) => method((part) => allocationMethodLabel(t, part.resultMethod))(p.data),
-        },
-        {
-          colId: 'allocationsStatus',
-          headerName: t('operations.copyBudget.allocationsStatus'),
-          ...wrappedColumn(COLUMN_WIDTH.status, COLUMN_WIDTH.statusMax, 0.5),
-          valueGetter: (p) => allocationsStatus(p.data)?.text ?? '',
-          cellStyle: (p) => toneStyle(allocationsStatus(p.data)),
-        },
-      );
+      defs.push({
+        groupId: 'allocations',
+        headerName: t('operations.copyBudget.grid.allocations'),
+        children: [
+          {
+            colId: 'allocationSource',
+            headerName: t('operations.copyBudget.grid.allocationSource', { year: sourceYear }),
+            ...wrappedColumn(COLUMN_WIDTH.method, COLUMN_WIDTH.methodMax),
+            valueGetter: (p) => method((part) => allocationMethodLabel(t, part.sourceMethod))(p.data),
+          },
+          {
+            colId: 'allocationCurrent',
+            headerName: t('operations.copyBudget.grid.allocationCurrent', { year: destinationYear }),
+            ...wrappedColumn(COLUMN_WIDTH.method, COLUMN_WIDTH.methodMax),
+            valueGetter: (p) => method((part) => allocationMethodLabel(t, part.destinationMethod))(p.data),
+          },
+          {
+            colId: 'allocationAfter',
+            headerName: t('operations.copyBudget.grid.allocationAfter', { year: destinationYear }),
+            ...wrappedColumn(COLUMN_WIDTH.method, COLUMN_WIDTH.methodMax),
+            valueGetter: (p) => method((part) => allocationMethodLabel(t, part.resultMethod))(p.data),
+          },
+          {
+            colId: 'allocationsStatus',
+            headerName: t('operations.copyBudget.grid.status'),
+            ...wrappedColumn(COLUMN_WIDTH.status, COLUMN_WIDTH.statusMax),
+            valueGetter: (p) => allocationsStatus(p.data)?.text ?? '',
+            cellStyle: (p) => toneStyle(allocationsStatus(p.data)),
+          },
+        ],
+      });
     }
     return defs;
   }, [scope, copyAmounts, copyAllocations, outcome, sourceColumn, destinationColumn, sourceYear, destinationYear, budgetColumns, locale, theme, t, amountsStatus, allocationsStatus, toneStyle]);

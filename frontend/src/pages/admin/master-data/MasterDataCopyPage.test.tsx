@@ -162,6 +162,10 @@ describe('MasterDataCopyPage preview and copy', () => {
     // Only the name takes the room left; the status widens to a line or two at most.
     expect(columns().filter((col) => col.flex && !col.maxWidth).map((col) => col.field)).toEqual(['entityName']);
     expect(byField().reason).toMatchObject({ maxWidth: 320 });
+    // "Chiffre d'affaires" on one line (103 px of text), "Société" (46 px) in a narrower type column; no group.
+    expect(byField().metric).toMatchObject({ width: 124 });
+    expect(byField().entityType).toMatchObject({ width: 80 });
+    expect(grid.props.columnDefs.some((col: any) => col.children)).toBe(false);
     for (const col of columns()) expect(col).toMatchObject({ wrapHeaderText: true, autoHeaderHeight: true });
     for (const field of ['entityType', 'metric', 'reason']) expect(byField()[field]).toMatchObject({ wrapText: true, autoHeight: true });
     expect(grid.props.domLayout).toBe('autoHeight');

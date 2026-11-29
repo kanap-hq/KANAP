@@ -21,7 +21,9 @@ const grid = vi.hoisted(() => ({ props: undefined as any }));
 vi.mock('ag-grid-react', () => ({
   AgGridReact: (props: { rowData: any[]; columnDefs: any[] }) => {
     grid.props = props;
-    const { rowData, columnDefs } = props;
+    const { rowData } = props;
+    // The leaf columns, their groups opened.
+    const columnDefs = props.columnDefs.flatMap((col) => col.children ?? [col]);
     return (
       <table data-testid="grid">
         <thead><tr>{columnDefs.map((col, i) => <th key={i}>{col.headerName}</th>)}</tr></thead>
@@ -197,7 +199,14 @@ const GRID_AT_1024 = 752;
 /** The page's 880 px frame: its title, its options and its panel. */
 const pageFrame = () => screen.getByRole('heading', { level: 1 }).parentElement!.parentElement!;
 /** The full grid's columns, each with the grid's defaults. */
-const gridColumns = (): any[] => grid.props.columnDefs.map((col: any) => ({ ...grid.props.defaultColDef, ...col }));
+const gridColumns = (): any[] => grid.props.columnDefs
+  .flatMap((col: any) => col.children ?? [col])
+  .map((col: any) => ({ ...grid.props.defaultColDef, ...col }));
+/** The grid's first header row: a column out of any group by its id, a group by its title and its columns. */
+const gridGroups = () => grid.props.columnDefs.map((col: any) => (col.children
+  ? { group: col.headerName, columns: col.children.map((child: any) => child.colId ?? child.field) }
+  : col.colId ?? col.field));
+const gridById = () => Object.fromEntries(gridColumns().map((col) => [col.colId ?? col.field, col]));
 const gridIds = () => gridColumns().map((col) => col.colId ?? col.field);
 /**
  * Every column fits: the smallest widths of the columns (`minWidth`, or `width` for a fixed one) and the
@@ -430,9 +439,11 @@ describe('CopyBudgetPage', () => {
     await linesLoaded();
     openGrid(2);
     await screen.findByTestId('row-o-1');
-    const defs = Object.fromEntries(grid.props.columnDefs.map((col: any) => [col.colId ?? col.field, col]));
-    // An `initialState` on the grid drops the name's flex (AG Grid 32): the first sort is the column's own.
-    expect(defs.name).toMatchObject({ flex: 1 });
+    // Four columns keep to the 880 px of the page frame: the line takes what the type and the amounts leave.
+    act(() => grid.props.onGridSizeChanged({ clientWidth: 880, clientHeight: 0 }));
+    const defs = gridById();
+    expect(defs.name).toMatchObject({ width: 880 - 2 - 64 - 2 * 120, minWidth: 200 });
+    // The first sort is the column's own, as a grid `initialState` would not follow the columns' widths.
     expect(defs.sourceValue).toMatchObject({ initialSort: 'desc' });
     expect(grid.props.initialState).toBeUndefined();
     expect(grid.props.autoSizeStrategy).toBeUndefined();
@@ -449,8 +460,8 @@ describe('CopyBudgetPage', () => {
     expect(pageFrame()).toContainElement(button('preview'));
     expect(pageFrame()).not.toContainElement(screen.getByTestId('grid'));
     expect(pageFrame()).not.toContainElement(screen.getByRole('heading', { name: 'operations.copyBudget.allLinesTitle' }));
-    // Only the name takes the room left: the amounts keep their width beside their header.
-    expect(gridColumns().filter((col) => col.flex).map((col) => col.field)).toEqual(['name']);
+    // One group, the amounts, beside the line and its type.
+    expect(gridGroups()).toEqual(['name', 'nature', { group: 'operations.copyBudget.grid.amounts', columns: ['sourceValue', 'destinationValue'] }]);
 
     await previewed();
     // Both parts, both types: the ten columns of the worst case.
@@ -460,11 +471,36 @@ describe('CopyBudgetPage', () => {
     ]);
     expectColumnsFit(GRID_AT_1440);
     expectTextsWrap(['amountsStatus', 'allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus']);
-    // In a wide grid, a status or a method widens to a line or two, then leaves the rest to the name.
-    const byId = Object.fromEntries(gridColumns().map((col) => [col.colId ?? col.field, col]));
-    for (const id of ['amountsStatus', 'allocationsStatus']) expect(byId[id]).toMatchObject({ maxWidth: 320 });
-    for (const id of ['allocationSource', 'allocationCurrent', 'allocationAfter']) expect(byId[id]).toMatchObject({ maxWidth: 200 });
-    for (const id of ['sourceValue', 'destinationValue', 'afterValue']) expect(byId[id].flex).toBeUndefined();
+    // The smallest widths, from the texts they hold: "CAPEX", nine digits and cents, "Non valide en 2027" and
+    // "Manuel par société" on two lines, "À copier" and "Par défaut" on one.
+    const smallest = Object.fromEntries(gridColumns().map((col) => [col.colId ?? col.field, col.minWidth ?? col.width]));
+    expect(smallest).toEqual({
+      name: 200, nature: 64, sourceValue: 120, destinationValue: 120, afterValue: 120, amountsStatus: 90,
+      allocationSource: 92, allocationCurrent: 92, allocationAfter: 92, allocationsStatus: 90,
+    });
+    // Two groups; under them the titles drop the words of their group.
+    expect(gridGroups()).toEqual([
+      'name', 'nature',
+      { group: 'operations.copyBudget.grid.amounts', columns: ['sourceValue', 'destinationValue', 'afterValue', 'amountsStatus'] },
+      { group: 'operations.copyBudget.grid.allocations', columns: ['allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus'] },
+    ]);
+    expect(gridColumns().map((col) => col.headerName)).toEqual([
+      'operations.copyBudget.line', 'operations.scope.label',
+      `operations.copyBudget.sourceHeader {"column":"ops:operations.budgetColumns.budget","year":${Y}}`,
+      `operations.copyBudget.currentHeader {"column":"ops:operations.budgetColumns.budget","year":${Y + 1}}`,
+      `operations.copyBudget.afterHeader {"column":"ops:operations.budgetColumns.budget","year":${Y + 1}}`,
+      'operations.copyBudget.grid.status',
+      `operations.copyBudget.grid.allocationSource {"year":${Y}}`,
+      `operations.copyBudget.grid.allocationCurrent {"year":${Y + 1}}`,
+      `operations.copyBudget.grid.allocationAfter {"year":${Y + 1}}`,
+      'operations.copyBudget.grid.status',
+    ]);
+    // The room beyond them: four parts to the line, one to each method and status; the amounts keep theirs.
+    act(() => grid.props.onGridSizeChanged({ clientWidth: 1338, clientHeight: 0 }));
+    expect(Object.fromEntries(gridColumns().map((col) => [col.colId ?? col.field, col.width]))).toEqual({
+      name: 316, nature: 64, sourceValue: 120, destinationValue: 120, afterValue: 120, amountsStatus: 118,
+      allocationSource: 120, allocationCurrent: 120, allocationAfter: 120, allocationsStatus: 118,
+    });
 
     fireEvent.click(button('copy'));
     expect(await screen.findByRole('heading', { name: 'operations.copyBudget.resultTitle' })).toBeInTheDocument();
@@ -484,6 +520,10 @@ describe('CopyBudgetPage', () => {
     expect(gridIds()).toEqual(['name', 'nature', 'sourceValue', 'destinationValue', 'afterValue', 'amountsStatus']);
     expectColumnsFit(GRID_AT_1024);
     expectTextsWrap(['amountsStatus']);
+    expect(gridGroups()).toEqual([
+      'name', 'nature',
+      { group: 'operations.copyBudget.grid.amounts', columns: ['sourceValue', 'destinationValue', 'afterValue', 'amountsStatus'] },
+    ]);
 
     // The allocations alone.
     fireEvent.click(checkbox('allocations')!);
@@ -494,6 +534,11 @@ describe('CopyBudgetPage', () => {
     expect(gridIds()).toEqual(['name', 'nature', 'allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus']);
     expectColumnsFit(GRID_AT_1024);
     expectTextsWrap(['allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus']);
+    // One part, one group.
+    expect(gridGroups()).toEqual([
+      'name', 'nature',
+      { group: 'operations.copyBudget.grid.allocations', columns: ['allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus'] },
+    ]);
 
     // One type: no type column.
     fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
@@ -520,7 +565,8 @@ describe('CopyBudgetPage', () => {
     expect(grid.props.domLayout).toBe('normal');
 
     act(() => grid.props.onGridSizeChanged({ clientWidth: GRID_AT_1440, clientHeight: 0 }));
-    expect(nameColumn()).toMatchObject({ pinned: null, flex: 1 });
+    expect(nameColumn()).toMatchObject({ pinned: null });
+    expect(nameColumn().width).toBeGreaterThan(200);
     expect(grid.props.domLayout).toBe('autoHeight');
   });
 
