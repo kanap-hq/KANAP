@@ -47,7 +47,8 @@ export const ORGANIZATION_SETTINGS_PAGES: SettingsPageEntry[] = [
       'admin:roles.actions.newRole',
       'admin:roles.actions.duplicate',
     ],
-    open: usersAdmin,
+    // Read-only for a reader of the organization with access to all data.
+    open: anyOf(usersAdmin, allOf(organizationReader, fullDataAccess)),
     change: usersAdmin,
     availability: {},
     doc: { page: 'admin', section: 'Roles' },
