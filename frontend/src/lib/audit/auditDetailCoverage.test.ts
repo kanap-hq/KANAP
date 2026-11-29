@@ -235,6 +235,17 @@ describe('audit log detail coverage', () => {
     }
   });
 
+  it('reads the weekly review day and time as the preferences screen offers them', () => {
+    const value = (field: string, stored: unknown, locale = 'en') => formatAuditValue(stored, field, {
+      locale, t: i18n.getFixedT(locale, 'admin') as unknown as Translate, table: 'notification_preferences',
+    }).text;
+    // The screen's days run from 0, Sunday, to 6, Saturday.
+    expect([0, 1, 4, 6].map((day) => value('weekly_review_day', day))).toEqual(['Sunday', 'Monday', 'Thursday', 'Saturday']);
+    expect(value('weekly_review_day', 4, 'fr')).toBe('Jeudi');
+    expect(value('weekly_review_day', 9)).toBe('9');
+    expect([8, 17].map((hour) => value('weekly_review_hour', hour))).toEqual(['08:00', '17:00']);
+  });
+
   it('names the writer of every payload, and leaves out the writers not established', () => {
     for (const [table, list] of Object.entries(payloads)) {
       expect(list.length, table).toBeGreaterThan(0);

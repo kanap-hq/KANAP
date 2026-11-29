@@ -351,6 +351,20 @@ function onboardingLabel(field: string, code: string, context: AuditValueContext
   return null;
 }
 
+/** The days of the weekly review, by stored number, as the preferences screen offers them (0 is Sunday). */
+const WEEKLY_REVIEW_DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
+
+/** The weekly review's day in words and its hour as `08:00`, as the notification preferences show them. */
+function weeklyReviewText(value: unknown, field: string, context: AuditValueContext): AuditValue | null {
+  if (context.table !== 'notification_preferences' || typeof value !== 'number' || !Number.isInteger(value)) return null;
+  if (field === 'weekly_review_day' && value >= 0 && value < WEEKLY_REVIEW_DAYS.length) {
+    const day = screenLabel(context, `settings:notifications.days.${WEEKLY_REVIEW_DAYS[value]}`);
+    return day ? { text: day } : null;
+  }
+  if (field === 'weekly_review_hour' && value >= 0 && value < 24) return { text: `${String(value).padStart(2, '0')}:00` };
+  return null;
+}
+
 /** `spread_profile_name` holds `flat` and `4-4-5`; its keys cannot use the stored code as is. */
 const SPREAD_PROFILE_KEYS: Record<string, string> = {
   flat: 'flat',
@@ -1517,6 +1531,8 @@ export function formatAuditValue(value: unknown, field: string, given: AuditValu
   if (value === null || value === undefined) return { text: DASH };
   const exported = formatExportValue(value, field, context);
   if (exported) return exported;
+  const weeklyReview = weeklyReviewText(value, field, context);
+  if (weeklyReview) return weeklyReview;
   if (field === LINKED_RECORDS_FIELD && Array.isArray(value)) return linkedRecordsText(value, context);
   if (field === 'mode' && isDataAccessSnapshot(context.snapshot)) {
     const mode = dataAccessModeText(value, context);
