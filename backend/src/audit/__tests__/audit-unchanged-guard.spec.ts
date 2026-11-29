@@ -137,7 +137,7 @@ async function testAccountImportLines() {
   assert.equal(statements.length, 0, 'nothing written, nothing dated');
 }
 
-// --- The writers whose only change may be a secret they never write (point 8 of the lot) ---
+// --- The writers whose only change may be a secret they never write ---
 
 const cipher = { encrypt: (value: string) => `enc:${value}`, canEncrypt: () => true, decrypt: (value: string) => value.replace(/^enc:/, '') };
 const providerRegistry = { validate: () => [], get: () => true };
