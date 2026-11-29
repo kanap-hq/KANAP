@@ -1543,8 +1543,8 @@ export default function WeeklyReport() {
               ])}
             </TextField>
           </ReportFilter>
-          <ProjectFilter options={projectTeamValues?.projects ?? []} value={projectIds} onChange={setProjectIds} />
-          <TeamFilter options={projectTeamValues?.teams ?? []} value={teamIds} onChange={setTeamIds} />
+          <ProjectFilter options={projectTeamValues?.projects} value={projectIds} onChange={setProjectIds} />
+          <TeamFilter options={projectTeamValues?.teams} value={teamIds} onChange={setTeamIds} />
           <ReportFilter label={t('reports.weekly.filters.taskTypes')} width={240}>
             <TextField
               select

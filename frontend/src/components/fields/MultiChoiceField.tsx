@@ -374,6 +374,8 @@ export default function MultiChoiceField<T>({
   const refocusRef = React.useRef(false);
   const popoverActions = React.useRef<PopoverActions | null>(null);
   const [open, setOpen] = React.useState(false);
+  // Each opening draws a new list, scrolled to its top, even while the last one is still fading out.
+  const [openings, setOpenings] = React.useState(0);
   const [paperWidth, setPaperWidth] = React.useState<number | undefined>(undefined);
   const [inputValue, setInputValue] = React.useState('');
   // The values chosen when the list opened: they lead the list until it closes, so a tick never
@@ -388,6 +390,7 @@ export default function MultiChoiceField<T>({
   // A windowed list: the listed index of each row, the decoration of each row, the highlight.
   const indexRef = React.useRef(new Map<Row<T>, number>());
   const decorRef = React.useRef<Decor[]>([]);
+  const pinRef = React.useRef({ head: 1, tail: 1 });
   const [highlight] = React.useState(createHighlightStore);
   const windowLayout = React.useMemo<WindowedListLayout>(() => ({
     highlight,
@@ -396,6 +399,7 @@ export default function MultiChoiceField<T>({
       return decor ? decor.separators * WINDOW_SEPARATOR_HEIGHT + (decor.header ? WINDOW_HEADER_HEIGHT : 0) : 0;
     },
     after: (index) => (decorRef.current[index]?.after ? WINDOW_SEPARATOR_HEIGHT : 0),
+    pinned: () => pinRef.current,
   }), [highlight]);
   const allRow = React.useMemo(() => (allLabel ? new AllRow(allLabel) : null), [allLabel]);
   // A windowed list draws its group headers among the rows, so the list stays one flat sequence.
@@ -460,6 +464,11 @@ export default function MultiChoiceField<T>({
     }
     if (windowed) {
       indexRef.current = new Map(out.map((row, index) => [row, index]));
+      // Home and End reach the first and the last row that can be ticked: they stay drawn.
+      const firstOpen = out.findIndex((row) => !isDisabled(row));
+      let lastOpen = out.length - 1;
+      while (lastOpen > 0 && isDisabled(out[lastOpen])) lastOpen -= 1;
+      pinRef.current = { head: firstOpen + 1, tail: out.length - lastOpen };
       decorRef.current = out.map((row, index) => {
         const separators = (row === afterFirstRowsRef.current ? 1 : 0) + (row === firstOtherRef.current ? 1 : 0);
         const isOther = index >= head.length && isValueRow(row);
@@ -483,6 +492,8 @@ export default function MultiChoiceField<T>({
 
   const close = () => {
     if (!open) return;
+    // The list opens again from its top, not on the row last highlighted.
+    highlight.set(null);
     refocusRef.current = true;
     setOpen(false);
     resetSearch();
@@ -494,6 +505,7 @@ export default function MultiChoiceField<T>({
     setPinned([...value, ...options.filter((option) => getOptionImplied?.(option) && !value.some((chosen) => same(option, chosen)))]);
     const width = anchorRef.current?.getBoundingClientRect().width ?? 0;
     setPaperWidth(Math.max(width, 240));
+    setOpenings((count) => count + 1);
     setOpen(true);
     onOpen?.();
   };
@@ -610,7 +622,12 @@ export default function MultiChoiceField<T>({
           IconComponent: readOnly ? NoIcon : undefined,
           renderValue: () => {
             if (value.length > 0) {
-              const everyChosen = !!allChosenLabel && options.length > 0 && options.every((option) => value.some((chosen) => same(option, chosen)));
+              // Exactly the options: none missing, none twice, none outside the list. Two rows may
+              // stand for one value (a status shared by two groups): equal rows count once.
+              const everyChosen = !!allChosenLabel && options.length > 0
+                && options.every((option) => value.some((chosen) => same(option, chosen)))
+                && value.every((chosen, index) => options.some((option) => same(option, chosen))
+                  && value.findIndex((other) => same(other, chosen)) === index);
               return everyChosen ? <Box component="span" sx={plainTextSx}>{allChosenLabel}</Box> : <SummaryText labels={valueLabels} quiet={open} />;
             }
             if (allLabel) return <Box component="span" sx={plainTextSx}>{allLabel}</Box>;
@@ -642,6 +659,7 @@ export default function MultiChoiceField<T>({
       >
         <WindowedListContext.Provider value={windowLayout}>
         <Autocomplete<Row<T>, true, true, boolean>
+          key={openings}
           id={listId}
           open
           multiple
@@ -716,7 +734,15 @@ export default function MultiChoiceField<T>({
             const text = all ? row.label : renderOption ? renderOption(row, { selected: state.selected }) : getOptionLabel(row);
             const fullText = all ? row.label : getOptionLabel(row);
             const line = (
-              <li {...optionProps} aria-selected={ticked} aria-describedby={hintId} title={windowed ? fullText : undefined}>
+              <li
+                {...optionProps}
+                aria-selected={ticked}
+                aria-describedby={hintId}
+                title={windowed ? fullText : undefined}
+                // A windowed list draws a few rows: a screen reader still hears where a row sits.
+                aria-setsize={windowed ? indexRef.current.size : undefined}
+                aria-posinset={windowed ? (indexRef.current.get(row) ?? 0) + 1 : undefined}
+              >
                 <Checkbox
                   size="small"
                   checked={ticked}

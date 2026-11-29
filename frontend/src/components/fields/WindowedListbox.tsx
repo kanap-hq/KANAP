@@ -42,12 +42,15 @@ export function createHighlightStore(): HighlightStore {
  * What the windowed list knows of its rows besides their count. Each item of the list is one
  * option row of `WINDOW_ROW_HEIGHT`, with fixed-height decorations around it (a separator, a group
  * header): `before(i)` and `after(i)` give their heights in pixels, so the spacers hold the exact
- * height of the rows left out.
+ * height of the rows left out. `pinned()` gives how many items stay drawn at the head and at the
+ * tail of the list: up to the first and from the last row the keyboard may reach, since the
+ * autocomplete passes over a row that is not drawn as over an inactive one (Home, End).
  */
 export type WindowedListLayout = {
   highlight: HighlightStore;
   before?: (index: number) => number;
   after?: (index: number) => number;
+  pinned?: () => { head: number; tail: number };
 };
 
 const noLayout: WindowedListLayout = { highlight: createHighlightStore() };
@@ -65,12 +68,26 @@ function itemAt(tops: number[], y: number): number {
   return Math.max(0, low);
 }
 
+/** Sorted ranges of drawn items, overlapping ones merged. */
+function mergeRanges(ranges: Array<[number, number]>): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  ranges
+    .filter(([from, to]) => to > from)
+    .sort((a, b) => a[0] - b[0])
+    .forEach(([from, to]) => {
+      const previous = out[out.length - 1];
+      if (previous && from <= previous[1]) previous[1] = Math.max(previous[1], to);
+      else out.push([from, to]);
+    });
+  return out;
+}
+
 /**
  * A list box that, past `WINDOW_FROM` items, draws only the items in view (and a few around them)
- * between spacers holding the height of the others, plus the first and the last item (Home and
- * End). The autocomplete only moves its highlight to a drawn option, so the window follows the
- * highlight: when it leaves the visible rows, the list scrolls to it at once, and the next rows the
- * arrow keys reach are drawn.
+ * between spacers holding the height of the others, plus the items at the head and the tail the
+ * keyboard reaches with Home and End. The autocomplete only moves its highlight to a drawn option,
+ * so the window follows the highlight: when it leaves the visible rows, the list scrolls to it at
+ * once, and the next rows the arrow keys reach are drawn.
  */
 const WindowedListbox = React.forwardRef<HTMLUListElement, React.HTMLAttributes<HTMLElement>>(function WindowedListbox(props, ref) {
   const { children, onScroll, ...other } = props;
@@ -78,10 +95,12 @@ const WindowedListbox = React.forwardRef<HTMLUListElement, React.HTMLAttributes<
   const items = useMemo(() => React.Children.toArray(children), [children]);
   const listRef = useRef<HTMLUListElement | null>(null);
   const handleRef = useForkRef(ref, listRef);
-  const { highlight, before, after } = useContext(WindowedListContext);
+  const { highlight, before, after, pinned } = useContext(WindowedListContext);
   const highlighted = useSyncExternalStore(highlight.subscribe, highlight.get, highlight.get);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewport, setViewport] = useState(VIEWPORT);
+  // The list's own top padding: the rows start below it, in the scrolled box.
+  const [padding, setPadding] = useState(0);
   const count = items.length;
   const windowed = count > WINDOW_FROM;
 
@@ -100,14 +119,18 @@ const WindowedListbox = React.forwardRef<HTMLUListElement, React.HTMLAttributes<
   const total = tops[count];
 
   useLayoutEffect(() => {
-    const height = listRef.current?.clientHeight;
+    const list = listRef.current;
+    if (!list) return;
+    const height = list.clientHeight;
     if (height && height !== viewport) setViewport(height);
+    const top = parseFloat(getComputedStyle(list).paddingTop) || 0;
+    if (top !== padding) setPadding(top);
   });
 
   // The highlight left the visible rows (arrow keys, Home, End, PageDown): scroll to it now.
   useLayoutEffect(() => {
     if (!windowed || highlighted == null || highlighted < 0 || highlighted >= count) return;
-    const rowTop = tops[highlighted] + (before?.(highlighted) ?? 0);
+    const rowTop = padding + tops[highlighted] + (before?.(highlighted) ?? 0);
     let next = scrollTop;
     if (rowTop < scrollTop) next = rowTop;
     else if (rowTop + WINDOW_ROW_HEIGHT > scrollTop + viewport) next = rowTop + WINDOW_ROW_HEIGHT - viewport;
@@ -118,27 +141,41 @@ const WindowedListbox = React.forwardRef<HTMLUListElement, React.HTMLAttributes<
     // Only when the highlight moves: a scroll by the wheel keeps its place.
   }, [highlighted]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  if (!windowed) {
+    return (
+      <ul {...other} ref={handleRef} onScroll={onScroll}>
+        {items}
+      </ul>
+    );
+  }
+
   // A search shortens the list: never start the window past its end.
-  const top = Math.max(0, Math.min(scrollTop, total - viewport));
-  const first = windowed ? Math.max(0, itemAt(tops, top) - OVERSCAN) : 0;
-  const last = windowed ? Math.min(count, itemAt(tops, top + viewport) + 1 + OVERSCAN) : count;
-  const spacer = (height: number, key: string) => (height > 0 ? <li key={key} aria-hidden style={{ height }} /> : null);
-  const headLast = first > 0 ? 1 : 0;
-  const tailFirst = last < count ? count - 1 : count;
+  const top = Math.max(0, Math.min(scrollTop - padding, total - viewport));
+  const first = Math.max(0, itemAt(tops, top) - OVERSCAN);
+  const last = Math.min(count, itemAt(tops, top + viewport) + 1 + OVERSCAN);
+  const pins = pinned?.() ?? { head: 1, tail: 1 };
+  const ranges = mergeRanges([
+    [0, Math.min(count, Math.max(1, pins.head))],
+    [first, last],
+    [Math.max(0, count - Math.max(1, pins.tail)), count],
+  ]);
+  const drawn: React.ReactNode[] = [];
+  let end = 0;
+  ranges.forEach(([from, to]) => {
+    if (tops[from] > tops[end]) drawn.push(<li key={`gap-${end}`} aria-hidden style={{ height: tops[from] - tops[end] }} />);
+    drawn.push(...items.slice(from, to));
+    end = to;
+  });
   return (
     <ul
       {...other}
       ref={handleRef}
       onScroll={(event) => {
-        if (windowed) setScrollTop(event.currentTarget.scrollTop);
+        setScrollTop(event.currentTarget.scrollTop);
         onScroll?.(event);
       }}
     >
-      {windowed && first > 0 && items[0]}
-      {windowed && spacer(tops[first] - tops[headLast], 'before')}
-      {windowed ? items.slice(first, last) : items}
-      {windowed && spacer(tops[tailFirst] - tops[last], 'after')}
-      {windowed && last < count && items[count - 1]}
+      {drawn}
     </ul>
   );
 });

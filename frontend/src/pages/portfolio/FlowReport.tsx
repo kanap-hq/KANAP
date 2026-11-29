@@ -1317,8 +1317,8 @@ export default function FlowReport() {
               ))}
             </TextField>
           </ReportFilter>
-          <ProjectFilter options={projectTeamValues?.projects ?? []} value={projectIds} onChange={setProjectIds} />
-          <TeamFilter options={projectTeamValues?.teams ?? []} value={teamIds} onChange={setTeamIds} />
+          <ProjectFilter options={projectTeamValues?.projects} value={projectIds} onChange={setProjectIds} />
+          <TeamFilter options={projectTeamValues?.teams} value={teamIds} onChange={setTeamIds} />
         </>
       )}
     >

@@ -415,6 +415,25 @@ describe('MultiChoiceField where everything ticked means every value', () => {
     expect(screen.getByRole('combobox', { name: 'Allowed currencies' }).textContent).toBe('CHF, EUR, GBP, JPY');
   });
 
+  it('reads the names when the value is not exactly the options', () => {
+    const { rerender } = renderField({ value: [...CURRENCIES, byCode('CHF')], allChosenLabel: 'All currencies' });
+    expect(screen.getByRole('combobox', { name: 'Allowed currencies' }).textContent).toBe('CHF, EUR, GBP, JPY, USD, CHF');
+    rerender(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <MultiChoiceField<Currency>
+          options={CURRENCIES.slice(0, 4)}
+          value={[...CURRENCIES]}
+          onChange={() => undefined}
+          getOptionLabel={(currency) => currency.code}
+          isOptionEqualToValue={(a, b) => a.code === b.code}
+          allChosenLabel="All currencies"
+          ariaLabel="Allowed currencies"
+        />
+      </ThemeProvider>,
+    );
+    expect(screen.getByRole('combobox', { name: 'Allowed currencies' }).textContent).toBe('CHF, EUR, GBP, JPY, USD');
+  });
+
   it('keeps every box ticked in the list, and a tick removes one value', () => {
     const { onChange } = renderField({ value: [...CURRENCIES], allChosenLabel: 'All currencies' });
     const listbox = open();
@@ -485,6 +504,72 @@ describe('MultiChoiceField windowed', () => {
     fireEvent.keyDown(search, { key: 'Home' });
     expect(highlighted()).toBe('Line 0000');
     expect(within(screen.getByRole('listbox')).getAllByRole('option').length).toBeLessThan(100);
+  });
+
+  const highlightedIn = (search: HTMLElement) => () => {
+    const id = search.getAttribute('aria-activedescendant');
+    return id ? document.getElementById(id)?.textContent : null;
+  };
+
+  it('reaches the first and the last row with Home and End under an inactive all row', () => {
+    renderLines({ allLabel: 'All lines' });
+    const search = screen.getByRole('combobox', { name: 'Search' });
+    const highlighted = highlightedIn(search);
+    fireEvent.keyDown(search, { key: 'End' });
+    expect(highlighted()).toBe('Line 1999');
+    fireEvent.keyDown(search, { key: 'Home' });
+    expect(highlighted()).toBe('Line 0000');
+    fireEvent.keyDown(search, { key: 'PageDown' });
+    expect(highlighted()).toBe('Line 0005');
+    fireEvent.keyDown(search, { key: 'End' });
+    fireEvent.keyDown(search, { key: 'PageUp' });
+    expect(highlighted()).toBe('Line 1994');
+    fireEvent.keyDown(search, { key: 'Home' });
+    expect(highlighted()).toBe('Line 0000');
+    expect(within(screen.getByRole('listbox')).getAllByRole('option').length).toBeLessThan(100);
+  });
+
+  it('reaches the all row with Home once it can be ticked', () => {
+    const { onChange } = renderLines({ allLabel: 'All lines', value: [LINES[3]] });
+    const search = screen.getByRole('combobox', { name: 'Search' });
+    const highlighted = highlightedIn(search);
+    fireEvent.keyDown(search, { key: 'End' });
+    expect(highlighted()).toBe('Line 1999');
+    fireEvent.keyDown(search, { key: 'Home' });
+    expect(highlighted()).toBe('All lines');
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(onChange).toHaveBeenLastCalledWith([]);
+  });
+
+  it('opens again on the top of the list after End and Escape', () => {
+    renderLines({ allLabel: 'All lines' });
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search' }), { key: 'End' });
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search' }), { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).toBeNull();
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Lines' }));
+    const drawn = within(screen.getByRole('listbox')).getAllByRole('option').map((option) => option.textContent);
+    expect(drawn).toContain('Line 0010');
+    expect(drawn).not.toContain('Line 1990');
+  });
+
+  it('tells a screen reader the size of the list and the place of each drawn row', () => {
+    const { listbox } = renderLines({ allLabel: 'All lines' });
+    const drawn = within(listbox).getAllByRole('option');
+    expect(drawn[0]).toHaveAttribute('aria-setsize', '2001');
+    expect(drawn[0]).toHaveAttribute('aria-posinset', '1');
+    expect(drawn[1]).toHaveAttribute('aria-posinset', '2');
+    expect(drawn[drawn.length - 1]).toHaveAttribute('aria-posinset', '2001');
+  });
+
+  it('scrolls a row reached with the arrows into view below the list padding', () => {
+    const { listbox } = renderLines();
+    let scrolled = 0;
+    Object.defineProperty(listbox, 'scrollTop', { get: () => scrolled, set: (next: number) => { scrolled = next; }, configurable: true });
+    const search = screen.getByRole('combobox', { name: 'Search' });
+    // jsdom measures no height: the list assumes 800 px. Row 30 ends 4 px (the padding) + 31 rows down.
+    for (let i = 0; i < 31; i += 1) fireEvent.keyDown(search, { key: 'ArrowDown' });
+    expect(highlightedIn(search)()).toBe('Line 0030');
+    expect(scrolled).toBe(4 + 31 * WINDOW_ROW_HEIGHT - 800);
   });
 
   it('shortens the list with the search, and ticks a row found', () => {

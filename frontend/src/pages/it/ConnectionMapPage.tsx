@@ -872,6 +872,7 @@ export default function ConnectionMapPage() {
           size="small"
           fullWidth={false}
           sx={{ width: 260 }}
+          windowed
           options={nodeOptions}
           groupBy={(opt) => opt.group}
           getOptionLabel={(opt) => opt.label}

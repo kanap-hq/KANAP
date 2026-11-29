@@ -110,18 +110,77 @@ describe('ProjectTeamFilters', () => {
   it('offers every team and reads one pick by its name', () => {
     const onTeams = vi.fn();
     render(<Harness onProjects={() => {}} onTeams={onTeams} />);
-    const select = screen.getByText('All teams').closest('[role="combobox"]') as HTMLElement;
-    expect(select).toBeTruthy();
+    const field = screen.getByRole('combobox', { name: 'Team' });
+    expect(field.textContent).toBe('All teams');
 
-    fireEvent.mouseDown(select);
+    fireEvent.mouseDown(field);
     const listbox = screen.getByRole('listbox');
     expect(within(listbox).getAllByRole('option').map((node) => node.textContent)).toEqual([
+      'All teams',
       'Cheese makers',
       'Infrastructure',
     ]);
-    fireEvent.click(within(listbox).getByText('Infrastructure'));
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Infrastructure' }));
     expect(onTeams).toHaveBeenLastCalledWith(['team-2']);
-    expect(select.textContent).toBe('Infrastructure');
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search' }), { key: 'Escape' });
+    expect(screen.getByRole('combobox', { name: 'Team' }).textContent).toBe('Infrastructure');
+  });
+
+  it('shows a linked project the list no longer holds, and drops it from the filter when unticked', () => {
+    const onChange = vi.fn();
+    function Linked() {
+      const [ids, setIds] = useState(['p-gone', 'p-open']);
+      return (
+        <ThemeProvider theme={createAppTheme('light')}>
+          <ProjectFilter options={PROJECTS} value={ids} onChange={(next) => { setIds(next); onChange(next); }} />
+        </ThemeProvider>
+      );
+    }
+    render(<Linked />);
+    const field = () => screen.getByRole('combobox', { name: 'Project', hidden: true });
+    expect(field().textContent).toBe('Value no longer available, PRJ-3 · Cellar probes');
+    fireEvent.mouseDown(field());
+    const listbox = screen.getByRole('listbox');
+    expect(within(listbox).getByRole('option', { name: 'All projects' })).toHaveAttribute('aria-selected', 'false');
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Value no longer available' }));
+    expect(onChange).toHaveBeenLastCalledWith(['p-open']);
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search' }), { key: 'Escape' });
+    expect(field().textContent).toBe('PRJ-3 · Cellar probes');
+  });
+
+  it('reads the linked projects as loading until the list arrives, never as every project', () => {
+    const onChange = vi.fn();
+    const ui = (options: ReportFilterProject[] | undefined) => (
+      <ThemeProvider theme={createAppTheme('light')}>
+        <ProjectFilter options={options} value={['p-open', 'p-done']} onChange={onChange} />
+      </ThemeProvider>
+    );
+    const { rerender } = render(ui(undefined));
+    expect(screen.getByRole('combobox', { name: 'Project' }).textContent).toBe('Loading…');
+    rerender(ui(PROJECTS));
+    expect(screen.getByRole('combobox', { name: 'Project' }).textContent).toBe('PRJ-3 · Cellar probes, PRJ-1 · Aging room');
+  });
+
+  it('keeps its width whatever it holds, and sums up what does not fit as +N', () => {
+    // jsdom has no layout: the text box is 100 px wide and each character 10 px.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const width = this.hasAttribute('data-multi-choice-text') ? 100 : (this.getAttribute('data-text') ?? '').length * 10;
+      return { width, height: 16, top: 0, left: 0, right: width, bottom: 16, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    try {
+      render(
+        <ThemeProvider theme={createAppTheme('light')}>
+          <ProjectFilter options={PROJECTS} value={['p-open', 'p-hold', 'p-done']} onChange={() => {}} />
+        </ThemeProvider>,
+      );
+      const field = screen.getByRole('combobox', { name: 'Project' });
+      const box = screen.getByText('Project').parentElement as HTMLElement;
+      expect(getComputedStyle(box).width).toBe('260px');
+      expect(getComputedStyle(box).minWidth).toBe('260px');
+      expect(field.textContent).toBe('PRJ-3 · Cellar probes+2');
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it('reads and writes the identifiers the way the URLs carry them', () => {
