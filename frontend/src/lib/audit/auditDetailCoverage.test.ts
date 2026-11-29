@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import i18n from '../../i18n';
 import AUDIT_TABLES from './__fixtures__/audit-tables.json';
 import OBJECT_PAYLOADS from './__fixtures__/audit-object-payloads.json';
+import SERVER_READS from './__fixtures__/audit-server-reads.json';
 import { SETTINGS_AUDIT_PAYLOADS } from './__fixtures__/settingsAuditPayloads';
 import type { Translate } from './auditLogLabels';
 import {
@@ -57,58 +58,19 @@ function backendAuditTables({ capexLabels = true } = {}): Set<string> {
   return names;
 }
 
-/** The labels the record history presents: each record's own labels and its child labels. */
-function historyLabels(): Set<string> {
-  const names = new Set<string>();
-  for (const file of backendFiles().filter((name) => /^audit\/record-history\/records\//.test(name))) {
-    const source = fs.readFileSync(new URL(file, BACKEND_SRC), 'utf8');
-    for (const block of source.matchAll(/\bauditLabels:\s*\[([^\]]*)\]/g)) {
-      for (const match of block[1].matchAll(/'([a-z_]+)'/g)) names.add(match[1]);
-    }
-    for (const block of source.matchAll(/\bchildren:\s*\{([^}]*)\}/g)) {
-      for (const match of block[1].matchAll(/^\s*([a-z_]+):/gm)) names.add(match[1]);
-    }
-  }
-  return names;
-}
-
 /**
- * The top-level object constants of the record history declarations (`records/*.ts`), by name: each
- * from its `const NAME ... = {` line to the first line that closes it at the margin (`};`,
- * `} as const;`, `} satisfies ...;`).
+ * What the server reads of an entry, written by `backend/src/audit/__tests__/audit-server-reads.spec.ts`
+ * from the evaluated declarations, which fails when the file no longer says what they say: the
+ * labels the record history presents (each record's own labels and its child labels), the fields
+ * each label declares with the family a field names (`shown('asset')`, `hidden(reason, 'user')`),
+ * and the fields outside the history whose ids the server names (`audit/audit-references.ts`).
  */
-function historyConstants(): Map<string, string> {
-  const out = new Map<string, string>();
-  for (const file of backendFiles().filter((name) => /^audit\/record-history\/records\//.test(name))) {
-    const source = fs.readFileSync(new URL(file, BACKEND_SRC), 'utf8');
-    for (const block of source.matchAll(/^(?:export )?const (\w+)\b[^\n]*= \{\n([\s\S]*?)^\}[^\n]*$/gm)) out.set(block[1], block[2]);
-  }
-  return out;
-}
+const HISTORY_LABELS = new Set<string>(SERVER_READS.historyLabels);
+const HISTORY_FIELDS = SERVER_READS.historyFields as Record<string, Record<string, string | null>>;
 
-/** The fields each label of the record history declares, by its `<NAME>_FIELDS` constant; `family` keeps those that declare their family. */
-function historyFieldsByLabel(family: boolean): Map<string, string[]> {
-  const constants = new Map<string, string[]>();
-  const labels = new Map<string, string>();
-  const field = family ? /^ {2}(\w+): (?:shown\('\w+'\)|hidden\('[^']*', '\w+'\))/gm : /^ {2}(\w+): (?:shown|hidden|hiddenChanged|listChanged)\(/gm;
-  for (const [name, body] of historyConstants()) {
-    const fields = [...body.matchAll(field)].map((match) => match[1]);
-    if (fields.length > 0) constants.set(name, fields);
-    for (const match of body.matchAll(/^ {2}(\w+): (\w+_FIELDS),?$/gm)) labels.set(match[1], match[2]);
-  }
-  return new Map([...labels].map(([label, constant]) => [label, constants.get(constant) ?? []]));
-}
-
-/** The fields of the record history that declare their family (`shown('asset')`, `hidden(reason, 'user')`): the server names their ids. */
-function historyFamilyFields(): Set<string> {
-  if (!hasBackend) return new Set();
-  return new Set([...historyFieldsByLabel(true)].flatMap(([label, fields]) => fields.map((name) => `${label}.${name}`)));
-}
-
-/** The fields each label of the record history declares (`<NAME>_FIELDS` of `records/*.ts`, mapped by label). */
-function historyDeclaredFields(): Map<string, string[]> {
-  return historyFieldsByLabel(false);
-}
+/** The fields of the record history that declare their family: the server names their ids. */
+const HISTORY_FAMILY_FIELDS = new Set(Object.entries(HISTORY_FIELDS)
+  .flatMap(([label, fields]) => Object.entries(fields).filter(([, family]) => family).map(([field]) => `${label}.${field}`)));
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -192,6 +154,8 @@ const RAW_VALUE_FIELDS = new Set<string>([
   'tenants.vat_number', 'tenants.billing_tax_id', 'tenants_admin.billing_tax_id',
   // The address of a mail server, as entered on the Email page.
   'installation_email_settings.smtp_host',
+  // A budget year's version name, as its line's budget tab shows it (`Y2032` for a version a copy created).
+  'spend_versions.version_name',
 ]);
 
 /**
@@ -221,34 +185,12 @@ const IDENTIFIER_FIELDS = new Set<string>([
 ]);
 
 /**
- * The fields of the field table whose ids the server names (`GET /audit-logs/:id`, in
- * `audit/audit-references.ts`): the tables outside the history (`OUTSIDE_HISTORY_FAMILIES`), their
- * settings (`SETTING_NAMES`), and every person (`isUserIdField`, the mirror of `PERSON_FIELDS`). The
- * test passes their ids named, as the API does; any other id reads "Identifier".
+ * The fields of the field table whose ids the server names (`GET /audit-logs/:id`): the fields of a
+ * family of the record history, the fields outside it (`auditServerNamedFields`), and every person
+ * (`isUserIdField`, the mirror of `PERSON_FIELDS`). The test passes their ids named, as the API
+ * does; any other id reads "Identifier".
  */
-function serverNamedFields(): Set<string> {
-  const out = new Set<string>();
-  if (!hasBackend) return out;
-  const source = fs.readFileSync(new URL('audit/audit-references.ts', BACKEND_SRC), 'utf8');
-  const lists = [
-    ['OUTSIDE_HISTORY_FAMILIES', /(\w+): '\w+'/g],
-    ['SETTING_NAMES', /(\w+): \{ table:/g],
-    ['POLYMORPHIC_REFERENCES', /(\w+): '\w+'/g],
-    ['DERIVED_REFERENCES', /(\w+): [A-Z][A-Z_]+\b/g],
-  ] as const;
-  for (const [name, entry] of lists) {
-    const start = source.indexOf(`const ${name}`);
-    const body = source.slice(source.indexOf('= {', start) + 3, source.indexOf('\n};', start));
-    let table = '';
-    for (const line of body.split('\n')) {
-      const head = /^ {2}(\w+): \{(.*)$/.exec(line);
-      if (head) table = head[1];
-      for (const match of (head ? head[2] : line).matchAll(entry)) out.add(`${table}.${match[1]}`);
-    }
-  }
-  return out;
-}
-const SERVER_NAMED = new Set([...serverNamedFields(), ...historyFamilyFields()]);
+const SERVER_NAMED = new Set([...SERVER_READS.serverNamedFields, ...HISTORY_FAMILY_FIELDS]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Every id a value holds, at any depth: in an object, the fields of an id only (`isNestedIdKey`), as the detail reads them. */
@@ -358,21 +300,19 @@ function unread(table: string, payload: WriterPayload): string[] {
 const LEGACY_TABLES = Object.entries(payloads).filter(([, list]) => list.every((payload) => payload.legacy)).map(([table]) => table);
 
 describe('audit log detail coverage', () => {
-  it.skipIf(!hasBackend)('reads the record history labels from the backend sources', () => {
-    const labels = historyLabels();
+  it('reads the record history from what the server evaluates', () => {
     for (const name of ['spend_items', 'capex_items', 'spend_amounts', 'application_owners', 'incident_assets', 'users']) {
-      expect(labels.has(name), name).toBe(true);
+      expect(HISTORY_LABELS.has(name), name).toBe(true);
     }
-    // The fields are read from the declarations' layout (\`<label>: <NAME>_FIELDS\`, \`  <field>: shown(...)\`):
-    // a layout these reads no longer see fails here, never silently.
-    const declared = historyDeclaredFields();
-    for (const label of ['spend_items', 'spend_round_inputs', 'applications', 'tasks']) expect(declared.get(label)?.length ?? 0, label).toBeGreaterThan(3);
-    expect([...declared.values()].filter((fields) => fields.length === 0), 'labels whose fields were not read').toEqual([]);
-    expect(historyFamilyFields().has('spend_items.supplier_id')).toBe(true);
+    // A field a label takes from a shared constant is declared like its own.
+    for (const label of ['spend_items', 'capex_items', 'spend_versions', 'spend_allocations']) {
+      expect(Object.keys(HISTORY_FIELDS[label] ?? {}), label).toEqual(expect.arrayContaining(['operation', 'sourceColumn', 'overwrite']));
+    }
+    expect(HISTORY_FAMILY_FIELDS.has('spend_items.supplier_id')).toBe(true);
   });
 
   it.skipIf(!hasBackend)('reads every audited table as the History tab does or as fields', () => {
-    const labels = historyLabels();
+    const labels = HISTORY_LABELS;
     const names = new Set<string>([...AUDIT_TABLES, ...backendAuditTables()]);
     const uncovered = [...names].filter((name) => !labels.has(name) && !NO_WRITER.has(name)
       && !Object.prototype.hasOwnProperty.call(payloads, name));
@@ -399,6 +339,21 @@ describe('audit log detail coverage', () => {
     ];
     const problems = Object.entries(payloads).flatMap(([table, list]) => list.flatMap(whole).flatMap((payload) => unread(table, payload)));
     expect([...new Set(problems)]).toEqual([]);
+  });
+
+  it('reads the costed lines its writer rewrote as the one line that changed', () => {
+    // The writer's own entry (`audit-fixture-shapes.integration.spec.ts`): "Dev" from 2 to 3 people,
+    // "Ops" unchanged, every line written again with a new id.
+    const [rewrite] = payloads.spend_round_inputs.filter((payload) => (payload.before as { method?: string })?.method === 'computed'
+      && (payload.after as { method?: string })?.method === 'computed');
+    const entry = { table_name: 'spend_round_inputs', action: 'update', before_json: rewrite.before, after_json: rewrite.after };
+    const lines = auditFields(entry).rows
+      .filter((row) => row.path?.[0] && 'field' in row.path[0] && row.path[0].field === 'lines')
+      .map((row) => [
+        auditRowLabel(row, t, undefined, 'spend_round_inputs'),
+        ...[row.before, row.after].map((value) => formatAuditValue(value, row.field ?? row.key, { locale: 'en', t, table: 'spend_round_inputs' }).text),
+      ]);
+    expect(lines).toEqual([['Costed lines › Dev › Quantity', '2', '3']]);
   });
 
   it('reads an old task of a budget line or a contract as a task', () => {
@@ -479,19 +434,19 @@ describe('audit log detail coverage', () => {
     }
   });
 
-  it.skipIf(!hasBackend)('holds object payloads only for the tables the record history presents', () => {
+  it('holds object payloads only for the tables the record history presents', () => {
     // The detail presents as the History tab only a payload its field table cannot read: an object
     // payload of a history table reads as fields, so the fixture holds it like any other.
-    const labels = historyLabels();
+    const labels = HISTORY_LABELS;
     for (const [table, list] of Object.entries(payloads).filter(([name]) => labels.has(name))) {
       for (const payload of list) expect([payload.before, payload.after].every((side) => side === null || isObject(side)), table).toBe(true);
     }
   });
 
-  it.skipIf(!hasBackend)('labels every field the record history declares', () => {
+  it('labels every field the record history declares', () => {
     const problems: string[] = [];
-    for (const [table, fields] of historyDeclaredFields()) {
-      const after = Object.fromEntries(fields.map((field) => [field, 'Some text']));
+    for (const [table, fields] of Object.entries(HISTORY_FIELDS)) {
+      const after = Object.fromEntries(Object.keys(fields).map((field) => [field, 'Some text']));
       for (const row of auditFields({ action: 'create', table_name: table, before_json: null, after_json: after }).rows) {
         if (!row.path && auditRowLabel(row, t, undefined, table) === row.key) problems.push(`${table}.${row.key}`);
       }
@@ -513,10 +468,8 @@ describe('audit log detail coverage', () => {
       after: { subnets: [{ location_id: '11111111-1111-4111-8111-111111111111', cidr: '10.0.0.0/24', description: '22222222-2222-4222-8222-222222222222' }] },
     })).toEqual([]);
     // The ids the server names are read from its lists, so a field it stops naming fails here.
-    if (hasBackend) {
-      for (const field of ['ai_adapter_configs.site_map', 'ai_adapter_configs.cluster_map', 'portfolio_team_member_configs.team_id', 'portfolio_teams.parent_id']) {
-        expect(SERVER_NAMED.has(field), field).toBe(true);
-      }
+    for (const field of ['ai_adapter_configs.site_map', 'ai_adapter_configs.cluster_map', 'portfolio_team_member_configs.team_id', 'portfolio_teams.parent_id']) {
+      expect(SERVER_NAMED.has(field), field).toBe(true);
     }
     expect(unread('notification_preferences', { writer: 'x.ts:1', action: 'update', before: { weekly_review_day: 1 }, after: { weekly_review_day: 42 } }))
       .toContain('notification_preferences.weekly_review_day=42: code');
