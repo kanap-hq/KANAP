@@ -216,6 +216,21 @@ describe('The IT landscape lists on the shared editor', () => {
     expect(sent('subnets')[0].subnets[1]).toMatchObject({ location_id: 'loc-1', cidr: '10.2.0.0/24', vlan_number: 30, network_zone: 'lan' });
   }, 20000);
 
+  it('reads the usage of a subnet under its stored site and CIDR when they were just changed', async () => {
+    renderPage();
+    get.mockImplementation(async (url: string, options?: { params?: Record<string, string> }) => {
+      if (url === '/it-ops/settings') return { data: settings };
+      if (String(url).startsWith('/locations')) return { data: { items: LOCATIONS } };
+      if (url === '/it-ops/settings/usage' && options?.params?.cidr === '10.1.0.0/24') return { data: { total: 4, usage: [{ record: 'assets', count: 4, listPath: '/it/assets' }] } };
+      return { data: { total: 0, usage: [] } };
+    });
+    const section = await openSection('subnets');
+    fireEvent.change(within(section).getByDisplayValue('10.1.0.0/24'), { target: { value: '10.9.0.0/24' } });
+    fireEvent.click(within(section).getByRole('button', { name: 'Delete 10.9.0.0/24' }));
+    expect(await screen.findByRole('button', { name: 'Stop offering' })).toBeInTheDocument();
+    expect(get).toHaveBeenCalledWith('/it-ops/settings/usage', { params: { list: 'subnets', location_id: 'loc-1', cidr: '10.1.0.0/24' } });
+  }, 20000);
+
   it('keeps one level offered in a catalog', async () => {
     renderPage();
     const section = await openSection('cyberCriticalityLevels');

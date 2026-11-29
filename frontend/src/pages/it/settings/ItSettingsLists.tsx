@@ -134,11 +134,21 @@ const HINTED_LISTS: ReadonlySet<ListId> = new Set<ListId>([
 const ALL_LISTS: ListId[] = [...enumListIds, 'connectionTypes', 'subnets', 'domains'];
 
 /** A subnet has no name: its site and CIDR identify it, the CIDR names it. */
-const subnetIdentity: EnumEditorRowIdentity<any> = {
-  key: (row: SubnetOption) => (row.location_id && row.cidr ? `${row.location_id}:${row.cidr}` : ''),
-  usageKey: (row: SubnetOption) => (row.location_id && row.cidr ? { location_id: row.location_id, cidr: row.cidr } : null),
-  name: (row: SubnetOption) => row.cidr || '',
-};
+type SubnetKey = { location_id: string; cidr: string };
+const subnetKeyOf = (row: SubnetOption): SubnetKey | null => (row.location_id && row.cidr ? { location_id: row.location_id, cidr: row.cidr } : null);
+
+/**
+ * A subnet is known by its site and its CIDR. Its usage is read under the key it is stored with
+ * (`stored`, by row id), so that a row whose site or CIDR was just changed is checked as saved.
+ */
+function subnetIdentity(stored: Map<string, SubnetKey>): EnumEditorRowIdentity<any> {
+  const keyOf = (row: SubnetOption & { localId?: string }) => (row.localId && stored.get(row.localId)) || subnetKeyOf(row);
+  return {
+    key: (row) => { const key = keyOf(row); return key ? `${key.location_id}:${key.cidr}` : ''; },
+    usageKey: keyOf,
+    name: (row: SubnetOption) => row.cidr || '',
+  };
+}
 
 /** The checks of a list's own columns (subnets, classification levels), by row. */
 function ownIssues(id: ListId, rows: any[]): Map<number, ListIssue[]> {
@@ -308,6 +318,15 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
   const defaultLocationId = locations?.[0]?.id || '';
 
   /** The issues of a list's own columns, in the person's language. */
+  // The stored key of each subnet row, taken while the list is as stored.
+  const storedSubnetKeys = React.useRef(new Map<string, SubnetKey>());
+  if (state.baseline && !state.dirty.subnets) {
+    storedSubnetKeys.current = new Map(listRows(state, 'subnets').flatMap((row: any) => {
+      const key = subnetKeyOf(row);
+      return row.localId && key ? [[row.localId, key] as [string, SubnetKey]] : [];
+    }));
+  }
+
   const rowIssuesOf = (id: ListId) => (rows: any[]) => {
     const issues = new Map<number, EnumEditorRowIssue[]>();
     // A row added and left empty says nothing: it is never sent.
@@ -333,7 +352,7 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
     };
     if (kind === 'connectionType') Object.assign(props, { columns: connectionTypeColumns(t, tc, locale) });
     if (kind === 'domain') Object.assign(props, { columns: domainColumns(t, tc, (item, save) => setTrustsOf({ item, save }), readOnly) });
-    if (kind === 'subnet') Object.assign(props, { columns: subnetColumns(t, tc, locations || [], networkZones), rowIdentity: subnetIdentity, translatable: false, focusKey: 'cidr', rowIssues: rowIssuesOf(id) });
+    if (kind === 'subnet') Object.assign(props, { columns: subnetColumns(t, tc, locations || [], networkZones), rowIdentity: subnetIdentity(storedSubnetKeys.current), translatable: false, focusKey: 'cidr', rowIssues: rowIssuesOf(id) });
     if (kind === 'adminZone') Object.assign(props, { columns: adminZoneColumns(t, tc), reorder: true, translateDescription: true });
     if (kind === 'level') Object.assign(props, { columns: levelColumns(t, tc, id, namePlaceholder ?? ''), reorder: true, translateDescription: true, keepOneOffered: true, rowIssues: rowIssuesOf(id) });
     return <EnumEditor {...props} />;
