@@ -2523,7 +2523,8 @@
       "description": "Beschreibung"
     },
     "labels": {
-      "system": "System"
+      "system": "Integriert",
+      "offer": "{{name}} anbieten"
     },
     "messages": {
       "loadFailed": "Einstellungen konnten nicht geladen werden",
@@ -2650,7 +2651,11 @@
         "deleteStreamFailed": "Stream konnte nicht gelöscht werden",
         "updateStreamFailed": "Stream konnte nicht aktualisiert werden",
         "deleteTaskTypeFailed": "Aufgabentyp konnte nicht gelöscht werden",
-        "updateTaskTypeFailed": "Aufgabentyp konnte nicht aktualisiert werden"
+        "updateTaskTypeFailed": "Aufgabentyp konnte nicht aktualisiert werden",
+        "duplicateSource": "Eine andere Quelle hat bereits diesen Namen.",
+        "duplicateCategory": "Eine andere Kategorie hat bereits diesen Namen.",
+        "duplicateStream": "Ein anderer Stream dieser Kategorie hat bereits diesen Namen.",
+        "duplicateTaskType": "Ein anderer Aufgabentyp hat bereits diesen Namen."
       }
     },
     "teams": {
@@ -2664,21 +2669,24 @@
       "messages": {
         "seedDefaultsFailed": "Standardwerte konnten nicht geladen werden",
         "deleteFailed": "Team konnte nicht gelöscht werden",
-        "updateFailed": "Team konnte nicht aktualisiert werden"
+        "updateFailed": "Team konnte nicht aktualisiert werden",
+        "duplicateName": "Ein anderes Team hat bereits diesen Namen."
       }
     },
     "employmentTypes": {
-      "empty": "Noch keine Vertragsarten vorhanden. Verwenden Sie «Standardwerte laden» für Intern, Extern, Auszubildender und Sonstige, oder legen Sie eigene an.",
+      "empty": "Noch keine Vertragsarten vorhanden. Verwenden Sie «Standardwerte hinzufügen» für Intern, Extern, Auszubildender und Sonstige, oder legen Sie eigene an.",
       "usageCount_one": "{{count}} Mitwirkender",
       "usageCount_other": "{{count}} Mitwirkende",
       "dialog": {
         "editTitle": "Vertragsart bearbeiten",
-        "createTitle": "Vertragsart erstellen"
+        "createTitle": "Vertragsart erstellen",
+        "shippedNameHint": "Wird in der Sprache jedes Benutzers angezeigt, solange dieser Name bleibt."
       },
       "messages": {
         "seedDefaultsFailed": "Standardwerte konnten nicht geladen werden",
         "deleteFailed": "Vertragsart konnte nicht gelöscht werden",
-        "updateFailed": "Vertragsart konnte nicht aktualisiert werden"
+        "updateFailed": "Vertragsart konnte nicht aktualisiert werden",
+        "duplicateName": "Eine andere Vertragsart hat bereits diesen Namen."
       }
     }
   }

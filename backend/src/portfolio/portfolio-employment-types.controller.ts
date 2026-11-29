@@ -11,8 +11,14 @@ import {
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionGuard } from '../auth/permission.guard';
-import { RequireLevel } from '../auth/require-level.decorator';
+import { RequireAnyLevel, RequireLevel } from '../auth/require-level.decorator';
 import { PortfolioEmploymentTypesService } from './portfolio-employment-types.service';
+
+/** The contract types are read by the portfolio pages and by the portfolio settings page. */
+const CONTRACT_TYPE_READERS = [
+  { resource: 'portfolio_requests', level: 'reader' as const },
+  { resource: 'portfolio_settings', level: 'reader' as const },
+];
 
 @UseGuards(JwtAuthGuard)
 @Controller('portfolio/employment-types')
@@ -20,7 +26,7 @@ export class PortfolioEmploymentTypesController {
   constructor(private readonly svc: PortfolioEmploymentTypesService) {}
 
   @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_requests', 'reader')
+  @RequireAnyLevel(CONTRACT_TYPE_READERS)
   @Get()
   list(@Req() req: any) {
     const tenantId = req?.tenant?.id ?? '';
@@ -37,7 +43,7 @@ export class PortfolioEmploymentTypesController {
   }
 
   @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_requests', 'reader')
+  @RequireAnyLevel(CONTRACT_TYPE_READERS)
   @Get(':id')
   get(@Param('id') id: string, @Req() req: any) {
     const tenantId = req?.tenant?.id ?? '';

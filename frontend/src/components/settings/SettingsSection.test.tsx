@@ -12,6 +12,15 @@ describe('SettingsSection', () => {
     expect(screen.getByRole('img', { name: 'Active Directory or DNS domains of your assets.' })).toBeTruthy();
   });
 
+  it('folds a section from its header: a button named after the section, with its state and its description', () => {
+    render(<SettingsSection title="Domains" description="Assets / Identity section">rows</SettingsSection>);
+    const header = screen.getByRole('button', { name: 'Domains' });
+    expect(header).toHaveAttribute('aria-expanded', 'false');
+    expect(header).toHaveAccessibleDescription('Assets / Identity section');
+    fireEvent.click(header);
+    expect(screen.getByRole('button', { name: 'Domains' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('shows no icon for a list whose rows say what it is', () => {
     render(<SettingsSection title="Access methods" description="Applications / Access method selector">rows</SettingsSection>);
     expect(screen.queryByRole('img')).toBeNull();

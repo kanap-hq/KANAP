@@ -8,11 +8,13 @@ import UserSelect from '../../../components/fields/UserSelect';
 import { formatUserOption } from '../../../components/fields/userLookup';
 import { MONO_FONT_FAMILY } from '../../../config/ThemeContext';
 import { useLocale } from '../../../i18n/useLocale';
+import { useCatalogLocale } from '../../../hooks/useLocalizedTaskTypes';
+import { employmentTypeLabel } from '../../../utils/employmentTypeLocalization';
 import { formatFigure } from '../figures';
 import { drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx } from '../../../theme/formSx';
 
 export type ContributorDrawerTeam = { id: string; name: string; is_active: boolean };
-export type ContributorDrawerOption = { id: string; name: string; is_active: boolean };
+export type ContributorDrawerOption = { id: string; name: string; is_active: boolean; is_system?: boolean };
 export type ContributorDrawerStream = ContributorDrawerOption & { category_id: string };
 
 export type ContributorDrawerValues = {
@@ -135,6 +137,7 @@ export default function ContributorPropertiesDrawer({
       .sort((a, b) => a.name.localeCompare(b.name)),
     [teams, values.team_id],
   );
+  const catalogLocale = useCatalogLocale();
   // A type deactivated after it was assigned stays in the list, like teams.
   const activeEmploymentTypes = React.useMemo(
     () => employmentTypes.filter((type) => type.is_active || type.id === values.employment_type_id),
@@ -246,7 +249,7 @@ export default function ContributorPropertiesDrawer({
             >
               {activeEmploymentTypes.map((type) => (
                 <MenuItem key={type.id} value={type.id} sx={drawerMenuItemSx}>
-                  {type.name}
+                  {employmentTypeLabel(type, catalogLocale, employmentTypes)}
                 </MenuItem>
               ))}
             </TextField>

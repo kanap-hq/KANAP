@@ -11,8 +11,17 @@ import {
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionGuard } from '../auth/permission.guard';
-import { RequireLevel } from '../auth/require-level.decorator';
+import { RequireAnyLevel, RequireLevel } from '../auth/require-level.decorator';
 import { PortfolioTeamsService } from './portfolio-teams.service';
+
+/** A team is read by the portfolio pages and by the portfolio settings page. */
+const TEAM_READERS = [
+  { resource: 'portfolio_requests', level: 'reader' as const },
+  { resource: 'portfolio_settings', level: 'reader' as const },
+];
+
+/** The list of the teams is also read by the capacity heatmap, a portfolio report. */
+const TEAM_LIST_READERS = [...TEAM_READERS, { resource: 'portfolio_reports', level: 'reader' as const }];
 
 @UseGuards(JwtAuthGuard)
 @Controller('portfolio/teams')
@@ -20,7 +29,7 @@ export class PortfolioTeamsController {
   constructor(private readonly svc: PortfolioTeamsService) {}
 
   @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_requests', 'reader')
+  @RequireAnyLevel(TEAM_LIST_READERS)
   @Get()
   list(@Req() req: any) {
     const tenantId = req?.tenant?.id ?? '';
@@ -37,7 +46,7 @@ export class PortfolioTeamsController {
   }
 
   @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_requests', 'reader')
+  @RequireAnyLevel(TEAM_READERS)
   @Get(':id')
   get(@Param('id') id: string, @Req() req: any) {
     const tenantId = req?.tenant?.id ?? '';

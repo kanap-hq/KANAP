@@ -5,9 +5,11 @@ import {
   AccordionDetails,
   Box,
   Stack,
+  Tooltip,
   Typography,
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import { useTranslation } from 'react-i18next';
 import InfoHint from '../workspace/InfoHint';
 import type { AutosaveStatus } from '../../hooks/useAutosave';
 import { SettingsSaveStatus } from './SettingsPage';
@@ -95,10 +97,12 @@ function CollapsibleSettingsSection({
   expanded: expandedByPage,
   tag,
 }: SettingsSectionProps) {
+  const { t } = useTranslation('common');
   const [ownExpanded, setExpanded] = React.useState(defaultExpanded);
   const expanded = expandedByPage ?? ownExpanded;
   const [hasOpened, setHasOpened] = React.useState(expanded);
   if (expanded && !hasOpened) setHasOpened(true);
+  const descriptionId = React.useId();
 
   const handleChange = (_: React.SyntheticEvent, nextExpanded: boolean) => {
     setExpanded(nextExpanded);
@@ -121,7 +125,17 @@ function CollapsibleSettingsSection({
         '&:before': { display: 'none' },
       }}
     >
-      <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+      <AccordionSummary
+        // The header is the button that folds the section: named after the section, its state in
+        // aria-expanded, its description read as such. The chevron and its tooltip are for the eye.
+        aria-label={title}
+        aria-describedby={description ? descriptionId : undefined}
+        expandIcon={(
+          <Tooltip title={t(expanded ? 'settingsSection.collapse' : 'settingsSection.expand')}>
+            <ExpandMoreIcon />
+          </Tooltip>
+        )}
+      >
         <Stack direction="row" alignItems="center" sx={{ flex: 1, pr: 2 }}>
           <Stack spacing={0.25} sx={{ flex: 1 }}>
             <Stack direction="row" alignItems="center" spacing={0.5}>
@@ -130,7 +144,7 @@ function CollapsibleSettingsSection({
               {hint && <InfoHint text={hint} />}
             </Stack>
             {description && (
-              <Typography variant="caption" color="text.secondary">{description}</Typography>
+              <Typography id={descriptionId} variant="caption" color="text.secondary">{description}</Typography>
             )}
           </Stack>
           {actions && (
