@@ -443,6 +443,14 @@ async function testOutsideHistoryIds(tenantId: string, data: HistorySeed, foreig
     withheld(hidden.referenced_records?.[data.asset.toLowerCase()], 'asset');
     withheld(hidden.referenced_records?.[gone], 'location');
 
+    // The subnets of the IT settings, a list of objects, by their location.
+    const subnets = await audit(runner, {
+      table: 'tenants', recordId: tenantId, action: 'update',
+      before: { subnets: [] }, after: { subnets: [{ location_id: data.location, cidr: '10.0.0.0/24', vlan_number: 10 }] },
+    });
+    assert.equal(nameOf(await detail(runner, tenantId, subnets, everything), data.location), names.location, 'a subnet\'s location');
+    withheld((await detail(runner, tenantId, subnets, ORGANIZATION_ONLY)).referenced_records?.[data.location.toLowerCase()], 'location');
+
     // One read per family, whatever the number of ids, each scoped by its tenant.
     const familyReads = (statements: string[]) => statements.filter((sql) => /\bFROM\s+(locations|assets)\b/i.test(sql));
     const [second] = await runner.query(

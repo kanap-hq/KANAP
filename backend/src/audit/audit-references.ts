@@ -52,6 +52,13 @@ function uuidsOf(value: unknown): string[] {
   return [];
 }
 
+/** The ids a value holds at any depth: a map's values, the fields of a list of objects. */
+function uuidsWithin(value: unknown): string[] {
+  if (Array.isArray(value)) return value.flatMap(uuidsWithin);
+  if (isObject(value)) return Object.values(value).flatMap(uuidsWithin);
+  return uuidsOf(value);
+}
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
@@ -124,10 +131,12 @@ export function auditParentCandidates(entry: AuditEntryPayload): AuditRecordKey[
 
 /**
  * The fields of labels the record history does not present that hold records of a reference
- * family: an id, a list of ids, or a map whose values are ids (the Netbox site and cluster matches).
+ * family: an id, a list of ids, a map whose values are ids (the Netbox site and cluster matches),
+ * or a list of objects whose ids are of that family (the subnets of the IT settings, by location).
  */
 const OUTSIDE_HISTORY_FAMILIES: Readonly<Record<string, Readonly<Record<string, FamilyKey>>>> = {
   portfolio_streams: { category_id: 'portfolio_category' },
+  tenants: { subnets: 'location' },
   // The Netbox matches: a site imports into a location, a cluster's machines join an asset.
   ai_adapter_configs: { site_map: 'location', cluster_map: 'asset' },
   allocation_rules: { company_ids: 'company' },
@@ -197,8 +206,8 @@ export function auditReferenceIds(entry: AuditEntryPayload): Map<FamilyKey, Set<
       // A field the History tab hides still shows here: its declared family names it.
       const outsideFamily = Object.prototype.hasOwnProperty.call(outside, field) ? outside[field] : undefined;
       const family = rule?.family ?? outsideFamily;
-      // A map of matches outside the history: its values are the ids.
-      if (family) add(family, uuidsOf(outsideFamily && isObject(value) ? Object.values(value) : value));
+      // Outside the history, the ids may sit in a map of matches or in a list of objects.
+      if (family) add(family, outsideFamily ? uuidsWithin(value) : uuidsOf(value));
       else if (isPersonField(field)) add('user', uuidsOf(value));
     }
     // A budget line's dimensions (`analytics_values`): the dimension by its key, its value by the

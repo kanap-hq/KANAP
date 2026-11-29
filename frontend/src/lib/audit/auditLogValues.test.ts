@@ -1054,6 +1054,36 @@ describe('budget line link entries', () => {
   });
 });
 
+describe('lists of ids in the audit detail', () => {
+  const ids = ['33333333-3333-4333-8333-333333333333', '44444444-4444-4444-8444-444444444444', '55555555-5555-4555-8555-555555555555', '66666666-6666-4666-8666-666666666666'];
+  const referencedRecords = {
+    [ids[0]]: { ref: 'COMP-1', name: 'Alpha' },
+    [ids[1]]: { hidden: true as const, kind: 'company' },
+    [ids[2]]: { deleted: true as const },
+  };
+
+  it('reads each id of a list as the record the API names, one per line, never the id', () => {
+    for (const [translate, locale] of [[t, 'en'], [tFr, 'fr']] as const) {
+      const scoped = (key: string) => translate(key);
+      const value = formatAuditValue(ids, 'company_ids', context({ t: translate, locale, table: 'allocation_rules', referencedRecords }));
+      expect(value.text.split('\n')).toEqual([
+        'COMP-1 Alpha', scoped('auditLogs.history.unnamed.company'), scoped('auditLogs.values.deletedRecord'), scoped('auditLogs.values.identifier'),
+      ]);
+      expect(value.text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/);
+    }
+    const owners = formatAuditValue(ids.slice(0, 1), 'owner_ids', context({ table: 'spend_tasks', referencedRecords }));
+    expect(owners.text).toBe('COMP-1 Alpha');
+  });
+
+  it('names the ids a list of objects holds', () => {
+    const subnets = [{ location_id: ids[0], cidr: '10.0.0.0/24' }, { location_id: ids[3], cidr: '10.0.1.0/24' }];
+    const text = formatAuditValue(subnets, 'subnets', context({ table: 'tenants', referencedRecords })).text;
+    expect(text).toContain('COMP-1 Alpha');
+    expect(text).toContain(t('auditLogs.values.identifier'));
+    expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/);
+  });
+});
+
 describe('installation limits in the audit detail', () => {
   it('labels and scales the limits as the installation screen does', () => {
     const table = 'installation_ai_settings';

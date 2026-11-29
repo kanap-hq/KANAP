@@ -1686,11 +1686,29 @@ export function formatAuditValue(value: unknown, field: string, given: AuditValu
   if (Array.isArray(value)) {
     if (value.length === 0) return { text: DASH };
     const scalars = value.every((item) => item === null || item === undefined || ['string', 'number', 'boolean'].includes(typeof item));
+    // A list of ids: each the record the API names (its name, its kind, "deleted", else
+    // "Identifier"), one per line as the linked records read.
+    if (scalars && value.some(isIdText)) {
+      const texts = value.map((item) => formatAuditValue(item, field, context).text);
+      return { text: texts.join('\n'), title: texts.join(', ') };
+    }
     if (scalars) return { text: value.map((item) => scalarText(item, field, context)).join(', ') };
-    return jsonValue(value);
+    return jsonValue(namedIds(value, context));
   }
-  if (typeof value === 'object') return jsonValue(value);
+  if (typeof value === 'object') return jsonValue(namedIds(value, context));
   return { text: String(value) };
+}
+
+function isIdText(value: unknown): value is string {
+  return typeof value === 'string' && UUID_PATTERN.test(value.trim());
+}
+
+/** A value kept whole (a list of objects), each id it holds replaced by the record the API names. */
+function namedIds(value: unknown, context: AuditValueContext): unknown {
+  if (isIdText(value)) return (referencedText(context, value.trim()) ?? identifier(context, value)).text;
+  if (Array.isArray(value)) return value.map((item) => namedIds(item, context));
+  if (isPlainObject(value)) return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, namedIds(item, context)]));
+  return value;
 }
 
 // The rights of a role (`roles`, `permissions.<right>`): the module alone, its level, and "None"

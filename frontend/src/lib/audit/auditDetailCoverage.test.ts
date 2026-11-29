@@ -185,6 +185,15 @@ function serverNamedFields(): Set<string> {
 }
 const SERVER_NAMED = serverNamedFields();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_ANYWHERE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+/** Every id a value holds, at any depth. */
+function uuidsIn(value: unknown): string[] {
+  if (typeof value === 'string') return UUID.test(value.trim()) ? [value.trim()] : [];
+  if (Array.isArray(value)) return value.flatMap(uuidsIn);
+  if (value && typeof value === 'object') return Object.values(value).flatMap(uuidsIn);
+  return [];
+}
 const CODE = /^[a-z][a-z0-9_-]*$/;
 
 /** A set of ids (`{ ids }`, `{ members }`): the server presents it by the record history only (`auditPayloadUnreadable`). */
@@ -220,18 +229,23 @@ function unread(table: string, payload: WriterPayload): string[] {
     const identifierAllowed = IDENTIFIER_FIELDS.has(`${auditReadTable(table)}.${field}`);
     const named = isUserIdField(field) || SERVER_NAMED.has(`${table}.${field}`);
     for (const value of [row.before, row.after, row.value]) {
+      if (value === undefined) continue;
+      // The whole value, as the page's cell formats it, its ids named as the API names them.
+      const referencedRecords = named
+        ? Object.fromEntries(uuidsIn(value).map((id) => [id.toLowerCase(), { ref: 'REF-1', name: 'Named record' }]))
+        : undefined;
+      const text = formatAuditValue(value, field, { locale: 'en', t, table, snapshot, referencedRecords }).text;
+      const parts = text.split(/\n|, /);
+      // An id the detail cannot name reads "Identifier": allowed only where declared.
+      if (text.includes(IDENTIFIER) && !identifierAllowed) out.push(`${table}.${field}: identifier`);
+      // No id is ever shown, wherever it sits in the value (a list, a nested object, a list of objects).
+      if (UUID_ANYWHERE.test(text)) out.push(`${table}.${field}: uuid`);
       for (const item of Array.isArray(value) ? value : [value]) {
-        const referencedRecords = named && typeof item === 'string' && UUID.test(item)
-          ? { [item.toLowerCase()]: { ref: 'REF-1', name: 'Named record' } }
-          : undefined;
-        const text = formatAuditValue(item, field, { locale: 'en', t, table, snapshot, referencedRecords }).text;
-        // An id the detail cannot name reads "Identifier": allowed only where declared.
-        if (text === IDENTIFIER && !identifierAllowed) out.push(`${table}.${field}: identifier`);
-        if (typeof item === 'string' && CODE.test(item) && text === item) out.push(`${table}.${field}=${item}: code`);
-        // A stored integer of a field the detail names as a code reads in words, never as the number.
-        if (typeof item === 'number' && Number.isInteger(item) && auditEnumeratedField(field, table) && text === item.toLocaleString('en')) {
-          out.push(`${table}.${field}=${item}: code`);
-        }
+        if (typeof item === 'string' && CODE.test(item) && parts.includes(item)) out.push(`${table}.${field}=${item}: code`);
+      }
+      // A stored integer of a field the detail names as a code reads in words, never as the number.
+      if (typeof value === 'number' && Number.isInteger(value) && auditEnumeratedField(field, table) && text === value.toLocaleString('en')) {
+        out.push(`${table}.${field}=${value}: code`);
       }
     }
   }
@@ -360,6 +374,9 @@ describe('audit log detail coverage', () => {
     expect(one({ some_raw_key: 'a' }, { some_raw_key: 'b' })).toContain('some_new_table.some_raw_key: key');
     expect(one({ status: 'x' }, { status: 'some_raw_code' })).toContain('some_new_table.status=some_raw_code: code');
     expect(one({ owner_ref: null }, { owner_ref: '11111111-1111-4111-8111-111111111111' })).toContain('some_new_table.owner_ref: identifier');
+    // A list of ids reads as the page's cell reads it, whole: never an id shown.
+    expect(one({ company_ids: [] }, { company_ids: ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'] }))
+      .toEqual(['some_new_table.company_ids: identifier']);
     // The ids the server names are read from its lists, so a field it stops naming fails here.
     if (hasBackend) {
       for (const field of ['ai_adapter_configs.site_map', 'ai_adapter_configs.cluster_map', 'portfolio_team_member_configs.team_id', 'portfolio_teams.parent_id']) {
