@@ -3,7 +3,7 @@
  * (`source`) and the label the app shows in each language while the tenant keeps it. The text
  * lives in `shipped-catalog-labels.json`. The frontend holds the same text for display
  * (`frontend/src/utils/itOpsCatalogDefaults.ts` and the `it:catalogDefaults`, `common:statuses`,
- * `common:taskTypes` and `classification-catalog` locale keys);
+ * `common:taskTypes`, `common:employmentTypes` and `classification-catalog` locale keys);
  * `frontend/src/utils/catalogShippedLabels.sync.test.ts` reads the JSON file and fails when the two differ.
  * A value may also list `former` labels a tenant still stores after a rename. Those are recognized
  * the same way while the stored label equals the former source. They are not part of the defaults.
@@ -24,3 +24,17 @@ export const SHIPPED_CATALOG_LABELS: Record<string, Record<string, ShippedLabels
  * and the name the app shows in each language while the tenant keeps it (`common:taskTypes`).
  */
 export const SHIPPED_TASK_TYPE_LABELS: Record<string, ShippedLabels> = shipped.taskTypes;
+
+/**
+ * The contract types KANAP ships (`DEFAULT_EMPLOYMENT_TYPES`), by key: the English name stored for
+ * a tenant and the name the app shows in each language while the type is still built in and keeps
+ * that name (`common:employmentTypes`).
+ */
+export const SHIPPED_EMPLOYMENT_TYPE_LABELS: Record<string, ShippedLabelText> = shipped.employmentTypes;
+
+/** The name of a contract type in `language`: translated while it is a built-in type that keeps its shipped English name. */
+export function employmentTypeLabel(type: { name: string; is_system?: boolean | null }, language: 'en' | 'fr' | 'de' | 'es'): string {
+  if (!type.is_system) return type.name;
+  const shippedType = Object.values(SHIPPED_EMPLOYMENT_TYPE_LABELS).find((entry) => entry.source === type.name);
+  return shippedType ? shippedType[language] : type.name;
+}
