@@ -15,10 +15,13 @@ vi.mock('react-i18next', () => {
 // The full grid's options, kept for the test that reads its columns.
 // Each drawing's options too (`frames`), for a test that no drawing shows what it should not.
 const grid = vi.hoisted(() => ({ props: undefined as any, frames: [] as any[] }));
+// Every drawing of the page, part by part: the panel, the filters by effect, the grid (`operationWait.ts`).
+const journal = vi.hoisted(() => ({ entries: [] as any[] }));
 vi.mock('ag-grid-react', () => ({
   AgGridReact: (props: unknown) => {
     grid.props = props;
     grid.frames.push(props);
+    journal.entries.push({ kind: 'grid', props });
     return null;
   },
 }));
@@ -28,6 +31,22 @@ vi.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => 
 const freezeState = vi.hoisted(() => ({ loading: false }));
 vi.mock('../../../hooks/useFreezeState', () => ({ useFreezeState: () => ({ data: undefined, isLoading: freezeState.loading }) }));
 vi.mock('../../../services/masterDataOperations', () => ({ copyMasterData: vi.fn() }));
+vi.mock('../../../components/settings/OperationPanel', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('../../../components/settings/OperationPanel')>();
+  const OperationPanel = (props: React.ComponentProps<typeof mod.OperationPanel>) => {
+    journal.entries.push({ kind: 'panel', disabled: props.action?.disabled });
+    return React.createElement(mod.OperationPanel, props);
+  };
+  return { ...mod, OperationPanel, default: OperationPanel };
+});
+vi.mock('../../../components/settings/OperationEffectFilters', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('../../../components/settings/OperationEffectFilters')>();
+  const Filters = (props: React.ComponentProps<typeof mod.default>) => {
+    journal.entries.push({ kind: 'filters', disabled: !!props.disabled, effects: journalFilters(props.effects) });
+    return React.createElement(mod.default, props);
+  };
+  return { ...mod, default: Filters };
+});
 vi.mock('../../../components/AgGridBox', () => ({ default: ({ children }: { children?: React.ReactNode }) => <div>{children}</div> }));
 // The texts here are translation keys: measured, they take no room, and each column keeps the smallest
 // width of its kind (`operationGridSizes.test.ts` measures real texts).
@@ -45,6 +64,7 @@ import frMasterData from '../../../locales/fr/master-data.json';
 import frOps from '../../../locales/fr/ops.json';
 import { copyMasterData } from '../../../services/masterDataOperations';
 import { KanapDialogProvider } from '../../../components/design';
+import { expectStillWhileWaiting, journalFilters, lastDrawing, operationDrawings } from '../../../test/operationWait';
 import MasterDataCopyPage, { copyEntityLabel, copyResultMessage, copyStatusLabel } from './MasterDataCopyPage';
 
 function opsT(ops: { reports: { shared: { unknownDepartment: string; unknownCompany: string } } }) {
@@ -121,7 +141,8 @@ describe('MasterDataCopyPage header', () => {
 function expectWaitWord() {
   expect(grid.props.loading).toBe(true);
   expect(grid.props.overlayLoadingTemplate).toContain('ops:operations.calculating');
-  expect(screen.queryByText('ops:operations.calculating')).toBeNull();
+  // Said to a screen reader once, by the grid's hidden live region; nowhere else.
+  expect(screen.getAllByText('ops:operations.calculating').map((el) => el.getAttribute('aria-live'))).toEqual(['polite']);
 }
 async function pickYear(name: string, year: number) {
   fireEvent.mouseDown(screen.getByRole('combobox', { name }));
@@ -505,6 +526,64 @@ function sentenceT(masterData: { admin: { copy: Record<string, unknown> } }) {
     return text.replace(/{{(\w+)}}/g, (_, value: string) => String(options[value]));
   };
 }
+
+/**
+ * The page waits from the first drawing after a change: filters in place and inactive with their counts,
+ * the grid under its wait with its columns at least as wide, Copy off. One line per option: each asks
+ * for a new preview.
+ */
+describe('MasterDataCopyPage waits from the first drawing after a change', () => {
+  const Y = new Date().getFullYear();
+    const answered = () => waitFor(() => {
+    const last = lastDrawing(journal.entries);
+    expect(last.grid?.props.loading).toBe(false);
+    expect(last.filters).toMatchObject({ disabled: false });
+    expect(last.filters!.effects.length).toBeGreaterThanOrEqual(2);
+  });
+  /** Opens a select and returns the click on one of its options. */
+  const option = (select: string, name: string) => async () => {
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: select }));
+    const choice = within(await screen.findByRole('listbox')).getByRole('option', { name });
+    return () => fireEvent.click(choice);
+  };
+  const CASES = [
+    { option: 'source year', change: option('admin.copy.sourceYear', String(Y + 1)) },
+    { option: 'destination year', change: option('admin.copy.destinationYear', String(Y + 1)) },
+    { option: 'data sources', change: option('admin.copy.dataSources', 'admin.freeze.scopeDepartments') },
+    { option: 'metrics', change: option('admin.copy.companyMetrics', 'admin.copy.metrics.turnover') },
+  ];
+
+  beforeEach(() => {
+    journal.entries = [];
+    vi.mocked(copyMasterData).mockReset();
+    vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
+  });
+
+  it('after a failed preview, from the first drawing after a change', async () => {
+    vi.mocked(copyMasterData).mockRejectedValueOnce(new Error('network'));
+    renderPage();
+    await screen.findByText(/admin\.copy\.previewFailed/);
+    const act = await option('admin.copy.destinationYear', String(Y + 1))();
+    const start = journal.entries.length;
+    act();
+    await answered();
+    const after = operationDrawings(journal.entries, start);
+    const end = after.findIndex((drawing) => drawing.grid && !drawing.grid.props.loading);
+    expect(end).toBeGreaterThan(0);
+    for (const drawing of after.slice(0, end)) expect(drawing.grid?.props.loading).toBe(true);
+  });
+
+  it.each(CASES)('$option', async ({ change }) => {
+    renderPage();
+    await answered();
+    const act = await change();
+    const before = lastDrawing(journal.entries);
+    const start = journal.entries.length;
+    act();
+    await answered();
+    expectStillWhileWaiting(journal.entries, start, before);
+  });
+});
 
 describe('copyResultMessage', () => {
   it('says the values written into the destination year, then the lines skipped with their reason', () => {

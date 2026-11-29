@@ -22,10 +22,12 @@ vi.mock('../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 // sizing options are kept for the test that reads them. `grid.real` mounts AG Grid itself instead, for a
 // test of what only the real grid does with the lines (their sort).
 const grid = vi.hoisted(() => ({ props: undefined as any, real: false }));
+// Every drawing of the page, part by part: the panel, its export, the filters by effect, the grid (`operationWait.ts`).
+const journal = vi.hoisted(() => ({ entries: [] as any[] }));
 vi.mock('ag-grid-react', async (importOriginal) => {
   const { AgGridReact: RealGrid } = await importOriginal<typeof import('ag-grid-react')>();
   return {
-  AgGridReact: (props: { rowData: any[]; columnDefs: any[] }) => { grid.props = props; if (grid.real) return <RealGrid {...(props as any)} />; const { rowData, columnDefs } = props; return (
+  AgGridReact: (props: { rowData: any[]; columnDefs: any[] }) => { grid.props = props; journal.entries.push({ kind: 'grid', props }); if (grid.real) return <RealGrid {...(props as any)} />; const { rowData, columnDefs } = props; return (
     <ul>
       {rowData.map((row) => (
         <li key={row.id} data-testid={`row-${row.id}`}>
@@ -42,6 +44,22 @@ vi.mock('ag-grid-react', async (importOriginal) => {
   ); },
   };
 });
+vi.mock('../../components/settings/OperationPanel', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('../../components/settings/OperationPanel')>();
+  const OperationPanel = (props: React.ComponentProps<typeof mod.OperationPanel>) => {
+    journal.entries.push({ kind: 'panel', disabled: props.action?.disabled });
+    return React.createElement(mod.OperationPanel, props);
+  };
+  return { ...mod, OperationPanel, default: OperationPanel };
+});
+vi.mock('../../components/settings/OperationEffectFilters', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('../../components/settings/OperationEffectFilters')>();
+  const Filters = (props: React.ComponentProps<typeof mod.default>) => {
+    journal.entries.push({ kind: 'filters', disabled: !!props.disabled, effects: journalFilters(props.effects) });
+    return React.createElement(mod.default, props);
+  };
+  return { ...mod, default: Filters };
+});
 // The theme box, with the classes and the styles the page gives it.
 vi.mock('../../components/AgGridBox', () => ({
   default: ({ children, className }: { children?: React.ReactNode; className?: string }) => <div className={className} data-testid="grid-box">{children}</div>,
@@ -55,8 +73,9 @@ vi.mock('../../components/settings/operationGridSizes', async (importOriginal) =
 // The server export the page offers, as the export button receives it.
 const layout = vi.hoisted(() => ({ tableExport: undefined as any }));
 vi.mock('../../components/reports/ReportExportButton', () => ({
-  default: (props: unknown) => {
+  default: (props: { disabled?: boolean }) => {
     layout.tableExport = props;
+    journal.entries.push({ kind: 'export', disabled: props.disabled });
     return <button type="button">export</button>;
   },
 }));
@@ -135,6 +154,7 @@ vi.mock('../../hooks/useBudgetColumns', async (importOriginal) => {
 
 import api from '../../api';
 import { fakeAggregate } from '../../test/fakeBudgetAggregate';
+import { expectStillWhileWaiting, journalFilters, lastDrawing, operationDrawings } from '../../test/operationWait';
 import BudgetColumnResetPage from './BudgetColumnResetPage';
 import { DEFAULT_BUDGET_COLUMNS } from '../../services/budgetColumns';
 
@@ -150,7 +170,8 @@ const amountHeader = () => grid.props.columnDefs.find((col: any) => col.field ==
 function expectWaitWord() {
   expect(grid.props.loading).toBe(true);
   expect(grid.props.overlayLoadingTemplate).toContain('operations.calculating');
-  expect(screen.queryByText('operations.calculating')).toBeNull();
+  // Said to a screen reader once, by the grid's hidden live region; nowhere else.
+  expect(screen.getAllByText('operations.calculating').map((el) => el.getAttribute('aria-live'))).toEqual(['polite']);
 }
 async function chooseColumn(name: string) {
   fireEvent.mouseDown(screen.getAllByRole('combobox')[1]);
@@ -173,6 +194,7 @@ describe('BudgetColumnResetPage', () => {
     columnsSetting.current = DEFAULT_BUDGET_COLUMNS;
     columnsSetting.failed = false;
     grid.real = false;
+    journal.entries = [];
     post.mockReset();
     operation.mockReset();
     post.mockImplementation(async (url: string, body: any) => {
@@ -810,4 +832,63 @@ describe('BudgetColumnResetPage on all lines', () => {
     expect(shown.getByText(/^operations\.columnReset\.confirmAffected:2 /).textContent).toMatch(/EUR.*570\sUSD/);
   });
 
+
+  /**
+   * The page waits from the first drawing after a change: filters in place and inactive with their counts,
+   * the grid under its wait with its columns at least as wide, Clear and the export off. One line per option
+   * and way the lines come.
+   */
+  describe('waits from the first drawing after a change', () => {
+    const Y = new Date().getFullYear();
+        const answered = () => waitFor(() => {
+      const last = lastDrawing(journal.entries);
+      expect(last.grid?.props.loading).toBe(false);
+      expect(last.filters).toMatchObject({ disabled: false });
+      expect(last.filters!.effects.length).toBeGreaterThanOrEqual(2);
+    });
+    type Change = () => Promise<() => void>;
+    const select = (index: number, name: string): Change => async () => {
+      fireEvent.mouseDown(screen.getAllByRole('combobox')[index]);
+      const option = await screen.findByRole('option', { name });
+      return () => fireEvent.click(option);
+    };
+    const tab = (name: string): Change => async () => () => fireEvent.click(screen.getByRole('tab', { name }));
+    const OPTIONS: Record<string, { to: Change; back: Change }> = {
+      'line type': { to: tab('operations.scope.opex'), back: tab('operations.scope.all') },
+      year: { to: select(0, String(Y + 1)), back: select(0, String(Y)) },
+      column: { to: select(1, 'ops:operations.budgetColumns.landing'), back: select(1, 'ops:operations.budgetColumns.budget') },
+    };
+    const CASES = Object.entries(OPTIONS).flatMap(([option, { to, back }]) => [
+      { option, lines: 'read again', steps: [to] },
+      { option, lines: 'from the cache', steps: [to, back] },
+    ]);
+
+    beforeEach(() => {
+      // Two lines, one with amounts in each year and column, one without: two effects everywhere.
+      const totals = (amount: number) => ({ totals: { budget: amount, revision: 0, follow_up: 0, landing: amount } });
+      const lines = [
+        { id: 'o-1', nature: 'opex', item_number: 1, product_name: 'Licences', versions: { [`y${Y}`]: totals(800), [`y${Y + 1}`]: totals(900) } },
+        { id: 'o-2', nature: 'opex', item_number: 2, product_name: 'Support', versions: { [`y${Y}`]: totals(0), [`y${Y + 1}`]: totals(0) } },
+      ];
+      post.mockImplementation(async (url: string, body: any) => (url.endsWith('/summary/aggregate')
+        ? { data: fakeAggregate(lines as any[], body) }
+        : operation(url, body)));
+    });
+
+    it.each(CASES)('$option, lines $lines', async ({ steps }) => {
+      renderPage();
+      await chooseColumn('ops:operations.budgetColumns.budget');
+      await answered();
+      for (const step of steps.slice(0, -1)) {
+        (await step())();
+        await answered();
+      }
+      const act = await steps[steps.length - 1]();
+      const before = lastDrawing(journal.entries);
+      const start = journal.entries.length;
+      act();
+      await answered();
+      expectStillWhileWaiting(journal.entries, start, before);
+    });
+  });
 });

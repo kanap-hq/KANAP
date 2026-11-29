@@ -15,7 +15,7 @@ import { ReportFilter, reportFilterMenuProps, reportFilterSelectSx } from '../..
 import ReportExportButton from '../../../components/reports/ReportExportButton';
 import { SettingsPage } from '../../../components/settings/SettingsPage';
 import { OperationPanel } from '../../../components/settings/OperationPanel';
-import OperationEffectFilters, { ALL_EFFECTS, shownEffect, useHeldEffects } from '../../../components/settings/OperationEffectFilters';
+import OperationEffectFilters, { ALL_EFFECTS, shownEffect } from '../../../components/settings/OperationEffectFilters';
 import { previewFailure, type PreviewFailure } from '../../../components/settings/operationPreviewFailure';
 import OperationGrid, { type OperationColumnDef } from '../../../components/settings/OperationGrid';
 import { drawerMenuItemSx } from '../../../theme/formSx';
@@ -121,15 +121,15 @@ export default function MasterDataCopyPage() {
   // The dry run of the options on screen, or what the copy did, line by line.
   // `key` names the options it answers: after a change it stays on screen, under "Calculating…", until the next answer.
   const [outcome, setOutcome] = React.useState<{ mode: 'preview' | 'done'; response: MasterDataCopyResponse; key: string } | null>(null);
-  const [calculating, setCalculating] = React.useState(false);
-  const [previewError, setPreviewError] = React.useState<PreviewFailure | null>(null);
+  // A failed preview, with the options and the try it ran with (`tryKey`, below).
+  const [failedPreview, setPreviewError] = React.useState<{ key: string; failure: PreviewFailure } | null>(null);
   // A new try of a failed preview.
   const [attempt, setAttempt] = React.useState(0);
   // The result of a copy beside the pill, with the options it ran with.
   const [ran, setRan] = React.useState<{ key: string; ok: boolean; message: string } | null>(null);
   const [copying, setCopying] = React.useState(false);
-  // The lines of one effect, or all of them.
-  const [effect, setEffect] = React.useState<string>(ALL_EFFECTS);
+  // The lines of one effect, chosen over one answer, or all of them: another answer shows all of them again.
+  const [pickedEffect, setPickedEffect] = React.useState<{ outcome: unknown; id: string } | null>(null);
 
   React.useEffect(() => {
     setSelectedScopes((prev) => {
@@ -140,12 +140,6 @@ export default function MasterDataCopyPage() {
       return [];
     });
   }, [canManageCompanies, canManageDepartments]);
-
-  // Another option: the filter goes; a new preview starts below.
-  React.useEffect(() => {
-    setPreviewError(null);
-    setEffect(ALL_EFFECTS);
-  }, [sourceYear, destinationYear, selectedScopes, companyMetrics]);
 
   const includeCompanies = selectedScopes.includes('companies') && canManageCompanies;
   const includeDepartments = selectedScopes.includes('departments') && canManageDepartments;
@@ -197,6 +191,9 @@ export default function MasterDataCopyPage() {
   const optionsKey = JSON.stringify(buildPayload(false));
   const optionsKeyRef = React.useRef(optionsKey);
   optionsKeyRef.current = optionsKey;
+  // A new try of a failed preview calls for another answer.
+  const tryKey = `${attempt}:${optionsKey}`;
+  const previewError = failedPreview?.key === tryKey ? failedPreview.failure : null;
   // A copy's result and what it did go together on the first drawing with other options, whatever
   // changed them: its lines may stay under "Calculating…", never again as done, even when the options
   // come back to those of the copy.
@@ -218,20 +215,21 @@ export default function MasterDataCopyPage() {
     // Only the request of this run answers: a later run (other options, or the same ones again) drops it.
     let live = true;
     const sentFor = optionsKey;
-    setCalculating(true);
-    setPreviewError(null);
+    const sentTry = tryKey;
     copyMasterData(buildPayload(true)).then(
       (response) => { if (live) setOutcome({ mode: 'preview', response, key: sentFor }); },
       (err: unknown) => {
-        if (live) setPreviewError(previewFailure(err, t, { fallback: t('admin.copy.previewFailed'), refused: t('ops:operations.previewRefused') }));
+        if (live) {
+          setPreviewError({
+            key: sentTry,
+            failure: previewFailure(err, t, { fallback: t('admin.copy.previewFailed'), refused: t('ops:operations.previewRefused') }),
+          });
+        }
       },
-    ).finally(() => { if (live) setCalculating(false); });
-    return () => {
-      live = false;
-      setCalculating(false);
-    };
-    // `optionsKey` names the options; `buildPayload` and `t` follow them.
-  }, [optionsKey, canPreview, attempt]);
+    );
+    return () => { live = false; };
+    // `tryKey` names the options and the try; `buildPayload` and `t` follow them.
+  }, [tryKey, canPreview]);
 
   const runCopy = async () => {
     const sentFor = optionsKey;
@@ -253,7 +251,6 @@ export default function MasterDataCopyPage() {
         }),
       });
       setOutcome({ mode: 'done', response, key: sentFor });
-      setEffect(ALL_EFFECTS);
     } catch (err: unknown) {
       if (optionsKeyRef.current !== sentFor) return;
       // A frozen destination or another refusal of the server, beside the pill.
@@ -264,8 +261,9 @@ export default function MasterDataCopyPage() {
   };
 
   // The answer of the options on screen; while the next one is calculated (or the destination's freeze
-  // read), the former lines stay under "Calculating…". No preview to come: no line.
-  const fresh = !!outcome && outcome.key === optionsKey && !calculating;
+  // read), the former answer stays entire under "Calculating…". No preview to come: no line. Both are
+  // computed in the render, so the first drawing after a change already waits.
+  const fresh = !!outcome && outcome.key === optionsKey;
   const waiting = !fresh && !previewError && (canPreview || (freezeLoading && !optionsIncomplete && !metricsMissing && !sameYear));
   // A failed preview shows no line: the former ones answer other options.
   const rows = React.useMemo(() => (fresh || waiting ? outcome?.response.results ?? [] : []), [outcome, fresh, waiting]);
@@ -329,9 +327,9 @@ export default function MasterDataCopyPage() {
     () => EFFECTS.map((id) => ({ id, label: t(`admin.copy.effects.${done && id !== 'skip' ? `${id}Done` : id}`), count: counts[id] })),
     [counts, done, t],
   );
-  const activeEffect = shownEffect(effect, effects, fresh);
-  // While the next answer is calculated, the filters stay in place, inactive.
-  const filters = useHeldEffects(effects, fresh, waiting);
+  // While the next answer is calculated, the filters stay in place, inactive, and keep their lines.
+  const effect = outcome && pickedEffect?.outcome === outcome ? pickedEffect.id : ALL_EFFECTS;
+  const activeEffect = shownEffect(effect, effects, fresh || waiting);
   const shownRows = React.useMemo(
     () => (activeEffect === ALL_EFFECTS ? rows : rows.filter((row) => effectOf(row) === activeEffect)),
     [rows, activeEffect],
@@ -386,14 +384,14 @@ export default function MasterDataCopyPage() {
       // Every line, under the panel and as wide as the content area.
       wide={(
         <Stack spacing={1.5}>
-          {filters && (
+          {(fresh || waiting) && (
             <OperationEffectFilters
               ariaLabel={t('ops:operations.effects.label')}
               allLabel={t('ops:operations.effects.all')}
-              effects={filters.effects}
-              value={filters.disabled ? ALL_EFFECTS : effect}
-              onChange={setEffect}
-              disabled={filters.disabled}
+              effects={effects}
+              value={effect}
+              onChange={(id) => setPickedEffect(outcome ? { outcome, id } : null)}
+              disabled={waiting}
             />
           )}
           <OperationGrid

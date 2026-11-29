@@ -20,12 +20,16 @@ vi.mock('../../i18n/useLocale', () => ({ useLocale: () => localeState.value }));
 // `grid.real` mounts AG Grid itself instead, for a test of what only the real grid does with the columns.
 // Each drawing's options are kept too (`frames`), for a test that no drawing shows what it should not.
 const grid = vi.hoisted(() => ({ props: undefined as any, real: false, frames: [] as any[] }));
+// Every drawing of the page, part by part in the order React draws them: the panel, its export, the filters
+// by effect, the grid. A drawing starts with the panel (`drawings`).
+const journal = vi.hoisted(() => ({ entries: [] as any[] }));
 vi.mock('ag-grid-react', async (importOriginal) => {
   const { AgGridReact: RealGrid } = await importOriginal<typeof import('ag-grid-react')>();
   return {
   AgGridReact: (props: { rowData: any[]; columnDefs: any[]; pinnedBottomRowData?: any[] }) => {
     grid.props = props;
     grid.frames.push(props);
+    journal.entries.push({ kind: 'grid', props });
     if (grid.real) return <RealGrid {...(props as any)} />;
     const { rowData } = props;
     // The leaf columns, their groups opened.
@@ -61,9 +65,19 @@ vi.mock('../../components/settings/OperationPanel', async (importOriginal) => {
   const mod = await importOriginal<typeof import('../../components/settings/OperationPanel')>();
   const OperationPanel = (props: React.ComponentProps<typeof mod.OperationPanel>) => {
     panelFrames.current.push(props.action?.disabled);
+    journal.entries.push({ kind: 'panel', disabled: props.action?.disabled });
     return React.createElement(mod.OperationPanel, props);
   };
   return { ...mod, OperationPanel, default: OperationPanel };
+});
+// The filters by effect as the page draws them: their effects and counts, and whether they are inactive.
+vi.mock('../../components/settings/OperationEffectFilters', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('../../components/settings/OperationEffectFilters')>();
+  const Filters = (props: React.ComponentProps<typeof mod.default>) => {
+    journal.entries.push({ kind: 'filters', disabled: !!props.disabled, effects: journalFilters(props.effects) });
+    return React.createElement(mod.default, props);
+  };
+  return { ...mod, default: Filters };
 });
 vi.mock('../../components/AgGridBox', () => ({ default: ({ children }: { children?: React.ReactNode }) => <div>{children}</div> }));
 // The texts here are translation keys: measured, they take no room, and each column keeps the smallest
@@ -75,8 +89,9 @@ vi.mock('../../components/settings/operationGridSizes', async (importOriginal) =
 // The server export the page offers, as the export button receives it.
 const exportButton = vi.hoisted(() => ({ props: undefined as any }));
 vi.mock('../../components/reports/ReportExportButton', () => ({
-  default: (props: unknown) => {
+  default: (props: { disabled?: boolean }) => {
     exportButton.props = props;
+    journal.entries.push({ kind: 'export', disabled: props.disabled });
     return <button type="button">export</button>;
   },
 }));
@@ -120,6 +135,7 @@ vi.mock('../../hooks/useBudgetColumns', async (importOriginal) => {
 import api from '../../api';
 import { DEFAULT_BUDGET_COLUMNS } from '../../services/budgetColumns';
 import { fakeAggregate } from '../../test/fakeBudgetAggregate';
+import { expectStillWhileWaiting, journalFilters, lastDrawing, operationDrawings } from '../../test/operationWait';
 import CopyBudgetPage from './CopyBudgetPage';
 
 const get = (api as unknown as { get: ReturnType<typeof vi.fn> }).get;
@@ -264,7 +280,8 @@ function expectTextsWrap(ids: string[]) {
 function expectWaitWord() {
   expect(grid.props.loading).toBe(true);
   expect(grid.props.overlayLoadingTemplate).toContain('operations.calculating');
-  expect(screen.queryByText('operations.calculating')).toBeNull();
+  // Said to a screen reader once, by the grid's hidden live region; nowhere else.
+  expect(screen.getAllByText('operations.calculating').map((el) => el.getAttribute('aria-live'))).toEqual(['polite']);
 }
 async function pickYear(label: 'sourceYear' | 'destinationYear', year: number) {
   fireEvent.mouseDown(screen.getByRole('combobox', { name: `operations.copyBudget.${label}` }));
@@ -287,6 +304,7 @@ describe('CopyBudgetPage', () => {
     grid.props = undefined;
     grid.real = false;
     grid.frames = [];
+    journal.entries = [];
     exportButton.props = undefined;
     alert.mockClear();
     confirm.mockReset();
@@ -1087,17 +1105,21 @@ describe('CopyBudgetPage', () => {
   });
 
 
-  it('titles the lines it keeps by their own parts while others are read, and follows the allocations tick at once', async () => {
+  it('keeps the last complete image, titles included, until the next one, the allocations tick too', async () => {
     renderPage();
     await previewed();
     const groupsOf = (columnDefs: any[]) => columnDefs.filter((col: any) => col.children).map((col: any) => col.headerName.split(' ')[0]);
     const groups = () => groupsOf(grid.props.columnDefs);
     expect(groups()).toEqual(['operations.copyBudget.grid.amountsSameColumn', 'operations.copyBudget.grid.allocations']);
-    // Ticked or not, the allocations need no new read of the lines: the grid follows at once.
+    // Ticked or not, the allocations need no new read of the lines; the image on screen stays, entire, under
+    // the wait, until the preview of these options answers.
     const reads = aggregateUrls().length;
     fireEvent.click(checkbox('allocations')!);
-    expect(groups()).toEqual(['operations.copyBudget.grid.amountsSameColumn']);
+    expect(grid.props.loading).toBe(true);
+    expect(groups()).toEqual(['operations.copyBudget.grid.amountsSameColumn', 'operations.copyBudget.grid.allocations']);
     expect(aggregateUrls()).toHaveLength(reads);
+    await previewed();
+    expect(groups()).toEqual(['operations.copyBudget.grid.amountsSameColumn']);
     // The same year on both sides ticks the allocations again; the lines of that year are read meanwhile.
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => { release = resolve; });
@@ -1108,16 +1130,17 @@ describe('CopyBudgetPage', () => {
     });
     grid.frames = [];
     await pickYear('destinationYear', Y);
-    await waitFor(() => expect(grid.props.loading).toBe(true));
-    // The lines kept are those of two years without their allocations: no allocations group over them.
+    // The same column in the same year: refused on screen, nothing to wait for; the lines kept are those of
+    // two years without their allocations, so no allocations group over them.
+    expect(await screen.findByText('operations.copyBudget.sameColumn')).toBeInTheDocument();
+    expect(grid.props.loading).toBe(false);
     expect(groups()).toEqual(['operations.copyBudget.grid.amountsSameColumn']);
     await act(async () => { release(); });
-    await waitFor(() => expect(grid.props.loading).toBe(false));
     expect(grid.frames.map((frame) => groupsOf(frame.columnDefs)).filter((frame) => frame.includes('operations.copyBudget.grid.allocations'))).toEqual([]);
     expect(groups()).toEqual(['operations.copyBudget.grid.amountsSameColumn']);
   });
 
-  it('puts no answer of new options over the lines of former ones, when the preview answers first', async () => {
+  it('keeps the former image entire while the lines of new options are read, when the preview answers first', async () => {
     renderPage();
     await previewed();
     let release: () => void = () => undefined;
@@ -1134,14 +1157,17 @@ describe('CopyBudgetPage', () => {
     await waitFor(() => expect(post.mock.calls.some(([url, body]) => url === COPY_URL && body.destinationYear === Y + 2)).toBe(true));
     await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
     expect(grid.props.loading).toBe(true);
-    // The former lines show no status nor value after the copy: the answer is about other lines.
+    // The former image stays whole, its answer on its own lines and under its own titles: no answer of the
+    // new options goes over them.
+    const amountsTitle = () => grid.props.columnDefs.find((col: any) => col.groupId === 'amounts').headerName;
+    expect(amountsTitle()).toContain(`"destinationYear":${Y + 1}`);
     const row = grid.props.rowData.find((line: any) => line.id === 'o-1');
-    expect(row.answered).toBe(false);
-    expect(gridById().amountsStatus.valueGetter({ data: row })).toBe('');
-    expect(gridById().afterValue.valueGetter({ data: row })).toBeNull();
+    expect(row.answered).toBe(true);
+    expect(gridById().amountsStatus.valueGetter({ data: row })).not.toBe('');
+    expect(gridById().afterValue.valueGetter({ data: row })).toBe(1200);
     await act(async () => { release(); });
     await previewed();
-    expect(grid.props.rowData.find((line: any) => line.id === 'o-1').answered).toBe(true);
+    expect(amountsTitle()).toContain(`"destinationYear":${Y + 2}`);
   });
 
   it('shows the amounts before and after the copy it just did, once the budget is read again', async () => {
@@ -1298,4 +1324,92 @@ describe('CopyBudgetPage', () => {
     await previewed();
   });
 
+
+  /**
+   * The page waits from the first drawing after a change, whatever the change: every drawing until the
+   * answer keeps the filters in place, inactive, with their counts, the grid under its wait with its
+   * columns at least as wide, and Copy and the export off. One line per option and way the lines come.
+   */
+  describe('waits from the first drawing after a change', () => {
+        /** The preview is on screen with its filters, active. */
+    const answered = async () => {
+      await previewed();
+      await waitFor(() => {
+        const last = lastDrawing(journal.entries);
+        expect(last.grid?.props.loading).toBe(false);
+        expect(last.filters).toMatchObject({ disabled: false });
+        expect(last.filters!.effects.length).toBeGreaterThanOrEqual(2);
+      });
+    };
+    type Change = () => Promise<() => void>;
+    const select = (label: string, name: string): Change => async () => {
+      fireEvent.mouseDown(screen.getByRole('combobox', { name: `operations.copyBudget.${label}` }));
+      const option = await screen.findByRole('option', { name });
+      return () => fireEvent.click(option);
+    };
+    const click = (role: 'tab' | 'checkbox' | 'button', name: string): Change => async () => () => fireEvent.click(screen.getByRole(role, { name }));
+    const percentage = (text: string): Change => async () => () => fireEvent.change(
+      screen.getByRole('textbox', { name: 'operations.copyBudget.percentageIncrease' }),
+      { target: { value: text } },
+    );
+    const followUp = 'ops:operations.budgetColumns.followUp';
+    const budget = 'ops:operations.budgetColumns.budget';
+    /** Each option: the change, and the change back (whose lines come from the cache) when the change reads other lines. */
+    const OPTIONS: Record<string, { to: Change; back?: Change; reads: boolean }> = {
+      'line type': { to: click('tab', 'operations.scope.opex'), back: click('tab', 'operations.scope.all'), reads: true },
+      'source year': { to: select('sourceYear', String(Y - 1)), back: select('sourceYear', String(Y)), reads: true },
+      'destination year': { to: select('destinationYear', String(Y + 2)), back: select('destinationYear', String(Y + 1)), reads: true },
+      'source column': { to: select('sourceColumn', followUp), back: select('sourceColumn', budget), reads: true },
+      'destination column': { to: select('destinationColumn', followUp), back: select('destinationColumn', budget), reads: true },
+      amounts: { to: click('checkbox', 'operations.copyBudget.amounts'), back: click('checkbox', 'operations.copyBudget.amounts'), reads: true },
+      allocations: { to: click('checkbox', 'operations.copyBudget.allocations'), reads: false },
+      percentage: { to: percentage('5'), reads: false },
+      overwrite: { to: click('checkbox', 'operations.copyBudget.overwrite'), reads: false },
+    };
+    type Case = { option: string; lines: string; steps: Change[]; shown?: number };
+    const CASES: Case[] = Object.entries(OPTIONS).flatMap<Case>(([option, { to, back, reads }]) => (reads
+      ? [{ option, lines: 'read again', steps: [to] }, { option, lines: 'from the cache', steps: [to, back!] }]
+      : [{ option, lines: 'not read again', steps: [to] }]))
+      // A filter chosen before the change keeps its lines under the wait.
+      .concat([{ option: 'overwrite, the lines left aside chosen', lines: 'not read again', shown: 1, steps: [
+        click('button', 'operations.copyBudget.effects.skip 1'), OPTIONS.overwrite.to,
+      ] }]);
+
+    beforeEach(() => {
+      // Two OPEX lines, so the OPEX lines have two effects and their filters, as all lines do.
+      const read = post.getMockImplementation()! as (url: string, body: any) => Promise<any>;
+      post.mockImplementation(async (url: string, body: any) => (url === '/spend-items/summary/aggregate'
+        ? { data: fakeAggregate([opexLine, { ...capexLine, nature: 'opex' }], body) }
+        : read(url, body)));
+    });
+
+    it('after a failed preview, from the first drawing after a change', async () => {
+      operation.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' }));
+      renderPage();
+      await screen.findByText(/operations\.copyBudget\.previewFailed/);
+      const start = journal.entries.length;
+      fireEvent.click(screen.getByRole('checkbox', { name: 'operations.copyBudget.overwrite' }));
+      await answered();
+      const after = operationDrawings(journal.entries, start);
+      const end = after.findIndex((drawing) => drawing.grid && !drawing.grid.props.loading);
+      expect(end).toBeGreaterThan(0);
+      for (const drawing of after.slice(0, end)) expect(drawing.grid?.props.loading).toBe(true);
+    });
+
+    it.each(CASES)('$option, lines $lines', async ({ steps, shown }) => {
+      renderPage();
+      await answered();
+      for (const step of steps.slice(0, -1)) {
+        (await step())();
+        await answered();
+      }
+      const act = await steps[steps.length - 1]();
+      const before = lastDrawing(journal.entries);
+      if (shown) expect(before.grid!.props.rowData).toHaveLength(shown);
+      const start = journal.entries.length;
+      act();
+      await answered();
+      expectStillWhileWaiting(journal.entries, start, before);
+    });
+  });
 });

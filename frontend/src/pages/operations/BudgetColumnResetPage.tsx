@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Box,
@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 import OperationGrid, { type OperationColumnDef } from '../../components/settings/OperationGrid';
 import { SettingsPage } from '../../components/settings/SettingsPage';
 import { OperationPanel } from '../../components/settings/OperationPanel';
-import OperationEffectFilters, { ALL_EFFECTS, shownEffect, useHeldEffects } from '../../components/settings/OperationEffectFilters';
+import OperationEffectFilters, { ALL_EFFECTS, shownEffect } from '../../components/settings/OperationEffectFilters';
 import { operationLinesRequest, readOperationLines } from '../reports/reportAggregates';
 import { SUMMARY_QUERY_KEY, useBudgetAggregate } from '../reports/useBudgetAggregate';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -72,9 +72,9 @@ export default function BudgetColumnResetPage() {
   // A column hidden since it was picked is no longer offered.
   const column = pickedColumn && budgetColumns.shown.some((c) => c.key === pickedColumn) ? pickedColumn : null;
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
-  // The lines of one effect, or all of them; every option change shows all of them again.
-  const [effect, setEffect] = useState<string>(ALL_EFFECTS);
-  useEffect(() => setEffect(ALL_EFFECTS), [scope, year, column]);
+  // The lines of one effect, chosen over one image of the grid (`shown`, below), or all of them: another
+  // image shows all of them again.
+  const [pickedEffect, setPickedEffect] = useState<{ image: unknown; id: string } | null>(null);
 
   const { data: freezeData, isLoading: freezeLoading, isError: freezeFailed } = useFreezeState(year);
   // The natures of the scope whose column is frozen: any refuses the whole reset.
@@ -170,16 +170,18 @@ export default function BudgetColumnResetPage() {
   const shownColumnLabel = shownColumn ? budgetColumns.label(shownColumn) : '';
 
   // The filters by effect, once a column is read; the lines the filter keeps, and their totals per currency at the grid's foot.
-  const filtersOffered = !!column && !isLoading;
+  // The grid shows its last complete image (the lines and the clear's preview on them) until the next one
+  // is there: its filters stay in place, inactive, and keep their lines meanwhile.
+  const effect = shown && pickedEffect?.image === shown ? pickedEffect.id : ALL_EFFECTS;
+  const filtersOffered = !!shownColumn;
   const effects = useMemo(() => (['clear', 'none'] as const).map((id) => ({
     id,
     label: t(`operations.columnReset.effects.${done && id === 'clear' ? 'clearDone' : id}`),
     count: processedData.filter((row) => effectOf(row) === id).length,
   })), [processedData, done, t]);
   const activeEffect = shownEffect(effect, effects, filtersOffered);
-  // The grid calculates: its former lines stay under the word of the wait, and the filters in place.
+  // The page waits for the image of the options chosen: computed in the render, from the first drawing after a change.
   const gridLoading = isLoading && !linesFailed && !previewFailed;
-  const filters = useHeldEffects(effects, filtersOffered, gridLoading);
   const shownRows = useMemo(
     () => (activeEffect === ALL_EFFECTS ? processedData : processedData.filter((row) => effectOf(row) === activeEffect)),
     [processedData, activeEffect],
@@ -401,14 +403,14 @@ export default function BudgetColumnResetPage() {
       />
 
       <Stack spacing={1.5} sx={{ mt: 2 }}>
-        {filters && (
+        {filtersOffered && (
           <OperationEffectFilters
             ariaLabel={t('operations.effects.label')}
             allLabel={t('operations.effects.all')}
-            effects={filters.effects}
-            value={filters.disabled ? ALL_EFFECTS : effect}
-            onChange={setEffect}
-            disabled={filters.disabled}
+            effects={effects}
+            value={effect}
+            onChange={(id) => setPickedEffect(shown ? { image: shown, id } : null)}
+            disabled={gridLoading}
           />
         )}
         <OperationGrid<ProcessedRow>

@@ -1,25 +1,8 @@
-import { useRef } from 'react';
 import { Box } from '@mui/material';
 import ChipToggleBar from '../ChipToggleBar';
 
 /** An effect of the operation on the lines ("To copy"), and how many lines it has. */
 export type OperationEffect = { id: string; label: string; count: number };
-
-/**
- * The effects the filters show: those of the answer on screen (`shown`), or, while the lines are
- * calculated again (`waiting`), those shown just before, inactive, so the filters keep their place and
- * the grid under them does not move.
- */
-export function useHeldEffects(effects: OperationEffect[], shown: boolean, waiting: boolean): { effects: OperationEffect[]; disabled: boolean } | null {
-  const last = useRef<OperationEffect[] | null>(null);
-  if (shown) {
-    last.current = effects;
-    return { effects, disabled: false };
-  }
-  // Only the filters drawn just before: once gone (a failure, options refused), none comes back.
-  if (!waiting) last.current = null;
-  return waiting && last.current ? { effects: last.current, disabled: true } : null;
-}
 
 /** The filter that keeps every line. */
 export const ALL_EFFECTS = 'all';
@@ -45,7 +28,7 @@ export default function OperationEffectFilters({ effects, value, onChange, ariaL
   onChange: (id: string) => void;
   ariaLabel: string;
   allLabel: string;
-  /** In place and inactive: the lines are calculated again (`useHeldEffects`). */
+  /** In place and inactive: the page waits for the answer of other options, its former lines on screen. */
   disabled?: boolean;
 }) {
   const present = effects.filter((effect) => effect.count > 0);

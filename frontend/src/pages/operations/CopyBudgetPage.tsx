@@ -23,7 +23,7 @@ import ReportExportButton from '../../components/reports/ReportExportButton';
 import { forgetAllAllocations } from '../../components/finance/allocationsCache';
 import { SettingsPage } from '../../components/settings/SettingsPage';
 import { OperationPanel } from '../../components/settings/OperationPanel';
-import OperationEffectFilters, { ALL_EFFECTS, shownEffect, useHeldEffects } from '../../components/settings/OperationEffectFilters';
+import OperationEffectFilters, { ALL_EFFECTS, shownEffect } from '../../components/settings/OperationEffectFilters';
 import { previewFailure, type PreviewFailure } from '../../components/settings/operationPreviewFailure';
 import OperationGrid, { type OperationColumn, type OperationColumnDef } from '../../components/settings/OperationGrid';
 import { OPERATION_NOTE_FONT_SIZE } from '../../components/settings/operationGridSizes';
@@ -197,19 +197,18 @@ export default function CopyBudgetPage() {
   const percentageIncrease = useDebouncedValue(typedPercentage, 300);
   const percentagePending = percentageIncrease !== typedPercentage;
   const [overwrite, setOverwrite] = useState<boolean>(false);
-  // The answer and the options it answers (`paramsKey`, below).
+  // The answer and the options it answers, with the try (`answerKey`, below).
   const [answer, setAnswer] = useState<(Outcome & { key: string }) | null>(null);
   // The copy runs: the options are held.
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
-  // The preview runs, by itself; a failed one is said in place of the summary, with a retry (`attempt`).
-  const [calculating, setCalculating] = useState(false);
-  const [previewError, setPreviewError] = useState<PreviewFailure | null>(null);
+  // The preview runs by itself; a failed one is said in place of the summary, with a retry (`attempt`).
+  // The failure belongs to the options and the try it ran with (`answerKey`, below).
+  const [failedPreview, setPreviewError] = useState<{ key: string; failure: PreviewFailure } | null>(null);
   const [attempt, setAttempt] = useState(0);
   // Lines whose calendar has no days for the destination year: the user confirms the change after the preview.
   const [acceptCalendarChanges, setAcceptCalendarChanges] = useState<boolean>(false);
-  // Beside the Copy pill: a refusal, a result unknown, or a copy whose table is gone.
-  const [runResult, setRunResult] = useState<{ ok: boolean; message: string } | null>(null);
-  const [effect, setEffect] = useState<string>(ALL_EFFECTS);
+  // Beside the Copy pill: a refusal, a result unknown, or a copy whose table is gone; with the options on screen then.
+  const [runResult, setRunResult] = useState<{ key: string; ok: boolean; message: string } | null>(null);
 
   // Allocations belong to a year: offered only between two years, ticked by default there.
   const yearsDiffer = sourceYear !== destinationYear;
@@ -254,11 +253,8 @@ export default function CopyBudgetPage() {
     () => (lines ? { lines: readOperationLines(lines, chosen.scope), currencyOf: linesCurrency(lines), options: chosen } : undefined),
     [lines, chosen],
   );
+  // Before any preview, the lines as they are read.
   const held = useLastDefined(read);
-  // The options of the lines on screen; with none, those chosen.
-  const linesFor = !linesFailed && held ? held.options : chosen;
-  const windowLines = useMemo(() => (linesFailed ? [] : held?.lines ?? []), [held, linesFailed]);
-  const currencyOf = useMemo(() => held?.currencyOf ?? new Map<string, string>(), [held]);
 
   // Lines left on the default allocation follow the default of their own year, which the copy does not
   // carry over: the preview says when the two years differ.
@@ -275,30 +271,70 @@ export default function CopyBudgetPage() {
   const paramsKey = JSON.stringify([scope, sourceYear, destinationYear, copyAmounts, sourceColumn, destinationColumn, percentageIncrease, copyAllocations, overwrite]);
   const paramsKeyRef = useRef(paramsKey);
   paramsKeyRef.current = paramsKey;
-  // Only an answer to the options on screen shows: from the first drawing after a change, the former one is gone.
-  // It shows on the lines of these options only (`read`): one that comes first waits for them.
-  const outcome: Outcome | null = answer?.key === paramsKey && read ? answer : null;
+  // The answer the options call for: a new try (a failed preview, a copy whose result is unknown) calls for another.
+  const answerKey = `${attempt}:${paramsKey}`;
+  const previewError = failedPreview?.key === answerKey ? failedPreview.failure : null;
+  const shownRunResult = runResult?.key === paramsKey ? { ok: runResult.ok, message: runResult.message } : null;
+  // A complete image of the grid: the lines of the options chosen and the copy's answer on them. One that
+  // comes first waits for the other.
+  const complete = useMemo(
+    () => (read && answer?.key === answerKey ? { key: answerKey, read, answer: answer as Outcome } : undefined),
+    [read, answer, answerKey],
+  );
+  // The grid shows the last complete image, entire (lines, values, statuses, titles and filters), until the
+  // next one is complete. A failure drops it: the former lines would be taken for these. What a copy did
+  // shows with its own options only.
+  const failed = linesFailed || !!previewError;
+  const last = useLastDefined(complete, failed);
+  const image = last && (last.answer.mode === 'preview' || last.key === answerKey) ? last : undefined;
+  // The image is that of the options chosen.
+  const current = !!image && image.key === answerKey;
+  // The effect whose lines the grid shows, chosen over one image: another image shows every line.
+  const [pickedEffect, setPickedEffect] = useState<{ image: unknown; id: string } | null>(null);
   // The parameters of the copy shown in the grid: no preview runs for them until an option changes.
   const doneKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    setAnswer(null);
     setAcceptCalendarChanges(false);
-    setRunResult(null);
-    setPreviewError(null);
-    setEffect(ALL_EFFECTS);
     doneKeyRef.current = null;
   }, [paramsKey]);
+
+  const loadFailed = !!budgetColumns.error || (freezeFailed && !freezeData);
+  const blockedByFreeze = copyAmounts && (freezeLoading || frozenNatures.length > 0);
+  // Options the server refuses, judged here as it does (`budget-column-operations.ts`): nothing is sent. The
+  // percentage is judged once its pause is over, and nothing is sent during the pause.
+  let optionsRefused: string | null = null;
+  if (copyAmounts && sourceYear === destinationYear && sourceColumn === destinationColumn) optionsRefused = t('operations.copyBudget.sameColumn');
+  else if (copyAmounts && !percentagePending && percentageIncrease <= -100) optionsRefused = t('operations.copyBudget.percentageTooLow');
+  // The page waits when the image on screen is not that of the options chosen while those can be answered,
+  // and during the pause in the typing of the percentage. Computed in the render from the options and the
+  // answers, so the first drawing after any change already waits.
+  const answerable = hasPart && !loadFailed && !failed && frozenNatures.length === 0 && !optionsRefused;
+  const waiting = answerable && (percentagePending || !current);
+  // The answer on screen, and the lines it answers: the image while it is current or the page waits for the
+  // next one; otherwise (options refused, frozen, no part) the lines as they are read, without an answer.
+  const kept = image && (current || waiting) ? image : undefined;
+  const outcome: Outcome | null = kept?.answer ?? null;
+  const shownRead = failed ? undefined : kept?.read ?? held;
+  // The options of the lines on screen: the grid's titles and statuses name them. With none, those chosen.
+  const linesFor = shownRead?.options ?? chosen;
+  const windowLines = useMemo(() => shownRead?.lines ?? [], [shownRead]);
+  const currencyOf = useMemo(() => shownRead?.currencyOf ?? new Map<string, string>(), [shownRead]);
+  const effect = kept && pickedEffect?.image === kept ? pickedEffect.id : ALL_EFFECTS;
 
   // The window's lines joined with the copy's answer, by the rule the API's export runs too.
   const done = outcome?.mode === 'done';
   // Once copied, the budget read again already holds the copied amounts: "Current" shows what the copy
   // replaced, as it answered it, until an option changes.
   // A preview that failed shows no line either.
-  const rows = useMemo<Row[]>(() => (linesFailed || previewError ? [] : copyBudgetRows(windowLines, outcome?.response.results).map((row) => (
+  const rows = useMemo<Row[]>(() => copyBudgetRows(windowLines, outcome?.response.results).map((row) => (
     done && row.answered && row.amounts ? { ...row, destinationValue: row.amounts.currentDestinationValue } : row
-  ))), [windowLines, outcome, done, linesFailed, previewError]);
+  )), [windowLines, outcome, done]);
 
-  const context = useMemo<CopyStatusContext>(() => ({ done, sourceYear, destinationYear }), [done, sourceYear, destinationYear]);
+  // The statuses name the years of the lines on screen.
+  const context = useMemo<CopyStatusContext>(
+    () => ({ done, sourceYear: linesFor.sourceYear, destinationYear: linesFor.destinationYear }),
+    [done, linesFor],
+  );
   // A status of `copyBudgetRows.ts` in words: `year`, the method's name and the error fill the message.
   // The grid says the reason of a line left aside in a few words; the sentence stays in its tooltip.
   const statusText = useCallback((status: CopyStatus | null): Status | null => {
@@ -363,12 +399,8 @@ export default function CopyBudgetPage() {
     label: t(`operations.copyBudget.effects.${done && (id === 'copy' || id === 'replace') ? `${id}Done` : id}`),
     count: counts[id],
   })), [counts, done, t]);
-  // The filters count the lines of one window and one answer: none while either is read again.
-  const filtersShown = !!outcome && !calculating && !isLoading;
-  const activeEffect = shownEffect(effect, effects, filtersShown);
-  // The grid calculates: its former lines stay under the word of the wait, and the filters in place.
-  const gridLoading = !linesFailed && !previewError && (isLoading || calculating || percentagePending);
-  const filters = useHeldEffects(effects, filtersShown, gridLoading);
+  // The filters count the lines of the image on screen; inactive while the page waits.
+  const activeEffect = shownEffect(effect, effects);
   const shownRows = useMemo(
     () => (activeEffect === ALL_EFFECTS ? rows : rows.filter((row) => effectOf(row, context) === activeEffect)),
     [rows, activeEffect, context],
@@ -431,39 +463,30 @@ export default function CopyBudgetPage() {
     ].filter(Boolean).join(' ');
   };
 
-  const loadFailed = !!budgetColumns.error || (freezeFailed && !freezeData);
-  const blockedByFreeze = copyAmounts && (freezeLoading || frozenNatures.length > 0);
-  // Options the server refuses, judged here as it does (`budget-column-operations.ts`): nothing is sent. The
-  // percentage is judged once its pause is over, and nothing is sent during the pause.
-  let optionsRefused: string | null = null;
-  if (copyAmounts && sourceYear === destinationYear && sourceColumn === destinationColumn) optionsRefused = t('operations.copyBudget.sameColumn');
-  else if (copyAmounts && !percentagePending && percentageIncrease <= -100) optionsRefused = t('operations.copyBudget.percentageTooLow');
   // The grid shows the preview of the options on screen, on their lines: Copy and the export follow it.
-  const previewShown = outcome?.mode === 'preview' && !calculating && !percentagePending && !isLoading && !linesFailed && !previewError
-    && !blockedByFreeze && !optionsRefused;
+  const previewShown = outcome?.mode === 'preview' && current && !waiting && !blockedByFreeze && !optionsRefused;
   const canPreview = hasPart && budgetColumns.ready && !loadFailed && !linesFailed && !blockedByFreeze && !optionsRefused && !percentagePending;
 
   // The preview runs once the options are complete, and again on each change; an answer that comes after a change is dropped.
   useEffect(() => {
-    if (!canPreview || doneKeyRef.current === paramsKey) return undefined;
+    if (!canPreview || doneKeyRef.current === answerKey) return undefined;
     let live = true;
-    const sentFor = paramsKey;
-    setCalculating(true);
-    setPreviewError(null);
+    const sentFor = answerKey;
     copyBudget(operation(true))
       .then((response) => { if (live) setAnswer({ mode: 'preview', response, key: sentFor }); })
       .catch((error: unknown) => {
         console.error('Copy preview failed:', error);
-        if (live) setPreviewError(previewFailure(error, t, { fallback: t('operations.copyBudget.previewFailed'), refused: t('operations.previewRefused') }));
-      })
-      .finally(() => { if (live) setCalculating(false); });
-    return () => {
-      live = false;
-      setCalculating(false);
-    };
-    // The parameters are all in `paramsKey`.
+        if (live) {
+          setPreviewError({
+            key: sentFor,
+            failure: previewFailure(error, t, { fallback: t('operations.copyBudget.previewFailed'), refused: t('operations.previewRefused') }),
+          });
+        }
+      });
+    return () => { live = false; };
+    // The parameters and the try are all in `answerKey`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paramsKey, canPreview, attempt]);
+  }, [answerKey, canPreview]);
 
   // The lines' Allocations tabs and every list and report of the budget read again.
   const refreshBudget = async () => {
@@ -473,6 +496,7 @@ export default function CopyBudgetPage() {
 
   const handleCopy = async () => {
     const runKey = paramsKey;
+    const runAnswer = answerKey;
     setIsProcessing(true);
     setRunResult(null);
     try {
@@ -481,25 +505,26 @@ export default function CopyBudgetPage() {
       setAcceptCalendarChanges(false);
       if (paramsKeyRef.current !== runKey) {
         // The parameters changed meanwhile: the table would show this copy under other headers. Say it is done, without it.
-        setRunResult({ ok: true, message: summaryText(response) });
+        setRunResult({ key: paramsKeyRef.current, ok: true, message: summaryText(response) });
         return;
       }
       // The grid shows what the copy did until an option changes.
-      doneKeyRef.current = runKey;
-      setEffect(ALL_EFFECTS);
-      setAnswer({ mode: 'done', response, key: runKey });
+      doneKeyRef.current = runAnswer;
+      setPickedEffect(null);
+      setAnswer({ mode: 'done', response, key: runAnswer });
     } catch (error) {
       console.error('Copy failed:', error);
       if (copyRefusedByServer(error)) {
         // A frozen column or another operation running (409): the server's refusal; the preview stays.
-        setRunResult({ ok: false, message: getApiErrorMessage(error, t, t('operations.copyBudget.copyFailed')) });
+        setRunResult({ key: runKey, ok: false, message: getApiErrorMessage(error, t, t('operations.copyBudget.copyFailed')) });
         return;
       }
-      // Maybe saved: the budget is read again and the preview runs again on it.
+      // Maybe saved: the preview on screen no longer says what a copy would do. The page waits for a new
+      // one (another try) and the budget is read again.
       setAnswer(null);
-      await refreshBudget();
-      setRunResult({ ok: false, message: t('operations.copyBudget.copyUnknown') });
       setAttempt((n) => n + 1);
+      await refreshBudget();
+      setRunResult({ key: runKey, ok: false, message: t('operations.copyBudget.copyUnknown') });
     } finally {
       setIsProcessing(false);
     }
@@ -727,7 +752,7 @@ export default function CopyBudgetPage() {
       </>
     );
   // The wait is said once, over the grid, where its word keeps in view; the summary keeps its place.
-  } else if (calculating || percentagePending || isLoading || !outcome) summary = gridLoading ? '' : t('operations.calculating');
+  } else if (waiting || !outcome) summary = '';
   // Once copied, the result under the summary says what the copy did.
   else if (done) summary = '';
   else if (ready === 0 && counts.error === 0) summary = t('operations.copyBudget.bilan.nothing');
@@ -755,7 +780,7 @@ export default function CopyBudgetPage() {
   );
 
   // The copy's summary beside the pill once it ran; otherwise what the last run left there.
-  const result = done && outcome ? { ok: true, message: summaryText(outcome.response, leftOut) } : runResult;
+  const result = done && outcome ? { ok: true, message: summaryText(outcome.response, leftOut) } : shownRunResult;
 
   const notices = (
     <>
@@ -787,16 +812,14 @@ export default function CopyBudgetPage() {
       // Every line, under the panel and as wide as the content area, from the first load.
       wide={hasPart && !loadFailed && (
         <Stack spacing={1.5}>
-          {filters && (
-            <OperationEffectFilters
-              ariaLabel={t('operations.effects.label')}
-              allLabel={t('operations.effects.all')}
-              effects={filters.effects}
-              value={filters.disabled ? ALL_EFFECTS : effect}
-              onChange={setEffect}
-              disabled={filters.disabled}
-            />
-          )}
+          <OperationEffectFilters
+            ariaLabel={t('operations.effects.label')}
+            allLabel={t('operations.effects.all')}
+            effects={effects}
+            value={effect}
+            onChange={(id) => setPickedEffect(kept ? { image: kept, id } : null)}
+            disabled={waiting}
+          />
           <OperationGrid<Row>
             rowData={shownRows}
             columns={columns}
@@ -804,7 +827,7 @@ export default function CopyBudgetPage() {
             getRowId={(p) => p.data.id}
             pinnedBottomRowData={footer}
             getRowStyle={rowStyle}
-            loading={gridLoading}
+            loading={waiting}
             loadingText={t('operations.calculating')}
           />
         </Stack>
