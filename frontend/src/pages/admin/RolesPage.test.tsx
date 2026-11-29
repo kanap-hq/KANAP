@@ -253,6 +253,25 @@ describe('RolesPage new role', () => {
     await waitFor(() => expect(within(combobox('budget')).getByText('roles.levels.none')).toBeTruthy());
   });
 
+  it('brings the new role into sight in the list', async () => {
+    const scrolled: string[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function scrollIntoView(this: Element) { scrolled.push(this.textContent ?? ''); };
+    try {
+      api.post.mockImplementationOnce(async () => {
+        roles.items = [...roles.items, { id: 'r9', role_name: 'Zebra keepers', role_description: null, user_count: 0 }];
+        return { data: { id: 'r9', role_name: 'Zebra keepers', role_description: null } };
+      });
+      const dialog = await openDialog();
+      fireEvent.change(within(dialog).getByLabelText('roles.fields.roleName'), { target: { value: 'Zebra keepers' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'common:buttons.create' }));
+      await waitFor(() => expect((screen.getByLabelText('roles.fields.roleName') as HTMLInputElement).value).toBe('Zebra keepers'));
+      expect(scrolled[scrolled.length - 1], 'the row scrolled into sight last').toBe('Zebra keepers');
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
   it('sends nothing without a name, and Escape cancels', async () => {
     const dialog = await openDialog();
     fireEvent.click(within(dialog).getByRole('button', { name: 'common:buttons.create' }));

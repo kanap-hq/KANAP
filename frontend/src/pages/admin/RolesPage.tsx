@@ -100,6 +100,12 @@ export default function RolesPage() {
     if (!selectedId && orderedRoles.length > 0) setSelectedId(orderedRoles[0].id);
   }, [orderedRoles, selectedId]);
 
+  // The role shown stays in sight in the list: a role just created or copied may sort below the fold.
+  const selectedRowRef = React.useRef<HTMLDivElement | null>(null);
+  React.useEffect(() => {
+    selectedRowRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [selected?.id]);
+
   const permsQuery = useQuery({
     queryKey: ['role-perms', selected?.id],
     queryFn: async ({ queryKey }: { queryKey: any[] }) => {
@@ -386,7 +392,12 @@ export default function RolesPage() {
                 <Typography variant="subtitle2" sx={{ mb: 1 }}>{t('roles.sections.roles')}</Typography>
                 <List dense sx={{ maxHeight: 480, overflow: 'auto' }}>
                   {orderedRoles.map((r: Role) => (
-                    <ListItemButton key={r.id} selected={r.id === selected?.id} onClick={() => { void selectRole(r.id); }}>
+                    <ListItemButton
+                      key={r.id}
+                      ref={r.id === selected?.id ? selectedRowRef : undefined}
+                      selected={r.id === selected?.id}
+                      onClick={() => { void selectRole(r.id); }}
+                    >
                       <ListItemText
                         primary={<Stack direction="row" spacing={1} alignItems="center"><span>{roleLabel(r, t)}</span>{getRoleBadge(r)}</Stack>}
                         secondary={roleDescription(r, t)}
