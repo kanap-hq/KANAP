@@ -170,7 +170,7 @@ Catalogue à deux niveaux (catégorie et entrée) des protocoles de connexion, a
 
 Le champ **Ports courants** est en texte libre: vous pouvez saisir des ports uniques (`443`), des listes (`80, 443`), des plages (`9101-9103`), ou un mot comme `multiple`. Les types personnalisés livrés n'ont pas de port fixe : leur champ est vide, et le port est indiqué sur chaque connexion.
 
-Une catégorie livrée s'affiche dans votre langue. La saisir dans votre langue la garde livrée.
+Une catégorie livrée, et les ports livrés écrits en toutes lettres (comme `multiple`), s'affichent dans votre langue. Les saisir dans votre langue les garde livrés.
 
 Les catégories par défaut incluent : Application, Authentification, Sauvegarde, Base de données, Email, Partage de fichiers, Transfert de fichiers, Messagerie, Supervision, Services réseau, Accès distant, Réplication, Stockage, VPN / Tunnel, Générique.
 

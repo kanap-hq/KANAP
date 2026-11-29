@@ -170,7 +170,7 @@ A two-level catalog (category and entry) of connection protocols, with typical p
 
 The **Typical ports** field is free text: you can enter single ports (`443`), lists (`80, 443`), ranges (`9101-9103`), or a word like `multiple`. The shipped custom types have no fixed port: their field is empty, and the port is given on each connection.
 
-A shipped category shows in your language. Typing it in your language keeps it shipped.
+A shipped category, and the shipped ports written in words (such as `multiple`), show in your language. Typing them in your language keeps them shipped.
 
 Default categories include: Application, Authentication, Backup, Database, Email, File Sharing, File Transfer, Messaging, Monitoring, Network Services, Remote Access, Replication, Storage, VPN / Tunnel, Generic.
 

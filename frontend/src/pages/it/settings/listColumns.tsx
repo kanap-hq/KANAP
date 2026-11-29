@@ -5,7 +5,7 @@ import { descriptionColumn, nameColumn, retiredColumn, TypedTextField, type Enum
 import { tableCellTextFieldSx, tealLinkSx } from '../../../theme/formSx';
 import type { CatalogLocale, DomainOption, ItOpsEnumOption } from '../../../services/itOpsSettings';
 import type { LocationOption } from '../../../hooks/useLocationOptions';
-import { connectionTypeCategoryBase, connectionTypeCategoryLabel } from '../../../utils/itOpsCatalogDefaults';
+import { connectionTypeCategoryBase, connectionTypeCategoryLabel, connectionTypePortsBase, connectionTypePortsLabel } from '../../../utils/itOpsCatalogDefaults';
 
 /**
  * The columns of the lists of the IT landscape settings that carry columns of their own: connection
@@ -118,8 +118,8 @@ export function connectionTypeColumns(t: TFunction, tc: TFunction, locale: Catal
       width: '24%',
       placeholder: t('pages.settings.placeholders.typicalPorts'),
       // The shipped "custom" types store "specify": the person gives the port, as everywhere else.
-      shown: (item) => (item.typicalPorts === 'specify' ? '' : item.typicalPorts || ''),
-      stored: (text) => ({ typicalPorts: text || undefined }),
+      shown: (item) => (item.typicalPorts === 'specify' ? '' : connectionTypePortsLabel(item.typicalPorts || '', locale)),
+      stored: (text) => ({ typicalPorts: connectionTypePortsBase(text, locale) || undefined }),
     }),
     retiredColumn(tc, '12%'),
   ];

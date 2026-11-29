@@ -170,7 +170,7 @@ Ein zweistufiger Katalog (Kategorie und Eintrag) von Verbindungsprotokollen, mit
 
 Das Feld **Typische Ports** ist Freitext: Sie können einzelne Ports (`443`), Listen (`80, 443`), Bereiche (`9101-9103`) oder ein Wort wie `multiple` eingeben. Die gelieferten benutzerdefinierten Typen haben keinen festen Port: Ihr Feld ist leer, und der Port wird bei jeder Verbindung angegeben.
 
-Eine gelieferte Kategorie erscheint in Ihrer Sprache. Wenn Sie sie in Ihrer Sprache eingeben, bleibt sie die gelieferte Kategorie.
+Eine gelieferte Kategorie und die gelieferten, in Worten geschriebenen Ports (etwa `multiple`) erscheinen in Ihrer Sprache. Wenn Sie sie in Ihrer Sprache eingeben, bleiben sie die gelieferten Werte.
 
 Zu den Standardkategorien gehören: Anwendung, Authentifizierung, Backup, Datenbank, E-Mail, Dateifreigabe, Dateiübertragung, Messaging, Monitoring, Netzwerkdienste, Fernzugriff, Replikation, Speicher, VPN / Tunnel, Generisch.
 

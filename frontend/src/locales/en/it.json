@@ -3834,6 +3834,10 @@
       "vpn_tunnel": "VPN / tunnel",
       "backup": "Backup",
       "generic": "Generic"
+    },
+    "connectionTypePorts": {
+      "multiple": "multiple",
+      "dynamic_135": "135 + dynamic"
     }
   }
 }

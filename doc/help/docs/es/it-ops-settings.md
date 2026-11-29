@@ -170,7 +170,7 @@ Un catálogo de dos niveles (categoría y entrada) de protocolos de conexión, c
 
 El campo **Puertos típicos** es texto libre: puede introducir puertos individuales (`443`), listas (`80, 443`), rangos (`9101-9103`) o una palabra como `multiple`. Los tipos personalizados incluidos con Kadratis no tienen puerto fijo: su campo está vacío y el puerto se indica en cada conexión.
 
-Una categoría incluida con Kadratis se muestra en su idioma. Si la escribe en su idioma, sigue siendo la categoría incluida.
+Una categoría incluida con Kadratis, y los puertos incluidos escritos en palabras (como `multiple`), se muestran en su idioma. Si los escribe en su idioma, siguen siendo los incluidos.
 
 Las categorías predeterminadas incluyen: Aplicación, Autenticación, Respaldo, Base de datos, Correo, Compartir archivos, Transferencia de archivos, Mensajería, Monitorización, Servicios de red, Acceso remoto, Replicación, Almacenamiento, VPN / Túnel, Genérico.
 

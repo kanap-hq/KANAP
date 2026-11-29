@@ -127,6 +127,7 @@ describe('The IT landscape lists on the shared editor', () => {
       connectionTypes: [
         { code: 'rdp', label: 'RDP', category: 'Remote Access', typicalPorts: '3389', deprecated: false },
         { code: 'custom_tcp', label: 'Custom TCP', category: 'Generic', typicalPorts: 'specify', deprecated: false },
+        { code: 'veeam', label: 'Veeam', category: 'Backup', typicalPorts: 'multiple', deprecated: false },
       ],
     } as unknown as ItOpsSettings);
     const zones = await openSection('adminZones');
@@ -136,6 +137,13 @@ describe('The IT landscape lists on the shared editor', () => {
     const ports = within(types).getByRole('textbox', { name: `${it_('pages.settings.columns.typicalPorts')} Custom TCP` }) as HTMLInputElement;
     expect(ports.value).toBe('');
     expect(within(types).getByDisplayValue('3389')).toBeInTheDocument();
+    // Shipped ports in words read in the person's language, and typed back they stay shipped.
+    const veeam = within(types).getByRole('textbox', { name: `${it_('pages.settings.columns.typicalPorts')} Veeam` });
+    expect(veeam).toHaveValue('plusieurs');
+    fireEvent.change(ports, { target: { value: 'plusieurs' } });
+    fireEvent.blur(ports);
+    await wait(900);
+    expect(sent('connectionTypes')[sent('connectionTypes').length - 1].connectionTypes[1].typicalPorts).toBe('multiple');
   }, 20000);
 
   it('keeps a typed connection type category under the cursor, and stores a shipped one as shipped', async () => {
