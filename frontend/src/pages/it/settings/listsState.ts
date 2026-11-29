@@ -61,6 +61,9 @@ export const enumListIds: EnumListId[] = [
   'businessCriticalityLevels', 'cyberCriticalityLevels', 'recoveryWaves',
 ];
 
+/** Every list of the page. */
+export const allListIds: ListId[] = [...enumListIds, 'connectionTypes', 'subnets', 'domains'];
+
 /** The four catalogs of the classification, in their business order. */
 export const classificationListIds = ['businessCriticalityLevels', 'cyberCriticalityLevels', 'dataClasses', 'recoveryWaves'] as const satisfies readonly EnumListId[];
 
@@ -137,7 +140,7 @@ export function reducer(state: SettingsState, action: Action): SettingsState {
   switch (action.type) {
     case 'hydrate': {
       let next: SettingsState = { ...state, baseline: action.payload, dirty: {} };
-      for (const id of [...enumListIds, 'connectionTypes', 'subnets', 'domains'] as ListId[]) {
+      for (const id of allListIds) {
         next = withRows(next, id, withLocalIds(storedRows(action.payload, id), idPrefix[id] ?? id));
       }
       return next;

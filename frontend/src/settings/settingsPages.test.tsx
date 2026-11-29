@@ -8,6 +8,7 @@ import { isReservedInLimitedAccess } from '../auth/dataAccess';
 import { getDocSlug } from '../utils/docUrls';
 import { customRuleNames, evaluateAccess, type AccessLevel, type AccessRule, type DeploymentMode } from './accessRule';
 import { SETTINGS_PAGES, settingsPageHref, settingsPageScope, type SettingsHost, type SettingsPageEntry } from './pages';
+import { allListIds } from '../pages/it/settings/listsState';
 
 // --- Sources read as text -------------------------------------------------------------------
 
@@ -23,6 +24,8 @@ const LANGUAGES = ['en', 'fr', 'de', 'es'] as const;
 type NodeFs = { existsSync(path: URL): boolean; readFileSync(path: URL, encoding: 'utf8'): string };
 const fs = (globalThis as unknown as { process: { getBuiltinModule(id: 'node:fs'): NodeFs } }).process.getBuiltinModule('node:fs');
 const TEST_FILE = import.meta.url;
+/** The page of the IT landscape lists. */
+const LISTS_PAGE_ID = 'it.settings-lists';
 const MANUAL = new URL('../../../doc/help/docs/en/', TEST_FILE);
 const manualFound = fs.existsSync(MANUAL);
 
@@ -335,8 +338,15 @@ describe('settings page registry', () => {
       expect(!!entry.scope !== !!entry.scopeByMode, `${entry.id}: scope or scopeByMode`).toBe(true);
       expect(settingsPageScope(entry, 'cloud') === 'module', `${entry.id}: module`).toBe(!!entry.module);
       expect(entry.settingKeys.length, entry.id).toBeGreaterThanOrEqual(3);
-      expect(entry.settingKeys.length, entry.id).toBeLessThanOrEqual(8);
+      // A page of lists is searched by the name of each of its lists: it names them all.
+      if (entry.id !== LISTS_PAGE_ID) expect(entry.settingKeys.length, entry.id).toBeLessThanOrEqual(8);
     }
+  });
+
+  it('names every list of the IT landscape lists page among its setting keys', () => {
+    const entry = SETTINGS_PAGES.find((item) => item.id === LISTS_PAGE_ID)!;
+    const titles = allListIds.map((id) => `it:pages.settings.lists.${id}.title`);
+    expect([...entry.settingKeys].sort()).toEqual([...titles].sort());
   });
 
   it('(a) gives every settings route of App.tsx a line or a named exclusion', () => {
