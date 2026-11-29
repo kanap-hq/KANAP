@@ -795,18 +795,18 @@ describe('Layout administration sidebar: the Organization right', () => {
     .queryByRole('tab', { name: 'nav:workspaces.admin' });
 
   it.each([['in the cloud', 'multi-tenant'], ['on site', 'single-tenant']] as const)(
-    'gives an organization reader alone the Administration tab and the three pages, %s',
+    'gives an organization reader alone the Administration tab, Roles and the three pages, %s',
     (_place, mode) => {
       access.grants = { organization: 'reader' };
       access.sso = true;
       access.deploymentMode = mode;
       renderAdmin();
       expect(adminTab()).toBeInTheDocument();
-      expect(menuLinks()).toEqual(['/admin/audit-logs', '/admin/auth', '/admin/branding', '/admin/all-settings']);
+      expect(menuLinks()).toEqual(['/admin/roles', '/admin/audit-logs', '/admin/auth', '/admin/branding', '/admin/all-settings']);
     },
   );
 
-  it('shows Branding and Authentication, not the Audit log, to an organization reader limited to one company', () => {
+  it('shows Branding and Authentication, neither Roles nor the Audit log, to an organization reader limited to one company', () => {
     access.grants = { organization: 'reader' };
     access.limited = true;
     access.sso = true;

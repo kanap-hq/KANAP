@@ -10,7 +10,8 @@ El módulo **Administración** reúne las páginas con las que dirige su organiz
 - **Toda la configuración** es la última entrada del menú, aparte, debajo de las demás secciones
 
 **Permisos**:
-- Usuarios y Roles: `users:admin`
+- Usuarios: `users:admin`
+- Roles: `users:admin` para ver y modificar; `organization:reader` con acceso a todos los datos para ver
 - Acceso a los datos: `users:admin` y acceso a todos los datos
 - Registro de auditoría: `organization:reader` y acceso a todos los datos
 - Facturación: `billing:reader` para ver; cada cambio requiere `billing:admin` o el rol Administrador
@@ -22,7 +23,7 @@ El módulo **Administración** reúne las páginas con las que dirige su organiz
 - Instalación: en una instalación local, el rol Administrador con acceso a todos los datos; en el servicio en la nube, el administrador de la plataforma, en el host de la plataforma
 - Toda la configuración: toda persona que haya iniciado sesión
 
-El permiso Usuarios abarca las personas y los roles. Autenticación, Personalización y el Registro de auditoría siguen el permiso Organización: un rol con `users:admin` y sin el permiso Organización no los ve en el menú **Administración** ni puede abrirlos. Organización en el nivel Lector basta por sí sola para mostrar el menú **Administración** con estas páginas.
+El permiso Usuarios abarca las personas y los roles. Autenticación, Personalización y el Registro de auditoría siguen el permiso Organización: un rol con `users:admin` y sin el permiso Organización no los ve en el menú **Administración** ni puede abrirlos. Organización en el nivel Lector basta por sí sola para mostrar el menú **Administración** con estas páginas. Con acceso a todos los datos, también abre Roles, en solo lectura.
 
 **Nube e instalación local**: Facturación y Datos de ejemplo solo existen en el servicio en la nube. Autenticación aparece cuando su instalación ofrece el inicio de sesión con Microsoft. La sección Instalación aparece en una instalación local; en el servicio en la nube, se encuentra en el host de la plataforma.
 

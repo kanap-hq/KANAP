@@ -99,7 +99,8 @@ const ENTITY_RESOURCE: Record<AiQueryEntityType | AiContextEntityType, string> =
 
 /**
  * The families whose screen asks more than the reader level of their right: Admin › Roles and
- * Admin › Data access need users at admin level. Every check of a family reads it (`canReadEntityType`,
+ * Admin › Data access need users at admin level (Admin › Roles also opens with its second right,
+ * `ENTITY_SECOND_RIGHT`). Every check of a family reads it (`canReadEntityType`,
  * `assertEntityTypeReadAccess`, `listReadableEntityTypes`); a lower level asked by a caller is
  * raised to it.
  */
@@ -117,6 +118,17 @@ const ENTITY_MIN_LEVEL: Partial<Record<AiQueryEntityType | AiContextEntityType, 
  * Checked in the person's transaction (`dataAccessModeOf`), refused with the reserved message.
  */
 const UNSCOPED_ONLY_ENTITY_TYPES: ReadonlySet<string> = new Set(['roles', 'role_permissions', 'data_access']);
+
+/**
+ * A second right that opens a family at the family's own level, as its screen: Admin › Roles opens
+ * read-only to a person who reads the organization (`GET /roles`, `GET /roles/:id/permissions`).
+ * Access to all data is still asked (`UNSCOPED_ONLY_ENTITY_TYPES`). A stricter requirement on the
+ * family (the history of a role, `listReadableFamilies`) is met by the family's own right only.
+ */
+const ENTITY_SECOND_RIGHT: Partial<Record<AiQueryEntityType | AiContextEntityType, { resource: string; level: PermissionLevel; words: string }>> = {
+  roles: { resource: 'organization', level: 'reader', words: 'to administer users or to read the organization' },
+  role_permissions: { resource: 'organization', level: 'reader', words: 'to administer users or to read the organization' },
+};
 
 /** The screen whose right a family's refusal names, for the families read as their screen. */
 const ENTITY_SCREEN: Partial<Record<AiQueryEntityType | AiContextEntityType, string>> = {
@@ -392,6 +404,36 @@ export class AiPolicyService {
     }
   }
 
+  /** Whether the person holds the second right of a family (`ENTITY_SECOND_RIGHT`). */
+  private holdsSecondRight(state: EffectivePermissionState | null, entityType: AiQueryEntityType | AiContextEntityType): boolean {
+    const second = ENTITY_SECOND_RIGHT[entityType];
+    return !!second && this.hasPermission(state, second.resource, second.level);
+  }
+
+  /**
+   * The right of a family: its own right at `level` (the family's level when none is given), or,
+   * at the family's own level, its second right. Refused in words with the screen it opens.
+   */
+  private async assertFamilyRight(
+    userId: string,
+    entityType: AiQueryEntityType | AiContextEntityType,
+    manager: EntityManager,
+    level?: PermissionLevel,
+  ): Promise<void> {
+    const resource = ENTITY_RESOURCE[entityType];
+    const asked = entityReadLevel(entityType, level);
+    const second = level === undefined ? ENTITY_SECOND_RIGHT[entityType] : undefined;
+    if (!second) {
+      await this.assertUserPermission(userId, resource, asked, manager, ENTITY_SCREEN[entityType], ENTITY_READ_SUBJECT[entityType]);
+      return;
+    }
+    const state = await this.getEffectivePermissionState(userId, manager);
+    if (this.hasPermission(state, resource, asked) || this.holdsSecondRight(state, entityType)) return;
+    const screen = ENTITY_SCREEN[entityType];
+    throw moduleRightRequired(resource, asked,
+      `You need the right ${second.words}${screen ? ` (the rights the ${screen} screen asks for)` : ''}, which your role does not give. An administrator can add it to your role.`);
+  }
+
   /**
    * Whether a family reserved to people whose access is not limited is closed to this person: their
    * access is limited in the transaction of the call (`app.da_mode`, or their mode and roles).
@@ -449,11 +491,11 @@ export class AiPolicyService {
     context: AiExecutionContext,
     entityType: AiQueryEntityType | AiContextEntityType,
     manager: EntityManager,
-    level: PermissionLevel = entityReadLevel(entityType),
+    level?: PermissionLevel,
   ): Promise<boolean> {
     if (!KNOWN_ENTITY_TYPES.has(entityType) || entityTypeFeature(entityType)) return false;
     try {
-      await this.assertUserPermission(context.userId, ENTITY_RESOURCE[entityType], entityReadLevel(entityType, level), manager);
+      await this.assertFamilyRight(context.userId, entityType, manager, level);
       if (await this.isReservedFamilyClosed(context, entityType, manager)) return false;
       return true;
     } catch (error) {
@@ -804,7 +846,7 @@ export class AiPolicyService {
     entityType: AiQueryEntityType | AiContextEntityType,
     manager: EntityManager,
   ): Promise<void> {
-    await this.assertUserPermission(context.userId, ENTITY_RESOURCE[entityType], entityReadLevel(entityType), manager, ENTITY_SCREEN[entityType], ENTITY_READ_SUBJECT[entityType]);
+    await this.assertFamilyRight(context.userId, entityType, manager);
     const feature = entityTypeFeature(entityType);
     if (feature) throwFeatureDisabled(feature);
     if (await this.isReservedFamilyClosed(context, entityType, manager)) throw new DataAccessReservedException();
@@ -850,15 +892,17 @@ export class AiPolicyService {
         return true;
       }
     };
-    const reads = async (entityType: AiQueryEntityType | AiContextEntityType, level: PermissionLevel, unscopedOnly: boolean) =>
+    // `secondRight`: the family read at its own level, which its second right also opens.
+    const reads = async (entityType: AiQueryEntityType | AiContextEntityType, level: PermissionLevel, unscopedOnly: boolean, secondRight = false) =>
       // Checked before the permissions: an administrator passes every permission check.
       KNOWN_ENTITY_TYPES.has(entityType) && !entityTypeFeature(entityType)
-      && this.hasPermission(state, ENTITY_RESOURCE[entityType], entityReadLevel(entityType, level))
+      && (this.hasPermission(state, ENTITY_RESOURCE[entityType], entityReadLevel(entityType, level))
+        || (secondRight && this.holdsSecondRight(state, entityType)))
       && (!unscopedOnly || !(await isLimited()));
 
     const readable: Array<AiQueryEntityType | AiContextEntityType> = [];
     for (const entityType of requested) {
-      if (await reads(entityType, entityReadLevel(entityType), UNSCOPED_ONLY_ENTITY_TYPES.has(entityType))) readable.push(entityType);
+      if (await reads(entityType, entityReadLevel(entityType), UNSCOPED_ONLY_ENTITY_TYPES.has(entityType), true)) readable.push(entityType);
     }
     const meeting = new Set<string>();
     for (const { entityType, level, unscopedOnly } of stricter) {

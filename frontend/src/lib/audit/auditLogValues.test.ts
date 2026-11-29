@@ -1100,3 +1100,37 @@ describe('lists of names, flags and objects keyed by ids', () => {
     }
   });
 });
+
+// A role's rights, as the roles screen and the role's history name them: the right and its level
+// in the reader's language, never the stored code.
+describe('auditLogValues: the rights of a role', () => {
+  const entry = {
+    action: 'update',
+    table_name: 'roles',
+    before_json: { role_name: 'Buyers', role_description: null, permissions: { budget: 'reader', tasks: 'reader' } },
+    after_json: { role_name: 'Buyers', role_description: null, permissions: { budget: 'reader', applications: 'member' } },
+  };
+  const rowOf = (field: string) => auditFields(entry).rows.find((item) => auditRowField(item) === field);
+
+  // As the role's History button: the module alone, the levels of the roles page, "None" for no right.
+  it.each(['en', 'fr', 'de', 'es'])('names a right, its level and no right as the roles page in %s', (language) => {
+    const tl = i18n.getFixedT(language, 'admin') as unknown as Translate;
+    const words = ADMIN[language].roles;
+    const value = (input: unknown, field: string) => formatAuditValue(input, field, context({ locale: language, t: tl, table: 'roles' })).text;
+    const added = rowOf('applications');
+    const removed = rowOf('tasks');
+    expect(added && removed, 'the rows of the right added and of the right removed').toBeTruthy();
+    expect(auditRowLabel(added!, tl)).toBe(words.resources.applications);
+    expect(auditRowLabel(removed!, tl)).toBe(words.resources.tasks);
+    expect(value(added!.before, 'applications'), 'no right before').toBe(words.levels.none);
+    expect(value(added!.after, 'applications')).toBe(words.levels.member);
+    expect(value(removed!.before, 'tasks')).toBe(words.levels.reader);
+    expect(value(removed!.after, 'tasks'), 'no right after').toBe(words.levels.none);
+    expect(words.levels.none).not.toBe('none');
+  });
+
+  it('leaves a field of another table named like a right as it is', () => {
+    expect(formatAuditValue('member', 'applications', context({ table: 'portfolio_projects' })).text).toBe('member');
+    expect(formatAuditValue(null, 'applications', context({ table: 'portfolio_projects' })).text).toBe('\u2014');
+  });
+});

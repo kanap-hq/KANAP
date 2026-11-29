@@ -7,7 +7,7 @@ Defina qué puede hacer cada rol en todo Kadratis.
 - Módulo: **Administración**
 - Ruta: **Administración → Roles**
 - Ruta URL: `/admin/roles`
-- Permiso: `users:admin`, para abrir la página y para modificar los roles
+- Permiso: `users:admin`, para abrir la página y para modificar los roles; `organization:reader` con acceso a todos los datos, para abrirla en solo lectura
 
 ## Cómo funcionan los roles
 
@@ -146,22 +146,27 @@ La página de Roles tiene un diseño de dos paneles:
 - **Panel derecho**: Detalles y permisos del rol seleccionado
 
 **Acciones**:
-- **Nuevo rol**: Crear un rol personalizado desde cero. Un rol nuevo o renombrado no puede llevar un nombre que la página muestra para un rol del sistema o integrado, en cualquiera de sus idiomas.
+- **Nuevo rol**: Crear un rol personalizado desde cero. La ventana pide su nombre y una descripción opcional. Un rol nuevo o renombrado no puede llevar el nombre de otro rol, ni un nombre que la página muestra para un rol del sistema o integrado, en cualquiera de sus idiomas.
 - **Duplicar**: Copiar un rol existente (incluyendo roles integrados) como punto de partida. La ventana pide el nombre de la copia. No disponible para roles de Sistema ni, sin el rol Administrador, para un rol por encima de sus derechos.
 - **Eliminar**: Eliminar un rol personalizado. Un rol asignado a usuarios no se puede eliminar: asígneles primero otro rol. La ventana lo indica antes de cualquier confirmación.
-- **Guardar detalles**: Actualizar nombre y descripción del rol
-- **Guardar permisos**: Aplicar cambios de permisos. Sin el rol Administrador, un nivel por encima de sus derechos aparece en gris, salvo que el rol ya lo otorgue.
 - **Historial**: Los cambios hechos al rol, derecho por derecho. Se muestra a las personas con acceso a todos los datos. Vea [Historial de los registros](record-history.md).
 
-Un administrador de usuarios con acceso a todos los datos también puede preguntar a [Kad](ai-assistant.md#tool-calls) por los roles, su número de usuarios y sus derechos. Los cambios se quedan en esta página.
+Los cambios se guardan a medida que los hace: un derecho cuando elige su nivel, el nombre y la descripción cuando sale del campo. El estado junto a las acciones indica cuándo se ha guardado el cambio. Un cambio rechazado muestra su motivo bajo su campo.
+
+Sin el rol Administrador, un nivel por encima de sus derechos aparece en gris, salvo que el rol ya lo otorgue. No puede bajar el derecho Usuarios de un rol que tiene cuando ningún otro de sus roles le da la administración de usuarios: pídaselo a otro administrador.
+
+Contactos no ofrece el nivel Ninguno mientras Proveedores esté en Colaborador o superior, ya que los contactos de los proveedores vienen con ellos.
+
+Una persona que lee la organización, con acceso a todos los datos, abre la página en solo lectura: los roles, el número de personas en cada uno y sus derechos, sin ninguna acción.
+
+Un administrador de usuarios, o un lector de la organización, con acceso a todos los datos también puede preguntar a [Kad](ai-assistant.md#tool-calls) por los roles, su número de usuarios y sus derechos. Los cambios se quedan en esta página.
 
 ## Crear un rol personalizado
 
 1. Haga clic en **Nuevo rol**
-2. Introduzca un nombre y una descripción
+2. Introduzca un nombre y, si lo desea, una descripción
 3. Haga clic en **Crear**
-4. Configure los niveles de permiso para cada grupo de recursos
-5. Haga clic en **Guardar permisos**
+4. Configure los niveles de permiso para cada grupo de recursos. Cada nivel se guarda en cuanto lo elige.
 
 **Consejo**: Comience duplicando un rol integrado que se aproxime a lo que necesita, y luego ajuste los permisos.
 
