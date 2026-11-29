@@ -32,6 +32,7 @@ import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import ItemScopeTabs, { SCOPE_NATURES } from './ItemScopeTabs';
 import OperationLineCell from './OperationLineCell';
 import { formatOperationAmount } from './operationAmount';
+import { CurrencyTotals, currencyTotalsSentence, linesCurrency, totalsByCurrency, withLineCurrency } from './currencyTotals';
 
 type ProcessedRow = {
   id: string;
@@ -75,12 +76,14 @@ export default function BudgetColumnResetPage() {
   const columnFrozen = frozenNatures.length > 0;
 
   // Every line of the window from the selected year, with the column's amount in the line's own
-  // currency (what the clear removes), from one server aggregate.
+  // currency (what the clear removes), from one server aggregate. Its currency comes last among the
+  // keys: the total adds the amounts of one currency only.
   const request = useMemo(
-    () => operationLinesRequest(scope, [year], column ? [{ id: 'current', year, metric: column }] : []),
+    () => withLineCurrency(operationLinesRequest(scope, [year], column ? [{ id: 'current', year, metric: column }] : [])),
     [scope, year, column],
   );
   const { data: lines, isLoading } = useBudgetAggregate(scope, request);
+  const currencyOf = useMemo(() => linesCurrency(lines), [lines]);
 
   const processedData = useMemo<ProcessedRow[]>(() => {
     if (!lines) return [];
@@ -96,14 +99,14 @@ export default function BudgetColumnResetPage() {
   const stats = useMemo(() => {
     const totalItems = processedData.length;
     const itemsWithData = processedData.filter((row: ProcessedRow) => row.currentValue !== 0).length;
-    const totalValue = processedData.reduce((sum: number, row: ProcessedRow) => sum + row.currentValue, 0);
+    const totalValue = totalsByCurrency(processedData, currencyOf, (row) => row.currentValue);
 
     return {
       totalItems,
       itemsWithData,
       totalValue,
     };
-  }, [processedData]);
+  }, [processedData, currencyOf]);
 
   const columnLabel = column ? budgetColumns.label(column) : '';
 
@@ -275,7 +278,7 @@ export default function BudgetColumnResetPage() {
         stats={hasAmounts ? [
           { label: t('operations.columnReset.totalItems'), value: stats.totalItems.toLocaleString(locale) },
           { label: t('operations.columnReset.itemsWithData'), value: stats.itemsWithData.toLocaleString(locale) },
-          { label: t('operations.columnReset.currentTotalValue'), value: formatOperationAmount(stats.totalValue, locale) },
+          { label: t('operations.columnReset.currentTotalValue'), value: <CurrencyTotals totals={stats.totalValue} locale={locale} /> },
         ] : undefined}
         preview={loaded ? {
           columns: [
@@ -300,7 +303,7 @@ export default function BudgetColumnResetPage() {
                 {/* With no amount left, the reset still removes the spread periods (and how the column was produced). */}
                 <span>
                   {stats.itemsWithData > 0
-                    ? t('operations.columnReset.confirmAffected', { count: stats.itemsWithData, value: formatOperationAmount(stats.totalValue, locale) })
+                    ? t('operations.columnReset.confirmAffected', { count: stats.itemsWithData, value: currencyTotalsSentence(stats.totalValue, locale) })
                     : t('operations.columnReset.confirmPeriodsOnly', { column: columnLabel, year })}
                 </span>
                 <span>{t('operations.columnReset.confirmKept')}</span>

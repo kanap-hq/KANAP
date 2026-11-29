@@ -52,25 +52,11 @@ import { SUMMARY_QUERY_KEY, useBudgetAggregate } from '../reports/useBudgetAggre
 import ItemScopeTabs, { SCOPE_NATURES } from './ItemScopeTabs';
 import OperationLineCell from './OperationLineCell';
 import { formatOperationAmount } from './operationAmount';
+import { CurrencyTotals, linesCurrency, totalsByCurrency, withLineCurrency, type CurrencyTotal } from './currencyTotals';
 import { copyAfterValue, copyAllocationsStatus, copyAmountsStatus, copyBudgetRows, type CopyRow, type CopyStatus } from './copyBudgetRows';
 
 /** One budget line of the table: what the aggregate reads, and what the copy answered for it (`copyBudgetRows.ts`). */
 type Row = CopyRow<AmountsPart, AllocationsPart>;
-
-/** A total of the lines of one currency, in that currency. */
-type CurrencyTotal = { currency: string; value: number };
-
-/** The sum of `value` per line currency, in the order of the codes; currencies whose lines add up to zero are left out. */
-function totalsByCurrency(rows: Row[], currencyOf: ReadonlyMap<string, string>, value: (row: Row) => number): CurrencyTotal[] {
-  const sums = new Map<string, number>();
-  for (const row of rows) {
-    const currency = currencyOf.get(row.id) ?? '';
-    sums.set(currency, (sums.get(currency) ?? 0) + value(row));
-  }
-  return Array.from(sums, ([currency, total]) => ({ currency, value: total }))
-    .filter((total) => Math.round(total.value * 100) !== 0)
-    .sort((a, b) => a.currency.localeCompare(b.currency));
-}
 
 /** The copy's answer, for a preview or once done. */
 type Outcome = { mode: 'preview' | 'done'; response: CopyBudgetResponse };
@@ -202,13 +188,10 @@ export default function CopyBudgetPage() {
         ? [{ id: 'source', year: sourceYear, metric: sourceColumn }, { id: 'destination', year: destinationYear, metric: destinationColumn }]
         : [],
     );
-    return { ...base, spec: { ...base.spec, groupBy: [...base.spec.groupBy, 'currency'] } };
+    return withLineCurrency(base);
   }, [scope, sourceYear, destinationYear, copyAmounts, sourceColumn, destinationColumn]);
   const { data: lines, isLoading } = useBudgetAggregate(scope, request);
-  const currencyOf = useMemo(
-    () => new Map((lines?.groups ?? []).map((group) => [String(group.keys[0] ?? ''), String(group.keys[group.keys.length - 1] ?? '')])),
-    [lines],
-  );
+  const currencyOf = useMemo(() => linesCurrency(lines), [lines]);
 
   // Lines left on the default allocation follow the default of their own year, which the copy does not
   // carry over: the preview says when the two years differ.
@@ -529,13 +512,7 @@ export default function CopyBudgetPage() {
   else if (!outcome) message = t('operations.copyBudget.previewPrompt');
 
   // A total per currency, one under the other: the lines' own amounts are never added across currencies.
-  const totalText = (totals: CurrencyTotal[]) => (totals.length === 0 ? formatOperationAmount(0, locale) : (
-    <Box component="span" sx={{ display: 'flex', flexDirection: 'column' }}>
-      {totals.map(({ currency, value }) => (
-        <span key={currency}>{currency ? `${formatOperationAmount(value, locale)} ${currency}` : formatOperationAmount(value, locale)}</span>
-      ))}
-    </Box>
-  ));
+  const totalText = (totals: CurrencyTotal[]) => <CurrencyTotals totals={totals} locale={locale} />;
   const panelStats: OperationStat[] | undefined = loaded ? [
     { label: t('operations.copyBudget.totalLines'), value: stats.totalLines.toLocaleString(locale) },
     ...(copyAmounts ? [

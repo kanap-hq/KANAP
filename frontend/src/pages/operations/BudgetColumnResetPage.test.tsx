@@ -7,7 +7,10 @@ import { createAppTheme } from '../../config/ThemeContext';
 
 vi.mock('react-i18next', () => {
   // Counted messages come back as `key:count` so the summary can be read.
-  const t = (key: string, options?: { count?: number }) => (typeof options?.count === 'number' ? `${key}:${options.count}` : key);
+  // A total the message names comes after the count: `key:count value`.
+  const t = (key: string, options?: { count?: number; value?: string }) => (typeof options?.count === 'number'
+    ? `${key}:${options.count}${options.value !== undefined ? ` ${options.value}` : ''}`
+    : key);
   const translation = { t, i18n: { language: 'en', resolvedLanguage: 'en' } };
   return { useTranslation: () => translation };
 });
@@ -343,6 +346,28 @@ describe('BudgetColumnResetPage on all lines', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'operations.columnReset.clearColumn' }));
     await waitFor(() => expect(operation).toHaveBeenCalledTimes(1));
     expect(operation.mock.calls[0]).toEqual(['/budget-lines/budget-operations/clear-column', { scope: 'all', year: new Date().getFullYear(), column: 'budget' }]);
+  });
+
+  it('totals the column per currency, in the numbers and in the confirmation, never adding two currencies', async () => {
+    const year = `y${new Date().getFullYear()}`;
+    post.mockImplementation(async (url: string, body: any) => {
+      if (url === '/budget-lines/summary/aggregate') {
+        return { data: fakeAggregate([
+          { ...unifiedRows[0], currency: 'EUR', versions: { [year]: { totals: { budget: 1204.8, revision: 0, follow_up: 0, landing: 0 } } } },
+          { ...unifiedRows[1], currency: 'USD', versions: { [year]: { totals: { budget: 9000, revision: 0, follow_up: 0, landing: 0 } } } },
+        ] as any[], body) };
+      }
+      return operation(url, body);
+    });
+    operation.mockResolvedValue({ data: { success: true, scope: 'all', summary: { totalItems: 2, cleared: 2, skipped: 0, errors: 0 } } });
+    renderPage();
+    await chooseColumn('ops:operations.budgetColumns.budget');
+    const total = (await screen.findByText('operations.columnReset.currentTotalValue')).nextElementSibling as HTMLElement;
+    expect([...total.querySelectorAll('span span')].map((span) => span.textContent)).toEqual(['1 204.80 EUR', '9 000 USD']);
+    fireEvent.click(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' }));
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    const shown = render(<>{confirm.mock.calls[0][0].message}</>);
+    expect(shown.getByText('operations.columnReset.confirmAffected:2 1 204.80 EUR and 9 000 USD')).toBeInTheDocument();
   });
 
   it('links each line to its BL page in a new tab and shows its type, in the full grid', async () => {
