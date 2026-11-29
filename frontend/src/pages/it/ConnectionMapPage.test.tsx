@@ -309,3 +309,15 @@ describe('ConnectionMapPage lifecycle filter', () => {
     }
   });
 });
+
+describe('ConnectionMapPage application environment filter', () => {
+  beforeEach(() => { get.mockReset(); translation.t = (key: string) => key; });
+
+  it('stays inactive, with its hint, until an application is chosen', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: 'node QA-CL-A' });
+    const field = screen.getByRole('combobox', { name: 'pages.connectionMap.appEnv', hidden: true });
+    expect(field.textContent).toBe('pages.connectionMap.selectEnv');
+    expect(field).toHaveAttribute('aria-disabled', 'true');
+  });
+});

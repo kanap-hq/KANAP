@@ -4,15 +4,10 @@ import {
   Alert,
   Box,
   Button,
-  Checkbox,
   CircularProgress,
-  FormControl,
   FormControlLabel,
   IconButton,
-  InputLabel,
-  ListItemText,
   MenuItem,
-  Select,
   Stack,
   Switch,
   TextField,
@@ -832,36 +827,19 @@ export default function ConnectionMapPage() {
           placeholder={t('pages.maps.selectApplications')}
           InputLabelProps={{ shrink: true }}
         />
-        <FormControl size="small" sx={{ minWidth: 140 }} disabled={selectedAppIds.length === 0}>
-          <InputLabel id="app-env-label" shrink>{t('pages.connectionMap.appEnv')}</InputLabel>
-          <Select
-            displayEmpty
-            labelId="app-env-label"
-            multiple
-            label={t('pages.connectionMap.appEnv')}
-            value={selectedAppEnvs}
-            onChange={(e) => {
-              const val = typeof e.target.value === 'string'
-                ? e.target.value.split(',')
-                : (e.target.value as string[]);
-              setSelectedAppEnvs(val);
-            }}
-            renderValue={(selected) => {
-              const arr = selected as string[];
-              if (arr.length === 0) {
-                return <span style={{ opacity: 0.5 }}>{t('pages.connectionMap.selectEnv')}</span>;
-              }
-              return arr.map((s) => s.toUpperCase()).join(', ');
-            }}
-          >
-            {availableAppEnvs.map((env) => (
-              <MenuItem key={env} value={env}>
-                <Checkbox size="small" checked={selectedAppEnvs.includes(env)} />
-                <ListItemText primary={env.toUpperCase()} />
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
+        <MultiChoiceField<string>
+          size="small"
+          fullWidth={false}
+          sx={{ width: 140 }}
+          disabled={selectedAppIds.length === 0}
+          options={availableAppEnvs}
+          value={selectedAppEnvs}
+          onChange={setSelectedAppEnvs}
+          getOptionLabel={(env) => env.toUpperCase()}
+          label={t('pages.connectionMap.appEnv')}
+          placeholder={t('pages.connectionMap.selectEnv')}
+          InputLabelProps={{ shrink: true }}
+        />
         {appServersLoading && (
           <Stack direction="row" spacing={0.5} alignItems="center">
             <CircularProgress size={14} />
