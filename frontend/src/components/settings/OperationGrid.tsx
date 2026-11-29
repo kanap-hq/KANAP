@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { Box } from '@mui/material';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { AgGridReact, type AgGridReactProps } from 'ag-grid-react';
@@ -63,16 +63,20 @@ const TOOLTIP_DELAY = 100;
 const GROUP_ARROW = '→';
 const GROUP_ARROW_SX = { fontSize: '1.1em', verticalAlign: '-0.18em', mx: '0.1em' } as const;
 
-/** A group title, on one line: cut short, it reads whole in a tooltip. */
-function OperationGroupHeader({ displayName, setTooltip }: Pick<IHeaderGroupParams, 'displayName' | 'setTooltip'>) {
-  const text = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    setTooltip?.(displayName, () => !!text.current && text.current.scrollWidth > text.current.clientWidth);
-  }, [displayName, setTooltip]);
+/**
+ * A group title, on one line. It takes the place of AG Grid's own group title (`agColumnGroupHeader`), so
+ * the group's definition names no component of its own and AG Grid sets the tooltip itself when it draws
+ * the cell: the group's `headerTooltip`, shown only when its `.ag-header-group-text` is cut short. The
+ * title never sets it: from a React effect, it could reach a cell AG Grid has already drawn again (a column
+ * added or removed rebuilds every group row), and AG Grid would fail on it.
+ */
+function OperationGroupHeader({ displayName }: Pick<IHeaderGroupParams, 'displayName'>) {
+  // The padding above a column out of any group has no title: AG Grid gives it none (`null`).
+  const title = displayName ?? '';
   return (
     <div className="ag-header-group-cell-label" role="presentation">
-      <span ref={text} className="ag-header-group-text" role="presentation">
-        {displayName.split(GROUP_ARROW).map((part, index) => (
+      <span className="ag-header-group-text" role="presentation">
+        {title.split(GROUP_ARROW).map((part, index) => (
           <Fragment key={index}>
             {index > 0 && (
               <>
@@ -111,7 +115,7 @@ function useOperationTextMetrics(): [OperationTextMetrics | null, (probe: HTMLDi
   return [metrics, setProbe];
 }
 
-type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'defaultColDef' | 'domLayout' | 'onGridSizeChanged' | 'localeText' | 'tooltipShowMode' | 'tooltipShowDelay' | 'loading' | 'overlayLoadingTemplate'> & {
+type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'components' | 'defaultColDef' | 'domLayout' | 'onGridSizeChanged' | 'localeText' | 'tooltipShowMode' | 'tooltipShowDelay' | 'loading' | 'overlayLoadingTemplate'> & {
   columns: OperationColumnDef<Row>[];
   /** The column that names the line (its `colId` or `field`), out of any group: kept in view when the columns do not fit. */
   pinnedColumn: string;
@@ -119,6 +123,9 @@ type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'defau
   loading?: boolean;
   loadingText?: string;
 };
+
+/** Every group title of the grid, the padding above a column out of any group included. */
+const GRID_COMPONENTS = { agColumnGroupHeader: OperationGroupHeader };
 
 const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -166,7 +173,6 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
     return columns.map((col): ColDef<Row> | ColGroupDef<Row> => ('children' in col
       ? {
         ...col,
-        headerGroupComponent: OperationGroupHeader,
         headerTooltip: col.headerTooltip ?? col.headerName,
         children: col.children.map(leaf),
       }
@@ -199,6 +205,7 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
           rowData={rowData}
           localeText={localeText}
           columnDefs={columnDefs}
+          components={GRID_COMPONENTS}
           defaultColDef={DEFAULT_COL_DEF}
           domLayout={narrow ? 'normal' : 'autoHeight'}
           tooltipShowMode="whenTruncated"

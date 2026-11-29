@@ -17,10 +17,14 @@ const localeState = vi.hoisted(() => ({ value: 'en' }));
 vi.mock('../../i18n/useLocale', () => ({ useLocale: () => localeState.value }));
 // The grid draws its header, every cell as the page defines them (value getters, formatters,
 // renderers) and its totals at the foot; its sizing and sorting options are kept for the tests that read them.
-const grid = vi.hoisted(() => ({ props: undefined as any }));
-vi.mock('ag-grid-react', () => ({
+// `grid.real` mounts AG Grid itself instead, for a test of what only the real grid does with the columns.
+const grid = vi.hoisted(() => ({ props: undefined as any, real: false }));
+vi.mock('ag-grid-react', async (importOriginal) => {
+  const { AgGridReact: RealGrid } = await importOriginal<typeof import('ag-grid-react')>();
+  return {
   AgGridReact: (props: { rowData: any[]; columnDefs: any[]; pinnedBottomRowData?: any[] }) => {
     grid.props = props;
+    if (grid.real) return <RealGrid {...(props as any)} />;
     const { rowData } = props;
     // The leaf columns, their groups opened.
     const columnDefs = props.columnDefs.flatMap((col) => col.children ?? [col]);
@@ -46,7 +50,8 @@ vi.mock('ag-grid-react', () => ({
       </table>
     );
   },
-}));
+  };
+});
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true }) }));
 // Each drawing of the panel and the state of its action: a frame with Copy on over options not previewed shows here.
 const panelFrames = vi.hoisted(() => ({ current: [] as Array<boolean | undefined> }));
@@ -272,6 +277,7 @@ describe('CopyBudgetPage', () => {
     frozen.failed = false;
     columnsState.failed = false;
     grid.props = undefined;
+    grid.real = false;
     exportButton.props = undefined;
     alert.mockClear();
     confirm.mockReset();
@@ -309,6 +315,27 @@ describe('CopyBudgetPage', () => {
       dryRun: true,
     });
     expect(aggregateUrls()).toContain('/budget-lines/summary/aggregate');
+    await previewed();
+  });
+
+  it('opens with the real grid and its group titles, and keeps them when a part leaves the grid', async () => {
+    grid.real = true;
+    // The settings come from the API, as on screen: the grid's columns change once they are read.
+    hooks.real = true;
+    get.mockImplementation(async (url: string) => {
+      if (url === '/budget-columns') return { data: DEFAULT_BUDGET_COLUMNS };
+      if (url === '/freeze-states') return { data: freezeSummary(false) };
+      return { data: RULE };
+    });
+    const { container } = renderPage();
+    await previewed();
+    const titles = () => [...container.querySelectorAll('.ag-header-group-text')].map((title) => title.textContent).filter(Boolean);
+    await waitFor(() => expect(titles()).toHaveLength(2));
+    expect(titles()[0]).toContain('operations.copyBudget.grid.amountsSameColumn');
+    expect(titles()[1]).toContain('operations.copyBudget.grid.allocations');
+    // The grid's columns change: AG Grid draws its header rows again.
+    fireEvent.click(checkbox('allocations')!);
+    await waitFor(() => expect(titles()).toHaveLength(1));
     await previewed();
   });
 

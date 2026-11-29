@@ -132,15 +132,17 @@ describe('OperationGrid', () => {
   it('draws the arrow of a group title at the height of its figures, and reads the title whole when cut', () => {
     renderGrid([COLUMNS[0], { headerName: 'Amounts: 2026 → 2027', children: (COLUMNS[2] as { children: OperationColumnDef<Row>[] }).children as any }]);
     const group = grid.props.columnDefs[1];
+    // AG Grid shows the tooltip itself, when the title's text is cut: the group names no component of its own.
     expect(group.headerTooltip).toBe('Amounts: 2026 → 2027');
-    const Header = group.headerGroupComponent;
+    expect(group.headerGroupComponent).toBeUndefined();
+    const Header = grid.props.components.agColumnGroupHeader;
     const setTooltip = vi.fn();
     const { container } = render(<ThemeProvider theme={createAppTheme('light')}><Header displayName="Amounts: 2026 → 2027" setTooltip={setTooltip} /></ThemeProvider>);
     const text = container.querySelector('.ag-header-group-text')!;
     // The years around an arrow drawn as an icon, and the arrow kept for a screen reader.
     expect(text.textContent).toBe('Amounts: 2026 → 2027');
     expect(text.querySelector('svg')).not.toBeNull();
-    expect(setTooltip).toHaveBeenCalledWith('Amounts: 2026 → 2027', expect.any(Function));
+    expect(setTooltip).not.toHaveBeenCalled();
   });
 
   it('says it is calculating over its lines, and sizes its columns for the totals at its foot', () => {
