@@ -38,7 +38,7 @@ Geben Sie den Namen ein. Er wird nach einer kurzen Tipppause gespeichert oder we
 
 ## Wo der Name des Arbeitsbereichs erscheint
 
-- **Kopfzeile der App und Anmeldeseite**: Der Name erscheint anstelle des Logos, wenn **Namen des Arbeitsbereichs verwenden** aktiviert ist.
+- **Kopfzeile der App und Anmeldeseite**: Wenn **Namen des Arbeitsbereichs verwenden** aktiviert ist, zeigt die Kopfzeile den Namen anstelle des Logos, und die Anmeldeseite zeigt das Kadratis-Symbol und den Namen.
 - **Browser-Tab**: Der Titel des Tabs ist der Name. Eine Projekt-, Anfrage-, Aufgaben- oder Budgetzeilenseite zeigt zuerst den Datensatz, zum Beispiel `PRJ-3 Neues ERP | Acme`.
 - **Installierte App**: Wenn jemand Kadratis auf einem Telefon oder einem Computer installiert, trägt die App den Namen.
 - **E-Mails**: Die Kopfzeile zeigt den Namen, wenn **Namen des Arbeitsbereichs verwenden** aktiviert ist, sonst Ihr Logo oder das Kadratis-Logo. Die Betreffzeilen der E-Mails zum Zurücksetzen des Passworts, zur Einladung, zum wöchentlichen Rückblick und zum Zurücksetzen des Arbeitsbereichs tragen den Namen, zum Beispiel „Passwort für Acme zurücksetzen“. Die Schaltfläche des wöchentlichen Rückblicks lautet „Acme öffnen“. In der Cloud lautet der Absendername „Acme via Kadratis“. On-Premise ist der Absender der in der Installation festgelegte (`SMTP_FROM`).
@@ -69,7 +69,7 @@ Der Abschnitt zeigt eine helle und eine dunkle Kopfzeilenvorschau, jede mit eige
 3. Mit einem Logo für den Hellmodus und ohne Logo für den Dunkelmodus bestimmt **Logo des Hellmodus verwenden**, was der Dunkelmodus zeigt: das Logo des Hellmodus, wenn es aktiviert ist, das dunkle Kadratis-Logo, wenn es deaktiviert ist. Der Schalter erscheint nur in diesem Fall.
 4. Prüfen Sie beide Vorschauen.
 
-Um den Namen des Arbeitsbereichs anstelle jedes Logos zu zeigen, aktivieren Sie **Namen des Arbeitsbereichs verwenden**. Die Wahl gilt sofort für die Kopfzeile, die Anmeldeseite und die E-Mails. Solange sie aktiviert ist, sind die Logofelder und der Schalter für den Dunkelmodus ausgegraut, und Ihre Logos bleiben gespeichert, bis Sie sie wieder deaktivieren.
+Um den Namen des Arbeitsbereichs anstelle jedes Logos zu zeigen, aktivieren Sie **Namen des Arbeitsbereichs verwenden**. Die Wahl gilt sofort für die Kopfzeile und die E-Mails; die Anmeldeseite zeigt das Kadratis-Symbol und den Namen. Solange sie aktiviert ist, sind die Logofelder und der Schalter für den Dunkelmodus ausgegraut, der Hinweis neben dem Kästchen sagt warum, und Ihre Logos bleiben gespeichert, bis Sie sie wieder deaktivieren.
 
 Eine Datei über 20 MB wird vor dem Senden abgelehnt. Eine abgelehnte Datei lässt das aktuelle Logo an seinem Platz, mit dem Grund unter seiner Vorschau.
 

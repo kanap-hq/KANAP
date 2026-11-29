@@ -38,7 +38,7 @@ Type the name. It is saved after a short pause in typing, or when you leave the 
 
 ## Where the workspace name appears
 
-- **App header and sign-in page**: the name shows in place of the logo when **Use the workspace name** is ticked.
+- **App header and sign-in page**: when **Use the workspace name** is ticked, the header shows the name in place of the logo, and the sign-in page shows the Kadratis symbol and the name.
 - **Browser tab**: the tab title is the name. A project, request, task or budget line page shows the record first, for example `PRJ-3 New ERP | Acme`.
 - **Installed app**: when someone installs Kadratis on a phone or a desktop, the app takes the name.
 - **E-mails**: the header shows the name when **Use the workspace name** is ticked, else your logo or the Kadratis logo. The subjects of the password reset, invitation, weekly review and workspace reset e-mails carry the name, for example "Reset your password on Acme". The weekly review button reads "Open Acme". In the cloud, the sender name reads "Acme via Kadratis". On-premise, the sender is the one set in the installation (`SMTP_FROM`).
@@ -69,7 +69,7 @@ The section shows a light header preview and a dark header preview, each with it
 3. With a light mode logo and no dark mode logo, **Use the light mode logo** decides what dark mode shows: the light mode logo when it is on, the dark Kadratis logo when it is off. The switch shows only in that case.
 4. Check both previews.
 
-To show the workspace name in place of any logo, tick **Use the workspace name**. It applies at once to the header, the sign-in page and the e-mails. While it is ticked, the logo fields and the dark mode switch are greyed, and your logos stay saved for when you untick it.
+To show the workspace name in place of any logo, tick **Use the workspace name**. It applies at once to the header and the e-mails; the sign-in page shows the Kadratis symbol and the name. While it is ticked, the logo fields and the dark mode switch are greyed, the hint beside the box says why, and your logos stay saved for when you untick it.
 
 A file larger than 20 MB is refused before it is sent. A file that is refused leaves the current logo in place, with the reason under its preview.
 
