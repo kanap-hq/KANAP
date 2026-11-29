@@ -172,8 +172,10 @@ describe('Layout header', () => {
     const logo = screen.getByRole('img', { name: 'Kadratis' });
     expect(logo).toHaveAttribute('src', '/brand/kadratis-logo-couleur.svg');
     expect(logo.closest('a')).toHaveAttribute('href', '/');
-    expect(getComputedStyle(logo).height).toBe('36px');
-    expect(getComputedStyle(logo).maxWidth).toBe('120px');
+    // A fixed box in the logo's proportions (603 x 145), within the 120 x 36 of a workspace logo:
+    // the header keeps its width before the file loads, and the logo is not squeezed.
+    expect(getComputedStyle(logo).width).toBe('120px');
+    expect(parseFloat(getComputedStyle(logo).height)).toBeCloseTo(120 * 145 / 603, 1);
     expect(screen.queryByText('Acme Industries')).not.toBeInTheDocument();
   });
 

@@ -54,7 +54,7 @@ import LightModeOutlinedIcon from '@mui/icons-material/LightModeOutlined';
 import BrightnessAutoIcon from '@mui/icons-material/BrightnessAuto';
 import { useTenant } from '../tenant/TenantContext';
 import { headerLogo } from '../tenant/headerLogo';
-import { PRODUCT_NAME } from '../config/product';
+import { PRODUCT_LOGO_RATIO, PRODUCT_NAME } from '../config/product';
 import { useFeatures } from '../config/FeaturesContext';
 import { useThemeMode } from '../config/ThemeContext';
 import { getDocUrl } from '../utils/docUrls';
@@ -491,7 +491,11 @@ export default function Layout() {
                 component="img"
                 src={logo?.url}
                 alt={logo?.product ? PRODUCT_NAME : organisationName}
-                sx={{ height: 36, maxWidth: 120, objectFit: 'contain' }}
+                // The product logo takes a fixed box in its proportions, within the 120 x 36 of a
+                // workspace logo: the tabs do not move when the file arrives.
+                sx={logo?.product
+                  ? { width: 120, height: 120 / PRODUCT_LOGO_RATIO, objectFit: 'contain' }
+                  : { height: 36, maxWidth: 120, objectFit: 'contain' }}
               />
             </Box>
           ) : (

@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useThemeMode } from '../config/ThemeContext';
 import { useTenant } from '../tenant/TenantContext';
 import { headerLogo } from '../tenant/headerLogo';
-import { PRODUCT_NAME, productSymbolUrl } from '../config/product';
+import { PRODUCT_LOGO_RATIO, PRODUCT_NAME, productSymbolUrl } from '../config/product';
 
 interface AuthFrameProps {
   children: ReactNode;
@@ -53,7 +53,10 @@ export default function AuthFrame({ children }: AuthFrameProps) {
                 component="img"
                 src={logo?.url}
                 alt={logo?.product ? PRODUCT_NAME : organisationName}
-                sx={{ height: 32, maxWidth: 140, objectFit: 'contain' }}
+                // The product logo takes a fixed box in its proportions, as high as a workspace logo.
+                sx={logo?.product
+                  ? { height: 32, width: 32 * PRODUCT_LOGO_RATIO, objectFit: 'contain' }
+                  : { height: 32, maxWidth: 140, objectFit: 'contain' }}
               />
             ) : (
               <>

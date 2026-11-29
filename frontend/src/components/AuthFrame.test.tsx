@@ -30,7 +30,11 @@ describe('AuthFrame', () => {
 
   it('shows the full product logo, named for screen readers, when the tenant has no logo', () => {
     render(<AuthFrame><div /></AuthFrame>);
-    expect(screen.getByRole('img', { name: PRODUCT_NAME })).toHaveAttribute('src', '/brand/kadratis-logo-couleur.svg');
+    const logo = screen.getByRole('img', { name: PRODUCT_NAME });
+    expect(logo).toHaveAttribute('src', '/brand/kadratis-logo-couleur.svg');
+    // A fixed box in the logo's proportions, 32 px high as a workspace logo.
+    expect(getComputedStyle(logo).height).toBe('32px');
+    expect(parseFloat(getComputedStyle(logo).width)).toBeCloseTo(32 * 603 / 145, 1);
     expect(screen.queryByText('Acme Industries')).not.toBeInTheDocument();
   });
 
