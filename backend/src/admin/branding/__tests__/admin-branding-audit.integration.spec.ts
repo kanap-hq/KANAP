@@ -227,6 +227,13 @@ async function main() {
     assert.equal((await call('GET', '/admin/branding/settings')).json.use_workspace_name, true);
     res = await call('PATCH', '/admin/branding/settings', { use_workspace_name: true });
     await expectEntry('same workspace name choice', null);
+    res = await call('PATCH', '/admin/branding/settings', { use_workspace_name: false });
+    assert.equal(res.status, 200, res.text);
+    assert.equal(res.json.use_workspace_name, false, 'unticked');
+    await expectEntry('workspace name unticked', { before: { use_workspace_name: true }, after: { use_workspace_name: false } });
+    assert.equal((await call('GET', '/admin/branding/settings')).json.use_workspace_name, false);
+    res = await call('PATCH', '/admin/branding/settings', { use_workspace_name: true });
+    await expectEntry('workspace name ticked again', { before: { use_workspace_name: false }, after: { use_workspace_name: true } });
 
     // Each logo added, then replaced by another file.
     res = await upload('', PNG, 'light.png');

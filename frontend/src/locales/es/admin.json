@@ -2213,10 +2213,11 @@
     },
     "fields": {
       "organizationName": "Nombre del espacio de trabajo",
-      "organizationNameHelper": "Se muestra en el encabezado cuando no hay logotipo, en la pestaña del navegador, en los correos electrónicos y cuando se conecta una herramienta de IA. La dirección del espacio de trabajo sigue igual.",
+      "organizationNameHelper": "Se muestra en el encabezado cuando «Usar el nombre del espacio de trabajo» está marcado, en la pestaña del navegador, en los correos electrónicos y cuando se conecta una herramienta de IA. La dirección del espacio de trabajo sigue igual.",
       "organizationNamePlaceholder": "p. ej., Northwind",
       "useLightLogoInDark": "Usar el logo del modo claro",
-      "useWorkspaceName": "Usar el nombre del espacio de trabajo"
+      "useWorkspaceName": "Usar el nombre del espacio de trabajo",
+      "useWorkspaceNameHint": "Mientras esta casilla está marcada, los logotipos y el interruptor del modo oscuro no tienen efecto."
     },
     "logo": {
       "alt": "Vista previa del logo",

@@ -139,6 +139,8 @@ export const ORGANIZATION_SETTINGS_PAGES: SettingsPageEntry[] = [
       'admin:branding.colors.lightModePrimary',
       'admin:branding.colors.darkModePrimary',
       'admin:branding.actions.uploadLogo',
+      'admin:branding.fields.useWorkspaceName',
+      'admin:branding.fields.useLightLogoInDark',
     ],
     open: organizationReader,
     change: level('organization', 'admin'),

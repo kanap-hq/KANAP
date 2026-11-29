@@ -2213,10 +2213,11 @@
     },
     "fields": {
       "organizationName": "Name des Arbeitsbereichs",
-      "organizationNameHelper": "Erscheint in der Kopfzeile, wenn kein Logo vorhanden ist, im Browser-Tab, in E-Mails und wenn sich ein KI-Werkzeug verbindet. Die Adresse des Arbeitsbereichs bleibt unverändert.",
+      "organizationNameHelper": "Erscheint in der Kopfzeile, wenn „Namen des Arbeitsbereichs verwenden“ aktiviert ist, im Browser-Tab, in E-Mails und wenn sich ein KI-Werkzeug verbindet. Die Adresse des Arbeitsbereichs bleibt unverändert.",
       "organizationNamePlaceholder": "z. B. Northwind",
       "useLightLogoInDark": "Logo des Hellmodus verwenden",
-      "useWorkspaceName": "Namen des Arbeitsbereichs verwenden"
+      "useWorkspaceName": "Namen des Arbeitsbereichs verwenden",
+      "useWorkspaceNameHint": "Solange dieses Kästchen aktiviert ist, haben die Logos und der Schalter für den Dunkelmodus keine Wirkung."
     },
     "logo": {
       "alt": "Logo-Vorschau",

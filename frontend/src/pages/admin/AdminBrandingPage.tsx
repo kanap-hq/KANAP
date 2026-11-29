@@ -32,6 +32,7 @@ import { formatDecimal } from '../../i18n/formatters';
 import { useLocale } from '../../i18n/useLocale';
 import { headerLogo } from '../../tenant/headerLogo';
 import { PRODUCT_NAME, productLogoUrl } from '../../config/product';
+import InfoHint from '../../components/workspace/InfoHint';
 
 const ORGANIZATION_NAME_MAX = 120;
 /** The server's limit for an image (`ATTACHMENT_MAX_BYTES`): a larger file is refused before it is sent. */
@@ -436,7 +437,7 @@ export default function AdminBrandingPage() {
     return (
       <SettingField label={label} error={logoError(variant)}>
         <Stack spacing={1}>
-          <Box sx={{ opacity: useWorkspaceName ? 0.5 : 1 }}>
+          <Box data-logo-previews sx={{ opacity: useWorkspaceName ? 0.5 : 1 }}>
             {variant === 'dark' ? (
               <HeaderPreview
                 label={t('branding.logo.previews.dark')}
@@ -610,19 +611,24 @@ export default function AdminBrandingPage() {
 
       <SettingsSection variant="flat" title={t('branding.logo.title')} hint={t('branding.logo.hint')}>
         <Box sx={{ mb: 1 }}>
-          <FormControlLabel
-            control={(
-              <Checkbox
-                checked={useWorkspaceName}
-                onChange={(event) => onUseWorkspaceName(event.target.checked)}
-                disabled={readOnly || restoring}
-                inputProps={refusalOf('use_workspace_name')
-                  ? { 'aria-invalid': true, 'aria-describedby': 'branding-workspace-name-error' }
-                  : undefined}
-              />
-            )}
-            label={t('branding.fields.useWorkspaceName')}
-          />
+          {/* Ticked, the logo fields and their switch are greyed: the hint beside the box says why. */}
+          <Stack direction="row" alignItems="center" spacing={0.5}>
+            <FormControlLabel
+              control={(
+                <Checkbox
+                  checked={useWorkspaceName}
+                  onChange={(event) => onUseWorkspaceName(event.target.checked)}
+                  disabled={readOnly || restoring}
+                  inputProps={refusalOf('use_workspace_name')
+                    ? { 'aria-invalid': true, 'aria-describedby': 'branding-workspace-name-error' }
+                    : undefined}
+                />
+              )}
+              label={t('branding.fields.useWorkspaceName')}
+              sx={{ mr: 0 }}
+            />
+            {useWorkspaceName && <InfoHint text={t('branding.fields.useWorkspaceNameHint')} placement="right" />}
+          </Stack>
           {refusalOf('use_workspace_name') && (
             <Typography id="branding-workspace-name-error" sx={{ fontSize: 12, color: 'kanap.danger' }}>
               {refusalOf('use_workspace_name')}
@@ -633,7 +639,7 @@ export default function AdminBrandingPage() {
           {renderLogo('light')}
           <Box>
             {renderLogo('dark')}
-            {/* Without a dark logo, dark mode shows the light one or the name: a switch only when it can change something. */}
+            {/* Without a dark logo, dark mode shows the light one or the dark product logo: a switch only when it can change something. */}
             {settings?.has_logo && !settings.has_dark_logo && (
               <Box sx={{ mt: -0.5 }}>
                 <FormControlLabel

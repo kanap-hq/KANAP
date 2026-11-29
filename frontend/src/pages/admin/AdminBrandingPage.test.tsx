@@ -131,6 +131,14 @@ afterEach(() => {
 });
 
 describe('AdminBrandingPage workspace name', () => {
+  it('says in the hint of the name that the header shows it when the box is ticked', async () => {
+    renderPage();
+    await screen.findByRole('textbox', { name: 'Workspace name' });
+    expect(screen.getByRole('img', {
+      name: 'Shown in the header when "Use the workspace name" is ticked, in the browser tab, in e-mails, and when an AI tool connects. The workspace address stays as it is.',
+    })).toBeInTheDocument();
+  });
+
   it('sends the name after the pause, then refreshes the header', async () => {
     renderPage();
     const field = await screen.findByRole('textbox', { name: 'Workspace name' });
@@ -358,14 +366,52 @@ describe('AdminBrandingPage workspace name in place of the logo', () => {
     }
   });
 
-  it('shows the refusal under the box and the stored choice again', async () => {
+  it('shows the refusal under the box, tied to it, and the stored choice again', async () => {
     (api.patch as any).mockRejectedValueOnce(refusal('use_workspace_name must be a boolean value'));
     renderPage();
     await screen.findByRole('textbox', { name: 'Workspace name' });
     fireEvent.click(box());
-    expect(await screen.findByText('use_workspace_name must be a boolean value')).toBeInTheDocument();
+    const message = await screen.findByText('use_workspace_name must be a boolean value');
     await waitFor(() => expect(box()).not.toBeChecked());
     expect(box()).toHaveAttribute('aria-invalid', 'true');
+    expect(message.id).toBeTruthy();
+    expect(box().getAttribute('aria-describedby')?.split(' ')).toContain(message.id);
+  });
+
+  it('saves at once when unticked', async () => {
+    stored = { ...DEFAULTS, use_workspace_name: true };
+    renderPage();
+    await screen.findByRole('textbox', { name: 'Workspace name' });
+    expect(box()).toBeChecked();
+    fireEvent.click(box());
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/branding/settings', { use_workspace_name: false }));
+    expect(box()).not.toBeChecked();
+    expect(screen.getByLabelText('Light mode logo')).not.toBeDisabled();
+  });
+
+  it('says in a hint, while ticked only, that the logos have no effect', async () => {
+    const hint = 'While this box is ticked, the logos and the dark mode switch have no effect.';
+    stored = { ...DEFAULTS, has_logo: true, logo_version: 1 };
+    renderPage();
+    await screen.findByRole('textbox', { name: 'Workspace name' });
+    expect(screen.queryByRole('img', { name: hint })).toBeNull();
+    fireEvent.click(box());
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/branding/settings', { use_workspace_name: true }));
+    const icon = screen.getByRole('img', { name: hint });
+    // Reachable by the keyboard.
+    expect(icon).toHaveAttribute('tabindex', '0');
+    expect(screen.getAllByRole('img', { name: hint })).toHaveLength(1);
+  });
+
+  it('greys the previews while ticked, and they keep showing the stored logos', async () => {
+    stored = { ...DEFAULTS, has_logo: true, logo_version: 1, use_workspace_name: true };
+    renderPage();
+    await screen.findByRole('textbox', { name: 'Workspace name' });
+    const preview = screen.getByRole('img', { name: 'Logo preview' });
+    expect(preview).toHaveAttribute('src', '/api/public/branding/logo?v=1');
+    expect(preview.closest('[data-logo-previews]')).toHaveStyle({ opacity: '0.5' });
+    // The pills use the application's disabled style.
+    expect(screen.getByLabelText('Light mode logo').closest('label')).toHaveClass('Mui-disabled');
   });
 
   it('is offered to restore when it is the only change from the default', async () => {
@@ -437,6 +483,19 @@ describe('AdminBrandingPage for an organisation reader', () => {
     expect(api.post).not.toHaveBeenCalled();
     expect(api.patch).not.toHaveBeenCalled();
     expect(api.get).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the box ticked and greyed, and sends nothing when it is clicked', async () => {
+    stored = { ...stored, use_workspace_name: true };
+    renderPage();
+    await screen.findByRole('textbox', { name: 'Workspace name' });
+    const box = screen.getByRole('checkbox', { name: 'Use the workspace name' });
+    expect(box).toBeChecked();
+    expect(box).toBeDisabled();
+    fireEvent.click(box);
+    await wait(100);
+    expect(api.patch).not.toHaveBeenCalled();
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
 
   it('refuses the page to users:admin alone, and does not read the settings', async () => {

@@ -2213,10 +2213,11 @@
     },
     "fields": {
       "organizationName": "Workspace name",
-      "organizationNameHelper": "Shown in the header when there is no logo, in the browser tab, in e-mails, and when an AI tool connects. The workspace address stays as it is.",
+      "organizationNameHelper": "Shown in the header when \"Use the workspace name\" is ticked, in the browser tab, in e-mails, and when an AI tool connects. The workspace address stays as it is.",
       "organizationNamePlaceholder": "e.g., Northwind",
       "useLightLogoInDark": "Use the light mode logo",
-      "useWorkspaceName": "Use the workspace name"
+      "useWorkspaceName": "Use the workspace name",
+      "useWorkspaceNameHint": "While this box is ticked, the logos and the dark mode switch have no effect."
     },
     "logo": {
       "alt": "Logo preview",

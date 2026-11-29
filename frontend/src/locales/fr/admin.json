@@ -2213,10 +2213,11 @@
     },
     "fields": {
       "organizationName": "Nom de l'espace de travail",
-      "organizationNameHelper": "Affiché dans l'en-tête quand il n'y a pas de logo, dans l'onglet du navigateur, dans les e-mails et quand un outil d'IA se connecte. L'adresse de l'espace de travail reste la même.",
+      "organizationNameHelper": "Affiché dans l'en-tête quand « Utiliser le nom de l'espace de travail » est coché, dans l'onglet du navigateur, dans les e-mails et quand un outil d'IA se connecte. L'adresse de l'espace de travail reste la même.",
       "organizationNamePlaceholder": "p. ex. Northwind",
       "useLightLogoInDark": "Utiliser le logo du mode clair",
-      "useWorkspaceName": "Utiliser le nom de l'espace de travail"
+      "useWorkspaceName": "Utiliser le nom de l'espace de travail",
+      "useWorkspaceNameHint": "Tant que cette case est cochée, les logos et l'interrupteur du mode sombre sont sans effet."
     },
     "logo": {
       "alt": "Aperçu du logo",
