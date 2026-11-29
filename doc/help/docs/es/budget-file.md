@@ -42,7 +42,7 @@ Exportar una lista sin líneas devuelve solo la fila de encabezados. Esa es su p
 
 El diálogo de importación también ofrece **Descargar un ejemplo**: tres líneas de ejemplo con las columnas principales en la primera hoja, las demás columnas en la hoja **Avanzado** y lo que admite cada columna en la hoja **Notas**. Consulte [Archivos de ejemplo](csv-files.md#example-files).
 
-Cada exportación queda anotada en el [registro de auditoría](admin.md#registro-de-auditoria), con sus ajustes, su formato y su número de líneas.
+Cada exportación queda anotada en el [registro de auditoría](audit-log.md), con sus ajustes, su formato y su número de líneas.
 
 ## Las columnas
 
@@ -237,7 +237,7 @@ Una organización más grande añade el resto de los datos maestros entre medias
 
 1. El plan de cuentas y sus cuentas
 2. Las empresas
-3. Los usuarios, en [Usuarios](admin.md)
+3. Los usuarios, en [Usuarios](users.md)
 4. Los centros de coste, en [Centros de coste](cost-centers.md)
 5. Los proveedores, en [Proveedores](suppliers.md)
 6. Los valores de dimensión, en [Dimensiones analíticas](analytics.md). Las dimensiones se crean en esa página

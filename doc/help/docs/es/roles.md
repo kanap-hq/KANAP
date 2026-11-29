@@ -1,0 +1,168 @@
+# Roles
+
+Defina qué puede hacer cada rol en todo Kadratis.
+
+## Dónde encontrarla
+
+- Módulo: **Administración**
+- Ruta: **Administración → Roles**
+- Ruta URL: `/admin/roles`
+- Permiso: `users:admin`, para abrir la página y para modificar los roles
+
+## Cómo funcionan los roles
+
+Cada rol tiene niveles de permiso para diferentes recursos:
+- **Ninguno**: Sin acceso a este recurso
+- **Lector**: Solo lectura
+- **Colaborador**: Ver y editar elementos existentes, añadir comentarios y adjuntos, pero no puede crear nuevos elementos de nivel superior. El editor de roles ofrece este nivel en la mayoría de los recursos (no en Base de conocimiento, configuración de IA, chat de Kad, acceso MCP, Organización ni configuración del panorama IT). Los proyectos del portafolio, los incidentes y los agentes IA lo usan hoy. En todos los demás recursos, los cambios exigen el nivel Miembro, así que un Colaborador tiene allí acceso de Lector.
+- **Miembro**: Ver, crear y editar
+- **Administrador**: Acceso completo incluyendo eliminación
+
+## Grupos de permisos
+
+Los recursos están organizados en grupos para facilitar la gestión:
+
+**Presupuesto y Finanzas**
+| Recurso | Qué controla |
+|---------|--------------|
+| `budget` | Líneas presupuestarias, OPEX y CAPEX |
+| `budget_ops` | **Configuración y operaciones del presupuesto**, incluida la configuración de monedas |
+| `contracts` | Contratos con proveedores |
+| `analytics` | Dimensiones analíticas |
+| `reporting` | Acceso a informes |
+
+El recurso Presupuesto cubre por igual las líneas OPEX y CAPEX. Un rol que antes tenía niveles distintos en OPEX y CAPEX conserva el más alto de los dos en Presupuesto.
+
+Los nombres del proveedor, de las empresas y de los departamentos que lleva una línea presupuestaria que usted puede leer siguen siendo legibles, aunque su rol no pueda abrir esas listas.
+
+**Gestión del Portafolio**
+| Recurso | Qué controla |
+|---------|--------------|
+| `portfolio_requests` | Solicitudes del portafolio |
+| `portfolio_projects` | Proyectos del portafolio |
+| `portfolio_planning` | Planificación del portafolio |
+| `portfolio_reports` | Informes del portafolio |
+| `portfolio_settings` | Configuración del portafolio |
+
+**Panorama IT**
+| Recurso | Qué controla |
+|---------|--------------|
+| `applications` | Aplicaciones |
+| `infrastructure` | Servidores e infraestructura |
+| `locations` | Datos maestros de ubicaciones |
+| `settings` | Solo la **configuración del panorama IT**. Lector o Administrador |
+
+**Datos maestros**
+| Recurso | Qué controla |
+|---------|--------------|
+| `companies` | Datos maestros de empresas |
+| `departments` | Datos maestros de departamentos |
+| `cost_centers` | Centros de coste y sus grupos |
+| `working_day_profiles` | Calendarios laborales, para las líneas con precio por día |
+| `suppliers` | Datos maestros de proveedores |
+| `contacts` | Directorio de contactos |
+| `accounts` | Plan de cuentas |
+| `business_processes` | Catálogo de procesos de negocio |
+
+**Tareas**
+| Recurso | Qué controla |
+|---------|--------------|
+| `tasks` | Gestión de tareas |
+
+**Base de conocimiento**
+| Recurso | Qué controla |
+|---------|--------------|
+| `knowledge` | Artículos de la base de conocimiento |
+
+El recurso de Base de conocimiento admite los niveles Lector, Miembro y Administrador (Colaborador no está disponible para este recurso).
+
+**Administración**
+| Recurso | Qué controla |
+|---------|--------------|
+| `users` | Gestión de usuarios y roles |
+| `organization` | **Organización**: Autenticación, Personalización y el Registro de auditoría. Lector o Administrador |
+| `billing` | Facturación y suscripción |
+
+Organización y Configuración del panorama IT tienen dos niveles, Lector y Administrador. Un rol que tenía Miembro en la configuración del panorama IT muestra Lector, con el mismo acceso que antes.
+
+## Tipos de roles
+
+Los roles se clasifican según cómo pueden modificarse:
+
+| Etiqueta | Descripción |
+|----------|-------------|
+| **Sistema** | No puede modificarse. Administrador tiene acceso completo; Contacto es solo para entradas del directorio. |
+| **Integrado** | Roles preconfigurados que proporcionan patrones de acceso estándar. No se pueden modificar directamente; utilice **Duplicar** para crear una copia personalizable. |
+| _(sin etiqueta)_ | Roles personalizados que usted crea. Totalmente editables. |
+
+## Roles integrados
+
+Kadratis incluye roles preconfigurados organizados por área funcional:
+
+**Presupuesto**: Administrador de presupuesto, Miembro de presupuesto, Lector de presupuesto
+**Portafolio**: Administrador de portafolio, Miembro de portafolio, Lector de portafolio, **Colaborador de negocio**
+**Panorama IT**: Administrador de panorama IT, Miembro de panorama IT, Lector de panorama IT
+**Datos maestros**: Administrador de datos maestros, Miembro de datos maestros, Lector de datos maestros
+**Tareas**: Administrador de tareas, Miembro de tareas, Lector de tareas
+
+### El rol de Colaborador de negocio
+
+El rol de **Colaborador de negocio** está diseñado para partes interesadas del negocio que participan en el proceso del portafolio sin privilegios completos de gestión de proyectos. Un Colaborador de negocio puede:
+
+- **Enviar y gestionar solicitudes del portafolio** (acceso completo de miembro a solicitudes)
+- **Editar proyectos existentes**: actualizar campos, añadir comentarios, subir adjuntos, gestionar fases, hitos, dependencias y entradas de tiempo
+- **Crear y trabajar en tareas del proyecto**: añadir tareas a proyectos, registrar tiempo y publicar comentarios
+- **Ver usuarios, empresas, departamentos y contactos** para selecciones en desplegables
+
+Un Colaborador de negocio **no puede**:
+- Crear nuevos proyectos (requiere nivel Miembro en proyectos del portafolio)
+- Convertir solicitudes en proyectos (requiere nivel Miembro)
+- Importar y exportar (requiere nivel Administrador)
+
+Este rol cubre la brecha entre el acceso de solo lectura (Lector) y la gestión completa de proyectos (Miembro), permitiendo a los usuarios de negocio contribuir activamente sin la capacidad de crear nuevos proyectos.
+
+## El rol de Contacto
+
+El rol de **Contacto** es un rol especial del sistema para usuarios que aparecen en listas desplegables pero no necesitan iniciar sesión. Usos comunes:
+
+- Solicitantes o patrocinadores que solo necesitan ser referenciados, no usuarios activos
+- Partes interesadas externas listadas con fines de seguimiento
+- Entradas de marcador de posición para la estructura organizacional
+
+**Usuarios con rol de Contacto:**
+- No pueden iniciar sesión en Kadratis
+- No cuentan en el total de usuarios habilitados
+- No reciben notificaciones por correo electrónico (incluso si están asignados a proyectos/tareas)
+- Pueden ser seleccionados en desplegables de usuario (p. ej., como patrocinador del proyecto)
+
+Si alguien con el rol de Contacto necesita usar activamente Kadratis, cambie su rol a un rol regular (p. ej., Lector, Miembro) e invítelo.
+
+Hay una excepción: la persona creada automáticamente en su primer inicio de sesión con Microsoft también tiene el rol de Contacto. Puede iniciar sesión, pero solo llega a la página de acceso pendiente hasta que le asigne un rol. La cuadrícula la muestra como **Acceso pendiente**.
+
+## Gestión de roles
+
+La página de Roles tiene un diseño de dos paneles:
+- **Panel izquierdo**: Lista de todos los roles con etiquetas indicando el tipo y un conteo de usuarios para cada rol
+- **Panel derecho**: Detalles y permisos del rol seleccionado
+
+**Acciones**:
+- **Nuevo rol**: Crear un rol personalizado desde cero. Un rol nuevo o renombrado no puede llevar un nombre que la página muestra para un rol del sistema o integrado, en cualquiera de sus idiomas.
+- **Duplicar**: Copiar un rol existente (incluyendo roles integrados) como punto de partida. La ventana pide el nombre de la copia. No disponible para roles de Sistema ni, sin el rol Administrador, para un rol por encima de sus derechos.
+- **Eliminar**: Eliminar un rol personalizado. Un rol asignado a usuarios no se puede eliminar: asígneles primero otro rol. La ventana lo indica antes de cualquier confirmación.
+- **Guardar detalles**: Actualizar nombre y descripción del rol
+- **Guardar permisos**: Aplicar cambios de permisos. Sin el rol Administrador, un nivel por encima de sus derechos aparece en gris, salvo que el rol ya lo otorgue.
+- **Historial**: Los cambios hechos al rol, derecho por derecho. Se muestra a las personas con acceso a todos los datos. Vea [Historial de los registros](record-history.md).
+
+Un administrador de usuarios con acceso a todos los datos también puede preguntar a [Kad](ai-assistant.md#tool-calls) por los roles, su número de usuarios y sus derechos. Los cambios se quedan en esta página.
+
+## Crear un rol personalizado
+
+1. Haga clic en **Nuevo rol**
+2. Introduzca un nombre y una descripción
+3. Haga clic en **Crear**
+4. Configure los niveles de permiso para cada grupo de recursos
+5. Haga clic en **Guardar permisos**
+
+**Consejo**: Comience duplicando un rol integrado que se aproxime a lo que necesita, y luego ajuste los permisos.
+
+Cada cambio en un rol (creación, cambio de nombre, permisos, eliminación) queda registrado en el [Registro de auditoría](audit-log.md), con la persona que lo hizo y los valores antes y después.

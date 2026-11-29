@@ -19,7 +19,7 @@ El flujo de actividad de un proyecto, una solicitud o una tarea solo muestra los
 - Con un acceso a los datos limitado a ciertas empresas o centros de coste, una persona solo ve el historial de los registros incluidos en su acceso. Vea [Acceso a los datos](data-access.md).
 - Un incidente restringido sigue oculto para quien no puede verlo, y también el historial de sus tareas.
 - El historial de una persona y de un rol es la excepción: solo una persona que administra los usuarios y tiene acceso a todos los datos puede leerlo. Se muestra para cada persona que abra, incluidas su propia cuenta y una persona con más derechos que usted.
-- Una vez eliminada una persona o un rol, su historial ya no se abre desde estas pantallas. La entrada de la eliminación queda en el [Registro de auditoría](admin.md#registro-de-auditoria).
+- Una vez eliminada una persona o un rol, su historial ya no se abre desde estas pantallas. La entrada de la eliminación queda en el [Registro de auditoría](audit-log.md).
 
 ## Qué muestra una entrada
 
@@ -69,7 +69,7 @@ En un contrato, un proyecto o una solicitud, una persona con acceso a los datos 
 ## Valores que el historial no muestra
 
 - Un cambio del correo, del teléfono, del móvil o de las notas de un contacto se lee **Correo modificado**, **Teléfono modificado**, **Móvil modificado** o **Notas modificadas**. El valor queda fuera del historial.
-- El historial de una persona muestra su nombre, correo, cargo, teléfonos, empresa, departamento, estado, tipo de cuenta, roles (incluido el rol principal) y acceso a los datos. Su contraseña, su autenticación de dos factores, su identificador de Microsoft y sus inicios de sesión quedan fuera; los inicios de sesión están en el [Registro de auditoría](admin.md#registro-de-auditoria).
+- El historial de una persona muestra su nombre, correo, cargo, teléfonos, empresa, departamento, estado, tipo de cuenta, roles (incluido el rol principal) y acceso a los datos. Su contraseña, su autenticación de dos factores, su identificador de Microsoft y sus inicios de sesión quedan fuera; los inicios de sesión están en el [Registro de auditoría](audit-log.md).
 - El historial de un rol muestra su nombre, su descripción, cada derecho con su nivel antes y después, y el rol del que se copió.
 - Para un contenido largo, la entrada indica solo que ha cambiado: **Contenido modificado** para el cuerpo de un documento de la base de conocimiento, **Días laborables modificados** para los días de un calendario laboral, **Descripción modificada**, **Objetivo modificado** o **Situación actual modificada** para los textos largos de los demás registros.
 
@@ -79,4 +79,4 @@ En un contrato, un proyecto o una solicitud, una persona con acceso a los datos 
 
 ## El registro de auditoría completo
 
-El historial se limita a lo que necesita un lector. El registro técnico completo de cada cambio, en todo el espacio de trabajo, sigue en **Administración > Registro de auditoría**. Vea [Registro de auditoría](admin.md#registro-de-auditoria).
+El historial se limita a lo que necesita un lector. El registro técnico completo de cada cambio, en todo el espacio de trabajo, sigue en **Administración > Registro de auditoría**. Vea [Registro de auditoría](audit-log.md).

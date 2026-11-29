@@ -55,7 +55,7 @@ Un nouvel espace de travail démarre avec quatre dimensions recommandées et leu
 - Cliquez sur **Ajouter**. Un message liste ce qui a été créé, par exemple « 3 dimensions ajoutées : Nature de coût, Domaine IT, Motif. »
 - La nature de coût va sur la dimension par défaut lorsque celle-ci n'a ni nom ni valeur. Sinon, elle est créée comme une nouvelle dimension, avec le code `cost_pool`.
 - Quand une autre dimension porte déjà le nom, la nouvelle reçoit un numéro, par exemple **Priorité (2)**.
-- Le [journal d'audit](admin.md#journal-daudit) enregistre chaque dimension et chaque valeur créées.
+- Le [journal d'audit](audit-log.md) enregistre chaque dimension et chaque valeur créées.
 
 **Les espaces de travail créés avant les dimensions recommandées** gardent trois dimensions qui classent les lignes CAPEX, utilisées pour **CAPEX uniquement**, obligatoires et activées : **PP&E type** (`ppe_type` : Hardware, Software), **Investment type** (`investment_type` : Replacement, Capacity, Productivity, Security, Conformity, Business growth, Other) et **Priority** (`priority` : Mandatory, High, Medium, Low). Leurs noms et leurs valeurs sont en anglais. Elles fonctionnent comme toute autre dimension.
 
@@ -179,7 +179,7 @@ Pour changer l'ordre :
 2. Faites glisser les dimensions à leur place, avec la souris ou au clavier. Les touches sont les mêmes que pour les valeurs : voir [Ordonner les valeurs](#ordonner-les-valeurs).
 3. Cliquez sur **Enregistrer**. **Annuler** laisse l'ordre tel qu'il était.
 
-Le nouvel ordre s'affiche aussitôt. Le [Journal d'audit](admin.md#journal-daudit) enregistre une modification pour chaque dimension déplacée, avec sa position avant et après.
+Le nouvel ordre s'affiche aussitôt. Le [Journal d'audit](audit-log.md) enregistre une modification pour chaque dimension déplacée, avec sa position avant et après.
 
 ### Dimensions OPEX ou CAPEX
 
@@ -233,7 +233,7 @@ Le bouton **Supprimer** (icône corbeille) de l'en-tête supprime la dimension a
 - Une dimension dont aucune ligne n'utilise les valeurs demande d'abord, par exemple « Supprimer Récurrence ? » avec « Ses 2 valeurs sont supprimées aussi. », puis **Supprimer**.
 - Une dimension utilisée par des lignes budgétaires demande d'abord, avec le nombre de lignes : « Ses 3 valeurs sont supprimées, et elle est retirée de 6 lignes budgétaires. Ces données ne peuvent pas être récupérées. » Cliquez sur **Supprimer quand même** pour continuer. Les lignes perdent leur valeur sur cette dimension, et leur historique enregistre le changement.
 
-La dimension par défaut n'a pas de bouton **Supprimer** : elle ne peut pas être supprimée. Le [journal d'audit](admin.md#journal-daudit) enregistre la dimension supprimée avec ses nombres de valeurs et de lignes, chaque valeur supprimée, et chaque ligne qui a perdu une valeur.
+La dimension par défaut n'a pas de bouton **Supprimer** : elle ne peut pas être supprimée. Le [journal d'audit](audit-log.md) enregistre la dimension supprimée avec ses nombres de valeurs et de lignes, chaque valeur supprimée, et chaque ligne qui a perdu une valeur.
 
 Pour conserver plutôt les valeurs sur les lignes, désactivez la dimension.
 
@@ -284,7 +284,7 @@ Pour changer l'ordre :
 2. Faites glisser les valeurs à leur place avec la souris. Au clavier, placez-vous sur une valeur, appuyez sur Espace ou Entrée pour la saisir, déplacez-la avec les flèches, puis appuyez sur Espace ou Entrée pour la déposer. Échap la remet à sa place.
 3. Cliquez sur **Enregistrer**. **Annuler** laisse l'ordre tel qu'il était.
 
-Le nouvel ordre s'affiche aussitôt dans les listes et les filtres. Le [Journal d'audit](admin.md#journal-daudit) enregistre la modification sur la dimension, avec l'ordre avant et après.
+Le nouvel ordre s'affiche aussitôt dans les listes et les filtres. Le [Journal d'audit](audit-log.md) enregistre la modification sur la dimension, avec l'ordre avant et après.
 
 ### Valeurs OPEX ou CAPEX
 
