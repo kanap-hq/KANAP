@@ -110,9 +110,113 @@ const GESTURE_SEQUENCES: Gesture[][] = permutations<Gesture>(['emptyUser', 'type
 ]);
 const PASSWORD_REMOVED_NOTE = 'The saved password is removed with the user name.';
 
+/** The card states of the reference table, as `GET` answers them, and the answer of a removal. */
+type CardState = 'nothing saved' | 'SMTP saved without a user' | 'SMTP with a user and a password' | 'Resend with a key' | 'locked by the file';
+type CardGesture = 'empty the address' | 'empty the sender' | 'empty the port' | 'empty the user name' | 'Replace, then an empty field' | 'change the address';
+type Expected = {
+  /** Save after the gesture: on, off, or not shown (a card set in the file). */
+  save: 'on' | 'off' | 'absent';
+  /** Save asks the removal confirmation (answered Remove). */
+  confirm?: boolean;
+  /** The body Save sends; null: no request. */
+  body: Record<string, unknown> | null;
+  /** A text the card shows after Save (or after the gesture when nothing is sent). */
+  after?: string;
+};
+const NEVER_TESTED = 'Never tested';
+const SAVED = 'Saved, not tested yet';
+const NEEDS_SENDER = 'An SMTP server needs a sender.';
+const ASKS_PASSWORD = 'The address changed: enter it again.';
+const EMPTY_CARD = { smtp_host: null, smtp_port: null, smtp_secure: null, smtp_user: null, smtp_password: null, smtp_from: null };
+const OFF: Expected = { save: 'off', body: null };
+const FILE: Expected = { save: 'absent', body: null };
+
+/** The states of the table and, for a removal, the state the server answers. */
+function tableState(name: CardState) {
+  const provider = (v: string) => value(v, { values: ['smtp', 'resend'] });
+  const resendFrom = { value: 'Kadratis <mail@example.test>', default: RESEND_DEFAULT, source: 'database', locked: false, file_unreadable: false, max_length: 400 };
+  switch (name) {
+    case 'nothing saved': return { card: 'SMTP server', state: siteState(), removed: siteState() };
+    case 'SMTP saved without a user': return {
+      card: 'SMTP server',
+      state: siteState({
+        provider: provider('smtp'),
+        smtp_host: value('mail.example.test', { max_length: 253 }),
+        smtp_port: { value: 2525, default: 587, source: 'database', locked: false, file_unreadable: false, min: 1, max: 65535 },
+        smtp_from: value('Kadratis <noreply@example.test>', { max_length: 400 }),
+      }),
+      removed: siteState({ provider: provider('smtp') }),
+    };
+    case 'SMTP with a user and a password': return { card: 'SMTP server', state: siteState(STORED_SMTP), removed: siteState({ provider: provider('smtp') }) };
+    case 'Resend with a key': return {
+      card: 'Resend',
+      state: siteState({ provider: provider('resend'), resend_api_key: secret(true, { max_length: 512 }), resend_from_email: resendFrom }),
+      removed: siteState({ provider: provider('resend'), resend_from_email: resendFrom }),
+    };
+    case 'locked by the file': {
+      const locked = siteState({
+        provider: value('smtp', { source: 'default', locked: true, values: ['smtp', 'resend'] }),
+        smtp_host: value('file.example.test', { source: 'file', locked: true }),
+        smtp_port: { value: 587, default: 587, source: 'default', locked: true, file_unreadable: false, min: 1, max: 65535 },
+        smtp_secure: { value: false, default: false, source: 'default', locked: true, file_unreadable: false },
+        smtp_user: value('mailer', { source: 'file', locked: true }),
+        smtp_password: secret(true, { source: 'file', locked: true }),
+        smtp_from: value('Kadratis <file@example.test>', { source: 'file', locked: true }),
+      });
+      return { card: 'SMTP server', state: locked, removed: locked };
+    }
+  }
+}
+
+/** The reference: every state of the card against every gesture. */
+const CARD_TABLE: Array<[CardState, CardGesture, Expected]> = [
+  ['nothing saved', 'empty the address', OFF],
+  ['nothing saved', 'empty the sender', OFF],
+  ['nothing saved', 'empty the port', OFF],
+  ['nothing saved', 'empty the user name', OFF],
+  ['nothing saved', 'Replace, then an empty field', OFF],
+  ['nothing saved', 'change the address', { save: 'on', body: null, after: NEEDS_SENDER }],
+  ['SMTP saved without a user', 'empty the address', { save: 'on', confirm: true, body: EMPTY_CARD, after: NEVER_TESTED }],
+  ['SMTP saved without a user', 'empty the sender', { save: 'on', body: null, after: NEEDS_SENDER }],
+  ['SMTP saved without a user', 'empty the port', { save: 'on', body: { provider: 'smtp', smtp_port: null }, after: SAVED }],
+  ['SMTP saved without a user', 'empty the user name', OFF],
+  ['SMTP saved without a user', 'Replace, then an empty field', OFF],
+  ['SMTP saved without a user', 'change the address', { save: 'on', body: { provider: 'smtp', smtp_host: 'other.example.test' }, after: SAVED }],
+  ['SMTP with a user and a password', 'empty the address', { save: 'on', confirm: true, body: EMPTY_CARD, after: NEVER_TESTED }],
+  ['SMTP with a user and a password', 'empty the sender', { save: 'on', body: null, after: NEEDS_SENDER }],
+  ['SMTP with a user and a password', 'empty the port', { save: 'off', body: null, after: ASKS_PASSWORD }],
+  ['SMTP with a user and a password', 'empty the user name', { save: 'on', body: { provider: 'smtp', smtp_user: null, smtp_password: null }, after: SAVED }],
+  ['SMTP with a user and a password', 'Replace, then an empty field', OFF],
+  ['SMTP with a user and a password', 'change the address', { save: 'off', body: null, after: ASKS_PASSWORD }],
+  ['Resend with a key', 'empty the address', OFF],
+  ['Resend with a key', 'empty the sender', { save: 'on', body: { provider: 'resend', resend_from_email: null }, after: SAVED }],
+  ['Resend with a key', 'empty the port', OFF],
+  ['Resend with a key', 'empty the user name', OFF],
+  ['Resend with a key', 'Replace, then an empty field', { save: 'on', confirm: true, body: { resend_api_key: null }, after: NEVER_TESTED }],
+  ['Resend with a key', 'change the address', OFF],
+  ['locked by the file', 'empty the address', FILE],
+  ['locked by the file', 'empty the sender', FILE],
+  ['locked by the file', 'empty the port', FILE],
+  ['locked by the file', 'empty the user name', FILE],
+  ['locked by the file', 'Replace, then an empty field', FILE],
+  ['locked by the file', 'change the address', FILE],
+];
+
+/** The field each gesture writes in, and what it writes; null: Replace. */
+const GESTURE_FIELD: Record<CardGesture, [string, string] | null> = {
+  'empty the address': ['Server address', ''],
+  'empty the sender': ['Sender', ''],
+  'empty the port': ['Port', ''],
+  'empty the user name': ['User name', ''],
+  'Replace, then an empty field': null,
+  'change the address': ['Server address', 'other.example.test'],
+};
+
 describe('InstallationEmailPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // A one-time answer a test queued and did not use must not reach the next test.
+    for (const method of [api.get, api.patch, api.post]) (method as any).mockReset();
     features.singleTenant = true;
     features.refresh = vi.fn(async () => true);
     state = siteState();
@@ -397,6 +501,40 @@ describe('InstallationEmailPage', () => {
     fireEvent.click(button(resend, 'Save'));
     await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
     expect((api.patch as any).mock.calls[0][1]).toMatchObject({ resend_api_key: 're_new' });
+  });
+
+  it.each(CARD_TABLE)('%s, %s', async (stateName, gesture, expected) => {
+    const { card: cardName, state: initial, removed } = tableState(stateName);
+    state = initial;
+    if (expected.confirm) (api.patch as any).mockImplementationOnce(async () => ({ data: removed }));
+    renderPage();
+    const region = await card(cardName);
+    const field = GESTURE_FIELD[gesture];
+    if (field) {
+      // A field the card does not have: the gesture does not apply.
+      if (screen.queryByLabelText(field[0])) typeIn(field[0], field[1]);
+    } else {
+      const replace = within(region).queryByRole('button', { name: /Replace/ });
+      if (replace) fireEvent.click(replace);
+    }
+    const save = within(region).queryByRole('button', { name: 'Save' }) as HTMLButtonElement | null;
+    expect(save === null ? 'absent' : save.disabled ? 'off' : 'on').toBe(expected.save);
+    if (save && !save.disabled) {
+      await act(async () => { fireEvent.click(save); });
+      if (expected.confirm) {
+        const dialog = await screen.findByRole('dialog');
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+      } else {
+        expect(screen.queryByRole('dialog')).toBeNull();
+      }
+    }
+    if (expected.body) {
+      await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+      expect((api.patch as any).mock.calls[0][1]).toEqual(expected.body);
+    } else {
+      expect(api.patch).not.toHaveBeenCalled();
+    }
+    if (expected.after) expect(await within(await card(cardName)).findByText(expected.after)).toBeTruthy();
   });
 
   it('keeps the TLS mode following the port when the switch goes back to what the port gives', async () => {
