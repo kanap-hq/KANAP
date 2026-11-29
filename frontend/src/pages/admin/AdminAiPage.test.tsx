@@ -191,22 +191,20 @@ describe('AdminAiPage', () => {
     expect(screen.queryByText('Token usage')).not.toBeInTheDocument();
   });
 
-  it('places the AI models page link in the row helper under the select', async () => {
+  it('says where models are managed in the help of the model row, which the keyboard opens', async () => {
     renderPage();
 
-    const link = await screen.findByRole('link', { name: 'AI models page' });
-    expect(link).toHaveAttribute('href', '/admin/ai-models');
-
-    const row = screen.getByText(`Model used by ${AGENT_NAME}`).closest('.kanap-field-label')?.parentElement;
-    expect(row).toBeTruthy();
-    // Label, value, then the helper. The hint must not sit beside the select.
-    expect(row!.children).toHaveLength(3);
-    const value = row!.children[1] as HTMLElement;
-    const helper = row!.children[2] as HTMLElement;
-    expect(value).toContainElement(within(row as HTMLElement).getByRole('combobox'));
-    expect(value).not.toContainElement(link);
-    expect(helper).toContainElement(link);
-    expect(helper).toHaveTextContent('Models are managed on the AI models page');
+    const hint = await screen.findByRole('img', { name: 'Models are managed on the AI models page.' });
+    expect(hint).toHaveAttribute('tabindex', '0');
+    const label = screen.getByText(`Model used by ${AGENT_NAME}`);
+    expect(label.parentElement).toContainElement(hint);
+    // No sentence under the select any more.
+    expect(screen.queryByRole('link', { name: 'AI models page' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Models are managed on the/)).not.toBeInTheDocument();
+    // Reached with Tab: the tooltip opens on a keyboard focus.
+    fireEvent.keyDown(document.body, { key: 'Tab' });
+    act(() => { hint.focus(); });
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Models are managed on the AI models page.');
   });
 
   it('tells a key from a connection, with the client and its return host', async () => {
@@ -828,7 +826,7 @@ describe('AdminAiPage included model', () => {
     renderPage();
 
     const label = await screen.findByText(`Model used by ${AGENT_NAME}`);
-    const selector = within(label.closest('.kanap-field-label')!.parentElement as HTMLElement).getByRole('combobox');
+    const selector = within(label.closest('.kanap-field-label')!.parentElement!.parentElement as HTMLElement).getByRole('combobox');
     await waitFor(() => expect(selector).toHaveTextContent(`${PRODUCT_NAME} included model`));
     expect(screen.queryByText(NOT_INCLUDED)).not.toBeInTheDocument();
 
@@ -836,6 +834,20 @@ describe('AdminAiPage included model', () => {
     fireEvent.mouseDown(selector);
     fireEvent.click(await screen.findByRole('option', { name: 'Our model' }));
     expect(await screen.findByText(NOT_INCLUDED)).toBeInTheDocument();
+  });
+
+  it('puts the reminder about own keys in the help of the built-in usage, which the keyboard opens', async () => {
+    featuresState.builtinAiProvider = true;
+    settings = baseSettings({ builtin_provider: provider({ accepted: true }) });
+    renderPage();
+    const text = 'Built-in usage is shared by chat and agents for this workspace. Use your own API keys for unlimited usage.';
+    const hint = await screen.findByRole('img', { name: text });
+    expect(hint).toHaveAttribute('tabindex', '0');
+    expect(screen.getByText(/Resets on/)).not.toHaveTextContent('Use your own API keys');
+    // Reached with Tab: the tooltip opens on a keyboard focus.
+    fireEvent.keyDown(document.body, { key: 'Tab' });
+    act(() => { hint.focus(); });
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(text);
   });
 
   it('says it when the default model of the workspace serves the assistant', async () => {
@@ -1109,7 +1121,7 @@ describe('AdminAiPage autosave', () => {
     fireEvent.blur(lifetime);
     await waitFor(() => expect(settingsBodies()).toHaveLength(3));
 
-    const selector = within(screen.getByText(`Model used by ${AGENT_NAME}`).closest('.kanap-field-label')!.parentElement as HTMLElement).getByRole('combobox');
+    const selector = within(screen.getByText(`Model used by ${AGENT_NAME}`).closest('.kanap-field-label')!.parentElement!.parentElement as HTMLElement).getByRole('combobox');
     fireEvent.mouseDown(selector);
     fireEvent.click(await screen.findByRole('option', { name: 'Our model' }));
     await waitFor(() => expect(settingsBodies()).toHaveLength(4));
@@ -1162,6 +1174,14 @@ describe('AdminAiPage autosave', () => {
     expect(await screen.findByText('Enter a whole number from 1 to 3650.')).toBeInTheDocument();
   });
 
+  it('names the retention section once and its field by its duration, with a full accessible name', async () => {
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Conversation retention' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Retention' })).not.toBeInTheDocument();
+    expect(screen.getByText('Duration (days)')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Conversation retention (days)' })).toHaveValue('14');
+  });
+
   it('says what an empty number of days means', async () => {
     settings = { ...STORED, conversation_retention_days: null, mcp_key_max_lifetime_days: null };
     renderPage();
@@ -1179,7 +1199,7 @@ describe('AdminAiPage autosave', () => {
     });
     renderPage();
 
-    const selector = within((await screen.findByText(`Model used by ${AGENT_NAME}`)).closest('.kanap-field-label')!.parentElement as HTMLElement).getByRole('combobox');
+    const selector = within((await screen.findByText(`Model used by ${AGENT_NAME}`)).closest('.kanap-field-label')!.parentElement!.parentElement as HTMLElement).getByRole('combobox');
     fireEvent.mouseDown(selector);
     fireEvent.click(await screen.findByRole('option', { name: 'Our model' }));
     expect(await screen.findByText('The model of the assistant is incomplete.')).toBeInTheDocument();

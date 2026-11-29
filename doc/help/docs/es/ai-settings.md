@@ -27,7 +27,7 @@ En el servicio alojado, una línea bajo el selector indica *Kad no utiliza el mo
 
 Así que hay dos formas de poner el chat en marcha: marcar un predeterminado con la estrella en la página [Modelos IA](ai-models.md) y dejar este selector en la primera opción, o elegir aquí un modelo por su nombre. Fijar uno aquí funciona exista o no un predeterminado.
 
-El texto de ayuda de debajo enlaza directamente con la página **Modelos IA**, que es de donde sale cada una de las opciones de la lista. Aquí ya no hay ningún proveedor, endpoint ni clave API que rellenar, ni ningún conmutador multimodal aparte: que el modelo pueda leer imágenes es una propiedad del modelo, que se define una sola vez en su editor.
+El icono de ayuda junto a la etiqueta indica la página **Modelos IA**, que es de donde sale cada una de las opciones de la lista. Aquí ya no hay ningún proveedor, endpoint ni clave API que rellenar, ni ningún conmutador multimodal aparte: que el modelo pueda leer imágenes es una propiedad del modelo, que se define una sola vez en su editor.
 
 ### Confirmar el modelo incluido de Kadratis { #confirmar-el-modelo-incluido-de-kanap }
 
@@ -52,7 +52,7 @@ Cuando Kad funciona con el modelo incluido de Kadratis (sin elección explícita
 
 - Cuántos **mensajes lleva utilizados este mes** frente al límite, con una barra de progreso que se vuelve ámbar pasadas tres cuartas partes y roja cerca del tope
 - La fecha en la que se **restablece** el volumen
-- Un recordatorio de que usar sus propias claves API elimina el límite
+- En el icono de ayuda junto a **Uso integrado**, un recordatorio de que usar sus propias claves API elimina el límite
 
 El chat y los agentes de este espacio de trabajo comparten el volumen. Un mensaje es una pregunta de chat o un ticket revisado por un agente. Las solicitudes de asistentes externos por MCP no cuentan. Una flota de agentes muy activa lo agota más rápido, así que si está vigilando esta barra, vigile también la página [Uso y costes](ai-usage.md).
 
@@ -74,9 +74,9 @@ La sección **Funcionalidades** activa o desactiva las superficies de IA opciona
 
 ---
 
-## Retención
+## Retención de conversaciones
 
-- **Retención de conversaciones (días)**: las conversaciones de chat y sus mensajes con una antigüedad superior a este valor pasan a ser elegibles para la limpieza automática. Déjelo vacío para conservarlas indefinidamente.
+- **Duración (días)**: las conversaciones de chat y sus mensajes con una antigüedad superior a este valor pasan a ser elegibles para la limpieza automática. Déjelo vacío para conservarlas indefinidamente.
 
 ## Guardado { #saving }
 

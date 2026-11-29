@@ -6,7 +6,6 @@ import {
   FormControlLabel,
   IconButton,
   LinearProgress,
-  Link,
   MenuItem,
   Select,
   Stack,
@@ -23,7 +22,6 @@ import {
 import KeyOffOutlinedIcon from '@mui/icons-material/KeyOffOutlined';
 import LinkOffOutlinedIcon from '@mui/icons-material/LinkOffOutlined';
 import { useTranslation } from 'react-i18next';
-import { Link as RouterLink } from 'react-router-dom';
 import { useTheme } from '@mui/material/styles';
 import { useFeatures } from '../../config/FeaturesContext';
 import { useAuth } from '../../auth/AuthContext';
@@ -139,6 +137,7 @@ function FeatureSwitch({
 function DaysField({
   field,
   label,
+  accessibleName,
   stored,
   placeholder,
   bounds,
@@ -147,6 +146,8 @@ function DaysField({
 }: {
   field: 'conversation_retention_days' | 'mcp_key_max_lifetime_days';
   label: string;
+  /** The control's name when the label alone leans on the section title. */
+  accessibleName?: string;
   stored: number | null;
   /** What an empty field means. */
   placeholder: string;
@@ -192,7 +193,7 @@ function DaysField({
           }}
           error={!!error}
           InputProps={{ readOnly }}
-          inputProps={{ 'aria-label': label, inputMode: 'numeric', ...aria }}
+          inputProps={{ 'aria-label': accessibleName ?? label, inputMode: 'numeric', ...aria }}
           sx={{ width: NUMBER_FIELD_WIDTH }}
         />
       )}
@@ -441,18 +442,11 @@ export default function AdminAiPage() {
             <SettingsSection variant="flat" title={t('aiAdmin.sections.model')}>
               <PropertyRow
                 label={t('aiAdmin.provider.modelSelector.label', { agent: AGENT_NAME })}
-                helperText={(
-                  <>
-                    {/* A model chosen for the assistant, or the default model, hides the included one. */}
-                    {config.features.builtinAiProvider && !chatUsesBuiltin ? (
-                      <Box component="span" sx={{ display: 'block' }}>
-                        {t('aiAdmin.provider.modelSelector.notBuiltin')}
-                      </Box>
-                    ) : null}
-                    {t('aiAdmin.provider.modelSelector.hintPrefix')}{' '}
-                    <Link component={RouterLink} to="/admin/ai-models">{t('aiAdmin.provider.modelSelector.hintLink')}</Link>
-                  </>
-                )}
+                hint={t('aiAdmin.provider.modelSelector.hint')}
+                // A model chosen for the assistant, or the default model, hides the included one.
+                helperText={config.features.builtinAiProvider && !chatUsesBuiltin
+                  ? t('aiAdmin.provider.modelSelector.notBuiltin')
+                  : undefined}
               >
                 <Box>
                   <Select
@@ -530,7 +524,7 @@ export default function AdminAiPage() {
                 <Box sx={{ mt: 1.5, maxWidth: 480 }}>
                   <Stack direction="row" spacing={0.5} alignItems="center">
                     <Typography sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{t('aiAdmin.provider.builtinUsage.title')}</Typography>
-                    <InfoHint text={t('aiAdmin.provider.builtinUsage.description')} />
+                    <InfoHint text={`${t('aiAdmin.provider.builtinUsage.description')} ${t('aiAdmin.provider.builtinUsage.cta')}`} />
                   </Stack>
                   {builtinUsageQuery.isError ? (
                     <Typography sx={{ fontSize: 13, color: 'kanap.danger' }}>
@@ -549,8 +543,6 @@ export default function AdminAiPage() {
                         {t('aiAdmin.provider.builtinUsage.reset', {
                           date: new Date(builtinUsageQuery.data.reset_date).toLocaleDateString(locale),
                         })}
-                        {' '}
-                        {t('aiAdmin.provider.builtinUsage.cta')}
                       </Typography>
                     </Stack>
                   ) : null}
@@ -591,7 +583,8 @@ export default function AdminAiPage() {
             <SettingsSection variant="flat" title={t('aiAdmin.sections.retention')}>
               <DaysField
                 field="conversation_retention_days"
-                label={t('aiAdmin.fields.conversationRetentionDays')}
+                label={t('aiAdmin.fields.retentionDuration')}
+                accessibleName={t('aiAdmin.fields.conversationRetentionDays')}
                 stored={settings.conversation_retention_days}
                 placeholder={t('it:pages.settings.placeholders.noLimit')}
                 bounds={settingsQuery.data!.day_bounds}

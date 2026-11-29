@@ -24,7 +24,8 @@
       "conversationRetentionDays": "Aufbewahrung von Gesprächen (Tage)",
       "keyMaxLifetimeDays": "Max. Lebensdauer des Schlüssels (Tage)",
       "label": "Bezeichnung",
-      "labelPlaceholder": "z. B. Desktop MCP-Client"
+      "labelPlaceholder": "z. B. Desktop MCP-Client",
+      "retentionDuration": "Dauer (Tage)"
     },
     "glpi": {
       "description": "Konfigurieren Sie die GLPI-Zugangsdaten dieses Arbeitsbereichs, damit {{agent}} ausgewählte GLPI-Tickets nach Benutzerbestätigung als Aufgaben importieren kann.",
@@ -142,9 +143,8 @@
         "builtin": "Inklusives {{product}}-Modell",
         "tenantDefault": "Standardmodell ({{name}})",
         "noDefault": "Kein Modell konfiguriert",
-        "hintPrefix": "Modelle werden verwaltet auf der Seite",
-        "hintLink": "KI-Modelle",
-        "notBuiltin": "{{agent}} verwendet nicht das inklusive {{product}}-Modell."
+        "notBuiltin": "{{agent}} verwendet nicht das inklusive {{product}}-Modell.",
+        "hint": "Modelle werden auf der Seite KI-Modelle verwaltet."
       },
       "validationCodes": {
         "no_model_available": "Kein KI-Modell ist konfiguriert: Weisen Sie ein Modell zu oder legen Sie in der KI-Modellverwaltung ein Standardmodell fest.",
@@ -193,7 +193,7 @@
     "sections": {
       "features": "Funktionen",
       "integrations": "Integrationen",
-      "retention": "Aufbewahrung",
+      "retention": "Aufbewahrung von Gesprächen",
       "model": "Modell",
       "limits": "Antworten und Ticketbilder"
     },

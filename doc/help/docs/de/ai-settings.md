@@ -27,7 +27,7 @@ Im gehosteten Dienst steht unter der Auswahlliste *Kad verwendet nicht das inklu
 
 Es gibt also zwei Wege, den Chat zum Laufen zu bringen: Markieren Sie auf der Seite [KI-Modelle](ai-models.md) einen Standard mit dem Stern und lassen Sie diese Auswahlliste auf der ersten Option stehen, oder wählen Sie hier ein Modell namentlich aus. Das Anheften hier funktioniert unabhängig davon, ob ein Standard existiert.
 
-Der Hinweis darunter verlinkt direkt auf die Seite **KI-Modelle**, aus der jede Option dieser Liste stammt. Anbieter, Endpunkt oder API-Schlüssel tragen Sie hier nicht mehr ein, und einen separaten Multimodal-Schalter gibt es ebenfalls nicht mehr: ob ein Modell Bilder lesen kann, ist eine Eigenschaft des Modells und wird einmalig in dessen Editor festgelegt.
+Das Hilfesymbol neben der Bezeichnung nennt die Seite **KI-Modelle**, aus der jede Option dieser Liste stammt. Anbieter, Endpunkt oder API-Schlüssel tragen Sie hier nicht mehr ein, und einen separaten Multimodal-Schalter gibt es ebenfalls nicht mehr: ob ein Modell Bilder lesen kann, ist eine Eigenschaft des Modells und wird einmalig in dessen Editor festgelegt.
 
 ### Das inklusive Kadratis-Modell bestätigen { #das-inklusive-kanap-modell-bestatigen }
 
@@ -52,7 +52,7 @@ Wenn Kad auf dem Inklusiven Kadratis-Modell läuft (keine ausdrückliche Wahl, k
 
 - Der Anzahl der in diesem Monat verbrauchten Nachrichten im Vergleich zum Limit, mit einem Fortschrittsbalken, der ab drei Vierteln bernsteinfarben und kurz vor dem Limit rot wird
 - Dem Datum, an dem das Kontingent zurückgesetzt wird
-- Einem Hinweis, dass eigene API-Schlüssel die Obergrenze aufheben
+- Im Hilfesymbol neben **Integrierte Nutzung** einem Hinweis, dass eigene API-Schlüssel die Obergrenze aufheben
 
 Der Chat und die Agenten dieses Arbeitsbereichs teilen sich das Kontingent. Eine Nachricht ist eine Chat-Frage oder ein von einem Agenten geprüftes Ticket. Anfragen externer Assistenten über MCP zählen nicht. Eine ausgelastete Agentenflotte verbraucht es schneller; wenn Sie also diesen Balken beobachten, behalten Sie auch die Seite [Nutzung & Kosten](ai-usage.md) im Auge.
 
@@ -74,9 +74,9 @@ Der Bereich **Funktionen** schaltet die optionalen KI-Oberflächen um:
 
 ---
 
-## Aufbewahrung
+## Aufbewahrung von Gesprächen
 
-- **Aufbewahrung von Gesprächen (Tage)**: Chat-Gespräche und ihre Nachrichten, die älter als dieser Wert sind, kommen für die automatische Bereinigung infrage. Lassen Sie das Feld leer, um sie unbegrenzt aufzubewahren.
+- **Dauer (Tage)**: Chat-Gespräche und ihre Nachrichten, die älter als dieser Wert sind, kommen für die automatische Bereinigung infrage. Lassen Sie das Feld leer, um sie unbegrenzt aufzubewahren.
 
 ## Speichern { #saving }
 

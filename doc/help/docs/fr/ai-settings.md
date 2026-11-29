@@ -27,7 +27,7 @@ Sur le service hébergé, une ligne sous le sélecteur indique *Kad n'utilise pa
 
 Il y a donc deux façons de faire fonctionner le chat : marquer un modèle par défaut d'une étoile sur la page [Modèles IA](ai-models.md) et laisser ce sélecteur sur la première option, ou choisir ici un modèle par son nom. Épingler un modèle ici fonctionne qu'un modèle par défaut existe ou non.
 
-L'indication en dessous renvoie directement vers la page **Modèles IA**, d'où proviennent toutes les options de la liste. Il n'y a plus ici ni fournisseur, ni point d'accès, ni clé API à renseigner, ni commutateur multimodal distinct : la capacité du modèle à lire les images est une propriété du modèle, définie une fois pour toutes dans son éditeur.
+L'icône d'aide à côté du libellé indique la page **Modèles IA**, d'où proviennent toutes les options de la liste. Il n'y a plus ici ni fournisseur, ni point d'accès, ni clé API à renseigner, ni commutateur multimodal distinct : la capacité du modèle à lire les images est une propriété du modèle, définie une fois pour toutes dans son éditeur.
 
 ### Confirmer le modèle inclus Kadratis { #confirmer-le-modele-inclus-kanap }
 
@@ -52,7 +52,7 @@ Lorsque Kad tourne sur le modèle inclus Kadratis (aucun choix explicite, aucun 
 
 - Le nombre de **messages utilisés ce mois-ci** par rapport à la limite, avec une barre de progression qui passe à l'ambre au-delà des trois quarts et au rouge à l'approche du plafond
 - La date de **réinitialisation** du volume
-- Un rappel indiquant que l'utilisation de vos propres clés API supprime le plafond
+- Dans l'icône d'aide à côté de **Utilisation intégrée**, un rappel indiquant que l'utilisation de vos propres clés API supprime le plafond
 
 Le chat et les agents de cet espace de travail se partagent le volume. Un message correspond à une question de chat ou à un ticket examiné par un agent. Les requêtes des assistants externes via MCP ne comptent pas. Un parc d'agents actif le consomme plus vite : si vous surveillez cette barre, surveillez aussi la page [Utilisation & coûts](ai-usage.md).
 
@@ -74,9 +74,9 @@ La section **Fonctionnalités** active ou désactive les surfaces d'IA facultati
 
 ---
 
-## Conservation
+## Conservation des conversations
 
-- **Conservation des conversations (jours)** : les conversations de chat et leurs messages plus anciens que cette valeur deviennent éligibles à un nettoyage automatique. Laissez le champ vide pour les conserver indéfiniment.
+- **Durée (jours)** : les conversations de chat et leurs messages plus anciens que cette valeur deviennent éligibles à un nettoyage automatique. Laissez le champ vide pour les conserver indéfiniment.
 
 ## Enregistrement { #saving }
 

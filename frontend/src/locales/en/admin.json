@@ -24,7 +24,8 @@
       "conversationRetentionDays": "Conversation retention (days)",
       "keyMaxLifetimeDays": "Key max lifetime (days)",
       "label": "Label",
-      "labelPlaceholder": "e.g., desktop MCP client"
+      "labelPlaceholder": "e.g., desktop MCP client",
+      "retentionDuration": "Duration (days)"
     },
     "glpi": {
       "description": "Configure GLPI credentials for this workspace so {{agent}} can import selected GLPI tickets as tasks after user confirmation.",
@@ -142,9 +143,8 @@
         "builtin": "{{product}} included model",
         "tenantDefault": "Default model ({{name}})",
         "noDefault": "No model configured",
-        "hintPrefix": "Models are managed on the",
-        "hintLink": "AI models page",
-        "notBuiltin": "{{agent}} does not use the {{product}} included model."
+        "notBuiltin": "{{agent}} does not use the {{product}} included model.",
+        "hint": "Models are managed on the AI models page."
       },
       "validationCodes": {
         "no_model_available": "No AI model is configured: assign a model or define a default in the AI models registry.",
@@ -193,7 +193,7 @@
     "sections": {
       "features": "Features",
       "integrations": "Integrations",
-      "retention": "Retention",
+      "retention": "Conversation retention",
       "model": "Model",
       "limits": "Answers and ticket images"
     },

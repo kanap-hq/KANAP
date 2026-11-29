@@ -27,7 +27,7 @@ On the hosted service, a line under the selector says *Kad does not use the Kadr
 
 So there are two ways to get chat working: star a default on the [AI models](ai-models.md) page and leave this selector on the first option, or pick a model here by name. Pinning one here works whether or not a default exists.
 
-The hint underneath links straight to the **AI models page**, which is where every option in the list comes from. There is no provider, endpoint, or API key to fill in here any more, and no separate multimodal switch: whether the model can read images is a property of the model, set once in its editor.
+The help icon next to the label names the **AI models** page, which is where every option in the list comes from. There is no provider, endpoint, or API key to fill in here any more, and no separate multimodal switch: whether the model can read images is a property of the model, set once in its editor.
 
 ### Confirming the Kadratis included model { #confirming-the-kanap-included-model }
 
@@ -52,7 +52,7 @@ When Kad is running on the Kadratis included model (no explicit choice, no organ
 
 - How many **messages used this month** against the limit, with a progress bar that turns amber past three-quarters and red near the top
 - The date the allowance **resets**
-- A reminder that using your own API keys removes the cap
+- In the help icon next to **Built-in usage**, a reminder that using your own API keys removes the cap
 
 Chat and the agents of this workspace share the allowance. One message is one chat question or one ticket reviewed by an agent. Requests from external assistants over MCP do not count. A busy agent fleet consumes it faster, so if you are watching this bar, watch the [Usage & costs](ai-usage.md) page too.
 
@@ -74,9 +74,9 @@ The **Features** section toggles the optional AI surfaces:
 
 ---
 
-## Retention
+## Conversation retention
 
-- **Conversation retention (days)**: chat conversations and their messages older than this value become eligible for automatic cleanup. Leave it empty to keep them indefinitely.
+- **Duration (days)**: chat conversations and their messages older than this value become eligible for automatic cleanup. Leave it empty to keep them indefinitely.
 
 ## Saving { #saving }
 

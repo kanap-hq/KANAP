@@ -24,7 +24,8 @@
       "conversationRetentionDays": "Retención de conversaciones (días)",
       "keyMaxLifetimeDays": "Vida útil máxima de la clave (días)",
       "label": "Etiqueta",
-      "labelPlaceholder": "Ej.: Cliente MCP de escritorio"
+      "labelPlaceholder": "Ej.: Cliente MCP de escritorio",
+      "retentionDuration": "Duración (días)"
     },
     "glpi": {
       "description": "Configure credenciales GLPI de este espacio de trabajo para que {{agent}} pueda importar tickets GLPI seleccionados como tareas después de la confirmación del usuario.",
@@ -142,9 +143,8 @@
         "builtin": "Modelo incluido de {{product}}",
         "tenantDefault": "Modelo predeterminado ({{name}})",
         "noDefault": "Ningún modelo configurado",
-        "hintPrefix": "Los modelos se gestionan en la página",
-        "hintLink": "Modelos IA",
-        "notBuiltin": "{{agent}} no utiliza el modelo incluido de {{product}}."
+        "notBuiltin": "{{agent}} no utiliza el modelo incluido de {{product}}.",
+        "hint": "Los modelos se gestionan en la página Modelos IA."
       },
       "validationCodes": {
         "no_model_available": "No hay ningún modelo de IA configurado: asigne un modelo o defina uno por defecto en el registro de modelos de IA.",
@@ -193,7 +193,7 @@
     "sections": {
       "features": "Funcionalidades",
       "integrations": "Integraciones",
-      "retention": "Retención",
+      "retention": "Retención de conversaciones",
       "model": "Modelo",
       "limits": "Respuestas e imágenes de tickets"
     },
