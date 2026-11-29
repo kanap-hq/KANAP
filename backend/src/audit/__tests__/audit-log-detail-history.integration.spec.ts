@@ -304,6 +304,19 @@ async function testForeignIdAndOwnData(tenantId: string, data: HistorySeed, entr
     const foreign = read.referenced_records?.[foreignAsset.toLowerCase()];
     assert.ok(!foreign || !('name' in foreign), `no name for a record of another tenant: ${JSON.stringify(foreign)}`);
 
+    // A link set written from a deleted record that lists only a record of another tenant: no side
+    // is retained from it, and nothing is presented.
+    const foreignSet = await audit(runner, {
+      table: 'asset_projects', recordId: randomUUID(), action: 'update', before: { ids: [] }, after: { ids: [foreignAsset] },
+    });
+    const { presented, statements } = await presentWithStatements(runner, tenantId, foreignSet, ALL_MODULES);
+    assert.equal(presented, null, 'no side retained from the ids of another tenant');
+    assert.ok(statements.some((sql) => /UNION ALL|WHERE EXISTS/i.test(sql)), 'the payload\'s kinds were looked up');
+
+    // The month amounts of a line: its versions are read for a reader of the budget only.
+    const versions = (statements: string[]) => statements.some((sql) => /\bFROM\s+spend_versions\b/i.test(sql));
+    assert.equal(versions((await presentWithStatements(runner, tenantId, entries.amounts, ALL_MODULES)).statements), true, 'a reader of the budget reads the versions');
+    assert.equal(versions((await presentWithStatements(runner, tenantId, entries.amounts, ORGANIZATION_ONLY)).statements), false, 'no version read without the budget');
   });
   console.log('  a record of another tenant is never named; no own data read without the record: OK');
 }
@@ -357,6 +370,22 @@ async function testNamedIdentifiers(tenantId: string, data: HistorySeed) {
     assert.equal(nameOf(await detail(runner, tenantId, line, ORGANIZATION_ONLY), data.categoryA), null);
     const memberHidden = await detail(runner, tenantId, member, ORGANIZATION_ONLY);
     assert.deepEqual([nameOf(memberHidden, team.id), nameOf(memberHidden, employment.id)], [null, null], 'no team without the portfolio settings');
+    // The person who logged the time is named for a reader of the organization alone.
+    const taskTime = await write('task_time_entries', { logged_by_id: null, hours: 1 }, { logged_by_id: data.owner, hours: 2 });
+    for (const entry of [time, taskTime]) {
+      assert.ok(nameOf(await detail(runner, tenantId, entry, ORGANIZATION_ONLY), data.owner), 'the person who logged the time, organization only');
+    }
+    // No read of the portfolio settings (a contributor's team and type) without their right; a
+    // reader who has it reads them. A classification category names for every reader, as its family
+    // carries no module and the History tab of a project names it so.
+    const settingsRead = (statements: string[]) => statements.some((sql) => /\bFROM\s+portfolio_(teams|employment_types)\b/i.test(sql));
+    assert.equal(settingsRead((await presentWithStatements(runner, tenantId, member, ORGANIZATION_ONLY)).statements), false, 'no portfolio settings read without the right');
+    assert.equal(settingsRead((await presentWithStatements(runner, tenantId, member, everything)).statements), true, 'a reader of the portfolio settings reads them');
+    assert.deepEqual([nameOf(await detail(runner, tenantId, moved, ORGANIZATION_ONLY), category.id)], ['Growth'], 'a category names for every reader');
+
+    // Every new read names its tenant.
+    const { statements } = await presentWithStatements(runner, tenantId, member, everything);
+    for (const sql of statements.filter((query) => /\bFROM\b/i.test(query))) assert.match(sql, /tenant_id/, `a read without its tenant: ${sql}`);
   });
   console.log('  hidden fields of a known family, a stream\'s category, a contributor\'s team and type are named under their right: OK');
 }
@@ -422,6 +451,27 @@ async function testLineNature(tenantId: string, data: HistorySeed) {
   console.log('  every read of the budget lines names their nature: OK');
 }
 
+/**
+ * The record a link set reads on, for a reader with no module: the record that exists, else the
+ * side whose kind the payload lists; the listed record reads as its kind, never its name.
+ */
+async function testSideWithoutModule(tenantId: string, data: HistorySeed) {
+  await withRunner(tenantId, async (runner) => {
+    const fromProject = await audit(runner, {
+      table: 'application_projects', recordId: data.project, action: 'update', before: { ids: [] }, after: { ids: [data.application] },
+    });
+    const fromDeleted = await audit(runner, {
+      table: 'application_projects', recordId: randomUUID(), action: 'update', before: { ids: [] }, after: { ids: [data.application] },
+    });
+    for (const [entryId, message] of [[fromProject, 'the side whose record exists'], [fromDeleted, 'the side whose kind the payload lists']] as const) {
+      const read = await detail(runner, tenantId, entryId, {});
+      assert.equal(read.history?.table, 'portfolio_projects', message);
+      withheld(change(read.history?.item, 'application').after, 'application');
+    }
+  });
+  console.log('  a reader with no module reads a link set on the side that exists or that the payload lists: OK');
+}
+
 /** Every statement the presentation sends names its tenant. */
 async function testTenantPredicate(tenantId: string, entries: Entries) {
   await withRunner(tenantId, async (runner) => {
@@ -479,6 +529,7 @@ async function run() {
     await testNamedIdentifiers(tenantId, data);
     await testHiddenFieldsOnHistoryTab(tenantId, data);
     await testLineNature(tenantId, data);
+    await testSideWithoutModule(tenantId, data);
     console.log('audit-log-detail-history.integration.spec: ok');
   } finally {
     await dropRaceTenant(foreignTenant);
