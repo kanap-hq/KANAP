@@ -175,7 +175,7 @@ export default function CapacityHeatmapReport() {
   const heatmapExportRef = useRef<HTMLDivElement | null>(null);
   const initialTeamsSet = useRef(false);
 
-  const { data: teamsData, isLoading: isLoadingTeams } = useQuery<TeamOption[]>({
+  const { data: teamsData, isLoading: isLoadingTeams, isError: teamsFailed } = useQuery<TeamOption[]>({
     queryKey: ['portfolio-teams'],
     queryFn: async () => {
       const res = await api.get('/portfolio/teams');
@@ -397,7 +397,8 @@ export default function CapacityHeatmapReport() {
           <AllTickedFilter
             label={t('reports.capacityHeatmap.filters.teams')}
             width={240}
-            options={isLoadingTeams ? undefined : teamOptions}
+            options={isLoadingTeams || teamsFailed ? undefined : teamOptions}
+            failed={teamsFailed}
             all={teamParam === undefined}
             ids={selectedTeamIds}
             // Unticking every team ticks them all again.

@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import MultiChoiceField from '../fields/MultiChoiceField';
 import { ReportFilter, reportFilterSelectSx } from './ReportLayout';
 import { useHeldChoices } from '../fields/useHeldChoices';
@@ -22,6 +23,7 @@ export default function AllTickedFilter({
   onChange,
   allLabel,
   disabled,
+  failed = false,
   grouped = false,
 }: {
   label: string;
@@ -34,19 +36,23 @@ export default function AllTickedFilter({
   onChange: (ids: string[] | null) => void;
   allLabel: string;
   disabled?: boolean;
+  /** The values could not be read: the field stops waiting and its list says so. */
+  failed?: boolean;
   /** The options carry a group and come sorted by it: the others are listed under its headers. */
   grouped?: boolean;
 }) {
   const allIds = useMemo(() => Array.from(new Set((options ?? []).map((option) => option.id))), [options]);
   const shown = all ? allIds : ids;
-  const { selected, toIds } = useHeldChoices(options, shown, (id, name) => ({ id, name }));
+  const { t } = useTranslation('common');
+  const { selected, toIds } = useHeldChoices(options, shown, (id, name) => ({ id, name }), failed);
 
   return (
     <ReportFilter label={label} width={width} fixedWidth>
       <MultiChoiceField<AllTickedOption>
         size="small"
         options={options ?? []}
-        loading={!options}
+        loading={!options && !failed}
+        loadError={!options && failed ? t('messages.loadFailed') : undefined}
         disabled={disabled}
         value={selected}
         onChange={(next) => {

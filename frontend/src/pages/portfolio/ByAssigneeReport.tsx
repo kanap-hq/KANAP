@@ -165,7 +165,7 @@ export default function ByAssigneeReport() {
   const [searchParams] = useSearchParams();
   const [projectIds, setProjectIds] = useState<string[]>(() => idsFromParams(searchParams, 'projectIds'));
   const [teamIds, setTeamIds] = useState<string[]>(() => idsFromParams(searchParams, 'teamIds'));
-  const { data: projectTeamValues } = useReportFilterValues();
+  const { data: projectTeamValues, isError: projectTeamFailed } = useReportFilterValues();
   const projectParam = idsParam(projectIds);
   const teamParam = idsParam(teamIds);
   // Under a team filter an unassigned task belongs to no team: the line would always read zero.
@@ -254,8 +254,8 @@ export default function ByAssigneeReport() {
               ))}
             </TextField>
           </ReportFilter>
-          <ProjectFilter options={projectTeamValues?.projects} value={projectIds} onChange={setProjectIds} />
-          <TeamFilter options={projectTeamValues?.teams} value={teamIds} onChange={setTeamIds} />
+          <ProjectFilter options={projectTeamValues?.projects} failed={projectTeamFailed} value={projectIds} onChange={setProjectIds} />
+          <TeamFilter options={projectTeamValues?.teams} failed={projectTeamFailed} value={teamIds} onChange={setTeamIds} />
         </>
       )}
     >

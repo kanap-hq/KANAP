@@ -115,6 +115,8 @@ export type MultiChoiceFieldProps<T> = {
   onOpen?: () => void;
   onClose?: () => void;
   loading?: boolean;
+  /** The options could not be read: one line under the rows says so, and nothing waits. */
+  loadError?: React.ReactNode;
   noOptionsText?: React.ReactNode;
   loadingText?: React.ReactNode;
   /** The list's surface (a lookup's "type to narrow down" line). */
@@ -341,6 +343,7 @@ export default function MultiChoiceField<T>({
   onOpen,
   onClose,
   loading = false,
+  loadError,
   noOptionsText,
   loadingText,
   PaperComponent,
@@ -842,6 +845,11 @@ export default function MultiChoiceField<T>({
             />
           )}
         />
+        {loadError ? (
+          <Box data-multi-choice-error="" sx={{ px: '14px', pt: '4px', pb: '4px', fontSize: 13, color: 'kanap.text.secondary' }}>
+            {loadError}
+          </Box>
+        ) : null}
         </WindowedListContext.Provider>
       </Popover>
     </>

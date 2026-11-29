@@ -234,6 +234,26 @@ describe('ProjectTeamFilters', () => {
     });
   });
 
+  it('leaves the waiting state when the projects cannot be read, and says so in the open list', () => {
+    const onChange = vi.fn();
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <ProjectFilter options={undefined} failed value={[]} onChange={onChange} />
+        <TeamFilter options={undefined} failed value={['team-1']} onChange={onChange} />
+      </ThemeProvider>,
+    );
+    const project = screen.getByRole('combobox', { name: 'Project' });
+    expect(project.textContent).toBe('All projects');
+    fireEvent.mouseDown(project);
+    expect(document.querySelector('[data-multi-choice-error]')?.textContent).toBe('Failed to load data');
+    expect(screen.queryByText('Loading…')).toBeNull();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search' }), { key: 'Escape' });
+    // A team the link names still applies: the field says it could not be named, never "All".
+    expect(screen.getByRole('combobox', { name: 'Team' }).textContent).toBe('Failed to load data');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('keeps its width whatever it holds, and sums up what does not fit as +N', () => {
     // jsdom has no layout: the text box is 100 px wide and each character 10 px.
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {

@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 const LOADING_ID = '\u0000loading';
 
 /**
- * The chosen options of a filter whose identifiers may come from a link. What the report sends is
+ * The chosen options of a filter whose identifiers may come from a link (`failed`: the options
+ * could not be read, so the row that stands for them says that instead of "Loading…"). What the report sends is
  * what the field shows: an identifier the options do not hold stays chosen and reads "Value no
  * longer available", and unticking it takes it out of the filter. While the options load, one row
  * "Loading…" stands for the identifiers not yet named, so the field never reads "All" while a
@@ -15,10 +16,11 @@ export function useHeldChoices<TOption extends { id: string }>(
   options: TOption[] | undefined,
   value: string[],
   make: (id: string, label: string) => TOption,
+  failed = false,
 ): { selected: TOption[]; toIds: (next: TOption[]) => string[] } {
   const { t } = useTranslation('common');
   const unavailable = t('selects.valueUnavailable');
-  const loadingLabel = t('selects.loading');
+  const loadingLabel = failed ? t('messages.loadFailed') : t('selects.loading');
   return useMemo(() => {
     const byId = new Map((options ?? []).map((option) => [option.id, option]));
     const missing = value.filter((id) => !byId.has(id));

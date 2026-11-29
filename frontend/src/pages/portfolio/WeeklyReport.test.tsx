@@ -1031,3 +1031,24 @@ describe('WeeklyReport filters read what they send', { timeout: 20000 }, () => {
     expect(filterField('taskTypes').textContent).toBe('Audit, Review');
   });
 });
+
+describe('WeeklyReport filters whose values cannot be read', { timeout: 20000 }, () => {
+  it('leaves the waiting state and says the values could not be read, sending what the link names', async () => {
+    get.mockImplementation((url: string) => {
+      if (url === '/portfolio/reports/weekly/filter-values' || url === '/portfolio/reports/filter-values') {
+        return Promise.reject(new Error('down'));
+      }
+      return Promise.resolve({ data: report() });
+    });
+    renderReport('/portfolio/reports/weekly?sourceIds=src-desk&projectIds=p-1');
+    await waitFor(() => expect(filterField('source').textContent).toBe('Failed to load data'));
+    await waitFor(() => expect(filterField('project').textContent).toBe('Failed to load data'));
+    expect(lastWeeklyParams()?.sourceIds).toBe('src-desk');
+    expect(lastWeeklyParams()?.projectIds).toBe('p-1');
+    expect(filterField('category').textContent).toBe('All categories');
+
+    fireEvent.mouseDown(filterField('category'));
+    expect(document.querySelector('[data-multi-choice-error]')?.textContent).toBe('Failed to load data');
+    expect(screen.queryByText('Loading…')).toBeNull();
+  });
+});

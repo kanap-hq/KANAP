@@ -344,7 +344,7 @@ export default function UpcomingReport() {
   const [searchParams] = useSearchParams();
   const [projectIds, setProjectIds] = useState<string[]>(() => idsFromParams(searchParams, 'projectIds'));
   const [teamIds, setTeamIds] = useState<string[]>(() => idsFromParams(searchParams, 'teamIds'));
-  const { data: projectTeamValues } = useReportFilterValues();
+  const { data: projectTeamValues, isError: projectTeamFailed } = useReportFilterValues();
   const projectParam = idsParam(projectIds);
   const teamParam = idsParam(teamIds);
   const { ref: fillRef, height: fillHeight } = useFillViewportHeight();
@@ -600,8 +600,8 @@ export default function UpcomingReport() {
       title={t('reports.upcoming.title')}
       filters={(
         <>
-          <ProjectFilter options={projectTeamValues?.projects} value={projectIds} onChange={setProjectIds} />
-          <TeamFilter options={projectTeamValues?.teams} value={teamIds} onChange={setTeamIds} />
+          <ProjectFilter options={projectTeamValues?.projects} failed={projectTeamFailed} value={projectIds} onChange={setProjectIds} />
+          <TeamFilter options={projectTeamValues?.teams} failed={projectTeamFailed} value={teamIds} onChange={setTeamIds} />
         </>
       )}
     >

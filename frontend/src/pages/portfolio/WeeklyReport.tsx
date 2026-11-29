@@ -622,7 +622,7 @@ export default function WeeklyReport() {
   // nothing is remembered. Empty means every value.
   const [projectIds, setProjectIds] = useState<string[]>(() => idsFromParams(searchParams, 'projectIds'));
   const [teamIds, setTeamIds] = useState<string[]>(() => idsFromParams(searchParams, 'teamIds'));
-  const { data: projectTeamValues } = useReportFilterValues();
+  const { data: projectTeamValues, isError: projectTeamFailed } = useReportFilterValues();
 
   /** Status reached options, one group per object, in each object's own order. */
   const statusGroups = useMemo(
@@ -680,7 +680,7 @@ export default function WeeklyReport() {
 
   const isValidPeriod = Boolean(startDate && endDate && startDate <= endDate);
 
-  const { data: filterValuesData } = useQuery<FilterValuesResponse>({
+  const { data: filterValuesData, isError: filterValuesFailed } = useQuery<FilterValuesResponse>({
     queryKey: ['portfolio-weekly-report-filter-values'],
     queryFn: async () => {
       const res = await api.get('/portfolio/reports/weekly/filter-values');
@@ -1367,6 +1367,7 @@ export default function WeeklyReport() {
           <AllTickedFilter
             label={t('reports.weekly.filters.source')}
             options={filterValuesData ? sourceOptions : undefined}
+            failed={filterValuesFailed}
             all={sourceAll}
             ids={sourceIds}
             onChange={(ids) => { setSourceAll(!ids); setSourceIds(ids ?? []); }}
@@ -1376,6 +1377,7 @@ export default function WeeklyReport() {
             label={t('reports.weekly.filters.category')}
             width={230}
             options={filterValuesData ? categoryOptions : undefined}
+            failed={filterValuesFailed}
             all={categoryAll}
             ids={categoryIds}
             onChange={(ids) => { setCategoryAll(!ids); setCategoryIds(ids ?? []); }}
@@ -1384,6 +1386,7 @@ export default function WeeklyReport() {
           <AllTickedFilter
             label={t('reports.weekly.filters.stream')}
             options={filterValuesData ? streamOptions : undefined}
+            failed={filterValuesFailed}
             disabled={streamOptions.length === 0}
             all={streamAll}
             ids={streamIds}
@@ -1400,12 +1403,13 @@ export default function WeeklyReport() {
             onChange={(ids) => { setStatusAll(!ids); setStatuses(ids ?? []); }}
             allLabel={t('reports.weekly.filters.allStatuses')}
           />
-          <ProjectFilter options={projectTeamValues?.projects} value={projectIds} onChange={setProjectIds} />
-          <TeamFilter options={projectTeamValues?.teams} value={teamIds} onChange={setTeamIds} />
+          <ProjectFilter options={projectTeamValues?.projects} failed={projectTeamFailed} value={projectIds} onChange={setProjectIds} />
+          <TeamFilter options={projectTeamValues?.teams} failed={projectTeamFailed} value={teamIds} onChange={setTeamIds} />
           <AllTickedFilter
             label={t('reports.weekly.filters.taskTypes')}
             width={240}
             options={filterValuesData ? taskTypeOptions : undefined}
+            failed={filterValuesFailed}
             all={taskTypeAll}
             ids={taskTypeIds}
             onChange={(ids) => { setTaskTypeAll(!ids); setTaskTypeIds(ids ?? []); }}

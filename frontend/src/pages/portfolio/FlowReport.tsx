@@ -349,9 +349,9 @@ export default function FlowReport() {
   const [searchParams] = useSearchParams();
   const [projectIds, setProjectIds] = useState<string[]>(() => idsFromParams(searchParams, 'projectIds'));
   const [teamIds, setTeamIds] = useState<string[]>(() => idsFromParams(searchParams, 'teamIds'));
-  const { data: projectTeamValues } = useReportFilterValues();
+  const { data: projectTeamValues, isError: projectTeamFailed } = useReportFilterValues();
 
-  const { data: filterValuesData } = useQuery<FilterValuesResponse>({
+  const { data: filterValuesData, isError: filterValuesFailed } = useQuery<FilterValuesResponse>({
     queryKey: ['portfolio-weekly-report-filter-values'],
     queryFn: async () => (await api.get<FilterValuesResponse>('/portfolio/reports/weekly/filter-values')).data,
   });
@@ -1265,6 +1265,7 @@ export default function FlowReport() {
           <AllTickedFilter
             label={t('reports.weekly.filters.source')}
             options={filterValuesData ? sourceOptions : undefined}
+            failed={filterValuesFailed}
             all={sourceAll}
             ids={sourceIds}
             onChange={(ids) => changeSelection(ids, setSourceAll, setSourceIds)}
@@ -1274,13 +1275,14 @@ export default function FlowReport() {
             label={t('reports.weekly.filters.category')}
             width={230}
             options={filterValuesData ? categoryOptions : undefined}
+            failed={filterValuesFailed}
             all={categoryAll}
             ids={categoryIds}
             onChange={(ids) => changeSelection(ids, setCategoryAll, setCategoryIds)}
             allLabel={t('reports.weekly.filters.allCategories')}
           />
-          <ProjectFilter options={projectTeamValues?.projects} value={projectIds} onChange={setProjectIds} />
-          <TeamFilter options={projectTeamValues?.teams} value={teamIds} onChange={setTeamIds} />
+          <ProjectFilter options={projectTeamValues?.projects} failed={projectTeamFailed} value={projectIds} onChange={setProjectIds} />
+          <TeamFilter options={projectTeamValues?.teams} failed={projectTeamFailed} value={teamIds} onChange={setTeamIds} />
         </>
       )}
     >
