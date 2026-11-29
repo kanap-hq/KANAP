@@ -19,7 +19,7 @@ Define the evaluation criteria used to calculate priority scores for requests an
 ### Mandatory Bypass Setting
 
 At the top of the Scoring Criteria tab:
-- **Mandatory requests automatically score 100 points**: When enabled, any request with a criterion value flagged as "mandatory" receives a priority score of 100 regardless of other criteria
+- **Mandatory requests automatically score 100 points**: When enabled, any request or project with a criterion value flagged as "mandatory" receives a priority score of 100 regardless of other criteria. Turning it on or off updates the scores of open requests and projects.
 
 ### Managing Criteria
 
@@ -36,18 +36,23 @@ Each criterion has:
 3. Set the weight (default is 1)
 4. Check "Inverted" if higher position should mean lower score
 5. Define the values in order (minimum 2)
-6. Optionally flag a value as "Mandatory" (triggers the bypass)
+6. Optionally flag a value as "Mandatory" (triggers the bypass). Only one value of the portfolio can be mandatory: flagging one removes the flag from the other.
 7. Click **Save**
+
+Each criterion name is unique: a name another criterion already has is refused, and the dialog says so under the name.
 
 **To edit a criterion**:
 - Click the edit icon
 - Modify name, weight, inversion, or values
 - Click **Save**
+- Removing a value moves the requests and projects that had it to the nearest remaining value on the lower-score side, or to the nearest one on the other side when there is none. If no former value remains, the criterion is emptied on those requests and projects
+
+A new enabled criterion, and a change of weight, inversion, enabling or values, update the scores of open requests and projects. A request or project with no value chosen on an enabled criterion has no score. On one that has a value, a criterion left empty counts as its first value (the lowest score, or the highest on an inverted criterion).
 
 **To delete a criterion**:
 - Click the delete icon
 - Confirm the deletion
-- Note: Existing evaluations using this criterion will be removed
+- Note: The criterion leaves the evaluations of every request and project. Open requests and projects get a new score; converted requests and done or cancelled projects keep theirs
 
 **Example criteria**:
 - Strategic Alignment: Low, Medium, High (weight 2)
@@ -67,8 +72,8 @@ Skills are grouped by category:
 - Toggle skills on/off to make them available for team assignments
 - Add, edit, or delete skills as needed
 
-**To seed defaults**:
-- If no skills exist, click **Seed Defaults** to populate with standard IT and business skills
+**To add default values**:
+- If no skills exist, click **Add default values** to populate with standard IT and business skills
 - Categories include: Development, Infrastructure, Business Analysis, Project Management, etc.
 
 **To add a skill**:
@@ -76,6 +81,8 @@ Skills are grouped by category:
 2. Select or type a category name
 3. Enter the skill name
 4. Click **Save**
+
+A category holds each skill name once: a name already taken in the category is refused under the name.
 
 **To disable a skill**:
 - Toggle the switch next to the skill name
@@ -94,10 +101,9 @@ Phase templates provide:
 - Quick setup when creating or planning projects
 - Optional milestones linked to each phase
 
-**System templates**:
-- Pre-defined templates provided by Kadratis
-- Marked with a "System" chip
-- Can be edited but provide sensible defaults
+**Default templates**:
+- Templates provided by Kadratis when the portfolio starts
+- Edited and deleted like any other template
 
 **Custom templates**:
 - Templates you create for your organization's methodology
@@ -114,6 +120,8 @@ Phase templates provide:
    - Optionally customize the milestone name
 4. Add more phases as needed
 5. Click **Save**
+
+Each template name is unique: a name another template already has is refused under the name.
 
 **To edit a template**:
 - Click the edit icon
