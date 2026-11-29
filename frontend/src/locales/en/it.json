@@ -1025,6 +1025,9 @@
         },
         "incidents": {
           "title": "Incidents"
+        },
+        "classification": {
+          "title": "Classifications and continuity"
         }
       },
       "lists": {
@@ -1032,7 +1035,6 @@
           "title": "Administration zones",
           "description": "Zones of your administration model, for example Tier 0 for the directory and its controllers. Each zone names who administers it. Find these in your administration policy or your privileged access model.",
           "orderHint": "The first zone is the most sensitive.",
-          "dragToReorder": "Drag to reorder",
           "usage": "Technologies / Overview, administration view"
         },
         "accessMethods": {
@@ -1125,6 +1127,26 @@
           "title": "Domains",
           "description": "Active Directory or DNS domains of your assets. The forest and the trusts are shown in Active Directory Domains and Trusts; the numbers of accounts and machines in Active Directory Users and Computers. Built-in entries cannot be modified.",
           "usage": "Assets / Identity section"
+        },
+        "businessCriticalityLevels": {
+          "title": "Business criticality",
+          "description": "From the most critical level at the top to the least critical at the bottom. The maximum tolerable downtime documents each level and warns when an RTO exceeds it.",
+          "usage": "Applications, interfaces & connections / Business criticality"
+        },
+        "cyberCriticalityLevels": {
+          "title": "Cyber criticality",
+          "description": "From the most critical level at the top to the least critical at the bottom.",
+          "usage": "Applications / Cyber criticality"
+        },
+        "dataClasses": {
+          "title": "Data confidentiality",
+          "description": "From the most critical level at the top to the least critical at the bottom.",
+          "usage": "Applications / Data confidentiality"
+        },
+        "recoveryWaves": {
+          "title": "Recovery waves",
+          "description": "In restoration order: the first wave is restored first.",
+          "usage": "Applications / Recovery wave"
         }
       },
       "columns": {
@@ -1139,7 +1161,8 @@
         "accountCount": "Number of accounts",
         "computerCount": "Number of computers",
         "trusts": "Trusts",
-        "adminGroup": "Administrator group"
+        "adminGroup": "Administrator group",
+        "maxDowntime": "Maximum tolerable downtime (minutes)"
       },
       "placeholders": {
         "connectionName": "e.g., HTTPS",
@@ -1171,18 +1194,17 @@
         "interfaceAuthModeName": "e.g., OAuth2",
         "accessMethodName": "e.g., Web",
         "incidentCategoryName": "e.g., Infrastructure",
-        "select": "Select…"
+        "select": "Select…",
+        "businessCriticalityName": "e.g., Critical",
+        "cyberCriticalityName": "e.g., High",
+        "dataClassName": "e.g., Confidential",
+        "recoveryWaveName": "e.g., Foundation",
+        "noLimit": "No limit"
       },
       "hints": {
         "forest": "Active Directory Domains and Trusts.",
         "accountCount": "Active Directory Users and Computers, or a count of user objects in the domain.",
         "computerCount": "Active Directory Users and Computers, or a count of computer objects in the domain."
-      },
-      "empty": {
-        "adminZones": "No administration zones defined.",
-        "connectionTypes": "No connection types defined.",
-        "subnets": "No subnets defined.",
-        "domains": "No domains defined."
       },
       "trusts": {
         "title": "Trusts of {{name}}",
@@ -1209,6 +1231,17 @@
         "confirm": "Restore",
         "done": "Default lists restored.",
         "failed": "The default lists could not be restored."
+      },
+      "issues": {
+        "cidrRequired": "Enter the CIDR",
+        "cidrInvalid": "An IPv4 CIDR, for example 10.0.0.0/24",
+        "cidrTaken": "This subnet is already listed at this site",
+        "vlanRange": "A number from 1 to 4094",
+        "vlanTaken": "VLAN {{vlan}} is already used at this site",
+        "siteRequired": "Choose a site",
+        "zoneRequired": "Choose a network zone",
+        "durationInvalid": "A whole number of minutes, 1 or more",
+        "tooManyLevels": "{{max}} levels at most"
       }
     },
     "netbox": {
@@ -3550,14 +3583,6 @@
     "hours": "hours",
     "days": "days",
     "weeks": "weeks",
-    "classifications_and_continuity": "Classifications and continuity",
-    "edit_catalog": "Edit catalog",
-    "edit_classifications_and_continuity": "Edit classifications and continuity",
-    "recovery_waves": "Recovery waves",
-    "add_level": "Add level",
-    "description": "Description",
-    "no_limit": "No limit",
-    "the_catalog_could_not_be_saved_reload_settings_and_try_again": "The catalog could not be saved. Reload settings and try again.",
     "incomplete_inheritance": "Incomplete inheritance",
     "data_residency": "Data residency",
     "data_residency_help": "The countries where the application stores its data.",
@@ -3569,19 +3594,7 @@
     "rpo_help": "Acceptable data loss expressed as a duration. Zero means no acceptable loss. RPO need not be less than RTO.",
     "complete_before_review": "Before review, complete: {{fields}}.",
     "view_linked_knowledge_documents": "View linked knowledge documents",
-    "code": "Code",
-    "name": "Name",
-    "maximum_tolerable_downtime_minutes": "Maximum tolerable downtime (minutes)",
     "no_longer_offered": "No longer offered",
-    "move_up": "Move up",
-    "move_down": "Move down",
-    "shown_under_the_name_when_choosing_a_level": "Shown under the name when choosing a level",
-    "from_the_most_critical_level_at_the_top_to_the_least_critical_at_the_bottom": "From the most critical level at the top to the least critical at the bottom.",
-    "the_maximum_tolerable_downtime_documents_each_level_and_warns_when_an_rto_exceeds_it": "The maximum tolerable downtime documents each level and warns when an RTO exceeds it.",
-    "in_restoration_order_the_first_wave_is_restored_first": "In restoration order: the first wave is restored first.",
-    "levels_used_to_classify_applications_business_levels_also_rate_the_operational_criticality_of_interfaces_and_connections": "Levels used to classify applications. Business levels also rate the operational criticality of interfaces and connections.",
-    "save": "Save",
-    "renaming_reordering_or_retiring_a_level_never_changes_the_applications_that_use_it": "Renaming, reordering or retiring a level never changes the applications that use it.",
     "clear": "Clear",
     "choose_business_criticality": "Choose business criticality",
     "why_these_levels_were_chosen_and_what_the_recovery_plan_relies_on": "Why these levels were chosen and what the recovery plan relies on",
@@ -3599,10 +3612,6 @@
     "classification": "Classification",
     "data_at_the_highest_confidentiality_level_with_the_lowest_cyber_criticality_check_the_cyber_assessment": "Data at the highest confidentiality level with the lowest cyber criticality: check the cyber assessment.",
     "no_recovery_test_in_the_last_twelve_months_for_an_application_at_the_most_critical_level": "No recovery test in the last twelve months for an application at the most critical level.",
-    "e_g_critical": "e.g., Critical",
-    "e_g_high": "e.g., High",
-    "e_g_confidential": "e.g., Confidential",
-    "e_g_foundation": "e.g., Foundation",
     "contains_personal_data_help": "Check it when the application stores or processes data about identifiable people.",
     "duration_positive_minutes": "Enter a number of minutes greater than 0.",
     "duration_positive_hours": "Enter a number of hours greater than 0.",
@@ -3822,6 +3831,10 @@
       "vpn_tunnel": "VPN / tunnel",
       "backup": "Backup",
       "generic": "Generic"
+    },
+    "connectionTypePorts": {
+      "multiple": "multiple",
+      "dynamic_135": "135 + dynamic"
     }
   }
 }

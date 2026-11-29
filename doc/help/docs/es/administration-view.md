@@ -36,7 +36,7 @@ La banda superior lista las zonas en el orden de la configuración, la más sens
 
 Haga clic en una fila para mostrar solo sus activos en la tabla de abajo. Vuelva a hacer clic para mostrar todos los activos. La fila **Sin zona** indica el número de activos que aún no tienen zona.
 
-Se excluyen los activos y las tecnologías retirados. Una zona marcada con **Dejar de proponer** en la configuración se sigue mostrando mientras haya activos o servicios de directorio situados en ella. Una zona eliminada de la configuración mientras activos o servicios de directorio aún la nombran aparece después de las demás como **Zona desconocida**, con su código.
+Se excluyen los activos y las tecnologías retirados. Una zona con **Dejar de proponer** marcado en la configuración se sigue mostrando mientras haya activos o servicios de directorio situados en ella. Una zona eliminada de la configuración mientras activos o servicios de directorio aún la nombran aparece después de las demás como **Zona desconocida**, con su código.
 
 Si aún no existe ninguna zona, la página lo indica y, si usted puede leer la configuración, enlaza con ella.
 
@@ -44,7 +44,7 @@ Si aún no existe ninguna zona, la página lo indica y, si usted puede leer la c
 
 Bajo la banda, un botón por punto de control indica su nombre corto y su número de activos. Pase el cursor sobre él para leer el título completo y qué hacer. Haga clic para mostrar en la tabla solo los activos afectados, y de nuevo para mostrar todos los activos.
 
-La zona más sensible es la primera zona de la configuración que no está marcada con **Dejar de proponer**.
+La zona más sensible es la primera zona de la configuración que no tiene **Dejar de proponer** marcado.
 
 | Punto de control | Activos que lista |
 |---|---|
@@ -54,7 +54,7 @@ La zona más sensible es la primera zona de la configuración que no está marca
 | **Host menos sensible** | Los activos que hay que elevar: un host que ejecuta un activo de una zona más sensible (un host tier 1 que ejecuta una máquina virtual tier 0, por ejemplo), o el miembro de un clúster de una zona más sensible (un host ESX tier 1 en un clúster tier 0, por ejemplo) |
 | **Aplicación alojada** | Los activos de la zona más sensible que alojan una aplicación en servicio. Revise si cada aplicación debe estar ahí |
 
-Para **Host menos sensible**, Kadratis lee las relaciones **Contiene** de los activos y los miembros de los clústeres. Lo que ejecuta un activo debe estar en una zona al menos igual de sensible. Se ignora una zona marcada con **Dejar de proponer** o ausente de la configuración. Un activo sin zona interrumpe la comprobación de la cadena: Kadratis no compara ni ese activo ni los activos vinculados a él, y **Sin zona asignada** lo lista.
+Para **Host menos sensible**, Kadratis lee las relaciones **Contiene** de los activos y los miembros de los clústeres. Lo que ejecuta un activo debe estar en una zona al menos igual de sensible. Se ignora una zona con **Dejar de proponer** marcado o ausente de la configuración. Un activo sin zona interrumpe la comprobación de la cadena: Kadratis no compara ni ese activo ni los activos vinculados a él, y **Sin zona asignada** lo lista.
 
 Sin ninguna zona en la configuración, solo se muestra **Sin zona asignada**, y la página le pide que añada una zona.
 
@@ -79,7 +79,7 @@ Con `infrastructure:member`, cada fila empieza con una casilla:
 - Marque filas para elegirlas una a una.
 - Marque la casilla del encabezado para elegir todos los activos del filtro actual, incluidos los que aún no se han cargado. Después puede desmarcar filas para dejarlas fuera.
 
-Cambiar la búsqueda o los filtros borra la elección. **Asignar a una zona** abre un cuadro de diálogo en el que elige una zona, o **Sin zona** para quitarla. No se puede elegir una zona marcada con **Dejar de proponer**. Antes de que confirme, el cuadro de diálogo cuenta los activos cuya zona va a cambiar entre los activos elegidos. Una asignación abarca hasta 5.000 activos: por encima, acote los filtros.
+Cambiar la búsqueda o los filtros borra la elección. **Asignar a una zona** abre un cuadro de diálogo en el que elige una zona, o **Sin zona** para quitarla. No se puede elegir una zona con **Dejar de proponer** marcado. Antes de que confirme, el cuadro de diálogo cuenta los activos cuya zona va a cambiar entre los activos elegidos. Una asignación abarca hasta 5.000 activos: por encima, acote los filtros.
 
 Si entran activos en el filtro entre el recuento y la confirmación, Kadratis rechaza el cambio y vuelve a contar: compruebe el nuevo número y confirme. Cada activo modificado recibe una entrada en el registro de auditoría, como cuando lo edita.
 

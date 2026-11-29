@@ -4,11 +4,9 @@ import {
   AccordionSummary,
   AccordionDetails,
   Box,
-  Button,
   Stack,
   Typography,
 } from '@mui/material';
-import { useTranslation } from 'react-i18next';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import InfoHint from '../workspace/InfoHint';
 import type { AutosaveStatus } from '../../hooks/useAutosave';
@@ -22,7 +20,7 @@ export interface SettingsSectionProps {
   children: React.ReactNode;
   defaultExpanded?: boolean;
   actions?: React.ReactNode;
-  /** Controls section (add button + autosave status) shown above the content */
+  /** Shown above the content of a collapsible section. */
   controls?: React.ReactNode;
   /**
    * `collapsible` (default): the folding section of the lists of values. `flat`: a section of a
@@ -130,57 +128,6 @@ function CollapsibleSettingsSection({
         ) : null}
       </AccordionDetails>
     </Accordion>
-  );
-}
-
-export interface SettingsControlsProps {
-  onAdd: () => void;
-  saving?: boolean;
-  dirty?: boolean;
-  addLabel?: string;
-  /** Hides the add button and the save status. The list stays visible and cannot be changed. */
-  readOnly?: boolean;
-}
-
-/**
- * Controls bar for settings sections: add button plus a subtle autosave
- * status ("Saving..." during the API call, "Saved" briefly after success).
- * Edits persist via debounced autosave — there is no manual save action.
- */
-export function SettingsControls({
-  onAdd,
-  saving,
-  dirty,
-  addLabel: addLabelProp,
-  readOnly = false,
-}: SettingsControlsProps) {
-  const { t } = useTranslation('common');
-  const addLabel = addLabelProp ?? t('settingsSection.addItem');
-  const [justSaved, setJustSaved] = React.useState(false);
-  const prevSaving = React.useRef(!!saving);
-
-  React.useEffect(() => {
-    const wasSaving = prevSaving.current;
-    prevSaving.current = !!saving;
-    if (wasSaving && !saving) {
-      setJustSaved(true);
-      const timer = setTimeout(() => setJustSaved(false), 1500);
-      return () => clearTimeout(timer);
-    }
-    return undefined;
-  }, [saving]);
-
-  const status = saving ? t('status.saving') : justSaved && !dirty ? t('status.saved') : '';
-
-  if (readOnly) return null;
-
-  return (
-    <Stack direction="row" spacing={1.5} alignItems="center" justifyContent="flex-end" sx={{ mb: 1 }}>
-      <Typography sx={{ fontSize: 12, color: 'kanap.text.tertiary', minHeight: 18 }}>
-        {status}
-      </Typography>
-      <Button size="small" variant="outlined" onClick={onAdd}>{addLabel}</Button>
-    </Stack>
   );
 }
 

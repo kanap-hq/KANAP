@@ -36,6 +36,8 @@ const pageSettings = {
   lockedCodes: {}, protectedCodes: {},
 } as unknown as ItOpsSettings;
 
+const LOCATIONS = [{ id: 'loc-1', location_reference: 'LOC-1', name: 'Site' }];
+
 const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
 
 function renderPage() {
@@ -88,7 +90,7 @@ describe('Saving the IT landscape lists', () => {
   beforeEach(() => {
     get.mockImplementation(async (url: string) => {
       if (url === '/it-ops/settings') return { data: pageSettings };
-      if (String(url).startsWith('/locations')) return { data: { items: [] } };
+      if (String(url).startsWith('/locations')) return { data: { items: LOCATIONS } };
       return { data: { total: 0, usage: [] } };
     });
     patch.mockImplementation(async (_url: string, body: Partial<ItOpsSettings>) => ({ data: { ...pageSettings, ...body } }));
@@ -102,9 +104,9 @@ describe('Saving the IT landscape lists', () => {
   });
 
   it.each([
-    ['connectionTypes', 'common:enumEditor.name', 'HTTPS', 'label'],
+    ['connectionTypes', 'enumEditor.name', 'HTTPS', 'label'],
     ['subnets', 'pages.settings.placeholders.cidr', '10.0.0.0/24', 'cidr'],
-    ['domains', 'common:enumEditor.name', 'corp', 'label'],
+    ['domains', 'enumEditor.name', 'corp', 'label'],
     ['accessMethods', 'enumEditor.name', 'Kiosk', 'label'],
   ])('saves the value typed last in %s, once', async (listId, field, value, key) => {
     const view = renderPage();
@@ -125,22 +127,22 @@ describe('Saving the IT landscape lists', () => {
   it('keeps the value typed last when a row is added right after', async () => {
     renderPage();
     const section = await addRow('connectionTypes');
-    await typeOutsideAct(await within(section).findByRole('textbox', { name: 'common:enumEditor.name' }), 'HTTPS');
+    await typeOutsideAct(await within(section).findByRole('textbox', { name: 'enumEditor.name' }), 'HTTPS');
     fireEvent.click(within(section).getByRole('button', { name: /settingsSection.addItem/ }));
     await wait(50);
-    const names = within(section).getAllByRole('textbox', { name: 'common:enumEditor.name' }).map((node) => (node as HTMLInputElement).value);
+    const names = within(section).getAllByRole('textbox', { name: 'enumEditor.name' }).map((node) => (node as HTMLInputElement).value);
     expect(names).toEqual(['HTTPS', '']);
   }, 20000);
 
   it.each([
-    ['connectionTypes', { code: 'ssh', label: 'SSH', category: 'Remote', typicalPorts: '22', deprecated: false }, 'common:enumEditor.name', 'SSH'],
-    ['domains', { code: 'corp', label: 'Corp', dns_suffix: 'corp.example', deprecated: false, system: false }, 'common:enumEditor.name', 'Corp'],
-    ['subnets', { location_id: '', cidr: '10.0.0.0/24', network_zone: 'lan', description: '', deprecated: false }, 'pages.settings.placeholders.cidr', '10.0.0.0/24'],
+    ['connectionTypes', { code: 'ssh', label: 'SSH', category: 'Remote', typicalPorts: '22', deprecated: false }, 'enumEditor.name', 'SSH'],
+    ['domains', { code: 'corp', label: 'Corp', dns_suffix: 'corp.example', deprecated: false, system: false }, 'enumEditor.name', 'Corp'],
+    ['subnets', { location_id: 'loc-1', cidr: '10.0.0.0/24', network_zone: 'lan', description: '', deprecated: false }, 'pages.settings.placeholders.cidr', '10.0.0.0/24'],
   ])('adds a row of %s at the bottom, the cursor in its field', async (listId, storedRow, field, storedValue) => {
     const stored = { ...pageSettings, [listId]: [storedRow] };
     get.mockImplementation(async (url: string) => {
       if (url === '/it-ops/settings') return { data: stored };
-      if (String(url).startsWith('/locations')) return { data: { items: [] } };
+      if (String(url).startsWith('/locations')) return { data: { items: LOCATIONS } };
       return { data: { total: 0, usage: [] } };
     });
     renderPage();
@@ -165,7 +167,7 @@ describe('Saving the IT landscape lists', () => {
     });
     const view = renderPage();
     const section = await addRow('connectionTypes');
-    const input = await within(section).findByRole('textbox', { name: 'common:enumEditor.name' });
+    const input = await within(section).findByRole('textbox', { name: 'enumEditor.name' });
     fireEvent.change(input, { target: { value: 'HTTP' } });
     await wait(900);
     expect(sentLists('connectionTypes')).toHaveLength(1);
@@ -199,7 +201,7 @@ describe('Saving the IT landscape lists', () => {
     const stored = { ...pageSettings, connectionTypes: [{ code: 'ssh', label: 'SSH', category: 'Remote', deprecated: false }, { code: 'http', label: 'HTTP', category: 'Application', deprecated: false }] };
     get.mockImplementation(async (url: string) => {
       if (url === '/it-ops/settings') return { data: stored };
-      if (String(url).startsWith('/locations')) return { data: { items: [] } };
+      if (String(url).startsWith('/locations')) return { data: { items: LOCATIONS } };
       return { data: { total: 0, usage: [] } };
     });
     patch.mockImplementation(async (_url: string, body: Partial<ItOpsSettings>) => ({ data: { ...stored, ...body } }));
@@ -208,7 +210,7 @@ describe('Saving the IT landscape lists', () => {
     await wait(50);
     fireEvent.click(title);
     const section = title.closest('.MuiAccordion-root') as HTMLElement;
-    const names = await within(section).findAllByRole('textbox', { name: 'common:enumEditor.name' });
+    const names = await within(section).findAllByRole('textbox', { name: 'enumEditor.name' });
     expect(names.map((node) => (node as HTMLInputElement).value)).toEqual(['SSH', 'HTTP']);
     fireEvent.change(names[1], { target: { value: 'HTTP/2' } });
     fireEvent.blur(names[1]);
@@ -220,7 +222,7 @@ describe('Saving the IT landscape lists', () => {
     const stored = { ...pageSettings, accessMethods: [{ code: 'web', label: 'Web', deprecated: false }] };
     get.mockImplementation(async (url: string) => {
       if (url === '/it-ops/settings') return { data: stored };
-      if (String(url).startsWith('/locations')) return { data: { items: [] } };
+      if (String(url).startsWith('/locations')) return { data: { items: LOCATIONS } };
       return { data: { total: 0, usage: [] } };
     });
     patch.mockRejectedValue({ response: { status: 400, data: { message: 'Access methods: "Browser" clashes with "Web"' } } });
@@ -243,7 +245,7 @@ describe('Saving the IT landscape lists', () => {
     const stored = { ...pageSettings, accessMethods: [{ code: 'web', label: 'Web', deprecated: false }] };
     get.mockImplementation(async (url: string) => {
       if (url === '/it-ops/settings') return { data: stored };
-      if (String(url).startsWith('/locations')) return { data: { items: [] } };
+      if (String(url).startsWith('/locations')) return { data: { items: LOCATIONS } };
       return { data: { total: 0, usage: [] } };
     });
     patch.mockRejectedValue({ response: { status: 400, data: { message: 'Access methods: "Browser" clashes with "Web"' } } });
@@ -272,7 +274,7 @@ describe('Saving the IT landscape lists', () => {
     const restored = { ...pageSettings, accessMethods: [{ code: 'web', label: 'Web', deprecated: false }, { code: 'api', label: 'API', deprecated: false }] };
     get.mockImplementation(async (url: string) => {
       if (url === '/it-ops/settings') return { data: stored };
-      if (String(url).startsWith('/locations')) return { data: { items: [] } };
+      if (String(url).startsWith('/locations')) return { data: { items: LOCATIONS } };
       return { data: { total: 0, usage: [] } };
     });
     const order: string[] = [];
@@ -326,7 +328,7 @@ describe('Saving the IT landscape lists', () => {
   });
 
   it.each([
-    ['connectionTypes', 'common:enumEditor.name', 'HTTPS', 'label'],
+    ['connectionTypes', 'enumEditor.name', 'HTTPS', 'label'],
     ['subnets', 'pages.settings.placeholders.cidr', '10.0.0.0/24', 'cidr'],
     ['accessMethods', 'enumEditor.name', 'Kiosk', 'label'],
   ])('drops a blank row of %s on leaving and saves the rest', async (listId, field, value, key) => {

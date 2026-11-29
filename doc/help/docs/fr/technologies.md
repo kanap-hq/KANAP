@@ -126,7 +126,7 @@ L'espace de travail comporte un en-tête, un panneau Propriétés à droite et s
 
 Les modifications s'enregistrent au fil de la saisie.
 
-**Valeurs qui ne sont plus proposées** : la famille, le type d'hébergement, le cycle de vie, la zone d'administration, la criticité cyber et la vague de reprise listent les valeurs encore proposées dans les [Paramètres de la Cartographie SI](it-ops-settings.md). Une valeur marquée **Ne plus proposer** reste sur les technologies qui l'ont déjà, et elles la gardent quand elles sont enregistrées. Les autres technologies ne peuvent pas la prendre, sur cette page ou par Kad. Une technologie ajoutée depuis le catalogue dont la famille n'est plus proposée prend la famille Autre.
+**Valeurs qui ne sont plus proposées** : la famille, le type d'hébergement, le cycle de vie, la zone d'administration, la criticité cyber et la vague de reprise listent les valeurs encore proposées dans les [Paramètres de la Cartographie SI](it-ops-settings.md). Une valeur dont la case **Ne plus proposer** est cochée reste sur les technologies qui l'ont déjà, et elles la gardent quand elles sont enregistrées. Les autres technologies ne peuvent pas la prendre, sur cette page ou par Kad. Une technologie ajoutée depuis le catalogue dont la famille n'est plus proposée prend la famille Autre.
 
 #### Type d'hébergement
 
@@ -135,7 +135,7 @@ Le type d'hébergement dit où tourne la technologie. La liste est celle des **T
 - **Sur site** (Sur site, Colocation) : la technologie est attendue sur vos serveurs. Celle qui ne tourne sur aucun serveur apparaît dans les **Données manquantes** du rapport [Fins de support](end-of-support.md#donnees-manquantes).
 - **Dans le cloud** (Cloud public, Cloud privé, SaaS) : le fournisseur la fait tourner, par exemple Entra ID ou un service Kubernetes managé. Déclarez-la sur les applications qui l'utilisent.
 
-Un type marqué **Ne plus proposer** reste sur les technologies qui l'ont. Un type supprimé des paramètres, ou une liste sans aucun type en service, fait aussi apparaître la technologie dans les **Données manquantes**.
+Un type dont la case **Ne plus proposer** est cochée reste sur les technologies qui l'ont. Un type supprimé des paramètres, ou une liste sans aucun type en service, fait aussi apparaître la technologie dans les **Données manquantes**.
 
 ### Aperçu
 

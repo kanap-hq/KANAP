@@ -126,7 +126,7 @@ The workspace has a header, a properties panel on the right, and seven tabs: **O
 
 Changes save as you make them.
 
-**Values no longer offered**: The family, the hosting type, the lifecycle, the administration zone, the cyber criticality and the recovery wave list the values still offered in [IT Landscape Settings](it-ops-settings.md). A value marked **No longer offered** stays on the technologies that already have it, which keep it when they are saved. The other technologies cannot take it, on this page or through Kad. A technology added from the catalog whose family is no longer offered takes the family Other.
+**Values no longer offered**: The family, the hosting type, the lifecycle, the administration zone, the cyber criticality and the recovery wave list the values still offered in [IT Landscape Settings](it-ops-settings.md). A value with **Stop offering** ticked stays on the technologies that already have it, which keep it when they are saved. The other technologies cannot take it, on this page or through Kad. A technology added from the catalog whose family is no longer offered takes the family Other.
 
 #### Hosting type
 
@@ -135,7 +135,7 @@ The hosting type says where the technology runs. The list is the **Hosting types
 - **On premises** (On-prem, Colocation): the technology is expected on your servers. One that runs on no server shows in the **Missing data** of the [End of support](end-of-support.md#missing-data) report.
 - **In the cloud** (Public cloud, Private cloud, SaaS): the provider runs it, for example Entra ID or a managed Kubernetes service. Declare it on the applications that use it.
 
-A type marked **No longer offered** stays on the technologies that have it. A type removed from the settings, or a list left without any type in use, shows the technology in the **Missing data** too.
+A type with **Stop offering** ticked stays on the technologies that have it. A type removed from the settings, or a list left without any type in use, shows the technology in the **Missing data** too.
 
 ### Overview
 
