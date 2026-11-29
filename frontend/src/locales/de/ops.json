@@ -801,7 +801,8 @@
         "none": "Ohne Betrag",
         "clearDone": "Geleert"
       },
-      "clearedHeader": "{{column}} {{year}}, vor dem Leeren"
+      "clearedHeader": "{{column}} {{year}}, vor dem Leeren",
+      "previewFailed": "Die zu leerenden Beträge konnten nicht gelesen werden."
     },
     "copyBudget": {
       "title": "Budgetspalten kopieren",

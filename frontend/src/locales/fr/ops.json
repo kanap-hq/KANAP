@@ -801,7 +801,8 @@
         "none": "Sans montant",
         "clearDone": "Vidées"
       },
-      "clearedHeader": "{{column}} {{year}}, avant vidage"
+      "clearedHeader": "{{column}} {{year}}, avant vidage",
+      "previewFailed": "Les montants à vider n'ont pas pu être lus."
     },
     "copyBudget": {
       "title": "Copier les colonnes budgétaires",

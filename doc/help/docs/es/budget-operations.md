@@ -256,7 +256,7 @@ Una columna cuyas líneas no tienen ningún importe también puede vaciarse: en 
 
 ### Vista previa
 
-La cuadrícula bajo las opciones muestra todas las líneas del tipo elegido aún vigentes el 1 de enero del año. Antes de elegir una columna, la frase junto a **Vaciar la columna** indica: «Elija una columna para ver los importes que contiene.» Una vez elegida la columna, la cuadrícula muestra su valor actual en cada línea, y la frase dice lo que el vaciado elimina, para cuántas líneas, y que no se puede deshacer. Cuando la columna no tiene ningún importe, la frase lo dice.
+La cuadrícula bajo las opciones muestra todas las líneas del tipo elegido aún vigentes el 1 de enero del año. Una vez elegida la columna, también muestra las líneas que ya no están vigentes en esa fecha pero tienen una versión del año, porque el vaciado también las alcanza. Antes de elegir una columna, la frase junto a **Vaciar la columna** indica: «Elija una columna para ver los importes que contiene.» Una vez elegida la columna, la cuadrícula muestra su valor actual en cada línea, y la frase dice lo que el vaciado elimina, para cuántas líneas, y que no se puede deshacer. Cuando la columna no tiene ningún importe, la frase lo dice.
 
 Unos botones encima de la cuadrícula filtran las líneas, cada uno con su número: **Todas**, **Por vaciar** y **Sin importe**. Una línea sin importe aparece en gris. Al pie de la cuadrícula, un total por moneda suma los importes de las líneas que el filtro conserva: los importes de dos monedas nunca se suman. Con **Tipo de línea** en **Todo**, una columna **Tipo de línea** indica **OPEX** o **CAPEX**. La cuadrícula se ordena por cualquier columna, y el nombre de la línea la abre en una pestaña nueva.
 

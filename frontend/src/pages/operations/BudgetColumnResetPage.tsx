@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Box,
+  Link,
   MenuItem,
   Stack,
   TextField,
@@ -17,9 +18,9 @@ import { OperationPanel } from '../../components/settings/OperationPanel';
 import OperationEffectFilters, { ALL_EFFECTS, shownEffect } from '../../components/settings/OperationEffectFilters';
 import { operationLinesRequest, readOperationLines } from '../reports/reportAggregates';
 import { SUMMARY_QUERY_KEY, useBudgetAggregate } from '../reports/useBudgetAggregate';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { forgetAllAllocations } from '../../components/finance/allocationsCache';
-import { clearBudgetColumn, BudgetColumn, BudgetOperationScope, BudgetScope } from '../../services/budgetOperations';
+import { clearBudgetColumn, BudgetColumn, BudgetOperationScope, BudgetScope, previewClearBudgetColumn } from '../../services/budgetOperations';
 import { useFreezeState } from '../../hooks/useFreezeState';
 import useLastDefined from '../../hooks/useLastDefined';
 import { useBudgetColumns } from '../../hooks/useBudgetColumns';
@@ -38,11 +39,15 @@ type ProcessedRow = {
   nature: BudgetOperationScope | null;
   product_name: string;
   currentValue: number;
+  /** The clear removes amounts from the line, as the server judges it: months that add up to zero hold amounts too. */
+  hasAmounts: boolean;
 };
 
-/** What the clear does to a line: removes its amount, or finds none. */
+/** What the clear does to a line: removes its amounts, or finds none. */
 type Effect = 'clear' | 'none';
-const effectOf = (row: ProcessedRow): Effect => (row.currentValue !== 0 ? 'clear' : 'none');
+const effectOf = (row: ProcessedRow): Effect => (row.hasAmounts ? 'clear' : 'none');
+/** The preview of the clear, by its options. */
+const CLEAR_PREVIEW_KEY = 'budget-column-clear-preview';
 
 export default function BudgetColumnResetPage() {
   const { t } = useTranslation(['ops', 'common']);
@@ -84,18 +89,39 @@ export default function BudgetColumnResetPage() {
     () => withLineCurrency(operationLinesRequest(scope, [year], column ? [{ id: 'current', year, metric: column }] : [])),
     [scope, year, column],
   );
-  const { data: lines, isLoading } = useBudgetAggregate(scope, request);
+  const { data: lines, isLoading: linesLoading } = useBudgetAggregate(scope, request);
+  // Whether the clear removes amounts from each line, as the server judges it (its preview, a read): the
+  // grid's amounts are totals, and months that add up to zero hold amounts too.
+  const preview = useQuery({
+    queryKey: [CLEAR_PREVIEW_KEY, scope, year, column],
+    queryFn: () => previewClearBudgetColumn(scope, { year, column: column! }),
+    enabled: !!column,
+  });
+  const isLoading = linesLoading || preview.isLoading;
   // While other lines are read, the former ones stay on screen under "Calculating…".
-  const read = useMemo(() => (lines ? {
-    rows: readOperationLines(lines, scope).map((line): ProcessedRow => ({
+  const read = useMemo(() => {
+    if (!lines || (column && !preview.data)) return undefined;
+    const judged = new Map((preview.data?.results ?? []).map((line) => [line.itemId, line]));
+    const rows = readOperationLines(lines, scope).map((line): ProcessedRow => ({
       id: line.id,
       itemNumber: line.itemNumber,
       nature: line.nature,
       product_name: line.name,
       currentValue: line.values.current ?? 0,
-    })),
-    currencyOf: linesCurrency(lines),
-  } : undefined), [lines, scope]);
+      hasAmounts: judged.get(line.id)?.columnHasAmounts ?? false,
+    }));
+    // A line the clear reads and the grid's lines do not hold (ended before the year): it shows too.
+    const known = new Set(rows.map((row) => row.id));
+    const extra = (preview.data?.results ?? []).filter((line) => !known.has(line.itemId)).map((line): ProcessedRow => ({
+      id: line.itemId,
+      itemNumber: line.itemNumber,
+      nature: line.nature,
+      product_name: line.itemName,
+      currentValue: line.columnValue,
+      hasAmounts: line.columnHasAmounts,
+    }));
+    return { rows: [...rows, ...extra], currencyOf: linesCurrency(lines) };
+  }, [lines, preview.data, column, scope]);
   const held = useLastDefined(read);
   // What the clear removed, as the grid showed it before: it stays readable until an option changes.
   const optionsKey = JSON.stringify([scope, year, column]);
@@ -107,7 +133,7 @@ export default function BudgetColumnResetPage() {
 
   const stats = useMemo(() => {
     const totalItems = processedData.length;
-    const itemsWithData = processedData.filter((row: ProcessedRow) => row.currentValue !== 0).length;
+    const itemsWithData = processedData.filter((row: ProcessedRow) => row.hasAmounts).length;
     const totalValue = totalsByCurrency(processedData, currencyOf, (row) => row.currentValue);
 
     return {
@@ -138,6 +164,7 @@ export default function BudgetColumnResetPage() {
       nature: null,
       product_name: t('operations.footerTotal', { currency }),
       currentValue: values.currentValue,
+      hasAmounts: values.currentValue !== 0,
     }))
     : []), [column, shownRows, currencyOf, t]);
   // A line the clear leaves as it is reads in grey.
@@ -170,8 +197,8 @@ export default function BudgetColumnResetPage() {
       initialSort: 'desc',
       type: 'rightAligned',
       valueFormatter: (p) => formatOperationAmount(p.value, locale),
-      // Values that will be cleared stand out by weight; empty ones stay muted.
-      cellStyle: (params: { value?: number }) => (params.value !== 0
+      // Values that will be cleared stand out by weight (a zero whose months hold amounts too); the others stay muted.
+      cellStyle: (params: { data?: ProcessedRow }) => (params.data?.hasAmounts
         ? { color: 'inherit', fontWeight: 500 }
         : { color: theme.palette.kanap.text.tertiary, fontWeight: 400 }),
     } as OperationColumnDef<ProcessedRow>] : []),
@@ -204,8 +231,8 @@ export default function BudgetColumnResetPage() {
       });
       setCleared({ key: runKey, ...before });
 
-      // Every list and report of the budget reads again.
-      await Promise.all(Object.values(SUMMARY_QUERY_KEY).map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
+      // Every list and report of the budget reads again, and the preview of the clear.
+      await Promise.all([...Object.values(SUMMARY_QUERY_KEY), CLEAR_PREVIEW_KEY].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
     } catch (error) {
       console.error('Clear operation failed:', error);
       // A frozen column or another operation running (409): the server's refusal, beside the pill.
@@ -218,7 +245,17 @@ export default function BudgetColumnResetPage() {
   // One sentence above the grid, beside the pill: what clearing does, or why it cannot yet.
   let summary: React.ReactNode;
   if (!column) summary = t('operations.columnReset.chooseColumnFirst');
-  else if (isLoading) summary = t('operations.columnReset.loadingData');
+  else if (preview.isError && !done) {
+    summary = (
+      <>
+        {t('operations.columnReset.previewFailed')}
+        {' '}
+        <Link component="button" type="button" onClick={() => { void preview.refetch(); }} sx={{ fontSize: 13, verticalAlign: 'baseline' }}>
+          {t('common:buttons.retry')}
+        </Link>
+      </>
+    );
+  } else if (isLoading) summary = t('operations.columnReset.loadingData');
   // Once cleared, the result beside the pill says what the clear did; a frozen column, the banner above.
   else if (done || columnFrozen) summary = '';
   else if (stats.itemsWithData === 0) summary = t('operations.columnReset.noDataInfo', { column: columnLabel, year });
@@ -302,7 +339,7 @@ export default function BudgetColumnResetPage() {
           busyLabel: t('operations.columnReset.processing'),
           busy: isProcessing,
           // A column without amounts can still hold spread periods: the server clears them and skips the rest.
-          disabled: !column || isLoading || done || stats.totalItems === 0 || freezeLoading || columnFrozen,
+          disabled: !column || isLoading || preview.isError || done || stats.totalItems === 0 || freezeLoading || columnFrozen,
           confirm: {
             title: t('operations.columnReset.confirmMessage', { column: columnLabel, year }),
             message: (

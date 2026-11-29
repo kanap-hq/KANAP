@@ -72,6 +72,33 @@ vi.mock('../../hooks/useFreezeState', () => {
   const scope = (value: boolean) => ({ budget: { frozen: value }, revision: { frozen: false }, forecast: { frozen: false }, actual: { frozen: false }, landing: { frozen: false } });
   return { useFreezeState: () => ({ data: { summary: { scopes: { opex: scope(false), capex: scope(frozen.capex) } } }, isLoading: false }) };
 });
+// The server's preview of the clear, read from the lines the aggregate answers: a line holds amounts when
+// its total is not zero, or when it is in `offset` (months that add up to zero).
+const offset = vi.hoisted(() => ({ ids: new Set<string>() }));
+vi.mock('../../services/budgetOperations', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('../../services/budgetOperations')>();
+  const reports = await import('../reports/reportAggregates');
+  const { AGGREGATE_ENDPOINT } = await import('../reports/useBudgetAggregate');
+  const { withLineCurrency } = await import('./currencyTotals');
+  const { default: client } = await import('../../api');
+  return {
+    ...mod,
+    previewClearBudgetColumn: async (scope: 'all' | 'opex' | 'capex', operation: { year: number; column: string }) => {
+      const request = withLineCurrency(reports.operationLinesRequest(scope, [operation.year], [{ id: 'current', year: operation.year, metric: operation.column as never }]));
+      const { data } = await client.post(AGGREGATE_ENDPOINT[scope], request);
+      const results = reports.readOperationLines(data, scope).map((line) => ({
+        itemId: line.id,
+        itemNumber: line.itemNumber,
+        itemName: line.name,
+        nature: line.nature,
+        columnValue: line.values.current ?? 0,
+        columnHasAmounts: (line.values.current ?? 0) !== 0 || offset.ids.has(line.id),
+      }));
+      const cleared = results.filter((line) => line.columnHasAmounts).length;
+      return { success: true, dryRun: true, summary: { totalItems: results.length, cleared, skipped: results.length - cleared, errors: 0 }, results };
+    },
+  };
+});
 // Through the CAPEX routes a line's `item_number` is its CPX number; `line_number` is its own (BL).
 const serversRow = { id: 'c-1', description: 'Servers', item_number: 3, line_number: 500003, versions: { [`y${new Date().getFullYear()}`]: { totals: { budget: 5000, revision: 0, follow_up: 0, landing: 0 } } } };
 const capexRows = { current: [serversRow] as unknown[] };
@@ -139,6 +166,7 @@ describe('BudgetColumnResetPage', () => {
     confirm.mockClear();
     capexRows.current = [serversRow];
     frozen.capex = false;
+    offset.ids.clear();
   });
 
   it('offers the server export of the grid once a column is chosen', async () => {
@@ -430,6 +458,28 @@ describe('BudgetColumnResetPage', () => {
     expect(screen.getByText('operations.columnReset.columnFrozenError')).toBeInTheDocument();
     expect(screen.queryByText(/operations\.columnReset\.clearWarning/)).toBeNull();
     expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeDisabled();
+  });
+
+
+  it('counts as to clear a line whose months add up to zero, as the server judges it', async () => {
+    const year = `y${new Date().getFullYear()}`;
+    const totals = (budget: number) => ({ [year]: { totals: { budget, revision: 0, follow_up: 0, landing: 0 } } });
+    capexRows.current = [100, 0, 0].map((amount, i) => ({ id: `c-${i}`, description: `Asset ${i}`, item_number: i + 1, line_number: 500100 + i, versions: totals(amount) }));
+    // Asset 1 holds +100 and -100 in two months: a total of 0, amounts the clear removes.
+    offset.ids.add('c-1');
+    renderPage();
+    fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
+    await chooseColumn('ops:operations.budgetColumns.budget');
+    expect(await screen.findByText('operations.columnReset.clearWarning:2')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'operations.columnReset.effects.clear 2' }));
+    expect(grid.props.rowData.map((row: any) => row.id).sort()).toEqual(['c-0', 'c-1']);
+    fireEvent.click(screen.getByRole('button', { name: 'operations.columnReset.effects.none 1' }));
+    expect(grid.props.rowData.map((row: any) => row.id)).toEqual(['c-2']);
+    // Its zero reads as an amount the clear removes, in weight, beside the other ones.
+    const amount = grid.props.columnDefs.find((col: any) => col.field === 'currentValue');
+    const row = (id: string) => ({ id, currentValue: 0, hasAmounts: id === 'c-1' });
+    expect(amount.cellStyle({ data: row('c-1'), value: 0 })).toMatchObject({ fontWeight: 500 });
+    expect(amount.cellStyle({ data: row('c-2'), value: 0 })).toMatchObject({ fontWeight: 400 });
   });
 
 });

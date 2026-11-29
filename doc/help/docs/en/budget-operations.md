@@ -256,7 +256,7 @@ A column whose lines hold no amount can still be cleared: clearing then only rem
 
 ### Preview
 
-The grid under the options shows every line of the chosen type still valid on January 1 of the year. Before you choose a column, the sentence beside **Clear column** says: "Choose a column to see the amounts it holds." Once you choose a column, the grid shows its current value on each line, and the sentence says what clearing removes, for how many lines, and that it cannot be undone. When the column holds no amount, the sentence says so.
+The grid under the options shows every line of the chosen type still valid on January 1 of the year. Once you choose a column, it also shows any line no longer valid on that date that has a version of the year, since the clear reaches it too. Before you choose a column, the sentence beside **Clear column** says: "Choose a column to see the amounts it holds." Once you choose a column, the grid shows its current value on each line, and the sentence says what clearing removes, for how many lines, and that it cannot be undone. When the column holds no amount, the sentence says so.
 
 Buttons above the grid filter the lines, each with its count: **All**, **To clear** and **No amount**. A line without an amount reads in grey. At the foot of the grid, one total per currency adds the amounts of the lines the filter keeps: amounts in two currencies are never added together. With **Line type** on **All**, a **Line type** column says **OPEX** or **CAPEX**. The grid sorts by any column, and the line's name opens it in a new tab.
 

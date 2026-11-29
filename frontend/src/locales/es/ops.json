@@ -801,7 +801,8 @@
         "none": "Sin importe",
         "clearDone": "Vaciadas"
       },
-      "clearedHeader": "{{column}} {{year}}, antes de vaciar"
+      "clearedHeader": "{{column}} {{year}}, antes de vaciar",
+      "previewFailed": "No se han podido leer los importes por vaciar."
     },
     "copyBudget": {
       "title": "Copiar columnas presupuestarias",

@@ -801,7 +801,8 @@
         "none": "No amount",
         "clearDone": "Cleared"
       },
-      "clearedHeader": "{{column}} {{year}}, before the clear"
+      "clearedHeader": "{{column}} {{year}}, before the clear",
+      "previewFailed": "The amounts to clear could not be read."
     },
     "copyBudget": {
       "title": "Copy budget columns",
