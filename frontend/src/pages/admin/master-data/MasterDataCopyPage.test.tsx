@@ -146,7 +146,7 @@ describe('MasterDataCopyPage preview and copy', () => {
     expect(screen.getByText('admin.copy.replaceWarning:2')).toBeInTheDocument();
   });
 
-  it('holds every column of the full grid within a 930 px grid, and keeps the name in view in a narrower one', async () => {
+  it('holds every column of the full grid within the grid of a 1,280 px window, outside the page frame, and keeps the name in view in a narrower one', async () => {
     vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'admin.copy.dryRunBtn' }));
@@ -154,13 +154,19 @@ describe('MasterDataCopyPage preview and copy', () => {
     await waitFor(() => expect(grid.props?.rowData).toHaveLength(7));
     const columns = (): any[] => grid.props.columnDefs.map((col: any) => ({ ...grid.props.defaultColDef, ...col }));
     const byField = () => Object.fromEntries(columns().map((col) => [col.field, col]));
-    // The smallest widths of the columns and the grid's two borders, in the grid of a 1,280 px window.
-    expect(columns().reduce((sum, col) => sum + (col.minWidth ?? col.width), 0) + 2).toBeLessThanOrEqual(930);
+    // The smallest widths of the columns and the grid's two borders, in the 1,018 px the content area has in a 1,280 px window.
+    expect(columns().reduce((sum, col) => sum + (col.minWidth ?? col.width), 0) + 2).toBeLessThanOrEqual(1018);
+    const frame = screen.getByRole('heading', { level: 1 }).parentElement!.parentElement!;
+    expect(frame).toContainElement(screen.getByRole('button', { name: 'admin.copy.dryRunBtn' }));
+    expect(frame).not.toContainElement(screen.getByRole('heading', { name: 'admin.copy.allLinesTitle' }));
+    // Only the name takes the room left; the status widens to a line or two at most.
+    expect(columns().filter((col) => col.flex && !col.maxWidth).map((col) => col.field)).toEqual(['entityName']);
+    expect(byField().reason).toMatchObject({ maxWidth: 320 });
     for (const col of columns()) expect(col).toMatchObject({ wrapHeaderText: true, autoHeaderHeight: true });
     for (const field of ['entityType', 'metric', 'reason']) expect(byField()[field]).toMatchObject({ wrapText: true, autoHeight: true });
     expect(grid.props.domLayout).toBe('autoHeight');
 
-    act(() => grid.props.onGridSizeChanged({ clientWidth: 700, clientHeight: 0 }));
+    act(() => grid.props.onGridSizeChanged({ clientWidth: 752, clientHeight: 0 }));
     expect(byField().entityName).toMatchObject({ pinned: 'left' });
     expect(grid.props.domLayout).toBe('normal');
   });

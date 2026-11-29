@@ -66,12 +66,13 @@ const noteSx = { fontSize: 12, color: 'kanap.text.tertiary', flexShrink: 0 } as 
 
 /**
  * The smallest widths of the full grid's columns, on 10 px of cell padding: its ten columns (both parts,
- * both types) hold in a 1,090 px grid, one part in 930 px. An amount stays on one line (nine digits, their
- * spaces and two decimals); the methods and the statuses wrap. The name takes the room left.
+ * both types) need 1,084 px, one part 748 px. An amount stays on one line (nine digits, their spaces and
+ * two decimals) and keeps its width beside its header; the methods and the statuses wrap, and widen to a
+ * line or two at most. The name takes the room left.
  */
-const COLUMN_WIDTH = { name: 200, nature: 72, amount: 126, method: 80, status: 96 } as const;
+const COLUMN_WIDTH = { name: 200, nature: 72, amount: 126, method: 80, methodMax: 200, status: 96, statusMax: 320 } as const;
 const amountColumn = { width: COLUMN_WIDTH.amount, minWidth: COLUMN_WIDTH.amount, type: 'rightAligned' } as const;
-const wrappedColumn = (minWidth: number, flex: number) => ({ minWidth, flex, wrapText: true, autoHeight: true });
+const wrappedColumn = (minWidth: number, maxWidth: number, flex: number) => ({ minWidth, maxWidth, flex, wrapText: true, autoHeight: true });
 
 /** A calendar change the copy needs confirmed: a replacement calendar, or none. */
 export const needsCalendarConfirmation = (issues: CalendarIssue[] | undefined) => !!issues?.some((issue) => issue.kind !== 'disabled');
@@ -418,7 +419,7 @@ export default function CopyBudgetPage() {
           {
             colId: 'amountsStatus',
             headerName: t('operations.copyBudget.amountsStatus'),
-            ...wrappedColumn(COLUMN_WIDTH.status, 0.5),
+            ...wrappedColumn(COLUMN_WIDTH.status, COLUMN_WIDTH.statusMax, 0.5),
             valueGetter: (p) => amountsStatus(p.data)?.text ?? '',
             cellStyle: (p) => toneStyle(amountsStatus(p.data)),
           },
@@ -431,25 +432,25 @@ export default function CopyBudgetPage() {
         {
           colId: 'allocationSource',
           headerName: t('operations.copyBudget.allocationSource', { year: sourceYear }),
-          ...wrappedColumn(COLUMN_WIDTH.method, 0.25),
+          ...wrappedColumn(COLUMN_WIDTH.method, COLUMN_WIDTH.methodMax, 0.25),
           valueGetter: (p) => method((part) => allocationMethodLabel(t, part.sourceMethod))(p.data),
         },
         {
           colId: 'allocationCurrent',
           headerName: t('operations.copyBudget.allocationCurrent', { year: destinationYear }),
-          ...wrappedColumn(COLUMN_WIDTH.method, 0.25),
+          ...wrappedColumn(COLUMN_WIDTH.method, COLUMN_WIDTH.methodMax, 0.25),
           valueGetter: (p) => method((part) => allocationMethodLabel(t, part.destinationMethod))(p.data),
         },
         {
           colId: 'allocationAfter',
           headerName: t('operations.copyBudget.allocationAfter', { year: destinationYear }),
-          ...wrappedColumn(COLUMN_WIDTH.method, 0.25),
+          ...wrappedColumn(COLUMN_WIDTH.method, COLUMN_WIDTH.methodMax, 0.25),
           valueGetter: (p) => method((part) => allocationMethodLabel(t, part.resultMethod))(p.data),
         },
         {
           colId: 'allocationsStatus',
           headerName: t('operations.copyBudget.allocationsStatus'),
-          ...wrappedColumn(COLUMN_WIDTH.status, 0.5),
+          ...wrappedColumn(COLUMN_WIDTH.status, COLUMN_WIDTH.statusMax, 0.5),
           valueGetter: (p) => allocationsStatus(p.data)?.text ?? '',
           cellStyle: (p) => toneStyle(allocationsStatus(p.data)),
         },
@@ -643,7 +644,16 @@ export default function CopyBudgetPage() {
   );
 
   return (
-    <SettingsPage title={t('operations.copyBudget.title')} error={loadFailed ? t('operations.copyBudget.loadError') : undefined}>
+    <SettingsPage
+      title={t('operations.copyBudget.title')}
+      error={loadFailed ? t('operations.copyBudget.loadError') : undefined}
+      // Every line, under the panel and as wide as the content area.
+      wide={showAll && loaded && (
+        <SettingsSection variant="flat" title={t(!outcome ? 'operations.copyBudget.allLinesTitle' : done ? 'operations.copyBudget.resultTitle' : 'operations.copyBudget.previewTitle')}>
+          <OperationGrid<Row> rowData={rows} columns={columns} pinnedColumn="name" getRowId={(p) => p.data.id} />
+        </SettingsSection>
+      )}
+    >
       <OperationPanel
         options={
           <>
@@ -760,12 +770,6 @@ export default function CopyBudgetPage() {
         }}
         result={result}
       />
-
-      {showAll && loaded && (
-        <SettingsSection variant="flat" title={t(!outcome ? 'operations.copyBudget.allLinesTitle' : done ? 'operations.copyBudget.resultTitle' : 'operations.copyBudget.previewTitle')}>
-          <OperationGrid<Row> rowData={rows} columns={columns} pinnedColumn="name" getRowId={(p) => p.data.id} />
-        </SettingsSection>
-      )}
     </SettingsPage>
   );
 }

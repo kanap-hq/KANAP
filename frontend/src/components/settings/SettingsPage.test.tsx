@@ -82,6 +82,32 @@ describe('SettingsPage', () => {
     expect(screen.getByText('common:status.loading')).toBeInTheDocument();
     expect(screen.queryByText('fields')).not.toBeInTheDocument();
   });
+
+  it('draws the wide content after the 880 px frame, across the content area', () => {
+    const { container } = renderIn(
+      <SettingsPage title="Copy budget columns" wide={<section aria-label="All lines">grid</section>}>
+        <p>panel</p>
+      </SettingsPage>,
+    );
+    const frame = screen.getByRole('heading', { level: 1 }).parentElement!.parentElement!;
+    const wide = screen.getByRole('region', { name: 'All lines' });
+    expect(getComputedStyle(frame).maxWidth).toBe('880px');
+    expect(frame).toContainElement(screen.getByText('panel'));
+    expect(frame).not.toContainElement(wide);
+    expect(frame.nextElementSibling).toContainElement(wide);
+    expect(getComputedStyle(frame.nextElementSibling!).maxWidth).not.toBe('880px');
+    expect(container.childElementCount).toBe(2);
+  });
+
+  it('draws no wide content while the page loads or could not be loaded, and nothing after the frame without it', () => {
+    const wide = <section aria-label="All lines">grid</section>;
+    const { container, rerender } = renderIn(<SettingsPage title="T" loading wide={wide}><p>panel</p></SettingsPage>);
+    expect(screen.queryByRole('region', { name: 'All lines' })).toBeNull();
+    rerender(<ThemeProvider theme={createAppTheme('light')}><SettingsPage title="T" error="Could not load." wide={wide}><p>panel</p></SettingsPage></ThemeProvider>);
+    expect(screen.queryByRole('region', { name: 'All lines' })).toBeNull();
+    rerender(<ThemeProvider theme={createAppTheme('light')}><SettingsPage title="T"><p>panel</p></SettingsPage></ThemeProvider>);
+    expect(container.childElementCount).toBe(1);
+  });
 });
 
 describe('SettingField', () => {

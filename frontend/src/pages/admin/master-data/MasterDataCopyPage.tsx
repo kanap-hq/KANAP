@@ -42,10 +42,11 @@ const COMPANY_METRIC_KEYS: { value: MasterDataMetric; labelKey: string }[] = [
 type ScopeOption = 'companies' | 'departments';
 
 /**
- * The smallest widths of the full grid's columns, on 10 px of cell padding: together they hold in the
- * 930 px grid of a 1,280 px window. A value stays on one line; the type, the metric and the status wrap.
+ * The smallest widths of the full grid's columns, on 10 px of cell padding: together they need 898 px. A
+ * value stays on one line and keeps its width beside its header; the type, the metric and the status wrap,
+ * the status widening to a line or two at most. The name takes the room left.
  */
-const COLUMN_WIDTH = { type: 108, name: 220, metric: 112, value: 112, status: 120 } as const;
+const COLUMN_WIDTH = { type: 108, name: 220, metric: 112, value: 112, status: 120, statusMax: 320 } as const;
 const valueColumn = { width: COLUMN_WIDTH.value, minWidth: COLUMN_WIDTH.value, type: 'rightAligned' } as const;
 const wrapped = { wrapText: true, autoHeight: true } as const;
 
@@ -212,6 +213,7 @@ export default function MasterDataCopyPage() {
       headerName: t('admin.copy.columns.status'),
       flex: 0.5,
       minWidth: COLUMN_WIDTH.status,
+      maxWidth: COLUMN_WIDTH.statusMax,
       ...wrapped,
       valueGetter: (params) => (params.data ? t(`admin.copy.status.${masterDataCopyStatus(params.data)}`) : ''),
       cellStyle: (params) => params.data?.skipped ? { color: theme.palette.warning.dark } : { color: theme.palette.success.dark },
@@ -347,7 +349,15 @@ export default function MasterDataCopyPage() {
     : undefined;
 
   return (
-    <SettingsPage title={t('admin.copy.title')}>
+    <SettingsPage
+      title={t('admin.copy.title')}
+      // Every line, under the panel and as wide as the content area.
+      wide={showAll && hasPreview && (
+        <SettingsSection variant="flat" title={t('admin.copy.allLinesTitle')}>
+          <OperationGrid<GridRow> rowData={previewData} columns={columns} pinnedColumn="entityName" suppressRowClickSelection />
+        </SettingsSection>
+      )}
+    >
       <OperationPanel
         options={
           <>
@@ -516,12 +526,6 @@ export default function MasterDataCopyPage() {
         }}
         result={result}
       />
-
-      {showAll && hasPreview && (
-        <SettingsSection variant="flat" title={t('admin.copy.allLinesTitle')}>
-          <OperationGrid<GridRow> rowData={previewData} columns={columns} pinnedColumn="entityName" suppressRowClickSelection />
-        </SettingsSection>
-      )}
     </SettingsPage>
   );
 }

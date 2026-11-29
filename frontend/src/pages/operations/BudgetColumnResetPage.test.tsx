@@ -193,6 +193,17 @@ describe('BudgetColumnResetPage', () => {
     expect(grid.props.autoSizeStrategy).toBeUndefined();
   });
 
+  it('draws the full grid and its title across the content area, outside the page frame', async () => {
+    renderPage();
+    await chooseColumn('ops:operations.budgetColumns.budget');
+    fireEvent.click(await screen.findByRole('button', { name: 'operations.columnReset.showAllLines:2' }));
+    const row = await screen.findByTestId('row-o-1');
+    const frame = screen.getByRole('heading', { level: 1 }).parentElement!.parentElement!;
+    expect(frame).toContainElement(screen.getByRole('button', { name: 'operations.columnReset.hideAllLines:2' }));
+    expect(frame).not.toContainElement(row);
+    expect(frame).not.toContainElement(screen.getByRole('heading', { name: 'operations.columnReset.allLinesTitle' }));
+  });
+
   it('reads another operation running as a refusal beside the pill', async () => {
     operation.mockRejectedValue(Object.assign(new Error('Conflict'), {
       response: { status: 409, data: { code: 'operation_running', message: 'Another budget operation is running.' } },
