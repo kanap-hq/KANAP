@@ -865,7 +865,7 @@ describe('AdminAiPage autosave', () => {
     has_glpi_user_token: false,
     has_glpi_app_token: false,
     provider_secret_writable: true,
-    // The model of the assistant lost its key: P34 refuses only turning the assistant on or a new model.
+    // The model of the assistant lost its key: the server refuses only turning the assistant on or a new model.
     provider_validation_errors: ['API key is required.'],
     chat_ready: false,
     created_at: '2026-10-01T10:00:00.000Z',
