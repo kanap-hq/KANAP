@@ -12,6 +12,7 @@ import {
   FRANCE_218_2026,
   inRolledBackTransaction,
   period,
+  realFreeze,
   runSpecs,
   seedCalendar,
   seedLine,
@@ -22,8 +23,10 @@ import {
 /**
  * The web app's audit detail coverage test reads the payloads of `audit-object-payloads.json`
  * (`frontend/src/lib/audit/__fixtures__`). For the tables below, the fixture's cases are what the
- * real writers write: this spec runs them (a column's costed lines written and rewritten, a column
- * copy, a column clearing, an allocation copy) and compares the form of every entry they write
+ * real writers write: this spec runs them through the services the routes call (a column's costed
+ * lines written and rewritten, the column copy, clearing and allocation copy of each nature's
+ * routes, and the "Copy budget columns" and "Reset a column" of Budget administration, which tag
+ * their rows with the run) and compares the form of every entry they write
  * (each key, each type, the lists' elements, whether a rewritten list keeps its ids) with the form
  * of the fixture's cases. A form a writer writes and the fixture lacks, or a form of the fixture no
  * writer writes, fails here. `WRITE_AUDIT_FIXTURE_SHAPES=1` writes the writers' entries into the
@@ -33,16 +36,20 @@ import {
 const FIXTURE = backendPath('..', 'frontend', 'src', 'lib', 'audit', '__fixtures__', 'audit-object-payloads.json');
 const YEAR = 2031;
 
-/** Each audit call site, as the fixture names its writer (`<file>:<line of the call>`). */
+/** Each audit call site, as the fixture names its writer (`<file>:<line of the call>`). A row of a "Copy budget columns" run carries its tag (`budget-copy.ts`). */
+const tagged = (entry: AuditEntry) => !!entry.after?.budgetCopy;
 const WRITERS: Array<{ table: string; writer: string; matches: (entry: AuditEntry) => boolean }> = [
   { table: 'spend_round_inputs', writer: 'spend/round-inputs.util.ts:484', matches: (entry) => entry.action !== 'delete' },
   { table: 'spend_round_inputs', writer: 'spend/round-inputs.util.ts:536', matches: (entry) => entry.action === 'delete' },
-  { table: 'spend_items', writer: 'spend/budget-column-operations.ts:935', matches: (entry) => entry.after?.operation === 'budget_column_copy' },
+  { table: 'spend_items', writer: 'spend/budget-column-operations.ts:935', matches: (entry) => entry.after?.operation === 'budget_column_copy' && !tagged(entry) },
+  { table: 'spend_items', writer: 'spend/budget-copy.ts:147', matches: (entry) => entry.after?.operation === 'budget_column_copy' && tagged(entry) },
   { table: 'spend_items', writer: 'spend/budget-column-operations.ts:1145', matches: (entry) => entry.after?.operation === 'budget_column_clear' },
   // A year's version that a copy creates (the column copy here; the allocation copy writes the same entry).
   { table: 'spend_versions', writer: 'spend/budget-column-operations.ts:322', matches: (entry) => entry.action === 'create' },
-  { table: 'spend_versions', writer: 'spend/budget-allocation-operations.ts:350', matches: (entry) => entry.after?.operation === 'allocation_copy' },
-  { table: 'spend_allocations', writer: 'spend/budget-allocation-operations.ts:386', matches: (entry) => entry.after?.operation === 'allocation_copy' },
+  { table: 'spend_versions', writer: 'spend/budget-allocation-operations.ts:350', matches: (entry) => entry.after?.operation === 'allocation_copy' && !tagged(entry) },
+  { table: 'spend_versions', writer: 'spend/budget-copy.ts:147', matches: (entry) => entry.after?.operation === 'allocation_copy' && tagged(entry) },
+  { table: 'spend_allocations', writer: 'spend/budget-allocation-operations.ts:386', matches: (entry) => entry.after?.operation === 'allocation_copy' && !tagged(entry) },
+  { table: 'spend_allocations', writer: 'spend/budget-copy.ts:147', matches: (entry) => entry.after?.operation === 'allocation_copy' && tagged(entry) },
 ];
 const HELD_TABLES = [...new Set(WRITERS.map((writer) => writer.table))];
 
@@ -124,8 +131,22 @@ async function writtenCases(): Promise<Map<string, Case[]>> {
       [tenantId, versionId, companyId],
     );
     const calculator = new AllocationCalculatorService(undefined as any, undefined as any, undefined as any, undefined as any);
-    const allocations = new SpendBudgetOperationsService(undefined as any, undefined as any, undefined as any, undefined as any, audit as any, undefined as any, calculator);
-    await allocations.copyAllocations({ sourceYear: YEAR, destinationYear: YEAR + 1, overwrite: true, dryRun: false }, userId, { manager: runner.manager });
+    const service = new SpendBudgetOperationsService(undefined as any, undefined as any, undefined as any, undefined as any, audit as any, realFreeze() as any, calculator);
+    await service.copyAllocations({ sourceYear: YEAR, destinationYear: YEAR + 1, overwrite: true, dryRun: false }, userId, { manager: runner.manager });
+
+    // "Copy budget columns" and "Reset a column" of Budget administration, on all lines: the
+    // destination back on the default method without allocations, so the copy changes both again.
+    await runner.query(`UPDATE spend_versions SET allocation_method = 'default' WHERE tenant_id = $1 AND budget_year = $2`, [tenantId, YEAR + 1]);
+    await runner.query(
+      `DELETE FROM spend_allocations WHERE tenant_id = $1 AND version_id IN (SELECT id FROM spend_versions WHERE tenant_id = $1 AND budget_year = $2)`,
+      [tenantId, YEAR + 1],
+    );
+    const run = await service.copyBudget({
+      scope: 'all', sourceYear: YEAR, destinationYear: YEAR + 1, allocations: true, overwrite: true,
+      amounts: { sourceColumn: 'budget', destinationColumn: 'forecast', percentageIncrease: 5, acceptCalendarChanges: true },
+    }, userId, { manager: runner.manager });
+    assert.equal(run.success, true, `the copy ran: ${JSON.stringify(run).slice(0, 600)}`);
+    await service.clearBudgetColumns({ scope: 'all', year: YEAR + 1, column: 'forecast' }, userId, { manager: runner.manager });
   });
 
   const out = new Map<string, Case[]>(HELD_TABLES.map((table) => [table, []]));

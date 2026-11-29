@@ -2117,9 +2117,9 @@
       "action": "create",
       "before": null,
       "after": {
-        "id": "d0c68063-e155-4994-90ee-f923bebdff9c",
-        "tenant_id": "20b03ba0-e013-4344-a335-941fd8da974f",
-        "version_id": "dd0f7633-cb29-48f0-8c9d-5e87624352e6",
+        "id": "2480cd26-c8d2-4c59-a020-aad2b02c8ba1",
+        "tenant_id": "3ca55c3c-79d1-4217-b8f5-27f7d43b8060",
+        "version_id": "32bf9e41-b460-43d4-88b2-1428e2d7c37c",
         "measure": "planned",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -2127,18 +2127,18 @@
         "spread_profile_name": null,
         "last_calculation": null,
         "fte": null,
-        "created_at": "2026-11-29T22:20:15.804Z",
-        "updated_at": "2026-11-29T22:20:15.804Z",
-        "updated_by": "2fe1da28-977f-4b87-84d9-0b6af9fe27f5"
+        "created_at": "2026-11-29T22:53:00.329Z",
+        "updated_at": "2026-11-29T22:53:00.329Z",
+        "updated_by": "caba638a-6108-4dd0-83bb-9fbc77ef21b1"
       }
     },
     {
       "writer": "spend/round-inputs.util.ts:484",
       "action": "update",
       "before": {
-        "id": "d0c68063-e155-4994-90ee-f923bebdff9c",
-        "tenant_id": "20b03ba0-e013-4344-a335-941fd8da974f",
-        "version_id": "dd0f7633-cb29-48f0-8c9d-5e87624352e6",
+        "id": "2480cd26-c8d2-4c59-a020-aad2b02c8ba1",
+        "tenant_id": "3ca55c3c-79d1-4217-b8f5-27f7d43b8060",
+        "version_id": "32bf9e41-b460-43d4-88b2-1428e2d7c37c",
         "measure": "planned",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -2146,14 +2146,14 @@
         "spread_profile_name": null,
         "last_calculation": null,
         "fte": null,
-        "created_at": "2026-11-29T22:20:15.804Z",
-        "updated_at": "2026-11-29T22:20:15.804Z",
-        "updated_by": "2fe1da28-977f-4b87-84d9-0b6af9fe27f5"
+        "created_at": "2026-11-29T22:53:00.329Z",
+        "updated_at": "2026-11-29T22:53:00.329Z",
+        "updated_by": "caba638a-6108-4dd0-83bb-9fbc77ef21b1"
       },
       "after": {
-        "id": "d0c68063-e155-4994-90ee-f923bebdff9c",
-        "tenant_id": "20b03ba0-e013-4344-a335-941fd8da974f",
-        "version_id": "dd0f7633-cb29-48f0-8c9d-5e87624352e6",
+        "id": "2480cd26-c8d2-4c59-a020-aad2b02c8ba1",
+        "tenant_id": "3ca55c3c-79d1-4217-b8f5-27f7d43b8060",
+        "version_id": "32bf9e41-b460-43d4-88b2-1428e2d7c37c",
         "measure": "planned",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -2193,18 +2193,18 @@
           ]
         },
         "fte": null,
-        "created_at": "2026-11-29T22:20:15.804Z",
-        "updated_at": "2026-11-29T22:20:15.804Z",
-        "updated_by": "2fe1da28-977f-4b87-84d9-0b6af9fe27f5"
+        "created_at": "2026-11-29T22:53:00.329Z",
+        "updated_at": "2026-11-29T22:53:00.329Z",
+        "updated_by": "caba638a-6108-4dd0-83bb-9fbc77ef21b1"
       }
     },
     {
       "writer": "spend/round-inputs.util.ts:484",
       "action": "update",
       "before": {
-        "id": "d0c68063-e155-4994-90ee-f923bebdff9c",
-        "tenant_id": "20b03ba0-e013-4344-a335-941fd8da974f",
-        "version_id": "dd0f7633-cb29-48f0-8c9d-5e87624352e6",
+        "id": "2480cd26-c8d2-4c59-a020-aad2b02c8ba1",
+        "tenant_id": "3ca55c3c-79d1-4217-b8f5-27f7d43b8060",
+        "version_id": "32bf9e41-b460-43d4-88b2-1428e2d7c37c",
         "measure": "planned",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -2244,15 +2244,15 @@
           ]
         },
         "fte": null,
-        "created_at": "2026-11-29T22:20:15.804Z",
-        "updated_at": "2026-11-29T22:20:15.804Z",
-        "updated_by": "2fe1da28-977f-4b87-84d9-0b6af9fe27f5",
+        "created_at": "2026-11-29T22:53:00.329Z",
+        "updated_at": "2026-11-29T22:53:00.329Z",
+        "updated_by": "caba638a-6108-4dd0-83bb-9fbc77ef21b1",
         "lines": []
       },
       "after": {
-        "id": "d0c68063-e155-4994-90ee-f923bebdff9c",
-        "tenant_id": "20b03ba0-e013-4344-a335-941fd8da974f",
-        "version_id": "dd0f7633-cb29-48f0-8c9d-5e87624352e6",
+        "id": "2480cd26-c8d2-4c59-a020-aad2b02c8ba1",
+        "tenant_id": "3ca55c3c-79d1-4217-b8f5-27f7d43b8060",
+        "version_id": "32bf9e41-b460-43d4-88b2-1428e2d7c37c",
         "measure": "planned",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -2332,7 +2332,7 @@
               ],
               "quantity_unit": "people",
               "days_per_month": null,
-              "working_day_profile_id": "f3a46da1-7055-4b26-b8fe-e27dcee8cc53",
+              "working_day_profile_id": "597aabee-21aa-44af-81c7-7046dbe9f748",
               "working_day_profile_code": "FR",
               "working_day_profile_name": "France"
             },
@@ -2444,12 +2444,12 @@
           ]
         },
         "fte": "2.00",
-        "created_at": "2026-11-29T22:20:15.804Z",
-        "updated_at": "2026-11-29T22:20:15.804Z",
-        "updated_by": "2fe1da28-977f-4b87-84d9-0b6af9fe27f5",
+        "created_at": "2026-11-29T22:53:00.329Z",
+        "updated_at": "2026-11-29T22:53:00.329Z",
+        "updated_by": "caba638a-6108-4dd0-83bb-9fbc77ef21b1",
         "lines": [
           {
-            "id": "bba82d0b-223b-492e-a220-94c04c56df13",
+            "id": "901cddff-8407-4777-9ad3-160e92eb02bb",
             "sort": 1,
             "label": "Dev",
             "quantity_unit": "people",
@@ -2460,12 +2460,12 @@
             "days_per_month": null,
             "period_start": "2031-01-01",
             "period_end": "2031-12-31",
-            "working_day_profile_id": "f3a46da1-7055-4b26-b8fe-e27dcee8cc53",
+            "working_day_profile_id": "597aabee-21aa-44af-81c7-7046dbe9f748",
             "working_day_profile_code": "FR",
             "working_day_profile_name": "France"
           },
           {
-            "id": "5db6fc9a-0d1a-4edb-b7fe-d748c80b82db",
+            "id": "0da1cda8-0296-4afd-9046-3e00380d13f6",
             "sort": 2,
             "label": "Ops",
             "quantity_unit": "pieces",
@@ -2487,9 +2487,9 @@
       "writer": "spend/round-inputs.util.ts:484",
       "action": "update",
       "before": {
-        "id": "d0c68063-e155-4994-90ee-f923bebdff9c",
-        "tenant_id": "20b03ba0-e013-4344-a335-941fd8da974f",
-        "version_id": "dd0f7633-cb29-48f0-8c9d-5e87624352e6",
+        "id": "2480cd26-c8d2-4c59-a020-aad2b02c8ba1",
+        "tenant_id": "3ca55c3c-79d1-4217-b8f5-27f7d43b8060",
+        "version_id": "32bf9e41-b460-43d4-88b2-1428e2d7c37c",
         "measure": "planned",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -2569,7 +2569,7 @@
               ],
               "quantity_unit": "people",
               "days_per_month": null,
-              "working_day_profile_id": "f3a46da1-7055-4b26-b8fe-e27dcee8cc53",
+              "working_day_profile_id": "597aabee-21aa-44af-81c7-7046dbe9f748",
               "working_day_profile_code": "FR",
               "working_day_profile_name": "France"
             },
@@ -2681,12 +2681,12 @@
           ]
         },
         "fte": "2.00",
-        "created_at": "2026-11-29T22:20:15.804Z",
-        "updated_at": "2026-11-29T22:20:15.804Z",
-        "updated_by": "2fe1da28-977f-4b87-84d9-0b6af9fe27f5",
+        "created_at": "2026-11-29T22:53:00.329Z",
+        "updated_at": "2026-11-29T22:53:00.329Z",
+        "updated_by": "caba638a-6108-4dd0-83bb-9fbc77ef21b1",
         "lines": [
           {
-            "id": "bba82d0b-223b-492e-a220-94c04c56df13",
+            "id": "901cddff-8407-4777-9ad3-160e92eb02bb",
             "sort": 1,
             "label": "Dev",
             "quantity_unit": "people",
@@ -2697,12 +2697,12 @@
             "days_per_month": null,
             "period_start": "2031-01-01",
             "period_end": "2031-12-31",
-            "working_day_profile_id": "f3a46da1-7055-4b26-b8fe-e27dcee8cc53",
+            "working_day_profile_id": "597aabee-21aa-44af-81c7-7046dbe9f748",
             "working_day_profile_code": "FR",
             "working_day_profile_name": "France"
           },
           {
-            "id": "5db6fc9a-0d1a-4edb-b7fe-d748c80b82db",
+            "id": "0da1cda8-0296-4afd-9046-3e00380d13f6",
             "sort": 2,
             "label": "Ops",
             "quantity_unit": "pieces",
@@ -2720,9 +2720,9 @@
         ]
       },
       "after": {
-        "id": "d0c68063-e155-4994-90ee-f923bebdff9c",
-        "tenant_id": "20b03ba0-e013-4344-a335-941fd8da974f",
-        "version_id": "dd0f7633-cb29-48f0-8c9d-5e87624352e6",
+        "id": "2480cd26-c8d2-4c59-a020-aad2b02c8ba1",
+        "tenant_id": "3ca55c3c-79d1-4217-b8f5-27f7d43b8060",
+        "version_id": "32bf9e41-b460-43d4-88b2-1428e2d7c37c",
         "measure": "planned",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -2802,7 +2802,7 @@
               ],
               "quantity_unit": "people",
               "days_per_month": null,
-              "working_day_profile_id": "f3a46da1-7055-4b26-b8fe-e27dcee8cc53",
+              "working_day_profile_id": "597aabee-21aa-44af-81c7-7046dbe9f748",
               "working_day_profile_code": "FR",
               "working_day_profile_name": "France"
             },
@@ -2914,12 +2914,12 @@
           ]
         },
         "fte": "3.00",
-        "created_at": "2026-11-29T22:20:15.804Z",
-        "updated_at": "2026-11-29T22:20:15.804Z",
-        "updated_by": "2fe1da28-977f-4b87-84d9-0b6af9fe27f5",
+        "created_at": "2026-11-29T22:53:00.329Z",
+        "updated_at": "2026-11-29T22:53:00.329Z",
+        "updated_by": "caba638a-6108-4dd0-83bb-9fbc77ef21b1",
         "lines": [
           {
-            "id": "333779b1-546e-4ef5-ab86-14fd5285321c",
+            "id": "073eb3ee-294f-4357-9450-5e20b22ad4df",
             "sort": 1,
             "label": "Dev",
             "quantity_unit": "people",
@@ -2930,12 +2930,12 @@
             "days_per_month": null,
             "period_start": "2031-01-01",
             "period_end": "2031-12-31",
-            "working_day_profile_id": "f3a46da1-7055-4b26-b8fe-e27dcee8cc53",
+            "working_day_profile_id": "597aabee-21aa-44af-81c7-7046dbe9f748",
             "working_day_profile_code": "FR",
             "working_day_profile_name": "France"
           },
           {
-            "id": "fc6a512a-9345-4e46-bea4-a8436739eea5",
+            "id": "76691286-12e1-429b-a9b0-9c7c9ad7cb3b",
             "sort": 2,
             "label": "Ops",
             "quantity_unit": "pieces",
@@ -2958,9 +2958,9 @@
       "action": "create",
       "before": null,
       "after": {
-        "id": "3a2d579b-a4a2-4a41-a011-8d884284e6f0",
-        "tenant_id": "20b03ba0-e013-4344-a335-941fd8da974f",
-        "version_id": "dd0f7633-cb29-48f0-8c9d-5e87624352e6",
+        "id": "096712a7-bbb5-4926-9d52-8bb4cfe54708",
+        "tenant_id": "3ca55c3c-79d1-4217-b8f5-27f7d43b8060",
+        "version_id": "32bf9e41-b460-43d4-88b2-1428e2d7c37c",
         "measure": "expected_landing",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -3040,7 +3040,7 @@
               ],
               "quantity_unit": "people",
               "days_per_month": null,
-              "working_day_profile_id": "f3a46da1-7055-4b26-b8fe-e27dcee8cc53",
+              "working_day_profile_id": "597aabee-21aa-44af-81c7-7046dbe9f748",
               "working_day_profile_code": "FR",
               "working_day_profile_name": "France"
             },
@@ -3152,12 +3152,12 @@
           ]
         },
         "fte": "3.00",
-        "created_at": "2026-11-29T22:20:15.804Z",
-        "updated_at": "2026-11-29T22:20:15.804Z",
-        "updated_by": "2fe1da28-977f-4b87-84d9-0b6af9fe27f5",
+        "created_at": "2026-11-29T22:53:00.329Z",
+        "updated_at": "2026-11-29T22:53:00.329Z",
+        "updated_by": "caba638a-6108-4dd0-83bb-9fbc77ef21b1",
         "lines": [
           {
-            "id": "e351ebfe-5a9f-4941-8494-60d92dd969be",
+            "id": "809358e3-2dbb-4717-8a66-bb4532834f2d",
             "sort": 1,
             "label": "Dev",
             "quantity_unit": "people",
@@ -3168,12 +3168,12 @@
             "days_per_month": null,
             "period_start": "2031-01-01",
             "period_end": "2031-12-31",
-            "working_day_profile_id": "f3a46da1-7055-4b26-b8fe-e27dcee8cc53",
+            "working_day_profile_id": "597aabee-21aa-44af-81c7-7046dbe9f748",
             "working_day_profile_code": "FR",
             "working_day_profile_name": "France"
           },
           {
-            "id": "6fd40b37-cbd2-45b5-b203-74cf259e1a88",
+            "id": "2444f70c-169c-4b2d-a488-8c321e947abe",
             "sort": 2,
             "label": "Ops",
             "quantity_unit": "pieces",
@@ -3196,9 +3196,9 @@
       "action": "create",
       "before": null,
       "after": {
-        "id": "d62c67c5-0f3a-48a4-aae8-885fbb43587f",
-        "tenant_id": "20b03ba0-e013-4344-a335-941fd8da974f",
-        "version_id": "03cd01e2-7562-4231-84ef-bfe97f361f6a",
+        "id": "28ee848c-adae-419e-9c26-25f2433f93c7",
+        "tenant_id": "3ca55c3c-79d1-4217-b8f5-27f7d43b8060",
+        "version_id": "f52fcc07-03d0-42c3-a037-a92b8a56cc26",
         "measure": "planned",
         "period_start": "2032-01-01",
         "period_end": "2032-12-31",
@@ -3214,12 +3214,12 @@
           "source_measure": "planned"
         },
         "fte": "3.00",
-        "created_at": "2026-11-29T22:20:15.804Z",
-        "updated_at": "2026-11-29T22:20:15.804Z",
-        "updated_by": "2fe1da28-977f-4b87-84d9-0b6af9fe27f5",
+        "created_at": "2026-11-29T22:53:00.329Z",
+        "updated_at": "2026-11-29T22:53:00.329Z",
+        "updated_by": "caba638a-6108-4dd0-83bb-9fbc77ef21b1",
         "lines": [
           {
-            "id": "2edb2ced-f3d7-4b8f-9a40-35c6b2a3a0b0",
+            "id": "62e4db32-deb6-4df2-9561-0ab9ffd5959e",
             "sort": 1,
             "label": "Dev",
             "quantity_unit": "people",
@@ -3230,12 +3230,12 @@
             "days_per_month": null,
             "period_start": "2032-01-01",
             "period_end": "2032-12-31",
-            "working_day_profile_id": "f3a46da1-7055-4b26-b8fe-e27dcee8cc53",
+            "working_day_profile_id": "597aabee-21aa-44af-81c7-7046dbe9f748",
             "working_day_profile_code": "FR",
             "working_day_profile_name": "France"
           },
           {
-            "id": "0e0d8fa7-7708-48cd-bdd7-48f465781614",
+            "id": "c9ff371a-6f89-4569-b57e-ca1e99515976",
             "sort": 2,
             "label": "Ops",
             "quantity_unit": "pieces",
@@ -3257,9 +3257,9 @@
       "writer": "spend/round-inputs.util.ts:536",
       "action": "delete",
       "before": {
-        "id": "3a2d579b-a4a2-4a41-a011-8d884284e6f0",
-        "tenant_id": "20b03ba0-e013-4344-a335-941fd8da974f",
-        "version_id": "dd0f7633-cb29-48f0-8c9d-5e87624352e6",
+        "id": "096712a7-bbb5-4926-9d52-8bb4cfe54708",
+        "tenant_id": "3ca55c3c-79d1-4217-b8f5-27f7d43b8060",
+        "version_id": "32bf9e41-b460-43d4-88b2-1428e2d7c37c",
         "measure": "expected_landing",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -3339,7 +3339,7 @@
               ],
               "quantity_unit": "people",
               "days_per_month": null,
-              "working_day_profile_id": "f3a46da1-7055-4b26-b8fe-e27dcee8cc53",
+              "working_day_profile_id": "597aabee-21aa-44af-81c7-7046dbe9f748",
               "working_day_profile_code": "FR",
               "working_day_profile_name": "France"
             },
@@ -3451,12 +3451,12 @@
           ]
         },
         "fte": "3.00",
-        "created_at": "2026-11-29T22:20:15.804Z",
-        "updated_at": "2026-11-29T22:20:15.804Z",
-        "updated_by": "2fe1da28-977f-4b87-84d9-0b6af9fe27f5",
+        "created_at": "2026-11-29T22:53:00.329Z",
+        "updated_at": "2026-11-29T22:53:00.329Z",
+        "updated_by": "caba638a-6108-4dd0-83bb-9fbc77ef21b1",
         "lines": [
           {
-            "id": "e351ebfe-5a9f-4941-8494-60d92dd969be",
+            "id": "809358e3-2dbb-4717-8a66-bb4532834f2d",
             "sort": 1,
             "label": "Dev",
             "quantity_unit": "people",
@@ -3467,12 +3467,12 @@
             "days_per_month": null,
             "period_start": "2031-01-01",
             "period_end": "2031-12-31",
-            "working_day_profile_id": "f3a46da1-7055-4b26-b8fe-e27dcee8cc53",
+            "working_day_profile_id": "597aabee-21aa-44af-81c7-7046dbe9f748",
             "working_day_profile_code": "FR",
             "working_day_profile_name": "France"
           },
           {
-            "id": "6fd40b37-cbd2-45b5-b203-74cf259e1a88",
+            "id": "2444f70c-169c-4b2d-a488-8c321e947abe",
             "sort": 2,
             "label": "Ops",
             "quantity_unit": "pieces",
@@ -3483,6 +3483,68 @@
             "days_per_month": null,
             "period_start": "2031-01-01",
             "period_end": "2031-12-31",
+            "working_day_profile_id": null,
+            "working_day_profile_code": null,
+            "working_day_profile_name": null
+          }
+        ]
+      },
+      "after": null
+    },
+    {
+      "writer": "spend/round-inputs.util.ts:536",
+      "action": "delete",
+      "before": {
+        "id": "292285f3-7dbd-4c03-bd13-4baad47819b8",
+        "tenant_id": "3ca55c3c-79d1-4217-b8f5-27f7d43b8060",
+        "version_id": "f52fcc07-03d0-42c3-a037-a92b8a56cc26",
+        "measure": "forecast",
+        "period_start": "2032-01-01",
+        "period_end": "2032-12-31",
+        "method": "copied",
+        "spread_profile_name": null,
+        "last_calculation": {
+          "kind": "copy",
+          "total": "277200.00",
+          "uplift_pct": "5",
+          "source_year": 2031,
+          "source_total": "264000.00",
+          "source_method": "computed",
+          "source_measure": "planned"
+        },
+        "fte": "3.00",
+        "created_at": "2026-11-29T22:53:00.329Z",
+        "updated_at": "2026-11-29T22:53:00.329Z",
+        "updated_by": "caba638a-6108-4dd0-83bb-9fbc77ef21b1",
+        "lines": [
+          {
+            "id": "0e4f354c-d288-43ce-a93f-f23fc0aabc98",
+            "sort": 1,
+            "label": "Dev",
+            "quantity_unit": "people",
+            "quantity": "3",
+            "unit_price": "400",
+            "price_basis": "per_day",
+            "frequency": "per_month",
+            "days_per_month": null,
+            "period_start": "2032-01-01",
+            "period_end": "2032-12-31",
+            "working_day_profile_id": "597aabee-21aa-44af-81c7-7046dbe9f748",
+            "working_day_profile_code": "FR",
+            "working_day_profile_name": "France"
+          },
+          {
+            "id": "fb1e03fa-880c-47b8-8ec5-7eae20b6ba19",
+            "sort": 2,
+            "label": "Ops",
+            "quantity_unit": "pieces",
+            "quantity": "1",
+            "unit_price": "200",
+            "price_basis": "per_piece",
+            "frequency": "per_month",
+            "days_per_month": null,
+            "period_start": "2032-01-01",
+            "period_end": "2032-12-31",
             "working_day_profile_id": null,
             "working_day_profile_code": null,
             "working_day_profile_name": null
@@ -3757,6 +3819,51 @@
         "year": 2031,
         "column": "landing"
       }
+    },
+    {
+      "writer": "spend/budget-copy.ts:147",
+      "action": "update",
+      "before": {
+        "forecast": 0
+      },
+      "after": {
+        "forecast": 277200,
+        "operation": "budget_column_copy",
+        "sourceYear": 2031,
+        "sourceColumn": "budget",
+        "destinationYear": 2032,
+        "destinationColumn": "forecast",
+        "percentageIncrease": "5",
+        "calendar_issues": [
+          {
+            "line": "Dev",
+            "lineNumber": 1,
+            "calendar": "France",
+            "kind": "missing"
+          }
+        ],
+        "budgetCopy": {
+          "scope": "all",
+          "nature": "opex",
+          "parts": [
+            "amounts",
+            "allocations"
+          ]
+        }
+      }
+    },
+    {
+      "writer": "spend/budget-column-operations.ts:1145",
+      "action": "update",
+      "before": {
+        "forecast": 277200
+      },
+      "after": {
+        "forecast": 0,
+        "operation": "budget_column_clear",
+        "year": 2032,
+        "column": "forecast"
+      }
     }
   ],
   "spend_versions": [
@@ -3765,9 +3872,9 @@
       "action": "create",
       "before": null,
       "after": {
-        "id": "03cd01e2-7562-4231-84ef-bfe97f361f6a",
-        "tenant_id": "20b03ba0-e013-4344-a335-941fd8da974f",
-        "spend_item_id": "ea49f75a-ab17-4c8e-b201-65d28f18c902",
+        "id": "f52fcc07-03d0-42c3-a037-a92b8a56cc26",
+        "tenant_id": "3ca55c3c-79d1-4217-b8f5-27f7d43b8060",
+        "spend_item_id": "979ea994-1c6f-496f-9568-459cfca88b62",
         "version_name": "Y2032",
         "input_grain": "monthly",
         "is_approved": false,
@@ -3778,8 +3885,8 @@
         "notes": null,
         "reporting_currency": "EUR",
         "fx_rate_set_id": null,
-        "created_at": "2026-11-29T22:20:15.804Z",
-        "updated_at": "2026-11-29T22:20:15.804Z",
+        "created_at": "2026-11-29T22:53:00.329Z",
+        "updated_at": "2026-11-29T22:53:00.329Z",
         "budget_rev": 1
       }
     },
@@ -3794,6 +3901,27 @@
         "operation": "allocation_copy",
         "sourceYear": 2031,
         "destinationYear": 2032
+      }
+    },
+    {
+      "writer": "spend/budget-copy.ts:147",
+      "action": "update",
+      "before": {
+        "allocation_method": "default"
+      },
+      "after": {
+        "allocation_method": "manual_pct",
+        "operation": "allocation_copy",
+        "sourceYear": 2031,
+        "destinationYear": 2032,
+        "budgetCopy": {
+          "scope": "all",
+          "nature": "opex",
+          "parts": [
+            "amounts",
+            "allocations"
+          ]
+        }
       }
     }
   ],
@@ -3810,6 +3938,28 @@
         "sourceYear": 2031,
         "destinationYear": 2032,
         "overwrite": true
+      }
+    },
+    {
+      "writer": "spend/budget-copy.ts:147",
+      "action": "update",
+      "before": {
+        "count": 0
+      },
+      "after": {
+        "count": 1,
+        "operation": "allocation_copy",
+        "sourceYear": 2031,
+        "destinationYear": 2032,
+        "overwrite": true,
+        "budgetCopy": {
+          "scope": "all",
+          "nature": "opex",
+          "parts": [
+            "amounts",
+            "allocations"
+          ]
+        }
       }
     }
   ]
