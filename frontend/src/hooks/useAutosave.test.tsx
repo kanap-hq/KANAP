@@ -782,7 +782,7 @@ describe('useAutosave with waitForPause: a text typed while a save is on its way
     expect(save2).toHaveBeenCalledTimes(1);
   });
 
-  it('reports the refusal of the save on its way once the text waiting behind it has gone', async () => {
+  it('reports the refusal of the save on its way at once; the text waiting behind it still goes after its pause', async () => {
     const onError = vi.fn();
     const { result } = renderHook(() => useAutosave({ waitForPause: true, onError }));
     const first = await inFlight(result);
@@ -790,13 +790,27 @@ describe('useAutosave with waitForPause: a text typed while a save is on its way
     act(() => result.current.schedule(save2));
     first.reject(apiError(400));
     await settle();
-    expect(result.current.status).toBe('pending');
-    expect(onError).not.toHaveBeenCalled();
+    expect(result.current.status).toBe('error');
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(save2).not.toHaveBeenCalled();
     await advance(700);
     await settle();
     expect(save2).toHaveBeenCalledTimes(1);
-    expect(result.current.status).toBe('error');
-    expect(onError).toHaveBeenCalledTimes(1);
+    expect(result.current.status).toBe('saved');
+  });
+
+  it('unschedule drops what waits and leaves the save on its way its outcome', async () => {
+    const { result } = renderHook(() => useAutosave({ waitForPause: true }));
+    const first = await inFlight(result);
+    const save2 = vi.fn(async () => {});
+    act(() => result.current.schedule(save2));
+    act(() => result.current.unschedule());
+    first.resolve();
+    await settle();
+    await advance(700);
+    expect(save2).not.toHaveBeenCalled();
+    expect(result.current.status).toBe('saved');
+    expect(result.current.isBusy()).toBe(false);
   });
 
   it('retries a save the busy server put off as before', async () => {

@@ -272,6 +272,12 @@ export interface AutosaveController {
    * server's values again.
    */
   discard: () => void;
+  /**
+   * Drop the save waiting for its debounce or for its turn, without touching the one in flight:
+   * that one keeps its outcome, retried, kept or reported. For a caller whose scheduled save
+   * would find nothing left to send.
+   */
+  unschedule: () => void;
 }
 
 /**
@@ -326,9 +332,6 @@ export default function useAutosave(options?: UseAutosaveOptions): AutosaveContr
   // the run takes the next save; held for the whole of a plain flush (`flushingRef`).
   const urgentRef = useRef(false);
   const flushingRef = useRef(0);
-  // `waitForPause`: the refusal of a run that ended with a save waiting for its pause, reported
-  // once that save has run (as when it ran at once).
-  const carriedRef = useRef<unknown>(null);
   // Read at execution time so a queue/handler swap never strands a running drain.
   const queueRef = useRef(options?.queue);
   queueRef.current = options?.queue;
@@ -360,8 +363,7 @@ export default function useAutosave(options?: UseAutosaveOptions): AutosaveContr
       // a save that throws synchronously would otherwise strand a settled marker.
       await Promise.resolve();
       // A save dropped while a newer one was pending: reported once the loop ends.
-      let dropped: unknown = carriedRef.current;
-      carriedRef.current = null;
+      let dropped: unknown = null;
       // A save kept for the user's choice (409 edit_conflict): the `conflict` state once the loop ends.
       let conflicted: unknown = null;
       let saved = false;
@@ -401,9 +403,8 @@ export default function useAutosave(options?: UseAutosaveOptions): AutosaveContr
             await new Promise((resolve) => window.setTimeout(resolve, wait));
           }
         }
-        if (pendingRef.current) {
-          // A text typed meanwhile waits for its pause: its run reports what this one met.
-          carriedRef.current = dropped ?? conflicted;
+        if (pendingRef.current && !dropped && !conflicted) {
+          // A text typed meanwhile waits for its pause.
           setStatus('pending');
           return;
         }
@@ -411,9 +412,9 @@ export default function useAutosave(options?: UseAutosaveOptions): AutosaveContr
         // Still waiting for a choice (a later save may have carried it already).
         if (conflicted && (!heldRef.current || heldRef.current())) throw conflicted;
         if (!saved) {
-          // A conflict already decided, nothing saved since: nothing pending either.
-          if (conflicted) setStatus('idle');
-          // Everything left was discarded: discard() already set the status.
+          // A conflict already decided, nothing saved since, or everything left was discarded or
+          // unscheduled: nothing pending either.
+          setStatus('idle');
           return;
         }
         retriesLeftRef.current = AUTOSAVE_RETRY_DELAYS_MS.length;
@@ -505,12 +506,15 @@ export default function useAutosave(options?: UseAutosaveOptions): AutosaveContr
     generationRef.current += 1;
     retriesLeftRef.current = AUTOSAVE_RETRY_DELAYS_MS.length;
     urgentRef.current = false;
-    const carried = carriedRef.current;
-    carriedRef.current = null;
-    // A refusal met by the run before still says the change was not saved.
-    setStatus(carried ? 'error' : 'idle');
-    if (carried) onError?.(carried);
-  }, [onError]);
+    setStatus('idle');
+  }, []);
+
+  const unschedule = useCallback(() => {
+    clearTimer();
+    pendingRef.current = null;
+    // A run on its way sets the status once it ends.
+    if (!drainingRef.current) setStatus((current) => (current === 'pending' ? 'idle' : current));
+  }, []);
 
   const isSaving = useCallback(() => pendingRef.current != null || drainingRef.current != null, []);
   const isBusy = useCallback(() => isSaving() || !!heldRef.current?.(), [isSaving]);
@@ -552,5 +556,5 @@ export default function useAutosave(options?: UseAutosaveOptions): AutosaveContr
     }
   }, []);
 
-  return { status, schedule, flush, isBusy, isSaving, resetConflict, discard };
+  return { status, schedule, flush, isBusy, isSaving, resetConflict, discard, unschedule };
 }

@@ -242,6 +242,31 @@ describe('BudgetColumnsSettingsPage', () => {
     expect(sent()).toEqual([{ enabled: { forecast: true } }, { labels: { committed: 'Re' } }]);
   });
 
+  it('says Saved once a refused switch is chosen again and the name typed meanwhile went', async () => {
+    let refuse: () => void = () => undefined;
+    mocked.patch.mockImplementationOnce(() => new Promise((_, reject) => {
+      refuse = () => reject(refusedBy('Refused by the server.'));
+    }));
+    renderPage();
+    await waitForSetting();
+    const advance = simulatedTime();
+
+    fireEvent.click(row(3).getByRole('checkbox', { name: 'Show Forecast' }));
+    await advance(0);
+    const field = row(2).getByRole('textbox');
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: 'Re' } });
+    await act(async () => { refuse(); });
+    await advance(0);
+    expect(row(3).getByText('Refused by the server.')).toBeInTheDocument();
+    fireEvent.click(row(3).getByRole('checkbox', { name: 'Show Forecast' }));
+    await advance(700);
+    // In the order of their last change: the name, then the switch chosen again.
+    expect(sent()).toEqual([{ enabled: { forecast: true } }, { labels: { committed: 'Re' } }, { enabled: { forecast: true } }]);
+    expect(screen.queryByText('Refused by the server.')).not.toBeInTheDocument();
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+  });
+
   it('shows the stored name again when the server refuses a name sent after its pause, the field still focused', async () => {
     mocked.patch.mockImplementation(async (url: string, body: any) => {
       if (body.labels) throw refusedBy('Refused by the server.');

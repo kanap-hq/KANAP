@@ -179,12 +179,13 @@ describe('useSettingsAutosave', () => {
     act(() => current.type('name', null));
     await act(async () => { rejectFirst(refused); });
     await flushPromises();
-    // The pause of the text runs on: the refusal shows once it ends.
-    expect(getByTestId('status').textContent).toBe('pending');
-    await act(async () => { vi.advanceTimersByTime(700); });
-    await flushPromises();
+    // Nothing waits any more: the refusal shows at once, and nothing holds the page.
     expect(getByTestId('status').textContent).toBe('error');
     expect(current.errorOf?.('enabled')).toBe(refused);
+    expect(current.isBusy()).toBe(false);
+    const reload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(reload);
+    expect(reload.defaultPrevented).toBe(false);
   });
 
   it('a text typed then put back while another save is on its way leaves that save its outcome: put off, then sent again', async () => {
@@ -263,6 +264,64 @@ describe('useSettingsAutosave', () => {
       await act(async () => { second.answer(); });
       await flushPromises();
       expect(left).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops the refusal of a choice made again before the text waiting goes: Saved once both went', async () => {
+      const text = vi.fn(async () => undefined);
+      const { getByTestId } = render(<Probe />);
+      let refuse: (failure: unknown) => void = () => undefined;
+      act(() => current.choose('enabled', () => new Promise((_, reject) => { refuse = reject; })));
+      await flushPromises();
+      act(() => current.type('vlan', text));
+      await act(async () => { refuse(refused); });
+      await flushPromises();
+      expect(current.errorOf('enabled')).toBe(refused);
+      // A valid value for the refused field, before the text's pause ends.
+      const again = vi.fn(async () => undefined);
+      act(() => current.choose('enabled', again));
+      await flushPromises();
+      await act(async () => { vi.advanceTimersByTime(700); });
+      await flushPromises();
+      expect(again).toHaveBeenCalledTimes(1);
+      expect(text).toHaveBeenCalledTimes(1);
+      expect(current.errorOf('enabled')).toBeNull();
+      expect(getByTestId('status').textContent).toBe('saved');
+    });
+
+    it('leaves at the first click once the refused text is put back, the text waiting sent', async () => {
+      const text = vi.fn(async () => undefined);
+      render(<Probe />);
+      let refuse: (failure: unknown) => void = () => undefined;
+      act(() => current.type('name', () => new Promise((_, reject) => { refuse = reject; })));
+      act(() => current.commit());
+      await flushPromises();
+      act(() => current.type('vlan', text));
+      await act(async () => { refuse(refused); });
+      await flushPromises();
+      // The refused text back to the stored value: nothing to send for it.
+      act(() => current.type('name', null));
+      let allowed: boolean | null = null;
+      await act(async () => { allowed = await confirmLeave(); });
+      expect(text).toHaveBeenCalledTimes(1);
+      expect(allowed).toBe(true);
+      expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it('reports a refusal still standing once the text waiting behind it went', async () => {
+      const text = vi.fn(async () => undefined);
+      const { getByTestId } = render(<Probe />);
+      let refuse: (failure: unknown) => void = () => undefined;
+      act(() => current.choose('enabled', () => new Promise((_, reject) => { refuse = reject; })));
+      await flushPromises();
+      act(() => current.type('vlan', text));
+      await act(async () => { refuse(refused); });
+      await flushPromises();
+      expect(getByTestId('status').textContent).toBe('pending');
+      await act(async () => { vi.advanceTimersByTime(700); });
+      await flushPromises();
+      expect(text).toHaveBeenCalledTimes(1);
+      expect(getByTestId('status').textContent).toBe('error');
+      expect(current.errorOf('enabled')).toBe(refused);
     });
 
     it('goes when the page is left meanwhile, without a question', async () => {

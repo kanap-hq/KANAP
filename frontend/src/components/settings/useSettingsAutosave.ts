@@ -141,7 +141,12 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
   }, []);
   // The hook registers itself below: the registry must also see the saves held for a field's exit.
   const autosave = useAutosave({ delay: SETTINGS_TEXT_DELAY_MS, queue: options?.queue, onError, waitForPause: true });
-  const { schedule, flush: flushAutosave, discard, isBusy: autosaveBusy, status } = autosave;
+  const { schedule, flush: flushAutosave, discard, unschedule, isBusy: autosaveBusy, status } = autosave;
+  // The refusals as they stand, read when a run ends: a field changed since has none.
+  const refusalsRef = React.useRef(new Map<string, unknown>());
+  // The fields refused by a run that ended while a text waited: reported once nothing typed waits,
+  // if their field still shows the value refused.
+  const standingRef = React.useRef(new Set<string>());
   // Field -> its latest save, in the order the fields changed.
   const pendingRef = React.useRef(new Map<string, SettingSave>());
   // The fields of `pendingRef` whose save waits for the field's exit (`hold`), not for a pause.
@@ -157,9 +162,10 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
   flushRef.current = flushAutosave;
 
   // Runs every save waiting at that moment, in order, whatever the server answers each one. A
-  // refusal is kept for its field; a save the busy server puts off goes back in the queue, unless a
-  // newer value of its field came meanwhile. The first refusal is raised once the run ends (the
-  // page's state says "Not saved"); a put off save is raised otherwise, so `useAutosave` retries it.
+  // refusal is kept for its field, unless a newer value of the field came meanwhile; a save the busy
+  // server puts off goes back in the queue, unless a newer value came. A refusal is raised (the
+  // page's state says "Not saved") once a run ends with nothing typed waiting, if its field has not
+  // changed since; a put off save is raised otherwise, so `useAutosave` retries it.
   const runPending = React.useCallback(async function run(): Promise<void> {
     const entries = [...pendingRef.current.entries()].filter(([field]) => !heldRef.current.has(field));
     for (const [field] of entries) pendingRef.current.delete(field);
@@ -176,29 +182,36 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
           if (isTransientSaveFailure(failure)) {
             putOff ??= failure;
             if (!replaced) pendingRef.current.set(field, save);
-          } else {
+          } else if (!replaced) {
             refusal ??= failure;
-            if (!replaced) setRefusals((current) => ({ ...current, [field]: failure }));
+            refusalsRef.current.set(field, failure);
+            standingRef.current.add(field);
+            setRefusals((current) => ({ ...current, [field]: failure }));
           }
         }
       }
     } finally {
       runningRef.current = false;
     }
-    if (refusal) {
-      // `useAutosave` drops a refused run: what the busy server put off goes in a run of its own,
-      // right after this one.
-      if (putOff) {
-        scheduleRef.current(run);
-        void flushRef.current({ once: true });
-      }
-      throw refusal;
+    const standing = [...standingRef.current].filter((field) => refusalsRef.current.has(field));
+    standingRef.current = new Set(standing);
+    if (putOff) {
+      // What the busy server put off goes in a run of its own, right after a refused one, which
+      // reports the refusal; otherwise `useAutosave` retries it.
+      if (!refusal) throw putOff;
+      scheduleRef.current(run);
+      void flushRef.current({ once: true });
+      return;
     }
-    if (putOff) throw putOff;
+    // A text typed meanwhile waits for its pause: the person may still change the refused field.
+    if (standing.length === 0 || [...pendingRef.current.keys()].some((field) => !heldRef.current.has(field))) return;
+    standingRef.current.clear();
+    throw refusalsRef.current.get(standing[0]);
   }, []);
 
   const put = React.useCallback((field: string, save: SettingSave | null, held = false): boolean => {
     setError(null);
+    refusalsRef.current.delete(field);
     setRefusals((current) => {
       if (!(field in current)) return current;
       const next = { ...current };
@@ -219,9 +232,10 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
     // Nothing left to send now (a held save waits for its field's exit): only what waited is
     // dropped. A run on its way keeps its outcome (its refusal, the retry of a save the busy server
     // put off).
-    if (!runningRef.current) discard();
+    if (runningRef.current) unschedule();
+    else discard();
     return false;
-  }, [schedule, runPending, discard, syncHolding]);
+  }, [schedule, runPending, discard, unschedule, syncHolding]);
 
   // The held saves go with the others: the field was left, or the page sends everything.
   const release = React.useCallback(() => {
@@ -259,6 +273,7 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
   const discardAll = React.useCallback(() => {
     pendingRef.current.clear();
     heldRef.current.clear();
+    standingRef.current.clear();
     syncHolding();
     discard();
   }, [discard, syncHolding]);
