@@ -14,6 +14,14 @@ export interface Criterion {
   values: CriterionValue[];
 }
 
+/**
+ * The criteria list as the API sends it: `weight` is a numeric column, so it arrives as a string
+ * ("10.00"). Every screen reads the list through here, so that `weight` is a number everywhere.
+ */
+export function criteriaFromApi<T extends { weight: number | string }>(rows: T[] | null | undefined): Array<T & { weight: number }> {
+  return (rows ?? []).map((row) => ({ ...row, weight: Number(row.weight) }));
+}
+
 export interface Settings {
   mandatory_bypass_enabled: boolean;
 }

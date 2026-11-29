@@ -1,8 +1,7 @@
 import { useState, type ComponentType } from 'react';
-import { Box, Tab, Tabs } from '@mui/material';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import PageHeader from '../../components/PageHeader';
+import { SettingsPage as SettingsFrame } from '../../components/settings';
 import { useAuth } from '../../auth/AuthContext';
 import ClassificationTab from './settings/ClassificationTab';
 import EmploymentTypesTab from './settings/EmploymentTypesTab';
@@ -11,6 +10,7 @@ import ScoringTab from './settings/ScoringTab';
 import SkillsTab from './settings/SkillsTab';
 import { TabActionsProvider, TabActionsSlot } from './settings/TabActions';
 import TeamsTab from './settings/TeamsTab';
+import WorkspaceTabs from './workspace/WorkspaceTabs';
 import {
   DEFAULT_SETTINGS_TAB, SETTINGS_TABS, isSettingsTabSlug, settingsTabPath, type SettingsTabSlug,
 } from './settings/tabs';
@@ -26,9 +26,9 @@ const TAB_CONTENT: Record<SettingsTabSlug, ComponentType<SettingsTabProps>> = {
 };
 
 /**
- * The portfolio settings page: one tab per list, the open tab in the address
- * (`/portfolio/settings/<slug>`). Only the open tab is mounted: it loads its own lists and puts
- * its buttons in the title row.
+ * The portfolio settings page, on the settings frame: one tab per list under the title, the open
+ * tab in the address (`/portfolio/settings/<slug>`). Only the open tab is mounted: it loads its own
+ * lists and puts its buttons in the title row, which a reader does not get.
  */
 export default function SettingsPage() {
   const { hasLevel } = useAuth();
@@ -43,24 +43,22 @@ export default function SettingsPage() {
   const ActiveTab = TAB_CONTENT[tab];
 
   return (
-    <>
-      <PageHeader title={t('settings.title')} actions={<TabActionsSlot ref={setActionsSlot} />} />
-
-      <Box sx={{ p: 3, maxWidth: 1200 }}>
-        <Tabs
-          value={SETTINGS_TABS.findIndex((entry) => entry.slug === tab)}
-          onChange={(_, index: number) => navigate(settingsTabPath(SETTINGS_TABS[index].slug), { replace: true })}
-          sx={{ mb: 3 }}
-        >
-          {SETTINGS_TABS.map((entry) => (
-            <Tab key={entry.slug} label={t(entry.labelKey)} />
-          ))}
-        </Tabs>
-
-        <TabActionsProvider value={actionsSlot}>
-          <ActiveTab key={tab} canEdit={canEdit} />
-        </TabActionsProvider>
-      </Box>
-    </>
+    <SettingsFrame
+      title={t('settings.title')}
+      readOnly={!canEdit}
+      actions={<TabActionsSlot ref={setActionsSlot} />}
+      tabs={(
+        <WorkspaceTabs
+          tabs={SETTINGS_TABS.map((entry) => ({ key: entry.slug, label: t(entry.labelKey) }))}
+          activeTab={tab}
+          onTabChange={(next) => navigate(settingsTabPath(next as SettingsTabSlug), { replace: true })}
+          ariaLabel={t('settings.title')}
+        />
+      )}
+    >
+      <TabActionsProvider value={actionsSlot}>
+        <ActiveTab key={tab} canEdit={canEdit} />
+      </TabActionsProvider>
+    </SettingsFrame>
   );
 }

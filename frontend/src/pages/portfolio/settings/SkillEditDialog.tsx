@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import {
-  Alert, Autocomplete, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField,
-} from '@mui/material';
+import { Autocomplete, Stack, TextField } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import { KanapDialog, PropertyRow } from '../../../components/design';
 import api from '../../../api';
-import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import { isDuplicateError } from '../../../utils/apiErrorMessage';
+import { SaveRefusal, keepEnterInRow, saveRefusal } from './dialogErrors';
 import type { Skill } from './types';
 
-// Skill Edit Dialog Component
+/** Create or edit a skill: its category, picked or typed, and its name. */
 export function SkillEditDialog({
   open,
   skill,
@@ -25,6 +25,7 @@ export function SkillEditDialog({
   const [category, setCategory] = useState('');
   const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
+  const [nameTaken, setNameTaken] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -35,10 +36,12 @@ export function SkillEditDialog({
       setCategory('');
       setName('');
     }
+    setNameTaken(false);
     setError(null);
   }, [skill, open]);
 
   const handleSave = async () => {
+    setNameTaken(false);
     setError(null);
     setSaving(true);
 
@@ -50,56 +53,56 @@ export function SkillEditDialog({
       }
       onSave();
     } catch (e: any) {
-      setError(getApiErrorMessage(e, t, t('settings.messages.saveFailed')));
+      if (isDuplicateError(e)) setNameTaken(true);
+      else setError(saveRefusal(e, t, t('settings.messages.saveFailed')));
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>
-        {skill ? t('settings.skills.dialog.editTitle') : t('settings.skills.dialog.createTitle')}
-      </DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ mt: 1 }}>
-          {error && <Alert severity="error">{error}</Alert>}
-
+    <KanapDialog
+      open={open}
+      title={skill ? t('settings.skills.dialog.editTitle') : t('settings.skills.dialog.createTitle')}
+      onClose={onClose}
+      onSave={handleSave}
+      saveDisabled={!category.trim() || !name.trim()}
+      saveLoading={saving}
+      footerLeft={<SaveRefusal message={error} />}
+    >
+      <Stack spacing={1.5}>
+        <PropertyRow label={t('settings.skills.dialog.category')} required>
           <Autocomplete
             freeSolo
             options={existingCategories}
             value={category}
-            onChange={(_, v) => setCategory(v || '')}
-            onInputChange={(_, v) => setCategory(v)}
+            onChange={(_, v) => { setNameTaken(false); setCategory(v || ''); }}
+            onInputChange={(_, v) => { setNameTaken(false); setCategory(v); }}
+            // Enter picks the option highlighted, or keeps the category typed: it never saves.
+            onKeyDown={keepEnterInRow}
             renderInput={(params) => (
               <TextField
                 {...params}
-                label={t('settings.skills.dialog.category')}
-                required
+                variant="standard"
                 placeholder={t('settings.skills.dialog.categoryPlaceholder')}
+                inputProps={{ ...params.inputProps, 'aria-label': t('settings.skills.dialog.category') }}
               />
             )}
           />
+        </PropertyRow>
 
+        <PropertyRow label={t('settings.skills.dialog.name')} required>
           <TextField
-            label={t('settings.skills.dialog.name')}
+            variant="standard"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => { setNameTaken(false); setName(e.target.value); }}
+            error={nameTaken}
+            helperText={nameTaken ? t('settings.skills.messages.duplicateName') : undefined}
+            inputProps={{ 'aria-label': t('settings.skills.dialog.name') }}
             fullWidth
-            required
           />
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button variant="action" onClick={onClose}>{t('common:buttons.cancel')}</Button>
-        <Button
-          variant="action-primary"
-          onClick={handleSave}
-          disabled={saving || !category.trim() || !name.trim()}
-        >
-          {saving ? t('common:status.saving') : t('common:buttons.save')}
-        </Button>
-      </DialogActions>
-    </Dialog>
+        </PropertyRow>
+      </Stack>
+    </KanapDialog>
   );
 }

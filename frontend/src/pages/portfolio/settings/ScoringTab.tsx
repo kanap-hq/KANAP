@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import {
-  Alert, Box, Button, Card, CardContent, FormControlLabel, IconButton, Stack, Switch, Typography,
+  Alert, Box, Button, Card, CardContent, FormControlLabel, IconButton, Stack, Switch, Tooltip, Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -27,16 +27,19 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import InfoHint from '../../../components/workspace/InfoHint';
 import api from '../../../api';
+import { formatDecimal } from '../../../i18n/formatters';
+import { useLocale } from '../../../i18n/useLocale';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { CriterionEditDialog } from './CriterionEditDialog';
 import { useInvalidateSharedLists } from './sharedLists';
+import { ListSeparator } from './ListSeparator';
 import TabActions from './TabActions';
-import type { Criterion, Settings, SettingsTabProps } from './types';
+import { criteriaFromApi, type Criterion, type Settings, type SettingsTabProps } from './types';
 import { useSettingsDelete } from './useSettingsDelete';
 
 /**
- * One evaluation criterion card. The left grip is only active when the user
- * can edit; it drives the @dnd-kit sortable reordering of the criteria list.
+ * One evaluation criterion card. The left grip is shown only to whoever can
+ * edit; it drives the @dnd-kit sortable reordering of the criteria list.
  */
 function SortableCriterionCard({
   criterion,
@@ -55,6 +58,7 @@ function SortableCriterionCard({
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: criterion.id, disabled: !canEdit });
+  const locale = useLocale();
 
   return (
     <Card
@@ -67,20 +71,22 @@ function SortableCriterionCard({
     >
       <CardContent>
         <Stack direction="row" alignItems="center" spacing={2}>
-          <Box
-            component="span"
-            aria-label={t('settings.scoring.dragToReorder')}
-            sx={{
-              display: 'inline-flex',
-              cursor: canEdit ? 'grab' : 'default',
-              touchAction: 'none',
-              color: 'kanap.text.tertiary',
-            }}
-            {...(canEdit ? attributes : {})}
-            {...(canEdit ? listeners : {})}
-          >
-            <DragIndicatorIcon fontSize="small" />
-          </Box>
+          {canEdit && (
+            <Box
+              component="span"
+              aria-label={t('settings.scoring.dragToReorder')}
+              sx={{
+                display: 'inline-flex',
+                cursor: 'grab',
+                touchAction: 'none',
+                color: 'kanap.text.tertiary',
+              }}
+              {...attributes}
+              {...listeners}
+            >
+              <DragIndicatorIcon fontSize="small" />
+            </Box>
+          )}
 
           <Switch
             checked={criterion.enabled}
@@ -98,7 +104,7 @@ function SortableCriterionCard({
                 </Typography>
               )}
               <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.8125rem' }}>
-                {t('settings.scoring.chips.weight', { value: criterion.weight })}
+                {t('settings.scoring.chips.weight', { value: formatDecimal(criterion.weight, locale, 2) })}
               </Typography>
               {!criterion.enabled && (
                 <Typography variant="body2" color="warning.main" sx={{ fontSize: '0.8125rem' }}>
@@ -109,29 +115,35 @@ function SortableCriterionCard({
 
             <Stack direction="row" spacing={0.5} mt={1} flexWrap="wrap" useFlexGap>
               {criterion.values.map((v, idx) => (
-                <Typography
-                  key={v.id || idx}
-                  variant="body2"
-                  sx={{
-                    fontSize: '0.8125rem',
-                    color: v.triggers_mandatory_bypass ? 'error.main' : 'text.secondary',
-                    fontWeight: v.triggers_mandatory_bypass ? 500 : 400,
-                  }}
-                >
-                  {v.label}
-                </Typography>
+                <Fragment key={v.id || idx}>
+                  {idx > 0 && <ListSeparator />}
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      fontSize: '0.8125rem',
+                      color: v.triggers_mandatory_bypass ? 'error.main' : 'text.secondary',
+                      fontWeight: v.triggers_mandatory_bypass ? 500 : 400,
+                    }}
+                  >
+                    {v.label}
+                  </Typography>
+                </Fragment>
               ))}
             </Stack>
           </Box>
 
           {canEdit && (
             <>
-              <IconButton onClick={() => onEdit(criterion)}>
-                <EditIcon />
-              </IconButton>
-              <IconButton color="error" onClick={() => onDelete(criterion.id)}>
-                <DeleteIcon />
-              </IconButton>
+              <Tooltip title={t('common:buttons.edit')}>
+                <IconButton aria-label={`${t('common:buttons.edit')} ${criterion.name}`} onClick={() => onEdit(criterion)}>
+                  <EditIcon />
+                </IconButton>
+              </Tooltip>
+              <Tooltip title={t('common:buttons.delete')}>
+                <IconButton aria-label={`${t('common:buttons.delete')} ${criterion.name}`} color="error" onClick={() => onDelete(criterion.id)}>
+                  <DeleteIcon />
+                </IconButton>
+              </Tooltip>
             </>
           )}
         </Stack>
@@ -160,7 +172,7 @@ export default function ScoringTab({ canEdit }: SettingsTabProps) {
         api.get('/portfolio/criteria'),
         api.get('/portfolio/settings'),
       ]);
-      setCriteria(criteriaRes.data || []);
+      setCriteria(criteriaFromApi(criteriaRes.data));
       setSettings(settingsRes.data || { mandatory_bypass_enabled: false });
       setLoadError(null);
       setLoaded(true);
@@ -300,7 +312,7 @@ export default function ScoringTab({ canEdit }: SettingsTabProps) {
         <Typography variant="h6">
           {t('settings.scoring.title')}
         </Typography>
-        <InfoHint text={t('settings.scoring.reorderHint')} />
+        <InfoHint text={t(canEdit ? 'settings.scoring.reorderHint' : 'settings.scoring.orderHint')} />
       </Stack>
 
       {criteria.length === 0 && !loading && (
