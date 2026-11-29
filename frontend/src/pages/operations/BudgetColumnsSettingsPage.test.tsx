@@ -196,6 +196,111 @@ describe('BudgetColumnsSettingsPage', () => {
     expect(field).toHaveValue('A1');
   });
 
+  it('sends the stored name again when it is typed back while the name before is on its way', async () => {
+    let answer: () => void = () => undefined;
+    mocked.patch.mockImplementationOnce((url: string, body: any) => new Promise((resolve) => {
+      answer = () => { void echo(url, body).then(resolve); };
+    }));
+    renderPage();
+    await waitForSetting();
+    const advance = simulatedTime();
+
+    const field = row(2).getByRole('textbox');
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: 'A' } });
+    await advance(700);
+    expect(sent()).toEqual([{ labels: { committed: 'A' } }]);
+    // Back to the stored name (the standard one) before the server answers: the server gets it too.
+    fireEvent.change(field, { target: { value: '' } });
+    await act(async () => { answer(); });
+    await advance(700);
+    expect(sent()).toEqual([{ labels: { committed: 'A' } }, { labels: { committed: null } }]);
+    expect(field).toHaveValue('');
+  });
+
+  it('sends a name typed while a switch is on its way once, after its pause, and the switch at once', async () => {
+    let answer: () => void = () => undefined;
+    mocked.patch.mockImplementationOnce((url: string, body: any) => new Promise((resolve) => {
+      answer = () => { void echo(url, body).then(resolve); };
+    }));
+    renderPage();
+    await waitForSetting();
+    const advance = simulatedTime();
+
+    fireEvent.click(row(3).getByRole('checkbox', { name: 'Show Forecast' }));
+    await advance(0);
+    expect(sent()).toEqual([{ enabled: { forecast: true } }]);
+    const field = row(2).getByRole('textbox');
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: 'R' } });
+    await act(async () => { answer(); });
+    await advance(100);
+    fireEvent.change(field, { target: { value: 'Re' } });
+    await advance(699);
+    expect(sent()).toHaveLength(1);
+    await advance(1);
+    expect(sent()).toEqual([{ enabled: { forecast: true } }, { labels: { committed: 'Re' } }]);
+  });
+
+  it('says Saved once a refused switch is chosen again and the name typed meanwhile went', async () => {
+    let refuse: () => void = () => undefined;
+    mocked.patch.mockImplementationOnce(() => new Promise((_, reject) => {
+      refuse = () => reject(refusedBy('Refused by the server.'));
+    }));
+    renderPage();
+    await waitForSetting();
+    const advance = simulatedTime();
+
+    fireEvent.click(row(3).getByRole('checkbox', { name: 'Show Forecast' }));
+    await advance(0);
+    const field = row(2).getByRole('textbox');
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: 'Re' } });
+    await act(async () => { refuse(); });
+    await advance(0);
+    expect(row(3).getByText('Refused by the server.')).toBeInTheDocument();
+    fireEvent.click(row(3).getByRole('checkbox', { name: 'Show Forecast' }));
+    await advance(700);
+    // In the order of their last change: the name, then the switch chosen again.
+    expect(sent()).toEqual([{ enabled: { forecast: true } }, { labels: { committed: 'Re' } }, { enabled: { forecast: true } }]);
+    expect(screen.queryByText('Refused by the server.')).not.toBeInTheDocument();
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+  });
+
+  it('shows the stored name again when the server refuses a name sent after its pause, the field still focused', async () => {
+    mocked.patch.mockImplementation(async (url: string, body: any) => {
+      if (body.labels) throw refusedBy('Refused by the server.');
+      return echo(url, body);
+    });
+    renderPage();
+    await waitForSetting();
+    const advance = simulatedTime();
+
+    const field = row(2).getByRole('textbox');
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: 'Zed' } });
+    await advance(700);
+    expect(sent()).toEqual([{ labels: { committed: 'Zed' } }]);
+    expect(row(2).getByText('Refused by the server.')).toBeInTheDocument();
+    expect(field).toHaveValue('');
+  });
+
+  it('shows on leaving the field the name as stored once a name typed with extra spaces is saved', async () => {
+    renderPage();
+    await waitForSetting();
+    const advance = simulatedTime();
+
+    const field = row(2).getByRole('textbox');
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: ' Two   words ' } });
+    await advance(700);
+    expect(sent()).toEqual([{ labels: { committed: 'Two words' } }]);
+    fireEvent.blur(field);
+    await advance(0);
+    expect(field).toHaveValue('Two words');
+    expect(sent()).toHaveLength(1);
+  });
+
   it('refuses to hide the last shown column, under its switch, and sends nothing', async () => {
     stored = { ...DEFAULT_BUDGET_COLUMNS, enabled: { planned: true, committed: false, forecast: false, actual: false, expected_landing: false } };
     renderPage();
@@ -351,9 +456,10 @@ describe('BudgetColumnsSettingsPage', () => {
     expect(stored.group_spread.committed).toBe(false);
     expect(screen.getByRole('status')).toHaveTextContent('Not saved');
 
-    // Another change saves, and the refusal stays under its switch.
+    // Another change saves; the refusal stays under its switch, and the header still says so.
     fireEvent.click(row(4).getByRole('checkbox', { name: 'Show Actuals' }));
-    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(4));
+    expect(screen.getByRole('status')).toHaveTextContent('Not saved');
     expect(row(5).getByText('Refused by the server.')).toBeInTheDocument();
   });
 
@@ -416,13 +522,27 @@ describe('BudgetColumnsSettingsPage', () => {
     expect(field).toHaveAttribute('aria-invalid', 'true');
     expect(field).toHaveAccessibleDescription(expect.stringContaining('Refused by the server.'));
 
-    // Another field's change keeps it; the next change of this name drops it.
+    // Another field's change keeps it, and the header still says so; the next change of this name drops it.
+    const before = mocked.patch.mock.calls.length;
     fireEvent.click(row(3).getByRole('checkbox', { name: 'Show Forecast' }));
-    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(before + 1));
+    expect(screen.getByRole('status')).toHaveTextContent('Not saved');
     expect(row(2).getByText('Refused by the server.')).toBeInTheDocument();
     fireEvent.focus(field);
     fireEvent.change(field, { target: { value: 'Ze' } });
     expect(row(2).queryByText('Refused by the server.')).not.toBeInTheDocument();
+  });
+
+  it('says Not saved while a refused switch shows its refusal, and no longer once it is changed again', async () => {
+    mocked.patch.mockImplementationOnce(async () => { throw refusedBy('Refused by the server.'); });
+    renderPage();
+    await waitForSetting();
+    fireEvent.click(row(3).getByRole('checkbox', { name: 'Show Forecast' }));
+    expect(await row(3).findByText('Refused by the server.', {}, { timeout: 2000 })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Not saved');
+    fireEvent.click(row(3).getByRole('checkbox', { name: 'Show Forecast' }));
+    expect(await screen.findByText('Saved', {}, { timeout: 2000 })).toBeInTheDocument();
+    expect(row(3).queryByText('Refused by the server.')).not.toBeInTheDocument();
   });
 
   it('ties the refusal of a switch to it, marked invalid while the refusal shows', async () => {
