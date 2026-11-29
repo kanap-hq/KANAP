@@ -1076,7 +1076,8 @@
         "copyDone": "Kopiert",
         "replaceDone": "Ersetzt"
       },
-      "sameYear": "Wählen Sie zwei verschiedene Jahre."
+      "sameYear": "Wählen Sie zwei verschiedene Jahre.",
+      "previewFailed": "Die zu kopierenden Kennzahlen konnten nicht gelesen werden."
     },
     "freeze": {
       "title": "Stammdaten einfrieren",

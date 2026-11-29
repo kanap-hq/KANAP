@@ -425,8 +425,11 @@ describe('BudgetColumnResetPage', () => {
     // The title names the year of the lines shown, and changes with them.
     expect(amountHeader()).toBe(`operations.columnReset.currentHeader ${year}`);
     expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeDisabled();
+    // The former lines answer other options: no export of them.
+    expect(layout.tableExport.disabled).toBe(true);
     await act(async () => { release(); });
     await waitFor(() => expect(grid.props.loading).toBe(false));
+    expect(layout.tableExport.disabled).toBe(false);
     expect(amountHeader()).toBe(`operations.columnReset.currentHeader ${year + 1}`);
   });
 
@@ -455,6 +458,8 @@ describe('BudgetColumnResetPage', () => {
     expect(screen.getByRole('button', { name: 'operations.columnReset.effects.clearDone 2' })).toBeInTheDocument();
     expect(screen.queryByText(/operations\.columnReset\.clearWarning/)).toBeNull();
     expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeDisabled();
+    // The grid shows what the clear removed, not the lines read now: no export of it.
+    expect(layout.tableExport.disabled).toBe(true);
     // Another year: the lines as they are read for it.
     fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
     fireEvent.click(await screen.findByRole('option', { name: String(new Date().getFullYear() + 1) }));
@@ -515,6 +520,7 @@ describe('BudgetColumnResetPage', () => {
     expect(grid.props.loading).toBe(false);
     expect(screen.queryByText(/operations\.columnReset\.clearWarning/)).toBeNull();
     expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeDisabled();
+    expect(layout.tableExport.disabled).toBe(true);
     post.mockImplementation(read);
     fireEvent.click(screen.getByRole('button', { name: 'common:buttons.retry' }));
     await screen.findByTestId('row-c-1');
@@ -532,6 +538,7 @@ describe('BudgetColumnResetPage', () => {
     expect(await screen.findByText('operations.columnReset.previewFailed')).toBeInTheDocument();
     expect(grid.props.rowData).toEqual([]);
     expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeDisabled();
+    expect(layout.tableExport.disabled).toBe(true);
   });
 
   it('offers a tooltip on the zero of a line whose months add up to zero, and on it only', async () => {

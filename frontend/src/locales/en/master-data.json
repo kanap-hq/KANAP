@@ -1076,7 +1076,8 @@
         "copyDone": "Copied",
         "replaceDone": "Replaced"
       },
-      "sameYear": "Choose two different years."
+      "sameYear": "Choose two different years.",
+      "previewFailed": "The metrics to copy could not be read."
     },
     "freeze": {
       "title": "Freeze master data",

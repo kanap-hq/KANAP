@@ -1066,9 +1066,12 @@ describe('CopyBudgetPage', () => {
     // The group titles name the years of the lines shown, and change with them.
     expect(titles()).toEqual(before);
     expect(button('copy')).toBeDisabled();
+    // The former lines answer other options: no export of them.
+    expect(exportButton.props.disabled).toBe(true);
     await act(async () => { release(); });
     await previewed();
     expect(grid.props.loading).toBe(false);
+    expect(exportButton.props.disabled).toBe(false);
     expect(titles().join(' ')).toContain(`"destinationYear":${Y + 2}`);
   });
 

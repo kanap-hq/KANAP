@@ -346,13 +346,14 @@ export default function BudgetColumnResetPage() {
             </ReportFilter>
           </>
         }
-        // Every line and its amount, as the server writes them: CSV or Excel, once a column is chosen.
+        // Every line and its amount, as the server writes them: CSV or Excel, once the lines of the chosen
+        // column are read and shown (not those of former options, nor what a clear removed).
         exportSlot={column ? (
           <ReportExportButton
             url="/budget-lines/budget-operations/clear-column/export"
             params={{ scope, year, column }}
             fileBase={`column-reset-${scope}-${year}-${column}`}
-            disabled={isLoading}
+            disabled={isLoading || linesFailed || previewFailed || done || processedData.length === 0}
           />
         ) : undefined}
         summary={summary}

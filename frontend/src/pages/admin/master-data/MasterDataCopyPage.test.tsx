@@ -120,6 +120,7 @@ async function pickYear(name: string, year: number) {
   fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: String(year) }));
 }
 const copyButton = () => screen.getByRole('button', { name: 'admin.copy.copyDataBtn' });
+const exportButton = () => screen.getByRole('button', { name: 'reports.shared.exportTable' });
 const BILAN = 'admin.copy.bilan.writeReplacing:5/2 admin.copy.bilan.notCopied:2 admin.copy.bilan.undo';
 
 describe('MasterDataCopyPage preview and copy', () => {
@@ -185,8 +186,10 @@ describe('MasterDataCopyPage preview and copy', () => {
     vi.mocked(copyMasterData).mockRejectedValueOnce(new Error('network'));
     renderPage();
     const retry = await screen.findByRole('button', { name: 'common:buttons.retry' });
-    expect(screen.getByText(/admin\.copy\.operationFailed/)).toBeInTheDocument();
+    // It says what could not be read; no export of a grid without lines.
+    expect(screen.getByText(/admin\.copy\.previewFailed/)).toBeInTheDocument();
     expect(copyButton()).toBeDisabled();
+    expect(exportButton()).toBeDisabled();
     vi.mocked(copyMasterData).mockResolvedValueOnce(PREVIEW as never);
     fireEvent.click(retry);
     expect(await screen.findByText(BILAN)).toBeInTheDocument();
@@ -355,8 +358,11 @@ describe('MasterDataCopyPage preview and copy', () => {
     expect(grid.props.loading).toBe(true);
     expect(screen.queryByText(BILAN)).toBeNull();
     expect(copyButton()).toBeDisabled();
+    // The former lines answer other options: no export of them.
+    expect(exportButton()).toBeDisabled();
     await act(async () => { answer(PREVIEW); });
     expect(await screen.findByText(BILAN)).toBeInTheDocument();
+    expect(exportButton()).toBeEnabled();
     // The freeze of another year is being read: the grid stays, under "Calculating…".
     freezeState.loading = true;
     try {
@@ -430,7 +436,7 @@ describe('MasterDataCopyPage preview and copy', () => {
     await waitFor(() => expect(copyMasterData).toHaveBeenCalledTimes(3));
     await screen.findByText(BILAN);
     await act(async () => { fail(new Error('network')); });
-    expect(screen.queryByText(/admin\.copy\.operationFailed/)).toBeNull();
+    expect(screen.queryByText(/admin\.copy\.previewFailed/)).toBeNull();
     expect(screen.getByText(BILAN)).toBeInTheDocument();
     expect(copyButton()).toBeEnabled();
   });
@@ -444,9 +450,10 @@ describe('MasterDataCopyPage preview and copy', () => {
     expect(grid.props.rowData).toHaveLength(7);
     const destination = Number(screen.getByRole('combobox', { name: 'admin.copy.destinationYear' }).textContent);
     await pickYear('admin.copy.destinationYear', destination === thisYear + 1 ? thisYear + 2 : thisYear + 1);
-    expect(await screen.findByText(/admin\.copy\.operationFailed/)).toBeInTheDocument();
+    expect(await screen.findByText(/admin\.copy\.previewFailed/)).toBeInTheDocument();
     expect(grid.props.rowData).toEqual([]);
     expect(copyButton()).toBeDisabled();
+    expect(exportButton()).toBeDisabled();
   });
 
 });

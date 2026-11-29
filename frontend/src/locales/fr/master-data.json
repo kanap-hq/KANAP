@@ -1076,7 +1076,8 @@
         "copyDone": "Copiées",
         "replaceDone": "Remplacées"
       },
-      "sameYear": "Choisissez deux années différentes."
+      "sameYear": "Choisissez deux années différentes.",
+      "previewFailed": "Les indicateurs à copier n'ont pas pu être lus."
     },
     "freeze": {
       "title": "Geler les données de référence",

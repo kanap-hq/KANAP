@@ -216,7 +216,7 @@ export default function MasterDataCopyPage() {
     copyMasterData(buildPayload(true)).then(
       (response) => { if (live) setOutcome({ mode: 'preview', response, key: sentFor }); },
       (err: unknown) => {
-        if (live) setPreviewError(previewFailure(err, t, { fallback: t('admin.copy.operationFailed'), refused: t('ops:operations.previewRefused') }));
+        if (live) setPreviewError(previewFailure(err, t, { fallback: t('admin.copy.previewFailed'), refused: t('ops:operations.previewRefused') }));
       },
     ).finally(() => { if (live) setCalculating(false); });
     return () => {
@@ -496,7 +496,8 @@ export default function MasterDataCopyPage() {
               companyMetrics: includeCompanies ? companyMetrics.join(',') : '',
             }}
             fileBase={`master-data-copy-${sourceYear}-${destinationYear}`}
-            disabled={disableActions || done}
+            // Only the lines read for the options on screen: not former ones, nor a failed preview, nor what a copy did.
+            disabled={disableActions || !fresh || !!previewError || done || rows.length === 0}
           />
         )}
         notices={hasFrozenBlocking ? (

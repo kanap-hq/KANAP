@@ -1076,7 +1076,8 @@
         "copyDone": "Copiadas",
         "replaceDone": "Sustituidas"
       },
-      "sameYear": "Elija dos años distintos."
+      "sameYear": "Elija dos años distintos.",
+      "previewFailed": "No se han podido leer los indicadores por copiar."
     },
     "freeze": {
       "title": "Congelar datos maestros",

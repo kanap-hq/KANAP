@@ -433,6 +433,9 @@ export default function CopyBudgetPage() {
   let optionsRefused: string | null = null;
   if (copyAmounts && sourceYear === destinationYear && sourceColumn === destinationColumn) optionsRefused = t('operations.copyBudget.sameColumn');
   else if (copyAmounts && !percentagePending && percentageIncrease <= -100) optionsRefused = t('operations.copyBudget.percentageTooLow');
+  // The grid shows the preview of the options on screen, on their lines: Copy and the export follow it.
+  const previewShown = outcome?.mode === 'preview' && !calculating && !percentagePending && !isLoading && !linesFailed && !previewError
+    && !blockedByFreeze && !optionsRefused;
   const canPreview = hasPart && budgetColumns.ready && !loadFailed && !linesFailed && !blockedByFreeze && !optionsRefused && !percentagePending;
 
   // The preview runs once the options are complete, and again on each change; an answer that comes after a change is dropped.
@@ -885,7 +888,7 @@ export default function CopyBudgetPage() {
               overwrite: String(overwrite),
             }}
             fileBase={`copy-budget-${scope}-${sourceYear}-${destinationYear}`}
-            disabled={done || isProcessing || !hasPart || rows.length === 0 || (copyAmounts && frozenNatures.length > 0) || !budgetColumns.ready}
+            disabled={!previewShown || isProcessing || !hasPart || rows.length === 0 || !budgetColumns.ready}
           />
         )}
         notices={notices}
@@ -896,8 +899,7 @@ export default function CopyBudgetPage() {
           busy: isProcessing,
           // The copy writes on the whole budget and cannot be undone: danger, as clearing a column.
           intent: 'danger',
-          disabled: outcome?.mode !== 'preview' || calculating || percentagePending || isLoading || linesFailed || !!previewError || blockedByFreeze || !!optionsRefused
-            || stats.allocationErrors > 0 || ready === 0 || (stats.calendarChanges > 0 && !acceptCalendarChanges),
+          disabled: !previewShown || stats.allocationErrors > 0 || ready === 0 || (stats.calendarChanges > 0 && !acceptCalendarChanges),
           confirm: { title: confirmTitle, message: confirmMessage, cancelLabel: t('common:buttons.cancel') },
           onRun: handleCopy,
         }}
