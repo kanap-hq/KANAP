@@ -80,7 +80,8 @@ export function setStates(value: unknown): string[] {
       if (entry.trim() !== '') out.push(entry);
     } else if (isPlainObject(entry)) {
       if (typeof entry.owner_type === 'string' && typeof entry.user_id === 'string') out.push(`${entry.owner_type}:${entry.user_id}`);
-      else if (typeof entry.country_iso === 'string' && entry.country_iso.trim() !== '') out.push(entry.country_iso);
+      // A country as its code, whatever the case the row stored it in (the import compares them in upper case).
+      else if (typeof entry.country_iso === 'string' && entry.country_iso.trim() !== '') out.push(entry.country_iso.trim().toUpperCase());
     }
   }
   return out;

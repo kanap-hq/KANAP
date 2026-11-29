@@ -587,6 +587,8 @@ async function testWrittenShapes(tenantId: string, data: HistorySeed) {
     const residency = await write('application_data_residency', data.application, [], [{ country_iso: 'DE' }, { country_iso: 'FR' }]);
     const countries = (await detail(runner, tenantId, residency, ALL_MODULES)).history?.item.changes.map((entry) => entry.after);
     assert.deepEqual(countries, ['DE', 'FR'], 'the countries a file import writes');
+    const sameCountry = await write('application_data_residency', data.application, [{ country_iso: 'fr' }], [{ country_iso: 'FR' }]);
+    assert.deepEqual((await detail(runner, tenantId, sameCountry, ALL_MODULES)).history?.item.changes ?? [], [], 'a country stored in lower case is the same country');
   });
   console.log('  a column\'s version, a renewal task, a task\'s record, a deployment, a version, relations and imported sets are named: OK');
 }
