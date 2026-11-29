@@ -35,6 +35,8 @@ export interface SettingsSectionProps {
   status?: AutosaveStatus;
   /** A collapsible section: told each time the person opens or folds it. */
   onExpandedChange?: (expanded: boolean) => void;
+  /** A collapsible section its page opens and folds (with `onExpandedChange`). Omitted, it keeps its own state. */
+  expanded?: boolean;
 }
 
 /** A flat section of a settings page: its title, then its fields. */
@@ -80,9 +82,12 @@ function CollapsibleSettingsSection({
   actions,
   controls,
   onExpandedChange,
+  expanded: expandedByPage,
 }: SettingsSectionProps) {
-  const [expanded, setExpanded] = React.useState(defaultExpanded);
-  const [hasOpened, setHasOpened] = React.useState(defaultExpanded);
+  const [ownExpanded, setExpanded] = React.useState(defaultExpanded);
+  const expanded = expandedByPage ?? ownExpanded;
+  const [hasOpened, setHasOpened] = React.useState(expanded);
+  if (expanded && !hasOpened) setHasOpened(true);
 
   const handleChange = (_: React.SyntheticEvent, nextExpanded: boolean) => {
     setExpanded(nextExpanded);

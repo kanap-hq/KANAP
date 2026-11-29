@@ -28,6 +28,19 @@ describe('SettingsSection', () => {
     expect(onExpandedChange).toHaveBeenCalledTimes(2);
   });
 
+  it('opens and folds a collapsible section as its page says, the person still able to fold it', () => {
+    const onExpandedChange = vi.fn();
+    const { rerender } = render(<SettingsSection title="Domains" expanded={false} onExpandedChange={onExpandedChange}><p>rows</p></SettingsSection>);
+    const title = screen.getByRole('button', { name: /^Domains/ });
+    expect(title.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText('rows')).toBeNull();
+    rerender(<SettingsSection title="Domains" expanded onExpandedChange={onExpandedChange}><p>rows</p></SettingsSection>);
+    expect(title.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText('rows')).toBeTruthy();
+    fireEvent.click(title);
+    expect(onExpandedChange).toHaveBeenLastCalledWith(false);
+  });
+
   it('titles a group without a sentence under it', () => {
     const { container } = render(<SettingsGroup title="Locations"><div /></SettingsGroup>);
     expect(container.textContent).toBe('Locations');

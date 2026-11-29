@@ -245,7 +245,7 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
   // the next save of the list that goes through). While one shows, the page says "Not saved".
   const [cellRefusals, setCellRefusals] = React.useState<Partial<Record<ListId, CellRefusal[]>>>({});
   const [listRefusals, setListRefusals] = React.useState<Partial<Record<ListId, ListRefusal>>>({});
-  // The sections open: a folded one does not show its refusals.
+  // The sections open: a folded one does not show its refusals, a refusal that comes opens its own.
   const [openSections, setOpenSections] = React.useState<ReadonlySet<ListId>>(() => new Set());
   const sectionToggled = (id: ListId, open: boolean) => setOpenSections((current) => {
     const next = new Set(current);
@@ -316,6 +316,8 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
         const shownBefore = listRows(latestStateRef.current, id);
         dispatch({ type: 'refused', id, sent: rows });
         if (sameRows(listRows(latestStateRef.current, id), shownBefore)) return SETTINGS_NOTHING_SAVED;
+        // A refusal shows: its section opens if folded (the person may fold it again).
+        setOpenSections((current) => (current.has(id) ? current : new Set(current).add(id)));
         const refusal = {};
         setPutBacks((current) => {
           const next = new Map(current);
@@ -513,7 +515,7 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
             return (
               <SettingsGroup key={groupId} title={t(`pages.settings.groups.${groupId}.title`)} showDivider={groupIndex > 0}>
                 {groupSections.map((section) => (
-                  <SettingsSection key={section.id} title={section.title} description={t(listUsageKey(section.id))} hint={hintOf(section.id)} onExpandedChange={(open) => sectionToggled(section.id, open)}>
+                  <SettingsSection key={section.id} title={section.title} description={t(listUsageKey(section.id))} hint={hintOf(section.id)} expanded={openSections.has(section.id)} onExpandedChange={(open) => sectionToggled(section.id, open)}>
                     {editorOf(section)}
                   </SettingsSection>
                 ))}

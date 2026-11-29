@@ -604,20 +604,47 @@ describe('A save answered while another field of the list is typed', () => {
     expect(header()).toHaveTextContent('Not saved');
   }, 20000);
 
-  it('reads out a refusal that comes while its section is folded, and says Not saved once the section is open', async () => {
+  const subnetsOpen = () => screen.getByRole('button', { name: /^Subnets/ }).getAttribute('aria-expanded') === 'true';
+
+  it('opens a folded section when a refusal comes for it, reads it out once and says Not saved', async () => {
     const { section, refuse } = await openSubnets(twoSubnets);
     const cidr = within(section).getByDisplayValue('10.1.0.0/24');
     fireEvent.change(cidr, { target: { value: '10.3.0.0/24' } });
     fireEvent.blur(cidr);
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
     await fold();
+    expect(subnetsOpen()).toBe(false);
     await act(async () => { refuse(refusal('CIDR refused.', 409)); });
-    await wait(50);
+    await wait(600);
+    expect(subnetsOpen()).toBe(true);
+    expect(within(section).getByRole('textbox', { name: 'CIDR 10.1.0.0/24' }).getAttribute('aria-invalid')).toBe('true');
+    expect(shownReasons(section, 'CIDR refused.')).toHaveLength(1);
     expect(screen.getAllByRole('alert').filter((one) => one.textContent === 'CIDR refused.')).toHaveLength(1);
+    expect(header()).toHaveTextContent('Not saved');
+    // Folded again by the person: the refusal says nothing more, and again once open.
+    await fold();
     expect(header()).not.toHaveTextContent('Not saved');
     await fold();
     expect(header()).toHaveTextContent('Not saved');
+  }, 20000);
+
+  it('opens the folded section of a list refused while the other tab shows, for the return to the lists', async () => {
+    const { section, refuse } = await openSubnets(twoSubnets);
+    const cidr = within(section).getByDisplayValue('10.1.0.0/24');
+    fireEvent.change(cidr, { target: { value: '10.3.0.0/24' } });
+    fireEvent.blur(cidr);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    await fold();
+    fireEvent.click(screen.getByRole('tab', { name: 'Netbox' }));
+    await screen.findByText('netbox panel');
+    await act(async () => { refuse(refusal('CIDR refused.', 409)); });
+    await wait(50);
+    expect(screen.getByRole('tab', { name: 'Netbox', selected: true })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Lists' }));
+    await wait(600);
+    expect(subnetsOpen()).toBe(true);
     expect(within(section).getByRole('textbox', { name: 'CIDR 10.1.0.0/24' }).getAttribute('aria-invalid')).toBe('true');
+    expect(header()).toHaveTextContent('Not saved');
   }, 20000);
 
   it('says Not saved while a refused cell stays marked, after another cell is saved, until the cell is accepted', async () => {
