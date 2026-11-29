@@ -51,12 +51,15 @@ export default function OperationEffectFilters({ effects, value, onChange, ariaL
   const present = effects.filter((effect) => effect.count > 0);
   if (present.length < 2) return null;
   const total = present.reduce((sum, effect) => sum + effect.count, 0);
+  // The count apart from its label and in the regular weight, as on the other count toggles: a space
+  // between them would vanish in the toggle's flex box. The name reads them apart too.
   const item = (id: string, label: string, count: number) => ({
     id,
+    ariaLabel: `${label} ${count}`,
     label: (
       <>
-        {label}{' '}
-        <Box component="span" sx={{ fontVariantNumeric: 'tabular-nums' }}>{count}</Box>
+        {label}
+        <Box component="span" sx={{ ml: 0.75, fontWeight: 400, fontVariantNumeric: 'tabular-nums' }}>{count}</Box>
       </>
     ),
   });

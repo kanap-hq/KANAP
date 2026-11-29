@@ -25,6 +25,15 @@ describe('OperationEffectFilters', () => {
     expect(onChange).toHaveBeenCalledWith('skip');
   });
 
+  it('sets each count apart from its label, in the regular weight, as the other count toggles of the application', () => {
+    renderFilters([{ id: 'copy', label: 'To copy', count: 16 }, { id: 'skip', label: 'Not copied', count: 2 }]);
+    const toggle = screen.getByRole('button', { name: 'To copy 16' });
+    const count = [...toggle.querySelectorAll('span')].find((span) => span.textContent === '16')!;
+    // A space would vanish in the toggle's flex box ("To copy16"): the count keeps its gap itself.
+    expect(getComputedStyle(count).marginLeft).toBe('6px');
+    expect(getComputedStyle(count).fontWeight).toBe('400');
+  });
+
   it('shows nothing when the lines have a single effect', () => {
     renderFilters([{ id: 'copy', label: 'To copy', count: 16 }, { id: 'skip', label: 'Not copied', count: 0 }]);
     expect(screen.queryByRole('button')).toBeNull();
