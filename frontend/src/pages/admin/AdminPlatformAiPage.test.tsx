@@ -256,7 +256,7 @@ describe('AdminPlatformAiPage included model identity', () => {
     expect(within(limits).getByRole('textbox', { name: 'Rate limit per organization / minute' })).toHaveValue('30');
     type('Rate limit per organization / minute', '45');
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/ai/config', { rate_limit_tenant_per_minute: 45 }));
-    const zero = type('User rate limit / hour', '0');
+    const zero = type('Rate limit per person / hour', '0');
     expect(await within(limits).findByText('Enter a whole number from 1 to 10000.')).toBeInTheDocument();
     expect(zero).toHaveAttribute('aria-invalid', 'true');
     type('Monthly messages included per organization', '250');
@@ -314,7 +314,7 @@ describe('AdminPlatformAiPage included model identity', () => {
     renderPage();
     const limits = await screen.findByRole('region', { name: 'Limits of the included model' });
     expect(within(limits).getByRole('textbox', { name: 'Rate limit per organization / minute' })).toBeDisabled();
-    expect(within(limits).getByRole('textbox', { name: 'User rate limit / hour' })).toBeDisabled();
+    expect(within(limits).getByRole('textbox', { name: 'Rate limit per person / hour' })).toBeDisabled();
     expect(within(limits).getAllByRole('img', { name: 'Available once the included model is saved.' })).toHaveLength(2);
     expect(within(limits).getByRole('textbox', { name: 'Monthly messages included per organization' })).toBeEnabled();
   });

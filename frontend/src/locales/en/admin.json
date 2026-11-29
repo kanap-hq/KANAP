@@ -2312,7 +2312,7 @@
       "model": "Model",
       "provider": "Provider",
       "tenantRateLimit": "Rate limit per organization / minute",
-      "userRateLimit": "User rate limit / hour",
+      "userRateLimit": "Rate limit per person / hour",
       "disclosureName": "Provider name shown to customers",
       "disclosureLocation": "Where data is processed"
     },
