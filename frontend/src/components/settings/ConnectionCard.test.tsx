@@ -114,6 +114,15 @@ describe('ConnectionCard', () => {
     expect(isLeaveGuarded()).toBe(false);
   });
 
+  it('puts a grey word beside the name of a card given a tag', () => {
+    const { rerender } = renderCard({ tag: 'installation' });
+    const name = screen.getByRole('heading', { level: 2, name: 'Example system' });
+    expect(name.parentElement).toHaveTextContent('Example systeminstallation');
+    expect(screen.getByRole('region', { name: 'Example system' })).toBeInTheDocument();
+    rerender({});
+    expect(screen.queryByText('installation')).not.toBeInTheDocument();
+  });
+
   it('shows one line instead of the fields while loading or after a failed load', () => {
     const { rerender } = renderCard({ loading: true });
     expect(screen.getByText('Loading…')).toBeInTheDocument();
@@ -173,6 +182,14 @@ describe('ConnectionSecretField', () => {
     await waitFor(() => expect(input).toHaveFocus());
     fireEvent.change(input, { target: { value: 'new-key' } });
     expect(onChange).toHaveBeenCalledWith('new-key');
+  });
+
+  it('tells its owner that Replace was chosen, so that an empty field can clear the saved secret', () => {
+    const onReplace = vi.fn();
+    renderSecret({ onReplace });
+    expect(onReplace).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Replace API key' }));
+    expect(onReplace).toHaveBeenCalledTimes(1);
   });
 
   it('asks for the secret again when the address changed', () => {

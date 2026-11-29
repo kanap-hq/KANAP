@@ -1,5 +1,7 @@
 import React from 'react';
-import { Typography } from '@mui/material';
+import { Stack, Typography } from '@mui/material';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
+import { useTranslation } from 'react-i18next';
 import { PropertyRow } from '../design';
 import { useSettingsReadOnly } from './SettingsPage';
 
@@ -25,6 +27,11 @@ export interface SettingFieldProps {
   /** The refusal of the value typed or chosen, under the field. The stored value stays meanwhile. */
   error?: string | null;
   /**
+   * The value is set in the configuration file: the control is read-only (render function) and a
+   * grey line with a lock says so under it.
+   */
+  locked?: boolean;
+  /**
    * The control (`TextField variant="standard"`, `Select`), 32 px drawn by the theme. Its placeholder
    * shows an example of the expected shape, or the default that applies when it is empty. A function
    * receives the read-only state of the page and the error to wire; a plain element (`input`) given
@@ -38,8 +45,9 @@ export interface SettingFieldProps {
  * the field at most 480 px, the error under it. On a read-only page the control gets `readOnly`
  * (render function) and the theme draws it on the drawer background, like every read-only field.
  */
-export function SettingField({ label, hint, error, children }: SettingFieldProps) {
-  const readOnly = useSettingsReadOnly();
+export function SettingField({ label, hint, error, locked = false, children }: SettingFieldProps) {
+  const { t } = useTranslation(['common']);
+  const readOnly = useSettingsReadOnly() || locked;
   const errorId = React.useId();
   let control: React.ReactNode;
   if (typeof children === 'function') {
@@ -61,6 +69,12 @@ export function SettingField({ label, hint, error, children }: SettingFieldProps
   return (
     <PropertyRow label={label} hint={hint}>
       {control}
+      {locked && (
+        <Stack direction="row" alignItems="center" spacing={0.5} sx={{ mt: 0.5 }}>
+          <LockOutlinedIcon aria-hidden sx={{ fontSize: 14, color: 'kanap.text.tertiary' }} />
+          <Typography sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{t('common:connectionCard.setInFile')}</Typography>
+        </Stack>
+      )}
       {error && (
         <Typography id={errorId} sx={{ fontSize: 12, color: 'kanap.danger', mt: 0.5 }}>{error}</Typography>
       )}
