@@ -669,7 +669,7 @@ export function auditFields(row: AuditPayloadRow | null | undefined): AuditField
         .flatMap((key) => (isFlag(key, after[key]) ? [{ key, flag: true as const }] : splits(key, table, before[key], after[key])
           ? changedNestedRows(key, before[key], after[key])
           : [topRow(key, { before: before[key], after: after[key] })]))
-        .map((row) => dataKeyedRow(row, table, { ...before, ...after })),
+        .reduce<AuditFieldRow[]>((rows, row, _, all) => dataKeyedRows(rows, row, all, table, [after, before]), []),
     };
   }
 
@@ -683,7 +683,7 @@ export function auditFields(row: AuditPayloadRow | null | undefined): AuditField
       .flatMap((key) => (isFlag(key, source[key]) ? [{ key, flag: true as const }] : splits(key, table, source[key], undefined)
         ? singleNestedRows(key, source[key])
         : [topRow(key, { value: source[key] })]))
-      .map((row) => dataKeyedRow(row, table, source)),
+      .reduce<AuditFieldRow[]>((rows, row, _, all) => dataKeyedRows(rows, row, all, table, [source]), []),
   };
 }
 
@@ -763,16 +763,37 @@ const DATA_KEYED_FIELDS = new Set(['role_map', 'site_map', 'os_map', 'cluster_ma
 /** The map that names the keys of a map keyed by data: the Netbox name of each matched cluster. */
 const DATA_KEY_NAMES: Readonly<Record<string, string>> = { 'ai_adapter_configs.cluster_map': 'cluster_names' };
 
+/** The key of a line of a map keyed by data (`cluster_map › 12`), when the row is one. */
+function dataKeyOf(row: AuditFieldRow, table: string, field: string): string | null {
+  const [first, key] = row.path ?? [];
+  return first && 'field' in first && first.field === field && key && 'field' in key && DATA_KEYED_FIELDS.has(`${table}.${field}`) ? key.field : null;
+}
+
 /**
- * A line of a map keyed by data: its value reads as the map's own field, and its key by the name
- * the payload gives it elsewhere (a cluster by its Netbox name), else as stored.
+ * The lines of a map keyed by data: a value reads as the map's own field, and a key by the name the
+ * payload gives it elsewhere with its own number (a cluster: "Prod cluster (12)"), else as stored.
+ * A line of the names that only repeats a matched cluster's name is left out; a renamed one stays.
  */
-function dataKeyedRow(row: AuditFieldRow, table: string, payload: Record<string, unknown>): AuditFieldRow {
-  const [first, key, ...rest] = row.path ?? [];
-  if (!first || !('field' in first) || !key || !DATA_KEYED_FIELDS.has(`${table}.${first.field}`)) return row;
-  const names = payload[DATA_KEY_NAMES[`${table}.${first.field}`] ?? ''];
-  const name = 'field' in key && isPlainObject(names) && typeof names[key.field] === 'string' ? (names[key.field] as string).trim() : '';
-  return { ...row, field: first.field, ...(name ? { path: [first, { item: name }, ...rest] } : {}) };
+function dataKeyedRows(
+  rows: AuditFieldRow[], row: AuditFieldRow, all: AuditFieldRow[], table: string, payloads: Record<string, unknown>[],
+): AuditFieldRow[] {
+  const first = row.path?.[0];
+  if (!first || !('field' in first) || !row.path?.[1] || !DATA_KEYED_FIELDS.has(`${table}.${first.field}`)) return [...rows, row];
+  // A line of the names map: the map whose keys it names.
+  const mapField = Object.entries(DATA_KEY_NAMES).find(([map, names]) => map.startsWith(`${table}.`) && names === first.field)?.[0].slice(table.length + 1);
+  if (mapField) {
+    const key = dataKeyOf(row, table, first.field);
+    const renamed = row.before != null && row.after != null;
+    if (key && !renamed && all.some((other) => dataKeyOf(other, table, mapField) === key)) return rows;
+    return [...rows, { ...row, field: first.field }];
+  }
+  const key = dataKeyOf(row, table, first.field);
+  const namesField = DATA_KEY_NAMES[`${table}.${first.field}`];
+  const name = key && namesField
+    ? payloads.map((payload) => payload[namesField]).map((names) => (isPlainObject(names) && typeof names[key] === 'string' ? names[key].trim() : '')).find(Boolean)
+    : '';
+  const [, , ...rest] = row.path;
+  return [...rows, { ...row, field: first.field, ...(name ? { path: [first, { item: `${name} (${key})` }, ...rest] } : {}) }];
 }
 
 /** The separator of a nested row's label segments. */

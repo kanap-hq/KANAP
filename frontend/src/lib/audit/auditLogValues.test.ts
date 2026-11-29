@@ -1107,22 +1107,36 @@ describe('Netbox matches in the audit detail', () => {
     before_json: { site_map: {}, cluster_map: {}, cluster_names: {} },
     after_json: { site_map: { 'paris-dc': site }, cluster_map: { 12: cluster }, cluster_names: { 12: 'Prod cluster' } },
   };
-  const lines = (referencedRecords: AuditValueContext['referencedRecords']) => auditFields(entry).rows.map((row) => [
+  const lines = (referencedRecords: AuditValueContext['referencedRecords'], given: Parameters<typeof auditFields>[0] = entry) => auditFields(given).rows.map((row) => [
     auditRowLabel(row, t, referencedRecords, 'ai_adapter_configs'),
-    formatAuditValue(row.after, auditRowField(row), context({ table: 'ai_adapter_configs', referencedRecords })).text,
+    formatAuditValue(row.after ?? row.before, auditRowField(row), context({ table: 'ai_adapter_configs', referencedRecords })).text,
   ]);
 
   it('names a site and a cluster by their records, the cluster by its Netbox name', () => {
     expect(lines({ [site]: { ref: 'LOC-1', name: 'Paris DC' }, [cluster]: { ref: 'AST-1', name: 'Server One' } })).toEqual([
       ['Netbox sites › paris-dc', 'LOC-1 Paris DC'],
-      ['Clusters › Prod cluster', 'AST-1 Server One'],
-      ['Netbox cluster › 12', 'Prod cluster'],
+      ['Clusters › Prod cluster (12)', 'AST-1 Server One'],
+    ]);
+  });
+
+  it('tells apart two clusters of one name, names a removed one, and keeps a renaming', () => {
+    const other = '55555555-5555-4555-8555-555555555555';
+    const twins = {
+      ...entry,
+      before_json: { site_map: {}, cluster_map: { 9: other }, cluster_names: { 9: 'Old cluster', 14: 'Lab' } },
+      after_json: { site_map: {}, cluster_map: { 12: cluster, 13: other }, cluster_names: { 12: 'Prod cluster', 13: 'Prod cluster', 14: 'Lab 2' } },
+    };
+    expect(lines({ [cluster]: { ref: 'AST-1', name: 'Server One' }, [other]: { ref: 'AST-2', name: 'Server Two' } }, twins)).toEqual([
+      ['Clusters › Old cluster (9)', 'AST-2 Server Two'],
+      ['Clusters › Prod cluster (12)', 'AST-1 Server One'],
+      ['Clusters › Prod cluster (13)', 'AST-2 Server Two'],
+      ['Netbox cluster › 14', 'Lab 2'],
     ]);
   });
 
   it('reads a record the reader may not name as its kind, a deleted one as deleted', () => {
     expect(lines({ [site]: { hidden: true, kind: 'location' }, [cluster]: { deleted: true } }).map(([, value]) => value)).toEqual([
-      'a location', t('auditLogs.values.deletedRecord'), 'Prod cluster',
+      'a location', t('auditLogs.values.deletedRecord'),
     ]);
   });
 });
