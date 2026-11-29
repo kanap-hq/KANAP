@@ -234,11 +234,11 @@ describe('Saving the IT landscape lists', () => {
     const name = await within(section).findByRole('textbox', { name: 'enumEditor.name' });
     fireEvent.change(name, { target: { value: 'Browser' } });
     fireEvent.blur(name);
-    expect(await within(section).findByRole('alert')).toHaveTextContent('clashes with');
+    expect(await screen.findByRole('alert')).toHaveTextContent('clashes with');
     expect((within(section).getByRole('textbox', { name: 'enumEditor.name' }) as HTMLInputElement).value).toBe('Web');
     expect(screen.getByRole('status')).toHaveTextContent('common:status.notSaved');
     fireEvent.change(within(section).getByRole('textbox', { name: 'enumEditor.name' }), { target: { value: 'Web app' } });
-    expect(within(section).queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   }, 20000);
 
   it('clears a refusal once the default lists are restored', async () => {
@@ -258,7 +258,7 @@ describe('Saving the IT landscape lists', () => {
     const name = await within(section).findByRole('textbox', { name: 'enumEditor.name' });
     fireEvent.change(name, { target: { value: 'Browser' } });
     fireEvent.blur(name);
-    expect(await within(section).findByRole('alert')).toHaveTextContent('clashes with');
+    expect(await screen.findByRole('alert')).toHaveTextContent('clashes with');
     expect(screen.getByRole('status')).toHaveTextContent('common:status.notSaved');
     fireEvent.click(screen.getByRole('button', { name: 'pages.settings.restore.action' }));
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'pages.settings.restore.confirm' }));

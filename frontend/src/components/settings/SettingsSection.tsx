@@ -35,6 +35,13 @@ export interface SettingsSectionProps {
    * header): its save state, on the right of the title. Omitted, the section shows none.
    */
   status?: AutosaveStatus;
+  /** A collapsible section: told each time the person opens or folds it. */
+  onExpandedChange?: (expanded: boolean) => void;
+  /**
+   * A collapsible section its page opens: each new value opens it (a refusal that comes for it),
+   * and the person still folds and opens it. The person's clicks render the section alone.
+   */
+  openRequest?: unknown;
   /** A grey word beside the title: "installation" on a section of the installation's settings. */
   tag?: string;
 }
@@ -89,16 +96,25 @@ function CollapsibleSettingsSection({
   defaultExpanded = false,
   actions,
   controls,
+  onExpandedChange,
+  openRequest,
   tag,
 }: SettingsSectionProps) {
   const { t } = useTranslation('common');
-  const [expanded, setExpanded] = React.useState(defaultExpanded);
-  const [hasOpened, setHasOpened] = React.useState(defaultExpanded);
+  const [expanded, setExpanded] = React.useState(defaultExpanded || openRequest !== undefined);
+  const [requestSeen, setRequestSeen] = React.useState(openRequest);
+  if (openRequest !== requestSeen) {
+    setRequestSeen(openRequest);
+    if (openRequest !== undefined) setExpanded(true);
+  }
+  const [hasOpened, setHasOpened] = React.useState(expanded);
+  if (expanded && !hasOpened) setHasOpened(true);
   const descriptionId = React.useId();
 
   const handleChange = (_: React.SyntheticEvent, nextExpanded: boolean) => {
     setExpanded(nextExpanded);
     if (nextExpanded) setHasOpened(true);
+    onExpandedChange?.(nextExpanded);
   };
 
   const shouldRender = hasOpened || expanded;
