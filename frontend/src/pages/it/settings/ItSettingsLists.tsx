@@ -10,17 +10,17 @@ import {
   physicalColumn,
   retiredColumn,
   shownCatalogName,
-  SettingsControls,
   SettingsGroup,
   SettingsPage,
   SettingsSection,
   useSettingsAutosave,
 } from '../../../components/settings';
-import type { EnumEditorColumn, EnumItem } from '../../../components/settings';
-import { catalogEditorIssues, catalogListIssues } from '../../../components/settings/catalogValidation';
+import type { EnumEditorColumn, EnumEditorProps, EnumEditorRowIdentity, EnumEditorRowIssue, EnumItem } from '../../../components/settings';
+import { catalogEditorIssues } from '../../../components/settings/catalogValidation';
 import { useCatalogLocale } from '../../../hooks/useLocalizedTaskTypes';
 import { catalogDefaults } from '../../../utils/itOpsSettingsLocalization';
-import type { CatalogLocale } from '../../../services/itOpsSettings';
+import { localizeCatalogList } from '../../../utils/catalogLocalization';
+import type { CatalogLocale, DomainOption, SubnetOption } from '../../../services/itOpsSettings';
 import type { TFunction } from 'i18next';
 import { useKanapDialogs } from '../../../components/design';
 import { useNotify } from '../../../components/notify/NotifyProvider';
@@ -29,40 +29,45 @@ import useItOpsSettings from '../../../hooks/useItOpsSettings';
 import { useLocationOptions } from '../../../hooks/useLocationOptions';
 import { autosaveErrorMessage, isTransientSaveFailure } from '../../../hooks/useAutosave';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
-import { resetItOpsSettingsToDefaults, updateItOpsSettings, type AdminZoneOption, type ItOpsSettings } from '../../../services/itOpsSettings';
-import ClassificationCatalogSettings from '../components/ClassificationCatalogSettings';
-import { AdminZonesEditor } from './AdminZonesEditor';
-import { ConnectionTypesEditor } from './ConnectionTypesEditor';
-import { DomainsEditor } from './DomainsEditor';
-import { SubnetsEditor } from './SubnetsEditor';
-import { focusAddedRow, makeLocalId, stripLocalIds, withLocalIds } from './editorParts';
+import { resetItOpsSettingsToDefaults, updateItOpsSettings, type ItOpsSettings } from '../../../services/itOpsSettings';
+import DomainTrustsDialog from '../components/DomainTrustsDialog';
+import { adminZoneColumns, connectionTypeColumns, domainColumns, levelColumns, subnetColumns } from './listColumns';
+import { levelIssues, subnetIssues, type ListIssue } from './listRules';
 import {
+  classificationListIds,
   enumListIds,
   initialState,
+  isBlankRow,
   listRows,
   reducer,
   sameAsStored,
   sendableRows,
+  stripLocalIds,
+  withLocalIds,
   type Action,
-  type EnumListId,
   type ListId,
   type SettingsState,
 } from './listsState';
 
-type GroupId = 'locations' | 'serversConnections' | 'appsInterfaces' | 'incidents';
+/** The lists that have names, as `catalogDefaults` knows them. */
+type CatalogList = Parameters<typeof catalogDefaults>[0];
 
-const listGroupIds: GroupId[] = ['locations', 'serversConnections', 'appsInterfaces', 'incidents'];
+type GroupId = 'classification' | 'locations' | 'serversConnections' | 'appsInterfaces' | 'incidents';
+
+const listGroupIds: GroupId[] = ['classification', 'locations', 'serversConnections', 'appsInterfaces', 'incidents'];
+
+type SectionKind = 'enum' | 'hosting' | 'serverKind' | 'serverRole' | 'entity' | 'adminZone' | 'connectionType' | 'domain' | 'subnet' | 'level';
 
 // Titles, descriptions and usage hints live in it:pages.settings.lists.<id>.
-type EnumSectionConfig = {
-  id: EnumListId;
+type SectionConfig = {
+  id: ListId;
   group: GroupId;
   lockedCodes?: string[];
-  kind?: 'enum' | 'hosting' | 'serverKind' | 'serverRole' | 'entity' | 'adminZone';
+  kind?: SectionKind;
 };
 
-/** Name-field example for each catalog. Administration zones, connections, domains and subnets have their own. */
-const nameExampleKey: Partial<Record<EnumListId, string>> = {
+/** Name-field example for each catalog. Lists with columns of their own set theirs in `listColumns`. */
+const nameExampleKey: Partial<Record<ListId, string>> = {
   accessMethods: 'accessMethodName',
   applicationCategories: 'applicationCategoryName',
   entities: 'entityName',
@@ -81,9 +86,15 @@ const nameExampleKey: Partial<Record<EnumListId, string>> = {
   serverProviders: 'serverProviderName',
   serverRoles: 'serverRoleName',
   technologyFamilies: 'technologyFamilyName',
+  businessCriticalityLevels: 'businessCriticalityName',
+  cyberCriticalityLevels: 'cyberCriticalityName',
+  dataClasses: 'dataClassName',
+  recoveryWaves: 'recoveryWaveName',
 };
 
-const enumSections: EnumSectionConfig[] = [
+const sections: SectionConfig[] = [
+  // The classification keeps its business order: severity, then restoration.
+  ...classificationListIds.map((id): SectionConfig => ({ id, group: 'classification', kind: 'level' })),
   { id: 'adminZones', group: 'serversConnections', kind: 'adminZone' },
   { id: 'accessMethods', group: 'appsInterfaces' },
   { id: 'applicationCategories', group: 'appsInterfaces' },
@@ -93,6 +104,9 @@ const enumSections: EnumSectionConfig[] = [
   { id: 'serverKinds', group: 'serversConnections', kind: 'serverKind' },
   { id: 'serverRoles', group: 'serversConnections', kind: 'serverRole' },
   { id: 'technologyFamilies', group: 'serversConnections' },
+  { id: 'connectionTypes', group: 'serversConnections', kind: 'connectionType' },
+  { id: 'domains', group: 'serversConnections', kind: 'domain' },
+  { id: 'subnets', group: 'serversConnections', kind: 'subnet' },
   { id: 'hostingTypes', group: 'locations', kind: 'hosting' },
   { id: 'serverProviders', group: 'locations' },
   { id: 'lifecycleStates', group: 'appsInterfaces', lockedCodes: ['proposed', 'active', 'deprecated', 'retired'] },
@@ -105,36 +119,62 @@ const enumSections: EnumSectionConfig[] = [
   { id: 'incidentCategories', group: 'incidents' },
 ];
 
+const CLASSIFICATION_LISTS: ReadonlySet<ListId> = new Set<ListId>(classificationListIds);
+
 const listTitleKey = (id: ListId) => `pages.settings.lists.${id}.title`;
 const listDescriptionKey = (id: ListId) => `pages.settings.lists.${id}.description`;
 const listUsageKey = (id: ListId) => `pages.settings.lists.${id}.usage`;
-/** Lists whose purpose the rows do not show: their description goes in a tooltip beside the title. */
+/** Lists whose purpose or order the rows do not show: their description goes in a tooltip beside the title. */
 const HINTED_LISTS: ReadonlySet<ListId> = new Set<ListId>([
   'adminZones', 'domains', 'entities', 'hostingTypes', 'lifecycleStates', 'serverKinds', 'serverRoles', 'technologyFamilies',
+  ...classificationListIds,
 ]);
 
 /** Every list of the page, each one a field of the page's autosave. */
 const ALL_LISTS: ListId[] = [...enumListIds, 'connectionTypes', 'subnets', 'domains'];
 
-/** The lists of the list editor: every list of values but the custom ones. */
-const EDITOR_LISTS: ReadonlySet<ListId> = new Set(enumSections.filter((section) => section.kind !== 'adminZone').map((section) => section.id));
+/** A subnet has no name: its site and CIDR identify it, the CIDR names it. */
+type SubnetKey = { location_id: string; cidr: string };
+const subnetKeyOf = (row: SubnetOption): SubnetKey | null => (row.location_id && row.cidr ? { location_id: row.location_id, cidr: row.cidr } : null);
 
 /**
- * The page's own checks before a list is sent: every name given and valid (unique, not another
- * row's code, no comma where the CSV serializes the list with commas); in the list editor, no two
- * values shown with the same name in the person's language either. A subnet needs its CIDR.
+ * A subnet is known by its site and its CIDR. Its usage is read under the key it is stored with
+ * (`stored`, by row id), so that a row whose site or CIDR was just changed is checked as saved.
+ */
+function subnetIdentity(stored: Map<string, SubnetKey>): EnumEditorRowIdentity<any> {
+  const keyOf = (row: SubnetOption & { localId?: string }) => (row.localId && stored.get(row.localId)) || subnetKeyOf(row);
+  return {
+    key: (row) => { const key = keyOf(row); return key ? `${key.location_id}:${key.cidr}` : ''; },
+    usageKey: keyOf,
+    name: (row: SubnetOption) => row.cidr || '',
+  };
+}
+
+/** The checks of a list's own columns (subnets, classification levels), by row. */
+function ownIssues(id: ListId, rows: any[]): Map<number, ListIssue[]> {
+  if (id === 'subnets') return subnetIssues(rows);
+  if (CLASSIFICATION_LISTS.has(id)) return levelIssues(rows);
+  return new Map();
+}
+
+/**
+ * The page's own checks before a list is sent, those the server makes: every name given and valid
+ * (unique, not another row's code, no comma where the CSV serializes the list with commas), no two
+ * values shown with the same name in the person's language, the list's own columns valid, and a
+ * classification with a level still offered.
  */
 function listReady(state: SettingsState, id: ListId, rows: any[], locale: CatalogLocale): boolean {
-  if (id === 'subnets') return rows.every((row) => String(row.cidr || '').trim() !== '');
+  if (ownIssues(id, rows).size > 0) return false;
+  if (CLASSIFICATION_LISTS.has(id) && !rows.some((row) => !row.deprecated)) return false;
+  if (id === 'subnets') return true;
   const skipCodes = new Set((state.baseline?.lockedCodes?.[id] || []).map((code) => code.toLowerCase()));
   const options = { forbidComma: id === 'accessMethods', skipCodes };
-  if (!EDITOR_LISTS.has(id)) return catalogListIssues(rows, options).size === 0;
-  const defaults = catalogDefaults(id as EnumListId);
+  const defaults = catalogDefaults(id as CatalogList);
   return catalogEditorIssues(rows, (row) => shownCatalogName(row as EnumItem, locale, defaults), options).size === 0;
 }
 
-/** The columns of a list in the list editor: the name, the list's own columns, then "Stop offering". */
-function editorColumns(kind: EnumSectionConfig['kind'], t: TFunction, placeholder?: string): EnumEditorColumn<any>[] | undefined {
+/** The columns of a list of names: the name, the list's own columns, then "Stop offering". */
+function enumColumns(kind: SectionKind | undefined, t: TFunction, placeholder?: string): EnumEditorColumn<any>[] | undefined {
   if (kind === 'hosting') return [nameColumn(t, '35%', placeholder), hostingCategoryColumn(t, '35%'), retiredColumn(t, '15%')];
   if (kind === 'serverKind') return [nameColumn(t, '45%', placeholder), physicalColumn(t, '15%'), retiredColumn(t, '20%')];
   if (kind === 'serverRole') return [nameColumn(t, '40%', placeholder), graphTierColumn(t, 'center', '25%'), retiredColumn(t, '15%')];
@@ -143,11 +183,14 @@ function editorColumns(kind: EnumSectionConfig['kind'], t: TFunction, placeholde
 }
 
 /** The other fields of a new row of a list. */
-function newRowOf(kind: EnumSectionConfig['kind']): Record<string, unknown> {
+function newRowOf(id: ListId, kind: SectionKind | undefined, defaultLocationId: string): Record<string, unknown> {
   if (kind === 'hosting') return { category: 'cloud' };
   if (kind === 'serverKind') return { is_physical: false };
   if (kind === 'serverRole') return { graph_tier: 'center' };
   if (kind === 'entity') return { graph_tier: 'top' };
+  if (kind === 'domain') return { dns_suffix: '', system: false };
+  if (kind === 'subnet') return { location_id: defaultLocationId, cidr: '', network_zone: 'lan', description: '' };
+  if (kind === 'level') return id === 'businessCriticalityLevels' ? { description: '', maxMtdMinutes: null } : { description: '' };
   return {};
 }
 
@@ -203,6 +246,11 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
       const next = await updateItOpsSettings({ [id]: stripLocalIds(rows) } as Partial<ItOpsSettings>);
       queryClient.setQueryData(['it-ops-settings'], next);
       dispatch({ type: 'saved', id, sent: rows, saved: next });
+      if (CLASSIFICATION_LISTS.has(id)) {
+        // The levels name and rank the classification of applications, interfaces and connections.
+        void queryClient.invalidateQueries({ queryKey: ['application-classification-catalog'] });
+        void queryClient.invalidateQueries({ predicate: (query) => ['application', 'app-filter', 'interface', 'connection'].some((prefix) => String(query.queryKey[0]).startsWith(prefix)) });
+      }
     } catch (error) {
       if (!isTransientSaveFailure(error)) dispatch({ type: 'revertList', id });
       throw error;
@@ -227,9 +275,9 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
   };
 
   // Locked rows come from the server (lifecycle statuses, system domains); protected rows are defaults it re-adds.
-  const editorGuards = (id: EnumListId) => ({
+  const editorGuards = (id: ListId) => ({
     usageList: id,
-    lockedCodes: state.baseline?.lockedCodes?.[id] ?? enumSections.find((section) => section.id === id)?.lockedCodes,
+    lockedCodes: state.baseline?.lockedCodes?.[id] ?? sections.find((section) => section.id === id)?.lockedCodes,
     protectedCodes: state.baseline?.protectedCodes?.[id],
     readOnly,
   });
@@ -263,13 +311,59 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
     }
   };
 
-  /** A new row on top of the administration zones, whose order says how sensitive each zone is. */
-  const addOnTop = (id: ListId, row: Record<string, unknown>) => changeList(id, [{ ...row, localId: makeLocalId(id) }, ...listRows(latestStateRef.current, id)]);
-  // The editors of connection types, domains and subnets: a new row goes at the bottom, the cursor in it.
-  const editorBoxes = React.useRef<Partial<Record<ListId, HTMLElement | null>>>({});
-  const addAtBottom = (id: 'connectionTypes' | 'domains' | 'subnets', row: Record<string, unknown>) => {
-    changeList(id, [...listRows(latestStateRef.current, id), { ...row, localId: makeLocalId(id) }]);
-    focusAddedRow(editorBoxes.current[id] ?? null, t('common:enumEditor.name'));
+  // The trusts of a domain: a dialog over the list, its domains named as the rest of the application names them.
+  const [trustsOf, setTrustsOf] = React.useState<{ item: DomainOption; save: (trusts: DomainOption['trusts']) => void } | null>(null);
+  const domainName = (domain: DomainOption) => shownCatalogName(domain as unknown as EnumItem, locale, catalogDefaults('domains'));
+  const networkZones = React.useMemo(() => localizeCatalogList(state.enums.networkSegments || [], locale, catalogDefaults('networkSegments')), [locale, state.enums.networkSegments]);
+  const defaultLocationId = locations?.[0]?.id || '';
+
+  // The stored key of each subnet row, taken while the list is as stored.
+  const storedSubnetKeys = React.useRef(new Map<string, SubnetKey>());
+  const shownState = latestStateRef.current;
+  if (shownState.baseline && !shownState.dirty.subnets) {
+    storedSubnetKeys.current = new Map(listRows(shownState, 'subnets').flatMap((row: any) => {
+      const key = subnetKeyOf(row);
+      return row.localId && key ? [[row.localId, key] as [string, SubnetKey]] : [];
+    }));
+  }
+
+  /** The issues of a list's own columns, in the person's language. */
+  const rowIssuesOf = (id: ListId) => (rows: any[]) => {
+    const issues = new Map<number, EnumEditorRowIssue[]>();
+    // A row added and left empty says nothing: it is never sent.
+    for (const [index, list] of ownIssues(id, rows)) if (!isBlankRow(id, rows[index])) issues.set(index, list.map((issue) => ({ column: issue.column, text: t(`pages.settings.issues.${issue.key}`, issue.params) })));
+    return issues;
+  };
+
+  /** The editor of a list: the shared props, then those of its kind. */
+  const editorOf = (section: SectionConfig) => {
+    const { id, kind } = section;
+    const exampleKey = nameExampleKey[id];
+    const namePlaceholder = exampleKey ? t(`pages.settings.placeholders.${exampleKey}`) : undefined;
+    const props: EnumEditorProps<any> = {
+      // The rows as last dispatched: a save's answer rendered before the editor's last change would bring back older rows.
+      items: listRows(shownState, id),
+      onChange: (next, how) => changeList(id, withLocalIds(next, id), how),
+      onCommit: autosave.commit,
+      newRow: () => newRowOf(id, kind, defaultLocationId),
+      namePlaceholder,
+      defaults: id === 'subnets' ? undefined : catalogDefaults(id as CatalogList),
+      forbidComma: id === 'accessMethods',
+      columns: enumColumns(kind, tc, namePlaceholder),
+      ...editorGuards(id),
+    };
+    if (kind === 'connectionType') Object.assign(props, { columns: connectionTypeColumns(t, tc, locale) });
+    if (kind === 'domain') Object.assign(props, { columns: domainColumns(t, tc, (item, save) => setTrustsOf({ item, save }), readOnly) });
+    if (kind === 'subnet') Object.assign(props, { columns: subnetColumns(t, tc, locations || [], networkZones), rowIdentity: subnetIdentity(storedSubnetKeys.current), translatable: false, focusKey: 'cidr', rowIssues: rowIssuesOf(id) });
+    if (kind === 'adminZone') Object.assign(props, { columns: adminZoneColumns(t, tc), reorder: true, translateDescription: true });
+    if (kind === 'level') Object.assign(props, { columns: levelColumns(t, tc, id, namePlaceholder ?? ''), reorder: true, translateDescription: true, keepOneOffered: true, rowIssues: rowIssuesOf(id) });
+    return <EnumEditor {...props} />;
+  };
+
+  const hintOf = (id: ListId) => {
+    if (!HINTED_LISTS.has(id)) return undefined;
+    // The order of the administration zones says how sensitive each one is.
+    return id === 'adminZones' ? `${t(listDescriptionKey(id))} ${t('pages.settings.lists.adminZones.orderHint')}` : t(listDescriptionKey(id));
   };
 
   return (
@@ -285,96 +379,32 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
       {/* Kept mounted while hidden: a list draft not yet saved survives a visit to the Netbox tab. */}
       <Box sx={{ display: listsShown ? 'flex' : 'none', flexDirection: 'column', gap: 2 }}>
         {!!autosave.error && <Typography role="alert" sx={{ fontSize: 12, color: 'kanap.danger' }}>{autosaveErrorMessage(autosave.error, t, t('pages.settings.updateFailed'))}</Typography>}
-        {data && <ClassificationCatalogSettings settings={data} readOnly={readOnly} />}
         <Stack spacing={3}>
           {listGroupIds.map((groupId, groupIndex) => {
-            const groupEnumSections = enumSections.filter((section) => section.group === groupId);
-            const extraSections = groupId === 'serversConnections'
-              ? [{ id: 'connectionTypes' as const }, { id: 'domains' as const }, { id: 'subnets' as const }]
-              : [];
-
-            const groupSections = [...groupEnumSections, ...extraSections]
-              .map((section) => ({ ...section, title: t(listTitleKey(section.id)) }))
-              .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
-
+            const groupSections = sections
+              .filter((section) => section.group === groupId)
+              .map((section) => ({ ...section, title: t(listTitleKey(section.id)) }));
+            if (groupId !== 'classification') groupSections.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
             return (
               <SettingsGroup key={groupId} title={t(`pages.settings.groups.${groupId}.title`)} showDivider={groupIndex > 0}>
-                {groupSections.map((section) => {
-                  if (section.id === 'connectionTypes') {
-                    return (
-                      <SettingsSection key={section.id} title={section.title} description={t(listUsageKey('connectionTypes'))}>
-                        <SettingsControls onAdd={() => addAtBottom('connectionTypes', { category: '', label: '', code: '', typicalPorts: '', deprecated: false })} readOnly={readOnly} />
-                        <Box ref={(el: HTMLElement | null) => { editorBoxes.current.connectionTypes = el; }} onBlur={autosave.commit}>
-                          <ConnectionTypesEditor items={state.connectionTypes} onChange={(next) => changeList('connectionTypes', withLocalIds(next, 'ct'))} readOnly={readOnly} />
-                        </Box>
-                        {refusal('connectionTypes')}
-                      </SettingsSection>
-                    );
-                  }
-                  if (section.id === 'subnets') {
-                    const defaultLocationId = locations?.[0]?.id || '';
-                    return (
-                      <SettingsSection key={section.id} title={section.title} description={t(listUsageKey('subnets'))}>
-                        <SettingsControls onAdd={() => addAtBottom('subnets', { location_id: defaultLocationId, cidr: '', vlan_number: undefined, network_zone: 'lan', description: '', deprecated: false })} readOnly={readOnly} />
-                        <Box ref={(el: HTMLElement | null) => { editorBoxes.current.subnets = el; }} onBlur={autosave.commit}>
-                          <SubnetsEditor items={state.subnets} networkZones={state.enums.networkSegments || []} locations={locations || []} onChange={(next) => changeList('subnets', withLocalIds(next, 'subnet'))} readOnly={readOnly} />
-                        </Box>
-                        {refusal('subnets')}
-                      </SettingsSection>
-                    );
-                  }
-                  if (section.id === 'domains') {
-                    return (
-                      <SettingsSection key={section.id} title={section.title} description={t(listUsageKey('domains'))} hint={listHint('domains')}>
-                        <SettingsControls onAdd={() => addAtBottom('domains', { code: '', label: '', dns_suffix: '', deprecated: false, system: false })} readOnly={readOnly} />
-                        <Box ref={(el: HTMLElement | null) => { editorBoxes.current.domains = el; }} onBlur={autosave.commit}>
-                          <DomainsEditor items={state.domains} onChange={(next) => changeList('domains', withLocalIds(next, 'domain'))} readOnly={readOnly} />
-                        </Box>
-                        {refusal('domains')}
-                      </SettingsSection>
-                    );
-                  }
-
-                  const enumSection = section as EnumSectionConfig & { title: string };
-                  const id = enumSection.id;
-                  const items = state.enums[id] || [];
-                  const exampleKey = nameExampleKey[id];
-                  const namePlaceholder = exampleKey ? t(`pages.settings.placeholders.${exampleKey}`) : undefined;
-
-                  if (enumSection.kind === 'adminZone') {
-                    return (
-                      <SettingsSection key={id} title={enumSection.title} description={t(listUsageKey(id))} hint={listHint(id)}>
-                        <SettingsControls onAdd={() => addOnTop(id, { code: '', label: '', deprecated: false })} readOnly={readOnly} />
-                        <Box onBlur={autosave.commit}>
-                          <AdminZonesEditor items={items as AdminZoneOption[]} onChange={(next) => changeList(id, withLocalIds(next, id))} readOnly={readOnly} />
-                        </Box>
-                        {refusal(id)}
-                      </SettingsSection>
-                    );
-                  }
-
-                  return (
-                    <SettingsSection key={id} title={enumSection.title} description={t(listUsageKey(id))} hint={listHint(id)}>
-                      <EnumEditor
-                        items={items}
-                        onChange={(next, how) => changeList(id, withLocalIds(next, id), how)}
-                        onCommit={autosave.commit}
-                        columns={editorColumns(enumSection.kind, tc, namePlaceholder)}
-                        newRow={() => newRowOf(enumSection.kind)}
-                        namePlaceholder={namePlaceholder}
-                        defaults={catalogDefaults(id)}
-                        forbidComma={id === 'accessMethods'}
-                        {...editorGuards(id)}
-                      />
-                      {refusal(id)}
-                    </SettingsSection>
-                  );
-                })}
+                {groupSections.map((section) => (
+                  <SettingsSection key={section.id} title={section.title} description={t(listUsageKey(section.id))} hint={hintOf(section.id)}>
+                    {editorOf(section)}
+                    {refusal(section.id)}
+                  </SettingsSection>
+                ))}
               </SettingsGroup>
             );
           })}
         </Stack>
       </Box>
+      <DomainTrustsDialog
+        domain={trustsOf?.item ?? null}
+        domains={state.domains}
+        nameOf={domainName}
+        onClose={() => setTrustsOf(null)}
+        onSave={(trusts) => trustsOf?.save(trusts)}
+      />
       {netbox}
     </SettingsPage>
   );

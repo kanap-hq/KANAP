@@ -1,9 +1,9 @@
 import { AuditService } from '../audit/audit.service';
 import { ClassificationCatalog, ClassificationLevel, CLASSIFICATION_CATALOG_KEYS, OBSOLETE_CATALOG_METADATA_KEYS, catalogFromMetadata, catalogToMetadata, validateClassificationCatalog } from './classification-catalog';
-import { CatalogTranslations, catalogAliases, normalizeTranslations, prepareCatalogListForWrite } from './catalog-codes';
+import { CatalogTranslations, catalogAliases, catalogNameConflict, codedRefusal, normalizeTranslations, prepareCatalogListForWrite } from './catalog-codes';
 import { catalogValueRefusal, findCatalogOption, offeredCatalogList, offeredCatalogOptions, resolveOfferedCatalogCode } from './catalog-resolve';
 import { CATALOG_USAGE, CatalogUsageItem, UsageKey, countCatalogUsage, subnetUsageKey, usedCatalogCodes } from './catalog-usage';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { englishList, RecordInUseException } from '../common/record-in-use';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Repository } from 'typeorm';
@@ -248,6 +248,15 @@ export function formatApplicationCategoryOptions(options: Array<{ code: string; 
     })
     .join(', ');
 }
+
+/** The English names of the own columns of the lists, for the refusals' messages (the screens name them from the code). */
+const FIELD_NAMES = {
+  forest: 'Forest',
+  account_count: 'Number of accounts',
+  machine_count: 'Number of machines',
+  admin_group: 'Administrator group',
+  description: 'Description',
+} as const;
 
 @Injectable()
 export class ItOpsSettingsService {
@@ -562,7 +571,7 @@ export class ItOpsSettingsService {
   private normalizeCode(value: unknown): string {
     const code = String(value || '').trim().toLowerCase();
     if (!code) {
-      throw new BadRequestException('code is required');
+      throw codedRefusal('catalog_code_required', 'code is required');
     }
     return code;
   }
@@ -777,7 +786,7 @@ export class ItOpsSettingsService {
     const cidrPattern = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/(\d{1,2})$/;
     const match = text.match(cidrPattern);
     if (!match) {
-      throw new BadRequestException(`Invalid CIDR format "${value}"`);
+      throw codedRefusal('subnet_cidr_invalid', `Invalid CIDR format "${value}"`, { value: text });
     }
 
     // Validate octet values (0-255)
@@ -789,14 +798,14 @@ export class ItOpsSettingsService {
     ];
     for (const octet of octets) {
       if (octet < 0 || octet > 255) {
-        throw new BadRequestException(`Invalid CIDR "${value}": octet value must be 0-255`);
+        throw codedRefusal('subnet_cidr_invalid', `Invalid CIDR "${value}": octet value must be 0-255`, { value: text });
       }
     }
 
     // Validate prefix length (0-32 for IPv4)
     const prefix = parseInt(match[5], 10);
     if (prefix < 0 || prefix > 32) {
-      throw new BadRequestException(`Invalid CIDR "${value}": prefix length must be 0-32`);
+      throw codedRefusal('subnet_cidr_invalid', `Invalid CIDR "${value}": prefix length must be 0-32`, { value: text });
     }
 
     return text;
@@ -826,7 +835,7 @@ export class ItOpsSettingsService {
         // Handle legacy subnets without location_id
         if (!location_id) {
           if (strict) {
-            throw new BadRequestException('location_id is required for each subnet');
+            throw codedRefusal('subnet_location_required', 'location_id is required for each subnet');
           }
           // Auto-assign to first location when reading legacy data
           if (firstLocationId) {
@@ -838,7 +847,7 @@ export class ItOpsSettingsService {
 
         if (!validLocationIds.has(location_id)) {
           if (strict) {
-            throw new BadRequestException(`Invalid location_id "${location_id}" for subnet`);
+            throw codedRefusal('subnet_location_invalid', `Invalid location_id "${location_id}" for subnet`, { value: location_id });
           }
           continue; // Skip subnets with invalid location_id when reading
         }
@@ -849,7 +858,7 @@ export class ItOpsSettingsService {
         const network_zone = String(raw?.network_zone ?? '').trim().toLowerCase();
         if (!network_zone || !networkZoneCodes.has(network_zone)) {
           if (strict) {
-            throw new BadRequestException(`Invalid network_zone "${raw?.network_zone}" for subnet ${cidr}`);
+            throw codedRefusal('subnet_zone_invalid', `Invalid network_zone "${raw?.network_zone}" for subnet ${cidr}`, { value: String(raw?.network_zone ?? ''), cidr });
           }
           continue; // Skip subnets with invalid network_zone when reading
         }
@@ -869,7 +878,7 @@ export class ItOpsSettingsService {
             : undefined;
         if (vlan_number !== undefined && (isNaN(vlan_number) || vlan_number < 1 || vlan_number > 4094)) {
           if (strict) {
-            throw new BadRequestException(`Invalid vlan_number for subnet ${cidr}. Must be between 1 and 4094.`);
+            throw codedRefusal('subnet_vlan_invalid', `Invalid vlan_number for subnet ${cidr}. Must be between 1 and 4094.`, { cidr, value: String(raw?.vlan_number), min: 1, max: 4094 });
           }
           continue; // Skip subnets with invalid vlan_number when reading
         }
@@ -880,8 +889,10 @@ export class ItOpsSettingsService {
           const existingCidr = vlanByLocation.get(vlanKey);
           if (existingCidr && existingCidr !== cidr) {
             if (strict) {
-              throw new BadRequestException(
+              throw codedRefusal(
+                'subnet_vlan_taken',
                 `Duplicate VLAN number ${vlan_number} at this location: already assigned to subnet ${existingCidr}`,
+                { vlan: vlan_number, other: existingCidr, cidr },
               );
             }
             continue; // Skip duplicate VLANs when reading
@@ -934,9 +945,9 @@ export class ItOpsSettingsService {
         const dns_suffix = String(raw?.dns_suffix ?? label ?? '').trim().toLowerCase();
         const deprecated = !!raw?.deprecated;
         const translations = normalizeTranslations(raw?.translations);
-        const forest = this.optionalText(raw?.forest, 'Forest', 200, strict);
-        const account_count = this.optionalCount(raw?.account_count, 'Number of accounts', strict);
-        const machine_count = this.optionalCount(raw?.machine_count, 'Number of machines', strict);
+        const forest = this.optionalText(raw?.forest, 'forest', 200, strict);
+        const account_count = this.optionalCount(raw?.account_count, 'account_count', strict);
+        const machine_count = this.optionalCount(raw?.machine_count, 'machine_count', strict);
         byCode.set(code, {
           code, label, dns_suffix, deprecated, system: false,
           ...(translations ? { translations } : {}),
@@ -959,7 +970,7 @@ export class ItOpsSettingsService {
     // itself is dropped; one trust per domain pair (the first one wins).
     for (const [code, trusts] of rawTrusts) {
       if (!Array.isArray(trusts)) {
-        if (strict) throw new BadRequestException('Domains: trusts must be a list');
+        if (strict) throw codedRefusal('domain_trusts_invalid', 'Domains: trusts must be a list');
         continue;
       }
       const kept = new Map<string, DomainTrust>();
@@ -967,7 +978,7 @@ export class ItOpsSettingsService {
         const domain = String((trust as any)?.domain ?? '').trim().toLowerCase();
         const rawDirection = String((trust as any)?.direction ?? '').trim().toLowerCase();
         const direction = (DOMAIN_TRUST_DIRECTIONS as string[]).includes(rawDirection) ? rawDirection as DomainTrustDirection : null;
-        if (!direction && strict) throw new BadRequestException(`Domains: "${rawDirection}" is not a trust direction (two_way, outgoing or incoming)`);
+        if (!direction && strict) throw codedRefusal('domain_trust_direction_invalid', `Domains: "${rawDirection}" is not a trust direction (two_way, outgoing or incoming)`, { value: rawDirection });
         if (!domain || domain === code || this.lockedDomainCodes.has(domain) || !byCode.has(domain) || kept.has(domain)) continue;
         kept.set(domain, { domain, direction: direction ?? 'two_way' });
       }
@@ -978,11 +989,11 @@ export class ItOpsSettingsService {
   }
 
   /** A short text, trimmed; empty is absent. Too long: refused on a write, cut on a read. */
-  private optionalText(value: unknown, field: string, max: number, strict: boolean): string | undefined {
+  private optionalText(value: unknown, field: keyof typeof FIELD_NAMES, max: number, strict: boolean): string | undefined {
     const text = String(value ?? '').trim();
     if (!text) return undefined;
     if (text.length > max) {
-      if (strict) throw new BadRequestException(`${field} is too long (${max} characters maximum)`);
+      if (strict) throw codedRefusal('catalog_text_too_long', `${FIELD_NAMES[field]} is too long (${max} characters maximum)`, { field, max });
       return text.slice(0, max);
     }
     return text;
@@ -993,11 +1004,11 @@ export class ItOpsSettingsService {
    * its text; empty is absent. Anything else (a boolean, a list, a fraction): refused on a write,
    * dropped on a read.
    */
-  private optionalCount(value: unknown, field: string, strict: boolean): number | undefined {
+  private optionalCount(value: unknown, field: keyof typeof FIELD_NAMES, strict: boolean): number | undefined {
     if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) return undefined;
     const n = typeof value === 'number' ? value : typeof value === 'string' && /^\s*\d+\s*$/.test(value) ? Number(value) : NaN;
     if (Number.isInteger(n) && n >= 0 && n <= 100_000_000) return n;
-    if (strict) throw new BadRequestException(`${field} must be a whole number from 0 to 100,000,000`);
+    if (strict) throw codedRefusal('catalog_count_invalid', `${FIELD_NAMES[field]} must be a whole number from 0 to 100,000,000`, { field, min: 0, max: 100_000_000 });
     return undefined;
   }
 
@@ -1009,8 +1020,8 @@ export class ItOpsSettingsService {
       const code = this.normalizeCode(raw?.code ?? raw?.value);
       const label = this.normalizeLabel(raw?.label, code);
       const translations = normalizeTranslations(raw?.translations);
-      const admin_group = this.optionalText(raw?.admin_group, 'Administrator group', 200, strict);
-      const description = this.optionalText(raw?.description, 'Description', 2000, strict);
+      const admin_group = this.optionalText(raw?.admin_group, 'admin_group', 200, strict);
+      const description = this.optionalText(raw?.description, 'description', 2000, strict);
       byCode.set(code, {
         code, label, deprecated: !!raw?.deprecated,
         ...(admin_group ? { admin_group } : {}),
@@ -1167,7 +1178,7 @@ export class ItOpsSettingsService {
     }
     const fallbackCode = options[0]?.code ?? defaultCode;
     if (!fallbackCode) {
-      throw new BadRequestException('No application categories are configured');
+      throw codedRefusal('application_categories_empty', 'No application categories are configured');
     }
     return fallbackCode;
   }
@@ -1237,6 +1248,7 @@ export class ItOpsSettingsService {
     const current = await this.getMetadataSettings(tenant, { manager: opts?.manager });
     const next: ItOpsSettings = { ...current };
     patch = this.prepareCatalogPatch(patch);
+    this.assertBuiltInRowsUnchanged(patch);
 
     if (patch.applicationCategories) {
       next.applicationCategories = this.normalizeList(
@@ -1419,7 +1431,7 @@ export class ItOpsSettingsService {
 
   async getClassificationCatalog(tenantId: string, opts?: { manager?: EntityManager }): Promise<ClassificationCatalog> {
     const tenant = await this.repo(opts?.manager).findOne({ where: { id: tenantId } });
-    if (!tenant) throw new BadRequestException('Tenant not found');
+    if (!tenant) throw codedRefusal('tenant_not_found', 'Tenant not found');
     return catalogFromMetadata(tenant.metadata?.it_ops as any);
   }
 
@@ -1494,10 +1506,40 @@ export class ItOpsSettingsService {
           const owner = owners.get(alias);
           if (owner && owner.code !== row.code) {
             const [value, other] = kept.has(row.code) && !kept.has(owner.code) ? [owner, row] : [row, owner];
-            const keeps = kept.has(other.code) ? ', a value Kadratis always keeps' : '';
-            throw new BadRequestException(`${meta.name}: "${value.label}" clashes with "${other.label}"${keeps} (names, translations and codes must be unique)`);
+            throw catalogNameConflict(meta.name, value.label, other.label, kept.has(other.code));
           }
           owners.set(alias, row);
+        }
+      }
+    }
+  }
+
+  /**
+   * The built-in rows of a save (lifecycle statuses, system domains) are sent as read: the screens
+   * send the whole list back. One sent changed is refused: Kadratis keeps it as shipped. A row left
+   * out is put back, and an empty name means no name was sent.
+   */
+  private assertBuiltInRowsUnchanged(patch: Partial<ItOpsSettings>): void {
+    const built: Array<[string, Array<Record<string, any>>, string[]]> = [
+      ['lifecycleStates', this.lockedLifecycleStates, []],
+      ['domains', this.defaultDomains.filter((row) => row.system), ['dns_suffix', 'forest', 'account_count', 'machine_count']],
+    ];
+    for (const [key, rows, fields] of built) {
+      const sent = (patch as any)[key];
+      if (!Array.isArray(sent)) continue;
+      const byCode = new Map(rows.map((row) => [row.code, row]));
+      for (const raw of sent as Array<Record<string, any>>) {
+        const shipped = byCode.get(String(raw?.code ?? '').trim().toLowerCase());
+        if (!shipped) continue;
+        const label = String(raw.label ?? '').trim();
+        const changed = (label !== '' && label !== shipped.label)
+          || !!raw.deprecated !== !!shipped.deprecated
+          || normalizeTranslations(raw.translations) !== undefined
+          || (Array.isArray(raw.trusts) ? raw.trusts.length > 0 : raw.trusts !== undefined && raw.trusts !== null)
+          || fields.some((field) => String(raw[field] ?? '').trim() !== String(shipped[field] ?? '').trim());
+        if (changed) {
+          const name = ItOpsSettingsService.LIST_META[key].name;
+          throw codedRefusal('catalog_value_locked', `${name}: "${shipped.label}" is built in and cannot be changed`, { list: name, value: shipped.label });
         }
       }
     }
@@ -1515,7 +1557,7 @@ export class ItOpsSettingsService {
 
   /** Usage of one catalog value on business records, shared by the usage endpoint and the PATCH guard. */
   async getCatalogUsage(tenantId: string, list: string, key: UsageKey, opts?: { manager?: EntityManager }): Promise<{ total: number; usage: CatalogUsageItem[] }> {
-    if (!(list in CATALOG_USAGE)) throw new BadRequestException(`Unknown catalog "${list}"`);
+    if (!(list in CATALOG_USAGE)) throw codedRefusal('catalog_unknown', `Unknown catalog "${list}"`, { list });
     const manager = opts?.manager ?? this.tenants.manager;
     const settings = list === 'networkSegments' ? await this.getSettings(tenantId, { manager }) : undefined;
     const usage = await countCatalogUsage(manager, tenantId, list, key, settings?.subnets);

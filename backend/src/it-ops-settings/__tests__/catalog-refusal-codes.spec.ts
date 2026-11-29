@@ -40,4 +40,21 @@ for (const file of sources(root)) {
 assert.ok(sentences >= 5, `the scan finds the refusals of retired values (found ${sentences})`);
 assert.deepEqual(uncoded, [], `a refusal of a retired catalog value without the code catalog_value_retired: ${uncoded.join(', ')}`);
 
+// Every refusal of the settings lists is coded too, so that the page says it in the person's
+// language under the list: no `BadRequestException` of this folder is built from a bare sentence.
+// It is built from an object that starts with its `code` (`codedRefusal`, `catalogValueRefusal`).
+const settingsDir = backendPath('src/it-ops-settings');
+const bare: string[] = [];
+let refusals = 0;
+for (const file of sources(settingsDir)) {
+  const text = fs.readFileSync(file, 'utf8');
+  for (const match of text.matchAll(/new BadRequestException\(\s*(\S)/g)) {
+    refusals += 1;
+    const opening = text.slice(match.index! + match[0].length - 1, match.index! + match[0].length + 40);
+    if (!/^\{\s*code\b/.test(opening)) bare.push(`${path.relative(root, file)}:${text.slice(0, match.index).split('\n').length}`);
+  }
+}
+assert.ok(refusals >= 3, `the scan finds the refusals of the settings folder (found ${refusals})`);
+assert.deepEqual(bare, [], `a refusal of the settings lists without a code: ${bare.join(', ')}`);
+
 console.log('catalog-refusal-codes.spec.ts passed');

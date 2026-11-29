@@ -276,10 +276,48 @@ const SHIPPED_CONNECTION_TYPE_CATEGORIES: Record<string, string> = {
   'Generic': 'generic',
 };
 
+/**
+ * The typical ports of the shipped connection types written in words (`typicalPorts` of
+ * `defaultConnectionTypes` in the backend), by English text: shown in the user's language
+ * (`it:catalogDefaults.connectionTypePorts.<key>`) while still written as shipped.
+ */
+const SHIPPED_CONNECTION_TYPE_PORTS: Record<string, string> = {
+  'multiple': 'multiple',
+  '135 + dynamic': 'dynamic_135',
+};
+
+/** A shipped text of `group` shown in `locale`; any other text as typed. */
+function shippedTextLabel(table: Record<string, string>, group: string, text: string, locale: string): string {
+  const key = Object.prototype.hasOwnProperty.call(table, text) ? table[text] : undefined;
+  if (!key) return text;
+  const label = i18n.getResource(locale, 'it', `catalogDefaults.${group}.${key}`);
+  return typeof label === 'string' ? label : text;
+}
+
+/** The text stored for a typed one: the shipped text whose `locale` display is `text`, else `text`. */
+function shippedTextBase(table: Record<string, string>, group: string, text: string, locale: string): string {
+  return Object.keys(table).find((shipped) => shippedTextLabel(table, group, shipped, locale) === text) ?? text;
+}
+
 /** A connection type category as shown in `locale`: translated when it is a shipped one, as typed otherwise. */
 export function connectionTypeCategoryLabel(category: string, locale: string): string {
-  const key = Object.prototype.hasOwnProperty.call(SHIPPED_CONNECTION_TYPE_CATEGORIES, category) ? SHIPPED_CONNECTION_TYPE_CATEGORIES[category] : undefined;
-  if (!key) return category;
-  const label = i18n.getResource(locale, 'it', `catalogDefaults.connectionTypeCategories.${key}`);
-  return typeof label === 'string' ? label : category;
+  return shippedTextLabel(SHIPPED_CONNECTION_TYPE_CATEGORIES, 'connectionTypeCategories', category, locale);
+}
+
+/**
+ * The category stored for a typed one: the shipped category whose text `locale` shows is `text`
+ * gives back its shipped (English) text, so it stays translated; any other text is stored as typed.
+ */
+export function connectionTypeCategoryBase(text: string, locale: string): string {
+  return shippedTextBase(SHIPPED_CONNECTION_TYPE_CATEGORIES, 'connectionTypeCategories', text, locale);
+}
+
+/** Typical ports as shown in `locale`: the shipped words translated, anything else as typed. */
+export function connectionTypePortsLabel(ports: string, locale: string): string {
+  return shippedTextLabel(SHIPPED_CONNECTION_TYPE_PORTS, 'connectionTypePorts', ports, locale);
+}
+
+/** The typical ports stored for typed ones: the shipped words typed in `locale` give back their shipped text. */
+export function connectionTypePortsBase(text: string, locale: string): string {
+  return shippedTextBase(SHIPPED_CONNECTION_TYPE_PORTS, 'connectionTypePorts', text, locale);
 }

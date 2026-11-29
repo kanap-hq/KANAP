@@ -170,7 +170,7 @@ Click any row to open the workspace. The workspace has a **header** with quick m
 
 The tabs are **Overview**, **Deployments**, **Interfaces**, **Operations**, **Compliance**, **Relations** and **History** (the changes made to the application, see [Record history](record-history.md)).
 
-**Values no longer offered**: The category, the lifecycle, the access methods and the lifecycle of a deployment list the values still offered in [IT Landscape Settings](it-ops-settings.md). A value marked **No longer offered** stays on the applications that already have it, which keep it when they are saved. The other applications cannot take it, on this page, in bulk, in a CSV import or through Kad.
+**Values no longer offered**: The category, the lifecycle, the access methods and the lifecycle of a deployment list the values still offered in [IT Landscape Settings](it-ops-settings.md). A value with **Stop offering** ticked stays on the applications that already have it, which keep it when they are saved. The other applications cannot take it, on this page, in bulk, in a CSV import or through Kad.
 
 ### Header
 
@@ -715,7 +715,7 @@ For fields configured in **IT Landscape > Settings**, you can use either the int
 
 The system automatically normalizes values during import, so `Line-of-business`, `line-of-business`, and `lob` all resolve to the same category. The labels the screen shows are accepted in English, French, German and Spanish: `Active`, `Actif`, `Aktiv` and `Activo` all name the same lifecycle. A file exported in one language therefore imports in another.
 
-A category, a lifecycle or an access method marked **No longer offered** is refused on a row whose application does not already have it. The row error lists the values allowed.
+A category, a lifecycle or an access method with **Stop offering** ticked is refused on a row whose application does not already have it. The row error lists the values allowed.
 
 ### Matching and updates
 

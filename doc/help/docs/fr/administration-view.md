@@ -36,7 +36,7 @@ La bande du haut liste les zones dans l'ordre des paramètres, la plus sensible 
 
 Cliquez sur une ligne pour n'afficher que ses actifs dans la table en dessous. Cliquez à nouveau pour afficher tous les actifs. La ligne **Sans zone** donne le nombre d'actifs qui n'ont pas encore de zone.
 
-Les actifs et les technologies retirés sont exclus. Une zone marquée **Ne plus proposer** dans les paramètres reste affichée tant que des actifs ou des services d'annuaire y sont placés. Une zone supprimée des paramètres alors que des actifs ou des services d'annuaire la nomment encore s'affiche après les autres comme **Zone inconnue**, avec son code.
+Les actifs et les technologies retirés sont exclus. Une zone dont la case **Ne plus proposer** est cochée dans les paramètres reste affichée tant que des actifs ou des services d'annuaire y sont placés. Une zone supprimée des paramètres alors que des actifs ou des services d'annuaire la nomment encore s'affiche après les autres comme **Zone inconnue**, avec son code.
 
 Si aucune zone n'existe encore, la page le dit et, si vous pouvez lire les paramètres, renvoie vers eux.
 
@@ -44,7 +44,7 @@ Si aucune zone n'existe encore, la page le dit et, si vous pouvez lire les param
 
 Sous la bande, un bouton par point de contrôle donne son nom court et son nombre d'actifs. Survolez-le pour lire le titre complet et ce qu'il faut faire. Cliquez dessus pour n'afficher que les actifs concernés dans la table, et à nouveau pour afficher tous les actifs.
 
-La zone la plus sensible est la première zone des paramètres qui n'est pas marquée **Ne plus proposer**.
+La zone la plus sensible est la première zone des paramètres dont la case **Ne plus proposer** n'est pas cochée.
 
 | Point de contrôle | Actifs listés |
 |---|---|
@@ -54,7 +54,7 @@ La zone la plus sensible est la première zone des paramètres qui n'est pas mar
 | **Hôte moins sensible** | Les actifs à remonter : un hôte qui fait tourner un actif d'une zone plus sensible (un hôte en tier 1 qui fait tourner une machine virtuelle en tier 0, par exemple), ou le membre d'un cluster d'une zone plus sensible (un hôte ESX en tier 1 dans un cluster en tier 0, par exemple) |
 | **Application hébergée** | Les actifs de la zone la plus sensible qui hébergent une application en service. Vérifiez que chaque application y a sa place |
 
-Pour **Hôte moins sensible**, Kadratis lit les relations **Contient** des actifs et les membres des clusters. Ce qui fait tourner un actif doit être dans une zone au moins aussi sensible. Une zone marquée **Ne plus proposer** ou absente des paramètres est ignorée. Un actif sans zone interrompt la vérification de la chaîne : Kadratis ne compare ni cet actif ni les actifs qui lui sont liés, et **Zone non renseignée** le liste.
+Pour **Hôte moins sensible**, Kadratis lit les relations **Contient** des actifs et les membres des clusters. Ce qui fait tourner un actif doit être dans une zone au moins aussi sensible. Une zone dont la case **Ne plus proposer** est cochée, ou absente des paramètres, est ignorée. Un actif sans zone interrompt la vérification de la chaîne : Kadratis ne compare ni cet actif ni les actifs qui lui sont liés, et **Zone non renseignée** le liste.
 
 Sans aucune zone dans les paramètres, seul **Zone non renseignée** s'affiche, et la page vous invite à ajouter une zone.
 
@@ -79,7 +79,7 @@ Avec `infrastructure:member`, une case ouvre chaque ligne :
 - Cochez des lignes pour les choisir une à une.
 - Cochez la case de l'en-tête pour choisir tous les actifs du filtre en cours, y compris ceux qui ne sont pas encore chargés. Vous pouvez ensuite décocher des lignes pour les écarter.
 
-Modifier la recherche ou les filtres efface le choix. **Affecter à une zone** ouvre une fenêtre où vous choisissez une zone, ou **Sans zone** pour l'effacer. Une zone marquée **Ne plus proposer** ne peut pas être choisie. Avant que vous confirmiez, la fenêtre compte les actifs dont la zone va changer parmi les actifs choisis. Une affectation couvre jusqu'à 5 000 actifs : au-delà, affinez les filtres.
+Modifier la recherche ou les filtres efface le choix. **Affecter à une zone** ouvre une fenêtre où vous choisissez une zone, ou **Sans zone** pour l'effacer. Une zone dont la case **Ne plus proposer** est cochée ne peut pas être choisie. Avant que vous confirmiez, la fenêtre compte les actifs dont la zone va changer parmi les actifs choisis. Une affectation couvre jusqu'à 5 000 actifs : au-delà, affinez les filtres.
 
 Si des actifs entrent dans le filtre entre le décompte et la confirmation, Kadratis refuse la modification et compte à nouveau : vérifiez le nouveau nombre, puis confirmez. Chaque actif modifié reçoit une entrée dans le journal d'audit, comme lorsque vous le modifiez.
 

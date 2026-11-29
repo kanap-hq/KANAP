@@ -62,7 +62,7 @@ vi.mock('./NetboxSyncPage', () => ({
   NetboxSyncPanel: () => <div>netbox panel</div>,
 }));
 
-const WRITE_BUTTONS = ['Add an item', 'Remove', 'Edit catalog', 'Save changes', 'Add level', 'Move up', 'Move down', 'Drag to reorder', 'Add value'];
+const WRITE_BUTTONS = ['Add an item', 'Remove', 'Save changes', 'Add value'];
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -112,7 +112,6 @@ describe('IT settings write access', () => {
   it('shows every value read-only to a settings reader', () => {
     renderPage();
     expect(screen.getByRole('tab', { name: 'Lists', selected: true })).toBeInTheDocument();
-    expect(screen.getByText('Critical, High')).toBeInTheDocument();
     expandEveryList();
 
     expect(screen.queryByRole('button', { name: 'Restore the default lists' })).not.toBeInTheDocument();
@@ -121,6 +120,7 @@ describe('IT settings write access', () => {
     });
     expect(screen.queryAllByRole('button', { name: /Translate/ })).toHaveLength(0);
     expect(screen.queryAllByRole('button', { name: /^Delete / })).toHaveLength(0);
+    expect(screen.queryAllByRole('button', { name: /^Drag to reorder/ })).toHaveLength(0);
 
     const controls = fields();
     expect(controls.length).toBeGreaterThan(0);
@@ -129,20 +129,28 @@ describe('IT settings write access', () => {
     expect(screen.getByDisplayValue('Corp')).toBeDisabled();
     expect(screen.getByDisplayValue('10.1.0.0/24')).toBeDisabled();
     expect(screen.getByDisplayValue('Tier 0')).toBeDisabled();
+    // The classification is read in the same editor, its fields locked.
+    expect(screen.getAllByDisplayValue('Critical')).toHaveLength(2);
+    screen.getAllByDisplayValue('Critical').forEach((field) => expect(field).toBeDisabled());
+    expect(screen.getByDisplayValue('Restricted')).toBeDisabled();
   });
 
   it('keeps the lists editable for a settings administrator', () => {
     harness.level = 'admin';
     renderPage();
-    expect(screen.getByRole('button', { name: 'Edit catalog' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Restore the default lists' })).toBeInTheDocument();
-    expect(screen.queryByText('Critical, High')).not.toBeInTheDocument();
     expandEveryList();
 
     expect(screen.getAllByRole('button', { name: 'Add an item' }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('button', { name: 'Remove' }).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Delete Analytics' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Drag to reorder' }).length).toBeGreaterThan(0);
+    // A handle on the administration zones and on each classification catalog, none on the other lists.
+    expect(screen.getByRole('button', { name: 'Drag to reorder Tier 0' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Drag to reorder Critical' })).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Drag to reorder Restricted' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Drag to reorder Vital' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Drag to reorder HTTPS' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Drag to reorder Analytics' })).not.toBeInTheDocument();
+    expect(screen.getAllByDisplayValue('Critical')[0]).toBeEnabled();
     expect(screen.queryAllByRole('button', { name: 'Save changes' })).toHaveLength(0);
 
     const controls = fields();

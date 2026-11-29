@@ -1,8 +1,9 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { describe, expect, it, vi } from 'vitest';
-import '../../i18n';
+import i18n from '../../i18n';
+import { catalogDefaults } from '../../utils/itOpsSettingsLocalization';
 import { createAppTheme } from '../../config/ThemeContext';
 import CatalogTranslationsDialog, { compactTranslations } from './CatalogTranslationsDialog';
 
@@ -23,6 +24,22 @@ describe('CatalogTranslationsDialog', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Name Deutsch' }), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSave).toHaveBeenCalledWith({ fr: { label: 'Élevée' } });
+  });
+
+  it('names the value in its title as the row shows it in the person\'s language', async () => {
+    await act(async () => { await i18n.changeLanguage('fr'); });
+    try {
+      render(
+        <ThemeProvider theme={createAppTheme('light')}>
+          <CatalogTranslationsDialog target={{ item: { code: 'tier_0', label: 'Tier 0 (core of trust)' }, defaults: catalogDefaults('adminZones'), onSave: vi.fn() }} onClose={() => undefined} />
+        </ThemeProvider>,
+      );
+      expect(screen.getByText(/Tier 0 \(cœur de confiance\)/, { selector: 'h2, h2 *' })).toBeInTheDocument();
+      // The base name stays the one stored.
+      expect(screen.getByText('Tier 0 (core of trust)')).toBeInTheDocument();
+    } finally {
+      await act(async () => { await i18n.changeLanguage('en'); });
+    }
   });
 
   it('compacts empty fields and locales to undefined', () => {

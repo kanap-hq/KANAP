@@ -88,3 +88,44 @@ describe('IT landscape settings lists', () => {
     expect(state.dirty.serverKinds).toBe(true);
   });
 });
+
+describe('IT landscape settings lists with columns of their own', () => {
+  const zones = {
+    ...settings,
+    adminZones: [
+      { code: 'zone_b', label: 'Zone B', deprecated: false, admin_group: 'Domain admins' },
+      { code: 'zone_a', label: 'Zone A', deprecated: false },
+    ],
+    businessCriticalityLevels: [
+      { code: 'critical', label: 'Critical', description: 'At most four hours', rank: 2, maxMtdMinutes: 240 },
+      { code: 'high', label: 'High', description: '', rank: 1, maxMtdMinutes: null },
+    ],
+  } as unknown as ItOpsSettings;
+
+  it('marks an attribute change of a zone as a modification, and its undoing as none', () => {
+    let state = reducer(initialState, { type: 'hydrate', payload: zones });
+    expect(state.enums.adminZones.map((row: any) => [row.code, row.admin_group ?? null])).toEqual([['zone_b', 'Domain admins'], ['zone_a', null]]);
+    state = reducer(state, { type: 'setList', id: 'adminZones', items: state.enums.adminZones.map((row) => ({ ...row, description: 'Identity core' })) });
+    expect(state.dirty.adminZones).toBe(true);
+    state = reducer(state, { type: 'setList', id: 'adminZones', items: state.enums.adminZones.map(({ description: _d, ...row }: any) => row) });
+    expect(state.dirty.adminZones).toBe(false);
+  });
+
+  it('keeps the stored order of the zones and the levels, and shows it again after a refusal', () => {
+    let state = reducer(initialState, { type: 'hydrate', payload: zones });
+    expect(state.enums.adminZones.map((row) => row.label)).toEqual(['Zone B', 'Zone A']);
+    expect(state.enums.businessCriticalityLevels.map((row) => row.code)).toEqual(['critical', 'high']);
+    state = reducer(state, { type: 'setList', id: 'adminZones', items: [state.enums.adminZones[1], state.enums.adminZones[0]] });
+    expect(state.dirty.adminZones).toBe(true);
+    state = reducer(state, { type: 'revertList', id: 'adminZones' });
+    expect(state.dirty.adminZones).toBe(false);
+    expect(state.enums.adminZones.map((row) => row.label)).toEqual(['Zone B', 'Zone A']);
+  });
+
+  it('marks a changed maximum downtime as a modification', () => {
+    let state = reducer(initialState, { type: 'hydrate', payload: zones });
+    state = reducer(state, { type: 'setList', id: 'businessCriticalityLevels', items: state.enums.businessCriticalityLevels.map((row: any) => (row.code === 'high' ? { ...row, maxMtdMinutes: 1440 } : row)) });
+    expect(state.dirty.businessCriticalityLevels).toBe(true);
+    expect(state.dirty.adminZones).toBeFalsy();
+  });
+});
