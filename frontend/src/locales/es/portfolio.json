@@ -2536,6 +2536,7 @@
       "empty": "Aún no hay criterios de evaluación configurados. Añada criterios para activar la evaluación de solicitudes.",
       "dragToReorder": "Arrastrar para reordenar",
       "reorderHint": "Arrastre el asa izquierda para reordenar los criterios; el orden se aplica a la evaluación de solicitudes.",
+      "orderHint": "El orden se aplica a la evaluación de solicitudes.",
       "chips": {
         "inverted": "Invertido",
         "weight": "Peso: {{value}}"

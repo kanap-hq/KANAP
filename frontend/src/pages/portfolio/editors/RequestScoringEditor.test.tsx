@@ -6,11 +6,13 @@ import { createAppTheme } from '../../../config/ThemeContext';
 import RequestScoringEditor from './RequestScoringEditor';
 
 const get = vi.hoisted(() => vi.fn());
-const stableT = (key: string) => key;
+const language = vi.hoisted(() => ({ current: 'en' }));
+// The key alone, followed by the weight when one is given.
+const stableT = (key: string, options?: { weight?: string }) => (options?.weight != null ? `${key} ${options.weight}` : key);
 
 vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => undefined },
-  useTranslation: () => ({ t: stableT, i18n: { language: 'en', resolvedLanguage: 'en' } }),
+  useTranslation: () => ({ t: stableT, i18n: { language: language.current, resolvedLanguage: language.current } }),
 }));
 vi.mock('../../../api', () => ({ default: { get, post: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
 
@@ -75,6 +77,7 @@ function renderEditor(props: Partial<ComponentProps<typeof RequestScoringEditor>
 describe('RequestScoringEditor priority', () => {
   beforeEach(() => {
     get.mockReset();
+    language.current = 'en';
     get.mockImplementation(async (url: string) => {
       if (url === '/portfolio/criteria') return { data: CRITERIA };
       return { data: {} };
@@ -126,5 +129,18 @@ describe('RequestScoringEditor priority', () => {
     off.unmount();
     renderEditor({ mandatoryBypassEnabled: true });
     expect((await screen.findByRole('button', { name: 'Required *' })).textContent).toBe('Required *');
+  });
+
+  it('writes the weight of a criterion with the decimal mark of the language', async () => {
+    get.mockImplementation(async (url: string) => (
+      url === '/portfolio/criteria' ? { data: [{ ...CRITERIA[0], weight: '1.50' }] } : { data: {} }
+    ));
+    language.current = 'fr';
+    const french = renderEditor();
+    expect(await screen.findByText('editors.scoring.values.weight 1,5')).toBeInTheDocument();
+    french.unmount();
+    language.current = 'en';
+    renderEditor();
+    expect(await screen.findByText('editors.scoring.values.weight 1.5')).toBeInTheDocument();
   });
 });

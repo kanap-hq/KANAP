@@ -312,7 +312,7 @@ export default function ScoringTab({ canEdit }: SettingsTabProps) {
         <Typography variant="h6">
           {t('settings.scoring.title')}
         </Typography>
-        <InfoHint text={t('settings.scoring.reorderHint')} />
+        <InfoHint text={t(canEdit ? 'settings.scoring.reorderHint' : 'settings.scoring.orderHint')} />
       </Stack>
 
       {criteria.length === 0 && !loading && (

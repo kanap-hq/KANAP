@@ -280,12 +280,15 @@ describe('criteria tab', () => {
     expect(within(card).getByRole('button', { name: 'common:buttons.edit Impact' })).toBeInTheDocument();
     expect(within(card).getByRole('button', { name: 'common:buttons.delete Impact' })).toBeInTheDocument();
     expect(card.textContent).toContain('Low·High');
+    expect(screen.getByLabelText('settings.scoring.reorderHint')).toBeInTheDocument();
   });
 
   it('shows a reader neither the grip nor the icon buttons', async () => {
     const card = await open(false);
     expect(within(card).queryByLabelText('settings.scoring.dragToReorder')).toBeNull();
     expect(within(card).queryAllByRole('button')).toHaveLength(0);
+    expect(screen.queryByLabelText('settings.scoring.reorderHint')).toBeNull();
+    expect(screen.getByLabelText('settings.scoring.orderHint')).toBeInTheDocument();
   });
 });
 

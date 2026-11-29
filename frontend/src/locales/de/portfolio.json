@@ -2536,6 +2536,7 @@
       "empty": "Noch keine Bewertungskriterien konfiguriert. Fügen Sie Kriterien hinzu, um die Anfragebewertung zu aktivieren.",
       "dragToReorder": "Zum Sortieren ziehen",
       "reorderHint": "Ziehen Sie den linken Griff, um Kriterien zu sortieren. Die Reihenfolge gilt für die Anfragebewertung.",
+      "orderHint": "Die Reihenfolge gilt für die Anfragebewertung.",
       "chips": {
         "inverted": "Invertiert",
         "weight": "Gewichtung: {{value}}"

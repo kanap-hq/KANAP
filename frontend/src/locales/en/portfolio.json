@@ -2536,6 +2536,7 @@
       "empty": "No evaluation criteria configured yet. Add criteria to enable request scoring.",
       "dragToReorder": "Drag to reorder",
       "reorderHint": "Drag the left grip to reorder criteria. The order applies to request scoring.",
+      "orderHint": "The order applies to request scoring.",
       "chips": {
         "inverted": "Inverted",
         "weight": "Weight: {{value}}"

@@ -12,6 +12,8 @@ import { MONO_FONT_FAMILY } from '../../../config/ThemeContext';
 import { getScoreColor } from '../../tasks/theme/taskDetailTokens';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { criteriaFromApi } from '../settings/types';
+import { formatDecimal } from '../../../i18n/formatters';
+import { useLocale } from '../../../i18n/useLocale';
 
 interface CriterionValue {
   id: string;
@@ -78,6 +80,7 @@ export const ProjectScoringEditor = forwardRef<ProjectScoringEditorHandle, Props
     ref,
   ) {
     const { t } = useTranslation(['portfolio', 'errors']);
+    const locale = useLocale();
     const theme = useTheme();
     const [criteria, setCriteria] = useState<Criterion[]>([]);
     const [values, setValues] = useState<Record<string, string>>(initialValues || {});
@@ -393,7 +396,7 @@ export const ProjectScoringEditor = forwardRef<ProjectScoringEditorHandle, Props
               {criterion.name}
               {criterion.weight !== 1 && (
                 <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1 }}>
-                  {t('editors.scoring.values.weight', { weight: criterion.weight })}
+                  {t('editors.scoring.values.weight', { weight: formatDecimal(criterion.weight, locale, 2) })}
                 </Typography>
               )}
               {criterion.inverted && (
