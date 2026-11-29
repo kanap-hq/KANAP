@@ -116,8 +116,6 @@ const NO_WRITER = new Set<string>([
 const NOT_ESTABLISHED: Record<string, string> = {
   // The Netbox mapping: its keys are the Netbox names of roles, sites, systems and clusters.
   'netbox/netbox-config.service.ts:577': 'ai_adapter_configs',
-  // The deletion of template accounts: `before` is the list of the rows removed.
-  'admin/coa-templates/admin-coa-templates.service.ts:522': 'coa_template_accounts',
   // The acceptance of the terms: `plan_key` names the plan by its key, whose name the server's plan list holds.
   'billing/billing.service.ts:1174': 'tenants',
 };
@@ -250,6 +248,15 @@ describe('audit log detail coverage', () => {
       `${auditFieldLabel('purged_tables', t)}${AUDIT_PATH_SEPARATOR}OPEX lines`,
       `${auditFieldLabel('purged_tables', t)}${AUDIT_PATH_SEPARATOR}some_unknown_table`,
     ]));
+  });
+
+  it('lists the accounts removed from a chart template one per line, by number and name', () => {
+    const [removal] = payloads.coa_template_accounts.filter((payload) => payload.action === 'delete' && Array.isArray(payload.before));
+    const entry = { table_name: 'coa_template_accounts', action: 'delete', before_json: removal.before, after_json: null };
+    expect(auditHasNonObjectPayload(entry)).toBe(false);
+    const rows = auditFields(entry).rows;
+    expect(rows.map((row) => [auditRowLabel(row, t, undefined, 'coa_template_accounts'), row.value]))
+      .toEqual([['Account removed', '606100 Fournitures'], ['Account removed', '606400 Fournitures administratives']]);
   });
 
   it('names the writer of every payload, and leaves out the writers not established', () => {

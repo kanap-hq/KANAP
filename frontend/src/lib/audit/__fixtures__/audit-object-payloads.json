@@ -639,6 +639,35 @@
         "status": "enabled"
       },
       "writer": "admin/coa-templates/admin-coa-templates.service.ts:484"
+    },
+    {
+      "action": "delete",
+      "after": null,
+      "before": [
+        {
+          "account_name": "Fournitures",
+          "account_number": "606100",
+          "consolidation_account_description": null,
+          "consolidation_account_name": "Purchases",
+          "consolidation_account_number": "6000",
+          "description": "Small supplies",
+          "native_name": "Fournitures non stockables",
+          "nature": "opex",
+          "status": "enabled"
+        },
+        {
+          "account_name": "Fournitures administratives",
+          "account_number": "606400",
+          "consolidation_account_description": null,
+          "consolidation_account_name": "Purchases",
+          "consolidation_account_number": "6000",
+          "description": "Small supplies",
+          "native_name": null,
+          "nature": "opex",
+          "status": "enabled"
+        }
+      ],
+      "writer": "admin/coa-templates/admin-coa-templates.service.ts:522"
     }
   ],
   "coa_templates": [

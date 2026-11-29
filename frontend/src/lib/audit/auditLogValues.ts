@@ -612,10 +612,33 @@ function isLinkIdsEntry(row: AuditPayloadRow): boolean {
     && (row.after_json == null || Array.isArray(row.after_json));
 }
 
+/** The field of the lines of a chart template's accounts deletion, one per account removed. */
+const REMOVED_ACCOUNTS_FIELD = 'removed_accounts';
+
+/** A deletion of a chart template's accounts: `before` lists the rows removed, each with its number. */
+function isRemovedAccountsEntry(row: AuditPayloadRow): boolean {
+  return row.table_name === 'coa_template_accounts' && row.after_json == null && Array.isArray(row.before_json)
+    && row.before_json.length > 0
+    && row.before_json.every((account) => isPlainObject(account) && ['string', 'number'].includes(typeof account.account_number));
+}
+
+/** The accounts a template deletion removed, a line each: its number and name, as an element of a list reads. */
+function removedAccountRows(accounts: Record<string, unknown>[]): AuditFieldRow[] {
+  return accounts.map((account) => ({
+    key: `${REMOVED_ACCOUNTS_FIELD}[${String(account.account_number)}]`,
+    path: [{ field: REMOVED_ACCOUNTS_FIELD }],
+    field: REMOVED_ACCOUNTS_FIELD,
+    value: [account.account_number, account.account_name]
+      .filter((part) => (typeof part === 'string' && part.trim()) || typeof part === 'number')
+      .map((part) => String(part).trim())
+      .join(' '),
+  }));
+}
+
 /** A payload that is not an object (an array, a string…) cannot be read as fields. */
 export function auditHasNonObjectPayload(row: AuditPayloadRow | null | undefined): boolean {
   if (!row) return false;
-  if (isLinkIdsEntry(row)) return false;
+  if (isLinkIdsEntry(row) || isRemovedAccountsEntry(row)) return false;
   return (row.before_json != null && !isPlainObject(row.before_json))
     || (row.after_json != null && !isPlainObject(row.after_json));
 }
@@ -626,6 +649,7 @@ export function auditFields(row: AuditPayloadRow | null | undefined): AuditField
   if (isLinkIdsEntry(row)) {
     return { mode: 'change', rows: [{ key: LINKED_RECORDS_FIELD, before: row.before_json ?? [], after: row.after_json ?? [] }] };
   }
+  if (isRemovedAccountsEntry(row)) return { mode: 'single', rows: removedAccountRows(row.before_json as Record<string, unknown>[]) };
   const action = String(row.action || '').toLowerCase();
   const table = auditReadTable(String(row.table_name || ''));
   const before = isPlainObject(row.before_json) ? row.before_json : {};

@@ -1191,7 +1191,8 @@
       "automatic": "Fait automatiquement",
       "deletion_reason": "Motif de la suppression",
       "deletion_requested_at": "Suppression demandée le",
-      "deletion_confirmed_at": "Suppression confirmée le"
+      "deletion_confirmed_at": "Suppression confirmée le",
+      "removed_accounts": "Compte supprimé"
     },
     "history": {
       "empty": "Aucun historique",

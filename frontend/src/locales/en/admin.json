@@ -1191,7 +1191,8 @@
       "automatic": "Done automatically",
       "deletion_reason": "Deletion reason",
       "deletion_requested_at": "Deletion requested on",
-      "deletion_confirmed_at": "Deletion confirmed on"
+      "deletion_confirmed_at": "Deletion confirmed on",
+      "removed_accounts": "Account removed"
     },
     "history": {
       "empty": "No history yet",

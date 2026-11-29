@@ -1191,7 +1191,8 @@
       "automatic": "Hecho automáticamente",
       "deletion_reason": "Motivo de la eliminación",
       "deletion_requested_at": "Eliminación solicitada el",
-      "deletion_confirmed_at": "Eliminación confirmada el"
+      "deletion_confirmed_at": "Eliminación confirmada el",
+      "removed_accounts": "Cuenta eliminada"
     },
     "history": {
       "empty": "Todavía no hay historial",
