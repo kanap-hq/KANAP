@@ -709,7 +709,7 @@
     },
     "cards": {
       "freezeTitle": "Freeze / unfreeze data",
-      "freezeDesc": "Lock budget columns or headcount metrics for a specific year",
+      "freezeDesc": "Lock budget columns for a specific year",
       "copyBudgetTitle": "Copy budget columns",
       "copyBudgetDesc": "Copy amounts between years and columns, with an optional percentage, and allocations to another year",
       "resetColumnTitle": "Clear a budget column",
@@ -1254,7 +1254,9 @@
     },
     "allocationWarnings": {
       "turnoverFxMissing": "{{company}} is left out of the allocation: no exchange rate from {{currency}} to {{reportingCurrency}} for {{year}}.",
-      "turnoverFxMissing_one": "{{company}} is left out of the allocation: no exchange rate from {{currency}} to {{reportingCurrency}} for {{year}}."
+      "turnoverFxMissing_one": "{{company}} is left out of the allocation: no exchange rate from {{currency}} to {{reportingCurrency}} for {{year}}.",
+      "turnoverFxMissingCount_one": "{{count}} company is left out of the allocation: no exchange rate from {{currencies}} to {{reportingCurrency}} for {{year}}.",
+      "turnoverFxMissingCount_other": "{{count}} companies are left out of the allocation: no exchange rate from {{currencies}} to {{reportingCurrency}} for {{year}}."
     },
     "fxMissing": {
       "excluding_one": "Excluding {{count}} line with no exchange rate: {{pairs}}.",

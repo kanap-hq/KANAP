@@ -23,13 +23,18 @@ Utilice esta herramienta para bloquear o desbloquear métricas de empresas y dep
 ### Cómo funciona
 
 1. Seleccione el **Año** que desea gestionar (el rango cubre el año anterior hasta cinco años adelante)
-2. Marque los alcances sobre los que desea actuar: **Empresas**, **Departamentos** o ambos
-3. Haga clic en **Congelar datos** para bloquear, o **Descongelar datos** para desbloquear
+2. En **Fuentes de datos**, marque los alcances sobre los que desea actuar: **Empresas**, **Departamentos** o ambos
+3. Haga clic en **Congelar datos** para bloquear. Una confirmación nombra el año y los alcances, e indica que sus indicadores ya no podrán introducirse ni modificarse hasta que se descongelen. Confirme con **Congelar datos**
+4. Haga clic en **Descongelar datos** para desbloquear. Se aplica de inmediato, sin confirmación
 
-La página muestra una tarjeta de estado para cada alcance:
+**Congelar datos** actúa sobre los alcances marcados que siguen siendo editables, y **Descongelar datos** sobre los alcances marcados que están congelados: cada botón se deshabilita cuando ninguno de los alcances marcados cambiaría. Un alcance ya congelado conserva la persona y la fecha de su primera congelación.
 
-- **Congelado** (rojo): los datos son de solo lectura para ese año. La tarjeta muestra **Congelado por**, seguido del nombre de la persona que congeló y la fecha
+El resultado aparece junto a los botones. Bajo las opciones, la página muestra el estado de cada alcance para el año:
+
+- **Congelado por**, seguido del nombre de la persona que congeló y la fecha: los datos son de solo lectura para ese año. Solo **Congelado** cuando la persona no tiene nombre
 - **Editable**: los datos aún pueden modificarse
+
+Cada congelación y cada descongelación se registra en el registro de auditoría. Congelar un alcance ya congelado no registra nada.
 
 ### Qué afecta la congelación
 
@@ -60,45 +65,44 @@ Copie métricas de empresas y departamentos de un ejercicio fiscal a otro. Una s
 1. Seleccione un **Año de origen** (de dónde leer los valores)
 2. Seleccione **Fuentes de datos**: Empresas, Departamentos o ambos
 3. Seleccione un **Año de destino** (dónde escribir los valores)
-4. Si se selecciona Empresas, elija qué **Métricas de empresa** copiar: cualquier combinación de Plantilla, Usuarios IT y Facturación
+4. Si se selecciona Empresas, elija qué **Indicadores de la empresa** copiar: cualquier combinación de Plantilla, Usuarios IT y Facturación
 5. Haga clic en **Simulación** para generar una vista previa
-6. Revise la tabla de vista previa
-7. Haga clic en **Copiar datos** para aplicar los cambios
+6. Revise la vista previa
+7. Haga clic en **Copiar datos** y confirme. La confirmación indica cuántos valores existentes del año de destino reemplaza la copia
 
-### Columnas de la tabla de vista previa
+Las opciones quedan bloqueadas mientras se ejecuta la simulación o la copia.
+
+El resultado aparece junto a los botones y permanece hasta que cambie una opción o ejecute una nueva simulación: cuántos valores se escribieron en el año de destino (**5 valores escritos en 2027.**), luego las líneas omitidas con su motivo, o el motivo por el que se rechazó la copia. La vista previa desaparece una vez hecha la copia, y **Copiar datos** queda deshabilitado: ejecute una nueva simulación para volver a copiar.
+
+### La vista previa
+
+La simulación da tres cifras:
+
+- **Total de filas**: todo lo que la operación evaluó
+- **Listo para copiar**: filas que se escribirán
+- **Omitido**: filas descartadas, seguidas de sus motivos y de cuántas filas abarca cada uno
+
+Después vienen las cinco primeras filas, en el orden de la página (por empresa o departamento, y luego por indicador), con **y N líneas más** debajo y un enlace que abre la tabla completa bajo el panel. Bajo las filas, una frase indica cuántos valores existentes del año de destino reemplaza la copia, o que no reemplaza ninguno. Un valor que ya es igual al nuevo no cuenta como reemplazado.
 
 | Columna | Qué muestra |
 |---------|-------------|
-| **Tipo** | Empresa o Departamento |
+| **Tipo** | Empresa o Departamento (en las filas de la vista previa, solo cuando ambas fuentes están seleccionadas) |
 | **Nombre** | Nombre de la entidad |
-| **Métrica** | Plantilla, Usuarios IT o Facturación |
-| **Valor de origen** | El valor del año de origen |
+| **Indicador** | Plantilla, Usuarios IT o Facturación |
+| **Valor de origen** | El valor del año de origen (solo en la tabla completa) |
 | **Destino actual** | El valor existente en el año de destino (si existe) |
-| **Nuevo valor** | El valor que se escribirá, mostrado en negrita |
+| **Nuevo valor** | El valor que se escribirá |
 | **Estado** | "Listo para copiar" o la razón por la que se omitió la fila |
 
-Las filas omitidas aparecen en color de advertencia. Razones comunes de omisión:
-
-- El valor de origen es nulo o vacío
-- El año de destino está congelado para ese alcance
-- La entidad no está activa para el año de destino
-
-### Tarjetas de resumen
-
-Debajo de la cuadrícula, cuatro tarjetas de resumen ofrecen un conteo rápido:
-
-- **Total de filas**: todo lo que la operación evaluó
-- **Listas para copiar**: filas que se escribirán
-- **Omitidas**: filas excluidas (con razones visibles en la tabla)
-- **Errores**: filas que fallaron durante la copia real
+Las filas se omiten cuando el año de origen no contiene indicadores para la empresa o el departamento (**No hay datos para el año de origen**), o cuando su escritura falló durante la copia (**No se pudieron copiar los indicadores**).
 
 ### Protección de datos congelados
 
-No puede copiar datos a un año congelado. Si el año de destino está congelado para Empresas o Departamentos, aparece un banner de error y los botones de acción se deshabilitan. Descongele primero el año de destino con **Congelar datos maestros**.
+No puede copiar datos a un año congelado. Si el año de destino está congelado para Empresas o Departamentos, aparece un banner de error y **Simulación** y **Copiar datos** se deshabilitan. Descongele primero el año de destino con **Congelar datos maestros**.
 
 ### Exportación
 
-El botón de exportación de la barra de herramientas descarga la vista previa como archivo CSV o Excel: lo que haría la copia con los años, las fuentes y las métricas en pantalla. Esto es práctico para revisión fuera de línea o para compartir con colegas antes de confirmar. Una vez hecha la copia, el botón queda desactivado: la tabla muestra entonces lo que hizo la copia, que la vista previa ya no describe. Los archivos que importan las páginas de datos maestros se describen en [Archivos CSV y Excel](csv-files.md).
+El botón de exportación, al final de las opciones, descarga la vista previa como archivo CSV o Excel: lo que haría la copia con los años, las fuentes y las métricas en pantalla. Esto es práctico para revisión fuera de línea o para compartir con colegas antes de confirmar. Una vez hecha la copia, el botón queda desactivado: la tabla muestra entonces lo que hizo la copia, que la vista previa ya no describe. Los archivos que importan las páginas de datos maestros se describen en [Archivos CSV y Excel](csv-files.md).
 
 ### Permisos
 
@@ -122,7 +126,7 @@ Su presupuesto 2025 está aprobado. Bloquéelo para que nadie cambie accidentalm
 1. Abra **Gestión presupuestaria > Configuración > Congelar datos maestros**
 2. Seleccione el año **2025**
 3. Marque **Empresas** y **Departamentos**
-4. Haga clic en **Congelar datos**
+4. Haga clic en **Congelar datos** y confirme
 
 Todas las métricas de empresas y departamentos para 2025 son ahora de solo lectura hasta que las descongele.
 
@@ -133,9 +137,9 @@ Desea comenzar la planificación de 2026 usando la plantilla y facturación de 2
 1. Abra **Gestión presupuestaria > Configuración > Copiar indicadores anuales**
 2. Establezca **Año de origen** en **2025** y **Año de destino** en **2026**
 3. En **Fuentes de datos**, seleccione **Empresas**
-4. En **Métricas de empresa**, seleccione **Plantilla** y **Facturación** (deseleccione Usuarios IT si no lo necesita)
+4. En **Indicadores de la empresa**, seleccione **Plantilla** y **Facturación** (deseleccione Usuarios IT si no lo necesita)
 5. Haga clic en **Simulación** y revise la vista previa
-6. Haga clic en **Copiar datos**
+6. Haga clic en **Copiar datos** y confirme
 
 Todas las empresas ahora llevan la plantilla y facturación de 2025 a 2026. Ajuste los valores individuales según sea necesario.
 
@@ -162,22 +166,22 @@ No. La congelación solo bloquea las métricas anuales (plantilla, usuarios IT, 
 No. La herramienta de Copia mostrará un error y deshabilitará los botones de acción. Descongele primero el año de destino.
 
 **¿Qué pasa si el destino ya tiene valores?**
-La operación de copia los sobrescribe. Siempre ejecute una Simulación primero para ver la columna "Destino actual" y entender qué se reemplazará.
+La operación de copia los sobrescribe. La vista previa y la confirmación indican cuántos valores se reemplazarán, y la columna **Destino actual** muestra cada uno.
 
 **¿Puedo deshacer una copia?**
 No. Las operaciones de copia no son reversibles. Si necesita una red de seguridad, exporte los datos del año de destino a CSV o Excel antes de copiar.
 
 **¿Por qué se omiten algunas filas?**
-Las filas se omiten cuando el valor de origen es nulo, la entidad está inactiva para el año de destino o el destino está congelado. La columna Estado de la vista previa le indica qué razón aplica.
+Las filas se omiten cuando el año de origen no contiene indicadores para la empresa o el departamento, o cuando su escritura falló durante la copia. La cifra **Omitido** enumera los motivos, y la columna **Estado** le indica cuál se aplica a cada fila.
 
 **¿Puedo copiar solo empresas o departamentos específicos?**
 No. La herramienta copia todas las entidades para los alcances y métricas seleccionados. Para actualizaciones selectivas, utilice la exportación y la importación de las páginas Empresas o Departamentos.
 
 **¿La copia crea nuevas empresas o departamentos?**
-No. Solo escribe métricas para entidades que ya existen en ambos años. Si una empresa existe en el año de origen pero no en el de destino, esa fila se omite.
+No. Copia los indicadores de las empresas y los departamentos que ya existen. Una empresa o un departamento con indicadores en el año de origen y ninguno en el año de destino los recibe en el año de destino. Los indicadores de una empresa para un año siempre contienen una plantilla: cuando **Plantilla** no está seleccionada, la copia escribe igualmente la plantilla del año de origen para esa empresa, y la vista previa muestra esa fila entre las filas listas para copiar. Una empresa o un departamento sin indicadores en el año de origen se omite.
 
 **¿Quién puede ver el estado de congelación?**
-Cualquier persona que pueda abrir esta página, es decir, los administradores de empresas, de departamentos o de Configuración y operaciones del presupuesto. Cada administrador congela o descongela su propio alcance.
+Cualquier persona que pueda abrir esta página, es decir, las personas con acceso al presupuesto que son administradores de empresas, de departamentos o de Configuración y operaciones del presupuesto. Cada administrador congela o descongela su propio alcance. La congelación de las columnas presupuestarias tiene su propia página, que los lectores de Configuración y operaciones del presupuesto abren en solo lectura. Consulte [Congelar / descongelar datos](budget-operations.md#congelar-descongelar-datos).
 
 **¿Puedo congelar años futuros?**
 Sí. El selector de año cubre un rango desde el año pasado hasta cinco años adelante. Congelar un año futuro es útil para bloquear presupuestos aprobados antes de que comience el ejercicio fiscal.

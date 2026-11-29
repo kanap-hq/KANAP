@@ -13,6 +13,7 @@ import { RESERVED_TO_UNSCOPED_DATA_ACCESS_KEY } from '../../data-access/reserved
 import { assert, inRolledBackTransaction, realFreeze, runSpecs, seedTenant } from '../../spend/__tests__/round-inputs.fixtures';
 import { MasterDataOperationsController } from '../master-data-operations.controller';
 import { MasterDataOperationsService } from '../master-data-operations.service';
+import { CompanyMetricsService } from '../../companies/company-metrics.service';
 // The screen's own rule for the words of a row.
 import { masterDataCopyName, masterDataCopyStatus } from '../../../../frontend/src/pages/admin/master-data/masterDataCopyRows';
 
@@ -181,6 +182,8 @@ async function testRows() {
     assert.deepEqual(all.slice(1).map((row) => [row[1], row[5], row[6]]), [
       ['Unknown company', '', 'No data for source year'],
       ['Alpha', '15.5', 'Ready to copy'],
+      // Beta has no row in the destination year: the copy writes one, with the source's headcount.
+      ['Beta', '40', 'Ready to copy'],
       ['Beta', '3.125', 'Ready to copy'],
       ['Finance (Alpha)', '12', 'Ready to copy'],
       ['Legal (Alpha)', '', 'No data for source year'],
@@ -255,9 +258,56 @@ async function testAudit() {
   console.log('  audit: the export row carries the format and the row count');
 }
 
+/**
+ * The preview announces what the copy writes. Headcount not chosen: a company with no row in the
+ * destination year gets one, which needs a headcount, so the source's is written and the preview
+ * counts it among the values ready; a company that has a row keeps its headcount, and no line says it.
+ */
+async function testThePreviewCountsWhatTheCopyWrites() {
+  await inRolledBackTransaction(async (runner) => {
+    const w = await seedWorld(runner);
+    const m = runner.manager;
+    // The copy writes through the company metrics service (its audit entries left out here).
+    const companyMetrics = new CompanyMetricsService(undefined as any, { log: async () => undefined } as any, realFreeze() as any);
+    const svc = new MasterDataOperationsService(
+      undefined as any, undefined as any, undefined as any, undefined as any, companyMetrics, undefined as any, realFreeze() as any,
+    );
+    const copy = (dryRun: boolean) => svc.copyMasterData({
+      sourceYear: SOURCE,
+      destinationYear: DESTINATION,
+      includeCompanies: true,
+      includeDepartments: false,
+      companyMetrics: ['turnover'],
+      dryRun,
+      userId: w.userId,
+      access: { isAdmin: true, permissions: {} },
+    }, { manager: m });
+    const dry = await copy(true);
+    const lines = dry.results.map((row) => [row.entityName, row.metric, row.destinationValue, row.newValue, row.skipped]);
+    assert.deepEqual(lines, [
+      [null, 'turnover', 1, null, true],
+      ['Alpha', 'turnover', 12, 15.5, false],
+      ['Beta', 'headcount', null, 40, false],
+      ['Beta', 'turnover', null, 3.125, false],
+    ], 'Beta\'s headcount is announced; Alpha\'s, kept, is not');
+    assert.equal(dry.summary.processed, 3, 'three values ready');
+
+    await copy(false);
+    const stored: Array<{ name: string; headcount: number; turnover: string | null }> = await m.query(
+      `SELECT c.name, cm.headcount, cm.turnover::text AS turnover
+         FROM company_metrics cm JOIN companies c ON c.id = cm.company_id AND c.tenant_id = cm.tenant_id
+        WHERE cm.tenant_id = $1 AND cm.fiscal_year = $2 AND c.name IN ('Alpha', 'Beta') ORDER BY c.name`,
+      [w.tenantId, DESTINATION],
+    );
+    assert.deepEqual(stored.map((row) => [row.name, Number(row.headcount), Number(row.turnover)]), [['Alpha', 100, 15.5], ['Beta', 40, 3.125]], 'the copy wrote what the preview announced');
+  });
+  console.log('  preview: it counts the headcount a new row of the destination year receives');
+}
+
 void runSpecs('master-data-copy-export.integration.spec', [
   ['rows', testRows],
   ['refused', testRefused],
   ['reserved', testReserved],
   ['audit', testAudit],
+  ['preview', testThePreviewCountsWhatTheCopyWrites],
 ]);

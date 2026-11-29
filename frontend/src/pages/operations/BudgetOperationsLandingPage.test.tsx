@@ -7,7 +7,6 @@ import { createAppTheme } from '../../config/ThemeContext';
 
 const translation = vi.hoisted(() => ({ t: (key: string) => key, i18n: { language: 'en', resolvedLanguage: 'en' } }));
 vi.mock('react-i18next', () => ({ useTranslation: () => translation }));
-vi.mock('../../components/PageHeader', () => ({ default: ({ title }: { title: string }) => <h1>{title}</h1> }));
 const auth = vi.hoisted(() => ({
   limited: false,
   grants: {} as Record<string, string>,
@@ -53,21 +52,22 @@ describe('BudgetOperationsLandingPage', () => {
     expect(screen.queryAllByRole('region')).toHaveLength(0);
   });
 
-  it('shows every tile to a budget administrator, in two titled sections', () => {
+  it('shows every tile to a budget administrator: the settings under the page title, then the titled operations', () => {
     auth.grants = BUDGET_ADMIN;
     renderPage();
 
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('operations.title');
+    // The settings section has no visible title: only the operations are titled.
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
-      'operations.sections.settings',
       'operations.sections.operations',
     ]);
     expect(hrefs(section('operations.sections.settings'))).toEqual([
       '/ops/operations/currency',
       '/ops/operations/columns',
       '/ops/operations/allocation-default',
+      '/ops/operations/freeze',
     ]);
     expect(hrefs(section('operations.sections.operations'))).toEqual([
-      '/ops/operations/freeze',
       '/ops/operations/copy-budget',
       '/ops/operations/column-reset',
       '/ops/operations/master-data-freeze',
@@ -84,6 +84,7 @@ describe('BudgetOperationsLandingPage', () => {
       '/ops/operations/currency',
       '/ops/operations/columns',
       '/ops/operations/allocation-default',
+      '/ops/operations/freeze',
     ]);
     expect(screen.queryByRole('region', { name: 'operations.sections.operations' })).not.toBeInTheDocument();
   });
