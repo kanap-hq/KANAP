@@ -262,7 +262,7 @@ async function login() {
 }
 
 async function settings() {
-  await api('PATCH', '/currency/settings', { reportingCurrency: 'EUR', defaultSpendCurrency: 'EUR', defaultCapexCurrency: 'EUR', allowedCurrencies: ['EUR', 'USD', 'GBP'] });
+  await api('PATCH', '/currency/settings', { reportingCurrency: 'EUR', defaultSpendCurrency: 'EUR', allowedCurrencies: ['EUR', 'USD', 'GBP'] });
   const ensure = async (route, entries, extra = () => ({})) => {
     const existing = listItems(await api('GET', route));
     for (const entry of entries) {

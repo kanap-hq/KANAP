@@ -190,7 +190,7 @@ describe('ContractWorkspacePage', () => {
       }
       if (url === '/contracts/c-1/budget') return { data: coverage(options?.params) };
       if (url === '/contracts/c-1/compliance') return { data: COMPLIANCE };
-      if (url === '/currency/settings') return { data: { reportingCurrency: 'EUR', defaultSpendCurrency: 'EUR', defaultCapexCurrency: 'EUR', allowedCurrencies: ['EUR', 'USD'] } };
+      if (url === '/currency/settings') return { data: { reportingCurrency: 'EUR', defaultSpendCurrency: 'EUR', allowedCurrencies: ['EUR', 'USD'] } };
       return { data: { items: [] } };
     });
     mocked.patch.mockImplementation(async (url: string, body: Record<string, unknown>) => (

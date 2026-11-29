@@ -15,7 +15,6 @@ function service(allowed: string[] | null) {
     getSettings: async () => ({
       reportingCurrency: 'EUR',
       defaultSpendCurrency: 'EUR',
-      defaultCapexCurrency: 'EUR',
       allowedCurrencies: allowed,
     }),
   };

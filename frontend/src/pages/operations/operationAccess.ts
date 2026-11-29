@@ -22,7 +22,7 @@ const masterDataAdmin = (hasLevel: HasLevel) =>
  * A page the user cannot open is hidden from the landing and closed by the route guard.
  */
 const OPERATION_ACCESS: Record<string, (hasLevel: HasLevel) => boolean> = {
-  currency: budgetAdmin,
+  currency: budgetSettingsReader,
   columns: budgetSettingsReader,
   'allocation-default': budgetSettingsReader,
   freeze: budgetSettingsReader,

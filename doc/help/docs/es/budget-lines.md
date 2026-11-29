@@ -599,7 +599,7 @@ La pestaña Asignaciones distribuye el gasto de un año entre sus empresas y dep
 
 **Facturación en varias monedas**:
 
-- Cada empresa introduce su facturación en millones de su moneda base. Antes del reparto, Kadratis convierte cada facturación a la moneda de reporte, a los tipos de la versión presupuestaria del año: los tipos fijados al congelar su columna por defecto, si no los tipos actuales del año. Consulte [Configuración de monedas](currencies.md)
+- Cada empresa introduce su facturación en millones de su moneda base. Antes del reparto, Kadratis convierte cada facturación a la moneda de reporte, a los tipos de la versión presupuestaria del año: los tipos fijados al congelar su columna por defecto, si no los tipos actuales del año. Consulte [Monedas](currencies.md)
 - Cuando una moneda no tiene tipo para el año, las empresas en esa moneda quedan fuera del reparto: no reciben ninguna parte, y las demás empresas se reparten el 100 %. Un aviso sobre la tabla nombra cada empresa excluida. Kadratis obtiene el tipo que falta en segundo plano, y el reparto se corrige solo en cuanto el tipo está disponible. Un [tipo manual](currencies.md#tipos-manuales) lo corrige al momento
 - Con **Manual por empresa** y el inductor Facturación, cuando ninguna de las empresas seleccionadas tiene tipo, la asignación se rechaza con un mensaje que cita las monedas y el año. Introduzca el tipo o elija otro inductor
 

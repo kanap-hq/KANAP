@@ -739,7 +739,7 @@ export class AiQueryExecutor {
     /** Master data › Working-day calendars and Analytics dimensions: `working_day_calendars`, `analytics_axes`. */
     @Optional() private readonly workingDayProfiles?: WorkingDayProfilesService,
     @Optional() private readonly analyticsAxes?: AnalyticsAxesService,
-    /** The rate matrix and the missing rates of the Currency settings screen, which `exchange_rates` reads. */
+    /** The rate matrix and the missing rates of the Currencies page, which `exchange_rates` reads. */
     @Optional() private readonly manualRates?: ManualRatesService,
     /** The currency settings, in every `exchange_rates` response. */
     @Optional() private readonly currencySettings?: CurrencySettingsService,
@@ -1764,7 +1764,7 @@ export class AiQueryExecutor {
   }
 
   /**
-   * A cell of the Currency settings matrix: a currency in one year, named `USD 2026`. No reference
+   * A cell of the Currencies page matrix: a currency in one year, named `USD 2026`. No reference
    * and no page link: the screen is an administration setting.
    */
   private mapExchangeRate(row: AiExchangeRateRow): AiEntitySummaryDto {

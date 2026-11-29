@@ -13,7 +13,7 @@ Die Startseite zeigt zuerst die Einstellungen, unter dem Seitentitel, dann den A
 
 | Werkzeug | Zweck |
 |----------|-------|
-| **Währungen** | Die Reporting- und Standardwährungen festlegen und die Wechselkurse prüfen. Siehe [Währungseinstellungen](currencies.md) |
+| **Währungen** | Die Reporting- und Standardwährungen festlegen und die Wechselkurse prüfen. Siehe [Währungen](currencies.md) |
 | **Budgetspalten** | Die fünf Budgetspalten benennen, die angezeigten Spalten und die Standardspalte wählen |
 | **Standard-Zuordnungsmethode** | Die Methode festlegen, der OPEX- und CAPEX-Zeilen standardmäßig folgen |
 | **Daten einfrieren / auftauen** | Budgetspalten für ein Jahr sperren, um Änderungen zu verhindern |
@@ -29,12 +29,11 @@ Die Startseite zeigt zuerst die Einstellungen, unter dem Seitentitel, dann den A
 
 | Karten | Wer sie sieht |
 |---|---|
-| Währungen | Budgeteinstellungen und -operationen auf Stufe Administrator (`budget_ops:admin`) |
-| Budgetspalten, Standard-Zuordnungsmethode, Daten einfrieren / auftauen | Budgeteinstellungen und -operationen auf Stufe Leser (`budget_ops:reader`, wie die integrierte Rolle Budget-Mitglied), schreibgeschützt. Zum Ändern ist die Administratorebene nötig (`budget_ops:admin`) |
+| Währungen, Budgetspalten, Standard-Zuordnungsmethode, Daten einfrieren / auftauen | Budgeteinstellungen und -operationen auf Stufe Leser (`budget_ops:reader`, wie die integrierte Rolle Budget-Mitglied), schreibgeschützt. Zum Ändern ist die Administratorebene nötig (`budget_ops:admin`) |
 | Budgetspalten kopieren, Budgetspalte leeren | Budget auf Administratorebene (`budget:admin`). Jeder **Zeilentyp** (**Alle**, **OPEX**, **CAPEX**) öffnet sich mit dieser Stufe |
 | Stammdaten einfrieren, Jahreskennzahlen kopieren | Benutzer mit Zugriff auf das Budget, die Administratoren von Budgeteinstellungen und -operationen, von Unternehmen oder Abteilungen sind. Administratoren von Unternehmen und Abteilungen handeln für ihren eigenen Bereich |
 
-Die integrierte Rolle Budget-Administrator sieht alle Karten. Budget-Mitglied sieht die Karten **Budgetspalten**, **Standard-Zuordnungsmethode** und **Daten einfrieren / auftauen**, die sich schreibgeschützt öffnen, und keine Operation. Budget-Leser liest die Budgetzeilen und nicht ihre Einstellungen: Der Eintrag **Einstellungen** im Menü Budgetverwaltung wird für diese Rolle nicht angezeigt. Eine Person mit eingeschränktem Datenzugriff sieht keine dieser Karten.
+Die integrierte Rolle Budget-Administrator sieht alle Karten. Budget-Mitglied sieht die Karten **Währungen**, **Budgetspalten**, **Standard-Zuordnungsmethode** und **Daten einfrieren / auftauen**, die sich schreibgeschützt öffnen, und keine Operation. Budget-Leser liest die Budgetzeilen und nicht ihre Einstellungen: Der Eintrag **Einstellungen** im Menü Budgetverwaltung wird für diese Rolle nicht angezeigt. Eine Person mit eingeschränktem Datenzugriff sieht keine dieser Karten.
 
 Die Budgetspalten sind Budget, Revision, Prognose, Ist-Werte und Erwarteter Endwert. Das sind die Standardnamen. Ihre Organisation kann sie umbenennen, einige ausblenden und unter [Budgetspalten](#budgetspalten) eine Standardspalte wählen. Jede der folgenden Seiten zeigt die Namen, die Ihre Organisation gewählt hat.
 

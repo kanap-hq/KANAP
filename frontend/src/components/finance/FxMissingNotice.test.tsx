@@ -47,6 +47,11 @@ describe('FxMissingNotice', () => {
     const reader = renderNotice([{ currency: 'USD', year: 2026, lines: 2 }]);
     expect(screen.queryByRole('link', { name: 'Enter a rate' })).not.toBeInTheDocument();
     reader.unmount();
+    // A budget member opens the currencies read-only: no rate to enter there.
+    auth.levels = { budget: 'member', budget_ops: 'reader' };
+    const member = renderNotice([{ currency: 'USD', year: 2026, lines: 2 }]);
+    expect(screen.queryByRole('link', { name: 'Enter a rate' })).not.toBeInTheDocument();
+    member.unmount();
     auth.levels = { budget: 'admin', budget_ops: 'admin' };
     renderNotice([{ currency: 'ZAR', year: 2028, lines: 1 }]);
     expect(screen.getByRole('link', { name: 'Enter a rate' })).toHaveAttribute(

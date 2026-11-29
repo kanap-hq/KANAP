@@ -100,7 +100,6 @@ function harness(reporting = 'EUR') {
     getSettings: async () => ({
       reportingCurrency: reporting,
       defaultSpendCurrency: reporting,
-      defaultCapexCurrency: reporting,
       allowedCurrencies: null,
     }),
     ensureCurrencyRecords: async (codes: Iterable<string>) => {

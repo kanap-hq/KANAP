@@ -720,7 +720,7 @@ export class AiAggregateExecutor {
     /** Master data › Working-day calendars and Analytics dimensions: `working_day_calendars`, `analytics_axes`. */
     @Optional() private readonly workingDayProfiles?: WorkingDayProfilesService,
     @Optional() private readonly analyticsAxes?: AnalyticsAxesService,
-    /** The rate matrix of the Currency settings screen, which `exchange_rates` groups. */
+    /** The rate matrix of the Currencies page, which `exchange_rates` groups. */
     @Optional() private readonly manualRates?: ManualRatesService,
     /** The currency settings, in every `exchange_rates` response. */
     @Optional() private readonly currencySettings?: CurrencySettingsService,

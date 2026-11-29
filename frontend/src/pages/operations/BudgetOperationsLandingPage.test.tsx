@@ -81,6 +81,7 @@ describe('BudgetOperationsLandingPage', () => {
     renderPage();
 
     expect(hrefs(section('operations.sections.settings'))).toEqual([
+      '/ops/operations/currency',
       '/ops/operations/columns',
       '/ops/operations/allocation-default',
       '/ops/operations/freeze',
