@@ -1158,7 +1158,17 @@
       "insecure_tls": "Ignorar los errores de certificado",
       "request_timeout_seconds": "Tiempo de espera de las solicitudes (segundos)",
       "server_timezone": "Zona horaria del servidor",
-      "provider_validation_codes": "Errores de validación del proveedor"
+      "provider_validation_codes": "Errores de validación del proveedor",
+      "smtp_host": "Dirección del servidor SMTP",
+      "smtp_port": "Puerto SMTP",
+      "smtp_secure": "TLS implícito",
+      "smtp_user": "Nombre de usuario SMTP",
+      "smtp_password_set": "Contraseña SMTP definida",
+      "smtp_password_replaced": "Contraseña SMTP reemplazada",
+      "smtp_from": "Remitente SMTP",
+      "resend_api_key_set": "Clave de API de Resend definida",
+      "resend_api_key_replaced": "Clave de API de Resend reemplazada",
+      "resend_from_email": "Remitente de Resend"
     },
     "history": {
       "empty": "Todavía no hay historial",
@@ -1754,6 +1764,7 @@
       "incident_technologies": "Tecnologías de incidentes",
       "incidents": "Incidentes",
       "installation_ai_settings": "Configuración de IA de la instalación",
+      "installation_email_settings": "Configuración del correo electrónico de la instalación",
       "interface_attachments": "Adjuntos de interfaz",
       "interface_bindings": "Vinculaciones de interfaz",
       "interface_companies": "Empresas de interfaz",
@@ -3509,6 +3520,54 @@
       "organization": "Administración",
       "installation": "Instalación",
       "platform": "Plataforma"
+    }
+  },
+  "emailSettings": {
+    "title": "Correo electrónico",
+    "loadFailed": "No se pudo cargar la configuración del correo electrónico.",
+    "saveFailed": "No se pudo guardar la configuración del correo electrónico.",
+    "testFailed": "No se pudo realizar la prueba.",
+    "testSent": "Mensaje de prueba enviado a su dirección",
+    "tooLong": "Como máximo {{max}} caracteres.",
+    "encryptionHint": "Para guardar un secreto aquí, el archivo de configuración necesita SETTINGS_ENCRYPTION_SECRET y después hay que reiniciar {{product}}.",
+    "choice": {
+      "label": "Enviar mediante",
+      "smtp": "Servidor SMTP",
+      "resend": "Resend"
+    },
+    "smtp": {
+      "title": "Servidor SMTP",
+      "host": "Dirección del servidor",
+      "hostHint": "La indica su proveedor de correo o su equipo de TI, por ejemplo smtp.office365.com para Microsoft 365.",
+      "hostPlaceholder": "p. ej., smtp.example.com",
+      "port": "Puerto",
+      "portHint": "Se indica con la dirección del servidor: normalmente 587, o 465 con TLS implícito.",
+      "portInvalid": "Introduzca un número entero de {{min}} a {{max}}.",
+      "secure": "TLS implícito",
+      "secureHint": "Activado para el puerto 465. Desactivado para 587 y 25: la conexión pasa entonces a TLS cuando el servidor lo ofrece.",
+      "user": "Nombre de usuario",
+      "userHint": "La cuenta que el servidor acepta para enviar, a menudo una dirección de buzón. Déjelo vacío para un relé que no pide inicio de sesión.",
+      "userPlaceholder": "p. ej., mailer@example.com",
+      "password": "Contraseña",
+      "passwordHint": "La contraseña o contraseña de aplicación de esa cuenta, de su proveedor de correo.",
+      "passwordUnreadable": "La contraseña guardada no se puede leer: la clave de cifrado cambió. Introdúzcala de nuevo.",
+      "from": "Remitente",
+      "fromHint": "La dirección desde la que salen los mensajes, con la forma Nombre <dirección>. Su servidor de correo debe permitirla.",
+      "fromPlaceholder": "p. ej., {{product}} <no-reply@example.com>",
+      "fileHint": "Estos valores vienen de las variables SMTP del archivo de configuración. Para definirlos aquí, quite esas líneas del archivo y reinicie {{product}}.",
+      "fileMissingHost": "Falta la dirección del servidor (SMTP_HOST) en el archivo de configuración: no se envía ningún correo.",
+      "fileMissingFrom": "Falta el remitente (SMTP_FROM) en el archivo de configuración: no se envía ningún correo."
+    },
+    "resend": {
+      "title": "Resend",
+      "key": "Clave de API",
+      "keyHint": "En su cuenta de Resend, página API Keys. Basta con una clave con acceso de envío.",
+      "keyUnreadable": "La clave guardada no se puede leer: la clave de cifrado cambió. Introdúzcala de nuevo.",
+      "encryptionMissing": "Para guardar una clave aquí, añada la clave de cifrado al archivo de configuración.",
+      "from": "Remitente",
+      "fromHint": "Una dirección de un dominio verificado en su cuenta de Resend (página Domains), con la forma Nombre <dirección>.",
+      "fileHint": "Estos valores vienen de las variables de Resend del archivo de configuración. Para definirlos aquí, quite esas líneas del archivo y reinicie {{product}}.",
+      "fileMissingKey": "Falta la clave de API (RESEND_API_KEY) en el archivo de configuración: no se envía ningún correo."
     }
   }
 }

@@ -1158,7 +1158,17 @@
       "insecure_tls": "Zertifikatsfehler ignorieren",
       "request_timeout_seconds": "Anfrage-Timeout (Sekunden)",
       "server_timezone": "Zeitzone des Servers",
-      "provider_validation_codes": "Validierungsfehler des Anbieters"
+      "provider_validation_codes": "Validierungsfehler des Anbieters",
+      "smtp_host": "SMTP-Serveradresse",
+      "smtp_port": "SMTP-Port",
+      "smtp_secure": "Implizites TLS",
+      "smtp_user": "SMTP-Benutzername",
+      "smtp_password_set": "SMTP-Passwort gesetzt",
+      "smtp_password_replaced": "SMTP-Passwort ersetzt",
+      "smtp_from": "SMTP-Absender",
+      "resend_api_key_set": "Resend-API-Schlüssel gesetzt",
+      "resend_api_key_replaced": "Resend-API-Schlüssel ersetzt",
+      "resend_from_email": "Resend-Absender"
     },
     "history": {
       "empty": "Noch kein Verlauf",
@@ -1754,6 +1764,7 @@
       "incident_technologies": "Technologien von Vorfällen",
       "incidents": "Vorfälle",
       "installation_ai_settings": "KI-Einstellungen der Installation",
+      "installation_email_settings": "E-Mail-Einstellungen der Installation",
       "interface_attachments": "Schnittstellenanhänge",
       "interface_bindings": "Schnittstellenbindungen",
       "interface_companies": "Unternehmen von Schnittstellen",
@@ -3509,6 +3520,54 @@
       "organization": "Administration",
       "installation": "Installation",
       "platform": "Plattform"
+    }
+  },
+  "emailSettings": {
+    "title": "E-Mail",
+    "loadFailed": "Die E-Mail-Einstellungen konnten nicht geladen werden.",
+    "saveFailed": "Die E-Mail-Einstellungen konnten nicht gespeichert werden.",
+    "testFailed": "Der Test konnte nicht ausgeführt werden.",
+    "testSent": "Testnachricht an Ihre Adresse gesendet",
+    "tooLong": "Höchstens {{max}} Zeichen.",
+    "encryptionHint": "Um hier ein Geheimnis zu speichern, braucht die Konfigurationsdatei SETTINGS_ENCRYPTION_SECRET; danach {{product}} neu starten.",
+    "choice": {
+      "label": "Senden über",
+      "smtp": "SMTP-Server",
+      "resend": "Resend"
+    },
+    "smtp": {
+      "title": "SMTP-Server",
+      "host": "Serveradresse",
+      "hostHint": "Von Ihrem E-Mail-Anbieter oder Ihrer IT-Abteilung, zum Beispiel smtp.office365.com für Microsoft 365.",
+      "hostPlaceholder": "z. B. smtp.example.com",
+      "port": "Port",
+      "portHint": "Wird mit der Serveradresse angegeben: meist 587, oder 465 mit implizitem TLS.",
+      "portInvalid": "Geben Sie eine ganze Zahl von {{min}} bis {{max}} ein.",
+      "secure": "Implizites TLS",
+      "secureHint": "Ein für Port 465. Aus für 587 und 25: Die Verbindung wechselt dann zu TLS, wenn der Server es anbietet.",
+      "user": "Benutzername",
+      "userHint": "Das Konto, mit dem der Server das Senden erlaubt, oft eine Postfachadresse. Leer lassen für ein Relay ohne Anmeldung.",
+      "userPlaceholder": "z. B. mailer@example.com",
+      "password": "Passwort",
+      "passwordHint": "Das Passwort oder App-Passwort dieses Kontos, von Ihrem E-Mail-Anbieter.",
+      "passwordUnreadable": "Das gespeicherte Passwort kann nicht gelesen werden: Der Verschlüsselungsschlüssel hat sich geändert. Geben Sie es erneut ein.",
+      "from": "Absender",
+      "fromHint": "Die Adresse, von der die Nachrichten kommen, in der Form Name <Adresse>. Ihr Mailserver muss sie zulassen.",
+      "fromPlaceholder": "z. B. {{product}} <no-reply@example.com>",
+      "fileHint": "Diese Werte stammen aus den SMTP-Variablen der Konfigurationsdatei. Um sie hier festzulegen, entfernen Sie diese Zeilen aus der Datei und starten Sie {{product}} neu.",
+      "fileMissingHost": "Die Serveradresse (SMTP_HOST) fehlt in der Konfigurationsdatei: Es wird keine E-Mail gesendet.",
+      "fileMissingFrom": "Der Absender (SMTP_FROM) fehlt in der Konfigurationsdatei: Es wird keine E-Mail gesendet."
+    },
+    "resend": {
+      "title": "Resend",
+      "key": "API-Schlüssel",
+      "keyHint": "In Ihrem Resend-Konto, Seite API Keys. Ein Schlüssel mit Sendezugriff genügt.",
+      "keyUnreadable": "Der gespeicherte Schlüssel kann nicht gelesen werden: Der Verschlüsselungsschlüssel hat sich geändert. Geben Sie ihn erneut ein.",
+      "encryptionMissing": "Um hier einen Schlüssel zu speichern, fügen Sie den Verschlüsselungsschlüssel zur Konfigurationsdatei hinzu.",
+      "from": "Absender",
+      "fromHint": "Eine Adresse einer in Ihrem Resend-Konto verifizierten Domain (Seite Domains), in der Form Name <Adresse>.",
+      "fileHint": "Diese Werte stammen aus den Resend-Variablen der Konfigurationsdatei. Um sie hier festzulegen, entfernen Sie diese Zeilen aus der Datei und starten Sie {{product}} neu.",
+      "fileMissingKey": "Der API-Schlüssel (RESEND_API_KEY) fehlt in der Konfigurationsdatei: Es wird keine E-Mail gesendet."
     }
   }
 }

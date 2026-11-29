@@ -1,0 +1,545 @@
+import React from 'react';
+import { FormControlLabel, Radio, RadioGroup, TextField } from '@mui/material';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import {
+  ConnectionCard,
+  ConnectionNotice,
+  ConnectionSecretField,
+  ConnectionSwitchField,
+  SettingField,
+  SettingsPage,
+  connectionValueMissing,
+  type ConnectionStatus,
+  type ConnectionTest,
+} from '../../components/settings';
+import { useFeatures } from '../../config/FeaturesContext';
+import { PRODUCT_NAME } from '../../config/product';
+import { getApiErrorCode, getApiErrorMessage } from '../../utils/apiErrorMessage';
+import {
+  installationEmailApi,
+  type EmailSecretSetting,
+  type EmailSettingKey,
+  type EmailSettingsPayload,
+  type EmailValueSetting,
+  type InstallationEmailState,
+} from './installationEmailApi';
+
+/** The query of the installation's e-mail settings; only the operator of the installation reads them. */
+export const INSTALLATION_EMAIL_QUERY_KEY = ['admin-installation-email'] as const;
+
+type Provider = 'smtp' | 'resend';
+
+type FieldErrors = Partial<Record<EmailSettingKey, string>>;
+
+type Translate = (key: string, options?: Record<string, unknown>) => string;
+
+/** What the screen sets for a value: the value stored here, else empty (the file or the default applies). */
+function storedText(setting: EmailValueSetting<string | number> | undefined): string {
+  return setting?.source === 'database' && setting.value != null ? String(setting.value) : '';
+}
+
+/** What a locked card shows: the value that applies (the file's, else the default). */
+function appliedText(setting: EmailValueSetting<string | number> | undefined): string {
+  return setting?.value != null ? String(setting.value) : '';
+}
+
+/** A host name as the server compares it: without case or surrounding spaces. */
+function sameHost(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+/** A refusal of the server tied to a setting of the card (400 with `setting`), else null. */
+function refusedSetting(error: unknown): EmailSettingKey | null {
+  const response = (error as { response?: { status?: number; data?: { setting?: unknown } } })?.response;
+  return response?.status === 400 && typeof response.data?.setting === 'string' ? (response.data.setting as EmailSettingKey) : null;
+}
+
+/** A secret typed over its longest value: refused on the screen, never sent. */
+function tooLong(typed: string, setting: EmailSecretSetting | undefined): boolean {
+  return setting?.max_length != null && typed.trim().length > setting.max_length;
+}
+
+/** The card's own state of a test: green once a test message left, as the card says it. */
+function testStatus(test: ConnectionTest | null, testing: boolean, t: Translate): ConnectionStatus | undefined {
+  return !testing && test?.ok ? { tone: 'success', text: t('emailSettings.testSent') } : undefined;
+}
+
+/** Runs a save or a test, and sorts its refusal: under the field it names, else for the card. */
+function useCardErrors() {
+  const [errors, setErrors] = React.useState<FieldErrors>({});
+  const [notice, setNotice] = React.useState<string | null>(null);
+  const clear = (key?: EmailSettingKey) => {
+    setNotice(null);
+    if (key) setErrors((current) => ({ ...current, [key]: undefined }));
+    else setErrors({});
+  };
+  return { errors, notice, setErrors, setNotice, clear };
+}
+
+type CardProps = {
+  state: InstallationEmailState;
+  /** On site the provider is chosen and saved with the card; in the cloud Resend is the only one. */
+  site: boolean;
+  /** The choice above the card differs from the provider saved. */
+  providerChanged: boolean;
+  onSaved: (state: InstallationEmailState) => Promise<void>;
+};
+
+type SmtpForm = { host: string; port: string; secure: boolean | null; user: string; from: string; password: string };
+
+function smtpFormOf(state: InstallationEmailState): SmtpForm {
+  const s = state.settings;
+  return {
+    host: storedText(s.smtp_host),
+    port: storedText(s.smtp_port),
+    secure: s.smtp_secure?.source === 'database' ? !!s.smtp_secure.value : null,
+    user: storedText(s.smtp_user),
+    from: storedText(s.smtp_from),
+    password: '',
+  };
+}
+
+/**
+ * The SMTP server (on site): address, port, implicit TLS, user, password, sender. The password
+ * goes only to the server, port and TLS mode it was saved for: changing one of them asks for it
+ * again, and a new password is always sent with them.
+ */
+function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
+  const { t } = useTranslation(['admin', 'common', 'errors']);
+  const s = state.settings;
+  const host = s.smtp_host!;
+  const port = s.smtp_port!;
+  const secure = s.smtp_secure!;
+  const user = s.smtp_user!;
+  const password = s.smtp_password!;
+  const from = s.smtp_from!;
+  const locked = host.locked;
+  const stored = React.useMemo(() => smtpFormOf(state), [state]);
+  const [form, setForm] = React.useState<SmtpForm>(stored);
+  const [secretKey, setSecretKey] = React.useState(0);
+  const [replacing, setReplacing] = React.useState(false);
+  const [sessionTest, setSessionTest] = React.useState<ConnectionTest | null>(null);
+  const card = useCardErrors();
+
+  const edit = <K extends keyof SmtpForm>(field: K, value: SmtpForm[K], key: EmailSettingKey) => {
+    setForm((current) => ({ ...current, [field]: value }));
+    setSessionTest(null);
+    card.clear(key);
+  };
+
+  const portText = form.port.trim();
+  const portValue = portText === '' ? null : /^\d+$/.test(portText) ? Number(portText) : Number.NaN;
+  const portMin = port.min ?? 1;
+  const portMax = port.max ?? 65_535;
+  const portInvalid = portValue !== null && (!Number.isInteger(portValue) || portValue < portMin || portValue > portMax);
+  const portApplied = portValue ?? port.default ?? 587;
+  // Implicit TLS by default on port 465, as the server reads it.
+  const secureApplied = form.secure ?? portApplied === 465;
+  const typed = form.password.trim();
+  const userSet = !!form.user.trim();
+  const passwordStored = password.has_value;
+  // The password was saved for another server, port or TLS mode than the one on screen.
+  const addressChanged = !locked && passwordStored && (
+    !sameHost(form.host, host.value ?? '') || portApplied !== port.value || secureApplied !== secure.value
+  );
+  // Emptying the user removes the saved password with it: the server keeps them together.
+  const clearsPassword = !locked && passwordStored && !!stored.user && !userSet && !typed;
+  const passwordTooLong = tooLong(typed, password);
+
+  const changed: Partial<Record<EmailSettingKey, boolean>> = {
+    smtp_host: form.host.trim() !== stored.host,
+    smtp_port: portText !== stored.port,
+    smtp_secure: form.secure !== stored.secure,
+    smtp_user: form.user.trim() !== stored.user,
+    smtp_from: form.from.trim() !== stored.from,
+  };
+  const cardDirty = Object.values(changed).some(Boolean) || !!typed;
+  const dirty = cardDirty || providerChanged;
+
+  /** The destination of the password as on screen; null: the default. */
+  const destination = (): EmailSettingsPayload => ({ smtp_host: form.host.trim() || null, smtp_port: portValue, smtp_secure: form.secure });
+
+  const savePayload = (): EmailSettingsPayload => {
+    const payload: EmailSettingsPayload = site ? { provider: 'smtp' } : {};
+    if (changed.smtp_host) payload.smtp_host = form.host.trim() || null;
+    if (changed.smtp_port) payload.smtp_port = portValue;
+    if (changed.smtp_secure) payload.smtp_secure = form.secure;
+    if (changed.smtp_user) payload.smtp_user = form.user.trim() || null;
+    if (changed.smtp_from) payload.smtp_from = form.from.trim() || null;
+    // A new password comes with its destination; an absent one keeps the saved password.
+    if (typed) Object.assign(payload, destination(), { smtp_password: typed });
+    else if (clearsPassword) payload.smtp_password = null;
+    return payload;
+  };
+
+  // The values on screen, saved or not; a card set in the file is tested on the file's values.
+  const testPayload = (): EmailSettingsPayload => {
+    if (locked) return {};
+    return {
+      ...(site ? { provider: 'smtp' } : {}),
+      ...destination(),
+      smtp_user: form.user.trim() || null,
+      smtp_from: form.from.trim() || null,
+      ...(typed ? { smtp_password: typed } : clearsPassword ? { smtp_password: null } : {}),
+    };
+  };
+
+  const refused = (error: unknown, fallback: string): string | null => {
+    const setting = refusedSetting(error);
+    const message = getApiErrorMessage(error, t, fallback);
+    if (setting && setting in s && setting !== 'provider') {
+      card.setErrors((current) => ({ ...current, [setting]: message }));
+      return null;
+    }
+    return message;
+  };
+
+  const saveMutation = useMutation({
+    mutationFn: () => installationEmailApi.update(savePayload()),
+    onMutate: () => card.clear(),
+    onSuccess: async (next) => {
+      await onSaved(next);
+    },
+    onError: (error: unknown) => {
+      const message = refused(error, t('emailSettings.saveFailed'));
+      if (message) card.setNotice(message);
+    },
+  });
+
+  const testMutation = useMutation({
+    mutationFn: () => installationEmailApi.test(testPayload()),
+    onMutate: () => {
+      card.clear();
+      setSessionTest(null);
+    },
+    onSuccess: (result) => {
+      setSessionTest(result.ok
+        ? { ok: true, tested_at: result.tested_at }
+        : { ok: false, tested_at: result.tested_at, cause: t(`errors:${result.code ?? 'email_test_failed'}`) });
+    },
+    onError: (error: unknown) => {
+      const message = refused(error, t('emailSettings.testFailed'));
+      if (message) setSessionTest({ ok: false, tested_at: new Date().toISOString(), cause: message });
+    },
+  });
+
+  const cancel = () => {
+    setForm(stored);
+    setReplacing(false);
+    setSessionTest(null);
+    card.clear();
+    setSecretKey((key) => key + 1);
+  };
+
+  const passwordError = card.errors.smtp_password
+    ?? (passwordTooLong ? t('emailSettings.tooLong', { max: password.max_length }) : null)
+    ?? (typed && !state.encryption_available ? t('errors:settings_encryption_unavailable') : null)
+    ?? (password.stored_unreadable && !typed && !locked ? t('emailSettings.smtp.passwordUnreadable') : null);
+
+  const missing = locked
+    ? (host.value == null ? t('emailSettings.smtp.fileMissingHost') : from.value == null ? t('emailSettings.smtp.fileMissingFrom') : null)
+    : null;
+
+  const text = (key: 'smtp_host' | 'smtp_user' | 'smtp_from', field: 'host' | 'user' | 'from', setting: EmailValueSetting<string>, label: string, hint: string, placeholder?: string) => (
+    <SettingField label={label} hint={hint} error={card.errors[key] ?? null}>
+      {({ readOnly, aria }) => (
+        <TextField
+          variant="standard"
+          value={locked ? appliedText(setting) : form[field]}
+          placeholder={placeholder}
+          onChange={(event) => edit(field, event.target.value, key)}
+          error={!!card.errors[key]}
+          fullWidth
+          InputProps={{ readOnly: readOnly || locked }}
+          inputProps={{ 'aria-label': label, maxLength: setting.max_length, ...aria }}
+          sx={{ maxWidth: 480 }}
+        />
+      )}
+    </SettingField>
+  );
+
+  return (
+    <ConnectionCard
+      title={t('emailSettings.smtp.title')}
+      configured={!!host.value && host.source === 'database'}
+      dirty={dirty}
+      sessionTest={sessionTest}
+      status={testStatus(sessionTest, testMutation.isPending, t)}
+      testing={testMutation.isPending}
+      saving={saveMutation.isPending}
+      onTest={() => testMutation.mutate()}
+      testDisabled={!locked && (portInvalid || passwordTooLong || connectionValueMissing(form.host, userSet
+        ? { stored: passwordStored, typed: form.password, addressChanged }
+        : undefined))}
+      onSave={() => saveMutation.mutate()}
+      saveDisabled={portInvalid || passwordTooLong || (!!typed && !state.encryption_available) || (addressChanged && userSet && !typed)}
+      onCancel={cardDirty || replacing ? cancel : undefined}
+      source={locked ? 'file' : 'screen'}
+      fileHint={t('emailSettings.smtp.fileHint', { product: PRODUCT_NAME })}
+      notice={missing || card.notice ? <ConnectionNotice tone="error">{missing ?? card.notice}</ConnectionNotice> : undefined}
+    >
+      {text('smtp_host', 'host', host, t('emailSettings.smtp.host'), t('emailSettings.smtp.hostHint'), t('emailSettings.smtp.hostPlaceholder'))}
+      <SettingField
+        label={t('emailSettings.smtp.port')}
+        hint={t('emailSettings.smtp.portHint')}
+        error={portInvalid ? t('emailSettings.smtp.portInvalid', { min: portMin, max: portMax }) : card.errors.smtp_port ?? null}
+      >
+        {({ readOnly, aria }) => (
+          <TextField
+            variant="standard"
+            value={locked ? appliedText(port) : form.port}
+            placeholder={port.default != null ? String(port.default) : undefined}
+            onChange={(event) => edit('port', event.target.value, 'smtp_port')}
+            error={portInvalid || !!card.errors.smtp_port}
+            InputProps={{ readOnly: readOnly || locked }}
+            inputProps={{ 'aria-label': t('emailSettings.smtp.port'), inputMode: 'numeric', ...aria }}
+            sx={{ width: 240 }}
+          />
+        )}
+      </SettingField>
+      <ConnectionSwitchField
+        label={t('emailSettings.smtp.secure')}
+        hint={t('emailSettings.smtp.secureHint')}
+        checked={locked ? !!secure.value : secureApplied}
+        onChange={(checked) => edit('secure', checked, 'smtp_secure')}
+        locked={locked}
+      />
+      {text('smtp_user', 'user', user, t('emailSettings.smtp.user'), t('emailSettings.smtp.userHint'), t('emailSettings.smtp.userPlaceholder'))}
+      <ConnectionSecretField
+        key={secretKey}
+        label={t('emailSettings.smtp.password')}
+        hint={state.encryption_available
+          ? t('emailSettings.smtp.passwordHint')
+          : `${t('emailSettings.smtp.passwordHint')} ${t('emailSettings.encryptionHint', { product: PRODUCT_NAME })}`}
+        stored={passwordStored}
+        value={form.password}
+        onChange={(value) => edit('password', value, 'smtp_password')}
+        addressChanged={addressChanged}
+        optional={!userSet}
+        locked={locked}
+        error={passwordError}
+        onReplace={() => setReplacing(true)}
+        onCancel={() => {
+          setForm((current) => ({ ...current, password: '' }));
+          setReplacing(false);
+          setSecretKey((key) => key + 1);
+        }}
+      />
+      {text('smtp_from', 'from', from, t('emailSettings.smtp.from'), t('emailSettings.smtp.fromHint'), t('emailSettings.smtp.fromPlaceholder', { product: PRODUCT_NAME }))}
+    </ConnectionCard>
+  );
+}
+
+/** Resend: its API key and the sender (the default in grey). On site, chosen above the card. */
+function ResendCard({ state, site, providerChanged, onSaved }: CardProps) {
+  const { t } = useTranslation(['admin', 'common', 'errors']);
+  const key = state.settings.resend_api_key;
+  const from = state.settings.resend_from_email;
+  const locked = key.locked;
+  const storedFrom = storedText(from);
+  const [form, setForm] = React.useState({ from: storedFrom, key: '' });
+  const [secretKey, setSecretKey] = React.useState(0);
+  const [replacing, setReplacing] = React.useState(false);
+  const [sessionTest, setSessionTest] = React.useState<ConnectionTest | null>(null);
+  const card = useCardErrors();
+
+  const typed = form.key.trim();
+  const keyTooLong = tooLong(typed, key);
+  const fromChanged = form.from.trim() !== storedFrom;
+  const cardDirty = fromChanged || !!typed;
+
+  const edit = (field: 'from' | 'key', value: string, setting: EmailSettingKey) => {
+    setForm((current) => ({ ...current, [field]: value }));
+    setSessionTest(null);
+    card.clear(setting);
+  };
+
+  const refused = (error: unknown, fallback: string): string | null => {
+    const setting = refusedSetting(error);
+    // The sentence of the code names a password; this card stores a key.
+    const message = getApiErrorCode(error as Parameters<typeof getApiErrorCode>[0]) === 'settings_encryption_unavailable'
+      ? t('emailSettings.resend.encryptionMissing')
+      : getApiErrorMessage(error, t, fallback);
+    if (setting === 'resend_api_key' || setting === 'resend_from_email') {
+      card.setErrors((current) => ({ ...current, [setting]: message }));
+      return null;
+    }
+    return message;
+  };
+
+  const saveMutation = useMutation({
+    mutationFn: () => installationEmailApi.update({
+      ...(site ? { provider: 'resend' } : {}),
+      ...(fromChanged ? { resend_from_email: form.from.trim() || null } : {}),
+      ...(typed ? { resend_api_key: typed } : {}),
+    }),
+    onMutate: () => card.clear(),
+    onSuccess: async (next) => {
+      await onSaved(next);
+    },
+    onError: (error: unknown) => {
+      const message = refused(error, t('emailSettings.saveFailed'));
+      if (message) card.setNotice(message);
+    },
+  });
+
+  const testMutation = useMutation({
+    mutationFn: () => installationEmailApi.test(locked ? {} : {
+      ...(site ? { provider: 'resend' } : {}),
+      resend_from_email: form.from.trim() || null,
+      ...(typed ? { resend_api_key: typed } : {}),
+    }),
+    onMutate: () => {
+      card.clear();
+      setSessionTest(null);
+    },
+    onSuccess: (result) => {
+      setSessionTest(result.ok
+        ? { ok: true, tested_at: result.tested_at }
+        : { ok: false, tested_at: result.tested_at, cause: t(`errors:${result.code ?? 'email_test_failed'}`) });
+    },
+    onError: (error: unknown) => {
+      const message = refused(error, t('emailSettings.testFailed'));
+      if (message) setSessionTest({ ok: false, tested_at: new Date().toISOString(), cause: message });
+    },
+  });
+
+  const cancel = () => {
+    setForm({ from: storedFrom, key: '' });
+    setReplacing(false);
+    setSessionTest(null);
+    card.clear();
+    setSecretKey((count) => count + 1);
+  };
+
+  const keyError = card.errors.resend_api_key
+    ?? (keyTooLong ? t('emailSettings.tooLong', { max: key.max_length }) : null)
+    ?? (typed && !state.encryption_available ? t('emailSettings.resend.encryptionMissing') : null)
+    ?? (key.stored_unreadable && !typed && !locked ? t('emailSettings.resend.keyUnreadable') : null);
+  const missing = locked && !key.has_value ? t('emailSettings.resend.fileMissingKey') : null;
+  const fromLabel = t('emailSettings.resend.from');
+
+  return (
+    <ConnectionCard
+      title={t('emailSettings.resend.title')}
+      configured={key.has_value && key.source === 'database'}
+      dirty={cardDirty || providerChanged}
+      sessionTest={sessionTest}
+      status={testStatus(sessionTest, testMutation.isPending, t)}
+      testing={testMutation.isPending}
+      saving={saveMutation.isPending}
+      onTest={() => testMutation.mutate()}
+      testDisabled={!locked && (keyTooLong || (!typed && !key.has_value))}
+      onSave={() => saveMutation.mutate()}
+      saveDisabled={keyTooLong || (!!typed && !state.encryption_available)}
+      onCancel={cardDirty || replacing ? cancel : undefined}
+      source={locked ? 'file' : 'screen'}
+      fileHint={t('emailSettings.resend.fileHint', { product: PRODUCT_NAME })}
+      notice={missing || card.notice ? <ConnectionNotice tone="error">{missing ?? card.notice}</ConnectionNotice> : undefined}
+    >
+      <ConnectionSecretField
+        key={secretKey}
+        label={t('emailSettings.resend.key')}
+        hint={state.encryption_available
+          ? t('emailSettings.resend.keyHint')
+          : `${t('emailSettings.resend.keyHint')} ${t('emailSettings.encryptionHint', { product: PRODUCT_NAME })}`}
+        stored={key.has_value}
+        value={form.key}
+        onChange={(value) => edit('key', value, 'resend_api_key')}
+        locked={locked}
+        error={keyError}
+        onReplace={() => setReplacing(true)}
+        onCancel={() => {
+          setForm((current) => ({ ...current, key: '' }));
+          setReplacing(false);
+          setSecretKey((count) => count + 1);
+        }}
+      />
+      <SettingField label={fromLabel} hint={t('emailSettings.resend.fromHint')} error={card.errors.resend_from_email ?? null}>
+        {({ readOnly, aria }) => (
+          <TextField
+            variant="standard"
+            value={locked ? appliedText(from) : form.from}
+            placeholder={from.default ?? undefined}
+            onChange={(event) => edit('from', event.target.value, 'resend_from_email')}
+            error={!!card.errors.resend_from_email}
+            fullWidth
+            InputProps={{ readOnly: readOnly || locked }}
+            inputProps={{ 'aria-label': fromLabel, maxLength: from.max_length, ...aria }}
+            sx={{ maxWidth: 480 }}
+          />
+        )}
+      </SettingField>
+    </ConnectionCard>
+  );
+}
+
+/**
+ * Administration > Installation > Email (design: settings-pages.md §6, §8). On site: "Send
+ * through" (SMTP server or Resend) above one card, the provider saved with the card. In the cloud,
+ * on the platform host: Resend only. A provider set in the configuration file shows its card alone,
+ * locked, with Test.
+ */
+export default function InstallationEmailPage() {
+  const { t } = useTranslation(['admin', 'common', 'errors']);
+  const { isSingleTenant, refresh } = useFeatures();
+  const queryClient = useQueryClient();
+  const query = useQuery<InstallationEmailState>({
+    queryKey: INSTALLATION_EMAIL_QUERY_KEY,
+    queryFn: () => installationEmailApi.get(),
+  });
+  const state = query.data;
+  const providerSetting = state?.settings.provider;
+  const site = isSingleTenant && !!providerSetting;
+  const savedProvider = (providerSetting?.value ?? null) as Provider | null;
+  const [chosen, setChosen] = React.useState<Provider | null>(null);
+  // The cards start again from the saved values after each save.
+  const [saves, setSaves] = React.useState(0);
+
+  const provider: Provider = !site ? 'resend' : providerSetting?.locked ? (savedProvider ?? 'smtp') : (chosen ?? savedProvider ?? 'smtp');
+  const providerChanged = site && !providerSetting?.locked && savedProvider !== null && provider !== savedProvider;
+
+  const onSaved = async (next: InstallationEmailState) => {
+    queryClient.setQueryData(INSTALLATION_EMAIL_QUERY_KEY, next);
+    setChosen(null);
+    setSaves((count) => count + 1);
+    // The sign-in page offers "Forgot password" once e-mail can be sent: without a reload.
+    await refresh();
+  };
+
+  const choiceLabel = t('emailSettings.choice.label');
+  return (
+    <SettingsPage
+      title={t('emailSettings.title')}
+      loading={query.isLoading}
+      error={query.isError ? getApiErrorMessage(query.error, t, t('emailSettings.loadFailed')) : undefined}
+    >
+      {state ? (
+        <>
+          {site && !providerSetting?.locked ? (
+            <SettingField label={choiceLabel}>
+              {({ aria }) => (
+                <RadioGroup
+                  row
+                  aria-label={choiceLabel}
+                  value={provider}
+                  onChange={(event) => setChosen(event.target.value as Provider)}
+                  {...aria}
+                >
+                  <FormControlLabel value="smtp" control={<Radio size="small" />} label={t('emailSettings.choice.smtp')} />
+                  <FormControlLabel value="resend" control={<Radio size="small" />} label={t('emailSettings.choice.resend')} />
+                </RadioGroup>
+              )}
+            </SettingField>
+          ) : null}
+          {provider === 'smtp' && site ? (
+            <SmtpCard key={`smtp-${saves}`} state={state} site={site} providerChanged={providerChanged} onSaved={onSaved} />
+          ) : (
+            <ResendCard key={`resend-${saves}`} state={state} site={site} providerChanged={providerChanged} onSaved={onSaved} />
+          )}
+        </>
+      ) : null}
+    </SettingsPage>
+  );
+}

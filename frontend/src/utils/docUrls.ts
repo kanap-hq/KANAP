@@ -109,6 +109,7 @@ const routeToDocSlug: [RegExp, string][] = [
   [/^\/admin\/ai/, 'ai-settings'],
   [/^\/admin\/integrations/, 'integrations'],
   [/^\/admin\/all-settings/, 'all-settings'],
+  [/^\/admin\/installation\/email/, 'email'],
   [/^\/admin\/installation\/scheduled-tasks/, 'scheduled-tasks'],
 
   // AI Assistant

@@ -160,7 +160,7 @@ describe('AdminDefaultRedirect', () => {
   it('opens the first page of the Installation section for the section address', () => {
     state.singleTenant = true;
     state.isGlobalAdmin = true;
-    expect(landing('installation')).toBe('/admin/installation/scheduled-tasks');
+    expect(landing('installation')).toBe('/admin/installation/email');
   });
 
   describe('while the AI capabilities load', () => {

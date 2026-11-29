@@ -833,6 +833,10 @@ function enumerationLabel(field: string, code: string, context: AuditValueContex
   if (field === 'hosting_type') {
     return screenLabel(context, `auditLogs.values.hostingType.${code}`);
   }
+  // The installation's e-mail provider, named as its Email page names the choice.
+  if (field === 'provider' && context.table === 'installation_email_settings') {
+    return screenLabel(context, `emailSettings.choice.${code}`);
+  }
   // A task's time entry: IT or business time, named as the work log names it.
   if (field === 'category' && context.table === 'tasks') {
     return screenLabel(context, `portfolio:dialogs.logTime.categories.${code}`);
