@@ -84,6 +84,34 @@ describe('MultiChoiceField closed', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent('EUR, USD, GBP, CHF');
   });
 
+  // Whatever the closed field reads, a cut text is given whole in a tooltip; a text that fits gets none.
+  const TEXTS: Array<[string, (text: string) => Partial<React.ComponentProps<typeof MultiChoiceField<Currency>>>]> = [
+    ['a failure', (text) => ({ value: [], loadError: text })],
+    ['the all row', (text) => ({ value: [], allLabel: text })],
+    ['every value ticked', (text) => ({ value: CURRENCIES, allChosenLabel: text })],
+    ['a placeholder', (text) => ({ value: [], placeholder: text })],
+  ];
+  it.each(TEXTS.flatMap(([kind, props]) => [
+    [kind, 'Could not read the currencies', props] as const,
+    [kind, 'Short', props] as const,
+  ]))('reads %s "%s" whole in a tooltip only when it is cut', async (_kind, text, props) => {
+    // jsdom has no layout: the text box is 100 px wide and each character 10 px.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const width = this.hasAttribute('data-multi-choice-text') ? 100 : (this.getAttribute('data-text') ?? this.textContent ?? '').length * 10;
+      return { width, height: 16, top: 0, left: 0, right: width, bottom: 16, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    renderField(props(text));
+    const field = screen.getByRole('combobox', { name: 'Allowed currencies' });
+    expect(field.textContent).toBe(text);
+    fireEvent.mouseOver(within(field).getByText(text));
+    if (text.length * 10 > 100) {
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(text);
+    } else {
+      await new Promise((resolve) => { setTimeout(resolve, 150); });
+      expect(screen.queryByRole('tooltip')).toBeNull();
+    }
+  });
+
   it('is as high as a single-choice field: its text box takes the line height of its own font', () => {
     // A property row sets the field text to 13px, under the 14px of the field's root.
     render(

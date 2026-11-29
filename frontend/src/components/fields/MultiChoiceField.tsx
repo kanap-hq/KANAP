@@ -124,7 +124,7 @@ export type MultiChoiceFieldProps<T> = {
    * The options could not be read: the closed field reads this text, the open list says it once
    * (under its rows, or alone when it has none), and nothing waits.
    */
-  loadError?: React.ReactNode;
+  loadError?: string;
   noOptionsText?: React.ReactNode;
   loadingText?: React.ReactNode;
   /** The list's surface (a lookup's "type to narrow down" line). */
@@ -198,9 +198,6 @@ const windowedListboxSx = {
   },
 } as const;
 
-/** The closed field's text when it is not a list of names ("All projects"). */
-const plainTextSx = { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const;
-
 /** A separator of a windowed list: a row of fixed height holding the rule. */
 function WindowSeparator() {
   return (
@@ -225,8 +222,11 @@ function NoIcon() {
 
 type Measured = { key: string; shown: number; cut: boolean };
 
-/** The chosen names on one line: those that fit, then "+N"; a tooltip lists them all when summed up. */
-function SummaryText({ labels, quiet }: { labels: string[]; quiet: boolean }) {
+/**
+ * The closed field's text on one line: the chosen names that fit, then "+N", or a single text
+ * (a failure, "All …", a placeholder). Whatever is cut or summed up is given whole in a tooltip.
+ */
+function SummaryText({ labels, quiet, muted = false }: { labels: string[]; quiet: boolean; muted?: boolean }) {
   const boxRef = React.useRef<HTMLSpanElement>(null);
   const probeRef = React.useRef<HTMLSpanElement>(null);
   const key = labels.join('\u0000');
@@ -288,7 +288,7 @@ function SummaryText({ labels, quiet }: { labels: string[]; quiet: boolean }) {
         data-multi-choice-text=""
         sx={{ position: 'relative', display: 'flex', alignItems: 'baseline', minWidth: 0, width: '100%', overflow: 'hidden' }}
       >
-        <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', ...(muted ? { color: 'kanap.text.tertiary' } : null) }}>
           {labels.slice(0, shown).join(SEPARATOR)}
         </Box>
         {hidden > 0 ? (
@@ -645,7 +645,7 @@ export default function MultiChoiceField<T>({
           displayEmpty: true,
           IconComponent: readOnly ? NoIcon : undefined,
           renderValue: () => {
-            if (loadError) return <Box component="span" sx={plainTextSx}>{loadError}</Box>;
+            if (loadError) return <SummaryText labels={[loadError]} quiet={open} />;
             if (value.length > 0) {
               // Exactly the options: none missing, none twice, none outside the list. Two rows may
               // stand for one value (a status shared by two groups): equal rows count once.
@@ -653,12 +653,10 @@ export default function MultiChoiceField<T>({
                 && options.every((option) => value.some((chosen) => same(option, chosen)))
                 && value.every((chosen, index) => options.some((option) => same(option, chosen))
                   && value.findIndex((other) => same(other, chosen)) === index);
-              return everyChosen ? <Box component="span" sx={plainTextSx}>{allChosenLabel}</Box> : <SummaryText labels={valueLabels} quiet={open} />;
+              return <SummaryText labels={everyChosen && allChosenLabel ? [allChosenLabel] : valueLabels} quiet={open} />;
             }
-            if (allLabel) return <Box component="span" sx={plainTextSx}>{allLabel}</Box>;
-            return placeholder ? (
-              <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{placeholder}</Box>
-            ) : null;
+            if (allLabel) return <SummaryText labels={[allLabel]} quiet={open} />;
+            return placeholder ? <SummaryText labels={[placeholder]} quiet={open} muted /> : null;
           },
           SelectDisplayProps: {
             'aria-expanded': open ? 'true' : 'false',
