@@ -1049,6 +1049,19 @@ function tableEnumLabel(keys: string | Readonly<Record<string, string>>, code: s
 }
 
 /** The fields whose stored integer is a code (the weekly review's day, `<table>.<field>`). */
+const INTEGER_CODE_FIELDS = new Set(['notification_preferences.weekly_review_day']);
+
+/**
+ * Whether a field's value is a code the detail names (a catalog, a table's or a shared enumeration,
+ * an integer code): the audit detail coverage test checks that every such value reads in words.
+ */
+export function auditEnumeratedField(field: string, table: string | undefined): boolean {
+  const read = table ? auditReadTable(table) : '';
+  return auditCatalogList(field, read || undefined) !== null
+    || Object.prototype.hasOwnProperty.call(TABLE_FIELD_ENUM_KEYS, `${read}.${field}`)
+    || Object.prototype.hasOwnProperty.call(ENUM_GROUPS, field)
+    || INTEGER_CODE_FIELDS.has(`${read}.${field}`);
+}
 
 /** The screen label of a known enumeration, or null so an unknown code stays as stored. */
 function enumerationLabel(field: string, code: string, context: AuditValueContext): string | null {

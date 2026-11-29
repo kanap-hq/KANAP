@@ -5,7 +5,7 @@ import OBJECT_PAYLOADS from './__fixtures__/audit-object-payloads.json';
 import { SETTINGS_AUDIT_PAYLOADS } from './__fixtures__/settingsAuditPayloads';
 import type { Translate } from './auditLogLabels';
 import {
-  auditFieldLabel, auditFields, AUDIT_PATH_SEPARATOR, auditHasNonObjectPayload, auditReadTable, auditRecordRef, auditRowLabel, formatAuditValue,
+  auditFieldLabel, auditFields, AUDIT_PATH_SEPARATOR, auditEnumeratedField, auditHasNonObjectPayload, auditReadTable, auditRecordRef, auditRowLabel, formatAuditValue, isUserIdField,
 } from './auditLogValues';
 
 // Every table the audit log may name reads in the detail: either the record history declares it
@@ -145,6 +145,46 @@ const DATA_KEYED_PATHS = new Set(['role_map', 'site_map', 'os_map', 'cluster_map
 const RAW_VALUE_PATHS = new Set<string>(['tenants.lockedCodes', 'tenants.protectedCodes']);
 
 const t = i18n.getFixedT('en', 'admin') as unknown as Translate;
+const IDENTIFIER = t('auditLogs.values.identifier');
+
+/**
+ * Fields whose value may read "Identifier" (an id no record of the workspace holds), each with its
+ * reason. Any other id the detail cannot name fails: name it on the server (`audit-references.ts`).
+ */
+const IDENTIFIER_FIELDS = new Set<string>([
+  // The platform administrator who froze the workspace or asked for its deletion: a person of the
+  // platform, whom no reader of the workspace may name.
+  'tenants_admin.frozen_by',
+  'tenants_admin.deletion_requested_by',
+  // The Microsoft directory the workspace signs in with: an id of Microsoft's, held by no record.
+  'tenants.entra_tenant_id',
+  'tenants.consented_directory',
+]);
+
+/**
+ * The fields of the field table whose ids the server names (`GET /audit-logs/:id`, in
+ * `audit/audit-references.ts`): the tables outside the history (`OUTSIDE_HISTORY_FAMILIES`), their
+ * settings (`SETTING_NAMES`), and every person (`isUserIdField`, the mirror of `PERSON_FIELDS`). The
+ * test passes their ids named, as the API does; any other id reads "Identifier".
+ */
+function serverNamedFields(): Set<string> {
+  const out = new Set<string>();
+  if (!hasBackend) return out;
+  const source = fs.readFileSync(new URL('audit/audit-references.ts', BACKEND_SRC), 'utf8');
+  for (const [name, entry] of [['OUTSIDE_HISTORY_FAMILIES', /(\w+): '\w+'/g], ['SETTING_NAMES', /(\w+): \{ table:/g]] as const) {
+    const start = source.indexOf(`const ${name}`);
+    const body = source.slice(source.indexOf('= {', start) + 3, source.indexOf('\n};', start));
+    let table = '';
+    for (const line of body.split('\n')) {
+      const head = /^ {2}(\w+): \{(.*)$/.exec(line);
+      if (head) table = head[1];
+      for (const match of (head ? head[2] : line).matchAll(entry)) out.add(`${table}.${match[1]}`);
+    }
+  }
+  return out;
+}
+const SERVER_NAMED = serverNamedFields();
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CODE = /^[a-z][a-z0-9_-]*$/;
 
 /** A set of ids (`{ ids }`, `{ members }`): the server presents it by the record history only (`auditPayloadUnreadable`). */
@@ -177,11 +217,21 @@ function unread(table: string, payload: WriterPayload): string[] {
     if (RAW_VALUE_FIELDS.has(`${auditReadTable(table)}.${field}`)) continue;
     const first = row.path?.[0];
     if (first && 'field' in first && RAW_VALUE_PATHS.has(`${table}.${first.field}`)) continue;
+    const identifierAllowed = IDENTIFIER_FIELDS.has(`${auditReadTable(table)}.${field}`);
+    const named = isUserIdField(field) || SERVER_NAMED.has(`${table}.${field}`);
     for (const value of [row.before, row.after, row.value]) {
-      for (const code of Array.isArray(value) ? value : [value]) {
-        if (typeof code !== 'string' || !CODE.test(code)) continue;
-        const text = formatAuditValue(code, field, { locale: 'en', t, table, snapshot }).text;
-        if (text === code) out.push(`${table}.${field}=${code}: code`);
+      for (const item of Array.isArray(value) ? value : [value]) {
+        const referencedRecords = named && typeof item === 'string' && UUID.test(item)
+          ? { [item.toLowerCase()]: { ref: 'REF-1', name: 'Named record' } }
+          : undefined;
+        const text = formatAuditValue(item, field, { locale: 'en', t, table, snapshot, referencedRecords }).text;
+        // An id the detail cannot name reads "Identifier": allowed only where declared.
+        if (text === IDENTIFIER && !identifierAllowed) out.push(`${table}.${field}: identifier`);
+        if (typeof item === 'string' && CODE.test(item) && text === item) out.push(`${table}.${field}=${item}: code`);
+        // A stored integer of a field the detail names as a code reads in words, never as the number.
+        if (typeof item === 'number' && Number.isInteger(item) && auditEnumeratedField(field, table) && text === item.toLocaleString('en')) {
+          out.push(`${table}.${field}=${item}: code`);
+        }
       }
     }
   }
@@ -309,6 +359,15 @@ describe('audit log detail coverage', () => {
     const one = (before: unknown, after: unknown) => unread('some_new_table', { writer: 'x.ts:1', action: 'update', before, after });
     expect(one({ some_raw_key: 'a' }, { some_raw_key: 'b' })).toContain('some_new_table.some_raw_key: key');
     expect(one({ status: 'x' }, { status: 'some_raw_code' })).toContain('some_new_table.status=some_raw_code: code');
+    expect(one({ owner_ref: null }, { owner_ref: '11111111-1111-4111-8111-111111111111' })).toContain('some_new_table.owner_ref: identifier');
+    // The ids the server names are read from its lists, so a field it stops naming fails here.
+    if (hasBackend) {
+      for (const field of ['ai_adapter_configs.site_map', 'ai_adapter_configs.cluster_map', 'portfolio_team_member_configs.team_id', 'portfolio_teams.parent_id']) {
+        expect(SERVER_NAMED.has(field), field).toBe(true);
+      }
+    }
+    expect(unread('notification_preferences', { writer: 'x.ts:1', action: 'update', before: { weekly_review_day: 1 }, after: { weekly_review_day: 42 } }))
+      .toContain('notification_preferences.weekly_review_day=42: code');
     expect(one(null, ['11111111-1111-4111-8111-111111111111'])).toEqual(['some_new_table: raw payload']);
     expect(one(null, { ids: ['11111111-1111-4111-8111-111111111111'] })).toEqual(['some_new_table: raw payload']);
   });
