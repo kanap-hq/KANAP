@@ -283,7 +283,8 @@ export default function BudgetColumnResetPage() {
       </>
     );
   } else if (!column) summary = t('operations.columnReset.chooseColumnFirst');
-  else if (isLoading) summary = t('operations.columnReset.loadingData');
+  // The same word as over the grid: one wait, one word.
+  else if (isLoading) summary = t('operations.calculating');
   // Once cleared, the result beside the pill says what the clear did; a frozen column, the banner above.
   else if (done || columnFrozen) summary = '';
   else if (stats.itemsWithData === 0) summary = t('operations.columnReset.noDataInfo', { column: columnLabel, year });

@@ -782,7 +782,6 @@
       "confirmUndoWarning": "Esta acción no se puede deshacer.",
       "clearFailed": "No se ha podido vaciar la columna. No se ha cambiado nada.",
       "loadError": "No se han podido cargar las columnas presupuestarias o su congelación.",
-      "loadingData": "Cargando datos…",
       "currentHeader": "{{column}} {{year}}, actual",
       "clearWarning_one": "Al vaciar se eliminan los importes y el periodo de {{column}} {{year}} de {{count}} línea. No se puede deshacer.",
       "clearWarning_other": "Al vaciar se eliminan los importes y el periodo de {{column}} {{year}} de {{count}} líneas. No se puede deshacer.",

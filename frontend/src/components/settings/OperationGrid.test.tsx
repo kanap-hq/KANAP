@@ -161,6 +161,19 @@ describe('OperationGrid', () => {
     expect(byField().source.minWidth).toBeGreaterThan(measured().size.source.min);
   });
 
+  it('says it is calculating at the top of the lines in view, however long the grid', () => {
+    renderGrid();
+    const box = screen.getByTestId('grid').parentElement!;
+    const own = [...box.classList].find((name) => name.startsWith('css-'))!;
+    const css = [...document.querySelectorAll('style')].map((style) => style.textContent).join('\n');
+    const twice = `.${own}.${own}`;
+    // The word sits at the top of the lines and follows the scroll of the page; the grid's frames clip without
+    // scrolling, so the page's scroll is the one it follows.
+    expect(css).toMatch(new RegExp(`${twice} \\.ag-overlay-loading-wrapper\\{[^}]*align-items:flex-start`));
+    expect(css).toMatch(new RegExp(`${twice} \\.ag-overlay-loading-center\\{[^}]*position:sticky;[^}]*top:`));
+    expect(css).toMatch(new RegExp(`${twice} \\.ag-root-wrapper,${twice} \\.ag-root\\{[^}]*overflow:clip`));
+  });
+
   it('measures each text in the real font of its cell, on a probe inside the grid box', () => {
     // The probe's spans lay out: each font gives its own width per character.
     const PER_CHAR: Record<string, number> = { cell: 7, strong: 8, figures: 9, strongFigures: 10, header: 5, note: 6 };

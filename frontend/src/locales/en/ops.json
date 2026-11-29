@@ -782,7 +782,6 @@
       "confirmUndoWarning": "This action cannot be undone.",
       "clearFailed": "The column could not be cleared. Nothing was changed.",
       "loadError": "The budget columns or their freeze could not be loaded.",
-      "loadingData": "Loading data…",
       "currentHeader": "{{column}} {{year}}, current",
       "clearWarning_one": "Clearing removes the {{column}} amounts and period of {{year}} for {{count}} line. This cannot be undone.",
       "clearWarning_other": "Clearing removes the {{column}} amounts and period of {{year}} for {{count}} lines. This cannot be undone.",

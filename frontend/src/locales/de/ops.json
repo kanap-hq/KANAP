@@ -782,7 +782,6 @@
       "confirmUndoWarning": "Diese Aktion kann nicht rückgängig gemacht werden.",
       "clearFailed": "Die Spalte konnte nicht geleert werden. Es wurde nichts geändert.",
       "loadError": "Die Budgetspalten oder ihr Einfrieren konnten nicht geladen werden.",
-      "loadingData": "Daten werden geladen…",
       "currentHeader": "{{column}} {{year}}, aktuell",
       "clearWarning_one": "Das Leeren entfernt die Beträge und den Zeitraum von {{column}} {{year}} für {{count}} Zeile. Dies kann nicht rückgängig gemacht werden.",
       "clearWarning_other": "Das Leeren entfernt die Beträge und den Zeitraum von {{column}} {{year}} für {{count}} Zeilen. Dies kann nicht rückgängig gemacht werden.",

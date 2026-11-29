@@ -560,7 +560,7 @@ describe('BudgetColumnResetPage', () => {
       await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
       expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeDisabled();
       expect(grid.props.loading).toBe(true);
-      expect(screen.getByText('operations.columnReset.loadingData')).toBeInTheDocument();
+      expect(screen.getByText('operations.calculating')).toBeInTheDocument();
     } finally {
       onlineManager.setOnline(true);
     }
@@ -585,7 +585,7 @@ describe('BudgetColumnResetPage', () => {
     post.mockImplementation(async (url: string, body: any) => { await gate; return read(url, body); });
     fireEvent.click(screen.getByRole('button', { name: 'common:buttons.retry' }));
     await waitFor(() => expect(screen.queryByText('operations.linesLoadFailed')).toBeNull());
-    expect(screen.getByText('operations.columnReset.loadingData')).toBeInTheDocument();
+    expect(screen.getByText('operations.calculating')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'common:buttons.retry' })).toBeNull();
     expect(grid.props.loading).toBe(true);
     expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeDisabled();

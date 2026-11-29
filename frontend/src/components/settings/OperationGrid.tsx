@@ -47,6 +47,11 @@ const LIST_SX = {
     '& .ag-cell-wrap-text, & .ag-header-cell-wrap-text .ag-header-cell-text': { hyphens: 'none', overflowWrap: 'normal', wordBreak: 'normal' },
     '& .ag-header-group-text': { fontSize: '11px', fontWeight: 500, whiteSpace: 'nowrap' },
     [`& .${TITLE_CUT_CLASS} .ag-header-cell-text`]: { whiteSpace: 'pre-line' },
+    // The word of a calculation sits at the top of the lines and stays in view while the page scrolls down
+    // a long grid. The grid's frames clip without being scroll boxes, so the word follows the page's scroll.
+    '& .ag-root-wrapper, & .ag-root': { overflow: 'clip' },
+    '& .ag-overlay-loading-wrapper': { alignItems: 'flex-start' },
+    '& .ag-overlay-loading-center': { position: 'sticky', top: '8px', marginTop: '8px' },
   },
 } as const;
 

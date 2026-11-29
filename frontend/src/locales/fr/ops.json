@@ -782,7 +782,6 @@
       "confirmUndoWarning": "Cette action est irréversible.",
       "clearFailed": "La colonne n'a pas pu être vidée. Rien n'a été modifié.",
       "loadError": "Les colonnes budgétaires ou leur gel n'ont pas pu être chargés.",
-      "loadingData": "Chargement des données…",
       "currentHeader": "{{column}} {{year}}, actuel",
       "clearWarning_one": "Vider supprime les montants et la période {{column}} de {{year}} pour {{count}} ligne. Cette action est irréversible.",
       "clearWarning_other": "Vider supprime les montants et la période {{column}} de {{year}} pour {{count}} lignes. Cette action est irréversible.",
