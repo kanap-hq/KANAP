@@ -251,6 +251,21 @@ const SETTING_NAMES: Readonly<Record<string, Readonly<Record<string, { table: st
   },
 };
 
+/**
+ * The fields of labels outside the history whose ids the detail names (`<table>.<field>`, sorted):
+ * those of a reference family, of a setting, of a record named by another field, and of a derived
+ * row. The web app's coverage test reads them from `audit-server-reads.json`, written from this list.
+ */
+export function auditServerNamedFields(): string[] {
+  const out = new Set<string>();
+  for (const lists of [OUTSIDE_HISTORY_FAMILIES, SETTING_NAMES, POLYMORPHIC_REFERENCES, DERIVED_REFERENCES]) {
+    for (const [table, fields] of Object.entries(lists)) {
+      for (const field of Object.keys(fields)) out.add(`${table}.${field}`);
+    }
+  }
+  return [...out].sort();
+}
+
 /** The ids of each setting table the entry names. */
 function settingIds(entry: AuditEntryPayload): Map<string, { parent: FamilyKey; kind: string; ids: Set<string> }> {
   const out = new Map<string, { parent: FamilyKey; kind: string; ids: Set<string> }>();
