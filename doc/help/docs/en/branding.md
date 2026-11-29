@@ -50,6 +50,7 @@ With no name set, or with the on-premise default name "My Organization", these p
 
 - Formats: `PNG`, `JPG/JPEG`, `GIF`, `WEBP`
 - Max size: `20 MB`
+- A file whose content is not an image in one of these formats is refused, whatever its name.
 
 ### Recommended logo format
 
