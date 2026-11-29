@@ -277,6 +277,12 @@ export const de: EmailStrings = {
       textAction: '{{organisation}} öffnen: {{url}}',
     },
   },
+  installation: {
+    testMessage: {
+      subject: `Testnachricht von ${PRODUCT_NAME}`,
+      sentence: `Diese Nachricht bestätigt, dass ${PRODUCT_NAME} aus Ihrer Installation E-Mails versenden kann. Sie müssen nichts weiter tun.`,
+    },
+  },
   workspace: {
     reset: {
       subject: 'Ihr Arbeitsbereich {{organisation}} wurde zurückgesetzt',

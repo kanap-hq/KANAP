@@ -1,4 +1,5 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import { Inject, Injectable, Logger, OnApplicationBootstrap, Optional } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import {
   buildActionButtons,
@@ -14,9 +15,14 @@ import {
 import { getEmailStrings, interpolate } from '../i18n/email-i18n';
 import type { EmailStrings } from '../i18n/email-locales/en';
 import { DEFAULT_EMAIL_PRIMARY_COLOR, loadTenantEmailBranding, type EmailBranding } from './email-branding';
-import { workspaceEmailSender } from './email-config';
+import { chooseEmailTransport, type EmailTransportChoice, resolvedEmailSettings, workspaceEmailSender } from './email-config';
 import { StorageService } from '../common/storage/storage.service';
-import { createEmailTransport } from './transports/email-transport.factory';
+import { INSTALLATION_SETTINGS_SNAPSHOT, installationSettingsSnapshot, InstallationSettingsSnapshot } from '../installation/installation-settings.snapshot';
+import type { ResolvedDomain } from '../installation/installation-settings';
+import { EMAIL_TEST_DEADLINE_MS, EMAIL_TEST_TIMEOUTS, emailTestCode, emailTestLogDetail, type EmailTestResult } from './email-test';
+import { buildEmailTransport, logEmailTransportChoice } from './transports/email-transport.factory';
+import { ResendTransport } from './transports/resend.transport';
+import { SmtpTransport } from './transports/smtp.transport';
 import type {
   DeliveryError,
   EmailRetryConfig,
@@ -73,10 +79,25 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#039;');
 }
 
+/** What a transport is built from, kept in memory only (it covers the secrets). */
+function fingerprintOf(choice: EmailTransportChoice): string {
+  const { lines: _lines, ...settings } = choice;
+  return createHash('sha256').update(JSON.stringify(settings)).digest('hex');
+}
+
 @Injectable()
-export class EmailService {
+export class EmailService implements OnApplicationBootstrap {
   private readonly logger = new Logger(EmailService.name);
-  private readonly transport: EmailTransport;
+  /**
+   * The transport of the settings that applied at the last send. Before each send the settings
+   * are resolved again (the file, else this process's snapshot of the database, else the default)
+   * and the transport is rebuilt when they changed; a send already begun ends on its transport.
+   */
+  private transport: EmailTransport;
+  private transportFingerprint: string;
+  /** The log lines of the transport choice last written: written again only when they change. */
+  private loggedChoice: string | null = null;
+  private readonly snapshot: InstallationSettingsSnapshot;
   private readonly emailOverride: string | null;
 
   // Queue + rate limiting, per API process (with several processes each paces its own queue;
@@ -85,15 +106,22 @@ export class EmailService {
   private isProcessingQueue = false;
   private nextSendAtMs = 0;
 
-  private readonly RATE_LIMIT_DELAY_MS: number;
+  private RATE_LIMIT_DELAY_MS: number;
   private readonly RATE_LIMIT_MAX_RETRIES: number;
   private readonly RETRY_CONFIG: EmailRetryConfig;
 
   constructor(
     @Optional() private readonly dataSource?: DataSource,
     @Optional() private readonly storage?: StorageService,
+    /** Another snapshot than this process's one (a spec standing for a second process). */
+    @Optional() @Inject(INSTALLATION_SETTINGS_SNAPSHOT) snapshot?: InstallationSettingsSnapshot,
   ) {
-    this.transport = createEmailTransport(this.logger);
+    this.snapshot = snapshot ?? installationSettingsSnapshot;
+    // The start-up arrests of the file throw here, as before the settings existed. The choice is
+    // written in the log once the database is read (onApplicationBootstrap), or at the first send.
+    const choice = chooseEmailTransport(resolvedEmailSettings(this.snapshot));
+    this.transport = buildEmailTransport(choice);
+    this.transportFingerprint = fingerprintOf(choice);
     this.emailOverride = process.env.EMAIL_OVERRIDE?.trim() || null;
     this.RATE_LIMIT_DELAY_MS = this.readPositiveIntEnv(
       'EMAIL_QUEUE_MIN_INTERVAL_MS',
@@ -132,9 +160,41 @@ export class EmailService {
     });
   }
 
+  /** The installation settings are read before the API listens (main.ts): the choice they make. */
+  onApplicationBootstrap(): void {
+    this.currentTransport();
+  }
+
+  /**
+   * The transport of the settings that apply now: rebuilt when they changed since the last one,
+   * the pace of the queue with it (unless EMAIL_QUEUE_MIN_INTERVAL_MS sets it). The choice is
+   * written in the log the first time and when it changes. Never throws: a setting that cannot
+   * apply leaves e-mail off, with its reason in the log.
+   */
+  private currentTransport(): EmailTransport {
+    let choice: EmailTransportChoice;
+    try {
+      choice = chooseEmailTransport(resolvedEmailSettings(this.snapshot));
+    } catch (error) {
+      choice = { kind: 'disabled', message: 'Email service is not configured.', lines: [{ level: 'warn', message: error instanceof Error ? error.message : String(error) }] };
+    }
+    const fingerprint = fingerprintOf(choice);
+    if (fingerprint !== this.transportFingerprint) {
+      this.transport = buildEmailTransport(choice);
+      this.transportFingerprint = fingerprint;
+      this.RATE_LIMIT_DELAY_MS = this.readPositiveIntEnv('EMAIL_QUEUE_MIN_INTERVAL_MS', this.transport.defaultMinIntervalMs);
+    }
+    const logged = JSON.stringify(choice.lines);
+    if (logged !== this.loggedChoice) {
+      this.loggedChoice = logged;
+      logEmailTransportChoice(this.logger, choice.lines);
+    }
+    return this.transport;
+  }
+
   /** The transport in use (`smtp`, `resend`, `disabled`), for log lines about a failed send. */
   get transportName(): string {
-    return this.transport.name;
+    return this.currentTransport().name;
   }
 
   /** Emails queued or being sent. */
@@ -180,22 +240,24 @@ export class EmailService {
   }
 
   private async sendWithRateLimitRetry(options: SendEmailOptions): Promise<void> {
+    // The settings of now, for this e-mail and its retries.
+    const transport = this.currentTransport();
     let attempt = 0;
     while (true) {
       await this.waitForSendSlot();
       try {
-        await this.sendImmediate(options);
+        await this.sendImmediate(options, transport);
         return;
       } catch (err) {
         const normalized = this.normalizeError(err);
-        const retryDelayMs = this.transport.getRetryDelayMs(normalized, attempt, this.RETRY_CONFIG);
+        const retryDelayMs = transport.getRetryDelayMs(normalized, attempt, this.RETRY_CONFIG);
         if (retryDelayMs === null || attempt >= this.RATE_LIMIT_MAX_RETRIES) {
           throw normalized;
         }
 
         attempt += 1;
         this.logger.warn(
-          `${this.transport.name} delivery throttled for ${recipientCount(options.to)} recipient(s); retry ${attempt}/${this.RATE_LIMIT_MAX_RETRIES} in ${retryDelayMs}ms`,
+          `${transport.name} delivery throttled for ${recipientCount(options.to)} recipient(s); retry ${attempt}/${this.RATE_LIMIT_MAX_RETRIES} in ${retryDelayMs}ms`,
         );
 
         this.deferNextSendUntil(Date.now() + retryDelayMs);
@@ -217,7 +279,7 @@ export class EmailService {
     this.nextSendAtMs = Math.max(this.nextSendAtMs, timestampMs);
   }
 
-  private async sendImmediate(options: SendEmailOptions): Promise<void> {
+  private async sendImmediate(options: SendEmailOptions, transport: EmailTransport): Promise<void> {
     const originalTo = Array.isArray(options.to) ? options.to : [options.to];
 
     let resolved = options;
@@ -231,9 +293,73 @@ export class EmailService {
     }
 
     this.logger.debug(
-      `Sending email via ${this.transport.name} to ${recipientCount(resolved.to)} recipient(s)`,
+      `Sending email via ${transport.name} to ${recipientCount(resolved.to)} recipient(s)`,
     );
-    await this.transport.send(resolved);
+    await transport.send(resolved);
+  }
+
+  /**
+   * The test of the installation's e-mail settings: one message to `recipient` (the person who
+   * asks), with the settings `resolved` (those of the page, saved or not), through a transport of
+   * its own, out of the queue, with short waits and a deadline. EMAIL_OVERRIDE applies as to any
+   * send. An address on a reserved `.example` domain receives nothing. Never rejects, and never
+   * returns, keeps or logs what the provider said: a code only (email-test.ts).
+   */
+  async sendTest(
+    resolved: ResolvedDomain,
+    recipient: { email: string | null; locale?: string | null },
+    deadlineMs: number = EMAIL_TEST_DEADLINE_MS,
+  ): Promise<EmailTestResult> {
+    const done = (code?: EmailTestResult['code']): EmailTestResult => ({ ok: !code, ...(code ? { code } : {}), tested_at: new Date().toISOString() });
+    const to = recipient.email?.trim() ?? '';
+    if (!to || isExampleRecipient(to)) return done('email_test_recipient_not_real');
+
+    let choice: EmailTransportChoice;
+    try {
+      choice = chooseEmailTransport(resolved);
+    } catch {
+      return done('email_test_incomplete');
+    }
+    if (choice.kind === 'disabled') return done('email_test_incomplete');
+    const provider = choice.kind;
+    const transport = buildEmailTransport(choice, EMAIL_TEST_TIMEOUTS);
+
+    const strings = getEmailStrings(recipient.locale ?? undefined).installation.testMessage;
+    const body = `
+      ${buildEmailIntro({ title: strings.subject })}
+      ${buildParagraphs([strings.sentence])}
+    `;
+    const wrapper = emailWrapper(body, { locale: recipient.locale ?? undefined });
+    let message: SendEmailOptions = { to, subject: strings.subject, html: wrapper.html, text: strings.sentence, attachments: wrapper.attachments };
+    if (this.emailOverride) message = { ...message, to: [this.emailOverride], subject: `[To: ${to}] ${message.subject}` };
+
+    const abort = new AbortController();
+    let timer: NodeJS.Timeout | undefined;
+    const deadline = new Promise<'timeout'>((resolve) => {
+      timer = setTimeout(() => resolve('timeout'), deadlineMs);
+    });
+    const sent = (transport instanceof ResendTransport ? transport.send(message, abort.signal) : transport.send(message))
+      .then(() => null, (error: unknown) => ({ error }));
+    try {
+      const outcome = await Promise.race([sent, deadline]);
+      if (outcome === 'timeout') {
+        // The connection is closed below; the send then settles on its own, its error unread.
+        abort.abort();
+        this.logger.warn(`Email test failed: email_test_timeout (${provider}, deadline)`);
+        return done('email_test_timeout');
+      }
+      if (outcome) {
+        const code = emailTestCode(provider, outcome.error);
+        const detail = emailTestLogDetail(provider, outcome.error);
+        this.logger.warn(`Email test failed: ${code} (${provider}${detail ? ` ${detail}` : ''})`);
+        return done(code);
+      }
+      this.logger.log(`Email test sent via ${provider}`);
+      return done();
+    } finally {
+      if (timer) clearTimeout(timer);
+      if (transport instanceof SmtpTransport) transport.close();
+    }
   }
 
   /** A tenant's e-mail branding (logo, colour, organisation name); the product's without a tenant. */

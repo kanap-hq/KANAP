@@ -12,13 +12,13 @@ import {
   InstallationSettingWriteError,
   ResolvedDomain,
   resolveDomain,
+  resolveWrite,
   validateWrite,
 } from './installation-settings';
-import { installationSettingsSnapshot, InstallationSettingsSnapshot } from './installation-settings.snapshot';
+import { INSTALLATION_SETTINGS_SNAPSHOT, installationSettingsSnapshot, InstallationSettingsSnapshot } from './installation-settings.snapshot';
 
+export { INSTALLATION_SETTINGS_SNAPSHOT };
 export const INSTALLATION_SETTINGS_REFRESH_MS = 30_000;
-/** Another snapshot than this process's one (a spec standing for a second process). */
-export const INSTALLATION_SETTINGS_SNAPSHOT = Symbol('INSTALLATION_SETTINGS_SNAPSHOT');
 
 export type InstallationSettingsState = {
   /** Whether a secret can be stored (the encryption key is set). */
@@ -170,6 +170,20 @@ export class InstallationSettingsService implements OnModuleDestroy {
   async getState(name: string, manager: EntityManager): Promise<InstallationSettingsState> {
     const domain = this.domainOf(name);
     return this.stateOf((await this.resolveIn(domain, manager)).resolved);
+  }
+
+  /**
+   * The settings of a domain as a test of the values on the screen sees them, saved or not: the
+   * values of `body` over those stored, read in the request's transaction. A setting the file
+   * gives keeps the file's value (its value in `body` is left out); a secret typed is used without
+   * an encryption key, since nothing is stored. Refused as a write would be (400 with its code),
+   * the stored secret included: it never goes to another destination than its own. Writes nothing.
+   */
+  async resolveForTest(name: string, body: unknown, manager: EntityManager): Promise<ResolvedDomain> {
+    const domain = this.domainOf(name);
+    const { values: stored, resolved } = await this.resolveIn(domain, manager);
+    const values = asBadRequest(() => validateWrite(domain, body ?? {}, resolved, { canEncrypt: true, row: stored, ignoreLocked: true }));
+    return resolveWrite(domain, values, stored);
   }
 
   /**

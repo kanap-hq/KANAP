@@ -80,6 +80,11 @@ export const RATE_LIMITS = {
    * hundred people of one organisation opening the app behind one outbound address in the same minute.
    */
   publicBrandingLogo: { limit: 600, ttl: 60_000 },
+  /**
+   * Test of the installation's e-mail settings (`POST admin/installation/email/test`), per user:
+   * each test is one message to the person who asks.
+   */
+  emailTest: { limit: 5, ttl: 10 * 60_000 },
   documentExport: { limit: 5, ttl: 60_000 },
   documentImport: { limit: 5, ttl: 60_000 },
   /**

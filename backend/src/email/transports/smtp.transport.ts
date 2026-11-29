@@ -43,13 +43,16 @@ function isTransientSmtpError(err: SmtpError): boolean {
     || details.includes('try again later');
 }
 
+/** The waits of a connection, in milliseconds (nodemailer's own when absent: up to 2 and 10 minutes). */
+export type SmtpTimeouts = { connectionTimeout: number; greetingTimeout: number; socketTimeout: number };
+
 export class SmtpTransport implements EmailTransport {
   readonly name = 'smtp';
   readonly defaultMinIntervalMs = 2_100;
   private readonly transporter;
   private readonly defaultFrom: string;
 
-  constructor(config: SmtpConfig) {
+  constructor(config: SmtpConfig, timeouts?: SmtpTimeouts) {
     this.defaultFrom = config.from;
     this.transporter = nodemailer.createTransport({
       host: config.host,
@@ -64,6 +67,7 @@ export class SmtpTransport implements EmailTransport {
       // Every attachment is built in memory (logo, inline images): nothing is read from disk or a URL.
       disableFileAccess: true,
       disableUrlAccess: true,
+      ...(timeouts ?? {}),
     });
   }
 
@@ -78,6 +82,11 @@ export class SmtpTransport implements EmailTransport {
       headers: options.headers,
       attachments: mapAttachments(options.attachments),
     });
+  }
+
+  /** Ends the connection (a test cut by its deadline). */
+  close(): void {
+    this.transporter.close();
   }
 
   getRetryDelayMs(err: DeliveryError, attempt: number, config: EmailRetryConfig): number | null {
