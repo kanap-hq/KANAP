@@ -776,9 +776,6 @@
       "clearColumn": "Vaciar la columna",
       "product": "Línea",
       "dataPreview": "Vista previa de datos",
-      "totalItems": "Líneas",
-      "itemsWithData": "Líneas con un importe",
-      "currentTotalValue": "Valor total",
       "columnFrozenError": "La columna {{column}} de {{year}} está congelada. Descongélela antes de vaciarla.",
       "columnFrozenNatureError": "La columna {{column}} de {{year}} está congelada en {{nature}}. Descongélela antes de vaciarla, o vacíe solo el otro tipo.",
       "noDataInfo": "La columna {{column}} de {{year}} no tiene importes. Al vaciarla solo se quitan sus periodos de reparto.",
@@ -799,10 +796,10 @@
       "chooseColumn": "Elegir una columna",
       "chooseColumnFirst": "Elija una columna para ver los importes que contiene.",
       "confirmKept": "Las líneas y sus demás columnas se conservan.",
-      "showAllLines_one": "Ver la línea",
-      "showAllLines_other": "Ver las {{count}} líneas",
-      "hideAllLines": "Ocultar las líneas",
-      "allLinesTitle": "Todas las líneas"
+      "effects": {
+        "clear": "Por vaciar",
+        "none": "Sin importe"
+      }
     },
     "copyBudget": {
       "title": "Copiar columnas presupuestarias",
@@ -1194,7 +1191,13 @@
         "saveFailed": "No se pudieron guardar las columnas presupuestarias.",
         "controlCharacters": "Un nombre de columna no puede contener caracteres de control ni invisibles."
       }
-    }
+    },
+    "effects": {
+      "label": "Efecto",
+      "all": "Todas"
+    },
+    "footerTotal": "Total {{currency}}",
+    "calculating": "Calculando…"
   },
   "confirmations": {
     "unsavedNavigate": "Tiene cambios sin guardar. ¿Desea guardar antes de navegar?",

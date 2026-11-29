@@ -1,20 +1,20 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Box,
-  Link,
   MenuItem,
   Stack,
   TextField,
   useTheme,
 } from '@mui/material';
+import type { RowClassParams, RowStyle } from 'ag-grid-community';
 import { ReportFilter, reportFilterMenuProps, reportFilterSelectSx } from '../../components/reports/ReportLayout';
 import ReportExportButton from '../../components/reports/ReportExportButton';
 import { useTranslation } from 'react-i18next';
 import OperationGrid, { type OperationColumnDef } from '../../components/settings/OperationGrid';
 import { SettingsPage } from '../../components/settings/SettingsPage';
-import { SettingsSection } from '../../components/settings/SettingsSection';
 import { OperationPanel } from '../../components/settings/OperationPanel';
+import OperationEffectFilters, { ALL_EFFECTS } from '../../components/settings/OperationEffectFilters';
 import { operationLinesRequest, readOperationLines } from '../reports/reportAggregates';
 import { SUMMARY_QUERY_KEY, useBudgetAggregate } from '../reports/useBudgetAggregate';
 import { useQueryClient } from '@tanstack/react-query';
@@ -29,7 +29,7 @@ import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import ItemScopeTabs, { SCOPE_NATURES } from './ItemScopeTabs';
 import OperationLineCell from './OperationLineCell';
 import { formatOperationAmount } from './operationAmount';
-import { CurrencyTotals, currencyTotalsSentence, linesCurrency, totalsByCurrency, withLineCurrency } from './currencyTotals';
+import { currencyFooter, currencyTotalsSentence, linesCurrency, totalsByCurrency, withLineCurrency } from './currencyTotals';
 
 type ProcessedRow = {
   id: string;
@@ -38,6 +38,10 @@ type ProcessedRow = {
   product_name: string;
   currentValue: number;
 };
+
+/** What the clear does to a line: removes its amount, or finds none. */
+type Effect = 'clear' | 'none';
+const effectOf = (row: ProcessedRow): Effect => (row.currentValue !== 0 ? 'clear' : 'none');
 
 export default function BudgetColumnResetPage() {
   const { t } = useTranslation(['ops', 'common']);
@@ -61,8 +65,9 @@ export default function BudgetColumnResetPage() {
   const column = pickedColumn && budgetColumns.shown.some((c) => c.key === pickedColumn) ? pickedColumn : null;
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [clearResult, setClearResult] = useState<{ ok: boolean; message: string } | null>(null);
-  // The grid of every line, under the panel: opened from the preview.
-  const [showAll, setShowAll] = useState(false);
+  // The lines of one effect, or all of them; every option change shows all of them again.
+  const [effect, setEffect] = useState<string>(ALL_EFFECTS);
+  useEffect(() => setEffect(ALL_EFFECTS), [scope, year, column]);
 
   const { data: freezeData, isLoading: freezeLoading, isError: freezeFailed } = useFreezeState(year);
   // The natures of the scope whose column is frozen: any refuses the whole reset.
@@ -106,6 +111,25 @@ export default function BudgetColumnResetPage() {
 
   const columnLabel = column ? budgetColumns.label(column) : '';
 
+  // The lines the filter keeps, and their totals per currency at the grid's foot.
+  const shownRows = useMemo(
+    () => (effect === ALL_EFFECTS ? processedData : processedData.filter((row) => effectOf(row) === effect)),
+    [processedData, effect],
+  );
+  const footer = useMemo<ProcessedRow[]>(() => (column
+    ? currencyFooter(shownRows, currencyOf, { currentValue: (row) => row.currentValue }).map(({ currency, values }) => ({
+      id: `total-${currency}`,
+      itemNumber: null,
+      nature: null,
+      product_name: t('operations.footerTotal', { currency }),
+      currentValue: values.currentValue,
+    }))
+    : []), [column, shownRows, currencyOf, t]);
+  // A line the clear leaves as it is reads in grey.
+  const rowStyle = useMemo(() => (params: RowClassParams<ProcessedRow>): RowStyle | undefined => (
+    !params.node.rowPinned && params.data && effectOf(params.data) === 'none' ? { color: theme.palette.kanap.text.tertiary } : undefined
+  ), [theme]);
+
   // The grid's columns take their widths from the texts they show (`OperationGrid`).
   const columns = useMemo<OperationColumnDef<ProcessedRow>[]>(() => [
     {
@@ -123,19 +147,19 @@ export default function BudgetColumnResetPage() {
       valueFormatter: (p: { value?: string | null }) => (p.value ? t(`operations.scope.${p.value}`) : ''),
       cellStyle: { color: theme.palette.kanap.text.secondary },
     } as OperationColumnDef<ProcessedRow>] : []),
-    {
+    ...(column ? [{
       field: 'currentValue',
-      headerName: column ? t('operations.columnReset.currentHeader', { column: columnLabel, year }) : String(year),
+      headerName: t('operations.columnReset.currentHeader', { column: columnLabel, year }),
       fit: { kind: 'amount', strong: true },
       // The first sort lives on the column: a grid `initialState` would not follow the columns' widths.
       initialSort: 'desc',
       type: 'rightAligned',
       valueFormatter: (p) => formatOperationAmount(p.value, locale),
       // Values that will be cleared stand out by weight; empty ones stay muted.
-      cellStyle: (params) => (params.value !== 0
+      cellStyle: (params: { value?: number }) => (params.value !== 0
         ? { color: 'inherit', fontWeight: 500 }
         : { color: theme.palette.kanap.text.tertiary, fontWeight: 400 }),
-    },
+    } as OperationColumnDef<ProcessedRow>] : []),
   ], [column, columnLabel, year, locale, theme, t, scope]);
 
   const runClear = async () => {
@@ -173,34 +197,12 @@ export default function BudgetColumnResetPage() {
     }
   };
 
-  // The five lines with the largest amounts, a negative one by its size; the full grid opens below on demand.
-  const previewRows = useMemo(
-    () => processedData
-      .filter((row) => row.currentValue !== 0)
-      .sort((a, b) => Math.abs(b.currentValue) - Math.abs(a.currentValue))
-      .map((row) => ({
-        id: row.id,
-        cells: {
-          line: row.product_name,
-          nature: row.nature ? t(`operations.scope.${row.nature}`) : '',
-          amount: formatOperationAmount(row.currentValue, locale),
-        },
-      })),
-    [processedData, t, locale],
-  );
-  const loaded = !!column && !isLoading;
-  const hasAmounts = loaded && stats.itemsWithData > 0;
-
-  const allLinesLink = loaded && stats.totalItems > 0 ? (
-    <Link component="button" type="button" onClick={() => setShowAll((open) => !open)} aria-expanded={showAll} sx={{ fontSize: 13 }}>
-      {t(showAll ? 'operations.columnReset.hideAllLines' : 'operations.columnReset.showAllLines', { count: stats.totalItems })}
-    </Link>
-  ) : undefined;
-
-  let message: React.ReactNode;
-  if (!column) message = t('operations.columnReset.chooseColumnFirst');
-  else if (isLoading) message = t('operations.columnReset.loadingData');
-  else if (stats.itemsWithData === 0) message = t('operations.columnReset.noDataInfo', { column: columnLabel, year });
+  // One sentence above the grid, beside the pill: what clearing does, or why it cannot yet.
+  let summary: React.ReactNode;
+  if (!column) summary = t('operations.columnReset.chooseColumnFirst');
+  else if (isLoading) summary = t('operations.columnReset.loadingData');
+  else if (stats.itemsWithData === 0) summary = t('operations.columnReset.noDataInfo', { column: columnLabel, year });
+  else summary = t('operations.columnReset.clearWarning', { column: columnLabel, year, count: stats.itemsWithData });
 
   // The column names or the freeze of the year not read: a column could be cleared under a name
   // that is not the tenant's, or while it is frozen. Nothing is offered.
@@ -267,6 +269,7 @@ export default function BudgetColumnResetPage() {
             disabled={isLoading}
           />
         ) : undefined}
+        summary={summary}
         notices={columnFrozen ? (
           <Alert severity="error">
             {frozenNatures.length === 1 && scope === 'all'
@@ -274,22 +277,6 @@ export default function BudgetColumnResetPage() {
               : t('operations.columnReset.columnFrozenError', { year, column: columnLabel })}
           </Alert>
         ) : undefined}
-        message={message}
-        stats={hasAmounts ? [
-          { label: t('operations.columnReset.totalItems'), value: stats.totalItems.toLocaleString(locale) },
-          { label: t('operations.columnReset.itemsWithData'), value: stats.itemsWithData.toLocaleString(locale) },
-          { label: t('operations.columnReset.currentTotalValue'), value: <CurrencyTotals totals={stats.totalValue} locale={locale} /> },
-        ] : undefined}
-        preview={loaded ? {
-          columns: [
-            { key: 'line', label: t('operations.columnReset.product') },
-            ...(scope === 'all' ? [{ key: 'nature', label: t('operations.scope.label') }] : []),
-            { key: 'amount', label: t('operations.columnReset.currentHeader', { column: columnLabel, year }), align: 'right' as const },
-          ],
-          rows: previewRows,
-          allLines: allLinesLink,
-        } : undefined}
-        consequence={hasAmounts ? t('operations.columnReset.clearWarning', { column: columnLabel, year, count: stats.itemsWithData }) : undefined}
         action={{
           label: t('operations.columnReset.clearColumn'),
           busyLabel: t('operations.columnReset.processing'),
@@ -317,11 +304,30 @@ export default function BudgetColumnResetPage() {
         result={clearResult}
       />
 
-      {showAll && loaded && (
-        <SettingsSection variant="flat" title={t('operations.columnReset.allLinesTitle')}>
-          <OperationGrid<ProcessedRow> rowData={processedData} columns={columns} pinnedColumn="product_name" />
-        </SettingsSection>
-      )}
+      <Stack spacing={1.5} sx={{ mt: 2 }}>
+        {column && !isLoading && (
+          <OperationEffectFilters
+            ariaLabel={t('operations.effects.label')}
+            allLabel={t('operations.effects.all')}
+            effects={(['clear', 'none'] as const).map((id) => ({
+              id,
+              label: t(`operations.columnReset.effects.${id}`),
+              count: processedData.filter((row) => effectOf(row) === id).length,
+            }))}
+            value={effect}
+            onChange={setEffect}
+          />
+        )}
+        <OperationGrid<ProcessedRow>
+          rowData={shownRows}
+          columns={columns}
+          pinnedColumn="product_name"
+          pinnedBottomRowData={footer}
+          getRowStyle={rowStyle}
+          loading={isLoading}
+          loadingText={t('operations.calculating')}
+        />
+      </Stack>
     </SettingsPage>
   );
 }

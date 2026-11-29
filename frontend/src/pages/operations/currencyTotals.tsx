@@ -38,6 +38,25 @@ export function totalsByCurrency<R extends { id: string }>(
     .sort((a, b) => a.currency.localeCompare(b.currency));
 }
 
+/**
+ * The totals at the foot of an operation's grid: one per currency of the lines, in the order of the
+ * codes, with the sum of each amount column. Two currencies are never added together.
+ */
+export function currencyFooter<R extends { id: string }>(
+  rows: readonly R[],
+  currencyOf: ReadonlyMap<string, string>,
+  columns: Record<string, (row: R) => number>,
+): { currency: string; values: Record<string, number> }[] {
+  const byCurrency = new Map<string, Record<string, number>>();
+  for (const row of rows) {
+    const currency = currencyOf.get(row.id) ?? '';
+    const values = byCurrency.get(currency) ?? Object.fromEntries(Object.keys(columns).map((key) => [key, 0]));
+    for (const [key, value] of Object.entries(columns)) values[key] += value(row);
+    byCurrency.set(currency, values);
+  }
+  return Array.from(byCurrency, ([currency, values]) => ({ currency, values })).sort((a, b) => a.currency.localeCompare(b.currency));
+}
+
 /** One total: `1 204,80 EUR`, the code after the amount. */
 function totalText({ currency, value }: CurrencyTotal, locale: string): string {
   const amount = formatOperationAmount(value, locale);

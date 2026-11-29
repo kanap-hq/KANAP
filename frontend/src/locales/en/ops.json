@@ -776,9 +776,6 @@
       "clearColumn": "Clear column",
       "product": "Line",
       "dataPreview": "Data preview",
-      "totalItems": "Lines",
-      "itemsWithData": "Lines with an amount",
-      "currentTotalValue": "Total value",
       "columnFrozenError": "The {{year}} {{column}} column is frozen. Unfreeze it before clearing data.",
       "columnFrozenNatureError": "The {{year}} {{column}} column is frozen for {{nature}}. Unfreeze it before clearing data, or clear the other type only.",
       "noDataInfo": "The {{column}} column of {{year}} holds no amount. Clearing only removes its spread periods.",
@@ -799,10 +796,10 @@
       "chooseColumn": "Choose a column",
       "chooseColumnFirst": "Choose a column to see the amounts it holds.",
       "confirmKept": "The lines and their other columns are kept.",
-      "showAllLines_one": "Show the line",
-      "showAllLines_other": "Show all {{count}} lines",
-      "hideAllLines": "Hide the lines",
-      "allLinesTitle": "All lines"
+      "effects": {
+        "clear": "To clear",
+        "none": "No amount"
+      }
     },
     "copyBudget": {
       "title": "Copy budget columns",
@@ -1194,7 +1191,13 @@
         "saveFailed": "The budget columns could not be saved.",
         "controlCharacters": "A column name cannot contain control or invisible characters."
       }
-    }
+    },
+    "effects": {
+      "label": "Effect",
+      "all": "All"
+    },
+    "footerTotal": "Total {{currency}}",
+    "calculating": "Calculating…"
   },
   "confirmations": {
     "unsavedNavigate": "You have unsaved changes. Save before navigating?",

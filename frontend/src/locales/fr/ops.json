@@ -776,9 +776,6 @@
       "clearColumn": "Vider la colonne",
       "product": "Ligne",
       "dataPreview": "Aperçu des données",
-      "totalItems": "Lignes",
-      "itemsWithData": "Lignes avec un montant",
-      "currentTotalValue": "Valeur totale",
       "columnFrozenError": "La colonne {{column}} de {{year}} est gelée. Dégelez-la avant de la vider.",
       "columnFrozenNatureError": "La colonne {{column}} de {{year}} est gelée en {{nature}}. Dégelez-la avant de la vider, ou videz seulement l'autre type.",
       "noDataInfo": "La colonne {{column}} de {{year}} ne contient aucun montant. Vider retire seulement ses périodes de répartition.",
@@ -799,10 +796,10 @@
       "chooseColumn": "Choisir une colonne",
       "chooseColumnFirst": "Choisissez une colonne pour voir les montants qu'elle contient.",
       "confirmKept": "Les lignes et leurs autres colonnes sont conservées.",
-      "showAllLines_one": "Voir la ligne",
-      "showAllLines_other": "Voir les {{count}} lignes",
-      "hideAllLines": "Masquer les lignes",
-      "allLinesTitle": "Toutes les lignes"
+      "effects": {
+        "clear": "À vider",
+        "none": "Sans montant"
+      }
     },
     "copyBudget": {
       "title": "Copier les colonnes budgétaires",
@@ -1195,7 +1192,13 @@
         "saveFailed": "Les colonnes budgétaires n'ont pas pu être enregistrées.",
         "controlCharacters": "Un nom de colonne ne peut pas contenir de caractères de contrôle ou invisibles."
       }
-    }
+    },
+    "effects": {
+      "label": "Effet",
+      "all": "Toutes"
+    },
+    "footerTotal": "Total {{currency}}",
+    "calculating": "Calcul…"
   },
   "confirmations": {
     "unsavedNavigate": "Vous avez des modifications non enregistrées. Enregistrer avant de naviguer ?",

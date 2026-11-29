@@ -776,9 +776,6 @@
       "clearColumn": "Spalte leeren",
       "product": "Zeile",
       "dataPreview": "Datenvorschau",
-      "totalItems": "Zeilen",
-      "itemsWithData": "Zeilen mit einem Betrag",
-      "currentTotalValue": "Gesamtwert",
       "columnFrozenError": "Die Spalte {{column}} für {{year}} ist eingefroren. Tauen Sie sie auf, bevor Sie sie leeren.",
       "columnFrozenNatureError": "Die Spalte {{column}} für {{year}} ist für {{nature}} eingefroren. Tauen Sie sie auf, bevor Sie sie leeren, oder leeren Sie nur den anderen Typ.",
       "noDataInfo": "Die Spalte {{column}} von {{year}} enthält keinen Betrag. Das Leeren entfernt nur ihre Verteilungszeiträume.",
@@ -799,10 +796,10 @@
       "chooseColumn": "Spalte wählen",
       "chooseColumnFirst": "Wählen Sie eine Spalte, um ihre Beträge zu sehen.",
       "confirmKept": "Die Zeilen und ihre anderen Spalten bleiben erhalten.",
-      "showAllLines_one": "Die Zeile anzeigen",
-      "showAllLines_other": "Alle {{count}} Zeilen anzeigen",
-      "hideAllLines": "Zeilen ausblenden",
-      "allLinesTitle": "Alle Zeilen"
+      "effects": {
+        "clear": "Zu leeren",
+        "none": "Ohne Betrag"
+      }
     },
     "copyBudget": {
       "title": "Budgetspalten kopieren",
@@ -1194,7 +1191,13 @@
         "saveFailed": "Die Budgetspalten konnten nicht gespeichert werden.",
         "controlCharacters": "Ein Spaltenname darf keine Steuerzeichen oder unsichtbaren Zeichen enthalten."
       }
-    }
+    },
+    "effects": {
+      "label": "Wirkung",
+      "all": "Alle"
+    },
+    "footerTotal": "Summe {{currency}}",
+    "calculating": "Berechnung…"
   },
   "confirmations": {
     "unsavedNavigate": "Sie haben ungespeicherte Änderungen. Vor dem Navigieren speichern?",

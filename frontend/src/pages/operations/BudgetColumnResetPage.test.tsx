@@ -172,7 +172,8 @@ describe('BudgetColumnResetPage', () => {
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('operations.columnReset.clearDone:1'));
     const result = screen.getByRole('status');
     expect(result).toHaveAttribute('role', 'status');
-    expect(result.parentElement).toContainElement(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' }));
+    // Under the summary, beside the pill.
+    expect(result.parentElement!.parentElement).toContainElement(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' }));
   });
 
   it('says no line held an amount when the clear cleared none, without counting the lines it passed over', async () => {
@@ -190,7 +191,6 @@ describe('BudgetColumnResetPage', () => {
   it('gives the line name the free width of the full grid, the type and the amount keeping theirs', async () => {
     renderPage();
     await chooseColumn('ops:operations.budgetColumns.budget');
-    fireEvent.click(await screen.findByRole('button', { name: 'operations.columnReset.showAllLines:2' }));
     await screen.findByTestId('row-o-1');
     // In the page frame, the type and the amount keep the width their texts need; the name takes the rest.
     act(() => grid.props.onGridSizeChanged({ clientWidth: 880, clientHeight: 0 }));
@@ -207,11 +207,9 @@ describe('BudgetColumnResetPage', () => {
   it('keeps its three columns in the page frame, in a positioned grid box', async () => {
     renderPage();
     await chooseColumn('ops:operations.budgetColumns.budget');
-    fireEvent.click(await screen.findByRole('button', { name: 'operations.columnReset.showAllLines:2' }));
     const row = await screen.findByTestId('row-o-1');
     const frame = screen.getByRole('heading', { level: 1 }).parentElement!.parentElement!;
     expect(frame).toContainElement(row);
-    expect(frame).toContainElement(screen.getByRole('heading', { name: 'operations.columnReset.allLinesTitle' }));
     // AG Grid places its screen reader helpers against this box: unpositioned, they sit under the page and lengthen it.
     expect(getComputedStyle(screen.getByTestId('grid-box')).position).toBe('relative');
   });
@@ -228,39 +226,43 @@ describe('BudgetColumnResetPage', () => {
     await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/operation_running|Another budget operation/));
   });
 
-  it('shows the three numbers, the five lines with the largest amounts, the rest counted, and the consequence', async () => {
+  it('shows every line at once, the summary beside the pill, a filter per effect and the totals at the foot', async () => {
     const year = `y${new Date().getFullYear()}`;
-    capexRows.current = Array.from({ length: 7 }, (_, i) => ({
+    capexRows.current = [100, 0, -900, 300].map((amount, i) => ({
       id: `c-${i}`, description: `Asset ${i}`, item_number: i + 1, line_number: 500100 + i,
-      versions: { [year]: { totals: { budget: (i + 1) * 100, revision: 0, follow_up: 0, landing: 0 } } },
-    }));
-    renderPage();
-    fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
-    await chooseColumn('ops:operations.budgetColumns.budget');
-    const table = await screen.findByRole('table');
-    expect(within(table).getAllByRole('row').slice(1, 6).map((r) => r.firstElementChild?.textContent)).toEqual(['Asset 6', 'Asset 5', 'Asset 4', 'Asset 3', 'Asset 2']);
-    expect(within(table).getByText('common:operationPanel.moreLines:2')).toBeInTheDocument();
-    expect(screen.getByText('operations.columnReset.totalItems')).toBeInTheDocument();
-    expect(screen.getByText('operations.columnReset.itemsWithData')).toBeInTheDocument();
-    expect(screen.getByText('operations.columnReset.clearWarning:7')).toBeInTheDocument();
-    // The full grid, closed until asked for.
-    expect(screen.queryByTestId('row-c-0')).not.toBeInTheDocument();
-    fireEvent.click(within(table).getByRole('button', { name: 'operations.columnReset.showAllLines:7' }));
-    expect(screen.getByTestId('row-c-0')).toBeInTheDocument();
-    expect(screen.getByText('operations.columnReset.allLinesTitle')).toBeInTheDocument();
-  });
-
-  it('puts the largest amounts first in the preview, a negative one included', async () => {
-    const year = `y${new Date().getFullYear()}`;
-    capexRows.current = [100, -900, 300].map((amount, i) => ({
-      id: `c-${i}`, description: `Asset ${i}`, item_number: i + 1, line_number: 500200 + i,
       versions: { [year]: { totals: { budget: amount, revision: 0, follow_up: 0, landing: 0 } } },
     }));
     renderPage();
     fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
     await chooseColumn('ops:operations.budgetColumns.budget');
-    const table = await screen.findByRole('table');
-    expect(within(table).getAllByRole('row').slice(1, 4).map((r) => r.firstElementChild?.textContent)).toEqual(['Asset 1', 'Asset 2', 'Asset 0']);
+    // One sentence, announced, the pill on its right; no numbers, no five lines.
+    const summary = await screen.findByText('operations.columnReset.clearWarning:3');
+    expect(summary).toHaveAttribute('aria-live', 'polite');
+    expect(summary.parentElement!.parentElement).toContainElement(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' }));
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByText('operations.columnReset.itemsWithData')).toBeNull();
+    // Every line in the grid, the largest amount first by its column's sort.
+    expect(grid.props.rowData.map((row: any) => row.id)).toEqual(['c-0', 'c-1', 'c-2', 'c-3']);
+    expect(grid.props.columnDefs.find((col: any) => col.field === 'currentValue').initialSort).toBe('desc');
+    // The total of the lines at the foot, in their currency.
+    expect(grid.props.pinnedBottomRowData).toEqual([expect.objectContaining({ product_name: 'operations.footerTotal', currentValue: -500 })]);
+    // A line without an amount reads in grey.
+    const style = (data: any) => grid.props.getRowStyle({ data, node: {} });
+    expect(style(grid.props.rowData[1])).toMatchObject({ color: expect.any(String) });
+    expect(style(grid.props.rowData[0])).toBeUndefined();
+    // The filters, by effect, with their counts: a click keeps those lines and their total.
+    const all = screen.getByRole('button', { name: 'operations.effects.all 4' });
+    expect(all).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'operations.columnReset.effects.none 1' }));
+    expect(grid.props.rowData.map((row: any) => row.id)).toEqual(['c-1']);
+    expect(grid.props.pinnedBottomRowData[0].currentValue).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: 'operations.columnReset.effects.clear 3' }));
+    expect(grid.props.rowData).toHaveLength(3);
+    // An option change shows every line again.
+    fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.opex' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
+    expect(await screen.findByRole('button', { name: 'operations.effects.all 4' })).toHaveAttribute('aria-pressed', 'true');
+    expect(grid.props.rowData).toHaveLength(4);
   });
 
   it('gives the line type tabs the height of a field, so their label lines up with the others', () => {
@@ -308,15 +310,16 @@ describe('BudgetColumnResetPage', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
     expect(screen.getByText('operations.columnReset.chooseColumn')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeDisabled();
-    // One line instead of a grid of zeros.
+    // The summary says what to choose; the lines are there, without an amount column yet.
     expect(screen.getByText('operations.columnReset.chooseColumnFirst')).toBeInTheDocument();
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    await screen.findByTestId('row-c-1');
+    expect(grid.props.columnDefs.map((col: any) => col.field)).toEqual(['product_name']);
     await chooseColumn('ops:operations.budgetColumns.landing');
     await waitFor(() => expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeEnabled());
     expect(screen.queryByText('operations.columnReset.chooseColumnFirst')).not.toBeInTheDocument();
-    // No amount in the column: one sentence, and the lines one click away.
+    // No amount in the column: one sentence; one effect, so no filter.
     expect(screen.getByText('operations.columnReset.noDataInfo')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'operations.columnReset.showAllLines:1' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /operations\.effects\.all/ })).toBeNull();
   });
 
   it('offers the shown columns only, Forecast when it is shown, and clears it', async () => {
@@ -371,7 +374,7 @@ describe('BudgetColumnResetPage on all lines', () => {
     expect(operation.mock.calls[0]).toEqual(['/budget-lines/budget-operations/clear-column', { scope: 'all', year: new Date().getFullYear(), column: 'budget' }]);
   });
 
-  it('totals the column per currency, in the numbers and in the confirmation, never adding two currencies', async () => {
+  it('totals the column per currency, at the foot of the grid and in the confirmation, never adding two currencies', async () => {
     const year = `y${new Date().getFullYear()}`;
     post.mockImplementation(async (url: string, body: any) => {
       if (url === '/budget-lines/summary/aggregate') {
@@ -385,8 +388,11 @@ describe('BudgetColumnResetPage on all lines', () => {
     operation.mockResolvedValue({ data: { success: true, scope: 'all', summary: { totalItems: 2, cleared: 2, skipped: 0, errors: 0 } } });
     renderPage();
     await chooseColumn('ops:operations.budgetColumns.budget');
-    const total = (await screen.findByText('operations.columnReset.currentTotalValue')).nextElementSibling as HTMLElement;
-    expect([...total.querySelectorAll('span span')].map((span) => span.textContent)).toEqual(['1 204.80 EUR', '9 000 USD']);
+    // One total per currency at the grid's foot.
+    await waitFor(() => expect(grid.props.pinnedBottomRowData).toEqual([
+      expect.objectContaining({ id: 'total-EUR', currentValue: 1204.8 }),
+      expect.objectContaining({ id: 'total-USD', currentValue: 9000 }),
+    ]));
     fireEvent.click(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' }));
     await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
     const shown = render(<>{confirm.mock.calls[0][0].message}</>);
@@ -396,7 +402,6 @@ describe('BudgetColumnResetPage on all lines', () => {
   it('links each line to its BL page in a new tab and shows its type, in the full grid', async () => {
     renderPage();
     await chooseColumn('ops:operations.budgetColumns.budget');
-    fireEvent.click(await screen.findByRole('button', { name: 'operations.columnReset.showAllLines:2' }));
     const licences = await screen.findByRole('link', { name: 'Licences' });
     expect(licences).toHaveAttribute('href', '/ops/budget/BL-12');
     expect(licences).toHaveAttribute('target', '_blank');
@@ -407,7 +412,6 @@ describe('BudgetColumnResetPage on all lines', () => {
     renderPage();
     fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
     await chooseColumn('ops:operations.budgetColumns.budget');
-    fireEvent.click(await screen.findByRole('button', { name: 'operations.columnReset.showAllLines:1' }));
     expect(await screen.findByRole('link', { name: 'Servers' })).toHaveAttribute('href', '/ops/budget/BL-500003');
     expect(screen.queryByText('operations.scope.capex', { selector: '[data-col="nature"]' })).toBeNull();
   });
