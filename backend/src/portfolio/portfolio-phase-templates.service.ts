@@ -5,6 +5,9 @@ import { PortfolioPhaseTemplate, DEFAULT_PHASE_TEMPLATES } from './portfolio-pha
 import { PortfolioPhaseTemplateItem } from './portfolio-phase-template-item.entity';
 import { tenantSeedLanguage } from '../analytics/recommended-dimensions.seed';
 import { AuditService } from '../audit/audit.service';
+import { duplicateNameException } from '../common/duplicate-name';
+
+const DUPLICATE_TEMPLATE = 'Another phase template already has this name.';
 
 @Injectable()
 export class PortfolioPhaseTemplatesService {
@@ -94,7 +97,7 @@ export class PortfolioPhaseTemplatesService {
 
     // Check uniqueness
     const existing = await templateRepo.findOne({ where: { tenant_id: tenantId, name } });
-    if (existing) throw new BadRequestException('Template name must be unique');
+    if (existing) throw duplicateNameException(DUPLICATE_TEMPLATE);
 
     // Validate items (minimum 1)
     const items = body.items || [];
@@ -176,9 +179,7 @@ export class PortfolioPhaseTemplatesService {
       if (!name) throw new BadRequestException('name cannot be empty');
 
       const existing = await templateRepo.findOne({ where: { tenant_id: tenantId, name } });
-      if (existing && existing.id !== id) {
-        throw new BadRequestException('Template name must be unique');
-      }
+      if (existing && existing.id !== id) throw duplicateNameException(DUPLICATE_TEMPLATE);
       template.name = name;
     }
 
