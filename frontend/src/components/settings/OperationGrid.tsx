@@ -211,7 +211,10 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
         maxWidth: operationGridWidth(minWidth) ?? 'none',
         ...(narrow ? { height: `min(70vh, ${NARROW_HEADER_HEIGHT + rows * NARROW_ROW_HEIGHT}px)` } : {}),
       }}
+      aria-busy={loading ? true : undefined}
     >
+      {/* The wait, said once to a screen reader: there before it, so its word is announced when written. */}
+      <Box component="span" aria-live="polite" aria-atomic="true" sx={visuallyHiddenSx}>{loading ? loadingText : ''}</Box>
       <div ref={setProbe} aria-hidden style={PROBE_STYLE}>
         {OPERATION_FONTS.map((font) => (
           <div key={font} className={OPERATION_FONT_PROBES[font].className} style={PROBE_CELL_STYLE}>
@@ -231,7 +234,8 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
           tooltipShowMode="whenTruncated"
           tooltipShowDelay={TOOLTIP_DELAY}
           loading={!!loading}
-          overlayLoadingTemplate={`<span class="ag-overlay-loading-center">${escapeHtml(loadingText ?? '')}</span>`}
+          // The word on screen; the status above says it to a screen reader.
+          overlayLoadingTemplate={`<span class="ag-overlay-loading-center" aria-hidden="true">${escapeHtml(loadingText ?? '')}</span>`}
           onGridSizeChanged={onGridSizeChanged}
         />
       )}

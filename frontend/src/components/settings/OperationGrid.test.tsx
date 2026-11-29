@@ -19,7 +19,7 @@ vi.mock('ag-grid-react', () => ({
 }));
 // The theme box, with the classes the page gives it.
 vi.mock('../AgGridBox', () => ({
-  default: ({ children, className }: { children?: React.ReactNode; className?: string }) => <div className={className}>{children}</div>,
+  default: ({ children, className, ...rest }: { children?: React.ReactNode; className?: string }) => <div className={className} {...rest}>{children}</div>,
 }));
 
 import sheet from '../../styles/ag-grid-overrides.css?raw';
@@ -178,6 +178,31 @@ describe('OperationGrid', () => {
     // The answer: the columns take the widths of its texts.
     view.rerender(draw(waiting, false));
     expect(widths().status).not.toEqual(before.status);
+  });
+
+  it('tells a screen reader once, through a live region, that it calculates, and that the grid is busy meanwhile', () => {
+    const draw = (loading: boolean) => (
+      <ThemeProvider theme={createAppTheme('light')}>
+        <OperationGrid<Row> columns={COLUMNS} rowData={ROWS} pinnedColumn="name" loading={loading} loadingText="Calculating…" />
+      </ThemeProvider>
+    );
+    const view = render(draw(false));
+    const box = screen.getByTestId('grid').parentElement!;
+    const live = () => box.querySelector('[aria-live="polite"]')!;
+    // There before the wait, so the word is announced when it is written.
+    expect(live().textContent).toBe('');
+    expect(box).not.toHaveAttribute('aria-busy');
+    view.rerender(draw(true));
+    expect(live().textContent).toBe('Calculating…');
+    expect(live()).toHaveAttribute('aria-atomic', 'true');
+    expect(box).toHaveAttribute('aria-busy', 'true');
+    // Hidden from the eye: the word on screen is the grid's, hidden from screen readers so it is said once.
+    expect(getComputedStyle(live())).toMatchObject({ position: 'absolute', width: '1px', height: '1px' });
+    expect(grid.props.overlayLoadingTemplate).toContain('aria-hidden="true"');
+    expect(grid.props.overlayLoadingTemplate).toContain('Calculating…');
+    view.rerender(draw(false));
+    expect(live().textContent).toBe('');
+    expect(box).not.toHaveAttribute('aria-busy');
   });
 
   it('says it is calculating at the top of the lines in view, however long the grid', () => {
