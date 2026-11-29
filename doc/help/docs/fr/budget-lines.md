@@ -599,7 +599,7 @@ L'onglet Ventilations répartit la dépense d'une année entre vos sociétés et
 
 **Chiffre d'affaires en plusieurs devises** :
 
-- Chaque société saisit son chiffre d'affaires en millions de sa devise de base. Avant la répartition, Kadratis convertit chaque chiffre d'affaires dans la devise de reporting, aux taux de la version budgétaire de l'année : les taux figés au gel de sa colonne par défaut, sinon les taux courants de l'année. Voir [Paramètres de devises](currencies.md)
+- Chaque société saisit son chiffre d'affaires en millions de sa devise de base. Avant la répartition, Kadratis convertit chaque chiffre d'affaires dans la devise de reporting, aux taux de la version budgétaire de l'année : les taux figés au gel de sa colonne par défaut, sinon les taux courants de l'année. Voir [Devises](currencies.md)
 - Quand une devise n'a pas de taux pour l'année, les sociétés dans cette devise sont écartées de la répartition : elles ne reçoivent aucune part, et les autres sociétés se partagent 100 %. Un avertissement au-dessus du tableau nomme chaque société écartée. Kadratis récupère le taux manquant en arrière-plan, et la répartition se corrige d'elle-même dès que le taux est disponible. Un [taux manuel](currencies.md#taux-manuels) règle le problème tout de suite
 - Avec **Manuel par société** et l'inducteur Chiffre d'affaires, quand aucune des sociétés sélectionnées n'a de taux, la ventilation est refusée avec un message qui cite les devises et l'année. Saisissez le taux, ou choisissez un autre inducteur
 

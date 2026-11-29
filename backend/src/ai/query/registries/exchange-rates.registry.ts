@@ -2,12 +2,12 @@ import { AiEntityFilterRegistry } from '../ai-filter.types';
 import { AI_EXCHANGE_RATE_SOURCES } from '../ai-exchange-rates.query';
 
 /**
- * The exchange rates of the Currency settings screen, read through its services
+ * The exchange rates of the Currencies page, read through its services
  * (`query/ai-exchange-rates.query.ts`): one row per year and currency of the screen's matrix, the
  * reporting currency included. Every response carries the currency settings and the pairs in use
  * without a rate (`exchange_rates`). Listed, filtered, grouped, sorted and paged in memory; the
  * `aggregate` block is descriptive and never reads its empty base table. A rate has no detail, no
- * reference and no page link: the Currency settings screen is an administration setting. Read with
+ * reference and no page link: the Currencies page is an administration setting. Read with
  * the budget right at reader level, limited access included.
  */
 export const exchangeRatesRegistry: AiEntityFilterRegistry = {
@@ -25,7 +25,7 @@ export const exchangeRatesRegistry: AiEntityFilterRegistry = {
       ai: 'currency',
       grid: 'currency',
       type: 'set',
-      description: 'The currency of the row, a 3-letter ISO code compared exactly (USD). Its rate is in the reporting currency for 1 unit of it. A currency not in use and without a manual rate has no row.',
+      description: 'The currency of the row, a 3-letter ISO code compared exactly (USD). Its rate is in the reporting currency for 1 unit of it. A currency not in use and without a manual rate has no row. The currency settings (reporting, default and allowed currencies) are in `exchange_rates.settings` of every answer, whatever the filters.',
       examples: ['USD', 'CHF'],
       sortable: true,
       groupable: true,
@@ -34,7 +34,7 @@ export const exchangeRatesRegistry: AiEntityFilterRegistry = {
       ai: 'source',
       grid: 'source',
       type: 'set',
-      description: 'Where the rate comes from: world-bank-annual (annual average), exchangerateapi-spot (current rate), world-bank-forward (forward estimate), estimate, identity (the reporting currency, 1 by definition) or manual (entered by hand on the Currency settings screen; a manual rate wins over every download). null: no rate for that year.',
+      description: 'Where the rate comes from: world-bank-annual (annual average), exchangerateapi-spot (current rate), world-bank-forward (forward estimate), estimate, identity (the reporting currency, 1 by definition) or manual (entered by hand on the Currencies page; a manual rate wins over every download). null: no rate for that year.',
       values: [...AI_EXCHANGE_RATE_SOURCES, null],
       discoverable: true,
       sortable: true,

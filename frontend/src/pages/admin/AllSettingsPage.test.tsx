@@ -139,7 +139,7 @@ describe('AllSettingsPage', () => {
     as({ perms: { budget: 'reader', budget_ops: 'reader' } });
     renderPage();
     expect(groupNames()).toEqual(['My account', 'Budget management']);
-    expect(linksOf('Budget management')).toEqual(['Settings', 'Budget columns', 'Default allocation method', 'Freeze / unfreeze data']);
+    expect(linksOf('Budget management')).toEqual(['Settings', 'Currencies', 'Budget columns', 'Default allocation method', 'Freeze / unfreeze data']);
   });
 
   it('shows an IT landscape reader the lists, which open read only, and not Netbox', () => {

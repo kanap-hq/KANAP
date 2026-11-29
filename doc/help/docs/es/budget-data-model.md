@@ -116,7 +116,7 @@ No hay una sexta columna. Para conservar varias rondas presupuestarias, use una 
 
 Cada columna de un año presupuestario contiene doce importes mensuales, con dos decimales, en la moneda de la línea. El total anual es la suma de los meses. Un archivo puede llevar el total anual o los doce meses de una columna: un total anual se reparte sobre el periodo de la columna, como en la pestaña **Presupuesto**.
 
-Cada columna registra también su periodo dentro del año y el origen de sus importes: un reparto, una copia, una entrada a mano o sus líneas de Cantidad y precio. Los informes convierten los importes a la moneda de informes con los tipos de cambio del año. Consulte [Configuración de monedas](currencies.md).
+Cada columna registra también su periodo dentro del año y el origen de sus importes: un reparto, una copia, una entrada a mano o sus líneas de Cantidad y precio. Los informes convierten los importes a la moneda de informes con los tipos de cambio del año. Consulte [Monedas](currencies.md).
 
 ### Líneas de Cantidad y precio
 

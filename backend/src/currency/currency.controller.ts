@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Req, Use
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionGuard } from '../auth/permission.guard';
 import { RequireAnyLevel, RequireLevel, RequireAnyLevelMeta } from '../auth/require-level.decorator';
-import { CurrencySettings, CurrencySettingsService } from './currency-settings.service';
+import { CurrencySettings, CurrencySettingsService, settingsRefreshScope } from './currency-settings.service';
 import { FxIngestionService } from './fx-ingestion.service';
 import { ManualRatesService, MissingRatePair, ReportingChangeImpact, parseCurrency } from './manual-rates.service';
 import { LongRunningRequest, OUTSIDE_WORK_TIMEOUTS } from '../common/request-db-timeouts';
@@ -68,8 +68,10 @@ export class CurrencyController {
    * pairs already stored, so that call counts the rates the run brings in.
    * Without a follow-up, the hold ends on its own and the run still starts.
    * `refreshYears` names the years it fetches (every year in use for a new
-   * reporting currency, otherwise the current one); `POST /currency/rates/refresh`
-   * with those years waits for the result.
+   * reporting currency, the current one when a currency comes in, none
+   * otherwise: then nothing is queued); `POST /currency/rates/refresh` with
+   * those years waits for the result. `allowedCurrencies` empty or null allows
+   * every currency; absent, the list is left as it is.
    */
   @ReservedToUnscopedDataAccess()
   @Patch('settings')
@@ -79,11 +81,13 @@ export class CurrencyController {
     const tenantId = this.requireTenantId(req);
     const payload: any = {};
 
-    // Checked against the ISO list before any lock or write: 400 `currency_invalid`.
+    // Checked against the ISO list before any lock or write: 400 `currency_invalid`. Any other
+    // field (the former `defaultCapexCurrency` included) is ignored.
     if (body.reportingCurrency) payload.reportingCurrency = parseCurrency(String(body.reportingCurrency));
     if (body.defaultSpendCurrency) payload.defaultSpendCurrency = parseCurrency(String(body.defaultSpendCurrency));
-    if (body.defaultCapexCurrency) payload.defaultCapexCurrency = parseCurrency(String(body.defaultCapexCurrency));
-    if (Array.isArray(body.allowedCurrencies)) {
+    // Null or an empty list allows every currency; absent, the list is left as it is.
+    if (body.allowedCurrencies === null) payload.allowedCurrencies = null;
+    else if (Array.isArray(body.allowedCurrencies)) {
       payload.allowedCurrencies = body.allowedCurrencies
         .map((code: any) => String(code || '').trim())
         .filter((code: string) => code.length > 0)
@@ -94,8 +98,11 @@ export class CurrencyController {
     const before = await this.settings.getSettings(tenantId, { manager });
     // Inserts the currency rows of the new settings in this same transaction.
     const next = await this.settings.updateSettings(tenantId, payload, req.user?.sub ?? null, { manager });
+    const scope = settingsRefreshScope(before, next);
+    // No currency came in: nothing to fetch, no hold waiting for a follow-up.
+    if (scope === 'none') return { ...next, refreshYears: [] };
     const startAfter = this.refreshAfterSnapshot(req, tenantId);
-    if (next.reportingCurrency !== before.reportingCurrency) {
+    if (scope === 'all-years') {
       const readManager = manager ?? this.rateSets.manager;
       await this.ensureTenantContext(readManager, tenantId);
       const refreshYears = await this.manualRates.reportingChangeYears(tenantId, readManager);

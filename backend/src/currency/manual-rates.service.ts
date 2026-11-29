@@ -43,7 +43,7 @@ export type CurrencyRateMatrix = {
 
 /**
  * Currencies the tenant uses. `currencies` is the matrix universe (reporting,
- * defaults, allowed, budget lines, company turnovers, contracts). `pairs` is
+ * default, allowed, budget lines, company turnovers, contracts). `pairs` is
  * the year-specific part of that universe, the input of the missing-rate list.
  */
 export type CurrenciesInUse = {
@@ -555,7 +555,7 @@ export class ManualRatesService {
 
   /**
    * The currencies in use, shared by the missing-rate list and the rate matrix.
-   * Standing currencies (reporting, the two defaults, the allowed list) belong
+   * Standing currencies (reporting, the default, the allowed list) belong
    * to every year. Budget lines, company turnovers and contracts name a year.
    */
   async currenciesInUse(tenantId: string, manager: EntityManager): Promise<CurrenciesInUse> {
@@ -628,7 +628,7 @@ export class ManualRatesService {
     }
 
     const currencies = new Set<string>([reporting]);
-    for (const code of [settings.defaultSpendCurrency, settings.defaultCapexCurrency, ...(settings.allowedCurrencies ?? [])]) {
+    for (const code of [settings.defaultSpendCurrency, ...(settings.allowedCurrencies ?? [])]) {
       const normalized = typeof code === 'string' ? code.trim().toUpperCase() : '';
       if (/^[A-Z]{3}$/.test(normalized)) currencies.add(normalized);
     }
