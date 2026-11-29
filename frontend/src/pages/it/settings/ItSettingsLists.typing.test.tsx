@@ -150,7 +150,7 @@ describe('A save answered while another field of the list is typed', () => {
     await wait(400);
     expect(within(section).getByDisplayValue('10.1.0.0/24')).toBeTruthy();
     expect(vlan.value).toBe('125');
-    expect(within(section).getByText('CIDR refused.')).toBeTruthy();
+    expect(shownReasons(section, 'CIDR refused.')).toHaveLength(1);
     await wait(800);
     expect(patch).toHaveBeenCalledTimes(2);
     const second = (patch.mock.calls[1][1] as { subnets: Array<{ cidr: string; vlan_number: unknown }> }).subnets[0];
@@ -167,10 +167,12 @@ describe('A save answered while another field of the list is typed', () => {
     await act(async () => { refuse(Object.assign(new Error('Bad Request'), { response: { status: 400, data: { message: 'CIDR refused.' } } })); });
     await wait(800);
     expect(within(section).getByDisplayValue('10.1.0.0/24')).toBeTruthy();
-    expect(within(section).getByText('CIDR refused.')).toBeTruthy();
+    expect(shownReasons(section, 'CIDR refused.')).toHaveLength(1);
     expect(patch).toHaveBeenCalledTimes(1);
   }, 20000);
 
+  /** The reasons written under the cells (the list reads them out apart, out of sight). */
+  const shownReasons = (scope: HTMLElement, text: string) => within(scope).queryAllByText(text).filter((node) => !node.closest('[role="alert"]'));
   const refusal = (message: string, status = 400) => Object.assign(new Error(message), { response: { status, data: { message } } });
   const describedText = (field: HTMLElement) => (field.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean)
     .map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
@@ -187,7 +189,7 @@ describe('A save answered while another field of the list is typed', () => {
     expect(back).toHaveValue('10.1.0.0/24');
     expect(back.getAttribute('aria-invalid')).toBe('true');
     expect(describedText(back)).toContain('CIDR refused.');
-    expect(within(section).getAllByText('CIDR refused.')).toHaveLength(1);
+    expect(shownReasons(section, 'CIDR refused.')).toHaveLength(1);
     const vlan = within(section).getByRole('spinbutton', { name: 'VLAN 10.1.0.0/24' });
     expect(vlan.getAttribute('aria-invalid')).not.toBe('true');
   }, 20000);
@@ -208,7 +210,7 @@ describe('A save answered while another field of the list is typed', () => {
     await wait(50);
     const back = within(section).getByRole('textbox', { name: 'CIDR 10.1.0.0/24' });
     expect(back.getAttribute('aria-invalid')).toBe('true');
-    expect(within(section).getByText('CIDR refused.')).toBeTruthy();
+    expect(shownReasons(section, 'CIDR refused.')).toHaveLength(1);
     fireEvent.change(back, { target: { value: '10.4.0.0/24' } });
     await wait(50);
     expect(within(section).getByRole('textbox', { name: 'CIDR 10.4.0.0/24' }).getAttribute('aria-invalid')).not.toBe('true');
@@ -235,8 +237,8 @@ describe('A save answered while another field of the list is typed', () => {
     expect(office.getAttribute('aria-invalid')).toBe('true');
     expect(describedText(back)).toContain('CIDR refused.');
     expect(describedText(office)).toContain('Description refused.');
-    expect(within(section).getAllByText('CIDR refused.')).toHaveLength(1);
-    expect(within(section).getAllByText('Description refused.')).toHaveLength(1);
+    expect(shownReasons(section, 'CIDR refused.')).toHaveLength(1);
+    expect(shownReasons(section, 'Description refused.')).toHaveLength(1);
   }, 20000);
 
   const twoSubnets = {
@@ -281,7 +283,7 @@ describe('A save answered while another field of the list is typed', () => {
     expect(lab.value).toBe('Lab');
     expect(lab.getAttribute('aria-invalid')).toBe('true');
     expect(describedText(lab)).toContain('Description refused.');
-    expect(within(section).getAllByText('Description refused.')).toHaveLength(1);
+    expect(shownReasons(section, 'Description refused.')).toHaveLength(1);
     expect(within(section).getByRole('textbox', { name: 'CIDR 10.1.0.0/24' }).getAttribute('aria-invalid')).toBe('true');
     await wait(800);
     expect(patch).toHaveBeenCalledTimes(2);
@@ -492,14 +494,44 @@ describe('A save answered while another field of the list is typed', () => {
       for (const id of ids(field)) expect(document.getElementById(id)).not.toBeNull();
       expect(describedText(field)).toContain('Descriptions refused.');
     }
-    expect(within(section).getAllByText('Descriptions refused.')).toHaveLength(2);
+    expect(shownReasons(section, 'Descriptions refused.')).toHaveLength(2);
     expect(within(section).getAllByRole('alert').filter((one) => one.textContent === 'Descriptions refused.')).toHaveLength(1);
     // The first cell corrected: the other one keeps its reason, which is not read out again.
     fireEvent.change(office, { target: { value: 'Office 2' } });
     await wait(50);
-    expect(within(section).getAllByText('Descriptions refused.')).toHaveLength(1);
+    expect(shownReasons(section, 'Descriptions refused.')).toHaveLength(1);
     expect(within(section).queryAllByRole('alert').filter((one) => one.textContent === 'Descriptions refused.')).toHaveLength(0);
     expect(describedText(lab)).toContain('Descriptions refused.');
+  }, 20000);
+
+  it('reads out the refusal of a row a long list does not render, once, also when the row comes back into view', async () => {
+    const many = {
+      ...settings,
+      subnets: Array.from({ length: 30 }, (_, index) => ({ location_id: 'loc-1', cidr: `10.${index + 1}.0.0/24`, vlan_number: index + 1, network_zone: 'lan', description: `Net ${index + 1}`, deprecated: false })),
+    } as unknown as ItOpsSettings;
+    const { section, refuse } = await openSubnets(many);
+    const cidr = within(section).getByDisplayValue('10.1.0.0/24');
+    fireEvent.change(cidr, { target: { value: '10.99.0.0/24' } });
+    fireEvent.blur(cidr);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    // The first rows scrolled out of view.
+    const box = section.querySelector('.MuiTableContainer-root') as HTMLElement;
+    box.scrollTop = 900;
+    fireEvent.scroll(box);
+    await wait(50);
+    expect(within(section).queryByDisplayValue('10.99.0.0/24')).toBeNull();
+    await act(async () => { refuse(refusal('CIDR refused.', 409)); });
+    await wait(50);
+    const alerts = () => within(section).queryAllByRole('alert').filter((one) => one.textContent === 'CIDR refused.');
+    expect(alerts()).toHaveLength(1);
+    const first = alerts()[0];
+    // Back into view: the cell shows its reason, the announcement is the same one.
+    box.scrollTop = 0;
+    fireEvent.scroll(box);
+    await wait(50);
+    const back = within(section).getByRole('textbox', { name: 'CIDR 10.1.0.0/24' });
+    expect(describedText(back)).toContain('CIDR refused.');
+    expect(alerts()).toEqual([first]);
   }, 20000);
 
   it('keeps a row added and still empty, with the cursor, when a save is refused', async () => {
@@ -533,7 +565,7 @@ describe('A save answered while another field of the list is typed', () => {
     expect(header()).toHaveTextContent('Saving…');
     await act(async () => { answer(); });
     await wait(50);
-    expect(within(section).getByText('CIDR refused.')).toBeTruthy();
+    expect(shownReasons(section, 'CIDR refused.')).toHaveLength(1);
     expect(header()).toHaveTextContent('Not saved');
     await wait(1600);
     expect(header()).toHaveTextContent('Not saved');

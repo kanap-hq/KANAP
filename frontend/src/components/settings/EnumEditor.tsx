@@ -92,7 +92,10 @@ export interface EnumEditorRowIdentity<T> {
 export interface EnumEditorRowIssue {
   column: string;
   text: string;
-  /** Read out as it appears (a server's refusal, which comes after the change). */
+  /**
+   * Read out as it appears (a server's refusal, which comes after the change), once, by the list
+   * itself: also when its row is out of view in a long list.
+   */
   announce?: boolean;
 }
 
@@ -640,6 +643,8 @@ export function EnumEditor<T extends EnumItem>({
     [forbidComma, localItems, lockedSet, rowIdentity, shown],
   );
   const ownIssues = React.useMemo(() => rowIssues?.(localItems) ?? new Map<number, EnumEditorRowIssue[]>(), [localItems, rowIssues]);
+  // The texts read out, of every row (rendered or not), outside the rows: read once, when they appear.
+  const announced = [...new Set([...ownIssues.values()].flat().filter((item) => item.announce).map((item) => item.text))];
   const issueOf = (item: T): CatalogIssue | undefined => issues.get(localItems.indexOf(item));
 
   const rowCells = (typedItem: T & { localId: string }) => {
@@ -690,7 +695,7 @@ export function EnumEditor<T extends EnumItem>({
             {hasIssue(String(col.key)) && (
               <Box id={issueId(String(col.key))}>
                 {colIndex === 0 && nameIssueShown && <Typography sx={issueTextSx}>{t(`enumEditor.${issue}`)}</Typography>}
-                {textsOf(String(col.key)).map((item) => <Typography key={item.text} role={item.announce ? 'alert' : undefined} sx={issueTextSx}>{item.text}</Typography>)}
+                {textsOf(String(col.key)).map((item) => <Typography key={item.text} sx={issueTextSx}>{item.text}</Typography>)}
               </Box>
             )}
             {colIndex === 0 && keptOffered === typedItem.localId && <Typography role="alert" sx={issueTextSx}>{t('enumEditor.keepOneOffered')}</Typography>}
@@ -793,6 +798,11 @@ export function EnumEditor<T extends EnumItem>({
           </SortableContext>
         </DndContext>
       ) : table}
+      {announced.length > 0 && (
+        <Box sx={visuallyHiddenSx}>
+          {announced.map((text) => <span key={text} role="alert">{text}</span>)}
+        </Box>
+      )}
       {noneOffered && <Typography role="alert" sx={{ ...issueTextSx, mt: 0.5 }}>{t('enumEditor.keepOneOffered')}</Typography>}
       {!readOnly && !hideAddButton && (
         <Box component="button" type="button" onClick={onAddRequest || handleAdd} sx={{ ...tealLinkSx, fontSize: 13, mt: 1 }}>
