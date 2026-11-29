@@ -369,7 +369,7 @@
   "catalog_name_conflict": "{{value}} entre en conflit avec {{other}} : les noms, les traductions et les codes doivent être uniques.",
   "catalog_name_conflict_kept": "{{value}} entre en conflit avec {{other}}, une valeur que Kadratis garde toujours : les noms, les traductions et les codes doivent être uniques.",
   "catalog_translation_too_long": "Une traduction est trop longue : {{max}} caractères au plus.",
-  "catalog_text_too_long": "{{field}} est trop long : {{max}} caractères au plus.",
+  "catalog_text_too_long": "{{field}} dépasse la limite de {{max}} caractères.",
   "catalog_count_invalid": "{{field}} doit être un nombre entier de 0 à 100 000 000.",
   "catalog_value_locked": "{{value}} est une valeur intégrée : elle ne se modifie pas.",
   "catalog_value_ambiguous": "Cette valeur correspond à plusieurs valeurs de la liste. Donnez le nom exact de l'une d'elles.",

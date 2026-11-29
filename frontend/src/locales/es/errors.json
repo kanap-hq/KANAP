@@ -369,7 +369,7 @@
   "catalog_name_conflict": "{{value}} coincide con {{other}}: los nombres, las traducciones y los códigos deben ser únicos.",
   "catalog_name_conflict_kept": "{{value}} coincide con {{other}}, un valor que Kadratis siempre conserva: los nombres, las traducciones y los códigos deben ser únicos.",
   "catalog_translation_too_long": "Una traducción es demasiado larga: {{max}} caracteres como máximo.",
-  "catalog_text_too_long": "{{field}} es demasiado largo: {{max}} caracteres como máximo.",
+  "catalog_text_too_long": "{{field}} supera el límite de {{max}} caracteres.",
   "catalog_count_invalid": "{{field}} debe ser un número entero de 0 a 100.000.000.",
   "catalog_value_locked": "{{value}} es un valor integrado y no se puede cambiar.",
   "catalog_value_ambiguous": "Este valor coincide con varios valores de la lista. Indique el nombre exacto de uno de ellos.",
