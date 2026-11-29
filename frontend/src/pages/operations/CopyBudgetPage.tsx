@@ -239,7 +239,8 @@ export default function CopyBudgetPage() {
     return withLineCurrency(base);
   }, [scope, sourceYear, destinationYear, copyAmounts, sourceColumn, destinationColumn]);
   const linesQuery = useBudgetAggregate(scope, request);
-  const { data: lines, isLoading } = linesQuery;
+  // Not read yet for these options: loading, or waiting for the network (a paused query is pending, not loading).
+  const { data: lines, isPending: isLoading } = linesQuery;
   // Lines not read: none is shown (the former ones would be taken for these), nothing can be copied.
   const linesFailed = linesQuery.isError;
   // While other lines are read, the former ones stay on screen under "Calculating…", and only then.

@@ -92,7 +92,8 @@ export default function BudgetColumnResetPage() {
     [scope, year, column],
   );
   const linesQuery = useBudgetAggregate(scope, request);
-  const { data: lines, isLoading: linesLoading } = linesQuery;
+  // Not read yet for these options: loading, or waiting for the network (a paused query is pending, not loading).
+  const { data: lines, isPending: linesLoading } = linesQuery;
   // Whether the clear removes amounts from each line, as the server judges it (its preview, a read): the
   // grid's amounts are totals, and months that add up to zero hold amounts too.
   const preview = useQuery({
@@ -100,7 +101,7 @@ export default function BudgetColumnResetPage() {
     queryFn: () => previewClearBudgetColumn(scope, { year, column: column! }),
     enabled: !!column,
   });
-  const isLoading = linesLoading || preview.isLoading;
+  const isLoading = linesLoading || (!!column && preview.isPending);
   // A read that failed: no line is shown (the former ones would be taken for these), nothing can be cleared.
   const linesFailed = linesQuery.isError;
   const previewFailed = !!column && preview.isError;

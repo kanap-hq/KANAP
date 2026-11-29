@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
@@ -536,6 +536,52 @@ describe('BudgetColumnResetPage', () => {
     expect(tip({ id: 'a', currentValue: 0, hasAmounts: true })).toBe('operations.columnReset.offsetTooltip');
     expect(tip({ id: 'b', currentValue: 100, hasAmounts: true })).toBeUndefined();
     expect(tip({ id: 'c', currentValue: 0, hasAmounts: false })).toBeUndefined();
+  });
+
+
+  it('holds Clear while the lines of another year wait for the network', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
+    await chooseColumn('ops:operations.budgetColumns.budget');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeEnabled());
+    onlineManager.setOnline(false);
+    try {
+      fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
+      fireEvent.click(await screen.findByRole('option', { name: String(new Date().getFullYear() + 1) }));
+      await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+      expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeDisabled();
+      expect(grid.props.loading).toBe(true);
+      expect(screen.getByText('operations.columnReset.loadingData')).toBeInTheDocument();
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  it('says it reads again after Retry, without the failure, with Clear held', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
+    await chooseColumn('ops:operations.budgetColumns.budget');
+    await screen.findByTestId('row-c-1');
+    const next = String(new Date().getFullYear() + 1);
+    const read = post.getMockImplementation()! as (url: string, body: any) => Promise<any>;
+    post.mockImplementation(async (url: string, body: any) => {
+      if (url === '/capex-items/summary/aggregate' && JSON.stringify(body).includes(next)) throw new Error('Network Error');
+      return read(url, body);
+    });
+    fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
+    fireEvent.click(await screen.findByRole('option', { name: next }));
+    await screen.findByText('operations.linesLoadFailed');
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    post.mockImplementation(async (url: string, body: any) => { await gate; return read(url, body); });
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.retry' }));
+    await waitFor(() => expect(screen.queryByText('operations.linesLoadFailed')).toBeNull());
+    expect(screen.getByText('operations.columnReset.loadingData')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'common:buttons.retry' })).toBeNull();
+    expect(grid.props.loading).toBe(true);
+    expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeDisabled();
+    await act(async () => { release(); });
+    await screen.findByTestId('row-c-1');
   });
 
 });

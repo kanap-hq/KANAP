@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
@@ -1154,6 +1154,43 @@ describe('CopyBudgetPage', () => {
     expect(screen.queryByRole('button', { name: /^operations\.effects\.all/ })).toBeNull();
     await act(async () => { release(); });
     expect(await screen.findByRole('button', { name: /^operations\.effects\.all/ })).toBeInTheDocument();
+  });
+
+
+  it('holds Copy while the lines of other years wait for the network', async () => {
+    renderPage();
+    await previewed();
+    onlineManager.setOnline(false);
+    try {
+      await pickYear('destinationYear', Y + 2);
+      await waitFor(() => expect(copyCalls()).toHaveLength(2));
+      await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+      expect(button('copy')).toBeDisabled();
+      expect(screen.getByText('operations.calculating')).toBeInTheDocument();
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  it('says it reads the lines again after Retry, without the failure, with Copy held', async () => {
+    renderPage();
+    await previewed();
+    const read = post.getMockImplementation()! as (url: string, body: any) => Promise<any>;
+    post.mockImplementation(async (url: string, body: any) => {
+      if (url === '/budget-lines/summary/aggregate' && JSON.stringify(body).includes(String(Y + 2))) throw new Error('Network Error');
+      return read(url, body);
+    });
+    await pickYear('destinationYear', Y + 2);
+    await screen.findByText('operations.linesLoadFailed');
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    post.mockImplementation(async (url: string, body: any) => { if (url === '/budget-lines/summary/aggregate') await gate; return read(url, body); });
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.retry' }));
+    await waitFor(() => expect(screen.queryByText('operations.linesLoadFailed')).toBeNull());
+    expect(screen.getByText('operations.calculating')).toBeInTheDocument();
+    expect(button('copy')).toBeDisabled();
+    await act(async () => { release(); });
+    await previewed();
   });
 
 });
