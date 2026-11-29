@@ -9,7 +9,7 @@ Navigate to **Admin** from the main menu to access the administration hub.
 **Permissions**: Different admin pages require different permissions:
 - Companies, Departments, Suppliers, Accounts: `{resource}:reader` to view
 - Users & Access: `users:reader` to view, `users:admin` to manage
-- Roles: `users:admin` to view and edit
+- Roles: `users:admin` to view and edit; `organization:reader` with access to all data to view
 - Audit Log: Requires `organization:reader` and access to all data
 - Data access: Requires `users:admin` and access to all data (see [Data access](data-access.md))
 - Billing: Requires billing admin role
@@ -17,7 +17,7 @@ Navigate to **Admin** from the main menu to access the administration hub.
 - Branding: `organization:reader` to view, `organization:admin` to change (tenant host only; accessible from sidebar)
 - Sample data: Requires the Administrator role (cloud workspaces only; accessible from sidebar)
 
-The Users right covers people and roles. Authentication, Branding and the Audit Log follow the Organization right: a role with `users:admin` and no Organization right neither sees them in the Admin menu nor opens them. Organization at Reader level alone is enough to show the Admin menu with these pages.
+The Users right covers people and roles. Authentication, Branding and the Audit Log follow the Organization right: a role with `users:admin` and no Organization right neither sees them in the Admin menu nor opens them. Organization at Reader level alone is enough to show the Admin menu with these pages. With access to all data, it also opens Roles, read-only.
 
 ---
 
@@ -32,7 +32,7 @@ The Admin landing page provides quick access to the main administrative function
 | **Suppliers** | Manage suppliers and contacts | `suppliers:reader` |
 | **Accounts** | Manage accounting codes | `accounts:reader` |
 | **Users & Access** | Manage users and roles | `users:reader` |
-| **Roles** | Define role permissions | `users:admin` |
+| **Roles** | Define role permissions | `users:admin`, or `organization:reader` with access to all data |
 | **Audit Log** | Browse change history, sign-ins and exports | `organization:reader` |
 | **Billing** | Plan and invoices | Billing admin |
 
@@ -464,22 +464,27 @@ The Roles page has a two-panel layout:
 - **Right panel**: Details and permissions for the selected role
 
 **Actions**:
-- **New Role**: Create a custom role from scratch. A new or renamed role cannot take a name the page shows for a system or built-in role, in any of its languages.
+- **New Role**: Create a custom role from scratch. The window asks for its name and an optional description. A new or renamed role cannot take the name of another role, nor a name the page shows for a system or built-in role, in any of its languages.
 - **Duplicate**: Copy an existing role (including built-in roles) as a starting point. The window asks for the name of the copy. Not available for System roles, nor, without the Administrator role, for a role above your own rights.
 - **Delete**: Remove a custom role. A role given to users cannot be deleted: give them another role first. The window says so before any confirmation.
-- **Save Details**: Update the role name and description
-- **Save Permissions**: Apply permission changes. Without the Administrator role, a level above your own rights is greyed out unless the role already gives it.
 - **History**: The changes made to the role, right by right. Shown to people with access to all data. See [Record history](record-history.md).
 
-An administrator of users with access to all data can also ask [Kad](ai-assistant.md#tool-calls) about the roles, their user counts and their rights. Changes stay on this page.
+Changes are saved as you make them: a right when you choose its level, the name and the description when you leave the field. The status next to the actions says when the change is saved. A refused change shows its reason under its field.
+
+Without the Administrator role, a level above your own rights is greyed out unless the role already gives it. You cannot lower the Users right of a role you hold when no other role of yours gives you the administration of users: ask another administrator.
+
+Contacts offers no None level while Suppliers is at Contributor or above, since the contacts of the suppliers come with them.
+
+A person who reads the organization, with access to all data, opens the page read-only: the roles, the number of people in each and their rights, with no action.
+
+An administrator of users, or a reader of the organization, with access to all data can also ask [Kad](ai-assistant.md#tool-calls) about the roles, their user counts and their rights. Changes stay on this page.
 
 ### Creating a Custom Role
 
 1. Click **New Role**
-2. Enter a name and description
+2. Enter a name and, if you wish, a description
 3. Click **Create**
-4. Set permission levels for each resource group
-5. Click **Save Permissions**
+4. Set permission levels for each resource group. Each level is saved when you choose it.
 
 **Tip**: Start by duplicating a built-in role that's close to what you need, then adjust permissions.
 
