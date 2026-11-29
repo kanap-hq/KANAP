@@ -238,11 +238,14 @@ export default function CopyBudgetPage() {
     );
     return withLineCurrency(base);
   }, [scope, sourceYear, destinationYear, copyAmounts, sourceColumn, destinationColumn]);
-  const { data: lines, isLoading } = useBudgetAggregate(scope, request);
-  // While other lines are read, the former ones stay on screen under "Calculating…".
+  const linesQuery = useBudgetAggregate(scope, request);
+  const { data: lines, isLoading } = linesQuery;
+  // Lines not read: none is shown (the former ones would be taken for these), nothing can be copied.
+  const linesFailed = linesQuery.isError;
+  // While other lines are read, the former ones stay on screen under "Calculating…", and only then.
   const read = useMemo(() => (lines ? { lines: readOperationLines(lines, scope), currencyOf: linesCurrency(lines) } : undefined), [lines, scope]);
   const held = useLastDefined(read);
-  const windowLines = useMemo(() => held?.lines ?? [], [held]);
+  const windowLines = useMemo(() => (linesFailed ? [] : held?.lines ?? []), [held, linesFailed]);
   const currencyOf = useMemo(() => held?.currencyOf ?? new Map<string, string>(), [held]);
 
   // Lines left on the default allocation follow the default of their own year, which the copy does not
@@ -277,9 +280,10 @@ export default function CopyBudgetPage() {
   const done = outcome?.mode === 'done';
   // Once copied, the budget read again already holds the copied amounts: "Current" shows what the copy
   // replaced, as it answered it, until an option changes.
-  const rows = useMemo<Row[]>(() => copyBudgetRows(windowLines, outcome?.response.results).map((row) => (
+  // A preview that failed shows no line either.
+  const rows = useMemo<Row[]>(() => (linesFailed || previewError ? [] : copyBudgetRows(windowLines, outcome?.response.results).map((row) => (
     done && row.answered && row.amounts ? { ...row, destinationValue: row.amounts.currentDestinationValue } : row
-  )), [windowLines, outcome, done]);
+  ))), [windowLines, outcome, done, linesFailed, previewError]);
 
   const context = useMemo<CopyStatusContext>(() => ({ done, sourceYear, destinationYear }), [done, sourceYear, destinationYear]);
   // A status of `copyBudgetRows.ts` in words: `year`, the method's name and the error fill the message.
@@ -346,7 +350,9 @@ export default function CopyBudgetPage() {
     label: t(`operations.copyBudget.effects.${done && (id === 'copy' || id === 'replace') ? `${id}Done` : id}`),
     count: counts[id],
   })), [counts, done, t]);
-  const activeEffect = shownEffect(effect, effects, !!outcome && !calculating);
+  // The filters count the lines of one window and one answer: none while either is read again.
+  const filtersShown = !!outcome && !calculating && !isLoading;
+  const activeEffect = shownEffect(effect, effects, filtersShown);
   const shownRows = useMemo(
     () => (activeEffect === ALL_EFFECTS ? rows : rows.filter((row) => effectOf(row, context) === activeEffect)),
     [rows, activeEffect, context],
@@ -411,11 +417,12 @@ export default function CopyBudgetPage() {
 
   const loadFailed = !!budgetColumns.error || (freezeFailed && !freezeData);
   const blockedByFreeze = copyAmounts && (freezeLoading || frozenNatures.length > 0);
-  // Options the server refuses, judged here as it does (`budget-column-operations.ts`): nothing is sent.
+  // Options the server refuses, judged here as it does (`budget-column-operations.ts`): nothing is sent. The
+  // percentage is judged once its pause is over, and nothing is sent during the pause.
   let optionsRefused: string | null = null;
   if (copyAmounts && sourceYear === destinationYear && sourceColumn === destinationColumn) optionsRefused = t('operations.copyBudget.sameColumn');
-  else if (copyAmounts && typedPercentage <= -100) optionsRefused = t('operations.copyBudget.percentageTooLow');
-  const canPreview = hasPart && budgetColumns.ready && !loadFailed && !blockedByFreeze && !optionsRefused;
+  else if (copyAmounts && !percentagePending && percentageIncrease <= -100) optionsRefused = t('operations.copyBudget.percentageTooLow');
+  const canPreview = hasPart && budgetColumns.ready && !loadFailed && !linesFailed && !blockedByFreeze && !optionsRefused && !percentagePending;
 
   // The preview runs once the options are complete, and again on each change; an answer that comes after a change is dropped.
   useEffect(() => {
@@ -674,7 +681,17 @@ export default function CopyBudgetPage() {
   // A load error says it at the top, a frozen column above.
   else if (loadFailed || blockedByFreeze) summary = '';
   else if (optionsRefused) summary = optionsRefused;
-  else if (previewError) {
+  else if (linesFailed) {
+    summary = (
+      <>
+        {t('operations.linesLoadFailed')}
+        {' '}
+        <Link component="button" type="button" onClick={() => { void linesQuery.refetch(); }} sx={{ fontSize: 13, verticalAlign: 'baseline' }}>
+          {t('common:buttons.retry')}
+        </Link>
+      </>
+    );
+  } else if (previewError) {
     summary = (
       <>
         {previewError.message}
@@ -748,7 +765,7 @@ export default function CopyBudgetPage() {
       // Every line, under the panel and as wide as the content area, from the first load.
       wide={hasPart && !loadFailed && (
         <Stack spacing={1.5}>
-          {outcome && !calculating && (
+          {filtersShown && (
             <OperationEffectFilters
               ariaLabel={t('operations.effects.label')}
               allLabel={t('operations.effects.all')}
@@ -764,7 +781,7 @@ export default function CopyBudgetPage() {
             getRowId={(p) => p.data.id}
             pinnedBottomRowData={footer}
             getRowStyle={rowStyle}
-            loading={isLoading || calculating || percentagePending}
+            loading={!linesFailed && !previewError && (isLoading || calculating || percentagePending)}
             loadingText={t('operations.calculating')}
           />
         </Stack>
@@ -865,7 +882,7 @@ export default function CopyBudgetPage() {
           busy: isProcessing,
           // The copy writes on the whole budget and cannot be undone: danger, as clearing a column.
           intent: 'danger',
-          disabled: outcome?.mode !== 'preview' || calculating || percentagePending || isLoading || !!previewError || blockedByFreeze || !!optionsRefused
+          disabled: outcome?.mode !== 'preview' || calculating || percentagePending || isLoading || linesFailed || !!previewError || blockedByFreeze || !!optionsRefused
             || stats.allocationErrors > 0 || ready === 0 || (stats.calendarChanges > 0 && !acceptCalendarChanges),
           confirm: { title: confirmTitle, message: confirmMessage, cancelLabel: t('common:buttons.cancel') },
           onRun: handleCopy,

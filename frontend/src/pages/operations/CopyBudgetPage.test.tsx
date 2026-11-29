@@ -995,9 +995,13 @@ describe('CopyBudgetPage', () => {
     expect(button('copy')).toBeDisabled();
     await new Promise((resolve) => { setTimeout(resolve, 400); });
     expect(copyCalls()).toHaveLength(1);
-    // Above -100, the preview runs.
+    // Above -100, the preview runs once the pause is over, and only for the value typed: no refused value is sent.
     typeOver(screen.getByRole('textbox', { name: 'operations.copyBudget.percentageIncrease' }) as HTMLInputElement, '-99,5');
-    await waitFor(() => expect(lastCopyCall()).toMatchObject({ amounts: { percentageIncrease: -99.5 } }));
+    expect(screen.queryByText('operations.copyBudget.percentageTooLow')).toBeNull();
+    expect(screen.getByText('operations.calculating')).toBeInTheDocument();
+    await waitFor(() => expect(copyCalls()).toHaveLength(2));
+    await previewed();
+    expect(copyCalls().map((call: any) => call.amounts.percentageIncrease)).toEqual([0, -99.5]);
   });
 
   it('never shows the server sentence of a refused preview, and offers no retry of a refusal', async () => {
@@ -1099,6 +1103,57 @@ describe('CopyBudgetPage', () => {
     expect(grid.props.rowData[0]).toMatchObject({ destinationValue: 0 });
     expect(cell(screen.getByTestId('row-o-1'), 'afterValue')).toBe('1 200');
     expect(screen.queryByRole('button', { name: /operations\.copyBudget\.effects\.copy / })).toBeNull();
+  });
+
+
+  it('empties the grid and holds Copy when the lines of other years cannot be read, and reads them again', async () => {
+    renderPage();
+    await previewed();
+    const read = post.getMockImplementation()! as (url: string, body: any) => Promise<any>;
+    post.mockImplementation(async (url: string, body: any) => {
+      if (url === '/budget-lines/summary/aggregate' && JSON.stringify(body).includes(String(Y + 2))) throw new Error('Network Error');
+      return read(url, body);
+    });
+    await pickYear('destinationYear', Y + 2);
+    expect(await screen.findByText('operations.linesLoadFailed')).toBeInTheDocument();
+    expect(grid.props.rowData).toEqual([]);
+    expect(grid.props.loading).toBe(false);
+    expect(screen.queryByText(BILAN)).toBeNull();
+    expect(button('copy')).toBeDisabled();
+    post.mockImplementation(read);
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.retry' }));
+    await previewed();
+    expect(grid.props.rowData.length).toBeGreaterThan(0);
+  });
+
+  it('empties the grid when the preview fails', async () => {
+    renderPage();
+    await previewed();
+    operation.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' }));
+    fireEvent.click(checkbox('overwrite')!);
+    expect(await screen.findByText(/operations\.copyBudget\.previewFailed/)).toBeInTheDocument();
+    expect(grid.props.rowData).toEqual([]);
+    expect(button('copy')).toBeDisabled();
+  });
+
+  it('shows no filter while the lines of other years are read', async () => {
+    renderPage();
+    await previewed();
+    expect(screen.getByRole('button', { name: /^operations\.effects\.all/ })).toBeInTheDocument();
+    const read = post.getMockImplementation()! as (url: string, body: any) => Promise<any>;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    post.mockImplementation(async (url: string, body: any) => {
+      if (url === '/budget-lines/summary/aggregate') await gate;
+      return read(url, body);
+    });
+    await pickYear('destinationYear', Y + 2);
+    await waitFor(() => expect(copyCalls()).toHaveLength(2));
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+    // The preview answered; the lines are still read: their counts would mix two windows.
+    expect(screen.queryByRole('button', { name: /^operations\.effects\.all/ })).toBeNull();
+    await act(async () => { release(); });
+    expect(await screen.findByRole('button', { name: /^operations\.effects\.all/ })).toBeInTheDocument();
   });
 
 });
