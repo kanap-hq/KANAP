@@ -949,6 +949,28 @@ describe('AgentWorkspacePage refusals by section', { timeout: 20000 }, () => {
     await waitFor(() => expect(sectionsNotSaved()).toEqual([]), { timeout: 3000 });
   });
 
+  it.each([
+    { point: 'a number', change: () => typeNumber('Agent priority', '50'), field: () => rowInput('Agent priority') },
+    { point: 'the model', change: () => chooseModel('Model one'), field: () => within(section('Operating settings')).getAllByRole('combobox')[0] },
+  ])('opens More options again when a refusal comes for $point they hold, folded meanwhile', async ({ change, field }) => {
+    shownDefinition = helpdesk;
+    renderPage('/agents/payroll?tab=settings');
+    await screen.findByText('Tickets per check', {}, { timeout: 5000 });
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    await screen.findByText('Agent priority');
+    let refuse: (failure: unknown) => void = () => undefined;
+    harness.updateAgent.mockImplementationOnce(() => new Promise((_resolve, reject) => { refuse = reject; }));
+    await change();
+    await waitFor(() => expect(harness.updateAgent).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Hide extra options' }));
+    await waitFor(() => expect(screen.queryByText('Agent priority')).toBeNull());
+    await act(async () => { refuse(refused); });
+    const reason = await within(section('Operating settings')).findByText(REFUSED, {}, { timeout: 3000 });
+    expect(field().compareDocumentPosition(reason) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(sectionsNotSaved()).toEqual(['Operating settings']);
+    fireEvent.click(screen.getByRole('button', { name: 'Hide extra options' }));
+  });
+
   it('does not say Not saved while More options hide the refused field, and says it again once they are open', async () => {
     shownDefinition = helpdesk;
     renderPage('/agents/payroll?tab=settings');
