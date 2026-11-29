@@ -333,6 +333,10 @@ function testCoverage() {
   }
 }
 
+const EMAIL_INSTALLATION_SCREEN = new Set([
+  'RESEND_API_KEY', 'RESEND_FROM_EMAIL', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_USER', 'SMTP_PASSWORD', 'SMTP_PASS', 'SMTP_FROM',
+]);
+
 function testRegistryShape() {
   const names = ENV_REGISTRY.map((variable) => variable.name);
   assert.equal(new Set(names).size, names.length, 'one entry per name');
@@ -341,7 +345,8 @@ function testRegistryShape() {
     assert.match(label, /^[A-Z][A-Z0-9_]*(\*[A-Z0-9_]*)*$/, label);
     assert.equal(variable.family, label.includes('*'), label);
     assert.ok(variable.modes.length > 0, `${label}: modes`);
-    assert.equal(variable.screen, null, `${label}: no screen yet`);
+    // The e-mail settings of the installation are set on its Email page (on-premise, by the operator).
+    assert.equal(variable.screen, EMAIL_INSTALLATION_SCREEN.has(label) ? 'ops.email' : null, `${label}: screen`);
     if (!variable.family) {
       const families = ENV_REGISTRY.filter((other) => other.family && envNamePattern(other.name).test(label)).map((other) => other.name);
       assert.deepEqual(families, [], `${label} is not also a member of a family`);
