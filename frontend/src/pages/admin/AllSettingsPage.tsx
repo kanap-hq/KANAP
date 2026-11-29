@@ -41,7 +41,7 @@ export function normalizeSearchText(text: string): string {
 
 /** The settings pages the person may open here, as the menu decides: no server call. */
 function useOpenableSettingsPages(): { pages: SettingsPageEntry[]; mode: DeploymentMode } {
-  const { hasLevel, claims } = useAuth();
+  const { hasLevel, claims, profile } = useAuth();
   const dataAccessLimited = useDataAccessLimited();
   const { config, isSingleTenant } = useFeatures();
   const { isPlatformHost } = useTenant();
@@ -58,6 +58,7 @@ function useOpenableSettingsPages(): { pages: SettingsPageEntry[]; mode: Deploym
       custom: {
         aiSettingsSurface: !!features.aiSettings && aiCapabilities.data?.surfaces.settings.available === true,
         aiAgentsInstance: !!features.aiSettings && aiCapabilities.data?.instance_features.ai_settings === true,
+        localPassword: profile?.has_password === true,
       },
     };
     const environment = {
@@ -73,7 +74,7 @@ function useOpenableSettingsPages(): { pages: SettingsPageEntry[]; mode: Deploym
     };
     const pages = SETTINGS_PAGES.filter((entry) => isSettingsPageAvailable(entry, environment) && evaluateAccess(entry.open, context));
     return { pages, mode };
-  }, [mode, hasLevel, claims, dataAccessLimited, config.features, isPlatformHost, aiCapabilities.data]);
+  }, [mode, hasLevel, claims, profile?.has_password, dataAccessLimited, config.features, isPlatformHost, aiCapabilities.data]);
 }
 
 function groupOf(entry: SettingsPageEntry, mode: DeploymentMode): string {

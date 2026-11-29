@@ -123,7 +123,7 @@ const routeToDocSlug: [RegExp, string][] = [
   [/^\/agents/, 'agents-overview'],
 
   [/^\/settings\/connected-apps/, 'connected-apps'],
-  [/^\/settings/, 'fast-track/getting-started'],
+  [/^\/settings/, 'my-account'],
 ];
 
 /** The first steps guide of each trial step (`onboarding-paths.ts`), by its key. */

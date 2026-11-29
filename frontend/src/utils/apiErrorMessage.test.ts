@@ -272,7 +272,7 @@ describe('getApiErrorMessage', () => {
       ['DOCUMENT_RECIPIENT_NOT_ALLOWED', undefined, { en: 'One of the recipients cannot open this document, so nothing was shared.' }],
       ['FEATURE_DISABLED', undefined, { en: 'This feature is turned off in this deployment.' }],
       ['lookup_search_forbidden', undefined, { en: 'Your role can show the chosen values but cannot search this list.' }],
-      ['PROFILE_FIELD_FROM_ENTRA', undefined, { en: 'The job title comes from Microsoft Entra and cannot be changed here.' }],
+      ['PROFILE_FIELD_FROM_ENTRA', undefined, { en: 'This field comes from Microsoft Entra and cannot be changed here.' }],
     ];
     for (const [code, params, expected] of cases) {
       for (const language of ['en', 'fr', 'de', 'es']) {
