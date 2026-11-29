@@ -5,6 +5,12 @@ import { ConflictException } from '@nestjs/common';
 import { QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
 import { AiTaskMutationSupportService } from '../../ai/mutation/ai-task-mutation-support.service';
+import { AuditLog } from '../../audit/audit.entity';
+import { AuditService } from '../../audit/audit.service';
+import { ItemNumberService } from '../item-number.service';
+import { PortfolioActivity } from '../../portfolio/portfolio-activity.entity';
+import { TaskActivitiesService } from '../../tasks/task-activities.service';
+import { TasksUnifiedService } from '../../tasks/tasks-unified.service';
 import { AppInstancesService } from '../../app-instances/app-instances.service';
 import { Application } from '../../applications/application.entity';
 import { ApplicationsDeleteService } from '../../applications/applications-delete.service';
@@ -337,8 +343,18 @@ async function testFormerlyShippedValues() {
     await svc.deleteTaskType(taskType, t, opts);
     assert.equal(await referencesTo(runner, t, taskType), 0);
     const kad = Object.create(AiTaskMutationSupportService.prototype) as AiTaskMutationSupportService;
-    assert.equal(await kad.resolveDefaultTaskType({ manager: m, tenantId: t } as any), null, 'Kad finds no default type, and creates the task without one');
-    await one(runner, `INSERT INTO tasks (tenant_id, title, item_number, task_type_id) VALUES ($1, 'Kad task', $2, NULL) RETURNING id`, [t, (itemNumber += 1)]);
+    assert.equal(await kad.resolveDefaultTaskType({ manager: m, tenantId: t } as any), null, 'Kad finds no default type');
+    // Kad then creates its task through the task service with no type, as its create-task operation does.
+    const audit = new AuditService(m.getRepository(AuditLog));
+    const notifications = { notifyTaskAssigned: async () => undefined, getTaskRecipients: async () => [], notifyStatusChange: async () => undefined };
+    const activities = new TaskActivitiesService(m.getRepository(PortfolioActivity), m.getRepository(Task), notifications as any, {} as any, audit);
+    const none = undefined as any;
+    const taskService = new TasksUnifiedService(m.getRepository(Task), audit, none, none, notifications as any, new ItemNumberService(), activities, none, none);
+    const created: any = await taskService.createForTarget(
+      { type: null, id: null, payload: { title: 'Kad task', status: 'open', task_type_id: null } as any }, undefined, { manager: m, tenantId: t } as any,
+    );
+    const [kadTask] = await runner.query(`SELECT task_type_id FROM tasks WHERE tenant_id = $1 AND id = $2`, [t, created.id]);
+    assert.equal(kadTask.task_type_id, null, 'the task is created without a type');
 
     // A formerly shipped team: with a member and a sub-team, refused; emptied, deleted.
     const team = await marked('portfolio_teams', 'Infrastructure');
