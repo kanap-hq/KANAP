@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { SettingsGroup, SettingsSection } from './SettingsSection';
 
@@ -15,6 +15,17 @@ describe('SettingsSection', () => {
   it('shows no icon for a list whose rows say what it is', () => {
     render(<SettingsSection title="Access methods" description="Applications / Access method selector">rows</SettingsSection>);
     expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  it('tells when a collapsible section opens and folds', () => {
+    const onExpandedChange = vi.fn();
+    render(<SettingsSection title="Domains" onExpandedChange={onExpandedChange}>rows</SettingsSection>);
+    const title = screen.getByRole('button', { name: /^Domains/ });
+    fireEvent.click(title);
+    expect(onExpandedChange).toHaveBeenLastCalledWith(true);
+    fireEvent.click(title);
+    expect(onExpandedChange).toHaveBeenLastCalledWith(false);
+    expect(onExpandedChange).toHaveBeenCalledTimes(2);
   });
 
   it('titles a group without a sentence under it', () => {

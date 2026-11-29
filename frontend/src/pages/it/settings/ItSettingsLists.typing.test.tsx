@@ -495,12 +495,12 @@ describe('A save answered while another field of the list is typed', () => {
       expect(describedText(field)).toContain('Descriptions refused.');
     }
     expect(shownReasons(section, 'Descriptions refused.')).toHaveLength(2);
-    expect(within(section).getAllByRole('alert').filter((one) => one.textContent === 'Descriptions refused.')).toHaveLength(1);
+    expect(screen.getAllByRole('alert').filter((one) => one.textContent === 'Descriptions refused.')).toHaveLength(1);
     // The first cell corrected: the other one keeps its reason, which is not read out again.
     fireEvent.change(office, { target: { value: 'Office 2' } });
     await wait(50);
     expect(shownReasons(section, 'Descriptions refused.')).toHaveLength(1);
-    expect(within(section).queryAllByRole('alert').filter((one) => one.textContent === 'Descriptions refused.')).toHaveLength(0);
+    expect(screen.queryAllByRole('alert').filter((one) => one.textContent === 'Descriptions refused.')).toHaveLength(0);
     expect(describedText(lab)).toContain('Descriptions refused.');
   }, 20000);
 
@@ -522,7 +522,7 @@ describe('A save answered while another field of the list is typed', () => {
     expect(within(section).queryByDisplayValue('10.99.0.0/24')).toBeNull();
     await act(async () => { refuse(refusal('CIDR refused.', 409)); });
     await wait(50);
-    const alerts = () => within(section).queryAllByRole('alert').filter((one) => one.textContent === 'CIDR refused.');
+    const alerts = () => screen.queryAllByRole('alert').filter((one) => one.textContent === 'CIDR refused.');
     expect(alerts()).toHaveLength(1);
     expect(screen.getByRole('status')).toHaveTextContent('Not saved');
     const first = alerts()[0];
@@ -538,7 +538,7 @@ describe('A save answered while another field of the list is typed', () => {
   it('reads out a second refusal with the same reason as one still marked, without reading the first again', async () => {
     const { section, refuse } = await openSubnets(twoSubnets);
     await refuseCidrOfFirstRow(section, refuse);
-    const alerts = () => within(section).queryAllByRole('alert').filter((one) => one.textContent === 'CIDR refused.');
+    const alerts = () => screen.queryAllByRole('alert').filter((one) => one.textContent === 'CIDR refused.');
     expect(alerts()).toHaveLength(1);
     const first = alerts()[0];
     const second = within(section).getByDisplayValue('10.2.0.0/24');
@@ -572,6 +572,53 @@ describe('A save answered while another field of the list is typed', () => {
   }, 20000);
 
   const header = () => screen.getByRole('status');
+
+  const fold = async () => {
+    fireEvent.click(screen.getByRole('button', { name: /^Subnets/ }));
+    await wait(600);
+  };
+
+  it('does not say Not saved while the section of a marked cell is folded, and says it again once it is open', async () => {
+    const { section, refuse } = await openSubnets(twoSubnets);
+    await refuseCidrOfFirstRow(section, refuse);
+    expect(header()).toHaveTextContent('Not saved');
+    await fold();
+    expect(header()).not.toHaveTextContent('Not saved');
+    await fold();
+    expect(header()).toHaveTextContent('Not saved');
+    expect(within(section).getByRole('textbox', { name: 'CIDR 10.1.0.0/24' }).getAttribute('aria-invalid')).toBe('true');
+  }, 20000);
+
+  it('does not say Not saved while the section of a reason under its list is folded, and says it again once it is open', async () => {
+    const { section, refuse } = await openSubnets(twoSubnets);
+    const cidr = within(section).getByDisplayValue('10.1.0.0/24');
+    fireEvent.change(cidr, { target: { value: '10.3.0.0/24' } });
+    fireEvent.blur(cidr);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    await act(async () => { refuse(refusal('Server down.', 500)); });
+    await wait(50);
+    expect(header()).toHaveTextContent('Not saved');
+    await fold();
+    expect(header()).not.toHaveTextContent('Not saved');
+    await fold();
+    expect(header()).toHaveTextContent('Not saved');
+  }, 20000);
+
+  it('reads out a refusal that comes while its section is folded, and says Not saved once the section is open', async () => {
+    const { section, refuse } = await openSubnets(twoSubnets);
+    const cidr = within(section).getByDisplayValue('10.1.0.0/24');
+    fireEvent.change(cidr, { target: { value: '10.3.0.0/24' } });
+    fireEvent.blur(cidr);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    await fold();
+    await act(async () => { refuse(refusal('CIDR refused.', 409)); });
+    await wait(50);
+    expect(screen.getAllByRole('alert').filter((one) => one.textContent === 'CIDR refused.')).toHaveLength(1);
+    expect(header()).not.toHaveTextContent('Not saved');
+    await fold();
+    expect(header()).toHaveTextContent('Not saved');
+    expect(within(section).getByRole('textbox', { name: 'CIDR 10.1.0.0/24' }).getAttribute('aria-invalid')).toBe('true');
+  }, 20000);
 
   it('says Not saved while a refused cell stays marked, after another cell is saved, until the cell is accepted', async () => {
     const { section, answer, refuse } = await openSubnets(twoSubnets);

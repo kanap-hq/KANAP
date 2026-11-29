@@ -31,6 +31,7 @@ import useItOpsSettings from '../../../hooks/useItOpsSettings';
 import { useLocationOptions } from '../../../hooks/useLocationOptions';
 import { autosaveErrorMessage, isTransientSaveFailure } from '../../../hooks/useAutosave';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import { visuallyHiddenSx } from '../../../components/design/FieldLabel';
 import { resetItOpsSettingsToDefaults, updateItOpsSettings, type ItOpsSettings } from '../../../services/itOpsSettings';
 import DomainTrustsDialog from '../components/DomainTrustsDialog';
 import { adminZoneColumns, connectionTypeColumns, domainColumns, levelColumns, subnetColumns } from './listColumns';
@@ -166,6 +167,8 @@ const failedWhole = (error: unknown) => {
 // `announce`: the refusal's name on the cell whose reason is read out, the first one it marks (once
 // per refusal); the other cells it marks carry none.
 type CellRefusal = { localId: string; column: string; keys: string[]; error: unknown; announce?: string };
+/** A refusal that put no cell back: its reason goes under the list. */
+type ListRefusal = { error: unknown; announce: string };
 
 /** A list's rows as compared with the stored ones (`sameAsStored`): what the server holds or is asked for. */
 const rowsKeyOf = (rows: any[]) => rowsKey(rows);
@@ -241,7 +244,14 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
   // The refusals of the lists: by cell when the save changed cells, else of the whole list (until
   // the next save of the list that goes through). While one shows, the page says "Not saved".
   const [cellRefusals, setCellRefusals] = React.useState<Partial<Record<ListId, CellRefusal[]>>>({});
-  const [listRefusals, setListRefusals] = React.useState<Partial<Record<ListId, unknown>>>({});
+  const [listRefusals, setListRefusals] = React.useState<Partial<Record<ListId, ListRefusal>>>({});
+  // The sections open: a folded one does not show its refusals.
+  const [openSections, setOpenSections] = React.useState<ReadonlySet<ListId>>(() => new Set());
+  const sectionToggled = (id: ListId, open: boolean) => setOpenSections((current) => {
+    const next = new Set(current);
+    if (open) next.add(id); else next.delete(id);
+    return next;
+  });
   const requested = useRequestedValues();
   const [state, applyAction] = React.useReducer(reducer, initialState);
   // The editors hand their rows to the page inside a transition, which React may not have rendered yet when
@@ -252,13 +262,15 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
     applyAction(action);
   }, []);
 
-  // The refusals on screen: on the lists tab, a reason under a list, a mark on a row still shown (a
-  // list loaded again with other rows marks none of them).
-  const refused = listsShown && (Object.values(listRefusals).some(Boolean)
-    || (Object.entries(cellRefusals) as Array<[ListId, CellRefusal[] | undefined]>).some(([id, marks]) => {
-      const shown = new Set(listRows(latestStateRef.current, id).map((row: any) => row.localId));
-      return (marks ?? []).some((one) => shown.has(one.localId));
-    }));
+  // The marks of each list on a row it still shows (a list loaded again with other rows marks none).
+  const marksShown = (Object.entries(cellRefusals) as Array<[ListId, CellRefusal[] | undefined]>).map(([id, marks]) => {
+    const shown = new Set(listRows(latestStateRef.current, id).map((row: any) => row.localId));
+    return [id, (marks ?? []).filter((one) => shown.has(one.localId))] as const;
+  });
+  // The refusals on screen: on the lists tab, in an open section, a reason under a list or a mark.
+  const refused = listsShown && (
+    (Object.entries(listRefusals) as Array<[ListId, ListRefusal | undefined]>).some(([id, one]) => !!one && openSections.has(id))
+    || marksShown.some(([id, marks]) => marks.length > 0 && openSections.has(id)));
   // The lists show their refusals themselves (marks, reasons under a list): only those count.
   const autosave = useSettingsAutosave({ refused, refusalShown: () => false });
 
@@ -310,11 +322,11 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
           for (const { localId, column } of putBack) next.set(putBackKey(id, localId, column), refusal);
           return next;
         });
-        if (cells.length === 0) setListRefusals((current) => ({ ...current, [id]: error }));
+        refusalCount.current += 1;
+        const announce = `refusal-${refusalCount.current}`;
+        if (cells.length === 0) setListRefusals((current) => ({ ...current, [id]: { error, announce } }));
         else {
           const added: CellRefusal[] = [];
-          refusalCount.current += 1;
-          const announce = `refusal-${refusalCount.current}`;
           for (const { localId, key, column } of cells) {
             const same = added.find((one) => one.localId === localId && one.column === column);
             if (same) same.keys.push(key);
@@ -351,9 +363,9 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
   const refusalText = (error: unknown) => getApiErrorMessage(error, t, t('pages.settings.updateFailed'));
   /** Under the list: a refusal of the whole list, and those of cells the editor does not show; one line per reason. */
   const refusal = (id: ListId, shownColumns: string[]) => {
-    const errors = [listRefusals[id], ...(cellRefusals[id] ?? []).filter((one) => !shownColumns.includes(one.column)).map((one) => one.error)];
+    const errors = [listRefusals[id]?.error, ...(cellRefusals[id] ?? []).filter((one) => !shownColumns.includes(one.column)).map((one) => one.error)];
     const texts = [...new Set(errors.filter(Boolean).map(refusalText))];
-    return texts.map((text) => <Typography key={text} role="alert" sx={{ fontSize: 12, color: 'kanap.danger', mt: 1 }}>{text}</Typography>);
+    return texts.map((text) => <Typography key={text} sx={{ fontSize: 12, color: 'kanap.danger', mt: 1 }}>{text}</Typography>);
   };
 
   // Locked rows come from the server (lifecycle statuses, system domains); protected rows are defaults it re-adds.
@@ -422,7 +434,7 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
     rows.forEach((row, index) => {
       for (const one of cellRefusals[id] ?? []) {
         if (one.localId !== row.localId || !shownColumns.includes(one.column)) continue;
-        issues.set(index, [...(issues.get(index) ?? []), { column: one.column, text: refusalText(one.error), announce: one.announce }]);
+        issues.set(index, [...(issues.get(index) ?? []), { column: one.column, text: refusalText(one.error) }]);
       }
     });
     return issues;
@@ -468,6 +480,12 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
     return id === 'adminZones' ? `${t(listDescriptionKey(id))} ${t('pages.settings.lists.adminZones.orderHint')}` : t(listDescriptionKey(id));
   };
 
+  // The refusals read out, outside the sections: each once, when it comes, also in a folded section
+  // or on a row out of view; one that stays keeps its node, so a later one does not have it read again.
+  const announced = [
+    ...Object.values(listRefusals).flatMap((one) => (one ? [[one.announce, refusalText(one.error)] as const] : [])),
+    ...marksShown.flatMap(([, marks]) => marks.flatMap((one) => (one.announce ? [[one.announce, refusalText(one.error)] as const] : []))),
+  ];
   return (
     <SettingsPage
       title={title}
@@ -481,6 +499,11 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
       {/* Kept mounted while hidden: a list draft not yet saved survives a visit to the Netbox tab. */}
       <Box sx={{ display: listsShown ? 'flex' : 'none', flexDirection: 'column', gap: 2 }}>
         {!!autosave.error && <Typography role="alert" sx={{ fontSize: 12, color: 'kanap.danger' }}>{autosaveErrorMessage(autosave.error, t, t('pages.settings.updateFailed'))}</Typography>}
+        {announced.length > 0 && (
+          <Box sx={visuallyHiddenSx}>
+            {announced.map(([key, text]) => <span key={key} role="alert">{text}</span>)}
+          </Box>
+        )}
         <Stack spacing={3}>
           {listGroupIds.map((groupId, groupIndex) => {
             const groupSections = sections
@@ -490,7 +513,7 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
             return (
               <SettingsGroup key={groupId} title={t(`pages.settings.groups.${groupId}.title`)} showDivider={groupIndex > 0}>
                 {groupSections.map((section) => (
-                  <SettingsSection key={section.id} title={section.title} description={t(listUsageKey(section.id))} hint={hintOf(section.id)}>
+                  <SettingsSection key={section.id} title={section.title} description={t(listUsageKey(section.id))} hint={hintOf(section.id)} onExpandedChange={(open) => sectionToggled(section.id, open)}>
                     {editorOf(section)}
                   </SettingsSection>
                 ))}
