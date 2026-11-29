@@ -8,8 +8,10 @@ import { RolesController } from '../roles.controller';
 
 // Admin › Roles is read by a person who administers users, and, read-only, by a person who reads
 // the organization: the two reads (the list and a role's rights) let both through and refuse a
-// person with neither right (403 `MODULE_RIGHT_REQUIRED` naming the users administration). Every
-// write of a role stays with the users administration.
+// person with neither right (403 `MODULE_RIGHT_REQUIRED` naming the users administration). The
+// organization reader is served only with access to all data (403 `DATA_ACCESS_LIMITED` otherwise);
+// the users administrator reads them whatever their access, as before. Every write of a role stays
+// with the users administration.
 
 const READS = ['getRoles', 'getRolePermissions'] as const;
 const WRITES = ['createRole', 'updateRole', 'deleteRole', 'duplicateRole', 'setRolePermissions'] as const;
@@ -26,13 +28,46 @@ function guardFor(permissions: Array<[string, string]>): PermissionGuard {
   );
 }
 
-function context(route: string): ExecutionContext {
-  const req = { user: { sub: 'u-1' }, method: 'GET' };
+function context(route: string, req: any = { user: { sub: 'u-1' }, method: 'GET' }): ExecutionContext {
   return {
     getHandler: () => (RolesController.prototype as any)[route],
     getClass: () => RolesController,
     switchToHttp: () => ({ getRequest: () => req, getResponse: () => ({}), getNext: () => undefined }),
   } as unknown as ExecutionContext;
+}
+
+/** The controller on stubs: one custom role with no right. */
+function controller(): RolesController {
+  const role = { id: 'r-9', role_name: 'Buyers', is_system: false, is_built_in: false };
+  const manager = {
+    getRepository: () => ({ findOne: async () => role }),
+    query: async () => [],
+  };
+  return new RolesController(
+    { list: async () => [role], userCounts: async () => new Map([['r-9', 2]]) } as any,
+    { getRolePermissionMatrix: async () => ({ budget: 'reader' }) } as any,
+    { manager } as any,
+    {} as any,
+    { manager } as any,
+    {} as any,
+  );
+}
+
+/** The guard, then the handler, on one request whose data access the tenant interceptor set. */
+async function read(route: (typeof READS)[number], permissions: Array<[string, string]>, mode: 'all' | 'limited') {
+  const req: any = { user: { sub: 'u-1' }, method: 'GET', queryRunner: { manager: { getRepository: () => ({ find: async () => [], findOne: async () => ({ id: 'r-9' }) }), query: async () => [] } } };
+  await guardFor(permissions).canActivate(context(route, req));
+  req.dataAccessMode = mode;
+  const roles = controller() as any;
+  return route === 'getRoles' ? roles.getRoles(req) : roles.getRolePermissions('r-9', req);
+}
+
+async function refusedLimited(promise: Promise<unknown>, label: string) {
+  await assert.rejects(promise, (error: unknown) => {
+    assert.ok(error instanceof ForbiddenException, `${label}: ${String(error)}`);
+    assert.equal((error.getResponse() as { code?: string }).code, 'DATA_ACCESS_LIMITED', label);
+    return true;
+  });
 }
 
 async function run() {
@@ -54,6 +89,15 @@ async function run() {
       );
     }
   }
+  for (const route of READS) {
+    await refusedLimited(read(route, [['organization', 'reader']], 'limited'), `${route}: limited organization reader`);
+    await refusedLimited(read(route, [['organization', 'admin']], 'limited'), `${route}: limited organization administrator`);
+    assert.ok(await read(route, [['organization', 'reader']], 'all'), `${route}: organization reader with access to all data`);
+    assert.ok(await read(route, [['users', 'admin']], 'limited'), `${route}: limited users administrator`);
+    assert.ok(await read(route, [['users', 'admin'], ['organization', 'reader']], 'limited'), `${route}: limited users administrator who reads the organization`);
+  }
+  assert.deepEqual((await read('getRoles', [['organization', 'reader']], 'all')).items.map((r: any) => [r.role_name, r.user_count]), [['Buyers', 2]]);
+  assert.deepEqual(await read('getRolePermissions', [['organization', 'reader']], 'all'), { budget: 'reader' });
   for (const route of WRITES) {
     assert.deepEqual(Reflect.getMetadata(REQUIRE_LEVEL_KEY, proto[route]), { resource: 'users', level: 'admin' }, route);
     assert.equal(Reflect.getMetadata(REQUIRE_ANY_LEVEL_KEY, proto[route]), undefined, `${route}: one right only`);

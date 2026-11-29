@@ -12,7 +12,7 @@ import { UserRole } from '../users/user-role.entity';
 import { AuditService } from '../audit/audit.service';
 import { RecordInUseException } from '../common/record-in-use';
 import { sqlStateOf } from '../common/filters/database-error.mapping';
-import { ReservedToUnscopedDataAccess } from '../data-access/reserved-operations';
+import { DataAccessReservedException, ReservedToUnscopedDataAccess } from '../data-access/reserved-operations';
 import {
   assertKeepsOwnUsersAdministration,
   assertRoleGrantWithinActorRights,
@@ -42,13 +42,24 @@ function stableJson(value: unknown): string {
 }
 
 /**
- * Who reads Admin › Roles: a person who administers users, and, read-only, a person who reads the
- * organization (the screen also asks them for access to all data). Every write asks users at admin level.
+ * Who reads Admin › Roles: a person who administers users, whatever their data access, and,
+ * read-only, a person who reads the organization with access to all data (`assertRolesReadable`).
+ * Every write asks users at admin level.
  */
 const ROLES_READERS = [
   { resource: 'users', level: 'admin' as const },
   { resource: 'organization', level: 'reader' as const },
 ];
+
+/**
+ * After the guard and the tenant interceptor (which sets the person's mode on the request): a
+ * reader who does not administer users is refused (403 `DATA_ACCESS_LIMITED`) when their access is
+ * limited, as the screen, Kad and MCP refuse them.
+ */
+function assertRolesReadable(req: any): void {
+  if (req?.isAdmin === true || req?.permissions?.users === 'admin') return;
+  if (req?.dataAccessMode === 'limited') throw new DataAccessReservedException();
+}
 
 @Controller('roles')
 @UseGuards(JwtAuthGuard)
@@ -88,6 +99,7 @@ export class RolesController {
   @UseGuards(PermissionGuard)
   @RequireAnyLevel(ROLES_READERS)
   async getRoles(@Req() req: any) {
+    assertRolesReadable(req);
     const mg: EntityManager | undefined = req?.queryRunner?.manager;
     const items = await this.rolesService.list({ manager: mg });
     // On the request's single connection (the assistant reads the same count).
@@ -215,6 +227,7 @@ export class RolesController {
   @UseGuards(PermissionGuard)
   @RequireAnyLevel(ROLES_READERS)
   async getRolePermissions(@Param('id') id: string, @Req() req: any) {
+    assertRolesReadable(req);
     const mg: EntityManager | undefined = req?.queryRunner?.manager;
     const role = await (mg ?? this.roleRepo.manager).getRepository(Role).findOne({ where: { id } });
     if (!role) throw unknownRole();
