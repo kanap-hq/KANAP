@@ -81,7 +81,8 @@ export type SecretSettingDeclaration = DeclarationBase & {
   /**
    * The settings the secret is entered for (an address, a port): a write that changes the resolved
    * value of one of them without bringing a new secret clears the stored one, readable or not, so
-   * that it never goes to another destination than the one it was entered for.
+   * that it never goes to another destination than the one it was entered for. A write that brings
+   * a new secret gives every setting of the destination (`installation_setting_destination_required`).
    */
   destination?: readonly string[];
 };
@@ -345,6 +346,7 @@ export type InstallationSettingWriteErrorCode =
   | 'installation_setting_unknown'
   | 'installation_setting_locked'
   | 'installation_setting_invalid'
+  | 'installation_setting_destination_required'
   | 'settings_encryption_unavailable';
 
 export class InstallationSettingWriteError extends Error {
@@ -373,7 +375,8 @@ export type WriteOptions = {
 /**
  * The values a write sets, by setting key: null clears the stored value (the file or the default
  * applies again). Refuses an unknown setting, a setting the file gives, a value outside its type
- * or its bounds, and a secret while no encryption key is set. Then a stored secret whose
+ * or its bounds, a secret while no encryption key is set, and a new secret without every setting
+ * of its destination in the body (null: the default). Then a stored secret whose
  * destination the write changes, without a new one, is cleared (`destination`), and the domain's
  * rule is read on the settings as they resolve once the write is stored (`validate`).
  */
@@ -395,6 +398,25 @@ export function validateWrite(
       throw new InstallationSettingWriteError('installation_setting_locked', key, `${key} is set in the configuration file.`);
     }
     values.set(key, validateValue(setting.declaration, raw, options));
+  }
+
+  // A new secret comes with every setting of its destination (null: the default), so that it is
+  // stored for the destination the person saw, not one another write set in between. A setting of
+  // the destination the file gives is not asked for.
+  for (const declaration of domain.settings) {
+    if (declaration.type !== 'secret' || !declaration.destination || values.get(declaration.key) == null) continue;
+    const missing = declaration.destination.filter((key) => {
+      const target = resolved.get(key);
+      return target !== undefined && !target.locked && !Object.prototype.hasOwnProperty.call(body, key);
+    });
+    if (missing.length > 0) {
+      throw new InstallationSettingWriteError(
+        'installation_setting_destination_required',
+        declaration.key,
+        `${declaration.key} must be sent with ${missing.join(', ')}.`,
+        { missing },
+      );
+    }
   }
 
   const row = options.row ?? null;

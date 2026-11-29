@@ -255,7 +255,7 @@ async function testWritesAndAudit(seeded: Seeded) {
     assert.equal((await runner.query(`SELECT count(*)::int AS n FROM installation_email_settings`))[0].n, 0, 'reading creates no row');
 
     const saved = await service.update('email', {
-      provider: 'smtp', smtp_host: 'relay.example.test', smtp_port: 2525, smtp_user: 'mailer', smtp_password: PASSWORD, smtp_from: 'Kadratis <noreply@example.test>',
+      provider: 'smtp', smtp_host: 'relay.example.test', smtp_port: 2525, smtp_secure: null, smtp_user: 'mailer', smtp_password: PASSWORD, smtp_from: 'Kadratis <noreply@example.test>',
     }, context);
     assert.deepEqual(saved.settings.smtp_password, { has_value: true, stored_unreadable: false, source: 'database', locked: false, file_unreadable: false, max_length: 1024 });
     assert.doesNotMatch(JSON.stringify(saved), new RegExp(PASSWORD));
@@ -266,7 +266,7 @@ async function testWritesAndAudit(seeded: Seeded) {
     const moved = await refusal(service.update('email', { smtp_host: 'other.example.test' }, context));
     assert.deepEqual([moved.code, moved.setting], ['email_smtp_password_required', 'smtp_password']);
     // The password replaced, then cleared with the user on another server; then Resend.
-    await service.update('email', { smtp_password: `${PASSWORD}-2` }, context);
+    await service.update('email', { smtp_host: 'relay.example.test', smtp_port: 2525, smtp_secure: null, smtp_password: `${PASSWORD}-2` }, context);
     await service.update('email', { smtp_host: 'other.example.test', smtp_user: null }, context);
     await service.update('email', { resend_api_key: RESEND_KEY }, context);
     await service.update('email', { resend_api_key: `${RESEND_KEY}-2`, provider: 'resend' }, context);
@@ -325,6 +325,40 @@ async function testUnreadablePasswordLeavesWithItsServer(seeded: Seeded) {
     assert.deepEqual([user.code, user.setting], ['email_smtp_password_required', 'smtp_password']);
   } finally {
     process.env.SETTINGS_ENCRYPTION_SECRET = SECRET;
+    restore();
+    await finish(runner, 'rollback');
+  }
+}
+
+/**
+ * Two administrators: X stores another server with its password; Y, whose page still showed the
+ * first server, types a password alone. Refused (Y's password was typed for the first server),
+ * nothing written; a Test of that password alone is refused the same way.
+ */
+async function testNewPasswordComesWithItsServer(seeded: Seeded) {
+  const restore = withEnv({ DEPLOYMENT_MODE: 'single-tenant' });
+  const { service } = services();
+  const runner = await begin(seeded.tenantId);
+  try {
+    const context = { manager: runner.manager, userId: seeded.userId };
+    const server = { smtp_host: 'a.example.test', smtp_port: 587, smtp_secure: null };
+    await service.update('email', { provider: 'smtp', ...server, smtp_user: 'mailer', smtp_password: PASSWORD, smtp_from: 'Kadratis <noreply@example.test>' }, context);
+    await service.update('email', { smtp_host: 'b.example.test', smtp_port: 587, smtp_secure: null, smtp_password: 'typed-for-b' }, context);
+    const [before] = await runner.query(`SELECT smtp_password_encrypted AS cipher FROM installation_email_settings`);
+    const entries = (await auditEntries(runner, seeded.tenantId)).length;
+
+    const alone = await refusal(service.update('email', { smtp_password: 'typed-for-a' }, context));
+    assert.deepEqual([alone.code, alone.setting], ['installation_setting_destination_required', 'smtp_password']);
+    assert.match(alone.body, /"missing":\["smtp_host","smtp_port","smtp_secure"\]/);
+    assert.doesNotMatch(alone.body, /typed-for-a/);
+    const [after] = await runner.query(`SELECT smtp_host, smtp_password_encrypted AS cipher FROM installation_email_settings`);
+    assert.deepEqual([after.smtp_host, after.cipher], ['b.example.test', before.cipher], 'nothing written');
+    assert.equal((await auditEntries(runner, seeded.tenantId)).length, entries, 'no audit entry');
+    // With the server the page showed, the password goes with it.
+    await service.update('email', { ...server, smtp_password: 'typed-for-a' }, context);
+    const [moved] = await runner.query(`SELECT smtp_host FROM installation_email_settings`);
+    assert.equal(moved.smtp_host, 'a.example.test');
+  } finally {
     restore();
     await finish(runner, 'rollback');
   }
@@ -396,7 +430,7 @@ async function testRoute(service: InstallationSettingsService, body: unknown, se
 async function storeSmtp(service: InstallationSettingsService, seeded: Seeded) {
   const writer = await begin(seeded.tenantId);
   await service.update('email', {
-    provider: 'smtp', smtp_host: 'stored.example.test', smtp_port: 2525, smtp_user: 'mailer', smtp_password: PASSWORD, smtp_from: 'Stored <s@example.test>',
+    provider: 'smtp', smtp_host: 'stored.example.test', smtp_port: 2525, smtp_secure: null, smtp_user: 'mailer', smtp_password: PASSWORD, smtp_from: 'Stored <s@example.test>',
   }, { manager: writer.manager, userId: seeded.userId });
   await finish(writer, 'commit');
 }
@@ -431,8 +465,12 @@ async function testTheTest(seeded: Seeded) {
     const moved = await refusal(testRoute(service, { smtp_host: 'elsewhere.example.test' }, seeded));
     assert.deepEqual([moved.code, moved.setting], ['email_smtp_password_required', 'smtp_password']);
     assert.equal(sent.length, 0);
+    // A password typed alone: refused too, its server is not in the body.
+    const alone = await refusal(testRoute(service, { smtp_password: 'typed-alone' }, seeded));
+    assert.deepEqual([alone.code, alone.setting], ['installation_setting_destination_required', 'smtp_password']);
+    assert.equal(sent.length, 0);
     // With the password typed again, the new server is tested.
-    assert.equal((await testRoute(service, { smtp_host: 'elsewhere.example.test', smtp_password: 'typed-again' }, seeded)).ok, true);
+    assert.equal((await testRoute(service, { smtp_host: 'elsewhere.example.test', smtp_port: 2525, smtp_secure: null, smtp_password: 'typed-again' }, seeded)).ok, true);
     assert.equal(sent[0].via, 'smtp elsewhere.example.test:2525 secure=false auth=mailer/typed-again timeouts=5000/5000/10000');
 
     // An address on a reserved .example domain: nothing leaves.
@@ -655,6 +693,7 @@ async function run() {
       ['the migration', testMigration],
       ['writes and their audit entry', () => testWritesAndAudit(s)],
       ['an unreadable password leaves with its server', () => testUnreadablePasswordLeavesWithItsServer(s)],
+      ['a new password comes with its server', () => testNewPasswordComesWithItsServer(s)],
       ['without an encryption key', () => testWithoutEncryptionKey(s)],
       ['the start-up warning with an SMTP password only', testMissingKeyWarningWithSmtpPasswordOnly],
       ['the route and its guards', testRouteShapeAndGuards],

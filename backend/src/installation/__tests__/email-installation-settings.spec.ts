@@ -85,7 +85,7 @@ function testPasswordStaysWithItsDestination() {
   // Without a user, the password is cleared with the new server.
   assert.equal(write({ smtp_host: 'other.example.test', smtp_user: null }).get('smtp_password'), null);
   // A new password comes with the new server; the same server keeps it.
-  assert.equal(write({ smtp_host: 'other.example.test', smtp_password: 'new' }).get('smtp_password'), 'new');
+  assert.equal(write({ smtp_host: 'other.example.test', smtp_port: 587, smtp_secure: false, smtp_password: 'new' }).get('smtp_password'), 'new');
   assert.equal(write({ smtp_host: 'MAIL.example.test', smtp_from: 'Other <o@example.test>' }).has('smtp_password'), false);
   // The port 587 written over its default keeps the encryption (off below 465) and the password.
   const atDefaults = { ...STORED_SMTP, smtp_port: null, smtp_secure: null };
@@ -100,7 +100,7 @@ function testSettingsThatGoTogether() {
   const write = (body: Record<string, unknown>) => validateWrite(EMAIL_INSTALLATION_DOMAIN, body, empty, { canEncrypt: true, row: null, env: SITE() });
   assert.deepEqual(refusal(() => write({ provider: 'smtp', smtp_host: 'h' })), { code: 'email_smtp_from_required', setting: 'smtp_from' });
   assert.deepEqual(refusal(() => write({ smtp_host: 'h', smtp_from: 'f', smtp_user: 'u' })), { code: 'email_smtp_password_required', setting: 'smtp_password' });
-  assert.deepEqual(refusal(() => write({ smtp_host: 'h', smtp_from: 'f', smtp_password: 'p' })), { code: 'email_smtp_user_required', setting: 'smtp_user' });
+  assert.deepEqual(refusal(() => write({ smtp_host: 'h', smtp_port: null, smtp_secure: null, smtp_from: 'f', smtp_password: 'p' })), { code: 'email_smtp_user_required', setting: 'smtp_user' });
   // A relay without a password, and the sender without a server (emptying the host stops the e-mail).
   assert.equal(write({ provider: 'smtp', smtp_host: 'h', smtp_from: 'f' }).get('smtp_host'), 'h');
   const stored = resolveDomain(EMAIL_INSTALLATION_DOMAIN, { provider: 'smtp', smtp_host: 'h', smtp_from: 'f' }, SITE());

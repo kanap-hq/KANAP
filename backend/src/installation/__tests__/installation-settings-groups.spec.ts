@@ -135,7 +135,7 @@ function testDestination() {
     ['relay_host', 'other.relay.test'], ['relay_user', null], ['relay_password', null],
   ]);
   // A new password comes with the new destination.
-  assert.equal(write({ relay_host: 'other.relay.test', relay_password: 'new' }).get('relay_password'), 'new');
+  assert.equal(write({ relay_host: 'other.relay.test', relay_port: 2525, relay_password: 'new' }).get('relay_password'), 'new');
   // The same destination written another way (case, spaces, the default port given) keeps it.
   assert.equal(write({ relay_host: ' DB.Relay.TEST ', relay_user: 'other-user' }).has('relay_password'), false);
   const atDefault = resolveDomain(DOMAIN, { ...ROW, relay_port: null }, SITE());
@@ -165,14 +165,44 @@ function testDestination() {
   assert.deepEqual([after.get('relay_host')!.value, after.get('relay_port')!.value], ['x.test', 2525]);
 }
 
+/**
+ * A new secret comes with every setting of its destination in the body (null: the default), so
+ * that it is never stored for a destination the person did not see: another write may have
+ * changed it in between. A clear, an empty text or an absent secret need nothing; a destination
+ * the file gives is not asked for.
+ */
+function testNewSecretComesWithItsDestination() {
+  const resolved = resolveDomain(DOMAIN, ROW, SITE());
+  const write = (body: Record<string, unknown>) => validateWrite(DOMAIN, body, resolved, { canEncrypt: true, row: ROW, env: SITE() });
+  assert.deepEqual(refusal(() => write({ relay_password: 'q' })), { code: 'installation_setting_destination_required', setting: 'relay_password' });
+  assert.deepEqual(refusal(() => write({ relay_password: 'q', relay_host: 'db.relay.test' })), {
+    code: 'installation_setting_destination_required', setting: 'relay_password',
+  }, 'the port is missing');
+  try {
+    write({ relay_password: 'q', relay_host: 'db.relay.test' });
+  } catch (error) {
+    assert.deepEqual((error as InstallationSettingWriteError).details, { missing: ['relay_port'] }, 'the settings it lacks');
+  }
+  assert.equal(write({ relay_password: 'q', relay_host: 'db.relay.test', relay_port: null }).get('relay_password'), 'q', 'null: the default');
+  assert.equal(write({ relay_password: '', relay_user: null }).get('relay_password'), null, 'an empty text clears');
+  assert.equal(write({ relay_password: null, relay_user: null }).get('relay_password'), null, 'null clears');
+  assert.equal(write({ relay_user: 'other-user' }).has('relay_password'), false, 'absent: kept');
+  // The other secret has no destination.
+  assert.equal(write({ service_key: 'k' }).get('service_key'), 'k');
+  // A group the file sets: a test leaves the secret out, nothing is asked.
+  const fileEnv = SITE({ SPEC_RELAY_HOST: 'file.relay.test' });
+  const fromFile = resolveDomain(DOMAIN, ROW, fileEnv);
+  assert.equal(validateWrite(DOMAIN, { relay_password: 'q' }, fromFile, { canEncrypt: true, row: ROW, env: fileEnv, ignoreLocked: true }).size, 0);
+}
+
 function testDomainRule() {
   const resolved = resolveDomain(DOMAIN, null, SITE());
   const write = (body: Record<string, unknown>) => validateWrite(DOMAIN, body, resolved, { canEncrypt: true, row: null, env: SITE() });
   assert.deepEqual(refusal(() => write({ relay_user: 'u' })), { code: 'spec_password_required', setting: 'relay_password' });
-  assert.equal(write({ relay_user: 'u', relay_password: 'p' }).get('relay_user'), 'u');
+  assert.equal(write({ relay_host: 'h', relay_port: null, relay_user: 'u', relay_password: 'p' }).get('relay_user'), 'u');
   // The rule reads what is stored with the write: a user already stored, a password given now.
   const stored = resolveDomain(DOMAIN, { relay_user: 'u' }, SITE());
-  assert.equal(validateWrite(DOMAIN, { relay_password: 'p' }, stored, { canEncrypt: true, row: { relay_user: 'u' }, env: SITE() }).get('relay_password'), 'p');
+  assert.equal(validateWrite(DOMAIN, { relay_host: null, relay_port: null, relay_password: 'p' }, stored, { canEncrypt: true, row: { relay_user: 'u' }, env: SITE() }).get('relay_password'), 'p');
 }
 
 function testSecretLongestValue() {
@@ -186,6 +216,7 @@ testChoice();
 testGroupLockedByTheFile();
 testModes();
 testDestination();
+testNewSecretComesWithItsDestination();
 testDomainRule();
 testSecretLongestValue();
 // eslint-disable-next-line no-console
