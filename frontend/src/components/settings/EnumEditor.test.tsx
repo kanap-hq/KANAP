@@ -369,6 +369,45 @@ describe('EnumEditor additions', () => {
     expect(serviceMocks.fetchCatalogUsage).not.toHaveBeenCalled();
   });
 
+  it('counts only named values as offered: an added empty row leaves the last level guarded', async () => {
+    const { onChange } = renderEditor({ items: [{ code: 'a', label: 'Alpha', deprecated: false }], keepOneOffered: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Add an item' }));
+    await waitFor(() => expect(screen.getAllByRole('textbox', { name: 'Name' })).toHaveLength(2));
+    expect(screen.getByRole('checkbox', { name: 'Stop offering Alpha' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Alpha' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Keep at least one value offered.');
+    expect(onChange.mock.calls.at(-1)![0].map((row: EnumItem) => row.code)).toEqual(['a', '']);
+    expect(serviceMocks.fetchCatalogUsage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['removes', { total: 0, usage: [] }],
+    ['retires', { total: 2, usage: [{ record: 'applications', count: 2, listPath: '/it/applications' }] }],
+  ])('checks the last offered level again when the deletion %s it, after the usage is read', async (how, usage) => {
+    let answer: (value: unknown) => void = () => undefined;
+    serviceMocks.fetchCatalogUsage.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    const { onChange } = renderEditor({ items: [{ code: 'a', label: 'Alpha', deprecated: false }, { code: 'b', label: 'Beta', deprecated: false }], keepOneOffered: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Alpha' }));
+    // Beta stops being offered while the usage of Alpha is read.
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Stop offering Beta', hidden: true }));
+    await act(async () => { answer(usage); });
+    if (how === 'retires') fireEvent.click(await screen.findByRole('button', { name: 'Stop offering' }));
+    expect(await screen.findByText('Keep at least one value offered.')).toBeInTheDocument();
+    const rows = onChange.mock.calls.at(-1)![0] as EnumItem[];
+    expect(rows.map((row) => [row.code, !!row.deprecated])).toEqual([['a', false], ['b', true]]);
+  });
+
+  it('says under the list when no named level is offered any more', async () => {
+    renderEditor({ items: [{ code: 'a', label: 'Alpha', deprecated: false }], keepOneOffered: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Add an item' }));
+    const added = (await screen.findAllByRole('textbox', { name: 'Name' }))[1];
+    fireEvent.change(added, { target: { value: 'Gamma' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Stop offering Alpha' }));
+    expect(screen.queryByText('Keep at least one value offered.')).not.toBeInTheDocument();
+    fireEvent.change(added, { target: { value: '' } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Keep at least one value offered.');
+  });
+
   it('shows a shipped description in the language of the person and makes a retyped one the base description', async () => {
     await act(async () => { await i18n.changeLanguage('fr'); });
     const t = i18n.getFixedT('fr', 'common');

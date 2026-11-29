@@ -530,15 +530,30 @@ export function EnumEditor<T extends EnumItem>({
     usageKey: (row) => (row.code ? { code: row.code } : null),
     name: shown,
   };
-  const offeredCount = localItems.filter((row) => !row.deprecated).length;
-  const isLastOffered = (item: T) => keepOneOffered && !item.deprecated && offeredCount === 1;
+  // Only a named value counts as offered: an empty added row is never sent.
+  const isNamedRow = (row: T) => !!row.code || String(row.label ?? '').trim() !== '';
+  const offeredRows = (rows: T[]) => rows.filter((row) => !row.deprecated && isNamedRow(row));
+  const offeredCount = offeredRows(localItems).length;
+  const isLastOffered = (item: T) => keepOneOffered && !item.deprecated && isNamedRow(item) && offeredCount === 1;
+  const noneOffered = keepOneOffered && offeredCount === 0 && localItems.some(isNamedRow);
+  // The rows as they are now: a deletion runs once the usage is read, after other changes may have come.
+  const rowsRef = React.useRef(localItems);
+  rowsRef.current = localItems;
+  const leavesNoneOffered = (localId: string) => {
+    const offered = offeredRows(rowsRef.current) as (T & { localId: string })[];
+    return keepOneOffered && offered.length === 1 && offered[0].localId === localId;
+  };
   const requestRemoval = (item: T & { localId: string }) => {
     if (isLastOffered(item)) { setKeptOffered(item.localId); return; }
+    const guarded = (action: () => void) => () => {
+      if (leavesNoneOffered(item.localId)) { setKeptOffered(item.localId); return; }
+      action();
+    };
     return removal.requestRemoval({
       name: identity.name(item) || item.code,
       key: identity.key(item) ? identity.usageKey(item) : null,
-      onRemove: () => removeRow(item.localId),
-      onRetire: () => handleUpdate(item.localId, { deprecated: true } as Partial<T>, 'choose'),
+      onRemove: guarded(() => removeRow(item.localId)),
+      onRetire: guarded(() => handleUpdate(item.localId, { deprecated: true } as Partial<T>, 'choose')),
     });
   };
 
@@ -693,6 +708,7 @@ export function EnumEditor<T extends EnumItem>({
           </SortableContext>
         </DndContext>
       ) : table}
+      {noneOffered && <Typography role="alert" sx={{ ...issueTextSx, mt: 0.5 }}>{t('enumEditor.keepOneOffered')}</Typography>}
       {!readOnly && !hideAddButton && (
         <Box component="button" type="button" onClick={onAddRequest || handleAdd} sx={{ ...tealLinkSx, fontSize: 13, mt: 1 }}>
           {addButtonLabel}
