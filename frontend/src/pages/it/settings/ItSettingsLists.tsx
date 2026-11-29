@@ -317,7 +317,6 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
   const networkZones = React.useMemo(() => localizeCatalogList(state.enums.networkSegments || [], locale, catalogDefaults('networkSegments')), [locale, state.enums.networkSegments]);
   const defaultLocationId = locations?.[0]?.id || '';
 
-  /** The issues of a list's own columns, in the person's language. */
   // The stored key of each subnet row, taken while the list is as stored.
   const storedSubnetKeys = React.useRef(new Map<string, SubnetKey>());
   if (state.baseline && !state.dirty.subnets) {
@@ -327,6 +326,7 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
     }));
   }
 
+  /** The issues of a list's own columns, in the person's language. */
   const rowIssuesOf = (id: ListId) => (rows: any[]) => {
     const issues = new Map<number, EnumEditorRowIssue[]>();
     // A row added and left empty says nothing: it is never sent.
@@ -340,7 +340,8 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
     const exampleKey = nameExampleKey[id];
     const namePlaceholder = exampleKey ? t(`pages.settings.placeholders.${exampleKey}`) : undefined;
     const props: EnumEditorProps<any> = {
-      items: listRows(state, id),
+      // The rows as last dispatched: a save's answer rendered before the editor's last change would bring back older rows.
+      items: listRows(latestStateRef.current, id),
       onChange: (next, how) => changeList(id, withLocalIds(next, id), how),
       onCommit: autosave.commit,
       newRow: () => newRowOf(id, kind, defaultLocationId),

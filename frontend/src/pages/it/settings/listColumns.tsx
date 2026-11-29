@@ -81,9 +81,9 @@ function numberColumn<T extends ItOpsEnumOption>(args: {
         return Math.min(args.clamp.max, Math.max(args.clamp.min, Math.trunc(n)));
       };
       return (
-        <TextField
-          value={value ?? ''}
-          onChange={(e) => onChange({ [args.key]: parse(e.target.value) } as Partial<T>)}
+        <TypedTextField
+          value={value === undefined || value === null ? '' : String(value)}
+          onText={(text) => onChange({ [args.key]: parse(text) } as Partial<T>)}
           size="small"
           fullWidth
           type="number"
