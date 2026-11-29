@@ -2,6 +2,13 @@
 
 Definieren Sie, was jede Rolle in Kadratis tun kann.
 
+## Wo Sie es finden
+
+- Modul: **Administration**
+- Pfad: **Administration → Rollen**
+- Route: `/admin/roles`
+- Berechtigung: `users:admin`, um die Seite zu öffnen und um Rollen zu ändern
+
 ## Wie Rollen funktionieren
 
 Jede Rolle hat Berechtigungsstufen für verschiedene Ressourcen:

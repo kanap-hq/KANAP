@@ -2,6 +2,13 @@
 
 Définissez ce que chaque rôle peut faire dans Kadratis.
 
+## Où la trouver
+
+- Module : **Administration**
+- Chemin : **Administration → Rôles**
+- Route : `/admin/roles`
+- Autorisation : `users:admin`, pour ouvrir la page et pour modifier les rôles
+
 ## Comment fonctionnent les rôles
 
 Chaque rôle a des niveaux d'autorisation pour différentes ressources :

@@ -2,6 +2,13 @@
 
 Konfigurieren Sie Single Sign-On (SSO) für Ihre Organisation. Diese Seite ist nur verfügbar, wenn das SSO-Feature aktiviert ist, und ist vom Plattform-Admin-Host aus nicht zugänglich.
 
+## Wo Sie es finden
+
+- Modul: **Administration**
+- Pfad: **Administration → Authentifizierung**
+- Route: `/admin/auth`
+- Berechtigung: `organization:reader` zum Anzeigen. Jede Aktion erfordert `organization:admin`, `users:admin` und Zugriff auf alle Daten
+
 Organisation auf der Stufe Leser oder Administrator zeigt die Verbindung und die Ergebnisse der Synchronisierung, ohne Aktion. Die Aktionen ändern die Konten des gesamten Arbeitsbereichs oder führen zu einer Synchronisierung, die das tut: Eine Verbindung zu einem anderen Verzeichnis, gefolgt von der Synchronisierung, deaktiviert die verknüpften Konten, die dieses Verzeichnis nicht kennt. **Verbinden**, **Erneut verbinden**, **Anmeldung testen**, **Zugriff in Microsoft Entra gewähren**, **Jetzt synchronisieren** und **Trennen** erfordern Organisation auf der Stufe Administrator, `users:admin` und Zugriff auf alle Daten.
 
 ## Microsoft Entra ID

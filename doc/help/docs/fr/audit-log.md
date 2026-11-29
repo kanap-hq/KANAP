@@ -2,10 +2,12 @@
 
 La page Journal d'audit conserve l'historique des modifications de données et des événements de sécurité de votre espace de travail. Elle vous permet de voir qui a changé quoi et quand, qui s'est connecté et qui a exporté des données.
 
-## Accès
+## Où la trouver
 
+- Module : **Administration**
+- Chemin : **Administration → Journal d'audit**
 - Route : `/admin/audit-logs`
-- Autorisation requise : `organization:reader` et l'accès à toutes les données. Une personne dont l'accès aux données est limité ne voit pas le Journal d'audit, quels que soient ses rôles.
+- Autorisation : `organization:reader` et l'accès à toutes les données. Une personne dont l'accès aux données est limité ne voit pas le Journal d'audit, quels que soient ses rôles.
 - Le journal est en lecture seule. Vous pouvez le parcourir, le filtrer et l'exporter, mais vous ne pouvez ni modifier ni supprimer des entrées.
 
 ## Ce qui est enregistré

@@ -2,6 +2,14 @@
 
 Gérez votre abonnement, vos informations de facturation et vos factures.
 
+## Où la trouver
+
+- Module : **Administration**
+- Chemin : **Administration → Facturation**
+- Route : `/admin/billing`
+- Autorisation : `billing:reader` pour ouvrir la page. Un lecteur voit les mêmes champs et les mêmes boutons, grisés. Toute modification et toute action nécessitent un administrateur de la facturation : `billing:admin`, ou le rôle Administrateur
+- Disponible uniquement sur le service cloud
+
 ## Vue d'ensemble de l'abonnement
 
 Le haut de la page résume votre abonnement en deux lignes :

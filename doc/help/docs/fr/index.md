@@ -121,17 +121,22 @@ Dix minutes par parcours, avec l'exemple Fromage & Co ou avec vos données :
 
 ### Administration
 
-- [Utilisateurs](admin.md): Gérez les utilisateurs, les rôles, l'authentification et les journaux d'audit
+- [Administration](admin.md): Vue d'ensemble du menu Administration, de ses pages et de qui les ouvre
+- [Utilisateurs](users.md): Créez, invitez, désactivez et importez les personnes qui utilisent Kadratis, et donnez-leur des rôles
+- [Rôles](roles.md): Définissez ce que chaque rôle peut faire, et dupliquez les rôles intégrés
 - [Accès aux données](data-access.md): Limiter une personne au budget et aux contrats de certaines sociétés ou de certains centres de coûts
-- [Historique des fiches](record-history.md): Qui a modifié une fiche, quoi et quand, depuis son onglet Historique
+- [Journal d'audit](audit-log.md): Consultez les modifications de données, les connexions et les exports avec des filtres, une vue détaillée et un export CSV ou Excel
+- [Facturation](billing.md): Abonnement, offre, informations de facturation et factures
+- [Authentification](authentication.md): Single sign-on avec Microsoft Entra ID et synchronisation quotidienne de l'annuaire
 - [Personnalisation](branding.md): Personnalisez le logo de votre tenant et les couleurs primaires en mode clair et sombre
 - [Données d'exemple](sample-data.md): Découvrez Kadratis avec une entreprise fictive, puis effacez-la et repartez de zéro
-- [Journal d'audit](audit-log.md): Consultez les modifications de données, les connexions et les exports avec des filtres, une vue détaillée et un export CSV ou Excel
+- [Historique des fiches](record-history.md): Qui a modifié une fiche, quoi et quand, depuis son onglet Historique
 - [Modèles IA](ai-models.md): Enregistrez les modèles IA utilisés par votre organisation, avec leurs tarifs, et désignez celui par défaut
 - [Paramètres Kad](ai-settings.md): Choisissez le modèle utilisé par Kad, ainsi que les fonctionnalités de chat, la rétention et les clés MCP
 - [Utilisation & coûts](ai-usage.md): L'utilisation de l'IA et les coûts réels du chat et des agents, par agent et par modèle
 - [Intégrations](integrations.md): Connectez GLPI pour l'import de tickets et pour les agents
 - [Tâches planifiées](scheduled-tasks.md): Consultez et gérez les tâches d'arrière-plan récurrentes
+- [Tous les paramètres](all-settings.md): Toutes les pages de paramètres que vous pouvez ouvrir, sur un seul écran
 
 ### Déploiement et opérations
 

@@ -2,6 +2,13 @@
 
 Configure el inicio de sesión único (SSO) para su organización. Esta página solo está disponible cuando la funcionalidad SSO está habilitada y no es accesible desde el host de administración de la plataforma.
 
+## Dónde encontrarla
+
+- Módulo: **Administración**
+- Ruta: **Administración → Autenticación**
+- Ruta URL: `/admin/auth`
+- Permiso: `organization:reader` para ver. Cada acción requiere `organization:admin`, `users:admin` y acceso a todos los datos
+
 Organización en el nivel Lector o Administrador muestra la conexión y los resultados de la sincronización, sin ninguna acción. Las acciones cambian las cuentas de todo el espacio de trabajo, o llevan a una sincronización que lo hace: una conexión a otro directorio, seguida de la sincronización, desactiva las cuentas vinculadas que ese directorio no conoce. **Conectar**, **Reconectar**, **Probar inicio de sesión**, **Conceder acceso en Microsoft Entra**, **Sincronizar ahora** y **Desconectar** requieren Organización en el nivel Administrador, `users:admin` y acceso a todos los datos.
 
 ## Microsoft Entra ID

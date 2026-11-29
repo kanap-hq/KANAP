@@ -121,17 +121,22 @@ Diez minutos por recorrido, con el ejemplo Fromage & Co o con sus propios datos:
 
 ### Administración
 
-- [Usuarios](admin.md): Gestión de usuarios, roles, autenticación y registros de auditoría
+- [Administración](admin.md): Visión general del menú Administración, de sus páginas y de quién las abre
+- [Usuarios](users.md): Creación, invitación, desactivación e importación de las personas que usan Kadratis, y asignación de roles
+- [Roles](roles.md): Definición de lo que puede hacer cada rol, y duplicación de los roles integrados
 - [Acceso a los datos](data-access.md): Limitar a una persona al presupuesto y a los contratos de ciertas empresas o centros de coste
-- [Historial de los registros](record-history.md): Quién cambió un registro, qué y cuándo, desde su pestaña Historial
+- [Registro de auditoría](audit-log.md): Revisión de los cambios de datos, los accesos y las exportaciones con filtros, vista detallada y exportación CSV o Excel
+- [Facturación](billing.md): Suscripción, plan, información de facturación y facturas
+- [Autenticación](authentication.md): Inicio de sesión único con Microsoft Entra ID y sincronización diaria del directorio
 - [Personalización](branding.md): Personalización del logotipo del espacio de trabajo y colores primarios claro/oscuro
 - [Datos de ejemplo](sample-data.md): Descubra Kadratis con una empresa ficticia, bórrela después y empiece de cero
-- [Registro de auditoría](audit-log.md): Revisión de los cambios de datos, los accesos y las exportaciones con filtros, vista detallada y exportación CSV o Excel
+- [Historial de los registros](record-history.md): Quién cambió un registro, qué y cuándo, desde su pestaña Historial
 - [Modelos IA](ai-models.md): Registro de los modelos IA que usa su organización, con sus precios, y definición del predeterminado
 - [Configuración de Kad](ai-settings.md): Elección del modelo que usa Kad, funcionalidades de chat, retención y claves MCP
 - [Uso y costes](ai-usage.md): Uso de la IA y costes reales en chat y agentes, por agente y por modelo
 - [Integraciones](integrations.md): Conexión de GLPI para importar tickets y para los agentes
 - [Tareas programadas](scheduled-tasks.md): Revisión y gestión de trabajos recurrentes en segundo plano
+- [Toda la configuración](all-settings.md): Todas las páginas de configuración que usted puede abrir, en una sola pantalla
 
 ### Despliegue y operaciones
 

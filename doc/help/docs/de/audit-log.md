@@ -2,10 +2,12 @@
 
 Die Seite Audit-Protokoll bewahrt die Historie der Datenänderungen und der Sicherheitsereignisse Ihres Arbeitsbereichs auf. Sie sehen hier, wer was wann geändert hat, wer sich angemeldet hat und wer Daten exportiert hat.
 
-## Zugriff
+## Wo Sie es finden
 
+- Modul: **Administration**
+- Pfad: **Administration → Audit-Protokoll**
 - Route: `/admin/audit-logs`
-- Erforderliche Berechtigung: `organization:reader` und Zugriff auf alle Daten. Eine Person mit eingeschränktem Datenzugriff sieht das Audit-Protokoll nicht, unabhängig von ihren Rollen.
+- Berechtigung: `organization:reader` und Zugriff auf alle Daten. Eine Person mit eingeschränktem Datenzugriff sieht das Audit-Protokoll nicht, unabhängig von ihren Rollen.
 - Das Protokoll ist schreibgeschützt. Sie können es durchsuchen, filtern und exportieren, aber keine Einträge bearbeiten oder löschen.
 
 ## Was aufgezeichnet wird

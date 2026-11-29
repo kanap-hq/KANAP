@@ -2,6 +2,13 @@
 
 Gestione quién puede acceder a Kadratis y qué puede hacer.
 
+## Dónde encontrarla
+
+- Módulo: **Administración**
+- Ruta: **Administración → Usuarios**
+- Ruta URL: `/admin/users`
+- Permiso: `users:admin`, para abrir la página y para modificar a las personas
+
 ## La cuadrícula de usuarios
 
 **Columnas predeterminadas**:
@@ -46,7 +53,7 @@ Acciones de la barra de herramientas:
 | **Desactivar** | Desactivar los usuarios seleccionados. Se cierra su sesión de inmediato. | `users:admin` |
 | **Eliminar** | Eliminar permanentemente los usuarios seleccionados. Su propia cuenta se conserva: la confirmación lo indica antes de eliminar nada. Para conservar el historial de un usuario y bloquear su acceso, desactívelo en su lugar | `users:admin` |
 
-`users:reader` basta para abrir la página y consultar la lista. Todas las acciones anteriores, y las acciones de fila siguientes, requieren `users:admin`.
+La página se abre con `users:admin`, que también da todas las acciones anteriores y las acciones de fila siguientes.
 
 Acciones de fila, desde el menú al final de cada fila:
 
@@ -162,4 +169,4 @@ Una cuenta nueva empieza con el rol de sistema **Contacto** y sin permisos. La p
 
 > Su cuenta aún no tiene acceso. Pida a su administrador que le conceda acceso.
 
-Los administradores reciben un correo cuando esto ocurre. Para dar acceso a la persona, abra **Administración > Usuarios**, búsquela con el estado **Acceso pendiente** y asígnele un rol.
+Los administradores reciben un correo cuando esto ocurre. Para dar acceso a la persona, abra **Administración → Usuarios**, búsquela con el estado **Acceso pendiente** y asígnele un rol.

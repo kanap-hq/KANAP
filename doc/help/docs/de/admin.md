@@ -1,48 +1,62 @@
 # Administration
 
-Der Bereich Administration bietet Zugriff auf Benutzerverwaltung, Rollenkonfiguration, Abrechnung, Authentifizierungseinstellungen, Branding-Steuerung und das Audit-Protokoll, das auch Anmeldungen und Exporte aufzeichnet. Diese Seiten sind in der Regel auf Administratoren beschränkt.
+Das Modul **Administration** enthält die Seiten, mit denen Sie Ihre Organisation in Kadratis führen: die Personen und ihre Rollen, den Datenzugriff, das Audit-Protokoll, die Abrechnung, die Anmeldung und das Branding. Je nach Ihren Rechten und Ihrer Installation enthält es auch die KI-Einstellungen, die Integrationen und die Seiten der Installation. Jede Seite hat ein eigenes Kapitel in diesem Handbuch, unten in der Reihenfolge des Menüs aufgeführt.
 
 ## Wo Sie es finden
 
-Navigieren Sie im Hauptmenü zu **Administration**, um den Administrationsbereich aufzurufen.
+- Modul: **Administration**
+- Route: `/admin` öffnet die erste Seite des Menüs, die Sie öffnen dürfen
+- Das Menü zeigt nur die Seiten, die Sie öffnen dürfen. Dürfen Sie keine davon öffnen, erscheint das Modul **Administration** nicht
+- **Alle Einstellungen** ist der letzte Eintrag des Menüs, abgesetzt unter den anderen Abschnitten
 
-**Berechtigungen**: Verschiedene Administrationsseiten erfordern unterschiedliche Berechtigungen:
-- Unternehmen, Abteilungen, Lieferanten, Konten: `{resource}:reader` zum Anzeigen
-- Benutzer & Zugriff: `users:reader` zum Anzeigen, `users:admin` zum Verwalten
-- Rollen: `users:admin` zum Anzeigen und Bearbeiten
-- Audit-Protokoll: Erfordert `organization:reader` und Zugriff auf alle Daten
-- Datenzugriff: Erfordert `users:admin` und Zugriff auf alle Daten (siehe [Datenzugriff](data-access.md))
-- Abrechnung: Erfordert die Rolle Abrechnungsadministrator
-- Authentifizierung: `organization:reader` zum Anzeigen; jede Aktion erfordert `organization:admin`, `users:admin` und Zugriff auf alle Daten (Feature-Flag-gesteuert; erfordert aktiviertes SSO). Siehe [Authentifizierung](authentication.md)
-- Branding: `organization:reader` zum Anzeigen, `organization:admin` zum Ändern (nur Mandanten-Host; über die Seitenleiste zugänglich)
-- Beispieldaten: Erfordert die Rolle Administrator (nur Cloud-Arbeitsbereiche; über die Seitenleiste zugänglich)
+**Berechtigungen**:
+- Benutzer und Rollen: `users:admin`
+- Datenzugriff: `users:admin` und Zugriff auf alle Daten
+- Audit-Protokoll: `organization:reader` und Zugriff auf alle Daten
+- Abrechnung: `billing:reader` zum Anzeigen; jede Änderung erfordert `billing:admin` oder die Rolle Administrator
+- Authentifizierung: `organization:reader` zum Anzeigen; jede Aktion erfordert `organization:admin`, `users:admin` und Zugriff auf alle Daten
+- Branding: `organization:reader` zum Anzeigen, `organization:admin` zum Ändern
+- Beispieldaten: die Rolle Administrator
+- KI-Modelle, Kad-Einstellungen und Nutzung & Kosten: `ai_settings:admin`
+- Integrationen: `ai_settings:admin` oder `infrastructure:admin`
+- Installation: auf einer On-Premise-Installation die Rolle Administrator mit Zugriff auf alle Daten; im Cloud-Dienst der Plattform-Administrator, auf dem Plattform-Host
+- Alle Einstellungen: jede angemeldete Person
 
-Das Recht Benutzer umfasst Personen und Rollen. Authentifizierung, Branding und das Audit-Protokoll folgen dem Recht Organisation: Eine Rolle mit `users:admin` ohne das Recht Organisation sieht sie nicht im Menü Administration und kann sie nicht öffnen. Organisation auf der Stufe Leser genügt allein, um das Menü Administration mit diesen Seiten anzuzeigen.
+Das Recht Benutzer umfasst Personen und Rollen. Authentifizierung, Branding und das Audit-Protokoll folgen dem Recht Organisation: Eine Rolle mit `users:admin` ohne das Recht Organisation sieht sie nicht im Menü **Administration** und kann sie nicht öffnen. Organisation auf der Stufe Leser genügt allein, um das Menü **Administration** mit diesen Seiten anzuzeigen.
+
+**Cloud und On-Premise**: Abrechnung und Beispieldaten gibt es nur im Cloud-Dienst. Authentifizierung erscheint, wenn Ihre Installation die Anmeldung mit Microsoft anbietet. Der Abschnitt Installation erscheint auf einer On-Premise-Installation; im Cloud-Dienst befindet er sich auf dem Plattform-Host.
 
 ---
 
-## Administrations-Hub
+## Benutzer { #benutzer-zugriff }
 
-Die Startseite der Administration bietet schnellen Zugriff auf die wichtigsten Verwaltungsfunktionen:
+Legen Sie die Personen an, die Kadratis nutzen, laden Sie sie ein, deaktivieren und löschen Sie sie, weisen Sie ihnen ihre Rollen zu, und importieren oder exportieren Sie die Benutzerliste. Siehe [Benutzer](users.md).
 
-| Karte | Beschreibung | Erforderliche Berechtigung |
-|-------|--------------|----------------------------|
-| **Unternehmen** | Unternehmen und Jahreskennzahlen verwalten | `companies:reader` |
-| **Abteilungen** | Abteilungen und Mitarbeiterzahl verwalten | `departments:reader` |
-| **Lieferanten** | Lieferanten und Kontakte verwalten | `suppliers:reader` |
-| **Konten** | Buchungskonten verwalten | `accounts:reader` |
-| **Benutzer & Zugriff** | Benutzer und Rollen verwalten | `users:reader` |
-| **Rollen** | Rollenberechtigungen definieren | `users:admin` |
-| **Audit-Protokoll** | Änderungshistorie, Anmeldungen und Exporte durchsuchen | `organization:reader` |
-| **Abrechnung** | Tarif und Rechnungen | Abrechnungsadministrator |
+## Rollen
 
-Authentifizierung, Branding und Beispieldaten sind über die Seitenleistennavigation erreichbar, erscheinen jedoch nicht auf der Startseite des Administrations-Hubs.
+Legen Sie fest, was jede Rolle tun darf, Modul für Modul, und duplizieren Sie eine integrierte Rolle, um Ihre eigene zu erstellen. Siehe [Rollen](roles.md).
+
+## Datenzugriff
+
+Begrenzen Sie eine Person auf das Budget und die Verträge bestimmter Unternehmen oder Kostenstellen. Siehe [Datenzugriff](data-access.md).
+
+## Audit-Protokoll
+
+Durchsuchen Sie die Datenänderungen, die Anmeldungen, die Exporte und die Importe Ihres Arbeitsbereichs, und exportieren Sie das Protokoll. Siehe [Audit-Protokoll](audit-log.md).
+
+## Abrechnung
+
+Verfolgen Sie Ihr Abonnement, wählen oder wechseln Sie Ihren Tarif, pflegen Sie Ihre Rechnungsinformationen und laden Sie Ihre Rechnungen herunter. Siehe [Abrechnung](billing.md).
+
+## Authentifizierung
+
+Verbinden Sie Microsoft Entra ID für Single Sign-On und verfolgen Sie die tägliche Synchronisierung des Verzeichnisses. Siehe [Authentifizierung](authentication.md).
 
 ---
 
 ## Branding
 
-Verwenden Sie **Administration > Branding**, um Ihre Unternehmensidentität in Kadratis anzuwenden.
+Verwenden Sie **Administration → Branding**, um Ihre Unternehmensidentität in Kadratis anzuwenden.
 
 - Route: `/admin/branding`
 - Berechtigung: `organization:reader` zum Anzeigen, `organization:admin` zum Ändern. Ein Leser sieht dieselben Felder, ausgegraut, ohne Schaltfläche
@@ -60,7 +74,7 @@ Für eine vollständige Schritt-für-Schritt-Anleitung siehe: [Branding](brandin
 
 ## Beispieldaten
 
-Verwenden Sie **Administration › Beispieldaten**, um einen leeren Arbeitsbereich mit Fromage & Co, einem fiktiven Käsehersteller, zu füllen und den gesamten Arbeitsbereich anschließend wieder zu löschen.
+Verwenden Sie **Administration → Beispieldaten**, um einen leeren Arbeitsbereich mit Fromage & Co, einem fiktiven Käsehersteller, zu füllen und den gesamten Arbeitsbereich anschließend wieder zu löschen.
 
 - Route: `/admin/sample-data`
 - Wer: Benutzer mit der Rolle Administrator
@@ -70,9 +84,31 @@ Zum Inhalt des Datensatzes, zu dem, was das Löschen entfernt und behält, und z
 
 ---
 
-## Einstellungen
+## Künstliche Intelligenz
 
-Die Einstellungsseite ermöglicht die Verwaltung Ihres persönlichen Profils und Ihrer Benachrichtigungseinstellungen. Zugriff über das Benutzermenü (Avatar oben rechts) oder durch Navigation zu `/settings`.
+Der Abschnitt **Künstliche Intelligenz** des Menüs enthält drei Seiten, für Administratoren der KI-Einstellungen, wenn die KI-Funktionen in Ihrem Arbeitsbereich eingeschaltet sind:
+
+- [KI-Modelle](ai-models.md): die KI-Modelle, die Ihre Organisation nutzen darf, ihre Schlüssel und Preise, und das Standardmodell
+- [Kad-Einstellungen](ai-settings.md): das Modell, das Kad nutzt, die Chat-Funktionen, die Aufbewahrungsdauer der Unterhaltungen und die MCP-Schlüssel
+- [Nutzung & Kosten](ai-usage.md): die Nutzung und die Kosten der KI über Chat und Agenten hinweg
+
+## Integrationen
+
+Verbinden Sie Kadratis mit Ihrem GLPI-Servicedesk, Ihrem Monitoring und Ihrem Netbox-Inventar. Siehe [Integrationen](integrations.md).
+
+## Installation
+
+Der Abschnitt **Installation** enthält die Seiten der Installation selbst, etwa [Geplante Aufgaben](scheduled-tasks.md). Auf einer On-Premise-Installation legt der Administrator sie hier fest. Im Cloud-Dienst legt der Plattform-Administrator sie auf dem Plattform-Host fest.
+
+## Alle Einstellungen
+
+Jede Einstellungsseite, die Sie öffnen können, auf einem Bildschirm: Ihr Konto, die Einstellungen jedes Moduls und die Administration Ihrer Organisation. Siehe [Alle Einstellungen](all-settings.md).
+
+---
+
+## Mein Konto
+
+Auf der Seite Mein Konto verwalten Sie Ihr persönliches Profil und Ihre Benachrichtigungseinstellungen. Öffnen Sie sie über **Mein Konto** im Benutzermenü (Avatar oben rechts) oder durch Navigation zu `/settings`.
 
 Die Seite hat diese Tabs, jeder mit eigener URL:
 - `/settings/profile` (Standard): Profil-Tab
@@ -98,10 +134,10 @@ Steuern Sie, welche E-Mail-Benachrichtigungen Sie erhalten.
 
 **Hauptschalter**: Schalten Sie alle E-Mail-Benachrichtigungen mit dem Schalter **E-Mail-Benachrichtigungen** oben ein oder aus.
 
-**Arbeitsbereich-Kategorien** (jeweils mit eigenem Ein-/Ausschalter):
+**Modul-Kategorien** (jeweils mit eigenem Ein-/Ausschalter):
 
-| Arbeitsbereich | Benachrichtigungskategorien |
-|----------------|---------------------------|
+| Modul | Benachrichtigungskategorien |
+|-------|---------------------------|
 | **Portfolio** | Statusänderungen, Hinzufügung zu einem Team, Teamänderungen bei Elementen die Sie leiten, Kommentare |
 | **Aufgaben** | Zuweisung (als Beauftragter, Antragsteller oder Betrachter), Statusänderungen, Kommentare |
 | **Budget** | Ablaufwarnungen, Statusänderungen, Kommentare |

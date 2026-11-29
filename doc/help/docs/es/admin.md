@@ -1,48 +1,62 @@
 # Administración
 
-La sección de Administración proporciona acceso a la gestión de usuarios, configuración de roles, facturación, ajustes de autenticación, controles de personalización y el registro de auditoría, que también registra los accesos y las exportaciones. Estas páginas normalmente están restringidas a los administradores.
+El módulo **Administración** reúne las páginas con las que dirige su organización en Kadratis: las personas y sus roles, el acceso a los datos, el registro de auditoría, la facturación, el inicio de sesión y la personalización. Según sus permisos y su instalación, también reúne la configuración de IA, las integraciones y las páginas de la instalación. Cada página tiene su propio capítulo en este manual, que se enumera a continuación en el orden del menú.
 
 ## Dónde encontrarla
 
-Navegue a **Administración** desde el menú principal para acceder al centro de administración.
+- Módulo: **Administración**
+- Ruta URL: `/admin` abre la primera página del menú que usted puede abrir
+- El menú muestra solo las páginas que usted puede abrir. Cuando no puede abrir ninguna, el módulo **Administración** no aparece
+- **Toda la configuración** es la última entrada del menú, aparte, debajo de las demás secciones
 
-**Permisos**: Las distintas páginas de administración requieren permisos diferentes:
-- Empresas, Departamentos, Proveedores, Cuentas: `{recurso}:reader` para ver
-- Usuarios y acceso: `users:reader` para ver, `users:admin` para gestionar
-- Roles: `users:admin` para ver y editar
-- Registro de auditoría: Requiere `organization:reader` y acceso a todos los datos
-- Acceso a los datos: Requiere `users:admin` y acceso a todos los datos (vea [Acceso a los datos](data-access.md))
-- Facturación: Requiere el rol de administrador de facturación
-- Autenticación: `organization:reader` para ver; cada acción requiere `organization:admin`, `users:admin` y acceso a todos los datos (con flag de funcionalidad; requiere SSO habilitado). Vea [Autenticación](authentication.md)
-- Personalización: `organization:reader` para ver, `organization:admin` para modificar (solo host del espacio de trabajo; accesible desde la barra lateral)
-- Datos de ejemplo: Requiere el rol de administrador (solo espacios de trabajo en la nube; accesible desde la barra lateral)
+**Permisos**:
+- Usuarios y Roles: `users:admin`
+- Acceso a los datos: `users:admin` y acceso a todos los datos
+- Registro de auditoría: `organization:reader` y acceso a todos los datos
+- Facturación: `billing:reader` para ver; cada cambio requiere `billing:admin` o el rol Administrador
+- Autenticación: `organization:reader` para ver; cada acción requiere `organization:admin`, `users:admin` y acceso a todos los datos
+- Personalización: `organization:reader` para ver, `organization:admin` para modificar
+- Datos de ejemplo: el rol Administrador
+- Modelos IA, Configuración de Kad y Uso y costes: `ai_settings:admin`
+- Integraciones: `ai_settings:admin` o `infrastructure:admin`
+- Instalación: en una instalación local, el rol Administrador con acceso a todos los datos; en el servicio en la nube, el administrador de la plataforma, en el host de la plataforma
+- Toda la configuración: toda persona que haya iniciado sesión
 
-El permiso Usuarios abarca las personas y los roles. Autenticación, Personalización y el Registro de auditoría siguen el permiso Organización: un rol con `users:admin` y sin el permiso Organización no los ve en el menú Administración ni puede abrirlos. Organización en el nivel Lector basta por sí sola para mostrar el menú Administración con estas páginas.
+El permiso Usuarios abarca las personas y los roles. Autenticación, Personalización y el Registro de auditoría siguen el permiso Organización: un rol con `users:admin` y sin el permiso Organización no los ve en el menú **Administración** ni puede abrirlos. Organización en el nivel Lector basta por sí sola para mostrar el menú **Administración** con estas páginas.
+
+**Nube e instalación local**: Facturación y Datos de ejemplo solo existen en el servicio en la nube. Autenticación aparece cuando su instalación ofrece el inicio de sesión con Microsoft. La sección Instalación aparece en una instalación local; en el servicio en la nube, se encuentra en el host de la plataforma.
 
 ---
 
-## Centro de Administración
+## Usuarios { #usuarios-y-acceso }
 
-La página principal de Administración proporciona acceso rápido a las funciones administrativas principales:
+Cree, invite, desactive y elimine a las personas que usan Kadratis, asígneles sus roles, e importe o exporte la lista de usuarios. Consulte [Usuarios](users.md).
 
-| Tarjeta | Descripción | Permiso requerido |
-|---------|-------------|-------------------|
-| **Empresas** | Gestionar empresas y métricas anuales | `companies:reader` |
-| **Departamentos** | Gestionar departamentos y plantilla | `departments:reader` |
-| **Proveedores** | Gestionar proveedores y contactos | `suppliers:reader` |
-| **Cuentas** | Gestionar códigos contables | `accounts:reader` |
-| **Usuarios y acceso** | Gestionar usuarios y roles | `users:reader` |
-| **Roles** | Definir permisos de roles | `users:admin` |
-| **Registro de auditoría** | Consultar el historial de cambios, los accesos y las exportaciones | `organization:reader` |
-| **Facturación** | Plan y facturas | Administrador de facturación |
+## Roles
 
-Autenticación, Personalización y Datos de ejemplo están disponibles desde la navegación lateral pero no aparecen en la página principal del centro de Administración.
+Defina lo que puede hacer cada rol, módulo por módulo, y duplique un rol integrado para crear el suyo. Consulte [Roles](roles.md).
+
+## Acceso a los datos
+
+Limite a una persona al presupuesto y a los contratos de ciertas empresas o centros de coste. Consulte [Acceso a los datos](data-access.md).
+
+## Registro de auditoría
+
+Consulte los cambios de datos, los accesos, las exportaciones y las importaciones de su espacio de trabajo, y exporte el registro. Consulte [Registro de auditoría](audit-log.md).
+
+## Facturación
+
+Siga su suscripción, elija o cambie su plan, mantenga su información de facturación y descargue sus facturas. Consulte [Facturación](billing.md).
+
+## Autenticación
+
+Conecte Microsoft Entra ID para el inicio de sesión único y siga la sincronización diaria del directorio. Consulte [Autenticación](authentication.md).
 
 ---
 
 ## Personalización
 
-Utilice **Administración > Personalización** para aplicar la identidad de su empresa en Kadratis.
+Utilice **Administración → Personalización** para aplicar la identidad de su empresa en Kadratis.
 
 - Ruta: `/admin/branding`
 - Permiso: `organization:reader` para ver, `organization:admin` para modificar. Un lector ve los mismos campos, en gris, sin ningún botón
@@ -60,7 +74,7 @@ Para instrucciones detalladas paso a paso, consulte: [Personalización](branding
 
 ## Datos de ejemplo
 
-Use **Administración › Datos de ejemplo** para llenar un espacio de trabajo vacío con Fromage & Co, una quesería ficticia, y para borrar después todo el espacio de trabajo.
+Use **Administración → Datos de ejemplo** para llenar un espacio de trabajo vacío con Fromage & Co, una quesería ficticia, y para borrar después todo el espacio de trabajo.
 
 - Ruta: `/admin/sample-data`
 - Quién: los usuarios con el rol Administrador
@@ -70,9 +84,31 @@ Para el contenido del conjunto, lo que el borrado elimina y conserva, y el banne
 
 ---
 
-## Configuración
+## Inteligencia artificial
 
-La página de Configuración le permite gestionar su perfil personal y sus preferencias de notificación. Acceda a ella desde el menú de usuario (avatar superior derecho) o navegue a `/settings`.
+La sección **Inteligencia artificial** del menú reúne tres páginas, para los administradores de la configuración de IA cuando las funcionalidades de IA están activadas en su espacio de trabajo:
+
+- [Modelos IA](ai-models.md): los modelos IA que su organización puede usar, sus claves y sus precios, y el modelo predeterminado
+- [Configuración de Kad](ai-settings.md): el modelo que usa Kad, las funcionalidades del chat, el tiempo de conservación de las conversaciones y las claves MCP
+- [Uso y costes](ai-usage.md): el uso y el coste de la IA en el chat y los agentes
+
+## Integraciones
+
+Conecte Kadratis a su centro de servicios GLPI, a su monitorización y a su inventario Netbox. Consulte [Integraciones](integrations.md).
+
+## Instalación
+
+La sección **Instalación** reúne las páginas de la propia instalación, como las [Tareas programadas](scheduled-tasks.md). En una instalación local, el Administrador las configura aquí. En el servicio en la nube, el administrador de la plataforma las configura en el host de la plataforma.
+
+## Toda la configuración
+
+Todas las páginas de configuración que usted puede abrir, en una sola pantalla: su cuenta, la configuración de cada módulo y la administración de su organización. Consulte [Toda la configuración](all-settings.md).
+
+---
+
+## Mi cuenta
+
+La página Mi cuenta le permite gestionar su perfil personal y sus preferencias de notificación. Ábrala con **Mi cuenta** en el menú de usuario (avatar superior derecho), o navegue a `/settings`.
 
 La página tiene estas pestañas, cada una con su propia URL:
 - `/settings/profile` (predeterminada): Pestaña de Perfil
@@ -98,10 +134,10 @@ Controle qué notificaciones por correo electrónico recibe.
 
 **Conmutador principal**: Active o desactive todas las notificaciones por correo electrónico con el interruptor **Notificaciones por correo electrónico** en la parte superior.
 
-**Categorías por espacio de trabajo** (cada una con su propio conmutador de activar/desactivar):
+**Categorías por módulo** (cada una con su propio conmutador de activar/desactivar):
 
-| Espacio de trabajo | Categorías de notificación |
-|---------------------|----------------------------|
+| Módulo | Categorías de notificación |
+|--------|----------------------------|
 | **Portafolio** | Cambios de estado, cuando se le añade a un equipo, cambios de equipo en elementos que usted dirige, comentarios |
 | **Tareas** | Asignación (como asignado, solicitante o visor), cambios de estado, comentarios |
 | **Presupuesto** | Alertas de vencimiento, cambios de estado, comentarios |

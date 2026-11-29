@@ -1,48 +1,62 @@
 # Administration
 
-La section Administration donne accès à la gestion des utilisateurs, la configuration des rôles, la facturation, les paramètres d'authentification, les contrôles de personnalisation et le journal d'audit, qui enregistre aussi les connexions et les exports. Ces pages sont généralement réservées aux administrateurs.
+Le module **Administration** regroupe les pages qui font fonctionner votre organisation dans Kadratis : les personnes et leurs rôles, l'accès aux données, le journal d'audit, la facturation, la connexion et la personnalisation. Selon vos droits et votre installation, il regroupe aussi les paramètres d'IA, les intégrations et les pages de l'installation. Chaque page a son propre chapitre dans ce manuel, listé ci-dessous dans l'ordre du menu.
 
 ## Où trouver cette page
 
-Rendez-vous dans **Administration** depuis le menu principal pour accéder au hub d'administration.
+- Module : **Administration**
+- Route : `/admin` ouvre la première page du menu que vous pouvez ouvrir
+- Le menu n'affiche que les pages que vous pouvez ouvrir. Quand vous ne pouvez en ouvrir aucune, le module **Administration** ne s'affiche pas
+- **Tous les paramètres** est la dernière entrée du menu, à part, sous les autres sections
 
-**Autorisations** : Les différentes pages d'administration nécessitent différentes autorisations :
-- Sociétés, Départements, Fournisseurs, Comptes : `{ressource}:reader` pour consulter
-- Utilisateurs et accès : `users:reader` pour consulter, `users:admin` pour gérer
-- Rôles : `users:admin` pour consulter et modifier
-- Journal d'audit : Nécessite `organization:reader` et l'accès à toutes les données
-- Accès aux données : Nécessite `users:admin` et l'accès à toutes les données (voir [Accès aux données](data-access.md))
-- Facturation : Nécessite le rôle admin facturation
-- Authentification : `organization:reader` pour consulter ; chaque action nécessite `organization:admin`, `users:admin` et l'accès à toutes les données (contrôlé par feature flag ; nécessite SSO activé). Voir [Authentification](authentication.md)
-- Personnalisation : `organization:reader` pour consulter, `organization:admin` pour modifier (hôte tenant uniquement ; accessible depuis la barre latérale)
-- Données d'exemple : Nécessite le rôle Administrateur (espaces de travail cloud uniquement ; accessible depuis la barre latérale)
+**Autorisations** :
+- Utilisateurs et Rôles : `users:admin`
+- Accès aux données : `users:admin` et l'accès à toutes les données
+- Journal d'audit : `organization:reader` et l'accès à toutes les données
+- Facturation : `billing:reader` pour consulter ; toute modification nécessite `billing:admin` ou le rôle Administrateur
+- Authentification : `organization:reader` pour consulter ; chaque action nécessite `organization:admin`, `users:admin` et l'accès à toutes les données
+- Personnalisation : `organization:reader` pour consulter, `organization:admin` pour modifier
+- Données d'exemple : le rôle Administrateur
+- Modèles IA, Paramètres Kad et Utilisation & coûts : `ai_settings:admin`
+- Intégrations : `ai_settings:admin` ou `infrastructure:admin`
+- Installation : sur une installation on-premise, le rôle Administrateur avec l'accès à toutes les données ; sur le service cloud, l'administrateur de la plateforme, sur l'hôte de la plateforme
+- Tous les paramètres : toute personne connectée
 
-Le droit Utilisateurs couvre les personnes et les rôles. Authentification, Personnalisation et Journal d'audit suivent le droit Organisation : un rôle qui a `users:admin` sans le droit Organisation ne les voit pas dans le menu Administration et ne peut pas les ouvrir. Le niveau Lecteur d'Organisation suffit à lui seul pour afficher le menu Administration avec ces pages.
+Le droit Utilisateurs couvre les personnes et les rôles. Authentification, Personnalisation et Journal d'audit suivent le droit Organisation : un rôle qui a `users:admin` sans le droit Organisation ne les voit pas dans le menu **Administration** et ne peut pas les ouvrir. Le niveau Lecteur d'Organisation suffit à lui seul pour afficher le menu **Administration** avec ces pages.
+
+**Cloud et on-premise** : Facturation et Données d'exemple n'existent que sur le service cloud. Authentification s'affiche quand votre installation propose la connexion avec Microsoft. La section Installation s'affiche sur une installation on-premise ; sur le service cloud, elle se trouve sur l'hôte de la plateforme.
 
 ---
 
-## Hub d'administration
+## Utilisateurs { #utilisateurs-et-acces }
 
-La page d'accueil Administration donne un accès rapide aux principales fonctions administratives :
+Créez, invitez, désactivez et supprimez les personnes qui utilisent Kadratis, donnez-leur leurs rôles, et importez ou exportez la liste des utilisateurs. Voir [Utilisateurs](users.md).
 
-| Carte | Description | Autorisation requise |
-|-------|-------------|----------------------|
-| **Sociétés** | Gérer les sociétés et les métriques annuelles | `companies:reader` |
-| **Départements** | Gérer les départements et l'effectif | `departments:reader` |
-| **Fournisseurs** | Gérer les fournisseurs et contacts | `suppliers:reader` |
-| **Comptes** | Gérer les codes comptables | `accounts:reader` |
-| **Utilisateurs et accès** | Gérer les utilisateurs et rôles | `users:reader` |
-| **Rôles** | Définir les autorisations des rôles | `users:admin` |
-| **Journal d'audit** | Parcourir l'historique des modifications, les connexions et les exports | `organization:reader` |
-| **Facturation** | Plan et factures | Admin facturation |
+## Rôles
 
-Authentification, Personnalisation et Données d'exemple sont accessibles depuis la navigation dans la barre latérale mais n'apparaissent pas sur la page d'accueil du hub d'administration.
+Définissez ce que chaque rôle peut faire, module par module, et dupliquez un rôle intégré pour créer le vôtre. Voir [Rôles](roles.md).
+
+## Accès aux données
+
+Limitez une personne au budget et aux contrats de certaines sociétés ou de certains centres de coûts. Voir [Accès aux données](data-access.md).
+
+## Journal d'audit
+
+Parcourez les modifications de données, les connexions, les exports et les imports de votre espace de travail, et exportez le journal. Voir [Journal d'audit](audit-log.md).
+
+## Facturation
+
+Suivez votre abonnement, choisissez ou changez votre offre, tenez à jour vos informations de facturation et téléchargez vos factures. Voir [Facturation](billing.md).
+
+## Authentification
+
+Connectez Microsoft Entra ID pour le single sign-on et suivez la synchronisation quotidienne de l'annuaire. Voir [Authentification](authentication.md).
 
 ---
 
 ## Personnalisation
 
-Utilisez **Administration > Personnalisation** pour appliquer l'identité de votre entreprise dans Kadratis.
+Utilisez **Administration → Personnalisation** pour appliquer l'identité de votre entreprise dans Kadratis.
 
 - Route : `/admin/branding`
 - Autorisation : `organization:reader` pour consulter, `organization:admin` pour modifier. Un lecteur voit les mêmes champs, grisés, sans bouton
@@ -60,7 +74,7 @@ Pour les instructions détaillées étape par étape, consultez : [Personnalisat
 
 ## Données d'exemple
 
-Utilisez **Administration › Données d'exemple** pour remplir un espace de travail vide avec Fromage & Co, une fromagerie fictive, puis pour effacer ensuite tout l'espace de travail.
+Utilisez **Administration → Données d'exemple** pour remplir un espace de travail vide avec Fromage & Co, une fromagerie fictive, puis pour effacer ensuite tout l'espace de travail.
 
 - Route : `/admin/sample-data`
 - Qui : les utilisateurs ayant le rôle Administrateur
@@ -70,9 +84,31 @@ Pour le contenu du jeu, ce que l'effacement supprime et conserve, et le bandeau 
 
 ---
 
-## Paramètres
+## Intelligence artificielle
 
-La page Paramètres vous permet de gérer votre profil personnel et vos préférences de notification. Accédez-y depuis le menu utilisateur (avatar en haut à droite) ou naviguez vers `/settings`.
+La section **Intelligence artificielle** du menu regroupe trois pages, destinées aux administrateurs des paramètres d'IA quand les fonctionnalités d'IA sont activées dans votre espace de travail :
+
+- [Modèles IA](ai-models.md) : les modèles IA que votre organisation peut utiliser, leurs clés et leurs tarifs, et le modèle par défaut
+- [Paramètres Kad](ai-settings.md) : le modèle utilisé par Kad, les fonctionnalités du chat, la durée de conservation des conversations et les clés MCP
+- [Utilisation & coûts](ai-usage.md) : l'utilisation et le coût de l'IA dans le chat et les agents
+
+## Intégrations
+
+Connectez Kadratis à votre centre de services GLPI, à votre supervision et à votre inventaire Netbox. Voir [Intégrations](integrations.md).
+
+## Installation
+
+La section **Installation** regroupe les pages de l'installation elle-même, comme les [Tâches planifiées](scheduled-tasks.md). Sur une installation on-premise, l'Administrateur les règle ici. Sur le service cloud, l'administrateur de la plateforme les règle sur l'hôte de la plateforme.
+
+## Tous les paramètres
+
+Toutes les pages de paramètres que vous pouvez ouvrir, sur un seul écran : votre compte, les paramètres de chaque module et l'administration de votre organisation. Voir [Tous les paramètres](all-settings.md).
+
+---
+
+## Mon compte
+
+La page Mon compte vous permet de gérer votre profil personnel et vos préférences de notification. Ouvrez-la avec **Mon compte** dans le menu utilisateur (avatar en haut à droite), ou naviguez vers `/settings`.
 
 La page a ces onglets, chacun avec sa propre URL :
 - `/settings/profile` (par défaut) : Onglet Profil
@@ -98,10 +134,10 @@ Contrôlez quelles notifications par e-mail vous recevez.
 
 **Bascule principale** : Activez ou désactivez toutes les notifications par e-mail avec le commutateur **Notifications par e-mail** en haut.
 
-**Catégories par espace de travail** (chacune avec sa propre bascule activer/désactiver) :
+**Catégories par module** (chacune avec sa propre bascule activer/désactiver) :
 
-| Espace de travail | Catégories de notifications |
-|-------------------|-----------------------------|
+| Module | Catégories de notifications |
+|--------|-----------------------------|
 | **Portefeuille** | Changements de statut, ajout à une équipe, changements d'équipe sur les éléments que vous pilotez, commentaires |
 | **Tâches** | Assignation (comme responsable, demandeur ou observateur), changements de statut, commentaires |
 | **Budget** | Alertes d'expiration, changements de statut, commentaires |

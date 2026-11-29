@@ -121,17 +121,22 @@ Zehn Minuten je Pfad, mit dem Beispiel Fromage & Co oder mit Ihren eigenen Daten
 
 ### Administration
 
-- [Benutzer](admin.md): Benutzer, Rollen, Authentifizierung und Audit-Protokolle verwalten
+- [Administration](admin.md): Überblick über das Menü Administration, seine Seiten und wer sie öffnet
+- [Benutzer](users.md): Die Personen, die Kadratis nutzen, anlegen, einladen, deaktivieren und importieren, und ihnen Rollen zuweisen
+- [Rollen](roles.md): Festlegen, was jede Rolle tun darf, und integrierte Rollen duplizieren
 - [Datenzugriff](data-access.md): Eine Person auf Budget und Verträge bestimmter Unternehmen oder Kostenstellen begrenzen
-- [Verlauf der Datensätze](record-history.md): Wer einen Datensatz wann und wie geändert hat, im Tab Verlauf
+- [Audit-Protokoll](audit-log.md): Datenänderungen, Anmeldungen und Exporte mit Filtern, Detailansicht und Export als CSV oder Excel prüfen
+- [Abrechnung](billing.md): Abonnement, Tarif, Rechnungsinformationen und Rechnungen
+- [Authentifizierung](authentication.md): Single Sign-On mit Microsoft Entra ID und tägliche Synchronisierung des Verzeichnisses
 - [Branding](branding.md): Ihr Mandanten-Logo und die Primärfarben für hell/dunkel anpassen
 - [Beispieldaten](sample-data.md): Kadratis mit einem fiktiven Unternehmen erkunden, dann alles löschen und neu beginnen
-- [Audit-Protokoll](audit-log.md): Datenänderungen, Anmeldungen und Exporte mit Filtern, Detailansicht und Export als CSV oder Excel prüfen
+- [Verlauf der Datensätze](record-history.md): Wer einen Datensatz wann und wie geändert hat, im Tab Verlauf
 - [KI-Modelle](ai-models.md): Die von Ihrer Organisation genutzten KI-Modelle mit ihren Preisen registrieren und den Standard festlegen
 - [Kad-Einstellungen](ai-settings.md): Das von Kad genutzte Modell wählen, dazu Chat-Funktionen, Aufbewahrung und MCP-Schlüssel
 - [Nutzung & Kosten](ai-usage.md): KI-Nutzung und reale Kosten über Chat und Agenten hinweg, pro Agent und pro Modell
 - [Integrationen](integrations.md): GLPI für Ticketimport und für Agenten verbinden
 - [Geplante Aufgaben](scheduled-tasks.md): Wiederkehrende Hintergrundjobs prüfen und verwalten
+- [Alle Einstellungen](all-settings.md): Jede Einstellungsseite, die Sie öffnen können, auf einem Bildschirm
 
 ### Bereitstellung & Betrieb
 

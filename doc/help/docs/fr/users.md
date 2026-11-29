@@ -2,6 +2,13 @@
 
 Gérez qui peut accéder à Kadratis et ce qu'ils peuvent faire.
 
+## Où la trouver
+
+- Module : **Administration**
+- Chemin : **Administration → Utilisateurs**
+- Route : `/admin/users`
+- Autorisation : `users:admin`, pour ouvrir la page et pour modifier les personnes
+
 ## La grille des utilisateurs
 
 **Colonnes par défaut** :
@@ -46,7 +53,7 @@ Actions de la barre d'outils :
 | **Désactiver** | Désactiver les utilisateurs sélectionnés. Ils sont déconnectés immédiatement. | `users:admin` |
 | **Supprimer** | Supprimer définitivement les utilisateurs sélectionnés. Votre propre compte est conservé : la confirmation l'indique avant toute suppression. Pour garder l'historique d'un utilisateur et bloquer son accès, désactivez-le plutôt | `users:admin` |
 
-`users:reader` suffit pour ouvrir la page et consulter la liste. Toutes les actions ci-dessus, ainsi que les actions de ligne ci-dessous, nécessitent `users:admin`.
+La page s'ouvre avec `users:admin`, qui donne aussi toutes les actions ci-dessus et les actions de ligne ci-dessous.
 
 Actions de ligne, depuis le menu au bout de chaque ligne :
 
@@ -162,4 +169,4 @@ Un nouveau compte démarre avec le rôle système **Contact** et aucune autorisa
 
 > Votre compte n'a pas encore d'accès. Demandez à votre administrateur de vous accorder l'accès.
 
-Les administrateurs reçoivent un e-mail lorsque cela se produit. Pour donner l'accès à la personne, ouvrez **Administration > Utilisateurs**, repérez-la à son statut **Accès en attente**, puis assignez-lui un rôle.
+Les administrateurs reçoivent un e-mail lorsque cela se produit. Pour donner l'accès à la personne, ouvrez **Administration → Utilisateurs**, repérez-la à son statut **Accès en attente**, puis assignez-lui un rôle.

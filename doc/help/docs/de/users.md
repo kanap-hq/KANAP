@@ -2,6 +2,13 @@
 
 Verwalten Sie, wer auf Kadratis zugreifen kann und was die jeweiligen Personen tun können.
 
+## Wo Sie es finden
+
+- Modul: **Administration**
+- Pfad: **Administration → Benutzer**
+- Route: `/admin/users`
+- Berechtigung: `users:admin`, um die Seite zu öffnen und um Personen zu ändern
+
 ## Das Benutzer-Grid
 
 **Standardspalten**:
@@ -46,7 +53,7 @@ Aktionen in der Symbolleiste:
 | **Deaktivieren** | Die ausgewählten Benutzer deaktivieren. Sie werden sofort abgemeldet. | `users:admin` |
 | **Löschen** | Ausgewählte Benutzer dauerhaft entfernen. Ihr eigenes Konto bleibt erhalten: Die Bestätigung nennt es vor dem Löschen. Um den Verlauf eines Benutzers zu behalten und seinen Zugang zu sperren, deaktivieren Sie ihn stattdessen | `users:admin` |
 
-`users:reader` genügt, um die Seite zu öffnen und die Liste zu lesen. Alle Aktionen oben und die folgenden Zeilenaktionen erfordern `users:admin`.
+Die Seite öffnet sich mit `users:admin`, das auch alle Aktionen oben und die folgenden Zeilenaktionen erlaubt.
 
 Zeilenaktionen über das Menü am Ende jeder Zeile:
 
@@ -162,4 +169,4 @@ Ein neues Konto startet mit der Systemrolle **Kontakt** und ohne Berechtigungen.
 
 > Ihr Konto hat noch keinen Zugriff. Bitten Sie Ihren Administrator, Ihnen Zugriff zu gewähren.
 
-Administratoren erhalten in diesem Fall eine E-Mail. Um der Person Zugriff zu geben, öffnen Sie **Administration > Benutzer**, suchen Sie sie über den Status **Zugriff ausstehend** und weisen Sie eine Rolle zu.
+Administratoren erhalten in diesem Fall eine E-Mail. Um der Person Zugriff zu geben, öffnen Sie **Administration → Benutzer**, suchen Sie sie über den Status **Zugriff ausstehend** und weisen Sie eine Rolle zu.

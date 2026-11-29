@@ -2,10 +2,12 @@
 
 La página de Registro de auditoría conserva el historial de los cambios de datos y de los eventos de seguridad de su espacio de trabajo. Le permite ver quién cambió qué y cuándo, quién inició sesión y quién exportó datos.
 
-## Acceso
+## Dónde encontrarla
 
-- Ruta: `/admin/audit-logs`
-- Permiso requerido: `organization:reader` y acceso a todos los datos. Una persona con acceso a los datos limitado no ve el Registro de auditoría, sean cuales sean sus roles.
+- Módulo: **Administración**
+- Ruta: **Administración → Registro de auditoría**
+- Ruta URL: `/admin/audit-logs`
+- Permiso: `organization:reader` y acceso a todos los datos. Una persona con acceso a los datos limitado no ve el Registro de auditoría, sean cuales sean sus roles.
 - El registro es de solo lectura. Puede consultarlo, filtrarlo y exportarlo, pero no editar ni eliminar entradas.
 
 ## Qué se registra

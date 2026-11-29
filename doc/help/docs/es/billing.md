@@ -2,6 +2,14 @@
 
 Gestione su suscripción, su información de facturación y sus facturas.
 
+## Dónde encontrarla
+
+- Módulo: **Administración**
+- Ruta: **Administración → Facturación**
+- Ruta URL: `/admin/billing`
+- Permiso: `billing:reader` para abrir la página. Un lector ve los mismos campos y botones, en gris. Cada cambio y cada acción requieren un administrador de facturación: `billing:admin`, o el rol Administrador
+- Disponible solo en el servicio en la nube
+
 ## Resumen de la suscripción
 
 La parte superior de la página resume su suscripción en dos líneas:

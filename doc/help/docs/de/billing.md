@@ -2,6 +2,14 @@
 
 Verwalten Sie Ihr Abonnement, Ihre Rechnungsinformationen und Ihre Rechnungen.
 
+## Wo Sie es finden
+
+- Modul: **Administration**
+- Pfad: **Administration → Abrechnung**
+- Route: `/admin/billing`
+- Berechtigung: `billing:reader`, um die Seite zu öffnen. Ein Leser sieht dieselben Felder und Schaltflächen, ausgegraut. Jede Änderung und jede Aktion erfordert einen Abrechnungsadministrator: `billing:admin` oder die Rolle Administrator
+- Nur im Cloud-Dienst verfügbar
+
 ## Abonnement-Übersicht
 
 Oben auf der Seite wird Ihr Abonnement in zwei Zeilen zusammengefasst:
