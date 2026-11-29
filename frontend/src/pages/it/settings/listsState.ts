@@ -203,23 +203,44 @@ function afterRefusal(state: SettingsState, id: ListId, sent: any[]): any[] {
   return rows.map((row) => (storedIndex.has(row.localId) ? storedInOrder.shift() : row));
 }
 
+/** The texts a row translates (`translations`, by language). */
+const TRANSLATED_COLUMNS = ['label', 'description'];
+
+/** What a key of a row holds for a column: of `translations`, the translations of that column's text. */
+function cellValue(row: any, key: string, column: string): string {
+  if (key !== 'translations') return cell(row?.[key]);
+  const texts = Object.entries((row?.translations ?? {}) as Record<string, Record<string, unknown>>)
+    .map(([language, own]) => [language, own?.[column]])
+    .filter(([, text]) => text !== undefined);
+  return cell(Object.fromEntries(texts));
+}
+
+/** A cell (its keys, of one column) holds something else in `after` than in `before`. */
+export function cellChanged(before: any, after: any, keys: string[], column: string): boolean {
+  return keys.some((key) => cellValue(after, key, column) !== cellValue(before, key, column));
+}
+
 /**
  * The cells a refused save of `sent` changed and that still show what was sent: those a refusal
- * puts back (`refused`), by row (local id) and key. Rows added or removed by the save have none.
+ * puts back (`refused`), by row (local id), key and column. A translation is of the column of the
+ * text it translates. Rows added or removed by the save have none.
  */
-export function refusedCells(state: SettingsState, id: ListId, sent: any[]): Array<{ localId: string; key: string }> {
+export function refusedCells(state: SettingsState, id: ListId, sent: any[]): Array<{ localId: string; key: string; column: string }> {
   const stored = storedRows(state.baseline, id);
   const storedOf = new Map<string, any>();
   (state.storedIds[id] ?? []).forEach((localId, index) => { if (localId) storedOf.set(localId, stored[index]); });
   const shownOf = new Map(listRows(state, id).map((row) => [row.localId, row]));
-  const cells: Array<{ localId: string; key: string }> = [];
+  const cells: Array<{ localId: string; key: string; column: string }> = [];
   for (const asSent of sent) {
     const before = storedOf.get(asSent.localId);
     const shown = shownOf.get(asSent.localId);
     if (!before || !shown) continue;
     for (const key of new Set([...Object.keys(before), ...Object.keys(asSent)])) {
-      if (key === 'localId' || cell(asSent[key]) === cell(before[key]) || cell(shown[key]) !== cell(asSent[key])) continue;
-      cells.push({ localId: asSent.localId, key });
+      if (key === 'localId') continue;
+      for (const column of key === 'translations' ? TRANSLATED_COLUMNS : [key]) {
+        if (cellValue(asSent, key, column) === cellValue(before, key, column) || cellChanged(asSent, shown, [key], column)) continue;
+        cells.push({ localId: asSent.localId, key, column });
+      }
     }
   }
   return cells;

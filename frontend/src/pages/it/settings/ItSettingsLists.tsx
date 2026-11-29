@@ -43,6 +43,7 @@ import {
   listRows,
   reducer,
   refusedCells,
+  cellChanged,
   sameAsStored,
   sendableRows,
   stripLocalIds,
@@ -152,9 +153,6 @@ function subnetIdentity(stored: Map<string, SubnetKey>): EnumEditorRowIdentity<a
     name: (row: SubnetOption) => row.cidr || '',
   };
 }
-
-/** The column of the editor that shows a key of a row: a name typed in another language is a translation. */
-const columnOfKey = (key: string) => (key === 'translations' ? 'label' : key);
 
 /** A refusal that names no value: the server failed or could not be reached. */
 const failedWhole = (error: unknown) => {
@@ -291,14 +289,13 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
         const refusal = {};
         setPutBacks((current) => {
           const next = new Map(current);
-          for (const { localId, key } of putBack) next.set(putBackKey(id, localId, columnOfKey(key)), refusal);
+          for (const { localId, column } of putBack) next.set(putBackKey(id, localId, column), refusal);
           return next;
         });
         if (cells.length === 0) setListRefusals((current) => ({ ...current, [id]: error }));
         else {
           const added: CellRefusal[] = [];
-          for (const { localId, key } of cells) {
-            const column = columnOfKey(key);
+          for (const { localId, key, column } of cells) {
             const same = added.find((one) => one.localId === localId && one.column === column);
             if (same) same.keys.push(key);
             else added.push({ localId, column, keys: [key], error });
@@ -320,7 +317,7 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
     const before = new Map(listRows(latestStateRef.current, id).map((row: any) => [row.localId, row]));
     const after = new Map(items.map((row: any) => [row.localId, row]));
     const changed = (one: CellRefusal) => !after.has(one.localId)
-      || one.keys.some((key) => JSON.stringify(after.get(one.localId)[key]) !== JSON.stringify(before.get(one.localId)?.[key]));
+      || cellChanged(before.get(one.localId), after.get(one.localId), one.keys, one.column);
     setCellRefusals((current) => (current[id]?.some(changed) ? { ...current, [id]: current[id]!.filter((one) => !changed(one)) } : current));
     dispatch({ type: 'setList', id, items });
     const current = latestStateRef.current;

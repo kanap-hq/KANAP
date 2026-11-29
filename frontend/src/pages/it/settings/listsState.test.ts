@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { initialState, reducer, sendableRows } from './listsState';
+import { cellChanged, initialState, reducer, refusedCells, sendableRows } from './listsState';
 import type { ItOpsSettings } from '../../../services/itOpsSettings';
 
 const settings = {
@@ -224,5 +224,27 @@ describe('IT landscape settings lists after a refused save', () => {
     state = reducer(state, { type: 'setList', id: 'subnets', items: state.subnets.map((row, i) => (i === 0 ? { ...row, vlan_number: 21 } : row)) });
     state = reducer(state, { type: 'refused', id: 'subnets', sent: secondSent });
     expect(strip(state.subnets)).toEqual([{ ...saved.subnets[0], vlan_number: 21 }, saved.subnets[1]]);
+  });
+});
+
+describe('IT landscape settings lists: the cells of a refused translated text', () => {
+  const translated = {
+    ...settings,
+    adminZones: [{ code: 'zone_a', label: 'Zone A', description: 'Core', deprecated: false, translations: { fr: { label: 'Zone A (fr)', description: 'Cœur' } } }],
+  } as unknown as ItOpsSettings;
+
+  it('gives a retyped description, whose translation goes, to the description and never to the name', () => {
+    let state = reducer(initialState, { type: 'hydrate', payload: translated });
+    const [zone] = state.enums.adminZones as any[];
+    const retyped = { ...zone, description: 'Noyau', translations: { fr: { label: 'Zone A (fr)' } } };
+    state = reducer(state, { type: 'setList', id: 'adminZones', items: [retyped] });
+    const sent = sendableRows(state, 'adminZones');
+    const cells = refusedCells(state, 'adminZones', sent);
+    expect([...new Set(cells.map((one) => one.column))]).toEqual(['description']);
+    const keys = cells.map((one) => one.key);
+    // The name retyped since changes no key of the description's cell; the description retyped does.
+    const renamed = { ...retyped, label: 'Zone Alpha', translations: {} };
+    expect(cellChanged(retyped, renamed, keys, 'description')).toBe(false);
+    expect(cellChanged(retyped, { ...retyped, description: 'Noyau 2' }, keys, 'description')).toBe(true);
   });
 });
