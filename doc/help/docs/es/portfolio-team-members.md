@@ -272,8 +272,8 @@ Los colaboradores pueden asignarse a equipos organizacionales para una mejor org
 **Gestión de equipos**:
 - Vaya a **Portafolio > Configuración** y haga clic en la pestaña **Equipos**
 - Añadir, editar o deshabilitar equipos
-- Use **Establecer valores predeterminados** para llenar con equipos estándar
-- Un equipo con miembros o subequipos no se puede eliminar: muévalos primero a otro equipo, o desactive el equipo. Los equipos integrados no se pueden eliminar
+- Use **Añadir los valores predeterminados** para llenar con equipos estándar
+- Un equipo con miembros o subequipos no se puede eliminar: muévalos primero a otro equipo, o desactive el equipo. Una vez vacío, cualquier equipo se puede eliminar
 
 ---
 

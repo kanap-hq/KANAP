@@ -1273,7 +1273,9 @@
   },
   "settingsSection": {
     "addItem": "Ajouter un élément",
-    "saveChanges": "Enregistrer les modifications"
+    "saveChanges": "Enregistrer les modifications",
+    "collapse": "Replier",
+    "expand": "Déplier"
   },
   "contacts": {
     "title": "Contacts",
@@ -1627,6 +1629,12 @@
       "label": "Incident",
       "description": "Interruption de service ou événement de sécurité"
     }
+  },
+  "employmentTypes": {
+    "internal": "Interne",
+    "external": "Externe",
+    "apprentice": "Apprenti",
+    "other": "Autre"
   },
   "tenant": {
     "notFound": {

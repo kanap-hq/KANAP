@@ -21,7 +21,8 @@ vi.mock('react-i18next', () => {
     useTranslation: () => ({ t, i18n: { language: 'en', resolvedLanguage: 'en' } }),
   };
 });
-vi.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true }) }));
+const auth = vi.hoisted(() => ({ dataAccess: undefined as undefined | { available: boolean; mode: 'all' | 'limited'; nodes: unknown[]; modules: string[] } }));
+vi.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true, dataAccess: auth.dataAccess }) }));
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const item = (n: number, name: string, extra: Record<string, unknown> = {}) => ({ id: id(n), name, is_active: true, is_system: false, display_order: n, ...extra });
@@ -32,12 +33,14 @@ const DATA: Record<string, unknown> = {
   '/portfolio/skills': { items: [], grouped: {} },
   '/portfolio/phase-templates': [],
   '/portfolio/classification/all': {
-    sources: [item(1, 'Board'), item(2, 'Built in', { is_system: true })],
+    sources: [item(1, 'Board'), item(2, 'Formerly shipped', { is_system: true })],
     categories: [{ ...item(3, 'Growth'), streams: [{ ...item(4, 'Sales'), category_id: id(3) }] }],
     taskTypes: [item(5, 'Review')],
   },
   '/portfolio/teams': [item(6, 'Apps', { member_count: 2 }), item(7, 'Spare', { member_count: 0 })],
-  '/portfolio/employment-types': [item(8, 'Contractor', { usage_count: 3 }), item(9, 'Intern', { usage_count: 0 })],
+  '/portfolio/employment-types': [
+    item(8, 'Contractor', { usage_count: 3 }), item(9, 'Intern', { usage_count: 0 }), item(10, 'Internal', { usage_count: 0, is_system: true }),
+  ],
 };
 
 function renderPage() {
@@ -58,14 +61,10 @@ function renderPage() {
   );
 }
 
-/** The trash of the row that shows `name` (its last button), once the tab is open. */
+/** The trash of the row that shows `name`, named after it, once the tab is open. */
 async function trashOf(tab: string, name: string) {
   fireEvent.click(await screen.findByRole('tab', { name: tab }));
-  // A stream shows once its category is open.
-  if (name === 'Sales') fireEvent.click(await screen.findByText('Growth'));
-  const label = await screen.findByText(name);
-  const buttons = within(label.closest('.MuiStack-root') as HTMLElement).getAllByRole('button');
-  return buttons[buttons.length - 1];
+  return screen.findByRole('button', { name: `common:buttons.delete ${name}` });
 }
 
 const refusal = (n: number, name: string, code: string, usages: Array<{ type: string; total: number }>) =>
@@ -74,13 +73,13 @@ const refusal = (n: number, name: string, code: string, usages: Array<{ type: st
 describe('portfolio SettingsPage deletes', () => {
   beforeEach(() => {
     for (const fn of Object.values(api)) fn.mockReset();
+    auth.dataAccess = undefined;
     api.get.mockImplementation(async (url: string) => ({ data: DATA[url] }));
     api.delete.mockResolvedValue({ data: {} });
   });
 
   it.each([
     ['settings.tabs.classification', 'Board', 1, '/portfolio/classification/sources', 'RECORD_USED_BY'],
-    ['settings.tabs.classification', 'Built in', 2, '/portfolio/classification/sources', 'BUILT_IN_RECORD'],
     ['settings.tabs.classification', 'Growth', 3, '/portfolio/classification/categories', 'RECORD_USED_BY'],
     ['settings.tabs.classification', 'Sales', 4, '/portfolio/classification/streams', 'RECORD_USED_BY'],
     ['settings.tabs.classification', 'Review', 5, '/portfolio/classification/task-types', 'RECORD_USED_BY'],
@@ -104,6 +103,7 @@ describe('portfolio SettingsPage deletes', () => {
 
   it.each([
     ['settings.tabs.classification', 'Board', 1, '/portfolio/classification/sources'],
+    ['settings.tabs.classification', 'Formerly shipped', 2, '/portfolio/classification/sources'],
     ['settings.tabs.teams', 'Spare', 7, '/portfolio/teams'],
     ['settings.tabs.employmentTypes', 'Intern', 9, '/portfolio/employment-types'],
   ])('in %s, confirms the delete of %s by its name, then deletes it', async (tab, name, n, base) => {
@@ -115,5 +115,74 @@ describe('portfolio SettingsPage deletes', () => {
     expect(dialog).not.toHaveTextContent('systemDialogs.confirmTitle');
     fireEvent.click(within(dialog).getByRole('button', { name: 'common:buttons.delete' }));
     await waitFor(() => expect(api.delete).toHaveBeenCalledWith(`${base}/${id(n)}`));
+  });
+
+  it('shows a built-in contract type as Built-in, without Delete', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: 'settings.tabs.employmentTypes' }));
+    const row = (await screen.findByText('Internal')).closest('.MuiStack-root') as HTMLElement;
+    expect(within(row).getByText('settings.labels.system')).toBeInTheDocument();
+    expect(within(row).queryByRole('button', { name: 'common:buttons.delete Internal' })).toBeNull();
+    expect(within(row).getByRole('button', { name: 'common:buttons.edit Internal' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'common:buttons.delete Intern' })).toBeInTheDocument();
+  });
+
+  it('offers a person with limited data access no delete of a classification value, the edits kept', async () => {
+    auth.dataAccess = { available: true, mode: 'limited', nodes: [], modules: [] };
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: 'settings.tabs.classification' }));
+    for (const name of ['Board', 'Growth', 'Sales', 'Review']) {
+      expect(await screen.findByRole('button', { name: `common:buttons.edit ${name}` })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: `common:buttons.delete ${name}` })).toBeNull();
+    }
+    // Teams and contract types count no task: their delete stays.
+    expect(await trashOf('settings.tabs.teams', 'Spare')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['settings.tabs.employmentTypes', 'Intern', '/portfolio/employment-types/' + id(9)],
+    ['settings.tabs.teams', 'Spare', '/portfolio/teams/' + id(7)],
+    ['settings.tabs.classification', 'Board', '/portfolio/classification/sources/' + id(1)],
+    ['settings.tabs.classification', 'Growth', '/portfolio/classification/categories/' + id(3)],
+  ])('in %s, the switch of %s sends once and stays inactive until the list is read again', async (tab, name, url) => {
+    let release: () => void = () => undefined;
+    api.patch.mockImplementation(() => new Promise((resolve) => { release = () => resolve({ data: {} }); }));
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: tab }));
+    const toggle = await screen.findByLabelText(`settings.labels.offer {"name":"${name}"}`);
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+    expect(api.patch).toHaveBeenCalledTimes(1);
+    expect(api.patch).toHaveBeenCalledWith(url, { is_active: false });
+    await waitFor(() => expect(toggle).toBeDisabled());
+    release();
+    await waitFor(() => expect(toggle).not.toBeDisabled());
+    expect(api.patch).toHaveBeenCalledTimes(1);
+  });
+
+  it('names the chevrons of the classification tab, with their tooltip, folded and unfolded', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: 'settings.tabs.classification' }));
+    const chevron = await screen.findByRole('button', { name: /settingsSection\.collapse Growth$/ });
+    expect(chevron).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.mouseOver(chevron);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/settingsSection\.collapse$/);
+    fireEvent.click(chevron);
+    expect(await screen.findByRole('button', { name: /settingsSection\.expand Growth$/ })).toHaveAttribute('aria-expanded', 'false');
+
+    // The sections' own header folds them: a button named after the section, with its state.
+    const sources = screen.getByRole('button', { name: 'settings.classification.sections.sources' });
+    expect(sources).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.mouseOver(sources.querySelector('.MuiAccordionSummary-expandIconWrapper svg')!);
+    expect(await screen.findByText(/settingsSection\.collapse$/, { selector: '.MuiTooltip-tooltip' })).toBeInTheDocument();
+    fireEvent.click(sources);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'settings.classification.sections.sources' })).toHaveAttribute('aria-expanded', 'false'));
+  });
+
+  it('marks no value of the classification and the teams, a formerly shipped one included', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: 'settings.tabs.classification' }));
+    expect(await screen.findByText('Formerly shipped')).toBeInTheDocument();
+    expect(screen.queryByText('settings.labels.system')).toBeNull();
   });
 });

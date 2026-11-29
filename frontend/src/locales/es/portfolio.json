@@ -2523,7 +2523,8 @@
       "description": "Descripción"
     },
     "labels": {
-      "system": "Sistema"
+      "system": "Integrado",
+      "offer": "Ofrecer {{name}}"
     },
     "messages": {
       "loadFailed": "Error al cargar la configuración",
@@ -2650,7 +2651,11 @@
         "deleteStreamFailed": "Error al eliminar la línea",
         "updateStreamFailed": "Error al actualizar la línea",
         "deleteTaskTypeFailed": "Error al eliminar el tipo de tarea",
-        "updateTaskTypeFailed": "Error al actualizar el tipo de tarea"
+        "updateTaskTypeFailed": "Error al actualizar el tipo de tarea",
+        "duplicateSource": "Otro origen ya tiene este nombre.",
+        "duplicateCategory": "Otra categoría ya tiene este nombre.",
+        "duplicateStream": "Otra línea de esta categoría ya tiene este nombre.",
+        "duplicateTaskType": "Otro tipo de tarea ya tiene este nombre."
       }
     },
     "teams": {
@@ -2664,21 +2669,24 @@
       "messages": {
         "seedDefaultsFailed": "Error al cargar los valores predeterminados",
         "deleteFailed": "Error al eliminar el equipo",
-        "updateFailed": "Error al actualizar el equipo"
+        "updateFailed": "Error al actualizar el equipo",
+        "duplicateName": "Otro equipo ya tiene este nombre."
       }
     },
     "employmentTypes": {
-      "empty": "Aún no hay tipos de contrato. Use «Cargar valores predeterminados» para cargar Interno, Externo, Aprendiz y Otro, o añada los suyos.",
+      "empty": "Aún no hay tipos de contrato. Use «Añadir los valores predeterminados» para cargar Interno, Externo, Aprendiz y Otro, o añada los suyos.",
       "usageCount_one": "{{count}} colaborador",
       "usageCount_other": "{{count}} colaboradores",
       "dialog": {
         "editTitle": "Editar tipo de contrato",
-        "createTitle": "Crear tipo de contrato"
+        "createTitle": "Crear tipo de contrato",
+        "shippedNameHint": "Se muestra en el idioma de cada usuario mientras conserve este nombre."
       },
       "messages": {
         "seedDefaultsFailed": "Error al cargar los valores predeterminados",
         "deleteFailed": "Error al eliminar el tipo de contrato",
-        "updateFailed": "Error al actualizar el tipo de contrato"
+        "updateFailed": "Error al actualizar el tipo de contrato",
+        "duplicateName": "Otro tipo de contrato ya tiene este nombre."
       }
     }
   }

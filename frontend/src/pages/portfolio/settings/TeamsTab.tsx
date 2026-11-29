@@ -1,17 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Box, Button, Card, CardContent, IconButton, Stack, Switch, Typography } from '@mui/material';
+import { Alert, Button, Card, CardContent, Stack, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
-import DeleteIcon from '@mui/icons-material/Delete';
-import EditIcon from '@mui/icons-material/Edit';
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
 import { useTranslation } from 'react-i18next';
 import api from '../../../api';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
-import { TeamEditDialog } from './TeamEditDialog';
+import { NameDescriptionDialog } from './NameDescriptionDialog';
 import { useInvalidateSharedLists } from './sharedLists';
 import TabActions from './TabActions';
 import type { PortfolioTeam, SettingsTabProps } from './types';
 import { useSettingsDelete } from './useSettingsDelete';
+import { ValueRow } from './ValueRow';
 
 /** The teams tab: the teams contributors belong to. */
 export default function TeamsTab({ canEdit }: SettingsTabProps) {
@@ -39,9 +38,9 @@ export default function TeamsTab({ canEdit }: SettingsTabProps) {
     loadData();
   }, [loadData]);
 
-  const teamsChanged = useCallback(() => {
-    loadData();
+  const teamsChanged = useCallback(async () => {
     invalidate('teams');
+    await loadData();
   }, [invalidate, loadData]);
 
   const deleteItem = useSettingsDelete({ canEdit, onDeleted: teamsChanged, onError: setError });
@@ -68,7 +67,7 @@ export default function TeamsTab({ canEdit }: SettingsTabProps) {
     if (!canEdit) return;
     try {
       await api.patch(`/portfolio/teams/${team.id}`, { is_active: !team.is_active });
-      teamsChanged();
+      await teamsChanged();
     } catch (e: any) {
       setError(getApiErrorMessage(e, t, t('settings.teams.messages.updateFailed')));
     }
@@ -120,11 +119,17 @@ export default function TeamsTab({ canEdit }: SettingsTabProps) {
         onToggle={handleToggleTeam}
       />
 
-      <TeamEditDialog
+      <NameDescriptionDialog
         open={teamDialogOpen}
-        team={editingTeam}
+        title={editingTeam ? t('settings.teams.dialog.editTitle') : t('settings.teams.dialog.createTitle')}
+        initialName={editingTeam?.name}
+        initialDescription={editingTeam?.description}
+        duplicateMessage={t('settings.teams.messages.duplicateName')}
+        save={(name, description) => (editingTeam
+          ? api.patch(`/portfolio/teams/${editingTeam.id}`, { name, description })
+          : api.post('/portfolio/teams', { name, description }))}
         onClose={() => setTeamDialogOpen(false)}
-        onSave={() => {
+        onSaved={() => {
           setTeamDialogOpen(false);
           teamsChanged();
         }}
@@ -145,7 +150,7 @@ function TeamsSection({
   canEdit: boolean;
   onEdit: (team: PortfolioTeam) => void;
   onDelete: (id: string) => void;
-  onToggle: (team: PortfolioTeam) => void;
+  onToggle: (team: PortfolioTeam) => void | Promise<unknown>;
 }) {
   const { t } = useTranslation(['portfolio', 'common']);
   if (teams.length === 0) {
@@ -163,55 +168,17 @@ function TeamsSection({
         <CardContent sx={{ p: 2 }}>
           <Stack spacing={1}>
             {teams.map((team) => (
-              <Stack
+              <ValueRow
                 key={team.id}
-                direction="row"
-                alignItems="center"
-                spacing={1}
-                sx={{
-                  p: 1,
-                  bgcolor: 'action.hover',
-                  borderRadius: 1,
-                  opacity: team.is_active ? 1 : 0.6,
-                }}
-              >
-                <Switch
-                  checked={team.is_active}
-                  onChange={() => onToggle(team)}
-                  size="small"
-                  disabled={!canEdit}
-                />
-                <Box sx={{ flex: 1 }}>
-                  <Typography>{team.name}</Typography>
-                  {team.description && (
-                    <Typography variant="caption" color="text.secondary">
-                      {team.description}
-                    </Typography>
-                  )}
-                </Box>
-                <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.8125rem' }}>
-                  {t('settings.teams.memberCount', { count: team.member_count })}
-                </Typography>
-                {team.is_system && (
-                  <Typography variant="body2" color="info.main" sx={{ fontSize: '0.8125rem' }}>
-                    {t('settings.labels.system')}
-                  </Typography>
-                )}
-                {canEdit && (
-                  <>
-                    <IconButton size="small" onClick={() => onEdit(team)}>
-                      <EditIcon fontSize="small" />
-                    </IconButton>
-                    <IconButton
-                      size="small"
-                      color="error"
-                      onClick={() => onDelete(team.id)}
-                    >
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
-                  </>
-                )}
-              </Stack>
+                label={team.name}
+                description={team.description}
+                meta={t('settings.teams.memberCount', { count: team.member_count })}
+                active={team.is_active}
+                canEdit={canEdit}
+                onToggle={() => onToggle(team)}
+                onEdit={() => onEdit(team)}
+                onDelete={() => onDelete(team.id)}
+              />
             ))}
           </Stack>
         </CardContent>

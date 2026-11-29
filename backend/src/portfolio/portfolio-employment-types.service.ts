@@ -1,10 +1,12 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
 import { PortfolioEmploymentType, DEFAULT_EMPLOYMENT_TYPES } from './portfolio-employment-type.entity';
 import { checkIds, RecordInUseException, refusalsFrom, type DeleteRefusal } from '../common/record-in-use';
+import { duplicateNameException } from '../common/duplicate-name';
 import { writeAuditLog, writeAuditLogs } from '../audit/audit.service';
 import { assignFields } from './settings-fields';
+import { isShippedLabelOf, shippedEmploymentTypeLabels, shippedValueTaken } from '../it-ops-settings/catalog-shipped-labels.data';
 
 interface CreateEmploymentTypeDto {
   name: string;
@@ -41,7 +43,7 @@ export class PortfolioEmploymentTypesService {
       LEFT JOIN (
         SELECT employment_type_id, COUNT(*) as usage_count
         FROM portfolio_team_member_configs
-        WHERE employment_type_id IS NOT NULL
+        WHERE tenant_id = $1 AND employment_type_id IS NOT NULL
         GROUP BY employment_type_id
       ) uc ON uc.employment_type_id = et.id
       WHERE et.tenant_id = $1
@@ -65,8 +67,9 @@ export class PortfolioEmploymentTypesService {
 
     const existing = await repo.findOne({ where: { tenant_id: tenantId, name: data.name } });
     if (existing) {
-      throw new BadRequestException(`Contract type "${data.name}" already exists`);
+      throw duplicateNameException(`Contract type "${data.name}" already exists`);
     }
+    await this.assertShippedNameFree(mg, tenantId, data.name);
 
     let displayOrder = data.display_order;
     if (displayOrder === undefined) {
@@ -108,8 +111,9 @@ export class PortfolioEmploymentTypesService {
     if (data.name && data.name !== type.name) {
       const existing = await repo.findOne({ where: { tenant_id: tenantId, name: data.name } });
       if (existing) {
-        throw new BadRequestException(`Contract type "${data.name}" already exists`);
+        throw duplicateNameException(`Contract type "${data.name}" already exists`);
       }
+      await this.assertShippedNameFree(mg, tenantId, data.name, id);
     }
 
     const before = { ...type };
@@ -119,6 +123,25 @@ export class PortfolioEmploymentTypesService {
     const saved = await repo.save(type);
     await writeAuditLog(mg, { table: 'portfolio_employment_types', recordId: id, action: 'update', before, after: saved, userId: opts?.userId ?? null });
     return saved;
+  }
+
+  /**
+   * A built-in type that keeps its shipped name is shown in each person's language: it holds that
+   * name in the four languages, so another type may not take one of them (trimmed, whatever the
+   * case). `selfId`, the type renamed, may take its own.
+   */
+  private async assertShippedNameFree(mg: EntityManager, tenantId: string, name: string, selfId?: string): Promise<void> {
+    const builtIn: Array<{ id: string; name: string }> = await mg.query(
+      `SELECT id::text AS id, name FROM portfolio_employment_types WHERE tenant_id = $1 AND is_system = true`,
+      [tenantId],
+    );
+    for (const row of builtIn) {
+      if (selfId && row.id === selfId.toLowerCase()) continue;
+      const shipped = shippedEmploymentTypeLabels(row.name);
+      if (shipped && isShippedLabelOf(shipped, name)) {
+        throw duplicateNameException(`Contract type "${name}" already exists`);
+      }
+    }
   }
 
   async delete(id: string, tenantId: string, opts?: { manager?: EntityManager; userId?: string | null }): Promise<void> {
@@ -173,9 +196,10 @@ export class PortfolioEmploymentTypesService {
     const repo = mg.getRepository(PortfolioEmploymentType);
     const created: PortfolioEmploymentType[] = [];
 
+    const names = (await repo.find({ where: { tenant_id: tenantId }, select: { name: true } })).map((type) => type.name);
     for (const def of DEFAULT_EMPLOYMENT_TYPES) {
-      const existing = await repo.findOne({ where: { tenant_id: tenantId, name: def.name } });
-      if (!existing) {
+      // A type holding one of its shipped names, in any language, takes its place.
+      if (!shippedValueTaken(shippedEmploymentTypeLabels(def.name), names)) {
         created.push(await repo.save(repo.create({ tenant_id: tenantId, ...def })));
       }
     }

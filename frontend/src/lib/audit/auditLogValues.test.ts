@@ -1144,3 +1144,32 @@ describe('auditLogValues: the rights of a role', () => {
     expect(formatAuditValue(null, 'applications', context({ table: 'portfolio_projects' })).text).toBe('\u2014');
   });
 });
+
+describe('portfolio settings values in the audit detail', () => {
+  it('names the category of a stream deleted with it from the name the entry kept, never an identifier', () => {
+    const row = {
+      table_name: 'portfolio_streams',
+      action: 'delete',
+      before_json: { id: otherUuid, category_id: uuid, name: 'Sales', __category_name: 'Growth' },
+      after_json: null,
+    };
+    const fields = auditFields(row);
+    expect(fields.rows.map((entry) => entry.key)).not.toContain('__category_name');
+    for (const language of [t, tFr]) {
+      const display = formatAuditValue(uuid, 'category_id', context({ t: language, table: 'portfolio_streams', snapshot: auditSnapshot(row) }));
+      expect(display.text).toBe('Growth');
+    }
+  });
+
+  it('shows no Built-in field for the sources, categories, task types and teams, older entries included', () => {
+    for (const table of ['portfolio_sources', 'portfolio_categories', 'portfolio_task_types', 'portfolio_teams']) {
+      const created = auditFields({ table_name: table, action: 'create', before_json: null, after_json: { name: 'Board', is_system: false } });
+      expect(created.rows.map((entry) => entry.key), table).toEqual(['name']);
+      const changed = auditFields({ table_name: table, action: 'update', before_json: { name: 'Board', is_system: true }, after_json: { name: 'Board', is_system: false } });
+      expect(changed.rows, table).toEqual([]);
+    }
+    // A contract type keeps it: the built-in ones are still marked.
+    const type = auditFields({ table_name: 'portfolio_employment_types', action: 'create', before_json: null, after_json: { name: 'Internal', is_system: true } });
+    expect(type.rows.map((entry) => entry.key)).toContain('is_system');
+  });
+});

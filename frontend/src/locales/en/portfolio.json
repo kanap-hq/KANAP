@@ -2523,7 +2523,8 @@
       "description": "Description"
     },
     "labels": {
-      "system": "System"
+      "system": "Built-in",
+      "offer": "Offer {{name}}"
     },
     "messages": {
       "loadFailed": "Failed to load settings",
@@ -2650,7 +2651,11 @@
         "deleteStreamFailed": "Failed to delete stream",
         "updateStreamFailed": "Failed to update stream",
         "deleteTaskTypeFailed": "Failed to delete task type",
-        "updateTaskTypeFailed": "Failed to update task type"
+        "updateTaskTypeFailed": "Failed to update task type",
+        "duplicateSource": "Another source already has this name.",
+        "duplicateCategory": "Another category already has this name.",
+        "duplicateStream": "Another stream of this category already has this name.",
+        "duplicateTaskType": "Another task type already has this name."
       }
     },
     "teams": {
@@ -2664,21 +2669,24 @@
       "messages": {
         "seedDefaultsFailed": "Failed to seed defaults",
         "deleteFailed": "Failed to delete team",
-        "updateFailed": "Failed to update team"
+        "updateFailed": "Failed to update team",
+        "duplicateName": "Another team already has this name."
       }
     },
     "employmentTypes": {
-      "empty": "No contract types yet. Use Seed defaults for Internal, External, Apprentice and Other, or add your own.",
+      "empty": "No contract types yet. Use Add default values for Internal, External, Apprentice and Other, or add your own.",
       "usageCount_one": "{{count}} contributor",
       "usageCount_other": "{{count}} contributors",
       "dialog": {
         "editTitle": "Edit contract type",
-        "createTitle": "Create contract type"
+        "createTitle": "Create contract type",
+        "shippedNameHint": "Shown in each user's language while it keeps this name."
       },
       "messages": {
         "seedDefaultsFailed": "Failed to seed defaults",
         "deleteFailed": "Failed to delete contract type",
-        "updateFailed": "Failed to update contract type"
+        "updateFailed": "Failed to update contract type",
+        "duplicateName": "Another contract type already has this name."
       }
     }
   }
