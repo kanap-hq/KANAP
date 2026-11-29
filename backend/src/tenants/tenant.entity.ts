@@ -13,6 +13,8 @@ export type TenantBranding = {
   logo_dark_storage_path?: string;
   logo_version?: number;
   use_logo_in_dark?: boolean;
+  /** The workspace name in place of any logo, its own or the product's. Absent: false. */
+  use_workspace_name?: boolean;
   primary_color_light?: string | null;
   primary_color_dark?: string | null;
 };

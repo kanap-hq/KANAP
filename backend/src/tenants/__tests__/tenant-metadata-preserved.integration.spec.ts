@@ -308,21 +308,21 @@ async function testBrandingKeyMerge() {
         objects.push(`put ${key}`);
         await writeConcurrently(runner, tenantId);
       },
-      // Deleting the old logo also lets another request save meanwhile.
+      // A file is removed last, once the row is written.
       deleteObject: async (key: string) => {
         objects.push(`delete ${key}`);
-        await writeConcurrently(runner, tenantId);
-        await runner.query(`UPDATE tenants SET branding = branding || '{"use_logo_in_dark":false}'::jsonb WHERE id = $1`, [tenantId]);
       },
     };
-    const controller = new AdminBrandingController(tenants, storage as any);
+    // The audit entries of these gestures are the branding audit spec's subject.
+    const audit = { log: async () => undefined };
+    const controller = new AdminBrandingController(tenants, storage as any, audit as any);
     const req = { tenant: { id: tenantId }, queryRunner: { manager: runner.manager } };
 
     const uploaded = await controller.uploadLogo(
       { buffer: PNG_1X1, originalname: 'logo.png', mimetype: 'image/png', size: PNG_1X1.length } as any,
       req,
     );
-    assert.deepEqual(uploaded, { ok: true, has_logo: true, has_dark_logo: false, logo_version: 1, use_logo_in_dark: true });
+    assert.deepEqual(uploaded, { ok: true, has_logo: true, has_dark_logo: false, logo_version: 1, use_logo_in_dark: true, use_workspace_name: false });
     let stored = await assertConcurrentKept(runner, tenantId, 'upload logo');
     assert.equal(stored.branding.logo_storage_path, `files/${tenantId}/branding/logo.png`);
     assert.equal(stored.branding.logo_version, 1);
@@ -337,15 +337,23 @@ async function testBrandingKeyMerge() {
     assert.equal(stored.branding.primary_color_dark, '#445566');
 
     // Delete: the version bumps from the stored value, the logo key goes, and
-    // what was saved during the storage call (a colour, the dark-mode flag) stays.
+    // what was saved after the controller read the workspace (a colour, the
+    // dark-mode flag) stays. From here on another request saves right after that read.
+    const findById = tenants.findById.bind(tenants);
+    tenants.findById = (async (...args: Parameters<typeof findById>) => {
+      const found = await findById(...args);
+      await writeConcurrently(runner, tenantId);
+      await runner.query(`UPDATE tenants SET branding = branding || '{"use_logo_in_dark":false}'::jsonb WHERE id = $1`, [tenantId]);
+      return found;
+    }) as typeof tenants.findById;
     await runner.query(`UPDATE tenants SET metadata = '{}'::jsonb, branding = branding || '{"logo_version":7}'::jsonb WHERE id = $1`, [tenantId]);
     const deleted = await controller.deleteLogo(req);
-    assert.deepEqual(deleted, { ok: true, has_logo: false, has_dark_logo: false, logo_version: 8, use_logo_in_dark: false });
+    assert.deepEqual(deleted, { ok: true, has_logo: false, has_dark_logo: false, logo_version: 8, use_logo_in_dark: false, use_workspace_name: false });
     stored = await assertConcurrentKept(runner, tenantId, 'delete logo');
     assert.equal('logo_storage_path' in stored.branding, false);
     assert.deepEqual([stored.branding.primary_color_light, stored.branding.use_logo_in_dark], ['#ABCDEF', false]);
 
-    // Reset: colours, flag and logo go even when saved during the storage call;
+    // Reset: colours, flag and logo go even when saved after the controller's read;
     // the version keeps counting up and the other columns are kept.
     await runner.query(
       `UPDATE tenants SET metadata = '{}'::jsonb, branding = branding || '{"logo_storage_path":"files/old/logo.webp"}'::jsonb WHERE id = $1`,
@@ -354,7 +362,7 @@ async function testBrandingKeyMerge() {
     const reset = await controller.reset(req);
     assert.equal(reset.logo_version, 9);
     stored = await assertConcurrentKept(runner, tenantId, 'reset', { branding: false, entra: true });
-    assert.deepEqual(stored.branding, { logo_version: 9, use_logo_in_dark: true, primary_color_light: null, primary_color_dark: null });
+    assert.deepEqual(stored.branding, { logo_version: 9, use_logo_in_dark: true, use_workspace_name: false, primary_color_light: null, primary_color_dark: null });
     assert.deepEqual(objects, [
       `put files/${tenantId}/branding/logo.png`,
       `delete files/${tenantId}/branding/logo.png`,
@@ -363,8 +371,12 @@ async function testBrandingKeyMerge() {
 
     // The stored version is read like Number(): any finite number >= 0, floored;
     // a digit string; anything else (non-numeric, negative, out of range) is 0.
+    // A logo is stored each time: removing an absent one writes nothing.
     for (const [value, next] of [['5.0', 6], ['5.7', 6], ['"5"', 6], ['"x"', 1], ['true', 1], ['-1', 1], ['1e20', 1], ['null', 1]] as const) {
-      await runner.query(`UPDATE tenants SET branding = jsonb_build_object('logo_version', $2::jsonb) WHERE id = $1`, [tenantId, value]);
+      await runner.query(
+        `UPDATE tenants SET branding = jsonb_build_object('logo_version', $2::jsonb, 'logo_storage_path', 'files/old/logo.png') WHERE id = $1`,
+        [tenantId, value],
+      );
       assert.equal((await controller.deleteLogo(req)).logo_version, next, `logo_version ${value} becomes ${next}`);
     }
   });

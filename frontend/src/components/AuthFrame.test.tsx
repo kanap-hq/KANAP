@@ -8,7 +8,14 @@ vi.mock('../config/ThemeContext', () => ({
   useThemeMode: () => ({ mode: 'system', resolvedMode: theme.resolvedMode, setMode: vi.fn() }),
 }));
 const tenant = vi.hoisted(() => ({
-  value: { logoUrl: null as string | null, tenantName: 'Acme' as string | null, organisationName: 'Acme Industries', useLogoInDark: false },
+  value: {
+    isPlatformHost: false,
+    logoUrl: null as string | null,
+    tenantName: 'Acme' as string | null,
+    organisationName: 'Acme Industries',
+    useLogoInDark: false,
+    useWorkspaceName: false,
+  },
 }));
 vi.mock('../tenant/TenantContext', () => ({
   useTenant: () => tenant.value,
@@ -21,19 +28,50 @@ describe('AuthFrame', () => {
     await i18n.changeLanguage('en');
   });
 
-  it('names the workspace\'s organisation next to the product icon when the tenant has no logo', () => {
+  it('shows the full product logo, named for screen readers, when the tenant has no logo', () => {
     render(<AuthFrame><div /></AuthFrame>);
-    expect(screen.getByText('Acme Industries')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: PRODUCT_NAME })).toHaveAttribute('src', '/brand/kadratis-symbole-couleur.svg');
+    const logo = screen.getByRole('img', { name: PRODUCT_NAME });
+    expect(logo).toHaveAttribute('src', '/brand/kadratis-logo-couleur.svg');
+    // A fixed box in the logo's proportions, 32 px high as a workspace logo.
+    expect(getComputedStyle(logo).height).toBe('32px');
+    expect(parseFloat(getComputedStyle(logo).width)).toBeCloseTo(32 * 603 / 145, 1);
+    expect(screen.queryByText('Acme Industries')).not.toBeInTheDocument();
   });
 
-  it('shows the inverted product symbol on the dark bar', () => {
+  it('shows the inverted product logo on the dark bar', () => {
     theme.resolvedMode = 'dark';
     try {
       render(<AuthFrame><div /></AuthFrame>);
-      expect(screen.getByRole('img', { name: PRODUCT_NAME })).toHaveAttribute('src', '/brand/kadratis-symbole-inverse.svg');
+      expect(screen.getByRole('img', { name: PRODUCT_NAME })).toHaveAttribute('src', '/brand/kadratis-logo-inverse.svg');
     } finally {
       theme.resolvedMode = 'light';
+    }
+  });
+
+  it('shows the product logo of the mode where the workspace has no logo for it', () => {
+    tenant.value = { ...tenant.value, logoUrl: '/api/public/branding/logo?v=1', useLogoInDark: false };
+    theme.resolvedMode = 'dark';
+    try {
+      render(<AuthFrame><div /></AuthFrame>);
+      expect(screen.getByRole('img', { name: PRODUCT_NAME })).toHaveAttribute('src', '/brand/kadratis-logo-inverse.svg');
+      expect(screen.queryByText('Acme Industries')).not.toBeInTheDocument();
+    } finally {
+      theme.resolvedMode = 'light';
+      tenant.value = { ...tenant.value, logoUrl: null };
+    }
+  });
+
+  it('names the workspace next to the product symbol when it chose its name, with or without a logo', () => {
+    for (const logoUrl of [null, '/api/public/branding/logo?v=1']) {
+      tenant.value = { ...tenant.value, logoUrl, useWorkspaceName: true };
+      try {
+        const { unmount } = render(<AuthFrame><div /></AuthFrame>);
+        expect(screen.getByText('Acme Industries')).toBeInTheDocument();
+        expect(screen.getByRole('img', { name: PRODUCT_NAME })).toHaveAttribute('src', '/brand/kadratis-symbole-couleur.svg');
+        unmount();
+      } finally {
+        tenant.value = { ...tenant.value, logoUrl: null, useWorkspaceName: false };
+      }
     }
   });
 

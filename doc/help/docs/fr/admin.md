@@ -66,6 +66,7 @@ Utilisez **Administration → Personnalisation** pour appliquer l'identité de v
 La personnalisation vous permet de :
 - Téléverser ou supprimer le logo de votre tenant
 - Contrôler si le logo est affiché en mode sombre
+- Afficher le nom de l'espace de travail à la place de tout logo (**Utiliser le nom de l'espace de travail**)
 - Définir des couleurs primaires séparées pour les modes clair et sombre
 - Réinitialiser toute la personnalisation aux valeurs par défaut
 
