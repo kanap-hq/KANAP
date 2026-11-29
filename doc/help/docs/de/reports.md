@@ -83,6 +83,7 @@ So funktionieren sie:
 - Die Filter wirken vor jeder Summe. Beträge, Anteile, Diagramme und Summen umfassen nur die verbleibenden Zeilen.
 - Filter in mehreren Dimensionen werden kombiniert: Eine Zeile muss jedem von ihnen entsprechen.
 - Die Listen der auszuschließenden Budgetzeilen, Konten und Werte bieten weiterhin alle Zeilen an.
+- Geschlossen nennt ein Ausschlussfeld, was es auslässt, und endet mit **+N**, wenn die Namen nicht hineinpassen. Geöffnet listet es zuerst die ausgeschlossenen Einträge auf, unter einem Suchfeld.
 - Die Seitenadresse speichert die Filter (`?costCenter=`, `?runBuild=`, `?fte=with` und `?analytics=`), sodass ein gespeicherter oder geteilter Link den Bericht bereits eingegrenzt öffnet. Nennt ein Link eine inzwischen deaktivierte oder gelöschte Dimension, wird dieser Teil ignoriert.
 - Nennt der Link eine inzwischen gelöschte Kostenstelle oder konnten die Kostenstellen nicht geladen werden, zeigt der Bericht keine Zeilen und eine Textzeile: „Diese Kostenstelle existiert nicht mehr oder konnte nicht geladen werden." Klicken Sie auf **Filter entfernen**, um den Bericht wieder zu sehen.
 - Enthält der Link einen Analysefilter und konnten die Dimensionen nicht geladen werden, zeigt der Bericht keine Zeilen und eine Textzeile: „Der Analysefilter konnte nicht angewendet werden. Entfernen Sie ihn oder versuchen Sie es erneut.“ Klicken Sie auf **Filter entfernen**, um die Analysefilter zu entfernen und den Bericht wieder zu sehen.
@@ -238,8 +239,8 @@ Identifizieren Sie Ihre größten Budgetzeilen für ein bestimmtes Jahr.
 - **Kennzahl**: Jede angezeigte Budgetspalte. Beginnt mit der Standardspalte
 - **Top-Anzahl**: Wie viele Budgetzeilen angezeigt werden (Standard: 10, Minimum: 1)
 - **Diagrammtyp**: Kreisdiagramm oder horizontales Balkendiagramm
-- **Zeilen ausschließen**: Mehrfachauswahl mit Autovervollständigung zum Ausschließen bestimmter Budgetzeilen
-- **Konten ausschließen**: Mehrfachauswahl mit Autovervollständigung zum Ausschließen bestimmter Konten
+- **Zeilen ausschließen**: Kreuzen Sie die auszulassenden Zeilen an
+- **Konten ausschließen**: Kreuzen Sie die auszulassenden Konten an
 - **Kostenstelle**, **Run oder Build**, **Zeilen** und die Filter nach Analysedimension: Siehe [Filter nach Kostenstelle, Run oder Build und Analysedimensionen](#filter-nach-kostenstelle-run-oder-build-und-analysedimensionen)
 
 ### Was Sie sehen
@@ -279,8 +280,8 @@ Identifizieren Sie die größten Veränderungen zwischen zwei Budgetspalten (jed
 - **Zieljahr** und **Zielkennzahl**: Die Zielspalte zum Vergleich
 - **Top-Anzahl**: Wie viele Budgetzeilen pro Richtung angezeigt werden (Standard: 10)
 - **Diagrammtyp**: Kreisdiagramm (nur eine Richtung) oder horizontales Balkendiagramm
-- **Zeilen ausschließen**: Mehrfachauswahl mit Autovervollständigung zum Ausschließen bestimmter Budgetzeilen
-- **Konten ausschließen**: Mehrfachauswahl mit Autovervollständigung zum Ausschließen bestimmter Konten
+- **Zeilen ausschließen**: Kreuzen Sie die auszulassenden Zeilen an
+- **Konten ausschließen**: Kreuzen Sie die auszulassenden Konten an
 - **Richtung**: Tabs **Anstiege**, **Rückgänge** oder **Beide**
 - **Kostenstelle**, **Run oder Build**, **Zeilen** und die Filter nach Analysedimension: Siehe [Filter nach Kostenstelle, Run oder Build und Analysedimensionen](#filter-nach-kostenstelle-run-oder-build-und-analysedimensionen)
 
@@ -384,7 +385,7 @@ Zeigen Sie Budgetdaten gruppiert nach Konsolidierungskonto, wobei sich der Diagr
 - **Startjahr** und **Endjahr**: Vorheriges, aktuelles oder nächstes Jahr
 - **Kennzahl**: Jede angezeigte Budgetspalte. Beginnt mit der Standardspalte
 - **Diagrammtyp**: Kreisdiagramm oder horizontales Balkendiagramm (nur verfügbar bei Auswahl eines einzelnen Jahres)
-- **Konten ausschließen**: Mehrfachauswahl mit Autovervollständigung zum Ausschließen bestimmter Konten. Bietet jedes vom Bericht verwendete Konto nach Name und Nummer an, unabhängig davon, ob Sie den Kontenplan öffnen können. Die Liste beginnt mit „Nicht zugeordnet“: Wenn Sie diesen Eintrag wählen, entfallen die Zeilen ohne Konsolidierungskonto
+- **Konten ausschließen**: Kreuzen Sie die auszulassenden Konten an. Bietet jedes vom Bericht verwendete Konto nach Name und Nummer an, unabhängig davon, ob Sie den Kontenplan öffnen können. Die Liste beginnt mit „Nicht zugeordnet“: Wenn Sie diesen Eintrag ankreuzen, entfallen die Zeilen ohne Konsolidierungskonto
 - **Kostenstelle**, **Run oder Build**, **Zeilen** und die Filter nach Analysedimension: Siehe [Filter nach Kostenstelle, Run oder Build und Analysedimensionen](#filter-nach-kostenstelle-run-oder-build-und-analysedimensionen)
 
 ### Was Sie sehen
@@ -418,7 +419,7 @@ Zeigen Sie Budgetdaten gruppiert nach den Werten einer Analysedimension. Das Lay
 - **Diagrammtyp**: Kreisdiagramm oder horizontales Balkendiagramm. Verfügbar für ein einzelnes Jahr, wenn **OPEX/CAPEX-Aufteilung** nicht aktiviert ist
 - **Detail pro Zeile**: listet die Zeilen jedes Werts darunter auf
 - **OPEX/CAPEX-Aufteilung**: fügt die OPEX- und CAPEX-Anteile jedes Werts hinzu. Nur mit dem Zeilentyp **Alle** verfügbar
-- **Werte ausschließen**: Mehrfachauswahl mit Autovervollständigung zum Ausschließen bestimmter Werte der gewählten Dimension. Die Liste bietet die Werte an, die für den gewählten Zeilentyp verwendet werden, dazu die Werte, die die Zeilen des Berichts haben. Die Liste beginnt mit „Nicht zugeordnet“: Wenn Sie diesen Eintrag wählen, entfallen die Zeilen ohne Wert in der Dimension. Ein Wechsel des Zeilentyps oder der Dimension leert die Auswahl
+- **Werte ausschließen**: Kreuzen Sie die auszulassenden Werte der gewählten Dimension an. Die Liste bietet die Werte an, die für den gewählten Zeilentyp verwendet werden, dazu die Werte, die die Zeilen des Berichts haben. Die Liste beginnt mit „Nicht zugeordnet“: Wenn Sie diesen Eintrag ankreuzen, entfallen die Zeilen ohne Wert in der Dimension. Ein Wechsel des Zeilentyps oder der Dimension leert die Auswahl
 - **Kostenstelle**, **Run oder Build**, **Zeilen** und die Filter nach Analysedimension: Siehe [Filter nach Kostenstelle, Run oder Build und Analysedimensionen](#filter-nach-kostenstelle-run-oder-build-und-analysedimensionen)
 
 Diagrammtitel und erste Tabellenspalte nennen die gewählte Dimension, zum Beispiel „OPEX nach Nature“. Die Seitenadresse speichert auch die beiden Kontrollkästchen, sodass ein geteilter Link mit demselben Detail und derselben Aufteilung öffnet.

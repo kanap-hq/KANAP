@@ -83,6 +83,7 @@ Fonctionnement :
 - Les filtres s'appliquent avant tout total. Les montants, les parts, les graphiques et les totaux ne couvrent que les lignes retenues.
 - Les filtres sur plusieurs dimensions se combinent : une ligne doit correspondre à chacun d'eux.
 - Les listes de lignes budgétaires, de comptes et de valeurs à exclure continuent de proposer toutes les lignes budgétaires.
+- Fermé, un champ d'exclusion nomme ce qu'il écarte, et se termine par **+N** quand les noms ne tiennent pas. Ouvert, il liste d'abord les éléments exclus, sous un champ de recherche.
 - L'adresse de la page conserve les filtres (`?costCenter=`, `?runBuild=`, `?fte=with` et `?analytics=`) : un lien enregistré en favori ou partagé ouvre le rapport déjà restreint. Un lien qui désigne une dimension désactivée ou supprimée depuis ignore cette partie.
 - Si le lien désigne un centre de coûts supprimé depuis, ou si les centres de coûts n'ont pas pu être chargés, le rapport n'affiche aucune ligne et une ligne de texte : « Ce centre de coûts n'existe plus ou n'a pas pu être chargé. » Cliquez sur **Retirer le filtre** pour retrouver le rapport.
 - Si le lien contient un filtre analytique et que les dimensions n'ont pas pu être chargées, le rapport n'affiche aucune ligne et une ligne de texte : « Le filtre analytique n'a pas pu être appliqué. Retirez-le ou réessayez. » Cliquez sur **Retirer le filtre** pour retirer les filtres analytiques et retrouver le rapport.
@@ -238,8 +239,8 @@ Identifiez vos lignes budgétaires les plus importantes pour une année donnée.
 - **Métrique** : Toute colonne budgétaire affichée. Démarre sur la colonne par défaut
 - **Nombre top** : Combien de lignes budgétaires afficher (par défaut : 10, minimum : 1)
 - **Type de graphique** : Graphique en secteurs ou en barres horizontales
-- **Exclure des lignes** : Autocomplétion multi-sélection pour exclure des lignes budgétaires spécifiques
-- **Exclure des comptes** : Autocomplétion multi-sélection pour exclure des comptes spécifiques
+- **Exclure des lignes** : cochez les lignes à écarter
+- **Exclure des comptes** : cochez les comptes à écarter
 - **Centre de coûts**, **Run ou build**, **Lignes** et les filtres de dimensions analytiques : Voir [Filtres par centre de coûts, run ou build et dimensions analytiques](#filtres-par-centre-de-couts-run-ou-build-et-dimensions-analytiques)
 
 ### Ce que vous verrez
@@ -279,8 +280,8 @@ Identifiez les plus grandes variations entre deux colonnes budgétaires (toute c
 - **Année destination** et **Métrique destination** : La colonne cible de comparaison
 - **Nombre top** : Combien de lignes budgétaires afficher par direction (par défaut : 10)
 - **Type de graphique** : Graphique en secteurs (une seule direction) ou en barres horizontales
-- **Exclure des lignes** : Autocomplétion multi-sélection pour exclure des lignes budgétaires spécifiques
-- **Exclure des comptes** : Autocomplétion multi-sélection pour exclure des comptes spécifiques
+- **Exclure des lignes** : cochez les lignes à écarter
+- **Exclure des comptes** : cochez les comptes à écarter
 - **Direction** : onglets **Hausses**, **Baisses** ou **Les deux**
 - **Centre de coûts**, **Run ou build**, **Lignes** et les filtres de dimensions analytiques : Voir [Filtres par centre de coûts, run ou build et dimensions analytiques](#filtres-par-centre-de-couts-run-ou-build-et-dimensions-analytiques)
 
@@ -384,7 +385,7 @@ Consultez les données budgétaires regroupées par compte de consolidation, ave
 - **Année de début** et **Année de fin** : Année précédente, en cours ou suivante
 - **Métrique** : Toute colonne budgétaire affichée. Démarre sur la colonne par défaut
 - **Type de graphique** : Graphique en secteurs ou en barres horizontales (disponible uniquement pour une seule année sélectionnée)
-- **Exclure des comptes** : Autocomplétion multi-sélection pour exclure des comptes spécifiques. Propose tous les comptes utilisés par les lignes du rapport, par nom et numéro, que vous puissiez ou non ouvrir le plan comptable. La liste commence par « Non affecté » : le choisir exclut les lignes sans compte de consolidation
+- **Exclure des comptes** : cochez les comptes à écarter. Propose tous les comptes utilisés par les lignes du rapport, par nom et numéro, que vous puissiez ou non ouvrir le plan comptable. La liste commence par « Non affecté » : cocher cette entrée exclut les lignes sans compte de consolidation
 - **Centre de coûts**, **Run ou build**, **Lignes** et les filtres de dimensions analytiques : Voir [Filtres par centre de coûts, run ou build et dimensions analytiques](#filtres-par-centre-de-couts-run-ou-build-et-dimensions-analytiques)
 
 ### Ce que vous verrez
@@ -418,7 +419,7 @@ Consultez les données budgétaires regroupées par les valeurs d'une dimension 
 - **Type de graphique** : Graphique en secteurs ou en barres horizontales. Disponible pour une seule année, quand **Répartition OPEX / CAPEX** n'est pas cochée
 - **Détail par ligne** : liste les lignes de chaque valeur sous celle-ci
 - **Répartition OPEX / CAPEX** : ajoute les parts OPEX et CAPEX de chaque valeur. Disponible avec le type de ligne **Tous** uniquement
-- **Exclure des valeurs** : Autocomplétion multi-sélection pour exclure des valeurs précises de la dimension choisie. Elle propose les valeurs utilisées pour le type de ligne choisi, plus celles que portent les lignes du rapport. La liste commence par « Non affecté » : le choisir exclut les lignes sans valeur sur la dimension. Changer le type de ligne ou la dimension la vide
+- **Exclure des valeurs** : cochez les valeurs de la dimension choisie à écarter. Le champ propose les valeurs utilisées pour le type de ligne choisi, plus celles que portent les lignes du rapport. La liste commence par « Non affecté » : cocher cette entrée exclut les lignes sans valeur sur la dimension. Changer le type de ligne ou la dimension le vide
 - **Centre de coûts**, **Run ou build**, **Lignes** et les filtres de dimensions analytiques : Voir [Filtres par centre de coûts, run ou build et dimensions analytiques](#filtres-par-centre-de-couts-run-ou-build-et-dimensions-analytiques)
 
 Le titre du graphique et la première colonne du tableau nomment la dimension choisie, par exemple « OPEX par Nature ». L'adresse de la page conserve aussi les deux cases : un lien partagé s'ouvre avec le même détail et la même répartition.

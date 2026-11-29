@@ -136,7 +136,7 @@ Utilisez ce rapport pour comprendre la charge de travail actuelle, la pression s
 - **Les personnes sans fiche contributeur** affectées à un projet. Elles apparaissent en fin de liste avec leurs jours restants et sans capacité, pour que leur charge reste visible. Créez leur fiche contributeur pour leur donner une capacité.
 
 ### Filtres
-- **Équipes** (multi-sélection, inclut **Aucune équipe**)
+- **Équipes** : démarre avec toutes les équipes cochées, **Sans équipe** comprise, et affiche **Toutes les équipes**. Décochez une équipe pour l'écarter
 - **Statut** (par défaut : En attente, Planifié, En cours, En test, Suspendu)
 - **Mode de capacité** : Historique (par défaut) ou Théorique
 - **Grouper par** : Contributeurs (par défaut) ou Équipes
@@ -234,7 +234,9 @@ La formulation reprend celle du fil d'historique de l'élément. Les champs ré�
 
 Les filtres s'appliquent aux neuf listes, ainsi qu'à la lecture par personne.
 
-**Statut d'arrivée** conserve les éléments que le dernier changement de statut de la période a laissés dans l'un des statuts sélectionnés. La création compte comme un changement de statut : un élément créé pendant la période et jamais déplacé ensuite a atteint le statut avec lequel il a été créé. Un élément dont le statut n'a pas changé pendant la période ne correspond à aucun statut : il disparaît dès qu'un statut est sélectionné. Le statut affiché dans la colonne Statut est celui que l'élément porte aujourd'hui, et il peut être différent : une tâche clôturée pendant la période puis rouverte depuis a atteint **Terminé**, et affiche **Ouvert**.
+Chacun de ces filtres, sauf les dates, démarre avec toutes les valeurs cochées et affiche **Toutes les sources**, **Toutes les catégories**, etc. Décochez des valeurs pour le restreindre. Décocher la dernière, ou cocher la dernière qui manque, revient à toutes les valeurs.
+
+**Statut d'arrivée** conserve les éléments que le dernier changement de statut de la période a laissés dans l'un des statuts sélectionnés. La création compte comme un changement de statut : un élément créé pendant la période et jamais déplacé ensuite a atteint le statut avec lequel il a été créé. Un élément dont le statut n'a pas changé pendant la période ne correspond à aucun statut : il disparaît dès que vous décochez un statut. Le statut affiché dans la colonne Statut est celui que l'élément porte aujourd'hui, et il peut être différent : une tâche clôturée pendant la période puis rouverte depuis a atteint **Terminé**, et affiche **Ouvert**.
 
 Un statut commun à plusieurs types, comme Terminé ou Suspendu, est un seul choix : le cocher sous Tâches le coche aussi sous Projets.
 
