@@ -2544,6 +2544,7 @@
         "editTitle": "Edit criterion",
         "createTitle": "Create criterion",
         "weight": "Weight",
+        "weightPositive": "Enter a weight above 0.",
         "inverted": "Inverted (higher position = lower score)",
         "scaleValues": "Scale values (in order)",
         "scaleValuesDescription": "For non-inverted criteria: first value = lowest score, last value = highest score. For inverted criteria: first value = highest score, last value = lowest score.",

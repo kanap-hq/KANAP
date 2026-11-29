@@ -3,8 +3,8 @@ import { Autocomplete, Stack, TextField } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { KanapDialog, PropertyRow } from '../../../components/design';
 import api from '../../../api';
-import { getApiErrorMessage, isDuplicateError } from '../../../utils/apiErrorMessage';
-import { keepEnterInRow } from './CriterionEditDialog';
+import { isDuplicateError } from '../../../utils/apiErrorMessage';
+import { SaveRefusal, keepEnterInRow, saveRefusal } from './dialogErrors';
 import type { Skill } from './types';
 
 /** Create or edit a skill: its category, picked or typed, and its name. */
@@ -25,6 +25,7 @@ export function SkillEditDialog({
   const [category, setCategory] = useState('');
   const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
+  const [nameTaken, setNameTaken] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -35,10 +36,12 @@ export function SkillEditDialog({
       setCategory('');
       setName('');
     }
+    setNameTaken(false);
     setError(null);
   }, [skill, open]);
 
   const handleSave = async () => {
+    setNameTaken(false);
     setError(null);
     setSaving(true);
 
@@ -50,9 +53,8 @@ export function SkillEditDialog({
       }
       onSave();
     } catch (e: any) {
-      setError(isDuplicateError(e)
-        ? t('settings.skills.messages.duplicateName')
-        : getApiErrorMessage(e, t, t('settings.messages.saveFailed')));
+      if (isDuplicateError(e)) setNameTaken(true);
+      else setError(saveRefusal(e, t, t('settings.messages.saveFailed')));
     } finally {
       setSaving(false);
     }
@@ -66,6 +68,7 @@ export function SkillEditDialog({
       onSave={handleSave}
       saveDisabled={!category.trim() || !name.trim()}
       saveLoading={saving}
+      footerLeft={<SaveRefusal message={error} />}
     >
       <Stack spacing={1.5}>
         <PropertyRow label={t('settings.skills.dialog.category')} required>
@@ -73,8 +76,8 @@ export function SkillEditDialog({
             freeSolo
             options={existingCategories}
             value={category}
-            onChange={(_, v) => { setError(null); setCategory(v || ''); }}
-            onInputChange={(_, v) => { setError(null); setCategory(v); }}
+            onChange={(_, v) => { setNameTaken(false); setCategory(v || ''); }}
+            onInputChange={(_, v) => { setNameTaken(false); setCategory(v); }}
             // Enter picks the option highlighted, or keeps the category typed: it never saves.
             onKeyDown={keepEnterInRow}
             renderInput={(params) => (
@@ -92,9 +95,9 @@ export function SkillEditDialog({
           <TextField
             variant="standard"
             value={name}
-            onChange={(e) => { setError(null); setName(e.target.value); }}
-            error={!!error}
-            helperText={error ?? undefined}
+            onChange={(e) => { setNameTaken(false); setName(e.target.value); }}
+            error={nameTaken}
+            helperText={nameTaken ? t('settings.skills.messages.duplicateName') : undefined}
             inputProps={{ 'aria-label': t('settings.skills.dialog.name') }}
             fullWidth
           />

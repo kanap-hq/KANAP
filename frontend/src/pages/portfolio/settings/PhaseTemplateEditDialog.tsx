@@ -8,8 +8,8 @@ import InfoHint from '../../../components/workspace/InfoHint';
 import { useTranslation } from 'react-i18next';
 import { FieldLabel, KanapDialog, PropertyRow } from '../../../components/design';
 import api from '../../../api';
-import { getApiErrorMessage, isDuplicateError } from '../../../utils/apiErrorMessage';
-import { keepEnterInRow } from './CriterionEditDialog';
+import { isDuplicateError } from '../../../utils/apiErrorMessage';
+import { SaveRefusal, keepEnterInRow, saveRefusal } from './dialogErrors';
 import type { PhaseTemplate, PhaseTemplateItem } from './types';
 
 /** Create or edit a phase template: its name and its phases, each with an optional milestone. */
@@ -28,6 +28,7 @@ export function PhaseTemplateEditDialog({
   const [name, setName] = useState('');
   const [items, setItems] = useState<PhaseTemplateItem[]>([]);
   const [saving, setSaving] = useState(false);
+  const [nameTaken, setNameTaken] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -44,6 +45,7 @@ export function PhaseTemplateEditDialog({
         },
       ]);
     }
+    setNameTaken(false);
     setError(null);
   }, [template, open, t]);
 
@@ -67,6 +69,7 @@ export function PhaseTemplateEditDialog({
   };
 
   const handleSave = async () => {
+    setNameTaken(false);
     setError(null);
     setSaving(true);
 
@@ -89,9 +92,8 @@ export function PhaseTemplateEditDialog({
 
       onSave();
     } catch (e: any) {
-      setError(isDuplicateError(e)
-        ? t('settings.phaseTemplates.messages.duplicateName')
-        : getApiErrorMessage(e, t, t('settings.messages.saveFailed')));
+      if (isDuplicateError(e)) setNameTaken(true);
+      else setError(saveRefusal(e, t, t('settings.messages.saveFailed')));
     } finally {
       setSaving(false);
     }
@@ -110,6 +112,7 @@ export function PhaseTemplateEditDialog({
       onSave={handleSave}
       saveDisabled={!isValid}
       saveLoading={saving}
+      footerLeft={<SaveRefusal message={error} />}
       sx={{ maxWidth: 760 }}
     >
       <Stack spacing={1.5}>
@@ -117,9 +120,9 @@ export function PhaseTemplateEditDialog({
           <TextField
             variant="standard"
             value={name}
-            onChange={(e) => { setError(null); setName(e.target.value); }}
-            error={!!error}
-            helperText={error ?? undefined}
+            onChange={(e) => { setNameTaken(false); setName(e.target.value); }}
+            error={nameTaken}
+            helperText={nameTaken ? t('settings.phaseTemplates.messages.duplicateName') : undefined}
             inputProps={{ 'aria-label': t('settings.phaseTemplates.dialog.templateName') }}
             fullWidth
           />

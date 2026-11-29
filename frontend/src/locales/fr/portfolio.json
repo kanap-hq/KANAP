@@ -2544,6 +2544,7 @@
         "editTitle": "Modifier le critère",
         "createTitle": "Créer un critère",
         "weight": "Pondération",
+        "weightPositive": "Saisissez une pondération supérieure à 0.",
         "inverted": "Inversé (position plus haute = score plus bas)",
         "scaleValues": "Valeurs de l'échelle (dans l'ordre)",
         "scaleValuesDescription": "Pour les critères non inversés : première valeur = score le plus bas, dernière valeur = score le plus haut. Pour les critères inversés : première valeur = score le plus haut, dernière valeur = score le plus bas.",

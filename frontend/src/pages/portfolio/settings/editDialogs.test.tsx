@@ -89,6 +89,32 @@ describe('criterion dialog', () => {
     expect(within(dialog).queryByText('settings.scoring.messages.duplicateName')).toBeNull();
   });
 
+  it('sends no weight of 0 or below, and says so under the weight', () => {
+    const dialog = open();
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'settings.fields.name' }), { target: { value: 'Impact' } });
+    const weight = within(dialog).getByRole('textbox', { name: 'settings.scoring.dialog.weight' });
+    fireEvent.change(weight, { target: { value: '0' } });
+    expect(within(dialog).getByText('settings.scoring.dialog.weightPositive')).toBeInTheDocument();
+    expect(weight).toHaveAttribute('aria-invalid', 'true');
+    expect(within(dialog).getByRole('button', { name: 'buttons.save' })).toBeDisabled();
+    enter(within(dialog).getByRole('textbox', { name: 'settings.fields.name' }));
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a plain server sentence', { response: { status: 400, data: { statusCode: 400, error: 'Bad Request', message: 'Weight must be positive' } } }],
+    ['a network failure', { message: 'Network Error' }],
+  ])('shows %s as the translated sentence in the footer, never under the name', async (_label, refusal) => {
+    api.post.mockRejectedValue(refusal);
+    const dialog = open();
+    const name = within(dialog).getByRole('textbox', { name: 'settings.fields.name' });
+    fireEvent.change(name, { target: { value: 'Impact' } });
+    enter(name);
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('settings.messages.saveFailed');
+    expect(within(dialog).queryByText('Weight must be positive')).toBeNull();
+    expect(name).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('cancels on Escape', () => {
     const onClose = vi.fn();
     const dialog = open(onClose);
@@ -140,6 +166,33 @@ describe('skill dialog', () => {
     const dialog = open(onClose);
     fireEvent.keyDown(within(dialog).getByRole('textbox', { name: 'settings.skills.dialog.name' }), { key: 'Escape' });
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+const plainRefusal = { response: { status: 400, data: { statusCode: 400, error: 'Bad Request', message: 'name cannot be empty' } } };
+
+describe('refusals that are not a taken name', () => {
+  it('shows the skill dialog its translated sentence in the footer', async () => {
+    api.post.mockRejectedValue(plainRefusal);
+    renderDialog(<SkillEditDialog open skill={null} existingCategories={[]} onClose={vi.fn()} onSave={vi.fn()} />);
+    const dialog = screen.getByRole('dialog', { name: 'settings.skills.dialog.createTitle' });
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'settings.skills.dialog.category' }), { target: { value: 'Data' } });
+    const name = within(dialog).getByRole('textbox', { name: 'settings.skills.dialog.name' });
+    fireEvent.change(name, { target: { value: 'SQL' } });
+    enter(name);
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('settings.messages.saveFailed');
+    expect(within(dialog).queryByText('name cannot be empty')).toBeNull();
+  });
+
+  it('shows the phase template dialog its translated sentence in the footer', async () => {
+    api.post.mockRejectedValue(plainRefusal);
+    renderDialog(<PhaseTemplateEditDialog open template={null} onClose={vi.fn()} onSave={vi.fn()} />);
+    const dialog = screen.getByRole('dialog', { name: 'settings.phaseTemplates.dialog.createTitle' });
+    const name = within(dialog).getByRole('textbox', { name: 'settings.phaseTemplates.dialog.templateName' });
+    fireEvent.change(name, { target: { value: 'Agile' } });
+    enter(name);
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('settings.messages.saveFailed');
+    expect(within(dialog).queryByText('name cannot be empty')).toBeNull();
   });
 });
 

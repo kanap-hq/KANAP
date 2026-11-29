@@ -2544,6 +2544,7 @@
         "editTitle": "Kriterium bearbeiten",
         "createTitle": "Kriterium erstellen",
         "weight": "Gewichtung",
+        "weightPositive": "Geben Sie eine Gewichtung über 0 ein.",
         "inverted": "Invertiert (höhere Position = niedrigerer Score)",
         "scaleValues": "Skalenwerte (in Reihenfolge)",
         "scaleValuesDescription": "Für nicht invertierte Kriterien: erster Wert = niedrigster Score, letzter Wert = höchster Score. Für invertierte Kriterien: erster Wert = höchster Score, letzter Wert = niedrigster Score.",

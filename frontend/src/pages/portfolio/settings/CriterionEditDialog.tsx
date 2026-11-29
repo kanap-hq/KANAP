@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Box, Button, Checkbox, FormControlLabel, IconButton, Stack, TextField, Typography,
 } from '@mui/material';
@@ -11,13 +11,9 @@ import FormattedNumberField from '../../../components/inputs/FormattedNumberFiel
 import { decimalMark } from '../../../i18n/formatters';
 import { useLocale } from '../../../i18n/useLocale';
 import api from '../../../api';
-import { getApiErrorMessage, isDuplicateError } from '../../../utils/apiErrorMessage';
+import { isDuplicateError } from '../../../utils/apiErrorMessage';
+import { SaveRefusal, keepEnterInRow, saveRefusal } from './dialogErrors';
 import type { Criterion, CriterionValue } from './types';
-
-/** Enter in a row of a list inside a dialog moves nothing and saves nothing: the dialog saves from its name. */
-export function keepEnterInRow(event: KeyboardEvent<HTMLElement>) {
-  if (event.key === 'Enter') event.preventDefault();
-}
 
 const MANDATORY_COLUMN = 110;
 
@@ -40,7 +36,9 @@ export function CriterionEditDialog({
   const [weight, setWeight] = useState(1);
   const [values, setValues] = useState<CriterionValue[]>([]);
   const [saving, setSaving] = useState(false);
+  const [nameTaken, setNameTaken] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const weightValid = Number.isFinite(weight) && weight > 0;
 
   useEffect(() => {
     if (criterion) {
@@ -57,6 +55,7 @@ export function CriterionEditDialog({
         { label: t('settings.scoring.dialog.defaults.high'), triggers_mandatory_bypass: false },
       ]);
     }
+    setNameTaken(false);
     setError(null);
   }, [criterion, open, t]);
 
@@ -78,6 +77,7 @@ export function CriterionEditDialog({
   };
 
   const handleSave = async () => {
+    setNameTaken(false);
     setError(null);
     setSaving(true);
 
@@ -101,9 +101,8 @@ export function CriterionEditDialog({
 
       onSave();
     } catch (e: any) {
-      setError(isDuplicateError(e)
-        ? t('settings.scoring.messages.duplicateName')
-        : getApiErrorMessage(e, t, t('settings.messages.saveFailed')));
+      if (isDuplicateError(e)) setNameTaken(true);
+      else setError(saveRefusal(e, t, t('settings.messages.saveFailed')));
     } finally {
       setSaving(false);
     }
@@ -115,8 +114,9 @@ export function CriterionEditDialog({
       title={criterion ? t('settings.scoring.dialog.editTitle') : t('settings.scoring.dialog.createTitle')}
       onClose={onClose}
       onSave={handleSave}
-      saveDisabled={!name.trim() || values.some((v) => !v.label.trim())}
+      saveDisabled={!name.trim() || !weightValid || values.some((v) => !v.label.trim())}
       saveLoading={saving}
+      footerLeft={<SaveRefusal message={error} />}
       sx={{ maxWidth: 600 }}
     >
       <Stack spacing={1.5}>
@@ -124,16 +124,16 @@ export function CriterionEditDialog({
           <TextField
             variant="standard"
             value={name}
-            onChange={(e) => { setError(null); setName(e.target.value); }}
-            error={!!error}
-            helperText={error ?? undefined}
+            onChange={(e) => { setNameTaken(false); setName(e.target.value); }}
+            error={nameTaken}
+            helperText={nameTaken ? t('settings.scoring.messages.duplicateName') : undefined}
             inputProps={{ 'aria-label': t('settings.fields.name') }}
             fullWidth
           />
         </PropertyRow>
 
-        <Stack direction="row" spacing={2} alignItems="flex-end">
-          <PropertyRow label={t('settings.scoring.dialog.weight')} sx={{ width: 120 }}>
+        <Stack direction="row" spacing={2} alignItems="flex-start">
+          <PropertyRow label={t('settings.scoring.dialog.weight')} sx={{ width: 200 }}>
             <FormattedNumberField
               variant="standard"
               value={weight}
@@ -142,6 +142,8 @@ export function CriterionEditDialog({
               decimalSeparator={decimalMark(locale)}
               onChange={(event) => setWeight(Number(event.target.value))}
               inputProps={{ 'aria-label': t('settings.scoring.dialog.weight') }}
+              error={!weightValid}
+              helperText={weightValid ? undefined : t('settings.scoring.dialog.weightPositive')}
               fullWidth
             />
           </PropertyRow>
@@ -154,7 +156,7 @@ export function CriterionEditDialog({
               />
             }
             label={t('settings.scoring.dialog.inverted')}
-            sx={{ pb: '5px', '& .MuiFormControlLabel-label': { fontSize: 13 } }}
+            sx={{ mt: '21px', '& .MuiFormControlLabel-label': { fontSize: 13 } }}
           />
         </Stack>
 

@@ -2544,6 +2544,7 @@
         "editTitle": "Editar criterio",
         "createTitle": "Crear criterio",
         "weight": "Peso",
+        "weightPositive": "Introduzca un peso mayor que 0.",
         "inverted": "Invertido (posición más alta = puntuación más baja)",
         "scaleValues": "Valores de la escala (en orden)",
         "scaleValuesDescription": "Para criterios no invertidos: primer valor = puntuación más baja, último valor = puntuación más alta. Para criterios invertidos: primer valor = puntuación más alta, último valor = puntuación más baja.",

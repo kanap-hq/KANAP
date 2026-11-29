@@ -45,9 +45,9 @@ Each criterion name is unique: a name another criterion already has is refused, 
 - Click the edit icon
 - Modify name, weight, inversion, or values
 - Click **Save**
-- Removing a value moves the requests and projects that had it to the adjacent value with the lower score
+- Removing a value moves the requests and projects that had it to the nearest remaining value on the lower-score side, or to the nearest one on the other side when there is none. If no former value remains, the criterion is emptied on those requests and projects
 
-A new enabled criterion, and a change of weight, inversion, enabling or values, update the scores of every open request and project: a criterion left empty counts at the bottom of its scale.
+A new enabled criterion, and a change of weight, inversion, enabling or values, update the scores of every open request and project: a criterion left empty counts as its first value (the lowest score, or the highest on an inverted criterion).
 
 **To delete a criterion**:
 - Click the delete icon
