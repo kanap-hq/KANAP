@@ -4,7 +4,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { adminMenuEntries, type AdminMenuContext } from '../pages/admin/adminMenu';
 
-// Branding, Authentication and the Audit log follow the Organization right: their addresses open
+// Branding, Authentication and the Audit log follow the Organization right, and Roles opens with
+// it read-only (with access to all data) as with the users administration: their addresses open
 // and close as the Administration menu shows them, in the cloud and on site, in every spelling the
 // router reads as the plain address.
 
@@ -56,7 +57,7 @@ vi.mock('../pages/PendingAccessPage', () => ({ default: () => null }));
 
 import ProtectedRoute from './ProtectedRoute';
 
-const addresses = ['/admin/branding', '/admin/auth', '/admin/audit-logs'] as const;
+const addresses = ['/admin/branding', '/admin/auth', '/admin/audit-logs', '/admin/roles'] as const;
 
 function openAt(path: string): 'opens' | 'refused' | 'other' {
   cleanup();
@@ -94,17 +95,19 @@ afterEach(() => Object.assign(state, { isGlobalAdmin: false, limited: false, gra
 
 const profiles: Array<[string, () => void, Record<(typeof addresses)[number], 'opens' | 'refused'>]> = [
   ['an organization reader alone', () => { state.grants = { organization: 'reader' }; },
-    { '/admin/branding': 'opens', '/admin/auth': 'opens', '/admin/audit-logs': 'opens' }],
+    { '/admin/branding': 'opens', '/admin/auth': 'opens', '/admin/audit-logs': 'opens', '/admin/roles': 'opens' }],
   ['an organization administrator alone', () => { state.grants = { organization: 'admin' }; },
-    { '/admin/branding': 'opens', '/admin/auth': 'opens', '/admin/audit-logs': 'opens' }],
+    { '/admin/branding': 'opens', '/admin/auth': 'opens', '/admin/audit-logs': 'opens', '/admin/roles': 'opens' }],
   ['a users administrator alone', () => { state.grants = { users: 'admin' }; },
-    { '/admin/branding': 'refused', '/admin/auth': 'refused', '/admin/audit-logs': 'refused' }],
+    { '/admin/branding': 'refused', '/admin/auth': 'refused', '/admin/audit-logs': 'refused', '/admin/roles': 'opens' }],
+  ['a users reader alone', () => { state.grants = { users: 'reader' }; },
+    { '/admin/branding': 'refused', '/admin/auth': 'refused', '/admin/audit-logs': 'refused', '/admin/roles': 'refused' }],
   ['an organization and users administrator', () => { state.grants = { organization: 'admin', users: 'admin' }; },
-    { '/admin/branding': 'opens', '/admin/auth': 'opens', '/admin/audit-logs': 'opens' }],
+    { '/admin/branding': 'opens', '/admin/auth': 'opens', '/admin/audit-logs': 'opens', '/admin/roles': 'opens' }],
   ['an organization reader with a limited access', () => { state.grants = { organization: 'reader' }; state.limited = true; },
-    { '/admin/branding': 'opens', '/admin/auth': 'opens', '/admin/audit-logs': 'refused' }],
+    { '/admin/branding': 'opens', '/admin/auth': 'opens', '/admin/audit-logs': 'refused', '/admin/roles': 'refused' }],
   ['the Administrator', () => { state.isGlobalAdmin = true; },
-    { '/admin/branding': 'opens', '/admin/auth': 'opens', '/admin/audit-logs': 'opens' }],
+    { '/admin/branding': 'opens', '/admin/auth': 'opens', '/admin/audit-logs': 'opens', '/admin/roles': 'opens' }],
 ];
 
 for (const [place, singleTenant] of [['in the cloud', false], ['on site', true]] as const) {

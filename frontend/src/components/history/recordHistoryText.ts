@@ -806,7 +806,8 @@ function peopleLine(change: RecordHistoryChange, context: HistoryTextContext): H
     case 'data_access_node':
       return { label: t('dataAccess.accessLabel', { name: accessNodeText(change.node, t) }), ...sides(change, (value) => accessText(value, t)) };
     case 'permission':
-      return { label: rightText(change.resource, t), ...sides(change, (value) => (typeof value === 'string' && value ? rightLevelLabel(asTFunction(t), value) : DASH)) };
+      // No right reads as the roles page shows it: "None".
+      return { label: rightText(change.resource, t), ...sides(change, (value) => rightLevelLabel(asTFunction(t), typeof value === 'string' && value ? value : 'none')) };
     case 'duplicated_from':
       return typeof change.after === 'string' && change.after
         ? { text: t('auditLogs.history.duplicatedFrom', { name: roleText(change.after, t) }) }
