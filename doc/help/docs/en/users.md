@@ -2,6 +2,13 @@
 
 Manage who can access Kadratis and what they can do.
 
+## Where to find it
+
+- Module: **Administration**
+- Path: **Administration → Users**
+- Route: `/admin/users`
+- Permission: `users:admin`, to open the page and to change people
+
 ## The Users Grid
 
 **Default columns**:
@@ -46,7 +53,7 @@ Toolbar actions:
 | **Disable** | Disable the selected users. They are signed out immediately. | `users:admin` |
 | **Delete** | Remove selected users permanently. Your own account is kept: the confirmation says so before anything is deleted. To keep a user's history and block their access, disable them instead | `users:admin` |
 
-`users:reader` is enough to open the page and read the list. Every action above, and the row actions below, require `users:admin`.
+The page opens with `users:admin`, which also gives every action above and the row actions below.
 
 Row actions, from the menu at the end of each row:
 
@@ -162,4 +169,4 @@ A new account starts with the **Contact** system role and no permissions. The pe
 
 > Your account has no access yet. Ask your administrator to grant you access.
 
-Administrators receive an email when this happens. To give the person access, open **Admin > Users**, find them by their **Pending access** status, and assign a role.
+Administrators receive an email when this happens. To give the person access, open **Administration → Users**, find them by their **Pending access** status, and assign a role.

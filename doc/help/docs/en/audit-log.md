@@ -2,10 +2,12 @@
 
 The Audit Log page keeps the history of data changes and of security events in your workspace. Use it to see who changed what and when, who signed in, and who exported data.
 
-## Access
+## Where to find it
 
+- Module: **Administration**
+- Path: **Administration → Audit log**
 - Route: `/admin/audit-logs`
-- Required permission: `organization:reader`, and access to all data. A person whose data access is limited does not see the Audit Log, whatever their roles.
+- Permission: `organization:reader`, and access to all data. A person whose data access is limited does not see the Audit Log, whatever their roles.
 - The log is read-only. You can browse it, filter it and export it, but you cannot edit or delete entries.
 
 ## What is recorded

@@ -2,6 +2,13 @@
 
 Configure single sign-on (SSO) for your organization. This page is only available when the SSO feature is enabled and is not accessible from the platform-admin host.
 
+## Where to find it
+
+- Module: **Administration**
+- Path: **Administration → Authentication**
+- Route: `/admin/auth`
+- Permission: `organization:reader` to view. Every action needs `organization:admin`, `users:admin` and access to all data
+
 Organization at Reader or Admin level shows the connection and the sync results, with no action. The actions change the accounts of the whole workspace, or lead to a sync that does: a connection to another directory, then the sync, disables the linked accounts that directory does not know. **Connect**, **Reconnect**, **Test sign-in**, **Grant access in Microsoft Entra**, **Sync now** and **Disconnect** need Organization at Admin level, `users:admin` and access to all data.
 
 ## Microsoft Entra ID

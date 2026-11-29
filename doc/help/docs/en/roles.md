@@ -2,6 +2,13 @@
 
 Define what each role can do across Kadratis.
 
+## Where to find it
+
+- Module: **Administration**
+- Path: **Administration → Roles**
+- Route: `/admin/roles`
+- Permission: `users:admin`, to open the page and to change roles
+
 ## How Roles Work
 
 Each role has permission levels for different resources:

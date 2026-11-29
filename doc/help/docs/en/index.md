@@ -121,17 +121,22 @@ Ten minutes per path, with the Fromage & Co example or with your own data:
 
 ### Administration
 
-- [Admin & Users](admin.md): Manage users, roles, authentication, and audit logs
+- [Administration](admin.md): Overview of the Administration menu, its pages and who opens them
+- [Users](users.md): Create, invite, disable and import the people who use Kadratis, and give them roles
+- [Roles](roles.md): Define what each role can do, and duplicate built-in roles
 - [Data access](data-access.md): Limit a person to the budget and contracts of some companies or cost centers
-- [Record history](record-history.md): Who changed a record, what and when, from its History tab
+- [Audit log](audit-log.md): Review data changes, sign-ins and exports with filters, detail view and CSV or Excel export
+- [Billing](billing.md): Subscription, plan, invoicing information and invoices
+- [Authentication](authentication.md): Microsoft Entra ID single sign-on and the daily directory sync
 - [Branding](branding.md): Customize your tenant logo and light/dark primary colors
 - [Sample data](sample-data.md): Explore Kadratis with a fictional company, then erase it and start clean
-- [Audit Log](audit-log.md): Review data changes, sign-ins and exports with filters, detail view and CSV or Excel export
+- [Record history](record-history.md): Who changed a record, what and when, from its History tab
 - [AI models](ai-models.md): Register the AI models your organization uses, with their prices, and set the default
 - [Kad Settings](ai-settings.md): Choose the model Kad uses, plus chat features, retention, and MCP keys
 - [Usage & costs](ai-usage.md): AI usage and real costs across chat and agents, by agent and by model
 - [Integrations](integrations.md): Connect GLPI for ticket import and for agents
 - [Scheduled Tasks](scheduled-tasks.md): Review and manage recurring background jobs
+- [All settings](all-settings.md): Every settings page you can open, on one screen
 
 ### Deployment & Operations
 

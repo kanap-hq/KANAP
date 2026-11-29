@@ -2,6 +2,14 @@
 
 Manage your subscription, your invoicing information and your invoices.
 
+## Where to find it
+
+- Module: **Administration**
+- Path: **Administration → Billing**
+- Route: `/admin/billing`
+- Permission: `billing:reader` to open the page. A reader sees the same fields and buttons, greyed out. Every change and every action needs a billing admin: `billing:admin`, or the Administrator role
+- Available on the cloud service only
+
 ## Subscription Overview
 
 The top of the page sums up your subscription in two lines:
