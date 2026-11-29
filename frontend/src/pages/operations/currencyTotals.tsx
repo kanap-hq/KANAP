@@ -44,10 +44,10 @@ function totalText({ currency, value }: CurrencyTotal, locale: string): string {
   return currency ? `${amount} ${currency}` : amount;
 }
 
-/** The totals in a sentence, as a list of the language: `1 204,80 EUR and 9 000 USD`. */
+/** The totals in a sentence, as a list of the language: `1 204,80 EUR and 9 000 USD`. A total never breaks across two lines. */
 export function currencyTotalsSentence(totals: readonly CurrencyTotal[], locale: string): string {
   if (totals.length === 0) return formatOperationAmount(0, locale);
-  return joinNames(totals.map((total) => totalText(total, locale)), locale);
+  return joinNames(totals.map((total) => totalText(total, locale).replace(/ /g, '\u00a0')), locale);
 }
 
 /** The totals as a number of the panel: one currency under the other. */
