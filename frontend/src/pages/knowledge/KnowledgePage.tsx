@@ -9,10 +9,6 @@ import {
   ButtonGroup,
   CircularProgress,
   Divider,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   FormControlLabel,
   ListSubheader,
   Menu,
@@ -38,6 +34,7 @@ import api from '../../api';
 import { useNotify } from '../../components/notify/NotifyProvider';
 import DeleteSelectedButton from '../../components/DeleteSelectedButton';
 import DeleteIconButton from '../../components/workspace/DeleteIconButton';
+import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import { recordsInUseCheck } from '../../utils/deleteCheck';
 import ChipToggleBar, { ChipToggleContextLine } from '../../components/ChipToggleBar';
 import { KanapDialog, PropertyRow, StatusDot, useKanapDialogs } from '../../components/design';
@@ -770,6 +767,14 @@ export default function KnowledgePage() {
     );
   }, [getLibrarySelectableUserLabel, profile?.id]);
 
+  const renderLibraryUserRow = useCallback((option: KnowledgeContributorOption) => (
+    <div style={{ fontWeight: 500 }}>{getLibrarySelectableUserLabel(option)}</div>
+  ), [getLibrarySelectableUserLabel]);
+  const isLibraryUserSeparator = useCallback(
+    (option: KnowledgeContributorOption) => option.id === profile?.id,
+    [profile?.id],
+  );
+
   const handleLibraryOwnerChange = useCallback((nextOwner: KnowledgeContributorOption | null) => {
     const nextOwnerId = nextOwner?.id || null;
     setLibrarySettingsOwnerId(nextOwnerId);
@@ -777,6 +782,14 @@ export default function KnowledgePage() {
     setLibrarySettingsReaderIds((current) => current.filter((userId) => userId !== nextOwnerId));
     setLibrarySettingsWriterIds((current) => current.filter((userId) => userId !== nextOwnerId));
   }, []);
+
+  // The owner and the writers read the library already: shown ticked among the readers, never
+  // stored with them.
+  const libraryReaderNote = useCallback((option: KnowledgeContributorOption) => {
+    if (option.id === librarySettingsOwnerId) return t('dialogs.editLibrary.fields.owner');
+    if (librarySettingsWriterIds.includes(option.id)) return t('dialogs.editLibrary.notes.writer');
+    return undefined;
+  }, [librarySettingsOwnerId, librarySettingsWriterIds, t]);
 
   const handleLibraryReadersChange = useCallback((nextUsers: KnowledgeContributorOption[]) => {
     const nextIds = Array.from(new Set(nextUsers.map((user) => user.id)))
@@ -1546,45 +1559,35 @@ export default function KnowledgePage() {
                 {librarySettingsAccessMode === 'restricted' && (
                   <>
                     <PropertyRow label={t('dialogs.editLibrary.fields.readers')}>
-                      <Autocomplete
-                        multiple
+                      <MultiChoiceField<KnowledgeContributorOption>
                         options={librarySelectableUsers}
                         value={selectedLibraryReaders}
-                        onChange={(_event, value) => handleLibraryReadersChange(value)}
+                        onChange={handleLibraryReadersChange}
+                        getOptionImplied={(option) => libraryReaderNote(option) != null}
+                        getOptionNote={libraryReaderNote}
                         getOptionLabel={(option) => option.label || option.email || option.id}
                         isOptionEqualToValue={(option, value) => option.id === value.id}
-                        filterSelectedOptions
-                        renderOption={renderLibrarySelectableUserOption}
+                        renderOption={renderLibraryUserRow}
+                        separatorAfter={isLibraryUserSeparator}
                         noOptionsText={t('common:selects.noUsersFound')}
-                        ListboxProps={{ sx: drawerAutocompleteListboxSx }}
-                        renderInput={(params) => (
-                          <TextField
-                            {...params}
-                            variant="standard"
-                            placeholder={t('dialogs.editLibrary.fields.readers')}
-                          />
-                        )}
+                        placeholder={t('dialogs.editLibrary.fields.readers')}
+                        ariaLabel={t('dialogs.editLibrary.fields.readers')}
                       />
                     </PropertyRow>
                     <PropertyRow label={t('dialogs.editLibrary.fields.writers')}>
-                      <Autocomplete
-                        multiple
+                      <MultiChoiceField<KnowledgeContributorOption>
                         options={librarySelectableUsers}
                         value={selectedLibraryWriters}
-                        onChange={(_event, value) => handleLibraryWritersChange(value)}
+                        onChange={handleLibraryWritersChange}
+                        getOptionImplied={(option) => option.id === librarySettingsOwnerId}
+                        getOptionNote={(option) => (option.id === librarySettingsOwnerId ? t('dialogs.editLibrary.fields.owner') : undefined)}
                         getOptionLabel={(option) => option.label || option.email || option.id}
                         isOptionEqualToValue={(option, value) => option.id === value.id}
-                        filterSelectedOptions
-                        renderOption={renderLibrarySelectableUserOption}
+                        renderOption={renderLibraryUserRow}
+                        separatorAfter={isLibraryUserSeparator}
                         noOptionsText={t('common:selects.noUsersFound')}
-                        ListboxProps={{ sx: drawerAutocompleteListboxSx }}
-                        renderInput={(params) => (
-                          <TextField
-                            {...params}
-                            variant="standard"
-                            placeholder={t('dialogs.editLibrary.fields.writers')}
-                          />
-                        )}
+                        placeholder={t('dialogs.editLibrary.fields.writers')}
+                        ariaLabel={t('dialogs.editLibrary.fields.writers')}
                       />
                     </PropertyRow>
                     {!libraryHasRestrictedMembers && (
@@ -1610,15 +1613,7 @@ export default function KnowledgePage() {
         )}
       </KanapDialog>
 
-      <Dialog open={typesManagerOpen} onClose={() => setTypesManagerOpen(false)} fullWidth maxWidth="lg">
-        <DialogTitle>{t('dialogs.manageTypes.title')}</DialogTitle>
-        <DialogContent>
-          <KnowledgeTypesManager />
-        </DialogContent>
-        <DialogActions>
-          <Button variant="action" onClick={() => setTypesManagerOpen(false)}>{t('common:buttons.close')}</Button>
-        </DialogActions>
-      </Dialog>
+      <KnowledgeTypesManager open={typesManagerOpen} onClose={() => setTypesManagerOpen(false)} />
 
       <KanapDialog
         open={templatePickerOpen}

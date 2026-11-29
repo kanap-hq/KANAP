@@ -52,7 +52,7 @@ Die Seite Audit-Protokoll bewahrt die Historie der Datenänderungen und der Sich
 
 ### Was aufgezeichnet wird
 
-**Datenänderungen**: Erstellen, Aktualisieren, Löschen und Deaktivieren von Datensätzen, mit Benutzer, Zeitpunkt sowie den Werten vorher und nachher.
+**Datenänderungen**: Erstellen, Aktualisieren, Löschen und Deaktivieren von Datensätzen, mit Benutzer, Zeitpunkt sowie den Werten vorher und nachher. Das Speichern eines Datensatzes ohne Änderung schreibt keine Zeile. Ein in der Wissensdatenbank gespeichertes Dokument erhält jedes Mal eine neue Revision, daher schreibt jedes Speichern seine Zeile. Ein ersetztes Passwort oder Geheimnis schreibt seine Zeile, die angibt, dass es ersetzt wurde. Sein Wert wird nicht ins Protokoll geschrieben. Ein Speichern, das nur eine mit dem Datensatz geführte Liste ändert (die Protokolle oder Server einer Verbindung, die Middleware-Anwendungen einer Schnittstelle, die Mitwirkenden, Klassifizierungen oder Beziehungen eines Dokuments), schreibt seine Zeile, die die geänderte Liste nennt.
 
 **Rollenänderungen**: Erstellen, Umbenennen und Löschen einer Rolle sowie jede Änderung ihrer Berechtigungen.
 
@@ -92,9 +92,11 @@ Anmelde- und Sitzungsereignisse werden nach **365 Tagen** gelöscht. Datenänder
   - Quelle (`user`, `system`, `webhook`)
 - Beliebige Zeile öffnen, um vollständige Details anzuzeigen:
   - Metadaten-Chips (Datum, Tabelle, Aktion, Quelle, Grund oder Quellreferenz, Datensatz, Benutzer)
-  - Die Geschäftsreferenz des Datensatzes in der Kopfzeile (zum Beispiel `PRJ-3`, `APP-12`, `AST-31`, `LOC-4`, `CONN-2` oder `INT-8`), sofern der Eintrag eine trägt. Ohne Referenz zeigt die Kopfzeile **Kennung** und behält die gespeicherte ID in einem Tooltip
-  - Eine Tabelle der Felder: **Feld**, **Vorher** und **Nachher** bei einer Änderung, **Feld** und **Wert** bei jedem anderen Eintrag. Feldnamen erscheinen in Ihrer Sprache, sofern bekannt. Datumsangaben, Ja/Nein-Werte und Personen werden lesbar dargestellt; andere Kennungen erscheinen als **Kennung**, mit dem Wert in einem Tooltip. Technische Felder wie `id`, `tenant_id` und `updated_at` werden ausgelassen
+  - Der Datensatz in der Kopfzeile: seine Geschäftsreferenz und sein Name (zum Beispiel `SUP-25 Adobe` oder `APP-12 Atlas`), oder das, was davon bekannt ist (bei einer Integrationsverbindung das System, mit dem sie verbindet). Eine Zeile, die zu einem anderen Datensatz gehört, etwa die Rollen einer Person oder die Phase eines Projekts, nennt diesen Datensatz. Ist nichts bekannt, hat die Kopfzeile keine Datensatzzeile
+  - Eine Tabelle der Felder: **Feld**, **Vorher** und **Nachher** bei einer Änderung, **Feld** und **Wert** bei jedem anderen Eintrag. Feldnamen erscheinen in Ihrer Sprache, sofern bekannt. Datumsangaben, Ja/Nein-Werte und Personen werden lesbar dargestellt. Ein verknüpfter Datensatz (ein Lieferant, eine Quelle, ein Unternehmen) zeigt seine Referenz und seinen Namen, wenn Sie sein Modul lesen dürfen, **Gelöschter Datensatz**, wenn er nicht mehr existiert, und sonst **Kennung**, mit dem Wert in einem Tooltip. Technische Felder wie `id`, `tenant_id` und `updated_at` werden ausgelassen
+  - Einstellungen erscheinen mit einer Zeile pro Wert, die Teile des Namens durch `›` verbunden (zum Beispiel **Labels › Budget** für eine Budgetspalte). Eine Änderung zeigt nur die Werte, die sich geändert haben. In einer Liste wie den IT-Einstellungen zeigt ein hinzugefügter oder entfernter Wert auf der anderen Seite einen Strich
   - **Rohdaten anzeigen** zeigt das vollständige JSON vorher und nachher
+  - **Schließen** oder `Escape` schließt die Details
 - Das Protokoll als CSV oder Excel exportieren (siehe unten)
 
 ### Spalten

@@ -60,7 +60,7 @@ Die Liste zeigt alle Unternehmen Ihres Arbeitsbereichs. Verwenden Sie sie, um wi
 
 - Eine Kennzahl, die für das Jahr nie erfasst wurde, zeigt **—**. Eine erfasste Null zeigt **0**
 - Zahlen folgen der Sprache von Kadratis: Dezimalkomma auf Deutsch, Französisch und Spanisch, Dezimalpunkt auf Englisch
-- Der Umsatz jeder Zeile ist in der Basiswährung des Unternehmens. Die Zeile **Gesamt** ist in der Berichtswährung: Jeder Umsatz wird zu den Kursen des Jahres umgerechnet. Ist die Standard-Budgetspalte des Jahres eingefroren, sind das die Kurse, die sie festgeschrieben hat. Sonst sind es die aktuellen Kurse (siehe [Währungseinstellungen](currencies.md))
+- Der Umsatz jeder Zeile ist in der Basiswährung des Unternehmens. Die Zeile **Gesamt** ist in der Berichtswährung: Jeder Umsatz wird zu den Kursen des Jahres umgerechnet. Ist die Standard-Budgetspalte des Jahres eingefroren, sind das die Kurse, die sie festgeschrieben hat. Sonst sind es die aktuellen Kurse (siehe [Währungen](currencies.md))
 - Hat eine Währung für das Jahr keinen Kurs, bleibt der Umsatz der Unternehmen in dieser Währung aus der Summe heraus, und die Summe nennt die Währung und die Zahl der ausgelassenen Unternehmen. Kadratis ruft den fehlenden Kurs im Hintergrund ab. Ein [manueller Kurs](currencies.md#manuelle-kurse) behebt es sofort
 
 **Aktionen**:

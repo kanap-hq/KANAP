@@ -1,7 +1,10 @@
 import React from 'react';
-import { Autocomplete, Box, Chip, TextField, Typography } from '@mui/material';
+import { Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { PropertyRow } from '../../../components/design';
+import MultiChoiceField from '../../../components/fields/MultiChoiceField';
+
+const NO_SUGGESTIONS: string[] = [];
 
 /** Trim, drop blanks, and keep the first of each exact label. */
 export function normalizeTaskLabels(values: readonly unknown[]): string[] {
@@ -21,9 +24,8 @@ function sameLabels(left: readonly string[], right: readonly string[]): boolean 
 }
 
 /**
- * Labels row: chips plus free entry. A reader sees the chips only.
- * `open` stays false because there is no suggestion list: an empty popup would
- * only report that no options exist.
+ * Labels row: the labels as text, and a list to untick them or add one by typing. There is no
+ * suggestion list: the list holds the task's own labels. A reader sees the text only.
  */
 export default function TaskLabelsField({
   labels,
@@ -37,52 +39,27 @@ export default function TaskLabelsField({
   const { t } = useTranslation('portfolio');
   const value = labels ?? [];
   const label = t('workspace.task.sidebar.fields.labels');
+  const placeholder = t('workspace.task.sidebar.fields.labelsPlaceholder');
 
   return (
     <PropertyRow label={label}>
       {readOnly ? (
-        value.length === 0 ? (
-          <Typography sx={{ fontSize: 13 }}>-</Typography>
-        ) : (
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-            {value.map((item) => (
-              <Chip key={item} size="small" label={item} />
-            ))}
-          </Box>
-        )
+        <Typography sx={{ fontSize: 13 }}>{value.length === 0 ? '-' : value.join(', ')}</Typography>
       ) : (
-        <Autocomplete<string, true, false, true>
-          multiple
-          freeSolo
-          fullWidth
+        <MultiChoiceField<string>
           size="small"
-          open={false}
-          forcePopupIcon={false}
-          options={[]}
+          options={NO_SUGGESTIONS}
           value={value}
-          onChange={(_, next) => {
+          onChange={(next) => {
             const normalized = normalizeTaskLabels(next);
             if (sameLabels(normalized, value)) return;
             onChange(normalized);
           }}
-          renderTags={(tags, getTagProps) =>
-            tags.map((option, index) => {
-              const { key, ...tagProps } = getTagProps({ index });
-              return <Chip key={key} {...tagProps} size="small" label={option} />;
-            })
-          }
-          renderInput={(params) => (
-            <TextField
-              {...params}
-              placeholder={value.length === 0 ? t('workspace.task.sidebar.fields.labelsPlaceholder') : ''}
-              size="small"
-              variant="standard"
-              inputProps={{
-                ...params.inputProps,
-                'aria-label': label,
-              }}
-            />
-          )}
+          getOptionLabel={(item) => item}
+          createOption={(text) => text.trim() || null}
+          placeholder={placeholder}
+          searchPlaceholder={placeholder}
+          ariaLabel={label}
         />
       )}
     </PropertyRow>

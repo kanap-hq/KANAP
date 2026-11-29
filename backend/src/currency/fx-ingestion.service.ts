@@ -597,7 +597,6 @@ export class FxIngestionService implements OnModuleInit, OnModuleDestroy {
     const settings = await this.currencySettings.getSettings(tenantId, { manager });
     const currencies = new Set<string>([
       settings.reportingCurrency,
-      settings.defaultCapexCurrency,
       settings.defaultSpendCurrency,
       'EUR',
     ]);

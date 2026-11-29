@@ -7,21 +7,21 @@ Budget settings gives you a set of tools for managing and transforming budget da
 - Path: **Budget Management > Settings**
 - Permissions: each card shows only to the users who can use it (see the table below). **Settings** appears in the menu when you can use at least one card.
 
-The landing page has two sections. Each card links to a dedicated tool. An empty section is hidden.
+The landing page shows the settings first, under the page title, then the **Operations** section. Each card links to a dedicated tool. An empty section is hidden.
 
 **Settings**
 
 | Tool | Purpose |
 |------|---------|
-| **Currencies** | Set the reporting and default currencies, and review the FX rates. See [Currency Settings](currencies.md) |
+| **Currencies** | Set the reporting and default currencies, and review the FX rates. See [Currencies](currencies.md) |
 | **Budget columns** | Name the five budget columns, choose which ones are shown and which one is the default |
 | **Default allocation method** | Set the method OPEX and CAPEX lines follow by default |
+| **Freeze / unfreeze data** | Lock budget columns for a year to prevent changes |
 
 **Operations**
 
 | Tool | Purpose |
 |------|---------|
-| **Freeze / unfreeze data** | Lock budget columns to prevent changes |
 | **Copy budget columns** | Copy amounts between years and columns, with an optional percentage, and allocations to another year |
 | **Clear a budget column** | Clear all data from a specific column |
 | **Freeze master data** | Lock company and department metrics for a year. See [Freeze master data and copy yearly metrics](master-data-operations.md) |
@@ -29,12 +29,11 @@ The landing page has two sections. Each card links to a dedicated tool. An empty
 
 | Cards | Who sees them |
 |---|---|
-| Currencies, Freeze / unfreeze data | Budget settings and operations at Admin level (`budget_ops:admin`) |
-| Budget columns, Default allocation method | Budget settings and operations at Reader level (`budget_ops:reader`, as the built-in Budget Member), read-only. Changing them needs the admin level (`budget_ops:admin`) |
+| Currencies, Budget columns, Default allocation method, Freeze / unfreeze data | Budget settings and operations at Reader level (`budget_ops:reader`, as the built-in Budget Member), read-only. Changing them needs the admin level (`budget_ops:admin`) |
 | Copy budget columns, Clear a budget column | Budget at admin level (`budget:admin`). Every **Line type** (**All**, **OPEX**, **CAPEX**) opens with it |
 | Freeze master data, Copy yearly metrics | Users with access to the budget who are admins of Budget settings and operations, companies or departments. Company and department admins act on their own scope |
 
-The built-in Budget Administrator role sees every card. Budget Member sees the **Budget columns** and **Default allocation method** cards, which open read-only, and no operation. Budget Reader reads the budget lines and not their settings: the **Settings** entry of the Budget management menu does not show for it. A person whose data access is limited sees none of these cards.
+The built-in Budget Administrator role sees every card. Budget Member sees the **Currencies**, **Budget columns**, **Default allocation method** and **Freeze / unfreeze data** cards, which open read-only, and no operation. Budget Reader reads the budget lines and not their settings: the **Settings** entry of the Budget management menu does not show for it. A person whose data access is limited sees none of these cards.
 
 The budget columns are Budget, Revision, Forecast, Actuals and Expected landing. These are the standard names. Your organisation can rename them, hide some and choose a default column in [Budget columns](#budget-columns). Every page below shows the names your organisation chose.
 
@@ -62,7 +61,7 @@ Below the tabs, a table has one row per budget column and one column per type, *
 - The action at the end of a row acts on both types at once. It reads **Freeze both** while one of the two cells is open, and freezes the open one. Once both are frozen, it reads **Unfreeze both**
 - A cell stays disabled while its change is saving. The year tabs wait for every change to finish
 
-Without the Admin level on Budget settings and operations, the page shows the states read only, with the message "You need the “Admin” right on “Budget settings and operations” to use this page."
+Without the Admin level on Budget settings and operations, the page shows the states read-only: no cell can be switched and the row actions are not shown.
 
 ### What freezing does
 
@@ -86,7 +85,9 @@ Freezing another column does not touch the rates. Changing the default column la
 
 ### Permissions
 
-Freezing and unfreezing need `budget_ops:admin`. The card is hidden from other users.
+Freezing and unfreezing need `budget_ops:admin`. Readers of Budget settings and operations (`budget_ops:reader`), such as Budget Member, open the page read-only. The card is hidden from other users.
+
+Each freeze and each unfreeze is recorded in the audit log: who, the year, the type, the column, and the state before and after. Freezing a column that is already frozen changes nothing: it keeps the person and the date of its first freeze, and nothing is recorded. Unfreezing an open column changes nothing either.
 
 ---
 
@@ -330,6 +331,8 @@ The default is resolved every time allocations are displayed, so editing it re-d
 ### Permissions
 
 Changing the default needs `budget_ops:admin`. Budget Member, who reads Budget settings and operations (`budget_ops:reader`), opens the page read-only: the same fields, which they cannot change, and no **Restore the default allocation** button. They can still choose the fiscal year to read. Budget Reader and a person whose data access is limited cannot open the page.
+
+Without read access to companies, the page shows how many companies the selection holds, without their names, and the selection cannot be changed: **Selected companies** can be kept, not chosen anew. The computed split is not shown, and the warning about companies left out for lack of a rate says how many there are, without their names.
 
 Each change writes its own entry in the audit log.
 

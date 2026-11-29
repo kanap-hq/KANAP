@@ -116,7 +116,7 @@ Il n'y a pas de sixième colonne. Pour conserver plusieurs tours budgétaires, u
 
 Chaque colonne d'une année budgétaire contient douze montants mensuels, à deux décimales, dans la devise de la ligne. Le total annuel est la somme des mois. Un fichier peut porter le total annuel ou les douze mois d'une colonne : un total annuel est réparti sur la période de la colonne, comme dans l'onglet **Budget**.
 
-Chaque colonne enregistre aussi sa période dans l'année et l'origine de ses montants : une répartition, une copie, une saisie à la main ou ses lignes Quantité et prix. Les rapports convertissent les montants dans la devise de reporting avec les taux de change de l'année. Voir [Paramètres de devises](currencies.md).
+Chaque colonne enregistre aussi sa période dans l'année et l'origine de ses montants : une répartition, une copie, une saisie à la main ou ses lignes Quantité et prix. Les rapports convertissent les montants dans la devise de reporting avec les taux de change de l'année. Voir [Devises](currencies.md).
 
 ### Lignes Quantité et prix
 

@@ -10,10 +10,12 @@ async function instance(lng: string): Promise<I18n> {
     resources[language] = {
       common: (await import(`../locales/${language}/common.json`)).default,
       errors: (await import(`../locales/${language}/errors.json`)).default,
+      // The budget columns' names, for a frozen column.
+      ops: (await import(`../locales/${language}/ops.json`)).default,
     };
   }
   const i18n = i18next.createInstance();
-  await i18n.init({ lng, fallbackLng: 'en', ns: ['common', 'errors'], defaultNS: 'common', resources: resources as any, interpolation: { escapeValue: false } });
+  await i18n.init({ lng, fallbackLng: 'en', ns: ['common', 'errors', 'ops'], defaultNS: 'common', resources: resources as any, interpolation: { escapeValue: false } });
   return i18n;
 }
 
@@ -123,6 +125,13 @@ describe('deleteFailureReason', () => {
     const frozen = { reason: 'English', code: 'BUDGET_LINE_FROZEN', usages: [], params: { column: 'Budget', year: 2026 } };
     expect(deleteFailureReason(frozen, i18n.fr.t, 'fr')).toMatch(/^Cette ligne a des montants dans Budget 2026, une colonne budgétaire gelée\./);
     expect(deleteFailureReason(frozen, i18n.en.t, 'en')).toMatch(/^This line has amounts in Budget 2026, a frozen budget column\./);
+  });
+
+  it('names the frozen column in the person\'s language, or as the workspace named it', () => {
+    const frozen = (params: Record<string, string | number>) => ({ reason: 'English', code: 'BUDGET_LINE_FROZEN', usages: [], params });
+    expect(deleteFailureReason(frozen({ column: 'Actuals', columnKey: 'actual', year: 2026 }), i18n.fr.t, 'fr')).toMatch(/^Cette ligne a des montants dans Réalisé 2026/);
+    expect(deleteFailureReason(frozen({ column: 'Plan initial', columnKey: 'budget', columnName: 'Plan initial', year: 2026 }), i18n.es.t, 'es'))
+      .toMatch(/^Esta línea tiene importes en Plan initial 2026/);
   });
 
   it('words what to do with what holds the record in the singular when there is one', () => {

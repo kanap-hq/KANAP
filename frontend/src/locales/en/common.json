@@ -1135,7 +1135,9 @@
     "allDepartments": "All departments",
     "newCategoryName": "New category name",
     "removeNamed": "Remove {{name}}",
-    "chooseServer": "Choose a server"
+    "chooseServer": "Choose a server",
+    "multiChoiceSearch": "Search",
+    "multiChoiceAdd": "Add “{{value}}”"
   },
   "documentEditor": {
     "expandDocument": "Expand document",
@@ -1232,6 +1234,8 @@
       "interfaces_other": "{{count}} interfaces",
       "connections_one": "{{count}} connection",
       "connections_other": "{{count}} connections",
+      "documents_one": "{{count}} document",
+      "documents_other": "{{count}} documents",
       "app_instances_one": "{{count}} deployment",
       "app_instances_other": "{{count}} deployments",
       "interface_bindings_one": "{{count}} interface binding",

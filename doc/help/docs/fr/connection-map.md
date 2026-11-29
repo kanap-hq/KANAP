@@ -55,7 +55,7 @@ Choisissez directement les serveurs, clusters ou entités à mettre en avant :
 2. Choisissez des éléments (regroupés par **Entités**, **Clusters**, **Serveurs**)
 3. Utilisez le filtre **Profondeur** pour contrôler combien de sauts afficher
 
-Lorsque de nombreux éléments sont sélectionnés, seule la première pastille est affichée avec une pastille **+N de plus**. Cliquez sur **+N de plus** pour ouvrir une popover qui liste tous les éléments sélectionnés, avec une icône de suppression à côté de chacun.
+Le champ affiche les éléments sélectionnés en texte. Quand ils ne tiennent pas, il se termine par **+N**, et le survol du champ les montre tous. Ouvrez le champ et décochez un élément pour le retirer.
 
 ### Profondeur
 

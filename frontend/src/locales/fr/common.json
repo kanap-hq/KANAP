@@ -1135,7 +1135,9 @@
     "allDepartments": "Tous les départements",
     "newCategoryName": "Nom de la nouvelle catégorie",
     "removeNamed": "Retirer {{name}}",
-    "chooseServer": "Choisir un serveur"
+    "chooseServer": "Choisir un serveur",
+    "multiChoiceSearch": "Rechercher",
+    "multiChoiceAdd": "Ajouter « {{value}} »"
   },
   "documentEditor": {
     "expandDocument": "Agrandir le document",
@@ -1232,6 +1234,8 @@
       "interfaces_other": "{{count}} interfaces",
       "connections_one": "{{count}} connexion",
       "connections_other": "{{count}} connexions",
+      "documents_one": "{{count}} document",
+      "documents_other": "{{count}} documents",
       "app_instances_one": "{{count}} déploiement",
       "app_instances_other": "{{count}} déploiements",
       "interface_bindings_one": "{{count}} liaison d'interface",

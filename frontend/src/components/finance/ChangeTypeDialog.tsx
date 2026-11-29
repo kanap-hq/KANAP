@@ -9,7 +9,7 @@ import { isAccountRefusal } from './lineFieldRefusal';
 import AnalyticsCategorySelect from '../fields/AnalyticsCategorySelect';
 import { drawerMenuItemSx, drawerSelectSx } from '../../theme/formSx';
 import { accountDisplayText } from '../../utils/accountDisplay';
-import { getApiErrorMessage } from '../../utils/apiErrorMessage';
+import { frozenColumnLabel, getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { formatShortDate } from '../../lib/dateFormat';
 import type { LineType } from '../../constants/lineTypeUsage';
 
@@ -26,7 +26,7 @@ export type ChangeTypeCheck = {
   from_year: number | null;
   mode: 'in_place' | 'dated';
   dated_refusal: 'successor' | 'no_later_year' | 'ends' | 'starts' | null;
-  blockers: Array<{ year: number; column: string; column_name: string; nature: LineType }>;
+  blockers: Array<{ year: number; column: string; column_name: string; column_given_name?: string; nature: LineType }>;
   account: { id: string; account_number: number; account_name: string; fits: boolean; carried: boolean } | null;
   dimensions: Array<{
     axis_id: string;
@@ -239,7 +239,11 @@ export default function ChangeTypeDialog({ open, nature, lineId, lineReference, 
               <Alert severity="warning">
                 {data.blockers.map((blocker) => (
                   <Box key={`${blocker.year}-${blocker.column}-${blocker.nature}`}>
-                    {t('ops:shared.changeType.frozen', { column: blocker.column_name, year: blocker.year, type: typeLabel(blocker.nature) })}
+                    {t('ops:shared.changeType.frozen', {
+                      column: frozenColumnLabel(t, { column: blocker.column_name, columnKey: blocker.column, columnName: blocker.column_given_name }),
+                      year: blocker.year,
+                      type: typeLabel(blocker.nature),
+                    })}
                   </Box>
                 ))}
                 <Box sx={{ mt: 0.5 }}>{t('ops:shared.changeType.frozenHelp')}</Box>

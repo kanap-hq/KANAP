@@ -41,7 +41,7 @@ La liste vous offre une vue filtrable de chaque connexion de votre registre.
   - **Nom** : Nom de la connexion (cliquez pour ouvrir l'espace de travail)
   - **Topologie** : Serveur à serveur ou Multi-serveur
   - **Source** / **Destination** : Les points de terminaison connectés
-  - **Protocoles** : Protocoles réseau affichés sous forme de pastilles
+  - **Protocoles** : Protocoles réseau, cochés dans une liste
   - **Criticité** : Importance métier ; peut être dérivée des interfaces liées
   - **Classe de données** : Niveau de sensibilité des données
   - **PII** : Si des données personnelles transitent par cette connexion

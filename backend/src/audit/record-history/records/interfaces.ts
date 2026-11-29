@@ -1,7 +1,7 @@
 import type { AuditParentRule } from '../../audit-parent-rules';
 import type { RecordHistoryRecord } from '../../record-history.inventory';
 import type { HistoryFields } from '../field-rules';
-import { hidden, hiddenChanged, shown } from '../field-rules';
+import { hidden, hiddenChanged, listChanged, shown } from '../field-rules';
 
 /**
  * The interface (lot 2, family C): its page, the sets its writers replace as a whole, the rows
@@ -79,6 +79,8 @@ const INTERFACE_FIELDS: HistoryFields = {
   classification_incomplete: shown(),
   // An id list written by older writers; presented as added or removed applications.
   middleware_application_ids: shown('application'),
+  // The flag of a save that changed the middleware applications, rows of their own.
+  middleware_applications_changed: listChanged(),
   overview_notes: hidden('long free text, read on the overview'),
   impact_of_failure: hidden('long free text, read on the overview'),
   business_objects: hidden('structured list, read on the overview'),

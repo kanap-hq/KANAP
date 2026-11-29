@@ -90,14 +90,14 @@ describe('BusinessProcessMultiSelect', () => {
     serve();
   });
 
-  it('lists the path and keeps the name on the chip, with the path as a tooltip', async () => {
+  it('reads the names in the closed field and lists the paths, the chosen ones first', async () => {
     wrap(<BusinessProcessMultiSelect value={['aging', 'production']} onChange={() => undefined} />);
-    const aging = await screen.findByText('Aging');
-    expect(aging.closest('.MuiChip-root')).toHaveAttribute('title', 'Production › Aging');
-    const production = screen.getByText('Production');
-    expect(production.closest('.MuiChip-root')).not.toHaveAttribute('title');
+    await waitFor(() => expect(screen.getByRole('combobox').textContent).toBe('Aging, Production'));
     openList();
-    expect(await screen.findByRole('option', { name: 'Sales › Aging' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'Production › Aging' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Production › Aging',
+      'Production',
+      'Sales › Aging',
+    ]));
   });
 });

@@ -95,7 +95,7 @@ describe('ContractWorkspacePage creation', () => {
     placement.placeRequired = false;
     placement.start = { ready: true, companyId: null, needsChoice: false };
     mocked.get.mockImplementation(async (url: string) => {
-      if (url === '/currency/settings') return { data: { reportingCurrency: 'EUR', defaultSpendCurrency: 'EUR', defaultCapexCurrency: 'EUR', allowedCurrencies: ['EUR', 'USD'] } };
+      if (url === '/currency/settings') return { data: { reportingCurrency: 'EUR', defaultSpendCurrency: 'EUR', allowedCurrencies: ['EUR', 'USD'] } };
       return { data: { items: [] } };
     });
     mocked.post.mockResolvedValue({ data: { id: 'c-new', creation_token: 'tok' } });
@@ -154,7 +154,7 @@ describe('ContractWorkspacePage creation', () => {
 
   it('fills the one company of the workspace, and writes nothing before the name (lot A2)', async () => {
     mocked.get.mockImplementation(async (url: string) => {
-      if (url === '/currency/settings') return { data: { reportingCurrency: 'EUR', defaultSpendCurrency: 'EUR', defaultCapexCurrency: 'EUR', allowedCurrencies: ['EUR'] } };
+      if (url === '/currency/settings') return { data: { reportingCurrency: 'EUR', defaultSpendCurrency: 'EUR', allowedCurrencies: ['EUR'] } };
       if (url === '/companies/lookup') return { data: { items: [{ id: 'co-1', name: 'Fromage SA' }], has_more: false } };
       return { data: { items: [] } };
     });

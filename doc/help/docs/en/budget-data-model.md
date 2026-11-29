@@ -116,7 +116,7 @@ There is no sixth column. To keep several budget rounds, use one column per roun
 
 Each column of a budget year holds twelve monthly amounts, with two decimals, in the currency of the line. The year total is the sum of the months. A file can carry the yearly total or the twelve months of a column: a yearly total is spread over the column's period, as in the **Budget** tab.
 
-Each column also records its period inside the year and how its amounts were produced: a spread, a copy, an edit by hand, or its quantity and price lines. Reports convert the amounts to the reporting currency with the exchange rates of the year. See [Currency Settings](currencies.md).
+Each column also records its period inside the year and how its amounts were produced: a spread, a copy, an edit by hand, or its quantity and price lines. Reports convert the amounts to the reporting currency with the exchange rates of the year. See [Currencies](currencies.md).
 
 ### Quantity and price lines
 

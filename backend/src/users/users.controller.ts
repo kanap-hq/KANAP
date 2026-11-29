@@ -64,6 +64,16 @@ function assertRoleIdList(raw: unknown) {
   }
 }
 
+/**
+ * The audit snapshot of a person's roles, from a list whose first role is the main one: the roles in
+ * name order, so that the same roles read the same whatever their order, and the main role by its
+ * name, so that a change of the main role alone is a change of the entry.
+ */
+function rolesAuditSnapshot(list: Array<{ id: string; name: string | null }>) {
+  const roles = [...list].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '') || a.id.localeCompare(b.id));
+  return { roles, primary_role: list[0]?.name ?? null };
+}
+
 function toUserLookup(user: User | null | undefined) {
   if (!user) return null;
   return {
@@ -284,8 +294,12 @@ export class UsersController {
     if (!user) throw new BadRequestException('User not found');
     const { roleIds, roles } = list;
 
-    // Snapshot current roles for the audit trail before replacing them
-    const previousRoles = await userRoleRepo.find({ where: { user_id: userId }, relations: ['role'] });
+    // Snapshot current roles for the audit trail before replacing them, the main one first.
+    const previousRoles = await userRoleRepo.find({
+      where: { user_id: userId },
+      relations: ['role'],
+      order: { is_primary: 'DESC', created_at: 'ASC' },
+    });
 
     // Delete existing user roles
     await userRoleRepo.delete({ user_id: userId });
@@ -317,8 +331,8 @@ export class UsersController {
         table: 'user_roles',
         recordId: userId,
         action: 'update',
-        before: { roles: previousRoles.map((ur: UserRole) => ({ id: ur.role_id, name: ur.role?.role_name ?? null })) },
-        after: { roles: roleIds.map((rid) => ({ id: rid, name: roles.find((r: Role) => r.id === rid)?.role_name ?? null })) },
+        before: rolesAuditSnapshot(previousRoles.map((ur: UserRole) => ({ id: ur.role_id, name: ur.role?.role_name ?? null }))),
+        after: rolesAuditSnapshot(roleIds.map((rid) => ({ id: rid, name: roles.find((r: Role) => r.id === rid)?.role_name ?? null }))),
         userId: req.user?.sub ?? null,
       },
       manager ? { manager } : undefined,

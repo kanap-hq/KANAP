@@ -6,7 +6,7 @@ import { SpendItem } from '../spend-item.entity';
 import { SpendItemsDeleteService } from '../spend-items-delete.service';
 import { loadBudgetFile } from './budget-file.fixtures';
 import { itemService, lineBody, seedCompany } from './cost-center.fixtures';
-import { captureAudit, seedVersion } from './round-inputs.fixtures';
+import { captureAudit, seedVersion, setBudgetColumns } from './round-inputs.fixtures';
 import {
   assert,
   assertSucceeded,
@@ -74,6 +74,13 @@ async function seedPinnedLines(race: Race) {
     const va = await seedVersion(runner, 'opex', race.tenantId, a.id, YEAR);
     const vb = await seedVersion(runner, 'opex', race.tenantId, b.id, YEAR);
     await runner.query(`UPDATE spend_versions SET fx_rate_set_id = $2 WHERE tenant_id = $1 AND budget_year = $3`, [race.tenantId, rateSetId, YEAR]);
+    // The pinned year has its default column frozen: an unfreeze opens it, and so unpins the year.
+    // Revision (committed), so that the budget file, which writes the budget, is not refused.
+    await setBudgetColumns(runner, race.tenantId, { default_column: 'committed' });
+    await runner.query(
+      `INSERT INTO freeze_states (tenant_id, budget_year, scope, column_key, is_frozen, frozen_at) VALUES ($1, $2, 'opex', 'revision', true, now())`,
+      [race.tenantId, YEAR],
+    );
     return { a: a.id as string, b: b.id as string, va, vb, rateSetId: rateSetId as string };
   });
 }
@@ -154,7 +161,10 @@ async function importDuringUnfreeze() {
 async function freezeDuringBulkDelete() {
   await withRace('freeze-delete', async (race) => {
     const s = await seedPinnedLines(race);
-    await race.seedWith((runner) => runner.query(`UPDATE spend_versions SET fx_rate_set_id = NULL WHERE tenant_id = $1`, [race.tenantId]));
+    await race.seedWith(async (runner) => {
+      await runner.query(`UPDATE spend_versions SET fx_rate_set_id = NULL WHERE tenant_id = $1`, [race.tenantId]);
+      await runner.query(`UPDATE freeze_states SET is_frozen = false WHERE tenant_id = $1`, [race.tenantId]);
+    });
     const remover = await race.open('bulk delete');
     const freezer = await race.open('freeze (FX pin)');
     const deleter = new SpendItemsDeleteService(

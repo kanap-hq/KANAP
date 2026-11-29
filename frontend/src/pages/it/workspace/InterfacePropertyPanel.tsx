@@ -2,9 +2,7 @@ import useApplicationClassificationCatalog from '../../../hooks/useApplicationCl
 import React from 'react';
 import {
   Alert,
-  Autocomplete,
   Box,
-  Checkbox,
   Switch,
   TextField,
   Typography,
@@ -17,7 +15,8 @@ import BusinessProcessSelect from '../../../components/fields/BusinessProcessSel
 import EnumAutocomplete from '../../../components/fields/EnumAutocomplete';
 import TeamMemberMultiSelect from '../../../components/fields/TeamMemberMultiSelect';
 import { PropertyGroup, PropertyRow } from '../../../components/design';
-import OptionWithHint from '../../../components/fields/OptionWithHint';
+import OptionWithHint, { OptionLabel } from '../../../components/fields/OptionWithHint';
+import MultiChoiceField, { lookupFieldProps } from '../../../components/fields/MultiChoiceField';
 import { MONO_FONT_FAMILY } from '../../../config/ThemeContext';
 import { formatItemRef } from '../../../utils/item-ref';
 import type { CountryOption } from '../../../constants/isoOptions';
@@ -278,21 +277,19 @@ export default function InterfacePropertyPanel({
             />
           </PropertyRow>
           <PropertyRow label={t('it:workspace.interface.fields.impactedCompanies')}>
-            <Autocomplete
-              multiple
+            <MultiChoiceField<(typeof companyPicker.options)[number]>
+              {...lookupFieldProps(companyPicker.autocomplete)}
               size="small"
-              {...companyPicker.autocomplete}
               options={companyPicker.options}
               value={companyPicker.selected}
-              onChange={(_, value) => {
+              onChange={(value) => {
                 companyPicker.remember(value);
                 void runPersist(() => onReplaceCompanies(value.map((item) => item.id)));
               }}
               getOptionLabel={(option) => companyPicker.label(option, (company) => company.name ?? '')}
-              renderOption={(props, option) => (
-                <OptionWithHint
-                  key={option.id}
-                  optionProps={props}
+              getOptionKey={(option) => option.id}
+              renderOption={(option) => (
+                <OptionLabel
                   label={option.name}
                   trailing={option.item_number ? (
                     <Box component="span" sx={{ fontFamily: MONO_FONT_FAMILY, fontVariantNumeric: 'tabular-nums' }}>
@@ -301,14 +298,8 @@ export default function InterfacePropertyPanel({
                   ) : null}
                 />
               )}
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  variant="standard"
-                  sx={drawerFieldValueSx}
-                  placeholder={t('it:workspace.interface.fields.addCompanies')}
-                />
-              )}
+              sx={drawerFieldValueSx}
+              placeholder={t('it:workspace.interface.fields.addCompanies')}
               disabled={!canManage || companyPicker.hydrating}
             />
           </PropertyRow>
@@ -401,32 +392,19 @@ export default function InterfacePropertyPanel({
           </PropertyRow>
         )}
         <PropertyRow label={t('it:workspace.interface.fields.dataResidency')}>
-          <Autocomplete
-            multiple
+          <MultiChoiceField<CountryOption>
             size="small"
             options={residencyOptions}
             value={residencyOptions.filter((option) => residencyCodes.includes(option.code))}
-            onChange={(_, value) => {
+            onChange={(value) => {
               void runPersist(() => onReplaceDataResidency(value.map((item) => item.code)));
             }}
             getOptionLabel={(option) => `${option.name} (${option.code})`}
+            getOptionKey={(option) => option.code}
             filterOptions={filterCountryOptions}
             isOptionEqualToValue={(option, value) => option.code === value.code}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                variant="standard"
-                sx={drawerFieldValueSx}
-                placeholder={t('it:workspace.interface.fields.addCountries')}
-              />
-            )}
-            renderOption={(props, option, state) => (
-              <li {...props} key={option.code}>
-                <Checkbox checked={state.selected} size="small" sx={{ mr: 1, p: 0.25 }} />
-                {option.name} ({option.code})
-              </li>
-            )}
-            fullWidth
+            sx={drawerFieldValueSx}
+            placeholder={t('it:workspace.interface.fields.addCountries')}
             disabled={disabled}
           />
         </PropertyRow>

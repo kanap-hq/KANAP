@@ -42,6 +42,18 @@ const answerAll = async () => {
   });
 };
 
+/** Opens the recipients list: its search field takes the focus. */
+function openRecipients(): HTMLInputElement {
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'labels.recipients' }));
+  return screen.getByPlaceholderText('share.searchUsersOrEmail') as HTMLInputElement;
+}
+
+/** Closes the recipients list, back to the dialog once the list has gone. */
+async function closeRecipients(input: HTMLInputElement) {
+  fireEvent.keyDown(input, { key: 'Escape' });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'share.sendEmail' })).toBeInTheDocument());
+}
+
 function renderDialog() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -51,10 +63,7 @@ function renderDialog() {
       </ThemeProvider>
     </QueryClientProvider>,
   );
-  const input = screen.getByPlaceholderText('share.searchUsersOrEmail') as HTMLInputElement;
-  act(() => { input.focus(); });
-  fireEvent.mouseDown(input);
-  return input;
+  return openRecipients();
 }
 
 describe('ShareDialog recipients', () => {
@@ -134,9 +143,10 @@ describe('ShareDialog contracts', () => {
     // The link opens the contract by its reference (lot R4); the send goes to the uuid's route.
     expect(screen.getByText(`${window.location.origin}/ops/contracts/CTR-12/overview`)).toBeInTheDocument();
     expect(screen.getByText('CTR-12')).toBeInTheDocument();
-    const input = screen.getByPlaceholderText('share.searchUsersOrEmail') as HTMLInputElement;
+    const input = openRecipients();
     fireEvent.change(input, { target: { value: 'buyer@example.com' } });
     fireEvent.keyDown(input, { key: 'Enter' });
+    await closeRecipients(input);
     fireEvent.click(await screen.findByRole('button', { name: 'share.sendEmail' }));
     await waitFor(() => expect(apiPost).toHaveBeenCalledWith('/contracts/c-1/share', expect.objectContaining({ recipient_emails: ['buyer@example.com'] })));
   });
@@ -161,18 +171,18 @@ describe('ShareDialog limits', () => {
     render(<QueryClientProvider client={client}><ThemeProvider theme={createAppTheme('light')}>
       <ShareDialog open onClose={() => undefined} itemType="contract" itemId="c-1" itemName="SAP Maintenance" />
     </ThemeProvider></QueryClientProvider>);
-    const input = screen.getByPlaceholderText('share.searchUsersOrEmail') as HTMLInputElement;
+    const input = openRecipients();
     const add = (email: string) => {
       fireEvent.change(input, { target: { value: email } });
       fireEvent.keyDown(input, { key: 'Enter' });
     };
     for (let i = 0; i < 21; i += 1) add(`person${i}@example.com`);
-    const send = screen.getByRole('button', { name: 'share.sendEmail' });
     expect(screen.getByText('errors:SHARE_TOO_MANY_RECIPIENTS')).toBeInTheDocument();
-    expect(send).toBeDisabled();
-
-    // Back to 20: the hint goes and the link can be sent.
-    fireEvent.click(screen.getAllByTestId('CancelIcon')[0]);
+    expect(screen.getByRole('button', { name: 'share.sendEmail', hidden: true })).toBeDisabled();
+    // Back to 20: unticking one in the list removes it.
+    fireEvent.click(screen.getByRole('option', { name: 'person0@example.com' }));
+    await closeRecipients(input);
+    const send = screen.getByRole('button', { name: 'share.sendEmail' });
     expect(screen.queryByText('errors:SHARE_TOO_MANY_RECIPIENTS')).not.toBeInTheDocument();
     expect(send).toBeEnabled();
     fireEvent.click(send);
@@ -192,9 +202,10 @@ describe('ShareDialog limits', () => {
     render(<QueryClientProvider client={client}><ThemeProvider theme={createAppTheme('light')}>
       <ShareDialog open onClose={() => undefined} itemType="contract" itemId="c-1" itemName="SAP Maintenance" />
     </ThemeProvider></QueryClientProvider>);
-    const input = screen.getByPlaceholderText('share.searchUsersOrEmail') as HTMLInputElement;
+    const input = openRecipients();
     fireEvent.change(input, { target: { value: 'buyer@example.com' } });
     fireEvent.keyDown(input, { key: 'Enter' });
+    await closeRecipients(input);
     fireEvent.click(screen.getByRole('button', { name: 'share.sendEmail' }));
     expect(await screen.findByText('errors:SHARE_RATE_LIMITED')).toBeInTheDocument();
     expect(screen.queryByText('errors:rate_limited')).not.toBeInTheDocument();
@@ -217,9 +228,10 @@ describe('ShareDialog limits', () => {
     render(<QueryClientProvider client={client}><ThemeProvider theme={createAppTheme('light')}>
       <ShareDialog open onClose={() => undefined} itemType="contract" itemId="c-1" itemName="SAP Maintenance" />
     </ThemeProvider></QueryClientProvider>);
-    const input = screen.getByPlaceholderText('share.searchUsersOrEmail') as HTMLInputElement;
+    const input = openRecipients();
     fireEvent.change(input, { target: { value: 'buyer@example.com' } });
     fireEvent.keyDown(input, { key: 'Enter' });
+    await closeRecipients(input);
     fireEvent.click(screen.getByRole('button', { name: 'share.sendEmail' }));
     expect(await screen.findByText('errors:SHARE_RECIPIENTS_RATE_LIMITED')).toBeInTheDocument();
     expect(screen.queryByText('errors:SHARE_RATE_LIMITED')).not.toBeInTheDocument();
@@ -244,9 +256,10 @@ describe('ShareDialog people who cannot open the item', () => {
     render(<QueryClientProvider client={client}><ThemeProvider theme={createAppTheme('light')}>
       <ShareDialog open onClose={onClose} itemType="opex" itemId="item-1" itemName="Line" />
     </ThemeProvider></QueryClientProvider>);
-    const input = screen.getByPlaceholderText('share.searchUsersOrEmail') as HTMLInputElement;
+    const input = openRecipients();
     fireEvent.change(input, { target: { value: 'buyer@example.com' } });
     fireEvent.keyDown(input, { key: 'Enter' });
+    await closeRecipients(input);
     fireEvent.click(screen.getByRole('button', { name: 'share.sendEmail' }));
 
     expect(await screen.findByText('share.cannotOpen Hélène Dupré')).toBeInTheDocument();
@@ -266,9 +279,10 @@ describe('ShareDialog people who cannot open the item', () => {
     render(<QueryClientProvider client={client}><ThemeProvider theme={createAppTheme('light')}>
       <ShareDialog open onClose={onClose} itemType="task" itemId="t-1" itemName="Task" />
     </ThemeProvider></QueryClientProvider>);
-    const input = screen.getByPlaceholderText('share.searchUsersOrEmail') as HTMLInputElement;
+    const input = openRecipients();
     fireEvent.change(input, { target: { value: 'buyer@example.com' } });
     fireEvent.keyDown(input, { key: 'Enter' });
+    await closeRecipients(input);
     fireEvent.click(screen.getByRole('button', { name: 'share.sendEmail' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(screen.queryByText(/share\.cannotOpen/)).not.toBeInTheDocument();

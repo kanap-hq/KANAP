@@ -203,7 +203,7 @@ Kad reads four kinds of reference data, as their screens show them. It changes n
 - **Cost centers**, with read access to cost centers: the tree of groups and cost centers, the company and the budget holder of each node, and the number of OPEX and CAPEX lines that use it. Kad lists every node under a group, at every level, or only the nodes directly under it.
 - **Working-day calendars**, with read access to working-day calendars: the working days of a year, month by month, and the public holidays of a standard calendar. Kadratis computes the total of the year, and Kad quotes it. A country without a calendar in your workspace has none, and Kad does not compute its days.
 - **Analytics dimensions**, with read access to analytics: the settings of each dimension (the line types it applies to, whether a value is required, whether anyone can add a value), its number of values and the lines that use it. A required dimension counts as required only while it is enabled.
-- **Exchange rates and the reporting currency**, with read access to the budget: the reporting currency, the default and allowed currencies, the rate of each currency for each year with its source, the rates entered by hand and the missing rates.
+- **Exchange rates and the reporting currency**, with read access to the budget: the reporting currency, the default currency, the allowed currencies, the rate of each currency for each year with its source, the rates entered by hand and the missing rates.
 
 A rate is the amount in the reporting currency for 1 unit of the currency. In a workspace that reports in euros, a rate of 0.89 for USD means 1 USD = 0.89 EUR. Kadratis computes the inverse rate and the rate between two other currencies, such as USD to CHF, and Kad quotes them.
 

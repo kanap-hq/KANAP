@@ -45,6 +45,9 @@
         "readers": "Leser",
         "writers": "Bearbeiter"
       },
+      "notes": {
+        "writer": "Bearbeiter"
+      },
       "messages": {
         "failed": "Bibliothek konnte nicht aktualisiert werden.",
         "restrictedEmpty": "Wenn Sie keine Leser oder Bearbeiter hinzufügen, können nur der Eigentümer und die Knowledge-Administratoren auf diese Bibliothek zugreifen."
@@ -385,41 +388,40 @@
     }
   },
   "typesManager": {
+    "add": "Typ hinzufügen",
     "columns": {
-      "actions": "Aktionen",
-      "active": "Aktiv",
       "description": "Beschreibung",
-      "flags": "Kennzeichen",
       "name": "Name",
-      "order": "Reihenfolge"
+      "order": "Reihenfolge",
+      "stopOffering": "Nicht mehr anbieten"
     },
-    "confirmations": {
-      "delete": "Dokumenttyp \"{{name}}\" löschen?"
-    },
-    "create": {
-      "title": "Typ erstellen"
-    },
-    "dialogs": {
-      "delete": {
-        "title": "Dokumenttyp löschen"
-      }
-    },
+    "delete": "{{name}} löschen",
     "empty": "Noch keine Dokumenttypen.",
-    "fields": {
-      "description": "Beschreibung",
-      "name": "Name"
+    "fieldOf": {
+      "description": "Beschreibung von {{name}}",
+      "name": "Name von {{name}}",
+      "newName": "Name des neuen Typs",
+      "order": "Reihenfolge von {{name}}",
+      "stopOffering": "{{name}} nicht mehr anbieten"
     },
     "flags": {
       "builtIn": "Integriert",
       "default": "Standard"
     },
+    "hint": "Typen klassifizieren Dokumente. Vorlagen definieren Struktur und Inhalt. Der integrierte Typ Dokument gilt für leere Dokumente.",
     "messages": {
-      "createFailed": "Dokumenttyp konnte nicht erstellt werden.",
-      "documentType": "Dokument",
-      "introPrefix": "Typen klassifizieren Dokumente. Vorlagen definieren Struktur und Inhalt. Der integrierte",
-      "introSuffix": "Typ ist der Standard für leere Dokumente.",
+      "deleteFailed": "Der Typ konnte nicht gelöscht werden.",
       "loadFailed": "Dokumenttypen konnten nicht geladen werden.",
-      "updateFailed": "Dokumenttyp konnte nicht aktualisiert werden."
+      "saveFailed": "Die Änderung konnte nicht gespeichert werden."
+    },
+    "shippedDescriptions": {
+      "default": "Dokumenttyp, der standardmäßig verwendet wird",
+      "applicationOverview": "Verwalteter Dokumenttyp für die Übersicht von Anwendungen",
+      "requestPurpose": "Verwalteter Dokumenttyp für den Zweck von Anfragen",
+      "requestRisksMitigations": "Verwalteter Dokumenttyp für Risiken und Maßnahmen von Anfragen",
+      "projectPurpose": "Verwalteter Dokumenttyp für den Zweck von Projekten",
+      "interfaceSpecification": "Verwalteter Dokumenttyp für die Spezifikation von Schnittstellen",
+      "incidentReview": "Verwalteter Dokumenttyp für die Analyse von Vorfällen"
     }
   },
   "typesPage": {

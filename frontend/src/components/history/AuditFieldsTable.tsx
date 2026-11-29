@@ -2,7 +2,8 @@ import { Box } from '@mui/material';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import type { Translate } from '../../lib/audit/auditLogLabels';
 import {
-  auditFieldLabel,
+  auditRowField,
+  auditRowLabel,
   formatAuditValue,
   type AuditFields,
   type AuditValueContext,
@@ -44,11 +45,12 @@ const unknownFieldSx = {
   color: 'kanap.text.secondary',
 } as const;
 
-export function AuditValueCell({ value, field, context }: { value: unknown; field: string; context: AuditValueContext }) {
+export function AuditValueCell({ value, field, context, colSpan }: { value: unknown; field: string; context: AuditValueContext; colSpan?: number }) {
   const display = formatAuditValue(value, field, context);
   return (
     <Box
       component="td"
+      colSpan={colSpan}
       sx={{
         color: display.secondary ? 'kanap.text.secondary' : 'kanap.text.primary',
         whiteSpace: display.text.includes('\n') ? 'pre-line' : undefined,
@@ -79,20 +81,29 @@ export function AuditFieldsTable({ fields, t, context }: { fields: AuditFields; 
           </Box>
         </Box>
         <Box component="tbody">
+          {/* Which record the update changed (a freeze: its year, scope and column): one value, no change. */}
+          {fields.identity?.map((row) => (
+            <Box component="tr" key={`identity:${row.key}`}>
+              <Box component="td">{t(`auditLogs.fields.${row.key}`, { defaultValue: row.key })}</Box>
+              <AuditValueCell value={row.value} field={row.key} context={context} colSpan={twoSided ? 2 : undefined} />
+            </Box>
+          ))}
           {fields.rows.map((row) => {
-            const label = auditFieldLabel(row.key, t);
+            const label = auditRowLabel(row, t, context.referencedRecords);
+            const field = auditRowField(row);
             return (
               <Box component="tr" key={row.key}>
-                <Box component="td">
+                {/* A flag (`password_changed`) is a sentence: its label across the row, no value. */}
+                <Box component="td" colSpan={row.flag ? (twoSided ? 3 : 2) : undefined}>
                   <Box component="span" sx={label === row.key ? unknownFieldSx : undefined}>{label}</Box>
                 </Box>
-                {twoSided ? (
+                {row.flag ? null : twoSided ? (
                   <>
-                    <AuditValueCell value={row.before} field={row.key} context={context} />
-                    <AuditValueCell value={row.after} field={row.key} context={context} />
+                    <AuditValueCell value={row.before} field={field} context={context} />
+                    <AuditValueCell value={row.after} field={field} context={context} />
                   </>
                 ) : (
-                  <AuditValueCell value={row.value} field={row.key} context={context} />
+                  <AuditValueCell value={row.value} field={field} context={context} />
                 )}
               </Box>
             );

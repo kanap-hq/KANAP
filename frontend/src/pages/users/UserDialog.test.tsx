@@ -346,7 +346,7 @@ describe('UserDialog save', () => {
     });
     renderDialog();
     const firstName = await screen.findByRole('textbox', { name: 'userForm.fields.firstName' });
-    expect(screen.getByRole('combobox', { name: 'userForm.fields.roles' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'userForm.fields.roles' })).toHaveAttribute('aria-disabled', 'true');
     fireEvent.change(firstName, { target: { value: 'Marta2' } });
     await waitFor(() => expect(saveButton()).toBeEnabled());
     fireEvent.click(saveButton());
@@ -468,7 +468,7 @@ describe('UserDialog rights of the reader', () => {
     const email = await screen.findByRole('textbox', { name: 'userForm.fields.email' });
     expect(email).toBeDisabled();
     expect(screen.getByRole('textbox', { name: 'userForm.fields.firstName' })).toBeDisabled();
-    expect(screen.getByRole('combobox', { name: 'userForm.fields.roles' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'userForm.fields.roles' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByText('users.dialogs.viewUser')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'buttons.save' })).toBeNull();
     expect(screen.getByRole('button', { name: 'common:buttons.close' })).toBeInTheDocument();
@@ -487,7 +487,7 @@ describe('UserDialog rights of the reader', () => {
     });
     renderDialog();
     const roles = await screen.findByRole('combobox', { name: 'userForm.fields.roles' });
-    await screen.findByText('Finance lead');
+    await waitFor(() => expect(roles).toHaveTextContent('Budget member, Finance lead'));
     fireEvent.keyDown(roles, { key: 'ArrowDown' });
     const option = (name: string) => screen.getByRole('option', { name: new RegExp(name) });
     expect(option('Treasury lead')).toHaveAttribute('aria-disabled', 'true');

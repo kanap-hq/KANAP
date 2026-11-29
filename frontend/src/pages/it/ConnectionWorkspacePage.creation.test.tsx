@@ -205,7 +205,7 @@ describe('Connection born complete', () => {
     for (const active of [
       screen.getByRole('textbox', { name: 'workspace.connection.layers.source' }),
       screen.getByRole('textbox', { name: 'workspace.connection.layers.destination' }),
-      screen.getByPlaceholderText('workspace.connection.overview.addProtocol'),
+      screen.getByRole('combobox', { name: 'workspace.connection.overview.protocols' }),
       screen.getByRole('button', { name: /enums\.topology\.serverToServer/ }),
     ]) {
       expect(inPreview(active)).toBe(false);
@@ -292,7 +292,7 @@ describe('Connection born complete', () => {
       expect(field).toHaveAttribute('data-label-missing', 'true');
       expect(field).toHaveAttribute('aria-invalid', 'true');
     }
-    expect(screen.getByPlaceholderText('workspace.connection.overview.addProtocol')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('combobox', { name: 'workspace.connection.overview.protocols' })).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByRole('heading', { name: /workspace\.connection\.overview\.protocols/ })).toHaveStyle({ color: createAppTheme('light').palette.kanap.danger });
     await settle();
     expect(mocked.post).not.toHaveBeenCalled();

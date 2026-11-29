@@ -33,7 +33,7 @@ describe('DeleteSelectedButton usages', () => {
   // fallback while the name is unknown.
   it('names the record in the title of each record delete window', () => {
     const unnamed = ['workspace.connection.deleteDialog.title', 'workspace.location.deleteTitle', 'roles.dialogs.deleteTitle',
-      'workspace.request.deleteDialog.title', 'dialogs.deleteLibrary.title', 'typesManager.dialogs.delete.title'];
+      'workspace.request.deleteDialog.title', 'dialogs.deleteLibrary.title'];
     const lines = Object.entries(files).flatMap(([file, text]) => text.split('\n')
       .filter((line) => unnamed.some((key) => line.includes(`${key}'`)))
       .map((line) => ({ file, line: line.trim() })));

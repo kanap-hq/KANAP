@@ -1,0 +1,680 @@
+import React from 'react';
+import {
+  Autocomplete,
+  Box,
+  Checkbox,
+  CircularProgress,
+  Divider,
+  Popover,
+  TextField,
+  Tooltip,
+  type AutocompleteChangeDetails,
+  type AutocompleteChangeReason,
+  type AutocompleteInputChangeReason,
+  type FilterOptionsState,
+  type PaperProps,
+  type PopoverActions,
+  type PopperProps,
+  type TextFieldProps,
+} from '@mui/material';
+import type { SxProps, Theme } from '@mui/material/styles';
+import { useTranslation } from 'react-i18next';
+import { drawerAutocompleteListboxSx, drawerFieldValueSx } from '../../theme/formSx';
+import { foldText } from '../../utils/foldText';
+import { summarizeMultiChoice } from './multiChoiceSummary';
+import { OPTION_HINT_DELAY_MS } from './OptionWithHint';
+
+/**
+ * The one field for a choice of several values.
+ *
+ * Closed, it is one line high, like a single choice: the chosen values read as text ("EUR, USD"),
+ * and what does not fit is summed up as "+N", with every value in a tooltip. Open, it is a list
+ * of check boxes under a search field: the values chosen when the list opened come first, checked,
+ * then a separator, then the others. Each tick calls `onChange` and leaves the list open; Escape,
+ * Tab or a click outside closes it. A value the person cannot remove is checked and inactive, with
+ * its reason on the right (`getOptionDisabled` + `getOptionNote`).
+ *
+ * The closed field is a select (its box, its arrow, its read-only look); the list is an
+ * Autocomplete kept open inside a popover, so a field in a dialog keeps the focus.
+ */
+
+/** The group of the chosen rows, when the others are grouped: it has no header. */
+const CHOSEN_GROUP = '\u0000chosen';
+
+/**
+ * The text box of the closed field is as high as the input of a single-choice field: 1.4375em of
+ * its own font. Without it the select takes the line height inherited from the field's root
+ * (1.4375em of the root's 14px), a pixel more where the field text is 13px (a property row).
+ */
+const closedTextSx = {
+  '& .MuiSelect-select.MuiSelect-select': { height: '1.4375em', minHeight: 0, lineHeight: '1.4375em' },
+} as const;
+
+/** The gap between the last name shown and "+N", in pixels. */
+const MORE_GAP = 4;
+const SEPARATOR = ', ';
+
+/** The row that adds the typed text, in a field that takes new values. */
+class CreateRow {
+  constructor(readonly text: string, readonly label: string) {}
+}
+
+type Row<T> = T | CreateRow;
+
+export type MultiChoiceFieldProps<T> = {
+  options: readonly T[];
+  value: readonly T[];
+  /** Called on every tick with the whole new value. */
+  onChange: (value: T[]) => void;
+  /** The row of the list, also what the search matches. */
+  getOptionLabel: (option: T) => string;
+  /** The short label of a chosen value in the closed field (a code, a name). Defaults to `getOptionLabel`. */
+  getValueLabel?: (option: T) => string;
+  getOptionKey?: (option: T) => string;
+  isOptionEqualToValue?: (option: T, value: T) => boolean;
+  /** The content of a row after its check box. Defaults to `getOptionLabel`. */
+  renderOption?: (option: T, state: { selected: boolean }) => React.ReactNode;
+  /** A row that cannot be ticked or unticked (a locked value stays checked). */
+  getOptionDisabled?: (option: T) => boolean;
+  /** A short grey note at the right of a row (the reason a value is locked). */
+  getOptionNote?: (option: T) => React.ReactNode;
+  /**
+   * A row ticked without being in the value: someone who has it anyway (the owner among the
+   * readers). Shown ticked, inactive and first; never added to what `onChange` receives.
+   */
+  getOptionImplied?: (option: T) => boolean;
+  /**
+   * A row always listed first, above the chosen values, ticked or not: a mode rather than a value
+   * ("every currency"). A search hides it unless its label matches.
+   */
+  getOptionFirst?: (option: T) => boolean;
+  /** A description of a row: a delayed tooltip, and the row's accessible description. */
+  getOptionHint?: (option: T) => string | null | undefined;
+  /** Groups the rows that were not chosen under headers (sorted by group already). */
+  groupBy?: (option: T) => string;
+  /** A separator after this row (among the rows that were not chosen). */
+  separatorAfter?: (option: T) => boolean;
+  /** Narrows the rows that were not chosen (a server search returns its own matches). */
+  filterOptions?: (options: T[], state: FilterOptionsState<T>) => T[];
+  onInputChange?: (event: React.SyntheticEvent | null, value: string, reason: AutocompleteInputChangeReason) => void;
+  onOpen?: () => void;
+  onClose?: () => void;
+  loading?: boolean;
+  noOptionsText?: React.ReactNode;
+  loadingText?: React.ReactNode;
+  /** The list's surface (a lookup's "type to narrow down" line). */
+  PaperComponent?: React.JSXElementConstructor<React.HTMLAttributes<HTMLElement>>;
+  slotProps?: { paper?: Partial<PaperProps> };
+  /** While text is typed, the first row is highlighted: Enter picks it. */
+  autoHighlight?: boolean;
+  /**
+   * The field takes new values: the typed text becomes the value this returns, and null refuses
+   * it (no add row). Called while rendering too, so it must not change anything.
+   */
+  createOption?: (text: string) => T | null | undefined;
+  /** The text of the closed field while nothing is chosen. */
+  placeholder?: string;
+  searchPlaceholder?: string;
+  ariaLabel?: string;
+  /** Ids of the lines that describe the field (its error line, for one). */
+  describedBy?: string;
+  disabled?: boolean;
+  readOnly?: boolean;
+  error?: boolean;
+  required?: boolean;
+  helperText?: React.ReactNode;
+  label?: React.ReactNode;
+  InputLabelProps?: TextFieldProps['InputLabelProps'];
+  size?: 'small' | 'medium';
+  fullWidth?: boolean;
+  sx?: SxProps<Theme>;
+  id?: string;
+  name?: string;
+};
+
+const flatPaperSx = {
+  boxShadow: 'none',
+  border: 0,
+  borderRadius: 0,
+  backgroundColor: 'transparent',
+  backgroundImage: 'none',
+  m: 0,
+} as const;
+
+const listboxSx = {
+  ...drawerAutocompleteListboxSx,
+  // A locked row reads normally; only its check box is inactive.
+  '& .MuiAutocomplete-option[aria-disabled="true"]': { opacity: 1 },
+} as const;
+
+/** The list of the inner Autocomplete renders in place, inside the popover. */
+const InlineList = React.forwardRef<HTMLDivElement, Record<string, unknown>>(function InlineList(props, ref) {
+  const { anchorEl: _anchorEl, open: _open, disablePortal: _disablePortal, style: _style, popperRef: _popperRef, ...other } = props;
+  return <div ref={ref} {...(other as React.HTMLAttributes<HTMLDivElement>)} />;
+});
+
+/** The closed field is a select without options of its own: the list lives in the popover. */
+const NO_MENU_ITEMS: React.ReactNode[] = [];
+
+function NoIcon() {
+  return null;
+}
+
+type Measured = { key: string; shown: number; cut: boolean };
+
+/** The chosen names on one line: those that fit, then "+N"; a tooltip lists them all when summed up. */
+function SummaryText({ labels, quiet }: { labels: string[]; quiet: boolean }) {
+  const boxRef = React.useRef<HTMLSpanElement>(null);
+  const probeRef = React.useRef<HTMLSpanElement>(null);
+  const key = labels.join('\u0000');
+  const [measured, setMeasured] = React.useState<Measured | null>(null);
+
+  // Each name is measured in the field's own font, in a hidden probe whose text is drawn by CSS
+  // (`::before`), so the probe adds nothing to the field's text. A browser without layout (tests)
+  // measures zero: every name is shown.
+  const measure = React.useCallback(() => {
+    const box = boxRef.current;
+    const probe = probeRef.current;
+    if (!box || !probe) return;
+    const parts = Array.from(probe.children) as HTMLElement[];
+    const count = parts.length - 2;
+    const width = (el: HTMLElement | undefined) => (el ? el.getBoundingClientRect().width : 0);
+    const more = width(parts[count + 1]) + MORE_GAP;
+    const summary = summarizeMultiChoice({
+      widths: parts.slice(0, count).map(width),
+      available: width(box),
+      separator: width(parts[count]),
+      more: () => more,
+    });
+    setMeasured((prev) => (prev && prev.key === key && prev.shown === summary.shown && prev.cut === summary.cut
+      ? prev
+      : { key, shown: summary.shown, cut: summary.cut }));
+  }, [key]);
+
+  React.useLayoutEffect(() => {
+    measure();
+  }, [measure]);
+
+  React.useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return undefined;
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(() => measure());
+      observer.observe(box);
+    }
+    let live = true;
+    const fonts = (typeof document !== 'undefined' ? (document as Document & { fonts?: FontFaceSet }).fonts : undefined);
+    fonts?.ready?.then(() => { if (live) measure(); }).catch(() => undefined);
+    return () => {
+      live = false;
+      observer?.disconnect();
+    };
+  }, [measure]);
+
+  const current = measured && measured.key === key ? measured : null;
+  const shown = current ? Math.min(current.shown, labels.length) : labels.length;
+  const hidden = labels.length - shown;
+  const summed = hidden > 0 || !!current?.cut;
+
+  return (
+    <Tooltip title={summed && !quiet ? labels.join(SEPARATOR) : ''} placement="bottom-start" disableInteractive>
+      <Box
+        component="span"
+        ref={boxRef}
+        data-multi-choice-text=""
+        sx={{ position: 'relative', display: 'flex', alignItems: 'baseline', minWidth: 0, width: '100%', overflow: 'hidden' }}
+      >
+        <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {labels.slice(0, shown).join(SEPARATOR)}
+        </Box>
+        {hidden > 0 ? (
+          <Box component="span" sx={{ flex: 'none', ml: `${MORE_GAP}px`, color: 'kanap.text.secondary', whiteSpace: 'nowrap' }}>
+            +{hidden}
+          </Box>
+        ) : null}
+        <Box
+          component="span"
+          ref={probeRef}
+          aria-hidden="true"
+          sx={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            height: 0,
+            overflow: 'hidden',
+            visibility: 'hidden',
+            whiteSpace: 'pre',
+            pointerEvents: 'none',
+            '& > span::before': { content: 'attr(data-text)' },
+          }}
+        >
+          {labels.map((label, index) => <span key={index} data-text={label} />)}
+          <span data-text={SEPARATOR} />
+          <span data-text={`+${Math.max(1, labels.length - 1)}`} />
+        </Box>
+      </Box>
+    </Tooltip>
+  );
+}
+
+/**
+ * What a lookup picker (`useLookupPicker().autocomplete`) hands the field: its search, its list
+ * surface and its matching, all but `open`, which the field holds (it calls `onOpen` and `onClose`).
+ */
+export function lookupFieldProps<A extends { open?: boolean }>(autocomplete: A): Omit<A, 'open'> {
+  const { open: _open, ...rest } = autocomplete;
+  return rest;
+}
+
+export default function MultiChoiceField<T>({
+  options,
+  value,
+  onChange,
+  getOptionLabel,
+  getValueLabel,
+  getOptionKey,
+  isOptionEqualToValue,
+  renderOption,
+  getOptionDisabled,
+  getOptionNote,
+  getOptionImplied,
+  getOptionFirst,
+  getOptionHint,
+  groupBy,
+  separatorAfter,
+  filterOptions,
+  onInputChange,
+  onOpen,
+  onClose,
+  loading = false,
+  noOptionsText,
+  loadingText,
+  PaperComponent,
+  slotProps,
+  createOption,
+  autoHighlight = false,
+  placeholder,
+  searchPlaceholder,
+  ariaLabel,
+  describedBy,
+  disabled = false,
+  readOnly = false,
+  error,
+  required,
+  helperText,
+  label,
+  InputLabelProps,
+  size,
+  fullWidth = true,
+  sx,
+  id,
+  name,
+}: MultiChoiceFieldProps<T>) {
+  const { t } = useTranslation('common');
+  const listId = React.useId();
+  const anchorRef = React.useRef<HTMLDivElement | null>(null);
+  const triggerRef = React.useRef<{ focus: () => void } | null>(null);
+  const refocusRef = React.useRef(false);
+  const popoverActions = React.useRef<PopoverActions | null>(null);
+  const [open, setOpen] = React.useState(false);
+  const [paperWidth, setPaperWidth] = React.useState<number | undefined>(undefined);
+  const [inputValue, setInputValue] = React.useState('');
+  // The values chosen when the list opened: they lead the list until it closes, so a tick never
+  // moves a row under the pointer.
+  const [pinned, setPinned] = React.useState<T[]>([]);
+  const highlightedRef = React.useRef<Row<T> | null>(null);
+  const arrowsRef = React.useRef(false);
+  const firstOtherRef = React.useRef<Row<T> | null>(null);
+  // The first chosen row, when rows listed first come before it: a separator sets them apart.
+  const afterFirstRowsRef = React.useRef<Row<T> | null>(null);
+  const headCountRef = React.useRef(0);
+
+  const same = React.useCallback(
+    (a: T, b: T) => (isOptionEqualToValue ? isOptionEqualToValue(a, b) : a === b),
+    [isOptionEqualToValue],
+  );
+  const labelOf = getValueLabel ?? getOptionLabel;
+  const valueLabels = value.map((item) => labelOf(item));
+
+  const typed = inputValue.trim();
+  // The add row shows only for a text the field would take.
+  const addLabel = createOption && typed && createOption(typed) !== null && createOption(typed) !== undefined ? t('selects.multiChoiceAdd', { value: typed }) : '';
+  const searchText = searchPlaceholder ?? t('selects.multiChoiceSearch');
+
+  // The rows listed first whatever is chosen, then the chosen values (as they are now, so a label
+  // that loaded shows), then a value added meanwhile that no option holds, then the other options.
+  const firstRows = React.useMemo(
+    () => (getOptionFirst ? options.filter((option) => getOptionFirst(option)) : []),
+    [options, getOptionFirst],
+  );
+  const leading = React.useMemo(() => {
+    const isFirst = (item: T) => firstRows.some((row) => same(row, item));
+    const fromPin = pinned.filter((item) => !isFirst(item)).map((item) => value.find((chosen) => same(item, chosen)) ?? item);
+    const extra = value.filter((chosen) => !isFirst(chosen) && !fromPin.some((item) => same(item, chosen)) && !options.some((option) => same(option, chosen)));
+    return [...firstRows, ...fromPin, ...extra];
+  }, [firstRows, pinned, value, options, same]);
+  const rows = React.useMemo<T[]>(
+    () => [...leading, ...options.filter((option) => !leading.some((item) => same(option, item)))],
+    [leading, options, same],
+  );
+
+  const matches = React.useCallback(
+    (list: T[], text: string) => {
+      const needle = foldText(text.trim());
+      if (!needle) return list;
+      return list.filter((option) => foldText(getOptionLabel(option) ?? '').includes(needle));
+    },
+    [getOptionLabel],
+  );
+
+  const filterRows = (list: Row<T>[], state: FilterOptionsState<Row<T>>): Row<T>[] => {
+    const real = list.filter((row): row is T => !(row instanceof CreateRow));
+    const head = matches(real.slice(0, leading.length), state.inputValue);
+    const tail = real.slice(leading.length);
+    const others = filterOptions
+      ? filterOptions(tail, state as unknown as FilterOptionsState<T>)
+      : matches(tail, state.inputValue);
+    firstOtherRef.current = head.length > 0 && others.length > 0 ? others[0] : null;
+    const firstCount = head.filter((row) => firstRows.some((first) => same(first, row))).length;
+    afterFirstRowsRef.current = firstCount > 0 && head.length > firstCount ? head[firstCount] : null;
+    headCountRef.current = head.length;
+    const out: Row<T>[] = [...head, ...others];
+    if (addLabel) {
+      const needle = foldText(typed);
+      const known = [...out, ...value].some((row) => !(row instanceof CreateRow) && foldText((getOptionLabel(row) ?? '').trim()) === needle);
+      if (!known) out.push(new CreateRow(typed, addLabel));
+    }
+    return out;
+  };
+
+  const resetSearch = () => {
+    arrowsRef.current = false;
+    highlightedRef.current = null;
+    if (inputValue !== '') {
+      setInputValue('');
+      onInputChange?.(null, '', 'clear');
+    }
+  };
+
+  const close = () => {
+    if (!open) return;
+    refocusRef.current = true;
+    setOpen(false);
+    resetSearch();
+    onClose?.();
+  };
+
+  const handleOpen = () => {
+    if (disabled || readOnly || open) return;
+    setPinned([...value, ...options.filter((option) => getOptionImplied?.(option) && !value.some((chosen) => same(option, chosen)))]);
+    const width = anchorRef.current?.getBoundingClientRect().width ?? 0;
+    setPaperWidth(Math.max(width, 240));
+    setOpen(true);
+    onOpen?.();
+  };
+
+  const add = (text: string) => {
+    const created = createOption?.(text.trim());
+    if (created !== null && created !== undefined && !value.some((chosen) => same(created, chosen))) onChange([...value, created]);
+    setInputValue('');
+    onInputChange?.(null, '', 'clear');
+  };
+
+  const isImplied = (row: Row<T>) => !(row instanceof CreateRow) && !!getOptionImplied?.(row);
+  const isDisabled = (row: Row<T>) => !(row instanceof CreateRow) && (!!getOptionDisabled?.(row) || isImplied(row));
+
+  const toggle = (row: Row<T>) => {
+    if (row instanceof CreateRow) {
+      add(row.text);
+      return;
+    }
+    if (isDisabled(row)) return;
+    if (value.some((chosen) => same(row, chosen))) onChange(value.filter((chosen) => !same(row, chosen)));
+    else onChange([...value, row]);
+  };
+
+  const handleChange = (
+    _event: React.SyntheticEvent,
+    next: Array<Row<T> | string>,
+    reason: AutocompleteChangeReason,
+    details?: AutocompleteChangeDetails<Row<T> | string>,
+  ) => {
+    const option = details?.option;
+    if (reason === 'createOption') {
+      if (typeof option === 'string' && createOption) add(option);
+      return;
+    }
+    if (option instanceof CreateRow) {
+      add(option.text);
+      return;
+    }
+    if (option !== undefined && typeof option !== 'string' && isDisabled(option)) return;
+    onChange(next.filter((row): row is T => !(row instanceof CreateRow) && (typeof row !== 'string' || !!createOption)) as T[]);
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement> & { defaultMuiPrevented?: boolean }) => {
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      event.defaultMuiPrevented = true;
+      close();
+      return;
+    }
+    if (event.key === 'Backspace' && inputValue === '') {
+      // An Autocomplete drops its last value on Backspace: here a value is removed by unticking it.
+      event.defaultMuiPrevented = true;
+      return;
+    }
+    if (event.key === ' ' && arrowsRef.current && highlightedRef.current) {
+      event.preventDefault();
+      event.defaultMuiPrevented = true;
+      toggle(highlightedRef.current);
+    }
+  };
+
+  // Closed, the focus is back on the field, once the popover has let it go.
+  React.useEffect(() => {
+    if (open || !refocusRef.current) return;
+    refocusRef.current = false;
+    triggerRef.current?.focus();
+  }, [open]);
+
+  // The popover keeps its place under the field while the list grows or shrinks.
+  React.useEffect(() => {
+    if (open) popoverActions.current?.updatePosition();
+  }, [open, inputValue, options.length, loading]);
+
+  const keys = value.map((item, index) => (getOptionKey ? getOptionKey(item) : labelOf(item)) || String(index));
+  const listboxId = `${listId}-listbox`;
+  const paperSlot = slotProps?.paper;
+  const paperSx = paperSlot?.sx ? [flatPaperSx, ...(Array.isArray(paperSlot.sx) ? paperSlot.sx : [paperSlot.sx])] : flatPaperSx;
+
+  return (
+    <>
+      <TextField
+        select
+        id={id}
+        name={name}
+        value={keys}
+        disabled={disabled}
+        error={error}
+        required={required}
+        helperText={helperText}
+        label={label}
+        InputLabelProps={InputLabelProps}
+        size={size}
+        fullWidth={fullWidth}
+        sx={sx}
+        focused={open ? true : undefined}
+        inputRef={triggerRef}
+        InputProps={{ readOnly, ref: anchorRef, sx: closedTextSx }}
+        SelectProps={{
+          multiple: true,
+          open: false,
+          onOpen: handleOpen,
+          displayEmpty: true,
+          IconComponent: readOnly ? NoIcon : undefined,
+          renderValue: () => {
+            if (value.length > 0) return <SummaryText labels={valueLabels} quiet={open} />;
+            return placeholder ? (
+              <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{placeholder}</Box>
+            ) : null;
+          },
+          SelectDisplayProps: {
+            'aria-expanded': open ? 'true' : 'false',
+            'aria-controls': open ? listboxId : undefined,
+            'aria-label': ariaLabel,
+            'aria-describedby': describedBy,
+            'aria-invalid': error ? 'true' : undefined,
+            'aria-readonly': readOnly ? 'true' : undefined,
+          } as React.HTMLAttributes<HTMLDivElement>,
+        }}
+      >
+        {NO_MENU_ITEMS}
+      </TextField>
+      <Popover
+        open={open}
+        anchorEl={anchorRef.current}
+        action={popoverActions}
+        onClose={close}
+        disableRestoreFocus
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+        slotProps={{ paper: { sx: { width: paperWidth, mt: '4px', pt: '8px', pb: '4px' } } }}
+      >
+        <Autocomplete<Row<T>, true, true, boolean>
+          id={listId}
+          open
+          multiple
+          disableCloseOnSelect
+          disableClearable
+          autoHighlight={autoHighlight && typed !== ''}
+          forcePopupIcon={false}
+          freeSolo={!!createOption}
+          options={rows}
+          value={value as Row<T>[]}
+          inputValue={inputValue}
+          onInputChange={(event, next, reason) => {
+            // The search stays while ticking: the Autocomplete would clear it after each pick.
+            if (reason !== 'input') return;
+            arrowsRef.current = false;
+            setInputValue(next);
+            onInputChange?.(event, next, reason);
+          }}
+          onChange={handleChange}
+          onClose={(_event, reason) => {
+            if (reason === 'escape') close();
+          }}
+          onHighlightChange={(_event, option, reason) => {
+            highlightedRef.current = option;
+            if (reason === 'keyboard') arrowsRef.current = true;
+            else if (reason === 'mouse') arrowsRef.current = false;
+          }}
+          onKeyDown={handleKeyDown}
+          filterOptions={filterRows}
+          getOptionLabel={(row) => (typeof row === 'string' ? row : row instanceof CreateRow ? row.label : getOptionLabel(row))}
+          getOptionKey={(row) => (typeof row === 'string' ? row : row instanceof CreateRow ? '\u0000create' : getOptionKey ? getOptionKey(row) : getOptionLabel(row))}
+          isOptionEqualToValue={(row, chosen) => !(row instanceof CreateRow) && !(chosen instanceof CreateRow) && same(row as T, chosen as T)}
+          getOptionDisabled={isDisabled}
+          loading={loading}
+          loadingText={loadingText ?? t('selects.loading')}
+          noOptionsText={noOptionsText}
+          renderTags={() => null}
+          groupBy={groupBy ? (row) => {
+            if (row instanceof CreateRow || typeof row === 'string') return '';
+            return leading.some((item) => same(item, row)) ? CHOSEN_GROUP : groupBy(row);
+          } : undefined}
+          renderGroup={groupBy ? (params) => (
+            <li key={params.key}>
+              {params.group !== CHOSEN_GROUP && headCountRef.current > 0 && Number(params.key) === headCountRef.current ? (
+                <Divider role="presentation" data-multi-choice-separator="" sx={{ my: '4px' }} />
+              ) : null}
+              {params.group !== CHOSEN_GROUP && params.group ? (
+                <Box className="MuiAutocomplete-groupLabel" sx={{ px: '14px', pt: '6px', pb: '2px' }}>{params.group}</Box>
+              ) : null}
+              <ul style={{ margin: 0, padding: 0 }}>{params.children}</ul>
+            </li>
+          ) : undefined}
+          PopperComponent={InlineList as unknown as React.JSXElementConstructor<PopperProps>}
+          PaperComponent={PaperComponent}
+          slotProps={{ paper: { ...paperSlot, sx: paperSx } as PaperProps }}
+          ListboxProps={{ sx: listboxSx, 'aria-multiselectable': true } as React.HTMLAttributes<HTMLUListElement>}
+          sx={{ px: '8px', pb: '4px' }}
+          renderOption={(props, row, state) => {
+            const { key, ...optionProps } = props as React.HTMLAttributes<HTMLLIElement> & { key: React.Key };
+            if (row instanceof CreateRow) {
+              return <li key={key} {...optionProps}>{row.label}</li>;
+            }
+            const note = getOptionNote?.(row);
+            const locked = isDisabled(row);
+            const ticked = state.selected || isImplied(row);
+            const hint = getOptionHint?.(row)?.trim() || '';
+            const hintId = hint ? `${listId}-hint-${String(optionProps.id ?? key)}` : undefined;
+            const line = (
+              <li {...optionProps} aria-selected={ticked} aria-describedby={hintId}>
+                <Checkbox
+                  size="small"
+                  checked={ticked}
+                  disabled={locked}
+                  disableRipple
+                  tabIndex={-1}
+                  inputProps={{ 'aria-hidden': true, tabIndex: -1 }}
+                  sx={{ p: 0, mr: 1, flex: 'none', '& .MuiSvgIcon-root': { fontSize: 18 } }}
+                />
+                <Box component="span" sx={{ minWidth: 0, flex: '1 1 auto' }}>
+                  {renderOption ? renderOption(row, { selected: state.selected }) : getOptionLabel(row)}
+                </Box>
+                {note ? (
+                  <Box component="span" sx={{ flex: 'none', ml: 'auto', pl: '12px', fontSize: 12, color: 'kanap.text.tertiary' }}>
+                    {note}
+                  </Box>
+                ) : null}
+                {hint ? <span id={hintId} hidden>{hint}</span> : null}
+              </li>
+            );
+            return (
+              <React.Fragment key={key}>
+                {row === afterFirstRowsRef.current ? (
+                  <Divider component="li" role="presentation" data-multi-choice-separator="" sx={{ my: '4px' }} />
+                ) : null}
+                {row === firstOtherRef.current && !groupBy ? (
+                  <Divider component="li" role="presentation" data-multi-choice-separator="" sx={{ my: '4px' }} />
+                ) : null}
+                {hint ? (
+                  <Tooltip
+                    title={hint}
+                    placement="left"
+                    enterDelay={OPTION_HINT_DELAY_MS}
+                    enterNextDelay={OPTION_HINT_DELAY_MS}
+                    describeChild
+                    disableInteractive
+                  >
+                    {line}
+                  </Tooltip>
+                ) : line}
+                {separatorAfter?.(row) && !leading.some((item) => same(item, row)) ? (
+                  <Divider component="li" role="presentation" sx={{ my: '4px' }} />
+                ) : null}
+              </React.Fragment>
+            );
+          }}
+          renderInput={(params) => (
+            <TextField
+              {...params}
+              autoFocus
+              size="small"
+              variant="standard"
+              placeholder={searchText}
+              sx={drawerFieldValueSx}
+              inputProps={{ ...params.inputProps, 'aria-label': searchText }}
+              InputProps={{
+                ...params.InputProps,
+                endAdornment: loading ? <CircularProgress color="inherit" size={14} /> : null,
+              }}
+            />
+          )}
+        />
+      </Popover>
+    </>
+  );
+}

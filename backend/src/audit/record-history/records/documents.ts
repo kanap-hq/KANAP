@@ -1,7 +1,7 @@
 import type { AuditParentRule } from '../../audit-parent-rules';
 import type { RecordHistoryRecord } from '../../record-history.inventory';
 import type { HistoryFields } from '../field-rules';
-import { hidden, hiddenChanged, shown } from '../field-rules';
+import { hidden, hiddenChanged, listChanged, shown } from '../field-rules';
 
 /**
  * The Knowledge document (lot 2, family E): its page and right panel, its one audit label, its
@@ -44,6 +44,10 @@ const DOCUMENT_FIELDS: HistoryFields = {
   published_at: shown(),
   current_version_number: shown(),
   revision: shown(),
+  // Flags of a save that changed these lists, rows of their own.
+  contributors_changed: listChanged(),
+  classifications_changed: listChanged(),
+  relations_changed: listChanged(),
   // The value never leaves the API: the entry says that the content changed, and the versions keep
   // the text. The plain text and the vector are derived from the same body.
   content_markdown: hiddenChanged('document body: long content, kept by its versions', 'contentChanged'),

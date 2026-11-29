@@ -250,11 +250,6 @@ export const drawerFieldValueSx = {
   '& .MuiAutocomplete-inputRoot': {
     rowGap: '3px',
   },
-  '& .MuiAutocomplete-tag ~ .MuiAutocomplete-input': {
-    flexBasis: '100% !important',
-    width: '100% !important',
-    minWidth: '100% !important',
-  },
 } as const;
 
 export const longFormSurfaceFieldSx = {

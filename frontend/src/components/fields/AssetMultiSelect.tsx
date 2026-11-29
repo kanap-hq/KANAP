@@ -1,11 +1,11 @@
 import React from 'react';
-import { Autocomplete, Box, Chip, CircularProgress, TextField } from '@mui/material';
+import { Box } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import api from '../../api';
 import { FieldLabel } from '../design';
-import { drawerAutocompleteListboxSx } from '../../theme/formSx';
+import MultiChoiceField from './MultiChoiceField';
 
 type AssetOption = {
   id: string;
@@ -81,46 +81,19 @@ export default function AssetMultiSelect({
   const loading = isLoading || isLoadingMissing;
 
   const control = (
-    <Autocomplete
-      multiple
+    <MultiChoiceField<AssetOption>
       options={options}
       value={selected}
-      onChange={(_, next) => onChange(Array.from(new Set(next.map((item) => item.id))))}
+      onChange={(next) => onChange(Array.from(new Set(next.map((item) => item.id))))}
       getOptionLabel={assetLabel}
-      ListboxProps={naked ? { sx: drawerAutocompleteListboxSx } : undefined}
+      getOptionKey={(option) => option.id}
+      isOptionEqualToValue={(option, chosen) => option.id === chosen.id}
       size={size}
       disabled={disabled || loading}
       loading={loading}
-      renderOption={(props, option) => (
-        <li {...props} key={option.id}>
-          {assetLabel(option)}
-        </li>
-      )}
-      renderTags={(tagValue, getTagProps) =>
-        tagValue.map((option, index) => (
-          <Chip {...getTagProps({ index })} key={option.id} label={assetLabel(option)} size="small" />
-        ))
-      }
-      renderInput={(params) => (
-        <TextField
-          {...params}
-          variant="standard"
-          sx={textFieldSx}
-          placeholder={placeholder ?? (naked && selected.length === 0 ? t('selects.notSet') : undefined)}
-          size={size}
-          InputProps={{
-            ...params.InputProps,
-            endAdornment: (
-              <>
-                {loading ? <CircularProgress color="inherit" size={16} /> : null}
-                {params.InputProps.endAdornment}
-              </>
-            ),
-          }}
-        />
-      )}
+      sx={textFieldSx}
+      placeholder={placeholder ?? (naked ? t('selects.notSet') : undefined)}
       noOptionsText={loading ? t('selects.loadingEllipsis') : t('selects.noServersFound')}
-      fullWidth
     />
   );
 

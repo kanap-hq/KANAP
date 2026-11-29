@@ -29,6 +29,8 @@
   "parent_gone": "Something this change depends on was deleted in the meantime. Reload the page to see the current data.",
   "in_use": "This change would remove something that is still used elsewhere, so it was not saved.",
   "knowledge_default_library": "This is the default library: new documents go there. It cannot be deleted.",
+  "knowledge_built_in_type_offered": "Built-in document types are always offered: {{product}} uses them itself.",
+  "knowledge_built_in_type_kept": "Built-in document types cannot be deleted.",
   "retry": "Another change to the same data was saved at the same moment, so this one did not go through. Please try again.",
   "busy": "This data is busy with another operation. Please try again in a few seconds.",
   "notSavedYet": "Your last change is not saved yet because the server is busy. It stays on this page and is sent again with your next change.",
@@ -288,6 +290,7 @@
   "ANALYTICS_DIMENSION_HAS_VALUES_other": "This dimension still has {{usages}}. Delete them first, or delete the dimension from its page with its values.",
   "ANALYTICS_DEFAULT_DIMENSION": "This dimension cannot be deleted: older files and AI questions use it. Disable its values instead.",
   "BUDGET_LINE_FROZEN": "This line has amounts in {{column}} {{year}}, a frozen budget column. Unfreeze the column first, or set an end of validity date instead of deleting the line.",
+  "budget_frozen": "This line has amounts in {{column}} {{year}}, a frozen {{nature}} column. Unfreeze the column first, or change the type from a later year.",
   "DATA_FROZEN": "{{scope}} {{column}} for {{year}} is frozen. A budget administrator can unfreeze it.",
   "DATA_FROZEN_opex": "OPEX {{column}} for {{year}} is frozen. A budget administrator can unfreeze it.",
   "DATA_FROZEN_capex": "CAPEX {{column}} for {{year}} is frozen. A budget administrator can unfreeze it.",
@@ -298,6 +301,10 @@
   "DATA_FROZEN_ACTION_capex": "{{action}} is not allowed. CAPEX {{column}} for {{year}} is frozen. A budget administrator can unfreeze it.",
   "DATA_FROZEN_ACTION_companies": "{{action}} is not allowed. Company metrics for {{year}} are frozen. A budget administrator can unfreeze them.",
   "DATA_FROZEN_ACTION_departments": "{{action}} is not allowed. Department metrics for {{year}} are frozen. A budget administrator can unfreeze them.",
+  "frozenActions": {
+    "copy": "Copy",
+    "clear": "Clear"
+  },
   "DEPARTMENT_IN_USE": "This department is used in the allocations of {{usages}}. Disable it instead of deleting it.",
   "DEPARTMENT_OUTSIDE_COMPANY": "The department \"{{child}}\" belongs to the company \"{{childParent}}\". It cannot go with the company \"{{parent}}\".",
   "STREAM_OUTSIDE_CATEGORY": "The stream \"{{child}}\" belongs to the category \"{{childParent}}\". It cannot go with the category \"{{parent}}\".",

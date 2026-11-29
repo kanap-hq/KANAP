@@ -45,6 +45,9 @@
         "readers": "Readers",
         "writers": "Writers"
       },
+      "notes": {
+        "writer": "Writer"
+      },
       "messages": {
         "failed": "Unable to update library.",
         "restrictedEmpty": "If you do not add any readers or writers, only the owner and knowledge administrators will be able to access this library."
@@ -385,41 +388,40 @@
     }
   },
   "typesManager": {
+    "add": "Add a type",
     "columns": {
-      "actions": "Actions",
-      "active": "Active",
       "description": "Description",
-      "flags": "Flags",
       "name": "Name",
-      "order": "Order"
+      "order": "Order",
+      "stopOffering": "Stop offering"
     },
-    "confirmations": {
-      "delete": "Delete document type \"{{name}}\"?"
-    },
-    "create": {
-      "title": "Create type"
-    },
-    "dialogs": {
-      "delete": {
-        "title": "Delete document type"
-      }
-    },
+    "delete": "Delete {{name}}",
     "empty": "No document types yet.",
-    "fields": {
-      "description": "Description",
-      "name": "Name"
+    "fieldOf": {
+      "description": "Description of {{name}}",
+      "name": "Name of {{name}}",
+      "newName": "Name of the new type",
+      "order": "Order of {{name}}",
+      "stopOffering": "Stop offering {{name}}"
     },
     "flags": {
       "builtIn": "Built-in",
       "default": "Default"
     },
+    "hint": "Types classify documents. Templates define structure and content. The built-in Document type is the fallback for blank documents.",
     "messages": {
-      "createFailed": "Failed to create document type.",
-      "documentType": "Document",
-      "introPrefix": "Types classify documents. Templates define structure and content. The built-in",
-      "introSuffix": "type is the fallback for blank documents.",
+      "deleteFailed": "The type could not be deleted.",
       "loadFailed": "Failed to load document types.",
-      "updateFailed": "Failed to update document type."
+      "saveFailed": "The change could not be saved."
+    },
+    "shippedDescriptions": {
+      "default": "Default fallback document type",
+      "applicationOverview": "Managed document type for application overview descriptions",
+      "requestPurpose": "Managed document type for request purpose integrated docs",
+      "requestRisksMitigations": "Managed document type for request risks and mitigations integrated docs",
+      "projectPurpose": "Managed document type for project purpose integrated docs",
+      "interfaceSpecification": "Managed document type for interface specification integrated docs",
+      "incidentReview": "Managed document type for incident review integrated docs"
     }
   },
   "typesPage": {

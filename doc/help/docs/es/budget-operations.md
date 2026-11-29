@@ -7,21 +7,21 @@ La Configuración del presupuesto le ofrece un conjunto de herramientas para ges
 - Ruta: **Gestión presupuestaria > Configuración**
 - Permisos: cada tarjeta se muestra solo a los usuarios que pueden usarla (consulte la tabla a continuación). **Configuración** aparece en el menú cuando puede usar al menos una tarjeta.
 
-La página principal tiene dos secciones. Cada tarjeta enlaza a una herramienta dedicada. Una sección vacía se oculta.
+La página principal muestra primero la configuración, bajo el título de la página, y después la sección **Operaciones**. Cada tarjeta enlaza a una herramienta dedicada. Una sección vacía se oculta.
 
 **Configuración**
 
 | Herramienta | Propósito |
 |-------------|-----------|
-| **Monedas** | Definir las monedas de reporting y predeterminadas, y consultar los tipos de cambio. Consulte [Configuración de monedas](currencies.md) |
+| **Monedas** | Definir las monedas de reporting y predeterminadas, y consultar los tipos de cambio. Consulte [Monedas](currencies.md) |
 | **Columnas presupuestarias** | Nombrar las cinco columnas presupuestarias, elegir cuáles se muestran y cuál es la columna por defecto |
 | **Método de asignación por defecto** | Definir el método que las líneas de OPEX y CAPEX siguen por defecto |
+| **Congelar / descongelar datos** | Bloquear columnas presupuestarias de un año para prevenir cambios |
 
 **Operaciones**
 
 | Herramienta | Propósito |
 |-------------|-----------|
-| **Congelar / descongelar datos** | Bloquear columnas presupuestarias para prevenir cambios |
 | **Copiar columnas presupuestarias** | Copiar importes entre años y columnas, con un porcentaje opcional, y asignaciones a otro año |
 | **Vaciar una columna presupuestaria** | Borrar todos los datos de una columna específica |
 | **Congelar datos maestros** | Bloquear los indicadores de empresas y departamentos para un año. Consulte [Congelar datos maestros y copiar indicadores anuales](master-data-operations.md) |
@@ -29,12 +29,11 @@ La página principal tiene dos secciones. Cada tarjeta enlaza a una herramienta 
 
 | Tarjetas | Quién las ve |
 |---|---|
-| Monedas, Congelar / descongelar datos | Configuración y operaciones del presupuesto con nivel Administrador (`budget_ops:admin`) |
-| Columnas presupuestarias, Método de asignación por defecto | Configuración y operaciones del presupuesto con nivel Lector (`budget_ops:reader`, como el rol integrado Miembro de presupuesto), en solo lectura. Para cambiarlos se necesita el nivel de administrador (`budget_ops:admin`) |
+| Monedas, Columnas presupuestarias, Método de asignación por defecto, Congelar / descongelar datos | Configuración y operaciones del presupuesto con nivel Lector (`budget_ops:reader`, como el rol integrado Miembro de presupuesto), en solo lectura. Para cambiarlos se necesita el nivel de administrador (`budget_ops:admin`) |
 | Copiar columnas presupuestarias, Vaciar una columna presupuestaria | Presupuesto con nivel de administrador (`budget:admin`). Cada **Tipo de línea** (**Todo**, **OPEX**, **CAPEX**) se abre con este nivel |
 | Congelar datos maestros, Copiar indicadores anuales | Usuarios con acceso al presupuesto que son administradores de Configuración y operaciones del presupuesto, de empresas o de departamentos. Los administradores de empresas y departamentos actúan sobre su propio alcance |
 
-El rol integrado Administrador de presupuesto ve todas las tarjetas. Miembro de presupuesto ve las tarjetas **Columnas presupuestarias** y **Método de asignación por defecto**, que se abren en solo lectura, y ninguna operación. Lector de presupuesto lee las líneas presupuestarias y no su configuración: la entrada **Configuración** del menú Gestión presupuestaria no se muestra para este rol. Una persona con acceso a los datos limitado no ve ninguna de estas tarjetas.
+El rol integrado Administrador de presupuesto ve todas las tarjetas. Miembro de presupuesto ve las tarjetas **Monedas**, **Columnas presupuestarias**, **Método de asignación por defecto** y **Congelar / descongelar datos**, que se abren en solo lectura, y ninguna operación. Lector de presupuesto lee las líneas presupuestarias y no su configuración: la entrada **Configuración** del menú Gestión presupuestaria no se muestra para este rol. Una persona con acceso a los datos limitado no ve ninguna de estas tarjetas.
 
 Las columnas presupuestarias son Presupuesto, Revisión, Previsión, Realizado y Aterrizaje previsto. Son los nombres estándar. Su organización puede renombrarlas, ocultar algunas y elegir una columna por defecto en [Columnas presupuestarias](#columnas-presupuestarias). Cada página a continuación muestra los nombres que eligió su organización.
 
@@ -62,7 +61,7 @@ Bajo las pestañas, una tabla tiene una fila por columna presupuestaria y una co
 - La acción al final de una fila actúa sobre los dos tipos a la vez. Muestra **Congelar ambas** mientras una de las dos celdas está abierta, y congela la que está abierta. Cuando ambas están congeladas, muestra **Descongelar ambas**
 - Una celda queda deshabilitada mientras se guarda su cambio. Las pestañas de año esperan a que terminen todos los cambios
 
-Sin el nivel Administrador en Configuración y operaciones del presupuesto, la página muestra los estados en solo lectura, con el mensaje «Necesita el permiso “Administrador” en “Configuración y operaciones del presupuesto” para usar esta página.»
+Sin el nivel Administrador en Configuración y operaciones del presupuesto, la página muestra los estados en solo lectura: ninguna celda puede cambiarse y las acciones de fila no se muestran.
 
 ### Qué hace la congelación
 
@@ -86,7 +85,9 @@ Congelar otra columna no afecta a los tipos. Cambiar más tarde la columna por d
 
 ### Permisos
 
-Congelar y descongelar requieren `budget_ops:admin`. La tarjeta se oculta a los demás usuarios.
+Congelar y descongelar requieren `budget_ops:admin`. Los lectores de Configuración y operaciones del presupuesto (`budget_ops:reader`), como Miembro de presupuesto, abren la página en solo lectura. La tarjeta se oculta a los demás usuarios.
+
+Cada congelación y cada descongelación se registra en el registro de auditoría: quién, el año, el tipo, la columna y el estado antes y después. Congelar una columna ya congelada no cambia nada: conserva la persona y la fecha de su primera congelación, y no se registra nada. Descongelar una columna abierta tampoco cambia nada.
 
 ---
 
@@ -330,6 +331,8 @@ El valor por defecto se resuelve cada vez que se muestran las asignaciones, por 
 ### Permisos
 
 Cambiar el método por defecto requiere `budget_ops:admin`. Miembro de presupuesto, que lee Configuración y operaciones del presupuesto (`budget_ops:reader`), abre la página en solo lectura: los mismos campos, que no puede cambiar, y sin el botón **Restablecer la asignación por defecto**. Puede seguir eligiendo el ejercicio que quiere consultar. Lector de presupuesto y una persona con acceso a los datos limitado no pueden abrir la página.
+
+Sin acceso de lectura a las empresas, la página indica cuántas empresas contiene la selección, sin sus nombres, y la selección no puede cambiarse: **Sociedades seleccionadas** puede conservarse, pero no elegirse de nuevo. El reparto calculado no se muestra, y el aviso sobre las empresas excluidas por falta de tipo de cambio indica cuántas son, sin sus nombres.
 
 Cada cambio escribe su propia entrada en el registro de auditoría.
 

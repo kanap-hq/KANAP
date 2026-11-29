@@ -23,7 +23,7 @@ When you click **New**, the task page opens with an empty title in its header, s
 3. **Fill in the details**. Every tab and field is now available, with the Properties panel on the right:
    - **Related to**: Keep **Standalone**, or select **Project**, **Budget** (an OPEX or CAPEX line), **Contract**, or **Incident**, then pick the specific item
    - **Task type**: A category for the work (e.g., Task, Bug, Problem, Incident)
-   - **Labels**: Free tags, for example urgent or follow-up. Type one and press Enter
+   - **Labels**: Free tags, for example urgent or follow-up. Open the field, type one and press Enter
    - **Description**: Add detailed information using the markdown editor (supports formatting, lists, links, images)
    - **Phase**: For project tasks, select a phase or leave as "Project-level"
    - **Dates**: Set start and due dates
@@ -165,7 +165,7 @@ The panel is collapsible (click the vertical **Properties** tab on the right edg
   - **Related to**: Standalone, Project, Budget (an OPEX or CAPEX line), Contract, or Incident. You can change the type and pick a new item; on save, Kadratis applies any related side effects (see [Changing task context](#changing-task-context))
   - **Phase** (project tasks only): Defaults to **Project-level** unless you pick a project phase
   - **Task Type**: Task, Bug, Problem, Incident, or any custom type configured by your administrator
-  - **Labels**: Free tags, for example urgent or follow-up. Type one and press Enter. The tags show as chips. A reader sees the chips
+  - **Labels**: Free tags, for example urgent or follow-up. Open the field, type one and press Enter. The field lists them as text; a reader sees the same text
 
 **Classification** (standalone and project tasks only):
   - **Source**: Where the work originated

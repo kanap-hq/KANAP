@@ -93,7 +93,7 @@ This document describes how the Reporting section is structured, what is impleme
 - Printing: only the report content prints (`.report-print-frame` in `print.css`). See [Printing and PDF](#printing-and-pdf).
 - Number formatting: use a helper like `formatNumber()` (thousands separated by spaces, no decimals) for consistency.
 - KPI tables: percentages display with two decimals; per-user costs are rounded to integers; totals rows recompute metrics from summed raw values to avoid rounding drift.
-- Currency: report views always display the tenant’s reporting currency. Conversion happens server-side using the World Bank averages captured for each fiscal year (historic = annual average, current = live spot/annual fallback, forward = projected). The settings live under **Budget Management → Currency Settings**, which also exposes a “Force FX rates sync” action to refresh the current and next fiscal years on demand. For the full lifecycle (allowed lists, snapshots, freeze behaviour) see [`doc/currency-management.md`](./currency-management.md).
+- Currency: report views always display the tenant’s reporting currency. Conversion happens server-side using the World Bank averages captured for each fiscal year (historic = annual average, current = live spot/annual fallback, forward = projected). The settings live under **Budget management → Administration → Currencies**, whose Operations section has a “Refresh rates” action to refresh the previous, current and next fiscal years on demand. For the full lifecycle (allowed lists, snapshots, freeze behaviour) see [`doc/currency-management.md`](./currency-management.md).
 
 ## Chart Patterns
 
