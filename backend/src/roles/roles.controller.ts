@@ -1,10 +1,10 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpException, NotFoundException, Param, Post, Put, UseGuards, Req } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpException, Param, Post, Put, UseGuards, Req } from '@nestjs/common';
 import { RolesService } from './roles.service';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
 import { Role } from './role.entity';
 import { PermissionGuard } from '../auth/permission.guard';
-import { RequireLevel } from '../auth/require-level.decorator';
+import { RequireAnyLevel, RequireLevel } from '../auth/require-level.decorator';
 import { PermissionsService } from '../permissions/permissions.service';
 import { RolePermission } from '../permissions/role-permission.entity';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -13,8 +13,14 @@ import { AuditService } from '../audit/audit.service';
 import { RecordInUseException } from '../common/record-in-use';
 import { sqlStateOf } from '../common/filters/database-error.mapping';
 import { ReservedToUnscopedDataAccess } from '../data-access/reserved-operations';
-import { assertRoleGrantWithinActorRights, assertRolePermissionsWithinActorRights, roleGrantActorOf, rolesAboveActorRights } from './role-grant-ceiling';
-import { isAdministratorRole, roleNameReserved, roleNameTaken } from './system-roles';
+import {
+  assertKeepsOwnUsersAdministration,
+  assertRoleGrantWithinActorRights,
+  assertRolePermissionsWithinActorRights,
+  roleGrantActorOf,
+  rolesAboveActorRights,
+} from './role-grant-ceiling';
+import { isAdministratorRole, roleLocked, roleNameReserved, roleNameTaken, unknownRole } from './system-roles';
 
 /** What the audit log keeps of a role: its name and description, and its permissions when given. */
 function roleSnapshot(role: Pick<Role, 'role_name' | 'role_description'>, permissions?: Record<string, unknown>) {
@@ -34,6 +40,15 @@ function stableJson(value: unknown): string {
   }
   return JSON.stringify(value ?? null);
 }
+
+/**
+ * Who reads Admin › Roles: a person who administers users, and, read-only, a person who reads the
+ * organization (the screen also asks them for access to all data). Every write asks users at admin level.
+ */
+const ROLES_READERS = [
+  { resource: 'users', level: 'admin' as const },
+  { resource: 'organization', level: 'reader' as const },
+];
 
 @Controller('roles')
 @UseGuards(JwtAuthGuard)
@@ -71,7 +86,7 @@ export class RolesController {
 
   @Get()
   @UseGuards(PermissionGuard)
-  @RequireLevel('users', 'admin')
+  @RequireAnyLevel(ROLES_READERS)
   async getRoles(@Req() req: any) {
     const mg: EntityManager | undefined = req?.queryRunner?.manager;
     const items = await this.rolesService.list({ manager: mg });
@@ -89,12 +104,12 @@ export class RolesController {
   async createRole(@Body() body: { role_name?: string; role_description?: string }, @Req() req: any) {
     const mg: EntityManager | undefined = req?.queryRunner?.manager;
     if (!body?.role_name) throw new BadRequestException('role_name is required');
-    // An existing name returns that role (its description updated): a change, not a creation. A
-    // system or built-in role is not changed here either, as on `PUT /roles/:id`.
+    // A name another role has is refused: the dialog creates a role, it never changes one.
     const existing = await this.rolesService.findByName(body.role_name, { manager: mg });
     if (existing?.is_system || existing?.is_built_in || isAdministratorRole(existing)) throw roleNameReserved();
+    if (existing) throw roleNameTaken();
     const saved = await this.rolesService.createRole({ role_name: body.role_name, role_description: body.role_description || null }, { manager: mg });
-    await this.logRoleChange(req, saved.id, existing ? 'update' : 'create', existing ? roleSnapshot(existing) : null, roleSnapshot(saved));
+    await this.logRoleChange(req, saved.id, 'create', null, roleSnapshot(saved));
     return saved;
   }
 
@@ -105,14 +120,14 @@ export class RolesController {
   async updateRole(@Param('id') id: string, @Body() body: { role_name?: string; role_description?: string | null }, @Req() req: any) {
     const mg: EntityManager | undefined = req?.queryRunner?.manager;
     const role = await (mg ?? this.roleRepo.manager).getRepository(Role).findOne({ where: { id } });
-    if (!role) throw new BadRequestException('Role not found');
-    if (role.is_system) throw new BadRequestException('Cannot modify a system role');
-    if (role.is_built_in) throw new BadRequestException('Cannot modify a built-in role');
+    if (!role) throw unknownRole();
+    if (role.is_system) throw roleLocked('Cannot modify a system role');
+    if (role.is_built_in) throw roleLocked('Cannot modify a built-in role');
     const before = roleSnapshot(role);
     let saved: Role | null;
     try {
       saved = await this.rolesService.updateRole(id, { role_name: body.role_name, role_description: body.role_description }, { manager: mg });
-      if (!saved) throw new BadRequestException('Role not found');
+      if (!saved) throw unknownRole();
     } catch (e: any) {
       // A refusal of the person's data access stays a 403 (the exception filter maps it), and a
       // coded refusal of the name keeps its code.
@@ -131,7 +146,7 @@ export class RolesController {
   async deleteRole(@Param('id') id: string, @Req() req: any) {
     const mg: EntityManager | undefined = req?.queryRunner?.manager;
     const role = await (mg ?? this.roleRepo.manager).getRepository(Role).findOne({ where: { id } });
-    if (!role) throw new NotFoundException('Role not found');
+    if (!role) throw unknownRole();
     // A refusal the interface words (ROLE_BUILT_IN, ROLE_IN_USE with its users counted), with what to do instead.
     if (role.is_system || role.is_built_in) {
       throw new RecordInUseException('ROLE_BUILT_IN', 'role', role.role_name, [],
@@ -156,8 +171,8 @@ export class RolesController {
   async duplicateRole(@Param('id') id: string, @Body() body: { role_name?: string }, @Req() req: any) {
     const mg: EntityManager | undefined = req?.queryRunner?.manager;
     const role = await (mg ?? this.roleRepo.manager).getRepository(Role).findOne({ where: { id } });
-    if (!role) throw new BadRequestException('Role not found');
-    if (role.is_system) throw new BadRequestException('Cannot duplicate system role');
+    if (!role) throw unknownRole();
+    if (role.is_system) throw roleLocked('Cannot duplicate system role');
     // A copy gives the rights of the role: only a role the person could give (`grantable`).
     const actor = roleGrantActorOf(req);
     await assertRoleGrantWithinActorRights(mg ?? this.roleRepo.manager, actor, null, [role.id]);
@@ -198,11 +213,11 @@ export class RolesController {
 
   @Get(':id/permissions')
   @UseGuards(PermissionGuard)
-  @RequireLevel('users', 'admin')
+  @RequireAnyLevel(ROLES_READERS)
   async getRolePermissions(@Param('id') id: string, @Req() req: any) {
     const mg: EntityManager | undefined = req?.queryRunner?.manager;
     const role = await (mg ?? this.roleRepo.manager).getRepository(Role).findOne({ where: { id } });
-    if (!role) throw new BadRequestException('Role not found');
+    if (!role) throw unknownRole();
     return this.perms.getRolePermissionMatrix(id, { manager: mg });
   }
 
@@ -213,13 +228,13 @@ export class RolesController {
   async setRolePermissions(@Param('id') id: string, @Body() body: any, @Req() req: any) {
     const mg: EntityManager | undefined = req?.queryRunner?.manager;
     const role = await (mg ?? this.roleRepo.manager).getRepository(Role).findOne({ where: { id } });
-    if (!role) throw new BadRequestException('Role not found');
+    if (!role) throw unknownRole();
     const key = (role.role_name ?? '').toLowerCase();
     if (role.is_system || key === 'administrator' || key === 'contact') {
-      throw new BadRequestException('System role permissions cannot be modified');
+      throw roleLocked('System role permissions cannot be modified');
     }
     if (role.is_built_in) {
-      throw new BadRequestException('Built-in role permissions cannot be modified');
+      throw roleLocked('Built-in role permissions cannot be modified');
     }
     if (!body || typeof body !== 'object' || !body.permissions) throw new BadRequestException('permissions required');
     const perms = body.permissions as Record<string, 'reader'|'contributor'|'member'|'admin'|null>;
@@ -227,6 +242,7 @@ export class RolesController {
     // A right raised on the role stays within the rights of the one who sets it.
     const actor = roleGrantActorOf(req);
     assertRolePermissionsWithinActorRights(actor, before, perms);
+    await assertKeepsOwnUsersAdministration(mg ?? this.roleRepo.manager, actor, req?.user?.sub, id, perms);
     // The tasks read added with a budget, projects or contracts right: only by a person who reads tasks.
     const autoTasksRead = actor.isAdmin || !!actor.permissions.tasks;
     const after = await this.perms.setRolePermissionsMap(id, perms as any, { manager: mg, autoTasksRead });
