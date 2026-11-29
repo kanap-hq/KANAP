@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
@@ -189,6 +189,27 @@ const openGrid = (count: number) => fireEvent.click(screen.getByRole('button', {
 /** The first lines of the panel, before the full grid opens. */
 const panelLines = () => within(screen.getAllByRole('table').find((table) => table.dataset.testid !== 'grid')!);
 const cell = (row: HTMLElement, col: string) => row.querySelector(`[data-col="${col}"]`)?.textContent;
+
+/** The width of the full grid in a 1,440 px window, and in a 1,280 px one. */
+const WORST_CASE_GRID = 1090;
+const ONE_PART_GRID = 930;
+/** The full grid's columns, each with the grid's defaults. */
+const gridColumns = (): any[] => grid.props.columnDefs.map((col: any) => ({ ...grid.props.defaultColDef, ...col }));
+const gridIds = () => gridColumns().map((col) => col.colId ?? col.field);
+/**
+ * Every column fits: the smallest widths of the columns (`minWidth`, or `width` for a fixed one) and the
+ * grid's two borders hold within the grid, and every header may wrap instead of widening its column.
+ */
+function expectColumnsFit(gridWidth: number) {
+  const smallest = gridColumns().reduce((sum, col) => sum + (col.minWidth ?? col.width), 0);
+  expect(smallest + 2).toBeLessThanOrEqual(gridWidth);
+  for (const col of gridColumns()) expect(col).toMatchObject({ wrapHeaderText: true, autoHeaderHeight: true });
+}
+/** These columns wrap their text over as many lines as it needs. */
+function expectTextsWrap(ids: string[]) {
+  const byId = Object.fromEntries(gridColumns().map((col) => [col.colId ?? col.field, col]));
+  for (const id of ids) expect(byId[id]).toMatchObject({ wrapText: true, autoHeight: true });
+}
 
 async function pickYear(label: 'sourceYear' | 'destinationYear', year: number) {
   fireEvent.mouseDown(screen.getByRole('combobox', { name: `operations.copyBudget.${label}` }));
@@ -412,6 +433,81 @@ describe('CopyBudgetPage', () => {
     expect(defs.sourceValue).toMatchObject({ initialSort: 'desc' });
     expect(grid.props.initialState).toBeUndefined();
     expect(grid.props.autoSizeStrategy).toBeUndefined();
+  });
+
+  it('holds every column of the full grid within the page, before the preview, after it and once copied', async () => {
+    renderPage();
+    await linesLoaded();
+    openGrid(2);
+    await screen.findByTestId('row-o-1');
+    expect(gridIds()).toEqual(['name', 'nature', 'sourceValue', 'destinationValue']);
+    expectColumnsFit(ONE_PART_GRID);
+
+    await previewed();
+    // Both parts, both types: the ten columns of the worst case.
+    expect(gridIds()).toEqual([
+      'name', 'nature', 'sourceValue', 'destinationValue', 'afterValue', 'amountsStatus',
+      'allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus',
+    ]);
+    expectColumnsFit(WORST_CASE_GRID);
+    expectTextsWrap(['amountsStatus', 'allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus']);
+
+    fireEvent.click(button('copy'));
+    expect(await screen.findByRole('heading', { name: 'operations.copyBudget.resultTitle' })).toBeInTheDocument();
+    expect(gridIds()).toHaveLength(10);
+    expectColumnsFit(WORST_CASE_GRID);
+  });
+
+  it('holds the columns of one part within a narrower page, with or without the type', async () => {
+    renderPage();
+    await linesLoaded();
+    // The amounts alone.
+    fireEvent.click(checkbox('allocations')!);
+    await linesLoaded();
+    await previewed();
+    openGrid(2);
+    await screen.findByTestId('row-o-1');
+    expect(gridIds()).toEqual(['name', 'nature', 'sourceValue', 'destinationValue', 'afterValue', 'amountsStatus']);
+    expectColumnsFit(ONE_PART_GRID);
+    expectTextsWrap(['amountsStatus']);
+
+    // The allocations alone.
+    fireEvent.click(checkbox('allocations')!);
+    fireEvent.click(checkbox('amounts')!);
+    await linesLoaded();
+    await previewed();
+    await screen.findByTestId('row-o-1');
+    expect(gridIds()).toEqual(['name', 'nature', 'allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus']);
+    expectColumnsFit(ONE_PART_GRID);
+    expectTextsWrap(['allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus']);
+
+    // One type: no type column.
+    fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
+    await waitFor(() => expect(aggregateUrls()).toContain('/capex-items/summary/aggregate'));
+    await linesLoaded();
+    await previewed();
+    await screen.findByRole('link', { name: 'Servers' });
+    expect(gridIds()).toEqual(['name', 'allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus']);
+    expectColumnsFit(ONE_PART_GRID);
+  });
+
+  it('keeps the line name on the left and the grid within the screen when its columns do not fit', async () => {
+    renderPage();
+    await linesLoaded();
+    await previewed();
+    openGrid(2);
+    await screen.findByTestId('row-o-1');
+    const nameColumn = () => grid.props.columnDefs.find((col: any) => col.field === 'name');
+    expect(grid.props.domLayout).toBe('autoHeight');
+
+    // Ten columns in a 930 px grid: the name stays in view, and the grid's own scrollbar with it.
+    act(() => grid.props.onGridSizeChanged({ clientWidth: ONE_PART_GRID, clientHeight: 0 }));
+    expect(nameColumn()).toMatchObject({ pinned: 'left' });
+    expect(grid.props.domLayout).toBe('normal');
+
+    act(() => grid.props.onGridSizeChanged({ clientWidth: WORST_CASE_GRID, clientHeight: 0 }));
+    expect(nameColumn()).toMatchObject({ pinned: null, flex: 1 });
+    expect(grid.props.domLayout).toBe('autoHeight');
   });
 
   it('previews both parts line by line, with BL links in a new tab and the type, then copies after confirmation', async () => {

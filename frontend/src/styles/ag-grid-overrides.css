@@ -170,3 +170,28 @@
 .ag-theme-quartz-dark.kanap-dense-grid {
   --ag-cell-horizontal-padding: 10px;
 }
+
+/* The grids of every line under an operation panel hold all their columns within the page
+   (`OperationGrid.tsx`): they breathe on 10px, and a word longer than its column is hyphenated in
+   the page's language, then broken, so no header or status is cut at the column's edge. */
+.ag-theme-quartz.kanap-operation-grid,
+.ag-theme-quartz-dark.kanap-operation-grid {
+  --ag-cell-horizontal-padding: 10px;
+}
+
+.ag-theme-quartz.kanap-operation-grid .ag-header-cell-wrap-text .ag-header-cell-text,
+.ag-theme-quartz-dark.kanap-operation-grid .ag-header-cell-wrap-text .ag-header-cell-text,
+.ag-theme-quartz.kanap-operation-grid .ag-cell-wrap-text,
+.ag-theme-quartz-dark.kanap-operation-grid .ag-cell-wrap-text {
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+/* A wrapped cell reads on text lines, not on 37px row lines: one line keeps the row's 38px
+   (20px line, 8px above and below, the cell's borders), each further line adds 20px. */
+.ag-theme-quartz.kanap-operation-grid .ag-cell-wrap-text,
+.ag-theme-quartz-dark.kanap-operation-grid .ag-cell-wrap-text {
+  line-height: 20px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}

@@ -15,19 +15,17 @@ import {
   Typography,
   useTheme,
 } from '@mui/material';
-import { AgGridReact } from 'ag-grid-react';
-import { useAgGridLocaleText } from '../../components/grid/useAgGridLocaleText';
 import type { CellStyle, ColDef } from 'ag-grid-community';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ReportFilter, reportFilterMenuProps, reportFilterSelectSx } from '../../components/reports/ReportLayout';
 import ReportExportButton from '../../components/reports/ReportExportButton';
-import AgGridBox from '../../components/AgGridBox';
 import { forgetAllAllocations } from '../../components/finance/allocationsCache';
 import { SettingsPage } from '../../components/settings/SettingsPage';
 import { SettingsSection } from '../../components/settings/SettingsSection';
 import { OperationPanel, type OperationPreviewColumn, type OperationPreviewRow, type OperationStat } from '../../components/settings/OperationPanel';
+import OperationGrid from '../../components/settings/OperationGrid';
 import { useBudgetColumns } from '../../hooks/useBudgetColumns';
 import { useFreezeState } from '../../hooks/useFreezeState';
 import FormattedNumberField from '../../components/inputs/FormattedNumberField';
@@ -65,6 +63,15 @@ type Tone = 'copy' | 'skip' | 'error';
 type Status = { text: string; tone: Tone };
 
 const noteSx = { fontSize: 12, color: 'kanap.text.tertiary', flexShrink: 0 } as const;
+
+/**
+ * The smallest widths of the full grid's columns, on 10 px of cell padding: its ten columns (both parts,
+ * both types) hold in a 1,090 px grid, one part in 930 px. An amount stays on one line (nine digits, their
+ * spaces and two decimals); the methods and the statuses wrap. The name takes the room left.
+ */
+const COLUMN_WIDTH = { name: 200, nature: 72, amount: 126, method: 80, status: 96 } as const;
+const amountColumn = { width: COLUMN_WIDTH.amount, minWidth: COLUMN_WIDTH.amount, type: 'rightAligned' } as const;
+const wrappedColumn = (minWidth: number, flex: number) => ({ minWidth, flex, wrapText: true, autoHeight: true });
 
 /** A calendar change the copy needs confirmed: a replacement calendar, or none. */
 export const needsCalendarConfirmation = (issues: CalendarIssue[] | undefined) => !!issues?.some((issue) => issue.kind !== 'disabled');
@@ -126,7 +133,6 @@ export default function CopyBudgetPage() {
   const locale = useLocale();
   // The application language decides the decimal mark, not the browser.
   const separator = decimalMark(locale);
-  const gridLocaleText = useAgGridLocaleText();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
 
@@ -366,7 +372,7 @@ export default function CopyBudgetPage() {
         field: 'name',
         headerName: t('operations.copyBudget.line'),
         flex: 1,
-        minWidth: 240,
+        minWidth: COLUMN_WIDTH.name,
         cellRenderer: (params: any) => (
           <OperationLineCell {...params} notes={outcome ? <LineNotes part={params.data?.amounts} year={destinationYear} /> : undefined} />
         ),
@@ -376,7 +382,7 @@ export default function CopyBudgetPage() {
       defs.push({
         field: 'nature',
         headerName: t('operations.scope.label'),
-        width: 110,
+        width: COLUMN_WIDTH.nature,
         valueFormatter: (p) => (p.value ? t(`operations.scope.${p.value}`) : ''),
         cellStyle: { color: theme.palette.kanap.text.secondary },
       });
@@ -386,17 +392,15 @@ export default function CopyBudgetPage() {
         {
           field: 'sourceValue',
           headerName: t('operations.copyBudget.sourceHeader', { column: columnName(sourceColumn), year: sourceYear }),
-          width: 150,
+          ...amountColumn,
           // The first sort lives on the column: a grid `initialState` would drop the name's flex.
           initialSort: 'desc',
-          type: 'rightAligned',
           valueFormatter: (p) => formatOperationAmount(p.value, locale),
         },
         {
           field: 'destinationValue',
           headerName: t('operations.copyBudget.currentHeader', { column: columnName(destinationColumn), year: destinationYear }),
-          width: 170,
-          type: 'rightAligned',
+          ...amountColumn,
           valueFormatter: (p) => formatOperationAmount(p.value, locale),
         },
       );
@@ -405,8 +409,7 @@ export default function CopyBudgetPage() {
           {
             colId: 'afterValue',
             headerName: t('operations.copyBudget.afterHeader', { column: columnName(destinationColumn), year: destinationYear }),
-            width: 190,
-            type: 'rightAligned',
+            ...amountColumn,
             valueGetter: (p) => (p.data ? copyAfterValue(p.data) : 0),
             valueFormatter: (p) => formatOperationAmount(p.value, locale),
             // A skipped line keeps its current value: shown muted.
@@ -415,7 +418,7 @@ export default function CopyBudgetPage() {
           {
             colId: 'amountsStatus',
             headerName: t('operations.copyBudget.amountsStatus'),
-            width: 230,
+            ...wrappedColumn(COLUMN_WIDTH.status, 0.5),
             valueGetter: (p) => amountsStatus(p.data)?.text ?? '',
             cellStyle: (p) => toneStyle(amountsStatus(p.data)),
           },
@@ -428,25 +431,25 @@ export default function CopyBudgetPage() {
         {
           colId: 'allocationSource',
           headerName: t('operations.copyBudget.allocationSource', { year: sourceYear }),
-          width: 170,
+          ...wrappedColumn(COLUMN_WIDTH.method, 0.25),
           valueGetter: (p) => method((part) => allocationMethodLabel(t, part.sourceMethod))(p.data),
         },
         {
           colId: 'allocationCurrent',
           headerName: t('operations.copyBudget.allocationCurrent', { year: destinationYear }),
-          width: 190,
+          ...wrappedColumn(COLUMN_WIDTH.method, 0.25),
           valueGetter: (p) => method((part) => allocationMethodLabel(t, part.destinationMethod))(p.data),
         },
         {
           colId: 'allocationAfter',
           headerName: t('operations.copyBudget.allocationAfter', { year: destinationYear }),
-          width: 210,
+          ...wrappedColumn(COLUMN_WIDTH.method, 0.25),
           valueGetter: (p) => method((part) => allocationMethodLabel(t, part.resultMethod))(p.data),
         },
         {
           colId: 'allocationsStatus',
           headerName: t('operations.copyBudget.allocationsStatus'),
-          width: 250,
+          ...wrappedColumn(COLUMN_WIDTH.status, 0.5),
           valueGetter: (p) => allocationsStatus(p.data)?.text ?? '',
           cellStyle: (p) => toneStyle(allocationsStatus(p.data)),
         },
@@ -760,16 +763,7 @@ export default function CopyBudgetPage() {
 
       {showAll && loaded && (
         <SettingsSection variant="flat" title={t(!outcome ? 'operations.copyBudget.allLinesTitle' : done ? 'operations.copyBudget.resultTitle' : 'operations.copyBudget.previewTitle')}>
-          <Box component={AgGridBox}>
-            <AgGridReact<Row>
-              localeText={gridLocaleText}
-              rowData={rows}
-              columnDefs={columns}
-              getRowId={(p) => p.data.id}
-              defaultColDef={{ sortable: true, resizable: true }}
-              domLayout="autoHeight"
-            />
-          </Box>
+          <OperationGrid<Row> rowData={rows} columns={columns} pinnedColumn="name" getRowId={(p) => p.data.id} />
         </SettingsSection>
       )}
     </SettingsPage>
