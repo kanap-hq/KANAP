@@ -34,7 +34,7 @@ import { formatEuro } from '../../i18n/formatters';
 import { useLocale } from '../../i18n/useLocale';
 import { useAuth } from '../../auth/AuthContext';
 import { useFeatures } from '../../config/FeaturesContext';
-import { isTransientSaveFailure, useAutosaveQueue, useAutosaveRegistry, type AutosaveQueue, type AutosaveRegistry } from '../../hooks/useAutosave';
+import { isTransientSaveFailure, useAutosaveQueue, useAutosaveRegistry, type AutosaveQueue, type AutosaveRegistry, type AutosaveStatus } from '../../hooks/useAutosave';
 import { SettingField, SettingsSection, useSettingsAutosave, type SettingsAutosave } from '../../components/settings';
 import {
   buildTicketGroups,
@@ -114,6 +114,11 @@ const TABS: WorkspaceTab[] = ['monitor', 'approvals', 'performance', 'settings']
 const AGENT_TEST_SECTION_ID = 'agent-test';
 const EFFECTIVE_PROMPT_OPEN_KEY = 'kanap.agentWorkspace.effectivePromptOpen';
 const OPERATING_MORE_OPEN_KEY = 'kanap.agentWorkspace.operatingMoreOpen';
+// The operating settings of a helpdesk agent under More options.
+const OPERATING_MORE_FIELDS = new Set([
+  'maxRequests', 'reviewCooldownHours', 'agentPriority', 'onConflict', 'approvalTtlHours', 'onStale',
+  'ticketActorRole', 'activityRetentionDays', 'perRunTokens', 'perRunCost', 'dailyTokens',
+]);
 
 type EffectivePromptTaskKey = 'action_planner' | 'planner' | 'interpreter' | 'synthesis' | 'technician_brief' | 'administrative_reply' | 'monitoring_diagnosis';
 const HELPDESK_EFFECTIVE_PROMPT_TASKS: EffectivePromptTaskKey[] = ['action_planner', 'planner', 'interpreter', 'synthesis', 'technician_brief', 'administrative_reply'];
@@ -1740,6 +1745,12 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
     const failure = autosave.errorOf(key);
     return failure ? getApiErrorMessage(failure, t, t('settings.saveFailed')) : null;
   };
+  // A section says Not saved only while it shows a refusal itself: the targeting and the operating
+  // settings share a payload, and a field hidden (More options folded) shows none.
+  const refusalShownIn = (autosave: SettingsAutosave, key: string, shownAt: (field: string) => boolean = () => true) =>
+    !!autosave.errorOf(key) && shownAt(changedFieldRef.current[key] ?? '');
+  const sectionStatus = (autosave: SettingsAutosave, shown: boolean): AutosaveStatus =>
+    (autosave.status === 'error' && !autosave.error && !shown ? 'idle' : autosave.status);
 
   // Refs mirror the latest form state so debounced flush thunks read current
   // values at execution time, not stale schedule-time values.
@@ -2114,6 +2125,14 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
       )}
     </SettingField>
   );
+  // The knowledge fields on screen: the libraries under the search turned on, the list under chosen ones.
+  const knowledgeFieldShown = (field: string) => {
+    if (field === 'libraryScope') return knowledgeForm.enabled;
+    if (field === 'libraryIds') return knowledgeForm.enabled && knowledgeForm.libraryScope === 'some';
+    if (field === 'internalNotes') return isHelpdesk;
+    if (field === 'kanapData') return isSre;
+    return true;
+  };
   const knowledgeRefusal = (field: string) => {
     const refusal = refusalUnder(knowledgeAutosave, 'knowledge', field);
     return refusal ? <Typography role="alert" sx={refusalLineSx}>{refusal}</Typography> : null;
@@ -2125,7 +2144,7 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
       {data.message && <Alert severity="success" onClose={() => data.setMessage(null)}>{data.message}</Alert>}
       {isSre && !monitoringBinding && <Alert severity="warning">{t('settings.monitoringNotConnected')}</Alert>}
       {isHelpdesk && (
-        <SettingsSection variant="flat" title={t('settings.targeting')} status={settingsAutosave.status}>
+        <SettingsSection variant="flat" title={t('settings.targeting')} status={sectionStatus(settingsAutosave, refusalShownIn(settingsAutosave, 'settings', (field) => field === 'filters'))}>
         <Stack spacing={1.5}>
           <Stack spacing={0.5}>
             <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
@@ -2157,7 +2176,7 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
         </SettingsSection>
       )}
       {isSre && (
-        <SettingsSection variant="flat" title={t('settings.targeting')} status={sreAutosave.status}>
+        <SettingsSection variant="flat" title={t('settings.targeting')} status={sectionStatus(sreAutosave, refusalShownIn(sreAutosave, 'sre', (field) => field === 'filters'))}>
           <Stack spacing={1.5}>
             <MonitoringTargetingPresetButtons onApply={requestMonitoringPreset} />
             <SettingField label={t('settings.targetingBuilder.filters')} hint={t('settings.monitoringBuilder.hint')} error={refusalUnder(sreAutosave, 'sre', 'filters')}>
@@ -2502,7 +2521,7 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
         </Stack>
       </SettingsSection>
 
-      <SettingsSection variant="flat" title={t('settings.knowledgeSources')} status={knowledgeAutosave.status}>
+      <SettingsSection variant="flat" title={t('settings.knowledgeSources')} status={sectionStatus(knowledgeAutosave, refusalShownIn(knowledgeAutosave, 'knowledge', knowledgeFieldShown))}>
         <Stack spacing={1.5}>
           <FormControlLabel
             sx={featureSwitchRowSx}
@@ -2639,7 +2658,12 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
         </Stack>
       </SettingsSection>
 
-      {isHelpdesk && <SettingsSection variant="flat" title={t('settings.operatingSettings')} status={settingsAutosave.status}>
+      {isHelpdesk && <SettingsSection
+        variant="flat"
+        title={t('settings.operatingSettings')}
+        status={sectionStatus(settingsAutosave, refusalShownIn(settingsAutosave, 'settings', (field) => field !== 'filters' && (operatingMoreOpen || !OPERATING_MORE_FIELDS.has(field)))
+          || (operatingMoreOpen && refusalShownIn(settingsAutosave, 'model')))}
+      >
         <Stack spacing={1.5}>
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, gap: 1.5 }}>
             {numberField(settingsAutosave, 'settings', 'checkIntervalMinutes', { label: t('settings.checkInterval'), hint: t('settings.checkIntervalInfo'), value: form.checkIntervalMinutes, onChange: (value) => update('checkIntervalMinutes', value) })}
@@ -2762,7 +2786,7 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
         </Stack>
       </SettingsSection>}
       {isSre && (
-        <SettingsSection variant="flat" title={t('settings.operatingSettings')} status={sreAutosave.status}>
+        <SettingsSection variant="flat" title={t('settings.operatingSettings')} status={sectionStatus(sreAutosave, refusalShownIn(sreAutosave, 'sre', (field) => field !== 'filters') || refusalShownIn(sreAutosave, 'model'))}>
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 1.5 }}>
             <SettingField label={t('settings.model')} hint={t('settings.modelInfo')} error={refusalUnder(sreAutosave, 'model', 'model')}>
               {({ aria }) => (
