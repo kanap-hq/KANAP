@@ -47,7 +47,7 @@ import {
   type AuditReferencedRecord,
   type AuditValueContext,
 } from '../../lib/audit/auditLogValues';
-import { AuditFieldsTable } from '../../components/history/AuditFieldsTable';
+import { AuditFieldsTable, AuditHistoryTable, type AuditHistoryPresentation } from '../../components/history/AuditFieldsTable';
 import { isItCatalogList, useCatalogLabel } from '../../components/history/useCatalogLabel';
 
 type AuditLogItem = {
@@ -70,6 +70,8 @@ type AuditLogItem = {
   referenced_records?: Record<string, AuditReferencedRecord>;
   /** Only on the detail of a child row: the record it belongs to (a person's roles: the person). */
   record_parent?: AuditReferencedRecord;
+  /** Only on the detail of a child row the field table cannot read: the row as its record's History tab presents it. */
+  history?: AuditHistoryPresentation;
 };
 
 /** The header the server sets on an export that stopped at its row limit (the limit). */
@@ -182,7 +184,9 @@ export default function AuditLogsPage() {
     () => sortAuditFields(buildAuditFields(detail), t, locale, detail?.table_name || undefined),
     [detail, t, locale],
   );
-  const rawPayload = React.useMemo(() => auditHasNonObjectPayload(detail), [detail]);
+  // A child row the field table cannot read comes presented as its record's History tab presents it.
+  const history = detailQuery.data?.history;
+  const rawPayload = React.useMemo(() => !history && auditHasNonObjectPayload(detail), [detail, history]);
   const rawVisible = rawPayload || showRaw;
   const recordLabel = detail ? auditRecordLabel(detail, t) : null;
 
@@ -423,7 +427,9 @@ export default function AuditLogsPage() {
               <>
                 <Box>
                   <Typography variant="subtitle2" sx={{ mb: 1 }}>{t('auditLogs.details.fields')}</Typography>
-                  {fields.rows.length === 0 ? (
+                  {history ? (
+                    <AuditHistoryTable presentation={history} t={t} context={valueContext} />
+                  ) : fields.rows.length === 0 ? (
                     <Typography variant="body2" color="text.secondary">{t('auditLogs.details.noFieldChanges')}</Typography>
                   ) : (
                     <AuditFieldsTable fields={fields} t={t} context={valueContext} />

@@ -591,6 +591,57 @@ describe('AuditLogsPage', () => {
     expect(screen.queryByRole('button', { name: 'View raw data' })).toBeNull();
   });
 
+  it("reads a child row as the record's History tab does, the raw data behind its button", async () => {
+    const assetId = '33333333-3333-4333-8333-333333333333';
+    const entry = auditRow({
+      table_name: 'incident_assets',
+      before_json: [],
+      after_json: [assetId],
+      history: {
+        table: 'incidents',
+        item: {
+          id: 'a-1', at: '2026-10-16T07:19:02Z', action: 'update', actor: { kind: 'user', name: null },
+          subject: { kind: 'asset' },
+          changes: [
+            { field: 'asset', event: 'added', after: { kind: 'asset', id: assetId, label: 'SRV-01' } },
+            { field: 'asset', event: 'added', after: { hidden: true, kind: 'asset' } },
+          ],
+        },
+      },
+    });
+    const dialog = await openDetail(entry);
+
+    expect(within(dialog).getByText('Fields')).toBeTruthy();
+    expect(within(dialog).getByText('Asset added: SRV-01')).toBeTruthy();
+    expect(within(dialog).getByText('Asset added: an asset')).toBeTruthy();
+    expect(within(dialog).queryByText(assetId)).toBeNull();
+    expect(document.querySelector('pre')).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'View raw data' }));
+    expect(Array.from(document.querySelectorAll('pre'), (node) => node.textContent).join('\n')).toContain(assetId);
+  });
+
+  it("reads a budget line's month amounts in a change table, as its History tab words them", async () => {
+    const entry = auditRow({
+      table_name: 'spend_amounts',
+      before_json: [{ period: '2026-03-01', planned: 100 }],
+      after_json: [{ period: '2026-03-01', planned: 250 }],
+      history: {
+        table: 'spend_items',
+        item: {
+          id: 'a-1', at: '2026-10-16T07:19:02Z', action: 'update', actor: { kind: 'user', name: null },
+          subject: { kind: 'amounts' },
+          changes: [{ field: 'planned', column: 'planned', year: 2026, before: '100.00', after: '250.00', months: ['2026-03'] }],
+        },
+      },
+    });
+    const dialog = await openDetail(entry);
+
+    const rows = within(within(dialog).getByRole('table')).getAllByRole('row').slice(1);
+    expect(rows.map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))).toEqual([
+      ['Amount 2026, Budget', '100', '250 (months Mar 2026)'],
+    ]);
+  });
+
   it('closes the detail with Escape and with the close button', async () => {
     await i18n.changeLanguage('en');
     const row = {

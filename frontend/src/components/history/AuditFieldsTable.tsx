@@ -1,4 +1,4 @@
-import { Box } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import type { Translate } from '../../lib/audit/auditLogLabels';
 import {
@@ -9,6 +9,13 @@ import {
   type AuditFields,
   type AuditValueContext,
 } from '../../lib/audit/auditLogValues';
+import {
+  historyChildTitle,
+  historyLines,
+  historySubjectText,
+  type HistoryLine,
+  type RecordHistoryItem,
+} from './recordHistoryText';
 
 /** The field table of one audit entry: the changed fields, or the one side a create or delete wrote. */
 const auditFieldsTableSx = {
@@ -109,6 +116,93 @@ export function AuditFieldsTable({ fields, t, context }: { fields: AuditFields; 
               </Box>
             );
           })}
+        </Box>
+      </Box>
+    </Box>
+  );
+}
+
+/** A child row of a record's history, as the audit log detail returns it (`history`). */
+export type AuditHistoryPresentation = {
+  /** The record's table: the history words follow it ("Hop 2" on a connection). */
+  table: string;
+  item: RecordHistoryItem;
+};
+
+function HistoryValueCell({ text, suffix, colSpan }: { text: string | undefined; suffix?: string[]; colSpan?: number }) {
+  return (
+    <Box component="td" colSpan={colSpan}>
+      {text ?? '\u2014'}
+      {suffix && suffix.length > 0 && (
+        <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{` (${suffix.join(', ')})`}</Box>
+      )}
+    </Box>
+  );
+}
+
+/**
+ * The lines of a child row in the field table's frame, in the words of the record's History tab
+ * (`historyLines`): a sentence across the row, or a label and its values. The title of the child
+ * (a version, a hop) comes first when the lines do not name it.
+ */
+export function AuditHistoryTable({
+  presentation,
+  t,
+  context,
+}: {
+  presentation: AuditHistoryPresentation;
+  t: Translate;
+  context: Pick<AuditValueContext, 'locale' | 'catalogLabel'>;
+}) {
+  const { item, table } = presentation;
+  const lines: HistoryLine[] = historyLines(item, { t, locale: context.locale, table, catalogLabel: context.catalogLabel });
+  const title = historyChildTitle(item, t, table) ?? historySubjectText(item.subject, t, table);
+  if (lines.length === 0 && !title) {
+    return <Typography variant="body2" color="text.secondary">{t('auditLogs.details.noFieldChanges')}</Typography>;
+  }
+  const twoSided = lines.some((line) => line.before !== undefined);
+  const span = twoSided ? 3 : 2;
+  return (
+    <Box sx={{ overflowX: 'auto' }}>
+      <Box component="table" sx={auditFieldsTableSx}>
+        <Box component="thead">
+          <Box component="tr">
+            <Box component="th" sx={{ width: twoSided ? '30%' : '34%' }}>{t('auditLogs.details.field')}</Box>
+            {twoSided ? (
+              <>
+                <Box component="th">{t('auditLogs.details.before')}</Box>
+                <Box component="th">{t('auditLogs.details.after')}</Box>
+              </>
+            ) : (
+              <Box component="th">{t('auditLogs.details.value')}</Box>
+            )}
+          </Box>
+        </Box>
+        <Box component="tbody">
+          {title && (
+            <Box component="tr">
+              <Box component="td" colSpan={span}>{title}</Box>
+            </Box>
+          )}
+          {lines.map((line, index) => (
+            <Box component="tr" key={index}>
+              {line.text ? (
+                <Box component="td" colSpan={span}>{line.text}</Box>
+              ) : (
+                <>
+                  <Box component="td">{line.label}</Box>
+                  {twoSided ? (
+                    <>
+                      <HistoryValueCell text={line.before} />
+                      <HistoryValueCell text={line.after} suffix={line.suffix} />
+                    </>
+                  ) : (
+                    <HistoryValueCell text={line.after ?? line.before} suffix={line.suffix} />
+                  )}
+                </>
+              )}
+            </Box>
+          ))}
         </Box>
       </Box>
     </Box>
