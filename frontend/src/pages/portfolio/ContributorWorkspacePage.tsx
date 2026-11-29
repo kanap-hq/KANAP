@@ -297,7 +297,8 @@ export default function ContributorWorkspacePage() {
       categories: ContributorDrawerOption[];
       streams: ContributorDrawerStream[];
     },
-    enabled: canEdit,
+    // Read whenever a portfolio level opens it: the default values show read-only too.
+    enabled: hasAnyPortfolioReader,
   });
 
   // ---- Autosave -------------------------------------------------------------

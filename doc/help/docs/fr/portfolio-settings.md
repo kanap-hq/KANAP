@@ -1,6 +1,6 @@
 # Paramètres du portefeuille
 
-Les paramètres du portefeuille vous permettent de configurer le système d'évaluation, les compétences d'équipe, les modèles de phases de projet, la structure de classification et les types de contrat utilisés dans toutes les demandes et projets du portefeuille. Ces paramètres déterminent comment les demandes sont évaluées, comment les projets sont structurés et comment les éléments sont catégorisés.
+Les paramètres du portefeuille vous permettent de configurer le système d'évaluation, les compétences d'équipe, les modèles de phases de projet, la structure de classification, les équipes et les types de contrat utilisés dans toutes les demandes et projets du portefeuille. Ces paramètres déterminent comment les demandes sont évaluées, comment les projets sont structurés et comment les éléments sont catégorisés.
 
 ## Où les trouver
 
@@ -203,9 +203,9 @@ Les types de tâche sont la liste utilisée pour les tâches du portefeuille. Vo
 
 Un type de tâche encore utilisé par des tâches ne peut pas être supprimé. Kadratis l'indique avant la confirmation et compte les tâches qui l'utilisent. Désactivez-le.
 
-**Éléments système** :
-- Les sources, les catégories et les types de tâche marqués **Système** peuvent être modifiés ou désactivés. Ils ne peuvent pas être supprimés.
-- Une source, une catégorie ou une filière encore utilisée par des demandes ou des projets ne peut pas être supprimée. Il en va de même pour un type de tâche encore utilisé par des tâches. Kadratis l'indique avant la confirmation et compte ce qui l'utilise. Désactivez-le.
+**Valeurs en usage** :
+- Une source, une catégorie ou une filière encore utilisée par des demandes, des projets, des tâches, les valeurs par défaut des contributeurs ou des documents classés ne peut pas être supprimée. Pour une catégorie, Kadratis compte aussi ce qui utilise ses filières. Un type de tâche encore utilisé par des tâches ne peut pas être supprimé. Kadratis l'indique avant la confirmation et compte ce qui l'utilise. Désactivez-le.
+- Une fois que plus rien ne l'utilise, une valeur se supprime comme les autres, y compris les valeurs créées avec l'espace de travail.
 
 ### Bonnes pratiques
 
@@ -213,6 +213,23 @@ Un type de tâche encore utilisé par des tâches ne peut pas être supprimé. K
 - Utilisez les catégories pour les grands domaines métier ou les thèmes stratégiques
 - Utilisez les filières pour des regroupements plus précis à l'intérieur d'une catégorie
 - Passez en revue de temps en temps les sources, catégories, filières et types de tâche inutilisés, et désactivez ceux que vous ne proposez plus
+
+---
+
+## Équipes
+
+Les équipes regroupent les contributeurs. L'équipe de chaque contributeur se choisit dans son panneau Propriétés, et le compteur à côté de chaque équipe donne ses membres.
+
+**Pour ajouter une équipe** :
+1. Ouvrez l'onglet **Équipes**
+2. Cliquez sur **Ajouter une équipe**
+3. Saisissez un nom et, si vous le souhaitez, une description, puis cliquez sur **Enregistrer**
+
+**Pour désactiver une équipe** : utilisez l'interrupteur. Une équipe désactivée n'est plus proposée pour les nouvelles affectations.
+
+**Pour supprimer une équipe** : cliquez sur l'icône de suppression. Une équipe qui a encore des membres ou des sous-équipes ne peut pas être supprimée : Kadratis l'indique avant la confirmation, avec les comptes. Déplacez-les d'abord vers une autre équipe.
+
+**Ajouter les valeurs par défaut** : si la liste est vide, **Ajouter les valeurs par défaut** crée six équipes : Infrastructure, Business Applications, Engineering Applications, Service Desk, Master Data et Cybersecurity. Vous pouvez les renommer ou les supprimer comme toute autre équipe.
 
 ---
 
@@ -227,6 +244,8 @@ Quatre types sont créés avec chaque espace de travail :
 - **Apprenti**
 - **Autre**
 
+Chaque personne voit ces quatre noms dans sa langue tant qu'un type garde son nom.
+
 ### Gérer les types de contrat
 
 **Pour ajouter un type** :
@@ -238,9 +257,11 @@ Quatre types sont créés avec chaque espace de travail :
 
 **Pour désactiver un type** : utilisez l'interrupteur. Un type inactif disparaît de la liste déroulante pour les nouvelles affectations, mais les contributeurs qui le portent déjà le conservent et continuent de l'afficher.
 
-**Pour supprimer un type** : cliquez sur l'icône de suppression. Un type intégré, ou un type que des contributeurs portent, est refusé avant la confirmation, avec la raison. Le compteur à côté de chaque type indique combien de contributeurs le portent. Les quatre types intégrés peuvent être renommés mais jamais supprimés. Pour retirer un type que des contributeurs portent, désactivez-le avec l'interrupteur.
+**Pour supprimer un type** : cliquez sur l'icône de suppression. Un type que des contributeurs portent est refusé avant la confirmation, avec le compte. Le compteur à côté de chaque type indique combien de contributeurs le portent. Pour retirer un type que des contributeurs portent, désactivez-le avec l'interrupteur.
 
-**Initialiser les valeurs par défaut** : si la liste est vide, **Initialiser les valeurs par défaut** recrée Interne, Externe, Apprenti et Autre.
+**Types intégrés** : les quatre types créés avec l'espace de travail sont marqués **Intégré** et n'ont pas d'icône de suppression. Vous pouvez les renommer ou les désactiver.
+
+**Ajouter les valeurs par défaut** : si la liste est vide, **Ajouter les valeurs par défaut** recrée Interne, Externe, Apprenti et Autre.
 
 Les types de contrat ne sont jamais importés depuis Microsoft Entra : ils vous appartiennent.
 

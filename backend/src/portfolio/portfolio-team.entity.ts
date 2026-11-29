@@ -35,12 +35,12 @@ export class PortfolioTeam {
   updated_at!: Date;
 }
 
-// Default teams to seed
+// The teams "Add default values" creates, as ordinary teams.
 export const DEFAULT_TEAMS = [
-  { name: 'Infrastructure', description: 'Network, servers, and cloud infrastructure', display_order: 0, is_system: true },
-  { name: 'Business Applications', description: 'ERP, CRM, and business software systems', display_order: 1, is_system: true },
-  { name: 'Engineering Applications', description: 'Custom development and engineering tools', display_order: 2, is_system: true },
-  { name: 'Service Desk', description: 'End-user support and helpdesk', display_order: 3, is_system: true },
-  { name: 'Master Data', description: 'Master data management and governance', display_order: 4, is_system: true },
-  { name: 'Cybersecurity', description: 'Security operations and compliance', display_order: 5, is_system: true },
+  { name: 'Infrastructure', description: 'Network, servers, and cloud infrastructure', display_order: 0, is_system: false },
+  { name: 'Business Applications', description: 'ERP, CRM, and business software systems', display_order: 1, is_system: false },
+  { name: 'Engineering Applications', description: 'Custom development and engineering tools', display_order: 2, is_system: false },
+  { name: 'Service Desk', description: 'End-user support and helpdesk', display_order: 3, is_system: false },
+  { name: 'Master Data', description: 'Master data management and governance', display_order: 4, is_system: false },
+  { name: 'Cybersecurity', description: 'Security operations and compliance', display_order: 5, is_system: false },
 ];

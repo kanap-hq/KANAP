@@ -2523,7 +2523,8 @@
       "description": "Description"
     },
     "labels": {
-      "system": "Système"
+      "system": "Intégré",
+      "offer": "Proposer {{name}}"
     },
     "messages": {
       "loadFailed": "Échec du chargement des paramètres",
@@ -2650,7 +2651,11 @@
         "deleteStreamFailed": "Échec de la suppression de la filière",
         "updateStreamFailed": "Échec de la mise à jour de la filière",
         "deleteTaskTypeFailed": "Échec de la suppression du type de tâche",
-        "updateTaskTypeFailed": "Échec de la mise à jour du type de tâche"
+        "updateTaskTypeFailed": "Échec de la mise à jour du type de tâche",
+        "duplicateSource": "Une autre source porte déjà ce nom.",
+        "duplicateCategory": "Une autre catégorie porte déjà ce nom.",
+        "duplicateStream": "Une autre filière de cette catégorie porte déjà ce nom.",
+        "duplicateTaskType": "Un autre type de tâche porte déjà ce nom."
       }
     },
     "teams": {
@@ -2664,21 +2669,24 @@
       "messages": {
         "seedDefaultsFailed": "Échec de l'initialisation des valeurs par défaut",
         "deleteFailed": "Échec de la suppression de l'équipe",
-        "updateFailed": "Échec de la mise à jour de l'équipe"
+        "updateFailed": "Échec de la mise à jour de l'équipe",
+        "duplicateName": "Une autre équipe porte déjà ce nom."
       }
     },
     "employmentTypes": {
-      "empty": "Aucun type de contrat pour le moment. Utilisez « Initialiser les valeurs par défaut » pour charger Interne, Externe, Apprenti et Autre, ou ajoutez les vôtres.",
+      "empty": "Aucun type de contrat pour le moment. Utilisez « Ajouter les valeurs par défaut » pour charger Interne, Externe, Apprenti et Autre, ou ajoutez les vôtres.",
       "usageCount_one": "{{count}} contributeur",
       "usageCount_other": "{{count}} contributeurs",
       "dialog": {
         "editTitle": "Modifier le type de contrat",
-        "createTitle": "Créer un type de contrat"
+        "createTitle": "Créer un type de contrat",
+        "shippedNameHint": "Affiché dans la langue de chaque utilisateur tant que ce nom est conservé."
       },
       "messages": {
         "seedDefaultsFailed": "Échec de l'initialisation des valeurs par défaut",
         "deleteFailed": "Échec de la suppression du type de contrat",
-        "updateFailed": "Échec de la mise à jour du type de contrat"
+        "updateFailed": "Échec de la mise à jour du type de contrat",
+        "duplicateName": "Un autre type de contrat porte déjà ce nom."
       }
     }
   }

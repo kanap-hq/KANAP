@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
 import { PortfolioTeam, DEFAULT_TEAMS } from './portfolio-team.entity';
 import { checkIds, RecordInUseException, refusalsFrom, type DeleteRefusal, type UsageCount } from '../common/record-in-use';
+import { duplicateNameException } from '../common/duplicate-name';
 import { writeAuditLog, writeAuditLogs } from '../audit/audit.service';
 import { assignFields } from './settings-fields';
 
@@ -43,7 +44,7 @@ export class PortfolioTeamsService {
       LEFT JOIN (
         SELECT team_id, COUNT(*) as member_count
         FROM portfolio_team_member_configs
-        WHERE team_id IS NOT NULL
+        WHERE tenant_id = $1 AND team_id IS NOT NULL
         GROUP BY team_id
       ) mc ON mc.team_id = t.id
       WHERE t.tenant_id = $1
@@ -70,7 +71,7 @@ export class PortfolioTeamsService {
       where: { tenant_id: tenantId, name: data.name },
     });
     if (existing) {
-      throw new BadRequestException(`Team with name "${data.name}" already exists`);
+      throw duplicateNameException(`Team with name "${data.name}" already exists`);
     }
 
     // Validate parent if provided
@@ -126,7 +127,7 @@ export class PortfolioTeamsService {
         where: { tenant_id: tenantId, name: data.name },
       });
       if (existing) {
-        throw new BadRequestException(`Team with name "${data.name}" already exists`);
+        throw duplicateNameException(`Team with name "${data.name}" already exists`);
       }
     }
 
@@ -174,13 +175,11 @@ export class PortfolioTeamsService {
   }
 
   /**
-   * The refusal the delete of a team would throw, or null: a built-in team (`BUILT_IN_RECORD`), or
-   * one its members or sub-teams still keep (`TEAM_NOT_EMPTY`, counted). The delete and its check both ask it.
+   * The refusal the delete of a team would throw, or null: one its members or sub-teams still keep
+   * (`TEAM_NOT_EMPTY`, counted). A team an older version shipped is deleted like any other. The
+   * delete and its check both ask it.
    */
-  private async refusalOf(team: { id: string; name: string; is_system: boolean }, tenantId: string, mg: EntityManager): Promise<RecordInUseException | null> {
-    if (team.is_system) {
-      return new RecordInUseException('BUILT_IN_RECORD', 'team', team.name, [], `Cannot delete system team "${team.name}". Disable it instead.`);
-    }
+  private async refusalOf(team: { id: string; name: string }, tenantId: string, mg: EntityManager): Promise<RecordInUseException | null> {
     const [held] = await mg.query(
       `SELECT (SELECT count(*)::int FROM portfolio_team_member_configs WHERE tenant_id = $1 AND team_id = $2) AS members,
               (SELECT count(*)::int FROM portfolio_teams WHERE tenant_id = $1 AND parent_id = $2) AS children`,
@@ -199,8 +198,8 @@ export class PortfolioTeamsService {
     const mg = opts?.manager ?? this.teamRepo.manager;
     const wanted = checkIds(ids);
     if (wanted.length === 0) return { refused: [] };
-    const rows: Array<{ id: string; name: string; is_system: boolean }> = await mg.query(
-      `SELECT id::text AS id, name, is_system FROM portfolio_teams WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+    const rows: Array<{ id: string; name: string }> = await mg.query(
+      `SELECT id::text AS id, name FROM portfolio_teams WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
       [tenantId, wanted],
     );
     return refusalsFrom(wanted, rows, (row) => row.name, (row) => this.refusalOf(row, tenantId, mg));

@@ -178,6 +178,21 @@ async function testCategoryDeleteTakesItsStreams() {
     ]);
     assert.deepEqual(streams.slice(2).map((row) => row.before_json.name).sort(), ['Export', 'Sales']);
     assert.ok(streams.slice(2).every((row) => row.after_json === null));
+    // Each stream row keeps its category's name: the detail names it once the category is gone.
+    assert.deepEqual(streams.slice(0, 2).map((row) => row.after_json.__category_name), ['Growth', 'Growth']);
+    assert.deepEqual(streams.slice(2).map((row) => row.before_json.__category_name), ['Growth', 'Growth']);
+  });
+}
+
+async function testStreamDeleteKeepsItsCategoryName() {
+  await withRollback(async (ctx) => {
+    const ctl = classification();
+    const category = await ctl.createCategory({ name: 'Run' }, ctx.req);
+    const ops = await ctl.createStream({ category_id: category.id, name: 'Ops' }, ctx.req);
+    await ctl.deleteStream(ops.id, ctx.req);
+    const [, deleted] = await auditRows(ctx.runner, 'portfolio_streams');
+    assert.equal(deleted.action, 'delete');
+    assert.equal(deleted.before_json.__category_name, 'Run');
   });
 }
 
@@ -186,8 +201,8 @@ async function testRefusedWritesLeaveNoRow() {
     const { runner, tenantId, req } = ctx;
     const ctl = classification();
     const source = await ctl.createSource({ name: 'Board' }, req);
-    const builtIn = (await runner.query(
-      `INSERT INTO portfolio_sources (tenant_id, name, is_system) VALUES ($1, 'Built in', true) RETURNING id`, [tenantId],
+    const second = (await runner.query(
+      `INSERT INTO portfolio_sources (tenant_id, name) VALUES ($1, 'Committee') RETURNING id`, [tenantId],
     ))[0].id;
     const category = await ctl.createCategory({ name: 'Growth' }, req);
     const other = await ctl.createCategory({ name: 'Other' }, req);
@@ -199,8 +214,7 @@ async function testRefusedWritesLeaveNoRow() {
     const before = (await runner.query(`SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = app_current_tenant()`))[0].n;
 
     await rejects(() => ctl.createSource({ name: 'Board' }, req));
-    await rejects(() => ctl.updateSource(builtIn, { name: 'Board' }, req));
-    await rejects(() => ctl.deleteSource(builtIn, req));
+    await rejects(() => ctl.updateSource(second, { name: 'Board' }, req));
     await rejects(() => ctl.deleteSource(source.id, req));
     await rejects(() => ctl.deleteCategory(category.id, req));
     await rejects(() => ctl.deleteStream(stream.id, req));
@@ -384,6 +398,7 @@ async function run() {
   try {
     await testClassificationLists();
     await testCategoryDeleteTakesItsStreams();
+    await testStreamDeleteKeepsItsCategoryName();
     await testRefusedWritesLeaveNoRow();
     await testTeamsAndContractTypes();
     await testSeedsWriteOneRowPerValue();

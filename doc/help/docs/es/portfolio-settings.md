@@ -1,6 +1,6 @@
 # Configuración del portafolio
 
-La Configuración del portafolio le permite configurar el sistema de evaluación, las competencias del equipo, las plantillas de fases de proyecto, la estructura de clasificación y los tipos de contrato utilizados en todas las solicitudes y proyectos del portafolio. Estas configuraciones determinan cómo se evalúan las solicitudes, cómo se estructuran los proyectos y cómo se categorizan los elementos.
+La Configuración del portafolio le permite configurar el sistema de evaluación, las competencias del equipo, las plantillas de fases de proyecto, la estructura de clasificación, los equipos y los tipos de contrato utilizados en todas las solicitudes y proyectos del portafolio. Estas configuraciones determinan cómo se evalúan las solicitudes, cómo se estructuran los proyectos y cómo se categorizan los elementos.
 
 ## Dónde encontrarlo
 
@@ -203,9 +203,9 @@ Los tipos de tarea son la lista que se usa en las tareas del portafolio. Consult
 
 Un tipo de tarea que las tareas todavía usan no se puede eliminar. Kadratis lo indica antes de la confirmación y cuenta las tareas que lo usan. Desactívelo.
 
-**Elementos del sistema**:
-- Los orígenes, las categorías y los tipos de tarea marcados como **Sistema** se pueden editar o desactivar. No se pueden eliminar.
-- Un origen, una categoría o una línea que todavía usan solicitudes o proyectos no se puede eliminar. Lo mismo vale para un tipo de tarea que las tareas todavía usan. Kadratis lo indica antes de la confirmación y cuenta lo que lo usa. Desactívelo.
+**Valores en uso**:
+- Un origen, una categoría o una línea que todavía usan solicitudes, proyectos, tareas, los valores predeterminados de los colaboradores o documentos clasificados no se puede eliminar. En una categoría, Kadratis cuenta también lo que usa sus líneas. Un tipo de tarea que las tareas todavía usan no se puede eliminar. Kadratis lo indica antes de la confirmación y cuenta lo que lo usa. Desactívelo.
+- Cuando ya nada lo usa, un valor se elimina como cualquier otro, incluidos los valores con los que empezó el espacio de trabajo.
 
 ### Buenas prácticas
 
@@ -213,6 +213,23 @@ Un tipo de tarea que las tareas todavía usan no se puede eliminar. Kadratis lo 
 - Use categorías para las principales áreas de negocio o los temas estratégicos
 - Use líneas para agrupaciones más concretas dentro de una categoría
 - Revise de vez en cuando los orígenes, categorías, líneas y tipos de tarea que no se usan, y desactive los que ya no ofrece
+
+---
+
+## Equipos
+
+Los equipos agrupan a los colaboradores. El equipo de cada colaborador se define en su panel de propiedades, y el contador junto a cada equipo indica sus miembros.
+
+**Para añadir un equipo**:
+1. Abra la pestaña **Equipos**
+2. Haga clic en **Añadir equipo**
+3. Escriba un nombre y, si lo desea, una descripción, y haga clic en **Guardar**
+
+**Para desactivar un equipo**: use el interruptor. Un equipo desactivado ya no se ofrece para las nuevas asignaciones.
+
+**Para eliminar un equipo**: haga clic en el icono de eliminación. Un equipo que todavía tiene miembros o subequipos no se puede eliminar: Kadratis lo indica antes de la confirmación, con los recuentos. Muévalos antes a otro equipo.
+
+**Añadir los valores predeterminados**: si la lista está vacía, **Añadir los valores predeterminados** crea seis equipos: Infrastructure, Business Applications, Engineering Applications, Service Desk, Master Data y Cybersecurity. Puede renombrarlos o eliminarlos como cualquier otro equipo.
 
 ---
 
@@ -227,6 +244,8 @@ Cuatro tipos se crean con cada espacio de trabajo:
 - **Aprendiz**
 - **Otro**
 
+Cada persona ve estos cuatro nombres en su propio idioma mientras un tipo conserve su nombre.
+
 ### Gestionar los tipos de contrato
 
 **Para agregar un tipo**:
@@ -238,9 +257,11 @@ Cuatro tipos se crean con cada espacio de trabajo:
 
 **Para desactivar un tipo**: use el interruptor. Un tipo inactivo desaparece del desplegable para las nuevas asignaciones, pero los colaboradores que ya lo tienen lo conservan y lo siguen mostrando.
 
-**Para eliminar un tipo**: haga clic en el icono de eliminación. Un tipo integrado, o un tipo que tienen colaboradores, se rechaza antes de la confirmación, con el motivo. El contador junto a cada tipo indica cuántos colaboradores lo tienen. Los cuatro tipos integrados pueden renombrarse pero nunca eliminarse. Para retirar un tipo que tienen colaboradores, desactívelo con el interruptor.
+**Para eliminar un tipo**: haga clic en el icono de eliminación. Un tipo que tienen colaboradores se rechaza antes de la confirmación, con el recuento. El contador junto a cada tipo indica cuántos colaboradores lo tienen. Para retirar un tipo que tienen colaboradores, desactívelo con el interruptor.
 
-**Cargar valores predeterminados**: si la lista llegara a quedar vacía, **Cargar valores predeterminados** vuelve a crear Interno, Externo, Aprendiz y Otro.
+**Tipos integrados**: los cuatro tipos creados con el espacio de trabajo están marcados como **Integrado** y no tienen icono de eliminación. Puede renombrarlos o desactivarlos.
+
+**Añadir los valores predeterminados**: si la lista llegara a quedar vacía, **Añadir los valores predeterminados** vuelve a crear Interno, Externo, Aprendiz y Otro.
 
 Los tipos de contrato nunca se importan desde Microsoft Entra: son suyos.
 
