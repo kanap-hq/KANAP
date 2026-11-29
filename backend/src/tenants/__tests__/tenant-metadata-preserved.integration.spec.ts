@@ -315,7 +315,9 @@ async function testBrandingKeyMerge() {
         await runner.query(`UPDATE tenants SET branding = branding || '{"use_logo_in_dark":false}'::jsonb WHERE id = $1`, [tenantId]);
       },
     };
-    const controller = new AdminBrandingController(tenants, storage as any);
+    // The audit entries of these gestures are the branding audit spec's subject.
+    const audit = { log: async () => undefined };
+    const controller = new AdminBrandingController(tenants, storage as any, audit as any);
     const req = { tenant: { id: tenantId }, queryRunner: { manager: runner.manager } };
 
     const uploaded = await controller.uploadLogo(
@@ -363,8 +365,12 @@ async function testBrandingKeyMerge() {
 
     // The stored version is read like Number(): any finite number >= 0, floored;
     // a digit string; anything else (non-numeric, negative, out of range) is 0.
+    // A logo is stored each time: removing an absent one writes nothing.
     for (const [value, next] of [['5.0', 6], ['5.7', 6], ['"5"', 6], ['"x"', 1], ['true', 1], ['-1', 1], ['1e20', 1], ['null', 1]] as const) {
-      await runner.query(`UPDATE tenants SET branding = jsonb_build_object('logo_version', $2::jsonb) WHERE id = $1`, [tenantId, value]);
+      await runner.query(
+        `UPDATE tenants SET branding = jsonb_build_object('logo_version', $2::jsonb, 'logo_storage_path', 'files/old/logo.png') WHERE id = $1`,
+        [tenantId, value],
+      );
       assert.equal((await controller.deleteLogo(req)).logo_version, next, `logo_version ${value} becomes ${next}`);
     }
   });

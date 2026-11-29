@@ -28,6 +28,7 @@ import { StorageService } from '../../common/storage/storage.service';
 import { fixMulterFilename, inlineImageMulterOptions } from '../../common/upload';
 import { validateUploadedFile } from '../../common/upload-validation';
 import { ReservedToUnscopedDataAccess } from '../../data-access/reserved-operations';
+import { AuditService } from '../../audit/audit.service';
 
 /** Display name only. The slug is the workspace address and is never written here. */
 const ORGANIZATION_NAME_MAX = 120;
@@ -35,10 +36,45 @@ const ORGANIZATION_NAME_MAX = 120;
 type LogoVariant = 'light' | 'dark';
 
 /** Where each logo is recorded in `branding` and stored under the tenant's files. */
-const LOGO_VARIANTS: Record<LogoVariant, { field: 'logo_storage_path' | 'logo_dark_storage_path'; fileName: string }> = {
-  light: { field: 'logo_storage_path', fileName: 'logo' },
-  dark: { field: 'logo_dark_storage_path', fileName: 'logo-dark' },
+const LOGO_VARIANTS: Record<LogoVariant, {
+  field: 'logo_storage_path' | 'logo_dark_storage_path';
+  fileName: string;
+  /** The audit flag of a logo replaced by another file: `has_logo` stays true on both sides. */
+  replacedFlag: 'logo_replaced' | 'dark_logo_replaced';
+}> = {
+  light: { field: 'logo_storage_path', fileName: 'logo', replacedFlag: 'logo_replaced' },
+  dark: { field: 'logo_dark_storage_path', fileName: 'logo-dark', replacedFlag: 'dark_logo_replaced' },
 };
+
+/**
+ * What the audit log records of the branding, as the page shows it: never a storage path, a file
+ * name or the logo version.
+ */
+type AuditedBranding = {
+  name?: string;
+  primary_color_light: string | null;
+  primary_color_dark: string | null;
+  use_logo_in_dark: boolean;
+  has_logo: boolean;
+  has_dark_logo: boolean;
+};
+
+/** The keys that changed, before and after, with the writer's flags in `after`; null when nothing changed. */
+function auditedChange(
+  before: AuditedBranding,
+  after: AuditedBranding,
+  flags: Record<string, true> = {},
+): { before: Record<string, unknown>; after: Record<string, unknown> } | null {
+  const changedBefore: Record<string, unknown> = {};
+  const changedAfter: Record<string, unknown> = {};
+  for (const key of Object.keys(after) as Array<keyof AuditedBranding>) {
+    if (before[key] === after[key]) continue;
+    changedBefore[key] = before[key];
+    changedAfter[key] = after[key];
+  }
+  Object.assign(changedAfter, flags);
+  return Object.keys(changedAfter).length > 0 ? { before: changedBefore, after: changedAfter } : null;
+}
 
 /** No variant is the light-mode logo, as before the dark one existed. */
 function parseLogoVariant(value: unknown): LogoVariant {
@@ -76,7 +112,8 @@ class UpdateBrandingSettingsDto {
 /**
  * Admin › Branding. Reading needs `organization:reader` (the page opens read-only); every write
  * needs `organization:admin` and is reserved to people with access to all data. The read is not
- * reserved: it carries no budget data.
+ * reserved: it carries no budget data. Every write that changes something writes one audit entry
+ * on the workspace (`tenants`), with the keys it changed.
  */
 @UseGuards(JwtAuthGuard, PermissionGuard)
 @Controller('admin/branding')
@@ -84,6 +121,7 @@ export class AdminBrandingController {
   constructor(
     private readonly tenants: TenantsService,
     private readonly storage: StorageService,
+    private readonly audit: AuditService,
   ) {}
 
   @Get('settings')
@@ -108,7 +146,7 @@ export class AdminBrandingController {
     @Req() req: any,
     @Query('variant') variantParam?: string,
   ) {
-    const { field, fileName } = LOGO_VARIANTS[parseLogoVariant(variantParam)];
+    const { field, fileName, replacedFlag } = LOGO_VARIANTS[parseLogoVariant(variantParam)];
     const manager = req?.queryRunner?.manager;
     const tenant = await this.getTenantFromRequest(req, manager);
     if (!file) throw new BadRequestException('No file uploaded');
@@ -143,9 +181,14 @@ export class AdminBrandingController {
 
     // Merged after the storage calls, from the stored branding: a colour saved
     // meanwhile is kept.
-    const stored = this.normalizeBranding(
-      await this.tenants.mergeBranding(tenant.id, { set: { [field]: key }, bumpLogoVersion: true }, { manager }),
-    );
+    const merged = await this.tenants.mergeBranding(tenant.id, { set: { [field]: key }, bumpLogoVersion: true }, { manager });
+    const prior = this.normalizeBranding(merged.before);
+    const stored = this.normalizeBranding(merged.after);
+    await this.writeAudit(req, manager, 'update', auditedChange(
+      this.auditedBranding(prior),
+      this.auditedBranding(stored),
+      prior[field] ? { [replacedFlag]: true } : {},
+    ));
 
     return { ok: true, ...this.logoState(stored) };
   }
@@ -160,17 +203,20 @@ export class AdminBrandingController {
     const branding = this.normalizeBranding(tenant.branding);
 
     const oldPath = branding[field];
-    if (oldPath) {
-      try {
-        await this.storage.deleteObject(oldPath);
-      } catch {
-        // Ignore delete failures to keep endpoint idempotent.
-      }
+    // No such logo: nothing to remove, nothing written (the version stays).
+    if (!oldPath) return { ok: true, ...this.logoState(branding) };
+    try {
+      await this.storage.deleteObject(oldPath);
+    } catch {
+      // Ignore delete failures to keep endpoint idempotent.
     }
 
-    const stored = this.normalizeBranding(
-      await this.tenants.mergeBranding(tenant.id, { unset: [field], bumpLogoVersion: true }, { manager }),
-    );
+    const merged = await this.tenants.mergeBranding(tenant.id, { unset: [field], bumpLogoVersion: true }, { manager });
+    const stored = this.normalizeBranding(merged.after);
+    await this.writeAudit(req, manager, 'update', auditedChange(
+      this.auditedBranding(this.normalizeBranding(merged.before)),
+      this.auditedBranding(stored),
+    ));
 
     return { ok: true, ...this.logoState(stored) };
   }
@@ -197,18 +243,26 @@ export class AdminBrandingController {
     // Name is its own column. Passing `name` only: a slug in the body is not a
     // field of this DTO, and updateTenant never receives one.
     let current = tenant;
+    let nameBefore = tenant.name;
     if (body.name !== undefined) {
       if (typeof body.name !== 'string' || body.name.length < 1 || body.name.length > ORGANIZATION_NAME_MAX) {
         throw new BadRequestException('Workspace name must be 1 to 120 characters');
       }
+      // The name before, read under the row's lock: a rename that waited on another one records it.
+      if (manager) {
+        const [locked] = await manager.query(`SELECT name FROM tenants WHERE id = $1 FOR UPDATE`, [tenant.id]);
+        if (typeof locked?.name === 'string') nameBefore = locked.name;
+      }
       current = await this.tenants.updateTenant(tenant.id, { name: body.name }, { manager });
     }
 
-    const branding = this.normalizeBranding(
-      Object.keys(set).length > 0
-        ? await this.tenants.mergeBranding(tenant.id, { set }, { manager })
-        : current.branding,
-    );
+    const merged = Object.keys(set).length > 0 ? await this.tenants.mergeBranding(tenant.id, { set }, { manager }) : null;
+    const branding = this.normalizeBranding(merged ? merged.after : current.branding);
+    const prior = merged ? this.normalizeBranding(merged.before) : branding;
+    await this.writeAudit(req, manager, 'update', auditedChange(
+      { name: nameBefore, ...this.auditedBranding(prior) },
+      { name: current.name, ...this.auditedBranding(branding) },
+    ));
 
     return {
       ok: true,
@@ -233,23 +287,51 @@ export class AdminBrandingController {
       }
     }
 
-    const stored = this.normalizeBranding(
-      await this.tenants.mergeBranding(
-        tenant.id,
-        {
-          unset: ['logo_storage_path', 'logo_dark_storage_path'],
-          set: { use_logo_in_dark: true, primary_color_light: null, primary_color_dark: null },
-          bumpLogoVersion: true,
-        },
-        { manager },
-      ),
+    const merged = await this.tenants.mergeBranding(
+      tenant.id,
+      {
+        unset: ['logo_storage_path', 'logo_dark_storage_path'],
+        set: { use_logo_in_dark: true, primary_color_light: null, primary_color_dark: null },
+        bumpLogoVersion: true,
+      },
+      { manager },
     );
+    const stored = this.normalizeBranding(merged.after);
+    // The name is not part of the visual identity: it stays, and the entry does not name it.
+    await this.writeAudit(req, manager, 'restored', auditedChange(
+      this.auditedBranding(this.normalizeBranding(merged.before)),
+      this.auditedBranding(stored),
+    ));
 
     return {
       ok: true,
       ...this.logoState(stored),
       primary_color_light: null,
       primary_color_dark: null,
+    };
+  }
+
+  /** One audit entry for the gesture, on the workspace; none when it changed nothing. */
+  private async writeAudit(
+    req: any,
+    manager: EntityManager | undefined,
+    action: 'update' | 'restored',
+    change: ReturnType<typeof auditedChange>,
+  ) {
+    if (!change) return;
+    await this.audit.log(
+      { table: 'tenants', recordId: req.tenant.id, action, before: change.before, after: change.after, userId: req?.user?.sub ?? null },
+      { manager },
+    );
+  }
+
+  private auditedBranding(branding: TenantBranding): AuditedBranding {
+    return {
+      primary_color_light: branding.primary_color_light ?? null,
+      primary_color_dark: branding.primary_color_dark ?? null,
+      use_logo_in_dark: branding.use_logo_in_dark !== false,
+      has_logo: !!branding.logo_storage_path,
+      has_dark_logo: !!branding.logo_dark_storage_path,
     };
   }
 
