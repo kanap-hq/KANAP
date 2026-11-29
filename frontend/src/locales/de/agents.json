@@ -695,7 +695,7 @@
       "ignored": "Der Agent liest nur die öffentlichen Nachrichten des Tickets."
     },
     "webEnabled": "Im Web suchen",
-    "webUnavailableHint": "Die Websuche ist auf dieser Plattform noch nicht verfügbar. Wenden Sie sich an Ihren Administrator, um sie zu aktivieren.",
+    "webUnavailableHint": "Die Websuche ist auf dieser Installation nicht verfügbar.",
     "saveKnowledge": "Quellen speichern",
     "capabilities": "Fähigkeiten",
     "capabilityGroups": {

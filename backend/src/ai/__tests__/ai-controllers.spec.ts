@@ -200,7 +200,7 @@ async function testControllersBuildPlatformAwareContexts() {
     aiApiKeyId: null,
   });
 
-  const settings = new AiSettingsController({} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+  const settings = new AiSettingsController({} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
   assertBaseContext((settings as any).buildContext(req), {
     surface: 'chat',
     authMethod: 'jwt',
@@ -217,7 +217,7 @@ async function testControllersBuildPlatformAwareContexts() {
 
 async function testControllersRejectMissingTenantContext() {
   const req = createRequest({ tenant: undefined });
-  const settings = new AiSettingsController({} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+  const settings = new AiSettingsController({} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
   const mcp = new AiMcpController({} as any, {} as any, {} as any, {} as any, {} as any);
 
   assert.throws(
@@ -232,7 +232,7 @@ async function testControllersRejectMissingTenantContext() {
 
 async function testControllersRejectInvalidTenantContext() {
   const req = createRequest({ tenant: { id: 'tenant-1' } });
-  const settings = new AiSettingsController({} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+  const settings = new AiSettingsController({} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
   const overview = new AiAdminOverviewController({} as any, {} as any, {} as any);
   const mcp = new AiMcpController({} as any, {} as any, {} as any, {} as any, {} as any);
 
@@ -400,50 +400,11 @@ async function testMcpPostInitializeRequiresKeyOwnerMcpPermission() {
   assert.equal(exposureCalls.list, 0);
 }
 
-async function testSettingsControllerDelegatesProviderTest() {
-  let captured: any = null;
-  const controller = new AiSettingsController(
-    {
-      run: async (_tenantId: string, fn: Function) => fn({ tag: 'manager' }),
-    } as any,
-    {
-      assertSettingsAccess: async () => undefined,
-    } as any,
-    {
-      toView: () => ({ ok: true }),
-    } as any,
-    {
-      testProvider: async (tenantId: string, body: any, opts: any) => {
-        captured = { tenantId, body, opts };
-        return {
-          ok: true,
-          provider: 'openai',
-          model: 'gpt-4o-mini',
-          latency_ms: 12,
-          message: 'Provider test succeeded.',
-          validation_errors: [],
-        };
-      },
-    } as any,
-    {} as any,
-    {} as any,
-    {} as any,
-    {} as any,
-  );
-
-  const result = await controller.testProvider(
-    {
-      llm_provider: 'openai',
-      llm_model: 'gpt-4o-mini',
-      llm_api_key: '',
-    },
-    createRequest() as any,
-  );
-
-  assert.equal(result.ok, true);
-  assert.equal(captured.tenantId, '11111111-1111-4111-8111-111111111111');
-  assert.equal(captured.body.llm_provider, 'openai');
-  assert.equal(captured.opts.manager.tag, 'manager');
+// The settings model test is gone: the model registry tests its own entries. The web search test
+// is the installation's (`POST admin/installation/ai/test-web-search`), on the key it may change.
+async function testSettingsControllerHasNoProviderTest() {
+  assert.equal((AiSettingsController.prototype as any).testProvider, undefined);
+  assert.equal((AiSettingsController.prototype as any).testWebSearch, undefined);
 }
 
 async function testSettingsControllerDelegatesGlpiTest() {
@@ -458,8 +419,6 @@ async function testSettingsControllerDelegatesGlpiTest() {
     {
       toView: () => ({ ok: true }),
     } as any,
-    {} as any,
-    {} as any,
     {} as any,
     {
       testConnection: async (tenantId: string, body: any, manager: any) => {
@@ -791,7 +750,7 @@ async function run() {
   await testMcpPostRateLimitsUnknownAndHiddenToolCallsBeforeExposure();
   await testMcpPostInitializeRequiresTenantMcpEnabled();
   await testMcpPostInitializeRequiresKeyOwnerMcpPermission();
-  await testSettingsControllerDelegatesProviderTest();
+  await testSettingsControllerHasNoProviderTest();
   await testSettingsControllerDelegatesGlpiTest();
   await testChatControllerRejectsPlatformHostBeforeStreaming();
   await testChatControllerStreamsForTenantHost();

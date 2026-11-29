@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -19,7 +19,12 @@ vi.mock('../../api', () => ({
   },
 }));
 
-const featuresState = vi.hoisted(() => ({ builtinAiProvider: false, aiMcp: true }));
+const featuresState = vi.hoisted(() => ({
+  builtinAiProvider: false,
+  aiMcp: true,
+  singleTenant: false,
+  refresh: null as null | (() => Promise<boolean>),
+}));
 vi.mock('../../config/FeaturesContext', () => ({
   useFeatures: () => ({
     config: {
@@ -30,18 +35,27 @@ vi.mock('../../config/FeaturesContext', () => ({
         builtinAiProvider: featuresState.builtinAiProvider,
       },
     },
+    isSingleTenant: featuresState.singleTenant,
+    refresh: featuresState.refresh,
   }),
 }));
 
-// The rights of the person on the page: the resources they hold at least at the level asked.
-const authState = vi.hoisted(() => ({ resources: ['ai_settings', 'ai_mcp'] as string[] }));
+// The rights of the person on the page: the resources they hold at least at the level asked
+// (`admin` only for those listed in `admin`), and whether they are an Administrator.
+const authState = vi.hoisted(() => ({
+  resources: ['ai_settings', 'ai_mcp'] as string[],
+  readOnly: [] as string[],
+  globalAdmin: false,
+}));
 vi.mock('../../auth/AuthContext', () => ({
-  useAuth: () => ({ hasLevel: (resource: string) => authState.resources.includes(resource) }),
+  useAuth: () => ({
+    hasLevel: (resource: string, level?: string) => authState.resources.includes(resource)
+      && !(level === 'admin' && authState.readOnly.includes(resource)),
+    claims: { isGlobalAdmin: authState.globalAdmin, isPlatformAdmin: false },
+  }),
 }));
-
-vi.mock('../../components/PageHeader', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
-}));
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ isPlatformHost: false }) }));
+vi.mock('../../auth/dataAccess', () => ({ useDataAccessLimited: () => false }));
 
 function renderPage() {
   const client = new QueryClient({
@@ -64,6 +78,14 @@ function renderPage() {
   );
 }
 
+/** The MCP journal: closed, last on the page, its calls loaded once it is opened. */
+async function openJournal() {
+  const toggle = await screen.findByRole('button', { name: 'MCP journal' });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect((api.get as any).mock.calls.some(([url]: [string]) => url === '/ai/admin/mcp-audit')).toBe(false);
+  fireEvent.click(toggle);
+}
+
 // The rows of the MCP keys card; each test that sets them puts back the empty list.
 let adminKeys: any[] = [];
 
@@ -76,7 +98,11 @@ describe('AdminAiPage', () => {
     vi.clearAllMocks();
     featuresState.builtinAiProvider = false;
     featuresState.aiMcp = true;
+    featuresState.singleTenant = false;
+    featuresState.refresh = vi.fn(async () => true);
     authState.resources = ['ai_settings', 'ai_mcp'];
+    authState.readOnly = [];
+    authState.globalAdmin = false;
 
     (api.get as any).mockImplementation((url: string) => {
       switch (url) {
@@ -87,11 +113,7 @@ describe('AdminAiPage', () => {
               settings: {
                 chat_enabled: true,
                 mcp_enabled: true,
-                provider_source: 'custom',
                 chat_model_config_id: 'model-1',
-                llm_provider: 'openai',
-                llm_endpoint_url: null,
-                llm_model: 'gpt-4o',
                 mcp_key_max_lifetime_days: 30,
                 conversation_retention_days: 14,
                 web_search_enabled: true,
@@ -99,7 +121,6 @@ describe('AdminAiPage', () => {
                 glpi_url: 'https://glpi.internal/',
                 has_glpi_user_token: true,
                 has_glpi_app_token: true,
-                has_llm_api_key: true,
                 provider_secret_writable: true,
                 provider_validation_errors: [],
                 chat_ready: true,
@@ -161,7 +182,7 @@ describe('AdminAiPage', () => {
   it('renders the model selector with the assigned registry model and no usage overview', async () => {
     renderPage();
 
-    await screen.findByRole('heading', { name: 'Provider' });
+    await screen.findByRole('heading', { name: 'Model' });
     expect(await screen.findByText(`Model used by ${AGENT_NAME}`)).toBeInTheDocument();
     expect(await screen.findByText('Claude production')).toBeInTheDocument();
     expect(await screen.findByText('No MCP keys or connections.')).toBeInTheDocument();
@@ -170,22 +191,20 @@ describe('AdminAiPage', () => {
     expect(screen.queryByText('Token usage')).not.toBeInTheDocument();
   });
 
-  it('places the AI models page link in the row helper under the select', async () => {
+  it('says where models are managed in the help of the model row, which the keyboard opens', async () => {
     renderPage();
 
-    const link = await screen.findByRole('link', { name: 'AI models page' });
-    expect(link).toHaveAttribute('href', '/admin/ai-models');
-
-    const row = screen.getByText(`Model used by ${AGENT_NAME}`).closest('.kanap-field-label')?.parentElement;
-    expect(row).toBeTruthy();
-    // Label, value, then the helper. The hint must not sit beside the select.
-    expect(row!.children).toHaveLength(3);
-    const value = row!.children[1] as HTMLElement;
-    const helper = row!.children[2] as HTMLElement;
-    expect(value).toContainElement(within(row as HTMLElement).getByRole('combobox'));
-    expect(value).not.toContainElement(link);
-    expect(helper).toContainElement(link);
-    expect(helper).toHaveTextContent('Models are managed on the AI models page');
+    const hint = await screen.findByRole('img', { name: 'Models are managed on the AI models page.' });
+    expect(hint).toHaveAttribute('tabindex', '0');
+    const label = screen.getByText(`Model used by ${AGENT_NAME}`);
+    expect(label.parentElement).toContainElement(hint);
+    // No sentence under the select any more.
+    expect(screen.queryByRole('link', { name: 'AI models page' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Models are managed on the/)).not.toBeInTheDocument();
+    // Reached with Tab: the tooltip opens on a keyboard focus.
+    fireEvent.keyDown(document.body, { key: 'Tab' });
+    act(() => { hint.focus(); });
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Models are managed on the AI models page.');
   });
 
   it('tells a key from a connection, with the client and its return host', async () => {
@@ -273,7 +292,7 @@ describe('AdminAiPage', () => {
     };
     renderPage();
 
-    expect(await screen.findByRole('heading', { name: 'MCP journal' })).toBeInTheDocument();
+    await openJournal();
     const rows = await screen.findAllByTestId('mcp-journal-row');
     expect(rows).toHaveLength(3);
     expect(within(rows[0]).getByText('Ana Silva')).toBeInTheDocument();
@@ -352,6 +371,7 @@ describe('AdminAiPage', () => {
     };
     renderPage();
 
+    await openJournal();
     const rows = await screen.findAllByTestId('mcp-journal-row');
     expect(rows).toHaveLength(3);
     // R1: a line whose key and person are gone.
@@ -422,6 +442,7 @@ describe('AdminAiPage', () => {
     };
     renderPage();
 
+    await openJournal();
     // The line keeps how the call ended: the result and the coded reason.
     const [row] = await screen.findAllByTestId('mcp-journal-row');
     expect(row).toHaveTextContent('Failed · Record not found');
@@ -500,11 +521,7 @@ describe('AdminAiPage included model', () => {
     return {
       chat_enabled: false,
       mcp_enabled: false,
-      provider_source: 'builtin',
       chat_model_config_id: null,
-      llm_provider: null,
-      llm_endpoint_url: null,
-      llm_model: null,
       mcp_key_max_lifetime_days: null,
       conversation_retention_days: null,
       web_search_enabled: false,
@@ -512,7 +529,6 @@ describe('AdminAiPage included model', () => {
       glpi_url: null,
       has_glpi_user_token: false,
       has_glpi_app_token: false,
-      has_llm_api_key: false,
       provider_secret_writable: true,
       provider_validation_errors: [],
       chat_ready: true,
@@ -546,7 +562,11 @@ describe('AdminAiPage included model', () => {
     vi.clearAllMocks();
     featuresState.builtinAiProvider = false;
     featuresState.aiMcp = true;
+    featuresState.singleTenant = false;
+    featuresState.refresh = vi.fn(async () => true);
     authState.resources = ['ai_settings', 'ai_mcp'];
+    authState.readOnly = [];
+    authState.globalAdmin = false;
     modelIsDefault = false;
     (api.get as any).mockImplementation((url: string) => {
       switch (url) {
@@ -575,13 +595,17 @@ describe('AdminAiPage included model', () => {
           throw new Error(`Unexpected GET ${url}`);
       }
     });
-    (api.patch as any).mockResolvedValue({ data: { settings: {} } });
+    // The server answers with the whole settings, the body applied.
+    (api.patch as any).mockImplementation(async (_url: string, body: Record<string, unknown>) => {
+      settings = { ...settings, ...body };
+      return { data: { settings } };
+    });
   });
 
   it('shows nothing about it when everything runs on a model of the workspace', async () => {
     settings = baseSettings({ builtin_provider: provider({ in_use: false, used_by_assistant: false }) });
     renderPage();
-    await screen.findByRole('heading', { name: 'Provider' });
+    await screen.findByRole('heading', { name: 'Model' });
     expect(screen.queryByTestId('included-model-status')).not.toBeInTheDocument();
     expect(screen.queryByText('Needs confirmation')).not.toBeInTheDocument();
   });
@@ -618,7 +642,7 @@ describe('AdminAiPage included model', () => {
     renderPage();
 
     await screen.findByTestId('included-model-status');
-    expect(screen.getByText('Current provider validation errors')).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Current provider validation errors' })).getByText('API key is required.')).toBeInTheDocument();
     expect(screen.getByText('Provider incomplete')).toBeInTheDocument();
   });
 
@@ -634,7 +658,7 @@ describe('AdminAiPage included model', () => {
     expect(within(status).getByText(`${PRODUCT_NAME} included model: Anthropic (processing location: United States)`)).toBeInTheDocument();
     expect(within(status).getByText('Needs confirmation')).toBeInTheDocument();
     // The status line says it: no validation list and no "provider incomplete" chip on top.
-    expect(screen.queryByText('Current provider validation errors')).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Current provider validation errors' })).not.toBeInTheDocument();
     expect(screen.queryByText('Provider incomplete')).not.toBeInTheDocument();
 
     fireEvent.click(within(status).getByRole('button', { name: 'Confirm' }));
@@ -680,14 +704,17 @@ describe('AdminAiPage included model', () => {
     expect(within(status).getByText(`Confirmed on ${date}`)).toBeInTheDocument();
   });
 
-  it('keeps changes not saved yet when the included model is confirmed alone', async () => {
+  it('sends the confirmation alone, without the switches already saved on their own', async () => {
     settings = baseSettings({ chat_ready: false, builtin_provider: provider({}) });
-    (api.patch as any).mockImplementation(async () => {
+    (api.patch as any).mockImplementation(async (_url: string, body: Record<string, unknown>) => {
       settings = {
         ...settings,
-        chat_ready: true,
+        ...('mcp_enabled' in body ? { mcp_enabled: body.mcp_enabled } : {}),
+        ...('accept_builtin_provider_key' in body ? {
+          chat_ready: true,
+          builtin_provider: provider({ accepted: true, accepted_at: '2026-10-02T08:00:00.000Z', accepted_by_name: 'Ada Martin' }),
+        } : {}),
         updated_at: '2026-10-02T08:00:00.000Z',
-        builtin_provider: provider({ accepted: true, accepted_at: '2026-10-02T08:00:00.000Z', accepted_by_name: 'Ada Martin' }),
       };
       return { data: { settings } };
     });
@@ -695,7 +722,7 @@ describe('AdminAiPage included model', () => {
 
     const status = await screen.findByTestId('included-model-status');
     fireEvent.click(screen.getByLabelText('Enable MCP'));
-    expect(screen.getByLabelText('Enable MCP')).toBeChecked();
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/ai/settings', { mcp_enabled: true }));
 
     fireEvent.click(within(status).getByRole('button', { name: 'Confirm' }));
     const dialog = await screen.findByRole('dialog');
@@ -703,34 +730,69 @@ describe('AdminAiPage included model', () => {
 
     await screen.findByText(/Confirmed by Ada Martin/);
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(api.patch).toHaveBeenLastCalledWith('/ai/settings', { accept_builtin_provider_key: 'anthropic||Anthropic|US' });
     expect(screen.getByLabelText('Enable MCP')).toBeChecked();
-    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
-    await waitFor(() => expect(api.patch).toHaveBeenLastCalledWith('/ai/settings', { mcp_enabled: true }));
+    expect(screen.queryByRole('button', { name: 'Save settings' })).not.toBeInTheDocument();
   });
 
-  it('opens the confirmation when turning the assistant on, then saves both together', async () => {
-    settings = baseSettings({
-      chat_ready: false,
-      builtin_provider: provider({}),
+  it('asks for the confirmation before turning the assistant on, then sends both together', async () => {
+    settings = baseSettings({ chat_ready: false, builtin_provider: provider({}) });
+    (api.patch as any).mockImplementation(async () => {
+      settings = { ...settings, chat_enabled: true, chat_ready: true, builtin_provider: provider({ accepted: true }) };
+      return { data: { settings } };
     });
-    (api.patch as any)
-      .mockRejectedValueOnce(apiError('BUILTIN_PROVIDER_CONFIRMATION_REQUIRED', US))
-      .mockResolvedValueOnce({ data: { settings: {} } });
     renderPage();
 
     await screen.findByTestId('included-model-status');
     fireEvent.click(screen.getByLabelText('Enable chat'));
-    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
 
-    const dialog = await screen.findByRole('dialog');
+    // Nothing is sent before the confirmation; Cancel leaves the switch off.
+    let dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(`Use the ${PRODUCT_NAME} included model?`)).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm and turn on' }));
+    expect(api.patch).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByLabelText('Enable chat')).not.toBeChecked();
+    expect(api.patch).not.toHaveBeenCalled();
 
+    // Escape as well.
+    fireEvent.click(screen.getByLabelText('Enable chat'));
+    dialog = await screen.findByRole('dialog');
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByLabelText('Enable chat')).not.toBeChecked();
+    expect(api.patch).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByLabelText('Enable chat'));
+    dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm and turn on' }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/ai/settings', {
+      chat_enabled: true,
+      accept_builtin_provider_key: 'anthropic||Anthropic|US',
+    }));
+    expect(api.patch).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByLabelText('Enable chat')).toBeChecked());
+  });
+
+  it('opens the confirmation when the server asks for it on turning the assistant on', async () => {
+    // The page did not know the included model applied: the server says so and nothing was saved.
+    settings = baseSettings({ chat_ready: false, builtin_provider: provider({ used_by_assistant: false }) });
+    (api.patch as any)
+      .mockRejectedValueOnce(apiError('BUILTIN_PROVIDER_CONFIRMATION_REQUIRED', US))
+      .mockResolvedValueOnce({ data: { settings: baseSettings({ chat_enabled: true }) } });
+    renderPage();
+
+    await screen.findByTestId('included-model-status');
+    fireEvent.click(screen.getByLabelText('Enable chat'));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/ai/settings', { chat_enabled: true }));
+    const dialog = await screen.findByRole('dialog');
+    expect(screen.getByLabelText('Enable chat')).not.toBeChecked();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm and turn on' }));
     await waitFor(() => expect(api.patch).toHaveBeenLastCalledWith('/ai/settings', {
       chat_enabled: true,
       accept_builtin_provider_key: 'anthropic||Anthropic|US',
     }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('reloads and shows the new provider when it changed meanwhile', async () => {
@@ -738,7 +800,7 @@ describe('AdminAiPage included model', () => {
     const EU = { name: 'Anthropic', location: 'EU', key: 'anthropic||Anthropic|EU' };
     (api.patch as any)
       .mockRejectedValueOnce(apiError('BUILTIN_PROVIDER_CHANGED', EU))
-      .mockResolvedValueOnce({ data: { settings: {} } });
+      .mockResolvedValueOnce({ data: { settings: baseSettings({}) } });
     renderPage();
 
     const status = await screen.findByTestId('included-model-status');
@@ -764,7 +826,7 @@ describe('AdminAiPage included model', () => {
     renderPage();
 
     const label = await screen.findByText(`Model used by ${AGENT_NAME}`);
-    const selector = within(label.closest('.kanap-field-label')!.parentElement as HTMLElement).getByRole('combobox');
+    const selector = within(label.closest('.kanap-field-label')!.parentElement!.parentElement as HTMLElement).getByRole('combobox');
     await waitFor(() => expect(selector).toHaveTextContent(`${PRODUCT_NAME} included model`));
     expect(screen.queryByText(NOT_INCLUDED)).not.toBeInTheDocument();
 
@@ -774,6 +836,20 @@ describe('AdminAiPage included model', () => {
     expect(await screen.findByText(NOT_INCLUDED)).toBeInTheDocument();
   });
 
+  it('puts the reminder about own keys in the help of the built-in usage, which the keyboard opens', async () => {
+    featuresState.builtinAiProvider = true;
+    settings = baseSettings({ builtin_provider: provider({ accepted: true }) });
+    renderPage();
+    const text = 'Built-in usage is shared by chat and agents for this workspace. Use your own API keys for unlimited usage.';
+    const hint = await screen.findByRole('img', { name: text });
+    expect(hint).toHaveAttribute('tabindex', '0');
+    expect(screen.getByText(/Resets on/)).not.toHaveTextContent('Use your own API keys');
+    // Reached with Tab: the tooltip opens on a keyboard focus.
+    fireEvent.keyDown(document.body, { key: 'Tab' });
+    act(() => { hint.focus(); });
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(text);
+  });
+
   it('says it when the default model of the workspace serves the assistant', async () => {
     featuresState.builtinAiProvider = true;
     modelIsDefault = true;
@@ -781,5 +857,529 @@ describe('AdminAiPage included model', () => {
     renderPage();
     expect(await screen.findByText('Default model (Our model)')).toBeInTheDocument();
     expect(screen.getByText(NOT_INCLUDED)).toBeInTheDocument();
+  });
+});
+
+// Each field saves on its own: one field per request, the server's refusal under it.
+describe('AdminAiPage autosave', () => {
+  let settings: Record<string, any>;
+  let installation: Record<string, any>;
+
+  const STORED = {
+    chat_enabled: true,
+    mcp_enabled: true,
+    chat_model_config_id: null,
+    mcp_key_max_lifetime_days: 30,
+    conversation_retention_days: 14,
+    web_search_enabled: false,
+    glpi_enabled: false,
+    glpi_url: null,
+    has_glpi_user_token: false,
+    has_glpi_app_token: false,
+    provider_secret_writable: true,
+    // The model of the assistant lost its key: the server refuses only turning the assistant on or a new model.
+    provider_validation_errors: ['API key is required.'],
+    chat_ready: false,
+    created_at: '2026-10-01T10:00:00.000Z',
+    updated_at: '2026-10-01T10:00:00.000Z',
+  };
+
+  // As `GET admin/installation/ai` answers: numbers as numbers, the bounds of each setting.
+  function installationState(overrides: Record<string, any> = {}) {
+    return {
+      encryption_available: true,
+      settings: {
+        web_search_api_key: { has_value: false, stored_unreadable: false, source: 'default', locked: false, file_unreadable: false },
+        chat_max_tokens: { value: 16384, default: 16384, source: 'default', locked: false, file_unreadable: false, min: 1024, max: 128000 },
+        ticket_max_images: { value: 5, default: 5, source: 'default', locked: false, file_unreadable: false, min: 1, max: 10 },
+        ticket_max_image_bytes: { value: 20971520, default: 20971520, source: 'default', locked: false, file_unreadable: false, min: 1048576, max: 52428800 },
+        ...overrides,
+      },
+    };
+  }
+
+  let webSearchReady = false;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    featuresState.builtinAiProvider = false;
+    featuresState.aiMcp = true;
+    featuresState.singleTenant = false;
+    featuresState.refresh = vi.fn(async () => true);
+    authState.resources = ['ai_settings', 'ai_mcp'];
+    authState.readOnly = [];
+    authState.globalAdmin = false;
+    webSearchReady = false;
+    settings = { ...STORED };
+    installation = installationState();
+    (api.get as any).mockImplementation((url: string) => {
+      switch (url) {
+        case '/ai/settings':
+          return Promise.resolve({
+            data: {
+              instance_features: { ai_chat: true, ai_mcp: true, ai_settings: true, ai_web_search: webSearchReady },
+              settings,
+              available_providers: [],
+              // As `GET /ai/settings` answers them (ai-limit-bounds.ts).
+              day_bounds: { min: 1, max: 3650 },
+            },
+          });
+        case '/ai/model-configs':
+          return Promise.resolve({ data: { model_configs: [{ id: 'model-1', name: 'Our model', status: 'active', is_default: false }], secret_writable: true } });
+        case '/ai/admin/keys':
+          return Promise.resolve({ data: adminKeys });
+        case '/ai/admin/mcp-audit':
+          return Promise.resolve({ data: EMPTY_JOURNAL });
+        case '/admin/installation/ai':
+          return Promise.resolve({ data: installation });
+        default:
+          throw new Error(`Unexpected GET ${url}`);
+      }
+    });
+    (api.patch as any).mockImplementation(async (url: string, body: Record<string, unknown>) => {
+      if (url === '/ai/settings') {
+        settings = { ...settings, ...body };
+        return { data: { settings } };
+      }
+      if (url === '/admin/installation/ai') {
+        const next = { ...installation.settings };
+        for (const [key, value] of Object.entries(body)) {
+          next[key] = key === 'web_search_api_key'
+            ? { ...next[key], has_value: value !== null, source: value === null ? 'default' : 'database' }
+            : { ...next[key], value: value ?? next[key].default, source: value === null ? 'default' : 'database' };
+        }
+        installation = { ...installation, settings: next };
+        return { data: installation };
+      }
+      throw new Error(`Unexpected PATCH ${url}`);
+    });
+  });
+
+  const settingsBodies = () => (api.patch as any).mock.calls
+    .filter(([url]: [string]) => url === '/ai/settings')
+    .map(([, body]: [string, Record<string, unknown>]) => body);
+  const installationCalls = () => (api.get as any).mock.calls.filter(([url]: [string]) => url.startsWith('/admin/installation'));
+
+  function asOperatorOnSite() {
+    featuresState.singleTenant = true;
+    authState.globalAdmin = true;
+  }
+
+  /** Holds the PATCH requests `match` picks until their gate is opened. */
+  function deferPatch(match: (url: string, body: Record<string, unknown>) => boolean) {
+    const gates: Array<() => void> = [];
+    const original = (api.patch as any).getMockImplementation();
+    (api.patch as any).mockImplementation(async (url: string, body: Record<string, unknown>) => {
+      if (match(url, body)) await new Promise<void>((resolve) => gates.push(resolve));
+      return original(url, body);
+    });
+    return gates;
+  }
+  const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
+
+  it('sends the stored value again when it is typed back while another value is on its way', async () => {
+    const gates = deferPatch((url, body) => url === '/ai/settings' && body.conversation_retention_days === 30);
+    renderPage();
+    const retention = await screen.findByRole('textbox', { name: 'Conversation retention (days)' });
+    expect(retention).toHaveValue('14');
+    fireEvent.focus(retention);
+    fireEvent.change(retention, { target: { value: '30' } });
+    fireEvent.blur(retention);
+    await waitFor(() => expect(gates).toHaveLength(1));
+    fireEvent.focus(retention);
+    fireEvent.change(retention, { target: { value: '14' } });
+    fireEvent.blur(retention);
+    await act(async () => { gates[0](); });
+    await waitFor(() => expect(settingsBodies()).toEqual([{ conversation_retention_days: 30 }, { conversation_retention_days: 14 }]));
+    await waitFor(() => expect(settings.conversation_retention_days).toBe(14));
+    expect(retention).toHaveValue('14');
+  });
+
+  it('sends the stored value typed back with the focus kept until the value on its way is answered', async () => {
+    const gates = deferPatch((url, body) => url === '/ai/settings' && body.conversation_retention_days === 30);
+    renderPage();
+    const retention = await screen.findByRole('textbox', { name: 'Conversation retention (days)' });
+    fireEvent.focus(retention);
+    fireEvent.change(retention, { target: { value: '30' } });
+    fireEvent.blur(retention);
+    await waitFor(() => expect(gates).toHaveLength(1));
+    fireEvent.focus(retention);
+    fireEvent.change(retention, { target: { value: '14' } });
+    await act(async () => { gates[0](); });
+    await wait(50);
+    fireEvent.blur(retention);
+    await waitFor(() => expect(settings.conversation_retention_days).toBe(14));
+    expect(settingsBodies()).toEqual([{ conversation_retention_days: 30 }, { conversation_retention_days: 14 }]);
+    expect(retention).toHaveValue('14');
+  });
+
+  it('sends a limit emptied back to its default while a value is on its way', async () => {
+    asOperatorOnSite();
+    const gates = deferPatch((url, body) => url === '/admin/installation/ai' && body.chat_max_tokens === 2048);
+    renderPage();
+    const limits = await screen.findByRole('region', { name: 'Answers and ticket images' });
+    const field = within(limits).getByRole('textbox', { name: `Maximum length of a ${AGENT_NAME} answer (tokens)` });
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: '2048' } });
+    fireEvent.blur(field);
+    await waitFor(() => expect(gates).toHaveLength(1));
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: '' } });
+    fireEvent.blur(field);
+    await act(async () => { gates[0](); });
+    const bodies = () => (api.patch as any).mock.calls
+      .filter(([url]: [string]) => url === '/admin/installation/ai')
+      .map(([, body]: [string, Record<string, unknown>]) => body);
+    await waitFor(() => expect(bodies()).toEqual([{ chat_max_tokens: 2048 }, { chat_max_tokens: null }]));
+    await waitFor(() => expect(installation.settings.chat_max_tokens.source).toBe('default'));
+    expect(field).toHaveValue('');
+  });
+
+  it('says nothing is saved while the server asks for the included model confirmation, and comes back to rest on Cancel', async () => {
+    settings = {
+      ...STORED,
+      chat_enabled: false,
+      // The page does not know the included model applies to the assistant: the server says so.
+      builtin_provider: {
+        in_use: true, used_by_assistant: false, name: 'Anthropic', location: 'US', key: 'anthropic||Anthropic|US',
+        accepted: false, accepted_at: null, accepted_by_name: null,
+      },
+    };
+    (api.patch as any).mockRejectedValueOnce(Object.assign(new Error('Request failed'), {
+      response: {
+        status: 400,
+        data: {
+          code: 'BUILTIN_PROVIDER_CONFIRMATION_REQUIRED',
+          message: 'refused',
+          builtin_provider: { name: 'Anthropic', location: 'US', key: 'anthropic||Anthropic|US' },
+        },
+      },
+    }));
+    renderPage();
+    await screen.findByRole('heading', { name: 'Model' });
+    fireEvent.click(screen.getByLabelText('Enable chat'));
+    const dialog = await screen.findByRole('dialog');
+    await wait(50);
+    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
+    expect(screen.queryByText('Not saved')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Enable chat')).not.toBeChecked();
+  });
+
+  it('keeps web search off after the key is saved until the server says it can run', async () => {
+    asOperatorOnSite();
+    let releaseSettings: (() => void) | null = null;
+    const original = (api.get as any).getMockImplementation();
+    (api.patch as any).mockImplementation(async (url: string, body: Record<string, unknown>) => {
+      if (url === '/admin/installation/ai' && body.web_search_api_key) {
+        installation = {
+          ...installation,
+          settings: { ...installation.settings, web_search_api_key: { ...installation.settings.web_search_api_key, has_value: true, source: 'database' } },
+        };
+        // The server's own state follows once its answer is sent.
+        (api.get as any).mockImplementation(async (getUrl: string) => {
+          if (getUrl === '/ai/settings') {
+            await new Promise<void>((resolve) => { releaseSettings = resolve; });
+            webSearchReady = true;
+          }
+          return original(getUrl);
+        });
+        return { data: installation };
+      }
+      throw new Error(`Unexpected PATCH ${url}`);
+    });
+    renderPage();
+    const card = (await screen.findByRole('heading', { name: 'Web search key' })).closest('section') as HTMLElement;
+    fireEvent.change(within(card).getByLabelText('Brave Search API key'), { target: { value: 'fake-key-for-tests' } });
+    fireEvent.click(within(card).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(releaseSettings).not.toBeNull());
+    expect(screen.getByLabelText('Web search')).toBeDisabled();
+    await act(async () => { releaseSettings!(); });
+    await waitFor(() => expect(screen.getByLabelText('Web search')).toBeEnabled());
+  });
+
+  it('sends each change alone, never turning the assistant on with another field', async () => {
+    renderPage();
+    await screen.findByRole('heading', { name: 'Model' });
+    expect(screen.queryByRole('button', { name: /save/i })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText('Enable MCP'));
+    await waitFor(() => expect(settingsBodies()).toHaveLength(1));
+
+    const retention = screen.getByRole('textbox', { name: 'Conversation retention (days)' });
+    fireEvent.focus(retention);
+    fireEvent.change(retention, { target: { value: '30' } });
+    fireEvent.blur(retention);
+    await waitFor(() => expect(settingsBodies()).toHaveLength(2));
+
+    const lifetime = screen.getByRole('textbox', { name: 'Key max lifetime (days)' });
+    expect(lifetime).toHaveAttribute('placeholder', 'Never');
+    fireEvent.focus(lifetime);
+    fireEvent.change(lifetime, { target: { value: '' } });
+    fireEvent.blur(lifetime);
+    await waitFor(() => expect(settingsBodies()).toHaveLength(3));
+
+    const selector = within(screen.getByText(`Model used by ${AGENT_NAME}`).closest('.kanap-field-label')!.parentElement!.parentElement as HTMLElement).getByRole('combobox');
+    fireEvent.mouseDown(selector);
+    fireEvent.click(await screen.findByRole('option', { name: 'Our model' }));
+    await waitFor(() => expect(settingsBodies()).toHaveLength(4));
+
+    expect(settingsBodies()).toEqual([
+      { mcp_enabled: false },
+      { conversation_retention_days: 30 },
+      { mcp_key_max_lifetime_days: null },
+      { chat_model_config_id: 'model-1' },
+    ]);
+    expect(settingsBodies().some((body: Record<string, unknown>) => 'chat_enabled' in body)).toBe(false);
+  });
+
+  it('names each reason of an incomplete provider by its code, in the language of the screen', async () => {
+    settings = { ...STORED, provider_validation_codes: ['api_key_required'] };
+    renderPage();
+    const causes = await screen.findByRole('list', { name: 'Current provider validation errors' });
+    expect(within(causes).getByText('The model has no API key.')).toBeInTheDocument();
+    expect(within(causes).queryByText('API key is required.')).not.toBeInTheDocument();
+  });
+
+  it('says nothing is sent for a number of days out of its bounds', async () => {
+    renderPage();
+    const retention = await screen.findByRole('textbox', { name: 'Conversation retention (days)' });
+    fireEvent.focus(retention);
+    fireEvent.change(retention, { target: { value: '0' } });
+    fireEvent.blur(retention);
+    expect(await screen.findByText('Enter a whole number from 1 to 3650.')).toBeInTheDocument();
+    expect(retention).toHaveAttribute('aria-invalid', 'true');
+    // Above the bound the server reads from the settings route: refused on screen too.
+    const lifetime = screen.getByRole('textbox', { name: 'Key max lifetime (days)' });
+    fireEvent.focus(lifetime);
+    fireEvent.change(lifetime, { target: { value: '3000000000' } });
+    fireEvent.blur(lifetime);
+    expect(lifetime).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getAllByText('Enter a whole number from 1 to 3650.')).toHaveLength(2);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+    expect(settingsBodies()).toEqual([]);
+  });
+
+  it('writes the server refusal of a number of days under its field', async () => {
+    (api.patch as any).mockRejectedValue(Object.assign(new Error('Request failed'), {
+      response: { status: 400, data: { code: 'AI_LIMIT_OUT_OF_RANGE', message: 'conversation_retention_days must be a whole number from 1 to 3650.', params: { min: 1, max: 3650 } } },
+    }));
+    renderPage();
+    const retention = await screen.findByRole('textbox', { name: 'Conversation retention (days)' });
+    fireEvent.focus(retention);
+    fireEvent.change(retention, { target: { value: '30' } });
+    fireEvent.blur(retention);
+    expect(await screen.findByText('Enter a whole number from 1 to 3650.')).toBeInTheDocument();
+  });
+
+  it('names the retention section once and its field by its duration, with a full accessible name', async () => {
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Conversation retention' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Retention' })).not.toBeInTheDocument();
+    expect(screen.getByText('Duration (days)')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Conversation retention (days)' })).toHaveValue('14');
+  });
+
+  it('says what an empty number of days means', async () => {
+    settings = { ...STORED, conversation_retention_days: null, mcp_key_max_lifetime_days: null };
+    renderPage();
+    expect(await screen.findByRole('textbox', { name: 'Conversation retention (days)' })).toHaveAttribute('placeholder', 'No limit');
+    expect(screen.getByRole('textbox', { name: 'Key max lifetime (days)' })).toHaveAttribute('placeholder', 'Never');
+  });
+
+  it('shows the stored value again with the refusal under its field', async () => {
+    (api.patch as any).mockImplementation(async (_url: string, body: Record<string, unknown>) => {
+      if ('chat_model_config_id' in body) {
+        throw Object.assign(new Error('Request failed'), { response: { status: 400, data: { message: 'The model of the assistant is incomplete.' } } });
+      }
+      settings = { ...settings, ...body };
+      return { data: { settings } };
+    });
+    renderPage();
+
+    const selector = within((await screen.findByText(`Model used by ${AGENT_NAME}`)).closest('.kanap-field-label')!.parentElement!.parentElement as HTMLElement).getByRole('combobox');
+    fireEvent.mouseDown(selector);
+    fireEvent.click(await screen.findByRole('option', { name: 'Our model' }));
+    expect(await screen.findByText('The model of the assistant is incomplete.')).toBeInTheDocument();
+    expect(selector).toHaveTextContent('No model configured');
+    // The incomplete provider and its causes stay; the other fields still save.
+    expect(screen.getByText('Provider incomplete')).toBeInTheDocument();
+    expect(screen.getByText('API key is required.')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Enable MCP'));
+    await waitFor(() => expect(api.patch).toHaveBeenLastCalledWith('/ai/settings', { mcp_enabled: false }));
+    expect(screen.getByText('The model of the assistant is incomplete.')).toBeInTheDocument();
+  });
+
+  it('saves web search on its own when ticked, without a test', async () => {
+    webSearchReady = true;
+    renderPage();
+    const web = await screen.findByLabelText('Web search');
+    expect(web).toBeEnabled();
+    fireEvent.click(web);
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/ai/settings', { web_search_enabled: true }));
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it('greys web search with its reason, and reads nothing of the installation, for everyone but its operator', async () => {
+    // In the cloud, an Administrator of the workspace.
+    authState.globalAdmin = true;
+    const { unmount } = renderPage();
+    const web = await screen.findByLabelText('Web search');
+    expect(web).toBeDisabled();
+    expect(screen.getByRole('img', { name: 'Web search is not available on this installation.' })).toBeInTheDocument();
+    expect(screen.queryByText('Web search key')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Answers and ticket images' })).not.toBeInTheDocument();
+    unmount();
+
+    // On site, a person who is not an Administrator.
+    featuresState.singleTenant = true;
+    authState.globalAdmin = false;
+    renderPage();
+    await screen.findByLabelText('Web search');
+    expect(screen.queryByText('Web search key')).not.toBeInTheDocument();
+    expect(installationCalls()).toEqual([]);
+  });
+
+  it('shows the operator on site the web search key under its switch and the limits, marked installation', async () => {
+    asOperatorOnSite();
+    renderPage();
+
+    const card = (await screen.findByRole('heading', { name: 'Web search key' })).closest('section') as HTMLElement;
+    expect(within(card).getByText('installation')).toBeInTheDocument();
+    const limits = screen.getByRole('region', { name: 'Answers and ticket images' });
+    expect(within(limits).getByText('installation')).toBeInTheDocument();
+    // Under the web search switch, in the features.
+    expect(screen.getByRole('region', { name: 'Features' }).contains(card)).toBe(true);
+    // An empty limit shows its default in grey.
+    expect(within(limits).getByRole('textbox', { name: `Maximum length of a ${AGENT_NAME} answer (tokens)` })).toHaveAttribute('placeholder', '16384');
+    expect(within(limits).getByRole('textbox', { name: 'Images analysed per ticket' })).toHaveValue('');
+    expect(within(limits).getByRole('textbox', { name: 'Maximum size of a ticket image (MB)' })).toHaveAttribute('placeholder', '20');
+  });
+
+  it('saves a limit alone, refuses one out of its bounds, and goes back to the default when emptied', async () => {
+    asOperatorOnSite();
+    renderPage();
+    const limits = await screen.findByRole('region', { name: 'Answers and ticket images' });
+    const type = (name: string, value: string) => {
+      const field = within(limits).getByRole('textbox', { name });
+      fireEvent.focus(field);
+      fireEvent.change(field, { target: { value } });
+      fireEvent.blur(field);
+      return field;
+    };
+    const installationBodies = () => (api.patch as any).mock.calls
+      .filter(([url]: [string]) => url === '/admin/installation/ai')
+      .map(([, body]: [string, Record<string, unknown>]) => body);
+
+    type(`Maximum length of a ${AGENT_NAME} answer (tokens)`, '2048');
+    await waitFor(() => expect(installationBodies()).toEqual([{ chat_max_tokens: 2048 }]));
+
+    // 12 images is refused, never sent as 10.
+    const images = type('Images analysed per ticket', '12');
+    expect(await screen.findByText('Enter a whole number from 1 to 10.')).toBeInTheDocument();
+    expect(images).toHaveAttribute('aria-invalid', 'true');
+    type('Maximum size of a ticket image (MB)', '51');
+    expect(await screen.findByText('Enter a whole number from 1 to 50.')).toBeInTheDocument();
+    type('Maximum size of a ticket image (MB)', '3');
+    await waitFor(() => expect(installationBodies()).toEqual([{ chat_max_tokens: 2048 }, { ticket_max_image_bytes: 3145728 }]));
+
+    type(`Maximum length of a ${AGENT_NAME} answer (tokens)`, '');
+    await waitFor(() => expect(installationBodies()).toHaveLength(3));
+    expect(installationBodies()[2]).toEqual({ chat_max_tokens: null });
+    expect(settingsBodies()).toEqual([]);
+  });
+
+  it('shows values set in the configuration file locked, one decimal for a size that is not whole, and says when one cannot be read', async () => {
+    asOperatorOnSite();
+    installation = installationState({
+      web_search_api_key: { has_value: true, stored_unreadable: false, source: 'file', locked: true, file_unreadable: false },
+      ticket_max_image_bytes: { value: 1572864, default: 20971520, source: 'file', locked: true, file_unreadable: false, min: 1048576, max: 52428800 },
+      ticket_max_images: { value: 5, default: 5, source: 'default', locked: false, file_unreadable: true, min: 1, max: 10 },
+    });
+    // A key set in the file: the server says web search can run.
+    webSearchReady = true;
+    renderPage();
+    const limits = await screen.findByRole('region', { name: 'Answers and ticket images' });
+    const size = within(limits).getByRole('textbox', { name: 'Maximum size of a ticket image (MB)' });
+    expect(size).toHaveValue('1.5');
+    expect(size).toHaveAttribute('readonly');
+    expect(within(limits).getByText('Set in the configuration file')).toBeInTheDocument();
+    expect(within(limits).getByText('The value in the configuration file cannot be read and is ignored.')).toBeInTheDocument();
+
+    const card = screen.getByRole('heading', { name: 'Web search key' }).closest('section') as HTMLElement;
+    expect(within(card).getByText('Set in the configuration file')).toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: /Replace/ })).not.toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Test' })).toBeEnabled();
+    expect(screen.getByLabelText('Web search')).toBeEnabled();
+  });
+
+  it('tests a typed key, saves it, then turns web search on without a reload; Replace and an empty field remove it', async () => {
+    asOperatorOnSite();
+    (api.post as any).mockResolvedValue({ data: { ok: false, message: 'Brave Search API returned 401: unauthorized', latency_ms: 120 } });
+    renderPage();
+    const card = (await screen.findByRole('heading', { name: 'Web search key' })).closest('section') as HTMLElement;
+    expect(screen.getByLabelText('Web search')).toBeDisabled();
+
+    const field = within(card).getByLabelText('Brave Search API key');
+    fireEvent.change(field, { target: { value: 'fake-key-for-tests' } });
+    fireEvent.click(within(card).getByRole('button', { name: 'Test' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/admin/installation/ai/test-web-search', { web_search_api_key: 'fake-key-for-tests' }));
+    expect(await within(card).findByText(/Brave Search refused the key or could not be reached\./)).toBeInTheDocument();
+
+    const settingsLoads = () => (api.get as any).mock.calls.filter(([url]: [string]) => url === '/ai/settings').length;
+    const loadsBefore = settingsLoads();
+    // The server's next answers say web search can run.
+    webSearchReady = true;
+    fireEvent.click(within(card).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/installation/ai', { web_search_api_key: 'fake-key-for-tests' }));
+    await waitFor(() => expect(featuresState.refresh).toHaveBeenCalled());
+    await waitFor(() => expect(settingsLoads()).toBeGreaterThan(loadsBefore));
+    await waitFor(() => expect(screen.getByLabelText('Web search')).toBeEnabled());
+
+    fireEvent.click(within(card).getByRole('button', { name: 'Replace Brave Search API key' }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.patch).toHaveBeenLastCalledWith('/admin/installation/ai', { web_search_api_key: null }));
+    expect(settingsBodies()).toEqual([]);
+  });
+
+  it('says a key cannot be stored without the encryption key', async () => {
+    asOperatorOnSite();
+    installation = { ...installationState(), encryption_available: false };
+    renderPage();
+    const card = (await screen.findByRole('heading', { name: 'Web search key' })).closest('section') as HTMLElement;
+    expect(within(card).getByText(/API keys cannot be stored: the server has no encryption secret configured/)).toBeInTheDocument();
+    fireEvent.change(within(card).getByLabelText('Brave Search API key'), { target: { value: 'fake-key-for-tests' } });
+    expect(within(card).getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('offers no key creation while MCP is off, and keeps the keys listed and revocable', async () => {
+    settings = { ...STORED, mcp_enabled: false };
+    adminKeys = [{
+      id: 'k1', label: 'Laptop', key_prefix: 'abcd1234', credential_kind: 'api_key', created_at: '2026-10-01T10:00:00.000Z',
+      expires_at: null, last_used_at: null, revoked_at: null,
+    }];
+    renderPage();
+    expect(await screen.findByText('MCP is turned off: no key can be created.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create key' })).not.toBeInTheDocument();
+    expect(await screen.findByText('abcd1234')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Revoke Laptop' })).toBeEnabled();
+    adminKeys = [];
+  });
+
+  it('shows a reader no active switch and no revoke button', async () => {
+    authState.readOnly = ['ai_settings'];
+    adminKeys = [{
+      id: 'k1', label: 'Laptop', key_prefix: 'abcd1234', credential_kind: 'api_key', created_at: '2026-10-01T10:00:00.000Z',
+      expires_at: null, last_used_at: null, revoked_at: null,
+    }];
+    renderPage();
+    expect(await screen.findByText('abcd1234')).toBeInTheDocument();
+    for (const label of ['Enable chat', 'Enable MCP', 'Web search']) expect(screen.getByLabelText(label)).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Conversation retention (days)' })).toHaveAttribute('readonly');
+    expect(screen.queryByRole('button', { name: 'Revoke Laptop' })).not.toBeInTheDocument();
+    adminKeys = [];
   });
 });

@@ -7,6 +7,7 @@ import {
   AiStreamParams,
 } from './ai-provider.types';
 import { getOpenAiSystemPromptRole, openaiCompatibleStream } from './openai-stream.util';
+import { PROVIDER_VALIDATION_MESSAGES } from './provider-validation';
 
 @Injectable()
 export class OpenAiProviderAdapter implements AiProviderAdapter {
@@ -25,8 +26,8 @@ export class OpenAiProviderAdapter implements AiProviderAdapter {
 
   validateConfiguration(settings: AiProviderSettingsSnapshot): string[] {
     const errors: string[] = [];
-    if (!settings.has_llm_api_key) errors.push('API key is required.');
-    if (!settings.llm_model) errors.push('Model is required.');
+    if (!settings.has_llm_api_key) errors.push(PROVIDER_VALIDATION_MESSAGES.api_key_required);
+    if (!settings.llm_model) errors.push(PROVIDER_VALIDATION_MESSAGES.model_required);
     return errors;
   }
 

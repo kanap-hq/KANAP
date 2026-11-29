@@ -59,6 +59,8 @@ export type ResolveModelOptions = {
 export type AiModelResolutionErrorCode = 'no_model_available' | 'builtin_not_configured' | 'builtin_not_accepted';
 
 export const BUILTIN_NOT_ACCEPTED_MESSAGE = `The ${PRODUCT_NAME} included model needs an administrator's confirmation in Administration > ${AGENT_NAME}.`;
+export const BUILTIN_NOT_CONFIGURED_MESSAGE = 'Built-in AI provider is not configured.';
+export const NO_MODEL_AVAILABLE_MESSAGE = 'No AI model is configured: assign a model or define a default in the AI models registry.';
 
 /** What a consumer would run on, without resolving secrets. */
 export type AiModelReadiness = {
@@ -193,7 +195,7 @@ export class AiModelResolverService {
       // confirmation and the runtime returned are the same record.
       const snapshot = await this.platformAiConfig.getBuiltinRuntime({ withSecrets: withSecrets && confirmationRequired });
       if (!snapshot || (confirmationRequired && !snapshot.identity)) {
-        throw new AiModelResolutionError('builtin_not_configured', 'Built-in AI provider is not configured.');
+        throw new AiModelResolutionError('builtin_not_configured', BUILTIN_NOT_CONFIGURED_MESSAGE);
       }
       if (confirmationRequired) {
         const acceptedKey = opts?.builtinAcceptedKey !== undefined
@@ -225,7 +227,7 @@ export class AiModelResolverService {
 
     throw new AiModelResolutionError(
       'no_model_available',
-      'No AI model is configured: assign a model or define a default in the AI models registry.',
+      NO_MODEL_AVAILABLE_MESSAGE,
     );
   }
 

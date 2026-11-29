@@ -695,7 +695,7 @@
       "ignored": "L'agent ne lit que les messages publics du ticket."
     },
     "webEnabled": "Rechercher sur le web",
-    "webUnavailableHint": "La recherche web n'est pas encore disponible sur cette plateforme. Contactez votre administrateur pour l'activer.",
+    "webUnavailableHint": "La recherche web n'est pas disponible sur cette installation.",
     "saveKnowledge": "Enregistrer les sources",
     "capabilities": "Capacités",
     "capabilityGroups": {

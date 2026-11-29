@@ -1,7 +1,7 @@
-import { IsInt, Min } from 'class-validator';
+import { IsInt } from 'class-validator';
 
 export class UpdateFreeMessageLimitDto {
+  // Bounds: PlatformAiConfigService (platform-ai-limits.ts), refused with their code.
   @IsInt()
-  @Min(0)
   monthly_message_limit!: number;
 }

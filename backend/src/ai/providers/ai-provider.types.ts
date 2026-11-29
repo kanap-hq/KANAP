@@ -19,6 +19,10 @@ export interface AiProviderDescriptor {
   capabilities: AiProviderCapabilities;
 }
 
+/**
+ * The provider settings of one model as the registry checks them (an entry of the model registry,
+ * the platform's included model). The `llm_` names are this snapshot's own.
+ */
 export interface AiProviderSettingsSnapshot {
   llm_provider: string | null;
   llm_model: string | null;

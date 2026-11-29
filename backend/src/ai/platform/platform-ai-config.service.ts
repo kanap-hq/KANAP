@@ -6,6 +6,7 @@ import { AiProviderRegistry } from '../providers/ai-provider-registry.service';
 import { DEFAULT_FREE_MONTHLY_MESSAGE_LIMIT, FREE_MESSAGE_LIMIT_KEY } from './ai-builtin-usage.service';
 import { PlatformAiConfig } from './platform-ai-config.entity';
 import { PlatformAiPlanLimit } from './platform-ai-plan-limit.entity';
+import { assertPlatformAiLimit } from './platform-ai-limits';
 
 export type PlatformAiConfigView = {
   id: string;
@@ -285,6 +286,8 @@ export class PlatformAiConfigService {
     userId?: string | null,
     opts?: { manager?: EntityManager },
   ): Promise<PlatformAiConfigView> {
+    assertPlatformAiLimit('rate_limit_tenant_per_minute', input.rate_limit_tenant_per_minute);
+    assertPlatformAiLimit('rate_limit_user_per_hour', input.rate_limit_user_per_hour);
     const manager = opts?.manager;
     const existing = await this.loadRecord(true, manager);
     const provider = normalizeNullableString(input.provider) ?? existing?.provider ?? null;
@@ -387,6 +390,7 @@ export class PlatformAiConfigService {
     userId?: string | null,
     opts?: { manager?: EntityManager },
   ): Promise<number> {
+    assertPlatformAiLimit('monthly_message_limit', monthlyMessageLimit);
     const manager = opts?.manager;
     const before = await this.getFreeMessageLimit({ manager });
     const executor = manager ?? this.dataSource;

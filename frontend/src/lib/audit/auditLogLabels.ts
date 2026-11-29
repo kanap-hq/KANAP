@@ -153,6 +153,34 @@ export function exportResourceKey(resource: unknown): string | null {
   return Object.prototype.hasOwnProperty.call(EXPORT_RESOURCE_KEYS, resource) ? EXPORT_RESOURCE_KEYS[resource] : null;
 }
 
+/**
+ * The causes of an incomplete AI provider as the AI settings rows stored them before they kept
+ * codes (`provider_validation_errors`: the server's English sentences), with their code
+ * (`aiAdmin.provider.validationCodes.<code>`). The confirmation sentence named the product, the
+ * agent and the menu differently over time. Every sentence the server writes today is here
+ * (backend `provider-validation-sentences.spec.ts`).
+ */
+const PROVIDER_VALIDATION_SENTENCES: ReadonlyArray<readonly [string | RegExp, string]> = [
+  ['No AI model is configured: assign a model or define a default in the AI models registry.', 'no_model_available'],
+  ['Built-in AI provider is not configured.', 'builtin_not_configured'],
+  [/^The (KANAP|Kadratis) included model needs an administrator's confirmation in (Admin|Administration) > (Plaid|Kad)\.$/, 'builtin_not_accepted'],
+  ['API key is required.', 'api_key_required'],
+  ['Model is required.', 'model_required'],
+  ['Endpoint URL is required.', 'endpoint_required'],
+  ['Provider is required.', 'provider_required'],
+  ['Unknown provider.', 'unknown_provider'],
+];
+
+/** The code of a stored provider cause; null for a sentence of no known cause. */
+export function providerValidationSentenceCode(sentence: unknown): string | null {
+  if (typeof sentence !== 'string') return null;
+  const text = sentence.trim();
+  for (const [match, code] of PROVIDER_VALIDATION_SENTENCES) {
+    if (typeof match === 'string' ? match === text : match.test(text)) return code;
+  }
+  return null;
+}
+
 export type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 /** The search parameter carrying the table codes whose label matches the search (backend `parseSearchTables`). */

@@ -2,11 +2,7 @@
   "aiAdmin": {
     "actions": {
       "createKey": "Schlüssel erstellen",
-      "creating": "Wird erstellt…",
-      "done": "Fertig",
-      "saveSettings": "Einstellungen speichern",
-      "testConnection": "Verbindung testen",
-      "testing": "Wird getestet…"
+      "done": "Fertig"
     },
     "dialogs": {
       "claudeCodeHelper": "Führen Sie ihn in einem Terminal aus, um Claude Code mit diesem Schlüssel anzubinden.",
@@ -28,7 +24,8 @@
       "conversationRetentionDays": "Aufbewahrung von Gesprächen (Tage)",
       "keyMaxLifetimeDays": "Max. Lebensdauer des Schlüssels (Tage)",
       "label": "Bezeichnung",
-      "labelPlaceholder": "z. B. Desktop MCP-Client"
+      "labelPlaceholder": "z. B. Desktop MCP-Client",
+      "retentionDuration": "Dauer (Tage)"
     },
     "glpi": {
       "description": "Konfigurieren Sie die GLPI-Zugangsdaten dieses Arbeitsbereichs, damit {{agent}} ausgewählte GLPI-Tickets nach Benutzerbestätigung als Aufgaben importieren kann.",
@@ -89,10 +86,10 @@
         "title": "{{name}} widerrufen?",
         "keyBody": "Alle Clients, die {{name}} verwenden, verlieren sofort ihren Zugriff. Dies kann nicht rückgängig gemacht werden.",
         "connectionBody": "{{name}} verliert sofort den Zugriff. Um sie wieder zu nutzen, muss ihr Eigentümer sie erneut verbinden."
-      }
+      },
+      "mcpOff": "MCP ist deaktiviert: Es kann kein Schlüssel erstellt werden."
     },
     "messages": {
-      "connectionTestFailed": "Verbindungstest fehlgeschlagen.",
       "createMcpKeyFailed": "MCP-Schlüssel konnte nicht erstellt werden.",
       "disabled": "KI-Einstellungen sind für diese Instanz deaktiviert.",
       "loadKeysFailed": "MCP API-Schlüssel konnten nicht geladen werden.",
@@ -100,9 +97,7 @@
       "loadSettingsFailed": "KI-Einstellungen konnten nicht geladen werden.",
       "revokeMcpKeyFailed": "MCP-Schlüssel konnte nicht widerrufen werden.",
       "saveFailed": "Speichern fehlgeschlagen.",
-      "settingsSaved": "Einstellungen gespeichert.",
-      "testingWebSearch": "Websuche-Konnektivität wird getestet…",
-      "webSearchTestFailed": "Websuche-Test fehlgeschlagen."
+      "settingsSaved": "Einstellungen gespeichert."
     },
     "overview": {
       "columns": {
@@ -112,14 +107,12 @@
         "totalTokens": "Tokens gesamt",
         "window": "Zeitfenster"
       },
-      "description": "Unterhaltungen, Token-Verbrauch und KI-Nachrichten dieser Organisation. Eine Nachricht ist eine Frage an {{agent}} oder ein von einem Agenten geprüftes Ticket: die Einheit, die das enthaltene Monatsvolumen zählt.",
       "metrics": {
         "activeConversations30d": "Aktive Gespräche (30T)",
         "activeConversations7d": "Aktive Gespräche (7T)",
         "activeUsers30d": "Aktive Benutzer (30T)",
         "allConversations": "Alle Gespräche"
       },
-      "title": "Nutzungsübersicht",
       "tokenUsage": "Token-Verbrauch",
       "windows": {
         "currentMonth": "Aktueller Monat",
@@ -133,10 +126,6 @@
         "storageUnavailable": "Der Geheimspeicher ist auf dieser Instanz nicht konfiguriert."
       },
       "chips": {
-        "chatDisabled": "Chat deaktiviert",
-        "chatEnabled": "Chat aktiviert",
-        "mcpDisabled": "MCP deaktiviert",
-        "mcpEnabled": "MCP aktiviert",
         "providerIncomplete": "Anbieter unvollständig",
         "providerReady": "Anbieter bereit"
       },
@@ -148,16 +137,25 @@
         "summary": "{{count}} / {{limit}} Nachrichten in diesem Monat verwendet",
         "title": "Integrierte Nutzung"
       },
-      "title": "Anbieter",
       "validationErrorsTitle": "Aktuelle Validierungsfehler des Anbieters",
       "modelSelector": {
         "label": "Von {{agent}} verwendetes Modell",
         "builtin": "Inklusives {{product}}-Modell",
         "tenantDefault": "Standardmodell ({{name}})",
         "noDefault": "Kein Modell konfiguriert",
-        "hintPrefix": "Modelle werden verwaltet auf der Seite",
-        "hintLink": "KI-Modelle",
-        "notBuiltin": "{{agent}} verwendet nicht das inklusive {{product}}-Modell."
+        "notBuiltin": "{{agent}} verwendet nicht das inklusive {{product}}-Modell.",
+        "hint": "Modelle werden auf der Seite KI-Modelle verwaltet."
+      },
+      "validationCodes": {
+        "no_model_available": "Kein KI-Modell ist konfiguriert: Weisen Sie ein Modell zu oder legen Sie in der KI-Modellverwaltung ein Standardmodell fest.",
+        "builtin_not_configured": "Der integrierte KI-Anbieter ist nicht konfiguriert.",
+        "builtin_not_accepted": "Das enthaltene Modell von {{product}} wartet auf die Bestätigung eines Administrators unter Administration > {{agent}}.",
+        "api_key_required": "Das Modell hat keinen API-Schlüssel.",
+        "model_required": "Das Modell hat keinen Modellnamen.",
+        "endpoint_required": "Das Modell hat keine Serveradresse.",
+        "provider_required": "Das Modell hat keinen Anbieter.",
+        "unknown_provider": "Der Anbieter des Modells wird nicht unterstützt.",
+        "provider_incomplete": "Das Modell ist unvollständig."
       }
     },
     "prtg": {
@@ -195,11 +193,12 @@
     "sections": {
       "features": "Funktionen",
       "integrations": "Integrationen",
-      "retention": "Aufbewahrung"
+      "retention": "Aufbewahrung von Gesprächen",
+      "model": "Modell",
+      "limits": "Antworten und Ticketbilder"
     },
     "shared": {
-      "never": "Nie",
-      "none": "Keine"
+      "never": "Nie"
     },
     "title": "{{agent}}",
     "includedModel": {
@@ -283,6 +282,22 @@
         "noArguments": "Keine Argumente",
         "notRecorded": "Nicht erfasst"
       }
+    },
+    "installationTag": "Installation",
+    "webSearchKey": {
+      "title": "Schlüssel für die Websuche",
+      "field": "Brave Search API-Schlüssel",
+      "hint": "Im Dashboard der Brave Search API, Seite API Keys.",
+      "fileHint": "Dieser Schlüssel stammt aus BRAVE_SEARCH_API_KEY in der Konfigurationsdatei. Um ihn hier festzulegen, entfernen Sie diese Zeile aus der Datei und starten Sie {{product}} neu.",
+      "testFailed": "Brave Search hat den Schlüssel abgelehnt oder war nicht erreichbar.",
+      "storedUnreadable": "Der gespeicherte Schlüssel kann mit dem aktuellen Verschlüsselungsschlüssel nicht gelesen werden. Geben Sie ihn erneut ein."
+    },
+    "limits": {
+      "chatMaxTokens": "Maximale Länge einer Antwort von {{agent}} (Token)",
+      "ticketMaxImages": "Analysierte Bilder pro Ticket",
+      "ticketMaxImageMb": "Maximale Größe eines Ticketbilds (MB)",
+      "outOfBounds": "Geben Sie eine ganze Zahl von {{min}} bis {{max}} ein.",
+      "fileUnreadable": "Der Wert aus der Konfigurationsdatei ist nicht lesbar und wird ignoriert."
     }
   },
   "auditLogs": {
@@ -1142,7 +1157,8 @@
       "default_environment": "Umgebung für neue Assets",
       "insecure_tls": "Zertifikatsfehler ignorieren",
       "request_timeout_seconds": "Anfrage-Timeout (Sekunden)",
-      "server_timezone": "Zeitzone des Servers"
+      "server_timezone": "Zeitzone des Servers",
+      "provider_validation_codes": "Validierungsfehler des Anbieters"
     },
     "history": {
       "empty": "Noch kein Verlauf",
@@ -2285,53 +2301,43 @@
     "title": "Kontenplanvorlagen (Plattform-Admin)"
   },
   "platformAi": {
-    "actions": {
-      "save": "Save",
-      "savePlanLimits": "Limit speichern",
-      "test": "Test connection",
-      "testing": "Testing…"
-    },
     "cards": {
-      "planLimits": "Inklusive KI-Nachrichten",
-      "provider": "Built-in AI Provider",
-      "usage": "Current month usage"
+      "provider": "Integrierter KI-Anbieter",
+      "usage": "Nutzung im laufenden Monat",
+      "includedLimits": "Grenzwerte des inklusiven Modells"
     },
     "fields": {
-      "apiKey": "API Key",
-      "endpointUrl": "Endpoint URL",
-      "model": "Model",
-      "provider": "Provider",
-      "tenantRateLimit": "Tenant rate limit / minute",
-      "userRateLimit": "User rate limit / hour",
+      "apiKey": "API-Schlüssel",
+      "endpointUrl": "Serveradresse",
+      "model": "Modell",
+      "provider": "Anbieter",
+      "tenantRateLimit": "Limit pro Organisation / Minute",
+      "userRateLimit": "Limit pro Benutzer / Stunde",
       "disclosureName": "Für Kunden angezeigter Anbietername",
       "disclosureLocation": "Ort der Datenverarbeitung"
     },
     "messages": {
-      "loadFailed": "Failed to load platform AI settings.",
-      "planSaveFailed": "Das Limit für inklusive Nachrichten konnte nicht gespeichert werden.",
-      "planSaved": "Limit für inklusive Nachrichten gespeichert.",
-      "saveFailed": "Failed to save platform AI settings.",
-      "saved": "Platform AI settings saved.",
-      "testFailed": "Connection test failed."
+      "loadFailed": "Die KI-Einstellungen der Plattform konnten nicht geladen werden.",
+      "saveFailed": "Die KI-Einstellungen der Plattform konnten nicht gespeichert werden.",
+      "saved": "KI-Einstellungen der Plattform gespeichert.",
+      "testFailed": "Verbindungstest fehlgeschlagen."
     },
     "placeholders": {
-      "enterKey": "Enter API key",
-      "keepKey": "Key configured (leave blank to keep)"
+      "enterKey": "API-Schlüssel eingeben"
     },
     "planLimits": {
       "hint": "Gilt für alle Organisationen, die den integrierten KI-Anbieter nutzen. Der Zähler wird am 1. jedes Monats zurückgesetzt.",
       "monthlyLimit": "Monatlich enthaltene Nachrichten pro Organisation"
     },
-    "title": "Platform AI",
+    "title": "Plattform-KI",
     "usage": {
-      "empty": "No tenant usage recorded yet.",
+      "empty": "Noch keine Organisation hat das enthaltene Modell genutzt.",
       "limit": "Limit",
-      "percent": "Usage",
-      "tenant": "Tenant",
-      "used": "Used"
+      "percent": "Nutzung",
+      "tenant": "Organisation",
+      "used": "Verbraucht"
     },
     "disclosure": {
-      "title": "Für Kunden angezeigt",
       "namePlaceholder": "z. B. Anthropic",
       "locationPlaceholder": "z. B. Vereinigte Staaten",
       "missing": "Geben Sie vor dem Speichern den für Kunden angezeigten Anbieternamen und Verarbeitungsort ein.",
@@ -2340,6 +2346,9 @@
       "confirmBody": "Jeder Arbeitsbereich, der das inklusive Modell verwendet, wird vor seiner nächsten KI-Anfrage um eine erneute Bestätigung gebeten.",
       "confirmShown": "Arbeitsbereiche sehen: {{name}}, Verarbeitungsort: {{place}}.",
       "confirmSave": "Speichern und erneut anfragen"
+    },
+    "limits": {
+      "needsModel": "Verfügbar, sobald das inklusive Modell gespeichert ist."
     }
   },
   "opsDashboard": {

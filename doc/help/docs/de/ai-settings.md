@@ -1,6 +1,6 @@
 # Kad-Einstellungen
 
-Diese Seite steuert den [Kad-Chat-Assistenten](ai-assistant.md): mit welchem KI-Modell er spricht, ob Chat und MCP-API eingeschaltet sind, wie lange Gespräche aufbewahrt werden und welche Schlüssel und Verbindungen externen MCP-Clients Zugriff auf Ihre Daten gewähren. Es ist ein auf den Chat ausgerichteter Bildschirm. Die Modelle selbst (Anbieter, Schlüssel, Preise) werden einmalig auf der Seite [KI-Modelle](ai-models.md) definiert, und jeder [KI-Agent](agents-workspace.md) wählt sein eigenes Modell auf seiner Registerkarte Einstellungen. Was Sie hier ändern, wirkt sich also nicht darauf aus, wie die Agenten arbeiten.
+Diese Seite steuert den [Kad-Chat-Assistenten](ai-assistant.md): mit welchem KI-Modell er spricht, ob Chat und MCP-API eingeschaltet sind, wie lange Gespräche aufbewahrt werden und welche Schlüssel und Verbindungen externen MCP-Clients Zugriff auf Ihre Daten gewähren. Jedes Feld wird gespeichert, sobald Sie es ändern (siehe [Speichern](#saving)). Es ist ein auf den Chat ausgerichteter Bildschirm. Die Modelle selbst (Anbieter, Schlüssel, Preise) werden einmalig auf der Seite [KI-Modelle](ai-models.md) definiert, und jeder [KI-Agent](agents-workspace.md) wählt sein eigenes Modell auf seiner Registerkarte Einstellungen. Was Sie hier ändern, wirkt sich also nicht darauf aus, wie die Agenten arbeiten.
 
 ## Wo Sie es finden
 
@@ -12,7 +12,7 @@ Diese Seite steuert den [Kad-Chat-Assistenten](ai-assistant.md): mit welchem KI-
 
 ---
 
-## Anbieter
+## Modell
 
 ### Von Kad verwendetes Modell
 
@@ -23,22 +23,22 @@ Eine einzige Auswahlliste entscheidet, welches Modell Chat-Fragen beantwortet:
 - **Kein Modell konfiguriert**: erscheint, wenn es weder einen Standard *noch* ein inklusives Modell gibt, also im On-Premise-Fall. Beachten Sie: Diese Option zeigt weiterhin *Kein Modell konfiguriert* an, bis irgendein Modell als Organisationsstandard mit dem Stern markiert ist, selbst wenn Sie längst mehrere registriert haben: sie beschreibt den Rückfall, nicht Ihre Modellliste.
 - **Jedes aktive Modell namentlich**: heftet Kad an ein bestimmtes Modell, unabhängig vom Standard. Archivierte Modelle werden nicht angeboten.
 
-Im gehosteten Dienst steht unter der Auswahlliste *Kad verwendet nicht das inklusive Kadratis-Modell.*, wenn die angezeigte Option Kad auf einem Ihrer eigenen Modelle laufen lässt: dem Standardmodell oder einem namentlich gewählten Modell. Die Zeile folgt der Auswahl schon vor dem Speichern. Auf der Seite [KI-Modelle](ai-models.md) zeigt das inklusive Modell dann **Nicht verwendet**, wenn auch kein Agent darauf läuft.
+Im gehosteten Dienst steht unter der Auswahlliste *Kad verwendet nicht das inklusive Kadratis-Modell.*, wenn die angezeigte Option Kad auf einem Ihrer eigenen Modelle laufen lässt: dem Standardmodell oder einem namentlich gewählten Modell. Die Zeile folgt der Auswahl. Auf der Seite [KI-Modelle](ai-models.md) zeigt das inklusive Modell dann **Nicht verwendet**, wenn auch kein Agent darauf läuft.
 
 Es gibt also zwei Wege, den Chat zum Laufen zu bringen: Markieren Sie auf der Seite [KI-Modelle](ai-models.md) einen Standard mit dem Stern und lassen Sie diese Auswahlliste auf der ersten Option stehen, oder wählen Sie hier ein Modell namentlich aus. Das Anheften hier funktioniert unabhängig davon, ob ein Standard existiert.
 
-Der Hinweis darunter verlinkt direkt auf die Seite **KI-Modelle**, aus der jede Option dieser Liste stammt. Anbieter, Endpunkt oder API-Schlüssel tragen Sie hier nicht mehr ein, und einen separaten Multimodal-Schalter gibt es ebenfalls nicht mehr: ob ein Modell Bilder lesen kann, ist eine Eigenschaft des Modells und wird einmalig in dessen Editor festgelegt.
+Das Hilfesymbol neben der Bezeichnung nennt die Seite **KI-Modelle**, aus der jede Option dieser Liste stammt. Anbieter, Endpunkt oder API-Schlüssel tragen Sie hier nicht mehr ein, und einen separaten Multimodal-Schalter gibt es ebenfalls nicht mehr: ob ein Modell Bilder lesen kann, ist eine Eigenschaft des Modells und wird einmalig in dessen Editor festgelegt.
 
 ### Das inklusive Kadratis-Modell bestätigen { #das-inklusive-kanap-modell-bestatigen }
 
 Im gehosteten Dienst bestätigt ein Administrator, welcher Anbieter Ihre Daten erhält, bevor Kad oder ein Agent das inklusive Modell nutzt. Bis dahin warten beide.
 
-Wenn Kad oder ein Agent ohne eigenes Modell auf dem inklusiven Modell laufen würde, erscheint in der Karte „Anbieter" eine Statuszeile. Sie nennt den Anbieter und den Ort, an dem er Daten verarbeitet, zum Beispiel *Inklusives Kadratis-Modell: Anthropic (Verarbeitungsort: Vereinigte Staaten)*. Daneben steht **Bestätigung erforderlich** oder **Bestätigt**. Unter der Zeile sehen Sie, wer wann bestätigt hat. Nutzen Kad und alle Ihre Agenten Modelle, die Sie selbst angelegt haben, erscheint die Zeile nicht und es gibt nichts zu bestätigen.
+Wenn Kad oder ein Agent ohne eigenes Modell auf dem inklusiven Modell laufen würde, erscheint im Bereich **Modell** eine Statuszeile. Sie nennt den Anbieter und den Ort, an dem er Daten verarbeitet, zum Beispiel *Inklusives Kadratis-Modell: Anthropic (Verarbeitungsort: Vereinigte Staaten)*. Daneben steht **Bestätigung erforderlich** oder **Bestätigt**. Unter der Zeile sehen Sie, wer wann bestätigt hat. Nutzen Kad und alle Ihre Agenten Modelle, die Sie selbst angelegt haben, erscheint die Zeile nicht und es gibt nichts zu bestätigen.
 
 Eine Bestätigung deckt ab, was diese Funktionen an den Anbieter senden: die Fragen, die Benutzer Kad stellen, die Fragen, an denen Agenten arbeiten, und die Kadratis-Daten, die sie zur Antwort lesen.
 
 - **Bestätigen** speichert Ihre Bestätigung. Kad wird dadurch nicht eingeschaltet.
-- **Chat aktivieren** verlangt die Bestätigung, solange sie fehlt. Schalten Sie ihn ein und speichern Sie: Ein Fenster zeigt den Anbieter und den Verarbeitungsort. **Bestätigen und aktivieren** speichert Ihre Änderungen und die Bestätigung gemeinsam. Schließen Sie das Fenster, wird nichts gespeichert. Das Fenster verweist außerdem auf die Seite [KI-Modelle](ai-models.md), falls Sie lieber ein eigenes Modell verwenden.
+- **Chat aktivieren** verlangt die Bestätigung, solange sie fehlt. Schalten Sie ihn ein: Ein Fenster zeigt den Anbieter und den Verarbeitungsort, bevor etwas gespeichert wird. **Bestätigen und aktivieren** speichert die Bestätigung und schaltet den Chat ein. Schließen Sie das Fenster, wird nichts gespeichert und der Chat bleibt aus. Das Fenster verweist außerdem auf die Seite [KI-Modelle](ai-models.md), falls Sie lieber ein eigenes Modell verwenden.
 - Solange die Bestätigung fehlt, zeigt die Seite von Kad ein Kästchen anstelle des Nachrichtenfelds. Setzt ein Administrator der Kad-Einstellungen das Häkchen, wird die Bestätigung gespeichert und Kad eingeschaltet. Siehe [Kad](ai-assistant.md#included-model-acceptance).
 - **Zurückziehen** entfernt die Bestätigung nach einer zweiten Rückfrage. KI-Funktionen, die das inklusive Modell verwenden, stoppen, bis ein Administrator erneut bestätigt. Kad bleibt eingeschaltet und zeigt seinen Benutzern einen Hinweis.
 - Eine erneute Bestätigung wird verlangt, wenn sich der Anbieter, seine Verbindungsadresse, der angezeigte Name oder der Verarbeitungsort ändert. Ein neues Modell desselben Anbieters verlangt sie nicht. Ändert sich der Anbieter, während Ihr Fenster offen ist, zeigt das Fenster den neuen und bittet Sie, ihn zu prüfen.
@@ -48,23 +48,19 @@ In einer On-Premise-Installation gibt es kein inklusives Modell, dieser Abschnit
 
 ### Integrierte Nutzung
 
-Wenn Kad auf dem Inklusiven Kadratis-Modell läuft (keine ausdrückliche Wahl, kein Organisationsstandard), erscheint eine Karte **Integrierte Nutzung** mit:
+Wenn Kad auf dem Inklusiven Kadratis-Modell läuft (keine ausdrückliche Wahl, kein Organisationsstandard), erscheint im Bereich **Modell** ein Block **Integrierte Nutzung** mit:
 
 - Der Anzahl der in diesem Monat verbrauchten Nachrichten im Vergleich zum Limit, mit einem Fortschrittsbalken, der ab drei Vierteln bernsteinfarben und kurz vor dem Limit rot wird
 - Dem Datum, an dem das Kontingent zurückgesetzt wird
-- Einem Hinweis, dass eigene API-Schlüssel die Obergrenze aufheben
+- Im Hilfesymbol neben **Integrierte Nutzung** einem Hinweis, dass eigene API-Schlüssel die Obergrenze aufheben
 
-Wie die Karte erläutert, teilen sich der Chat und die Agenten dieses Arbeitsbereichs das Kontingent. Eine Nachricht ist eine Chat-Frage oder ein von einem Agenten geprüftes Ticket. Anfragen externer Assistenten über MCP zählen nicht. Eine ausgelastete Agentenflotte verbraucht es schneller; wenn Sie also diesen Balken beobachten, behalten Sie auch die Seite [Nutzung & Kosten](ai-usage.md) im Auge.
+Der Chat und die Agenten dieses Arbeitsbereichs teilen sich das Kontingent. Eine Nachricht ist eine Chat-Frage oder ein von einem Agenten geprüftes Ticket. Anfragen externer Assistenten über MCP zählen nicht. Eine ausgelastete Agentenflotte verbraucht es schneller; wenn Sie also diesen Balken beobachten, behalten Sie auch die Seite [Nutzung & Kosten](ai-usage.md) im Auge.
 
-### Status-Chips
+### Anbieterstatus
 
-Der Header der Anbieter-Karte zeigt drei Indikatoren auf einen Blick:
+Unter der Auswahlliste zeigt **Anbieter bereit** oder **Anbieter unvollständig**, ob das Modell, auf das Kad auflöst, tatsächlich nutzbar ist. Solange nur die Bestätigung des inklusiven Modells fehlt, ist diese Zeile ausgeblendet und die Statuszeile oben tritt an ihre Stelle.
 
-- **Chat aktiviert / Chat deaktiviert**: der Hauptschalter für den Endbenutzer-Chat
-- **MCP aktiviert / MCP deaktiviert**: ob externe MCP-Clients eine Verbindung herstellen können
-- **Anbieter bereit / Anbieter unvollständig**: ob das Modell, auf das Kad auflöst, tatsächlich nutzbar ist. Solange nur die Bestätigung des inklusiven Modells fehlt, ist dieser Indikator ausgeblendet und die Statuszeile oben tritt an seine Stelle.
-
-Fehlt etwas, listet **Aktuelle Validierungsfehler des Anbieters** es über dem Formular auf: ein unvollständiges Modell oder gar kein Modell. Behoben wird das in der Regel auf der Seite [KI-Modelle](ai-models.md) und nicht hier.
+Fehlt etwas, nennt eine Liste darunter die Ursachen: ein unvollständiges Modell oder gar kein Modell. Behoben wird das in der Regel auf der Seite [KI-Modelle](ai-models.md) und nicht hier.
 
 ---
 
@@ -72,17 +68,61 @@ Fehlt etwas, listet **Aktuelle Validierungsfehler des Anbieters** es über dem F
 
 Der Bereich **Funktionen** schaltet die optionalen KI-Oberflächen um:
 
-- **Chat aktivieren**: schaltet den In-App-Chat-Arbeitsbereich für Endbenutzer ein oder aus. Er lässt sich nicht einschalten, solange der Header **Anbieter unvollständig** meldet: Das Speichern wird mit den aufgeführten Gründen abgelehnt, und Sie beheben sie zuerst auf der Seite [KI-Modelle](ai-models.md). Eine fehlende Bestätigung des inklusiven Modells ist die Ausnahme: Dann öffnet das Speichern das Bestätigungsfenster. Dieselbe Prüfung läuft bei jedem Speichern, solange der Chat bereits aktiv ist: Ein Modell, das später unvollständig wird, blockiert also auch unabhängige Änderungen auf dieser Seite, bis die Sache geklärt ist.
+- **Chat aktivieren**: schaltet den In-App-Chat-Arbeitsbereich für Endbenutzer ein oder aus. Er lässt sich nicht einschalten, solange der Bereich **Modell** **Anbieter unvollständig** meldet: Die Änderung wird abgelehnt, die Ablehnung erscheint unter dem Schalter, und Sie beheben die Ursachen zuerst auf der Seite [KI-Modelle](ai-models.md). Eine fehlende Bestätigung des inklusiven Modells ist die Ausnahme: Dann öffnet das Einschalten des Chats das Bestätigungsfenster. Solange der Anbieter unvollständig ist, werden nur zwei Änderungen abgelehnt: das Einschalten des Chats und die Wahl eines nicht nutzbaren Modells. Alle anderen Felder werden weiterhin gespeichert.
 - **MCP aktivieren**: schaltet die MCP-API für externe Clients ein oder aus. Sie wartet nicht auf die Bestätigung des inklusiven Modells. MCP-Anfragen zählen nicht zum monatlichen Kontingent.
-- **Websuche**: ermöglicht es dem Kad-Chat-Assistenten, das Web zu durchsuchen. Dafür muss der Websuche-Schlüssel auf Instanzebene konfiguriert sein; ohne ihn ist der Schalter deaktiviert und ein Tooltip erklärt den Grund. Beim Aktivieren wird automatisch ein Konnektivitätstest ausgeführt und das Ergebnis gemeldet. Dieser Schalter gilt **nur für den Chat-Assistenten**: KI-Agenten haben ihre eigene, unabhängige Websuche-Einstellung auf der [Registerkarte Einstellungen](agents-workspace.md) jedes Agenten, die auf derselben Konfiguration auf Instanzebene beruht.
+- **Websuche**: ermöglicht es dem Kad-Chat-Assistenten, das Web zu durchsuchen. Dafür braucht die Installation einen Schlüssel für die Websuche. Ohne ihn ist der Schalter ausgegraut, und sein Info-Symbol sagt, dass die Websuche auf dieser Installation nicht verfügbar ist. Das Einschalten wird sofort gespeichert, ohne Test des Schlüssels. Dieser Schalter gilt **nur für den Chat-Assistenten**: KI-Agenten haben ihre eigene, unabhängige Websuche-Einstellung auf der [Registerkarte Einstellungen](agents-workspace.md) jedes Agenten, die auf derselben Konfiguration auf Instanzebene beruht.
 
 ---
 
-## Aufbewahrung
+## Aufbewahrung von Gesprächen
 
-- **Aufbewahrung von Gesprächen (Tage)**: Chat-Gespräche und ihre Nachrichten, die älter als dieser Wert sind, kommen für die automatische Bereinigung infrage. Lassen Sie das Feld leer, um sie unbegrenzt aufzubewahren.
+- **Dauer (Tage)**: Chat-Gespräche und ihre Nachrichten, die älter als dieser Wert sind, kommen für die automatische Bereinigung infrage. Lassen Sie das Feld leer, um sie unbegrenzt aufzubewahren.
 
-Änderungen unter **Anbieter**, **Funktionen**, **Aufbewahrung** *und* im weiter unten stehenden Feld **Max. Lebensdauer des Schlüssels (Tage)** werden alle von der einen Schaltfläche **Einstellungen speichern** am Fuß dieser Karte übernommen. Nichts auf dieser Seite speichert von selbst.
+## Speichern { #saving }
+
+Diese Seite hat keine Schaltfläche zum Speichern. Ein Schalter oder eine Auswahl wird gespeichert, sobald Sie sie ändern. Eine Zahl wird kurz nach dem Ende der Eingabe gespeichert, oder wenn Sie das Feld verlassen. Der Kopf der Seite zeigt an, wann eine Änderung gespeichert wird und wann sie gespeichert ist.
+
+Lehnt Kadratis eine Änderung ab, zeigt das Feld wieder den gespeicherten Wert und darunter den Grund. Beheben Sie die Ursache und ändern Sie das Feld erneut.
+
+---
+
+## Schlüssel für die Websuche und Grenzwerte { #web-search-key-and-limits }
+
+In einer On-Premise-Installation sieht ein Administrator, dessen Zugriff nicht auf einen Teil der Daten beschränkt ist, zusätzlich zwei Blöcke mit der Markierung *Installation*. Sie gelten für die ganze Installation, alle Organisationen eingeschlossen. Im gehosteten Dienst legt der Plattformadministrator sie für alle Organisationen auf der KI-Seite der Plattform fest.
+
+### Schlüssel für die Websuche
+
+Die Karte **Schlüssel für die Websuche** im Bereich **Funktionen** enthält den Brave Search API-Schlüssel, den die Websuche verwendet. Sie finden ihn im Dashboard der Brave Search API, auf der Seite **API Keys**.
+
+- **Testen** führt eine Suche mit dem eingegebenen Schlüssel aus, oder mit dem gespeicherten Schlüssel, wenn das Feld leer ist, und zeigt das Ergebnis.
+- **Speichern** speichert den Schlüssel. Sobald ein Schlüssel gespeichert ist, lässt sich der Schalter **Websuche** einschalten.
+- Um einen gespeicherten Schlüssel zu entfernen, klicken Sie auf **Ersetzen**, lassen das Feld leer und klicken auf **Speichern**.
+- Stammt der Schlüssel aus `BRAVE_SEARCH_API_KEY` in der Konfigurationsdatei, ist das Feld gesperrt und nur **Testen** bleibt. Um den Schlüssel hier festzulegen, entfernen Sie diese Zeile aus der Datei und starten Sie Kadratis neu.
+- Ohne `SETTINGS_ENCRYPTION_SECRET` (siehe [KI-Funktionen](on-premise/configuration.md#optional-ki-funktionen)) kann Kadratis keinen Schlüssel speichern, und die Karte weist darauf hin.
+
+### Antworten und Ticketbilder
+
+Der Bereich **Antworten und Ticketbilder** legt drei Werte fest:
+
+| Feld | Bereich | Standard |
+|---|---|---|
+| **Maximale Länge einer Antwort von Kad (Token)** | 1.024 bis 128.000 | 16.384 |
+| **Analysierte Bilder pro Ticket** | 1 bis 10 | 5 |
+| **Maximale Größe eines Ticketbilds (MB)** | 1 bis 50 | 20 |
+
+Eine Antwort, die die maximale Länge erreicht, endet dort, und Kad weist nach dem Geschriebenen darauf hin. Das Nachdenken des Modells zählt zu dieser Länge. Ein niedriger Wert kann daher keinen Platz für die eigentliche Antwort lassen.
+
+Ein leeres Feld verwendet den Standardwert, der grau angezeigt wird. Ein Wert außerhalb seines Bereichs wird nicht gespeichert: Der Bereich erscheint unter dem Feld. Ein in der Konfigurationsdatei gesetzter Wert (`AI_CHAT_MAX_TOKENS`, `AI_AGENT_VISION_MAX_IMAGES`, `AI_AGENT_VISION_MAX_IMAGE_BYTES`) wird gesperrt angezeigt, mit *In der Konfigurationsdatei festgelegt* darunter.
+
+### Was die Websuche an Brave sendet
+
+Jede Websuche ruft `https://api.search.brave.com/res/v1/web/search` mit dem Schlüssel und den Wörtern der Suche auf, und mit nichts anderem aus Kadratis. Bevor die Wörter gesendet werden:
+
+- werden sie auf 256 Zeichen gekürzt;
+- werden interne Kennungen entfernt: Datensatzkennungen, Geschäftsreferenzen wie `PRJ-3`, `REQ-1`, `DOC-12` oder `T-4`, E-Mail-Adressen sowie Host- oder Asset-Namen wie `srv-paris-01`;
+- wird eine Suche, in der danach kein Wort mehr übrig ist, nicht gesendet.
+
+Eine Suche bricht nach 5 Sekunden ab. Der Schlüssel wird nie in ein Log geschrieben.
 
 ---
 
@@ -114,13 +154,13 @@ Beide Wege teilen den Rest:
 - Eine Grenze von 60 MCP-Anfragen pro Minute für jeden Schlüssel und jede Verbindung. Darüber hinaus werden Anfragen mit einem `Retry-After`-Header abgelehnt, der die Wartezeit in Sekunden angibt.
 - Dasselbe [MCP-Protokoll](#mcp-journal).
 
-Die Karte **MCP-Schlüssel und -Verbindungen** zeigt eine Schaltfläche **Schlüssel erstellen** (für Personen mit MCP-Zugriff, siehe unten), die **Serveradresse**, mit der sich Clients verbinden (mit einer Kopierschaltfläche), die Obergrenze **Max. Lebensdauer des Schlüssels (Tage)** und eine Tabelle mit **Bezeichnung**, **Typ**, **Person**, **Erstellt**, **Läuft ab**, **Zuletzt verwendet** und **Status** (**Aktiv** oder **Widerrufen**).
+Der Bereich **MCP-Schlüssel und -Verbindungen** zeigt eine Schaltfläche **Schlüssel erstellen** (solange MCP eingeschaltet ist, für Personen mit MCP-Zugriff, siehe unten), die **Serveradresse**, mit der sich Clients verbinden (mit einer Kopierschaltfläche), die Obergrenze **Max. Lebensdauer des Schlüssels (Tage)** und eine Tabelle mit **Bezeichnung**, **Typ**, **Person**, **Erstellt**, **Läuft ab**, **Zuletzt verwendet** und **Status** (**Aktiv** oder **Widerrufen**).
 
 Die Spalte **Typ** zeigt **API-Schlüssel** oder **Verbindung**. Eine Verbindungszeile zeigt den Namen der Anwendung und den Host, zu dem sie zurückkehrt, zum Beispiel *Claude · claude.ai*. Ein API-Schlüssel zeigt sein Präfix neben seiner Bezeichnung, zum Beispiel *Laptop · abcd1234*. **Person** nennt, wer den Schlüssel erstellt oder die Verbindung genehmigt hat.
 
 ### Einen Schlüssel erstellen
 
-Schlüssel werden auf dieser Seite von Personen erstellt, die sie öffnen können und zusätzlich MCP-Zugriff haben (`ai_mcp:reader` oder Administrator): Nur für sie erscheint **Schlüssel erstellen**. Ein Schlüssel liest mit den Zugriffsrechten der Person, die ihn erstellt hat: Ein von einem Administrator erstellter Schlüssel liest alles, was ein Administrator sieht. Behandeln Sie ihn wie das Passwort dieser Person, und bevorzugen Sie eine Verbindung, wenn sich jeder Benutzer anmelden kann.
+Schlüssel werden auf dieser Seite von Personen erstellt, die sie öffnen können und zusätzlich MCP-Zugriff haben (`ai_mcp:reader` oder Administrator): Nur für sie erscheint **Schlüssel erstellen**, und nur solange **MCP aktivieren** eingeschaltet ist. Ist MCP ausgeschaltet, sagt eine Zeile im Bereich, dass kein Schlüssel erstellt werden kann; vorhandene Schlüssel bleiben aufgelistet und lassen sich weiterhin widerrufen. Ein Schlüssel liest mit den Zugriffsrechten der Person, die ihn erstellt hat: Ein von einem Administrator erstellter Schlüssel liest alles, was ein Administrator sieht. Behandeln Sie ihn wie das Passwort dieser Person, und bevorzugen Sie eine Verbindung, wenn sich jeder Benutzer anmelden kann.
 
 1. Klicken Sie auf **Schlüssel erstellen**.
 2. Geben Sie eine beschreibende **Bezeichnung** ein (zum Beispiel „Cursor auf meinem Laptop“). **Erstellen** bleibt deaktiviert, bis eine Bezeichnung eingegeben ist.
@@ -129,7 +169,7 @@ Schlüssel werden auf dieser Seite von Personen erstellt, die sie öffnen könne
 5. Wenn Sie Claude Code mit einem Schlüssel verwenden, kopieren Sie den **Claude-Code-Befehl** unter dem Schlüssel. Er enthält bereits die Serveradresse und den Schlüssel.
 6. Klicken Sie auf **Fertig**. Wenn Sie den Dialog schließen, mit **Fertig** oder Escape, verschwindet das Geheimnis vom Bildschirm: Das nächste **Schlüssel erstellen** beginnt einen neuen Schlüssel.
 
-Das Feld **Max. Lebensdauer des Schlüssels (Tage)** begrenzt, wie lange ein neu ausgestellter Schlüssel gültig sein kann, unabhängig davon, was die Anfrage verlangt. Es begrenzt auch, wie lange eine Verbindung besteht. Lassen Sie es leer, wenn es keine Ablaufbegrenzung geben soll. Dieses Feld gehört zu den Einstellungen weiter oben und nicht zu dieser Karte: Es wird von der Schaltfläche **Einstellungen speichern** geschrieben, nicht durch das Erstellen eines Schlüssels.
+Das Feld **Max. Lebensdauer des Schlüssels (Tage)** begrenzt, wie lange ein neu ausgestellter Schlüssel gültig sein kann, unabhängig davon, was die Anfrage verlangt. Es begrenzt auch, wie lange eine Verbindung besteht. Lassen Sie es leer, wenn es keine Ablaufbegrenzung geben soll. Es wird von selbst gespeichert, wie die anderen Felder der Seite.
 
 ### Einen Schlüssel oder eine Verbindung widerrufen
 
@@ -145,7 +185,7 @@ Benutzer können auch ihre eigenen Schlüssel widerrufen und ihre eigenen Anwend
 
 ### Einen MCP-Client verbinden { #connecting-an-mcp-client }
 
-Jeder Client braucht die **Serveradresse**: Ihre Kadratis-Adresse, gefolgt von `/api/ai/mcp`, zum Beispiel `https://acme.kadratis.com/api/ai/mcp`. Die Karte **MCP-Schlüssel und -Verbindungen** auf dieser Seite zeigt sie an, mit einer Kopierschaltfläche. Benutzer, die diese Seite nicht öffnen können, nehmen die Adresse von Kadratis in ihrem Browser und hängen `/api/ai/mcp` an.
+Jeder Client braucht die **Serveradresse**: Ihre Kadratis-Adresse, gefolgt von `/api/ai/mcp`, zum Beispiel `https://acme.kadratis.com/api/ai/mcp`. Der Bereich **MCP-Schlüssel und -Verbindungen** auf dieser Seite zeigt sie an, mit einer Kopierschaltfläche. Benutzer, die diese Seite nicht öffnen können, nehmen die Adresse von Kadratis in ihrem Browser und hängen `/api/ai/mcp` an.
 
 Jeder Schlüssel und jede verbundene Anwendung akzeptiert bis zu 60 Anfragen pro Minute. Darüber hinaus lehnt der Server die Anfrage ab, und der Client kann es eine Minute später erneut versuchen.
 
@@ -254,7 +294,7 @@ Ein Aufruf, den der Server ablehnt, kommt mit seiner Ursache zurück, damit der 
 
 ## MCP-Protokoll { #mcp-journal }
 
-Die Karte **MCP-Protokoll** listet jeden Werkzeugaufruf der MCP-Clients Ihrer Organisation auf, die neuesten zuerst:
+Das **MCP-Protokoll**, eingeklappt am Ende der Seite, listet jeden Werkzeugaufruf der MCP-Clients Ihrer Organisation auf, die neuesten zuerst:
 
 - **Datum**
 - **Person**: der Eigentümer des Schlüssels oder der Verbindung

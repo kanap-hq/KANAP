@@ -91,7 +91,7 @@ import {
   writePreviewMissingText,
   type AiWriteLanguage,
 } from './ai-write-texts';
-import { workspaceDisplayName } from '../config/product';
+import { AGENT_NAME, workspaceDisplayName } from '../config/product';
 import { replayLatestBulkCard } from './mutation/ai-bulk-edit';
 import { aiChatMaxTokens, aiReasoningMaxTokens } from '../installation/ai-installation-settings';
 
@@ -1227,6 +1227,18 @@ function toolResultContextItems(toolName: string, result: unknown): AiChatContex
   }
 
   return items;
+}
+
+const ANSWER_CUT: Record<AiWriteLanguage, string> = {
+  en: `The answer was cut off: it exceeds the maximum answer length set for ${AGENT_NAME}.`,
+  fr: `La réponse a été coupée : elle dépasse la longueur maximale réglée pour ${AGENT_NAME}.`,
+  de: `Die Antwort wurde abgeschnitten: Sie überschreitet die für ${AGENT_NAME} eingestellte maximale Antwortlänge.`,
+  es: `La respuesta se ha cortado: supera la longitud máxima de respuesta configurada para ${AGENT_NAME}.`,
+};
+
+/** What the person reads when the model stopped at the longest answer (`finish_reason` `length`). */
+export function answerCutText(language: AiWriteLanguage): string {
+  return ANSWER_CUT[language];
 }
 
 export function resolveProviderMaxTokens(providerId: string, model: string): number {
@@ -2887,6 +2899,9 @@ export class AiChatOrchestratorService {
       let accumulatedReasoningContent = '';
       const pendingToolCalls: Array<{ id: string; name: string; arguments: string }> = [];
       let iterationUsage: StreamUsage | undefined;
+      // Why the provider stopped: `length` when the answer reached the longest answer (the adapters
+      // turn Anthropic's `max_tokens` into it). The model's reasoning counts in that length.
+      let iterationFinishReason: string | undefined;
       let responseActivityEmitted = false;
 
       const providerCallStartedAt = Date.now();
@@ -2959,6 +2974,7 @@ export class AiChatOrchestratorService {
               break;
 
             case 'done':
+              iterationFinishReason = event.finish_reason;
               iterationUsage = cloneUsage(event.usage);
               totalUsage = addUsage(totalUsage, iterationUsage);
               lastUsage = iterationUsage;
@@ -3583,6 +3599,13 @@ export class AiChatOrchestratorService {
         && accumulatedText === modelClosingText
       ) {
         accumulatedText = unstructuredPlanHeldBackText;
+      }
+
+      // Cut at the longest answer: the person reads why it stops, after what came; it is stored with it.
+      if (iterationFinishReason === 'length') {
+        const cut = `${accumulatedText.trim() ? '\n\n' : ''}${answerCutText(replyLanguage)}`;
+        if (!requiresWritePreviewGuard) yield { type: 'text_delta', text: cut };
+        accumulatedText += cut;
       }
 
       if (requiresWritePreviewGuard && accumulatedText.length > 0) {
