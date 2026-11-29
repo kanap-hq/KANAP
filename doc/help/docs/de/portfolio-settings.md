@@ -19,7 +19,7 @@ Definieren Sie die Bewertungskriterien, die zur Berechnung der Prioritätswerte 
 ### Obligatorischer Bypass-Einstellung
 
 Oben auf dem Reiter Bewertungskriterien:
-- **Obligatorische Anfragen erhalten automatisch 100 Punkte**: Wenn aktiviert, erhält jede Anfrage mit einem als „obligatorisch" gekennzeichneten Kriterienwert einen Prioritätswert von 100, unabhängig von anderen Kriterien
+- **Obligatorische Anfragen erhalten automatisch 100 Punkte**: Wenn aktiviert, erhält jede Anfrage und jedes Projekt mit einem als „obligatorisch" gekennzeichneten Kriterienwert einen Prioritätswert von 100, unabhängig von anderen Kriterien. Das Ein- oder Ausschalten aktualisiert die Scores offener Anfragen und Projekte.
 
 ### Kriterien verwalten
 
@@ -36,18 +36,23 @@ Jedes Kriterium hat:
 3. Legen Sie die Gewichtung fest (Standard ist 1)
 4. Aktivieren Sie „Invertiert", wenn eine höhere Position einen niedrigeren Wert bedeuten soll
 5. Definieren Sie die Werte in Reihenfolge (mindestens 2)
-6. Markieren Sie optional einen Wert als „Obligatorisch" (löst den Bypass aus)
+6. Markieren Sie optional einen Wert als „Obligatorisch" (löst den Bypass aus). Nur ein Wert des Portfolios kann obligatorisch sein: Wird einer angekreuzt, verliert der andere sein Häkchen.
 7. Klicken Sie auf **Speichern**
+
+Jeder Kriteriumsname ist eindeutig: Ein Name, den bereits ein anderes Kriterium trägt, wird abgelehnt, und der Dialog zeigt dies unter dem Namen an.
 
 **Um ein Kriterium zu bearbeiten**:
 - Klicken Sie auf das Bearbeitungssymbol
 - Ändern Sie Name, Gewichtung, Invertierung oder Werte
 - Klicken Sie auf **Speichern**
+- Wird ein Wert entfernt, erhalten die Anfragen und Projekte, die ihn hatten, den nächstgelegenen verbleibenden Wert auf der Seite des niedrigeren Scores, oder den nächstgelegenen auf der anderen Seite, wenn es dort keinen gibt. Bleibt keiner der früheren Werte übrig, wird das Kriterium bei diesen Anfragen und Projekten geleert
+
+Ein neues aktiviertes Kriterium sowie eine Änderung von Gewichtung, Invertierung, Aktivierung oder Werten aktualisieren die Scores aller offenen Anfragen und Projekte: Ein leer gelassenes Kriterium zählt als sein erster Wert (der niedrigste Score, bei einem invertierten Kriterium der höchste).
 
 **Um ein Kriterium zu löschen**:
 - Klicken Sie auf das Löschsymbol
 - Bestätigen Sie die Löschung
-- Hinweis: Vorhandene Bewertungen, die dieses Kriterium verwenden, werden entfernt
+- Hinweis: Das Kriterium verschwindet aus den Bewertungen aller Anfragen und Projekte. Offene Anfragen und Projekte erhalten einen neuen Score; konvertierte Anfragen sowie erledigte oder abgebrochene Projekte behalten ihren
 
 **Beispielkriterien**:
 - Strategische Ausrichtung: Niedrig, Mittel, Hoch (Gewichtung 2)
@@ -67,8 +72,8 @@ Fähigkeiten sind nach Kategorie gruppiert:
 - Fähigkeiten ein-/ausschalten, um sie für Teamzuweisungen verfügbar zu machen
 - Fähigkeiten nach Bedarf hinzufügen, bearbeiten oder löschen
 
-**Standardwerte laden**:
-- Wenn keine Fähigkeiten existieren, klicken Sie auf **Standardwerte laden**, um mit Standard-IT- und Business-Fähigkeiten zu befüllen
+**Standardwerte hinzufügen**:
+- Wenn keine Fähigkeiten existieren, klicken Sie auf **Standardwerte hinzufügen**, um mit Standard-IT- und Business-Fähigkeiten zu befüllen
 - Kategorien umfassen: Entwicklung, Infrastruktur, Business-Analyse, Projektmanagement usw.
 
 **Um eine Fähigkeit hinzuzufügen**:
@@ -76,6 +81,8 @@ Fähigkeiten sind nach Kategorie gruppiert:
 2. Wählen oder tippen Sie einen Kategorienamen
 3. Geben Sie den Fähigkeitsnamen ein
 4. Klicken Sie auf **Speichern**
+
+Eine Kategorie enthält jeden Fähigkeitsnamen nur einmal: Ein in der Kategorie bereits vergebener Name wird abgelehnt, mit einer Meldung unter dem Namen.
 
 **Um eine Fähigkeit zu deaktivieren**:
 - Schalten Sie den Schalter neben dem Fähigkeitsnamen um
@@ -94,10 +101,9 @@ Phasenvorlagen bieten:
 - Schnelle Einrichtung beim Erstellen oder Planen von Projekten
 - Optionale Meilensteine, die mit jeder Phase verknüpft sind
 
-**Systemvorlagen**:
-- Von Kadratis bereitgestellte vordefinierte Vorlagen
-- Mit einem „System"-Chip gekennzeichnet
-- Können bearbeitet werden, bieten aber sinnvolle Standardwerte
+**Standardvorlagen**:
+- Von Kadratis beim Start des Portfolios bereitgestellte Vorlagen
+- Werden wie jede andere Vorlage bearbeitet und gelöscht
 
 **Benutzerdefinierte Vorlagen**:
 - Vorlagen, die Sie für die Methodik Ihrer Organisation erstellen
@@ -114,6 +120,8 @@ Phasenvorlagen bieten:
    - Optional den Meilensteinnamen anpassen
 4. Fügen Sie weitere Phasen nach Bedarf hinzu
 5. Klicken Sie auf **Speichern**
+
+Jeder Vorlagenname ist eindeutig: Ein Name, den bereits eine andere Vorlage trägt, wird abgelehnt, mit einer Meldung unter dem Namen.
 
 **Um eine Vorlage zu bearbeiten**:
 - Klicken Sie auf das Bearbeitungssymbol
