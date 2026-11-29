@@ -709,7 +709,7 @@
     },
     "cards": {
       "freezeTitle": "Geler / dégeler les données",
-      "freezeDesc": "Verrouillez les colonnes budgétaires ou les métriques d'effectif pour une année donnée",
+      "freezeDesc": "Verrouillez les colonnes budgétaires pour une année donnée",
       "copyBudgetTitle": "Copier les colonnes budgétaires",
       "copyBudgetDesc": "Copiez les montants entre années et colonnes, avec un pourcentage facultatif, et les ventilations vers une autre année",
       "resetColumnTitle": "Vider une colonne budgétaire",
@@ -1255,7 +1255,9 @@
     },
     "allocationWarnings": {
       "turnoverFxMissing": "{{company}} est exclue de la répartition : pas de taux de change {{currency}} vers {{reportingCurrency}} pour {{year}}.",
-      "turnoverFxMissing_one": "{{company}} est exclue de la répartition : pas de taux de change {{currency}} vers {{reportingCurrency}} pour {{year}}."
+      "turnoverFxMissing_one": "{{company}} est exclue de la répartition : pas de taux de change {{currency}} vers {{reportingCurrency}} pour {{year}}.",
+      "turnoverFxMissingCount_one": "{{count}} société est exclue de la répartition : pas de taux de change {{currencies}} vers {{reportingCurrency}} pour {{year}}.",
+      "turnoverFxMissingCount_other": "{{count}} sociétés sont exclues de la répartition : pas de taux de change {{currencies}} vers {{reportingCurrency}} pour {{year}}."
     },
     "fxMissing": {
       "excluding_one": "{{count}} ligne sans taux de change exclue : {{pairs}}.",

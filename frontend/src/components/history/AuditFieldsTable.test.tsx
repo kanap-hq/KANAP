@@ -1,0 +1,28 @@
+import { render, screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import i18n from '../../i18n';
+import type { Translate } from '../../lib/audit/auditLogLabels';
+import { auditFields, sortAuditFields } from '../../lib/audit/auditLogValues';
+import { AuditFieldsTable } from './AuditFieldsTable';
+
+describe('AuditFieldsTable', () => {
+  it('names the freeze an update changed in rows of one value, ahead of the change', () => {
+    const t = i18n.getFixedT('fr', 'admin') as unknown as Translate;
+    const fields = sortAuditFields(auditFields({
+      action: 'update',
+      table_name: 'freeze_states',
+      before_json: { budget_year: 2029, scope: 'opex', column: 'budget', is_frozen: true },
+      after_json: { budget_year: 2029, scope: 'opex', column: 'budget', is_frozen: false },
+    }), t, 'fr');
+    render(<AuditFieldsTable fields={fields} t={t} context={{ locale: 'fr', t, table: 'freeze_states' }} />);
+    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+    expect(rows.map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))).toEqual([
+      ['Année budgétaire', '2029'],
+      ['Portée', 'OPEX'],
+      ['Colonne', 'Budget'],
+      ['Gelé', 'Oui', 'Non'],
+    ]);
+    // One value across the two columns of the change.
+    expect(within(rows[0]).getAllByRole('cell')[1]).toHaveAttribute('colspan', '2');
+  });
+});

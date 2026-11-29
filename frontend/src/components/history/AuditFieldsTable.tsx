@@ -44,11 +44,12 @@ const unknownFieldSx = {
   color: 'kanap.text.secondary',
 } as const;
 
-export function AuditValueCell({ value, field, context }: { value: unknown; field: string; context: AuditValueContext }) {
+export function AuditValueCell({ value, field, context, colSpan }: { value: unknown; field: string; context: AuditValueContext; colSpan?: number }) {
   const display = formatAuditValue(value, field, context);
   return (
     <Box
       component="td"
+      colSpan={colSpan}
       sx={{
         color: display.secondary ? 'kanap.text.secondary' : 'kanap.text.primary',
         whiteSpace: display.text.includes('\n') ? 'pre-line' : undefined,
@@ -79,6 +80,13 @@ export function AuditFieldsTable({ fields, t, context }: { fields: AuditFields; 
           </Box>
         </Box>
         <Box component="tbody">
+          {/* Which record the update changed (a freeze: its year, scope and column): one value, no change. */}
+          {fields.identity?.map((row) => (
+            <Box component="tr" key={`identity:${row.key}`}>
+              <Box component="td">{t(`auditLogs.fields.${row.key}`, { defaultValue: row.key })}</Box>
+              <AuditValueCell value={row.value} field={row.key} context={context} colSpan={twoSided ? 2 : undefined} />
+            </Box>
+          ))}
           {fields.rows.map((row) => {
             const label = auditFieldLabel(row.key, t);
             return (

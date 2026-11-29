@@ -291,10 +291,12 @@ async function testRules() {
       ['2026 budget opex', '2027 actual capex'],
       'the frozen columns of both types',
     );
+    assert.ok(frozen.blockers.every((b: any) => !('column_given_name' in b)), 'no column the workspace named');
     const refused = await statusOf(runner, async () => c.opex.changeType(line.id, { row_version: await rv() }, ctx));
     assert.equal(refused.status, 409);
     assert.equal(refused.body.code, 'budget_frozen');
     assert.match(refused.body.message, /amounts in Budget 2026, a frozen OPEX column/);
+    assert.deepEqual(refused.body.params, { column: 'Budget', columnKey: 'budget', year: 2026, nature: 'OPEX' }, 'what the interface words the refusal with');
     assert.equal((await storedLine(runner, tenantId, line.id))!.nature, 'opex', 'nothing written');
     await runner.query(`DELETE FROM freeze_states WHERE tenant_id = $1`, [tenantId]);
 

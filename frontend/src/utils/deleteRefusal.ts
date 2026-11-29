@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import { joinNames } from '../pages/working-day-calendars/workingDayCalendarFields';
-import { dataAccessSentence } from './apiErrorMessage';
+import { dataAccessSentence, frozenColumnLabel } from './apiErrorMessage';
 
 /**
  * A failed item of a bulk delete. `code`: a refusal the interface translates (`errors:<code>`),
@@ -121,8 +121,11 @@ export function deleteFailureReason(failure: DeleteFailure, t: TFunction, langua
     const sentence = failure.message ?? reason;
     return dataAccessSentence(sentence, t as never) ?? sentence;
   }
+  const params: Record<string, unknown> = { ...(failure.params ?? {}) };
+  // A frozen column (`BUDGET_LINE_FROZEN`) is named in the screen's language.
+  if (typeof params.columnKey === 'string' || typeof params.columnName === 'string') params.column = frozenColumnLabel(t, params);
   return t(`errors:${failure.code}`, {
-    ...(failure.params ?? {}),
+    ...params,
     ...usageTotal(failure.usages),
     usages: refusalUsages(failure.usages, failure.applications, t, language, failure.connections),
     defaultValue: reason,

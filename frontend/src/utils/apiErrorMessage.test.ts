@@ -637,6 +637,34 @@ describe('getApiErrorMessage', () => {
     expect(getApiErrorMessage(frozen, i18n.getFixedT('fr'), 'fallback')).toMatch(/^Cette ligne a des montants dans Budget 2026/);
   });
 
+  it('names the frozen column of a refused line delete in the person\'s language', () => {
+    const frozen = (params: Record<string, unknown>) => ({ response: { status: 409, data: { code: 'BUDGET_LINE_FROZEN', message: 'English', usages: [], params } } });
+    expect(getApiErrorMessage(frozen({ column: 'Actuals', columnKey: 'actual', year: 2026 }), i18n.getFixedT('fr'), 'fallback'))
+      .toMatch(/^Cette ligne a des montants dans Réalisé 2026/);
+    expect(getApiErrorMessage(frozen({ column: 'Réel T2', columnKey: 'actual', columnName: 'Réel T2', year: 2026 }), i18n.getFixedT('de'), 'fallback'))
+      .toMatch(/^Diese Zeile hat Beträge in Réel T2 2026/);
+  });
+
+  it('words a type change refused by a frozen column in the person\'s language', () => {
+    const refused = {
+      response: {
+        status: 409,
+        data: {
+          code: 'budget_frozen',
+          message: 'This line has amounts in Actuals 2026, a frozen OPEX column. Unfreeze the column first, or change the type from a later year.',
+          params: { column: 'Actuals', columnKey: 'actual', year: 2026, nature: 'OPEX' },
+        },
+      },
+    };
+    expect(getApiErrorMessage(refused, i18n.getFixedT('fr'), 'fallback')).toBe(
+      'Cette ligne a des montants dans Réalisé 2026, une colonne OPEX gelée. Dégelez d’abord la colonne, ou changez le type à partir d’une année suivante.',
+    );
+    expect(getApiErrorMessage(refused, i18n.getFixedT('es'), 'fallback')).toMatch(/^Esta línea tiene importes en .* 2026, una columna OPEX congelada\./);
+    expect(getApiErrorMessage(refused, t, 'fallback')).toBe(
+      'This line has amounts in Actuals 2026, a frozen OPEX column. Unfreeze the column first, or change the type from a later year.',
+    );
+  });
+
   it('translates a refused company metric', () => {
     const refused = {
       response: {
@@ -707,8 +735,44 @@ describe('getApiErrorMessage', () => {
         },
       },
     };
+    // An answer without the keys (an older API) keeps the English words it carries.
     expect(getApiErrorMessage(copy, i18n.getFixedT('fr'), 'fallback')).toBe(
       "Copy n'est pas autorisé. La colonne Forecast (OPEX) pour 2026 est gelée. Un administrateur budgétaire peut la dégeler.",
+    );
+  });
+
+  it('names a frozen column and the refused action in the language of the screen', () => {
+    const refusal = (params: Record<string, unknown>, variant = 'opex') => ({
+      response: { status: 403, data: { code: params.action ? 'DATA_FROZEN_ACTION' : 'DATA_FROZEN', message: 'English', variant, params } },
+    });
+    // The product name of the column, translated.
+    const product = refusal({ year: 2026, column: 'Forecast', columnKey: 'forecast', scope: 'OPEX', action: 'Copy', actionKey: 'copy' });
+    expect(getApiErrorMessage(product, i18n.getFixedT('fr'), 'fallback')).toBe(
+      "Copier n'est pas autorisé. La colonne Prévision (OPEX) pour 2026 est gelée. Un administrateur budgétaire peut la dégeler.",
+    );
+    expect(getApiErrorMessage(product, t, 'fallback')).toBe(
+      'Copy is not allowed. OPEX Forecast for 2026 is frozen. A budget administrator can unfreeze it.',
+    );
+    expect(getApiErrorMessage(product, i18n.getFixedT('de'), 'fallback')).toBe(
+      'Kopieren ist nicht zulässig. Die Spalte Prognose (OPEX) für 2026 ist eingefroren. Ein Budgetadministrator kann die Sperre aufheben.',
+    );
+    expect(getApiErrorMessage(product, i18n.getFixedT('es'), 'fallback')).toBe(
+      'Copiar no está permitido. La columna Previsión (OPEX) de 2026 está congelada. Un administrador de presupuesto puede descongelarla.',
+    );
+    // The Actuals column, whose freeze key is `actual`.
+    const actuals = refusal({ year: 2027, column: 'Actuals', columnKey: 'actual', scope: 'CAPEX', action: 'Clear', actionKey: 'clear' }, 'capex');
+    expect(getApiErrorMessage(actuals, i18n.getFixedT('fr'), 'fallback')).toBe(
+      "Vider n'est pas autorisé. La colonne Réalisé (CAPEX) pour 2027 est gelée. Un administrateur budgétaire peut la dégeler.",
+    );
+    // The name the workspace gave the column, as it is.
+    const named = refusal({ year: 2026, column: 'Budget v2', columnKey: 'budget', columnName: 'Budget v2', scope: 'OPEX' });
+    expect(getApiErrorMessage(named, i18n.getFixedT('fr'), 'fallback')).toBe(
+      'La colonne Budget v2 (OPEX) pour 2026 est gelée. Un administrateur budgétaire peut la dégeler.',
+    );
+    // The metrics of a year, refused to a copy.
+    const metrics = refusal({ year: 2028, column: 'data', scope: 'COMPANIES', action: 'Copy', actionKey: 'copy' }, 'companies');
+    expect(getApiErrorMessage(metrics, i18n.getFixedT('fr'), 'fallback')).toBe(
+      "Copier n'est pas autorisé. Les indicateurs des sociétés pour 2028 sont gelés. Un administrateur budgétaire peut les dégeler.",
     );
   });
 

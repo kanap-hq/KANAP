@@ -709,7 +709,7 @@
     },
     "cards": {
       "freezeTitle": "Daten einfrieren / auftauen",
-      "freezeDesc": "Sperren Sie Budgetspalten oder Mitarbeiterzahl-Metriken für ein bestimmtes Jahr",
+      "freezeDesc": "Sperren Sie Budgetspalten für ein bestimmtes Jahr",
       "copyBudgetTitle": "Budgetspalten kopieren",
       "copyBudgetDesc": "Kopieren Sie Beträge zwischen Jahren und Spalten, mit optionalem Prozentsatz, und Zuordnungen in ein anderes Jahr",
       "resetColumnTitle": "Budgetspalte leeren",
@@ -1254,7 +1254,9 @@
     },
     "allocationWarnings": {
       "turnoverFxMissing": "{{company}} ist von der Zuordnung ausgeschlossen: kein Wechselkurs von {{currency}} nach {{reportingCurrency}} für {{year}}.",
-      "turnoverFxMissing_one": "{{company}} ist von der Zuordnung ausgeschlossen: kein Wechselkurs von {{currency}} nach {{reportingCurrency}} für {{year}}."
+      "turnoverFxMissing_one": "{{company}} ist von der Zuordnung ausgeschlossen: kein Wechselkurs von {{currency}} nach {{reportingCurrency}} für {{year}}.",
+      "turnoverFxMissingCount_one": "{{count}} Unternehmen ist von der Zuordnung ausgeschlossen: kein Wechselkurs von {{currencies}} nach {{reportingCurrency}} für {{year}}.",
+      "turnoverFxMissingCount_other": "{{count}} Unternehmen sind von der Zuordnung ausgeschlossen: kein Wechselkurs von {{currencies}} nach {{reportingCurrency}} für {{year}}."
     },
     "fxMissing": {
       "excluding_one": "{{count}} Zeile ohne Wechselkurs ausgeschlossen: {{pairs}}.",
