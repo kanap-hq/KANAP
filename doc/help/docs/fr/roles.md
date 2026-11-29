@@ -1,0 +1,168 @@
+# Rôles
+
+Définissez ce que chaque rôle peut faire dans Kadratis.
+
+## Où la trouver
+
+- Module : **Administration**
+- Chemin : **Administration → Rôles**
+- Route : `/admin/roles`
+- Autorisation : `users:admin`, pour ouvrir la page et pour modifier les rôles
+
+## Comment fonctionnent les rôles
+
+Chaque rôle a des niveaux d'autorisation pour différentes ressources :
+- **Aucun** : Pas d'accès à cette ressource
+- **Reader** : Consultation uniquement
+- **Contributeur** : Consultation et modification des éléments existants, ajout de commentaires et pièces jointes, mais pas de création de nouveaux éléments de premier niveau. L'éditeur de rôles propose ce niveau sur la plupart des ressources (pas sur Knowledge, les paramètres d'IA, le chat Kad, l'accès MCP, Organisation ni les paramètres de la cartographie SI). Les projets du portefeuille, les incidents et les agents IA l'utilisent aujourd'hui. Sur toutes les autres ressources, les modifications exigent le niveau Membre : un Contributeur y a donc un accès Lecteur.
+- **Member** : Consultation, création et modification
+- **Admin** : Accès complet incluant la suppression
+
+## Groupes d'autorisations
+
+Les ressources sont organisées en groupes pour faciliter la gestion :
+
+**Budget et finance**
+| Ressource | Ce qu'elle contrôle |
+|-----------|---------------------|
+| `budget` | Lignes budgétaires, OPEX et CAPEX |
+| `budget_ops` | **Paramètres et opérations du budget**, dont les paramètres de devises |
+| `contracts` | Contrats fournisseurs |
+| `analytics` | Dimensions analytiques |
+| `reporting` | Accès aux rapports |
+
+La ressource Budget couvre les lignes OPEX et CAPEX de la même façon. Un rôle qui avait auparavant des niveaux OPEX et CAPEX distincts garde le plus élevé des deux sur Budget.
+
+Les noms du fournisseur, des sociétés et des départements portés par une ligne budgétaire que vous pouvez lire restent lisibles, même lorsque votre rôle ne peut pas ouvrir ces listes.
+
+**Gestion du portefeuille**
+| Ressource | Ce qu'elle contrôle |
+|-----------|---------------------|
+| `portfolio_requests` | Demandes du portefeuille |
+| `portfolio_projects` | Projets du portefeuille |
+| `portfolio_planning` | Planification du portefeuille |
+| `portfolio_reports` | Rapports du portefeuille |
+| `portfolio_settings` | Paramètres du portefeuille |
+
+**Cartographie SI**
+| Ressource | Ce qu'elle contrôle |
+|-----------|---------------------|
+| `applications` | Applications |
+| `infrastructure` | Serveurs et infrastructure |
+| `locations` | Données de référence des sites |
+| `settings` | **Paramètres de la cartographie SI** uniquement. Lecteur ou Administrateur |
+
+**Données de référence**
+| Ressource | Ce qu'elle contrôle |
+|-----------|---------------------|
+| `companies` | Données de référence des sociétés |
+| `departments` | Données de référence des départements |
+| `cost_centers` | Centres de coûts et leurs groupes |
+| `working_day_profiles` | Calendriers de jours ouvrés, pour les lignes au prix par jour |
+| `suppliers` | Données de référence des fournisseurs |
+| `contacts` | Répertoire des contacts |
+| `accounts` | Plan comptable |
+| `business_processes` | Catalogue des processus métier |
+
+**Tâches**
+| Ressource | Ce qu'elle contrôle |
+|-----------|---------------------|
+| `tasks` | Gestion des tâches |
+
+**Base de connaissances**
+| Ressource | Ce qu'elle contrôle |
+|-----------|---------------------|
+| `knowledge` | Articles de la base de connaissances |
+
+La ressource Knowledge supporte les niveaux Reader, Member et Admin (Contributeur n'est pas disponible pour cette ressource).
+
+**Administration**
+| Ressource | Ce qu'elle contrôle |
+|-----------|---------------------|
+| `users` | Gestion des utilisateurs et rôles |
+| `organization` | **Organisation** : Authentification, Personnalisation et Journal d'audit. Lecteur ou Administrateur |
+| `billing` | Facturation et abonnement |
+
+Organisation et Paramètres de la cartographie SI ont deux niveaux, Lecteur et Administrateur. Un rôle qui avait Membre sur les paramètres de la cartographie SI affiche Lecteur, avec le même accès qu'avant.
+
+## Types de rôles
+
+Les rôles sont catégorisés par la manière dont ils peuvent être modifiés :
+
+| Badge | Description |
+|-------|-------------|
+| **Système** | Ne peut pas être modifié. Administrateur a un accès complet ; Contact est pour les entrées du répertoire uniquement. |
+| **Intégré** | Rôles pré-configurés fournissant des schémas d'accès standard. Ne peut pas être modifié directement : utilisez **Dupliquer** pour créer une copie personnalisable. |
+| _(pas de badge)_ | Rôles personnalisés que vous créez. Entièrement modifiables. |
+
+## Rôles intégrés
+
+Kadratis est livré avec des rôles pré-configurés organisés par domaine fonctionnel :
+
+**Budget** : Administrateur budget, Membre budget, Lecteur budget
+**Portefeuille** : Administrateur portefeuille, Membre portefeuille, Lecteur portefeuille, **Contributeur métier**
+**Cartographie SI** : Administrateur Cartographie SI, Membre Cartographie SI, Lecteur Cartographie SI
+**Données de référence** : Administrateur données de référence, Membre données de référence, Lecteur données de référence
+**Tâches** : Administrateur tâches, Membre tâches, Lecteur tâches
+
+### Le rôle Contributeur métier
+
+Le rôle **Contributeur métier** est conçu pour les parties prenantes métier qui participent au processus de portefeuille sans avoir les privilèges complets de gestion de projet. Un Contributeur métier peut :
+
+- **Soumettre et gérer des demandes de portefeuille** (accès complet member aux demandes)
+- **Modifier des projets existants** : mettre à jour les champs, ajouter des commentaires, téléverser des pièces jointes, gérer les phases, jalons, dépendances et entrées de temps
+- **Créer et travailler sur les tâches projet** : ajouter des tâches aux projets, saisir du temps et poster des commentaires
+- **Consulter les utilisateurs, sociétés, départements et contacts** pour les sélections dans les menus déroulants
+
+Un Contributeur métier **ne peut pas** :
+- Créer de nouveaux projets (nécessite le niveau Member sur les projets du portefeuille)
+- Convertir des demandes en projets (nécessite le niveau Member)
+- Importer et exporter (nécessite le niveau Admin)
+
+Ce rôle comble le fossé entre l'accès en lecture seule (Reader) et la gestion complète de projet (Member), permettant aux utilisateurs métier de contribuer activement sans pouvoir créer de nouveaux projets.
+
+## Le rôle Contact
+
+Le rôle **Contact** est un rôle système spécial pour les utilisateurs qui apparaissent dans les listes déroulantes mais n'ont pas besoin de se connecter. Utilisations courantes :
+
+- Demandeurs ou sponsors qui n'ont besoin d'être que référencés, pas d'être des utilisateurs actifs
+- Parties prenantes externes listées à des fins de suivi
+- Entrées de remplacement pour la structure organisationnelle
+
+**Les utilisateurs Contact :**
+- Ne peuvent pas se connecter à Kadratis
+- Ne comptent pas dans le total des utilisateurs activés
+- Ne reçoivent pas de notifications par e-mail (même s'ils sont assignés à des projets/tâches)
+- Peuvent être sélectionnés dans les menus déroulants d'utilisateurs (ex. : comme sponsor de projet)
+
+Si une personne avec le rôle Contact a besoin d'utiliser activement Kadratis, changez son rôle vers un rôle classique (ex. : Lecteur, Member) et invitez-la.
+
+Une exception : une personne créée automatiquement lors de sa première connexion Microsoft porte aussi le rôle Contact. Elle peut se connecter, mais elle n'atteint que la page d'accès en attente tant que vous ne lui avez pas assigné de rôle. La grille l'affiche avec le statut **Accès en attente**.
+
+## Gérer les rôles
+
+La page Rôles a une disposition à deux panneaux :
+- **Panneau gauche** : Liste de tous les rôles avec des badges indiquant le type, et un compteur d'utilisateurs pour chaque rôle
+- **Panneau droit** : Détails et autorisations pour le rôle sélectionné
+
+**Actions** :
+- **Nouveau rôle** : Créer un rôle personnalisé de zéro. Un rôle créé ou renommé ne peut pas prendre un nom que la page affiche pour un rôle système ou intégré, dans l'une de ses langues.
+- **Dupliquer** : Copier un rôle existant (y compris les rôles intégrés) comme point de départ. La fenêtre demande le nom de la copie. Non disponible pour les rôles Système, ni, sans le rôle Administrateur, pour un rôle au-dessus de vos droits.
+- **Supprimer** : Supprimer un rôle personnalisé. Un rôle attribué à des utilisateurs ne peut pas être supprimé : attribuez-leur d'abord un autre rôle. La fenêtre l'indique avant toute confirmation.
+- **Enregistrer les détails** : Mettre à jour le nom et la description du rôle
+- **Enregistrer les autorisations** : Appliquer les modifications d'autorisations. Sans le rôle Administrateur, un niveau au-dessus de vos droits est grisé, sauf si le rôle le donne déjà.
+- **Historique** : Les modifications apportées au rôle, droit par droit. Affiché aux personnes qui ont accès à toutes les données. Voir [Historique des fiches](record-history.md).
+
+Un administrateur des utilisateurs qui a accès à toutes les données peut aussi interroger [Kad](ai-assistant.md#tool-calls) sur les rôles, leur nombre d'utilisateurs et leurs droits. Les modifications restent sur cette page.
+
+## Créer un rôle personnalisé
+
+1. Cliquez sur **Nouveau rôle**
+2. Saisissez un nom et une description
+3. Cliquez sur **Créer**
+4. Définissez les niveaux d'autorisation pour chaque groupe de ressources
+5. Cliquez sur **Enregistrer les autorisations**
+
+**Conseil** : Commencez par dupliquer un rôle intégré qui se rapproche de ce dont vous avez besoin, puis ajustez les autorisations.
+
+Chaque modification d'un rôle (création, renommage, autorisations, suppression) est enregistrée dans le [Journal d'audit](audit-log.md), avec la personne qui l'a faite et les valeurs avant et après.

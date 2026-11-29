@@ -19,7 +19,7 @@ Der Aktivitäts-Stream eines Projekts, einer Anfrage oder einer Aufgabe zeigt nu
 - Ist der Datenzugriff einer Person auf bestimmte Unternehmen oder Kostenstellen begrenzt, sieht sie nur den Verlauf der Datensätze innerhalb ihres Zugriffs. Siehe [Datenzugriff](data-access.md).
 - Ein eingeschränkter Vorfall bleibt für Personen verborgen, die ihn nicht sehen dürfen, ebenso der Verlauf seiner Aufgaben.
 - Der Verlauf einer Person und einer Rolle ist die Ausnahme: Nur wer Benutzer verwaltet und Zugriff auf alle Daten hat, kann ihn lesen. Er erscheint für jede Person, die Sie öffnen, auch für Ihr eigenes Konto und für eine Person mit mehr Rechten als Sie.
-- Ist eine Person oder eine Rolle gelöscht, öffnet sich ihr Verlauf nicht mehr über diese Bildschirme. Der Eintrag der Löschung bleibt im [Audit-Protokoll](admin.md#audit-protokoll).
+- Ist eine Person oder eine Rolle gelöscht, öffnet sich ihr Verlauf nicht mehr über diese Bildschirme. Der Eintrag der Löschung bleibt im [Audit-Protokoll](audit-log.md).
 
 ## Was ein Eintrag zeigt
 
@@ -69,7 +69,7 @@ Bei einem Vertrag, einem Projekt oder einer Anfrage sieht eine Person mit begren
 ## Werte, die der Verlauf nicht zeigt
 
 - Eine Änderung der E-Mail, des Telefons, der Mobilnummer oder der Notizen eines Kontakts lautet **E-Mail geändert**, **Telefon geändert**, **Mobil geändert** oder **Notizen geändert**. Der Wert bleibt außerhalb des Verlaufs.
-- Der Verlauf einer Person zeigt ihren Namen, ihre E-Mail, ihre Position, ihre Telefonnummern, ihr Unternehmen, ihre Abteilung, ihren Status, ihren Kontotyp, ihre Rollen (die Hauptrolle eingeschlossen) und ihren Datenzugriff. Ihr Passwort, ihre Zwei-Faktor-Authentifizierung, ihre Microsoft-Kennung und ihre Anmeldungen bleiben außerhalb; die Anmeldungen stehen im [Audit-Protokoll](admin.md#audit-protokoll).
+- Der Verlauf einer Person zeigt ihren Namen, ihre E-Mail, ihre Position, ihre Telefonnummern, ihr Unternehmen, ihre Abteilung, ihren Status, ihren Kontotyp, ihre Rollen (die Hauptrolle eingeschlossen) und ihren Datenzugriff. Ihr Passwort, ihre Zwei-Faktor-Authentifizierung, ihre Microsoft-Kennung und ihre Anmeldungen bleiben außerhalb; die Anmeldungen stehen im [Audit-Protokoll](audit-log.md).
 - Der Verlauf einer Rolle zeigt ihren Namen, ihre Beschreibung, jedes Recht mit seiner Stufe vorher und nachher und die Rolle, von der sie kopiert wurde.
 - Bei langen Inhalten sagt der Eintrag nur, dass sie sich geändert haben: **Inhalt geändert** für den Text eines Dokuments der Wissensdatenbank, **Arbeitstage geändert** für die Tage eines Arbeitstagekalenders, **Beschreibung geändert**, **Zweck geändert** oder **Aktuelle Situation geändert** für die langen Texte der anderen Datensätze.
 
@@ -79,4 +79,4 @@ Bei einem Vertrag, einem Projekt oder einer Anfrage sieht eine Person mit begren
 
 ## Das vollständige Audit-Protokoll
 
-Der Verlauf beschränkt sich auf das, was ein Leser braucht. Die vollständige technische Aufzeichnung jeder Änderung im gesamten Arbeitsbereich bleibt unter **Administration > Audit-Protokoll**. Siehe [Audit-Protokoll](admin.md#audit-protokoll).
+Der Verlauf beschränkt sich auf das, was ein Leser braucht. Die vollständige technische Aufzeichnung jeder Änderung im gesamten Arbeitsbereich bleibt unter **Administration > Audit-Protokoll**. Siehe [Audit-Protokoll](audit-log.md).

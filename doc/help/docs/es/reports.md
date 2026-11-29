@@ -594,7 +594,7 @@ Kadratis construye el archivo de la tabla con las mismas cifras que la pantalla,
 - **Excel**: una hoja por tabla, con las filas de total en negrita después de los datos. Un orden o un filtro en Excel deja los totales en su sitio. Una última hoja, **Parámetros**, lista los filtros aplicados, la fecha y la hora de la exportación en su zona horaria, y su nombre.
 - **Acceso a los datos limitado**: para una persona con el [acceso a los datos](data-access.md) limitado, el archivo cuenta las líneas que ve y no contiene ninguna fila de total. La hoja **Parámetros** indica **Calculado sobre sus accesos**.
 
-Cada exportación de tabla queda anotada en el [registro de auditoría](admin.md#registro-de-auditoria).
+Cada exportación de tabla queda anotada en el [registro de auditoría](audit-log.md).
 
 Los nombres de los archivos exportados llevan el nombre de la columna, por ejemplo `top10-opex-2026-presupuesto-bar.png`, y un archivo de tabla termina con el día de la exportación. Con la medida ETC, los nombres llevan `-fte`, antes del día en un archivo de tabla.
 

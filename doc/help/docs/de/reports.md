@@ -594,7 +594,7 @@ Kadratis erstellt die Tabellendatei aus denselben Zahlen wie die Oberfläche, mi
 - **Excel**: ein Blatt pro Tabelle, mit den Summenzeilen fett nach den Daten. Eine Sortierung oder ein Filter in Excel lässt die Summen an ihrem Platz. Ein letztes Blatt, **Parameter**, nennt die angewendeten Filter, Datum und Uhrzeit des Exports in Ihrer Zeitzone und Ihren Namen.
 - **Begrenzter Datenzugriff**: Für eine Person mit begrenztem [Datenzugriff](data-access.md) zählt die Datei die Zeilen, die sie sieht, und enthält keine Summenzeile. Das Blatt **Parameter** nennt **Auf Ihre Zugriffsrechte berechnet**.
 
-Jeder Tabellenexport wird im [Audit-Protokoll](admin.md#audit-protokoll) aufgezeichnet.
+Jeder Tabellenexport wird im [Audit-Protokoll](audit-log.md) aufgezeichnet.
 
 Exportierte Dateinamen enthalten den Spaltennamen, zum Beispiel `top10-opex-2026-budget-bar.png`, und eine Tabellendatei endet mit dem Tag des Exports. Mit der Messgröße VZÄ enthalten die Namen `-fte`, bei einer Tabellendatei vor dem Tag.
 

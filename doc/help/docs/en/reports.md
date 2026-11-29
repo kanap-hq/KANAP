@@ -594,7 +594,7 @@ Kadratis builds the table file from the same figures as the screen, with the fil
 - **Excel**: one sheet per table, with the total rows in bold after the data. A sort or a filter in Excel leaves the totals in place. A last sheet, **Parameters**, lists the filters applied, the date and time of the export in your time zone, and your name.
 - **Limited data access**: for a person with limited [data access](data-access.md), the file counts the lines they see and holds no total row. The **Parameters** sheet says **Computed on your access**.
 
-Every table export is recorded in the [audit log](admin.md#audit-log).
+Every table export is recorded in the [audit log](audit-log.md).
 
 Exported file names carry the column name, for example `top10-opex-2026-budget-bar.png`, and a table file ends with the day of the export. With the FTE measure, the names carry `-fte`, before the day for a table file.
 
