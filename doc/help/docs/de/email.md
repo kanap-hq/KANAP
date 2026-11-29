@@ -31,12 +31,14 @@ Jedes Feld hat einen Tooltip, der sagt, wo sein Wert zu finden ist.
 
 Das gespeicherte Passwort wird nie angezeigt. **Ersetzen** öffnet das Feld für ein neues; **Esc** oder **Abbrechen** behält das gespeicherte Passwort. Ein gespeichertes Passwort geht nur an den Server, für den es eingegeben wurde: Wenn Sie die Serveradresse, den Port oder den TLS-Modus ändern, leert die Seite das Passwortfeld und bittet Sie, das Passwort vor dem Speichern erneut einzugeben.
 
+Um den SMTP-Server zu entfernen, leeren Sie **Serveradresse** und wählen **Speichern**, dann **Entfernen** in der Bestätigung. Die Adresse, der Benutzername, das Passwort und der Absender werden gelöscht, die Karte steht wieder auf **Nie getestet**, und es wird keine E-Mail gesendet, bis ein anderer Versand eingerichtet ist.
+
 ## Die Karte Resend
 
 - **API-Schlüssel**: in Ihrem Resend-Konto, Seite API Keys. Ein Schlüssel mit Sendezugriff genügt.
 - **Absender**: eine Adresse einer in Ihrem Resend-Konto verifizierten Domain (Seite Domains). Ohne sie wird von einer Kadratis-Adresse aus gesendet.
 
-Der gespeicherte Schlüssel wird nie angezeigt. **Ersetzen** öffnet das Feld für einen neuen, und **Esc** oder **Abbrechen** behält den gespeicherten Schlüssel.
+Der gespeicherte Schlüssel wird nie angezeigt. **Ersetzen** öffnet das Feld für einen neuen, und **Esc** oder **Abbrechen** behält den gespeicherten Schlüssel. Um den Schlüssel zu entfernen, wählen Sie **Ersetzen**, lassen das Feld leer, wählen **Speichern** und dann **Entfernen** in der Bestätigung: Über Resend wird keine E-Mail gesendet, bis ein Schlüssel eingerichtet ist. Der Absender bleibt.
 
 ## Testen
 
@@ -63,4 +65,4 @@ Die Konfigurationsdatei hat Vorrang. Sobald sie eine der SMTP-Variablen setzt (`
 
 ## Der Verschlüsselungsschlüssel
 
-Kadratis speichert das SMTP-Passwort und den Resend-Schlüssel verschlüsselt mit `SETTINGS_ENCRYPTION_SECRET`. Fehlt diese Variable in der Konfigurationsdatei, kann die Seite weder ein Passwort noch einen Schlüssel speichern und meldet das unter dem Feld; die anderen Felder werden trotzdem gespeichert, und **Testen** funktioniert weiterhin. Ein gespeichertes Passwort wird unlesbar, wenn sich der Verschlüsselungsschlüssel ändert: Die Karte bittet dann, es erneut einzugeben. Die Variable steht unter [Optional: KI-Funktionen](on-premise/configuration.md#optional-ki-funktionen).
+Kadratis speichert das SMTP-Passwort und den Resend-Schlüssel verschlüsselt mit `SETTINGS_ENCRYPTION_SECRET`. Fehlt diese Variable in der Konfigurationsdatei, kann die Seite weder ein Passwort noch einen Schlüssel speichern und meldet das unter dem Feld; die anderen Felder werden trotzdem gespeichert, und **Testen** funktioniert weiterhin. Ein gespeichertes Passwort oder ein gespeicherter Schlüssel wird unlesbar, wenn sich der Verschlüsselungsschlüssel ändert: Die Karte bittet dann, den Wert erneut einzugeben. Ein unlesbarer Resend-Schlüssel kann auch entfernt werden: Lassen Sie sein Feld leer, wählen Sie **Speichern**, dann **Entfernen**. Die Variable steht unter [Optional: KI-Funktionen](on-premise/configuration.md#optional-ki-funktionen).

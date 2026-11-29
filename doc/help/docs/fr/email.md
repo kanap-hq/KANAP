@@ -31,12 +31,14 @@ Chaque champ a une infobulle qui indique où trouver sa valeur.
 
 Le mot de passe enregistré n'est jamais affiché. **Remplacer** ouvre le champ pour en saisir un nouveau ; **Échap** ou **Annuler** garde le mot de passe enregistré. Un mot de passe enregistré ne part que vers le serveur pour lequel il a été saisi : quand vous changez l'adresse du serveur, le port ou le mode TLS, la page vide le champ du mot de passe et vous demande de le saisir de nouveau avant d'enregistrer.
 
+Pour retirer le serveur SMTP, videz **Adresse du serveur** et choisissez **Enregistrer**, puis **Retirer** dans la confirmation. L'adresse, le nom d'utilisateur, le mot de passe et l'expéditeur sont supprimés, la carte repart à **Jamais testé**, et aucun courriel ne part tant qu'aucun autre envoi n'est réglé.
+
 ## La carte Resend
 
 - **Clé d'API** : dans votre compte Resend, page API Keys. Une clé avec l'accès à l'envoi suffit.
 - **Expéditeur** : une adresse d'un domaine vérifié dans votre compte Resend (page Domains). Sans elle, le courriel part d'une adresse Kadratis.
 
-La clé enregistrée n'est jamais affichée. **Remplacer** ouvre le champ pour en saisir une nouvelle, et **Échap** ou **Annuler** garde la clé enregistrée.
+La clé enregistrée n'est jamais affichée. **Remplacer** ouvre le champ pour en saisir une nouvelle, et **Échap** ou **Annuler** garde la clé enregistrée. Pour retirer la clé, choisissez **Remplacer**, laissez le champ vide, choisissez **Enregistrer**, puis **Retirer** dans la confirmation : aucun courriel ne part par Resend tant qu'aucune clé n'est réglée. L'expéditeur reste.
 
 ## Tester
 
@@ -63,4 +65,4 @@ Le fichier de configuration l'emporte. Dès qu'il définit l'une des variables S
 
 ## La clé de chiffrement
 
-Kadratis stocke le mot de passe SMTP et la clé Resend chiffrés avec `SETTINGS_ENCRYPTION_SECRET`. Sans cette variable dans le fichier de configuration, la page ne peut enregistrer ni mot de passe ni clé, et le signale sous le champ ; les autres champs s'enregistrent quand même et **Tester** fonctionne toujours. Un mot de passe enregistré devient illisible si la clé de chiffrement change : la carte demande alors de le saisir de nouveau. Voir [Facultatif : fonctions d'IA](on-premise/configuration.md#facultatif-fonctions-dia) pour la variable.
+Kadratis stocke le mot de passe SMTP et la clé Resend chiffrés avec `SETTINGS_ENCRYPTION_SECRET`. Sans cette variable dans le fichier de configuration, la page ne peut enregistrer ni mot de passe ni clé, et le signale sous le champ ; les autres champs s'enregistrent quand même et **Tester** fonctionne toujours. Un mot de passe ou une clé enregistrés deviennent illisibles si la clé de chiffrement change : la carte demande alors de les saisir de nouveau. Une clé Resend illisible peut aussi être retirée : laissez son champ vide, choisissez **Enregistrer**, puis **Retirer**. Voir [Facultatif : fonctions d'IA](on-premise/configuration.md#facultatif-fonctions-dia) pour la variable.

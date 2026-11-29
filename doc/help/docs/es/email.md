@@ -31,12 +31,14 @@ Cada campo tiene una ayuda emergente que indica dónde encontrar su valor.
 
 La contraseña guardada nunca se muestra. **Reemplazar** abre el campo para una nueva; **Escape** o **Cancelar** conserva la contraseña guardada. Una contraseña guardada solo va al servidor para el que se introdujo: cuando cambia la dirección del servidor, el puerto o el modo TLS, la página vacía el campo de la contraseña y le pide que la introduzca de nuevo antes de guardar.
 
+Para quitar el servidor SMTP, vacíe **Dirección del servidor** y elija **Guardar**, y después **Quitar** en la confirmación. Se eliminan la dirección, el nombre de usuario, la contraseña y el remitente, la tarjeta vuelve a **Nunca probado**, y no se envía ningún correo hasta que se configure otro envío.
+
 ## La tarjeta Resend
 
 - **Clave de API**: en su cuenta de Resend, página API Keys. Basta con una clave con acceso de envío.
 - **Remitente**: una dirección de un dominio verificado en su cuenta de Resend (página Domains). Sin ella, el correo sale de una dirección de Kadratis.
 
-La clave guardada nunca se muestra. **Reemplazar** abre el campo para una nueva, y **Escape** o **Cancelar** conserva la clave guardada.
+La clave guardada nunca se muestra. **Reemplazar** abre el campo para una nueva, y **Escape** o **Cancelar** conserva la clave guardada. Para quitar la clave, elija **Reemplazar**, deje el campo vacío, elija **Guardar** y después **Quitar** en la confirmación: no se envía ningún correo por Resend hasta que se configure una clave. El remitente se mantiene.
 
 ## Probar
 
@@ -63,4 +65,4 @@ El archivo de configuración tiene prioridad. En cuanto define una de las variab
 
 ## La clave de cifrado
 
-Kadratis guarda la contraseña SMTP y la clave de Resend cifradas con `SETTINGS_ENCRYPTION_SECRET`. Sin esa variable en el archivo de configuración, la página no puede guardar una contraseña ni una clave, y lo indica bajo el campo; los demás campos se guardan igualmente y **Probar** sigue funcionando. Una contraseña guardada se vuelve ilegible si cambia la clave de cifrado: la tarjeta pide entonces introducirla de nuevo. Consulte [Opcional: funciones de IA](on-premise/configuration.md#opcional-funciones-de-ia) para la variable.
+Kadratis guarda la contraseña SMTP y la clave de Resend cifradas con `SETTINGS_ENCRYPTION_SECRET`. Sin esa variable en el archivo de configuración, la página no puede guardar una contraseña ni una clave, y lo indica bajo el campo; los demás campos se guardan igualmente y **Probar** sigue funcionando. Una contraseña o una clave guardada se vuelve ilegible si cambia la clave de cifrado: la tarjeta pide entonces introducirla de nuevo. Una clave de Resend ilegible también se puede quitar: deje su campo vacío, elija **Guardar** y después **Quitar**. Consulte [Opcional: funciones de IA](on-premise/configuration.md#opcional-funciones-de-ia) para la variable.
