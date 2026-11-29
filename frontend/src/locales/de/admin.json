@@ -1190,7 +1190,25 @@
       "deletion_reason": "Löschgrund",
       "deletion_requested_at": "Löschung angefordert am",
       "deletion_confirmed_at": "Löschung bestätigt am",
-      "removed_accounts": "Entferntes Konto"
+      "removed_accounts": "Entferntes Konto",
+      "messages_this_month": "Nachrichten in diesem Monat",
+      "agents": "Agenten",
+      "error": "Fehler",
+      "metadata": "Zusätzliche Daten",
+      "amount_currency": "Währung des Betrags",
+      "estimated_amount": "Geschätzter Betrag",
+      "estimated_currency": "Währung des geschätzten Betrags",
+      "slug": "Slug",
+      "hidden_kept": "Ausgeblendete Zeilen beibehalten",
+      "cluster_id": "Cluster",
+      "budget_changed_at": "Budget geändert am",
+      "is_system_generated": "Automatisch erzeugt",
+      "rule_id": "Verteilungsregel",
+      "materialized_from": "Erstellt aus",
+      "count": "Anzahl",
+      "match_basis": "Abgleichsgrundlage",
+      "matching": "Abgleich",
+      "match_sources": "Abgleichsquellen"
     },
     "history": {
       "empty": "Noch kein Verlauf",
@@ -2080,6 +2098,10 @@
         "provisioned": "Erstellt",
         "skipped": "Keine Vorlage zum Erstellen",
         "failed": "Fehlgeschlagen"
+      },
+      "sortDirection": {
+        "asc": "aufsteigend",
+        "desc": "absteigend"
       }
     },
     "dataAccess": {

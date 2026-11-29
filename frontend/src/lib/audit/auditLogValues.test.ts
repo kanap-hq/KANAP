@@ -205,9 +205,12 @@ describe('formatAuditValue', () => {
     expect(formatAuditValue([], 'label', context()).text).toBe('—');
   });
 
-  it('renders an object or a list of objects as one line of JSON', () => {
+  it('renders an object as one line of JSON, a list of objects one element per line, an empty object as nothing', () => {
     expect(formatAuditValue({ a: 1, b: 'two' }, 'notes', context()).text).toBe('{"a":1,"b":"two"}');
-    expect(formatAuditValue([{ a: 1 }, { b: 2 }], 'notes', context()).text).toBe('[{"a":1},{"b":2}]');
+    expect(formatAuditValue([{ a: 1 }, { b: 2 }], 'notes', context()).text).toBe('1\n2');
+    expect(formatAuditValue([{ name: 'Veeam', version: null }, { vendor: 'Veeam', product: 'Backup', version: null }], 'notes', context()).text)
+      .toBe('Veeam\nVeeam · Backup');
+    expect(formatAuditValue({}, 'permissions', context()).text).toBe('—');
   });
 
   it('names the data-access table and its sources', () => {
@@ -546,7 +549,7 @@ describe('formatAuditValue', () => {
     expect(formatAuditValue('not-a-resource', 'resource', context({ table: 'export' })).text).toBe('not-a-resource');
     expect(formatAuditValue('pdf', 'format', context({ table: 'export' })).text).toBe('pdf');
     expect(formatAuditValue({ q: 'enabled', scope: 'data', sort: 'name:ASC' }, 'query', context({ table: 'export' })).text)
-      .toBe('Search: enabled\nScope: data\nSort: name:ASC');
+      .toBe('Search: enabled\nScope: data\nSort: Name, ascending');
     expect(formatAuditValue({ a: 1 }, 'query', context({ table: 'suppliers' })).text).toBe('{"a":1}');
     expect(formatAuditValue('budget-lines/budget-file', 'resource', context({ table: 'suppliers' })).text)
       .toBe('budget-lines/budget-file');
@@ -899,6 +902,67 @@ function changedEverywhere(value: unknown, key = ''): unknown {
   return `${String(value ?? '')}${key}-changed`;
 }
 
+describe('values the screens write that the detail read raw', () => {
+  const rowsOf = (table: string, before: unknown, after: unknown, action = 'update') =>
+    auditFields({ action, table_name: table, before_json: before, after_json: after }).rows;
+  const read = (table: string, rows: ReturnType<typeof rowsOf>, side: 'before' | 'after' | 'value' = 'after') =>
+    rows.map((row) => [auditRowLabel(row, t, undefined, table), formatAuditValue(row[side], row.field ?? row.key, context({ table })).text]);
+
+  it('names a column\'s last calculation in the words of the budget tab', () => {
+    const before = { last_calculation: { kind: 'annual', profile: 'flat' } };
+    const after = { last_calculation: { kind: 'computed', profile: 'flat', lines: [{ label: 'Licences', fte: '0.67' }] } };
+    expect(read('spend_round_inputs', rowsOf('spend_round_inputs', before, after), 'before')).toEqual([
+      ['Last calculation › Type', 'Spread'],
+      ['Last calculation › Costed lines', '—'],
+    ]);
+    expect(read('spend_round_inputs', rowsOf('spend_round_inputs', before, after))).toEqual([
+      ['Last calculation › Type', 'Costed lines'],
+      ['Last calculation › Costed lines', 'Licences'],
+    ]);
+    expect(formatAuditValue('flat', 'profile', context({ table: 'capex_round_inputs' })).text).toBe('Flat');
+    expect(formatAuditValue('quarterly', 'kind', context({ table: 'spend_round_inputs' })).text).toBe('Spread by quarter');
+  });
+
+  it('names an AI provider, a connected system and a card by their own names', () => {
+    expect(formatAuditValue('openai', 'provider', context({ table: 'ai_model_configs' })).text).toBe('OpenAI');
+    expect(formatAuditValue('custom', 'provider', context({ table: 'platform_ai_config' })).text).toBe('Own model');
+    expect(formatAuditValue('prtg_api', 'implementation', context({ table: 'ai_adapter_configs' })).text).toBe('PRTG');
+    expect(formatAuditValue('netbox', 'provider_key', context({ table: 'ai_adapter_configs' })).text).toBe('Netbox');
+    expect(formatAuditValue('visa', 'default_payment_method_brand', context({ table: 'subscriptions' })).text).toBe('Visa');
+  });
+
+  it('labels a model\'s fields as the models page does, its timeout in seconds', () => {
+    const rows = rowsOf('ai_model_configs', null, {
+      endpoint_url: 'https://llm.example', llm_timeout_ms: 90000, supports_vision: true, used_by: { chat: true },
+    }, 'create');
+    expect(read('ai_model_configs', rows, 'value')).toEqual([
+      ['Server address', 'https://llm.example'],
+      ['Timeout (seconds)', '90'],
+      ['Understands images', 'Yes'],
+      [`Used by › ${AGENT_NAME}`, 'Yes'],
+    ]);
+  });
+
+  it('names a chart\'s scope and the billing codes as their screens do', () => {
+    expect(formatAuditValue('COUNTRY', 'scope', context({ table: 'chart_of_accounts' })).text).toBe('Country');
+    expect(formatAuditValue('GLOBAL', 'scope', context({ table: 'chart_of_accounts' })).text).toBe('All countries');
+    expect(formatAuditValue('send_invoice', 'collection_method', context({ table: 'tenants_plan' })).text).toBe('Bank transfer');
+    expect(formatAuditValue('annual', 'subscription_type', context({ table: 'subscriptions' })).text).toBe('Annual');
+  });
+
+  it('leaves out the inner key of the included provider', () => {
+    const rows = rowsOf('ai_settings', null, { builtin_provider: { key: 'anthropic|api.anthropic.com|Anthropic|US', location: 'US' } }, 'create');
+    expect(rows.map((row) => row.key)).not.toContain('builtin_provider.key');
+    expect(rows.length).toBeGreaterThan(0);
+  });
+
+  it('names an export\'s sort by its column and direction', () => {
+    const query = formatAuditValue({ sort: 'created_at:DESC' }, 'query', context({ table: 'export', resource: 'audit-logs' } as Partial<AuditValueContext>));
+    expect(query.text).toMatch(/: .+, descending$/);
+    expect(query.text).not.toContain('created_at');
+  });
+});
+
 describe('nested values', () => {
   const rowsOf = (before: unknown, after: unknown, action = 'update') => auditFields({ action, table_name: 'tenants', before_json: before, after_json: after }).rows;
   const labelled = (rows: ReturnType<typeof rowsOf>) => rows.map((row) => auditRowLabel(row, t));
@@ -941,11 +1005,11 @@ describe('nested values', () => {
     expect(rows.map((row) => [auditRowLabel(row, t), row.before, row.after])).toEqual([['Contracts › Decision window (days)', 90, 60]]);
   });
 
-  it('keeps a list without a stable key, and what lies beyond three levels, as one value', () => {
+  it('keeps a list without a stable key, one element per line, and what lies beyond three levels, as one value', () => {
     const subnets = [{ cidr: '10.0.0.0/24' }];
     const rows = rowsOf({ subnets, a: { b: { c: { d: 1 } } } }, { subnets: [{ cidr: '10.0.1.0/24' }], a: { b: { c: { d: 2 } } } });
     expect(rows.map((row) => auditRowLabel(row, t))).toEqual(['Subnets', 'a › b › c']);
-    expect(formatAuditValue(rows[0].after, rows[0].field ?? rows[0].key, context()).text).toBe('[{"cidr":"10.0.1.0/24"}]');
+    expect(formatAuditValue(rows[0].after, rows[0].field ?? rows[0].key, context()).text).toBe('10.0.1.0/24');
     expect(formatAuditValue(rows[1].after, rows[1].field!, context()).text).toBe('{"d":2}');
   });
 
@@ -1087,7 +1151,7 @@ describe('lists of ids in the audit detail', () => {
     const subnets = [{ location_id: ids[0], cidr: '10.0.0.0/24', description: ids[1] }];
     const text = formatAuditValue(subnets, 'subnets', context({ table: 'tenants', referencedRecords })).text;
     expect(text).toContain('COMP-1 Alpha');
-    expect(text).toContain(`"description":"${ids[1]}"`);
+    expect(text).toBe(`COMP-1 Alpha · 10.0.0.0/24 · ${ids[1]}`);
   });
 });
 

@@ -1190,7 +1190,25 @@
       "deletion_reason": "Motivo de la eliminación",
       "deletion_requested_at": "Eliminación solicitada el",
       "deletion_confirmed_at": "Eliminación confirmada el",
-      "removed_accounts": "Cuenta eliminada"
+      "removed_accounts": "Cuenta eliminada",
+      "messages_this_month": "Mensajes este mes",
+      "agents": "Agentes",
+      "error": "Error",
+      "metadata": "Datos adicionales",
+      "amount_currency": "Moneda del importe",
+      "estimated_amount": "Importe estimado",
+      "estimated_currency": "Moneda del importe estimado",
+      "slug": "Slug",
+      "hidden_kept": "Líneas ocultas conservadas",
+      "cluster_id": "Clúster",
+      "budget_changed_at": "Presupuesto modificado el",
+      "is_system_generated": "Generada automáticamente",
+      "rule_id": "Regla de reparto",
+      "materialized_from": "Creada a partir de",
+      "count": "Número",
+      "match_basis": "Base de coincidencia",
+      "matching": "Coincidencia",
+      "match_sources": "Fuentes de coincidencia"
     },
     "history": {
       "empty": "Todavía no hay historial",
@@ -2080,6 +2098,10 @@
         "provisioned": "Creado",
         "skipped": "Ninguna plantilla para crearlo",
         "failed": "Fallido"
+      },
+      "sortDirection": {
+        "asc": "ascendente",
+        "desc": "descendente"
       }
     },
     "dataAccess": {

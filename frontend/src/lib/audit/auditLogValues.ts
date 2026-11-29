@@ -167,7 +167,7 @@ const OMITTED_FIELDS = new Set(['id', 'tenant_id', 'updated_at']);
  * Derived or internal columns the table never shows; the raw JSON keeps them. `system_key` is the
  * code name of a built-in value, which the Built-in field already tells a reader.
  */
-const NOISE_FIELDS = new Set(['search_vector', 'content_plain', 'system_key']);
+const NOISE_FIELDS = new Set(['search_vector', 'search_text', 'content_plain', 'system_key']);
 
 /** Numeric identifiers a thousands separator would misread (an account number is not a quantity). */
 const NUMBER_IDENTIFIER_FIELDS = new Set(['account_number', 'consolidation_account_number']);
@@ -370,10 +370,20 @@ function weeklyReviewText(value: unknown, field: string, context: AuditValueCont
   return null;
 }
 
-/** `spread_profile_name` holds `flat` and `4-4-5`; its keys cannot use the stored code as is. */
+/** `spread_profile_name` holds `flat` and `4-4-5`; its keys cannot use the stored code as is. A quarter's distribution holds `equal` and `445`. */
 const SPREAD_PROFILE_KEYS: Record<string, string> = {
   flat: 'flat',
   '4-4-5': 'p445',
+  equal: 'flat',
+  '445': 'p445',
+};
+
+/** The kind of a column's last calculation (`last_calculation.kind`). */
+const CALCULATION_KIND_KEYS: Record<string, string> = {
+  annual: 'ops:budgetTab.chip.spread',
+  quarterly: 'ops:budgetTab.chip.spreadQuarterly',
+  copy: 'ops:budgetTab.chip.copiedPlain',
+  computed: 'auditLogs.values.roundInputMethod.computed',
 };
 
 /**
@@ -400,6 +410,17 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
  * means nothing to a reader, old entries included. Contract types keep theirs: they are built in.
  */
 const ORDINARY_VALUE_TABLES = new Set(['portfolio_sources', 'portfolio_categories', 'portfolio_task_types', 'portfolio_teams']);
+
+/**
+ * Lines left out (`<table>.<path>`): the key of the built-in AI provider, the server's join of the
+ * provider, its host, its name and its location, each shown on a line of its own.
+ */
+const OMITTED_PATHS = new Set(['ai_settings.builtin_provider.key', 'platform_ai_config.disclosure_key']);
+
+function omittedPath(row: AuditFieldRow, table: string): boolean {
+  const path = row.path ? row.path.map((segment) => ('field' in segment ? segment.field : segment.item)).join('.') : row.key;
+  return OMITTED_PATHS.has(`${table}.${path}`);
+}
 
 function omitted(key: string, action: string, table: string): boolean {
   if (OMITTED_FIELDS.has(key) || NOISE_FIELDS.has(key) || key.startsWith('__')) return true;
@@ -669,6 +690,7 @@ export function auditFields(row: AuditPayloadRow | null | undefined): AuditField
         .flatMap((key) => (isFlag(key, after[key]) ? [{ key, flag: true as const }] : splits(key, table, before[key], after[key])
           ? changedNestedRows(key, before[key], after[key])
           : [topRow(key, { before: before[key], after: after[key] })]))
+        .filter((row) => !omittedPath(row, table))
         .reduce<AuditFieldRow[]>((rows, row, _, all) => dataKeyedRows(rows, row, all, table, [after, before]), []),
     };
   }
@@ -683,6 +705,7 @@ export function auditFields(row: AuditPayloadRow | null | undefined): AuditField
       .flatMap((key) => (isFlag(key, source[key]) ? [{ key, flag: true as const }] : splits(key, table, source[key], undefined)
         ? singleNestedRows(key, source[key])
         : [topRow(key, { value: source[key] })]))
+      .filter((row) => !omittedPath(row, table))
       .reduce<AuditFieldRow[]>((rows, row, _, all) => dataKeyedRows(rows, row, all, table, [source]), []),
   };
 }
@@ -705,6 +728,26 @@ export function auditFieldLabel(key: string, t: Translate, table?: string): stri
 
 /** The labels of a field on one table (`<table>.<field>`), and their text when the key is missing. */
 const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: string; values?: Record<string, string> }>> = {
+  // A line's own id in its legacy payload, a task's conversion, a sub-location order: the words the detail already uses.
+  'spend_items.item_id': { key: 'auditLogs.fields.spend_item_id', fallback: 'Budget line' },
+  'capex_items.item_id': { key: 'auditLogs.fields.spend_item_id', fallback: 'Budget line' },
+  'tasks.converted_to_request_id': { key: 'auditLogs.fields.converted_to_request', fallback: 'Converted to request' },
+  'location_sub_items.ordered_ids': { key: 'auditLogs.fields.order', fallback: 'Order' },
+  // An AI model, as its dialog and the models list label it (`AdminAiModelsPage`).
+  'ai_model_configs.endpoint_url': { key: 'admin:aiModels.dialog.endpoint', fallback: 'Server address' },
+  'ai_model_configs.llm_timeout_ms': { key: 'admin:aiModels.dialog.timeout', fallback: 'Timeout (seconds)' },
+  'ai_model_configs.price_input_eur_per_mtok': { key: 'admin:aiModels.dialog.priceInput', fallback: 'Cost input' },
+  'ai_model_configs.price_output_eur_per_mtok': { key: 'admin:aiModels.dialog.priceOutput', fallback: 'Cost output' },
+  'ai_model_configs.price_cache_read_eur_per_mtok': { key: 'admin:aiModels.dialog.priceCacheRead', fallback: 'Cache read cost' },
+  'ai_model_configs.supports_vision': { key: 'admin:aiModels.dialog.visionLabel', fallback: 'Understands images' },
+  'ai_model_configs.used_by': { key: 'admin:aiModels.columns.usedBy', fallback: 'Used by' },
+  'ai_model_configs.chat': { key: 'admin:aiModels.usedByChat', fallback: AGENT_NAME, values: { agent: AGENT_NAME } },
+  'ai_model_configs.validation_errors': { key: 'auditLogs.fields.provider_validation_codes', fallback: 'Provider validation errors' },
+  // The built-in AI provider, as the platform page labels it (`PlatformAiPage`).
+  'platform_ai_config.endpoint_url': { key: 'admin:platformAi.fields.endpointUrl', fallback: 'Endpoint URL' },
+  'platform_ai_config.disclosure_name': { key: 'admin:platformAi.fields.disclosureName', fallback: 'Provider name shown to customers' },
+  'platform_ai_config.disclosure_location': { key: 'admin:platformAi.fields.disclosureLocation', fallback: 'Where data is processed' },
+  'platform_ai_config.rate_limit_tenant_per_minute': { key: 'admin:platformAi.fields.tenantRateLimit', fallback: 'Rate limit per organization / minute' },
   // The installation's AI limits, as their screen labels them (`AiInstallationBlocks`).
   'installation_ai_settings.chat_max_tokens': {
     key: 'admin:aiAdmin.limits.chatMaxTokens', fallback: 'Maximum length of an answer (tokens)', values: { agent: AGENT_NAME },
@@ -902,6 +945,14 @@ export function auditRecordRef(row: AuditPayloadRow | null | undefined): string 
 /** The fields that name a record in its own payload, in the order they are tried. */
 const RECORD_NAME_FIELDS = ['name', 'product_name', 'title', 'label', 'display_name'] as const;
 
+/** The AI providers, by the names the models dialog gives them (`label` of each provider adapter). */
+const AI_PROVIDER_NAMES: Record<string, string> = { anthropic: 'Anthropic', openai: 'OpenAI', ollama: 'Ollama' };
+
+/** The card networks, by their own names. */
+const CARD_BRAND_NAMES: Record<string, string> = {
+  visa: 'Visa', mastercard: 'Mastercard', amex: 'American Express', cartes_bancaires: 'Cartes Bancaires', discover: 'Discover', jcb: 'JCB', unionpay: 'UnionPay', diners: 'Diners Club',
+};
+
 /** The system an integration connection links to, as its connection card names it (`provider_key`). */
 const CONNECTED_SYSTEM_NAMES: Record<string, string> = { glpi: 'GLPI', prtg: 'PRTG', netbox: 'Netbox' };
 
@@ -1037,6 +1088,16 @@ const TABLE_FIELD_ENUM_KEYS: Readonly<Record<string, string | Readonly<Record<st
   'ai_api_keys.reason': 'auditLogs.values.keyRefusal',
   'ai_api_keys.oauth': 'auditLogs.values.oauthGrant',
   'ai_model_configs.reasoning_effort': 'admin:aiModels.dialog.reasoningEffortValues',
+  'ai_model_configs.validation_errors': 'admin:aiAdmin.provider.validationCodes',
+  // The scope of a chart, as the charts page shows its coverage: all countries, or its country.
+  'chart_of_accounts.scope': { GLOBAL: 'master-data:coa.coverage.allCountries', COUNTRY: 'auditLogs.fields.country' },
+  // How a plan is paid, as the billing page names it: by card, or by bank transfer on an invoice.
+  'subscriptions.payment_mode': 'admin:billing.subscription.values',
+  'subscriptions.subscription_type': 'admin:billing.subscription.values',
+  'subscriptions.collection_method': { charge_automatically: 'admin:billing.subscription.values.card', send_invoice: 'admin:billing.subscription.values.bankTransfer' },
+  'tenants_plan.payment_mode': 'admin:billing.subscription.values',
+  'tenants_plan.subscription_type': 'admin:billing.subscription.values',
+  'tenants_plan.collection_method': { charge_automatically: 'admin:billing.subscription.values.card', send_invoice: 'admin:billing.subscription.values.bankTransfer' },
   'ai_model_configs.status': { archived: 'admin:aiModels.archivedChip' },
   'allocation_rules.method': 'auditLogs.values.allocationMethod',
   // The rate sources, as the currency page names them under each rate.
@@ -1076,7 +1137,11 @@ function tableEnumLabel(keys: string | Readonly<Record<string, string>>, code: s
 }
 
 /** The numbers a screen shows in another unit than stored (`<table>.<field>`): the ticket image size in MB. */
-const SHOWN_SCALES: Readonly<Record<string, number>> = { 'installation_ai_settings.ticket_max_image_bytes': 1024 * 1024 };
+const SHOWN_SCALES: Readonly<Record<string, number>> = {
+  'installation_ai_settings.ticket_max_image_bytes': 1024 * 1024,
+  // A model's timeout, stored in milliseconds, entered in seconds.
+  'ai_model_configs.llm_timeout_ms': 1000,
+};
 
 /** The fields whose stored integer is a code (the weekly review's day, `<table>.<field>`). */
 const INTEGER_CODE_FIELDS = new Set(['notification_preferences.weekly_review_day']);
@@ -1148,9 +1213,16 @@ function enumerationLabel(field: string, code: string, context: AuditValueContex
     const key = LINK_SOURCE_LABEL_KEYS[code] ?? `auditLogs.sources.${code}`;
     return screenLabel(context, key);
   }
-  if (field === 'measure' && ROUND_INPUT_TABLES.has(context.table ?? '')) {
+  if ((field === 'measure' || field === 'source_measure') && ROUND_INPUT_TABLES.has(context.table ?? '')) {
     const key = EXPORT_COLUMN_LABEL_KEYS[code];
     return key ? screenLabel(context, key) : null;
+  }
+  // The last calculation of a column, in the words of the budget tab's chip (`roundPeriod.ts`).
+  if (ROUND_INPUT_TABLES.has(context.table ?? '')) {
+    const key = field === 'kind' ? CALCULATION_KIND_KEYS[code]
+      : field === 'profile' || field === 'distribution' ? (SPREAD_PROFILE_KEYS[code] ? `auditLogs.values.spreadProfile.${SPREAD_PROFILE_KEYS[code]}` : undefined)
+        : field === 'source_method' ? `auditLogs.values.roundInputMethod.${code}` : undefined;
+    if (key) return screenLabel(context, key);
   }
   if (field === 'category' && TIME_ENTRY_TABLES.has(context.table ?? '')) {
     return screenLabel(context, `portfolio:dialogs.logTime.categories.${code}`);
@@ -1162,6 +1234,15 @@ function enumerationLabel(field: string, code: string, context: AuditValueContex
   }
   // A person's language, in its own name, as the profile offers it.
   if (field === 'locale' && context.table === 'users') return EXPORT_LANGUAGE_NAMES[code.toLowerCase()] ?? null;
+  // An AI provider and a connected system, by their own names.
+  if (field === 'provider' && (context.table === 'ai_model_configs' || context.table === 'platform_ai_config')) {
+    if (code === 'custom') return screenLabel(context, 'auditLogs.values.providerSource.custom');
+    return AI_PROVIDER_NAMES[code] ?? null;
+  }
+  if (context.table === 'ai_adapter_configs' && (field === 'provider_key' || field === 'implementation')) {
+    return CONNECTED_SYSTEM_NAMES[code.split('_')[0].toLowerCase()] ?? null;
+  }
+  if (field === 'default_payment_method_brand') return CARD_BRAND_NAMES[code.toLowerCase()] ?? null;
   if (field === 'provider_source') {
     const key = PROVIDER_SOURCE_LABEL_KEYS[code];
     return key ? screenLabel(context, key) : null;
@@ -1525,6 +1606,12 @@ function oneParamToken(key: string, part: string, context: AuditValueContext): E
     const label = columnLabel(code, context);
     if (label) return { text: label };
   }
+  // A sort: its column and its direction (`created_at:DESC`).
+  const sort = key === 'sort' ? /^(.+?):(asc|desc)$/i.exec(code) : null;
+  if (sort) {
+    const direction = screenLabel(context, `auditLogs.values.sortDirection.${sort[2].toLowerCase()}`) ?? sort[2];
+    return { text: `${filterName(sort[1], context)}, ${direction}` };
+  }
   const mapped = EXPORT_VALUE_LABEL_KEYS[key]?.[code] ?? EXPORT_VALUE_LABEL_KEYS[key]?.[code.toLowerCase()];
   if (mapped) {
     const label = screenLabel(context, mapped);
@@ -1714,10 +1801,28 @@ export function formatAuditValue(value: unknown, field: string, given: AuditValu
       return { text: texts.join('\n'), title: texts.join(', ') };
     }
     if (scalars) return { text: value.map((item) => scalarText(item, field, context)).join(', ') };
+    // A list of objects: one line per element, its name, else its values in words.
+    if (value.every(isPlainObject)) {
+      const texts = value.map((item) => elementText(item as Record<string, unknown>, context));
+      return { text: texts.join('\n'), title: texts.join(', ') };
+    }
     return jsonValue(namedIds(value, context));
   }
+  // An empty object holds nothing to show.
+  if (isPlainObject(value) && Object.keys(value).length === 0) return { text: DASH };
   if (typeof value === 'object') return jsonValue(namedIds(value, context));
   return { text: String(value) };
+}
+
+/** One element of a list of objects: its name when it has one, else its values in words, joined. */
+function elementText(item: Record<string, unknown>, context: AuditValueContext): string {
+  const name = RECORD_NAME_FIELDS.map((key) => trimmedText(item[key])).find(Boolean);
+  if (name) return name;
+  const parts = Object.entries(item)
+    .filter(([key, part]) => !isEmptyValue(part) && !OMITTED_FIELDS.has(key))
+    // In an object, only the fields of an id are ids: a description that reads as one stays as written.
+    .map(([key, part]) => (isIdText(part) && !isNestedIdKey(key) ? part : formatAuditValue(part, key, context).text));
+  return parts.join(' · ') || DASH;
 }
 
 function isIdText(value: unknown): value is string {
