@@ -13,7 +13,7 @@ Les modifications s'appliquent uniquement à votre tenant courant.
 
 ## Ce que vous pouvez personnaliser
 
-La page comporte trois cartes : **Nom de l'espace de travail**, **Logo** et **Couleurs principales**. Le logo et les couleurs sont optionnels. Sans logo, l'en-tête affiche le nom de l'espace de travail. Sans couleurs personnalisées, Kadratis utilise les couleurs de thème par défaut.
+La page comporte le champ **Nom de l'espace de travail** et deux sections, **Logo** et **Couleurs principales**. Le logo et les couleurs sont optionnels. Sans logo, l'en-tête affiche le nom de l'espace de travail. Sans couleurs personnalisées, Kadratis utilise les couleurs de thème par défaut.
 
 - **Nom de l'espace de travail**
   - Identifie votre espace de travail dans l'en-tête, l'onglet du navigateur, les e-mails et les outils d'IA (voir [Où le nom de l'espace de travail apparaît](#ou-le-nom-de-lespace-de-travail-apparait))
@@ -30,10 +30,9 @@ La page comporte trois cartes : **Nom de l'espace de travail**, **Logo** et **Co
 
 ## Nom de l'espace de travail
 
-1. Saisissez le nom.
-2. Cliquez sur **Enregistrer les modifications**.
+Saisissez le nom. Il est enregistré après une courte pause dans la saisie, ou quand vous quittez le champ. Un nom vide ou de plus de 120 caractères n'est pas enregistré : l'erreur reste sous le champ jusqu'à ce que vous la corrigiez.
 
-**Réinitialiser par défaut** laisse le nom tel quel. Cette action retire les logos et les couleurs personnalisées.
+**Rétablir l'identité visuelle par défaut** laisse le nom tel quel. Cette action retire les logos et les couleurs personnalisées.
 
 ## Où le nom de l'espace de travail apparaît
 
@@ -51,6 +50,7 @@ Sans nom défini, ou avec le nom par défaut sur site « My Organization », ces
 
 - Formats : `PNG`, `JPG/JPEG`, `GIF`, `WEBP`
 - Taille max : `20 Mo`
+- Un fichier dont le contenu n'est pas une image dans l'un de ces formats est refusé, quel que soit son nom.
 
 ### Format de logo recommandé
 
@@ -60,25 +60,27 @@ Sans nom défini, ou avec le nom par défaut sur site « My Organization », ces
 
 ### Comment le définir
 
-La carte montre un aperçu d'en-tête clair et un aperçu d'en-tête sombre, chacun avec ses boutons **Téléverser le logo** et **Supprimer le logo**.
+La section montre un aperçu d'en-tête clair et un aperçu d'en-tête sombre, chacun avec ses boutons **Téléverser le logo** et **Supprimer le logo**.
 
-1. Sous l'aperçu clair, cliquez sur **Téléverser le logo** et choisissez votre fichier.
+1. Sous l'aperçu clair, cliquez sur **Téléverser le logo** et choisissez votre fichier. Le logo est publié dès que vous le choisissez.
 2. Si votre logo se lit mal sur un fond sombre (texte foncé, par exemple), téléversez une seconde version sous l'aperçu sombre.
-3. Sans logo pour le mode sombre, **Utiliser le logo du mode clair** décide de ce qu'affiche le mode sombre : le logo du mode clair quand il est activé, le nom de l'espace de travail en texte quand il est désactivé.
-4. Vérifiez les deux aperçus, puis cliquez sur **Enregistrer les modifications** pour publier.
+3. Avec un logo du mode clair et sans logo du mode sombre, **Utiliser le logo du mode clair** décide de ce qu'affiche le mode sombre : le logo du mode clair quand il est activé, le nom de l'espace de travail en texte quand il est désactivé. L'interrupteur n'apparaît que dans ce cas.
+4. Vérifiez les deux aperçus.
 
-Pour supprimer un logo, cliquez sur **Supprimer le logo** sous son aperçu. L'autre logo reste.
+Un fichier de plus de 20 Mo est refusé avant l'envoi. Un fichier refusé laisse le logo actuel en place, avec la raison sous son aperçu.
+
+Pour supprimer un logo, cliquez sur **Supprimer le logo** sous son aperçu. Il est supprimé aussitôt, et l'autre logo reste.
 
 Le mode sombre affiche le logo du mode sombre quand il existe. Le mode clair affiche toujours le logo du mode clair, ou le nom de l'espace de travail en texte s'il n'y en a pas. Les e-mails utilisent toujours le logo du mode clair, car leur fond est clair.
 
 ## Configuration des couleurs principales
 
-Vous pouvez définir les couleurs pour **Couleur principale en mode clair** et **Couleur principale en mode sombre** indépendamment. Chaque sélecteur de couleur propose quatre façons de saisir une valeur :
+Vous pouvez définir les couleurs pour **Couleur principale en mode clair** et **Couleur principale en mode sombre** indépendamment. Chaque couleur propose quatre façons de saisir une valeur :
 
-- Saisie hexadécimale (`#RRGGBB`)
-- Une boîte de dialogue de sélecteur de couleur (icône palette)
-- Pastilles de palette prédéfinies (une rangée organisée par mode)
-- Une action **Effacer** pour supprimer la valeur personnalisée
+- Saisie hexadécimale (`#RRGGBB`), enregistrée quand vous quittez le champ. Une valeur dans un autre format n'est pas enregistrée, et l'erreur reste sous le champ.
+- Une boîte de dialogue de sélecteur de couleur (icône palette), enregistrée à la fermeture du sélecteur
+- Pastilles de palette prédéfinies (une rangée organisée par mode), enregistrées au clic
+- Une action **Effacer** pour supprimer la valeur personnalisée, enregistrée au clic
 
 ### Comportement clair/sombre
 
@@ -91,21 +93,19 @@ Vous pouvez définir les couleurs pour **Couleur principale en mode clair** et *
 
 Après avoir choisi les couleurs, la page évalue la lisibilité du texte sur le fond choisi. Si le contraste descend en dessous du seuil de lisibilité pour l'un des modes, un avertissement consultatif apparaît avec le ratio de contraste.
 
-L'avertissement est informatif (vous pouvez quand même enregistrer), mais un faible contraste signifie généralement du texte blanc sur une couleur pâle ou du texte sombre sur une couleur saturée, ce qui devient fatigant à lire dans les interfaces réelles.
+L'avertissement ne bloque rien : les couleurs sont enregistrées. Un faible contraste signifie généralement du texte blanc sur une couleur pâle ou du texte sombre sur une couleur saturée, ce qui devient fatigant à lire dans les interfaces réelles.
 
-## Enregistrer et réinitialiser
+## Enregistrer et rétablir
 
-Trois actions au bas de la page contrôlent la persistance :
+Chaque champ s'enregistre seul, sans bouton Enregistrer : le nom après une pause dans la saisie ou quand vous quittez le champ, une couleur saisie quand vous quittez le champ, un logo dès que vous le choisissez, et une pastille, **Effacer**, le sélecteur de couleur et l'interrupteur du mode sombre aussitôt. À côté du titre de la page, la page indique **Enregistrement…**, puis **Enregistré**. Une valeur refusée revient à la valeur enregistrée, avec la raison sous son champ.
 
-- **Enregistrer les modifications** : enregistre le nom de l'espace de travail, les logos sélectionnés et les valeurs de couleur. Désactivé tant qu'il n'y a pas de modifications en attente, que le nom est vide ou dépasse 120 caractères, ou qu'une saisie hexadécimale est invalide.
-- **Annuler** : annule toute modification non enregistrée sur la page (n'affecte pas ce qui est déjà enregistré).
-- **Réinitialiser par défaut** : supprime les deux logos enregistrés et efface toutes les couleurs personnalisées. Le nom de l'espace de travail reste. Demande confirmation avant exécution.
+**Rétablir l'identité visuelle par défaut**, en haut de la page, supprime les deux logos et efface les couleurs personnalisées, et le mode sombre utilise de nouveau le logo du mode clair. Le nom de l'espace de travail reste. L'action demande d'abord confirmation, et n'apparaît que lorsque quelque chose diffère de la valeur par défaut.
 
-Une petite légende sous les actions affiche le compteur de **version du logo**, qui s'incrémente à chaque téléversement ou suppression d'un logo. C'est principalement une indication que les caches du navigateur seront rafraîchis.
+Chaque modification est consignée dans le **Journal d'audit**, sur l'espace de travail : qui a modifié quoi, avec la valeur avant et après. Un logo remplacé par un autre fichier est consigné comme remplacé. Les noms de fichiers et les emplacements de stockage ne sont pas consignés.
 
 ## Conseils
 
-- **Testez dans les deux thèmes** : basculez entre les thèmes clair et sombre avant d'enregistrer : la même couleur de marque fonctionne rarement dans les deux modes.
+- **Testez dans les deux thèmes** : basculez entre les thèmes clair et sombre après une modification : la même couleur de marque fonctionne rarement dans les deux modes.
 - **Préférez un fond transparent** : les logos simples avec des fonds transparents donnent le rendu d'en-tête le plus propre, en particulier en mode sombre.
-- **Utilisez Réinitialiser délibérément** : cela supprime à la fois les logos et toutes les couleurs personnalisées en une seule étape. Utilisez-le pour repartir à zéro, pas comme « annulation » d'un seul changement. C'est à cela que sert **Annuler**.
+- **Utilisez Rétablir délibérément** : cela supprime à la fois les logos et toutes les couleurs personnalisées en une seule étape. Pour revenir sur un seul changement, saisissez de nouveau la valeur précédente.
 - **Les couleurs de marque sont pour les accents** : Kadratis utilise la couleur principale sur les barres d'application, les boutons principaux et les liens. Choisissez quelque chose qui se lit clairement à la taille d'un bouton, pas seulement sur un site marketing.
