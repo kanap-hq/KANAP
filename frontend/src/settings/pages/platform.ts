@@ -52,9 +52,10 @@ export const PLATFORM_SETTINGS_PAGES: SettingsPageEntry[] = [
   ]),
   platformPage('platform.platform-ai', 'platform-ai', 'AdminPlatformAiPage', 'nav:sidebar.platform.platformAi', [
     'admin:platformAi.cards.provider',
-    'admin:platformAi.cards.planLimits',
     'admin:platformAi.fields.apiKey',
-    'admin:platformAi.disclosure.title',
+    'admin:platformAi.fields.disclosureName',
+    'admin:platformAi.cards.includedLimits',
+    'admin:platformAi.planLimits.monthlyLimit',
   ]),
   platformPage('platform.ops-dashboard', 'ops-dashboard', 'OpsDashboardPage', 'nav:sidebar.platform.opsDashboard', [
     'admin:opsDashboard.cards.requestsPerMinute',

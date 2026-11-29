@@ -365,6 +365,29 @@ describe('formatAuditValue', () => {
   it('names the units an account expects as the budget tab names them', () => {
     expect(formatAuditValue(['people', 'days'], 'expected_units', context({ locale: 'en', t: tEnAll, table: 'accounts' })).text).toBe('people, days');
     expect(formatAuditValue(['pieces'], 'expected_units', context({ locale: 'fr', t: tFrAll, table: 'accounts' })).text).toBe('pièces');
+    // Why the assistant's model is incomplete: by code, in the reader's language.
+    expect(formatAuditValue(['builtin_not_accepted'], 'provider_validation_codes', context({ locale: 'fr', t: tFr, table: 'ai_settings' })).text)
+      .toBe('Le modèle inclus de Kadratis attend la confirmation d\'un administrateur dans Administration > Kad.');
+    expect(formatAuditValue(['api_key_required'], 'provider_validation_codes', context({ locale: 'en', t, table: 'ai_settings' })).text)
+      .toBe('The model has no API key.');
+  });
+
+  it('names the stored English causes of rows written before the codes, in the reader\'s language', () => {
+    const tDe = i18n.getFixedT('de', 'admin') as unknown as Translate;
+    const stored = (value: string[], locale: 'fr' | 'de', translate: Translate) => formatAuditValue(
+      value, 'provider_validation_errors', context({ locale, t: translate, table: 'ai_settings' }),
+    ).text;
+    const confirmFr = 'Le modèle inclus de Kadratis attend la confirmation d\'un administrateur dans Administration > Kad.';
+    expect(stored(['The Kadratis included model needs an administrator\'s confirmation in Administration > Kad.'], 'fr', tFr)).toBe(confirmFr);
+    // The sentence named the product and the menu differently before: read with the text of today.
+    expect(stored(['The KANAP included model needs an administrator\'s confirmation in Admin > Plaid.'], 'fr', tFr)).toBe(confirmFr);
+    expect(stored(['API key is required.'], 'de', tDe)).toBe('Das Modell hat keinen API-Schlüssel.');
+    expect(stored(['Built-in AI provider is not configured.'], 'de', tDe)).toBe('Der integrierte KI-Anbieter ist nicht konfiguriert.');
+    // A sentence of no known cause stays as stored.
+    expect(stored(['The gateway refused the model.'], 'fr', tFr)).toBe('The gateway refused the model.');
+    // Rows of today keep their codes.
+    expect(formatAuditValue(['api_key_required'], 'provider_validation_codes', context({ locale: 'de', t: tDe, table: 'ai_settings' })).text)
+      .toBe('Das Modell hat keinen API-Schlüssel.');
   });
 
   it('names a project, phase and milestone status, origin, modes and effort type from the portfolio lists', () => {

@@ -114,9 +114,8 @@ async function seedPlaid(): Promise<void> {
       [s.tenantId],
     ))[0].id;
     await q(
-      `INSERT INTO ai_settings (tenant_id, chat_enabled, mcp_enabled, provider_source, llm_provider, llm_endpoint_url, llm_model,
-                                llm_api_key_encrypted, web_search_enabled, glpi_enabled, chat_model_config_id, created_at, updated_at)
-       VALUES ($1, true, true, 'custom', 'custom', 'https://llm.example.test/v1', 'da-4d-model', 'test-secret', false, false, $2, now(), now())`,
+      `INSERT INTO ai_settings (tenant_id, chat_enabled, mcp_enabled, web_search_enabled, glpi_enabled, chat_model_config_id, created_at, updated_at)
+       VALUES ($1, true, true, false, false, $2, now(), now())`,
       [s.tenantId, model],
     );
     // Rita and Ulla share the role of the seed: the rights are the same, only the access differs.

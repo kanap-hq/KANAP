@@ -9,6 +9,7 @@ import { useLocale } from '../../i18n/useLocale';
 import { formatShortInstantDate } from '../../lib/dateFormat';
 import { getDotColor } from '../../utils/statusColors';
 import { SettingField } from './SettingField';
+import { SettingsTitleTag } from './SettingsSection';
 
 /** A connection test as the card shows it: stored on the saved values, or run in this session. */
 export type ConnectionTest = {
@@ -35,6 +36,8 @@ export interface ConnectionCardProps {
   title: string;
   /** What the connection is for, in a tooltip beside the name. */
   hint?: string;
+  /** A grey word beside the name: "installation" on a card of the installation's settings. */
+  tag?: string;
   /** A connection is saved: an untested card says "Saved, not tested yet" instead of "Never tested". */
   configured: boolean;
   /** Something on the card differs from what is saved: Save is on, leaving the page asks first. */
@@ -53,6 +56,11 @@ export interface ConnectionCardProps {
   onSave?: () => void;
   /** Save cannot run although something changed (a secret to enter again). */
   saveDisabled?: boolean;
+  /**
+   * Back to the saved values (masked secret, Replace): a Cancel after Save. Give it only while
+   * something on the card differs from what is saved, or a secret is being replaced.
+   */
+  onCancel?: () => void;
   /**
    * `file`: the values come from the configuration file. A lock line at the top with
    * `fileHint`, every field read-only (`locked`), no Save and no Replace; Test stays.
@@ -126,6 +134,7 @@ export function ConnectionCard(props: ConnectionCardProps) {
   const {
     title,
     hint,
+    tag,
     dirty,
     testing = false,
     saving = false,
@@ -133,6 +142,7 @@ export function ConnectionCard(props: ConnectionCardProps) {
     testDisabled = false,
     onSave,
     saveDisabled = false,
+    onCancel,
     source = 'screen',
     fileHint,
     actions,
@@ -176,6 +186,7 @@ export function ConnectionCard(props: ConnectionCardProps) {
           <Typography id={titleId} component="h2" sx={{ fontSize: 13, fontWeight: 500, color: 'kanap.text.primary' }}>
             {title}
           </Typography>
+          {tag && <SettingsTitleTag>{tag}</SettingsTitleTag>}
           {hint && <InfoHint text={hint} />}
         </Stack>
         <Box sx={{ flex: 1 }} />
@@ -226,6 +237,11 @@ export function ConnectionCard(props: ConnectionCardProps) {
                   {saving ? t('common:status.saving') : t('common:buttons.save')}
                 </Button>
               )))}
+              {!locked && onCancel && (
+                <Button variant="action" onClick={onCancel} disabled={saving}>
+                  {t('common:buttons.cancel')}
+                </Button>
+              )}
             </Stack>
           )}
         </>
@@ -268,6 +284,10 @@ export interface ConnectionSecretFieldProps {
   /** An example of the shape, for an empty field. */
   placeholder?: string;
   error?: string | null;
+  /** Replace was chosen: the field is open and empty (a secret that may be removed clears on an empty save). */
+  onReplace?: () => void;
+  /** Escape in the open field: back to the saved secret, as the card's Cancel. Absent: Escape does nothing. */
+  onCancel?: () => void;
 }
 
 const DOTS = '••••••••••••';
@@ -289,6 +309,8 @@ export function ConnectionSecretField({
   locked = false,
   placeholder,
   error,
+  onReplace,
+  onCancel,
 }: ConnectionSecretFieldProps) {
   const { t } = useTranslation(['common', 'admin']);
   const [replacing, setReplacing] = React.useState(false);
@@ -319,7 +341,10 @@ export function ConnectionSecretField({
               component="button"
               type="button"
               underline="hover"
-              onClick={() => setReplacing(true)}
+              onClick={() => {
+                setReplacing(true);
+                onReplace?.();
+              }}
               aria-label={t('common:connectionCard.replaceLabel', { name: label })}
               sx={{ fontSize: 12, whiteSpace: 'nowrap' }}
             >
@@ -335,6 +360,12 @@ export function ConnectionSecretField({
             autoComplete="new-password"
             value={value}
             onChange={(event) => onChange(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape' || !onCancel || locked) return;
+              event.preventDefault();
+              setReplacing(false);
+              onCancel();
+            }}
             placeholder={placeholder}
             required={addressChanged && !optional}
             error={invalid}

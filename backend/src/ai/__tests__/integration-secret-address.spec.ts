@@ -2,7 +2,6 @@ import * as assert from 'node:assert/strict';
 import { BadRequestException } from '@nestjs/common';
 import { AiModelConfig } from '../ai-model-config.entity';
 import { AiModelConfigService } from '../ai-model-config.service';
-import { AiProviderTestService } from '../ai-provider-test.service';
 import { AiSecretCipherService } from '../ai-secret-cipher.service';
 import { AiSettings } from '../ai-settings.entity';
 import { AiSettingsService } from '../ai-settings.service';
@@ -26,7 +25,7 @@ process.env.SSRF_ALLOWED_HOSTS = [
 
 const TENANT_ID = '11111111-1111-4111-8111-111111111111';
 
-// ---------------------------------------------------------------- AI settings (GLPI, legacy model key)
+// ---------------------------------------------------------------- AI settings (GLPI)
 
 function settingsRow(overrides?: Partial<AiSettings>): AiSettings {
   return {
@@ -34,16 +33,10 @@ function settingsRow(overrides?: Partial<AiSettings>): AiSettings {
     tenant_id: TENANT_ID,
     chat_enabled: false,
     mcp_enabled: false,
-    provider_source: 'custom',
     chat_model_config_id: null,
-    llm_provider: 'openai',
-    llm_api_key_encrypted: 'enc:stored-llm-key',
-    llm_endpoint_url: 'https://models.example.test/v1',
-    llm_model: 'gpt-4o-mini',
     mcp_key_max_lifetime_days: null,
     conversation_retention_days: null,
     web_search_enabled: false,
-    llm_supports_vision: true,
     glpi_enabled: false,
     glpi_url: 'https://glpi.example.com/helpdesk',
     glpi_user_token_encrypted: 'enc:stored-user-token',
@@ -171,32 +164,6 @@ async function testGlpiEnabledNewAddressAsksForTheToken() {
   );
 }
 
-async function testLegacyModelKeyFollowsItsDestination() {
-  {
-    const { service } = settingsService(settingsRow());
-    const saved = await service.update(TENANT_ID, { llm_endpoint_url: 'https://other-models.example.test/v1' });
-    assert.equal(saved.llm_api_key_encrypted, null);
-  }
-  {
-    const { service } = settingsService(settingsRow({ llm_endpoint_url: null }));
-    const saved = await service.update(TENANT_ID, { llm_provider: 'anthropic' });
-    assert.equal(saved.llm_api_key_encrypted, null, 'another provider service is another destination');
-  }
-  {
-    const { service } = settingsService(settingsRow());
-    const saved = await service.update(TENANT_ID, {
-      llm_endpoint_url: 'https://other-models.example.test/v1',
-      llm_api_key: 'new-key',
-    });
-    assert.equal(saved.llm_api_key_encrypted, 'enc:new-key');
-  }
-  {
-    const { service } = settingsService(settingsRow());
-    const saved = await service.update(TENANT_ID, { llm_endpoint_url: 'https://MODELS.example.test/v1/', llm_model: 'x' });
-    assert.equal(saved.llm_api_key_encrypted, 'enc:stored-llm-key');
-  }
-}
-
 // ---------------------------------------------------------------- Model registry entries
 
 function modelConfig(overrides?: Partial<AiModelConfig>): AiModelConfig {
@@ -261,54 +228,6 @@ async function testModelEntryKeyFollowsItsDestination() {
     null,
     'a provider that ignores the address calls its own service',
   );
-}
-
-// ---------------------------------------------------------------- Settings model test (stored key)
-
-function providerTestService(captured: { apiKey?: string | null; calls: number }) {
-  const adapter = {
-    descriptor: { id: 'custom', capabilities: { requiresApiKey: true, allowsCustomEndpoint: true } },
-    createStream: async function* (params: any) {
-      captured.calls += 1;
-      captured.apiKey = params.apiKey;
-      yield { type: 'done' };
-    },
-  };
-  return new AiProviderTestService(
-    { find: async () => settingsRow({ llm_provider: 'custom' }) } as any,
-    { decrypt: (value: string) => value.replace(/^enc:/, '') } as any,
-    {
-      validate: (snapshot: any) => (snapshot.has_llm_api_key ? [] : ['API key is required.']),
-      get: () => adapter,
-    } as any,
-  );
-}
-
-async function testProviderTestKeepsTheStoredKeyAtItsAddress() {
-  {
-    const captured = { calls: 0 } as { apiKey?: string | null; calls: number };
-    const result = await providerTestService(captured).testProvider(TENANT_ID, {
-      llm_endpoint_url: 'https://other-models.example.test/v1',
-    });
-    assert.equal(captured.calls, 0, 'nothing is sent to another address with the stored key');
-    assert.equal(result.ok, false);
-    assert.deepEqual(result.validation_errors, ['API key is required.']);
-  }
-  {
-    const captured = { calls: 0 } as { apiKey?: string | null; calls: number };
-    await providerTestService(captured).testProvider(TENANT_ID, {
-      llm_endpoint_url: 'https://other-models.example.test/v1',
-      llm_api_key: 'typed-key',
-    });
-    assert.equal(captured.apiKey, 'typed-key');
-  }
-  {
-    const captured = { calls: 0 } as { apiKey?: string | null; calls: number };
-    await providerTestService(captured).testProvider(TENANT_ID, {
-      llm_endpoint_url: 'https://MODELS.example.test/v1/',
-    });
-    assert.equal(captured.apiKey, 'stored-llm-key');
-  }
 }
 
 // ---------------------------------------------------------------- GLPI connection test
@@ -518,9 +437,7 @@ async function run() {
     ['GLPI: the same address, however spelled, keeps the tokens', testGlpiSameAddressKeepsTokens],
     ['GLPI: an address stored in an older form keeps the tokens', testGlpiAddressStoredInAnOlderFormKeepsTokens],
     ['GLPI: an enabled connection moved without its token is refused', testGlpiEnabledNewAddressAsksForTheToken],
-    ['Settings model key follows its destination', testLegacyModelKeyFollowsItsDestination],
     ['Model entry key follows its destination', testModelEntryKeyFollowsItsDestination],
-    ['Model test sends the stored key only to its address', testProviderTestKeepsTheStoredKeyAtItsAddress],
     ['GLPI test sends the stored tokens only to their address', testGlpiTestKeepsStoredTokensAtTheirAddress],
     ['PRTG: the stored credential follows its address, with a trace', testPrtgCredentialFollowsItsAddress],
     ['PRTG test sends the stored credential only to its address', testPrtgTestKeepsTheStoredCredentialAtItsAddress],

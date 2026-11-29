@@ -30,8 +30,12 @@ export type PlatformAiConfigPayload = {
   config: PlatformAiConfig | null;
   available_providers: ProviderDescriptor[];
   free_monthly_message_limit: number;
+  /** The bounds the server refuses the limits out of (`AI_LIMIT_OUT_OF_RANGE`). */
+  limit_bounds: Record<PlatformAiLimitField, { min: number; max: number }>;
   usage: PlatformAiUsageRow[];
 };
+
+export type PlatformAiLimitField = 'rate_limit_tenant_per_minute' | 'rate_limit_user_per_hour' | 'monthly_message_limit';
 
 export const platformAiApi = {
   async getConfig(): Promise<PlatformAiConfigPayload> {

@@ -658,5 +658,6 @@
   "prtg_timeout": "Le serveur PRTG n'a pas répondu à temps.",
   "prtg_rate_limited": "PRTG refuse d'autres demandes pour le moment. Réessayez dans quelques minutes.",
   "prtg_invalid_response": "Le serveur PRTG a renvoyé une réponse illisible. Vérifiez que l'adresse pointe vers PRTG.",
-  "prtg_unreachable": "Le serveur PRTG n'a pas pu être joint."
+  "prtg_unreachable": "Le serveur PRTG n'a pas pu être joint.",
+  "AI_LIMIT_OUT_OF_RANGE": "Saisissez un nombre entier de {{min}} à {{max}}."
 }

@@ -336,31 +336,15 @@ async function seedAiExecutionTestData(tenantOne: string, tenantTwo: string) {
 
     await setCurrentTenant(runner, tenantOne);
     await runner.query(
-      `INSERT INTO ai_settings (
-         tenant_id,
-         chat_enabled,
-         mcp_enabled,
-         llm_provider,
-         llm_model,
-         created_at,
-         updated_at
-       )
-       VALUES ($1, true, false, 'openai', 'gpt-4o-mini', now(), now())`,
+      `INSERT INTO ai_settings (tenant_id, chat_enabled, mcp_enabled, created_at, updated_at)
+       VALUES ($1, true, false, now(), now())`,
       [tenantOne],
     );
 
     await setCurrentTenant(runner, tenantTwo);
     await runner.query(
-      `INSERT INTO ai_settings (
-         tenant_id,
-         chat_enabled,
-         mcp_enabled,
-         llm_provider,
-         llm_model,
-         created_at,
-         updated_at
-       )
-       VALUES ($1, false, true, 'custom', 'tenant-two-model', now(), now())`,
+      `INSERT INTO ai_settings (tenant_id, chat_enabled, mcp_enabled, created_at, updated_at)
+       VALUES ($1, false, true, now(), now())`,
       [tenantTwo],
     );
 

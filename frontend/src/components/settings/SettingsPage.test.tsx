@@ -126,6 +126,45 @@ describe('SettingField', () => {
     expect(field).toHaveAttribute('aria-invalid', 'true');
   });
 
+  it('shows a value set in the configuration file read-only, with the lock line under it', () => {
+    const field = (locked?: boolean) => (
+      <ThemeProvider theme={createAppTheme('light')}>
+        <SettingField label="Images analysed per ticket" locked={locked}>
+          {({ readOnly, aria }) => <TextField variant="standard" value="5" InputProps={{ readOnly }} inputProps={{ 'aria-label': 'images', ...aria }} />}
+        </SettingField>
+      </ThemeProvider>
+    );
+    const { rerender } = render(field(true));
+    expect(screen.getByRole('textbox', { name: 'images' })).toHaveAttribute('readonly');
+    expect(screen.getByText('common:connectionCard.setInFile')).toBeInTheDocument();
+    rerender(field());
+    expect(screen.getByRole('textbox', { name: 'images' })).not.toHaveAttribute('readonly');
+    expect(screen.queryByText('common:connectionCard.setInFile')).not.toBeInTheDocument();
+  });
+
+  it('describes a locked control by its hint, the lock line and its refusal, in one list', () => {
+    renderIn(
+      <SettingField label="Images analysed per ticket" hint="Per ticket." error="At most 10." locked>
+        {({ readOnly, aria }) => <TextField variant="standard" value="12" InputProps={{ readOnly }} inputProps={{ 'aria-label': 'images', ...aria }} />}
+      </SettingField>,
+    );
+    const field = screen.getByRole('textbox', { name: 'images' });
+    expect(field.getAttribute('aria-describedby')?.split(' ')).toHaveLength(3);
+    expect(field).toHaveAccessibleDescription('Per ticket. common:connectionCard.setInFile At most 10.');
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('takes a locked value only with a render function, which draws the control read-only', () => {
+    // A plain element would stay editable under the lock line: the type refuses it.
+    const plain = (
+      // @ts-expect-error a locked field needs the render function
+      <SettingField label="Size" locked>
+        <input aria-label="size" defaultValue="25" />
+      </SettingField>
+    );
+    expect(plain).toBeTruthy();
+  });
+
   it('ties the refusal to a plain control given as is', () => {
     renderIn(
       <SettingField label="Size" error="At most 20.">
