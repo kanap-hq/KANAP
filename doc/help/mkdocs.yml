@@ -177,6 +177,7 @@ plugins:
             "Connected apps": "Applications connectées"
             "Usage & costs": "Utilisation & coûts"
             Integrations: Intégrations
+            Email: "Courriel"
             "Scheduled Tasks": "Tâches planifiées"
             "All settings": "Tous les paramètres"
             "AI Agents": "Agents IA"
@@ -275,6 +276,7 @@ plugins:
             "Connected apps": "Verbundene Apps"
             "Usage & costs": "Nutzung & Kosten"
             Integrations: Integrationen
+            Email: "E-Mail"
             "Scheduled Tasks": "Geplante Aufgaben"
             "All settings": "Alle Einstellungen"
             "AI Agents": "KI-Agenten"
@@ -373,6 +375,7 @@ plugins:
             "Connected apps": "Aplicaciones conectadas"
             "Usage & costs": "Uso y costes"
             Integrations: Integraciones
+            Email: "Correo electrónico"
             "Scheduled Tasks": "Tareas programadas"
             "All settings": "Toda la configuración"
             "AI Agents": "Agentes IA"
@@ -488,6 +491,7 @@ nav:
     - Kad Settings: ai-settings.md
     - "Usage & costs": ai-usage.md
     - Integrations: integrations.md
+    - Email: email.md
     - Scheduled Tasks: scheduled-tasks.md
     - All settings: all-settings.md
 

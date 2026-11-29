@@ -52,7 +52,8 @@ export class ResendTransport implements EmailTransport {
     this.client = new Resend(apiKey);
   }
 
-  async send(options: SendEmailOptions): Promise<void> {
+  /** `signal` ends the request early (a test, which waits less than the queue). */
+  async send(options: SendEmailOptions, signal?: AbortSignal): Promise<void> {
     const to = Array.isArray(options.to) ? options.to : [options.to];
     const replyTo = options.replyTo
       ? (Array.isArray(options.replyTo) ? options.replyTo : [options.replyTo])
@@ -67,12 +68,13 @@ export class ResendTransport implements EmailTransport {
       replyTo,
       headers: options.headers,
       attachments: mapAttachments(options.attachments),
-    });
+    }, signal ? { signal } : undefined);
 
     if (result.error) {
       const error = new Error(result.error.message ?? 'Failed to send email') as DeliveryError;
       error.name = result.error.name ?? 'ResendError';
       error.code = result.error.name;
+      if (typeof result.error.statusCode === 'number') error.responseCode = result.error.statusCode;
       throw error;
     }
   }

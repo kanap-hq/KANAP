@@ -349,23 +349,37 @@ export const ENV_REGISTRY: readonly EnvVariable[] = [
     example: commented('advanced', 'false', ['true: the cleanup of orphaned attachments lists the files it would delete and deletes none.']),
   }),
 
-  // Email.
-  entry('RESEND_API_KEY', { domain: 'email', modes: BOTH, kind: 'operator', secret: true, example: commented('email', 're_xxxxx', ['Resend:']) }),
-  entry('RESEND_FROM_EMAIL', { domain: 'email', modes: BOTH, kind: 'operator', default: 'Kadratis <no-reply@kadratis.com>', example: commented('email', 'Kadratis <noreply@your-domain.com>') }),
+  // Email. The SMTP server and Resend are installation settings (installation/email-installation-settings.domain.ts),
+  // a group at a time: one variable of a group set in the file, and the whole group comes from the file;
+  // unset, the values stored on the Email page of the installation apply within 30 seconds.
+  entry('RESEND_API_KEY', {
+    domain: 'email', modes: BOTH, kind: 'operator', secret: true, takesEffect: 'immediate', default: 'the key stored for the installation, if any',
+    screen: 'ops.email', example: commented('email', 're_xxxxx', ['Resend:']),
+  }),
+  entry('RESEND_FROM_EMAIL', {
+    domain: 'email', modes: BOTH, kind: 'operator', takesEffect: 'immediate', default: 'the sender stored for the installation, else Kadratis <no-reply@kadratis.com>',
+    screen: 'ops.email', example: commented('email', 'Kadratis <noreply@your-domain.com>'),
+  }),
   entry('RESEND_BASE_URL', { domain: 'email', modes: BOTH, kind: 'tooling', readBy: 'npm:resend', reason: 'tooling' }),
   entry('SMTP_HOST', {
-    domain: 'email', modes: ONPREM, kind: 'operator',
+    domain: 'email', modes: ONPREM, kind: 'operator', takesEffect: 'immediate', default: 'the server stored for the installation, if any', screen: 'ops.email',
     example: commented('email', 'smtp.your-domain.com', [
       'SMTP (single-tenant only, wins over Resend when both are set).',
       'SMTP_USER and SMTP_PASSWORD go together: set both or neither.',
     ]),
   }),
-  entry('SMTP_PORT', { domain: 'email', modes: ONPREM, kind: 'operator', default: '587', example: commented('email', '587') }),
-  entry('SMTP_SECURE', { domain: 'email', modes: ONPREM, kind: 'operator', default: 'true on port 465, false otherwise', example: commented('email', 'false') }),
-  entry('SMTP_USER', { domain: 'email', modes: ONPREM, kind: 'operator', example: commented('email', '') }),
-  entry('SMTP_PASSWORD', { domain: 'email', modes: ONPREM, kind: 'operator', secret: true, aliases: ['SMTP_PASS'], example: commented('email', '') }),
-  entry('SMTP_PASS', { domain: 'email', modes: ONPREM, kind: 'deprecated', reason: 'tooling', secret: true }),
-  entry('SMTP_FROM', { domain: 'email', modes: ONPREM, kind: 'operator', example: commented('email', 'Kadratis <noreply@your-domain.com>') }),
+  entry('SMTP_PORT', { domain: 'email', modes: ONPREM, kind: 'operator', takesEffect: 'immediate', default: 'the value stored for the installation, else 587', screen: 'ops.email', example: commented('email', '587') }),
+  entry('SMTP_SECURE', {
+    domain: 'email', modes: ONPREM, kind: 'operator', takesEffect: 'immediate', default: 'the value stored for the installation, else true on port 465, false otherwise',
+    screen: 'ops.email', example: commented('email', 'false'),
+  }),
+  entry('SMTP_USER', { domain: 'email', modes: ONPREM, kind: 'operator', takesEffect: 'immediate', default: 'the user stored for the installation, if any', screen: 'ops.email', example: commented('email', '') }),
+  entry('SMTP_PASSWORD', {
+    domain: 'email', modes: ONPREM, kind: 'operator', secret: true, aliases: ['SMTP_PASS'], takesEffect: 'immediate', default: 'the password stored for the installation, if any',
+    screen: 'ops.email', example: commented('email', ''),
+  }),
+  entry('SMTP_PASS', { domain: 'email', modes: ONPREM, kind: 'deprecated', reason: 'tooling', secret: true, takesEffect: 'immediate', screen: 'ops.email' }),
+  entry('SMTP_FROM', { domain: 'email', modes: ONPREM, kind: 'operator', takesEffect: 'immediate', default: 'the sender stored for the installation, if any', screen: 'ops.email', example: commented('email', 'Kadratis <noreply@your-domain.com>') }),
   entry('EMAIL_QUEUE_MIN_INTERVAL_MS', { domain: 'email', modes: BOTH, kind: 'operator', reason: 'tuning', default: '700 with Resend, 2100 with SMTP', example: commented('email-tuning', '') }),
   entry('EMAIL_RATE_LIMIT_MAX_RETRIES', { domain: 'email', modes: BOTH, kind: 'operator', reason: 'tuning', default: '5', example: commented('email-tuning', '5') }),
   entry('EMAIL_RATE_LIMIT_RETRY_BASE_MS', { domain: 'email', modes: BOTH, kind: 'operator', reason: 'tuning', default: '1500', example: commented('email-tuning', '1500') }),
@@ -606,9 +620,10 @@ export const ENV_EXAMPLE_SECTIONS: readonly EnvExampleSection[] = [
     'AI_CHAT_ENABLED: the Kad chat assistant. AI_MCP_ENABLED: MCP access and AI API keys.',
     'AI_SETTINGS_ENABLED: the Artificial intelligence page of the administration (providers, models)',
     'and the agents.',
-    'SETTINGS_ENCRYPTION_SECRET: needed to store provider keys and connection tokens (openssl rand',
-    '-hex 32). Changing it makes the stored keys unreadable: back it up with this file. Its former',
-    'name, AI_SETTINGS_ENCRYPTION_SECRET, still works; do not set both to different values.',
+    'SETTINGS_ENCRYPTION_SECRET: needed to store provider keys, connection tokens, the SMTP password',
+    'and the Resend key (openssl rand -hex 32). Changing it makes the stored keys unreadable: back it',
+    'up with this file. Its former name, AI_SETTINGS_ENCRYPTION_SECRET, still works; do not set both',
+    'to different values.',
   ]),
   section('ai-tuning', [], true),
   section('security-boundaries', [], true),

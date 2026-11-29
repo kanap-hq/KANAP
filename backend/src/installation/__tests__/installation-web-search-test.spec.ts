@@ -45,7 +45,8 @@ const captureLogger: LoggerService = {
 /** The controller with settings that must not be touched: the test reads and writes none of them. */
 function controller() {
   const untouched = new Proxy({}, { get: (_target, name) => () => { throw new Error(`settings.${String(name)} called`); } });
-  return new InstallationSettingsController(untouched as any, new BraveSearchService());
+  // The e-mail service is not touched either.
+  return new InstallationSettingsController(untouched as any, new BraveSearchService(), untouched as any);
 }
 
 type Runner = { isReleased: boolean; isTransactionActive: boolean; commitTransaction: () => Promise<void>; release: () => Promise<void> };

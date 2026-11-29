@@ -81,6 +81,11 @@ export const RATE_LIMITS = {
    */
   publicBrandingLogo: { limit: 600, ttl: 60_000 },
   /**
+   * Test of the installation's e-mail settings (`POST admin/installation/email/test`), per user:
+   * each test is one message to the person who asks.
+   */
+  emailTest: { limit: 5, ttl: 10 * 60_000 },
+  /**
    * Test of the web search key of the installation (`POST admin/installation/ai/test-web-search`),
    * per user: each test is one search sent to Brave Search.
    */
