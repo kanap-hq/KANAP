@@ -9,6 +9,8 @@ import {
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import InfoHint from '../workspace/InfoHint';
+import type { AutosaveStatus } from '../../hooks/useAutosave';
+import { SettingsSaveStatus } from './SettingsPage';
 
 export interface SettingsSectionProps {
   title: string;
@@ -26,19 +28,32 @@ export interface SettingsSectionProps {
    * it, nothing under it; `description`, `defaultExpanded`, `actions` and `controls` do not apply.
    */
   variant?: 'collapsible' | 'flat';
+  /**
+   * A flat section with an autosave of its own (a screen whose sections save apart, without a page
+   * header): its save state, on the right of the title. Omitted, the section shows none.
+   */
+  status?: AutosaveStatus;
 }
 
 /** A flat section of a settings page: its title, then its fields. */
-function FlatSettingsSection({ title, hint, children }: Pick<SettingsSectionProps, 'title' | 'hint' | 'children'>) {
+function FlatSettingsSection({ title, hint, status, children }: Pick<SettingsSectionProps, 'title' | 'hint' | 'status' | 'children'>) {
   const titleId = React.useId();
+  const heading = (
+    <Stack direction="row" alignItems="center" spacing={0.5} sx={status === undefined ? { mb: 1 } : undefined}>
+      <Typography id={titleId} component="h2" sx={{ fontSize: 13, fontWeight: 500, color: 'kanap.text.primary' }}>
+        {title}
+      </Typography>
+      {hint && <InfoHint text={hint} />}
+    </Stack>
+  );
   return (
     <Box component="section" aria-labelledby={titleId} sx={{ mt: 3 }}>
-      <Stack direction="row" alignItems="center" spacing={0.5} sx={{ mb: 1 }}>
-        <Typography id={titleId} component="h2" sx={{ fontSize: 13, fontWeight: 500, color: 'kanap.text.primary' }}>
-          {title}
-        </Typography>
-        {hint && <InfoHint text={hint} />}
-      </Stack>
+      {status === undefined ? heading : (
+        <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2} sx={{ mb: 1 }}>
+          {heading}
+          <SettingsSaveStatus status={status} />
+        </Stack>
+      )}
       {children}
     </Box>
   );
@@ -48,7 +63,9 @@ function FlatSettingsSection({ title, hint, children }: Pick<SettingsSectionProp
  * A section of a settings page: collapsible (MUI Accordion with deferred rendering), or flat.
  */
 export function SettingsSection(props: SettingsSectionProps) {
-  if (props.variant === 'flat') return <FlatSettingsSection title={props.title} hint={props.hint}>{props.children}</FlatSettingsSection>;
+  if (props.variant === 'flat') {
+    return <FlatSettingsSection title={props.title} hint={props.hint} status={props.status}>{props.children}</FlatSettingsSection>;
+  }
   return <CollapsibleSettingsSection {...props} />;
 }
 

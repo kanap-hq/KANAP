@@ -199,6 +199,8 @@ async function testWritesAuditAndLocks(seeded: Seeded) {
 
     await service.update('ai', { ticket_max_images: 3 }, context);
     await service.update('ai', { ticket_max_images: 3, chat_max_tokens: 4096 }, context); // nothing changes
+    // A key replaced by another: both sides say "set", the entry says it was replaced.
+    await service.update('ai', { web_search_api_key: `${BRAVE_KEY}-2` }, context);
     const cleared = await service.update('ai', { web_search_api_key: null }, context);
     assert.equal(cleared.settings.web_search_api_key.source, 'default');
 
@@ -206,6 +208,7 @@ async function testWritesAuditAndLocks(seeded: Seeded) {
     assert.deepEqual(entries.map((e: any) => [e.action, e.before_json, e.after_json]), [
       ['create', null, { chat_max_tokens: 4096, web_search_key_set: true }],
       ['update', { ticket_max_images: null }, { ticket_max_images: 3 }],
+      ['update', { web_search_key_set: true }, { web_search_key_set: true, web_search_key_replaced: true }],
       ['update', { web_search_key_set: true }, { web_search_key_set: false }],
     ]);
     assert.ok(entries.every((e: any) => e.user_id === seeded.userId), 'the author is named');
@@ -458,9 +461,9 @@ async function testUnreadableStoredKey(seeded: Seeded) {
 
     const entries = await auditEntries(runner, seeded.tenantId);
     assert.deepEqual(entries.slice(-2).map((e: any) => [e.before_json, e.after_json]), [
-      [{ web_search_key_set: true }, { web_search_key_set: true }],
+      [{ web_search_key_set: true }, { web_search_key_set: true, web_search_key_replaced: true }],
       [{ web_search_key_set: true }, { web_search_key_set: false }],
-    ], 'the audit says a key was stored');
+    ], 'the audit says a key was stored, and replaced');
   } finally {
     process.env.AI_SETTINGS_ENCRYPTION_SECRET = SECRET;
     await finish(runner, 'rollback');

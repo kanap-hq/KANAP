@@ -85,7 +85,15 @@ Dokumenttypen sind wichtig, weil sie:
 
 Ein subtiles, aber wichtiges Verhalten: Wenn ein Dokument aus einer Vorlage erstellt wurde und Sie später seinen Dokumenttyp in einen anderen Typ ändern, wird die Vorlagenverknüpfung gelöscht. Das verhindert, dass der Artikel vorgibt, einer Vorlage zu folgen, der er nicht mehr entspricht.
 
-Beim Durchsuchen der Bibliothek **Vorlagen** können Administratoren das Panel **Typen verwalten** öffnen, um Dokumenttypen zu erstellen, umzubenennen, zu deaktivieren oder neu zu sortieren.
+Beim Durchsuchen der Bibliothek **Vorlagen** öffnen Administratoren **Typen verwalten**, um die Dokumenttypen zu ändern. Jede Änderung wird von selbst gespeichert, und unten im Dialog steht, wann sie gespeichert ist.
+
+- **Typ hinzufügen** fügt unten eine Zeile hinzu, mit dem Cursor in ihrem Namen. Der Typ wird angelegt, sobald sein Name gespeichert ist; eine leer gelassene Zeile wird nie angelegt. Ein Name, den bereits ein anderer Typ trägt, wird abgelehnt.
+- Name, Beschreibung und Reihenfolge werden gespeichert, wenn Sie das Feld verlassen oder kurz nachdem Sie aufgehört haben zu tippen. **Nicht mehr anbieten** wird sofort gespeichert: Der Typ bleibt an den Dokumenten, die ihn haben, und wird für neue nicht mehr angeboten.
+- Ein integrierter Typ behält seinen Namen, angezeigt mit **Integriert**; seine Beschreibung und seine Reihenfolge lassen sich weiterhin ändern. Integrierte Typen werden immer angeboten, weil Kadratis sie selbst verwendet. Der Standardtyp ist mit **Standard** gekennzeichnet.
+- Das Löschsymbol entfernt ohne Rückfrage einen Typ, den kein Dokument verwendet. Ein Typ, den Dokumente verwenden, lässt sich nicht löschen: Kadratis nennt die Zahl der Dokumente, die ihn verwenden, und bietet stattdessen an, ihn nicht mehr anzubieten. Integrierte Typen haben kein Löschsymbol.
+- **Schließen** oder Escape sendet zuerst, was noch wartet. Wird eine Änderung in diesem Moment abgelehnt, bleibt der Dialog offen, das Feld zeigt wieder seinen gespeicherten Wert und der Grund erscheint darunter. Eine bereits angezeigte Ablehnung hält nichts zurück: **Schließen** oder Escape schließt den Dialog, und der abgelehnte Wert bleibt zurück.
+
+Jede Änderung an einem Dokumenttyp wird im Audit-Protokoll festgehalten.
 
 ### Verwaltete Dokumente
 
@@ -162,7 +170,7 @@ Ordnerverschiebungen folgen der gleichen Idee wie Dokumentverschiebungen. Das Re
 - **Neu** (Split-Schaltfläche): erstellt ein leeres Dokument in der aktiven Bibliothek oder öffnet den Vorlagen-Picker, um aus einer veröffentlichten Vorlage zu erstellen
 - **Verschieben**: verschiebt ausgewählte Dokumente in einen anderen Ordner oder eine andere Bibliothek
 - **Löschen**: entfernt ausgewählte Dokumente dauerhaft (nur Admin; nicht verfügbar für verwaltete Dokumente). Vor dem Löschen nennt die Bestätigung die behaltenen Dokumente mit dem Grund
-- **Typen verwalten**: nur innerhalb der Bibliothek **Vorlagen** für Administratoren sichtbar; öffnet den Dokumenttyp-Editor
+- **Typen verwalten**: nur innerhalb der Bibliothek **Vorlagen** für Administratoren sichtbar; öffnet die Liste der Dokumenttypen
 
 ## Ein Dokument erstellen und gestalten
 

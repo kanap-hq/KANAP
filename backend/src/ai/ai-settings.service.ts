@@ -405,6 +405,8 @@ export class AiSettingsService {
       }
       settings.llm_provider = provider;
     }
+    // A stored key replaced by a typed one leaves both sides of the entry alike: the entry says so.
+    const llmKeyReplaced = !!existing && !!settings.llm_api_key_encrypted && !!normalizeNullableString(input.llm_api_key);
     if (Object.prototype.hasOwnProperty.call(input, 'llm_api_key')) {
       const raw = normalizeNullableString(input.llm_api_key);
       settings.llm_api_key_encrypted = raw ? this.cipher.encrypt(raw) : null;
@@ -567,6 +569,7 @@ export class AiSettingsService {
           before: beforeView,
           after: {
             ...auditView(await this.toView(saved, opts)),
+            ...(llmKeyReplaced ? { llm_api_key_replaced: true } : {}),
             ...(glpiUserTokenReplaced ? { glpi_user_token_replaced: true } : {}),
             ...(glpiAppTokenReplaced ? { glpi_app_token_replaced: true } : {}),
           },

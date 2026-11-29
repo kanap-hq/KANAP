@@ -1234,6 +1234,8 @@
       "interfaces_other": "{{count}} Schnittstellen",
       "connections_one": "{{count}} Verbindung",
       "connections_other": "{{count}} Verbindungen",
+      "documents_one": "{{count}} Dokument",
+      "documents_other": "{{count}} Dokumente",
       "app_instances_one": "{{count}} Bereitstellung",
       "app_instances_other": "{{count}} Bereitstellungen",
       "interface_bindings_one": "{{count}} Schnittstellenbindung",

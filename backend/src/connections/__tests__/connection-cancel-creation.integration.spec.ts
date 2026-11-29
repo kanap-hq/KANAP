@@ -261,7 +261,18 @@ async function testCreatedWholeWithAToken() {
 
     const changes = () => controller.creationChanges(created.id, created.creation_token, req(creatorId));
     assert.deepEqual(await changes(), { changes: { fields: 0, children: {} } }, 'what the creation gave is no change');
+    // A save that repeats what is stored, its protocol included, writes no history row: Cancel sees nothing.
+    const updatesOf = async () => (await runner.query(
+      `SELECT after_json FROM audit_log WHERE tenant_id = $1 AND table_name = 'connections' AND record_id = $2 AND action = 'update'`,
+      [tenantId, created.id],
+    )).map((row: { after_json: Record<string, unknown> }) => row.after_json);
+    await crud.update(created.id, { name: 'Web to db', protocols: [{ code: 'https', port_override: '8443' }] }, tenantId, creatorId, opts);
+    assert.deepEqual(await updatesOf(), [], 'an identical save writes no row');
+    assert.deepEqual(await changes(), { changes: { fields: 0, children: {} } }, 'an identical save is no change');
     await crud.update(created.id, { protocol_codes: ['https', 'ssh'] }, tenantId, creatorId, opts);
+    const [protocolRow] = await updatesOf();
+    assert.equal(protocolRow?.protocols_changed, true, 'a change of the protocols alone is named in its row');
+    assert.equal(protocolRow?.servers_changed, undefined, 'the servers did not change');
     assert.deepEqual(await changes(), { changes: { fields: 0, children: { protocol: 2 } } }, 'protocols written since the creation');
     await crud.update(created.id, { description: 'Orders' }, tenantId, creatorId, opts);
     assert.deepEqual(await changes(), { changes: { fields: 1, children: { protocol: 2 } } }, 'a field and the protocols');

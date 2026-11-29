@@ -392,9 +392,10 @@ export const MODULE_SETTINGS_PAGES: SettingsPageEntry[] = [
     labelKey: 'knowledge:actions.manageTypes',
     menuKeys: ['nav:workspaces.knowledge'],
     settingKeys: [
-      'knowledge:typesManager.fields.name',
-      'knowledge:typesManager.fields.description',
-      'knowledge:typesManager.columns.active',
+      'knowledge:typesManager.columns.name',
+      'knowledge:typesManager.columns.description',
+      'knowledge:typesManager.columns.order',
+      'knowledge:typesManager.columns.stopOffering',
       'knowledge:typesManager.flags.default',
     ],
     open: level('knowledge', 'admin'),
