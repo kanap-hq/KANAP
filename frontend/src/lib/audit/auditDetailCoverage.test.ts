@@ -7,8 +7,8 @@ import { auditFields, auditHasNonObjectPayload } from './auditLogValues';
 // (a record's own label, `auditLabels`, or a child label, `children`, of
 // `audit/record-history/records/*.ts`), and the detail presents a payload it cannot read as fields
 // the way the record's History tab does, or its writers store one object per entry, which the field
-// table reads without falling back to the raw data. The fixture holds one such object per table of
-// the second kind. A new audited table with neither fails here: declare it in the record history,
+// table reads without falling back to the raw data (a set of ids under `ids` or `members` is not
+// such an object). The fixture holds one such object per table of the second kind. A new audited table with neither fails here: declare it in the record history,
 // or add its object payload to the fixture. The table names are swept as `auditTableNames.test.ts`
 // sweeps them: its fixture plus the literal names of the backend sources. A checkout without the
 // backend checks the fixture only.
@@ -64,9 +64,15 @@ function historyLabels(): Set<string> {
 
 const payloads = OBJECT_PAYLOADS as Record<string, Record<string, unknown>>;
 
-function readsAsFields(table: string): boolean {
-  const entry = { action: 'create', table_name: table, before_json: null, after_json: payloads[table] };
-  return !auditHasNonObjectPayload(entry) && auditFields(entry).rows.length > 0;
+/** A set of ids (`{ ids }`, `{ members }`): the server presents it by the record history only (`auditPayloadUnreadable`). */
+function isIdSet(payload: unknown): boolean {
+  return !!payload && typeof payload === 'object' && !Array.isArray(payload)
+    && ['ids', 'members'].some((key) => Array.isArray((payload as Record<string, unknown>)[key]));
+}
+
+function readsAsFields(table: string, payload: unknown = payloads[table]): boolean {
+  const entry = { action: 'create', table_name: table, before_json: null, after_json: payload };
+  return !auditHasNonObjectPayload(entry) && !isIdSet(payload) && auditFields(entry).rows.length > 0;
 }
 
 describe('audit log detail coverage', () => {
@@ -95,7 +101,11 @@ describe('audit log detail coverage', () => {
     expect(Object.keys(payloads).filter((name) => labels.has(name))).toEqual([]);
   });
 
-  it('fails a table whose payload is not an object', () => {
+  it('fails a table whose payload is not an object, or a set of ids', () => {
     expect(readsAsFields('some_new_table')).toBe(false);
+    expect(readsAsFields('some_new_table', ['11111111-1111-4111-8111-111111111111'])).toBe(false);
+    // The server presents a set of ids by the record history only: outside it, raw ids.
+    expect(readsAsFields('some_new_table', { ids: ['11111111-1111-4111-8111-111111111111'] })).toBe(false);
+    expect(readsAsFields('some_new_table', { members: [] })).toBe(false);
   });
 });
