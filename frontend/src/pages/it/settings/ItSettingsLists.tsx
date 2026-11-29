@@ -319,8 +319,9 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
 
   // The stored key of each subnet row, taken while the list is as stored.
   const storedSubnetKeys = React.useRef(new Map<string, SubnetKey>());
-  if (state.baseline && !state.dirty.subnets) {
-    storedSubnetKeys.current = new Map(listRows(state, 'subnets').flatMap((row: any) => {
+  const shownState = latestStateRef.current;
+  if (shownState.baseline && !shownState.dirty.subnets) {
+    storedSubnetKeys.current = new Map(listRows(shownState, 'subnets').flatMap((row: any) => {
       const key = subnetKeyOf(row);
       return row.localId && key ? [[row.localId, key] as [string, SubnetKey]] : [];
     }));
@@ -341,7 +342,7 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
     const namePlaceholder = exampleKey ? t(`pages.settings.placeholders.${exampleKey}`) : undefined;
     const props: EnumEditorProps<any> = {
       // The rows as last dispatched: a save's answer rendered before the editor's last change would bring back older rows.
-      items: listRows(latestStateRef.current, id),
+      items: listRows(shownState, id),
       onChange: (next, how) => changeList(id, withLocalIds(next, id), how),
       onCommit: autosave.commit,
       newRow: () => newRowOf(id, kind, defaultLocationId),
