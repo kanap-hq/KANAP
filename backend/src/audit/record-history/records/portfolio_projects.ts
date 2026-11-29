@@ -170,7 +170,7 @@ const TIME_ENTRY_FIELDS: HistoryFields = {
   hours: shown(),
   logged_at: shown(),
   notes: shown(),
-  logged_by_id: hidden('write author, already the entry actor'),
+  logged_by_id: hidden('write author, already the entry actor', 'user'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
   project_id: hidden('the project, the record itself'),

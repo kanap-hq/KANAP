@@ -152,7 +152,7 @@ const BUDGET_LINE_FIELDS: HistoryFields = {
   created_at: hidden('timestamp'),
   updated_at: hidden('timestamp'),
   row_version: hidden('concurrency counter'),
-  analytics_category_id: hidden('derived category'),
+  analytics_category_id: hidden('derived category', 'analytics_category'),
   budget_rev: hidden('budget revision counter'),
   search_vector: hidden('search index'),
   search_text: hidden('search index'),

@@ -96,7 +96,8 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
         // A request's task-origin cleanup names the task under its own key (`requestAuditPayload`).
         const fieldsPayload = label === 'portfolio_requests' ? requestAuditPayload(payload) as Record<string, unknown> : payload;
         for (const [field, rule] of Object.entries(historyFields(label))) {
-          if (rule.family) addFamilyId({ ids }, rule.family, fieldsPayload[field]);
+          // A hidden field never comes out here: its family is for the audit log detail.
+          if (rule.family && !rule.hidden) addFamilyId({ ids }, rule.family, fieldsPayload[field]);
         }
         // A link names its other record by a payload key of its kind (a contact's supplier,
         // contract or budget line), not by one of the record's own fields.

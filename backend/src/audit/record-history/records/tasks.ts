@@ -128,7 +128,7 @@ const TASK_TIME_ENTRY_FIELDS: HistoryFields = {
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
   task_id: hidden('the task, the record itself'),
-  logged_by_id: hidden('write author, already the entry actor'),
+  logged_by_id: hidden('write author, already the entry actor', 'user'),
   created_at: hidden('timestamp'),
   updated_at: hidden('timestamp'),
 };

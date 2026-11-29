@@ -301,6 +301,63 @@ async function testForeignIdAndOwnData(tenantId: string, data: HistorySeed, entr
   console.log('  a record of another tenant is never named; no own data read without the record: OK');
 }
 
+function nameOf(read: { referenced_records?: Record<string, unknown> }, id: string): string | null {
+  const record = read.referenced_records?.[id.toLowerCase()] as { name?: string | null } | undefined;
+  return record && 'name' in record ? record.name ?? null : null;
+}
+
+/**
+ * The ids the field table showed as "Identifier": a field the History tab hides but whose family is
+ * known, a classification stream's category, and a contributor's team and employment type, each
+ * named under the right that reads it.
+ */
+async function testNamedIdentifiers(tenantId: string, data: HistorySeed) {
+  await withRunner(tenantId, async (runner) => {
+    const [category] = await runner.query(`INSERT INTO portfolio_categories (tenant_id, name) VALUES ($1, 'Growth') RETURNING id`, [tenantId]);
+    const [otherCategory] = await runner.query(`INSERT INTO portfolio_categories (tenant_id, name) VALUES ($1, 'Run') RETURNING id`, [tenantId]);
+    const [stream] = await runner.query(
+      `INSERT INTO portfolio_streams (tenant_id, category_id, name) VALUES ($1, $2, 'Stream') RETURNING id`, [tenantId, category.id],
+    );
+    const [team] = await runner.query(`INSERT INTO portfolio_teams (tenant_id, name) VALUES ($1, 'Data team') RETURNING id`, [tenantId]);
+    const [employment] = await runner.query(`INSERT INTO portfolio_employment_types (tenant_id, name) VALUES ($1, 'Contractor') RETURNING id`, [tenantId]);
+    const [names] = await runner.query(
+      `SELECT (SELECT name FROM suppliers WHERE tenant_id = $1 AND id = $2) AS supplier,
+              (SELECT name FROM analytics_categories WHERE tenant_id = $1 AND id = $3) AS category`,
+      [tenantId, data.supplier, data.categoryA],
+    );
+
+    const write = (table: string, before: Record<string, unknown>, after: Record<string, unknown>) => audit(runner, {
+      table, recordId: randomUUID(), action: 'update', before, after,
+    });
+    const contact = await write('contacts', { supplier_id: null }, { supplier_id: data.supplier });
+    const line = await write('spend_items', { analytics_category_id: null }, { analytics_category_id: data.categoryA });
+    const time = await write('portfolio_project_time_entries', { logged_by_id: null, hours: 1 }, { logged_by_id: data.owner, hours: 2 });
+    const moved = await write('portfolio_streams', { category_id: otherCategory.id }, { category_id: category.id });
+    const member = await write('portfolio_team_member_configs', { team_id: null, employment_type_id: null }, { team_id: team.id, employment_type_id: employment.id });
+    void stream;
+
+    const everything = { ...ALL_MODULES, suppliers: 'reader', analytics: 'reader', portfolio_settings: 'reader' };
+    assert.equal(nameOf(await detail(runner, tenantId, contact, everything), data.supplier), names.supplier, 'a contact\'s supplier');
+    assert.equal(nameOf(await detail(runner, tenantId, line, everything), data.categoryA), names.category, 'a line\'s derived category');
+    assert.ok(nameOf(await detail(runner, tenantId, time, everything), data.owner), 'the person who logged the time');
+    const movedRead = await detail(runner, tenantId, moved, everything);
+    assert.deepEqual([nameOf(movedRead, otherCategory.id), nameOf(movedRead, category.id)], ['Run', 'Growth'], 'a moved stream\'s categories');
+    const memberRead = await detail(runner, tenantId, member, everything);
+    assert.deepEqual([nameOf(memberRead, team.id), nameOf(memberRead, employment.id)], ['Data team', 'Contractor'], 'a contributor\'s team and type');
+
+    // Without the module that reads them, nothing is named.
+    assert.equal(nameOf(await detail(runner, tenantId, contact, ORGANIZATION_ONLY), data.supplier), null);
+    assert.equal(nameOf(await detail(runner, tenantId, line, ORGANIZATION_ONLY), data.categoryA), null);
+    const memberHidden = await detail(runner, tenantId, member, ORGANIZATION_ONLY);
+    assert.deepEqual([nameOf(memberHidden, team.id), nameOf(memberHidden, employment.id)], [null, null], 'no team without the portfolio settings');
+
+    // Every new read names its tenant.
+    const { statements } = await presentWithStatements(runner, tenantId, member, everything);
+    for (const sql of statements.filter((query) => /\bFROM\b/i.test(query))) assert.match(sql, /tenant_id/, `a read without its tenant: ${sql}`);
+  });
+  console.log('  hidden fields of a known family, a stream\'s category, a contributor\'s team and type are named under their right: OK');
+}
+
 /** Every statement the presentation sends names its tenant. */
 async function testTenantPredicate(tenantId: string, entries: Entries) {
   await withRunner(tenantId, async (runner) => {
@@ -355,6 +412,7 @@ async function run() {
     await testDeletedRecordSide(tenantId, data);
     await testParticipationReader(tenantId, data);
     await testForeignIdAndOwnData(tenantId, data, entries, foreignAsset);
+    await testNamedIdentifiers(tenantId, data);
     console.log('audit-log-detail-history.integration.spec: ok');
   } finally {
     await dropRaceTenant(foreignTenant);

@@ -119,6 +119,44 @@ export function auditParentCandidates(entry: AuditEntryPayload): AuditRecordKey[
   return out;
 }
 
+/**
+ * The fields of labels the record history does not present that hold a record of a reference
+ * family: a classification stream moved to another category.
+ */
+const OUTSIDE_HISTORY_FAMILIES: Readonly<Record<string, Readonly<Record<string, FamilyKey>>>> = {
+  portfolio_streams: { category_id: 'portfolio_category' },
+};
+
+/**
+ * The fields of labels the record history does not present that hold a setting with no reference
+ * family (a contributor's team and employment type): each table is read once, by name, scoped by
+ * `tenant_id`, for a reader of the family of the record the label belongs to.
+ */
+const SETTING_NAMES: Readonly<Record<string, Readonly<Record<string, { table: string; parent: FamilyKey }>>>> = {
+  portfolio_team_member_configs: {
+    team_id: { table: 'portfolio_teams', parent: 'contributor' },
+    employment_type_id: { table: 'portfolio_employment_types', parent: 'contributor' },
+  },
+};
+
+/** The ids of each setting table the entry names. */
+function settingIds(entry: AuditEntryPayload): Map<string, { parent: FamilyKey; ids: Set<string> }> {
+  const out = new Map<string, { parent: FamilyKey; ids: Set<string> }>();
+  const fields = SETTING_NAMES[entry.table_name];
+  if (!fields) return out;
+  for (const side of [entry.before_json, entry.after_json]) {
+    if (!isObject(side)) continue;
+    for (const [field, setting] of Object.entries(fields)) {
+      const values = uuidsOf(side[field]);
+      if (values.length === 0) continue;
+      const found = out.get(setting.table) ?? { parent: setting.parent, ids: new Set<string>() };
+      for (const value of values) found.ids.add(value);
+      out.set(setting.table, found);
+    }
+  }
+  return out;
+}
+
 /** The ids of each family the entry names. */
 export function auditReferenceIds(entry: AuditEntryPayload): Map<FamilyKey, Set<string>> {
   const ids = new Map<FamilyKey, Set<string>>();
@@ -132,11 +170,14 @@ export function auditReferenceIds(entry: AuditEntryPayload): Map<FamilyKey, Set<
   if (own) add(own, uuidsOf(entry.record_id));
   for (const candidate of auditParentCandidates(entry)) add(candidate.family, [candidate.id]);
   const rules = historyFields(entry.table_name);
+  const outside = OUTSIDE_HISTORY_FAMILIES[entry.table_name] ?? {};
   for (const side of [entry.before_json, entry.after_json]) {
     if (!isObject(side)) continue;
     for (const [field, value] of Object.entries(side)) {
       const rule = Object.prototype.hasOwnProperty.call(rules, field) ? rules[field] : undefined;
-      if (rule?.family && !rule.hidden) add(rule.family, uuidsOf(value));
+      // A field the History tab hides still shows here: its declared family names it.
+      const family = rule?.family ?? (Object.prototype.hasOwnProperty.call(outside, field) ? outside[field] : undefined);
+      if (family) add(family, uuidsOf(value));
       else if (isPersonField(field)) add('user', uuidsOf(value));
     }
     // A budget line's dimensions (`analytics_values`): the dimension by its key, its value by the
@@ -167,7 +208,8 @@ export async function loadAuditReferences(
   readable: Record<FamilyKey, boolean>,
 ): Promise<AuditReferences> {
   const ids = auditReferenceIds(entry);
-  if (ids.size === 0) return {};
+  const settings = settingIds(entry);
+  if (ids.size === 0 && settings.size === 0) return {};
   const { rows, deleted } = await resolveReferences(reader, ids, readable);
   // Every family that asks for an id: a link written from either side asks for it in two.
   const familiesOf = new Map<string, FamilyKey[]>();
@@ -181,6 +223,19 @@ export async function loadAuditReferences(
     // Deleted only when every family that asks for the id was read and holds no such record. A
     // family the reader does not read, or a record outside their scope, leaves it unnamed.
     else if (families.every((family) => deleted.get(family)?.has(id))) records[id] = { deleted: true };
+  }
+  for (const [table, setting] of settings) {
+    if (!readable[setting.parent]) continue;
+    const wanted = Array.from(setting.ids);
+    const found: Array<{ id: string; name: string | null }> = await reader.manager.query(
+      `SELECT id::text AS id, name FROM ${table} WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+      [reader.tenantId, wanted],
+    );
+    const byId = new Map(found.map((row) => [row.id.toLowerCase(), row]));
+    for (const id of wanted) {
+      const row = byId.get(id);
+      records[id] = row ? { ref: null, name: row.name?.trim() || null } : { deleted: true };
+    }
   }
   // The first candidate that names a record; deleted only when every candidate is.
   const candidates = auditParentCandidates(entry);
