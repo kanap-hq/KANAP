@@ -865,7 +865,7 @@
         "noSource": "Nichts in {{year}}",
         "sourceEmpty": "Quelle leer",
         "destinationFilled": "Schon ein Betrag",
-        "noSourceAllocation": "Nichts in {{year}}",
+        "noSourceAllocation": "Nicht erfasst",
         "destinationAllocation": "Schon erfasst"
       },
       "prorated": "Anteilig",

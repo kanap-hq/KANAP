@@ -864,8 +864,8 @@
         "error": "Error",
         "noSource": "Nada en {{year}}",
         "sourceEmpty": "Origen vacío",
-        "destinationFilled": "Ya tiene importe",
-        "noSourceAllocation": "Nada en {{year}}",
+        "destinationFilled": "Ya con importe",
+        "noSourceAllocation": "No introducida",
         "destinationAllocation": "Ya introducida"
       },
       "prorated": "Prorrateada",

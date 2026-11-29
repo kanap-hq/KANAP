@@ -156,7 +156,7 @@ Each part has its own status on each line:
 | **Skipped: 2027 has an allocation entered by hand** | The destination year has an allocation entered by hand, and **Overwrite existing data** is off |
 | **Error** | The allocation rules of the line refuse the copy, with the reason. **Copy** stays disabled while a line has an error |
 
-The grid shows each status in a few words, such as **Not valid** or **Already an amount**. Hover over it to read the whole status. The export keeps the whole status.
+The grid shows each status in a few words, such as **Not valid** or **Has amounts**. Hover over it to read the whole status. The export keeps the whole status.
 
 ### Warnings and refusals
 

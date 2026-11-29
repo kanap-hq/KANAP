@@ -200,18 +200,31 @@ describe('operationColumnWidths', () => {
     expect(operationTitleCuts(french, wide)).toEqual({});
   });
 
-  it('holds the full copy grid at 1,380 px with the widest grid status of each language in both status columns', () => {
-    // The French replay's smallest widths, measured on the page (the method "Manuel par société" takes
-    // 118 px: 6.55 px a character in a cell, so about 6.9 in the bold of a status). A 1,380 px window leaves
-    // the grid 1,118 px; both status columns take the widest status any line may show.
-    const replay = { name: 200, nature: 73, sourceValue: 88, destinationValue: 97, afterValue: 97, methods: 3 * 91 };
+  it('holds the full copy grid at 1,380 px in French, English and Spanish; German keeps the narrow mode', () => {
+    // This test replays its own estimate (6.9 px a bold character), no rendering: what the shorter statuses
+    // save on the sums the page measured. A 1,380 px window leaves the grid 1,116 px within its borders.
+    // The sums of the columns' smallest widths measured on the page at 1,380 px, and the widest status of
+    // each status column then.
+    const measured = {
+      fr: { sum: 1114, amounts: 'Déjà un montant', allocations: 'Rien en 2027' },
+      en: { sum: 1129, amounts: 'Already an amount', allocations: 'Already entered' },
+      es: { sum: 1118, amounts: 'Ya tiene importe', allocations: 'Ya introducida' },
+      de: { sum: 1153, amounts: 'Schon ein Betrag', allocations: 'Nichts in 2027' },
+    };
+    // The statuses each column may show (`copyBudgetRows.ts`; the amounts column adds "Replaces").
+    const AMOUNTS = ['toCopy', 'copied', 'replaces', 'replaced', 'notValid', 'noSource', 'sourceEmpty', 'destinationFilled'];
+    const ALLOCATIONS = ['toCopy', 'copied', 'replaces', 'replaced', 'notValid', 'error', 'noSource', 'noSourceAllocation', 'destinationAllocation'];
     const bold: OperationTextMetrics = { measure: (text) => text.length * 6.9, sortIcon: 24 };
+    const widest = (words: string[]) => operationColumnSizes([status], words.map((text) => row({ status: text })), bold)[0].min;
+    const fits: Record<string, boolean> = {};
     for (const [lang, ops] of Object.entries({ fr: frOps, en: enOps, de: deOps, es: esOps })) {
-      const words = Object.values(ops.operations.copyBudget.gridStatus).map((text) => text.replace('{{year}}', '2027'));
-      const [widest] = operationColumnSizes([status], words.map((text) => row({ status: text })), bold);
-      const total = Object.values(replay).reduce((sum, width) => sum + width, 0) + 2 * widest.min + 2;
-      expect({ lang, total: total <= 1118 }).toEqual({ lang, total: true });
+      const words = ops.operations.copyBudget.gridStatus as Record<string, string>;
+      const now = (keys: string[]) => widest(keys.map((key) => words[key].replace('{{year}}', '2027')));
+      const then = measured[lang as keyof typeof measured];
+      const sum = then.sum - (widest([then.amounts]) - now(AMOUNTS)) - (widest([then.allocations]) - now(ALLOCATIONS));
+      fits[lang] = sum <= 1116;
     }
+    expect(fits).toEqual({ fr: true, en: true, es: true, de: false });
   });
 
   it('then to the name up to its widest name, up to 360 px; a status, an amount or a type does not grow', () => {

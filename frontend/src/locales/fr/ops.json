@@ -865,7 +865,7 @@
         "noSource": "Rien en {{year}}",
         "sourceEmpty": "Source vide",
         "destinationFilled": "Déjà un montant",
-        "noSourceAllocation": "Rien en {{year}}",
+        "noSourceAllocation": "Non saisie",
         "destinationAllocation": "Déjà saisie"
       },
       "prorated": "Au prorata",
