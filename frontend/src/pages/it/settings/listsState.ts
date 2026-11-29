@@ -192,7 +192,15 @@ function afterRefusal(state: SettingsState, id: ListId, sent: any[]): any[] {
   ids.forEach((localId, index) => {
     if (localId && !shown.has(localId) && !sentOf.has(localId)) rows.splice(Math.min(index, rows.length), 0, { ...stored[index], localId });
   });
-  return rows;
+  // The order sent, when the list was not ordered again since, is refused with the rest: the stored
+  // rows take their stored order back, in the places stored rows hold; the other rows stay put.
+  const stillSent = rows.filter((row) => sentOf.has(row.localId)).map((row) => row.localId);
+  const sentShown = sent.filter((row) => shown.has(row.localId)).map((row) => row.localId);
+  if (stillSent.join('\n') !== sentShown.join('\n')) return rows;
+  const storedIndex = new Map(ids.map((localId, index) => [localId, index]));
+  const storedInOrder = rows.filter((row) => storedIndex.has(row.localId))
+    .sort((one, other) => (storedIndex.get(one.localId) as number) - (storedIndex.get(other.localId) as number));
+  return rows.map((row) => (storedIndex.has(row.localId) ? storedInOrder.shift() : row));
 }
 
 /**

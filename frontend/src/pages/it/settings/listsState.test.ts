@@ -122,6 +122,31 @@ describe('IT landscape settings lists with columns of their own', () => {
     expect(state.enums.adminZones.map((row) => row.label)).toEqual(['Zone B', 'Zone A']);
   });
 
+  it('puts a refused order back and keeps a description typed during the save, unless the list was ordered again since', () => {
+    let state = reducer(initialState, { type: 'hydrate', payload: zones });
+    const [zoneB, zoneA] = state.enums.adminZones;
+    state = reducer(state, { type: 'setList', id: 'adminZones', items: [zoneA, zoneB] });
+    const sent = sendableRows(state, 'adminZones');
+    state = reducer(state, { type: 'setList', id: 'adminZones', items: [{ ...zoneA, description: 'Identity core' }, zoneB] });
+    const typedSince = state;
+    state = reducer(state, { type: 'refused', id: 'adminZones', sent });
+    expect(state.enums.adminZones.map((row: any) => [row.code, row.description])).toEqual([['zone_b', undefined], ['zone_a', 'Identity core']]);
+    expect(state.dirty.adminZones).toBe(true);
+    expect(strip(sendableRows(state, 'adminZones'))).toEqual([zones.adminZones[0], { ...zones.adminZones[1], description: 'Identity core' }]);
+
+    expect(typedSince.dirty.adminZones).toBe(true);
+
+    // Ordered again since the send: the newer order stays.
+    const three = { ...zones, adminZones: [...zones.adminZones, { code: 'zone_c', label: 'Zone C', deprecated: false }] } as unknown as ItOpsSettings;
+    let again = reducer(initialState, { type: 'hydrate', payload: three });
+    const [b, a, c] = again.enums.adminZones;
+    again = reducer(again, { type: 'setList', id: 'adminZones', items: [a, b, c] });
+    const sentThree = sendableRows(again, 'adminZones');
+    again = reducer(again, { type: 'setList', id: 'adminZones', items: [a, c, b] });
+    again = reducer(again, { type: 'refused', id: 'adminZones', sent: sentThree });
+    expect(again.enums.adminZones.map((row) => row.code)).toEqual(['zone_a', 'zone_c', 'zone_b']);
+  });
+
   it('marks a changed maximum downtime as a modification', () => {
     let state = reducer(initialState, { type: 'hydrate', payload: zones });
     state = reducer(state, { type: 'setList', id: 'businessCriticalityLevels', items: state.enums.businessCriticalityLevels.map((row: any) => (row.code === 'high' ? { ...row, maxMtdMinutes: 1440 } : row)) });
