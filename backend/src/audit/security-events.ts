@@ -11,7 +11,8 @@ import { writeAuditLog, type AuditEntry, type AuditSourceOptions } from './audit
  *   `record_id` and `user_id` when the request named a known one, a short code in `source_ref`
  *   (AUTH_EVENT_REASONS), and `after_json = { ip, user_agent }`. Nothing else: no password, token,
  *   hash or link, and no e-mail address (an attempt on an unknown address keeps its reason only).
- *   Kept AUTH_EVENT_RETENTION_DAYS days (cleanup/auth-event-retention.service.ts);
+ *   Kept the days of the installation setting `sign_in_event_retention_days`, 365 by default
+ *   (cleanup/auth-event-retention.service.ts);
  * - exports: `table_name = 'export'`, `action = 'export'`, the person in `user_id`, and
  *   `after_json = { resource, path, query, ip, user_agent }`, plus `format` (the type of the file
  *   sent, exportFormatOfContentType) when the response has a Content-Type, and `rows` when the
@@ -35,9 +36,6 @@ export const EXPORT_EVENT_TABLE = 'export';
 export const EXPORT_EVENT_ACTION = 'export';
 export const IMPORT_EVENT_TABLE = 'import';
 export const IMPORT_EVENT_ACTION = 'import';
-
-/** Sign-in and session events are deleted from the audit log after this many days. */
-export const AUTH_EVENT_RETENTION_DAYS = 365;
 
 /** The user agent is cut to this many characters. */
 export const USER_AGENT_MAX_LENGTH = 200;

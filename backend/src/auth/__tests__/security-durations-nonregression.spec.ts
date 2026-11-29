@@ -7,12 +7,20 @@ import { UsersService } from '../../users/users.service';
 import { Features } from '../../config/features';
 import { validateStartupEnv } from '../../common/env';
 import { waitForBackgroundWork } from '../../common/background-work';
+import { AiSecretCipherService } from '../../ai/ai-secret-cipher.service';
+import { InstallationSettingsService } from '../../installation/installation-settings.service';
+import { InstallationSettingsSnapshot } from '../../installation/installation-settings.snapshot';
 
 // An installation whose configuration file sets the session and link durations keeps them, with
 // an empty database: the same lifetime of the token or the link, the same expiry stored, the same
 // duration stated in the e-mail, a warning for the same values. One table per variable, read
 // through the paths a request takes (the sign-in and the refresh, the reset request, the
-// invitation) and the start-up warnings.
+// invitation) and the start-up warnings (those of the environment, then those of the
+// installation settings, which read the session and the links since they are set on a screen).
+//
+// Two departures, wanted: a duration under one second (`0`, `0m`, `-1h`: a session or a link
+// dead at once) cannot be read, the warning says so and the default applies; the spaces around a
+// value are read (` 2h` is 2 hours, a value of spaces only is absent).
 
 const NAMES = [
   'JWT_ACCESS_TOKEN_TTL', 'JWT_REFRESH_TOKEN_TTL', 'PASSWORD_RESET_TTL', 'INVITE_LINK_TTL', 'DEPLOYMENT_MODE',
@@ -35,8 +43,10 @@ function withEnv<T>(values: Record<string, string | undefined>, fn: () => Promis
   });
 }
 
-/** The start-up lines that name the variable. */
+/** The start-up lines that name the variable (`process.env` holds it). */
 function warned(name: string, raw: string | undefined): boolean {
+  const settings = new InstallationSettingsService({} as any, {} as any, new AiSecretCipherService(), new InstallationSettingsSnapshot());
+  if (settings.fileWarnings().some((line) => line.includes(name))) return true;
   const env: NodeJS.ProcessEnv = {
     DATABASE_URL: 'postgres://example.test/db', JWT_SECRET: 'nonregression-spec-secret-0123456789', S3_BUCKET: 'kanap-files',
     APP_ENV: 'production', APP_BASE_URL: 'https://kanap.example.test', CORS_ORIGINS: 'https://kanap.example.test',
@@ -131,10 +141,10 @@ const DAY = 24 * HOUR;
 const REFRESH: Array<[string | undefined, number, boolean]> = [
   [undefined, 4 * HOUR, false],
   ['', 4 * HOUR, false],
-  ['   ', 4 * HOUR, true],
+  ['   ', 4 * HOUR, false], // was a warning: spaces only are absent
   ['4h', 4 * HOUR, false],
-  [' 2h', 4 * HOUR, true],
-  ['0m', 0, false],
+  [' 2h', 2 * HOUR, false], // was 4 hours with a warning: the spaces are read
+  ['0m', 4 * HOUR, true], // was a session dead at once: cannot be read
   ['30s', 30, false],
   ['tomorrow', 4 * HOUR, true],
 ];
@@ -155,13 +165,13 @@ function links(fallback: number): Array<[string | undefined, number, number, boo
     ['   ', fallback, fallback / 60, false],
     ['4h', 4 * HOUR, 240, false],
     [' 2h', 2 * HOUR, 120, false],
-    ['0m', 0, 1, false],
+    ['0m', fallback, fallback / 60, true], // was a link dead at once: cannot be read
     ['30s', 30, 1, false],
     ['tomorrow', fallback, fallback / 60, true],
     ['3600', HOUR, 60, false],
     ['1.5', fallback, fallback / 60, true],
-    ['0', 0, 1, false],
-    ['-1h', -HOUR, 1, false],
+    ['0', fallback, fallback / 60, true], // was a link dead at once: cannot be read
+    ['-1h', fallback, fallback / 60, true], // was a link expired at once: cannot be read
     ['2 days', 2 * DAY, 2 * 24 * 60, false],
     ['1.5h', 1.5 * HOUR, 90, false],
     ['soon', fallback, fallback / 60, true],

@@ -1,4 +1,9 @@
-/** Duration parsing shared by every token family (access, refresh, reset, invitation). */
+/**
+ * Duration parsing shared by every token family (access, refresh, reset, invitation). The access
+ * token is read from the file here; the refresh token and the two links are installation settings
+ * (installation/security-installation-settings.domain.ts), whose reading of the file uses these
+ * parsers as they are.
+ */
 
 export const DEFAULT_ACCESS_TOKEN_TTL = '15m';
 export const DEFAULT_REFRESH_TOKEN_TTL = '4h';
@@ -39,21 +44,14 @@ export function parseDurationSec(duration: string, fallbackMs = FIFTEEN_MINUTES_
 }
 
 /**
- * Warning for an access or refresh lifetime `parseDurationMs` will not read.
- * An empty value keeps the family's own default and is not a warning. A value that does not
- * match also keeps the family's default (4 hours for the refresh token, 15 minutes for the
- * access token): the warning names that duration.
+ * Warning for an access token lifetime `parseDurationMs` will not read. An empty value keeps the
+ * 15 minutes default and is not a warning; a value that does not match keeps it too, and the
+ * warning says so. (The refresh token is warned about by the installation settings.)
  */
-export function tokenDurationWarning(
-  name: 'JWT_ACCESS_TOKEN_TTL' | 'JWT_REFRESH_TOKEN_TTL',
-  raw: string | undefined,
-): string | null {
+export function tokenDurationWarning(name: 'JWT_ACCESS_TOKEN_TTL', raw: string | undefined): string | null {
   if (raw == null || raw === '') return null;
   if (TOKEN_DURATION.test(raw)) return null;
-  const refresh = name === 'JWT_REFRESH_TOKEN_TTL';
-  const example = refresh ? DEFAULT_REFRESH_TOKEN_TTL : DEFAULT_ACCESS_TOKEN_TTL;
-  const lasts = refresh ? '4 hours' : '15 minutes';
-  return `[CONFIG] ${name} is ${JSON.stringify(raw)}: it is not a number followed by s, m, h or d, so the token lasts ${lasts}. Set ${name} to a duration such as ${example}.`;
+  return `[CONFIG] ${name} is ${JSON.stringify(raw)}: it is not a number followed by s, m, h or d, so the token lasts 15 minutes. Set ${name} to a duration such as ${DEFAULT_ACCESS_TOKEN_TTL}.`;
 }
 
 /**
@@ -74,14 +72,6 @@ export function parseLinkTtl(raw: string | undefined, fallback: string): string 
   }
   if (trimmed.length <= 100 && RESET_TIMESPAN.test(trimmed)) return trimmed;
   return fallback;
-}
-
-export function parsePasswordResetTtl(raw: string | undefined): string | number {
-  return parseLinkTtl(raw, DEFAULT_PASSWORD_RESET_TTL);
-}
-
-export function parseInviteLinkTtl(raw: string | undefined): string | number {
-  return parseLinkTtl(raw, DEFAULT_INVITE_LINK_TTL);
 }
 
 const MINUTES_PER_UNIT: Array<[RegExp, number]> = [
@@ -120,9 +110,9 @@ export function linkTtlSeconds(ttl: string | number): number {
 }
 
 /**
- * Whole minutes (at least 1) of a lifetime `parsePasswordResetTtl` or `parseInviteLinkTtl`
- * returned, read as `jwt.sign` reads it: a number is seconds, a string without a unit is
- * milliseconds. The e-mail that carries the link states this duration.
+ * Whole minutes (at least 1) of a link's lifetime, read as `jwt.sign` reads it: a number is
+ * seconds, a string without a unit is milliseconds. The e-mail that carries the link states this
+ * duration.
  */
 export function linkTtlMinutes(ttl: string | number): number {
   if (typeof ttl === 'number') return Math.max(1, Math.round(ttl / 60));
@@ -131,25 +121,4 @@ export function linkTtlMinutes(ttl: string | number): number {
   const unit = (match[2] ?? 'ms').toLowerCase();
   const perUnit = MINUTES_PER_UNIT.find(([pattern]) => pattern.test(unit))?.[1] ?? 1 / 60000;
   return Math.max(1, Math.round(parseFloat(match[1]) * perUnit));
-}
-
-function linkTtlReplaced(raw: string | undefined, resolved: string | number): string | null {
-  if (raw == null || raw.trim() === '') return null;
-  const trimmed = raw.trim();
-  const kept = typeof resolved === 'number' ? Number(trimmed) === resolved : resolved === trimmed;
-  return kept ? null : trimmed;
-}
-
-/** Warning when a set `PASSWORD_RESET_TTL` is replaced by the 1 hour default. */
-export function passwordResetTtlWarning(raw: string | undefined): string | null {
-  const trimmed = linkTtlReplaced(raw, parsePasswordResetTtl(raw));
-  if (trimmed == null) return null;
-  return `[CONFIG] PASSWORD_RESET_TTL is ${JSON.stringify(trimmed)}: it is not a number of seconds or a duration such as 30m or 2h, so a reset link lasts 1 hour. Set PASSWORD_RESET_TTL to a duration such as ${DEFAULT_PASSWORD_RESET_TTL}.`;
-}
-
-/** Warning when a set `INVITE_LINK_TTL` is replaced by the 7 day default. */
-export function inviteLinkTtlWarning(raw: string | undefined): string | null {
-  const trimmed = linkTtlReplaced(raw, parseInviteLinkTtl(raw));
-  if (trimmed == null) return null;
-  return `[CONFIG] INVITE_LINK_TTL is ${JSON.stringify(trimmed)}: it is not a number of seconds or a duration such as 72h or 7d, so an invitation link lasts 7 days. Set INVITE_LINK_TTL to a duration such as ${DEFAULT_INVITE_LINK_TTL}.`;
 }

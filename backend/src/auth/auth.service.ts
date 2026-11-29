@@ -5,16 +5,12 @@ import { UsersService } from '../users/users.service';
 import * as argon2 from 'argon2';
 import * as jwt from 'jsonwebtoken';
 import * as crypto from 'crypto';
-import { createPasswordResetToken as buildPasswordResetToken, getPasswordResetExpirationMinutes } from './password-reset.util';
+import { createPasswordResetToken as buildPasswordResetToken, getPasswordResetTtl } from './password-reset.util';
 import { ACCESS_TOKEN_PURPOSE, PASSWORD_RESET_PURPOSE } from './access-token.util';
 import { getPasswordResetSecret } from './token-secret.util';
 import { ISSUED_TOKEN_ALGORITHM, ISSUED_TOKEN_ALGORITHMS } from './jwt-algorithms';
-import {
-  DEFAULT_ACCESS_TOKEN_TTL,
-  DEFAULT_REFRESH_TOKEN_TTL,
-  parseDurationMs,
-  parseDurationSec,
-} from './token-ttl.util';
+import { DEFAULT_ACCESS_TOKEN_TTL, parseDurationSec } from './token-ttl.util';
+import { sessionIdleSeconds } from '../installation/security-installation-settings';
 import { RefreshToken } from './refresh-token.entity';
 import { PasswordResetToken } from './password-reset-token.entity';
 import { isDevelopmentEnv, requireJwtSecret } from '../common/env';
@@ -119,7 +115,8 @@ export class AuthService {
   /**
    * Sign both access token and refresh token for a user.
    * Access token: short-lived (default 15m)
-   * Refresh token: longer-lived with sliding expiration (default 4h)
+   * Refresh token: the inactivity before sign-out, with sliding expiration (default 4h, an
+   * installation setting read at each sign-in and refresh)
    */
   async signTokens(
     user: { id: string; email: string; role?: any; tenant_id?: string | null },
@@ -127,12 +124,10 @@ export class AuthService {
   ): Promise<{ access_token: string; refresh_token: string; expires_in: number; refresh_expires_in: number }> {
     const secret = requireJwtSecret();
     const accessTtl = process.env.JWT_ACCESS_TOKEN_TTL || DEFAULT_ACCESS_TOKEN_TTL;
-    const refreshTtl = process.env.JWT_REFRESH_TOKEN_TTL || DEFAULT_REFRESH_TOKEN_TTL;
 
     const accessExpiresInSec = parseDurationSec(accessTtl);
-    const refreshFallbackMs = parseDurationMs(DEFAULT_REFRESH_TOKEN_TTL);
-    const refreshExpiresInSec = parseDurationSec(refreshTtl, refreshFallbackMs);
-    const refreshExpiresInMs = parseDurationMs(refreshTtl, refreshFallbackMs);
+    const refreshExpiresInSec = sessionIdleSeconds();
+    const refreshExpiresInMs = refreshExpiresInSec * 1000;
 
     // Sign access token
     const payload = buildAccessTokenPayload(user);
@@ -209,11 +204,9 @@ export class AuthService {
       throw new AuthRefusedException(userDisabled(), 'disabled', user.id);
     }
 
-    // Extend refresh token expiration (sliding window)
-    const refreshTtl = process.env.JWT_REFRESH_TOKEN_TTL || DEFAULT_REFRESH_TOKEN_TTL;
-    const refreshFallbackMs = parseDurationMs(DEFAULT_REFRESH_TOKEN_TTL);
-    const refreshExpiresInMs = parseDurationMs(refreshTtl, refreshFallbackMs);
-    const refreshExpiresInSec = parseDurationSec(refreshTtl, refreshFallbackMs);
+    // Extend refresh token expiration (sliding window), by the inactivity that applies now.
+    const refreshExpiresInSec = sessionIdleSeconds();
+    const refreshExpiresInMs = refreshExpiresInSec * 1000;
     storedToken.expires_at = new Date(Date.now() + refreshExpiresInMs);
     await repo.save(storedToken);
 
@@ -276,12 +269,17 @@ export class AuthService {
     return result.affected || 0;
   }
 
+  /**
+   * A reset link valid `lifetime` seconds: a caller that states the duration in an e-mail reads it
+   * once and passes it, so that the link and the e-mail agree. Otherwise the duration that applies.
+   */
   async createPasswordResetToken(
     user: { id: string; email: string; tenant_id?: string },
     manager?: import('typeorm').EntityManager,
+    lifetime: number = getPasswordResetTtl(),
   ) {
     const jti = crypto.randomBytes(16).toString('hex');
-    const token = buildPasswordResetToken(user, jti);
+    const token = buildPasswordResetToken(user, jti, lifetime);
     const decoded = jwt.decode(token) as { exp?: number } | null;
     const expiresAt = decoded?.exp ? new Date(decoded.exp * 1000) : new Date(Date.now() + 60 * 60 * 1000);
     const repo = manager ? manager.getRepository(PasswordResetToken) : this.passwordResetTokenRepo;
@@ -345,9 +343,5 @@ export class AuthService {
     }
     await this.revokeAllTokens(user.id, opts?.manager);
     return { id: user.id, email: user.email };
-  }
-
-  getPasswordResetExpirationMinutes() {
-    return getPasswordResetExpirationMinutes();
   }
 }

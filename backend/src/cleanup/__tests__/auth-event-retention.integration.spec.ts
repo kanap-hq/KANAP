@@ -1,14 +1,21 @@
 import 'dotenv/config';
 import { QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
-import { AUTH_EVENT_RETENTION_DAYS } from '../../audit/security-events';
+import { AuditLog } from '../../audit/audit.entity';
+import { AuditService } from '../../audit/audit.service';
+import { AiSecretCipherService } from '../../ai/ai-secret-cipher.service';
+import { InstallationSettingsService } from '../../installation/installation-settings.service';
+import { installationSettingsSnapshot } from '../../installation/installation-settings.snapshot';
+import { signInEventRetentionDays } from '../../installation/security-installation-settings';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant, setTenant } from '../../spend/__tests__/round-inputs.fixtures';
 import { AUTH_EVENT_RETENTION_TASK_NAME, AuthEventRetentionService } from '../auth-event-retention.service';
 
 // Retention of the sign-in and session events, on a real database, in a
 // rolled-back transaction: the daily task deletes the `auth` rows of the audit
-// log older than 365 days, in every tenant, and keeps the younger ones and every
-// other row of the audit log whatever its age (data changes, exports).
+// log older than the retention of the installation (365 days by default, else
+// the days set on the Security page), in every tenant, and keeps the younger ones
+// and every other row of the audit log whatever its age (data changes, exports,
+// the entries of the installation settings, the change of the retention itself).
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
 
 async function insertRow(runner: QueryRunner, tenantId: string, table: string, label: string, days: number) {
@@ -30,7 +37,8 @@ async function labels(runner: QueryRunner, tenantId: string): Promise<string[]> 
 }
 
 async function testRetentionDeletesOldSignInEventsOnly() {
-  assert.equal(AUTH_EVENT_RETENTION_DAYS, 365);
+  installationSettingsSnapshot.setRow('security', null);
+  assert.equal(signInEventRetentionDays(), 365, 'an empty database: 365 days');
   await inRolledBackTransaction(async (runner) => {
     const a = await seedTenant(runner, 'auth-retention-a');
     const b = await seedTenant(runner, 'auth-retention-b');
@@ -52,7 +60,8 @@ async function testRetentionDeletesOldSignInEventsOnly() {
     task.onModuleInit();
     assert.equal(registered.length, 1);
     assert.equal(registered[0].name, AUTH_EVENT_RETENTION_TASK_NAME);
-    assert.match(registered[0].description, /365 days/);
+    assert.match(registered[0].description, /retention set for the installation/);
+    assert.doesNotMatch(registered[0].description, /\d/, 'the description names no number of days');
 
     const summary = await task.run({ manager: runner.manager });
     assert.deepEqual(summary.errors, []);
@@ -63,6 +72,48 @@ async function testRetentionDeletesOldSignInEventsOnly() {
   });
 }
 
+/**
+ * The retention set on the Security page (through the service the route calls, in the
+ * transaction): the task deletes at that many days, per tenant, and no more; the audit entry of
+ * the change and an old entry of the installation settings stay.
+ */
+async function testRetentionFollowsTheSetting() {
+  await inRolledBackTransaction(async (runner) => {
+    const a = await seedTenant(runner, 'auth-retention-set-a');
+    const b = await seedTenant(runner, 'auth-retention-set-b');
+    const seeds: Array<[string, string, string, number]> = [
+      [a, 'auth', 'a-auth-91', 91],
+      [a, 'auth', 'a-auth-89', 89],
+      [a, 'installation_security_settings', 'a-settings-1000', 1000],
+      [b, 'auth', 'b-auth-120', 120],
+      [b, 'auth', 'b-auth-30', 30],
+    ];
+    for (const [tenantId, table, label, days] of seeds) await insertRow(runner, tenantId, table, label, days);
+
+    await setTenant(runner, a);
+    const service = new InstallationSettingsService(dataSource, new AuditService(dataSource.getRepository(AuditLog)), new AiSecretCipherService());
+    const state = await service.update('security', { sign_in_event_retention_days: 90 }, { manager: runner.manager, userId: null });
+    assert.equal((state.settings.sign_in_event_retention_days as { value: unknown }).value, 90);
+    // This process's snapshot as a refresh would load it once the write commits.
+    installationSettingsSnapshot.setRow('security', { sign_in_event_retention_days: 90 });
+    assert.equal(signInEventRetentionDays(), 90);
+
+    const task = new AuthEventRetentionService(dataSource, { register: () => undefined } as any);
+    const summary = await task.run({ manager: runner.manager });
+    assert.deepEqual(summary.errors, []);
+    await setTenant(runner, a);
+    const changes = await runner.query(
+      `SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1 AND table_name = 'installation_security_settings' AND source_ref IS NULL`,
+      [a],
+    );
+    assert.equal(changes[0].n, 1, 'the entry of the change stays');
+    assert.deepEqual((await labels(runner, a)).filter(Boolean), ['a-auth-89', 'a-settings-1000']);
+    assert.deepEqual((await labels(runner, b)).filter(Boolean), ['b-auth-30']);
+  });
+  installationSettingsSnapshot.setRow('security', null);
+}
+
 runSpecs('auth event retention', [
   ['the retention task deletes sign-in events older than 365 days, per tenant, and nothing else', testRetentionDeletesOldSignInEventsOnly],
+  ['the retention task follows the retention set for the installation', testRetentionFollowsTheSetting],
 ]);
