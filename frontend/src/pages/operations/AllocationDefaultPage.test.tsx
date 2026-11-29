@@ -112,7 +112,24 @@ describe('AllocationDefaultPage settings', () => {
     await renderPage();
     await screen.findByText('35 M USD');
     expect(combobox('Company scope')).toHaveTextContent('Selected companies');
-    expect(combobox('Companies')).toHaveTextContent('2 companies selected');
+    expect(combobox('Companies')).toHaveTextContent('Paris, New York');
+  });
+
+  it('saves the companies once, when their list closes', async () => {
+    mocked.patch.mockImplementation(async (_url: string, body: unknown) => answer(body));
+    await renderPage();
+    await screen.findByText('35 M USD');
+    fireEvent.mouseDown(combobox('Companies'));
+    const listbox = await screen.findByRole('listbox');
+    expect(within(listbox).getAllByRole('option').map((option) => [option.textContent, option.getAttribute('aria-selected')])).toEqual([
+      ['Paris', 'true'],
+      ['New York', 'true'],
+    ]);
+    fireEvent.click(within(listbox).getByRole('option', { name: 'New York' }));
+    expect(mocked.patch).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search' }), { key: 'Escape' });
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(1));
+    expect(mocked.patch.mock.calls[0][1]).toEqual({ mode: 'manual_company', method: 'turnover', company_ids: ['paris'] });
   });
 
   it('offers no field when the rule of the year cannot be read', async () => {

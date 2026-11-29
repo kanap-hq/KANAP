@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import MultiChoiceField from '../fields/MultiChoiceField';
 import { ReportFilter, reportFilterSelectSx } from './ReportLayout';
-import { useHeldChoices } from './ProjectTeamFilters';
+import { useHeldChoices } from '../fields/useHeldChoices';
 
 export type AllTickedOption = { id: string; name?: string | null; group?: string };
 

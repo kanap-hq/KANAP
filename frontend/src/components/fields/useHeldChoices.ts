@@ -1,0 +1,40 @@
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+
+/** The row that stands, while the options load, for the chosen identifiers not yet named. */
+const LOADING_ID = '\u0000loading';
+
+/**
+ * The chosen options of a filter whose identifiers may come from a link. What the report sends is
+ * what the field shows: an identifier the options do not hold stays chosen and reads "Value no
+ * longer available", and unticking it takes it out of the filter. While the options load, one row
+ * "Loading…" stands for the identifiers not yet named, so the field never reads "All" while a
+ * filter applies.
+ */
+export function useHeldChoices<TOption extends { id: string }>(
+  options: TOption[] | undefined,
+  value: string[],
+  make: (id: string, label: string) => TOption,
+): { selected: TOption[]; toIds: (next: TOption[]) => string[] } {
+  const { t } = useTranslation('common');
+  const unavailable = t('selects.valueUnavailable');
+  const loadingLabel = t('selects.loading');
+  return useMemo(() => {
+    const byId = new Map((options ?? []).map((option) => [option.id, option]));
+    const missing = value.filter((id) => !byId.has(id));
+    const selected: TOption[] = [];
+    let loadingShown = false;
+    value.forEach((id) => {
+      const option = byId.get(id);
+      if (option) selected.push(option);
+      else if (options) selected.push(make(id, unavailable));
+      else if (!loadingShown) {
+        loadingShown = true;
+        selected.push(make(LOADING_ID, loadingLabel));
+      }
+    });
+    const toIds = (next: TOption[]) => next.flatMap((option) => (option.id === LOADING_ID ? missing : [option.id]));
+    return { selected, toIds };
+    // `make` builds a plain row: a new function on each render changes nothing.
+  }, [options, value, unavailable, loadingLabel]); // eslint-disable-line react-hooks/exhaustive-deps
+}
