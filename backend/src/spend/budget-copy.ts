@@ -312,7 +312,12 @@ export async function clearBudgetColumns(
   const scope = operation?.scope as BudgetOperationScope;
   const natures = operationNatures(scope);
   const params = clearColumnParams(operation);
-  if (operation?.dryRun) {
+  // The preview or the clear, and nothing else: a flag read wrong would clear a column.
+  const dryRun: unknown = operation?.dryRun;
+  if (dryRun !== undefined && typeof dryRun !== 'boolean') {
+    throw new BadRequestException({ code: 'INVALID_DRY_RUN', message: 'dryRun must be true or false.' });
+  }
+  if (dryRun) {
     const results: Array<ColumnClearLine & { nature: BudgetNature }> = [];
     let totalItems = 0;
     for (const nature of natures) {

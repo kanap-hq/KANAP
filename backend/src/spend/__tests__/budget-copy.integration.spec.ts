@@ -632,10 +632,23 @@ async function testClearPreviewJudgesAsTheClear() {
       'months that add up to zero hold amounts; zero months hold none',
     );
     assert.equal(lines['Next only'], undefined, 'a line without a version of the year is not listed');
+    await runner.query(`UPDATE spend_items SET currency = 'USD' WHERE id = $1`, [empty]);
+    const priced = byName(((await clear(true)) as any).results);
+    assert.deepEqual([priced.Offset.currency, priced.Empty.currency, priced.Equipment.currency], ['EUR', 'USD', 'EUR'], 'each line in its own currency');
     assert.deepEqual((preview as any).summary, { totalItems: 7, cleared: 5, skipped: 2, errors: 0 });
     assert.equal(statements.filter((sql) => /advisory|FOR UPDATE|FOR NO KEY UPDATE|INSERT|UPDATE |DELETE/i.test(sql)).length, 0, 'no lock, no write');
     assert.equal(audit.entries.length, 0, 'no audit entry');
     assert.deepEqual(await budgetOf(runner, 'opex', offset, YEAR), ['100.00', '-100.00', ...repeat('0.00', 10)]);
+
+    // The flag is true or false: any other value is refused, and nothing is cleared.
+    for (const dryRun of ['false', 0, null, 'true']) {
+      await assert.rejects(
+        () => underSavepoint(runner, () => clear(dryRun as never)),
+        (err: unknown) => err instanceof BadRequestException && (err.getResponse() as any).code === 'INVALID_DRY_RUN',
+        `dryRun ${JSON.stringify(dryRun)} is refused`,
+      );
+    }
+    assert.deepEqual(await budgetOf(runner, 'opex', offset, YEAR), ['100.00', '-100.00', ...repeat('0.00', 10)], 'nothing cleared by a refused flag');
 
     const done = await clear(false);
     assert.deepEqual(done.summary, (preview as any).summary, 'the clear counts what its preview counted');

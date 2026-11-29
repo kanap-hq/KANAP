@@ -914,7 +914,7 @@ export async function writeColumnCopyRun(
         // amounts is kept, as for a destination that had them from the start.
         await lockYearMonths({ manager: mg, scope, version: destinationVersion }, destinationYear);
         const locked = (await readVersionMonths(mg, scope, tenantId, [destinationVersion])).get(destinationVersion.id)!;
-        if (locked.months[destinationMeasure].some((v) => v !== 0n)) {
+        if (columnHoldsAmounts(locked.months[destinationMeasure])) {
           const kept = sum(locked.months[destinationMeasure]);
           Object.assign(plan.line, {
             currentDestinationValue: toNumber(kept), destinationHasAmounts: true, newValue: toNumber(kept), skipped: true, skip: 'destination_filled', fromLines: false, calendarIssues: [],
@@ -1066,6 +1066,8 @@ export type ColumnClearLine = {
   itemId: string;
   itemNumber: number;
   itemName: string;
+  /** The line's own currency: its amounts are in it. */
+  currency: string;
   /** The column's total for the year, in the line's own currency. */
   columnValue: number;
   /** The clear removes amounts from this line (`columnHoldsAmounts`): it counts among the lines cleared. */
@@ -1083,12 +1085,22 @@ export async function previewColumnClear(deps: BudgetOperationDeps, scope: Amoun
   const items = await loadItems(mg, scope, tenantId);
   const versions = await loadVersions(mg, scope, tenantId, items.map((i) => i.id), [params.year]);
   const months = await readVersionMonths(mg, scope, tenantId, Array.from(versions.values()));
+  const listed = items.filter((item) => versions.has(`${item.id}:${params.year}`)).map((item) => item.id);
+  const currencies = new Map<string, string>((await mg.query(
+    `SELECT id, currency FROM ${SCOPES[scope].items} WHERE tenant_id = $1 AND id = ANY($2::uuid[])${natureAnd(null, SCOPES[scope].nature)}`,
+    [tenantId, listed],
+  ) as Array<{ id: string; currency: string }>).map((row) => [row.id, row.currency]));
   const lines: ColumnClearLine[] = items.flatMap((item) => {
     const version = versions.get(`${item.id}:${params.year}`);
     if (!version) return [];
     const current = months.get(version.id)!.months[measure];
     return [{
-      itemId: item.id, itemNumber: Number(item.item_number), itemName: item.name, columnValue: toNumber(sum(current)), columnHasAmounts: columnHoldsAmounts(current),
+      itemId: item.id,
+      itemNumber: Number(item.item_number),
+      itemName: item.name,
+      currency: currencies.get(item.id) ?? '',
+      columnValue: toNumber(sum(current)),
+      columnHasAmounts: columnHoldsAmounts(current),
     }];
   });
   return { totalItems: items.length, lines };
