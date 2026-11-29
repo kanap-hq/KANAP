@@ -522,7 +522,7 @@ export function auditHasNonObjectPayload(row: AuditPayloadRow | null | undefined
     || (row.after_json != null && !isPlainObject(row.after_json));
 }
 
-/** The rows of the field table: the changed keys of an update, else the fields of the one side present. */
+/** The rows of the field table: the changed keys of an update or a restore, else the fields of the one side present. */
 export function auditFields(row: AuditPayloadRow | null | undefined): AuditFields {
   if (!row) return { mode: 'single', rows: [] };
   if (isLinkIdsEntry(row)) {
@@ -533,7 +533,8 @@ export function auditFields(row: AuditPayloadRow | null | undefined): AuditField
   const before = isPlainObject(row.before_json) ? row.before_json : {};
   const after = isPlainObject(row.after_json) ? row.after_json : {};
 
-  if (action === 'update') {
+  // A restore puts back stored values: it reads as the change it made, before and after.
+  if (action === 'update' || action === 'restored') {
     return {
       mode: 'change',
       ...auditIdentity(table, before, after),
@@ -666,6 +667,9 @@ function trimmedText(value: unknown): string | null {
 
 /** The record's name as its own payload holds it: a name field, a person's name, or the connected system. */
 function payloadRecordName(row: AuditPayloadRow): string | null {
+  // An entry about the workspace itself names no record, as its settings entries do: its name,
+  // when the entry changes it, is a field of the detail.
+  if (row.table_name === 'tenants') return null;
   for (const snapshot of [row.after_json, row.before_json]) {
     if (!isPlainObject(snapshot)) continue;
     for (const field of RECORD_NAME_FIELDS) {

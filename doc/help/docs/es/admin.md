@@ -66,6 +66,7 @@ Utilice **Administración → Personalización** para aplicar la identidad de su
 La Personalización le permite:
 - Subir o eliminar el logotipo de su espacio de trabajo
 - Controlar si el logotipo se muestra en modo oscuro
+- Mostrar el nombre del espacio de trabajo en lugar de cualquier logotipo (**Usar el nombre del espacio de trabajo**)
 - Configurar colores primarios separados para los modos claro y oscuro
 - Restablecer toda la personalización a los valores predeterminados
 

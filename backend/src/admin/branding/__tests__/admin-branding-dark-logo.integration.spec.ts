@@ -13,6 +13,8 @@ import * as jwt from 'jsonwebtoken';
 import { DataSource } from 'typeorm';
 import dataSource from '../../../data-source';
 import { buildAccessTokenPayload } from '../../../auth/auth.service';
+import { AuditLog } from '../../../audit/audit.entity';
+import { AuditService } from '../../../audit/audit.service';
 import { AuthService } from '../../../auth/auth.service';
 import { StripeConfigService } from '../../../billing/stripe/stripe.config';
 import { StripeClientService } from '../../../billing/stripe/stripe.client';
@@ -74,6 +76,7 @@ const storageStub = {
       useFactory: () => new TenantsService(dataSource.getRepository(Tenant), undefined as any, undefined as any),
     },
     { provide: StorageService, useValue: storageStub },
+    { provide: AuditService, useFactory: () => new AuditService(dataSource.getRepository(AuditLog)) },
     { provide: UsersService, useFactory: () => new (UsersService as any)(dataSource.getRepository(User)) },
     {
       provide: PermissionsService,
