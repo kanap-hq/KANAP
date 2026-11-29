@@ -280,6 +280,27 @@ async function testParticipationReader(tenantId: string, data: HistorySeed) {
   console.log('  a reader bounded by participation reads no own data of a record outside it: OK');
 }
 
+/** A record of another tenant listed in a payload is never named, and the record's own data is read only when readable. */
+async function testForeignIdAndOwnData(tenantId: string, data: HistorySeed, entries: Entries, foreignAsset: string) {
+  await withRunner(tenantId, async (runner) => {
+    const entryId = await audit(runner, {
+      table: 'incident_assets', recordId: data.incident, action: 'update', before: [], after: [data.asset, foreignAsset],
+    });
+    const read = await detail(runner, tenantId, entryId, ALL_MODULES);
+    assert.equal(read.history?.table, 'incidents');
+    const text = JSON.stringify(read);
+    assert.ok(!text.includes('Foreign Server') && !text.includes('AST-900'), 'a record of another tenant is never named');
+    const foreign = read.referenced_records?.[foreignAsset.toLowerCase()];
+    assert.ok(!foreign || !('name' in foreign), `no name for a record of another tenant: ${JSON.stringify(foreign)}`);
+
+    // The month amounts of a line: its versions are read for a reader of the budget only.
+    const versions = (statements: string[]) => statements.some((sql) => /\bFROM\s+spend_versions\b/i.test(sql));
+    assert.equal(versions((await presentWithStatements(runner, tenantId, entries.amounts, ALL_MODULES)).statements), true, 'a reader of the budget reads the versions');
+    assert.equal(versions((await presentWithStatements(runner, tenantId, entries.amounts, ORGANIZATION_ONLY)).statements), false, 'no version read without the budget');
+  });
+  console.log('  a record of another tenant is never named; no own data read without the record: OK');
+}
+
 /** Every statement the presentation sends names its tenant. */
 async function testTenantPredicate(tenantId: string, entries: Entries) {
   await withRunner(tenantId, async (runner) => {
@@ -318,7 +339,12 @@ async function testTenantPredicate(tenantId: string, entries: Entries) {
 async function run() {
   await dataSource.initialize();
   const tenantId = await createRaceTenant('audit-log-detail-history');
+  const foreignTenant = await createRaceTenant('audit-log-detail-history-foreign');
   try {
+    const foreignAsset = await seed(foreignTenant, async (runner) => (await runner.query(
+      `INSERT INTO assets (tenant_id, name, asset_reference, kind, environment) VALUES ($1, 'Foreign Server', 'AST-900', 'server', 'prod') RETURNING id`,
+      [foreignTenant],
+    ))[0].id as string);
     const { data, entries } = await seed(tenantId, async (runner) => {
       const seeded = await seedHistoryData(runner, tenantId);
       return { data: seeded, entries: await writeEntries(runner, seeded) };
@@ -328,8 +354,10 @@ async function run() {
     await testTenantPredicate(tenantId, entries);
     await testDeletedRecordSide(tenantId, data);
     await testParticipationReader(tenantId, data);
+    await testForeignIdAndOwnData(tenantId, data, entries, foreignAsset);
     console.log('audit-log-detail-history.integration.spec: ok');
   } finally {
+    await dropRaceTenant(foreignTenant);
     await dropRaceTenant(tenantId);
     await dataSource.destroy();
   }
