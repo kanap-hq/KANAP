@@ -125,7 +125,8 @@ export default function MasterDataCopyPage() {
   const [previewError, setPreviewError] = React.useState<PreviewFailure | null>(null);
   // A new try of a failed preview.
   const [attempt, setAttempt] = React.useState(0);
-  const [result, setResult] = React.useState<{ ok: boolean; message: string } | null>(null);
+  // The result of a copy beside the pill, with the options it ran with.
+  const [ran, setRan] = React.useState<{ key: string; ok: boolean; message: string } | null>(null);
   const [copying, setCopying] = React.useState(false);
   // The lines of one effect, or all of them.
   const [effect, setEffect] = React.useState<string>(ALL_EFFECTS);
@@ -140,10 +141,9 @@ export default function MasterDataCopyPage() {
     });
   }, [canManageCompanies, canManageDepartments]);
 
-  // Another option: the result and the filter go; a new preview starts below.
+  // Another option: the filter goes; a new preview starts below.
   React.useEffect(() => {
     setPreviewError(null);
-    setResult(null);
     setEffect(ALL_EFFECTS);
   }, [sourceYear, destinationYear, selectedScopes, companyMetrics]);
 
@@ -197,6 +197,13 @@ export default function MasterDataCopyPage() {
   const optionsKey = JSON.stringify(buildPayload(false));
   const optionsKeyRef = React.useRef(optionsKey);
   optionsKeyRef.current = optionsKey;
+  // A copy's result and what it did go together on the first drawing with other options, whatever
+  // changed them: its lines may stay under "Calculating…", never again as done, even when the options
+  // come back to those of the copy.
+  if (ran && ran.key !== optionsKey) setRan(null);
+  // `''` names no options: the lines it keeps can never be taken for an answer again.
+  if (outcome?.mode === 'done' && outcome.key !== '' && outcome.key !== optionsKey) setOutcome({ ...outcome, key: '' });
+  const result = ran?.key === optionsKey ? { ok: ran.ok, message: ran.message } : null;
 
   const optionsIncomplete = selectedScopes.length === 0 || (!includeCompanies && !includeDepartments);
   const metricsMissing = includeCompanies && companyMetrics.length === 0;
@@ -229,13 +236,14 @@ export default function MasterDataCopyPage() {
   const runCopy = async () => {
     const sentFor = optionsKey;
     setCopying(true);
-    setResult(null);
+    setRan(null);
     try {
       const response = await copyMasterData(buildPayload(false));
       if (optionsKeyRef.current !== sentFor) return;
       // What the copy did stays beside the pill, and in the grid, until an option changes; a line it
       // could not write is among the lines skipped, with its reason.
-      setResult({
+      setRan({
+        key: sentFor,
         ok: (response.errors ?? []).length === 0,
         message: copyResultMessage(t, {
           written: response.summary.processed,
@@ -249,7 +257,7 @@ export default function MasterDataCopyPage() {
     } catch (err: unknown) {
       if (optionsKeyRef.current !== sentFor) return;
       // A frozen destination or another refusal of the server, beside the pill.
-      setResult({ ok: false, message: getApiErrorMessage(err, t, t('admin.copy.operationFailed')) });
+      setRan({ key: sentFor, ok: false, message: getApiErrorMessage(err, t, t('admin.copy.operationFailed')) });
     } finally {
       setCopying(false);
     }

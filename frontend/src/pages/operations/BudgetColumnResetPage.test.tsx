@@ -467,6 +467,41 @@ describe('BudgetColumnResetPage', () => {
     expect(amountHeader()).toMatch(/^operations\.columnReset\.currentHeader /);
   });
 
+  it('reads the lines again when the options come back to those of the clear, without what it cleared', async () => {
+    const year = new Date().getFullYear();
+    const totals = (budget: number) => ({ [`y${year}`]: { totals: { budget, revision: 0, follow_up: 0, landing: 0 } } });
+    capexRows.current = [100, 300].map((amount, i) => ({ id: `c-${i}`, description: `Asset ${i}`, item_number: i + 1, line_number: 500100 + i, versions: totals(amount) }));
+    operation.mockImplementation(async () => {
+      capexRows.current = capexRows.current.map((row: any) => ({ ...row, versions: totals(0) }));
+      return { data: { success: true, summary: { totalItems: 2, cleared: 2, skipped: 0, errors: 0 } } };
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
+    await chooseColumn('ops:operations.budgetColumns.budget');
+    await screen.findByTestId('row-c-1');
+    fireEvent.click(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' }));
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('operations.columnReset.clearDone:2'));
+    const pick = async (name: string) => {
+      fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
+      fireEvent.click(await screen.findByRole('option', { name }));
+    };
+    // Another year, then back to the year of the clear.
+    await pick(String(year + 1));
+    await waitFor(() => expect(amountHeader()).toBe(`operations.columnReset.currentHeader ${year + 1}`));
+    await pick(String(year));
+    // The lines as they are read now: the column is empty, nothing to clear, no result of the former clear.
+    const amounts = () => Object.fromEntries(grid.props.rowData.map((row: any) => [row.id, row.currentValue]));
+    await waitFor(() => expect(amounts()).toEqual({ 'c-0': 0, 'c-1': 0 }));
+    await waitFor(() => expect(grid.props.loading).toBe(false));
+    expect(amountHeader()).toBe(`operations.columnReset.currentHeader ${year}`);
+    expect(screen.queryByText('operations.columnReset.clearDone:2')).toBeNull();
+    expect(screen.queryByRole('button', { name: /operations\.columnReset\.effects\.clearDone/ })).toBeNull();
+    expect(screen.getByText('operations.columnReset.noDataInfo')).toBeInTheDocument();
+    expect(layout.tableExport.disabled).toBe(false);
+    // A column without amounts can still be cleared of its spread periods.
+    expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeEnabled();
+  });
+
 
   it('says a frozen column in the banner alone: no summary, Clear off', async () => {
     frozen.capex = true;

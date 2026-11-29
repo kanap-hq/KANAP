@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Box,
@@ -72,7 +72,6 @@ export default function BudgetColumnResetPage() {
   // A column hidden since it was picked is no longer offered.
   const column = pickedColumn && budgetColumns.shown.some((c) => c.key === pickedColumn) ? pickedColumn : null;
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
-  const [clearResult, setClearResult] = useState<{ ok: boolean; message: string } | null>(null);
   // The lines of one effect, or all of them; every option change shows all of them again.
   const [effect, setEffect] = useState<string>(ALL_EFFECTS);
   useEffect(() => setEffect(ALL_EFFECTS), [scope, year, column]);
@@ -135,10 +134,18 @@ export default function BudgetColumnResetPage() {
   }, [lines, preview.data, column, scope, year]);
   // The former lines stay only while the new ones are calculated.
   const held = useLastDefined(read);
-  // What the clear removed, as the grid showed it before: it stays readable until an option changes.
+  // A clear and the options it ran with: its result beside the pill and, once done, what it removed as
+  // the grid showed it before. Both go together on the first drawing with other options, whatever
+  // changed them: coming back to those options reads their lines again.
   const optionsKey = JSON.stringify([scope, year, column]);
-  const [cleared, setCleared] = useState<({ key: string } & NonNullable<typeof read>) | null>(null);
-  const done = cleared?.key === optionsKey;
+  const optionsKeyRef = useRef(optionsKey);
+  optionsKeyRef.current = optionsKey;
+  const [ran, setRan] = useState<{ key: string; result: { ok: boolean; message: string }; cleared?: NonNullable<typeof read> } | null>(null);
+  if (ran && ran.key !== optionsKey) setRan(null);
+  const current = ran?.key === optionsKey ? ran : null;
+  const clearResult = current?.result ?? null;
+  const cleared = current?.cleared;
+  const done = !!cleared;
   const shown = done ? cleared : linesFailed || previewFailed ? undefined : held;
   const processedData = useMemo(() => shown?.rows ?? [], [shown]);
   const currencyOf = useMemo(() => shown?.currencyOf ?? new Map<string, string>(), [shown]);
@@ -231,7 +238,7 @@ export default function BudgetColumnResetPage() {
     const runKey = optionsKey;
     const before = { rows: processedData, currencyOf, options: { scope, year, column } };
     setIsProcessing(true);
-    setClearResult(null);
+    setRan(null);
 
     try {
       const result = await clearBudgetColumn(scope, {
@@ -245,20 +252,18 @@ export default function BudgetColumnResetPage() {
       // lines without an amount in the column (no version of the year, or zero months): nothing to
       // say about them. It clears all or nothing, so no line fails on its own.
       const count = result.summary.cleared;
-      setClearResult({
-        ok: true,
-        message: count > 0
-          ? t('operations.columnReset.clearDone', { count })
-          : t('operations.columnReset.clearDoneNoAmount'),
-      });
-      setCleared({ key: runKey, ...before });
+      const message = count > 0 ? t('operations.columnReset.clearDone', { count }) : t('operations.columnReset.clearDoneNoAmount');
+      // Options changed meanwhile: the result says the clear is done, without what it removed.
+      setRan(optionsKeyRef.current === runKey
+        ? { key: runKey, result: { ok: true, message }, cleared: before }
+        : { key: optionsKeyRef.current, result: { ok: true, message } });
 
       // Every list and report of the budget reads again, and the preview of the clear.
       await Promise.all([...Object.values(SUMMARY_QUERY_KEY), CLEAR_PREVIEW_KEY].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
     } catch (error) {
       console.error('Clear operation failed:', error);
       // A frozen column or another operation running (409): the server's refusal, beside the pill.
-      setClearResult({ ok: false, message: getApiErrorMessage(error, t, t('operations.columnReset.clearFailed')) });
+      setRan({ key: optionsKeyRef.current, result: { ok: false, message: getApiErrorMessage(error, t, t('operations.columnReset.clearFailed')) } });
     } finally {
       setIsProcessing(false);
     }
@@ -305,7 +310,7 @@ export default function BudgetColumnResetPage() {
             <ReportFilter label={t('operations.scope.label')} width={0}>
               {/* As tall as a field, so the label lines up with the labels of the selects beside it. */}
               <Box sx={{ display: 'flex', alignItems: 'center', height: 32 }}>
-                <ItemScopeTabs level="admin" allowAll value={scope} onChange={(next) => { setScope(next); setClearResult(null); }} />
+                <ItemScopeTabs level="admin" allowAll value={scope} onChange={setScope} />
               </Box>
             </ReportFilter>
             <ReportFilter label={t('operations.columnReset.year')} width={120}>
@@ -313,7 +318,7 @@ export default function BudgetColumnResetPage() {
                 select
                 size="small"
                 value={year}
-                onChange={(e) => { setYear(parseInt(e.target.value, 10)); setClearResult(null); }}
+                onChange={(e) => setYear(parseInt(e.target.value, 10))}
                 SelectProps={{ MenuProps: reportFilterMenuProps }}
                 inputProps={{ 'aria-label': t('operations.columnReset.year') }}
                 sx={reportFilterSelectSx}
@@ -328,7 +333,7 @@ export default function BudgetColumnResetPage() {
                 select
                 size="small"
                 value={column ?? ''}
-                onChange={(e) => { setColumn(e.target.value as BudgetColumn); setClearResult(null); }}
+                onChange={(e) => setColumn(e.target.value as BudgetColumn)}
                 SelectProps={{
                   MenuProps: reportFilterMenuProps,
                   displayEmpty: true,

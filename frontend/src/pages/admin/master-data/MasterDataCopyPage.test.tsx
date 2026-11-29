@@ -13,10 +13,12 @@ vi.mock('react-i18next', () => {
   return { useTranslation: () => translation };
 });
 // The full grid's options, kept for the test that reads its columns.
-const grid = vi.hoisted(() => ({ props: undefined as any }));
+// Each drawing's options too (`frames`), for a test that no drawing shows what it should not.
+const grid = vi.hoisted(() => ({ props: undefined as any, frames: [] as any[] }));
 vi.mock('ag-grid-react', () => ({
   AgGridReact: (props: unknown) => {
     grid.props = props;
+    grid.frames.push(props);
     return null;
   },
 }));
@@ -272,6 +274,34 @@ describe('MasterDataCopyPage preview and copy', () => {
     expect(await screen.findByText(BILAN)).toBeInTheDocument();
     expect(screen.queryByText(/admin\.copy\.copyDone/)).toBeNull();
     expect(screen.getByRole('button', { name: 'reports.shared.exportTable' })).toBeEnabled();
+  });
+
+  it('shows what the copy did no more once the options come back to those of the copy', async () => {
+    vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
+    renderPage();
+    await screen.findByText(BILAN);
+    fireEvent.click(copyButton());
+    const dialog = await screen.findByRole('dialog');
+    vi.mocked(copyMasterData).mockResolvedValue({ ...PREVIEW, dryRun: false } as never);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'admin.copy.copyDataBtn' }));
+    expect(await screen.findByText('admin.copy.copyDone:5 admin.copy.copySkipped:2')).toBeInTheDocument();
+    // The same year on both sides: no preview runs, then back to the year of the copy.
+    const source = Number(screen.getByRole('combobox', { name: 'admin.copy.sourceYear' }).textContent);
+    const destination = Number(screen.getByRole('combobox', { name: 'admin.copy.destinationYear' }).textContent);
+    await pickYear('admin.copy.destinationYear', source);
+    expect(await screen.findByText('admin.copy.sameYear')).toBeInTheDocument();
+    let answer: (value: unknown) => void = () => undefined;
+    vi.mocked(copyMasterData).mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }) as never);
+    grid.frames = [];
+    await pickYear('admin.copy.destinationYear', destination);
+    // No drawing shows the copy as done again: its lines wait under "Calculating…" for the new preview.
+    const status = (frame: any) => frame.columnDefs.find((col: any) => col.field === 'reason').valueGetter({ data: PREVIEW.results[0] });
+    expect(grid.frames.length).toBeGreaterThan(0);
+    expect(grid.frames.filter((frame) => !frame.loading || status(frame) === 'admin.copy.status.copied')).toEqual([]);
+    expect(screen.queryByRole('button', { name: /admin\.copy\.effects\.copyDone/ })).toBeNull();
+    await act(async () => { answer(PREVIEW); });
+    expect(await screen.findByText(BILAN)).toBeInTheDocument();
+    expect(copyButton()).toBeEnabled();
   });
 
   it('sends nothing when the confirmation is cancelled', async () => {
