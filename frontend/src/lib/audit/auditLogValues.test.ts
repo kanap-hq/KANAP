@@ -811,10 +811,16 @@ const PORTFOLIO_SETTINGS_AUDIT_FIELD_KEYS = [
   'updated_at', 'category_id', 'code', 'parent_id', 'mandatory_bypass_enabled', 'category', 'enabled',
 ];
 
+/** The keys of the Branding page's audit entries on the workspace (`admin-branding.controller.ts`). */
+const BRANDING_AUDIT_FIELD_KEYS = [
+  'name', 'primary_color_light', 'primary_color_dark', 'use_logo_in_dark', 'has_logo', 'has_dark_logo',
+  'logo_replaced', 'dark_logo_replaced',
+];
+
 describe('audit field labels', () => {
-  it('labels every field of the sample audit entries and of the portfolio settings lists in the four languages', () => {
+  it('labels every field of the sample audit entries, the portfolio settings lists and the branding in the four languages', () => {
     for (const [language, admin] of Object.entries(ADMIN)) {
-      const missing = [...SAMPLE_AUDIT_FIELD_KEYS, ...PORTFOLIO_SETTINGS_AUDIT_FIELD_KEYS]
+      const missing = [...SAMPLE_AUDIT_FIELD_KEYS, ...PORTFOLIO_SETTINGS_AUDIT_FIELD_KEYS, ...BRANDING_AUDIT_FIELD_KEYS]
         .filter((key) => !HIDDEN_AUDIT_FIELD_KEYS.has(key) && !key.startsWith('__'))
         .filter((key) => typeof admin.auditLogs.fields[key] !== 'string' || !admin.auditLogs.fields[key].trim());
       expect(missing, language).toEqual([]);
