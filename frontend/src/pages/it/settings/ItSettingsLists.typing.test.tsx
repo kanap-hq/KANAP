@@ -23,7 +23,7 @@ vi.mock('../../../components/settings/EnumEditor', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../../components/settings/EnumEditor')>();
   const Real = original.default;
   function Recording(props: React.ComponentProps<typeof Real>) {
-    const rows = props.items as Array<Record<string, unknown>>;
+    const rows = props.items as unknown as Array<Record<string, unknown>>;
     if (rows.some((row) => 'cidr' in row)) handed.subnets.push(rows);
     return <Real {...props} />;
   }

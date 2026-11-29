@@ -199,6 +199,9 @@ describe('The IT landscape lists on the shared editor', () => {
     expect(within(section).queryByText(it_('pages.settings.issues.cidrRequired'))).not.toBeInTheDocument();
     fireEvent.change(cidr, { target: { value: '10.2.0/24' } });
     expect(await within(section).findByText(it_('pages.settings.issues.cidrInvalid'))).toBeInTheDocument();
+    // The field at fault is marked in error, its rule describes it.
+    expect(cidr).toHaveAttribute('aria-invalid', 'true');
+    expect(document.getElementById(cidr.getAttribute('aria-describedby')!)).toHaveTextContent(it_('pages.settings.issues.cidrInvalid'));
     fireEvent.change(cidr, { target: { value: '10.1.0.0/24' } });
     expect(await within(section).findByText(it_('pages.settings.issues.cidrTaken'))).toBeInTheDocument();
     fireEvent.change(cidr, { target: { value: '10.2.0.0/24' } });
@@ -207,11 +210,14 @@ describe('The IT landscape lists on the shared editor', () => {
     expect(await within(section).findByText(it_('pages.settings.issues.vlanTaken', { vlan: 20 }))).toBeInTheDocument();
     fireEvent.change(vlan, { target: { value: '5000' } });
     expect(await within(section).findByText(it_('pages.settings.issues.vlanRange'))).toBeInTheDocument();
+    expect(vlan).toHaveAttribute('aria-invalid', 'true');
+    expect(cidr).toHaveAttribute('aria-invalid', 'false');
     await wait(900);
     expect(sent('subnets')).toHaveLength(0);
     fireEvent.change(vlan, { target: { value: '30' } });
     await wait(900);
     expect(within(section).queryByText(it_('pages.settings.issues.vlanRange'))).not.toBeInTheDocument();
+    expect(vlan).toHaveAttribute('aria-invalid', 'false');
     expect(sent('subnets')).toHaveLength(1);
     expect(sent('subnets')[0].subnets[1]).toMatchObject({ location_id: 'loc-1', cidr: '10.2.0.0/24', vlan_number: 30, network_zone: 'lan' });
   }, 20000);
@@ -248,6 +254,7 @@ describe('The IT landscape lists on the shared editor', () => {
     expect((downtime as HTMLInputElement).value).toBe('240');
     fireEvent.change(downtime, { target: { value: '0' } });
     expect(await within(section).findByText(it_('pages.settings.issues.durationInvalid'))).toBeInTheDocument();
+    expect(downtime).toHaveAttribute('aria-invalid', 'true');
     await wait(900);
     expect(patch).not.toHaveBeenCalled();
     fireEvent.change(downtime, { target: { value: '' } });

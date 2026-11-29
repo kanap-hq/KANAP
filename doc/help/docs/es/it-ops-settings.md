@@ -260,7 +260,7 @@ Defina las subredes con notación CIDR y, si procede, su VLAN. Cada subred perte
 - Los números de VLAN deben ser números enteros entre 1 y 4094
 - CIDR y números de VLAN son únicos por ubicación (los mismos valores pueden existir en diferentes ubicaciones)
 
-La regla que incumple una fila se muestra bajo su columna mientras escribe, y la lista se guarda en cuanto todas las filas la cumplen. Una subred nueva empieza en la primera ubicación, en la zona LAN, con el cursor en su CIDR.
+El campo que incumple una regla se marca en rojo mientras escribe, con la regla bajo su columna, y la lista se guarda en cuanto todas las filas la cumplen. Una subred nueva empieza en la primera ubicación, en la zona LAN, con el cursor en su CIDR.
 
 **Auto-rellenado**: Cuando selecciona una subred en un Activo, la Zona de red se rellena automáticamente desde la configuración de la subred.
 

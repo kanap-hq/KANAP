@@ -260,7 +260,7 @@ Définissez les sous-réseaux avec la notation CIDR et, si besoin, leur VLAN. Ch
 - Les numéros VLAN doivent être des nombres entiers entre 1 et 4094
 - Les numéros CIDR et VLAN sont uniques par site (les mêmes valeurs peuvent exister à des sites différents)
 
-La règle qu'une ligne enfreint s'affiche sous sa colonne pendant la saisie, et la liste s'enregistre dès que toutes les lignes les respectent. Un nouveau sous-réseau commence au premier site, dans la zone LAN, avec le curseur dans son CIDR.
+Le champ qui enfreint une règle est marqué en rouge pendant la saisie, avec la règle sous sa colonne, et la liste s'enregistre dès que toutes les lignes les respectent. Un nouveau sous-réseau commence au premier site, dans la zone LAN, avec le curseur dans son CIDR.
 
 **Auto-remplissage** : Lorsque vous sélectionnez un sous-réseau sur un actif, la zone réseau est automatiquement remplie depuis la configuration du sous-réseau.
 

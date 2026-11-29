@@ -260,7 +260,7 @@ Define network subnets with CIDR notation and optional VLAN assignments. Each su
 - VLAN numbers must be whole numbers between 1 and 4094
 - CIDR and VLAN numbers are unique per location (same values can exist at different locations)
 
-The rule a row breaks shows under its column as you type, and the list saves once every row follows them. A new subnet starts at the first location, in the LAN zone, with the cursor in its CIDR.
+The field that breaks a rule is marked in red as you type, with the rule under its column, and the list saves once every row follows them. A new subnet starts at the first location, in the LAN zone, with the cursor in its CIDR.
 
 **Auto-population**: When you select a subnet on an Asset, the Network Zone is automatically populated from the subnet's configuration.
 

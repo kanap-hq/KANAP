@@ -66,6 +66,11 @@ export interface EnumEditorCell {
   retype: (field: CatalogTextField, text: string) => Partial<EnumItem & { description?: string }>;
   /** The only value still offered, in a list that keeps one (`keepOneOffered`): its box stays clear. */
   lastOffered: boolean;
+  /**
+   * The attributes of a column's control when the row breaks a rule of that column (a name taken, a
+   * check of `rowIssues`): `error`, and the message under the column it describes. Empty otherwise.
+   */
+  issueProps: (column: string) => { error?: true; describedBy?: string };
 }
 
 /** The texts of a value that the person types and the application translates. */
@@ -239,7 +244,7 @@ function SortableRow({ id, handleLabel, children }: { id: string; handleLabel: s
 
 const hasTypedTranslation = (item: EnumItem) => Object.values(item.translations ?? {}).some((entry) => !!entry?.label || !!entry?.description);
 
-const issueTextSx = { fontSize: 11, color: 'kanap.text.tertiary', mt: 0.25 } as const;
+const issueTextSx = { fontSize: 11, color: 'kanap.danger', mt: 0.25 } as const;
 const iconSx = { width: 26, height: 26, p: 0 } as const;
 const tableSx = {
   '& .MuiTableCell-head': { fontSize: 11, fontWeight: 500, color: 'kanap.text.secondary', py: 0.75, px: 1 },
@@ -276,13 +281,14 @@ export function nameColumn<T extends EnumItem>(t: TFunction, width = '40%', plac
       <TypedTextField
         value={cell ? cell.shownName : item.label}
         onText={(text) => (cell ? cell.rename(text) : onChange({ label: text } as Partial<T>))}
+        error={!!cell?.issueProps('label').error}
         size="small"
         fullWidth
         required
         placeholder={placeholder}
         disabled={isLocked}
         inputRef={isFocused ? focusRef : undefined}
-        inputProps={{ maxLength: 200, 'aria-label': t('enumEditor.name') }}
+        inputProps={{ maxLength: 200, 'aria-label': t('enumEditor.name'), 'aria-describedby': cell?.issueProps('label').describedBy }}
         sx={tableCellTextFieldSx}
       />
     )),
@@ -595,6 +601,10 @@ export function EnumEditor<T extends EnumItem>({
     const issue = issueOf(typedItem);
     const own = ownIssues.get(localItems.indexOf(typedItem)) ?? [];
     const name = rowIdentity ? identity.name(typedItem) : shown(typedItem);
+    const nameIssueShown = !!issue && issue !== 'nameRequired';
+    const firstColumn = String(effectiveColumns[0]?.key ?? '');
+    const issueId = (column: string) => `${typedItem.localId}-${column}-issue`;
+    const hasIssue = (column: string) => (column === firstColumn && nameIssueShown) || own.some((item) => item.column === column);
     const cell: EnumEditorCell = {
       shownName: name,
       rename: (text) => handleUpdate(typedItem.localId, renamedCatalogItem(typedItem, text, locale, defaults), 'type'),
@@ -602,6 +612,7 @@ export function EnumEditor<T extends EnumItem>({
       shownDescription: localizeCatalogItem(typedItem as T & { description?: string }, locale, defaults).description ?? '',
       retype: (field, text) => retypedCatalogItem(typedItem, field, text, locale, defaults),
       lastOffered: isLastOffered(typedItem),
+      issueProps: (column) => (hasIssue(column) ? { error: true, describedBy: issueId(column) } : {}),
     };
     return (
       <>
@@ -623,9 +634,13 @@ export function EnumEditor<T extends EnumItem>({
             ) : (
               String((typedItem as any)[col.key] || '')
             )}
-            {colIndex === 0 && issue && issue !== 'nameRequired' && <Typography sx={issueTextSx}>{t(`enumEditor.${issue}`)}</Typography>}
+            {hasIssue(String(col.key)) && (
+              <Box id={issueId(String(col.key))}>
+                {colIndex === 0 && nameIssueShown && <Typography sx={issueTextSx}>{t(`enumEditor.${issue}`)}</Typography>}
+                {own.filter((item) => item.column === String(col.key)).map((item) => <Typography key={item.text} sx={issueTextSx}>{item.text}</Typography>)}
+              </Box>
+            )}
             {colIndex === 0 && keptOffered === typedItem.localId && <Typography role="alert" sx={issueTextSx}>{t('enumEditor.keepOneOffered')}</Typography>}
-            {own.filter((item) => item.column === String(col.key)).map((item) => <Typography key={item.text} sx={issueTextSx}>{item.text}</Typography>)}
           </TableCell>
         ))}
         {showActions && (

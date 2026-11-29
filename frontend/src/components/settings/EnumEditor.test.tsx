@@ -77,6 +77,11 @@ describe('EnumEditor', () => {
     expect(names).toHaveLength(3);
     fireEvent.change(names[1], { target: { value: 'analytics' } });
     expect(screen.getAllByText('This name already exists')).toHaveLength(2);
+    // The field at fault is marked, and its message describes it.
+    const taken = screen.getAllByRole('textbox', { name: 'Name' }).filter((field) => field.getAttribute('aria-invalid') === 'true');
+    expect(taken).toHaveLength(2);
+    expect(document.getElementById(taken[0].getAttribute('aria-describedby')!)).toHaveTextContent('This name already exists');
+    expect(screen.getAllByRole('textbox', { name: 'Name' })[2]).toHaveAttribute('aria-invalid', 'false');
   });
 
   it('marks Name as required, shows the example and no helper under an empty name', () => {

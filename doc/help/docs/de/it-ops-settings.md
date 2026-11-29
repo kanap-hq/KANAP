@@ -260,7 +260,7 @@ Definieren Sie Subnetze in CIDR-Notation, mit optionaler VLAN-Zuordnung. Jedes S
 - VLAN-Nummern müssen ganze Zahlen zwischen 1 und 4094 sein
 - CIDR und VLAN-Nummern sind pro Standort eindeutig (dieselben Werte können an verschiedenen Standorten vorkommen)
 
-Die Regel, gegen die eine Zeile verstößt, erscheint bei der Eingabe unter ihrer Spalte, und die Liste wird gespeichert, sobald alle Zeilen sie einhalten. Ein neues Subnetz beginnt am ersten Standort, in der Zone LAN, mit dem Cursor in seinem CIDR.
+Das Feld, das gegen eine Regel verstößt, wird bei der Eingabe rot markiert, mit der Regel unter seiner Spalte, und die Liste wird gespeichert, sobald alle Zeilen sie einhalten. Ein neues Subnetz beginnt am ersten Standort, in der Zone LAN, mit dem Cursor in seinem CIDR.
 
 **Automatisches Ausfüllen**: Wenn Sie bei einem Asset ein Subnetz auswählen, wird die Netzwerkzone automatisch aus der Konfiguration des Subnetzes übernommen.
 

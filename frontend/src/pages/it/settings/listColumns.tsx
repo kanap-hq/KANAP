@@ -47,7 +47,8 @@ function textColumn<T extends ItOpsEnumOption>(args: {
         placeholder={args.placeholder}
         disabled={isLocked}
         inputRef={isFocused ? focusRef : undefined}
-        inputProps={{ ...(args.maxLength ? { maxLength: args.maxLength } : {}), 'aria-label': `${args.header} ${cell?.shownName ?? ''}`.trim() }}
+        error={!!cell?.issueProps(args.key).error}
+        inputProps={{ ...(args.maxLength ? { maxLength: args.maxLength } : {}), 'aria-label': `${args.header} ${cell?.shownName ?? ''}`.trim(), 'aria-describedby': cell?.issueProps(args.key).describedBy }}
         sx={tableCellTextFieldSx}
       />
     )),
@@ -90,7 +91,8 @@ function numberColumn<T extends ItOpsEnumOption>(args: {
           placeholder={args.placeholder}
           disabled={isLocked}
           inputRef={isFocused ? focusRef : undefined}
-          inputProps={{ ...(args.clamp ? { min: args.clamp.min, max: args.clamp.max } : {}), 'aria-label': `${args.header} ${cell?.shownName ?? ''}`.trim() }}
+          error={!!cell?.issueProps(args.key).error}
+          inputProps={{ ...(args.clamp ? { min: args.clamp.min, max: args.clamp.max } : {}), 'aria-label': `${args.header} ${cell?.shownName ?? ''}`.trim(), 'aria-describedby': cell?.issueProps(args.key).describedBy }}
           sx={numberFieldSx}
         />
       );
@@ -153,7 +155,8 @@ export function domainColumns(t: TFunction, tc: TFunction, openTrusts: (item: Do
             placeholder={t('pages.settings.placeholders.domainName')}
             disabled={isLocked}
             inputRef={isFocused ? focusRef : undefined}
-            inputProps={{ maxLength: 200, 'aria-label': tc('enumEditor.name') }}
+            error={!!cell.issueProps('label').error}
+            inputProps={{ maxLength: 200, 'aria-label': tc('enumEditor.name'), 'aria-describedby': cell.issueProps('label').describedBy }}
             sx={tableCellTextFieldSx}
           />
         );
@@ -201,8 +204,9 @@ export function subnetColumns(t: TFunction, tc: TFunction, locations: LocationOp
         size="small"
         fullWidth
         disabled={isLocked}
+        error={!!cell.issueProps(key).error}
         sx={tableCellTextFieldSx}
-        SelectProps={{ displayEmpty: true, SelectDisplayProps: { 'aria-label': `${header} ${cell.shownName}`.trim() } as React.HTMLAttributes<HTMLDivElement> }}
+        SelectProps={{ displayEmpty: true, SelectDisplayProps: { 'aria-label': `${header} ${cell.shownName}`.trim(), ...(cell.issueProps(key).error ? { 'aria-invalid': true, 'aria-describedby': cell.issueProps(key).describedBy } : {}) } as React.HTMLAttributes<HTMLDivElement> }}
       >
         <MenuItem value=""><Typography component="span" sx={{ fontSize: 13, color: 'kanap.text.tertiary' }}>{t('pages.settings.placeholders.select')}</Typography></MenuItem>
         {options(item).map((option) => <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
