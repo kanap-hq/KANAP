@@ -408,7 +408,10 @@ export class PortfolioClassificationService {
     const userId = opts?.userId ?? null;
     await writeAuditLogs(mg, [
       { table: 'portfolio_categories', recordId: id, action: 'delete', before: category, after: null, userId },
-      ...streams.map((stream) => ({ table: 'portfolio_streams', recordId: stream.id, action: 'delete', before: stream, after: null, userId })),
+      // Each stream keeps its category's name (`__category_name`): the audit detail names the category once it is gone.
+      ...streams.map((stream) => ({
+        table: 'portfolio_streams', recordId: stream.id, action: 'delete', before: { ...stream, __category_name: category.name }, after: null, userId,
+      })),
     ]);
   }
 
@@ -481,7 +484,7 @@ export class PortfolioClassificationService {
     });
 
     const saved = await streamRepoLocal.save(stream);
-    await writeAuditLog(mg, { table: 'portfolio_streams', recordId: saved.id, action: 'create', before: null, after: saved, userId: opts?.userId ?? null });
+    await writeAuditLog(mg, { table: 'portfolio_streams', recordId: saved.id, action: 'create', before: null, after: { ...saved, __category_name: category.name }, userId: opts?.userId ?? null });
     return saved;
   }
 
@@ -549,8 +552,14 @@ export class PortfolioClassificationService {
     const refusal = await this.refusalOf('streams', stream, tenantId, mg);
     if (refusal) throw refusal;
 
+    const [category] = await mg.query(
+      `SELECT name FROM portfolio_categories WHERE tenant_id = $1 AND id = $2`, [tenantId, stream.category_id],
+    );
     await repo.delete(id);
-    await writeAuditLog(mg, { table: 'portfolio_streams', recordId: id, action: 'delete', before: stream, after: null, userId: opts?.userId ?? null });
+    await writeAuditLog(mg, {
+      table: 'portfolio_streams', recordId: id, action: 'delete',
+      before: { ...stream, __category_name: category?.name ?? null }, after: null, userId: opts?.userId ?? null,
+    });
   }
 
   // ============================================

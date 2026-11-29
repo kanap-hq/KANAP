@@ -178,6 +178,21 @@ async function testCategoryDeleteTakesItsStreams() {
     ]);
     assert.deepEqual(streams.slice(2).map((row) => row.before_json.name).sort(), ['Export', 'Sales']);
     assert.ok(streams.slice(2).every((row) => row.after_json === null));
+    // Each stream row keeps its category's name: the detail names it once the category is gone.
+    assert.deepEqual(streams.slice(0, 2).map((row) => row.after_json.__category_name), ['Growth', 'Growth']);
+    assert.deepEqual(streams.slice(2).map((row) => row.before_json.__category_name), ['Growth', 'Growth']);
+  });
+}
+
+async function testStreamDeleteKeepsItsCategoryName() {
+  await withRollback(async (ctx) => {
+    const ctl = classification();
+    const category = await ctl.createCategory({ name: 'Run' }, ctx.req);
+    const ops = await ctl.createStream({ category_id: category.id, name: 'Ops' }, ctx.req);
+    await ctl.deleteStream(ops.id, ctx.req);
+    const [, deleted] = await auditRows(ctx.runner, 'portfolio_streams');
+    assert.equal(deleted.action, 'delete');
+    assert.equal(deleted.before_json.__category_name, 'Run');
   });
 }
 
@@ -383,6 +398,7 @@ async function run() {
   try {
     await testClassificationLists();
     await testCategoryDeleteTakesItsStreams();
+    await testStreamDeleteKeepsItsCategoryName();
     await testRefusedWritesLeaveNoRow();
     await testTeamsAndContractTypes();
     await testSeedsWriteOneRowPerValue();

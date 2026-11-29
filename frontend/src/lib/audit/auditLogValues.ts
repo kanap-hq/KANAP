@@ -290,8 +290,15 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/**
+ * Portfolio values that are all ordinary now: their stored `is_system` (an older version's mark)
+ * means nothing to a reader, old entries included. Contract types keep theirs: they are built in.
+ */
+const ORDINARY_VALUE_TABLES = new Set(['portfolio_sources', 'portfolio_categories', 'portfolio_task_types', 'portfolio_teams']);
+
 function omitted(key: string, action: string, table: string): boolean {
   if (OMITTED_FIELDS.has(key) || NOISE_FIELDS.has(key) || key.startsWith('__')) return true;
+  if (key === 'is_system' && ORDINARY_VALUE_TABLES.has(table)) return true;
   if (key === 'created_at' && action !== 'create') return true;
   // The route of an export stays in the raw JSON, under "View raw data".
   return table === EXPORT_EVENT_TABLE && key === 'path';
@@ -712,12 +719,15 @@ function identifier(context: AuditValueContext, id: string): AuditValue {
   return { text: context.t('auditLogs.values.identifier'), title: id, secondary: true };
 }
 
-/** A readable neighbour of an id in the same payload (`supplier_id` → `supplier_name`), if any. */
+/**
+ * A readable neighbour of an id in the same payload (`supplier_id` → `supplier_name`), if any, or
+ * the name the entry kept hidden beside it (`__category_name`, for a record deleted with it).
+ */
 function neighbourName(snapshot: unknown, field: string): string | null {
   if (!isPlainObject(snapshot) || !field.endsWith('_id')) return null;
   const base = field.slice(0, -3);
-  for (const suffix of ['_name', '_label', '_title', '_ref', '_reference', '']) {
-    const value = snapshot[`${base}${suffix}`];
+  for (const key of [`__${base}_name`, ...['_name', '_label', '_title', '_ref', '_reference', ''].map((suffix) => `${base}${suffix}`)]) {
+    const value = snapshot[key];
     if (typeof value === 'string' && value.trim() && !UUID_PATTERN.test(value.trim())) return value.trim();
   }
   return null;
