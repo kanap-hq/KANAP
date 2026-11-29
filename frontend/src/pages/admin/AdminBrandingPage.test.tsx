@@ -1,5 +1,5 @@
 import React from 'react';
-import '../../i18n';
+import i18n from '../../i18n';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
@@ -207,6 +207,19 @@ describe('AdminBrandingPage colours', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear the dark mode color' }));
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/branding/settings', { primary_color_dark: null }));
     expect(api.patch).toHaveBeenCalledTimes(2);
+  });
+
+  it('writes the contrast alert in the reader\'s language, one sentence per mode', async () => {
+    stored = { ...DEFAULTS, primary_color_light: '#00897B' };
+    await i18n.changeLanguage('fr');
+    try {
+      renderPage();
+      const alert = await screen.findByRole('alert');
+      expect(within(alert).getByText('Le contraste en mode clair est faible (4,32:1 vs texte blanc).')).toBeInTheDocument();
+      expect(within(alert).getByText('Le contraste en mode sombre est faible (4,32:1 vs texte blanc, utilise la couleur de repli du mode clair).')).toBeInTheDocument();
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 
   it('previews the native picker while it moves, and sends once when it closes', async () => {

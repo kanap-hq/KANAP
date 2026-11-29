@@ -1146,9 +1146,9 @@
       "primary_color_light": "Light mode primary color",
       "primary_color_dark": "Dark mode primary color",
       "use_logo_in_dark": "Light mode logo in dark mode",
-      "has_logo": "Logo",
+      "has_logo": "Light mode logo",
       "has_dark_logo": "Dark mode logo",
-      "logo_replaced": "Logo replaced",
+      "logo_replaced": "Light mode logo replaced",
       "dark_logo_replaced": "Dark mode logo replaced"
     },
     "history": {
@@ -2195,8 +2195,8 @@
     "colors": {
       "darkModePrimary": "Dark mode primary",
       "lightModePrimary": "Light mode primary",
-      "lowDarkContrast": "Dark mode contrast is low ({{ratio}}:1 vs {{tone}} text{{fallback}}). ",
-      "lowLightContrast": "Light mode contrast is low ({{ratio}}:1 vs {{tone}} text{{fallback}}). ",
+      "lowDarkContrast": "Dark mode contrast is low ({{ratio}}:1 vs {{text}}{{fallback}}).",
+      "lowLightContrast": "Light mode contrast is low ({{ratio}}:1 vs {{text}}{{fallback}}).",
       "title": "Primary colors",
       "usingDarkFallback": ", using dark-mode fallback color",
       "usingLightFallback": ", using light-mode fallback color",
@@ -2204,7 +2204,11 @@
       "openLightPicker": "Choose the light mode color",
       "openDarkPicker": "Choose the dark mode color",
       "clearLight": "Clear the light mode color",
-      "clearDark": "Clear the dark mode color"
+      "clearDark": "Clear the dark mode color",
+      "textTone": {
+        "white": "white text",
+        "dark": "dark text"
+      }
     },
     "fields": {
       "organizationName": "Workspace name",

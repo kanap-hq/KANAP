@@ -1146,9 +1146,9 @@
       "primary_color_light": "Color primario modo claro",
       "primary_color_dark": "Color primario modo oscuro",
       "use_logo_in_dark": "Logo del modo claro en modo oscuro",
-      "has_logo": "Logo",
+      "has_logo": "Logo del modo claro",
       "has_dark_logo": "Logo del modo oscuro",
-      "logo_replaced": "Logo reemplazado",
+      "logo_replaced": "Logo del modo claro reemplazado",
       "dark_logo_replaced": "Logo del modo oscuro reemplazado"
     },
     "history": {
@@ -2195,8 +2195,8 @@
     "colors": {
       "darkModePrimary": "Color primario modo oscuro",
       "lightModePrimary": "Color primario modo claro",
-      "lowDarkContrast": "El contraste en modo oscuro es bajo ({{ratio}}:1 vs. texto {{tone}}{{fallback}}). ",
-      "lowLightContrast": "El contraste en modo claro es bajo ({{ratio}}:1 vs. texto {{tone}}{{fallback}}). ",
+      "lowDarkContrast": "El contraste en modo oscuro es bajo ({{ratio}}:1 vs. {{text}}{{fallback}}).",
+      "lowLightContrast": "El contraste en modo claro es bajo ({{ratio}}:1 vs. {{text}}{{fallback}}).",
       "title": "Colores primarios",
       "usingDarkFallback": ", utilizando color de respaldo del modo oscuro",
       "usingLightFallback": ", utilizando color de respaldo del modo claro",
@@ -2204,7 +2204,11 @@
       "openLightPicker": "Elegir el color del modo claro",
       "openDarkPicker": "Elegir el color del modo oscuro",
       "clearLight": "Borrar el color del modo claro",
-      "clearDark": "Borrar el color del modo oscuro"
+      "clearDark": "Borrar el color del modo oscuro",
+      "textTone": {
+        "white": "texto blanco",
+        "dark": "texto oscuro"
+      }
     },
     "fields": {
       "organizationName": "Nombre del espacio de trabajo",

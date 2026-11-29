@@ -1146,9 +1146,9 @@
       "primary_color_light": "Couleur primaire mode clair",
       "primary_color_dark": "Couleur primaire mode sombre",
       "use_logo_in_dark": "Logo du mode clair en mode sombre",
-      "has_logo": "Logo",
+      "has_logo": "Logo du mode clair",
       "has_dark_logo": "Logo du mode sombre",
-      "logo_replaced": "Logo remplacé",
+      "logo_replaced": "Logo du mode clair remplacé",
       "dark_logo_replaced": "Logo du mode sombre remplacé"
     },
     "history": {
@@ -2195,8 +2195,8 @@
     "colors": {
       "darkModePrimary": "Couleur primaire mode sombre",
       "lightModePrimary": "Couleur primaire mode clair",
-      "lowDarkContrast": "Le contraste en mode sombre est faible ({{ratio}}:1 vs texte {{tone}}{{fallback}}). ",
-      "lowLightContrast": "Le contraste en mode clair est faible ({{ratio}}:1 vs texte {{tone}}{{fallback}}). ",
+      "lowDarkContrast": "Le contraste en mode sombre est faible ({{ratio}}:1 vs {{text}}{{fallback}}).",
+      "lowLightContrast": "Le contraste en mode clair est faible ({{ratio}}:1 vs {{text}}{{fallback}}).",
       "title": "Couleurs primaires",
       "usingDarkFallback": ", utilise la couleur de repli du mode sombre",
       "usingLightFallback": ", utilise la couleur de repli du mode clair",
@@ -2204,7 +2204,11 @@
       "openLightPicker": "Choisir la couleur du mode clair",
       "openDarkPicker": "Choisir la couleur du mode sombre",
       "clearLight": "Effacer la couleur du mode clair",
-      "clearDark": "Effacer la couleur du mode sombre"
+      "clearDark": "Effacer la couleur du mode sombre",
+      "textTone": {
+        "white": "texte blanc",
+        "dark": "texte sombre"
+      }
     },
     "fields": {
       "organizationName": "Nom de l'espace de travail",

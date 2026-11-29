@@ -27,6 +27,8 @@ import { SettingsSection } from '../../components/settings/SettingsSection';
 import { SettingField } from '../../components/settings/SettingField';
 import { useSettingsAutosave, type SettingSave } from '../../components/settings/useSettingsAutosave';
 import { isTransientSaveFailure } from '../../hooks/useAutosave';
+import { formatDecimal } from '../../i18n/formatters';
+import { useLocale } from '../../i18n/useLocale';
 
 const ORGANIZATION_NAME_MAX = 120;
 /** The server's limit for an image (`ATTACHMENT_MAX_BYTES`): a larger file is refused before it is sent. */
@@ -170,6 +172,7 @@ export default function AdminBrandingPage() {
   const theme = useTheme();
   const { hasLevel } = useAuth();
   const { t } = useTranslation(['admin', 'common']);
+  const locale = useLocale();
   const dialogs = useKanapDialogs();
   const notify = useNotify();
   const {
@@ -616,16 +619,24 @@ export default function AdminBrandingPage() {
         </Box>
         {(lowLightContrast || lowDarkContrast) && (
           <Alert severity="warning" sx={{ mt: 1 }}>
-            {lowLightContrast && lightContrast && t('branding.colors.lowLightContrast', {
-              ratio: lightContrast.ratio.toFixed(2),
-              tone: lightContrast.tone,
-              fallback: !lightColor ? t('branding.colors.usingDarkFallback') : '',
-            })}
-            {lowDarkContrast && darkContrast && t('branding.colors.lowDarkContrast', {
-              ratio: darkContrast.ratio.toFixed(2),
-              tone: darkContrast.tone,
-              fallback: !darkColor ? t('branding.colors.usingLightFallback') : '',
-            })}
+            {lowLightContrast && lightContrast && (
+              <Box component="span" sx={{ display: 'block' }}>
+                {t('branding.colors.lowLightContrast', {
+                  ratio: formatDecimal(lightContrast.ratio, locale, 2),
+                  text: t(`branding.colors.textTone.${lightContrast.tone}`),
+                  fallback: !lightColor ? t('branding.colors.usingDarkFallback') : '',
+                })}
+              </Box>
+            )}
+            {lowDarkContrast && darkContrast && (
+              <Box component="span" sx={{ display: 'block' }}>
+                {t('branding.colors.lowDarkContrast', {
+                  ratio: formatDecimal(darkContrast.ratio, locale, 2),
+                  text: t(`branding.colors.textTone.${darkContrast.tone}`),
+                  fallback: !darkColor ? t('branding.colors.usingLightFallback') : '',
+                })}
+              </Box>
+            )}
           </Alert>
         )}
       </SettingsSection>
