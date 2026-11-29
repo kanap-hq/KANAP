@@ -673,7 +673,7 @@
   "email_test_resend_rate_limited": "The Resend sending limit is reached. Try again later.",
   "email_test_failed": "The message could not be sent.",
   "email_smtp_from_required": "An SMTP server needs a sender.",
-  "email_smtp_password_required": "Enter the password: a saved password does not follow a new server, port or TLS mode.",
+  "email_smtp_password_required": "Enter the password for this user.",
   "email_smtp_user_required": "A password needs a user name.",
   "installation_setting_destination_required": "The server settings changed meanwhile: reload the page, then enter the password again.",
   "settings_encryption_unavailable": "To save a password here, add the encryption key to the configuration file.",

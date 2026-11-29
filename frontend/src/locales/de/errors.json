@@ -673,7 +673,7 @@
   "email_test_resend_rate_limited": "Das Sendelimit von Resend ist erreicht. Versuchen Sie es später erneut.",
   "email_test_failed": "Die Nachricht konnte nicht gesendet werden.",
   "email_smtp_from_required": "Ein SMTP-Server braucht einen Absender.",
-  "email_smtp_password_required": "Geben Sie das Passwort ein: Ein gespeichertes Passwort folgt keinem neuen Server, Port oder TLS-Modus.",
+  "email_smtp_password_required": "Geben Sie das Passwort dieses Benutzers ein.",
   "email_smtp_user_required": "Ein Passwort braucht einen Benutzernamen.",
   "installation_setting_destination_required": "Die Servereinstellungen haben sich inzwischen geändert: Laden Sie die Seite neu und geben Sie das Passwort erneut ein.",
   "settings_encryption_unavailable": "Um hier ein Passwort zu speichern, fügen Sie den Verschlüsselungsschlüssel zur Konfigurationsdatei hinzu.",

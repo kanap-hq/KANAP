@@ -3528,6 +3528,7 @@
     "saveFailed": "Die E-Mail-Einstellungen konnten nicht gespeichert werden.",
     "testFailed": "Der Test konnte nicht ausgeführt werden.",
     "testSent": "Testnachricht an Ihre Adresse gesendet",
+    "testSentOverride": "Testnachricht an die Ersatzadresse der Konfigurationsdatei gesendet (EMAIL_OVERRIDE)",
     "tooLong": "Höchstens {{max}} Zeichen.",
     "encryptionHint": "Um hier ein Geheimnis zu speichern, braucht die Konfigurationsdatei SETTINGS_ENCRYPTION_SECRET; danach {{product}} neu starten.",
     "choice": {
@@ -3551,6 +3552,7 @@
       "password": "Passwort",
       "passwordHint": "Das Passwort oder App-Passwort dieses Kontos, von Ihrem E-Mail-Anbieter.",
       "passwordUnreadable": "Das gespeicherte Passwort kann nicht gelesen werden: Der Verschlüsselungsschlüssel hat sich geändert. Geben Sie es erneut ein.",
+      "passwordRemoved": "Das gespeicherte Passwort wird mit dem Benutzernamen entfernt.",
       "from": "Absender",
       "fromHint": "Die Adresse, von der die Nachrichten kommen, in der Form Name <Adresse>. Ihr Mailserver muss sie zulassen.",
       "fromPlaceholder": "z. B. {{product}} <no-reply@example.com>",

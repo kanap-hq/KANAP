@@ -83,6 +83,21 @@ const typeIn = (label: string, text: string) => fireEvent.change(screen.getByLab
 const refusal = (code: string, setting: string) => Object.assign(new Error('Bad Request'), {
   response: { status: 400, data: { statusCode: 400, code, setting, message: 'An English sentence of the server.' } },
 });
+/** What the throttler answers past the limit of tests: no code, an English message. */
+const throttled = () => Object.assign(new Error('Request failed with status code 429'), {
+  code: 'ERR_BAD_REQUEST',
+  response: { status: 429, data: { statusCode: 429, message: 'ThrottlerException: Too Many Requests' } },
+});
+/** A failure without a known code: the screen's sentence, never the server's. */
+const crashed = () => Object.assign(new Error('Request failed with status code 500'), {
+  code: 'ERR_BAD_RESPONSE',
+  response: { status: 500, data: { statusCode: 500, message: 'Internal server error' } },
+});
+/** A refusal whose code the screen does not know: its English message never shows. */
+const unknownRefusal = () => Object.assign(new Error('Request failed with status code 400'), {
+  code: 'ERR_BAD_REQUEST',
+  response: { status: 400, data: { statusCode: 400, code: 'some_new_code', message: 'An English sentence of the server.' } },
+});
 
 describe('InstallationEmailPage', () => {
   beforeEach(() => {
@@ -156,21 +171,162 @@ describe('InstallationEmailPage', () => {
     fireEvent.click(button(smtp, 'Save'));
     await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
     expect(api.patch).toHaveBeenCalledWith('/admin/installation/email', {
-      // TLS switched on and off again: written as off, which it already was.
-      provider: 'smtp', smtp_host: 'other.example.test', smtp_port: 2525, smtp_secure: false, smtp_password: 'new-secret',
+      // TLS switched on and off again: back to what the port gives, it follows the port (null).
+      provider: 'smtp', smtp_host: 'other.example.test', smtp_port: 2525, smtp_secure: null, smtp_password: 'new-secret',
     });
   });
 
-  it('reads the refusal of the password under its field, in the words of the screen', async () => {
-    state = siteState(STORED_SMTP);
-    (api.patch as any).mockRejectedValueOnce(refusal('email_smtp_password_required', 'smtp_password'));
+  it('reads a refusal of the server under its field, in the words of the screen, and keeps the entry', async () => {
+    // A server without a sender: the server refuses this body with email_smtp_from_required.
+    (api.patch as any).mockRejectedValueOnce(refusal('email_smtp_from_required', 'smtp_from'));
     renderPage();
     const smtp = await card('SMTP server');
-    typeIn('User name', 'other-user');
+    typeIn('Server address', 'relay.example.test');
     fireEvent.click(button(smtp, 'Save'));
-    expect(await within(smtp).findByText('Enter the password: a saved password does not follow a new server, port or TLS mode.')).toBeTruthy();
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/installation/email', { provider: 'smtp', smtp_host: 'relay.example.test' }));
+    expect(await within(smtp).findByText('An SMTP server needs a sender.')).toBeTruthy();
     expect(within(smtp).queryByText('An English sentence of the server.')).toBeNull();
-    expect(screen.getByLabelText('User name')).toHaveProperty('value', 'other-user');
+    expect(screen.getByLabelText('Server address')).toHaveProperty('value', 'relay.example.test');
+  });
+
+  it('refuses a user name without a password on the screen, under the password field, without a request', async () => {
+    renderPage();
+    const smtp = await card('SMTP server');
+    typeIn('Server address', 'relay.example.test');
+    typeIn('User name', 'mailer');
+    typeIn('Sender', 'S <s@example.test>');
+    fireEvent.click(button(smtp, 'Save'));
+    expect(await within(smtp).findByText('Enter the password for this user.')).toBeTruthy();
+    expect(api.patch).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('User name')).toHaveProperty('value', 'mailer');
+    typeIn('Password', 'typed-secret');
+    expect(within(smtp).queryByText('Enter the password for this user.')).toBeNull();
+  });
+
+  it('says that emptying the user name removes the saved password, and sends its removal', async () => {
+    state = siteState(STORED_SMTP);
+    renderPage();
+    const smtp = await card('SMTP server');
+    typeIn('User name', '');
+    expect(within(smtp).getByText('The saved password is removed with the user name.')).toBeTruthy();
+    expect(within(smtp).queryByRole('button', { name: /Replace/ })).toBeNull();
+    fireEvent.click(button(smtp, 'Save'));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/installation/email', { provider: 'smtp', smtp_user: null, smtp_password: null }));
+  });
+
+  it('keeps the TLS mode following the port when the switch goes back to what the port gives', async () => {
+    renderPage();
+    const smtp = await card('SMTP server');
+    typeIn('Server address', 'relay.example.test');
+    typeIn('Sender', 'S <s@example.test>');
+    const tls = within(smtp).getByLabelText('Implicit TLS') as HTMLInputElement;
+    fireEvent.click(tls);
+    fireEvent.click(tls);
+    typeIn('Port', '465');
+    expect((within(smtp).getByLabelText('Implicit TLS') as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(button(smtp, 'Save'));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    expect((api.patch as any).mock.calls[0][1]).not.toHaveProperty('smtp_secure');
+  });
+
+  it('saves a TLS mode contrary to the port', async () => {
+    renderPage();
+    const smtp = await card('SMTP server');
+    typeIn('Server address', 'relay.example.test');
+    typeIn('Sender', 'S <s@example.test>');
+    fireEvent.click(within(smtp).getByLabelText('Implicit TLS'));
+    fireEvent.click(button(smtp, 'Save'));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    expect((api.patch as any).mock.calls[0][1]).toMatchObject({ smtp_secure: true });
+  });
+
+  it('says in its own words that the tests are over their limit, on both cards', async () => {
+    (api.post as any).mockRejectedValue(throttled());
+    state = siteState(STORED_SMTP);
+    renderPage();
+    const smtp = await card('SMTP server');
+    fireEvent.click(button(smtp, 'Test'));
+    expect(await within(smtp).findByText(/Too many attempts\. Wait a few minutes and try again\./)).toBeTruthy();
+    expect(screen.queryByText(/ThrottlerException/)).toBeNull();
+    fireEvent.click(screen.getByLabelText('Resend'));
+    const resend = await card('Resend');
+    typeIn('API key', 're_typed');
+    fireEvent.click(button(resend, 'Test'));
+    expect(await within(resend).findByText(/Too many attempts\. Wait a few minutes and try again\./)).toBeTruthy();
+    expect(screen.queryByText(/ThrottlerException/)).toBeNull();
+  });
+
+  it('shows the sentence of the screen for a failure without a known code, never the server\'s', async () => {
+    (api.patch as any).mockRejectedValue(crashed());
+    (api.post as any).mockRejectedValue(crashed());
+    renderPage();
+    const smtp = await card('SMTP server');
+    typeIn('Server address', 'relay.example.test');
+    typeIn('Sender', 'S <s@example.test>');
+    fireEvent.click(button(smtp, 'Save'));
+    expect(await within(smtp).findByText('The email settings could not be saved.')).toBeTruthy();
+    fireEvent.click(button(smtp, 'Test'));
+    expect(await within(smtp).findByText(/The test could not run\./)).toBeTruthy();
+    expect(screen.queryByText(/Internal server error/)).toBeNull();
+    fireEvent.click(screen.getByLabelText('Resend'));
+    const resend = await card('Resend');
+    typeIn('API key', 're_typed');
+    fireEvent.click(button(resend, 'Save'));
+    expect(await within(resend).findByText('The email settings could not be saved.')).toBeTruthy();
+    expect(screen.queryByText(/Internal server error/)).toBeNull();
+    (api.post as any).mockRejectedValue(unknownRefusal());
+    fireEvent.click(button(resend, 'Test'));
+    expect(await within(resend).findByText(/The test could not run\./)).toBeTruthy();
+    expect(screen.queryByText(/An English sentence of the server/)).toBeNull();
+  });
+
+  it('sends one request for a double click on Save', async () => {
+    (api.patch as any).mockImplementation(() => new Promise(() => undefined));
+    renderPage();
+    const smtp = await card('SMTP server');
+    typeIn('Server address', 'relay.example.test');
+    typeIn('Sender', 'S <s@example.test>');
+    const save = button(smtp, 'Save');
+    fireEvent.click(save);
+    fireEvent.click(save);
+    await waitFor(() => expect(api.patch).toHaveBeenCalled());
+    expect(api.patch).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends one request for a double click on Test', async () => {
+    (api.post as any).mockImplementation(() => new Promise(() => undefined));
+    state = siteState(STORED_SMTP);
+    renderPage();
+    const smtp = await card('SMTP server');
+    const test = button(smtp, 'Test');
+    fireEvent.click(test);
+    fireEvent.click(test);
+    await waitFor(() => expect(api.post).toHaveBeenCalled());
+    expect(api.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('bounds the server address, the user name and the sender', async () => {
+    renderPage();
+    const smtp = await card('SMTP server');
+    expect((screen.getByLabelText('Server address') as HTMLInputElement).maxLength).toBe(253);
+    expect((screen.getByLabelText('User name') as HTMLInputElement).maxLength).toBe(320);
+    expect((screen.getByLabelText('Sender') as HTMLInputElement).maxLength).toBe(400);
+    // A longer text (pasted past the bound) is refused on the screen, never sent.
+    typeIn('Server address', 'a'.repeat(254));
+    typeIn('Sender', 'S <s@example.test>');
+    expect(within(smtp).getByText('At most 253 characters.')).toBeTruthy();
+    expect(button(smtp, 'Save').disabled).toBe(true);
+    expect(button(smtp, 'Test').disabled).toBe(true);
+  });
+
+  it('says when the test message went to the override address of the configuration file', async () => {
+    (api.post as any).mockResolvedValueOnce({ data: { ok: true, redirected: true, tested_at: '2026-11-29T10:42:00.000Z' } });
+    state = siteState(STORED_SMTP);
+    renderPage();
+    const smtp = await card('SMTP server');
+    fireEvent.click(button(smtp, 'Test'));
+    expect(await within(smtp).findByText('Test message sent to the override address of the configuration file (EMAIL_OVERRIDE)')).toBeTruthy();
+    expect(within(smtp).queryByText('Test message sent to your address')).toBeNull();
   });
 
   it('Replace then Escape goes back to the saved password and sends nothing; Replace then empty sends nothing', async () => {
@@ -185,6 +341,13 @@ describe('InstallationEmailPage', () => {
     expect(await within(smtp).findByRole('button', { name: /Replace/ })).toBeTruthy();
     expect(api.patch).not.toHaveBeenCalled();
     expect(api.post).not.toHaveBeenCalled();
+    // Replace, the field left empty, then Save with another change: the saved password stays.
+    fireEvent.click(within(smtp).getByRole('button', { name: /Replace/ }));
+    expect((await within(smtp).findByLabelText('Password') as HTMLInputElement).value).toBe('');
+    typeIn('Sender', 'Other <other@example.test>');
+    fireEvent.click(button(smtp, 'Save'));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    expect(api.patch).toHaveBeenCalledWith('/admin/installation/email', { provider: 'smtp', smtp_from: 'Other <other@example.test>' });
   });
 
   it('without an encryption key, refuses a typed password on the screen and still tests it', async () => {

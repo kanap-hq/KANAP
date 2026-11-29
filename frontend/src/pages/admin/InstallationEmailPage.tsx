@@ -15,7 +15,7 @@ import {
 } from '../../components/settings';
 import { useFeatures } from '../../config/FeaturesContext';
 import { PRODUCT_NAME } from '../../config/product';
-import { getApiErrorCode, getApiErrorMessage } from '../../utils/apiErrorMessage';
+import { getApiErrorCode } from '../../utils/apiErrorMessage';
 import {
   installationEmailApi,
   type EmailSecretSetting,
@@ -55,14 +55,43 @@ function refusedSetting(error: unknown): EmailSettingKey | null {
   return response?.status === 400 && typeof response.data?.setting === 'string' ? (response.data.setting as EmailSettingKey) : null;
 }
 
-/** A secret typed over its longest value: refused on the screen, never sent. */
-function tooLong(typed: string, setting: EmailSecretSetting | undefined): boolean {
+/** A text typed over its longest value (a secret, or a text pasted past its bound): refused on the screen, never sent. */
+function tooLong(typed: string, setting: EmailSecretSetting | EmailValueSetting<string> | undefined): boolean {
   return setting?.max_length != null && typed.trim().length > setting.max_length;
 }
 
+/**
+ * The sentence of a failed request in the words of the screen: past a rate limit, to wait; a code
+ * the screen knows, its sentence; anything else (no answer, a 5xx, an unknown code), the screen's
+ * `fallback`. The server's own text never shows.
+ */
+function screenMessage(error: unknown, t: Translate, fallback: string): string {
+  if ((error as { response?: { status?: number } })?.response?.status === 429) return t('errors:rate_limited');
+  // The answer's own code: axios gives every failed request one of its own (`ERR_BAD_REQUEST`).
+  const code = getApiErrorCode({ response: (error as NonNullable<Parameters<typeof getApiErrorCode>[0]> | null)?.response });
+  return /^[A-Za-z][A-Za-z0-9_]*$/.test(code) ? t(`errors:${code}`, { defaultValue: fallback }) : fallback;
+}
+
+/** The sentence of a test that failed with a code, the general one for a code the screen does not know. */
+function testCause(code: string | undefined, t: Translate): string {
+  const fallback = t('errors:email_test_failed');
+  return code ? t(`errors:${code}`, { defaultValue: fallback }) : fallback;
+}
+
+/** A test as the card keeps it: `redirected` when EMAIL_OVERRIDE sent the message elsewhere. */
+type CardTest = ConnectionTest & { redirected?: boolean };
+
 /** The card's own state of a test: green once a test message left, as the card says it. */
-function testStatus(test: ConnectionTest | null, testing: boolean, t: Translate): ConnectionStatus | undefined {
-  return !testing && test?.ok ? { tone: 'success', text: t('emailSettings.testSent') } : undefined;
+function testStatus(test: CardTest | null, testing: boolean, t: Translate): ConnectionStatus | undefined {
+  if (testing || !test?.ok) return undefined;
+  return { tone: 'success', text: t(test.redirected ? 'emailSettings.testSentOverride' : 'emailSettings.testSent') };
+}
+
+/** The answer of a test as the card keeps it. */
+function cardTestOf(result: { ok: boolean; code?: string; redirected?: boolean; tested_at: string }, t: Translate): CardTest {
+  return result.ok
+    ? { ok: true, tested_at: result.tested_at, redirected: !!result.redirected }
+    : { ok: false, tested_at: result.tested_at, cause: testCause(result.code, t) };
 }
 
 /** Runs a save or a test, and sorts its refusal: under the field it names, else for the card. */
@@ -119,7 +148,7 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
   const [form, setForm] = React.useState<SmtpForm>(stored);
   const [secretKey, setSecretKey] = React.useState(0);
   const [replacing, setReplacing] = React.useState(false);
-  const [sessionTest, setSessionTest] = React.useState<ConnectionTest | null>(null);
+  const [sessionTest, setSessionTest] = React.useState<CardTest | null>(null);
   const card = useCardErrors();
 
   const edit = <K extends keyof SmtpForm>(field: K, value: SmtpForm[K], key: EmailSettingKey) => {
@@ -135,7 +164,10 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
   const portInvalid = portValue !== null && (!Number.isInteger(portValue) || portValue < portMin || portValue > portMax);
   const portApplied = portValue ?? port.default ?? 587;
   // Implicit TLS by default on port 465, as the server reads it.
-  const secureApplied = form.secure ?? portApplied === 465;
+  const secureByPort = portApplied === 465;
+  const secureApplied = form.secure ?? secureByPort;
+  // Only a TLS mode contrary to the port is kept; the port's own mode is sent as null (it follows the port).
+  const secureSent = form.secure === null || form.secure === secureByPort ? null : form.secure;
   const typed = form.password.trim();
   const userSet = !!form.user.trim();
   const passwordStored = password.has_value;
@@ -146,11 +178,14 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
   // Emptying the user removes the saved password with it: the server keeps them together.
   const clearsPassword = !locked && passwordStored && !!stored.user && !userSet && !typed;
   const passwordTooLong = tooLong(typed, password);
+  // A user name needs a password: none typed, none saved that still applies.
+  const passwordMissing = !locked && userSet && !typed && !passwordStored;
+  const textTooLong = !locked && (tooLong(form.host, host) || tooLong(form.user, user) || tooLong(form.from, from));
 
   const changed: Partial<Record<EmailSettingKey, boolean>> = {
     smtp_host: form.host.trim() !== stored.host,
     smtp_port: portText !== stored.port,
-    smtp_secure: form.secure !== stored.secure,
+    smtp_secure: secureSent !== stored.secure,
     smtp_user: form.user.trim() !== stored.user,
     smtp_from: form.from.trim() !== stored.from,
   };
@@ -158,13 +193,13 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
   const dirty = cardDirty || providerChanged;
 
   /** The destination of the password as on screen; null: the default. */
-  const destination = (): EmailSettingsPayload => ({ smtp_host: form.host.trim() || null, smtp_port: portValue, smtp_secure: form.secure });
+  const destination = (): EmailSettingsPayload => ({ smtp_host: form.host.trim() || null, smtp_port: portValue, smtp_secure: secureSent });
 
   const savePayload = (): EmailSettingsPayload => {
     const payload: EmailSettingsPayload = site ? { provider: 'smtp' } : {};
     if (changed.smtp_host) payload.smtp_host = form.host.trim() || null;
     if (changed.smtp_port) payload.smtp_port = portValue;
-    if (changed.smtp_secure) payload.smtp_secure = form.secure;
+    if (changed.smtp_secure) payload.smtp_secure = secureSent;
     if (changed.smtp_user) payload.smtp_user = form.user.trim() || null;
     if (changed.smtp_from) payload.smtp_from = form.from.trim() || null;
     // A new password comes with its destination; an absent one keeps the saved password.
@@ -187,7 +222,7 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
 
   const refused = (error: unknown, fallback: string): string | null => {
     const setting = refusedSetting(error);
-    const message = getApiErrorMessage(error, t, fallback);
+    const message = screenMessage(error, t, fallback);
     if (setting && setting in s && setting !== 'provider') {
       card.setErrors((current) => ({ ...current, [setting]: message }));
       return null;
@@ -213,16 +248,21 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
       card.clear();
       setSessionTest(null);
     },
-    onSuccess: (result) => {
-      setSessionTest(result.ok
-        ? { ok: true, tested_at: result.tested_at }
-        : { ok: false, tested_at: result.tested_at, cause: t(`errors:${result.code ?? 'email_test_failed'}`) });
-    },
+    onSuccess: (result) => setSessionTest(cardTestOf(result, t)),
     onError: (error: unknown) => {
       const message = refused(error, t('emailSettings.testFailed'));
       if (message) setSessionTest({ ok: false, tested_at: new Date().toISOString(), cause: message });
     },
   });
+
+  // A user name without a password is refused here, under the password field: nothing is sent.
+  const save = () => {
+    if (passwordMissing) {
+      card.setErrors((current) => ({ ...current, smtp_password: t('errors:email_smtp_password_required') }));
+      return;
+    }
+    saveMutation.mutate();
+  };
 
   const cancel = () => {
     setForm(stored);
@@ -242,7 +282,11 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
     : null;
 
   const text = (key: 'smtp_host' | 'smtp_user' | 'smtp_from', field: 'host' | 'user' | 'from', setting: EmailValueSetting<string>, label: string, hint: string, placeholder?: string) => (
-    <SettingField label={label} hint={hint} error={card.errors[key] ?? null}>
+    <SettingField
+      label={label}
+      hint={hint}
+      error={!locked && tooLong(form[field], setting) ? t('emailSettings.tooLong', { max: setting.max_length }) : card.errors[key] ?? null}
+    >
       {({ readOnly, aria }) => (
         <TextField
           variant="standard"
@@ -269,11 +313,11 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
       testing={testMutation.isPending}
       saving={saveMutation.isPending}
       onTest={() => testMutation.mutate()}
-      testDisabled={!locked && (portInvalid || passwordTooLong || connectionValueMissing(form.host, userSet
+      testDisabled={!locked && (portInvalid || passwordTooLong || textTooLong || connectionValueMissing(form.host, userSet
         ? { stored: passwordStored, typed: form.password, addressChanged }
         : undefined))}
-      onSave={() => saveMutation.mutate()}
-      saveDisabled={portInvalid || passwordTooLong || (!!typed && !state.encryption_available) || (addressChanged && userSet && !typed)}
+      onSave={save}
+      saveDisabled={portInvalid || passwordTooLong || textTooLong || (!!typed && !state.encryption_available) || (addressChanged && userSet && !typed)}
       onCancel={cardDirty || replacing ? cancel : undefined}
       source={locked ? 'file' : 'screen'}
       fileHint={t('emailSettings.smtp.fileHint', { product: PRODUCT_NAME })}
@@ -302,7 +346,8 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
         label={t('emailSettings.smtp.secure')}
         hint={t('emailSettings.smtp.secureHint')}
         checked={locked ? !!secure.value : secureApplied}
-        onChange={(checked) => edit('secure', checked, 'smtp_secure')}
+        // Back to what the port gives: it follows the port again (a later change of port included).
+        onChange={(checked) => edit('secure', checked === secureByPort ? null : checked, 'smtp_secure')}
         locked={locked}
       />
       {text('smtp_user', 'user', user, t('emailSettings.smtp.user'), t('emailSettings.smtp.userHint'), t('emailSettings.smtp.userPlaceholder'))}
@@ -315,8 +360,9 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
         stored={passwordStored}
         value={form.password}
         onChange={(value) => edit('password', value, 'smtp_password')}
-        addressChanged={addressChanged}
+        addressChanged={addressChanged || clearsPassword}
         optional={!userSet}
+        emptiedNote={clearsPassword ? t('emailSettings.smtp.passwordRemoved') : undefined}
         locked={locked}
         error={passwordError}
         onReplace={() => setReplacing(true)}
@@ -341,11 +387,11 @@ function ResendCard({ state, site, providerChanged, onSaved }: CardProps) {
   const [form, setForm] = React.useState({ from: storedFrom, key: '' });
   const [secretKey, setSecretKey] = React.useState(0);
   const [replacing, setReplacing] = React.useState(false);
-  const [sessionTest, setSessionTest] = React.useState<ConnectionTest | null>(null);
+  const [sessionTest, setSessionTest] = React.useState<CardTest | null>(null);
   const card = useCardErrors();
 
   const typed = form.key.trim();
-  const keyTooLong = tooLong(typed, key);
+  const keyTooLong = tooLong(typed, key) || (!locked && tooLong(form.from, from));
   const fromChanged = form.from.trim() !== storedFrom;
   const cardDirty = fromChanged || !!typed;
 
@@ -360,7 +406,7 @@ function ResendCard({ state, site, providerChanged, onSaved }: CardProps) {
     // The sentence of the code names a password; this card stores a key.
     const message = getApiErrorCode(error as Parameters<typeof getApiErrorCode>[0]) === 'settings_encryption_unavailable'
       ? t('emailSettings.resend.encryptionMissing')
-      : getApiErrorMessage(error, t, fallback);
+      : screenMessage(error, t, fallback);
     if (setting === 'resend_api_key' || setting === 'resend_from_email') {
       card.setErrors((current) => ({ ...current, [setting]: message }));
       return null;
@@ -394,11 +440,7 @@ function ResendCard({ state, site, providerChanged, onSaved }: CardProps) {
       card.clear();
       setSessionTest(null);
     },
-    onSuccess: (result) => {
-      setSessionTest(result.ok
-        ? { ok: true, tested_at: result.tested_at }
-        : { ok: false, tested_at: result.tested_at, cause: t(`errors:${result.code ?? 'email_test_failed'}`) });
-    },
+    onSuccess: (result) => setSessionTest(cardTestOf(result, t)),
     onError: (error: unknown) => {
       const message = refused(error, t('emailSettings.testFailed'));
       if (message) setSessionTest({ ok: false, tested_at: new Date().toISOString(), cause: message });
@@ -414,7 +456,7 @@ function ResendCard({ state, site, providerChanged, onSaved }: CardProps) {
   };
 
   const keyError = card.errors.resend_api_key
-    ?? (keyTooLong ? t('emailSettings.tooLong', { max: key.max_length }) : null)
+    ?? (tooLong(typed, key) ? t('emailSettings.tooLong', { max: key.max_length }) : null)
     ?? (typed && !state.encryption_available ? t('emailSettings.resend.encryptionMissing') : null)
     ?? (key.stored_unreadable && !typed && !locked ? t('emailSettings.resend.keyUnreadable') : null);
   const missing = locked && !key.has_value ? t('emailSettings.resend.fileMissingKey') : null;
@@ -456,7 +498,11 @@ function ResendCard({ state, site, providerChanged, onSaved }: CardProps) {
           setSecretKey((count) => count + 1);
         }}
       />
-      <SettingField label={fromLabel} hint={t('emailSettings.resend.fromHint')} error={card.errors.resend_from_email ?? null}>
+      <SettingField
+        label={fromLabel}
+        hint={t('emailSettings.resend.fromHint')}
+        error={!locked && tooLong(form.from, from) ? t('emailSettings.tooLong', { max: from.max_length }) : card.errors.resend_from_email ?? null}
+      >
         {({ readOnly, aria }) => (
           <TextField
             variant="standard"
@@ -513,7 +559,7 @@ export default function InstallationEmailPage() {
     <SettingsPage
       title={t('emailSettings.title')}
       loading={query.isLoading}
-      error={query.isError ? getApiErrorMessage(query.error, t, t('emailSettings.loadFailed')) : undefined}
+      error={query.isError ? screenMessage(query.error, t, t('emailSettings.loadFailed')) : undefined}
     >
       {state ? (
         <>

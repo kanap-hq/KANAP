@@ -673,7 +673,7 @@
   "email_test_resend_rate_limited": "Se alcanzó el límite de envío de Resend. Inténtelo más tarde.",
   "email_test_failed": "No se pudo enviar el mensaje.",
   "email_smtp_from_required": "Un servidor SMTP necesita un remitente.",
-  "email_smtp_password_required": "Introduzca la contraseña: una contraseña guardada no sigue a un nuevo servidor, puerto o modo TLS.",
+  "email_smtp_password_required": "Introduzca la contraseña de este usuario.",
   "email_smtp_user_required": "Una contraseña necesita un nombre de usuario.",
   "installation_setting_destination_required": "La configuración del servidor cambió mientras tanto: recargue la página e introduzca de nuevo la contraseña.",
   "settings_encryption_unavailable": "Para guardar una contraseña aquí, añada la clave de cifrado al archivo de configuración.",

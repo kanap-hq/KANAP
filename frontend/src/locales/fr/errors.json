@@ -673,7 +673,7 @@
   "email_test_resend_rate_limited": "La limite d'envoi de Resend est atteinte. Réessayez plus tard.",
   "email_test_failed": "Le message n'a pas pu partir.",
   "email_smtp_from_required": "Un serveur SMTP a besoin d'un expéditeur.",
-  "email_smtp_password_required": "Saisissez le mot de passe : un mot de passe enregistré ne suit pas un nouveau serveur, port ou mode TLS.",
+  "email_smtp_password_required": "Saisissez le mot de passe de cet utilisateur.",
   "email_smtp_user_required": "Un mot de passe a besoin d'un nom d'utilisateur.",
   "installation_setting_destination_required": "Les paramètres du serveur ont changé entre-temps : rechargez la page, puis saisissez de nouveau le mot de passe.",
   "settings_encryption_unavailable": "Pour enregistrer un mot de passe ici, ajoutez la clé de chiffrement au fichier de configuration.",

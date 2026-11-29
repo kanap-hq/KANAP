@@ -3528,6 +3528,7 @@
     "saveFailed": "The email settings could not be saved.",
     "testFailed": "The test could not run.",
     "testSent": "Test message sent to your address",
+    "testSentOverride": "Test message sent to the override address of the configuration file (EMAIL_OVERRIDE)",
     "tooLong": "At most {{max}} characters.",
     "encryptionHint": "Saving a secret here needs SETTINGS_ENCRYPTION_SECRET in the configuration file, then a restart of {{product}}.",
     "choice": {
@@ -3551,6 +3552,7 @@
       "password": "Password",
       "passwordHint": "The password or app password of that account, from your mail provider.",
       "passwordUnreadable": "The saved password cannot be read: the encryption key changed. Enter it again.",
+      "passwordRemoved": "The saved password is removed with the user name.",
       "from": "Sender",
       "fromHint": "The address the messages come from, as Name <address>. Your mail server must allow it.",
       "fromPlaceholder": "e.g., {{product}} <no-reply@example.com>",

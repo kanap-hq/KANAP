@@ -3528,6 +3528,7 @@
     "saveFailed": "Les paramètres du courriel n'ont pas pu être enregistrés.",
     "testFailed": "L'essai n'a pas pu avoir lieu.",
     "testSent": "Message d'essai envoyé à votre adresse",
+    "testSentOverride": "Message d'essai envoyé à l'adresse de remplacement du fichier de configuration (EMAIL_OVERRIDE)",
     "tooLong": "{{max}} caractères au plus.",
     "encryptionHint": "Pour enregistrer un secret ici, le fichier de configuration doit contenir SETTINGS_ENCRYPTION_SECRET, puis {{product}} doit redémarrer.",
     "choice": {
@@ -3551,6 +3552,7 @@
       "password": "Mot de passe",
       "passwordHint": "Le mot de passe ou le mot de passe d'application de ce compte, chez votre fournisseur de messagerie.",
       "passwordUnreadable": "Le mot de passe enregistré ne peut pas être lu : la clé de chiffrement a changé. Saisissez-le de nouveau.",
+      "passwordRemoved": "Le mot de passe enregistré est retiré avec le nom d'utilisateur.",
       "from": "Expéditeur",
       "fromHint": "L'adresse d'où partent les messages, sous la forme Nom <adresse>. Votre serveur de messagerie doit l'autoriser.",
       "fromPlaceholder": "ex. {{product}} <no-reply@example.com>",

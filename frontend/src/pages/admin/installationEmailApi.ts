@@ -50,8 +50,11 @@ export type InstallationEmailState = {
 
 export type EmailSettingKey = keyof InstallationEmailState['settings'];
 
-/** The answer of a test: a code on a failure, never what the mail server or Resend said. */
-export type EmailTestResult = { ok: boolean; code?: string; tested_at: string };
+/**
+ * The answer of a test: a code on a failure, never what the mail server or Resend said;
+ * `redirected` when EMAIL_OVERRIDE sent the message to its address instead (never named).
+ */
+export type EmailTestResult = { ok: boolean; code?: string; redirected?: boolean; tested_at: string };
 
 export type EmailSettingsPayload = Partial<Record<EmailSettingKey, string | number | boolean | null>>;
 

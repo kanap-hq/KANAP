@@ -279,6 +279,8 @@ export interface ConnectionSecretFieldProps {
    * a neutral line says the saved value will not follow and how to keep it.
    */
   optional?: boolean;
+  /** The neutral line of an optional secret emptied for another reason than its address. */
+  emptiedNote?: string;
   /** The card's `locked`: the saved secret only says it is set. */
   locked?: boolean;
   /** An example of the shape, for an empty field. */
@@ -306,6 +308,7 @@ export function ConnectionSecretField({
   onChange,
   addressChanged = false,
   optional = false,
+  emptiedNote,
   locked = false,
   placeholder,
   error,
@@ -319,7 +322,7 @@ export function ConnectionSecretField({
   const showDots = stored && !addressChanged && (locked || !replacing);
   const emptiedByAddress = addressChanged && !value.trim();
   const shownError = error ?? (emptiedByAddress && !optional ? t('admin:integrations.secretAddressChanged') : null);
-  const note = emptiedByAddress && optional && !error ? t('admin:integrations.optionalSecretAddressChanged') : null;
+  const note = emptiedByAddress && optional && !error ? emptiedNote ?? t('admin:integrations.optionalSecretAddressChanged') : null;
 
   React.useEffect(() => {
     if (replacing) inputRef.current?.focus();
