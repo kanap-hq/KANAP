@@ -676,7 +676,7 @@ export const DATA_ACCESS_RESERVED_ROUTES: DataAccessReservedEntry[] = [
     controller: 'InstallationSettingsController',
     reservedClass: 'installation settings (the operator of the installation): an installation setting (spec §2.7)',
     reserved: [
-        'getAi', 'updateAi',
+        'getAi', 'testWebSearch', 'updateAi',
     ],
     allowed: {},
   },
