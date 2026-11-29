@@ -931,6 +931,33 @@ describe('CopyBudgetPage', () => {
     expect(copyCalls()[1]).toMatchObject({ amounts: { acceptCalendarChanges: true } });
   });
 
+  it('holds the calendar question inactive while the page waits, until the grid has drawn the next image', async () => {
+    operation.mockImplementation(async (_url: string, body: any) => {
+      const answer = preview(body.dryRun);
+      answer.results[0].amounts.calendarIssues = [{ line: 'Consultant', lineNumber: 1, calendar: 'Custom', kind: 'missing' }] as never;
+      return { data: answer };
+    });
+    let answer: (value: unknown) => void = () => undefined;
+    renderPage();
+    const accept = () => screen.getByRole('checkbox', { name: 'operations.copyBudget.acceptCalendarChanges' });
+    await waitFor(() => expect(accept()).toBeEnabled());
+    const read = operation.getMockImplementation()!;
+    operation.mockImplementationOnce((url: string, body: any) => new Promise((resolve) => { answer = () => resolve(read(url, body)); }));
+    drawn.held = true;
+    fireEvent.click(screen.getByRole('checkbox', { name: 'operations.copyBudget.overwrite' }));
+    // The preview is read: the question of the image before stays, inactive.
+    await waitFor(() => expect(copyCalls()).toHaveLength(2));
+    expect(accept()).toBeDisabled();
+    // The answer is there, the grid has not drawn it yet: still inactive.
+    await act(async () => { answer(undefined); });
+    await waitFor(() => expect(drawn.waiting.length).toBeGreaterThan(0));
+    expect(grid.props.loading).toBe(true);
+    expect(accept()).toBeDisabled();
+    drawn.held = false;
+    await act(async () => { drawn.waiting.splice(0).forEach((say) => say()); });
+    await waitFor(() => expect(accept()).toBeEnabled());
+  });
+
   it('refuses a preview whose allocation rules refuse lines, says so above the summary and filters them', async () => {
     operation.mockImplementationOnce(async () => {
       const answer = preview();

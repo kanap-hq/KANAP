@@ -801,7 +801,8 @@ export default function CopyBudgetPage() {
   // A result does not outlive a change of option.
   const result = done && current && outcome ? { ok: true, message: summaryText(outcome.response, leftOut) } : shownRunResult;
 
-  const notices = (
+  // Drawn with the image they go with; their question is inactive while the page waits.
+  const notices = (wait: boolean) => (
     <>
       {frozenNatures.length > 0 && <Alert severity="error">{frozenMessage}</Alert>}
 
@@ -815,7 +816,7 @@ export default function CopyBudgetPage() {
             {t('operations.copyBudget.calendarAlert', { count: stats.calendarChanges, year: destinationYear })}
           </Typography>
           <FormControlLabel
-            control={<Checkbox size="small" checked={acceptCalendarChanges} onChange={(e) => setAcceptCalendarChanges(e.target.checked)} />}
+            control={<Checkbox size="small" checked={acceptCalendarChanges} disabled={wait} onChange={(e) => setAcceptCalendarChanges(e.target.checked)} />}
             label={<Typography sx={{ fontSize: 13 }}>{t('operations.copyBudget.acceptCalendarChanges')}</Typography>}
             sx={{ mt: 0.5 }}
           />
@@ -944,7 +945,7 @@ export default function CopyBudgetPage() {
             disabled={!previewShown || isProcessing || !hasPart || rows.length === 0 || !budgetColumns.ready}
           />
         )}
-        notices={drawnOutside.notices}
+        notices={drawnOutside.notices(settling)}
         summary={summary}
         action={{
           label: t('operations.copyBudget.copy'),
