@@ -13,7 +13,7 @@ Los cambios se aplican únicamente a su espacio de trabajo actual.
 
 ## Qué puede personalizar
 
-La página tiene el campo **Nombre del espacio de trabajo** y dos secciones, **Logo** y **Colores primarios**. El logotipo y los colores son opcionales. Sin logotipo, el encabezado muestra el nombre del espacio de trabajo. Sin colores personalizados, Kadratis usa los colores de tema predeterminados.
+La página tiene el campo **Nombre del espacio de trabajo** y dos secciones, **Logo** y **Colores primarios**. El logotipo y los colores son opcionales. Sin logotipo propio, el encabezado muestra el logotipo de Kadratis. Sin colores personalizados, Kadratis usa los colores de tema predeterminados.
 
 - **Nombre del espacio de trabajo**
   - Identifica su espacio de trabajo en el encabezado, la pestaña del navegador, los correos electrónicos y las herramientas de IA (vea [Dónde aparece el nombre del espacio de trabajo](#donde-aparece-el-nombre-del-espacio-de-trabajo))
@@ -23,6 +23,8 @@ La página tiene el campo **Nombre del espacio de trabajo** y dos secciones, **L
   - Aparece en la barra superior de la app (cuando ha iniciado sesión)
   - Aparece en el encabezado de la página de inicio de sesión
   - Un segundo logotipo opcional para el modo oscuro
+  - Sin logotipo propio, el logotipo de Kadratis, en su versión clara u oscura
+  - **Usar el nombre del espacio de trabajo** muestra el nombre en lugar de cualquier logotipo
 - **Colores primarios**
   - Un color principal para el **modo claro**
   - Un color principal para el **modo oscuro**
@@ -32,14 +34,14 @@ La página tiene el campo **Nombre del espacio de trabajo** y dos secciones, **L
 
 Escriba el nombre. Se guarda tras una breve pausa en la escritura, o cuando sale del campo. Un nombre vacío o de más de 120 caracteres no se guarda: el error permanece bajo el campo hasta que lo corrija.
 
-**Restablecer la identidad visual por defecto** deja el nombre como está. Quita los logotipos y los colores personalizados.
+**Restablecer la identidad visual por defecto** deja el nombre como está. Quita los logotipos y los colores personalizados, y desmarca **Usar el nombre del espacio de trabajo**.
 
 ## Dónde aparece el nombre del espacio de trabajo
 
-- **Encabezado de la aplicación y página de inicio de sesión**: el nombre se muestra cuando no hay logotipo.
+- **Encabezado de la aplicación y página de inicio de sesión**: el nombre se muestra en lugar del logotipo cuando **Usar el nombre del espacio de trabajo** está marcado, y en modo oscuro cuando solo hay un logotipo del modo claro y **Usar el logo del modo claro** está desactivado.
 - **Pestaña del navegador**: el título de la pestaña es el nombre. Una página de proyecto, solicitud, tarea o línea presupuestaria muestra primero el registro, por ejemplo `PRJ-3 Nuevo ERP | Acme`.
 - **Aplicación instalada**: cuando alguien instala Kadratis en un teléfono o un ordenador, la aplicación toma el nombre.
-- **Correos electrónicos**: el encabezado muestra el nombre cuando no hay logotipo. Los asuntos de los correos de restablecimiento de contraseña, invitación, revisión semanal y restablecimiento del espacio de trabajo llevan el nombre, por ejemplo «Restablecer su contraseña en Acme». El botón de la revisión semanal dice «Abrir Acme». En la nube, el nombre del remitente es «Acme via Kadratis». En una instalación on-premise, el remitente es el definido en la instalación (`SMTP_FROM`).
+- **Correos electrónicos**: el encabezado muestra el nombre cuando **Usar el nombre del espacio de trabajo** está marcado y, si no, su logotipo o el logotipo de Kadratis. Los asuntos de los correos de restablecimiento de contraseña, invitación, revisión semanal y restablecimiento del espacio de trabajo llevan el nombre, por ejemplo «Restablecer su contraseña en Acme». El botón de la revisión semanal dice «Abrir Acme». En la nube, el nombre del remitente es «Acme via Kadratis». En una instalación on-premise, el remitente es el definido en la instalación (`SMTP_FROM`).
 - **Herramientas de IA**: cuando una herramienta de IA (Claude, ChatGPT y otras) se conecta a través del servidor MCP, la página de autorización muestra el nombre, y la herramienta lo muestra como nombre del servidor.
 
 Sin nombre definido, o con el nombre predeterminado on-premise «My Organization», estos lugares muestran «Kadratis».
@@ -60,18 +62,20 @@ Sin nombre definido, o con el nombre predeterminado on-premise «My Organization
 
 ### Cómo configurarlo
 
-La sección muestra una vista previa del encabezado claro y otra del encabezado oscuro, cada una con sus botones **Subir logo** y **Eliminar logo**.
+La sección muestra una vista previa del encabezado claro y otra del encabezado oscuro, cada una con sus botones **Subir logo** y **Eliminar logo**. Sin logotipo propio, las vistas previas muestran el logotipo de Kadratis.
 
 1. Bajo la vista previa clara, haga clic en **Subir logo** y elija su archivo. El logotipo se publica en cuanto lo elige.
 2. Si su logotipo se lee mal sobre un fondo oscuro (texto oscuro, por ejemplo), suba una segunda versión bajo la vista previa oscura.
 3. Con un logotipo del modo claro y sin logotipo del modo oscuro, **Usar el logo del modo claro** decide lo que muestra el modo oscuro: el logotipo del modo claro cuando está activado, el nombre del espacio de trabajo como texto cuando está desactivado. El interruptor solo aparece en ese caso.
 4. Compruebe ambas vistas previas.
 
+Para mostrar el nombre del espacio de trabajo en lugar de cualquier logotipo, marque **Usar el nombre del espacio de trabajo**. La elección se aplica de inmediato al encabezado, a la página de inicio de sesión y a los correos electrónicos. Mientras está marcada, los campos del logotipo y el interruptor del modo oscuro aparecen en gris, y sus logotipos siguen guardados para cuando la desmarque.
+
 Un archivo de más de 20 MB se rechaza antes de enviarse. Un archivo rechazado deja el logotipo actual en su sitio, con el motivo bajo su vista previa.
 
 Para eliminar un logotipo, haga clic en **Eliminar logo** bajo su vista previa. Se elimina de inmediato, y el otro logotipo se mantiene.
 
-El modo oscuro muestra el logotipo del modo oscuro cuando existe. El modo claro muestra siempre el logotipo del modo claro, o el nombre del espacio de trabajo como texto si no hay ninguno. Los correos electrónicos usan siempre el logotipo del modo claro, ya que su fondo es claro.
+El modo oscuro muestra el logotipo del modo oscuro cuando existe. El modo claro muestra siempre el logotipo del modo claro. Con solo un logotipo del modo oscuro, el modo claro muestra el nombre del espacio de trabajo como texto. Los correos electrónicos usan siempre el logotipo del modo claro, o el logotipo de Kadratis, ya que su fondo es claro.
 
 ## Configuración del color principal
 
@@ -97,9 +101,9 @@ La advertencia no bloquea nada: los colores se guardan. El contraste bajo suele 
 
 ## Guardar y restablecer
 
-Cada campo se guarda solo, sin botón Guardar: el nombre tras una pausa en la escritura o cuando sale del campo, un color escrito cuando sale del campo, un logotipo en cuanto lo elige, y un chip de paleta, **Borrar**, el selector de color y el interruptor del modo oscuro de inmediato. Junto al título de la página, la página indica **Guardando…** y luego **Guardado**. Un valor rechazado vuelve al valor guardado, con el motivo bajo su campo.
+Cada campo se guarda solo, sin botón Guardar: el nombre tras una pausa en la escritura o cuando sale del campo, un color escrito cuando sale del campo, un logotipo en cuanto lo elige, y un chip de paleta, **Borrar**, el selector de color, el interruptor del modo oscuro y **Usar el nombre del espacio de trabajo** de inmediato. Junto al título de la página, la página indica **Guardando…** y luego **Guardado**. Un valor rechazado vuelve al valor guardado, con el motivo bajo su campo.
 
-**Restablecer la identidad visual por defecto**, en la parte superior de la página, elimina los dos logotipos y borra los colores personalizados, y el modo oscuro vuelve a usar el logotipo del modo claro. El nombre del espacio de trabajo se mantiene. Pide confirmación primero, y solo aparece cuando algo difiere de los valores por defecto.
+**Restablecer la identidad visual por defecto**, en la parte superior de la página, elimina los dos logotipos y borra los colores personalizados, el modo oscuro vuelve a usar el logotipo del modo claro y **Usar el nombre del espacio de trabajo** se desmarca: el encabezado muestra el logotipo de Kadratis. El nombre del espacio de trabajo se mantiene. Pide confirmación primero, y solo aparece cuando algo difiere de los valores por defecto.
 
 Cada cambio queda registrado en el **Registro de auditoría**, en el espacio de trabajo: quién cambió qué, con el valor anterior y el posterior. Un logotipo sustituido por otro archivo se registra como sustituido. Los nombres de archivo y las ubicaciones de almacenamiento no se registran.
 

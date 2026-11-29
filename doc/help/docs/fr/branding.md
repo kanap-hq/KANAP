@@ -13,7 +13,7 @@ Les modifications s'appliquent uniquement à votre tenant courant.
 
 ## Ce que vous pouvez personnaliser
 
-La page comporte le champ **Nom de l'espace de travail** et deux sections, **Logo** et **Couleurs primaires**. Le logo et les couleurs sont optionnels. Sans logo, l'en-tête affiche le nom de l'espace de travail. Sans couleurs personnalisées, Kadratis utilise les couleurs de thème par défaut.
+La page comporte le champ **Nom de l'espace de travail** et deux sections, **Logo** et **Couleurs primaires**. Le logo et les couleurs sont optionnels. Sans logo propre, l'en-tête affiche le logo Kadratis. Sans couleurs personnalisées, Kadratis utilise les couleurs de thème par défaut.
 
 - **Nom de l'espace de travail**
   - Identifie votre espace de travail dans l'en-tête, l'onglet du navigateur, les e-mails et les outils d'IA (voir [Où le nom de l'espace de travail apparaît](#ou-le-nom-de-lespace-de-travail-apparait))
@@ -23,6 +23,8 @@ La page comporte le champ **Nom de l'espace de travail** et deux sections, **Log
   - Apparaît dans la barre supérieure de l'application (lorsque connecté)
   - Apparaît dans l'en-tête de la page de connexion
   - Un second logo facultatif pour le mode sombre
+  - Sans logo propre, le logo Kadratis, dans sa version claire ou sombre
+  - **Utiliser le nom de l'espace de travail** affiche le nom à la place de tout logo
 - **Couleurs primaires**
   - Une couleur principale pour le **mode clair**
   - Une couleur principale pour le **mode sombre**
@@ -32,14 +34,14 @@ La page comporte le champ **Nom de l'espace de travail** et deux sections, **Log
 
 Saisissez le nom. Il est enregistré après une courte pause dans la saisie, ou quand vous quittez le champ. Un nom vide ou de plus de 120 caractères n'est pas enregistré : l'erreur reste sous le champ jusqu'à ce que vous la corrigiez.
 
-**Rétablir l'identité visuelle par défaut** laisse le nom tel quel. Cette action retire les logos et les couleurs personnalisées.
+**Rétablir l'identité visuelle par défaut** laisse le nom tel quel. Cette action retire les logos et les couleurs personnalisées, et décoche **Utiliser le nom de l'espace de travail**.
 
 ## Où le nom de l'espace de travail apparaît
 
-- **En-tête de l'application et page de connexion** : le nom s'affiche quand il n'y a pas de logo.
+- **En-tête de l'application et page de connexion** : le nom s'affiche à la place du logo quand **Utiliser le nom de l'espace de travail** est coché, et en mode sombre quand seul un logo du mode clair est défini et que **Utiliser le logo du mode clair** est désactivé.
 - **Onglet du navigateur** : le titre de l'onglet est le nom. Une page de projet, de demande, de tâche ou de ligne budgétaire affiche d'abord l'enregistrement, par exemple `PRJ-3 Nouvel ERP | Acme`.
 - **Application installée** : quand quelqu'un installe Kadratis sur un téléphone ou un ordinateur, l'application prend le nom.
-- **E-mails** : l'en-tête affiche le nom en l'absence de logo. Les objets des e-mails de réinitialisation du mot de passe, d'invitation, de revue hebdomadaire et de réinitialisation de l'espace de travail portent le nom, par exemple « Réinitialiser votre mot de passe sur Acme ». Le bouton de la revue hebdomadaire indique « Ouvrir Acme ». Dans le cloud, le nom de l'expéditeur est « Acme via Kadratis ». Sur site, l'expéditeur est celui défini dans l'installation (`SMTP_FROM`).
+- **E-mails** : l'en-tête affiche le nom quand **Utiliser le nom de l'espace de travail** est coché, sinon votre logo ou le logo Kadratis. Les objets des e-mails de réinitialisation du mot de passe, d'invitation, de revue hebdomadaire et de réinitialisation de l'espace de travail portent le nom, par exemple « Réinitialiser votre mot de passe sur Acme ». Le bouton de la revue hebdomadaire indique « Ouvrir Acme ». Dans le cloud, le nom de l'expéditeur est « Acme via Kadratis ». Sur site, l'expéditeur est celui défini dans l'installation (`SMTP_FROM`).
 - **Outils d'IA** : quand un outil d'IA (Claude, ChatGPT ou d'autres) se connecte par le serveur MCP, la page d'autorisation affiche le nom, et l'outil l'affiche comme nom du serveur.
 
 Sans nom défini, ou avec le nom par défaut sur site « My Organization », ces emplacements affichent « Kadratis ».
@@ -60,18 +62,20 @@ Sans nom défini, ou avec le nom par défaut sur site « My Organization », ces
 
 ### Comment le définir
 
-La section montre un aperçu d'en-tête clair et un aperçu d'en-tête sombre, chacun avec ses boutons **Téléverser le logo** et **Supprimer le logo**.
+La section montre un aperçu d'en-tête clair et un aperçu d'en-tête sombre, chacun avec ses boutons **Téléverser le logo** et **Supprimer le logo**. Sans logo propre, les aperçus montrent le logo Kadratis.
 
 1. Sous l'aperçu clair, cliquez sur **Téléverser le logo** et choisissez votre fichier. Le logo est publié dès que vous le choisissez.
 2. Si votre logo se lit mal sur un fond sombre (texte foncé, par exemple), téléversez une seconde version sous l'aperçu sombre.
 3. Avec un logo du mode clair et sans logo du mode sombre, **Utiliser le logo du mode clair** décide de ce qu'affiche le mode sombre : le logo du mode clair quand il est activé, le nom de l'espace de travail en texte quand il est désactivé. L'interrupteur n'apparaît que dans ce cas.
 4. Vérifiez les deux aperçus.
 
+Pour afficher le nom de l'espace de travail à la place de tout logo, cochez **Utiliser le nom de l'espace de travail**. Le choix s'applique aussitôt à l'en-tête, à la page de connexion et aux e-mails. Tant qu'il est coché, les champs du logo et l'interrupteur du mode sombre sont grisés, et vos logos restent enregistrés pour le jour où vous le décochez.
+
 Un fichier de plus de 20 Mo est refusé avant l'envoi. Un fichier refusé laisse le logo actuel en place, avec la raison sous son aperçu.
 
 Pour supprimer un logo, cliquez sur **Supprimer le logo** sous son aperçu. Il est supprimé aussitôt, et l'autre logo reste.
 
-Le mode sombre affiche le logo du mode sombre quand il existe. Le mode clair affiche toujours le logo du mode clair, ou le nom de l'espace de travail en texte s'il n'y en a pas. Les e-mails utilisent toujours le logo du mode clair, car leur fond est clair.
+Le mode sombre affiche le logo du mode sombre quand il existe. Le mode clair affiche toujours le logo du mode clair. Avec un logo du mode sombre seulement, le mode clair affiche le nom de l'espace de travail en texte. Les e-mails utilisent toujours le logo du mode clair, ou le logo Kadratis, car leur fond est clair.
 
 ## Configuration des couleurs principales
 
@@ -97,9 +101,9 @@ L'avertissement ne bloque rien : les couleurs sont enregistrées. Un faible cont
 
 ## Enregistrer et rétablir
 
-Chaque champ s'enregistre seul, sans bouton Enregistrer : le nom après une pause dans la saisie ou quand vous quittez le champ, une couleur saisie quand vous quittez le champ, un logo dès que vous le choisissez, et une pastille, **Effacer**, le sélecteur de couleur et l'interrupteur du mode sombre aussitôt. À côté du titre de la page, la page indique **Enregistrement…**, puis **Enregistré**. Une valeur refusée revient à la valeur enregistrée, avec la raison sous son champ.
+Chaque champ s'enregistre seul, sans bouton Enregistrer : le nom après une pause dans la saisie ou quand vous quittez le champ, une couleur saisie quand vous quittez le champ, un logo dès que vous le choisissez, et une pastille, **Effacer**, le sélecteur de couleur, l'interrupteur du mode sombre et **Utiliser le nom de l'espace de travail** aussitôt. À côté du titre de la page, la page indique **Enregistrement…**, puis **Enregistré**. Une valeur refusée revient à la valeur enregistrée, avec la raison sous son champ.
 
-**Rétablir l'identité visuelle par défaut**, en haut de la page, supprime les deux logos et efface les couleurs personnalisées, et le mode sombre utilise de nouveau le logo du mode clair. Le nom de l'espace de travail reste. L'action demande d'abord confirmation, et n'apparaît que lorsque quelque chose diffère de la valeur par défaut.
+**Rétablir l'identité visuelle par défaut**, en haut de la page, supprime les deux logos et efface les couleurs personnalisées, le mode sombre utilise de nouveau le logo du mode clair, et **Utiliser le nom de l'espace de travail** est décoché : l'en-tête affiche le logo Kadratis. Le nom de l'espace de travail reste. L'action demande d'abord confirmation, et n'apparaît que lorsque quelque chose diffère de la valeur par défaut.
 
 Chaque modification est consignée dans le **Journal d'audit**, sur l'espace de travail : qui a modifié quoi, avec la valeur avant et après. Un logo remplacé par un autre fichier est consigné comme remplacé. Les noms de fichiers et les emplacements de stockage ne sont pas consignés.
 
