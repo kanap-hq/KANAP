@@ -225,7 +225,7 @@ export function reorderById<T extends { localId?: string }>(items: T[], activeId
 function SortableRow({ id, handleLabel, children }: { id: string; handleLabel: string; children: React.ReactNode }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
   return (
-    <TableRow ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.6 : 1 }}>
+    <TableRow ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition, opacity: isDragging ? 0.6 : 1 }}>
       <TableCell sx={{ width: 28, px: '2px !important' }}>
         <Box
           component="span"

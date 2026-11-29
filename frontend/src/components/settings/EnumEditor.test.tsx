@@ -329,6 +329,19 @@ describe('EnumEditor additions', () => {
     expect(screen.queryByRole('button', { name: /Drag to reorder/ })).not.toBeInTheDocument();
   });
 
+  it('moves the dragged row without stretching it', async () => {
+    layRowsOut();
+    renderEditor({ reorder: true });
+    const handle = screen.getAllByRole('button', { name: /^Drag to reorder / })[2];
+    handle.focus();
+    await act(async () => { fireEvent.keyDown(handle, { key: ' ', code: 'Space' }); await tick(); });
+    await act(async () => { fireEvent.keyDown(document, { key: 'ArrowUp', code: 'ArrowUp' }); await tick(); });
+    const row = handle.closest('tr') as HTMLElement;
+    expect(row.style.transform).toMatch(/translate3d/);
+    expect(row.style.transform).not.toMatch(/scale/);
+    await act(async () => { fireEvent.keyDown(document, { key: 'Escape', code: 'Escape' }); await tick(); });
+  });
+
   it('edits rows without name nor code by their identity: no name check, removal checked on the row key', async () => {
     const t = i18n.getFixedT('en', 'common');
     serviceMocks.fetchCatalogUsage.mockResolvedValueOnce({ total: 0, usage: [] });
