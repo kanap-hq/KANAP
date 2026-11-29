@@ -20,7 +20,8 @@ export type HeldChoiceProps<TOption> = {
  * What the page sends is what the field shows: an identifier the options do not hold stays chosen
  * and reads "Value no longer available", and unticking it takes it out. While the options load,
  * one row "Loading…" stands for the identifiers not yet named, so the field never reads "All"
- * while a filter applies; once they are there, that row leaves the open list. The result is the
+ * while a filter applies; once they are there, that row leaves the open list. When they cannot be
+ * read (`failed`), the field says so once, and each chosen identifier keeps a row to untick. The result is the
  * field's own props, spread whole, so no caller forgets one of them.
  */
 export function useHeldChoices<TOption extends { id: string }>({
@@ -44,7 +45,10 @@ export function useHeldChoices<TOption extends { id: string }>({
 }): HeldChoiceProps<TOption> {
   const { t } = useTranslation('common');
   const unavailable = t('selects.valueUnavailable');
-  const loadingLabel = failed ? t('messages.loadFailed') : t('selects.loading');
+  const loadingLabel = t('selects.loading');
+  // The options could not be read: each chosen identifier keeps a row, which reads as an
+  // unavailable value (the failure itself is said once, by the field).
+  const unread = !options && failed && withheld === undefined;
   const { selected, missing } = useMemo(() => {
     const byId = new Map((options ?? []).map((option) => [option.id, option]));
     const notNamed = value.filter((id) => !byId.has(id));
@@ -57,7 +61,7 @@ export function useHeldChoices<TOption extends { id: string }>({
     value.forEach((id) => {
       const option = byId.get(id);
       if (option) rows.push(option);
-      else if (options) rows.push(make(id, unavailable));
+      else if (options || unread) rows.push(make(id, unavailable));
       else if (!waitingShown) {
         waitingShown = true;
         rows.push(make(LOADING_ID, loadingLabel));
@@ -65,7 +69,7 @@ export function useHeldChoices<TOption extends { id: string }>({
     });
     return { selected: rows, missing: notNamed };
     // `make` builds a plain row: a new function on each render changes nothing.
-  }, [options, value, unavailable, loadingLabel, withheld]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [options, value, unavailable, loadingLabel, withheld, unread]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The waiting row stands for the identifiers not yet named only while the options load: once
   // they are there, a waiting row kept from before stands for nothing. Each identifier once.
@@ -79,6 +83,6 @@ export function useHeldChoices<TOption extends { id: string }>({
     isOptionEqualToValue: (option, other) => option.id === other.id,
     getOptionWaiting: (option) => option.id === LOADING_ID,
     loading: !options && !failed && withheld === undefined,
-    loadError: !options && failed && withheld === undefined ? t('messages.loadFailed') : undefined,
+    loadError: unread ? t('messages.loadFailed') : undefined,
   };
 }

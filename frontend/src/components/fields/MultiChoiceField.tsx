@@ -120,7 +120,10 @@ export type MultiChoiceFieldProps<T> = {
   onOpen?: () => void;
   onClose?: () => void;
   loading?: boolean;
-  /** The options could not be read: one line under the rows says so, and nothing waits. */
+  /**
+   * The options could not be read: the closed field reads this text, the open list says it once
+   * (under its rows, or alone when it has none), and nothing waits.
+   */
   loadError?: React.ReactNode;
   noOptionsText?: React.ReactNode;
   loadingText?: React.ReactNode;
@@ -642,6 +645,7 @@ export default function MultiChoiceField<T>({
           displayEmpty: true,
           IconComponent: readOnly ? NoIcon : undefined,
           renderValue: () => {
+            if (loadError) return <Box component="span" sx={plainTextSx}>{loadError}</Box>;
             if (value.length > 0) {
               // Exactly the options: none missing, none twice, none outside the list. Two rows may
               // stand for one value (a status shared by two groups): equal rows count once.

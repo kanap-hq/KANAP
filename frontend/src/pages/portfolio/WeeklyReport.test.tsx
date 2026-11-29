@@ -1045,7 +1045,7 @@ describe('WeeklyReport filters whose values cannot be read', { timeout: 20000 },
     await waitFor(() => expect(filterField('project').textContent).toBe('Failed to load data'));
     expect(lastWeeklyParams()?.sourceIds).toBe('src-desk');
     expect(lastWeeklyParams()?.projectIds).toBe('p-1');
-    expect(filterField('category').textContent).toBe('All categories');
+    expect(filterField('category').textContent).toBe('Failed to load data');
 
     fireEvent.mouseDown(filterField('category'));
     const popover = document.querySelector('.MuiPopover-paper') as HTMLElement;

@@ -243,7 +243,7 @@ describe('ProjectTeamFilters', () => {
       </ThemeProvider>,
     );
     const project = screen.getByRole('combobox', { name: 'Project' });
-    expect(project.textContent).toBe('All projects');
+    expect(project.textContent).toBe('Failed to load data');
     fireEvent.mouseDown(project);
     expect(document.querySelector('[data-multi-choice-error]')?.textContent).toBe('Failed to load data');
     expect(screen.queryByText('Loading…')).toBeNull();
@@ -252,6 +252,27 @@ describe('ProjectTeamFilters', () => {
     // A team the link names still applies: the field says it could not be named, never "All".
     expect(screen.getByRole('combobox', { name: 'Team' }).textContent).toBe('Failed to load data');
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('reads the failure once in the closed field and once in the open list, a chosen project kept as unavailable', () => {
+    const onChange = vi.fn();
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <ProjectFilter options={undefined} failed value={['p-open', 'p-done']} onChange={onChange} />
+      </ThemeProvider>,
+    );
+    const field = screen.getByRole('combobox', { name: 'Project', hidden: true });
+    expect(field.textContent).toBe('Failed to load data');
+    fireEvent.mouseDown(field);
+    const popover = document.querySelector('.MuiPopover-paper') as HTMLElement;
+    expect(popover.textContent?.split('Failed to load data').length).toBe(2);
+    expect(within(screen.getByRole('listbox')).getAllByRole('option').map((option) => [option.textContent, option.getAttribute('aria-selected')])).toEqual([
+      ['All projects', 'false'],
+      ['Value no longer available', 'true'],
+      ['Value no longer available', 'true'],
+    ]);
+    fireEvent.click(within(screen.getByRole('listbox')).getAllByRole('option')[1]);
+    expect(onChange).toHaveBeenLastCalledWith(['p-done']);
   });
 
   it('keeps its width whatever it holds, and sums up what does not fit as +N', () => {
