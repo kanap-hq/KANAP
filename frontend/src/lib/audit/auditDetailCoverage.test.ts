@@ -116,8 +116,6 @@ const NO_WRITER = new Set<string>([
 const NOT_ESTABLISHED: Record<string, string> = {
   // The Netbox mapping: its keys are the Netbox names of roles, sites, systems and clusters.
   'netbox/netbox-config.service.ts:577': 'ai_adapter_configs',
-  // The acceptance of the terms: `plan_key` names the plan by its key, whose name the server's plan list holds.
-  'billing/billing.service.ts:1174': 'tenants',
 };
 
 /**
@@ -136,6 +134,9 @@ const RAW_VALUE_FIELDS = new Set<string>([
   // Identifiers of other systems: the payment provider's customer, the connected app's client.
   'tenants.stripe_customer_id',
   'ai_api_keys.oauth_client_id',
+  // The plan's key: the billing screen names the plans from the server's list alone, never from a
+  // translation, so the detail keeps the key it cannot name without a read.
+  'tenants.plan_key',
   // A task's labels: the free tags its people give it.
   'tasks.labels',
 ]);

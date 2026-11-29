@@ -1768,6 +1768,19 @@
     {
       "action": "update",
       "after": {
+        "terms_acceptance": {
+          "interval": "annual",
+          "payment_path": "card",
+          "plan_key": "max",
+          "terms_version": "2026-11"
+        }
+      },
+      "before": null,
+      "writer": "billing/billing.service.ts:1174"
+    },
+    {
+      "action": "update",
+      "after": {
         "primary_color_dark": "#8ab4f8",
         "primary_color_light": "#1f4e79",
         "use_workspace_name": true
