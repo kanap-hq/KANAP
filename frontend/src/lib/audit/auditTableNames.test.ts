@@ -15,9 +15,14 @@ import { auditTableFilterLabel } from './auditLogLabels';
 // places: the fixture (every `table_name` the log holds, including the names the backend builds at
 // run time, such as the CAPEX labels of budget rows and the AI run records), and the backend
 // sources, read at run time: each literal `table: '<name>'` of an audit entry (an object that also
-// has an `action`), and the CAPEX audit labels of `spend/budget-nature.ts`. A new audited table
-// without a label fails here. The frontend image holds no backend file: a checkout without the
-// backend checks the fixture only.
+// has an `action`), the CAPEX audit labels of `spend/budget-nature.ts`, the child labels the
+// record history declares (`children` of `audit/record-history/records/*.ts`) and the link tables
+// a writer passes by name (`linkTable: '<name>'`, as the incident relations do). A new audited
+// table without a label fails here. A table name a writer builds at run time from something else
+// (a template string, a variable of another name) is not seen: the fixture holds those.
+// The actions are read the same way: the literal `action` of an audit entry, and the actions the
+// onboarding and trial mail writers pass as an argument (`'onboarding.mode_chosen'`). The frontend
+// image holds no backend file: a checkout without the backend checks the fixture only.
 
 type NodeFs = {
   existsSync(path: URL): boolean;
@@ -40,6 +45,14 @@ function backendAuditTables(): Set<string> {
     const source = fs.readFileSync(new URL(file, BACKEND_SRC), 'utf8');
     for (const match of source.matchAll(/\btable:\s*'([a-z_]+)'\s*,[^{}]{0,400}?\baction\s*[:,}]/g)) names.add(match[1]);
   }
+  for (const file of files) {
+    const source = fs.readFileSync(new URL(file, BACKEND_SRC), 'utf8');
+    for (const match of source.matchAll(/\blinkTable:\s*'([a-z_]+)'/g)) names.add(match[1]);
+    if (!/^audit\/record-history\/records\//.test(file)) continue;
+    for (const block of source.matchAll(/\bchildren:\s*\{([^}]*)\}/g)) {
+      for (const match of block[1].matchAll(/^\s*([a-z_]+):/gm)) names.add(match[1]);
+    }
+  }
   const nature = fs.readFileSync(new URL('spend/budget-nature.ts', BACKEND_SRC), 'utf8');
   const capex = nature.slice(nature.indexOf('CAPEX_AUDIT_LABELS'), nature.indexOf('};', nature.indexOf('CAPEX_AUDIT_LABELS')));
   for (const match of capex.matchAll(/^\s*([a-z_]+):\s*'([a-z_]+)'/gm)) {
@@ -47,6 +60,20 @@ function backendAuditTables(): Set<string> {
     names.add(match[2]);
   }
   return names;
+}
+
+/** The actions the backend sources write to the audit log as literals. */
+function backendAuditActions(): Set<string> {
+  const actions = new Set<string>();
+  const files = fs.readdirSync(BACKEND_SRC, { recursive: true })
+    .filter((file) => file.endsWith('.ts') && !file.endsWith('.spec.ts') && !/(^|\/)(__tests__|migrations)\//.test(file));
+  for (const file of files) {
+    const source = fs.readFileSync(new URL(file, BACKEND_SRC), 'utf8');
+    for (const match of source.matchAll(/\btable:\s*[A-Za-z_.']+\s*,[^{}]{0,400}?\baction:\s*'([a-z_.]+)'/g)) actions.add(match[1]);
+    // A writer that takes the action as an argument (`this.audit(manager, tenantId, userId, 'onboarding.step_done', …)`).
+    for (const match of source.matchAll(/\baudit\([^()]*?'((?:onboarding|trial)\.[a-z_]+)'/g)) actions.add(match[1]);
+  }
+  return actions;
 }
 
 describe('audit log table names', () => {
@@ -67,6 +94,28 @@ describe('audit log table names', () => {
         expect(typeof label === 'string' && label.trim().length > 0, `${language} auditLogs.tableNames.${name}`).toBe(true);
         // A label, not the stored name.
         expect(label, `${language} auditLogs.tableNames.${name}`).not.toBe(name);
+      }
+    }
+  });
+
+  it.skipIf(!hasBackend)('finds the incident links and the record history children among the audited tables', () => {
+    const fromBackend = backendAuditTables();
+    for (const name of ['incident_assets', 'incident_applications', 'incident_technologies', 'portfolio_project_phases']) {
+      expect(fromBackend.has(name), name).toBe(true);
+    }
+  });
+
+  it.skipIf(!hasBackend)('has a label for every audited action in the four languages', () => {
+    const actions = backendAuditActions();
+    for (const action of ['update', 'onboarding.mode_chosen', 'onboarding.angle_chosen', 'trial.mails_unsubscribed']) {
+      expect(actions.has(action), action).toBe(true);
+    }
+    const locales = { en, fr, de, es } as Record<string, any>;
+    for (const action of actions) {
+      for (const [language, locale] of Object.entries(locales)) {
+        // `onboarding.mode_chosen` is read as nested keys, as `t` reads it.
+        const label = action.split('.').reduce((node: any, part) => node?.[part], locale.auditLogs?.actions);
+        expect(typeof label === 'string' && label.trim().length > 0, `${language} auditLogs.actions.${action}`).toBe(true);
       }
     }
   });

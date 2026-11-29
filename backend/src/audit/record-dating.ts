@@ -81,6 +81,48 @@ function stored(value: unknown): unknown {
 }
 
 /**
+ * The bookkeeping fields of a record: a save moves them whether or not anything changed (the
+ * services that date their own row, `ai_settings`, `ai_model_configs`, `platform_ai_config`).
+ * Their difference alone is no change.
+ */
+export const AUDIT_BOOKKEEPING_FIELDS: ReadonlySet<string> = new Set(['updated_at', 'updated_by']);
+
+/** A stored payload as one text: keys sorted at every depth, the bookkeeping fields of the top level left out. */
+function comparableText(value: unknown): string {
+  const sorted = (item: unknown): unknown => {
+    if (Array.isArray(item)) return item.map(sorted);
+    if (item && typeof item === 'object') {
+      const record = item as Record<string, unknown>;
+      return Object.fromEntries(Object.keys(record).sort().map((key) => [key, sorted(record[key])]));
+    }
+    return item;
+  };
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const kept = Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).filter(([key]) => !AUDIT_BOOKKEEPING_FIELDS.has(key)),
+    );
+    return JSON.stringify(sorted(kept));
+  }
+  return JSON.stringify(sorted(value));
+}
+
+/**
+ * Whether a row is an update that changes nothing: both sides present and equal in their stored
+ * form (`stored`: dates as text, uuids in lower case), keys in any order, the bookkeeping fields
+ * aside. The one definition of "nothing changed" of the audit log: `writeAuditLog` does not write
+ * such a row, and the dating skips it before asking the history page. Any other field that differs
+ * (even one the history page hides, such as a display order) is a change. A value is compared as
+ * stored, never by the type of its column: `12.5` and `"12.5"` differ.
+ */
+export function unchangedAuditUpdate(row: Pick<AuditedRow, 'action' | 'before' | 'after'>): boolean {
+  if (row.action !== 'update') return false;
+  const before = stored(row.before);
+  const after = stored(row.after);
+  if (before === null || after === null) return false;
+  return comparableText(before) === comparableText(after);
+}
+
+/**
  * The records whose history page reads this row: the three branches of `auditPageQuery`, for every
  * record of the inventory, whatever its table. The payload must be the stored one.
  */
@@ -156,6 +198,8 @@ export function historyShowsRow(table: string, row: AuditedRow, id: string): boo
 export function recordsToDate(rows: readonly AuditedRow[]): Map<string, string[]> {
   const byTable = new Map<string, Set<string>>();
   for (const raw of rows) {
+    // An update that changes nothing shows nothing on any page (`unchangedAuditUpdate`).
+    if (unchangedAuditUpdate(raw)) continue;
     const row: AuditedRow = { ...raw, before: stored(raw.before), after: stored(raw.after) };
     for (const { entry, id } of historyRecordsReading(row)) {
       if (!UPDATED_AT_TABLES[entry.table]) continue;

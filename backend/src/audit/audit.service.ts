@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { AuditLog } from './audit.entity';
 import { resolveAuditParent, type AuditParent } from './audit-parent-rules';
-import { dateHistoryRecords, type AuditedRow } from './record-dating';
+import { dateHistoryRecords, unchangedAuditUpdate, type AuditedRow } from './record-dating';
 
 export type AuditSourceOptions = {
   source?: 'user' | 'system' | 'webhook' | string;
@@ -71,13 +71,29 @@ export type AuditEntry = {
 };
 
 /**
+ * Whether the entry is an update that changes nothing once its secrets are left out
+ * (`unchangedAuditUpdate`, shared with the dating): a record saved with the values it had. A
+ * writer whose only change is a secret it never writes says so in its `after` (`password_changed`,
+ * `<secret>_replaced`), which keeps the row.
+ */
+export function unchangedAuditEntry(params: Pick<AuditEntry, 'action' | 'before' | 'after'>): boolean {
+  return unchangedAuditUpdate({
+    action: params.action,
+    before: omitAuditSecrets(params.before ?? null),
+    after: omitAuditSecrets(params.after ?? null),
+  });
+}
+
+/**
  * Writes one `audit_log` row with `manager`, whose transaction carries the tenant
  * (`app.current_tenant`, the default of `tenant_id`). `AuditService.log` and the security
  * events (security-events.service.ts, export-events.interceptor.ts, writeImportEvent) write
  * through here. The record whose history shows the row takes its modification date, with the same
- * manager (`record-dating.ts`). Returns the new row's id.
+ * manager (`record-dating.ts`). Returns the new row's id, or null with nothing written nor dated
+ * for an update that changes nothing (`unchangedAuditEntry`).
  */
 export async function writeAuditLog(manager: EntityManager, params: AuditEntry): Promise<string | null> {
+  if (unchangedAuditEntry(params)) return null;
   const row = await auditLogRow(manager, params);
   const result = await manager.getRepository(AuditLog).insert(row);
   // The record whose history shows the row takes its date, in the same transaction.
@@ -93,11 +109,13 @@ const AUDIT_LOG_BATCH = 500;
  * Writes one `audit_log` row per entry, as `writeAuditLog` does, in one INSERT per
  * `AUDIT_LOG_BATCH` entries: a change made to many records at once (every account of a
  * workspace) writes their history without one statement per record. A label with a parent rule
- * still looks its parent up for each entry.
+ * still looks its parent up for each entry. An update that changes nothing is not written.
  */
 export async function writeAuditLogs(manager: EntityManager, entries: AuditEntry[]): Promise<void> {
   const rows = [];
-  for (const entry of entries) rows.push(await auditLogRow(manager, entry));
+  // An update that changes nothing is left out, as `writeAuditLog` leaves it.
+  for (const entry of entries) if (!unchangedAuditEntry(entry)) rows.push(await auditLogRow(manager, entry));
+  if (rows.length === 0) return;
   for (let i = 0; i < rows.length; i += AUDIT_LOG_BATCH) {
     await manager.getRepository(AuditLog).insert(rows.slice(i, i + AUDIT_LOG_BATCH));
   }

@@ -1,0 +1,175 @@
+import { RECORD_HISTORY, recordHistoryEntry, type RecordHistoryRecord } from './record-history.inventory';
+import { historyFields } from './record-history/fields';
+import { resolveReferences, type FamilyKey, type ReferenceReader } from './record-history/families';
+
+/**
+ * The records an audit entry names, for its detail (`GET /audit-logs/:id`): the record of the
+ * entry itself when its table is a record family of the history, the record a child row belongs
+ * to (its parent), the people it names, the dimensions of a budget line, and the ids of the fields
+ * the history rules declare as references of a family (`historyFields(table)[field].family`). They
+ * are read as the record history reads them (`resolveReferences`): one query per family, scoped by
+ * `tenant_id`, with the reader's module rights (`readableFamilies`), RLS and data access. A record
+ * the reader may not name is left out (the detail says "Identifier"); a deleted one says so.
+ */
+export type AuditReferencedRecord =
+  | { ref: string | null; name: string | null }
+  | { deleted: true };
+
+type AuditEntryPayload = {
+  table_name: string;
+  record_id: string | null;
+  /** The record a child row belongs to, as the write resolved it (`audit-parent-rules.ts`). */
+  parent_table?: string | null;
+  parent_id?: string | null;
+  before_json: unknown;
+  after_json: unknown;
+};
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isUuid(value: unknown): value is string {
+  return typeof value === 'string' && UUID_PATTERN.test(value);
+}
+
+function uuidsOf(value: unknown): string[] {
+  if (typeof value === 'string') return UUID_PATTERN.test(value) ? [value.toLowerCase()] : [];
+  if (Array.isArray(value)) return value.flatMap((item) => (typeof item === 'string' && UUID_PATTERN.test(item) ? [item.toLowerCase()] : []));
+  return [];
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * The fields that hold a person by their name alone, as the web app reads them
+ * (`USER_ID_FIELDS` and the `_user_id` suffix in `frontend/src/lib/audit/auditLogValues.ts`).
+ */
+const PERSON_FIELDS = new Set([
+  'user_id',
+  'updated_by',
+  'owner_user_id',
+  'created_by',
+  'created_by_user_id',
+  'creator_id',
+  'reporter_user_id',
+  'requestor_id',
+  'revoked_by_user_id',
+]);
+
+function isPersonField(field: string): boolean {
+  return PERSON_FIELDS.has(field) || field.endsWith('_user_id');
+}
+
+/** The audit labels whose `record_id` is the person the row is about (a person's roles and data access). */
+const PERSON_RECORD_TABLES = new Set(['user_roles', 'user_data_access']);
+
+/** The family of the entry's own record: the history entry whose own labels hold the table. */
+function ownFamily(table: string): FamilyKey | null {
+  for (const entry of Object.values(RECORD_HISTORY) as RecordHistoryRecord[]) {
+    if (entry.auditLabels.includes(table)) return entry.family;
+  }
+  return null;
+}
+
+/** One record the entry may belong to: its family and id. */
+type AuditRecordKey = { family: FamilyKey; id: string };
+
+/**
+ * The records a child row may belong to, most certain first: the parent the write resolved
+ * (`parent_table`, `parent_id`), the person of a person's roles or data access, then the records
+ * whose history reads the label by `record_id` or by a payload key (`childReads`). A link written
+ * from either side names a record of one of several families: each one is a candidate. Empty for a
+ * record's own rows, which name themselves.
+ */
+export function auditParentCandidates(entry: AuditEntryPayload): AuditRecordKey[] {
+  if (ownFamily(entry.table_name)) return [];
+  const out: AuditRecordKey[] = [];
+  const add = (family: FamilyKey, id: unknown) => {
+    if (!isUuid(id)) return;
+    const key = id.toLowerCase();
+    if (!out.some((candidate) => candidate.family === family && candidate.id === key)) out.push({ family, id: key });
+  };
+  const parent = entry.parent_table ? recordHistoryEntry(entry.parent_table) : undefined;
+  if (parent) add(parent.family, entry.parent_id);
+  if (PERSON_RECORD_TABLES.has(entry.table_name)) add('user', entry.record_id);
+  for (const record of Object.values(RECORD_HISTORY) as RecordHistoryRecord[]) {
+    const read = record.childReads?.[entry.table_name];
+    if (read === 'record') add(record.family, entry.record_id);
+    else if (read) {
+      for (const side of [entry.after_json, entry.before_json]) {
+        if (isObject(side)) add(record.family, side[read.payloadKey]);
+      }
+    }
+  }
+  return out;
+}
+
+/** The ids of each family the entry names. */
+export function auditReferenceIds(entry: AuditEntryPayload): Map<FamilyKey, Set<string>> {
+  const ids = new Map<FamilyKey, Set<string>>();
+  const add = (family: FamilyKey, values: string[]) => {
+    if (values.length === 0) return;
+    const set = ids.get(family) ?? new Set<string>();
+    for (const value of values) set.add(value);
+    ids.set(family, set);
+  };
+  const own = ownFamily(entry.table_name);
+  if (own) add(own, uuidsOf(entry.record_id));
+  for (const candidate of auditParentCandidates(entry)) add(candidate.family, [candidate.id]);
+  const rules = historyFields(entry.table_name);
+  for (const side of [entry.before_json, entry.after_json]) {
+    if (!isObject(side)) continue;
+    for (const [field, value] of Object.entries(side)) {
+      const rule = Object.prototype.hasOwnProperty.call(rules, field) ? rules[field] : undefined;
+      if (rule?.family && !rule.hidden) add(rule.family, uuidsOf(value));
+      else if (isPersonField(field)) add('user', uuidsOf(value));
+    }
+    // A budget line's dimensions (`analytics_values`): the dimension by its key, its value by the
+    // category, as the line's history names them.
+    if (isObject(side.analytics_values)) {
+      for (const [axisId, categoryId] of Object.entries(side.analytics_values)) {
+        add('analytics_axis', uuidsOf(axisId));
+        add('analytics_category', uuidsOf(categoryId));
+      }
+    }
+  }
+  return ids;
+}
+
+/** The named records of an entry, and the record a child row belongs to. */
+export type AuditReferences = {
+  /** By id in lower case; undefined when the entry names none. */
+  records?: Record<string, AuditReferencedRecord>;
+  /** The record a child row belongs to: named, deleted, or absent (none, or not readable). */
+  parent?: AuditReferencedRecord;
+};
+
+export async function loadAuditReferences(
+  reader: ReferenceReader,
+  entry: AuditEntryPayload,
+  readable: Record<FamilyKey, boolean>,
+): Promise<AuditReferences> {
+  const ids = auditReferenceIds(entry);
+  if (ids.size === 0) return {};
+  const { rows, deleted } = await resolveReferences(reader, ids, readable);
+  // Every family that asks for an id: a link written from either side asks for it in two.
+  const familiesOf = new Map<string, FamilyKey[]>();
+  for (const [family, wanted] of ids) {
+    for (const id of wanted) familiesOf.set(id, [...(familiesOf.get(id) ?? []), family]);
+  }
+  const records: Record<string, AuditReferencedRecord> = {};
+  for (const [id, families] of familiesOf) {
+    const row = families.map((family) => rows.get(family)?.get(id)).find((found) => found !== undefined);
+    if (row) records[id] = { ref: row.reference ?? null, name: row.label?.trim() || null };
+    // Deleted only when every family that asks for the id was read and holds no such record. A
+    // family the reader does not read, or a record outside their scope, leaves it unnamed.
+    else if (families.every((family) => deleted.get(family)?.has(id))) records[id] = { deleted: true };
+  }
+  // The first candidate that names a record; deleted only when every candidate is.
+  const candidates = auditParentCandidates(entry);
+  const named = candidates.find((candidate) => { const record = records[candidate.id]; return !!record && 'ref' in record; });
+  const gone = candidates.length > 0 && candidates.every((candidate) => { const record = records[candidate.id]; return !!record && 'deleted' in record; });
+  const parent = named ? records[named.id] : gone ? { deleted: true as const } : undefined;
+  return { records, ...(parent ? { parent } : {}) };
+}
