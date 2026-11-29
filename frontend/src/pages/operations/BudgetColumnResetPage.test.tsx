@@ -420,6 +420,18 @@ describe('BudgetColumnResetPage', () => {
     expect(grid.props.columnDefs.map((col: any) => col.headerName)).toContain('operations.columnReset.currentHeader');
   });
 
+
+  it('says a frozen column in the banner alone: no summary, Clear off', async () => {
+    frozen.capex = true;
+    renderPage();
+    fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
+    await chooseColumn('ops:operations.budgetColumns.budget');
+    await screen.findByTestId('row-c-1');
+    expect(screen.getByText('operations.columnReset.columnFrozenError')).toBeInTheDocument();
+    expect(screen.queryByText(/operations\.columnReset\.clearWarning/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeDisabled();
+  });
+
 });
 
 

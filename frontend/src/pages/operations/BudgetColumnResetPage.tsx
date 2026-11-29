@@ -219,8 +219,8 @@ export default function BudgetColumnResetPage() {
   let summary: React.ReactNode;
   if (!column) summary = t('operations.columnReset.chooseColumnFirst');
   else if (isLoading) summary = t('operations.columnReset.loadingData');
-  // Once cleared, the result beside the pill says what the clear did.
-  else if (done) summary = '';
+  // Once cleared, the result beside the pill says what the clear did; a frozen column, the banner above.
+  else if (done || columnFrozen) summary = '';
   else if (stats.itemsWithData === 0) summary = t('operations.columnReset.noDataInfo', { column: columnLabel, year });
   else summary = t('operations.columnReset.clearWarning', { column: columnLabel, year, count: stats.itemsWithData });
 
