@@ -100,15 +100,17 @@ La tarjeta **Clave de búsqueda web**, en la sección **Funcionalidades**, conti
 - Cuando la clave procede de `BRAVE_SEARCH_API_KEY` en el archivo de configuración, el campo está bloqueado y solo queda **Probar**. Para definir la clave aquí, elimine esa línea del archivo y reinicie Kadratis.
 - Sin `SETTINGS_ENCRYPTION_SECRET` (consulte [Funciones de IA](on-premise/configuration.md#opcional-funciones-de-ia)), Kadratis no puede almacenar una clave y la tarjeta lo indica.
 
-### Límites
+### Respuestas e imágenes de tickets
 
-La sección **Límites** define tres valores:
+La sección **Respuestas e imágenes de tickets** define tres valores:
 
 | Campo | Intervalo | Valor predeterminado |
 |---|---|---|
 | **Longitud máxima de una respuesta de Kad (tokens)** | 1.024 a 128.000 | 16.384 |
 | **Imágenes analizadas por ticket** | 1 a 10 | 5 |
 | **Tamaño máximo de una imagen de ticket (MB)** | 1 a 50 | 20 |
+
+Una respuesta que alcanza la longitud máxima se detiene ahí, y Kad lo indica después de lo que ha escrito. El razonamiento del modelo cuenta en esa longitud, así que un valor bajo puede no dejar espacio para la propia respuesta.
 
 Un campo vacío usa el valor predeterminado, que se muestra en gris. Un valor fuera de su intervalo no se guarda: el intervalo aparece bajo el campo. Un valor definido en el archivo de configuración (`AI_CHAT_MAX_TOKENS`, `AI_AGENT_VISION_MAX_IMAGES`, `AI_AGENT_VISION_MAX_IMAGE_BYTES`) se muestra bloqueado, con *Definido en el archivo de configuración* debajo.
 

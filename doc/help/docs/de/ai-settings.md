@@ -100,15 +100,17 @@ Die Karte **Schlüssel für die Websuche** im Bereich **Funktionen** enthält de
 - Stammt der Schlüssel aus `BRAVE_SEARCH_API_KEY` in der Konfigurationsdatei, ist das Feld gesperrt und nur **Testen** bleibt. Um den Schlüssel hier festzulegen, entfernen Sie diese Zeile aus der Datei und starten Sie Kadratis neu.
 - Ohne `SETTINGS_ENCRYPTION_SECRET` (siehe [KI-Funktionen](on-premise/configuration.md#optional-ki-funktionen)) kann Kadratis keinen Schlüssel speichern, und die Karte weist darauf hin.
 
-### Grenzwerte
+### Antworten und Ticketbilder
 
-Der Bereich **Grenzwerte** legt drei Werte fest:
+Der Bereich **Antworten und Ticketbilder** legt drei Werte fest:
 
 | Feld | Bereich | Standard |
 |---|---|---|
 | **Maximale Länge einer Antwort von Kad (Token)** | 1.024 bis 128.000 | 16.384 |
 | **Analysierte Bilder pro Ticket** | 1 bis 10 | 5 |
 | **Maximale Größe eines Ticketbilds (MB)** | 1 bis 50 | 20 |
+
+Eine Antwort, die die maximale Länge erreicht, endet dort, und Kad weist nach dem Geschriebenen darauf hin. Das Nachdenken des Modells zählt zu dieser Länge. Ein niedriger Wert kann daher keinen Platz für die eigentliche Antwort lassen.
 
 Ein leeres Feld verwendet den Standardwert, der grau angezeigt wird. Ein Wert außerhalb seines Bereichs wird nicht gespeichert: Der Bereich erscheint unter dem Feld. Ein in der Konfigurationsdatei gesetzter Wert (`AI_CHAT_MAX_TOKENS`, `AI_AGENT_VISION_MAX_IMAGES`, `AI_AGENT_VISION_MAX_IMAGE_BYTES`) wird gesperrt angezeigt, mit *In der Konfigurationsdatei festgelegt* darunter.
 

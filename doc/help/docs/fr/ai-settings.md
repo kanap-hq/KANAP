@@ -100,15 +100,17 @@ La carte **Clé de recherche web**, dans la section **Fonctionnalités**, contie
 - Quand la clé vient de `BRAVE_SEARCH_API_KEY` dans le fichier de configuration, le champ est verrouillé et seul **Tester** reste. Pour définir la clé ici, retirez cette ligne du fichier et redémarrez Kadratis.
 - Sans `SETTINGS_ENCRYPTION_SECRET` (voir [Fonctions d'IA](on-premise/configuration.md#facultatif-fonctions-dia)), Kadratis ne peut pas stocker de clé et la carte l'indique.
 
-### Limites
+### Réponses et images des tickets
 
-La section **Limites** règle trois valeurs :
+La section **Réponses et images des tickets** règle trois valeurs :
 
 | Champ | Plage | Par défaut |
 |---|---|---|
 | **Longueur maximale d'une réponse de Kad (jetons)** | 1 024 à 128 000 | 16 384 |
 | **Images analysées par ticket** | 1 à 10 | 5 |
 | **Taille maximale d'une image d'un ticket (Mo)** | 1 à 50 | 20 |
+
+Une réponse qui atteint la longueur maximale s'arrête là, et Kad le signale après ce qu'il a écrit. Le raisonnement du modèle compte dans cette longueur : une valeur basse peut ne laisser aucune place à la réponse elle-même.
 
 Un champ vide utilise la valeur par défaut, affichée en gris. Une valeur hors de sa plage n'est pas enregistrée : la plage s'affiche sous le champ. Une valeur définie dans le fichier de configuration (`AI_CHAT_MAX_TOKENS`, `AI_AGENT_VISION_MAX_IMAGES`, `AI_AGENT_VISION_MAX_IMAGE_BYTES`) s'affiche verrouillée, avec *Défini dans le fichier de configuration* en dessous.
 
