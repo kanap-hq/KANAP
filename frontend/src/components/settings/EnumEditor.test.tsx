@@ -376,7 +376,7 @@ describe('EnumEditor additions', () => {
     expect(screen.getByRole('checkbox', { name: 'Stop offering Alpha' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Delete Alpha' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Keep at least one value offered.');
-    expect(onChange.mock.calls.at(-1)![0].map((row: EnumItem) => row.code)).toEqual(['a', '']);
+    expect(onChange.mock.calls[onChange.mock.calls.length - 1][0].map((row: EnumItem) => row.code)).toEqual(['a', '']);
     expect(serviceMocks.fetchCatalogUsage).not.toHaveBeenCalled();
   });
 
@@ -393,7 +393,7 @@ describe('EnumEditor additions', () => {
     await act(async () => { answer(usage); });
     if (how === 'retires') fireEvent.click(await screen.findByRole('button', { name: 'Stop offering' }));
     expect(await screen.findByText('Keep at least one value offered.')).toBeInTheDocument();
-    const rows = onChange.mock.calls.at(-1)![0] as EnumItem[];
+    const rows = onChange.mock.calls[onChange.mock.calls.length - 1][0] as EnumItem[];
     expect(rows.map((row) => [row.code, !!row.deprecated])).toEqual([['a', false], ['b', true]]);
   });
 

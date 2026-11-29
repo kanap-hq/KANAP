@@ -151,7 +151,7 @@ describe('The IT landscape lists on the shared editor', () => {
     fireEvent.blur(category);
     expect(category).toHaveValue('Base de données');
     await wait(900);
-    expect(sent('connectionTypes').at(-1).connectionTypes[0].category).toBe('Database');
+    expect(sent('connectionTypes')[sent('connectionTypes').length - 1].connectionTypes[0].category).toBe('Database');
   }, 20000);
 
   it('keeps the zones in their order after an edit, and saves a drag as shown', async () => {
