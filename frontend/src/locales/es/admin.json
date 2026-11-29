@@ -3557,12 +3557,14 @@
       "passwordHint": "La contraseña o contraseña de aplicación de esa cuenta, de su proveedor de correo.",
       "passwordUnreadable": "La contraseña guardada no se puede leer: la clave de cifrado cambió. Introdúzcala de nuevo.",
       "passwordRemoved": "La contraseña guardada se elimina con el nombre de usuario.",
+      "passwordRemovedWithServer": "La contraseña guardada se elimina con el servidor.",
       "from": "Remitente",
       "fromHint": "La dirección desde la que salen los mensajes, con la forma Nombre <dirección>. Su servidor de correo debe permitirla.",
       "fromPlaceholder": "p. ej., {{product}} <no-reply@example.com>",
       "fileHint": "Estos valores vienen de las variables SMTP del archivo de configuración. Para definirlos aquí, quite esas líneas del archivo y reinicie {{product}}.",
       "fileMissingHost": "Falta la dirección del servidor (SMTP_HOST) en el archivo de configuración: no se envía ningún correo.",
-      "fileMissingFrom": "Falta el remitente (SMTP_FROM) en el archivo de configuración: no se envía ningún correo."
+      "fileMissingFrom": "Falta el remitente (SMTP_FROM) en el archivo de configuración: no se envía ningún correo.",
+      "removeMessage": "Se eliminan su dirección, el nombre de usuario, la contraseña y el remitente. No se envía ningún correo hasta que se configure otro envío."
     },
     "resend": {
       "title": "Resend",
@@ -3573,7 +3575,8 @@
       "from": "Remitente",
       "fromHint": "Una dirección de un dominio verificado en su cuenta de Resend (página Domains), con la forma Nombre <dirección>.",
       "fileHint": "Estos valores vienen de las variables de Resend del archivo de configuración. Para definirlos aquí, quite esas líneas del archivo y reinicie {{product}}.",
-      "fileMissingKey": "Falta la clave de API (RESEND_API_KEY) en el archivo de configuración: no se envía ningún correo."
+      "fileMissingKey": "Falta la clave de API (RESEND_API_KEY) en el archivo de configuración: no se envía ningún correo.",
+      "removeMessage": "Se elimina la clave API guardada. No se envía ningún correo por Resend hasta que se configure una clave."
     }
   }
 }

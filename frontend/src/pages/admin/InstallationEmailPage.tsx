@@ -13,6 +13,7 @@ import {
   type ConnectionStatus,
   type ConnectionTest,
 } from '../../components/settings';
+import { useKanapDialogs } from '../../components/design';
 import { useFeatures } from '../../config/FeaturesContext';
 import { PRODUCT_NAME } from '../../config/product';
 import { getApiErrorCode } from '../../utils/apiErrorMessage';
@@ -153,6 +154,7 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
   const [replacing, setReplacing] = React.useState(false);
   const [sessionTest, setSessionTest] = React.useState<CardTest | null>(null);
   const card = useCardErrors();
+  const dialogs = useKanapDialogs();
 
   const edit = <K extends keyof SmtpForm>(field: K, value: SmtpForm[K], key: EmailSettingKey) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -161,6 +163,8 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
     // The user and the password hold each other: a refusal of one goes when the other changes.
     if (key === 'smtp_user') card.clear('smtp_password');
     if (key === 'smtp_password') card.clear('smtp_user');
+    // A server needs a sender: that refusal goes when the address changes too.
+    if (key === 'smtp_host') card.clear('smtp_from');
   };
 
   const portText = form.port.trim();
@@ -177,20 +181,25 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
   const typed = form.password.trim();
   const userSet = !!form.user.trim();
   const passwordStored = password.has_value;
+  // The saved server address emptied: Save removes the whole card, once confirmed.
+  const removing = !locked && !!stored.host && !form.host.trim();
   // The password was saved for another server, port or TLS mode than the one on screen.
-  const addressChanged = !locked && passwordStored && (
+  const addressChanged = !locked && !removing && passwordStored && (
     !sameHost(form.host, host.value ?? '') || portApplied !== port.value || secureApplied !== secure.value
   );
   // Emptying the user always removes the saved password with it, readable or not: the server keeps
   // them together. The field stays open (no dots) while the user is empty, typed into or not.
   const userEmptied = !locked && !!stored.user && !userSet;
-  const passwordRemoved = userEmptied && (passwordStored || password.stored_unreadable);
+  const passwordSaved = passwordStored || password.stored_unreadable;
+  const passwordRemoved = (userEmptied || removing) && passwordSaved;
   const clearsPassword = userEmptied && !typed;
   const passwordTooLong = tooLong(typed, password);
   // A user name needs a password: none typed, none saved that still applies.
-  const passwordMissing = !locked && userSet && !typed && !passwordStored;
+  const passwordMissing = !locked && !removing && userSet && !typed && !passwordStored;
   // A password needs a user name.
-  const userMissing = !locked && !userSet && !!typed;
+  const userMissing = !locked && !removing && !userSet && !!typed;
+  // A server needs a sender.
+  const fromMissing = !locked && !!form.host.trim() && !form.from.trim();
   const textTooLong = !locked && (tooLong(form.host, host) || tooLong(form.user, user) || tooLong(form.from, from));
 
   const changed: Partial<Record<EmailSettingKey, boolean>> = {
@@ -208,6 +217,10 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
   const destination = (): EmailSettingsPayload => ({ smtp_host: form.host.trim() || null, smtp_port: portValue, smtp_secure: secureSent });
 
   const savePayload = (): EmailSettingsPayload => {
+    // The removal: the whole card empty, the provider as it is.
+    if (removing) {
+      return { smtp_host: null, smtp_port: null, smtp_secure: null, smtp_user: null, smtp_password: null, smtp_from: null };
+    }
     const payload: EmailSettingsPayload = site ? { provider: 'smtp' } : {};
     if (changed.smtp_host) payload.smtp_host = form.host.trim() || null;
     if (changed.smtp_port) payload.smtp_port = portValue;
@@ -267,15 +280,29 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
     },
   });
 
-  // A user name without a password, or a password without a user name, is refused here, under
-  // the field to fill: nothing is sent.
-  const save = () => {
+  // A user name without a password, a password without a user name, or a server without a sender
+  // is refused here, under the field to fill: nothing is sent. An emptied address asks first.
+  const save = async () => {
+    if (removing) {
+      const confirmed = await dialogs.confirm({
+        title: t('integrations.removeConnection.title', { name: t('emailSettings.smtp.title') }),
+        message: t('emailSettings.smtp.removeMessage'),
+        confirmLabel: t('common:buttons.remove'),
+        intent: 'danger',
+      });
+      if (confirmed) saveMutation.mutate();
+      return;
+    }
     if (passwordMissing) {
       card.setErrors((current) => ({ ...current, smtp_password: t('errors:email_smtp_password_required') }));
       return;
     }
     if (userMissing) {
       card.setErrors((current) => ({ ...current, smtp_user: t('errors:email_smtp_user_required') }));
+      return;
+    }
+    if (fromMissing) {
+      card.setErrors((current) => ({ ...current, smtp_from: t('errors:email_smtp_from_required') }));
       return;
     }
     saveMutation.mutate();
@@ -333,8 +360,9 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
       testDisabled={!locked && (portInvalid || passwordTooLong || textTooLong || connectionValueMissing(form.host, userSet
         ? { stored: passwordStored, typed: form.password, addressChanged }
         : undefined))}
-      onSave={save}
-      saveDisabled={portInvalid || passwordTooLong || textTooLong || (!!typed && !state.encryption_available) || (addressChanged && userSet && !typed)}
+      onSave={() => void save()}
+      // A removal sends the card empty: a password typed meanwhile would not go, so Save waits.
+      saveDisabled={portInvalid || passwordTooLong || textTooLong || (!!typed && !state.encryption_available) || (addressChanged && userSet && !typed) || (removing && !!typed)}
       onCancel={cardDirty || replacing ? cancel : undefined}
       source={locked ? 'file' : 'screen'}
       fileHint={t('emailSettings.smtp.fileHint', { product: PRODUCT_NAME })}
@@ -379,8 +407,9 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
         value={form.password}
         onChange={(value) => edit('password', value, 'smtp_password')}
         addressChanged={addressChanged || passwordRemoved}
-        optional={!userSet}
-        emptiedNote={passwordRemoved ? t('emailSettings.smtp.passwordRemoved') : undefined}
+        // A removal takes the password with the server: nothing to enter again.
+        optional={!userSet || removing}
+        emptiedNote={passwordRemoved ? t(removing ? 'emailSettings.smtp.passwordRemovedWithServer' : 'emailSettings.smtp.passwordRemoved') : undefined}
         locked={locked}
         error={passwordError}
         onReplace={() => setReplacing(true)}

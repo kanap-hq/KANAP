@@ -3557,12 +3557,14 @@
       "passwordHint": "The password or app password of that account, from your mail provider.",
       "passwordUnreadable": "The saved password cannot be read: the encryption key changed. Enter it again.",
       "passwordRemoved": "The saved password is removed with the user name.",
+      "passwordRemovedWithServer": "The saved password is removed with the server.",
       "from": "Sender",
       "fromHint": "The address the messages come from, as Name <address>. Your mail server must allow it.",
       "fromPlaceholder": "e.g., {{product}} <no-reply@example.com>",
       "fileHint": "These values come from the SMTP variables of the configuration file. To set them here, remove these lines from the file and restart {{product}}.",
       "fileMissingHost": "The server address (SMTP_HOST) is missing from the configuration file: no email is sent.",
-      "fileMissingFrom": "The sender (SMTP_FROM) is missing from the configuration file: no email is sent."
+      "fileMissingFrom": "The sender (SMTP_FROM) is missing from the configuration file: no email is sent.",
+      "removeMessage": "Its address, user name, password and sender are deleted. No email is sent until another way of sending is set."
     },
     "resend": {
       "title": "Resend",
@@ -3573,7 +3575,8 @@
       "from": "Sender",
       "fromHint": "An address on a domain verified in your Resend account (Domains page), as Name <address>.",
       "fileHint": "These values come from the Resend variables of the configuration file. To set them here, remove these lines from the file and restart {{product}}.",
-      "fileMissingKey": "The API key (RESEND_API_KEY) is missing from the configuration file: no email is sent."
+      "fileMissingKey": "The API key (RESEND_API_KEY) is missing from the configuration file: no email is sent.",
+      "removeMessage": "The saved API key is deleted. No email is sent through Resend until a key is set."
     }
   }
 }

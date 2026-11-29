@@ -3557,12 +3557,14 @@
       "passwordHint": "Das Passwort oder App-Passwort dieses Kontos, von Ihrem E-Mail-Anbieter.",
       "passwordUnreadable": "Das gespeicherte Passwort kann nicht gelesen werden: Der Verschlüsselungsschlüssel hat sich geändert. Geben Sie es erneut ein.",
       "passwordRemoved": "Das gespeicherte Passwort wird mit dem Benutzernamen entfernt.",
+      "passwordRemovedWithServer": "Das gespeicherte Passwort wird mit dem Server entfernt.",
       "from": "Absender",
       "fromHint": "Die Adresse, von der die Nachrichten kommen, in der Form Name <Adresse>. Ihr Mailserver muss sie zulassen.",
       "fromPlaceholder": "z. B. {{product}} <no-reply@example.com>",
       "fileHint": "Diese Werte stammen aus den SMTP-Variablen der Konfigurationsdatei. Um sie hier festzulegen, entfernen Sie diese Zeilen aus der Datei und starten Sie {{product}} neu.",
       "fileMissingHost": "Die Serveradresse (SMTP_HOST) fehlt in der Konfigurationsdatei: Es wird keine E-Mail gesendet.",
-      "fileMissingFrom": "Der Absender (SMTP_FROM) fehlt in der Konfigurationsdatei: Es wird keine E-Mail gesendet."
+      "fileMissingFrom": "Der Absender (SMTP_FROM) fehlt in der Konfigurationsdatei: Es wird keine E-Mail gesendet.",
+      "removeMessage": "Seine Adresse, der Benutzername, das Passwort und der Absender werden gelöscht. Es wird keine E-Mail gesendet, bis ein anderer Versand eingerichtet ist."
     },
     "resend": {
       "title": "Resend",
@@ -3573,7 +3575,8 @@
       "from": "Absender",
       "fromHint": "Eine Adresse einer in Ihrem Resend-Konto verifizierten Domain (Seite Domains), in der Form Name <Adresse>.",
       "fileHint": "Diese Werte stammen aus den Resend-Variablen der Konfigurationsdatei. Um sie hier festzulegen, entfernen Sie diese Zeilen aus der Datei und starten Sie {{product}} neu.",
-      "fileMissingKey": "Der API-Schlüssel (RESEND_API_KEY) fehlt in der Konfigurationsdatei: Es wird keine E-Mail gesendet."
+      "fileMissingKey": "Der API-Schlüssel (RESEND_API_KEY) fehlt in der Konfigurationsdatei: Es wird keine E-Mail gesendet.",
+      "removeMessage": "Der gespeicherte API-Schlüssel wird gelöscht. Über Resend wird keine E-Mail gesendet, bis ein Schlüssel eingerichtet ist."
     }
   }
 }

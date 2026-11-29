@@ -3557,12 +3557,14 @@
       "passwordHint": "Le mot de passe ou le mot de passe d'application de ce compte, chez votre fournisseur de messagerie.",
       "passwordUnreadable": "Le mot de passe enregistré ne peut pas être lu : la clé de chiffrement a changé. Saisissez-le de nouveau.",
       "passwordRemoved": "Le mot de passe enregistré est retiré avec le nom d'utilisateur.",
+      "passwordRemovedWithServer": "Le mot de passe enregistré est retiré avec le serveur.",
       "from": "Expéditeur",
       "fromHint": "L'adresse d'où partent les messages, sous la forme Nom <adresse>. Votre serveur de messagerie doit l'autoriser.",
       "fromPlaceholder": "ex. {{product}} <no-reply@example.com>",
       "fileHint": "Ces valeurs viennent des variables SMTP du fichier de configuration. Pour les régler ici, retirez ces lignes du fichier et redémarrez {{product}}.",
       "fileMissingHost": "L'adresse du serveur (SMTP_HOST) manque dans le fichier de configuration : aucun courriel ne part.",
-      "fileMissingFrom": "L'expéditeur (SMTP_FROM) manque dans le fichier de configuration : aucun courriel ne part."
+      "fileMissingFrom": "L'expéditeur (SMTP_FROM) manque dans le fichier de configuration : aucun courriel ne part.",
+      "removeMessage": "Son adresse, le nom d'utilisateur, le mot de passe et l'expéditeur sont supprimés. Aucun courriel ne part tant qu'aucun autre envoi n'est réglé."
     },
     "resend": {
       "title": "Resend",
@@ -3573,7 +3575,8 @@
       "from": "Expéditeur",
       "fromHint": "Une adresse d'un domaine vérifié dans votre compte Resend (page Domains), sous la forme Nom <adresse>.",
       "fileHint": "Ces valeurs viennent des variables Resend du fichier de configuration. Pour les régler ici, retirez ces lignes du fichier et redémarrez {{product}}.",
-      "fileMissingKey": "La clé d'API (RESEND_API_KEY) manque dans le fichier de configuration : aucun courriel ne part."
+      "fileMissingKey": "La clé d'API (RESEND_API_KEY) manque dans le fichier de configuration : aucun courriel ne part.",
+      "removeMessage": "La clé API enregistrée est supprimée. Aucun courriel ne part par Resend tant qu'aucune clé n'est réglée."
     }
   }
 }

@@ -188,16 +188,69 @@ describe('InstallationEmailPage', () => {
   });
 
   it('reads a refusal of the server under its field, in the words of the screen, and keeps the entry', async () => {
-    // A server without a sender: the server refuses this body with email_smtp_from_required.
-    (api.patch as any).mockRejectedValueOnce(refusal('email_smtp_from_required', 'smtp_from'));
+    // The configuration file set the server meanwhile: the server refuses the typed password so.
+    (api.patch as any).mockRejectedValueOnce(refusal('installation_setting_destination_required', 'smtp_password'));
     renderPage();
     const smtp = await card('SMTP server');
     typeIn('Server address', 'relay.example.test');
+    typeIn('User name', 'mailer');
+    typeIn('Password', 'typed-secret');
+    typeIn('Sender', 'S <s@example.test>');
     fireEvent.click(button(smtp, 'Save'));
-    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/installation/email', { provider: 'smtp', smtp_host: 'relay.example.test' }));
-    expect(await within(smtp).findByText('An SMTP server needs a sender.')).toBeTruthy();
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    expect(await within(smtp).findByText('The server settings changed meanwhile: reload the page, then enter the password again.')).toBeTruthy();
     expect(within(smtp).queryByText('An English sentence of the server.')).toBeNull();
     expect(screen.getByLabelText('Server address')).toHaveProperty('value', 'relay.example.test');
+  });
+
+  it('refuses a server without a sender on the screen, under the sender, without a request', async () => {
+    state = siteState(STORED_SMTP);
+    renderPage();
+    const smtp = await card('SMTP server');
+    typeIn('Sender', '');
+    fireEvent.click(button(smtp, 'Save'));
+    expect(await within(smtp).findByText('An SMTP server needs a sender.')).toBeTruthy();
+    expect(api.patch).not.toHaveBeenCalled();
+    // The refusal goes as soon as the sender or the address that causes it changes.
+    typeIn('Server address', 'other.example.test');
+    expect(within(smtp).queryByText('An SMTP server needs a sender.')).toBeNull();
+  });
+
+  it('removes the saved SMTP server once confirmed: the whole card empty, back to never tested', async () => {
+    state = siteState(STORED_SMTP);
+    (api.patch as any).mockImplementationOnce(async () => ({ data: siteState({ provider: STORED_SMTP.provider }) }));
+    renderPage();
+    const smtp = await card('SMTP server');
+    typeIn('Server address', '');
+    // Not a change of address that asks for the password: a removal.
+    expect(within(smtp).queryByText('The address changed: enter it again.')).toBeNull();
+    expect(within(smtp).getByText('The saved password is removed with the server.')).toBeTruthy();
+    expect(button(smtp, 'Test').disabled).toBe(true);
+    expect(button(smtp, 'Save').disabled).toBe(false);
+    fireEvent.click(button(smtp, 'Save'));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Remove the SMTP server connection?')).toBeTruthy();
+    expect(within(dialog).getByText('Its address, user name, password and sender are deleted. No email is sent until another way of sending is set.')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    expect(api.patch).toHaveBeenCalledWith('/admin/installation/email', {
+      smtp_host: null, smtp_port: null, smtp_secure: null, smtp_user: null, smtp_password: null, smtp_from: null,
+    });
+    expect(await within(await card('SMTP server')).findByText('Never tested')).toBeTruthy();
+    expect((screen.getByLabelText('Server address') as HTMLInputElement).value).toBe('');
+  });
+
+  it('sends nothing when the removal of the SMTP server is cancelled, and keeps the entry', async () => {
+    state = siteState(STORED_SMTP);
+    renderPage();
+    const smtp = await card('SMTP server');
+    typeIn('Server address', '');
+    fireEvent.click(button(smtp, 'Save'));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.patch).not.toHaveBeenCalled();
+    expect((screen.getByLabelText('Server address') as HTMLInputElement).value).toBe('');
   });
 
   it('refuses a user name without a password on the screen, under the password field, without a request', async () => {
