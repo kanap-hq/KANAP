@@ -38,7 +38,7 @@ Geben Sie den Namen ein. Er wird nach einer kurzen Tipppause gespeichert oder we
 
 ## Wo der Name des Arbeitsbereichs erscheint
 
-- **Kopfzeile der App und Anmeldeseite**: Der Name erscheint anstelle des Logos, wenn **Namen des Arbeitsbereichs verwenden** aktiviert ist, und im Dunkelmodus, wenn nur ein Logo für den Hellmodus festgelegt und **Logo des Hellmodus verwenden** ausgeschaltet ist.
+- **Kopfzeile der App und Anmeldeseite**: Der Name erscheint anstelle des Logos, wenn **Namen des Arbeitsbereichs verwenden** aktiviert ist.
 - **Browser-Tab**: Der Titel des Tabs ist der Name. Eine Projekt-, Anfrage-, Aufgaben- oder Budgetzeilenseite zeigt zuerst den Datensatz, zum Beispiel `PRJ-3 Neues ERP | Acme`.
 - **Installierte App**: Wenn jemand Kadratis auf einem Telefon oder einem Computer installiert, trägt die App den Namen.
 - **E-Mails**: Die Kopfzeile zeigt den Namen, wenn **Namen des Arbeitsbereichs verwenden** aktiviert ist, sonst Ihr Logo oder das Kadratis-Logo. Die Betreffzeilen der E-Mails zum Zurücksetzen des Passworts, zur Einladung, zum wöchentlichen Rückblick und zum Zurücksetzen des Arbeitsbereichs tragen den Namen, zum Beispiel „Passwort für Acme zurücksetzen“. Die Schaltfläche des wöchentlichen Rückblicks lautet „Acme öffnen“. In der Cloud lautet der Absendername „Acme via Kadratis“. On-Premise ist der Absender der in der Installation festgelegte (`SMTP_FROM`).
@@ -66,7 +66,7 @@ Der Abschnitt zeigt eine helle und eine dunkle Kopfzeilenvorschau, jede mit eige
 
 1. Klicken Sie unter der hellen Vorschau auf **Logo hochladen** und wählen Sie Ihre Datei aus. Das Logo wird veröffentlicht, sobald Sie es auswählen.
 2. Wenn Ihr Logo auf dunklem Hintergrund schlecht lesbar ist (zum Beispiel dunkler Text), laden Sie unter der dunklen Vorschau eine zweite Version hoch.
-3. Mit einem Logo für den Hellmodus und ohne Logo für den Dunkelmodus bestimmt **Logo des Hellmodus verwenden**, was der Dunkelmodus zeigt: das Logo des Hellmodus, wenn es aktiviert ist, den Namen des Arbeitsbereichs als Text, wenn es deaktiviert ist. Der Schalter erscheint nur in diesem Fall.
+3. Mit einem Logo für den Hellmodus und ohne Logo für den Dunkelmodus bestimmt **Logo des Hellmodus verwenden**, was der Dunkelmodus zeigt: das Logo des Hellmodus, wenn es aktiviert ist, das dunkle Kadratis-Logo, wenn es deaktiviert ist. Der Schalter erscheint nur in diesem Fall.
 4. Prüfen Sie beide Vorschauen.
 
 Um den Namen des Arbeitsbereichs anstelle jedes Logos zu zeigen, aktivieren Sie **Namen des Arbeitsbereichs verwenden**. Die Wahl gilt sofort für die Kopfzeile, die Anmeldeseite und die E-Mails. Solange sie aktiviert ist, sind die Logofelder und der Schalter für den Dunkelmodus ausgegraut, und Ihre Logos bleiben gespeichert, bis Sie sie wieder deaktivieren.
@@ -75,7 +75,7 @@ Eine Datei über 20 MB wird vor dem Senden abgelehnt. Eine abgelehnte Datei läs
 
 Um ein Logo zu entfernen, klicken Sie unter seiner Vorschau auf **Logo entfernen**. Es wird sofort entfernt, und das andere Logo bleibt.
 
-Der Dunkelmodus zeigt das Logo für den Dunkelmodus, wenn es eines gibt. Der Hellmodus zeigt immer das Logo des Hellmodus. Mit nur einem Logo für den Dunkelmodus zeigt der Hellmodus den Namen des Arbeitsbereichs als Text. E-Mails verwenden immer das Logo des Hellmodus oder das Kadratis-Logo, da ihr Hintergrund hell ist.
+Der Dunkelmodus zeigt das Logo für den Dunkelmodus, wenn es eines gibt. Der Hellmodus zeigt das Logo des Hellmodus. Jeder Modus ohne eigenes Logo zeigt das Kadratis-Logo dieses Modus: Mit nur einem Logo für den Dunkelmodus zeigt der Hellmodus das Kadratis-Logo. E-Mails verwenden immer das Logo des Hellmodus oder das Kadratis-Logo, da ihr Hintergrund hell ist.
 
 ## Einrichtung der Primärfarbe
 

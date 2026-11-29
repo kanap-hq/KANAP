@@ -38,7 +38,7 @@ Escriba el nombre. Se guarda tras una breve pausa en la escritura, o cuando sale
 
 ## Dónde aparece el nombre del espacio de trabajo
 
-- **Encabezado de la aplicación y página de inicio de sesión**: el nombre se muestra en lugar del logotipo cuando **Usar el nombre del espacio de trabajo** está marcado, y en modo oscuro cuando solo hay un logotipo del modo claro y **Usar el logo del modo claro** está desactivado.
+- **Encabezado de la aplicación y página de inicio de sesión**: el nombre se muestra en lugar del logotipo cuando **Usar el nombre del espacio de trabajo** está marcado.
 - **Pestaña del navegador**: el título de la pestaña es el nombre. Una página de proyecto, solicitud, tarea o línea presupuestaria muestra primero el registro, por ejemplo `PRJ-3 Nuevo ERP | Acme`.
 - **Aplicación instalada**: cuando alguien instala Kadratis en un teléfono o un ordenador, la aplicación toma el nombre.
 - **Correos electrónicos**: el encabezado muestra el nombre cuando **Usar el nombre del espacio de trabajo** está marcado y, si no, su logotipo o el logotipo de Kadratis. Los asuntos de los correos de restablecimiento de contraseña, invitación, revisión semanal y restablecimiento del espacio de trabajo llevan el nombre, por ejemplo «Restablecer su contraseña en Acme». El botón de la revisión semanal dice «Abrir Acme». En la nube, el nombre del remitente es «Acme via Kadratis». En una instalación on-premise, el remitente es el definido en la instalación (`SMTP_FROM`).
@@ -66,7 +66,7 @@ La sección muestra una vista previa del encabezado claro y otra del encabezado 
 
 1. Bajo la vista previa clara, haga clic en **Subir logo** y elija su archivo. El logotipo se publica en cuanto lo elige.
 2. Si su logotipo se lee mal sobre un fondo oscuro (texto oscuro, por ejemplo), suba una segunda versión bajo la vista previa oscura.
-3. Con un logotipo del modo claro y sin logotipo del modo oscuro, **Usar el logo del modo claro** decide lo que muestra el modo oscuro: el logotipo del modo claro cuando está activado, el nombre del espacio de trabajo como texto cuando está desactivado. El interruptor solo aparece en ese caso.
+3. Con un logotipo del modo claro y sin logotipo del modo oscuro, **Usar el logo del modo claro** decide lo que muestra el modo oscuro: el logotipo del modo claro cuando está activado, el logotipo oscuro de Kadratis cuando está desactivado. El interruptor solo aparece en ese caso.
 4. Compruebe ambas vistas previas.
 
 Para mostrar el nombre del espacio de trabajo en lugar de cualquier logotipo, marque **Usar el nombre del espacio de trabajo**. La elección se aplica de inmediato al encabezado, a la página de inicio de sesión y a los correos electrónicos. Mientras está marcada, los campos del logotipo y el interruptor del modo oscuro aparecen en gris, y sus logotipos siguen guardados para cuando la desmarque.
@@ -75,7 +75,7 @@ Un archivo de más de 20 MB se rechaza antes de enviarse. Un archivo rechazado d
 
 Para eliminar un logotipo, haga clic en **Eliminar logo** bajo su vista previa. Se elimina de inmediato, y el otro logotipo se mantiene.
 
-El modo oscuro muestra el logotipo del modo oscuro cuando existe. El modo claro muestra siempre el logotipo del modo claro. Con solo un logotipo del modo oscuro, el modo claro muestra el nombre del espacio de trabajo como texto. Los correos electrónicos usan siempre el logotipo del modo claro, o el logotipo de Kadratis, ya que su fondo es claro.
+El modo oscuro muestra el logotipo del modo oscuro cuando existe. El modo claro muestra el logotipo del modo claro. Cada modo sin logotipo propio muestra el logotipo de Kadratis de ese modo: con solo un logotipo del modo oscuro, el modo claro muestra el logotipo de Kadratis. Los correos electrónicos usan siempre el logotipo del modo claro, o el logotipo de Kadratis, ya que su fondo es claro.
 
 ## Configuración del color principal
 

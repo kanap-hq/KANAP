@@ -38,7 +38,7 @@ Saisissez le nom. Il est enregistré après une courte pause dans la saisie, ou 
 
 ## Où le nom de l'espace de travail apparaît
 
-- **En-tête de l'application et page de connexion** : le nom s'affiche à la place du logo quand **Utiliser le nom de l'espace de travail** est coché, et en mode sombre quand seul un logo du mode clair est défini et que **Utiliser le logo du mode clair** est désactivé.
+- **En-tête de l'application et page de connexion** : le nom s'affiche à la place du logo quand **Utiliser le nom de l'espace de travail** est coché.
 - **Onglet du navigateur** : le titre de l'onglet est le nom. Une page de projet, de demande, de tâche ou de ligne budgétaire affiche d'abord l'enregistrement, par exemple `PRJ-3 Nouvel ERP | Acme`.
 - **Application installée** : quand quelqu'un installe Kadratis sur un téléphone ou un ordinateur, l'application prend le nom.
 - **E-mails** : l'en-tête affiche le nom quand **Utiliser le nom de l'espace de travail** est coché, sinon votre logo ou le logo Kadratis. Les objets des e-mails de réinitialisation du mot de passe, d'invitation, de revue hebdomadaire et de réinitialisation de l'espace de travail portent le nom, par exemple « Réinitialiser votre mot de passe sur Acme ». Le bouton de la revue hebdomadaire indique « Ouvrir Acme ». Dans le cloud, le nom de l'expéditeur est « Acme via Kadratis ». Sur site, l'expéditeur est celui défini dans l'installation (`SMTP_FROM`).
@@ -66,7 +66,7 @@ La section montre un aperçu d'en-tête clair et un aperçu d'en-tête sombre, c
 
 1. Sous l'aperçu clair, cliquez sur **Téléverser le logo** et choisissez votre fichier. Le logo est publié dès que vous le choisissez.
 2. Si votre logo se lit mal sur un fond sombre (texte foncé, par exemple), téléversez une seconde version sous l'aperçu sombre.
-3. Avec un logo du mode clair et sans logo du mode sombre, **Utiliser le logo du mode clair** décide de ce qu'affiche le mode sombre : le logo du mode clair quand il est activé, le nom de l'espace de travail en texte quand il est désactivé. L'interrupteur n'apparaît que dans ce cas.
+3. Avec un logo du mode clair et sans logo du mode sombre, **Utiliser le logo du mode clair** décide de ce qu'affiche le mode sombre : le logo du mode clair quand il est activé, le logo Kadratis sombre quand il est désactivé. L'interrupteur n'apparaît que dans ce cas.
 4. Vérifiez les deux aperçus.
 
 Pour afficher le nom de l'espace de travail à la place de tout logo, cochez **Utiliser le nom de l'espace de travail**. Le choix s'applique aussitôt à l'en-tête, à la page de connexion et aux e-mails. Tant qu'il est coché, les champs du logo et l'interrupteur du mode sombre sont grisés, et vos logos restent enregistrés pour le jour où vous le décochez.
@@ -75,7 +75,7 @@ Un fichier de plus de 20 Mo est refusé avant l'envoi. Un fichier refusé laisse
 
 Pour supprimer un logo, cliquez sur **Supprimer le logo** sous son aperçu. Il est supprimé aussitôt, et l'autre logo reste.
 
-Le mode sombre affiche le logo du mode sombre quand il existe. Le mode clair affiche toujours le logo du mode clair. Avec un logo du mode sombre seulement, le mode clair affiche le nom de l'espace de travail en texte. Les e-mails utilisent toujours le logo du mode clair, ou le logo Kadratis, car leur fond est clair.
+Le mode sombre affiche le logo du mode sombre quand il existe. Le mode clair affiche le logo du mode clair. Chaque mode sans logo propre affiche le logo Kadratis de ce mode : avec un logo du mode sombre seulement, le mode clair affiche le logo Kadratis. Les e-mails utilisent toujours le logo du mode clair, ou le logo Kadratis, car leur fond est clair.
 
 ## Configuration des couleurs principales
 
