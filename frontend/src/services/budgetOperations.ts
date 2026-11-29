@@ -128,6 +128,8 @@ export type ClearColumnPreviewLine = {
   itemNumber: number;
   itemName: string;
   nature: 'opex' | 'capex';
+  /** The line's own currency: its amounts are in it. */
+  currency: string;
   /** The column's total for the year, in the line's own currency. */
   columnValue: number;
   /** The clear removes amounts from the line: one month at least is not zero, whatever its total (the server's rule). */

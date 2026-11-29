@@ -48,6 +48,8 @@ type Effect = 'clear' | 'none';
 const effectOf = (row: ProcessedRow): Effect => (row.hasAmounts ? 'clear' : 'none');
 /** The preview of the clear, by its options. */
 const CLEAR_PREVIEW_KEY = 'budget-column-clear-preview';
+/** An amount cell, rendered so the grid offers its tooltip whatever its length. */
+const AmountCell = (params: { valueFormatted?: string | null; value?: unknown }) => <>{params.valueFormatted ?? String(params.value ?? '')}</>;
 
 export default function BudgetColumnResetPage() {
   const { t } = useTranslation(['ops', 'common']);
@@ -89,7 +91,8 @@ export default function BudgetColumnResetPage() {
     () => withLineCurrency(operationLinesRequest(scope, [year], column ? [{ id: 'current', year, metric: column }] : [])),
     [scope, year, column],
   );
-  const { data: lines, isLoading: linesLoading } = useBudgetAggregate(scope, request);
+  const linesQuery = useBudgetAggregate(scope, request);
+  const { data: lines, isLoading: linesLoading } = linesQuery;
   // Whether the clear removes amounts from each line, as the server judges it (its preview, a read): the
   // grid's amounts are totals, and months that add up to zero hold amounts too.
   const preview = useQuery({
@@ -98,6 +101,9 @@ export default function BudgetColumnResetPage() {
     enabled: !!column,
   });
   const isLoading = linesLoading || preview.isLoading;
+  // A read that failed: no line is shown (the former ones would be taken for these), nothing can be cleared.
+  const linesFailed = linesQuery.isError;
+  const previewFailed = !!column && preview.isError;
   // While other lines are read, the former ones stay on screen under "Calculating…".
   const read = useMemo(() => {
     if (!lines || (column && !preview.data)) return undefined;
@@ -120,14 +126,18 @@ export default function BudgetColumnResetPage() {
       currentValue: line.columnValue,
       hasAmounts: line.columnHasAmounts,
     }));
-    return { rows: [...rows, ...extra], currencyOf: linesCurrency(lines) };
+    // Each line in its own currency, as the clear reads it: a line ended before the year has one too.
+    const currencyOf = linesCurrency(lines);
+    for (const line of preview.data?.results ?? []) currencyOf.set(line.itemId, line.currency);
+    return { rows: [...rows, ...extra], currencyOf };
   }, [lines, preview.data, column, scope]);
+  // The former lines stay only while the new ones are calculated.
   const held = useLastDefined(read);
   // What the clear removed, as the grid showed it before: it stays readable until an option changes.
   const optionsKey = JSON.stringify([scope, year, column]);
   const [cleared, setCleared] = useState<{ key: string; rows: ProcessedRow[]; currencyOf: Map<string, string> } | null>(null);
   const done = cleared?.key === optionsKey;
-  const shown = done ? cleared : held;
+  const shown = done ? cleared : linesFailed || previewFailed ? undefined : held;
   const processedData = useMemo(() => shown?.rows ?? [], [shown]);
   const currencyOf = useMemo(() => shown?.currencyOf ?? new Map<string, string>(), [shown]);
 
@@ -197,6 +207,11 @@ export default function BudgetColumnResetPage() {
       initialSort: 'desc',
       type: 'rightAligned',
       valueFormatter: (p) => formatOperationAmount(p.value, locale),
+      cellRenderer: AmountCell,
+      // A zero the clear still clears: its months add up to zero.
+      tooltipValueGetter: (p: { data?: ProcessedRow; node?: { rowPinned?: unknown } | null }) => (
+        p.data && !p.node?.rowPinned && p.data.hasAmounts && p.data.currentValue === 0 ? t('operations.columnReset.offsetTooltip') : undefined
+      ),
       // Values that will be cleared stand out by weight (a zero whose months hold amounts too); the others stay muted.
       cellStyle: (params: { data?: ProcessedRow }) => (params.data?.hasAmounts
         ? { color: 'inherit', fontWeight: 500 }
@@ -244,18 +259,24 @@ export default function BudgetColumnResetPage() {
 
   // One sentence above the grid, beside the pill: what clearing does, or why it cannot yet.
   let summary: React.ReactNode;
-  if (!column) summary = t('operations.columnReset.chooseColumnFirst');
-  else if (preview.isError && !done) {
+  // A read that failed says so first, with a new try; the result of a clear stays.
+  const failure = done ? null : linesFailed ? 'operations.linesLoadFailed' : previewFailed ? 'operations.columnReset.previewFailed' : null;
+  const retry = () => {
+    if (linesFailed) void linesQuery.refetch();
+    if (previewFailed) void preview.refetch();
+  };
+  if (failure) {
     summary = (
       <>
-        {t('operations.columnReset.previewFailed')}
+        {t(failure)}
         {' '}
-        <Link component="button" type="button" onClick={() => { void preview.refetch(); }} sx={{ fontSize: 13, verticalAlign: 'baseline' }}>
+        <Link component="button" type="button" onClick={retry} sx={{ fontSize: 13, verticalAlign: 'baseline' }}>
           {t('common:buttons.retry')}
         </Link>
       </>
     );
-  } else if (isLoading) summary = t('operations.columnReset.loadingData');
+  } else if (!column) summary = t('operations.columnReset.chooseColumnFirst');
+  else if (isLoading) summary = t('operations.columnReset.loadingData');
   // Once cleared, the result beside the pill says what the clear did; a frozen column, the banner above.
   else if (done || columnFrozen) summary = '';
   else if (stats.itemsWithData === 0) summary = t('operations.columnReset.noDataInfo', { column: columnLabel, year });
@@ -339,7 +360,7 @@ export default function BudgetColumnResetPage() {
           busyLabel: t('operations.columnReset.processing'),
           busy: isProcessing,
           // A column without amounts can still hold spread periods: the server clears them and skips the rest.
-          disabled: !column || isLoading || preview.isError || done || stats.totalItems === 0 || freezeLoading || columnFrozen,
+          disabled: !column || isLoading || linesFailed || previewFailed || done || stats.totalItems === 0 || freezeLoading || columnFrozen,
           confirm: {
             title: t('operations.columnReset.confirmMessage', { column: columnLabel, year }),
             message: (
@@ -377,7 +398,7 @@ export default function BudgetColumnResetPage() {
           pinnedColumn="product_name"
           pinnedBottomRowData={footer}
           getRowStyle={rowStyle}
-          loading={isLoading}
+          loading={isLoading && !linesFailed && !previewFailed}
           loadingText={t('operations.calculating')}
         />
       </Stack>

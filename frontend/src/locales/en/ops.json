@@ -802,7 +802,8 @@
         "clearDone": "Cleared"
       },
       "clearedHeader": "{{column}} {{year}}, before the clear",
-      "previewFailed": "The amounts to clear could not be read."
+      "previewFailed": "The amounts to clear could not be read.",
+      "offsetTooltip": "Its months offset each other: they will be cleared."
     },
     "copyBudget": {
       "title": "Copy budget columns",
@@ -1202,7 +1203,8 @@
     },
     "footerTotal": "Total {{currency}}",
     "calculating": "Calculating…",
-    "previewRefused": "The preview was refused: check the options."
+    "previewRefused": "The preview was refused: check the options.",
+    "linesLoadFailed": "The budget lines could not be read."
   },
   "confirmations": {
     "unsavedNavigate": "You have unsaved changes. Save before navigating?",

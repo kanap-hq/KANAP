@@ -74,26 +74,29 @@ vi.mock('../../hooks/useFreezeState', () => {
 });
 // The server's preview of the clear, read from the lines the aggregate answers: a line holds amounts when
 // its total is not zero, or when it is in `offset` (months that add up to zero).
-const offset = vi.hoisted(() => ({ ids: new Set<string>() }));
+const offset = vi.hoisted(() => ({ ids: new Set<string>(), extra: [] as any[], fail: false }));
 vi.mock('../../services/budgetOperations', async (importOriginal) => {
   const mod = await importOriginal<typeof import('../../services/budgetOperations')>();
   const reports = await import('../reports/reportAggregates');
   const { AGGREGATE_ENDPOINT } = await import('../reports/useBudgetAggregate');
-  const { withLineCurrency } = await import('./currencyTotals');
+  const { linesCurrency, withLineCurrency } = await import('./currencyTotals');
   const { default: client } = await import('../../api');
   return {
     ...mod,
     previewClearBudgetColumn: async (scope: 'all' | 'opex' | 'capex', operation: { year: number; column: string }) => {
       const request = withLineCurrency(reports.operationLinesRequest(scope, [operation.year], [{ id: 'current', year: operation.year, metric: operation.column as never }]));
+      if (offset.fail) throw new Error('Network Error');
       const { data } = await client.post(AGGREGATE_ENDPOINT[scope], request);
-      const results = reports.readOperationLines(data, scope).map((line) => ({
+      const currencyOf = linesCurrency(data);
+      const results = [...reports.readOperationLines(data, scope).map((line) => ({
         itemId: line.id,
         itemNumber: line.itemNumber,
         itemName: line.name,
         nature: line.nature,
+        currency: currencyOf.get(line.id) || 'EUR',
         columnValue: line.values.current ?? 0,
         columnHasAmounts: (line.values.current ?? 0) !== 0 || offset.ids.has(line.id),
-      }));
+      })), ...offset.extra];
       const cleared = results.filter((line) => line.columnHasAmounts).length;
       return { success: true, dryRun: true, summary: { totalItems: results.length, cleared, skipped: results.length - cleared, errors: 0 }, results };
     },
@@ -167,6 +170,8 @@ describe('BudgetColumnResetPage', () => {
     capexRows.current = [serversRow];
     frozen.capex = false;
     offset.ids.clear();
+    offset.extra = [];
+    offset.fail = false;
   });
 
   it('offers the server export of the grid once a column is chosen', async () => {
@@ -482,6 +487,57 @@ describe('BudgetColumnResetPage', () => {
     expect(amount.cellStyle({ data: row('c-2'), value: 0 })).toMatchObject({ fontWeight: 400 });
   });
 
+
+  it('empties the grid and holds Clear when the lines of another year cannot be read, and reads them again', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
+    await chooseColumn('ops:operations.budgetColumns.budget');
+    await screen.findByTestId('row-c-1');
+    const next = String(new Date().getFullYear() + 1);
+    const read = post.getMockImplementation()! as (url: string, body: any) => Promise<any>;
+    post.mockImplementation(async (url: string, body: any) => {
+      if (url === '/capex-items/summary/aggregate' && JSON.stringify(body).includes(next)) throw new Error('Network Error');
+      return read(url, body);
+    });
+    fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
+    fireEvent.click(await screen.findByRole('option', { name: next }));
+    expect(await screen.findByText('operations.linesLoadFailed')).toBeInTheDocument();
+    expect(grid.props.rowData).toEqual([]);
+    expect(grid.props.loading).toBe(false);
+    expect(screen.queryByText(/operations\.columnReset\.clearWarning/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeDisabled();
+    post.mockImplementation(read);
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.retry' }));
+    await screen.findByTestId('row-c-1');
+    expect(screen.queryByText('operations.linesLoadFailed')).toBeNull();
+  });
+
+  it('empties the grid and holds Clear when the preview of the clear fails', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
+    await chooseColumn('ops:operations.budgetColumns.budget');
+    await screen.findByTestId('row-c-1');
+    offset.fail = true;
+    fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
+    fireEvent.click(await screen.findByRole('option', { name: String(new Date().getFullYear() + 1) }));
+    expect(await screen.findByText('operations.columnReset.previewFailed')).toBeInTheDocument();
+    expect(grid.props.rowData).toEqual([]);
+    expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeDisabled();
+  });
+
+  it('offers a tooltip on the zero of a line whose months add up to zero, and on it only', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
+    await chooseColumn('ops:operations.budgetColumns.budget');
+    await screen.findByTestId('row-c-1');
+    const amount = grid.props.columnDefs.find((col: any) => col.field === 'currentValue');
+    expect(amount.cellRenderer).toBeDefined();
+    const tip = (data: any) => amount.tooltipValueGetter({ data, value: data.currentValue });
+    expect(tip({ id: 'a', currentValue: 0, hasAmounts: true })).toBe('operations.columnReset.offsetTooltip');
+    expect(tip({ id: 'b', currentValue: 100, hasAmounts: true })).toBeUndefined();
+    expect(tip({ id: 'c', currentValue: 0, hasAmounts: false })).toBeUndefined();
+  });
+
 });
 
 
@@ -498,6 +554,7 @@ describe('BudgetColumnResetPage on all lines', () => {
     });
     confirm.mockClear();
     frozen.capex = false;
+    offset.extra = [];
   });
 
   it('opens on All, offers All, OPEX and CAPEX, and clears all lines in one request', async () => {
@@ -560,4 +617,28 @@ describe('BudgetColumnResetPage on all lines', () => {
     expect(await screen.findByText('operations.columnReset.columnFrozenNatureError')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeDisabled();
   });
+
+  it('totals every line to clear in its own currency, a line ended before the year included, at the foot and in the confirmation', async () => {
+    const year = `y${new Date().getFullYear()}`;
+    post.mockImplementation(async (url: string, body: any) => {
+      if (url === '/budget-lines/summary/aggregate') {
+        return { data: fakeAggregate([{ ...unifiedRows[1], currency: 'EUR', versions: { [year]: { totals: { budget: 5000, revision: 0, follow_up: 0, landing: 0 } } } }] as any[], body) };
+      }
+      return operation(url, body);
+    });
+    // A line ended before the year, in USD: the grid's lines do not hold it, the clear empties it.
+    offset.extra = [{ itemId: 'x-1', itemNumber: 9, itemName: 'Ended', nature: 'opex', currency: 'USD', columnValue: 570, columnHasAmounts: true }];
+    renderPage();
+    await chooseColumn('ops:operations.budgetColumns.budget');
+    await waitFor(() => expect(grid.props.rowData.map((row: any) => row.id).sort()).toEqual(['c-1', 'x-1']));
+    expect(grid.props.pinnedBottomRowData).toEqual([
+      expect.objectContaining({ id: 'total-EUR', currentValue: 5000 }),
+      expect.objectContaining({ id: 'total-USD', currentValue: 570 }),
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' }));
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    const shown = render(<>{confirm.mock.calls[0][0].message}</>);
+    expect(shown.getByText(/^operations\.columnReset\.confirmAffected:2 /).textContent).toMatch(/EUR.*570\sUSD/);
+  });
+
 });

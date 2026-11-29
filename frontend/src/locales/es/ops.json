@@ -802,7 +802,8 @@
         "clearDone": "Vaciadas"
       },
       "clearedHeader": "{{column}} {{year}}, antes de vaciar",
-      "previewFailed": "No se han podido leer los importes por vaciar."
+      "previewFailed": "No se han podido leer los importes por vaciar.",
+      "offsetTooltip": "Sus meses se compensan: se vaciarán."
     },
     "copyBudget": {
       "title": "Copiar columnas presupuestarias",
@@ -1202,7 +1203,8 @@
     },
     "footerTotal": "Total {{currency}}",
     "calculating": "Calculando…",
-    "previewRefused": "Se ha rechazado la vista previa: revise las opciones."
+    "previewRefused": "Se ha rechazado la vista previa: revise las opciones.",
+    "linesLoadFailed": "No se han podido leer las líneas del presupuesto."
   },
   "confirmations": {
     "unsavedNavigate": "Tiene cambios sin guardar. ¿Desea guardar antes de navegar?",

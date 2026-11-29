@@ -802,7 +802,8 @@
         "clearDone": "Geleert"
       },
       "clearedHeader": "{{column}} {{year}}, vor dem Leeren",
-      "previewFailed": "Die zu leerenden Beträge konnten nicht gelesen werden."
+      "previewFailed": "Die zu leerenden Beträge konnten nicht gelesen werden.",
+      "offsetTooltip": "Seine Monate gleichen sich aus: Sie werden geleert."
     },
     "copyBudget": {
       "title": "Budgetspalten kopieren",
@@ -1202,7 +1203,8 @@
     },
     "footerTotal": "Summe {{currency}}",
     "calculating": "Berechnung…",
-    "previewRefused": "Die Vorschau wurde abgelehnt: Prüfen Sie die Optionen."
+    "previewRefused": "Die Vorschau wurde abgelehnt: Prüfen Sie die Optionen.",
+    "linesLoadFailed": "Die Budgetzeilen konnten nicht gelesen werden."
   },
   "confirmations": {
     "unsavedNavigate": "Sie haben ungespeicherte Änderungen. Vor dem Navigieren speichern?",

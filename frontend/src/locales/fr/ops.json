@@ -802,7 +802,8 @@
         "clearDone": "Vidées"
       },
       "clearedHeader": "{{column}} {{year}}, avant vidage",
-      "previewFailed": "Les montants à vider n'ont pas pu être lus."
+      "previewFailed": "Les montants à vider n'ont pas pu être lus.",
+      "offsetTooltip": "Ses mois se compensent : ils seront vidés."
     },
     "copyBudget": {
       "title": "Copier les colonnes budgétaires",
@@ -1203,7 +1204,8 @@
     },
     "footerTotal": "Total {{currency}}",
     "calculating": "Calcul…",
-    "previewRefused": "L'aperçu a été refusé : vérifiez les options."
+    "previewRefused": "L'aperçu a été refusé : vérifiez les options.",
+    "linesLoadFailed": "Les lignes du budget n'ont pas pu être lues."
   },
   "confirmations": {
     "unsavedNavigate": "Vous avez des modifications non enregistrées. Enregistrer avant de naviguer ?",
