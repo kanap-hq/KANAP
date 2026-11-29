@@ -14,17 +14,21 @@ vi.mock('react-i18next', () => {
 });
 // The full grid's options, kept for the test that reads its columns.
 // Each drawing's options too (`frames`), for a test that no drawing shows what it should not.
-const grid = vi.hoisted(() => ({ props: undefined as any, frames: [] as any[] }));
+// `grid.real` mounts AG Grid itself instead, for the keyboard through its titles.
+const grid = vi.hoisted(() => ({ props: undefined as any, frames: [] as any[], real: false }));
 // Every drawing of the page, part by part: the panel, the filters by effect, the grid (`operationWait.ts`).
 const journal = vi.hoisted(() => ({ entries: [] as any[] }));
-vi.mock('ag-grid-react', () => ({
-  AgGridReact: (props: unknown) => {
-    grid.props = props;
-    grid.frames.push(props);
-    journal.entries.push({ kind: 'grid', props });
-    return null;
-  },
-}));
+vi.mock('ag-grid-react', async (importOriginal) => {
+  const { AgGridReact: RealGrid } = await importOriginal<typeof import('ag-grid-react')>();
+  return {
+    AgGridReact: (props: unknown) => {
+      grid.props = props;
+      grid.frames.push(props);
+      journal.entries.push({ kind: 'grid', props });
+      return grid.real ? <RealGrid {...(props as any)} /> : null;
+    },
+  };
+});
 vi.mock('../../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 vi.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true }) }));
 // The freeze of the destination year: read, or still being read (`freezeState.loading`).
@@ -47,7 +51,9 @@ vi.mock('../../../components/settings/OperationEffectFilters', async (importOrig
   };
   return { ...mod, default: Filters };
 });
-vi.mock('../../../components/AgGridBox', () => ({ default: ({ children }: { children?: React.ReactNode }) => <div>{children}</div> }));
+vi.mock('../../../components/AgGridBox', () => ({
+  default: React.forwardRef<HTMLDivElement, { children?: React.ReactNode }>(({ children }, ref) => <div ref={ref}>{children}</div>),
+}));
 // The texts here are translation keys: measured, they take no room, and each column keeps the smallest
 // width of its kind (`operationGridSizes.test.ts` measures real texts).
 vi.mock('../../../components/settings/operationGridSizes', async (importOriginal) => ({
@@ -64,6 +70,7 @@ import frMasterData from '../../../locales/fr/master-data.json';
 import frOps from '../../../locales/fr/ops.json';
 import { copyMasterData } from '../../../services/masterDataOperations';
 import { KanapDialogProvider } from '../../../components/design';
+import { walkGridHeader } from '../../../test/gridKeyboard';
 import { expectStillWhileWaiting, journalFilters, lastDrawing, operationDrawings } from '../../../test/operationWait';
 import MasterDataCopyPage, { copyEntityLabel, copyResultMessage, copyStatusLabel } from './MasterDataCopyPage';
 
@@ -582,6 +589,27 @@ describe('MasterDataCopyPage waits from the first drawing after a change', () =>
     act();
     await answered();
     expectStillWhileWaiting(journal.entries, start, before);
+  });
+});
+
+describe('MasterDataCopyPage keyboard', () => {
+  beforeEach(() => {
+    vi.mocked(copyMasterData).mockReset();
+    vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
+  });
+
+  it('lets the keyboard go through every title of the real grid with Tab and Shift+Tab', async () => {
+    grid.real = true;
+    try {
+      const { container } = renderPage();
+      await screen.findByText(BILAN);
+      await waitFor(() => expect(container.querySelectorAll('.ag-header-cell').length).toBeGreaterThan(3));
+      const walk = walkGridHeader(container);
+      expect(walk.errors).toEqual([]);
+      expect(walk.reached).toBeGreaterThan(3);
+    } finally {
+      grid.real = false;
+    }
   });
 });
 

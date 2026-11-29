@@ -62,7 +62,9 @@ vi.mock('../../components/settings/OperationEffectFilters', async (importOrigina
 });
 // The theme box, with the classes and the styles the page gives it.
 vi.mock('../../components/AgGridBox', () => ({
-  default: ({ children, className }: { children?: React.ReactNode; className?: string }) => <div className={className} data-testid="grid-box">{children}</div>,
+  default: React.forwardRef<HTMLDivElement, { children?: React.ReactNode; className?: string }>(
+    ({ children, className }, ref) => <div ref={ref} className={className} data-testid="grid-box">{children}</div>,
+  ),
 }));
 // The texts here are translation keys: measured, they take no room, and each column keeps the smallest
 // width of its kind (`operationGridSizes.test.ts` measures real texts).
@@ -154,6 +156,7 @@ vi.mock('../../hooks/useBudgetColumns', async (importOriginal) => {
 
 import api from '../../api';
 import { fakeAggregate } from '../../test/fakeBudgetAggregate';
+import { walkGridHeader } from '../../test/gridKeyboard';
 import { expectStillWhileWaiting, journalFilters, lastDrawing, operationDrawings } from '../../test/operationWait';
 import BudgetColumnResetPage from './BudgetColumnResetPage';
 import { DEFAULT_BUDGET_COLUMNS } from '../../services/budgetColumns';
@@ -429,6 +432,16 @@ describe('BudgetColumnResetPage', () => {
     observer.disconnect();
     expect(drawings.length).toBeGreaterThan(0);
     for (const amounts of drawings) expect(amounts).toEqual([...amounts].sort((a, b) => b - a));
+  });
+
+  it('lets the keyboard go through every title of the real grid with Tab and Shift+Tab', async () => {
+    grid.real = true;
+    const { container } = renderPage();
+    await chooseColumn('ops:operations.budgetColumns.budget');
+    await waitFor(() => expect(container.querySelectorAll('.ag-header-cell[col-id="currentValue"]')).toHaveLength(1));
+    const walk = walkGridHeader(container);
+    expect(walk.errors).toEqual([]);
+    expect(walk.reached).toBeGreaterThanOrEqual(3);
   });
 
   it('offers the shown columns only, Forecast when it is shown, and clears it', async () => {

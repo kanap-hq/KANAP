@@ -54,6 +54,10 @@ const LIST_SX = {
     // The word of a calculation sits at the top of the lines and stays in view while the page scrolls down
     // a long grid. The grid's frames clip without being scroll boxes, so the word follows the page's scroll.
     '& .ag-root-wrapper, & .ag-root': { overflow: 'clip' },
+    // The rows of titles and of totals follow the lines' scroll, set by the grid, and never scroll by
+    // themselves: a browser puts a box that scrolls by itself in the Tab order (a header a pixel too wide
+    // is enough), and Tab from that box, which is no title, fails in AG Grid's header navigation.
+    '& .ag-header-viewport, & .ag-floating-top-viewport, & .ag-floating-bottom-viewport': { overflowX: 'hidden' },
     // The layer of the wait keeps to the lines, under the column titles (their height read as the wait starts).
     '& .ag-overlay': { top: `var(${HEADER_HEIGHT_VAR}, 0px)`, height: `calc(100% - var(${HEADER_HEIGHT_VAR}, 0px))` },
     '& .ag-overlay-loading-wrapper': { alignItems: 'flex-start' },

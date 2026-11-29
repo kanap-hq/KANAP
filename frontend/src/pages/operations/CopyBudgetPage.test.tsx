@@ -79,7 +79,11 @@ vi.mock('../../components/settings/OperationEffectFilters', async (importOrigina
   };
   return { ...mod, default: Filters };
 });
-vi.mock('../../components/AgGridBox', () => ({ default: ({ children }: { children?: React.ReactNode }) => <div>{children}</div> }));
+vi.mock('../../components/AgGridBox', () => ({
+  default: React.forwardRef<HTMLDivElement, { children?: React.ReactNode; className?: string }>(
+    ({ children, className }, ref) => <div ref={ref} className={className}>{children}</div>,
+  ),
+}));
 // The texts here are translation keys: measured, they take no room, and each column keeps the smallest
 // width of its kind (`operationGridSizes.test.ts` measures real texts).
 vi.mock('../../components/settings/operationGridSizes', async (importOriginal) => ({
@@ -135,6 +139,7 @@ vi.mock('../../hooks/useBudgetColumns', async (importOriginal) => {
 import api from '../../api';
 import { DEFAULT_BUDGET_COLUMNS } from '../../services/budgetColumns';
 import { fakeAggregate } from '../../test/fakeBudgetAggregate';
+import { walkGridHeader } from '../../test/gridKeyboard';
 import { expectStillWhileWaiting, journalFilters, lastDrawing, operationDrawings } from '../../test/operationWait';
 import CopyBudgetPage from './CopyBudgetPage';
 
@@ -364,6 +369,34 @@ describe('CopyBudgetPage', () => {
     fireEvent.click(checkbox('allocations')!);
     await waitFor(() => expect(titles()).toHaveLength(1));
     await previewed();
+  });
+
+  it('lets the keyboard go through every title of the real grid with Tab and Shift+Tab, groups included', async () => {
+    grid.real = true;
+    hooks.real = true;
+    get.mockImplementation(async (url: string) => {
+      if (url === '/budget-columns') return { data: DEFAULT_BUDGET_COLUMNS };
+      if (url === '/freeze-states') return { data: freezeSummary(false) };
+      return { data: RULE };
+    });
+    // A window where every column fits: nothing pinned, as at 1,380 px.
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 1300 });
+    try {
+      const { container } = renderPage();
+      await previewed();
+      await waitFor(() => expect(container.querySelectorAll('.ag-header-group-cell-with-group')).toHaveLength(2));
+      expect(container.querySelectorAll('.ag-pinned-left-header .ag-header-cell')).toHaveLength(0);
+      // The rows of titles and of totals scroll with the lines, never on their own: a browser puts a box
+      // that scrolls by itself in the Tab order, and Tab from that box fails in AG Grid's header.
+      for (const box of container.querySelectorAll('.ag-header-viewport, .ag-floating-top-viewport, .ag-floating-bottom-viewport')) {
+        expect(getComputedStyle(box).overflowX).toBe('hidden');
+      }
+      const walk = walkGridHeader(container);
+      expect(walk.errors).toEqual([]);
+      expect(walk.reached).toBeGreaterThan(10);
+    } finally {
+      delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
+    }
   });
 
   it('calls only the routes its reader may read when it opens', async () => {
