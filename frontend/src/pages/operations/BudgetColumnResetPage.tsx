@@ -72,6 +72,10 @@ export default function BudgetColumnResetPage() {
   // A column hidden since it was picked is no longer offered.
   const column = pickedColumn && budgetColumns.shown.some((c) => c.key === pickedColumn) ? pickedColumn : null;
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  // The budget read again by the page itself, after its own operation: no image is complete meanwhile, so
+  // lines read after a clear never go with its preview read before. A read of the background (the
+  // cache's own) changes nothing to the wait.
+  const [rereading, setRereading] = useState(false);
   // The lines of one effect, chosen over one image of the grid (`shown`, below), or all of them: another
   // image shows all of them again.
   const [pickedEffect, setPickedEffect] = useState<{ image: unknown; id: string } | null>(null);
@@ -91,8 +95,7 @@ export default function BudgetColumnResetPage() {
     [scope, year, column],
   );
   const linesQuery = useBudgetAggregate(scope, request);
-  // Not read yet for these options: loading, or waiting for the network (a paused query is pending, not loading).
-  const { data: lines, isPending: linesLoading } = linesQuery;
+  const { data: lines } = linesQuery;
   // Whether the clear removes amounts from each line, as the server judges it (its preview, a read): the
   // grid's amounts are totals, and months that add up to zero hold amounts too.
   const preview = useQuery({
@@ -100,13 +103,12 @@ export default function BudgetColumnResetPage() {
     queryFn: () => previewClearBudgetColumn(scope, { year, column: column! }),
     enabled: !!column,
   });
-  const isLoading = linesLoading || (!!column && preview.isPending);
   // A read that failed: no line is shown (the former ones would be taken for these), nothing can be cleared.
   const linesFailed = linesQuery.isError;
   const previewFailed = !!column && preview.isError;
-  // While other lines are read, the former ones stay on screen under "Calculating…".
+  // The lines of the options chosen with the clear's preview on them, once both are read.
   const read = useMemo(() => {
-    if (!lines || (column && !preview.data)) return undefined;
+    if (!lines || (column && !preview.data) || rereading) return undefined;
     const judged = new Map((preview.data?.results ?? []).map((line) => [line.itemId, line]));
     const rows = readOperationLines(lines, scope).map((line): ProcessedRow => ({
       id: line.id,
@@ -131,9 +133,7 @@ export default function BudgetColumnResetPage() {
     for (const line of preview.data?.results ?? []) currencyOf.set(line.itemId, line.currency);
     // The options the lines were read for: the grid's columns name them, and change with the lines.
     return { rows: [...rows, ...extra], currencyOf, options: { scope, year, column } };
-  }, [lines, preview.data, column, scope, year]);
-  // The former lines stay only while the new ones are calculated.
-  const held = useLastDefined(read);
+  }, [lines, preview.data, column, scope, year, rereading]);
   // A clear and the options it ran with: its result beside the pill and, once done, what it removed as
   // the grid showed it before. Both go together on the first drawing with other options, whatever
   // changed them: coming back to those options reads their lines again.
@@ -145,8 +145,16 @@ export default function BudgetColumnResetPage() {
   const current = ran?.key === optionsKey ? ran : null;
   const clearResult = current?.result ?? null;
   const cleared = current?.cleared;
-  const done = !!cleared;
-  const shown = done ? cleared : linesFailed || previewFailed ? undefined : held;
+  // The clear ran with the options chosen: its result beside the pill.
+  const clearedNow = !!cleared;
+  // The image of the options chosen: what the clear removed, once done; else the lines and the preview read.
+  const image = useMemo(() => (cleared ? { ...cleared, done: true } : read ? { ...read, done: false } : undefined), [cleared, read]);
+  // The grid shows the last image, whole, until the next one; a failed read lets it go: the former lines
+  // would be taken for these.
+  const failed = !clearedNow && (linesFailed || previewFailed);
+  const shown = useLastDefined(image, failed);
+  // The lines on screen are what a clear removed.
+  const done = !!shown?.done;
   const processedData = useMemo(() => shown?.rows ?? [], [shown]);
   const currencyOf = useMemo(() => shown?.currencyOf ?? new Map<string, string>(), [shown]);
   // The options of the lines on screen; before any, those chosen.
@@ -181,7 +189,7 @@ export default function BudgetColumnResetPage() {
   })), [processedData, done, t]);
   const activeEffect = shownEffect(effect, effects, filtersOffered);
   // The page waits for the image of the options chosen: computed in the render, from the first drawing after a change.
-  const gridLoading = isLoading && !linesFailed && !previewFailed;
+  const gridLoading = !failed && !image;
   const shownRows = useMemo(
     () => (activeEffect === ALL_EFFECTS ? processedData : processedData.filter((row) => effectOf(row) === activeEffect)),
     [processedData, activeEffect],
@@ -264,12 +272,14 @@ export default function BudgetColumnResetPage() {
         : { key: optionsKeyRef.current, result: { ok: true, message } });
 
       // Every list and report of the budget reads again, and the preview of the clear.
+      setRereading(true);
       await Promise.all([...Object.values(SUMMARY_QUERY_KEY), CLEAR_PREVIEW_KEY].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
     } catch (error) {
       console.error('Clear operation failed:', error);
       // A frozen column or another operation running (409): the server's refusal, beside the pill.
       setRan({ key: optionsKeyRef.current, result: { ok: false, message: getApiErrorMessage(error, t, t('operations.columnReset.clearFailed')) } });
     } finally {
+      setRereading(false);
       setIsProcessing(false);
     }
   };
@@ -277,7 +287,7 @@ export default function BudgetColumnResetPage() {
   // One sentence above the grid, beside the pill: what clearing does, or why it cannot yet.
   let summary: React.ReactNode;
   // A read that failed says so first, with a new try; the result of a clear stays.
-  const failure = done ? null : linesFailed ? 'operations.linesLoadFailed' : previewFailed ? 'operations.columnReset.previewFailed' : null;
+  const failure = clearedNow ? null : linesFailed ? 'operations.linesLoadFailed' : previewFailed ? 'operations.columnReset.previewFailed' : null;
   const retry = () => {
     if (linesFailed) void linesQuery.refetch();
     if (previewFailed) void preview.refetch();
@@ -295,9 +305,9 @@ export default function BudgetColumnResetPage() {
   } else if (!column) summary = t('operations.columnReset.chooseColumnFirst');
   // The same word as over the grid: one wait, one word.
   // The wait is said once, over the grid, where its word keeps in view; the summary keeps its place.
-  else if (isLoading) summary = '';
+  else if (gridLoading) summary = '';
   // Once cleared, the result beside the pill says what the clear did; a frozen column, the banner above.
-  else if (done || columnFrozen) summary = '';
+  else if (clearedNow || columnFrozen) summary = '';
   else if (stats.itemsWithData === 0) summary = t('operations.columnReset.noDataInfo', { column: columnLabel, year });
   else summary = t('operations.columnReset.clearWarning', { column: columnLabel, year, count: stats.itemsWithData });
 
@@ -364,7 +374,7 @@ export default function BudgetColumnResetPage() {
             url="/budget-lines/budget-operations/clear-column/export"
             params={{ scope, year, column }}
             fileBase={`column-reset-${scope}-${year}-${column}`}
-            disabled={isLoading || linesFailed || previewFailed || done || processedData.length === 0}
+            disabled={gridLoading || linesFailed || previewFailed || clearedNow || processedData.length === 0}
           />
         ) : undefined}
         summary={summary}
@@ -380,7 +390,7 @@ export default function BudgetColumnResetPage() {
           busyLabel: t('operations.columnReset.processing'),
           busy: isProcessing,
           // A column without amounts can still hold spread periods: the server clears them and skips the rest.
-          disabled: !column || isLoading || linesFailed || previewFailed || done || stats.totalItems === 0 || freezeLoading || columnFrozen,
+          disabled: !column || gridLoading || linesFailed || previewFailed || done || stats.totalItems === 0 || freezeLoading || columnFrozen,
           confirm: {
             title: t('operations.columnReset.confirmMessage', { column: columnLabel, year }),
             message: (

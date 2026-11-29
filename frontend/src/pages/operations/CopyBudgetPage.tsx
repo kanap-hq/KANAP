@@ -201,6 +201,10 @@ export default function CopyBudgetPage() {
   const [answer, setAnswer] = useState<(Outcome & { key: string }) | null>(null);
   // The copy runs: the options are held.
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  // The budget read again by the page itself, after its own operation: no image is complete meanwhile, so
+  // lines read before the operation never go with an answer that follows it. A read of the background (the
+  // cache's own) changes nothing to the wait.
+  const [rereading, setRereading] = useState(false);
   // The preview runs by itself; a failed one is said in place of the summary, with a retry (`attempt`).
   // The failure belongs to the options and the try it ran with (`answerKey`, below).
   const [failedPreview, setPreviewError] = useState<{ key: string; failure: PreviewFailure } | null>(null);
@@ -239,7 +243,7 @@ export default function CopyBudgetPage() {
   }, [scope, sourceYear, destinationYear, copyAmounts, sourceColumn, destinationColumn]);
   const linesQuery = useBudgetAggregate(scope, request);
   // Not read yet for these options: loading, or waiting for the network (a paused query is pending, not loading).
-  const { data: lines, isPending: isLoading } = linesQuery;
+  const { data: lines } = linesQuery;
   // Lines not read: none is shown (the former ones would be taken for these), nothing can be copied.
   const linesFailed = linesQuery.isError;
   // While other lines are read, the former ones stay on screen under "Calculating…", and only then.
@@ -253,8 +257,6 @@ export default function CopyBudgetPage() {
     () => (lines ? { lines: readOperationLines(lines, chosen.scope), currencyOf: linesCurrency(lines), options: chosen } : undefined),
     [lines, chosen],
   );
-  // Before any preview, the lines as they are read.
-  const held = useLastDefined(read);
 
   // Lines left on the default allocation follow the default of their own year, which the copy does not
   // carry over: the preview says when the two years differ.
@@ -276,17 +278,16 @@ export default function CopyBudgetPage() {
   const previewError = failedPreview?.key === answerKey ? failedPreview.failure : null;
   const shownRunResult = runResult?.key === paramsKey ? { ok: runResult.ok, message: runResult.message } : null;
   // A complete image of the grid: the lines of the options chosen and the copy's answer on them. One that
-  // comes first waits for the other.
+  // comes first waits for the other, and neither counts while the page reads the budget again after a copy.
   const complete = useMemo(
-    () => (read && answer?.key === answerKey ? { key: answerKey, read, answer: answer as Outcome } : undefined),
-    [read, answer, answerKey],
+    () => (read && !rereading && answer?.key === answerKey ? { key: answerKey, read, answer: answer as Outcome } : undefined),
+    [read, rereading, answer, answerKey],
   );
-  // The grid shows the last complete image, entire (lines, values, statuses, titles and filters), until the
-  // next one is complete. A failure drops it: the former lines would be taken for these. What a copy did
-  // shows with its own options only.
+  // The grid shows the last complete image, whole (lines, values, statuses, titles and filters), what a copy
+  // did included, until the next one is complete. A failure lets it go: the former lines would be taken for
+  // these.
   const failed = linesFailed || !!previewError;
-  const last = useLastDefined(complete, failed);
-  const image = last && (last.answer.mode === 'preview' || last.key === answerKey) ? last : undefined;
+  const image = useLastDefined(complete, failed);
   // The image is that of the options chosen.
   const current = !!image && image.key === answerKey;
   // The effect whose lines the grid shows, chosen over one image: another image shows every line.
@@ -311,10 +312,11 @@ export default function CopyBudgetPage() {
   const answerable = hasPart && !loadFailed && !failed && frozenNatures.length === 0 && !optionsRefused;
   const waiting = answerable && (percentagePending || !current);
   // The answer on screen, and the lines it answers: the image while it is current or the page waits for the
-  // next one; otherwise (options refused, frozen, no part) the lines as they are read, without an answer.
+  // next one, else none. Options no copy can answer (refused, frozen) show their own lines, read, without
+  // an answer.
   const kept = image && (current || waiting) ? image : undefined;
   const outcome: Outcome | null = kept?.answer ?? null;
-  const shownRead = failed ? undefined : kept?.read ?? held;
+  const shownRead = kept?.read ?? (answerable || failed ? undefined : read);
   // The options of the lines on screen: the grid's titles and statuses name them. With none, those chosen.
   const linesFor = shownRead?.options ?? chosen;
   const windowLines = useMemo(() => shownRead?.lines ?? [], [shownRead]);
@@ -501,6 +503,7 @@ export default function CopyBudgetPage() {
     setRunResult(null);
     try {
       const response = await copyBudget(operation(false));
+      setRereading(true);
       await refreshBudget();
       setAcceptCalendarChanges(false);
       if (paramsKeyRef.current !== runKey) {
@@ -523,9 +526,12 @@ export default function CopyBudgetPage() {
       // one (another try) and the budget is read again.
       setAnswer(null);
       setAttempt((n) => n + 1);
+      setRereading(true);
       await refreshBudget();
       setRunResult({ key: runKey, ok: false, message: t('operations.copyBudget.copyUnknown') });
     } finally {
+      // With the answer that follows the copy, in the same drawing.
+      setRereading(false);
       setIsProcessing(false);
     }
   };
@@ -780,7 +786,8 @@ export default function CopyBudgetPage() {
   );
 
   // The copy's summary beside the pill once it ran; otherwise what the last run left there.
-  const result = done && outcome ? { ok: true, message: summaryText(outcome.response, leftOut) } : shownRunResult;
+  // A result does not outlive a change of option.
+  const result = done && current && outcome ? { ok: true, message: summaryText(outcome.response, leftOut) } : shownRunResult;
 
   const notices = (
     <>

@@ -71,7 +71,7 @@ import frOps from '../../../locales/fr/ops.json';
 import { copyMasterData } from '../../../services/masterDataOperations';
 import { KanapDialogProvider } from '../../../components/design';
 import { walkGridHeader } from '../../../test/gridKeyboard';
-import { expectStillWhileWaiting, journalFilters, lastDrawing, operationDrawings } from '../../../test/operationWait';
+import { expectEmptyWhileWaiting, expectStillWhileWaiting, journalFilters, lastDrawing, operationDrawings } from '../../../test/operationWait';
 import MasterDataCopyPage, { copyEntityLabel, copyResultMessage, copyStatusLabel } from './MasterDataCopyPage';
 
 function opsT(ops: { reports: { shared: { unknownDepartment: string; unknownCompany: string } } }) {
@@ -310,7 +310,7 @@ describe('MasterDataCopyPage preview and copy', () => {
     expect(screen.getByRole('button', { name: 'reports.shared.exportTable' })).toBeEnabled();
   });
 
-  it('shows what the copy did no more once the options come back to those of the copy', async () => {
+  it('shows what the copy did whole under the wait, never again as done, once the options come back to those of the copy', async () => {
     vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
     renderPage();
     await screen.findByText(BILAN);
@@ -328,11 +328,14 @@ describe('MasterDataCopyPage preview and copy', () => {
     vi.mocked(copyMasterData).mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }) as never);
     grid.frames = [];
     await pickYear('admin.copy.destinationYear', destination);
-    // No drawing shows the copy as done again: its lines wait under "Calculating…" for the new preview.
+    // The last complete image, what the copy did, stays whole under "Calculating…" for the new preview, and
+    // no drawing shows it as the answer of these options.
     const status = (frame: any) => frame.columnDefs.find((col: any) => col.field === 'reason').valueGetter({ data: PREVIEW.results[0] });
     expect(grid.frames.length).toBeGreaterThan(0);
-    expect(grid.frames.filter((frame) => !frame.loading || status(frame) === 'admin.copy.status.copied')).toEqual([]);
-    expect(screen.queryByRole('button', { name: /admin\.copy\.effects\.copyDone/ })).toBeNull();
+    expect(grid.frames.filter((frame) => !frame.loading)).toEqual([]);
+    expect(grid.frames.filter((frame) => status(frame) !== 'admin.copy.status.copied')).toEqual([]);
+    expect(screen.getByRole('button', { name: /admin\.copy\.effects\.copyDone/ })).toBeDisabled();
+    expect(screen.queryByText('admin.copy.copyDone:5 admin.copy.copySkipped:2')).toBeNull();
     await act(async () => { answer(PREVIEW); });
     expect(await screen.findByText(BILAN)).toBeInTheDocument();
     expect(copyButton()).toBeEnabled();
@@ -587,6 +590,41 @@ describe('MasterDataCopyPage waits from the first drawing after a change', () =>
     const before = lastDrawing(journal.entries);
     const start = journal.entries.length;
     act();
+    await answered();
+    expectStillWhileWaiting(journal.entries, start, before);
+  });
+
+  // A failure lets go of the image held: the next wait shows an empty grid, then the new image.
+  it.each([CASES[2], CASES[3]])('after a failed preview, then $option', async ({ change }) => {
+    renderPage();
+    await answered();
+    vi.mocked(copyMasterData).mockRejectedValueOnce(new Error('network'));
+    (await option('admin.copy.destinationYear', String(Y + 1))())();
+    await screen.findByText(/admin\.copy\.previewFailed/);
+    const act = await change();
+    const start = journal.entries.length;
+    act();
+    await answered();
+    expectEmptyWhileWaiting(journal.entries, start);
+  });
+
+  // What the copy did stays whole under the wait; its result goes with the change.
+  it.each([CASES[1], CASES[3]])('after a copy done, then $option', async ({ change }) => {
+    renderPage();
+    await answered();
+    fireEvent.click(copyButton());
+    const dialog = await screen.findByRole('dialog');
+    vi.mocked(copyMasterData).mockResolvedValue({ ...PREVIEW, dryRun: false } as never);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'admin.copy.copyDataBtn' }));
+    await screen.findByText('admin.copy.copyDone:5 admin.copy.copySkipped:2');
+    vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const act = await change();
+    const before = lastDrawing(journal.entries);
+    expect(before.filters!.effects).toEqual(journalFilters([{ id: 'copy', count: 3 }, { id: 'replace', count: 2 }, { id: 'skip', count: 2 }]));
+    const start = journal.entries.length;
+    act();
+    expect(screen.queryByText('admin.copy.copyDone:5 admin.copy.copySkipped:2')).toBeNull();
     await answered();
     expectStillWhileWaiting(journal.entries, start, before);
   });

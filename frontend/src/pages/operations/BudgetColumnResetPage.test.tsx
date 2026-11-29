@@ -157,7 +157,7 @@ vi.mock('../../hooks/useBudgetColumns', async (importOriginal) => {
 import api from '../../api';
 import { fakeAggregate } from '../../test/fakeBudgetAggregate';
 import { walkGridHeader } from '../../test/gridKeyboard';
-import { expectStillWhileWaiting, journalFilters, lastDrawing, operationDrawings } from '../../test/operationWait';
+import { expectEmptyWhileWaiting, expectStillWhileWaiting, journalFilters, lastDrawing, operationDrawings } from '../../test/operationWait';
 import BudgetColumnResetPage from './BudgetColumnResetPage';
 import { DEFAULT_BUDGET_COLUMNS } from '../../services/budgetColumns';
 
@@ -871,10 +871,13 @@ describe('BudgetColumnResetPage on all lines', () => {
       year: { to: select(0, String(Y + 1)), back: select(0, String(Y)) },
       column: { to: select(1, 'ops:operations.budgetColumns.landing'), back: select(1, 'ops:operations.budgetColumns.budget') },
     };
+    // Back to options read before, the lines and the clear's preview both come from the cache: their image
+    // may show from the first drawing. Every other case waits one drawing at least.
+    const FROM_CACHE = ['line type, lines from the cache', 'year, lines from the cache', 'column, lines from the cache'];
     const CASES = Object.entries(OPTIONS).flatMap(([option, { to, back }]) => [
       { option, lines: 'read again', steps: [to] },
       { option, lines: 'from the cache', steps: [to, back] },
-    ]);
+    ]).map((entry) => ({ ...entry, fromCache: FROM_CACHE.includes(`${entry.option}, lines ${entry.lines}`) }));
 
     beforeEach(() => {
       // Two lines, one with amounts in each year and column, one without: two effects everywhere.
@@ -888,7 +891,7 @@ describe('BudgetColumnResetPage on all lines', () => {
         : operation(url, body)));
     });
 
-    it.each(CASES)('$option, lines $lines', async ({ steps }) => {
+    it.each(CASES)('$option, lines $lines', async ({ steps, fromCache }) => {
       renderPage();
       await chooseColumn('ops:operations.budgetColumns.budget');
       await answered();
@@ -900,6 +903,62 @@ describe('BudgetColumnResetPage on all lines', () => {
       const before = lastDrawing(journal.entries);
       const start = journal.entries.length;
       act();
+      await answered();
+      expectStillWhileWaiting(journal.entries, start, before, { fromCache });
+    });
+
+    // A failure lets go of every image held: the next wait shows an empty grid, then the new image.
+    it('after the lines failed, then another option', async () => {
+      renderPage();
+      await chooseColumn('ops:operations.budgetColumns.budget');
+      await answered();
+      const read = post.getMockImplementation()! as (url: string, body: any) => Promise<any>;
+      let failing = true;
+      post.mockImplementation(async (url: string, body: any) => {
+        if (failing && url.endsWith('/summary/aggregate') && JSON.stringify(body).includes(String(Y + 1))) throw new Error('Network Error');
+        return read(url, body);
+      });
+      (await OPTIONS.year.to())();
+      await screen.findByText('operations.linesLoadFailed');
+      failing = false;
+      const change = await OPTIONS.column.to();
+      const start = journal.entries.length;
+      change();
+      await answered();
+      expectEmptyWhileWaiting(journal.entries, start);
+    });
+
+    it.each(['year', 'line type'])('after a failed preview, then %s', async (next) => {
+      renderPage();
+      await chooseColumn('ops:operations.budgetColumns.budget');
+      await answered();
+      offset.fail = true;
+      (await OPTIONS.column.to())();
+      await screen.findByText('operations.columnReset.previewFailed');
+      offset.fail = false;
+      const change = await OPTIONS[next].to();
+      const start = journal.entries.length;
+      change();
+      await answered();
+      expectEmptyWhileWaiting(journal.entries, start);
+    });
+
+    // What the clear removed stays whole under the wait; its result goes with the change.
+    it.each(['year', 'line type'])('after a clear done, then %s', async (next) => {
+      operation.mockImplementation(async () => ({ data: { success: true, summary: { totalItems: 2, cleared: 1, skipped: 1, errors: 0 } } }));
+      renderPage();
+      await chooseColumn('ops:operations.budgetColumns.budget');
+      await answered();
+      fireEvent.click(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' }));
+      await waitFor(() => expect(screen.getByRole('status').textContent).toBe('operations.columnReset.clearDone:1'));
+      await waitFor(() => expect(lastDrawing(journal.entries).panel?.disabled).toBe(true));
+      await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+      const change = await OPTIONS[next].to();
+      const before = lastDrawing(journal.entries);
+      expect(before.grid!.props.columnDefs.find((col: any) => col.field === 'currentValue').headerName).toMatch(/clearedHeader/);
+      const start = journal.entries.length;
+      change();
+      expect(screen.getByRole('status').textContent).toBe('');
       await answered();
       expectStillWhileWaiting(journal.entries, start, before);
     });

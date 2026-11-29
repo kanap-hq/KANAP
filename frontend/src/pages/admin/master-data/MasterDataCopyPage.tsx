@@ -194,8 +194,8 @@ export default function MasterDataCopyPage() {
   // A new try of a failed preview calls for another answer.
   const tryKey = `${attempt}:${optionsKey}`;
   const previewError = failedPreview?.key === tryKey ? failedPreview.failure : null;
-  // A copy's result and what it did go together on the first drawing with other options, whatever
-  // changed them: its lines may stay under "Calculating…", never again as done, even when the options
+  // A copy's result goes on the first drawing with other options, whatever changed them; its image stays
+  // whole under "Calculating…" until the next answer, never again as an answer, even when the options
   // come back to those of the copy.
   if (ran && ran.key !== optionsKey) setRan(null);
   // `''` names no options: the lines it keeps can never be taken for an answer again.
@@ -220,6 +220,8 @@ export default function MasterDataCopyPage() {
       (response) => { if (live) setOutcome({ mode: 'preview', response, key: sentFor }); },
       (err: unknown) => {
         if (live) {
+          // A failure lets go of every line held: the next wait shows none until its own answer.
+          setOutcome(null);
           setPreviewError({
             key: sentTry,
             failure: previewFailure(err, t, { fallback: t('admin.copy.previewFailed'), refused: t('ops:operations.previewRefused') }),
@@ -267,8 +269,9 @@ export default function MasterDataCopyPage() {
   const waiting = !fresh && !previewError && (canPreview || (freezeLoading && !optionsIncomplete && !metricsMissing && !sameYear));
   // A failed preview shows no line: the former ones answer other options.
   const rows = React.useMemo(() => (fresh || waiting ? outcome?.response.results ?? [] : []), [outcome, fresh, waiting]);
-  // The copy ran with the options on screen: the grid shows what it did.
-  const done = fresh && outcome?.mode === 'done';
+  // The grid shows what the copy did, with the options of the copy, and whole under "Calculating…"
+  // until the next answer.
+  const done = (fresh || waiting) && outcome?.mode === 'done';
   const columns = React.useMemo<OperationColumnDef[]>(() => [
     // The name first, as the line on the budget copy: pinned on the left, it keeps its place.
     {

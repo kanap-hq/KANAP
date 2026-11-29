@@ -140,7 +140,7 @@ import api from '../../api';
 import { DEFAULT_BUDGET_COLUMNS } from '../../services/budgetColumns';
 import { fakeAggregate } from '../../test/fakeBudgetAggregate';
 import { walkGridHeader } from '../../test/gridKeyboard';
-import { expectStillWhileWaiting, journalFilters, lastDrawing, operationDrawings } from '../../test/operationWait';
+import { expectEmptyWhileWaiting, expectStillWhileWaiting, journalFilters, lastDrawing, operationDrawings } from '../../test/operationWait';
 import CopyBudgetPage from './CopyBudgetPage';
 
 const get = (api as unknown as { get: ReturnType<typeof vi.fn> }).get;
@@ -474,24 +474,22 @@ describe('CopyBudgetPage', () => {
     operation.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
     renderPage();
     await waitFor(() => expect(copyCalls()).toHaveLength(1));
-    await screen.findByTestId('row-o-1');
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
     const ids = [
       'name', 'nature', 'sourceValue', 'destinationValue', 'afterValue', 'amountsStatus',
       'allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus',
     ];
     expect(gridIds()).toEqual(ids);
     expect(grid.props.loading).toBe(true);
-    expect(grid.props.rowData).toHaveLength(2);
+    // No image yet: the lines come with the copy's answer on them, never without it.
+    expect(grid.props.rowData).toEqual([]);
     expectWaitWord();
     expect(button('copy')).toBeDisabled();
-    // Nothing after the copy yet: the line shows its amounts, the copy's columns stay empty.
-    expect(cell(screen.getByTestId('row-c-1'), 'destinationValue')).toBe('300');
-    expect(cell(screen.getByTestId('row-c-1'), 'afterValue')).toBe('');
-    expect(cell(screen.getByTestId('row-c-1'), 'amountsStatus')).toBe('');
     await act(async () => { answer({ data: preview() }); });
     await previewed();
     expect(gridIds()).toEqual(ids);
     expect(grid.props.loading).toBe(false);
+    expect(grid.props.rowData).toHaveLength(2);
     expect(cell(screen.getByTestId('row-c-1'), 'afterValue')).toBe('300');
   });
 
@@ -602,11 +600,9 @@ describe('CopyBudgetPage', () => {
     const totals = () => [...screen.getByTestId('grid').querySelectorAll('tfoot tr')].map((row) => (
       ['name', 'sourceValue', 'destinationValue', 'afterValue'].map((col) => row.querySelector(`[data-col="${col}"]`)?.textContent)
     ));
-    // Before the preview answers: the source and the current total, nothing after the copy yet.
-    await waitFor(() => expect(totals()).toEqual([
-      ['operations.footerTotal {"currency":"EUR"}', '1 204,80', '0', ''],
-      ['operations.footerTotal {"currency":"USD"}', '9 000', '300', ''],
-    ]));
+    // Before the preview answers, no line and no total: they come with the answer.
+    await waitFor(() => expect(copyCalls()).toHaveLength(1));
+    expect(totals()).toEqual([]);
     await act(async () => { answer({ data: preview() }); });
     await previewed();
     expect(totals()).toEqual([
@@ -1403,6 +1399,8 @@ describe('CopyBudgetPage', () => {
     const CASES: Case[] = Object.entries(OPTIONS).flatMap<Case>(([option, { to, back, reads }]) => (reads
       ? [{ option, lines: 'read again', steps: [to] }, { option, lines: 'from the cache', steps: [to, back!] }]
       : [{ option, lines: 'not read again', steps: [to] }]))
+      // Ticked again, the allocations come back on the lines of the image before, never on the columns of the next.
+      .concat([{ option: 'allocations ticked again', lines: 'not read again', steps: [OPTIONS.allocations.to, OPTIONS.allocations.to] }])
       // A filter chosen before the change keeps its lines under the wait.
       .concat([{ option: 'overwrite, the lines left aside chosen', lines: 'not read again', shown: 1, steps: [
         click('button', 'operations.copyBudget.effects.skip 1'), OPTIONS.overwrite.to,
@@ -1443,6 +1441,121 @@ describe('CopyBudgetPage', () => {
       act();
       await answered();
       expectStillWhileWaiting(journal.entries, start, before);
+    });
+
+    // The preview and the lines of another year both late, answering in either order: the image before stays
+    // whole, its filters' counts and every cell included, until both are there.
+    it.each(['the preview', 'the lines'])('destination year, the preview and the lines late, %s first', async (first) => {
+      renderPage();
+      await answered();
+      const before = lastDrawing(journal.entries);
+      const read = post.getMockImplementation()! as (url: string, body: any) => Promise<any>;
+      let releaseLines: () => void = () => undefined;
+      const linesGate = new Promise<void>((resolve) => { releaseLines = resolve; });
+      post.mockImplementation(async (url: string, body: any) => {
+        if (url.endsWith('/summary/aggregate')) await linesGate;
+        return read(url, body);
+      });
+      let answer: (value: unknown) => void = () => undefined;
+      operation.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+      const change = await select('destinationYear', String(Y + 2))();
+      const start = journal.entries.length;
+      change();
+      await waitFor(() => expect(copyCalls()).toHaveLength(2));
+      const previewAnswers = async () => act(async () => { answer({ data: preview() }); });
+      const linesAnswer = async () => act(async () => { releaseLines(); });
+      for (const step of first === 'the preview' ? [previewAnswers, linesAnswer] : [linesAnswer, previewAnswers]) {
+        await step();
+        await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+      }
+      await answered();
+      expectStillWhileWaiting(journal.entries, start, before);
+    });
+
+    // A failure lets go of every image held: the next wait shows an empty grid, then the new image.
+    it('after the lines failed, then another option', async () => {
+      renderPage();
+      await answered();
+      const read = post.getMockImplementation()! as (url: string, body: any) => Promise<any>;
+      let failing = true;
+      post.mockImplementation(async (url: string, body: any) => {
+        if (failing && url.endsWith('/summary/aggregate') && JSON.stringify(body).includes(String(Y + 2))) throw new Error('Network Error');
+        return read(url, body);
+      });
+      await pickYear('destinationYear', Y + 2);
+      await screen.findByText('operations.linesLoadFailed');
+      failing = false;
+      const change = await select('sourceYear', String(Y - 1))();
+      const start = journal.entries.length;
+      change();
+      await answered();
+      expectEmptyWhileWaiting(journal.entries, start);
+    });
+
+    it.each(['allocations', 'source year'])('after a failed preview, then %s', async (next) => {
+      renderPage();
+      await answered();
+      operation.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' }));
+      (await OPTIONS.overwrite.to())();
+      await screen.findByText(/operations\.copyBudget\.previewFailed/);
+      const change = await OPTIONS[next].to();
+      const start = journal.entries.length;
+      change();
+      await answered();
+      expectEmptyWhileWaiting(journal.entries, start);
+    });
+
+    // What the copy did stays whole under the wait; its result goes with the change.
+    it.each(['overwrite', 'source year'])('after a copy done, then %s', async (next) => {
+      renderPage();
+      await answered();
+      fireEvent.click(button('copy'));
+      await waitFor(() => expect(result().textContent).toMatch(/^operations\.copyBudget\.summary\.done /));
+      await waitFor(() => expect(lastDrawing(journal.entries).grid?.props.loading).toBe(false));
+      const change = await OPTIONS[next].to();
+      const before = lastDrawing(journal.entries);
+      expect(before.grid!.props.rowData.length).toBeGreaterThan(0);
+      const start = journal.entries.length;
+      change();
+      expect(result().textContent).toBe('');
+      await answered();
+      expectStillWhileWaiting(journal.entries, start, before);
+    });
+
+    // The preview that follows a copy whose result is unknown waits for the budget read again: its image
+    // never joins the lines read before the copy.
+    it('after a copy whose result is unknown, while the budget is read again', async () => {
+      renderPage();
+      await answered();
+      const before = lastDrawing(journal.entries);
+      const read = post.getMockImplementation()! as (url: string, body: any) => Promise<any>;
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => { release = resolve; });
+      post.mockImplementation(async (url: string, body: any) => {
+        if (url.endsWith('/summary/aggregate')) await gate;
+        return read(url, body);
+      });
+      operation.mockRejectedValueOnce(Object.assign(new Error('timeout of 120000ms exceeded'), { isAxiosError: true, code: 'ECONNABORTED' }));
+      const clicked = journal.entries.length;
+      fireEvent.click(button('copy'));
+      // The new preview answers while the lines are still read: the page keeps waiting.
+      await waitFor(() => expect(copyCalls()).toHaveLength(3));
+      await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+      expect(lastDrawing(journal.entries).grid?.props.loading).toBe(true);
+      // The wait starts on the drawing (from its panel) that first shows it after the copy's failure.
+      let start = -1;
+      for (let index = clicked; index < journal.entries.length && start < 0; index += 1) {
+        if (journal.entries[index].kind === 'grid' && journal.entries[index].props.loading) {
+          start = index;
+          while (journal.entries[start].kind !== 'panel') start -= 1;
+        }
+      }
+      const held = operationDrawings(journal.entries, start).length;
+      await act(async () => { release(); });
+      await answered();
+      // Every drawing until the answer, the budget read again, keeps the image of before the copy whole.
+      expect(expectStillWhileWaiting(journal.entries, start, before)).toBeGreaterThanOrEqual(held);
+      expect(result().textContent).toBe('operations.copyBudget.copyUnknown');
     });
   });
 });
