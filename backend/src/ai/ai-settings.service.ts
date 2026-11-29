@@ -15,6 +15,7 @@ import { BuiltinProviderIdentity, PlatformAiConfigService } from './platform/pla
 import { AiProviderRegistry } from './providers/ai-provider-registry.service';
 import { PRODUCT_NAME } from '../config/product';
 import { WEB_SEARCH_UNAVAILABLE } from './web-search/brave-search.service';
+import { providerValidationCode } from './providers/provider-validation';
 
 export type AiSettingsView = {
   id: string;
@@ -33,6 +34,8 @@ export type AiSettingsView = {
   glpi_last_test: StoredConnectionTest | null;
   provider_secret_writable: boolean;
   provider_validation_errors: string[];
+  /** The codes of those reasons, in the same order: what the screens and the history name. */
+  provider_validation_codes: string[];
   chat_ready: boolean;
   builtin_provider: AiBuiltinProviderView;
   created_at: string;
@@ -120,8 +123,9 @@ function readGlpiLastTest(value: unknown): StoredConnectionTest | null {
 }
 
 /** The view an audit entry keeps: everything but the last test, which is never audited. */
-function auditView(view: AiSettingsView): Omit<AiSettingsView, 'glpi_last_test'> {
-  const { glpi_last_test: _lastTest, ...rest } = view;
+/** The history keeps the codes of the provider's reasons, named in the reader's language. */
+function auditView(view: AiSettingsView): Omit<AiSettingsView, 'glpi_last_test' | 'provider_validation_errors'> {
+  const { glpi_last_test: _lastTest, provider_validation_errors: _messages, ...rest } = view;
   return rest;
 }
 
@@ -540,6 +544,9 @@ export class AiSettingsService {
       glpi_last_test: readGlpiLastTest(settings.glpi_last_test),
       provider_secret_writable: this.cipher.canEncrypt(),
       provider_validation_errors: providerErrors,
+      provider_validation_codes: readiness.errorCode
+        ? [readiness.errorCode]
+        : providerErrors.map((message) => providerValidationCode(message) ?? 'provider_incomplete'),
       chat_ready: providerErrors.length === 0,
       builtin_provider: await this.toBuiltinProviderView(settings, readiness, opts?.manager),
       created_at: settings.created_at.toISOString(),

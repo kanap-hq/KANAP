@@ -146,6 +146,17 @@
         "hintPrefix": "Modelle werden verwaltet auf der Seite",
         "hintLink": "KI-Modelle",
         "notBuiltin": "{{agent}} verwendet nicht das inklusive {{product}}-Modell."
+      },
+      "validationCodes": {
+        "no_model_available": "Kein KI-Modell ist konfiguriert: Weisen Sie ein Modell zu oder legen Sie in der KI-Modellverwaltung ein Standardmodell fest.",
+        "builtin_not_configured": "Der integrierte KI-Anbieter ist nicht konfiguriert.",
+        "builtin_not_accepted": "Das enthaltene Modell von {{product}} wartet auf die Bestätigung eines Administrators unter Administration > {{agent}}.",
+        "api_key_required": "Das Modell hat keinen API-Schlüssel.",
+        "model_required": "Das Modell hat keinen Modellnamen.",
+        "endpoint_required": "Das Modell hat keine Serveradresse.",
+        "provider_required": "Das Modell hat keinen Anbieter.",
+        "unknown_provider": "Der Anbieter des Modells wird nicht unterstützt.",
+        "provider_incomplete": "Das Modell ist unvollständig."
       }
     },
     "prtg": {
@@ -1147,7 +1158,8 @@
       "default_environment": "Umgebung für neue Assets",
       "insecure_tls": "Zertifikatsfehler ignorieren",
       "request_timeout_seconds": "Anfrage-Timeout (Sekunden)",
-      "server_timezone": "Zeitzone des Servers"
+      "server_timezone": "Zeitzone des Servers",
+      "provider_validation_codes": "Validierungsfehler des Anbieters"
     },
     "history": {
       "empty": "Noch kein Verlauf",

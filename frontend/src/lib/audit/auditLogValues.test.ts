@@ -365,6 +365,11 @@ describe('formatAuditValue', () => {
   it('names the units an account expects as the budget tab names them', () => {
     expect(formatAuditValue(['people', 'days'], 'expected_units', context({ locale: 'en', t: tEnAll, table: 'accounts' })).text).toBe('people, days');
     expect(formatAuditValue(['pieces'], 'expected_units', context({ locale: 'fr', t: tFrAll, table: 'accounts' })).text).toBe('pièces');
+    // Why the assistant's model is incomplete: by code, in the reader's language.
+    expect(formatAuditValue(['builtin_not_accepted'], 'provider_validation_codes', context({ locale: 'fr', t: tFr, table: 'ai_settings' })).text)
+      .toBe('Le modèle inclus de Kadratis attend la confirmation d\'un administrateur dans Administration > Kad.');
+    expect(formatAuditValue(['api_key_required'], 'provider_validation_codes', context({ locale: 'en', t, table: 'ai_settings' })).text)
+      .toBe('The model has no API key.');
   });
 
   it('names a project, phase and milestone status, origin, modes and effort type from the portfolio lists', () => {

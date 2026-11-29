@@ -1121,6 +1121,14 @@ describe('AdminAiPage autosave', () => {
     expect(settingsBodies().some((body: Record<string, unknown>) => 'chat_enabled' in body)).toBe(false);
   });
 
+  it('names each reason of an incomplete provider by its code, in the language of the screen', async () => {
+    settings = { ...STORED, provider_validation_codes: ['api_key_required'] };
+    renderPage();
+    const causes = await screen.findByRole('list', { name: 'Current provider validation errors' });
+    expect(within(causes).getByText('The model has no API key.')).toBeInTheDocument();
+    expect(within(causes).queryByText('API key is required.')).not.toBeInTheDocument();
+  });
+
   it('says nothing is sent for a number of days that is not one', async () => {
     renderPage();
     const retention = await screen.findByRole('textbox', { name: 'Conversation retention (days)' });

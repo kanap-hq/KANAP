@@ -47,7 +47,7 @@ import { AiApiKeyRecord } from '../../ai/aiTypes';
 import { clientDisplayName } from '../oauth/clientName';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { getDotColor } from '../../utils/statusColors';
-import { AGENT_NAME } from '../../config/product';
+import { AGENT_NAME, PRODUCT_NAME } from '../../config/product';
 import {
   BUILTIN_PROVIDER_CHANGED,
   BUILTIN_PROVIDER_CONFIRMATION_REQUIRED,
@@ -491,9 +491,15 @@ export default function AdminAiPage() {
                   </Stack>
                   {settings.provider_validation_errors.length > 0 ? (
                     <Box component="ul" aria-label={t('aiAdmin.provider.validationErrorsTitle')} sx={{ m: 0, mt: 0.5, pl: 2.5 }}>
-                      {settings.provider_validation_errors.map((error) => (
-                        <Typography key={error} component="li" sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>{error}</Typography>
-                      ))}
+                      {settings.provider_validation_errors.map((error, index) => {
+                        // Named by its code in the person's language; the server's sentence for a reason of no code.
+                        const code = settings.provider_validation_codes?.[index];
+                        return (
+                          <Typography key={error} component="li" sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>
+                            {code ? t(`aiAdmin.provider.validationCodes.${code}`, { defaultValue: error, product: PRODUCT_NAME, agent: AGENT_NAME }) : error}
+                          </Typography>
+                        );
+                      })}
                     </Box>
                   ) : null}
                 </Box>

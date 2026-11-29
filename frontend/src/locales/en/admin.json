@@ -146,6 +146,17 @@
         "hintPrefix": "Models are managed on the",
         "hintLink": "AI models page",
         "notBuiltin": "{{agent}} does not use the {{product}} included model."
+      },
+      "validationCodes": {
+        "no_model_available": "No AI model is configured: assign a model or define a default in the AI models registry.",
+        "builtin_not_configured": "The built-in AI provider is not configured.",
+        "builtin_not_accepted": "The {{product}} included model needs an administrator's confirmation in Administration > {{agent}}.",
+        "api_key_required": "The model has no API key.",
+        "model_required": "The model has no model name.",
+        "endpoint_required": "The model has no endpoint URL.",
+        "provider_required": "The model has no provider.",
+        "unknown_provider": "The provider of the model is not supported.",
+        "provider_incomplete": "The model is incomplete."
       }
     },
     "prtg": {
@@ -1147,7 +1158,8 @@
       "default_environment": "Environment for new assets",
       "insecure_tls": "Ignore certificate errors",
       "request_timeout_seconds": "Request timeout (seconds)",
-      "server_timezone": "Server time zone"
+      "server_timezone": "Server time zone",
+      "provider_validation_codes": "Provider validation errors"
     },
     "history": {
       "empty": "No history yet",

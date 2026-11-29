@@ -146,6 +146,17 @@
         "hintPrefix": "Los modelos se gestionan en la página",
         "hintLink": "Modelos IA",
         "notBuiltin": "{{agent}} no utiliza el modelo incluido de {{product}}."
+      },
+      "validationCodes": {
+        "no_model_available": "No hay ningún modelo de IA configurado: asigne un modelo o defina uno por defecto en el registro de modelos de IA.",
+        "builtin_not_configured": "El proveedor de IA integrado no está configurado.",
+        "builtin_not_accepted": "El modelo incluido de {{product}} espera la confirmación de un administrador en Administración > {{agent}}.",
+        "api_key_required": "El modelo no tiene clave API.",
+        "model_required": "El modelo no tiene nombre de modelo.",
+        "endpoint_required": "El modelo no tiene dirección del servidor.",
+        "provider_required": "El modelo no tiene proveedor.",
+        "unknown_provider": "El proveedor del modelo no es compatible.",
+        "provider_incomplete": "El modelo está incompleto."
       }
     },
     "prtg": {
@@ -1147,7 +1158,8 @@
       "default_environment": "Entorno de los nuevos activos",
       "insecure_tls": "Ignorar los errores de certificado",
       "request_timeout_seconds": "Tiempo de espera de las solicitudes (segundos)",
-      "server_timezone": "Zona horaria del servidor"
+      "server_timezone": "Zona horaria del servidor",
+      "provider_validation_codes": "Errores de validación del proveedor"
     },
     "history": {
       "empty": "Todavía no hay historial",

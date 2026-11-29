@@ -115,6 +115,8 @@ export type AiSettingsPayload = {
     glpi_last_test?: AiConnectionLastTest | null;
     provider_secret_writable: boolean;
     provider_validation_errors: string[];
+    /** The codes of those reasons, in the same order (`aiAdmin.provider.validationCodes.*`). */
+    provider_validation_codes?: string[];
     chat_ready: boolean;
     builtin_provider?: AiBuiltinProvider;
     created_at: string;

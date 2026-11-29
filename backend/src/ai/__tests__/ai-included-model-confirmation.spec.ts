@@ -586,6 +586,10 @@ async function testWithdrawKeepsOtherSettingsSavable() {
   assert.equal(view.builtin_provider.accepted_at, null);
   assert.equal(stack.audits[0].before.builtin_provider.accepted, true);
   assert.equal(stack.audits[0].after.builtin_provider.accepted, false);
+  // The reasons by code, on the page and in the history, which names them in the reader's language.
+  assert.deepEqual(view.provider_validation_codes, ['builtin_not_accepted']);
+  assert.deepEqual(stack.audits[0].after.provider_validation_codes, ['builtin_not_accepted']);
+  assert.equal('provider_validation_errors' in stack.audits[0].after, false, 'the history keeps no English sentence');
 
   // Other settings still save while the assistant waits.
   const saved = await stack.settings.update(TENANT_ID, { mcp_enabled: true }, { manager: stack.manager, userId: ADMIN_ID });

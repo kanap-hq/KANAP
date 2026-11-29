@@ -233,6 +233,8 @@ const ENUM_GROUPS: Record<string, string> = {
   business_effort_allocation_mode: 'auditLogs.values.allocationMode',
   // The units an account expects its calculation lines in, named as the budget tab names them.
   expected_units: 'ops:budgetTab.lines.unitNames',
+  // Why the assistant's model is incomplete (AI settings), named as the Kad page names them.
+  provider_validation_codes: 'aiAdmin.provider.validationCodes',
 };
 
 /**
@@ -750,7 +752,8 @@ function enumerationCode(field: string, code: string): string {
   if (field === 'status' || field === 'lifecycle' || field === 'vulnerability_state'
     || field === 'data_class' || field === 'data_category' || field === 'compliance_state'
     || field === 'source_entity_code' || field === 'destination_entity_code' || field === 'equipment_entity_code'
-    || field === 'access_methods' || field === 'phase_status' || field === 'milestone_status') return code;
+    || field === 'access_methods' || field === 'phase_status' || field === 'milestone_status'
+    || field === 'provider_validation_codes') return code;
   return code.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
 }
 

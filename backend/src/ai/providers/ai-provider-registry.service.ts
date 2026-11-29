@@ -9,6 +9,7 @@ import {
   AiProviderId,
   AiProviderSettingsSnapshot,
 } from './ai-provider.types';
+import { PROVIDER_VALIDATION_MESSAGES } from './provider-validation';
 
 @Injectable()
 export class AiProviderRegistry {
@@ -46,7 +47,7 @@ export class AiProviderRegistry {
   validate(settings: AiProviderSettingsSnapshot): string[] {
     const adapter = this.get(settings.llm_provider);
     if (!adapter) {
-      return settings.llm_provider ? ['Unknown provider.'] : ['Provider is required.'];
+      return settings.llm_provider ? [PROVIDER_VALIDATION_MESSAGES.unknown_provider] : [PROVIDER_VALIDATION_MESSAGES.provider_required];
     }
     return adapter.validateConfiguration(this.toSnapshot(settings));
   }
