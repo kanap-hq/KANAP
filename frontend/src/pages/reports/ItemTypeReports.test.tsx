@@ -287,6 +287,34 @@ it('Comparison defaults to All and switches its aggregate to CAPEX', async () =>
   await waitFor(() => expect(calledUrls()).toContain(CAPEX_AGGREGATE));
 });
 
+it('Comparison sends the columns ticked, read as text, and falls back on the default column', async () => {
+  renderReport(<ComparisonReport />, '/report');
+  await waitFor(() => expect(calledUrls()).toContain(ALL_AGGREGATE));
+  /** The columns of the last trend request: its measures are `<column>_<year>`. */
+  const columns = () => {
+    const bodies = post.mock.calls.filter(([url, body]) => url === ALL_AGGREGATE && (body as any).spec.groupBy.length === 0);
+    const measures = (bodies[bodies.length - 1][1] as any).spec.measures as Array<{ id: string }>;
+    return Array.from(new Set(measures.map((measure) => measure.id.replace(/_\d+$/, ''))));
+  };
+  const field = () => screen.getByRole('combobox', { name: 'reports.filters.metrics', hidden: true });
+  const before = columns();
+  expect(before.length).toBeGreaterThan(0);
+  expect(document.querySelector('.MuiChip-root')).toBeNull();
+
+  fireEvent.mouseDown(field());
+  const listbox = screen.getByRole('listbox');
+  const unticked = within(listbox).getAllByRole('option').find((option) => option.getAttribute('aria-selected') === 'false')!;
+  fireEvent.click(unticked);
+  await waitFor(() => expect(columns().length).toBe(before.length + 1));
+  // Every column unticked: the report falls back on the default column.
+  within(screen.getByRole('listbox')).getAllByRole('option')
+    .filter((option) => option.getAttribute('aria-selected') === 'true')
+    .forEach((option) => fireEvent.click(option));
+  await waitFor(() => expect(columns()).toHaveLength(1));
+  fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Escape' });
+  expect(field().textContent).not.toBe('');
+});
+
 it('Compared columns default to All and switch their aggregate to CAPEX with the type tabs', async () => {
   renderReport(<BudgetColumnsCompareReport />, '/report');
   await waitFor(() => expect(calledUrls()).toContain(ALL_AGGREGATE));
