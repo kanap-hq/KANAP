@@ -27,7 +27,7 @@ vi.mock('../../auth/AuthContext', () => ({
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 const DATA: Record<string, unknown> = {
-  '/portfolio/criteria': [{ id: id(1), name: 'Impact', enabled: true, inverted: false, weight: 1, display_order: 0, values: [] }],
+  '/portfolio/criteria': [{ id: id(1), name: 'Impact', enabled: true, inverted: false, weight: '1.00', display_order: 0, values: [] }],
   '/portfolio/settings': { mandatory_bypass_enabled: false },
   '/portfolio/skills': { items: [], grouped: {} },
   '/portfolio/phase-templates': [{ id: id(2), name: 'Standard', is_system: false, sequence: 0, items: [] }],
@@ -64,7 +64,7 @@ const address = () => screen.getByTestId('address').textContent;
 const selectedTab = () => screen.getAllByRole('tab').find((tab) => tab.getAttribute('aria-selected') === 'true')?.textContent;
 const loaded = () => api.get.mock.calls.map(([url]) => url).sort();
 /** The buttons of the title row: those outside the tabs and their content. */
-const headerButtons = () => within(screen.getByRole('heading', { name: 'settings.title' }).parentElement!.parentElement!)
+const headerButtons = () => within(screen.getByRole('heading', { name: 'settings.title' }).parentElement!)
   .queryAllByRole('button').map((button) => button.textContent);
 
 describe('portfolio SettingsPage address', () => {
@@ -126,6 +126,33 @@ describe('portfolio SettingsPage address', () => {
     renderAt(`/portfolio/settings/${slug}`);
     expect(await screen.findByText(shown)).toBeInTheDocument();
     expect(headerButtons()).toEqual(buttons);
+  });
+
+  it('draws the settings frame: 880 px, the title alone, the tabs under it', async () => {
+    renderAt('/portfolio/settings/criteria');
+    await screen.findByText('Impact');
+    const heading = screen.getByRole('heading', { level: 1, name: 'settings.title' });
+    const frame = heading.parentElement!.parentElement!;
+    expect(getComputedStyle(frame).maxWidth).toBe('880px');
+    const tabs = screen.getByRole('tablist', { name: 'settings.title' });
+    expect(frame.contains(tabs)).toBe(true);
+    expect(heading.parentElement!.contains(tabs)).toBe(false);
+    expect(heading.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(SETTINGS_TABS.map((tab) => tab.labelKey));
+  });
+
+  it.each(['criteria', 'skills', 'phase-templates'])('shows a reader the %s tab without any button', async (slug) => {
+    rights.admin = false;
+    api.get.mockImplementation(async (url: string) => ({
+      data: url === '/portfolio/skills'
+        ? { items: [{ id: id(4), category: 'Data', name: 'SQL', enabled: true, display_order: 0 }], grouped: { Data: [{ id: id(4), category: 'Data', name: 'SQL', enabled: true, display_order: 0 }] } }
+        : DATA[url],
+    }));
+    renderAt(`/portfolio/settings/${slug}`);
+    expect(await screen.findByText(slug === 'skills' ? 'Data' : slug === 'criteria' ? 'Impact' : 'Standard')).toBeInTheDocument();
+    expect(headerButtons()).toEqual([]);
+    // A category of skills still opens and closes: it changes nothing.
+    expect(screen.queryAllByRole('button')).toHaveLength(slug === 'skills' ? 1 : 0);
   });
 
   it('shows a reader no button in the title row and no edit in the tab', async () => {

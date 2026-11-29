@@ -11,8 +11,14 @@ import {
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionGuard } from '../auth/permission.guard';
-import { RequireLevel } from '../auth/require-level.decorator';
+import { RequireAnyLevel, RequireLevel } from '../auth/require-level.decorator';
 import { PortfolioPhaseTemplatesService } from './portfolio-phase-templates.service';
+
+/** The templates are read by the project pages and by the portfolio settings page. */
+const PHASE_TEMPLATE_READERS = [
+  { resource: 'portfolio_projects', level: 'reader' as const },
+  { resource: 'portfolio_settings', level: 'reader' as const },
+];
 
 @UseGuards(JwtAuthGuard)
 @Controller('portfolio/phase-templates')
@@ -20,7 +26,7 @@ export class PortfolioPhaseTemplatesController {
   constructor(private readonly svc: PortfolioPhaseTemplatesService) {}
 
   @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_projects', 'reader')
+  @RequireAnyLevel(PHASE_TEMPLATE_READERS)
   @Get()
   list(@Req() req: any) {
     const tenantId = req?.tenant?.id ?? '';
@@ -28,7 +34,7 @@ export class PortfolioPhaseTemplatesController {
   }
 
   @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_projects', 'reader')
+  @RequireAnyLevel(PHASE_TEMPLATE_READERS)
   @Get(':id')
   get(@Param('id') id: string, @Req() req: any) {
     return this.svc.get(id, { manager: req?.queryRunner?.manager });

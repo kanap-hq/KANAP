@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
 import { PortfolioSettings } from './portfolio-settings.entity';
 import { writeAuditLog } from '../audit/audit.service';
+import { recalculatePortfolioScores } from './portfolio-criteria.service';
 
 @Injectable()
 export class PortfolioSettingsService {
@@ -47,6 +48,10 @@ export class PortfolioSettingsService {
     settings.updated_at = new Date();
     const saved = await repo.save(settings);
     await writeAuditLog(mg, { table: 'portfolio_settings', recordId: saved.id, action: 'update', before, after: saved, userId: opts?.userId ?? null });
+    // The mandatory value scores 100 only while the setting is on: every open score follows it.
+    if (saved.mandatory_bypass_enabled !== before.mandatory_bypass_enabled) {
+      await recalculatePortfolioScores(mg, tenantId);
+    }
     return saved;
   }
 }

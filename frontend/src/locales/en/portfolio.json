@@ -2515,7 +2515,7 @@
       "addTaskType": "Add task type",
       "addValue": "Add value",
       "addPhase": "Add phase",
-      "seedDefaults": "Seed defaults",
+      "seedDefaults": "Add default values",
       "addEmploymentType": "Add contract type"
     },
     "fields": {
@@ -2536,6 +2536,7 @@
       "empty": "No evaluation criteria configured yet. Add criteria to enable request scoring.",
       "dragToReorder": "Drag to reorder",
       "reorderHint": "Drag the left grip to reorder criteria. The order applies to request scoring.",
+      "orderHint": "The order applies to request scoring.",
       "chips": {
         "inverted": "Inverted",
         "weight": "Weight: {{value}}"
@@ -2544,11 +2545,13 @@
         "editTitle": "Edit criterion",
         "createTitle": "Create criterion",
         "weight": "Weight",
+        "weightPositive": "Enter a weight above 0.",
         "inverted": "Inverted (higher position = lower score)",
         "scaleValues": "Scale values (in order)",
         "scaleValuesDescription": "For non-inverted criteria: first value = lowest score, last value = highest score. For inverted criteria: first value = highest score, last value = lowest score.",
         "valueLabelPlaceholder": "Value label",
         "mandatory": "Mandatory",
+        "mandatoryHint": "Only one value of the portfolio can be mandatory: ticking this one unticks the other.",
         "defaults": {
           "low": "Low",
           "high": "High"
@@ -2558,7 +2561,8 @@
         "updateFailed": "Failed to update criterion",
         "updateSettingsFailed": "Failed to update settings",
         "deleteFailed": "Failed to delete criterion",
-        "reorderFailed": "Failed to reorder criteria"
+        "reorderFailed": "Failed to reorder criteria",
+        "duplicateName": "Another criterion already has this name."
       },
       "confirmDelete": "Its existing evaluations are removed too. This cannot be undone."
     },
@@ -2574,7 +2578,8 @@
       "messages": {
         "seedDefaultsFailed": "Failed to seed defaults",
         "updateFailed": "Failed to update skill",
-        "deleteFailed": "Failed to delete skill"
+        "deleteFailed": "Failed to delete skill",
+        "duplicateName": "This category already has a skill with this name."
       }
     },
     "phaseTemplates": {
@@ -2598,7 +2603,8 @@
         }
       },
       "messages": {
-        "deleteFailed": "Failed to delete template"
+        "deleteFailed": "Failed to delete template",
+        "duplicateName": "Another phase template already has this name."
       }
     },
     "classification": {
