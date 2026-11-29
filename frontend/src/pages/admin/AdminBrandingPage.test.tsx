@@ -34,10 +34,12 @@ vi.mock('../../auth/AuthContext', () => ({
   }),
 }));
 
+// The logos the workspace serves: its own light logo by default.
+const tenantLogos = vi.hoisted(() => ({ logoUrl: '/api/public/branding/logo?v=1' as string | null }));
 vi.mock('../../tenant/TenantContext', () => ({
   useTenant: () => ({
     isPlatformHost: false,
-    logoUrl: '/api/public/branding/logo?v=1',
+    logoUrl: tenantLogos.logoUrl,
     darkLogoUrl: null,
     organisationName: 'Acme',
     refreshTenantInfo,
@@ -50,6 +52,7 @@ type Stored = {
   has_dark_logo: boolean;
   logo_version: number;
   use_logo_in_dark: boolean;
+  use_workspace_name: boolean;
   primary_color_light: string | null;
   primary_color_dark: string | null;
 };
@@ -62,6 +65,7 @@ const DEFAULTS: Stored = {
   has_dark_logo: false,
   logo_version: 0,
   use_logo_in_dark: true,
+  use_workspace_name: false,
   primary_color_light: null,
   primary_color_dark: null,
 };
@@ -123,6 +127,7 @@ beforeEach(() => {
 
 afterEach(() => {
   auth.rights = null;
+  tenantLogos.logoUrl = '/api/public/branding/logo?v=1';
 });
 
 describe('AdminBrandingPage workspace name', () => {
@@ -302,6 +307,65 @@ describe('AdminBrandingPage logos', () => {
   });
 });
 
+describe('AdminBrandingPage workspace name in place of the logo', () => {
+  const box = () => screen.getByRole('checkbox', { name: 'Use the workspace name' });
+
+  it('shows the product logo in both previews when the workspace has none of its own', async () => {
+    tenantLogos.logoUrl = null;
+    renderPage();
+    await screen.findByRole('textbox', { name: 'Workspace name' });
+    const logos = screen.getAllByRole('img', { name: 'Kadratis' });
+    expect(logos.map((logo) => logo.getAttribute('src'))).toEqual(['/brand/kadratis-logo-couleur.svg', '/brand/kadratis-logo-inverse.svg']);
+    expect(screen.getByText('Dark header preview')).toBeInTheDocument();
+  });
+
+  it('is off by default, and saves at once when ticked', async () => {
+    renderPage();
+    await screen.findByRole('textbox', { name: 'Workspace name' });
+    expect(box()).not.toBeChecked();
+    fireEvent.click(box());
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/branding/settings', { use_workspace_name: true }));
+    expect(api.patch).toHaveBeenCalledTimes(1);
+    expect(box()).toBeChecked();
+    await waitFor(() => expect(refreshTenantInfo).toHaveBeenCalledTimes(1));
+  });
+
+  it('greys the logo fields and the dark mode switch while ticked, with or without a logo of its own', async () => {
+    for (const own of [false, true]) {
+      stored = { ...DEFAULTS, use_workspace_name: true, ...(own ? { has_logo: true, logo_version: 1 } : {}) };
+      tenantLogos.logoUrl = own ? '/api/public/branding/logo?v=1' : null;
+      const { unmount } = renderPage();
+      await screen.findByRole('textbox', { name: 'Workspace name' });
+      expect(box()).toBeChecked();
+      expect(screen.getByLabelText('Light mode logo')).toBeDisabled();
+      expect(screen.getByLabelText('Dark mode logo')).toBeDisabled();
+      screen.getAllByRole('button', { name: 'Remove logo' }).forEach((button) => expect(button).toBeDisabled());
+      if (own) expect(screen.getByRole('checkbox', { name: 'Use the light mode logo' })).toBeDisabled();
+      fireEvent.change(screen.getByLabelText('Light mode logo'), { target: { files: [new File(['logo'], 'logo.png', { type: 'image/png' })] } });
+      await wait(100);
+      expect(api.post).not.toHaveBeenCalled();
+      unmount();
+    }
+  });
+
+  it('shows the refusal under the box and the stored choice again', async () => {
+    (api.patch as any).mockRejectedValueOnce(refusal('use_workspace_name must be a boolean value'));
+    renderPage();
+    await screen.findByRole('textbox', { name: 'Workspace name' });
+    fireEvent.click(box());
+    expect(await screen.findByText('use_workspace_name must be a boolean value')).toBeInTheDocument();
+    await waitFor(() => expect(box()).not.toBeChecked());
+    expect(box()).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('is offered to restore when it is the only change from the default', async () => {
+    stored = { ...DEFAULTS, use_workspace_name: true };
+    renderPage();
+    await screen.findByRole('textbox', { name: 'Workspace name' });
+    expect(screen.getByRole('button', { name: 'Restore the default visual identity' })).toBeInTheDocument();
+  });
+});
+
 describe('AdminBrandingPage restore the default visual identity', () => {
   it('is not offered on the default identity', async () => {
     renderPage();
@@ -349,6 +413,7 @@ describe('AdminBrandingPage for an organisation reader', () => {
     expect(screen.getByRole('textbox', { name: 'Light mode primary' })).toHaveAttribute('readonly');
     expect(screen.getByRole('textbox', { name: 'Dark mode primary' })).toHaveAttribute('readonly');
     expect(screen.getByRole('checkbox', { name: 'Use the light mode logo' })).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: 'Use the workspace name' })).toBeDisabled();
     expect(screen.getByRole('img', { name: 'Logo preview' })).toBeInTheDocument();
     // No restore, logo upload or removal, colour picker, swatch or clear.
     expect(screen.queryAllByRole('button')).toHaveLength(0);

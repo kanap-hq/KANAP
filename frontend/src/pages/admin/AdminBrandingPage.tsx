@@ -3,6 +3,7 @@ import {
   Alert,
   Box,
   Button,
+  Checkbox,
   FormControlLabel,
   IconButton,
   Paper,
@@ -29,6 +30,8 @@ import { useSettingsAutosave, type SettingSave } from '../../components/settings
 import { isTransientSaveFailure } from '../../hooks/useAutosave';
 import { formatDecimal } from '../../i18n/formatters';
 import { useLocale } from '../../i18n/useLocale';
+import { headerLogo } from '../../tenant/headerLogo';
+import { PRODUCT_NAME } from '../../config/product';
 
 const ORGANIZATION_NAME_MAX = 120;
 /** The server's limit for an image (`ATTACHMENT_MAX_BYTES`): a larger file is refused before it is sent. */
@@ -38,7 +41,7 @@ const SETTINGS_URL = '/admin/branding/settings';
 type LogoVariant = 'light' | 'dark';
 type ColorField = 'primary_color_light' | 'primary_color_dark';
 /** The fields of the page's autosave: each one keeps its own refusal. */
-const FIELDS = ['name', 'logo_light', 'logo_dark', 'use_logo_in_dark', 'primary_color_light', 'primary_color_dark'] as const;
+const FIELDS = ['name', 'logo_light', 'logo_dark', 'use_logo_in_dark', 'use_workspace_name', 'primary_color_light', 'primary_color_dark'] as const;
 
 type BrandingSettings = {
   name: string;
@@ -46,6 +49,8 @@ type BrandingSettings = {
   has_dark_logo: boolean;
   logo_version: number;
   use_logo_in_dark: boolean;
+  /** The workspace name in place of any logo. */
+  use_workspace_name: boolean;
   primary_color_light: string | null;
   primary_color_dark: string | null;
 };
@@ -102,6 +107,7 @@ function normalizeSettings(data: any): BrandingSettings {
     has_dark_logo: !!data?.has_dark_logo,
     logo_version: Number.isFinite(logoVersion) && logoVersion >= 0 ? logoVersion : 0,
     use_logo_in_dark: data?.use_logo_in_dark !== false,
+    use_workspace_name: data?.use_workspace_name === true,
     primary_color_light: normalizeServerHex(data?.primary_color_light),
     primary_color_dark: normalizeServerHex(data?.primary_color_dark),
   };
@@ -112,7 +118,7 @@ function mergeSettings(current: BrandingSettings, data: any): BrandingSettings {
   const next = { ...current };
   if (!data || typeof data !== 'object') return next;
   if (typeof data.name === 'string') next.name = data.name;
-  for (const key of ['has_logo', 'has_dark_logo', 'use_logo_in_dark'] as const) {
+  for (const key of ['has_logo', 'has_dark_logo', 'use_logo_in_dark', 'use_workspace_name'] as const) {
     if (typeof data[key] === 'boolean') next[key] = data[key];
   }
   const version = Number(data.logo_version);
@@ -192,6 +198,7 @@ export default function AdminBrandingPage() {
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [drafts, setDrafts] = React.useState<Drafts>({ name: '', primary_color_light: '', primary_color_dark: '' });
   const [useLogoInDark, setUseLogoInDark] = React.useState(true);
+  const [useWorkspaceName, setUseWorkspaceName] = React.useState(false);
   const [tooLarge, setTooLarge] = React.useState<Record<LogoVariant, boolean>>({ light: false, dark: false });
   const [restoring, setRestoring] = React.useState(false);
   const [restoreError, setRestoreError] = React.useState<string | null>(null);
@@ -208,6 +215,7 @@ export default function AdminBrandingPage() {
       setSettings(normalized);
       setDrafts(draftsOf(normalized));
       setUseLogoInDark(normalized.use_logo_in_dark);
+      setUseWorkspaceName(normalized.use_workspace_name);
       setLoadError(null);
     } catch (e: any) {
       setLoadError(getApiErrorMessage(e, t, t('branding.messages.loadFailed')));
@@ -228,6 +236,8 @@ export default function AdminBrandingPage() {
   // Every gesture is sent, even one back to the stored value: a save still on its way may change
   // that value, and the server records nothing when nothing changes.
   const busy = readOnly || restoring;
+  // The name in place of the logos: the logo fields and their dark mode switch have no effect.
+  const logosOff = busy || useWorkspaceName;
   const onName = (value: string) => {
     if (busy) return;
     setDrafts((current) => ({ ...current, name: value }));
@@ -298,7 +308,7 @@ export default function AdminBrandingPage() {
   }, [pickersShown]);
 
   const onLogoFile = (variant: LogoVariant, file: File | null) => {
-    if (!file || busy) return;
+    if (!file || logosOff) return;
     const field = `logo_${variant}`;
     if (file.size > LOGO_MAX_BYTES) {
       setTooLarge((current) => ({ ...current, [variant]: true }));
@@ -318,7 +328,7 @@ export default function AdminBrandingPage() {
   };
 
   const onLogoRemove = (variant: LogoVariant) => {
-    if (busy) return;
+    if (logosOff) return;
     setTooLarge((current) => ({ ...current, [variant]: false }));
     autosave.choose(`logo_${variant}`, async () => {
       const res = await api.delete('/admin/branding/logo', { params: variant === 'dark' ? { variant } : undefined });
@@ -327,7 +337,7 @@ export default function AdminBrandingPage() {
   };
 
   const onUseLogoInDark = (checked: boolean) => {
-    if (busy) return;
+    if (logosOff) return;
     setUseLogoInDark(checked);
     autosave.choose('use_logo_in_dark', async () => {
       try {
@@ -335,6 +345,20 @@ export default function AdminBrandingPage() {
         saved(res.data);
       } catch (failure) {
         if (!isTransientSaveFailure(failure)) setUseLogoInDark(settingsRef.current?.use_logo_in_dark ?? true);
+        throw failure;
+      }
+    });
+  };
+
+  const onUseWorkspaceName = (checked: boolean) => {
+    if (busy) return;
+    setUseWorkspaceName(checked);
+    autosave.choose('use_workspace_name', async () => {
+      try {
+        const res = await api.patch(SETTINGS_URL, { use_workspace_name: checked });
+        saved(res.data);
+      } catch (failure) {
+        if (!isTransientSaveFailure(failure)) setUseWorkspaceName(settingsRef.current?.use_workspace_name ?? false);
         throw failure;
       }
     });
@@ -397,10 +421,15 @@ export default function AdminBrandingPage() {
   const lowLightContrast = !!lightContrast && lightContrast.ratio < 4.5;
   const lowDarkContrast = !!darkContrast && darkContrast.ratio < 4.5;
 
-  // Dark mode takes its own logo, else the light one when the switch allows it.
-  const previewDarkUrl = darkLogoUrl || (useLogoInDark ? logoUrl : null);
+  // Each preview shows the logo the header takes in its mode: the workspace's (dark mode takes its
+  // own, else the light one when the switch allows it), else the product's. Ticking the name greys
+  // them; they keep showing the logos, which stay stored.
+  const previewLogo = (mode: LogoVariant) => headerLogo({ logoUrl, darkLogoUrl, useLogoInDark }, mode);
+  const lightPreview = previewLogo('light');
+  const darkPreview = previewLogo('dark');
   const canRestore = !!settings && (
-    settings.has_logo
+    settings.use_workspace_name
+    || settings.has_logo
     || settings.has_dark_logo
     || !!settings.primary_color_light
     || !!settings.primary_color_dark
@@ -414,29 +443,32 @@ export default function AdminBrandingPage() {
     return (
       <SettingField label={label} error={logoError(variant)}>
         <Stack spacing={1}>
-          {variant === 'dark' ? (
-            <HeaderPreview
-              name={organisationName}
-              label={previewDarkUrl ? t('branding.logo.previews.dark') : t('branding.logo.previews.darkHidden')}
-              logoAlt={t('branding.logo.darkAlt')}
-              dark
-              logoUrl={previewDarkUrl}
-            />
-          ) : (
-            <HeaderPreview
-              name={organisationName}
-              label={t('branding.logo.previews.light')}
-              logoAlt={t('branding.logo.alt')}
-              logoUrl={logoUrl}
-            />
-          )}
+          <Box sx={{ opacity: useWorkspaceName ? 0.5 : 1 }}>
+            {variant === 'dark' ? (
+              <HeaderPreview
+                name={organisationName}
+                label={darkPreview ? t('branding.logo.previews.dark') : t('branding.logo.previews.darkHidden')}
+                logoAlt={darkPreview?.product ? PRODUCT_NAME : t('branding.logo.darkAlt')}
+                dark
+                logoUrl={darkPreview?.url ?? null}
+              />
+            ) : (
+              <HeaderPreview
+                name={organisationName}
+                label={t('branding.logo.previews.light')}
+                logoAlt={lightPreview?.product ? PRODUCT_NAME : t('branding.logo.alt')}
+                logoUrl={lightPreview?.url ?? null}
+              />
+            )}
+          </Box>
           {!readOnly && (
             <Stack direction="row" spacing={1}>
-              <Button variant="action" component="label" disabled={restoring}>
+              <Button variant="action" component="label" disabled={restoring || useWorkspaceName}>
                 {t('branding.actions.uploadLogo')}
                 <input
                   hidden
                   type="file"
+                  disabled={restoring || useWorkspaceName}
                   accept="image/png,image/jpeg,image/gif,image/webp"
                   aria-label={label}
                   onChange={(event) => {
@@ -446,7 +478,7 @@ export default function AdminBrandingPage() {
                   }}
                 />
               </Button>
-              <Button variant="action" onClick={() => onLogoRemove(variant)} disabled={!stored || restoring}>
+              <Button variant="action" onClick={() => onLogoRemove(variant)} disabled={!stored || restoring || useWorkspaceName}>
                 {t('branding.actions.removeLogo')}
               </Button>
             </Stack>
@@ -586,6 +618,26 @@ export default function AdminBrandingPage() {
       </SettingField>
 
       <SettingsSection variant="flat" title={t('branding.logo.title')} hint={t('branding.logo.hint')}>
+        <Box sx={{ mb: 1 }}>
+          <FormControlLabel
+            control={(
+              <Checkbox
+                checked={useWorkspaceName}
+                onChange={(event) => onUseWorkspaceName(event.target.checked)}
+                disabled={readOnly || restoring}
+                inputProps={refusalOf('use_workspace_name')
+                  ? { 'aria-invalid': true, 'aria-describedby': 'branding-workspace-name-error' }
+                  : undefined}
+              />
+            )}
+            label={t('branding.fields.useWorkspaceName')}
+          />
+          {refusalOf('use_workspace_name') && (
+            <Typography id="branding-workspace-name-error" sx={{ fontSize: 12, color: 'kanap.danger' }}>
+              {refusalOf('use_workspace_name')}
+            </Typography>
+          )}
+        </Box>
         <Box sx={pairSx}>
           {renderLogo('light')}
           <Box>
@@ -598,7 +650,7 @@ export default function AdminBrandingPage() {
                     <Switch
                       checked={useLogoInDark}
                       onChange={(event) => onUseLogoInDark(event.target.checked)}
-                      disabled={readOnly || restoring}
+                      disabled={readOnly || restoring || useWorkspaceName}
                     />
                   )}
                   label={t('branding.fields.useLightLogoInDark')}

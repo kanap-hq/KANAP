@@ -821,7 +821,7 @@ const PORTFOLIO_SETTINGS_AUDIT_FIELD_KEYS = [
 /** The keys of the Branding page's audit entries on the workspace (`admin-branding.controller.ts`). */
 const BRANDING_AUDIT_FIELD_KEYS = [
   'name', 'primary_color_light', 'primary_color_dark', 'use_logo_in_dark', 'has_logo', 'has_dark_logo',
-  'logo_replaced', 'dark_logo_replaced',
+  'logo_replaced', 'dark_logo_replaced', 'use_workspace_name',
 ];
 
 describe('audit field labels', () => {

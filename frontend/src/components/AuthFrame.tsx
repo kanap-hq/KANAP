@@ -6,7 +6,7 @@ import { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useThemeMode } from '../config/ThemeContext';
 import { useTenant } from '../tenant/TenantContext';
-import { headerLogoUrl } from '../tenant/headerLogo';
+import { headerLogo } from '../tenant/headerLogo';
 import { PRODUCT_NAME, productSymbolUrl } from '../config/product';
 
 interface AuthFrameProps {
@@ -25,8 +25,9 @@ export default function AuthFrame({ children }: AuthFrameProps) {
     : mode === 'light'
       ? <LightModeOutlinedIcon />
       : <BrightnessAutoIcon />;
-  const logoUrl = headerLogoUrl(tenant, resolvedMode);
-  const showLogo = !!logoUrl;
+  // The workspace's logo, else the product's; the name in their place when the workspace chose it.
+  const logo = headerLogo(tenant, resolvedMode);
+  const showLogo = !!logo;
 
   return (
     <Box
@@ -50,8 +51,8 @@ export default function AuthFrame({ children }: AuthFrameProps) {
             {showLogo ? (
               <Box
                 component="img"
-                src={logoUrl || undefined}
-                alt={organisationName}
+                src={logo?.url}
+                alt={logo?.product ? PRODUCT_NAME : organisationName}
                 sx={{ height: 32, maxWidth: 140, objectFit: 'contain' }}
               />
             ) : (

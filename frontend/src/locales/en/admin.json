@@ -1149,7 +1149,8 @@
       "has_logo": "Light mode logo",
       "has_dark_logo": "Dark mode logo",
       "logo_replaced": "Light mode logo replaced",
-      "dark_logo_replaced": "Dark mode logo replaced"
+      "dark_logo_replaced": "Dark mode logo replaced",
+      "use_workspace_name": "Use the workspace name"
     },
     "history": {
       "empty": "No history yet",
@@ -2214,7 +2215,8 @@
       "organizationName": "Workspace name",
       "organizationNameHelper": "Shown in the header when there is no logo, in the browser tab, in e-mails, and when an AI tool connects. The workspace address stays as it is.",
       "organizationNamePlaceholder": "e.g., Northwind",
-      "useLightLogoInDark": "Use the light mode logo"
+      "useLightLogoInDark": "Use the light mode logo",
+      "useWorkspaceName": "Use the workspace name"
     },
     "logo": {
       "alt": "Logo preview",

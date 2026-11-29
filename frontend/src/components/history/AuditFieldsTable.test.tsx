@@ -42,4 +42,19 @@ describe('AuditFieldsTable', () => {
       ['Logo du mode clair', 'Oui', 'Non'],
     ]);
   });
+
+  it('names the choice of the workspace name in place of the logo', () => {
+    const t = i18n.getFixedT('fr', 'admin') as unknown as Translate;
+    const fields = sortAuditFields(auditFields({
+      action: 'update',
+      table_name: 'tenants',
+      before_json: { use_workspace_name: false },
+      after_json: { use_workspace_name: true },
+    }), t, 'fr');
+    render(<AuditFieldsTable fields={fields} t={t} context={{ locale: 'fr', t, table: 'tenants' }} />);
+    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+    expect(rows.map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))).toEqual([
+      ["Utiliser le nom de l'espace de travail", 'Non', 'Oui'],
+    ]);
+  });
 });

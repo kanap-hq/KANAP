@@ -53,7 +53,8 @@ import DarkModeOutlinedIcon from '@mui/icons-material/DarkModeOutlined';
 import LightModeOutlinedIcon from '@mui/icons-material/LightModeOutlined';
 import BrightnessAutoIcon from '@mui/icons-material/BrightnessAuto';
 import { useTenant } from '../tenant/TenantContext';
-import { headerLogoUrl } from '../tenant/headerLogo';
+import { headerLogo } from '../tenant/headerLogo';
+import { PRODUCT_NAME } from '../config/product';
 import { useFeatures } from '../config/FeaturesContext';
 import { useThemeMode } from '../config/ThemeContext';
 import { getDocUrl } from '../utils/docUrls';
@@ -403,8 +404,9 @@ export default function Layout() {
     : mode === 'light'
       ? <LightModeOutlinedIcon />
       : <BrightnessAutoIcon />;
-  const logoUrl = headerLogoUrl(tenant, resolvedMode);
-  const showHeaderLogo = !!logoUrl;
+  // The workspace's logo, else the product's; the name in their place when the workspace chose it.
+  const logo = headerLogo(tenant, resolvedMode);
+  const showHeaderLogo = !!logo;
 
   // Block initial render until AI capabilities resolve, so workspace/admin
   // gating doesn't decide on `undefined` data and hide Plaid tabs. Placed
@@ -487,8 +489,8 @@ export default function Layout() {
             >
               <Box
                 component="img"
-                src={logoUrl || undefined}
-                alt={organisationName}
+                src={logo?.url}
+                alt={logo?.product ? PRODUCT_NAME : organisationName}
                 sx={{ height: 36, maxWidth: 120, objectFit: 'contain' }}
               />
             </Box>

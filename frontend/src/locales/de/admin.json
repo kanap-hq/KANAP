@@ -1149,7 +1149,8 @@
       "has_logo": "Logo für den Hellmodus",
       "has_dark_logo": "Logo für den Dunkelmodus",
       "logo_replaced": "Logo für den Hellmodus ersetzt",
-      "dark_logo_replaced": "Logo für den Dunkelmodus ersetzt"
+      "dark_logo_replaced": "Logo für den Dunkelmodus ersetzt",
+      "use_workspace_name": "Namen des Arbeitsbereichs verwenden"
     },
     "history": {
       "empty": "Noch kein Verlauf",
@@ -2214,7 +2215,8 @@
       "organizationName": "Name des Arbeitsbereichs",
       "organizationNameHelper": "Erscheint in der Kopfzeile, wenn kein Logo vorhanden ist, im Browser-Tab, in E-Mails und wenn sich ein KI-Werkzeug verbindet. Die Adresse des Arbeitsbereichs bleibt unverändert.",
       "organizationNamePlaceholder": "z. B. Northwind",
-      "useLightLogoInDark": "Logo des Hellmodus verwenden"
+      "useLightLogoInDark": "Logo des Hellmodus verwenden",
+      "useWorkspaceName": "Namen des Arbeitsbereichs verwenden"
     },
     "logo": {
       "alt": "Logo-Vorschau",

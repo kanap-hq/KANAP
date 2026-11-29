@@ -1149,7 +1149,8 @@
       "has_logo": "Logo del modo claro",
       "has_dark_logo": "Logo del modo oscuro",
       "logo_replaced": "Logo del modo claro reemplazado",
-      "dark_logo_replaced": "Logo del modo oscuro reemplazado"
+      "dark_logo_replaced": "Logo del modo oscuro reemplazado",
+      "use_workspace_name": "Usar el nombre del espacio de trabajo"
     },
     "history": {
       "empty": "Todavía no hay historial",
@@ -2214,7 +2215,8 @@
       "organizationName": "Nombre del espacio de trabajo",
       "organizationNameHelper": "Se muestra en el encabezado cuando no hay logotipo, en la pestaña del navegador, en los correos electrónicos y cuando se conecta una herramienta de IA. La dirección del espacio de trabajo sigue igual.",
       "organizationNamePlaceholder": "p. ej., Northwind",
-      "useLightLogoInDark": "Usar el logo del modo claro"
+      "useLightLogoInDark": "Usar el logo del modo claro",
+      "useWorkspaceName": "Usar el nombre del espacio de trabajo"
     },
     "logo": {
       "alt": "Vista previa del logo",
