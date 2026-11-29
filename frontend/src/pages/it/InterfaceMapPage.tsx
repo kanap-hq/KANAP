@@ -13,7 +13,6 @@ import {
   ListItemText,
   MenuItem,
   Select,
-  Autocomplete,
   Stack,
   Switch,
   TextField,
@@ -32,6 +31,7 @@ import SubdirectoryArrowRightIcon from '@mui/icons-material/SubdirectoryArrowRig
 import PageHeader from '../../components/PageHeader';
 import ClusterMark from '../../components/workspace/ClusterMark';
 import LightModeIsland from '../../components/LightModeIsland';
+import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import api from '../../api';
 import InterfaceMapGraph, { GraphControlsApi, MapGraphLink, MapGraphNode } from './components/InterfaceMapGraph';
 import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
@@ -577,37 +577,23 @@ export default function InterfaceMapPage() {
           ))}
         </Select>
       </FormControl>
-      <Autocomplete
-        multiple
+      <MultiChoiceField
         size="small"
-        sx={{ minWidth: 240 }}
+        fullWidth={false}
+        sx={{ width: 240 }}
         options={nodeOptions}
         groupBy={(opt) => opt.group}
         getOptionLabel={(opt) => opt.label}
-        renderGroup={(params) => (
-          <li key={params.key}>
-            <ListItemText
-              primaryTypographyProps={{ variant: 'caption', color: 'text.secondary' }}
-              sx={{ px: 2, pt: 1 }}
-              primary={params.group}
-            />
-            <ul style={{ margin: 0, padding: 0 }}>{params.children}</ul>
-          </li>
-        )}
+        isOptionEqualToValue={(a, b) => a.id === b.id}
         value={nodeOptions.filter((opt) => rootNodeIds.includes(opt.id))}
-        onChange={(_, val) => {
+        onChange={(val) => {
           const nextIds = val.map((v) => v.id);
           setRootNodeIds(nextIds);
           if (nextIds.length > 0 && depthLimit === 'all') setDepthLimit(1);
         }}
-        renderInput={(params) => (
-          <TextField
-            {...params}
-            label={t('pages.maps.applications')}
-            placeholder={t('pages.maps.selectApplications')}
-            InputLabelProps={{ shrink: true }}
-          />
-        )}
+        label={t('pages.maps.applications')}
+        placeholder={t('pages.maps.selectApplications')}
+        InputLabelProps={{ shrink: true }}
       />
       <TextField
         select

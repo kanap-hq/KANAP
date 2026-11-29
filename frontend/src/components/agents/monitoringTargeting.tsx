@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Autocomplete,
   Box,
   Button,
   Checkbox,
@@ -24,6 +23,7 @@ import { compactSelectMenuProps, drawerMenuItemSx, drawerFieldValueSx, pageSelec
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import { getDotColor } from '../../utils/statusColors';
 import { StatusDot } from '../design';
+import MultiChoiceField from '../fields/MultiChoiceField';
 import { actionLinkButtonSx } from './helpdeskTargeting';
 
 // ---------------------------------------------------------------------------
@@ -328,7 +328,7 @@ function MonitoringProviderRefDisplay({ values, hint }: { values: string[]; hint
 
 // Provider-sourced multi-value picker for group/device/check_type reference ids
 // (mirror of the helpdesk ReferenceCatalogAutocomplete: debounced server-side
-// lookup, no free text — only offered options can be added).
+// lookup, no free text: only offered options can be added).
 function MonitoringReferenceAutocomplete({
   agentId,
   field,
@@ -363,30 +363,23 @@ function MonitoringReferenceAutocomplete({
   const options = optionsQuery.data?.options ?? [];
   const selected = values.map((value) => options.find((option) => option.value === value) ?? { value, label: value });
   return (
-    <Autocomplete<AiAgentControlRefItem, true, false, false>
-      multiple
+    <MultiChoiceField<AiAgentControlRefItem>
       size="small"
       options={options}
       value={selected}
-      inputValue={inputValue}
       loading={optionsQuery.isFetching}
-      filterOptions={(items) => items.filter((item) => !values.includes(item.value))}
+      filterOptions={(items) => items}
       getOptionLabel={(option) => option.label}
+      getOptionKey={(option) => option.value}
       isOptionEqualToValue={(option, candidate) => option.value === candidate.value}
       noOptionsText={t('settings.targetingBuilder.noOptions')}
       onInputChange={(_event, next) => setInputValue(next)}
-      onChange={(_event, nextOptions) => {
+      onChange={(nextOptions) => {
         onChange(Array.from(new Set(nextOptions.map((option) => option.value))));
       }}
-      renderInput={(params) => (
-        <TextField
-          {...params}
-          size="small"
-          variant="standard"
-          placeholder={values.length === 0 ? t(`settings.monitoringTargetingFields.${field}`) : undefined}
-          sx={drawerFieldValueSx}
-        />
-      )}
+      placeholder={t(`settings.monitoringTargetingFields.${field}`)}
+      ariaLabel={t(`settings.monitoringTargetingFields.${field}`)}
+      sx={drawerFieldValueSx}
     />
   );
 }

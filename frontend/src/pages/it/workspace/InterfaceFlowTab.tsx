@@ -1,9 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import MultiChoiceField from '../../../components/fields/MultiChoiceField';
 import {
-  Autocomplete,
   Box,
-  CircularProgress,
   MenuItem,
   Stack,
   Table,
@@ -53,24 +52,6 @@ function SectionHeader({ children }: { children: React.ReactNode }) {
     </Typography>
   );
 }
-
-const compactMiddlewareAutocompleteSx = {
-  '& .MuiAutocomplete-inputRoot': {
-    flexWrap: 'nowrap',
-    rowGap: 0,
-    overflow: 'hidden',
-  },
-  '& .MuiAutocomplete-tag': {
-    maxWidth: 300,
-    height: 22,
-    m: '0 3px 0 0',
-  },
-  '& .MuiAutocomplete-tag ~ .MuiAutocomplete-input': {
-    flexBasis: 'auto !important',
-    width: 'auto !important',
-    minWidth: '40px !important',
-  },
-} as const;
 
 export default function InterfaceFlowTab({
   canManage,
@@ -214,35 +195,19 @@ export default function InterfaceFlowTab({
           </PropertyRow>
           {data?.integration_route_type === 'via_middleware' && (
             <PropertyRow label={t('it:workspace.interface.fields.middlewareApplications')} valueSx={{ maxWidth: 560 }}>
-              <Autocomplete
-                multiple
+              <MultiChoiceField<(typeof etlApps)[number]>
                 size="small"
-                limitTags={1}
                 options={etlApps}
                 value={etlApps.filter((app) => (data?.middleware_application_ids || []).includes(app.id))}
-                onChange={(_, value) => {
+                onChange={(value) => {
                   void onPatch({ middleware_application_ids: value.map((item) => item.id) });
                 }}
                 getOptionLabel={(option) => option.name}
-                renderInput={(params) => (
-                  <TextField
-                    {...params}
-                    variant="standard"
-                    InputProps={{
-                      ...params.InputProps,
-                      endAdornment: (
-                        <>
-                          {loadingEtlApps ? <CircularProgress color="inherit" size={18} /> : null}
-                          {params.InputProps.endAdornment}
-                        </>
-                      ),
-                    }}
-                    sx={[drawerFieldValueSx, compactMiddlewareAutocompleteSx]}
-                    placeholder={t('it:workspace.interface.fields.addMiddleware')}
-                  />
-                )}
+                getOptionKey={(option) => option.id}
                 isOptionEqualToValue={(option, value) => option.id === value.id}
-                fullWidth
+                loading={loadingEtlApps}
+                sx={drawerFieldValueSx}
+                placeholder={t('it:workspace.interface.fields.addMiddleware')}
                 disabled={disabled}
               />
             </PropertyRow>

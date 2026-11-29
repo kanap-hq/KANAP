@@ -15,6 +15,25 @@ type Props = {
   hint?: string | null;
 };
 
+/** The line of an option: the name, then its short context (a reference, a status). */
+export function OptionLabel({ label, trailing }: { label: React.ReactNode; trailing?: React.ReactNode }) {
+  return (
+    <Box component="span" sx={{ display: 'flex', alignItems: 'baseline', gap: '6px', minWidth: 0, width: '100%' }}>
+      <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        {label}
+      </Box>
+      {trailing ? (
+        <Box
+          component="span"
+          sx={(theme) => ({ flexShrink: 0, fontSize: 11, color: theme.palette.kanap.text.tertiary })}
+        >
+          {trailing}
+        </Box>
+      ) : null}
+    </Box>
+  );
+}
+
 /**
  * One option of a picker list: a single line with the name, and the description in a delayed tooltip.
  * The standard for the pickers of properties drawers.
@@ -31,19 +50,7 @@ export default function OptionWithHint({ optionProps, label, trailing, hint }: P
       title={undefined}
       aria-describedby={text ? hintId : undefined}
     >
-      <Box component="span" sx={{ display: 'flex', alignItems: 'baseline', gap: '6px', minWidth: 0, width: '100%' }}>
-        <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {label}
-        </Box>
-        {trailing ? (
-          <Box
-            component="span"
-            sx={(theme) => ({ flexShrink: 0, fontSize: 11, color: theme.palette.kanap.text.tertiary })}
-          >
-            {trailing}
-          </Box>
-        ) : null}
-      </Box>
+      <OptionLabel label={label} trailing={trailing} />
       {/* The list moves a virtual focus (aria-activedescendant), so no tooltip opens from the keyboard:
           screen readers read the hint as the option's description. */}
       {text ? <span id={hintId} hidden>{text}</span> : null}

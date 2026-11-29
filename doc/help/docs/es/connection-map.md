@@ -55,7 +55,7 @@ Elija directamente servidores, clústeres o entidades en los que centrarse:
 2. Elija elementos (agrupados por **Entidades**, **Clústeres**, **Servidores**)
 3. Use el filtro **Profundidad** para controlar cuántos saltos mostrar
 
-Cuando se seleccionan muchos elementos, solo se muestra el primer chip junto con un chip **+N más**. Haga clic en **+N más** para abrir un popover que lista cada elemento seleccionado, con un icono de eliminar junto a cada uno.
+El campo muestra los elementos seleccionados como texto. Cuando no caben, termina con **+N**, y al pasar el cursor sobre el campo se ven todos. Abra el campo y desmarque un elemento para quitarlo.
 
 ### Profundidad
 

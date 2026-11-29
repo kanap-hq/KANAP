@@ -49,7 +49,9 @@ async function openList() {
 
 /** One visible line with the name; the hint only as the accessible description and the delayed tooltip. */
 async function expectOneLineWithHint(option: HTMLElement, line: string, hint: string) {
-  expect(option.firstChild?.textContent).toBe(line);
+  // A row of a multiple-choice list starts with its check box.
+  const visible = option.querySelector(':scope > .MuiCheckbox-root') ? option.children[1] : option.firstChild;
+  expect(visible?.textContent).toBe(line);
   expect(option).toHaveAccessibleName(line);
   expect(option).toHaveAccessibleDescription(hint);
   expect(screen.getByText(hint)).not.toBeVisible();

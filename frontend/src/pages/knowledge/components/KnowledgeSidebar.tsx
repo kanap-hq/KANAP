@@ -25,6 +25,7 @@ import { PropertyRow, StatusDot } from '../../../components/design';
 import { formatShortDateTime } from '../../../lib/dateFormat';
 import { drawerAutocompleteListboxSx, drawerMenuItemSx, drawerSelectSx, drawerFieldValueSx, longFormSurfaceFieldSx } from '../../../theme/formSx';
 import RecordHistory from '../../../components/history/RecordHistory';
+import MultiChoiceField from '../../../components/fields/MultiChoiceField';
 
 // Flat section styling (charter: no accordions/chevrons in property panels).
 const sectionHeaderSx = {
@@ -352,6 +353,13 @@ const KnowledgeSidebar = React.memo(function KnowledgeSidebar({
       </React.Fragment>
     );
   }, [currentUserId, getContributorOptionLabel, mergedContributorOptions.length]);
+  const renderContributorRow = React.useCallback((option: ContributorOption) => (
+    <div style={{ fontWeight: 500 }}>{getContributorOptionLabel(option)}</div>
+  ), [getContributorOptionLabel]);
+  const isContributorSeparator = React.useCallback(
+    (option: ContributorOption) => option.id === currentUserId && mergedContributorOptions.length > 1,
+    [currentUserId, mergedContributorOptions.length],
+  );
   const getContributorValue = React.useCallback((id: string | null | undefined) => {
     if (!id) return null;
     return mergedContributorOptions.find((row) => row.id === id) || null;
@@ -671,72 +679,54 @@ const KnowledgeSidebar = React.memo(function KnowledgeSidebar({
                       />
                     </PropertyRow>
                     <PropertyRow label={t('sidebar.contributors.fields.authors')}>
-                      <Autocomplete
-                        multiple
+                      <MultiChoiceField<ContributorOption>
                         size="small"
                         options={mergedContributorOptions}
                         value={getContributorValues(contributorAssignments.author_user_ids)}
-                        onChange={(_, values) => onContributorAssignmentsChange({
+                        onChange={(values) => onContributorAssignmentsChange({
                           ...contributorAssignments,
                           author_user_ids: values.map((row) => row.id),
                         })}
                         isOptionEqualToValue={(option, value) => option.id === value.id}
                         getOptionLabel={formatContributorLabel}
-                        renderOption={renderContributorOption}
-                        ListboxProps={{ sx: drawerAutocompleteListboxSx }}
-                        renderInput={(params) => (
-                          <TextField
-                            {...params}
-                            variant="standard"
-                            placeholder={t('sidebar.contributors.placeholders.authors')}
-                          />
-                        )}
+                        renderOption={renderContributorRow}
+                        separatorAfter={isContributorSeparator}
+                        placeholder={t('sidebar.contributors.placeholders.authors')}
+                        ariaLabel={t('sidebar.contributors.fields.authors')}
                       />
                     </PropertyRow>
                     <PropertyRow label={t('sidebar.contributors.fields.reviewers')}>
-                      <Autocomplete
-                        multiple
+                      <MultiChoiceField<ContributorOption>
                         size="small"
                         options={mergedContributorOptions}
                         value={getContributorValues(contributorAssignments.reviewer_user_ids)}
-                        onChange={(_, values) => onContributorAssignmentsChange({
+                        onChange={(values) => onContributorAssignmentsChange({
                           ...contributorAssignments,
                           reviewer_user_ids: values.map((row) => row.id),
                         })}
                         isOptionEqualToValue={(option, value) => option.id === value.id}
                         getOptionLabel={formatContributorLabel}
-                        renderOption={renderContributorOption}
-                        ListboxProps={{ sx: drawerAutocompleteListboxSx }}
-                        renderInput={(params) => (
-                          <TextField
-                            {...params}
-                            variant="standard"
-                            placeholder={t('sidebar.contributors.placeholders.reviewers')}
-                          />
-                        )}
+                        renderOption={renderContributorRow}
+                        separatorAfter={isContributorSeparator}
+                        placeholder={t('sidebar.contributors.placeholders.reviewers')}
+                        ariaLabel={t('sidebar.contributors.fields.reviewers')}
                       />
                     </PropertyRow>
                     <PropertyRow label={t('sidebar.contributors.fields.approvers')}>
-                      <Autocomplete
-                        multiple
+                      <MultiChoiceField<ContributorOption>
                         size="small"
                         options={mergedContributorOptions}
                         value={getContributorValues(contributorAssignments.approver_user_ids)}
-                        onChange={(_, values) => onContributorAssignmentsChange({
+                        onChange={(values) => onContributorAssignmentsChange({
                           ...contributorAssignments,
                           approver_user_ids: values.map((row) => row.id),
                         })}
                         isOptionEqualToValue={(option, value) => option.id === value.id}
                         getOptionLabel={formatContributorLabel}
-                        renderOption={renderContributorOption}
-                        ListboxProps={{ sx: drawerAutocompleteListboxSx }}
-                        renderInput={(params) => (
-                          <TextField
-                            {...params}
-                            variant="standard"
-                            placeholder={t('sidebar.contributors.placeholders.approvers')}
-                          />
-                        )}
+                        renderOption={renderContributorRow}
+                        separatorAfter={isContributorSeparator}
+                        placeholder={t('sidebar.contributors.placeholders.approvers')}
+                        ariaLabel={t('sidebar.contributors.fields.approvers')}
                       />
                     </PropertyRow>
                     {contributorsError && <Alert severity="error" sx={{ fontSize: '0.75rem' }}>{contributorsError}</Alert>}
@@ -1115,25 +1105,19 @@ const KnowledgeSidebar = React.memo(function KnowledgeSidebar({
                       ];
                       return (
                         <PropertyRow key={key} label={t(`sidebar.relations.labels.${key}`)}>
-                          <Autocomplete
-                            multiple
+                          <MultiChoiceField
                             size="small"
                             options={mergedOptions}
                             value={relationSelections[key]}
-                            onChange={(_, values) => onRelationSelectionsChange(key, values)}
+                            onChange={(values) => onRelationSelectionsChange(key, values)}
                             onInputChange={(_, value) => onRelationSearchChange(key, value)}
                             onOpen={() => onRelationOpen?.(key)}
                             isOptionEqualToValue={(option, value) => option.id === value.id}
                             getOptionLabel={(option) => option.label}
-                            ListboxProps={{ sx: drawerAutocompleteListboxSx }}
-                            renderInput={(params) => (
-                              <TextField
-                                {...params}
-                                variant="standard"
-                                placeholder={t('sidebar.relations.search', { value: key })}
-                              />
-                            )}
-                            disabled={!canManage}
+                            placeholder={canManage ? t('sidebar.relations.search', { value: key }) : undefined}
+                            searchPlaceholder={t('sidebar.relations.search', { value: key })}
+                            ariaLabel={t(`sidebar.relations.labels.${key}`)}
+                            readOnly={!canManage}
                           />
                         </PropertyRow>
                       );

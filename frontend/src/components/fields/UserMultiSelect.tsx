@@ -1,11 +1,11 @@
 import React from 'react';
-import { Autocomplete, Box, Divider, TextField, CircularProgress, Chip } from '@mui/material';
+import { Box } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
 import { useLookupPicker } from '../../hooks/useLookupPicker';
 import { formatUserOption, USERS_LOOKUP_ENDPOINT, useMeOption, withMeFirst, type UserOption } from './userLookup';
 import { FieldLabel } from '../design';
-import { drawerAutocompleteListboxSx } from '../../theme/formSx';
+import MultiChoiceField, { lookupFieldProps } from './MultiChoiceField';
 
 type User = UserOption;
 
@@ -56,67 +56,31 @@ export default function UserMultiSelect({
   const formatName = (u: User) => picker.label(u, formatUserOption);
 
   const control = (
-    <Autocomplete
-      multiple
-      {...picker.autocomplete}
+    <MultiChoiceField<User>
+      {...lookupFieldProps(picker.autocomplete)}
       options={options}
       value={selected}
-      onChange={(_, newValue) => {
+      onChange={(newValue) => {
         picker.remember(newValue);
         onChange(newValue.map((u) => u.id));
       }}
       getOptionLabel={(option) => formatName(option)}
+      getOptionKey={(option) => option.id}
       size={size}
-      renderOption={(props, option) => {
-        // React wants the key passed on its own, not spread with the other props.
-        const { key, ...optionProps } = props;
-        return (
-          <React.Fragment key={option.id}>
-            <li {...optionProps}>
-              <div style={{ fontWeight: 500 }}>
-                {formatName(option)}{option.id === myId ? ` ${t('selects.meSuffix')}` : ''}
-              </div>
-            </li>
-            {option.id === myId && !picker.searching && <Divider />}
-          </React.Fragment>
-        );
-      }}
-      renderTags={(tagValue, getTagProps) =>
-        tagValue.map((option, index) => (
-          <Chip
-            {...getTagProps({ index })}
-            key={option.id}
-            label={formatName(option)}
-            size="small"
-          />
-        ))
-      }
-      ListboxProps={naked ? { sx: drawerAutocompleteListboxSx } : undefined}
-      renderInput={(params) => (
-        <TextField
-          {...params}
-          required={required}
-          size={size}
-          variant="standard"
-          sx={textFieldSx}
-          placeholder={placeholder ?? (naked && selected.length === 0 ? t('selects.notSet') : undefined)}
-          error={error}
-          helperText={helperText}
-          InputProps={{
-            ...params.InputProps,
-            endAdornment: (
-              <>
-                {picker.loading ? <CircularProgress color="inherit" size={20} /> : null}
-                {params.InputProps.endAdornment}
-              </>
-            ),
-          }}
-        />
+      renderOption={(option) => (
+        <span style={{ fontWeight: 500 }}>
+          {formatName(option)}{option.id === myId ? ` ${t('selects.meSuffix')}` : ''}
+        </span>
       )}
+      separatorAfter={(option) => option.id === myId && !picker.searching}
+      required={required}
+      sx={textFieldSx}
+      placeholder={placeholder ?? (naked ? t('selects.notSet') : undefined)}
+      error={error}
+      helperText={helperText}
       // A chosen person whose name is still loading cannot be dropped by an edit meanwhile.
       disabled={disabled || picker.hydrating}
       noOptionsText={picker.loading ? t('selects.loading') : t('selects.noUsersFound')}
-      fullWidth
     />
   );
 

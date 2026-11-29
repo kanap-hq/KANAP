@@ -23,7 +23,7 @@ Wenn Sie auf **Neu** klicken, öffnet sich die Aufgabenseite mit einem leeren Ti
 3. **Füllen Sie die Details aus**. Alle Reiter und Felder sind nun verfügbar, mit dem Eigenschaftenbereich rechts:
    - **Verknüpft mit**: Behalten Sie **Eigenständig** bei, oder wählen Sie **Projekt**, **Budget** (eine OPEX- oder CAPEX-Zeile), **Vertrag** oder **Vorfall** und dann das spezifische Element
    - **Aufgabentyp**: Eine Kategorie für die Arbeit (z. B. Aufgabe, Bug, Problem, Vorfall)
-   - **Labels**: Freie Stichwörter, zum Beispiel dringend oder Nachverfolgung. Geben Sie eines ein und drücken Sie die Eingabetaste
+   - **Labels**: Freie Stichwörter, zum Beispiel dringend oder Nachverfolgung. Öffnen Sie das Feld, geben Sie eines ein und drücken Sie die Eingabetaste
    - **Beschreibung**: Fügen Sie detaillierte Informationen mit dem Markdown-Editor hinzu (unterstützt Formatierung, Listen, Links, Bilder)
    - **Phase**: Wählen Sie für Projektaufgaben eine Phase oder lassen Sie sie als „Projektebene"
    - **Daten**: Start- und Fälligkeitsdaten festlegen
@@ -165,7 +165,7 @@ Der Bereich ist einklappbar (klicken Sie auf die vertikale Registerkarte **Eigen
   - **Verknüpft mit**: Eigenständig, Projekt, Budget (eine OPEX- oder CAPEX-Zeile), Vertrag oder Vorfall. Sie können den Typ ändern und ein neues Element auswählen; beim Speichern wendet Kadratis alle damit verbundenen Nebeneffekte an (siehe [Aufgaben-Kontext ändern](#aufgaben-kontext-andern))
   - **Phase** (nur Projektaufgaben): Standardmäßig **Projektebene**, es sei denn, Sie wählen eine Projektphase
   - **Aufgabentyp**: Aufgabe, Bug, Problem, Vorfall oder ein beliebiger benutzerdefinierter Typ, der von Ihrem Administrator konfiguriert wurde
-  - **Labels**: Freie Stichwörter, zum Beispiel dringend oder Nachverfolgung. Geben Sie eines ein und drücken Sie die Eingabetaste. Sie erscheinen als Chips. Eine Person mit Leserecht sieht die Chips
+  - **Labels**: Freie Stichwörter, zum Beispiel dringend oder Nachverfolgung. Öffnen Sie das Feld, geben Sie eines ein und drücken Sie die Eingabetaste. Das Feld zeigt sie als Text; eine Person mit Leserecht sieht denselben Text
 
 **Klassifizierung** (nur eigenständige und Projektaufgaben):
   - **Quelle**: Wo die Arbeit ihren Ursprung hatte

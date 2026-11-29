@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next';
-import { Autocomplete, Box, Chip, CircularProgress, TextField } from '@mui/material';
+import { Box } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
 import { FieldLabel } from '../design';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import { formatItemRef } from '../../utils/item-ref';
-import { drawerAutocompleteListboxSx } from '../../theme/formSx';
 import { useLookupPicker } from '../../hooks/useLookupPicker';
-import OptionWithHint from './OptionWithHint';
+import { OptionLabel } from './OptionWithHint';
+import MultiChoiceField, { lookupFieldProps } from './MultiChoiceField';
 
 type Department = { id: string; name: string; company_id?: string | null; item_number?: number | null };
 
@@ -48,91 +48,36 @@ export default function DepartmentMultiSelect({
   const selected = picker.selected;
   const isDisabled = disabled || !companyId || picker.hydrating;
 
-  const baseSx: SxProps<Theme> = [
-    ...(Array.isArray(textFieldSx) ? textFieldSx : [textFieldSx]),
-    {
-      '& .MuiInput-root:before': { display: 'none !important' },
-      '& .MuiInput-root:after': { display: 'none !important' },
-      '& .MuiInput-root:hover:not(.Mui-disabled):before': { display: 'none !important' },
-    },
-  ];
-
   const control = (
-    <Box sx={{ position: 'relative' }}>
-      <Autocomplete
-        multiple
-        {...picker.autocomplete}
-        options={picker.options}
-        value={selected}
-        onChange={(_, next) => {
-          picker.remember(next);
-          onChange(next.map((department) => department.id));
-        }}
-        getOptionLabel={(option) => picker.label(option, (o) => o.name ?? '')}
-        renderOption={(props, option) => (
-          <OptionWithHint
-            key={option.id}
-            optionProps={props}
-            label={option.name}
-            trailing={option.item_number ? (
-              <Box component="span" sx={{ fontFamily: MONO_FONT_FAMILY, fontVariantNumeric: 'tabular-nums' }}>
-                {formatItemRef('department', option.item_number)}
-              </Box>
-            ) : null}
-          />
-        )}
-        filterSelectedOptions
-        renderTags={(tagValue, getTagProps) => tagValue.map((option, index) => (
-          <Chip
-            {...getTagProps({ index })}
-            key={option.id}
-            label={picker.label(option, (o) => o.name ?? '')}
-            size="small"
-            // A long department name wraps inside its chip: the drawer is narrow, and the full name
-            // stays readable without a hover.
-            sx={(theme) => ({
-              height: 'auto',
-              minHeight: 20,
-              maxWidth: '100%',
-              borderRadius: '3px',
-              bgcolor: theme.palette.kanap.pill.bg,
-              border: `1px solid ${theme.palette.kanap.pill.border}`,
-              color: theme.palette.kanap.text.secondary,
-              fontSize: 11,
-              '& .MuiChip-label': { px: '6px', py: '2px', whiteSpace: 'normal', overflowWrap: 'anywhere', lineHeight: 1.3 },
-            })}
-          />
-        ))}
-        renderInput={(params) => (
-          <TextField
-            {...params}
-            placeholder={
-              !companyId
-                ? t('departments.selectCompanyFirst')
-                : (selected.length === 0
-                    ? (placeholder ?? (naked ? t('common:selects.notSet') : t('common:selects.allDepartments')))
-                    : undefined)
-            }
-            size={size}
-            variant="standard"
-            sx={baseSx}
-            InputProps={{
-              ...params.InputProps,
-              endAdornment: (
-                <>
-                  {picker.loading ? <CircularProgress size={20} /> : null}
-                  {params.InputProps.endAdornment}
-                </>
-              ),
-            }}
-          />
-        )}
-        disabled={isDisabled}
-        ListboxProps={naked ? { sx: drawerAutocompleteListboxSx } : undefined}
-        size={size}
-        fullWidth
-      />
-    </Box>
+    <MultiChoiceField<Department>
+      {...lookupFieldProps(picker.autocomplete)}
+      options={picker.options}
+      value={selected}
+      onChange={(next) => {
+        picker.remember(next);
+        onChange(next.map((department) => department.id));
+      }}
+      getOptionLabel={(option) => picker.label(option, (o) => o.name ?? '')}
+      getOptionKey={(option) => option.id}
+      renderOption={(option) => (
+        <OptionLabel
+          label={option.name}
+          trailing={option.item_number ? (
+            <Box component="span" sx={{ fontFamily: MONO_FONT_FAMILY, fontVariantNumeric: 'tabular-nums' }}>
+              {formatItemRef('department', option.item_number)}
+            </Box>
+          ) : null}
+        />
+      )}
+      placeholder={
+        !companyId
+          ? t('departments.selectCompanyFirst')
+          : (placeholder ?? (naked ? t('common:selects.notSet') : t('common:selects.allDepartments')))
+      }
+      size={size}
+      sx={textFieldSx}
+      disabled={isDisabled}
+    />
   );
 
   if (naked || !label) return control;
