@@ -15,23 +15,6 @@ export class AiSettings {
   @Column('boolean', { default: false })
   mcp_enabled!: boolean;
 
-  @Column('varchar', { length: 50, nullable: true })
-  llm_provider!: string | null;
-
-  @Column('text', { nullable: true, select: false })
-  llm_api_key_encrypted!: string | null;
-
-  @Column('text', { nullable: true })
-  llm_endpoint_url!: string | null;
-
-  @Column('varchar', { length: 100, nullable: true })
-  llm_model!: string | null;
-
-  // Deprecated: superseded by chat_model_config_id (null = builtin). Kept until the
-  // legacy-column cleanup migration; no runtime resolution reads it anymore.
-  @Column('varchar', { length: 10, default: 'builtin' })
-  provider_source!: 'builtin' | 'custom';
-
   // Registry model assigned to Plaid chat; null resolves to the tenant default
   // entry, then the platform builtin model.
   @Column('uuid', { nullable: true })
@@ -45,12 +28,6 @@ export class AiSettings {
 
   @Column('boolean', { default: false })
   web_search_enabled!: boolean;
-
-  // Whether the tenant's default LLM (shared with Plaid chat) can analyze images. Drives
-  // best-effort screenshot evidence extraction for agents. Default TRUE ("multimodal by
-  // default"); turn off in the admin GUI for a known text-only model to skip the wasted call.
-  @Column('boolean', { default: true })
-  llm_supports_vision!: boolean;
 
   @Column('boolean', { default: false })
   glpi_enabled!: boolean;

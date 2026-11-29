@@ -2,11 +2,7 @@
   "aiAdmin": {
     "actions": {
       "createKey": "Crear clave",
-      "creating": "Creando…",
-      "done": "Listo",
-      "saveSettings": "Guardar configuración",
-      "testConnection": "Probar conexión",
-      "testing": "Probando…"
+      "done": "Listo"
     },
     "dialogs": {
       "claudeCodeHelper": "Ejecútelo en un terminal para conectar Claude Code con esta clave.",
@@ -28,7 +24,8 @@
       "conversationRetentionDays": "Retención de conversaciones (días)",
       "keyMaxLifetimeDays": "Vida útil máxima de la clave (días)",
       "label": "Etiqueta",
-      "labelPlaceholder": "Ej.: Cliente MCP de escritorio"
+      "labelPlaceholder": "Ej.: Cliente MCP de escritorio",
+      "retentionDuration": "Duración (días)"
     },
     "glpi": {
       "description": "Configure credenciales GLPI de este espacio de trabajo para que {{agent}} pueda importar tickets GLPI seleccionados como tareas después de la confirmación del usuario.",
@@ -89,10 +86,10 @@
         "title": "¿Revocar {{name}}?",
         "keyBody": "Todos los clientes que usan {{name}} pierden de inmediato su acceso. Esta acción no se puede deshacer.",
         "connectionBody": "{{name}} pierde de inmediato su acceso. Para volver a usarla, su propietario debe conectarla de nuevo."
-      }
+      },
+      "mcpOff": "MCP está desactivado: no se puede crear ninguna clave."
     },
     "messages": {
-      "connectionTestFailed": "La prueba de conexión falló.",
       "createMcpKeyFailed": "No se pudo crear la clave MCP.",
       "disabled": "La configuración de IA está deshabilitada para esta instancia.",
       "loadKeysFailed": "No se pudieron cargar las claves API MCP.",
@@ -100,9 +97,7 @@
       "loadSettingsFailed": "No se pudo cargar la configuración de IA.",
       "revokeMcpKeyFailed": "No se pudo revocar la clave MCP.",
       "saveFailed": "No se pudo guardar.",
-      "settingsSaved": "Configuración guardada.",
-      "testingWebSearch": "Probando conectividad de búsqueda web…",
-      "webSearchTestFailed": "La prueba de búsqueda web falló."
+      "settingsSaved": "Configuración guardada."
     },
     "overview": {
       "columns": {
@@ -112,14 +107,12 @@
         "totalTokens": "Tokens totales",
         "window": "Ventana"
       },
-      "description": "Conversaciones, consumo de tokens y mensajes de IA de esta organización. Un mensaje es una pregunta enviada a {{agent}} o un ticket revisado por un agente: la unidad que cuenta el volumen mensual incluido.",
       "metrics": {
         "activeConversations30d": "Conversaciones activas (30d)",
         "activeConversations7d": "Conversaciones activas (7d)",
         "activeUsers30d": "Usuarios activos (30d)",
         "allConversations": "Todas las conversaciones"
       },
-      "title": "Vista general de uso",
       "tokenUsage": "Uso de tokens",
       "windows": {
         "currentMonth": "Mes actual",
@@ -133,10 +126,6 @@
         "storageUnavailable": "El almacenamiento seguro no está configurado en esta instancia."
       },
       "chips": {
-        "chatDisabled": "Chat deshabilitado",
-        "chatEnabled": "Chat habilitado",
-        "mcpDisabled": "MCP deshabilitado",
-        "mcpEnabled": "MCP habilitado",
         "providerIncomplete": "Proveedor incompleto",
         "providerReady": "Proveedor listo"
       },
@@ -148,16 +137,25 @@
         "summary": "{{count}} / {{limit}} mensajes utilizados este mes",
         "title": "Uso integrado"
       },
-      "title": "Proveedor",
       "validationErrorsTitle": "Errores de validación del proveedor actual",
       "modelSelector": {
         "label": "Modelo utilizado por {{agent}}",
         "builtin": "Modelo incluido de {{product}}",
         "tenantDefault": "Modelo predeterminado ({{name}})",
         "noDefault": "Ningún modelo configurado",
-        "hintPrefix": "Los modelos se gestionan en la página",
-        "hintLink": "Modelos IA",
-        "notBuiltin": "{{agent}} no utiliza el modelo incluido de {{product}}."
+        "notBuiltin": "{{agent}} no utiliza el modelo incluido de {{product}}.",
+        "hint": "Los modelos se gestionan en la página Modelos IA."
+      },
+      "validationCodes": {
+        "no_model_available": "No hay ningún modelo de IA configurado: asigne un modelo o defina uno por defecto en el registro de modelos de IA.",
+        "builtin_not_configured": "El proveedor de IA integrado no está configurado.",
+        "builtin_not_accepted": "El modelo incluido de {{product}} espera la confirmación de un administrador en Administración > {{agent}}.",
+        "api_key_required": "El modelo no tiene clave API.",
+        "model_required": "El modelo no tiene nombre de modelo.",
+        "endpoint_required": "El modelo no tiene dirección del servidor.",
+        "provider_required": "El modelo no tiene proveedor.",
+        "unknown_provider": "El proveedor del modelo no es compatible.",
+        "provider_incomplete": "El modelo está incompleto."
       }
     },
     "prtg": {
@@ -195,11 +193,12 @@
     "sections": {
       "features": "Funcionalidades",
       "integrations": "Integraciones",
-      "retention": "Retención"
+      "retention": "Retención de conversaciones",
+      "model": "Modelo",
+      "limits": "Respuestas e imágenes de tickets"
     },
     "shared": {
-      "never": "Nunca",
-      "none": "Ninguno"
+      "never": "Nunca"
     },
     "title": "{{agent}}",
     "includedModel": {
@@ -283,6 +282,22 @@
         "noArguments": "Sin argumentos",
         "notRecorded": "No registrados"
       }
+    },
+    "installationTag": "instalación",
+    "webSearchKey": {
+      "title": "Clave de búsqueda web",
+      "field": "Clave de API de Brave Search",
+      "hint": "En el panel de la API de Brave Search, página API Keys.",
+      "fileHint": "Esta clave procede de BRAVE_SEARCH_API_KEY en el archivo de configuración. Para definirla aquí, elimine esa línea del archivo y reinicie {{product}}.",
+      "testFailed": "Brave Search rechazó la clave o no se pudo contactar.",
+      "storedUnreadable": "La clave guardada no se puede leer con la clave de cifrado actual. Introdúzcala de nuevo."
+    },
+    "limits": {
+      "chatMaxTokens": "Longitud máxima de una respuesta de {{agent}} (tokens)",
+      "ticketMaxImages": "Imágenes analizadas por ticket",
+      "ticketMaxImageMb": "Tamaño máximo de una imagen de ticket (MB)",
+      "outOfBounds": "Introduzca un número entero de {{min}} a {{max}}.",
+      "fileUnreadable": "El valor del archivo de configuración no se puede leer y se ignora."
     }
   },
   "auditLogs": {
@@ -1150,7 +1165,8 @@
       "has_dark_logo": "Logo del modo oscuro",
       "logo_replaced": "Logo del modo claro reemplazado",
       "dark_logo_replaced": "Logo del modo oscuro reemplazado",
-      "use_workspace_name": "Usar el nombre del espacio de trabajo"
+      "use_workspace_name": "Usar el nombre del espacio de trabajo",
+      "provider_validation_codes": "Errores de validación del proveedor"
     },
     "history": {
       "empty": "Todavía no hay historial",
@@ -2289,53 +2305,43 @@
     "title": "Plantillas de plan de cuentas (Admin plataforma)"
   },
   "platformAi": {
-    "actions": {
-      "save": "Save",
-      "savePlanLimits": "Guardar límite",
-      "test": "Test connection",
-      "testing": "Testing…"
-    },
     "cards": {
-      "planLimits": "Mensajes de IA incluidos",
-      "provider": "Built-in AI Provider",
-      "usage": "Current month usage"
+      "provider": "Proveedor de IA integrado",
+      "usage": "Consumo del mes en curso",
+      "includedLimits": "Límites del modelo incluido"
     },
     "fields": {
-      "apiKey": "API Key",
-      "endpointUrl": "Endpoint URL",
-      "model": "Model",
-      "provider": "Provider",
-      "tenantRateLimit": "Tenant rate limit / minute",
-      "userRateLimit": "User rate limit / hour",
+      "apiKey": "Clave API",
+      "endpointUrl": "Dirección del servidor",
+      "model": "Modelo",
+      "provider": "Proveedor",
+      "tenantRateLimit": "Límite por organización / minuto",
+      "userRateLimit": "Límite por usuario / hora",
       "disclosureName": "Nombre del proveedor que ven los clientes",
       "disclosureLocation": "Dónde se tratan los datos"
     },
     "messages": {
-      "loadFailed": "Failed to load platform AI settings.",
-      "planSaveFailed": "No se pudo guardar el límite de mensajes incluidos.",
-      "planSaved": "Límite de mensajes incluidos guardado.",
-      "saveFailed": "Failed to save platform AI settings.",
-      "saved": "Platform AI settings saved.",
-      "testFailed": "Connection test failed."
+      "loadFailed": "No se pudo cargar la configuración de IA de la plataforma.",
+      "saveFailed": "No se pudo guardar la configuración de IA de la plataforma.",
+      "saved": "Configuración de IA de la plataforma guardada.",
+      "testFailed": "La prueba de conexión falló."
     },
     "placeholders": {
-      "enterKey": "Enter API key",
-      "keepKey": "Key configured (leave blank to keep)"
+      "enterKey": "Introduzca la clave API"
     },
     "planLimits": {
       "hint": "Se aplica a todas las organizaciones que usan el proveedor de IA integrado. El contador se reinicia el día 1 de cada mes.",
       "monthlyLimit": "Mensajes mensuales incluidos por organización"
     },
-    "title": "Platform AI",
+    "title": "IA de la plataforma",
     "usage": {
-      "empty": "No tenant usage recorded yet.",
-      "limit": "Limit",
-      "percent": "Usage",
-      "tenant": "Tenant",
-      "used": "Used"
+      "empty": "Ninguna organización ha usado todavía el modelo incluido.",
+      "limit": "Límite",
+      "percent": "Consumo",
+      "tenant": "Organización",
+      "used": "Usados"
     },
     "disclosure": {
-      "title": "Visible para los clientes",
       "namePlaceholder": "p. ej. Anthropic",
       "locationPlaceholder": "p. ej. Estados Unidos",
       "missing": "Introduzca el nombre del proveedor y el lugar de tratamiento que ven los clientes antes de guardar.",
@@ -2344,6 +2350,9 @@
       "confirmBody": "Cada espacio de trabajo que usa el modelo incluido deberá volver a confirmar antes de su próxima solicitud de IA.",
       "confirmShown": "Los espacios de trabajo verán: {{name}}, lugar de tratamiento: {{place}}.",
       "confirmSave": "Guardar y volver a pedir"
+    },
+    "limits": {
+      "needsModel": "Disponible una vez guardado el modelo incluido."
     }
   },
   "opsDashboard": {

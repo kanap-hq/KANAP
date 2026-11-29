@@ -12,6 +12,7 @@ import { isAbortError, parseToolCallArguments } from './streaming.util';
 import { LlmCacheCostFactors } from '../ai-llm-cost.util';
 import { describeProviderError, providerFetch, toProviderError } from './provider-http.util';
 import { anthropicModelSupportsEffort, reasoningEffortToSend } from './reasoning-effort.capability';
+import { PROVIDER_VALIDATION_MESSAGES } from './provider-validation';
 
 // Which models take which effort lives in reasoning-effort.capability.ts; a level the model does
 // not accept is not sent (the configuration refuses it, and the usage records what was sent).
@@ -70,8 +71,8 @@ export class AnthropicAiProviderAdapter implements AiProviderAdapter {
 
   validateConfiguration(settings: AiProviderSettingsSnapshot): string[] {
     const errors: string[] = [];
-    if (!settings.has_llm_api_key) errors.push('API key is required.');
-    if (!settings.llm_model) errors.push('Model is required.');
+    if (!settings.has_llm_api_key) errors.push(PROVIDER_VALIDATION_MESSAGES.api_key_required);
+    if (!settings.llm_model) errors.push(PROVIDER_VALIDATION_MESSAGES.model_required);
     return errors;
   }
 

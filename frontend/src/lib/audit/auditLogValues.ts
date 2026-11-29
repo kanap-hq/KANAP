@@ -6,7 +6,7 @@ import { formatShortDate, formatShortDateTime } from '../../lib/dateFormat';
 import { formatItemRef } from '../../utils/item-ref';
 import { roleLabel } from '../../utils/roleLabel';
 import { moduleRightLabel, RESOURCE_LABELS, rightLevelLabel } from '../../utils/permissionLabels';
-import { EXPORT_EVENT_TABLE, exportResourceKey, IMPORT_EVENT_TABLE, importListKey, type Translate } from './auditLogLabels';
+import { EXPORT_EVENT_TABLE, exportResourceKey, IMPORT_EVENT_TABLE, importListKey, providerValidationSentenceCode, type Translate } from './auditLogLabels';
 import { auditIdentity } from './auditIdentity';
 
 /**
@@ -235,6 +235,8 @@ const ENUM_GROUPS: Record<string, string> = {
   business_effort_allocation_mode: 'auditLogs.values.allocationMode',
   // The units an account expects its calculation lines in, named as the budget tab names them.
   expected_units: 'ops:budgetTab.lines.unitNames',
+  // Why the assistant's model is incomplete (AI settings), named as the Kad page names them.
+  provider_validation_codes: 'aiAdmin.provider.validationCodes',
 };
 
 /**
@@ -758,7 +760,8 @@ function enumerationCode(field: string, code: string): string {
   if (field === 'status' || field === 'lifecycle' || field === 'vulnerability_state'
     || field === 'data_class' || field === 'data_category' || field === 'compliance_state'
     || field === 'source_entity_code' || field === 'destination_entity_code' || field === 'equipment_entity_code'
-    || field === 'access_methods' || field === 'phase_status' || field === 'milestone_status') return code;
+    || field === 'access_methods' || field === 'phase_status' || field === 'milestone_status'
+    || field === 'provider_validation_codes') return code;
   return code.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
 }
 
@@ -781,6 +784,11 @@ function enumerationLabel(field: string, code: string, context: AuditValueContex
   // A person's roles: a shipped role in the reader's language, as the roles screen names it.
   if (context.table === 'user_roles' && (field === 'roles' || field === 'primary_role')) {
     return roleLabel({ name: code }, context.t as unknown as Parameters<typeof roleLabel>[1]);
+  }
+  // A provider cause stored as the server's English sentence (rows written before the codes).
+  if (field === 'provider_validation_errors') {
+    const cause = providerValidationSentenceCode(code);
+    return cause ? screenLabel(context, `${ENUM_GROUPS.provider_validation_codes}.${cause}`) : null;
   }
   // The default budget column, named as the column is (`planned` → "Budget").
   if (field === 'default_column') return screenLabel(context, `auditLogs.fields.${code}`);

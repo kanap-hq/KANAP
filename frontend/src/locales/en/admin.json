@@ -2,11 +2,7 @@
   "aiAdmin": {
     "actions": {
       "createKey": "Create key",
-      "creating": "Creating…",
-      "done": "Done",
-      "saveSettings": "Save settings",
-      "testConnection": "Test connection",
-      "testing": "Testing…"
+      "done": "Done"
     },
     "dialogs": {
       "claudeCodeHelper": "Run it in a terminal to connect Claude Code with this key.",
@@ -28,7 +24,8 @@
       "conversationRetentionDays": "Conversation retention (days)",
       "keyMaxLifetimeDays": "Key max lifetime (days)",
       "label": "Label",
-      "labelPlaceholder": "e.g., desktop MCP client"
+      "labelPlaceholder": "e.g., desktop MCP client",
+      "retentionDuration": "Duration (days)"
     },
     "glpi": {
       "description": "Configure GLPI credentials for this workspace so {{agent}} can import selected GLPI tickets as tasks after user confirmation.",
@@ -89,10 +86,10 @@
         "title": "Revoke {{name}}?",
         "keyBody": "Every client that uses {{name}} loses its access at once. This cannot be undone.",
         "connectionBody": "{{name}} loses its access at once. To use it again, its owner connects it again."
-      }
+      },
+      "mcpOff": "MCP is turned off: no key can be created."
     },
     "messages": {
-      "connectionTestFailed": "Connection test failed.",
       "createMcpKeyFailed": "Failed to create MCP key.",
       "disabled": "AI settings are disabled for this instance.",
       "loadKeysFailed": "Failed to load MCP API keys.",
@@ -100,9 +97,7 @@
       "loadSettingsFailed": "Failed to load AI settings.",
       "revokeMcpKeyFailed": "Failed to revoke MCP key.",
       "saveFailed": "Failed to save.",
-      "settingsSaved": "Settings saved.",
-      "testingWebSearch": "Testing web search connectivity…",
-      "webSearchTestFailed": "Web search test failed."
+      "settingsSaved": "Settings saved."
     },
     "overview": {
       "columns": {
@@ -112,14 +107,12 @@
         "totalTokens": "Total tokens",
         "window": "Window"
       },
-      "description": "Conversations, token usage and AI messages for this organization. A message is one question sent to {{agent}} or one ticket reviewed by an agent. It is the unit the included monthly volume counts.",
       "metrics": {
         "activeConversations30d": "Active conversations (30d)",
         "activeConversations7d": "Active conversations (7d)",
         "activeUsers30d": "Active users (30d)",
         "allConversations": "All conversations"
       },
-      "title": "Usage overview",
       "tokenUsage": "Token usage",
       "windows": {
         "currentMonth": "Current month",
@@ -133,10 +126,6 @@
         "storageUnavailable": "Secret storage is not configured on this instance."
       },
       "chips": {
-        "chatDisabled": "Chat disabled",
-        "chatEnabled": "Chat enabled",
-        "mcpDisabled": "MCP disabled",
-        "mcpEnabled": "MCP enabled",
         "providerIncomplete": "Provider incomplete",
         "providerReady": "Provider ready"
       },
@@ -148,16 +137,25 @@
         "summary": "{{count}} / {{limit}} messages used this month",
         "title": "Built-in usage"
       },
-      "title": "Provider",
       "validationErrorsTitle": "Current provider validation errors",
       "modelSelector": {
         "label": "Model used by {{agent}}",
         "builtin": "{{product}} included model",
         "tenantDefault": "Default model ({{name}})",
         "noDefault": "No model configured",
-        "hintPrefix": "Models are managed on the",
-        "hintLink": "AI models page",
-        "notBuiltin": "{{agent}} does not use the {{product}} included model."
+        "notBuiltin": "{{agent}} does not use the {{product}} included model.",
+        "hint": "Models are managed on the AI models page."
+      },
+      "validationCodes": {
+        "no_model_available": "No AI model is configured: assign a model or define a default in the AI models registry.",
+        "builtin_not_configured": "The built-in AI provider is not configured.",
+        "builtin_not_accepted": "The {{product}} included model needs an administrator's confirmation in Administration > {{agent}}.",
+        "api_key_required": "The model has no API key.",
+        "model_required": "The model has no model name.",
+        "endpoint_required": "The model has no endpoint URL.",
+        "provider_required": "The model has no provider.",
+        "unknown_provider": "The provider of the model is not supported.",
+        "provider_incomplete": "The model is incomplete."
       }
     },
     "prtg": {
@@ -195,11 +193,12 @@
     "sections": {
       "features": "Features",
       "integrations": "Integrations",
-      "retention": "Retention"
+      "retention": "Conversation retention",
+      "model": "Model",
+      "limits": "Answers and ticket images"
     },
     "shared": {
-      "never": "Never",
-      "none": "None"
+      "never": "Never"
     },
     "title": "{{agent}}",
     "includedModel": {
@@ -283,6 +282,22 @@
         "noArguments": "No arguments",
         "notRecorded": "Not recorded"
       }
+    },
+    "installationTag": "installation",
+    "webSearchKey": {
+      "title": "Web search key",
+      "field": "Brave Search API key",
+      "hint": "In the Brave Search API dashboard, API Keys page.",
+      "fileHint": "This key comes from BRAVE_SEARCH_API_KEY in the configuration file. To set it here, remove that line from the file and restart {{product}}.",
+      "testFailed": "Brave Search refused the key or could not be reached.",
+      "storedUnreadable": "The saved key cannot be read with the current encryption key. Enter it again."
+    },
+    "limits": {
+      "chatMaxTokens": "Maximum length of a {{agent}} answer (tokens)",
+      "ticketMaxImages": "Images analysed per ticket",
+      "ticketMaxImageMb": "Maximum size of a ticket image (MB)",
+      "outOfBounds": "Enter a whole number from {{min}} to {{max}}.",
+      "fileUnreadable": "The value in the configuration file cannot be read and is ignored."
     }
   },
   "auditLogs": {
@@ -1150,7 +1165,8 @@
       "has_dark_logo": "Dark mode logo",
       "logo_replaced": "Light mode logo replaced",
       "dark_logo_replaced": "Dark mode logo replaced",
-      "use_workspace_name": "Use the workspace name"
+      "use_workspace_name": "Use the workspace name",
+      "provider_validation_codes": "Provider validation errors"
     },
     "history": {
       "empty": "No history yet",
@@ -2289,38 +2305,29 @@
     "title": "CoA templates (platform admin)"
   },
   "platformAi": {
-    "actions": {
-      "save": "Save",
-      "savePlanLimits": "Save limit",
-      "test": "Test connection",
-      "testing": "Testing…"
-    },
     "cards": {
-      "planLimits": "Free AI messages",
       "provider": "Built-in AI provider",
-      "usage": "Current month usage"
+      "usage": "Current month usage",
+      "includedLimits": "Limits of the included model"
     },
     "fields": {
       "apiKey": "API key",
       "endpointUrl": "Endpoint URL",
       "model": "Model",
       "provider": "Provider",
-      "tenantRateLimit": "Tenant rate limit / minute",
-      "userRateLimit": "User rate limit / hour",
+      "tenantRateLimit": "Rate limit per organization / minute",
+      "userRateLimit": "Rate limit per person / hour",
       "disclosureName": "Provider name shown to customers",
       "disclosureLocation": "Where data is processed"
     },
     "messages": {
       "loadFailed": "Failed to load platform AI settings.",
-      "planSaveFailed": "Failed to save the free message limit.",
-      "planSaved": "Free message limit saved.",
       "saveFailed": "Failed to save platform AI settings.",
       "saved": "Platform AI settings saved.",
       "testFailed": "Connection test failed."
     },
     "placeholders": {
-      "enterKey": "Enter API key",
-      "keepKey": "Key configured (leave blank to keep)"
+      "enterKey": "Enter API key"
     },
     "planLimits": {
       "hint": "Applies to every organization using the built-in AI provider. Message counts reset on the 1st of each month.",
@@ -2328,14 +2335,13 @@
     },
     "title": "Platform AI",
     "usage": {
-      "empty": "No tenant usage recorded yet.",
+      "empty": "No organization has used the included model yet.",
       "limit": "Limit",
       "percent": "Usage",
-      "tenant": "Tenant",
+      "tenant": "Organization",
       "used": "Used"
     },
     "disclosure": {
-      "title": "Shown to customers",
       "namePlaceholder": "e.g. Anthropic",
       "locationPlaceholder": "e.g. United States",
       "missing": "Enter the provider name and the processing location shown to customers before saving.",
@@ -2344,6 +2350,9 @@
       "confirmBody": "Every workspace that uses the included model will be asked to confirm again before its next AI request.",
       "confirmShown": "Workspaces will see: {{name}}, processing location: {{place}}.",
       "confirmSave": "Save and ask again"
+    },
+    "limits": {
+      "needsModel": "Available once the included model is saved."
     }
   },
   "opsDashboard": {

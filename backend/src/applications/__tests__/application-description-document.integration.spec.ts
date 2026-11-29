@@ -58,9 +58,8 @@ async function seedTenant(runner: QueryRunner): Promise<Seed> {
     `INSERT INTO ai_model_configs (tenant_id, name, provider, model, endpoint_url, api_key_encrypted, supports_vision, is_default, created_at, updated_at)
      VALUES ($1, 'description-model', 'custom', 'description-model', 'https://llm.example.test/v1', 'test-secret', true, true, now(), now()) RETURNING id`, [tenantId]);
   await runner.query(
-    `INSERT INTO ai_settings (tenant_id, chat_enabled, mcp_enabled, provider_source, llm_provider, llm_endpoint_url, llm_model,
-                              llm_api_key_encrypted, web_search_enabled, glpi_enabled, chat_model_config_id, created_at, updated_at)
-     VALUES ($1, true, true, 'custom', 'custom', 'https://llm.example.test/v1', 'description-model', 'test-secret', false, false, $2, now(), now())`,
+    `INSERT INTO ai_settings (tenant_id, chat_enabled, mcp_enabled, web_search_enabled, glpi_enabled, chat_model_config_id, created_at, updated_at)
+     VALUES ($1, true, true, false, false, $2, now(), now())`,
     [tenantId, model]);
   const roleId = await one(runner,
     `INSERT INTO roles (tenant_id, role_name, role_description, is_system, is_built_in, created_at, updated_at)

@@ -80,6 +80,11 @@ export const RATE_LIMITS = {
    * hundred people of one organisation opening the app behind one outbound address in the same minute.
    */
   publicBrandingLogo: { limit: 600, ttl: 60_000 },
+  /**
+   * Test of the web search key of the installation (`POST admin/installation/ai/test-web-search`),
+   * per user: each test is one search sent to Brave Search.
+   */
+  webSearchKeyTest: { limit: 10, ttl: 60_000 },
   documentExport: { limit: 5, ttl: 60_000 },
   documentImport: { limit: 5, ttl: 60_000 },
   /**

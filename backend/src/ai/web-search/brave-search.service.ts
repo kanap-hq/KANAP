@@ -70,7 +70,14 @@ export class BraveSearchService {
   ): Promise<BraveSearchResult[]> {
     const apiKey = this.getApiKey();
     if (!apiKey) throw new Error(WEB_SEARCH_UNAVAILABLE);
+    return this.searchWithKey(apiKey, query, opts);
+  }
 
+  private async searchWithKey(
+    apiKey: string,
+    query: string,
+    opts?: { count?: number; signal?: AbortSignal },
+  ): Promise<BraveSearchResult[]> {
     const count = Math.min(opts?.count ?? 5, 10);
     const publicQuery = this.toPublicQuery(query);
     const url = `${BRAVE_API_URL}?q=${encodeURIComponent(publicQuery)}&count=${count}`;
@@ -105,21 +112,27 @@ export class BraveSearchService {
     }));
   }
 
-  async testConnectivity(): Promise<{ ok: boolean; message: string; latency_ms: number | null }> {
-    const apiKey = this.getApiKey();
-    if (!apiKey) {
+  /**
+   * One search for "test" with `apiKey` (a key typed on the screen, not saved), else the key that
+   * applies. The key goes only to the Brave Search address above: it is never kept, and the
+   * message returned and logged never holds it (an error that quotes it, such as an invalid header
+   * value, has it masked).
+   */
+  async testConnectivity(apiKey?: string | null): Promise<{ ok: boolean; message: string; latency_ms: number | null }> {
+    const key = apiKey?.trim() || this.getApiKey();
+    if (!key) {
       return { ok: false, message: WEB_SEARCH_UNAVAILABLE, latency_ms: null };
     }
 
     const start = Date.now();
     try {
-      const results = await this.search('test', { count: 1 });
+      const results = await this.searchWithKey(key, 'test', { count: 1 });
       const latency = Date.now() - start;
       this.logger.log(`Brave Search connectivity test: ok, ${results.length} result(s), ${latency}ms`);
       return { ok: true, message: `Connected successfully (${results.length} result(s)).`, latency_ms: latency };
     } catch (error: unknown) {
       const latency = Date.now() - start;
-      const message = error instanceof Error ? error.message : 'Unknown error';
+      const message = (error instanceof Error ? error.message : 'Unknown error').split(key).join('[key]');
       this.logger.warn(`Brave Search connectivity test failed: ${message}`);
       return { ok: false, message, latency_ms: latency };
     }
