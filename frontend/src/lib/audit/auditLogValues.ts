@@ -560,11 +560,34 @@ export function auditFields(row: AuditPayloadRow | null | undefined): AuditField
   };
 }
 
-/** The label of a field row: its screen name, or the stored key when it has none. */
-export function auditFieldLabel(key: string, t: Translate): string {
-  const label = t(`auditLogs.fields.${key}`, { defaultValue: key });
+/**
+ * The label of a field: its screen name, or the stored key when it has none. A few fields read
+ * differently on one record's own screen, and the audit log detail and the record's History tab
+ * name them the same way: an account's nature is its "Used for", a cost center's owner its "Budget
+ * holder", a process's parent its parent process, a person's job title the user form's word (a
+ * contact's keeps the contact form's), a task's creator its requestor, and the data class and data
+ * category of the IT screens their own labels.
+ */
+export function auditFieldLabel(key: string, t: Translate, table?: string): string {
+  const screen = TABLE_FIELD_LABEL_KEYS[`${table ?? ''}.${key}`];
+  const label = screen
+    ? t(screen.key, { defaultValue: screen.fallback })
+    : t(`auditLogs.fields.${key}`, { defaultValue: key });
   return typeof label === 'string' && label.trim() ? label : key;
 }
+
+/** The labels of a field on one table (`<table>.<field>`), and their text when the key is missing. */
+const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: string }>> = {
+  'accounts.nature': { key: 'auditLogs.fields.accountNature', fallback: 'Used for' },
+  // The interface and connection pages both label it `workspace.connection.compliance.dataClass`.
+  'interfaces.data_class': { key: 'it:workspace.connection.compliance.dataClass', fallback: 'Data class' },
+  'connections.data_class': { key: 'it:workspace.connection.compliance.dataClass', fallback: 'Data class' },
+  'interfaces.data_category': { key: 'it:workspace.interface.fields.dataCategory', fallback: 'Data category' },
+  'cost_centers.owner_user_id': { key: 'auditLogs.fields.costCenterOwner', fallback: 'Budget holder' },
+  'business_processes.parent_id': { key: 'master-data:businessProcesses.fields.parent', fallback: 'Parent process' },
+  'users.job_title': { key: 'admin:userForm.fields.jobTitle', fallback: 'Job title' },
+  'tasks.creator_id': { key: 'portfolio:workspace.task.sidebar.fields.requestor', fallback: 'Requestor' },
+};
 
 /** The separator of a nested row's label segments. */
 export const AUDIT_PATH_SEPARATOR = ' › ';
@@ -577,8 +600,9 @@ export function auditRowLabel(
   row: Pick<AuditFieldRow, 'key' | 'path'>,
   t: Translate,
   referencedRecords?: AuditValueContext['referencedRecords'],
+  table?: string,
 ): string {
-  if (!row.path) return auditFieldLabel(row.key, t);
+  if (!row.path) return auditFieldLabel(row.key, t, table);
   const right = roleRightOfPath(row.path);
   if (right) return moduleRightLabel(t as unknown as TFunction, right);
   return row.path
@@ -601,9 +625,9 @@ export function auditRowField(row: Pick<AuditFieldRow, 'key' | 'field'>): string
  * The rows in alphabetical order of their label, in the reader's language: accents and case do
  * not change the order.
  */
-export function sortAuditFields(fields: AuditFields, t: Translate, locale: string): AuditFields {
+export function sortAuditFields(fields: AuditFields, t: Translate, locale: string, table?: string): AuditFields {
   const collator = new Intl.Collator(locale, { sensitivity: 'base', numeric: true });
-  const labelled = fields.rows.map((row) => ({ row, label: auditRowLabel(row, t) }));
+  const labelled = fields.rows.map((row) => ({ row, label: auditRowLabel(row, t, undefined, table) }));
   labelled.sort((a, b) => collator.compare(a.label, b.label) || a.row.key.localeCompare(b.row.key));
   return { ...fields, rows: labelled.map((entry) => entry.row) };
 }

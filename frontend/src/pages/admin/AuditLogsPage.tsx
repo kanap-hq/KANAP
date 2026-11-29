@@ -178,7 +178,10 @@ export default function AuditLogsPage() {
 
   const detail = detailQuery.data ?? selectedRow;
   // The rows in alphabetical order of their label, in the reader's language.
-  const fields = React.useMemo<AuditFields>(() => sortAuditFields(buildAuditFields(detail), t, locale), [detail, t, locale]);
+  const fields = React.useMemo<AuditFields>(
+    () => sortAuditFields(buildAuditFields(detail), t, locale, detail?.table_name || undefined),
+    [detail, t, locale],
+  );
   const rawPayload = React.useMemo(() => auditHasNonObjectPayload(detail), [detail]);
   const rawVisible = rawPayload || showRaw;
   const recordLabel = detail ? auditRecordLabel(detail, t) : null;
