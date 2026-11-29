@@ -52,7 +52,7 @@ function controller(stored: Record<string, unknown> | null) {
     validate: (snapshot: any) => adapters[snapshot.llm_provider]?.validateConfiguration(snapshot) ?? ['Provider is required.'],
   };
   const cipher = { decrypt: (value: string) => value.replace(/^enc:/, ''), canEncrypt: () => true };
-  const providerTest = new AiProviderTestService({ find: async () => null } as any, cipher as any, registry as any);
+  const providerTest = new AiProviderTestService(cipher as any, registry as any);
   const instance = new AiModelConfigsController(
     { run: async (_tenantId: string, fn: (manager: unknown) => unknown) => fn({}) } as any,
     { assertSettingsAccess: async () => undefined } as any,

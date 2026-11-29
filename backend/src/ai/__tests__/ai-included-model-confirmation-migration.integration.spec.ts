@@ -74,7 +74,8 @@ async function seedTenant(runner: QueryRunner, tag: string): Promise<string> {
 async function insertSettings(runner: QueryRunner, tenantId: string, values: { chat: boolean; mcp: boolean }) {
   await setTenant(runner, tenantId);
   await runner.query(
-    `INSERT INTO ai_settings (tenant_id, chat_enabled, mcp_enabled, provider_source) VALUES ($1, $2, $3, 'builtin')`,
+    `INSERT INTO ai_settings (tenant_id, chat_enabled, mcp_enabled)
+     VALUES ($1, $2, $3)`,
     [tenantId, values.chat, values.mcp],
   );
 }
@@ -93,9 +94,7 @@ type SettingsRow = {
   ctid: string;
   chat_enabled: boolean;
   mcp_enabled: boolean;
-  provider_source: string;
   web_search_enabled: boolean;
-  llm_supports_vision: boolean;
   glpi_enabled: boolean;
   builtin_accepted_key: string | null;
   builtin_accepted_at: Date | null;
@@ -106,8 +105,7 @@ type SettingsRow = {
 async function settingsOf(runner: QueryRunner, tenantId: string): Promise<SettingsRow | null> {
   await setTenant(runner, tenantId);
   const rows = await runner.query(
-    `SELECT ctid::text AS ctid, chat_enabled, mcp_enabled, provider_source, web_search_enabled,
-            llm_supports_vision, glpi_enabled, builtin_accepted_key, builtin_accepted_at, builtin_accepted_by
+    `SELECT ctid::text AS ctid, chat_enabled, mcp_enabled, web_search_enabled, glpi_enabled, builtin_accepted_key, builtin_accepted_at, builtin_accepted_by
        FROM ai_settings WHERE tenant_id = $1`,
     [tenantId],
   );

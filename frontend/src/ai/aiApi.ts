@@ -104,21 +104,15 @@ export type AiSettingsPayload = {
   settings: {
     chat_enabled: boolean;
     mcp_enabled: boolean;
-    provider_source: 'builtin' | 'custom';
     chat_model_config_id: string | null;
-    llm_provider: string | null;
-    llm_endpoint_url: string | null;
-    llm_model: string | null;
     mcp_key_max_lifetime_days: number | null;
     conversation_retention_days: number | null;
     web_search_enabled: boolean;
-    llm_supports_vision: boolean;
     glpi_enabled: boolean;
     glpi_url: string | null;
     has_glpi_user_token: boolean;
     has_glpi_app_token: boolean;
     glpi_last_test?: AiConnectionLastTest | null;
-    has_llm_api_key: boolean;
     provider_secret_writable: boolean;
     provider_validation_errors: string[];
     chat_ready: boolean;
@@ -1447,10 +1441,6 @@ export const aiAdminApi = {
   },
   async updateSettings(payload: Record<string, unknown>): Promise<{ settings: AiSettingsPayload['settings'] }> {
     const res = await api.patch('/ai/settings', payload);
-    return res.data;
-  },
-  async testProvider(payload: Record<string, unknown>): Promise<AiProviderTestResult> {
-    const res = await api.post('/ai/settings/test-provider', payload);
     return res.data;
   },
   async testWebSearch(): Promise<AiWebSearchTestResult> {

@@ -9,16 +9,10 @@ function createMockSettings(overrides?: Partial<AiSettings>): AiSettings {
     tenant_id: 'tenant-1',
     chat_enabled: false,
     mcp_enabled: false,
-    provider_source: 'custom',
     chat_model_config_id: null,
-    llm_provider: null,
-    llm_api_key_encrypted: null,
-    llm_endpoint_url: null,
-    llm_model: null,
     mcp_key_max_lifetime_days: null,
     conversation_retention_days: null,
     web_search_enabled: false,
-    llm_supports_vision: true,
     glpi_enabled: false,
     glpi_url: null,
     glpi_user_token_encrypted: null,
@@ -33,7 +27,10 @@ function createMockSettings(overrides?: Partial<AiSettings>): AiSettings {
   };
 }
 
-function createService(settings: AiSettings) {
+type Readiness = { errors: string[]; errorCode: string | null; usesBuiltin: boolean; builtinIdentity: unknown };
+const READY: Readiness = { errors: [], errorCode: null, usesBuiltin: false, builtinIdentity: null };
+
+function createService(settings: AiSettings, opts?: { readiness?: (configId: string | null) => Readiness; saved?: AiSettings[] }) {
   const queryBuilder: any = {
     addSelect: () => queryBuilder,
     where: () => queryBuilder,
@@ -44,8 +41,10 @@ function createService(settings: AiSettings) {
     manager: {
       getRepository: () => ({
         createQueryBuilder: () => queryBuilder,
-        save: async (entity: AiSettings) => entity,
+        save: async (entity: AiSettings) => { opts?.saved?.push({ ...entity }); return entity; },
         create: (data: any) => ({ ...settings, ...data }),
+        // The registry entries a save may assign: every id is an active entry of the workspace.
+        findOne: async ({ where }: any) => ({ id: where.id, tenant_id: where.tenant_id, status: 'active' }),
       }),
     },
   };
@@ -65,7 +64,7 @@ function createService(settings: AiSettings) {
   };
 
   const modelResolver = {
-    readiness: async () => ({ errors: [], errorCode: null, usesBuiltin: false, builtinIdentity: null }),
+    readiness: async (_tenantId: string, configId: string | null) => (opts?.readiness ? opts.readiness(configId) : READY),
   };
 
   return new AiSettingsService(repo as any, providerRegistry as any, cipher as any, platformAiConfig as any, modelResolver as any);
@@ -109,8 +108,8 @@ async function testUnrelatedSaveDoesNotBlockWhenEnvVarRemoved() {
     }));
 
     // Changing an unrelated field should not fail
-    const result = await service.update('tenant-1', { llm_model: 'gpt-4o-mini' });
-    assert.equal(result.llm_model, 'gpt-4o-mini');
+    const result = await service.update('tenant-1', { conversation_retention_days: 30 });
+    assert.equal(result.conversation_retention_days, 30);
     // web_search_enabled remains true from the original settings
     assert.equal(result.web_search_enabled, true);
   } finally {
@@ -200,15 +199,29 @@ async function testRejectsInternalGlpiUrlInCloud() {
   );
 }
 
-async function testRejectsInternalLlmEndpointInCloud() {
-  const service = createService(createMockSettings());
-  await assert.rejects(
-    () => service.update('tenant-1', { llm_endpoint_url: 'http://127.0.0.1:11434' }),
-    (err: any) => /private or internal/i.test(String(err?.message)),
-  );
-  // A public bare DNS name is still accepted (sync guard does no DNS).
-  const ok = await service.update('tenant-1', { llm_endpoint_url: 'https://api.deepseek.com/v1' });
-  assert.equal(ok.llm_endpoint_url, 'https://api.deepseek.com/v1');
+// The former model columns are gone: the request pipe drops their fields (whitelist), and a field
+// that reaches the service anyway writes nothing.
+async function testRemovedFieldsAreDropped() {
+  const { ValidationPipe } = await import('@nestjs/common');
+  const { UpdateAiSettingsDto } = await import('../dto/update-ai-settings.dto');
+  const removed = {
+    llm_provider: 'openai',
+    llm_api_key: 'sk-removed',
+    llm_endpoint_url: 'http://127.0.0.1:11434',
+    llm_model: 'gpt-4o',
+    provider_source: 'custom',
+    llm_supports_vision: false,
+  };
+  const pipe = new ValidationPipe({ whitelist: true, transform: true });
+  const body = await pipe.transform({ ...removed, conversation_retention_days: 3 }, { type: 'body', metatype: UpdateAiSettingsDto });
+  assert.deepEqual({ ...body }, { conversation_retention_days: 3 });
+
+  const saved: AiSettings[] = [];
+  const service = createService(createMockSettings(), { saved });
+  const result = await service.update('tenant-1', { ...removed, conversation_retention_days: 3 } as any);
+  for (const key of Object.keys(removed)) assert.equal(key in saved[0], false, `${key} is not written`);
+  const view = await service.toView(result);
+  for (const key of [...Object.keys(removed), 'has_llm_api_key']) assert.equal(key in view, false, `${key} is not in the view`);
 }
 
 async function run() {
@@ -220,7 +233,11 @@ async function run() {
   await testGlpiUrlNormalizesApiEndpointToBaseUrl();
   await testGlpiUrlNormalizesCopiedApiRoutes();
   await testRejectsInternalGlpiUrlInCloud();
-  await testRejectsInternalLlmEndpointInCloud();
+  await testRemovedFieldsAreDropped();
+  console.log('ai-settings.service.spec: ok');
 }
 
-void run();
+run().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

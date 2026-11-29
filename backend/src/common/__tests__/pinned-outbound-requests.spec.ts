@@ -363,16 +363,15 @@ async function testProviderTestsCloseTheStream(port: number) {
   reset('hang');
   const startedAt = Date.now();
   const service = new AiProviderTestService(
-    { find: async () => null } as any,
     { decrypt: (value: string) => value } as any,
     registry as any,
   );
-  const tenantTest = await service.testProvider('tenant-1', {
+  const tenantTest = await service.testProvider({
     llm_provider: 'custom',
     llm_model: 'm',
     llm_endpoint_url: `http://${PINNED_HOST}:${port}/v1`,
     llm_api_key: 'test-key',
-  }, { skipStoredFallback: true });
+  });
   assert.equal(tenantTest.ok, true, tenantTest.message);
   // It reads past the first event for a short grace, then stops: the open stream does not hold it.
   assert.ok(Date.now() - startedAt < PROVIDER_TEST_USAGE_GRACE_MS + 10_000, 'provider test: it ends after the grace');

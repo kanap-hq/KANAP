@@ -252,19 +252,18 @@ async function testProviderTestEndpointReportsTheRedirect(base: string) {
     reset('redirect');
     const adapter = new CustomAiProviderAdapter();
     const service = new AiProviderTestService(
-      { find: async () => null } as any,
       { decrypt: (value: string) => value } as any,
       {
         validate: (snapshot: any) => adapter.validateConfiguration(snapshot),
         get: () => adapter,
       } as any,
     );
-    const result = await service.testProvider('tenant-1', {
+    const result = await service.testProvider({
       llm_provider: 'custom',
       llm_model: 'm',
       llm_endpoint_url: `${base}/v1`,
       llm_api_key: 'test-key',
-    }, { skipStoredFallback: true });
+    });
     assert.equal(result.ok, false);
     assert.match(result.message, /redirect.*HTTP 307/i);
     assert.ok(!result.message.includes(RAW_BODY_MARKER));

@@ -574,7 +574,7 @@ export const DATA_ACCESS_RESERVED_ROUTES: DataAccessReservedEntry[] = [
     controller: 'AiSettingsController',
     reservedClass: AI_SETTINGS,
     reserved: [
-        'getBuiltinUsage', 'getSettings', 'testGlpi', 'testProvider', 'testWebSearch', 'updateSettings',
+        'getBuiltinUsage', 'getSettings', 'testGlpi', 'testWebSearch', 'updateSettings',
     ],
     allowed: {},
   },

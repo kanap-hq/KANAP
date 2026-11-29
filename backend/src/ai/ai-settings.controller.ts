@@ -4,7 +4,6 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { SkipTenantTransaction } from '../common/skip-tenant-transaction.decorator';
 import { Features } from '../config/features';
 import { AiPolicyService } from './ai-policy.service';
-import { AiProviderTestService } from './ai-provider-test.service';
 import { AiSettingsService } from './ai-settings.service';
 import { UpdateAiSettingsDto } from './dto/update-ai-settings.dto';
 import { AiTenantExecutionService } from './execution/ai-tenant-execution.service';
@@ -31,7 +30,6 @@ export class AiSettingsController {
     private readonly tenantExecutor: AiTenantExecutionService,
     private readonly policy: AiPolicyService,
     private readonly settingsService: AiSettingsService,
-    private readonly providerTest: AiProviderTestService,
     private readonly providerRegistry: AiProviderRegistry,
     private readonly braveSearch: BraveSearchService,
     private readonly glpi: GlpiService,
@@ -111,27 +109,6 @@ export class AiSettingsController {
       async (manager) => {
         await this.policy.assertSettingsAccess(context, manager);
         return this.builtinUsage.getCurrentUsage(context.tenantId, manager);
-      },
-      { transaction: false },
-    );
-  }
-
-  @Post('test-provider')
-  async testProvider(
-    @Body() body: {
-      llm_provider?: string | null;
-      llm_model?: string | null;
-      llm_endpoint_url?: string | null;
-      llm_api_key?: string | null;
-    },
-    @Req() req: AiSettingsRequest,
-  ) {
-    const context = this.buildContext(req);
-    return this.tenantExecutor.run(
-      context.tenantId,
-      async (manager) => {
-        await this.policy.assertSettingsAccess(context, manager);
-        return this.providerTest.testProvider(context.tenantId, body, { manager });
       },
       { transaction: false },
     );

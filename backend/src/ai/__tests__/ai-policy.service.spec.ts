@@ -11,11 +11,6 @@ type TestSettings = {
   tenant_id: string;
   chat_enabled: boolean;
   mcp_enabled: boolean;
-  provider_source: 'builtin' | 'custom';
-  llm_provider: string | null;
-  llm_model: string | null;
-  llm_endpoint_url: string | null;
-  llm_api_key_encrypted: string | null;
 };
 
 function createManager(options?: {
@@ -68,11 +63,6 @@ function createPolicy(options?: {
     tenant_id: 'tenant-1',
     chat_enabled: true,
     mcp_enabled: true,
-    provider_source: 'custom',
-    llm_provider: 'openai',
-    llm_model: 'gpt-4o-mini',
-    llm_endpoint_url: null,
-    llm_api_key_encrypted: 'encrypted',
     ...(options?.settings ?? {}),
   };
 
@@ -98,7 +88,6 @@ function createPolicy(options?: {
     {
       get: async () => settings,
       find: async () => settings,
-      getEffectiveProviderSource: (value: any) => value.provider_source === 'custom' ? 'custom' : 'builtin',
       getProviderValidationErrors: async () => options?.providerErrors ?? [],
       getProviderErrorsWithoutConfirmation: async () => options?.providerErrors ?? [],
       getProviderReadiness: async () => ({
@@ -108,12 +97,6 @@ function createPolicy(options?: {
         builtinIdentity: null,
       }),
       isBuiltinConfirmationNeeded: async () => false,
-      toProviderSnapshot: (value: any) => ({
-        llm_provider: value.llm_provider,
-        llm_model: value.llm_model,
-        llm_endpoint_url: value.llm_endpoint_url,
-        has_llm_api_key: !!value.llm_api_key_encrypted,
-      }),
     } as any,
     {
       validate: () => options?.providerErrors ?? [],
@@ -580,9 +563,6 @@ async function testCapabilitiesSummarizeSurfaceAvailability() {
     settings: {
       chat_enabled: false,
       mcp_enabled: true,
-      llm_provider: null,
-      llm_model: null,
-      llm_api_key_encrypted: null,
     },
   });
 

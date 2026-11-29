@@ -4,7 +4,6 @@ import { PROVIDER_TEST_MAX_RETRIES, PROVIDER_TEST_TIMEOUT_MS } from '../provider
 import { AiProviderAdapter } from '../providers/ai-provider.types';
 
 function createService(options?: {
-  settings?: any;
   validate?: (snapshot: any) => string[];
   stream?: (params: any) => AsyncGenerator<any>;
   decrypt?: (value: string) => string;
@@ -30,9 +29,6 @@ function createService(options?: {
   return {
     service: new AiProviderTestService(
       {
-        find: async () => options?.settings ?? null,
-      } as any,
-      {
         decrypt: options?.decrypt ?? ((value: string) => value),
       } as any,
       {
@@ -44,26 +40,20 @@ function createService(options?: {
   };
 }
 
-async function testUsesPersistedSecretWhenApiKeyIsOmitted() {
+// The test sends what it is given: no saved settings fill a missing field or key.
+async function testSendsOnlyTheGivenSettings() {
   let capturedParams: any = null;
+  let snapshot: any = null;
   const { service } = createService({
-    settings: {
-      llm_provider: 'openai',
-      llm_model: 'gpt-4o-mini',
-      llm_endpoint_url: null,
-      llm_api_key_encrypted: 'encrypted-secret',
-    },
-    decrypt: (value: string) => {
-      assert.equal(value, 'encrypted-secret');
-      return 'saved-secret';
-    },
+    validate: (given: any) => { snapshot = given; return []; },
+    decrypt: () => assert.fail('nothing stored is decrypted'),
     stream: async function* (params: any) {
       capturedParams = params;
       yield { type: 'done', usage: { input_tokens: 1, output_tokens: 1 } };
     },
   });
 
-  const result = await service.testProvider('tenant-1', {
+  const result = await service.testProvider({
     llm_provider: 'openai',
     llm_model: 'gpt-4o-mini',
     llm_endpoint_url: '',
@@ -75,7 +65,8 @@ async function testUsesPersistedSecretWhenApiKeyIsOmitted() {
   assert.equal(result.model, 'gpt-4o-mini');
   assert.equal(result.validation_errors.length, 0);
   assert.equal(typeof result.latency_ms, 'number');
-  assert.equal(capturedParams.apiKey, 'saved-secret');
+  assert.deepEqual(snapshot, { llm_provider: 'openai', llm_model: 'gpt-4o-mini', llm_endpoint_url: null, has_llm_api_key: false });
+  assert.equal(capturedParams.apiKey, null, 'no key given, none sent');
   assert.equal(capturedParams.timeoutMs, PROVIDER_TEST_TIMEOUT_MS);
   assert.equal(capturedParams.maxRetries, PROVIDER_TEST_MAX_RETRIES);
   assert.equal(capturedParams.messages.length, 1);
@@ -91,7 +82,7 @@ async function testReturnsValidationErrorsWithoutCallingProvider() {
     },
   });
 
-  const result = await service.testProvider('tenant-1', {});
+  const result = await service.testProvider({});
 
   assert.equal(result.ok, false);
   assert.equal(result.message, 'Provider settings are incomplete.');
@@ -109,7 +100,7 @@ async function testRejectsInternalEndpointWithoutCallingProvider() {
     },
   });
 
-  const result = await service.testProvider('tenant-1', {
+  const result = await service.testProvider({
     llm_provider: 'openai',
     llm_model: 'gpt-4o-mini',
     llm_api_key: 'sk-test',
@@ -123,19 +114,13 @@ async function testRejectsInternalEndpointWithoutCallingProvider() {
 
 async function testReturnsRuntimeFailureMessage() {
   const { service } = createService({
-    settings: {
-      llm_provider: 'openai',
-      llm_model: 'gpt-4o-mini',
-      llm_endpoint_url: null,
-      llm_api_key_encrypted: null,
-    },
     validate: () => [],
     stream: async function* () {
       throw new Error('connection failed');
     },
   });
 
-  const result = await service.testProvider('tenant-1', {
+  const result = await service.testProvider({
     llm_provider: 'openai',
     llm_model: 'gpt-4o-mini',
     llm_api_key: 'provided-secret',
@@ -163,17 +148,17 @@ async function testSendsTheReasoningEffortAndShowsARefusal() {
   });
   const input = { llm_provider: 'openai', llm_model: 'deepseek-v4', llm_api_key: 'secret' };
 
-  const accepted = await service.testProvider('tenant-1', { ...input, reasoning_effort: 'high' }, { skipStoredFallback: true });
+  const accepted = await service.testProvider({ ...input, reasoning_effort: 'high' });
   assert.equal(accepted.ok, true);
   assert.equal(captured[0].reasoningEffort, 'high');
 
-  const refused = await service.testProvider('tenant-1', { ...input, reasoning_effort: 'max' }, { skipStoredFallback: true });
+  const refused = await service.testProvider({ ...input, reasoning_effort: 'max' });
   assert.equal(refused.ok, false);
   assert.equal(refused.message, 'AI provider request failed (HTTP 400): unknown variant `max` for reasoning_effort');
   assert.equal(captured[1].reasoningEffort, 'max');
 
   // No effort set: nothing is sent, as before.
-  await service.testProvider('tenant-1', input, { skipStoredFallback: true });
+  await service.testProvider(input);
   assert.equal(captured[2].reasoningEffort, null);
 }
 
@@ -193,18 +178,14 @@ async function testResultShowsTheEffortSentAndTheReasoningTokens() {
   });
 
   const reasoned = await service.testProvider(
-    'tenant-1',
     { llm_provider: 'openai', llm_model: 'gpt-5.5', llm_api_key: 'secret', reasoning_effort: 'xhigh' },
-    { skipStoredFallback: true },
   );
   assert.equal(reasoned.ok, true);
   assert.equal(reasoned.reasoning_effort_sent, 'xhigh');
   assert.equal(reasoned.reasoning_tokens, 14);
 
   const notSent = await service.testProvider(
-    'tenant-1',
     { llm_provider: 'anthropic', llm_model: 'claude-haiku-4-5', llm_api_key: 'secret', reasoning_effort: 'low' },
-    { skipStoredFallback: true },
   );
   assert.equal(notSent.ok, true);
   assert.equal(captured[1].reasoningEffort, null, 'a model without effort gets none');
@@ -221,16 +202,14 @@ async function testLateStreamErrorFailsTheTest() {
     },
   });
   const result = await service.testProvider(
-    'tenant-1',
     { llm_provider: 'openai', llm_model: 'gpt-5.5', llm_api_key: 'secret' },
-    { skipStoredFallback: true },
   );
   assert.equal(result.ok, false);
   assert.equal(result.message, 'stream broke');
 }
 
 async function run() {
-  await testUsesPersistedSecretWhenApiKeyIsOmitted();
+  await testSendsOnlyTheGivenSettings();
   await testReturnsValidationErrorsWithoutCallingProvider();
   await testRejectsInternalEndpointWithoutCallingProvider();
   await testReturnsRuntimeFailureMessage();

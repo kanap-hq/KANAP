@@ -104,14 +104,8 @@ function createOrchestrator(options?: {
 
   const mockSettings = {
     get: async () => ({
-      provider_source: 'custom',
-      llm_provider: options?.providerId ?? 'openai',
-      llm_model: options?.model ?? 'gpt-4o',
-      llm_api_key_encrypted: 'encrypted-key',
-      llm_endpoint_url: options?.endpointUrl ?? null,
       chat_enabled: true,
     }),
-    getEffectiveProviderSource: () => 'custom',
   };
 
   const mockCipher = {

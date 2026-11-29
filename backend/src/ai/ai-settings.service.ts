@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
 import { Features } from '../config/features';
-import { modelKeyDestination, sameSecretDestination } from '../common/secret-destination';
+import { sameSecretDestination } from '../common/secret-destination';
 import { assertPublicHttpUrl } from '../common/ssrf-guard';
 import { AiModelConfig } from './ai-model-config.entity';
 import { AiModelReadiness, AiModelResolverService } from './ai-model-resolver.service';
@@ -21,22 +21,16 @@ export type AiSettingsView = {
   tenant_id: string;
   chat_enabled: boolean;
   mcp_enabled: boolean;
-  provider_source: 'builtin' | 'custom';
   chat_model_config_id: string | null;
-  llm_provider: string | null;
-  llm_endpoint_url: string | null;
-  llm_model: string | null;
   mcp_key_max_lifetime_days: number | null;
   conversation_retention_days: number | null;
   web_search_enabled: boolean;
-  llm_supports_vision: boolean;
   glpi_enabled: boolean;
   glpi_url: string | null;
   has_glpi_user_token: boolean;
   has_glpi_app_token: boolean;
   /** The last GLPI connection test run on the saved address and tokens. Never audited. */
   glpi_last_test: StoredConnectionTest | null;
-  has_llm_api_key: boolean;
   provider_secret_writable: boolean;
   provider_validation_errors: string[];
   chat_ready: boolean;
@@ -71,16 +65,10 @@ function identityBody(identity: BuiltinProviderIdentity | null) {
 export type UpdateAiSettingsInput = {
   chat_enabled?: boolean;
   mcp_enabled?: boolean;
-  provider_source?: 'builtin' | 'custom';
   chat_model_config_id?: string | null;
-  llm_provider?: string | null;
-  llm_api_key?: string | null;
-  llm_endpoint_url?: string | null;
-  llm_model?: string | null;
   mcp_key_max_lifetime_days?: number | null;
   conversation_retention_days?: number | null;
   web_search_enabled?: boolean;
-  llm_supports_vision?: boolean;
   glpi_enabled?: boolean;
   glpi_url?: string | null;
   glpi_user_token?: string | null;
@@ -175,7 +163,6 @@ export class AiSettingsService {
     const repo = this.getRepo(manager);
     const query = repo
       .createQueryBuilder('settings')
-      .addSelect('settings.llm_api_key_encrypted')
       .addSelect('settings.glpi_user_token_encrypted')
       .addSelect('settings.glpi_app_token_encrypted')
       .where('settings.tenant_id = :tenantId', { tenantId });
@@ -183,35 +170,8 @@ export class AiSettingsService {
     return query.getOne();
   }
 
-  private normalizeProviderSourceValue(value: 'builtin' | 'custom' | undefined): 'builtin' | 'custom' {
-    if (Features.SINGLE_TENANT) {
-      return 'custom';
-    }
-    return value === 'custom' ? 'custom' : 'builtin';
-  }
-
-  private async normalizeProviderSource(settings: AiSettings, manager?: EntityManager): Promise<AiSettings> {
-    const nextValue = this.normalizeProviderSourceValue(settings.provider_source);
-    if (settings.provider_source === nextValue) {
-      return settings;
-    }
-    settings.provider_source = nextValue;
-    settings.updated_at = new Date();
-    // Only this column: a whole-row save from a read path would write back secrets that a
-    // save running at the same time may have changed.
-    await this.getRepo(manager).update(
-      { id: settings.id, tenant_id: settings.tenant_id },
-      { provider_source: nextValue, updated_at: settings.updated_at },
-    );
-    return settings;
-  }
-
   async find(tenantId: string, opts?: { manager?: EntityManager }): Promise<AiSettings | null> {
-    const settings = await this.findWithSecrets(tenantId, opts?.manager);
-    if (!settings) {
-      return null;
-    }
-    return this.normalizeProviderSource(settings, opts?.manager);
+    return this.findWithSecrets(tenantId, opts?.manager);
   }
 
   async get(tenantId: string, opts?: { manager?: EntityManager }): Promise<AiSettings> {
@@ -223,34 +183,15 @@ export class AiSettingsService {
         tenant_id: tenantId,
         chat_enabled: false,
         mcp_enabled: false,
-        provider_source: Features.SINGLE_TENANT ? 'custom' : 'builtin',
         web_search_enabled: false,
-        llm_supports_vision: true,
         glpi_enabled: false,
         glpi_url: null,
       }));
-      settings.llm_api_key_encrypted = null;
       settings.glpi_user_token_encrypted = null;
       settings.glpi_app_token_encrypted = null;
     }
 
     return settings;
-  }
-
-  getEffectiveProviderSource(settings: Pick<AiSettings, 'provider_source'>): 'builtin' | 'custom' {
-    if (Features.SINGLE_TENANT) {
-      return 'custom';
-    }
-    return settings.provider_source === 'custom' ? 'custom' : 'builtin';
-  }
-
-  toProviderSnapshot(settings: Pick<AiSettings, 'llm_provider' | 'llm_model' | 'llm_endpoint_url' | 'llm_api_key_encrypted'>) {
-    return {
-      llm_provider: settings.llm_provider,
-      llm_model: settings.llm_model,
-      llm_endpoint_url: settings.llm_endpoint_url,
-      has_llm_api_key: !!settings.llm_api_key_encrypted,
-    };
   }
 
   async getProviderValidationErrors(settings: AiSettings, manager?: EntityManager): Promise<string[]> {
@@ -362,26 +303,18 @@ export class AiSettingsService {
   ): Promise<AiSettings> {
     const repo = this.getRepo(opts?.manager);
     const existing = await this.findWithSecrets(tenantId, opts?.manager, { forUpdate: true });
-    if (existing) existing.provider_source = this.normalizeProviderSourceValue(existing.provider_source);
     const settings = existing ?? await this.get(tenantId, opts);
     const beforeView = existing ? auditView(await this.toView(settings, opts)) : null;
     const previousGlpiSecrets = [settings.glpi_url, settings.glpi_user_token_encrypted, settings.glpi_app_token_encrypted];
     // Compared in the form a save writes them, so an address stored before a change of
     // that form (an API route kept on GLPI, a query string) is not a new address.
     const previousGlpiUrl = storedUrlForm(settings.glpi_url, 'glpi_url');
-    const previousLlmDestination = modelKeyDestination(
-      settings.llm_provider,
-      storedUrlForm(settings.llm_endpoint_url, 'llm_endpoint_url'),
-    );
 
     if (Object.prototype.hasOwnProperty.call(input, 'chat_enabled')) {
       settings.chat_enabled = input.chat_enabled === true;
     }
     if (Object.prototype.hasOwnProperty.call(input, 'mcp_enabled')) {
       settings.mcp_enabled = input.mcp_enabled === true;
-    }
-    if (Object.prototype.hasOwnProperty.call(input, 'provider_source')) {
-      settings.provider_source = this.normalizeProviderSourceValue(input.provider_source);
     }
     if (Object.prototype.hasOwnProperty.call(input, 'chat_model_config_id')) {
       const configId = normalizeNullableString(input.chat_model_config_id);
@@ -397,31 +330,6 @@ export class AiSettingsService {
         }
       }
       settings.chat_model_config_id = configId;
-    }
-    if (Object.prototype.hasOwnProperty.call(input, 'llm_provider')) {
-      const provider = normalizeNullableString(input.llm_provider);
-      if (provider && !this.providerRegistry.get(provider)) {
-        throw new BadRequestException('Unsupported AI provider.');
-      }
-      settings.llm_provider = provider;
-    }
-    // A stored key replaced by a typed one leaves both sides of the entry alike: the entry says so.
-    const llmKeyReplaced = !!existing && !!settings.llm_api_key_encrypted && !!normalizeNullableString(input.llm_api_key);
-    if (Object.prototype.hasOwnProperty.call(input, 'llm_api_key')) {
-      const raw = normalizeNullableString(input.llm_api_key);
-      settings.llm_api_key_encrypted = raw ? this.cipher.encrypt(raw) : null;
-    }
-    if (Object.prototype.hasOwnProperty.call(input, 'llm_endpoint_url')) {
-      const normalized = normalizeHttpUrl(input.llm_endpoint_url, 'llm_endpoint_url');
-      if (normalized) assertPublicHttpUrl(normalized);
-      settings.llm_endpoint_url = normalized;
-    }
-    if (Object.prototype.hasOwnProperty.call(input, 'llm_model')) {
-      const model = normalizeNullableString(input.llm_model);
-      if (model && model.length > 100) {
-        throw new BadRequestException('llm_model must not exceed 100 characters.');
-      }
-      settings.llm_model = model;
     }
     if (Object.prototype.hasOwnProperty.call(input, 'mcp_key_max_lifetime_days')) {
       const value = input.mcp_key_max_lifetime_days;
@@ -443,9 +351,6 @@ export class AiSettingsService {
         throw new BadRequestException(WEB_SEARCH_UNAVAILABLE);
       }
       settings.web_search_enabled = wantEnabled;
-    }
-    if (Object.prototype.hasOwnProperty.call(input, 'llm_supports_vision')) {
-      settings.llm_supports_vision = input.llm_supports_vision === true;
     }
     if (Object.prototype.hasOwnProperty.call(input, 'glpi_enabled')) {
       settings.glpi_enabled = input.glpi_enabled === true;
@@ -478,12 +383,6 @@ export class AiSettingsService {
       && !!normalizeNullableString(input.glpi_user_token) && !!previousGlpiSecrets[1];
     const glpiAppTokenReplaced = !glpiAddressChanged
       && !!normalizeNullableString(input.glpi_app_token) && !!previousGlpiSecrets[2];
-    if (
-      previousLlmDestination !== modelKeyDestination(settings.llm_provider, settings.llm_endpoint_url)
-      && !normalizeNullableString(input.llm_api_key)
-    ) {
-      settings.llm_api_key_encrypted = null;
-    }
 
     if (Object.prototype.hasOwnProperty.call(input, 'accept_builtin_provider_key')) {
       const requestedKey = input.accept_builtin_provider_key;
@@ -545,7 +444,6 @@ export class AiSettingsService {
 
     settings.updated_at = new Date();
     const saved = await repo.save(settings);
-    saved.llm_api_key_encrypted = settings.llm_api_key_encrypted;
     saved.glpi_user_token_encrypted = settings.glpi_user_token_encrypted;
     saved.glpi_app_token_encrypted = settings.glpi_app_token_encrypted;
     saved.glpi_last_test = settings.glpi_last_test ?? null;
@@ -569,7 +467,6 @@ export class AiSettingsService {
           before: beforeView,
           after: {
             ...auditView(await this.toView(saved, opts)),
-            ...(llmKeyReplaced ? { llm_api_key_replaced: true } : {}),
             ...(glpiUserTokenReplaced ? { glpi_user_token_replaced: true } : {}),
             ...(glpiAppTokenReplaced ? { glpi_app_token_replaced: true } : {}),
           },
@@ -617,36 +514,29 @@ export class AiSettingsService {
   }
 
   async toView(settings: AiSettings, opts?: { manager?: EntityManager }): Promise<AiSettingsView> {
-    const normalized = await this.normalizeProviderSource(settings, opts?.manager);
-    const readiness = await this.getProviderReadiness(normalized, opts?.manager);
+    const readiness = await this.getProviderReadiness(settings, opts?.manager);
     const providerErrors = readiness.errors;
 
     return {
-      id: normalized.id,
-      tenant_id: normalized.tenant_id,
-      chat_enabled: normalized.chat_enabled,
-      mcp_enabled: normalized.mcp_enabled,
-      provider_source: this.getEffectiveProviderSource(normalized),
-      chat_model_config_id: normalized.chat_model_config_id ?? null,
-      llm_provider: normalized.llm_provider,
-      llm_endpoint_url: normalized.llm_endpoint_url,
-      llm_model: normalized.llm_model,
-      mcp_key_max_lifetime_days: normalized.mcp_key_max_lifetime_days,
-      conversation_retention_days: normalized.conversation_retention_days,
-      web_search_enabled: normalized.web_search_enabled,
-      llm_supports_vision: normalized.llm_supports_vision !== false,
-      glpi_enabled: normalized.glpi_enabled,
-      glpi_url: normalized.glpi_url,
-      has_glpi_user_token: !!normalized.glpi_user_token_encrypted,
-      has_glpi_app_token: !!normalized.glpi_app_token_encrypted,
-      glpi_last_test: readGlpiLastTest(normalized.glpi_last_test),
-      has_llm_api_key: !!normalized.llm_api_key_encrypted,
+      id: settings.id,
+      tenant_id: settings.tenant_id,
+      chat_enabled: settings.chat_enabled,
+      mcp_enabled: settings.mcp_enabled,
+      chat_model_config_id: settings.chat_model_config_id ?? null,
+      mcp_key_max_lifetime_days: settings.mcp_key_max_lifetime_days,
+      conversation_retention_days: settings.conversation_retention_days,
+      web_search_enabled: settings.web_search_enabled,
+      glpi_enabled: settings.glpi_enabled,
+      glpi_url: settings.glpi_url,
+      has_glpi_user_token: !!settings.glpi_user_token_encrypted,
+      has_glpi_app_token: !!settings.glpi_app_token_encrypted,
+      glpi_last_test: readGlpiLastTest(settings.glpi_last_test),
       provider_secret_writable: this.cipher.canEncrypt(),
       provider_validation_errors: providerErrors,
       chat_ready: providerErrors.length === 0,
-      builtin_provider: await this.toBuiltinProviderView(normalized, readiness, opts?.manager),
-      created_at: normalized.created_at.toISOString(),
-      updated_at: normalized.updated_at.toISOString(),
+      builtin_provider: await this.toBuiltinProviderView(settings, readiness, opts?.manager),
+      created_at: settings.created_at.toISOString(),
+      updated_at: settings.updated_at.toISOString(),
     };
   }
 

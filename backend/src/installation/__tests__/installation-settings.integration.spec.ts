@@ -506,10 +506,12 @@ async function testMissingKeyWarning(seeded: Seeded) {
   assert.ok(await warn(true), 'on-premise too');
   await dataSource.query(`DELETE FROM installation_ai_settings`);
 
+  // A GLPI token alone: the read names only the columns ai_settings still has (a failed read
+  // would be a silent null).
   const runner = await begin(seeded.tenantId);
-  await runner.query(`INSERT INTO ai_settings (tenant_id, llm_api_key_encrypted) VALUES ($1, 'v1:a:b:c')`, [seeded.tenantId]);
+  await runner.query(`INSERT INTO ai_settings (tenant_id, glpi_user_token_encrypted) VALUES ($1, 'v1:a:b:c')`, [seeded.tenantId]);
   await finish(runner, 'commit');
-  assert.ok(await warn(true), "on-premise: the workspace's secrets");
+  assert.ok(await warn(true), "on-premise: the workspace's GLPI token");
   if (platformRows === 0) assert.equal(await warn(false), null, "cloud: the workspaces' secrets are not read");
 }
 
