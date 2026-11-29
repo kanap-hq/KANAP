@@ -65,4 +65,4 @@ The configuration file wins. As soon as it sets one of the SMTP variables (`SMTP
 
 ## The encryption key
 
-Kadratis stores the SMTP password and the Resend key encrypted with `SETTINGS_ENCRYPTION_SECRET`. Without that variable in the configuration file, the page cannot save a password or a key, and says so under the field; the other fields still save and **Test** still works. A saved password becomes unreadable if the encryption key changes: the card then asks you to enter it again. See [Optional: AI features](on-premise/configuration.md#optional-ai-features) for the variable.
+Kadratis stores the SMTP password and the Resend key encrypted with `SETTINGS_ENCRYPTION_SECRET`. Without that variable in the configuration file, the page cannot save a password or a key, and says so under the field; the other fields still save and **Test** still works. A saved password or key becomes unreadable if the encryption key changes: the card then asks you to enter it again. An unreadable Resend key can also be removed: leave its field empty, choose **Save**, then **Remove**. See [Optional: AI features](on-premise/configuration.md#optional-ai-features) for the variable.
