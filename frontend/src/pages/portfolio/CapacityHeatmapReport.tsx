@@ -3,27 +3,23 @@ import {
   Box,
   ButtonBase,
   Collapse,
-  MenuItem,
   Stack,
   Tab,
   Tabs,
-  TextField,
   Typography,
-  Checkbox,
-  ListItemText,
-  Autocomplete,
 } from '@mui/material';
+import AllTickedFilter from '../../components/reports/AllTickedFilter';
+import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import ReportGrid from '../../components/reports/ReportGrid';
 import type { ColDef, CellStyle } from 'ag-grid-community';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import ReportLayout, {
   ReportFilter,
-  reportFilterMenuProps,
   reportFilterSelectSx,
   reportGridHeight,
   useFillViewportHeight,
 } from '../../components/reports/ReportLayout';
-import { drawerMenuItemSx, textTabSx, textTabsSx } from '../../theme/formSx';
+import { textTabSx, textTabsSx } from '../../theme/formSx';
 import api from '../../api';
 import ContributorDrilldownDialog from './components/ContributorDrilldownDialog';
 import { useTranslation } from 'react-i18next';
@@ -211,7 +207,6 @@ export default function CapacityHeatmapReport() {
   }, [teamOptions, isLoadingTeams]);
 
   const allTeamIds = teamOptions.map((t) => t.id);
-  const selectedTeams = teamOptions.filter((t) => selectedTeamIds.includes(t.id));
   const teamParam = selectedTeamIds.length === 0 || selectedTeamIds.length === allTeamIds.length
     ? undefined
     : selectedTeamIds.join(',');
@@ -399,75 +394,29 @@ export default function CapacityHeatmapReport() {
       title={t('reports.capacityHeatmap.title')}
       filters={(
         <>
-          <ReportFilter label={t('reports.capacityHeatmap.filters.teams')} width={240}>
-            <Autocomplete
-            multiple
-            size="small"
-            disableCloseOnSelect
-            options={teamOptions}
-            value={selectedTeams}
-            onChange={(_, next) => {
-              const ids = next.map((t) => t.id);
-              if (ids.length === 0 && allTeamIds.length > 0) {
-                setSelectedTeamIds(allTeamIds);
-                return;
-              }
-              setSelectedTeamIds(ids);
-            }}
-            getOptionLabel={(option) => option.name}
-            isOptionEqualToValue={(option, value) => option.id === value.id}
-            renderOption={(props, option, { selected }) => {
-              // React wants the key passed on its own, not spread with the other props.
-              const { key, ...optionProps } = props;
-              return (
-                <li key={key} {...optionProps}>
-                  <Checkbox size="small" checked={selected} sx={{ mr: 1 }} />
-                  <ListItemText primary={option.name} primaryTypographyProps={{ fontSize: 13 }} />
-                </li>
-              );
-            }}
-            renderTags={() => []}
-            renderInput={(params) => {
-              const count = selectedTeamIds.length;
-              const label = count === 0 || count === allTeamIds.length
-                ? t('reports.capacityHeatmap.filters.allTeams')
-                : t('reports.capacityHeatmap.filters.teamsSelected', { count });
-              return (
-                <TextField
-                  {...params}
-                  placeholder={label}
-                  sx={{ '& input': { fontSize: 13 } }}
-                />
-              );
-            }}
-            sx={{ width: '100%' }}
-            />
-          </ReportFilter>
-          <ReportFilter label={t('reports.capacityHeatmap.filters.status')} width={240}>
-            <TextField
-              select
+          <AllTickedFilter
+            label={t('reports.capacityHeatmap.filters.teams')}
+            width={240}
+            options={isLoadingTeams ? undefined : teamOptions}
+            all={teamParam === undefined}
+            ids={selectedTeamIds}
+            // Unticking every team ticks them all again.
+            onChange={(ids) => setSelectedTeamIds(ids ?? allTeamIds)}
+            allLabel={t('reports.capacityHeatmap.filters.allTeams')}
+          />
+          <ReportFilter label={t('reports.capacityHeatmap.filters.status')} width={240} fixedWidth>
+            <MultiChoiceField<{ value: string; label: string }>
               size="small"
-              value={statuses}
-              SelectProps={{
-                multiple: true,
-                MenuProps: reportFilterMenuProps,
-                renderValue: (sel: any) => (sel as string[]).map((s) => statusLabelMap[s] || s).join(', '),
-              }}
-              onChange={(e) => {
-                const value = e.target.value as unknown as string[];
-                const arr = Array.isArray(value) ? value : [value];
-                if (arr.length === 0) setStatuses(DEFAULT_STATUSES);
-                else setStatuses(arr);
-              }}
+              options={statusOptions}
+              value={statuses.map((status) => statusOptions.find((option) => option.value === status) ?? { value: status, label: statusLabelMap[status] || status })}
+              // Nothing ticked falls back on the default statuses.
+              onChange={(next) => setStatuses(next.length === 0 ? DEFAULT_STATUSES : next.map((option) => option.value))}
+              getOptionLabel={(option) => option.label}
+              getOptionKey={(option) => option.value}
+              isOptionEqualToValue={(a, b) => a.value === b.value}
+              ariaLabel={t('reports.capacityHeatmap.filters.status')}
               sx={reportFilterSelectSx}
-            >
-              {statusOptions.map((s) => (
-                <MenuItem key={s.value} value={s.value} sx={drawerMenuItemSx}>
-                  <Checkbox size="small" checked={statuses.includes(s.value)} />
-                  <ListItemText primary={s.label} primaryTypographyProps={{ fontSize: 13 }} />
-                </MenuItem>
-              ))}
-            </TextField>
+            />
           </ReportFilter>
           {/* Charter: compact text tabs, never a ToggleButtonGroup (uppercase, heavy boxes). */}
           <Tabs
