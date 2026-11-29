@@ -139,8 +139,20 @@ async function testPresented(tenantId: string, data: HistorySeed, entries: Entri
   console.log('  amounts, owners, linked records and a set of ids read as the History tab: OK');
 }
 
-async function testOrganizationReader(tenantId: string, entries: Entries) {
+async function testOrganizationReader(tenantId: string, data: HistorySeed, entries: Entries) {
   await withRunner(tenantId, async (runner) => {
+    // A budget line's link set: the line and the technology by their kind, never their name.
+    const lineLinks = await audit(runner, {
+      table: 'technology_spend_items', recordId: data.technology, action: 'update', before: [], after: [data.opexLine],
+    });
+    assert.deepEqual(
+      (await detail(runner, tenantId, lineLinks, ORGANIZATION_ONLY)).linked_records,
+      { [data.opexLine.toLowerCase()]: { hidden: true, kind: 'budget_line' } },
+      'a linked budget line reads as its kind without the budget module',
+    );
+    const named = (await detail(runner, tenantId, lineLinks, ALL_MODULES)).linked_records?.[data.opexLine.toLowerCase()];
+    assert.ok(named && 'name' in named && named.name, 'a reader of the budget names the line');
+
     const amounts = await detail(runner, tenantId, entries.amounts, ORGANIZATION_ONLY);
     const planned = change(amounts.history?.item, 'planned');
     assert.deepEqual({ before: planned.before, after: planned.after, year: planned.year }, { before: '100.00', after: '250.00', year: YEAR });
@@ -153,7 +165,7 @@ async function testOrganizationReader(tenantId: string, entries: Entries) {
     assert.equal(projectApplications.history?.table, 'portfolio_projects', 'the side whose record exists, when none is named');
     withheld(change(projectApplications.history?.item, 'application').after, 'application');
   });
-  console.log('  a reader of the organization alone reads the kind, never a name nor "deleted": OK');
+  console.log('  a reader of the organization alone reads the kind, never a name nor "deleted", linked lines included: OK');
 }
 
 /** The records of each kind a link set may list, and the table of the record that lists them. */
@@ -312,7 +324,7 @@ async function run() {
       return { data: seeded, entries: await writeEntries(runner, seeded) };
     });
     await testPresented(tenantId, data, entries);
-    await testOrganizationReader(tenantId, entries);
+    await testOrganizationReader(tenantId, data, entries);
     await testTenantPredicate(tenantId, entries);
     await testDeletedRecordSide(tenantId, data);
     await testParticipationReader(tenantId, data);

@@ -85,8 +85,11 @@ export type AuditValueContext = {
   referencedRecords?: Readonly<Record<string, AuditReferencedRecord>>;
 };
 
-/** A record a link entry names: its business reference when it has one, and its name. */
-export type AuditLinkedRecord = { ref: string | null; name: string };
+/**
+ * A record a link entry names: its business reference when it has one, and its name, or its kind
+ * alone when the reader may not read its module.
+ */
+export type AuditLinkedRecord = { ref: string | null; name: string } | { hidden: true; kind: string };
 
 /** A record an entry names: its reference and name, or the word that it was deleted. */
 export type AuditReferencedRecord = { ref: string | null; name: string | null } | { deleted: true };
@@ -697,12 +700,18 @@ export function sortAuditFields(fields: AuditFields, t: Translate, locale: strin
   return { ...fields, rows: labelled.map((entry) => entry.row) };
 }
 
-/** The ids of a link entry's row are records: named by reference and name, a missing one as deleted. */
+/**
+ * The ids of a link entry's row are records: named by reference and name, a withheld one by its
+ * kind (the History tab's word, "a technology"), a missing one as deleted.
+ */
 function linkedRecordsText(ids: unknown[], context: AuditValueContext): AuditValue {
   if (ids.length === 0) return { text: DASH };
   const texts = ids.map((id) => {
     const record = typeof id === 'string' ? context.linkedRecords?.[id.toLowerCase()] : undefined;
     if (!record) return context.t('auditLogs.values.deletedRecord');
+    if ('hidden' in record) {
+      return context.t(`auditLogs.history.unnamed.${record.kind}`, { defaultValue: context.t('auditLogs.history.unnamed.record') });
+    }
     return [record.ref, record.name].filter(Boolean).join(' ') || context.t('auditLogs.values.deletedRecord');
   });
   const text = texts.join('\n');

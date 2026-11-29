@@ -823,7 +823,9 @@ export class AuditLogsService {
 
     const usersById = await this.loadUsersById(found.user_id ? [found.user_id] : [], opts?.manager);
     const item = this.toAuditListItem(found, usersById);
-    const linkedRecords = await loadAuditLinkedRecords(manager, tenantId, found);
+    // Without a reader, the detail names no linked record either: each reads as its kind.
+    const readable = opts?.reader ? readableFamilies(opts.reader) : readableFamilies({ isAdmin: false, permissions: {} });
+    const linkedRecords = await loadAuditLinkedRecords(manager, tenantId, found, readable);
     const reader: ReferenceReader | null = opts?.reader
       ? {
         manager,
@@ -834,7 +836,7 @@ export class AuditLogsService {
         checks: await this.knowledgeChecks(manager, tenantId, opts.reader.userId),
       }
       : null;
-    const references = reader && opts?.reader ? await loadAuditReferences(reader, found, readableFamilies(opts.reader)) : {};
+    const references = reader && opts?.reader ? await loadAuditReferences(reader, found, readable) : {};
     // A budget line's links already read as their linked records (`linked_records`).
     const history = reader && opts?.reader && !linkedRecords
       ? await loadAuditHistoryItem(

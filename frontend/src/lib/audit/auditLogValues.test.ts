@@ -1044,6 +1044,13 @@ describe('budget line link entries', () => {
     expect(value.text).not.toContain(uuid);
     expect(formatAuditValue([], 'linked_records', context()).text).toBe('—');
   });
+
+  it('names a record the reader may not read by its kind alone, as the History tab does', () => {
+    const value = formatAuditValue([tech, uuid], 'linked_records', context({
+      linkedRecords: { [tech]: { hidden: true, kind: 'technology' }, [uuid]: { hidden: true, kind: 'budget_line' } },
+    }));
+    expect(value.text).toBe('a technology\na budget line');
+  });
 });
 
 describe('lists of names, flags and objects keyed by ids', () => {
