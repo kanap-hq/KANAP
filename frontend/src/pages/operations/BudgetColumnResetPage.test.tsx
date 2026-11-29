@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -40,6 +40,12 @@ vi.mock('ag-grid-react', () => ({
 // The theme box, with the classes and the styles the page gives it.
 vi.mock('../../components/AgGridBox', () => ({
   default: ({ children, className }: { children?: React.ReactNode; className?: string }) => <div className={className} data-testid="grid-box">{children}</div>,
+}));
+// The texts here are translation keys: measured, they take no room, and each column keeps the smallest
+// width of its kind (`operationGridSizes.test.ts` measures real texts).
+vi.mock('../../components/settings/operationGridSizes', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../components/settings/operationGridSizes')>()),
+  createOperationTextMetrics: () => ({ measure: () => 0, sortIcon: 0 }),
 }));
 // The server export the page offers, as the export button receives it.
 const layout = vi.hoisted(() => ({ tableExport: undefined as any }));
@@ -186,12 +192,13 @@ describe('BudgetColumnResetPage', () => {
     await chooseColumn('ops:operations.budgetColumns.budget');
     fireEvent.click(await screen.findByRole('button', { name: 'operations.columnReset.showAllLines:2' }));
     await screen.findByTestId('row-o-1');
+    // In the page frame, the type and the amount keep the width their texts need; the name takes the rest.
+    act(() => grid.props.onGridSizeChanged({ clientWidth: 880, clientHeight: 0 }));
     const defs = Object.fromEntries(grid.props.columnDefs.map((col: any) => [col.field, col]));
-    // The name's flex follows the grid's width at all times. An `initialState` on the grid drops
-    // that flex (AG Grid 32), so the first sort is the amount column's own `initialSort`.
-    expect(defs.product_name).toMatchObject({ flex: 1 });
-    expect(defs.nature).toMatchObject({ width: 110 });
-    expect(defs.currentValue).toMatchObject({ width: 200, initialSort: 'desc' });
+    expect(defs.nature.width).toBe(defs.nature.minWidth);
+    expect(defs.currentValue).toMatchObject({ width: 88, minWidth: 88, initialSort: 'desc' });
+    expect(defs.product_name).toMatchObject({ minWidth: 220, width: 880 - 2 - defs.nature.width - 88 });
+    // The first sort is the amount column's own `initialSort`: a grid `initialState` would not follow the widths.
     expect(grid.props.initialState).toBeUndefined();
     expect(grid.props.autoSizeStrategy).toBeUndefined();
   });

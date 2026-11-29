@@ -11,13 +11,13 @@ import {
   Typography,
   useTheme,
 } from '@mui/material';
-import type { ColDef, CellStyle } from 'ag-grid-community';
+import type { CellStyle } from 'ag-grid-community';
 import { ReportFilter, reportFilterMenuProps, reportFilterSelectSx } from '../../../components/reports/ReportLayout';
 import ReportExportButton from '../../../components/reports/ReportExportButton';
 import { SettingsPage } from '../../../components/settings/SettingsPage';
 import { SettingsSection } from '../../../components/settings/SettingsSection';
 import { OperationPanel } from '../../../components/settings/OperationPanel';
-import OperationGrid from '../../../components/settings/OperationGrid';
+import OperationGrid, { type OperationColumnDef } from '../../../components/settings/OperationGrid';
 import { drawerMenuItemSx } from '../../../theme/formSx';
 import {
   copyMasterData,
@@ -42,14 +42,10 @@ const COMPANY_METRIC_KEYS: { value: MasterDataMetric; labelKey: string }[] = [
 type ScopeOption = 'companies' | 'departments';
 
 /**
- * The smallest widths of the full grid's columns, on 10 px of cell padding: together they need 882 px. A
- * value stays on one line and keeps its width beside its header; "Chiffre d'affaires" holds on one line in
- * the metric, "Société" in the type; longer texts wrap, the status widening to a line or two at most. The
- * name takes the room left.
+ * The full grid's columns take their widths from the texts they show (`OperationGrid`): the name, the type
+ * and the values on one line, the metric and the status on two at most.
  */
-const COLUMN_WIDTH = { type: 80, name: 220, metric: 124, value: 112, status: 120, statusMax: 320 } as const;
-const valueColumn = { width: COLUMN_WIDTH.value, minWidth: COLUMN_WIDTH.value, type: 'rightAligned' } as const;
-const wrapped = { wrapText: true, autoHeight: true } as const;
+const valueColumn = { type: 'rightAligned', fit: { kind: 'amount' } } as const;
 
 type GridRow = MasterDataCopyResultItem;
 
@@ -154,29 +150,26 @@ export default function MasterDataCopyPage() {
   if (includeDepartments && departmentsFrozen) blockedScopes.push('departments');
   const hasFrozenBlocking = blockedScopes.length > 0;
 
-  const columns = React.useMemo<ColDef[]>(() => [
+  const columns = React.useMemo<OperationColumnDef[]>(() => [
     // The name first, as the line on the budget copy: pinned on the left, it keeps its place.
     {
       field: 'entityName',
       headerName: t('admin.copy.columns.name'),
-      flex: 1,
-      minWidth: COLUMN_WIDTH.name,
+      fit: { kind: 'name', min: 220 },
       valueGetter: (params) => copyEntityLabel(t, params.data),
       cellStyle: (params) => params.data?.skipped ? { color: theme.palette.warning.dark } : undefined,
     },
     {
       field: 'entityType',
       headerName: t('admin.copy.columns.type'),
-      width: COLUMN_WIDTH.type,
-      ...wrapped,
+      fit: { kind: 'value' },
       valueFormatter: (params) => (params.value === 'company' ? t('admin.copy.entityTypes.company') : t('admin.copy.entityTypes.department')),
       cellStyle: (params) => params.data?.skipped ? { color: theme.palette.warning.dark } : undefined,
     },
     {
       field: 'metric',
       headerName: t('admin.copy.columns.metric'),
-      width: COLUMN_WIDTH.metric,
-      ...wrapped,
+      fit: { kind: 'label', share: 'method' },
       valueFormatter: (params) => metricLabel(params.value as MasterDataMetric, t),
       cellStyle: (params) => params.data?.skipped ? { color: theme.palette.warning.dark } : undefined,
     },
@@ -198,6 +191,7 @@ export default function MasterDataCopyPage() {
       field: 'newValue',
       headerName: t('admin.copy.columns.newValue'),
       ...valueColumn,
+      fit: { kind: 'amount', strong: true },
       valueFormatter: (params) => formatValue(params.value ?? null, locale, params.data.metric),
       cellStyle: (params): CellStyle => {
         if (params.data?.skipped) {
@@ -213,10 +207,7 @@ export default function MasterDataCopyPage() {
     {
       field: 'reason',
       headerName: t('admin.copy.columns.status'),
-      flex: 0.5,
-      minWidth: COLUMN_WIDTH.status,
-      maxWidth: COLUMN_WIDTH.statusMax,
-      ...wrapped,
+      fit: { kind: 'label', share: 'status' },
       valueGetter: (params) => (params.data ? t(`admin.copy.status.${masterDataCopyStatus(params.data)}`) : ''),
       cellStyle: (params) => params.data?.skipped ? { color: theme.palette.warning.dark } : { color: theme.palette.success.dark },
     },

@@ -26,6 +26,7 @@ import { SettingsPage } from '../../components/settings/SettingsPage';
 import { SettingsSection } from '../../components/settings/SettingsSection';
 import { OperationPanel, type OperationPreviewColumn, type OperationPreviewRow, type OperationStat } from '../../components/settings/OperationPanel';
 import OperationGrid, { type OperationColumn, type OperationColumnDef } from '../../components/settings/OperationGrid';
+import { OPERATION_NOTE_FONT_SIZE } from '../../components/settings/operationGridSizes';
 import { useBudgetColumns } from '../../hooks/useBudgetColumns';
 import { useFreezeState } from '../../hooks/useFreezeState';
 import FormattedNumberField from '../../components/inputs/FormattedNumberField';
@@ -62,19 +63,15 @@ type Outcome = { mode: 'preview' | 'done'; response: CopyBudgetResponse };
 type Tone = 'copy' | 'skip' | 'error';
 type Status = { text: string; tone: Tone };
 
-const noteSx = { fontSize: 12, color: 'kanap.text.tertiary', flexShrink: 0 } as const;
+const noteSx = { fontSize: OPERATION_NOTE_FONT_SIZE, color: 'kanap.text.tertiary', flexShrink: 0 } as const;
 
 /**
- * The smallest widths of the full grid's columns, on 10 px of cell padding, from the texts they hold:
- * "CAPEX" for the type; nine digits and their cents, on one line, for an amount; "À copier" on one line
- * and "Non valide en 2027" on two for a status; "Par défaut" on one line and "Manuel par société" on two
- * for a method. Ten columns need 1,082 px with the grid's borders. The room beyond goes four parts to the
- * line and one to each method (up to 138 px) and status (up to 140 px); an amount keeps its width beside
- * its header (`OperationGrid`).
+ * The full grid's columns take their widths from the texts they show (`OperationGrid`): the line, its
+ * type and the amounts on one line, a status or a method on two at most.
  */
-const COLUMN_WIDTH = { name: 200, nature: 64, amount: 120, method: 92, methodMax: 138, status: 90, statusMax: 140 } as const;
-const amountColumn = { width: COLUMN_WIDTH.amount, minWidth: COLUMN_WIDTH.amount, type: 'rightAligned' } as const;
-const wrappedColumn = (minWidth: number, max: number) => ({ minWidth, room: { parts: 1, max }, wrapText: true, autoHeight: true });
+const amountColumn = { type: 'rightAligned', fit: { kind: 'amount' } } as const;
+const statusFit = { kind: 'label', share: 'status', strong: true } as const;
+const methodFit = { kind: 'label', share: 'method' } as const;
 
 /** A calendar change the copy needs confirmed: a replacement calendar, or none. */
 export const needsCalendarConfirmation = (issues: CalendarIssue[] | undefined) => !!issues?.some((issue) => issue.kind !== 'disabled');
@@ -372,12 +369,16 @@ export default function CopyBudgetPage() {
   // The line and its type, then a group per part: its title names the part, so the column titles under it
   // keep only what tells them apart.
   const columns = useMemo<OperationColumnDef<Row>[]>(() => {
+    // The notes after a line's name (`LineNotes`), measured with it.
+    const lineNotes = (part: AmountsPart | undefined): string[] => (!outcome || !part || part.skipped ? [] : [
+      ...(part.prorated ? [t('operations.copyBudget.prorated')] : []),
+      ...(part.calendarIssues.length > 0 ? [t('operations.copyBudget.calendarNote')] : []),
+    ]);
     const defs: OperationColumnDef<Row>[] = [
       {
         field: 'name',
         headerName: t('operations.copyBudget.line'),
-        minWidth: COLUMN_WIDTH.name,
-        room: { parts: 4 },
+        fit: { kind: 'name', min: 200, notes: (row) => lineNotes(row.amounts) },
         cellRenderer: (params: any) => (
           <OperationLineCell {...params} notes={outcome ? <LineNotes part={params.data?.amounts} year={destinationYear} /> : undefined} />
         ),
@@ -387,7 +388,7 @@ export default function CopyBudgetPage() {
       defs.push({
         field: 'nature',
         headerName: t('operations.scope.label'),
-        width: COLUMN_WIDTH.nature,
+        fit: { kind: 'value' },
         valueFormatter: (p) => (p.value ? t(`operations.scope.${p.value}`) : ''),
         cellStyle: { color: theme.palette.kanap.text.secondary },
       });
@@ -415,6 +416,7 @@ export default function CopyBudgetPage() {
             colId: 'afterValue',
             headerName: t('operations.copyBudget.afterHeader', { column: columnName(destinationColumn), year: destinationYear }),
             ...amountColumn,
+            fit: { kind: 'amount', strong: true },
             valueGetter: (p) => (p.data ? copyAfterValue(p.data) : 0),
             valueFormatter: (p) => formatOperationAmount(p.value, locale),
             // A skipped line keeps its current value: shown muted.
@@ -423,7 +425,7 @@ export default function CopyBudgetPage() {
           {
             colId: 'amountsStatus',
             headerName: t('operations.copyBudget.grid.status'),
-            ...wrappedColumn(COLUMN_WIDTH.status, COLUMN_WIDTH.statusMax),
+            fit: statusFit,
             valueGetter: (p) => amountsStatus(p.data)?.text ?? '',
             cellStyle: (p) => toneStyle(amountsStatus(p.data)),
           },
@@ -440,25 +442,25 @@ export default function CopyBudgetPage() {
           {
             colId: 'allocationSource',
             headerName: t('operations.copyBudget.grid.allocationSource', { year: sourceYear }),
-            ...wrappedColumn(COLUMN_WIDTH.method, COLUMN_WIDTH.methodMax),
+            fit: methodFit,
             valueGetter: (p) => method((part) => allocationMethodLabel(t, part.sourceMethod))(p.data),
           },
           {
             colId: 'allocationCurrent',
             headerName: t('operations.copyBudget.grid.allocationCurrent', { year: destinationYear }),
-            ...wrappedColumn(COLUMN_WIDTH.method, COLUMN_WIDTH.methodMax),
+            fit: methodFit,
             valueGetter: (p) => method((part) => allocationMethodLabel(t, part.destinationMethod))(p.data),
           },
           {
             colId: 'allocationAfter',
             headerName: t('operations.copyBudget.grid.allocationAfter', { year: destinationYear }),
-            ...wrappedColumn(COLUMN_WIDTH.method, COLUMN_WIDTH.methodMax),
+            fit: methodFit,
             valueGetter: (p) => method((part) => allocationMethodLabel(t, part.resultMethod))(p.data),
           },
           {
             colId: 'allocationsStatus',
             headerName: t('operations.copyBudget.grid.status'),
-            ...wrappedColumn(COLUMN_WIDTH.status, COLUMN_WIDTH.statusMax),
+            fit: statusFit,
             valueGetter: (p) => allocationsStatus(p.data)?.text ?? '',
             cellStyle: (p) => toneStyle(allocationsStatus(p.data)),
           },

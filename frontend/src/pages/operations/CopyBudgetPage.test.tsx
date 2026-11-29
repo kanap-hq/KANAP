@@ -49,6 +49,12 @@ vi.mock('ag-grid-react', () => ({
 }));
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true }) }));
 vi.mock('../../components/AgGridBox', () => ({ default: ({ children }: { children?: React.ReactNode }) => <div>{children}</div> }));
+// The texts here are translation keys: measured, they take no room, and each column keeps the smallest
+// width of its kind (`operationGridSizes.test.ts` measures real texts).
+vi.mock('../../components/settings/operationGridSizes', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../components/settings/operationGridSizes')>()),
+  createOperationTextMetrics: () => ({ measure: () => 0, sortIcon: 0 }),
+}));
 // The server export the page offers, as the export button receives it.
 const exportButton = vi.hoisted(() => ({ props: undefined as any }));
 vi.mock('../../components/reports/ReportExportButton', () => ({
@@ -192,9 +198,8 @@ const openGrid = (count: number) => fireEvent.click(screen.getByRole('button', {
 const panelLines = () => within(screen.getAllByRole('table').find((table) => table.dataset.testid !== 'grid')!);
 const cell = (row: HTMLElement, col: string) => row.querySelector(`[data-col="${col}"]`)?.textContent;
 
-/** The room the full grid has in the content area, as measured in a 1,440, a 1,280 and a 1,024 px window. */
+/** The room the full grid has in the content area, as measured in a 1,440 and a 1,024 px window. */
 const GRID_AT_1440 = 1178;
-const GRID_AT_1280 = 1018;
 const GRID_AT_1024 = 752;
 /** The page's 880 px frame: its title, its options and its panel. */
 const pageFrame = () => screen.getByRole('heading', { level: 1 }).parentElement!.parentElement!;
@@ -208,19 +213,22 @@ const gridGroups = () => grid.props.columnDefs.map((col: any) => (col.children
   : col.colId ?? col.field));
 const gridById = () => Object.fromEntries(gridColumns().map((col) => [col.colId ?? col.field, col]));
 const gridIds = () => gridColumns().map((col) => col.colId ?? col.field);
+/** The smallest width the columns hold together, with the grid's two borders. */
+const gridMinWidth = () => gridColumns().reduce((sum, col) => sum + col.minWidth, 0) + 2;
 /**
- * Every column fits: the smallest widths of the columns (`minWidth`, or `width` for a fixed one) and the
- * grid's two borders hold within the grid, and every header may wrap instead of widening its column.
+ * Every column fits: the smallest widths the columns' texts need and the grid's two borders hold within
+ * the grid, and every header may wrap instead of widening its column.
  */
 function expectColumnsFit(gridWidth: number) {
-  const smallest = gridColumns().reduce((sum, col) => sum + (col.minWidth ?? col.width), 0);
-  expect(smallest + 2).toBeLessThanOrEqual(gridWidth);
+  expect(gridMinWidth()).toBeLessThanOrEqual(gridWidth);
   for (const col of gridColumns()) expect(col).toMatchObject({ wrapHeaderText: true, autoHeaderHeight: true });
 }
-/** These columns wrap their text over as many lines as it needs. */
+/** These columns wrap their text onto a second line; the others hold on one. */
 function expectTextsWrap(ids: string[]) {
-  const byId = Object.fromEntries(gridColumns().map((col) => [col.colId ?? col.field, col]));
-  for (const id of ids) expect(byId[id]).toMatchObject({ wrapText: true, autoHeight: true });
+  for (const col of gridColumns()) {
+    if (ids.includes(col.colId ?? col.field)) expect(col).toMatchObject({ wrapText: true, autoHeight: true });
+    else expect(col.wrapText).toBeUndefined();
+  }
 }
 
 async function pickYear(label: 'sourceYear' | 'destinationYear', year: number) {
@@ -439,10 +447,13 @@ describe('CopyBudgetPage', () => {
     await linesLoaded();
     openGrid(2);
     await screen.findByTestId('row-o-1');
-    // Four columns keep to the 880 px of the page frame: the line takes what the type and the amounts leave.
+    // Four columns keep to the 880 px of the page frame: the line takes what the type and the amounts leave,
+    // as they keep the width their texts need.
     act(() => grid.props.onGridSizeChanged({ clientWidth: 880, clientHeight: 0 }));
     const defs = gridById();
-    expect(defs.name).toMatchObject({ width: 880 - 2 - 64 - 2 * 120, minWidth: 200 });
+    for (const id of ['nature', 'sourceValue', 'destinationValue']) expect(defs[id].width).toBe(defs[id].minWidth);
+    expect(defs.sourceValue.minWidth).toBe(88);
+    expect(defs.name).toMatchObject({ width: 880 - 2 - defs.nature.width - defs.sourceValue.width - defs.destinationValue.width, minWidth: 200 });
     // The first sort is the column's own, as a grid `initialState` would not follow the columns' widths.
     expect(defs.sourceValue).toMatchObject({ initialSort: 'desc' });
     expect(grid.props.initialState).toBeUndefined();
@@ -471,13 +482,10 @@ describe('CopyBudgetPage', () => {
     ]);
     expectColumnsFit(GRID_AT_1440);
     expectTextsWrap(['amountsStatus', 'allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus']);
-    // The smallest widths, from the texts they hold: "CAPEX", nine digits and cents, "Non valide en 2027" and
-    // "Manuel par société" on two lines, "À copier" and "Par défaut" on one.
-    const smallest = Object.fromEntries(gridColumns().map((col) => [col.colId ?? col.field, col.minWidth ?? col.width]));
-    expect(smallest).toEqual({
-      name: 200, nature: 64, sourceValue: 120, destinationValue: 120, afterValue: 120, amountsStatus: 90,
-      allocationSource: 92, allocationCurrent: 92, allocationAfter: 92, allocationsStatus: 90,
-    });
+    // The smallest widths come from the texts: the line's 200 px, an amount's 88 px at least.
+    const before = gridById();
+    expect(before.name.minWidth).toBe(200);
+    for (const id of ['sourceValue', 'destinationValue', 'afterValue']) expect(before[id].minWidth).toBeGreaterThanOrEqual(88);
     // Two groups; under them the titles drop the words of their group.
     expect(gridGroups()).toEqual([
       'name', 'nature',
@@ -495,12 +503,15 @@ describe('CopyBudgetPage', () => {
       `operations.copyBudget.grid.allocationAfter {"year":${Y + 1}}`,
       'operations.copyBudget.grid.status',
     ]);
-    // The room beyond them: four parts to the line, one to each method and status; the amounts keep theirs.
+    // The room beyond them goes to the line, the statuses and the methods; the amounts and the type keep theirs.
     act(() => grid.props.onGridSizeChanged({ clientWidth: 1338, clientHeight: 0 }));
-    expect(Object.fromEntries(gridColumns().map((col) => [col.colId ?? col.field, col.width]))).toEqual({
-      name: 316, nature: 64, sourceValue: 120, destinationValue: 120, afterValue: 120, amountsStatus: 118,
-      allocationSource: 120, allocationCurrent: 120, allocationAfter: 120, allocationsStatus: 118,
-    });
+    const wide = gridById();
+    expect(gridColumns().reduce((sum, col) => sum + col.width, 0) + 2).toBe(1338);
+    for (const id of ['nature', 'sourceValue', 'destinationValue', 'afterValue']) expect(wide[id].width).toBe(wide[id].minWidth);
+    expect(wide.name.width).toBeGreaterThan(200);
+    for (const id of ['amountsStatus', 'allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus']) {
+      expect(wide[id].width).toBeGreaterThanOrEqual(wide[id].minWidth);
+    }
 
     fireEvent.click(button('copy'));
     expect(await screen.findByRole('heading', { name: 'operations.copyBudget.resultTitle' })).toBeInTheDocument();
@@ -559,8 +570,8 @@ describe('CopyBudgetPage', () => {
     const nameColumn = () => grid.props.columnDefs.find((col: any) => col.field === 'name');
     expect(grid.props.domLayout).toBe('autoHeight');
 
-    // Ten columns in the grid of a 1,280 px window: the name stays in view, and the grid's own scrollbar with it.
-    act(() => grid.props.onGridSizeChanged({ clientWidth: GRID_AT_1280, clientHeight: 0 }));
+    // Ten columns in a grid narrower than their texts need: the name stays in view, and the grid's own scrollbar with it.
+    act(() => grid.props.onGridSizeChanged({ clientWidth: gridMinWidth() - 1, clientHeight: 0 }));
     expect(nameColumn()).toMatchObject({ pinned: 'left' });
     expect(grid.props.domLayout).toBe('normal');
 

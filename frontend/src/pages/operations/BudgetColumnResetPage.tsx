@@ -8,13 +8,10 @@ import {
   TextField,
   useTheme,
 } from '@mui/material';
-import { AgGridReact } from 'ag-grid-react';
-import { useAgGridLocaleText } from '../../components/grid/useAgGridLocaleText';
-import type { ColDef } from 'ag-grid-community';
 import { ReportFilter, reportFilterMenuProps, reportFilterSelectSx } from '../../components/reports/ReportLayout';
 import ReportExportButton from '../../components/reports/ReportExportButton';
 import { useTranslation } from 'react-i18next';
-import AgGridBox from '../../components/AgGridBox';
+import OperationGrid, { type OperationColumnDef } from '../../components/settings/OperationGrid';
 import { SettingsPage } from '../../components/settings/SettingsPage';
 import { SettingsSection } from '../../components/settings/SettingsSection';
 import { OperationPanel } from '../../components/settings/OperationPanel';
@@ -49,7 +46,6 @@ export default function BudgetColumnResetPage() {
   const budgetColumns = useBudgetColumns();
   const BUDGET_COLUMNS: { value: BudgetColumn; label: string }[] = budgetColumns.shown.map((c) => ({ value: c.key, label: c.label }));
   const locale = useLocale();
-  const gridLocaleText = useAgGridLocaleText();
   const theme = useTheme();
   const queryClient = useQueryClient();
   const now = new Date();
@@ -110,27 +106,27 @@ export default function BudgetColumnResetPage() {
 
   const columnLabel = column ? budgetColumns.label(column) : '';
 
-  const columns = useMemo<ColDef[]>(() => [
+  // The grid's columns take their widths from the texts they show (`OperationGrid`).
+  const columns = useMemo<OperationColumnDef<ProcessedRow>[]>(() => [
     {
       field: 'product_name',
       headerName: t('operations.columnReset.product'),
-      flex: 1,
-      minWidth: 220,
+      fit: { kind: 'name', min: 220 },
       // The line's page opens in a new tab: the preview stays.
       cellRenderer: OperationLineCell,
     },
     ...(scope === 'all' ? [{
       field: 'nature',
       headerName: t('operations.scope.label'),
-      width: 110,
+      fit: { kind: 'value' },
       valueFormatter: (p: { value?: string | null }) => (p.value ? t(`operations.scope.${p.value}`) : ''),
       cellStyle: { color: theme.palette.kanap.text.secondary },
-    } as ColDef] : []),
+    } as OperationColumnDef<ProcessedRow>] : []),
     {
       field: 'currentValue',
       headerName: column ? t('operations.columnReset.currentHeader', { column: columnLabel, year }) : String(year),
-      width: 200,
-      // The first sort lives on the column: a grid `initialState` would drop the name's flex.
+      fit: { kind: 'amount', strong: true },
+      // The first sort lives on the column: a grid `initialState` would not follow the columns' widths.
       initialSort: 'desc',
       type: 'rightAligned',
       valueFormatter: (p) => formatOperationAmount(p.value, locale),
@@ -322,16 +318,7 @@ export default function BudgetColumnResetPage() {
 
       {showAll && loaded && (
         <SettingsSection variant="flat" title={t('operations.columnReset.allLinesTitle')}>
-          {/* Positioned: AG Grid places its screen reader helpers against this box, which would otherwise lengthen the page. */}
-          <Box component={AgGridBox} sx={{ position: 'relative' }}>
-            <AgGridReact
-              localeText={gridLocaleText}
-              rowData={processedData}
-              columnDefs={columns}
-              defaultColDef={{ sortable: true, resizable: true }}
-              domLayout="autoHeight"
-            />
-          </Box>
+          <OperationGrid<ProcessedRow> rowData={processedData} columns={columns} pinnedColumn="product_name" />
         </SettingsSection>
       )}
     </SettingsPage>

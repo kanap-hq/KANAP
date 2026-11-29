@@ -23,6 +23,12 @@ vi.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => 
 vi.mock('../../../hooks/useFreezeState', () => ({ useFreezeState: () => ({ data: undefined, isLoading: false }) }));
 vi.mock('../../../services/masterDataOperations', () => ({ copyMasterData: vi.fn() }));
 vi.mock('../../../components/AgGridBox', () => ({ default: ({ children }: { children?: React.ReactNode }) => <div>{children}</div> }));
+// The texts here are translation keys: measured, they take no room, and each column keeps the smallest
+// width of its kind (`operationGridSizes.test.ts` measures real texts).
+vi.mock('../../../components/settings/operationGridSizes', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../components/settings/operationGridSizes')>()),
+  createOperationTextMetrics: () => ({ measure: () => 0, sortIcon: 0 }),
+}));
 import deMasterData from '../../../locales/de/master-data.json';
 import deOps from '../../../locales/de/ops.json';
 import enMasterData from '../../../locales/en/master-data.json';
@@ -154,25 +160,26 @@ describe('MasterDataCopyPage preview and copy', () => {
     await waitFor(() => expect(grid.props?.rowData).toHaveLength(7));
     const columns = (): any[] => grid.props.columnDefs.map((col: any) => ({ ...grid.props.defaultColDef, ...col }));
     const byField = () => Object.fromEntries(columns().map((col) => [col.field, col]));
-    // The smallest widths of the columns and the grid's two borders, in the 1,018 px the content area has in a 1,280 px window.
-    expect(columns().reduce((sum, col) => sum + (col.minWidth ?? col.width), 0) + 2).toBeLessThanOrEqual(1018);
+    // The smallest widths the columns' texts need and the grid's two borders, in the 1,018 px the content area has in a 1,280 px window.
+    const smallest = columns().reduce((sum, col) => sum + col.minWidth, 0) + 2;
+    expect(smallest).toBeLessThanOrEqual(1018);
     const frame = screen.getByRole('heading', { level: 1 }).parentElement!.parentElement!;
     expect(frame).toContainElement(screen.getByRole('button', { name: 'admin.copy.dryRunBtn' }));
     expect(frame).not.toContainElement(screen.getByRole('heading', { name: 'admin.copy.allLinesTitle' }));
-    // Only the name takes the room left; the status widens to a line or two at most.
-    expect(columns().filter((col) => col.flex && !col.maxWidth).map((col) => col.field)).toEqual(['entityName']);
-    expect(byField().reason).toMatchObject({ maxWidth: 320 });
-    // "Chiffre d'affaires" on one line (103 px of text), "Société" (46 px) in a narrower type column; no group.
-    expect(byField().metric).toMatchObject({ width: 124 });
-    expect(byField().entityType).toMatchObject({ width: 80 });
+    // The widths come from the texts: the name's 220 px, a value's 88 px at least; no column flexes.
+    expect(byField().entityName.minWidth).toBe(220);
+    for (const field of ['sourceValue', 'destinationValue', 'newValue']) expect(byField()[field].minWidth).toBeGreaterThanOrEqual(88);
+    for (const col of columns()) expect(col.flex).toBeUndefined();
     expect(grid.props.columnDefs.some((col: any) => col.children)).toBe(false);
     for (const col of columns()) expect(col).toMatchObject({ wrapHeaderText: true, autoHeaderHeight: true });
-    for (const field of ['entityType', 'metric', 'reason']) expect(byField()[field]).toMatchObject({ wrapText: true, autoHeight: true });
+    // The metric and the status wrap onto a second line; the type and the values hold on one.
+    for (const field of ['metric', 'reason']) expect(byField()[field]).toMatchObject({ wrapText: true, autoHeight: true });
+    for (const field of ['entityName', 'entityType', 'sourceValue']) expect(byField()[field].wrapText).toBeUndefined();
     expect(grid.props.domLayout).toBe('autoHeight');
     // The name comes first, as the line on the budget copy, whether the grid fits or not.
     expect(columns().map((col) => col.field)).toEqual(['entityName', 'entityType', 'metric', 'sourceValue', 'destinationValue', 'newValue', 'reason']);
 
-    act(() => grid.props.onGridSizeChanged({ clientWidth: 752, clientHeight: 0 }));
+    act(() => grid.props.onGridSizeChanged({ clientWidth: smallest - 1, clientHeight: 0 }));
     expect(byField().entityName).toMatchObject({ pinned: 'left' });
     expect(columns()[0].field).toBe('entityName');
     expect(grid.props.domLayout).toBe('normal');
