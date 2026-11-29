@@ -36,7 +36,7 @@ The band at the top lists the zones in the order of the settings, the most sensi
 
 Click a row to show only its assets in the table below. Click it again to show every asset. The **No zone** row gives the number of assets that have no zone yet.
 
-Retired assets and retired technologies are left out. A zone marked **No longer offered** in the settings still shows while assets or directory services are placed in it. A zone removed from the settings while assets or directory services still name it shows after the others as **Unknown zone**, with its code.
+Retired assets and retired technologies are left out. A zone with **Stop offering** ticked in the settings still shows while assets or directory services are placed in it. A zone removed from the settings while assets or directory services still name it shows after the others as **Unknown zone**, with its code.
 
 If no zone exists yet, the page says so and, if you can read the settings, links to them.
 
@@ -44,7 +44,7 @@ If no zone exists yet, the page says so and, if you can read the settings, links
 
 Under the band, one button per control point gives its short name and its number of assets. Hover it to read the full title and what to do. Click it to show only the assets it concerns in the table, and again to show every asset.
 
-The most sensitive zone is the first zone of the settings that is not marked **No longer offered**.
+The most sensitive zone is the first zone of the settings that does not have **Stop offering** ticked.
 
 | Control point | Assets it lists |
 |---|---|
@@ -54,7 +54,7 @@ The most sensitive zone is the first zone of the settings that is not marked **N
 | **Less sensitive host** | The assets to raise: a host that runs an asset of a more sensitive zone (a Tier 1 host that runs a Tier 0 virtual machine, for example), or a member of a cluster in a more sensitive zone (a Tier 1 ESX host in a Tier 0 cluster, for example) |
 | **Application hosted** | The assets of the most sensitive zone that host an application in service. Review whether each application belongs there |
 
-For **Less sensitive host**, Kadratis reads the **Contains** relations of the assets and the members of the clusters. What runs an asset must sit in a zone at least as sensitive. A zone marked **No longer offered** or missing from the settings is ignored. An asset without a zone interrupts the check of the chain: Kadratis compares neither it nor the assets linked to it, and **Without a zone** lists it.
+For **Less sensitive host**, Kadratis reads the **Contains** relations of the assets and the members of the clusters. What runs an asset must sit in a zone at least as sensitive. A zone with **Stop offering** ticked or missing from the settings is ignored. An asset without a zone interrupts the check of the chain: Kadratis compares neither it nor the assets linked to it, and **Without a zone** lists it.
 
 Without any zone in the settings, only **Without a zone** shows, and the page asks you to add a zone.
 
@@ -79,7 +79,7 @@ With `infrastructure:member`, a box starts each row:
 - Tick rows to choose them one by one.
 - Tick the box in the header to choose every asset of the current filter, including those not loaded yet. You can then untick rows to leave them out.
 
-Changing the search or the filters clears the choice. **Assign to a zone** opens a dialog where you pick a zone, or **No zone** to clear it. A zone marked **No longer offered** cannot be chosen. Before you confirm, the dialog counts the assets whose zone will change out of the assets chosen. One assignment covers up to 5,000 assets: narrow the filters beyond that.
+Changing the search or the filters clears the choice. **Assign to a zone** opens a dialog where you pick a zone, or **No zone** to clear it. A zone with **Stop offering** ticked cannot be chosen. Before you confirm, the dialog counts the assets whose zone will change out of the assets chosen. One assignment covers up to 5,000 assets: narrow the filters beyond that.
 
 If assets enter the filter between the count and the confirmation, Kadratis refuses the change and counts again: check the new number, then confirm. Each changed asset gets an entry in the audit log, as when you edit it.
 

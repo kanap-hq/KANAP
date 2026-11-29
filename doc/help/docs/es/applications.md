@@ -170,7 +170,7 @@ Haga clic en cualquier fila para abrir el espacio de trabajo. El espacio de trab
 
 Las pestañas son **Vista general**, **Despliegues**, **Interfaces**, **Operaciones**, **Conformidad**, **Relaciones** e **Historial** (los cambios de la aplicación, vea [Historial de los registros](record-history.md)).
 
-**Valores que ya no se proponen**: la categoría, el ciclo de vida, los métodos de acceso y el ciclo de vida de un despliegue ofrecen los valores que siguen disponibles en [Configuración del Panorama IT](it-ops-settings.md). Un valor marcado **Dejar de proponer** permanece en las aplicaciones que ya lo tienen, que lo conservan al guardarse. Las demás aplicaciones no pueden tomarlo, ni en esta página, ni en masa, ni en una importación CSV, ni a través de Kad.
+**Valores que ya no se proponen**: la categoría, el ciclo de vida, los métodos de acceso y el ciclo de vida de un despliegue ofrecen los valores que siguen disponibles en [Configuración del Panorama IT](it-ops-settings.md). Un valor con **Dejar de proponer** marcado permanece en las aplicaciones que ya lo tienen, que lo conservan al guardarse. Las demás aplicaciones no pueden tomarlo, ni en esta página, ni en masa, ni en una importación CSV, ni a través de Kad.
 
 ### Encabezado
 
@@ -715,7 +715,7 @@ Para campos configurados en **Panorama IT > Configuración**, puede usar tanto e
 
 El sistema normaliza automáticamente los valores durante la importación, por lo que `Line-of-business`, `line-of-business` y `lob` se resuelven a la misma categoría. Las etiquetas que muestra la pantalla se aceptan en inglés, francés, alemán y español: `Active`, `Actif`, `Aktiv` y `Activo` designan el mismo ciclo de vida. Un archivo exportado en un idioma se importa por tanto en otro.
 
-Una categoría, un ciclo de vida o un método de acceso marcado **Dejar de proponer** se rechaza en una fila cuya aplicación no lo tiene ya. El error de la fila lista los valores permitidos.
+Una categoría, un ciclo de vida o un método de acceso con **Dejar de proponer** marcado se rechaza en una fila cuya aplicación no lo tiene ya. El error de la fila lista los valores permitidos.
 
 ### Coincidencia y actualizaciones
 

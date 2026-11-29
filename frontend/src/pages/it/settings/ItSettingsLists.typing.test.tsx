@@ -1,0 +1,115 @@
+import React from 'react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createAppTheme } from '../../../config/ThemeContext';
+import { KanapDialogProvider } from '../../../components/design';
+import ItOperationsSettingsPage from '../ItOperationsSettingsPage';
+import api from '../../../api';
+import type { ItOpsSettings } from '../../../services/itOpsSettings';
+
+const get = (api as unknown as { get: ReturnType<typeof vi.fn> }).get;
+const patch = (api as unknown as { patch: ReturnType<typeof vi.fn> }).patch;
+
+vi.mock('../../../api', () => ({ default: { get: vi.fn(), patch: vi.fn(), post: vi.fn() } }));
+vi.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true }) }));
+vi.mock('../NetboxSyncPage', () => ({ NetboxSyncPanel: () => <div>netbox panel</div> }));
+
+// Every list of subnets the page hands to its editor, in render order.
+const handed = vi.hoisted(() => ({ subnets: [] as Array<Array<Record<string, unknown>>> }));
+vi.mock('../../../components/settings/EnumEditor', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../../components/settings/EnumEditor')>();
+  const Real = original.default;
+  function Recording(props: React.ComponentProps<typeof Real>) {
+    const rows = props.items as unknown as Array<Record<string, unknown>>;
+    if (rows.some((row) => 'cidr' in row)) handed.subnets.push(rows);
+    return <Real {...props} />;
+  }
+  return { ...original, default: Recording, EnumEditor: Recording };
+});
+
+const LOCATIONS = [{ id: 'loc-1', location_reference: 'LOC-1', name: 'Site' }];
+const settings = {
+  applicationCategories: [], dataClasses: [], networkSegments: [{ code: 'lan', label: 'LAN', deprecated: false }], entities: [],
+  serverKinds: [], serverProviders: [], serverRoles: [], hostingTypes: [], lifecycleStates: [], interfaceProtocols: [],
+  interfaceDataCategories: [], interfaceTriggerTypes: [], interfacePatterns: [], interfaceFormats: [],
+  interfaceAuthModes: [], ipAddressTypes: [], accessMethods: [], incidentCategories: [], technologyFamilies: [],
+  adminZones: [], connectionTypes: [], domains: [],
+  subnets: [{ location_id: 'loc-1', cidr: '10.1.0.0/24', vlan_number: 20, network_zone: 'lan', description: 'Office', deprecated: false }],
+  businessCriticalityLevels: [], cyberCriticalityLevels: [], recoveryWaves: [],
+  lockedCodes: {}, protectedCodes: {},
+} as unknown as ItOpsSettings;
+
+const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
+
+/** Runs `step` outside `act`, as a keystroke or a server answer in the browser: React renders it on its own schedule. */
+async function outsideAct(step: () => void) {
+  const scope = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = scope.IS_REACT_ACT_ENVIRONMENT;
+  scope.IS_REACT_ACT_ENVIRONMENT = false;
+  try {
+    step();
+    await Promise.resolve();
+    await Promise.resolve();
+  } finally {
+    scope.IS_REACT_ACT_ENVIRONMENT = previous;
+  }
+}
+
+function typeInto(field: HTMLInputElement, value: string) {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, value);
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+describe('A save answered while another field of the list is typed', () => {
+  afterEach(() => {
+    get.mockReset();
+    patch.mockReset();
+    handed.subnets.length = 0;
+  });
+
+  it('never hands the editor rows older than the value just typed', async () => {
+    get.mockImplementation(async (url: string) => {
+      if (url === '/it-ops/settings') return { data: settings };
+      if (String(url).startsWith('/locations')) return { data: { items: LOCATIONS } };
+      return { data: { total: 0, usage: [] } };
+    });
+    let answer: () => void = () => undefined;
+    patch.mockImplementation((_url: string, body: Partial<ItOpsSettings>) => new Promise((resolve) => {
+      answer = () => resolve({ data: { ...settings, ...body } });
+    }));
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <MemoryRouter>
+            <KanapDialogProvider>
+              <ItOperationsSettingsPage />
+            </KanapDialogProvider>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </ThemeProvider>,
+    );
+    const title = await screen.findByRole('button', { name: /^Subnets/ });
+    await wait(50);
+    fireEvent.click(title);
+    const section = title.closest('.MuiAccordion-root') as HTMLElement;
+    // The CIDR is corrected and left: its save goes and waits for the server.
+    const cidr = within(section).getByDisplayValue('10.1.0.0/24');
+    fireEvent.change(cidr, { target: { value: '10.3.0.0/24' } });
+    fireEvent.blur(cidr);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    // The VLAN is typed, and the CIDR's answer arrives before React has rendered the keystroke.
+    const vlan = within(section).getByRole('spinbutton', { name: 'VLAN 10.3.0.0/24' }) as HTMLInputElement;
+    fireEvent.focus(vlan);
+    const from = handed.subnets.length;
+    await outsideAct(() => typeInto(vlan, '7'));
+    await outsideAct(() => answer());
+    await wait(50);
+    const after = handed.subnets.slice(from);
+    expect(after.length).toBeGreaterThan(0);
+    expect(after.map((rows) => rows[0].vlan_number)).toEqual(after.map(() => 7));
+    expect(vlan.value).toBe('7');
+  }, 20000);
+});

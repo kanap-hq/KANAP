@@ -1261,6 +1261,8 @@
     "description": "Description",
     "translationsHelp": "Leave a field empty to use the automatic translation when one exists, otherwise the base text.",
     "shownAs": "Shown: {{value}}",
+    "dragToReorder": "Drag to reorder",
+    "keepOneOffered": "Keep at least one value offered.",
     "graphTiers": {
       "top": "Top",
       "upper": "Upper",

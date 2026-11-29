@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { matchCatalogAliases, normalizeAlias, type CatalogTranslations } from './catalog-codes';
+import { codedRefusal, matchCatalogAliases, normalizeAlias, type CatalogTranslations } from './catalog-codes';
 import { shippedLabelIn, withShippedLabels } from './catalog-shipped-labels';
 
 export type CatalogOptionLike = { code: string; label?: string | null; deprecated?: boolean; translations?: CatalogTranslations; shippedLabels?: string[] };
@@ -29,7 +29,10 @@ export function findCatalogOption<T extends CatalogOptionLike>(
     : options;
   const matches = matchCatalogAliases(selectable, key);
   const distinct = [...new Map(matches.map((option) => [option.code, option])).values()];
-  if (distinct.length > 1) throw new BadRequestException(`"${String(input)}" matches several values (${distinct.map((option) => option.label || option.code).join(', ')}); use the exact name of one of them`);
+  if (distinct.length > 1) {
+    const names = distinct.map((option) => String(option.label || option.code)).join(', ');
+    throw codedRefusal('catalog_value_ambiguous', `"${String(input)}" matches several values (${names}); use the exact name of one of them`, { value: String(input), matches: names });
+  }
   return distinct[0] ?? null;
 }
 
@@ -154,7 +157,10 @@ export function resolveCatalogCode<T extends CatalogOptionLike>(input: unknown, 
   if (input === null || input === undefined || String(input).trim() === '') return null;
   const option = findCatalogOption(input, options);
   if (option) return option.code;
-  if (mode === 'strict') throw new BadRequestException(`Unknown value "${String(input)}"; use one of ${options.map((item) => item.label || item.code).join(', ')}`);
+  if (mode === 'strict') {
+    const allowed = options.map((item) => String(item.label || item.code)).join(', ');
+    throw codedRefusal('catalog_value_unknown', `Unknown value "${String(input)}"; use one of ${allowed}`, { value: String(input), allowed });
+  }
   return String(input).trim();
 }
 

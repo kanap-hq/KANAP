@@ -170,7 +170,7 @@ Cliquez sur n'importe quelle ligne pour ouvrir l'espace de travail. L'espace de 
 
 Les onglets sont **Vue d'ensemble**, **Déploiements**, **Interfaces**, **Exploitation**, **Conformité**, **Relations** et **Historique** (les modifications de l'application, voir [Historique des fiches](record-history.md)).
 
-**Valeurs qui ne sont plus proposées** : la catégorie, le cycle de vie, les méthodes d'accès et le cycle de vie d'un déploiement listent les valeurs encore proposées dans les [Paramètres de la Cartographie SI](it-ops-settings.md). Une valeur marquée **Ne plus proposer** reste sur les applications qui l'ont déjà, et elles la gardent quand elles sont enregistrées. Les autres applications ne peuvent pas la prendre, sur cette page, en masse, dans un import CSV ou par Kad.
+**Valeurs qui ne sont plus proposées** : la catégorie, le cycle de vie, les méthodes d'accès et le cycle de vie d'un déploiement listent les valeurs encore proposées dans les [Paramètres de la Cartographie SI](it-ops-settings.md). Une valeur dont la case **Ne plus proposer** est cochée reste sur les applications qui l'ont déjà, et elles la gardent quand elles sont enregistrées. Les autres applications ne peuvent pas la prendre, sur cette page, en masse, dans un import CSV ou par Kad.
 
 ### En-tête
 
@@ -715,7 +715,7 @@ Pour les champs configurés dans **Cartographie SI > Paramètres**, vous pouvez 
 
 Le système normalise automatiquement les valeurs lors de l'import, donc `Métier`, `metier` et `lob` se résolvent tous vers la même catégorie. Les libellés affichés à l'écran sont acceptés en anglais, en français, en allemand et en espagnol : `Active`, `Actif`, `Aktiv` et `Activo` désignent le même cycle de vie. Un fichier exporté dans une langue s'importe donc dans une autre.
 
-Une catégorie, un cycle de vie ou une méthode d'accès marqué **Ne plus proposer** est refusé sur une ligne dont l'application ne l'a pas déjà. L'erreur de la ligne liste les valeurs autorisées.
+Une catégorie, un cycle de vie ou une méthode d'accès dont la case **Ne plus proposer** est cochée est refusé sur une ligne dont l'application ne l'a pas déjà. L'erreur de la ligne liste les valeurs autorisées.
 
 ### Correspondance et mises à jour
 
