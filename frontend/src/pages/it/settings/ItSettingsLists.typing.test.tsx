@@ -71,15 +71,15 @@ describe('A save answered while another field of the list is typed', () => {
   });
 
   /** The page with its stored settings; every PATCH waits for `answer()`, which replies to the latest one. */
-  async function openSubnets() {
+  async function openSubnets(stored: ItOpsSettings = settings) {
     get.mockImplementation(async (url: string) => {
-      if (url === '/it-ops/settings') return { data: settings };
+      if (url === '/it-ops/settings') return { data: stored };
       if (String(url).startsWith('/locations')) return { data: { items: LOCATIONS } };
       return { data: { total: 0, usage: [] } };
     });
     const server = { answer: () => undefined as void, refuse: (_failure: unknown) => undefined as void };
     patch.mockImplementation((_url: string, body: Partial<ItOpsSettings>) => new Promise((resolve, reject) => {
-      server.answer = () => resolve({ data: { ...settings, ...body } });
+      server.answer = () => resolve({ data: { ...stored, ...body } });
       server.refuse = reject;
     }));
     render(
@@ -230,6 +230,107 @@ describe('A save answered while another field of the list is typed', () => {
     expect(describedText(office)).toContain('Description refused.');
     expect(within(section).getAllByText('CIDR refused.')).toHaveLength(1);
     expect(within(section).getAllByText('Description refused.')).toHaveLength(1);
+  }, 20000);
+
+  const twoSubnets = {
+    ...settings,
+    networkSegments: [...settings.networkSegments, { code: 'dmz', label: 'DMZ', deprecated: false }],
+    subnets: [
+      ...settings.subnets,
+      { location_id: 'loc-1', cidr: '10.2.0.0/24', vlan_number: 30, network_zone: 'lan', description: 'Lab', deprecated: false },
+    ],
+  } as unknown as ItOpsSettings;
+
+  /** Types `text` at the end of the focused field one key at a time, as a person does. */
+  async function typeKeys(field: HTMLInputElement, text: string) {
+    for (const key of text) {
+      fireEvent.change(field, { target: { value: field.value + key } });
+      await wait(110);
+    }
+  }
+
+  async function refuseCidrOfFirstRow(section: HTMLElement, refuse: (failure: unknown) => void) {
+    const cidr = within(section).getByDisplayValue('10.1.0.0/24');
+    fireEvent.change(cidr, { target: { value: '10.3.0.0/24' } });
+    fireEvent.blur(cidr);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    await act(async () => { refuse(refusal('CIDR refused.', 409)); });
+    await wait(50);
+    expect(within(section).getByRole('textbox', { name: 'CIDR 10.1.0.0/24' }).getAttribute('aria-invalid')).toBe('true');
+  }
+
+  it('puts back a description refused after its pause while the field keeps the focus and another refusal stands', async () => {
+    const { section, refuse } = await openSubnets(twoSubnets);
+    await refuseCidrOfFirstRow(section, refuse);
+    const lab = within(section).getByDisplayValue('Lab') as HTMLInputElement;
+    fireEvent.focus(lab);
+    await typeKeys(lab, ' x');
+    await wait(800);
+    expect(patch).toHaveBeenCalledTimes(2);
+    const sent = (patch.mock.calls[1][1] as { subnets: Array<{ cidr: string; description: string }> }).subnets;
+    expect(sent.map((row) => [row.cidr, row.description])).toEqual([['10.1.0.0/24', 'Office'], ['10.2.0.0/24', 'Lab x']]);
+    await act(async () => { refuse(refusal('Description refused.', 409)); });
+    await wait(50);
+    expect(lab.value).toBe('Lab');
+    expect(lab.getAttribute('aria-invalid')).toBe('true');
+    expect(describedText(lab)).toContain('Description refused.');
+    expect(within(section).getAllByText('Description refused.')).toHaveLength(1);
+    expect(within(section).getByRole('textbox', { name: 'CIDR 10.1.0.0/24' }).getAttribute('aria-invalid')).toBe('true');
+    await wait(800);
+    expect(patch).toHaveBeenCalledTimes(2);
+  }, 20000);
+
+  it('puts back a description refused after its pause while the field keeps the focus, with no other refusal', async () => {
+    const { section, refuse } = await openSubnets(twoSubnets);
+    const lab = within(section).getByDisplayValue('Lab') as HTMLInputElement;
+    fireEvent.focus(lab);
+    await typeKeys(lab, ' x');
+    await wait(800);
+    expect(patch).toHaveBeenCalledTimes(1);
+    await act(async () => { refuse(refusal('Description refused.', 409)); });
+    await wait(50);
+    expect(lab.value).toBe('Lab');
+    expect(lab.getAttribute('aria-invalid')).toBe('true');
+    expect(describedText(lab)).toContain('Description refused.');
+  }, 20000);
+
+  it('puts back a description refused after its pause in the row whose CIDR was refused before', async () => {
+    const { section, refuse } = await openSubnets(twoSubnets);
+    await refuseCidrOfFirstRow(section, refuse);
+    const office = within(section).getByDisplayValue('Office') as HTMLInputElement;
+    fireEvent.focus(office);
+    await typeKeys(office, ' x');
+    await wait(800);
+    expect(patch).toHaveBeenCalledTimes(2);
+    await act(async () => { refuse(refusal('Description refused.', 409)); });
+    await wait(50);
+    expect(office.value).toBe('Office');
+    expect(office.getAttribute('aria-invalid')).toBe('true');
+    expect(describedText(office)).toContain('Description refused.');
+    expect(describedText(within(section).getByRole('textbox', { name: 'CIDR 10.1.0.0/24' }))).toContain('CIDR refused.');
+  }, 20000);
+
+  it('puts back a refused box and a refused zone of another row while another refusal stands', async () => {
+    const { section, refuse } = await openSubnets(twoSubnets);
+    await refuseCidrOfFirstRow(section, refuse);
+    const retired = within(section).getByRole('checkbox', { name: /10\.2\.0\.0\/24$/ }) as HTMLInputElement;
+    fireEvent.click(retired);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
+    await act(async () => { refuse(refusal('Box refused.', 409)); });
+    await wait(50);
+    expect(retired.checked).toBe(false);
+    expect(retired.getAttribute('aria-invalid')).toBe('true');
+    expect(describedText(retired)).toContain('Box refused.');
+    const zone = within(section).getAllByRole('combobox').find((box) => /zone/i.test(box.getAttribute('aria-label') ?? '') && /10\.2\.0\.0\/24$/.test(box.getAttribute('aria-label') ?? ''))!;
+    fireEvent.mouseDown(zone);
+    fireEvent.click(await screen.findByRole('option', { name: 'DMZ' }));
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(3));
+    await act(async () => { refuse(refusal('Zone refused.', 409)); });
+    await wait(50);
+    expect(zone.textContent).toBe('LAN');
+    expect(zone.getAttribute('aria-invalid')).toBe('true');
+    expect(describedText(zone)).toContain('Zone refused.');
+    expect(within(section).getByRole('textbox', { name: 'CIDR 10.1.0.0/24' }).getAttribute('aria-invalid')).toBe('true');
   }, 20000);
 
   it('says a refusal of the whole save under the list, marks no cell, and drops it at the next save that goes through', async () => {

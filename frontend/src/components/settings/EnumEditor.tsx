@@ -283,15 +283,20 @@ const tableSx = {
 /**
  * A text field of a list that keeps what the person types while it has the cursor. The text shown
  * may differ from the text stored (a shipped value typed in English shows in the person's
- * language): the field shows it once it is left, never under the cursor.
+ * language): the field shows it once it is left, never under the cursor. A value changed from
+ * outside while the cursor stays (a refused save put back) replaces the typed text at once.
  */
 export function TypedTextField({ value, onText, onBlur, ...props }: Omit<TextFieldProps, 'value' | 'onChange'> & { value: string; onText: (text: string) => void }) {
-  const [typed, setTyped] = React.useState<string | null>(null);
+  // `echo` is the value the field received for the last keystroke; another value came from outside.
+  const [typed, setTyped] = React.useState<{ text: string; echo?: string } | null>(null);
+  if (typed && typed.echo === undefined) setTyped({ text: typed.text, echo: value });
+  else if (typed && typed.echo !== value) setTyped(null);
+  const shown = typed && (typed.echo === undefined || typed.echo === value) ? typed.text : value;
   return (
     <TextField
       {...props}
-      value={typed ?? value}
-      onChange={(e) => { setTyped(e.target.value); onText(e.target.value); }}
+      value={shown}
+      onChange={(e) => { setTyped({ text: e.target.value }); onText(e.target.value); }}
       onBlur={(e) => { setTyped(null); onBlur?.(e); }}
     />
   );
