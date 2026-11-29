@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -98,6 +98,17 @@ const unknownRefusal = () => Object.assign(new Error('Request failed with status
   code: 'ERR_BAD_REQUEST',
   response: { status: 400, data: { statusCode: 400, code: 'some_new_code', message: 'An English sentence of the server.' } },
 });
+
+type Gesture = 'emptyUser' | 'typePassword' | 'typeUser' | 'changeHost';
+const permutations = <T,>(items: T[]): T[][] => (items.length <= 1 ? [items]
+  : items.flatMap((item, index) => permutations([...items.slice(0, index), ...items.slice(index + 1)]).map((rest) => [item, ...rest])));
+/** The orders of three gestures, each also with a change of address second or third: 18 suites. */
+const GESTURE_SEQUENCES: Gesture[][] = permutations<Gesture>(['emptyUser', 'typePassword', 'typeUser']).flatMap((order) => [
+  order,
+  [order[0], 'changeHost', order[1], order[2]],
+  [order[0], order[1], 'changeHost', order[2]],
+]);
+const PASSWORD_REMOVED_NOTE = 'The saved password is removed with the user name.';
 
 describe('InstallationEmailPage', () => {
   beforeEach(() => {
@@ -225,19 +236,9 @@ describe('InstallationEmailPage', () => {
     expect(api.patch).toHaveBeenCalledWith('/admin/installation/email', { provider: 'smtp', smtp_user: null, smtp_password: null });
   });
 
-  it('shows in the password field what Save would send, whatever the order of the gestures', async () => {
-    type Gesture = 'emptyUser' | 'typePassword' | 'typeUser' | 'changeHost';
-    const permutations = <T,>(items: T[]): T[][] => (items.length <= 1 ? [items]
-      : items.flatMap((item, index) => permutations([...items.slice(0, index), ...items.slice(index + 1)]).map((rest) => [item, ...rest])));
-    const sequences: Gesture[][] = [];
-    for (const order of permutations<Gesture>(['emptyUser', 'typePassword', 'typeUser'])) {
-      sequences.push(order);
-      sequences.push([order[0], 'changeHost', order[1], order[2]]);
-      sequences.push([order[0], order[1], 'changeHost', order[2]]);
-    }
-    const NOTE = 'The saved password is removed with the user name.';
-    for (const sequence of sequences) {
-      vi.clearAllMocks();
+  it.each(GESTURE_SEQUENCES.map((sequence) => [sequence.join(' > '), sequence] as const))(
+    'shows in the password field what Save would send: %s',
+    async (_name, sequence) => {
       state = siteState(STORED_SMTP);
       renderPage();
       const smtp = await card('SMTP server');
@@ -256,7 +257,7 @@ describe('InstallationEmailPage', () => {
         const label = `${sequence.join(' > ')} (after ${gesture})`;
         const dots = !!within(smtp).queryByRole('button', { name: /Replace/ });
         const shown = dots ? null : (within(smtp).getByLabelText('Password') as HTMLInputElement).value;
-        const note = !!within(smtp).queryByText(NOTE);
+        const note = !!within(smtp).queryByText(PASSWORD_REMOVED_NOTE);
         // A typed password always shows, open, with its text.
         if (typed) expect([dots, shown], label).toEqual([false, typed]);
         // What Save would send: a refused save keeps the card as it is.
@@ -274,11 +275,11 @@ describe('InstallationEmailPage', () => {
         }
         if (dots) expect(body && 'smtp_password' in body, label).toBeFalsy();
       }
-      cleanup();
-    }
-  });
+    },
+  );
 
-  it('shows in the Resend key field what Save would send', async () => {
+  /** A saved Resend key, replaced: the field shows the typed key, after a change of sender too. */
+  async function replaceResendKey() {
     state = siteState({ provider: value('resend', { values: ['smtp', 'resend'] }), resend_api_key: secret(true, { max_length: 512 }) });
     renderPage();
     const resend = await card('Resend');
@@ -287,8 +288,17 @@ describe('InstallationEmailPage', () => {
     typeIn('API key', 'r');
     typeIn('API key', 're_new');
     typeIn('Sender', 'Other <other@example.test>');
+    return resend;
+  }
+
+  it('shows in the Resend key field the key typed after Replace, open', async () => {
+    const resend = await replaceResendKey();
     expect(within(resend).queryByRole('button', { name: /Replace/ })).toBeNull();
     expect((within(resend).getByLabelText('API key') as HTMLInputElement).value).toBe('re_new');
+  });
+
+  it('sends the Resend key the field shows', async () => {
+    const resend = await replaceResendKey();
     fireEvent.click(button(resend, 'Save'));
     await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
     expect((api.patch as any).mock.calls[0][1]).toMatchObject({ resend_api_key: 're_new' });
