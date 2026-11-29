@@ -435,6 +435,20 @@ describe('MasterDataCopyPage preview and copy', () => {
     expect(copyButton()).toBeEnabled();
   });
 
+
+  it('shows no line of the former options when the preview of new ones fails', async () => {
+    const thisYear = new Date().getFullYear();
+    vi.mocked(copyMasterData).mockResolvedValueOnce(PREVIEW as never).mockRejectedValueOnce(new Error('network'));
+    renderPage();
+    await screen.findByText(BILAN);
+    expect(grid.props.rowData).toHaveLength(7);
+    const destination = Number(screen.getByRole('combobox', { name: 'admin.copy.destinationYear' }).textContent);
+    await pickYear('admin.copy.destinationYear', destination === thisYear + 1 ? thisYear + 2 : thisYear + 1);
+    expect(await screen.findByText(/admin\.copy\.operationFailed/)).toBeInTheDocument();
+    expect(grid.props.rowData).toEqual([]);
+    expect(copyButton()).toBeDisabled();
+  });
+
 });
 
 /** The locale file's sentence for a key and its count, with its values put in. */

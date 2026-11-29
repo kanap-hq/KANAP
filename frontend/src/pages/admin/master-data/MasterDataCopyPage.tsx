@@ -259,10 +259,8 @@ export default function MasterDataCopyPage() {
   // read), the former lines stay under "Calculating…". No preview to come: no line.
   const fresh = !!outcome && outcome.key === optionsKey && !calculating;
   const waiting = !fresh && !previewError && (canPreview || (freezeLoading && !optionsIncomplete && !metricsMissing && !sameYear));
-  const rows = React.useMemo(
-    () => (fresh || waiting || previewError ? outcome?.response.results ?? [] : []),
-    [outcome, fresh, waiting, previewError],
-  );
+  // A failed preview shows no line: the former ones answer other options.
+  const rows = React.useMemo(() => (fresh || waiting ? outcome?.response.results ?? [] : []), [outcome, fresh, waiting]);
   // The copy ran with the options on screen: the grid shows what it did.
   const done = fresh && outcome?.mode === 'done';
   const columns = React.useMemo<OperationColumnDef[]>(() => [
