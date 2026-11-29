@@ -241,8 +241,6 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
   // the next save of the list that goes through). While one shows, the page says "Not saved".
   const [cellRefusals, setCellRefusals] = React.useState<Partial<Record<ListId, CellRefusal[]>>>({});
   const [listRefusals, setListRefusals] = React.useState<Partial<Record<ListId, unknown>>>({});
-  const refused = Object.values(cellRefusals).some((list) => !!list?.length) || Object.values(listRefusals).some(Boolean);
-  const autosave = useSettingsAutosave({ refused });
   const requested = useRequestedValues();
   const [state, applyAction] = React.useReducer(reducer, initialState);
   // The editors hand their rows to the page inside a transition, which React may not have rendered yet when
@@ -252,6 +250,16 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
     latestStateRef.current = reducer(latestStateRef.current, action);
     applyAction(action);
   }, []);
+
+  // The refusals on screen: on the lists tab, a reason under a list, a mark on a row still shown (a
+  // list loaded again with other rows marks none of them).
+  const refused = listsShown && (Object.values(listRefusals).some(Boolean)
+    || (Object.entries(cellRefusals) as Array<[ListId, CellRefusal[] | undefined]>).some(([id, marks]) => {
+      const shown = new Set(listRows(latestStateRef.current, id).map((row: any) => row.localId));
+      return (marks ?? []).some((one) => shown.has(one.localId));
+    }));
+  // The lists show their refusals themselves (marks, reasons under a list): only those count.
+  const autosave = useSettingsAutosave({ refused, refusalShown: () => false });
 
   const { data: locations } = useLocationOptions();
   // The refusal that last put each cell's stored value back, by list, row and column: its field

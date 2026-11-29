@@ -533,6 +533,18 @@ describe('BudgetColumnsSettingsPage', () => {
     expect(row(2).queryByText('Refused by the server.')).not.toBeInTheDocument();
   });
 
+  it('says Not saved while a refused switch shows its refusal, and no longer once it is changed again', async () => {
+    mocked.patch.mockImplementationOnce(async () => { throw refusedBy('Refused by the server.'); });
+    renderPage();
+    await waitForSetting();
+    fireEvent.click(row(3).getByRole('checkbox', { name: 'Show Forecast' }));
+    expect(await row(3).findByText('Refused by the server.', {}, { timeout: 2000 })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Not saved');
+    fireEvent.click(row(3).getByRole('checkbox', { name: 'Show Forecast' }));
+    expect(await screen.findByText('Saved', {}, { timeout: 2000 })).toBeInTheDocument();
+    expect(row(3).queryByText('Refused by the server.')).not.toBeInTheDocument();
+  });
+
   it('ties the refusal of a switch to it, marked invalid while the refusal shows', async () => {
     renderPage();
     await waitForSetting();

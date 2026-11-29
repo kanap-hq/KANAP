@@ -89,7 +89,6 @@ export default function KnowledgeTypesManager({ open, onClose }: Props) {
 function TypesDialog({ open, onClose, onExited }: Props & { onExited: () => void }) {
   const { t } = useTranslation(['knowledge', 'common']);
   const qc = useQueryClient();
-  const autosave = useSettingsAutosave();
   const requested = useRequestedValues();
   const { data, isLoading, error } = useQuery({
     queryKey: TYPES_KEY,
@@ -104,6 +103,9 @@ function TypesDialog({ open, onClose, onExited }: Props & { onExited: () => void
   const [focusKey, setFocusKey] = React.useState<string | null>(null);
   const [inUse, setInUse] = React.useState<{ key: string; name: string; usage: CatalogUsage } | null>(null);
   const [deleteError, setDeleteError] = React.useState<string | null>(null);
+  // The refusals on screen: those of the rows still in the list (a type deleted takes its own away).
+  const shownKeys = new Set([...types.map((item) => item.id), ...added]);
+  const autosave = useSettingsAutosave({ refusalShown: (field) => shownKeys.has(field.slice(0, field.lastIndexOf('.'))) });
 
   // Read when a save runs: a row added a moment ago may have been created by the save before it.
   const idOf = React.useCallback((key: string): string | null => (

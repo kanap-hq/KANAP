@@ -210,6 +210,29 @@ describe('The IT landscape lists on the shared editor', () => {
     expect(sent('adminZones')[1].adminZones.find((zone: { code: string }) => zone.code === 'zone_a').description).toBe('Core 2');
   }, 20000);
 
+  it('says Not saved while a refused order shows under its list, after another list is saved', async () => {
+    renderPage();
+    layRowsOut();
+    patch.mockImplementationOnce(async () => { throw Object.assign(new Error('No'), { response: { status: 409, data: { message: 'Order refused.' } } }); });
+    const zones = await openSection('adminZones');
+    await waitFor(() => expect(names(zones)).toEqual(['Zone B', 'Zone C', 'Zone A']));
+    await keyboardMove(within(zones).getByRole('button', { name: 'Drag to reorder Zone A' }), 'ArrowUp');
+    await waitFor(() => expect(sent('adminZones')).toHaveLength(1));
+    expect(await within(zones).findByText('Order refused.')).toBeTruthy();
+    await waitFor(() => expect(names(zones)).toEqual(['Zone B', 'Zone C', 'Zone A']));
+    const notSaved = () => screen.getAllByRole('status').some((node) => node.textContent === 'Not saved');
+    expect(notSaved()).toBe(true);
+    // Another list of the page saved: the refusal still shows, the header still says so.
+    const subnets = await openSection('subnets');
+    const description = within(subnets).getByDisplayValue('Office');
+    fireEvent.change(description, { target: { value: 'Head office' } });
+    fireEvent.blur(description);
+    await waitFor(() => expect(sent('subnets')).toHaveLength(1));
+    await wait(100);
+    expect(within(zones).getByText('Order refused.')).toBeTruthy();
+    expect(notSaved()).toBe(true);
+  }, 20000);
+
   it('keeps the zones in their order after an edit, and saves a drag as shown', async () => {
     renderPage();
     layRowsOut();

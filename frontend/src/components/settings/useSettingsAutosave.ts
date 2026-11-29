@@ -26,8 +26,8 @@ export interface SettingsAutosave {
   /**
    * The page's one save state, shown by `SettingsPage` in its header. `pending` while a text waits
    * (`hold`), like a text waiting for its pause. Once nothing waits or goes, `error` ("Not saved")
-   * while a refusal stands under a field (`errorOf`, or one the page shows itself: `refused`),
-   * whatever the other fields do, and while the busy server keeps a save.
+   * while the page shows a refusal (that of a field, `errorOf` and `refusalShown`, or its own,
+   * `refused`), whatever the other fields do, and while the busy server keeps a save.
    */
   status: AutosaveStatus;
   /**
@@ -79,10 +79,16 @@ export interface SettingsAutosaveOptions {
    */
   registry?: AutosaveRegistry;
   /**
-   * The page still shows a refusal that is not one of its fields' (a cell of a list marked, a
-   * reason under a list): the state says "Not saved" until it goes, as for a field.
+   * The page shows a refusal that is not one of its fields' (a cell of a list marked, a reason
+   * under a list, an alert): the state says "Not saved" while it shows, as for a field.
    */
   refused?: boolean;
+  /**
+   * The page shows the refusal of `field` now (`errorOf`). Every field's by default; a page that
+   * hides some (the fields of another record, a record deleted) or shows its refusals itself says
+   * which: the state says "Not saved" only for a refusal on screen.
+   */
+  refusalShown?: (field: string) => boolean;
 }
 
 /** What leaving the page needs from one autosave of a registry. */
@@ -329,7 +335,8 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
 
   // Once nothing waits or goes, "Not saved" while, and only while, a refusal stands under a field (or
   // the busy server keeps a save, `error`): the saves of the other fields neither clear it nor raise it.
-  const refusalStands = Object.keys(refusals).length > 0 || !!options?.refused;
+  const refusalShown = options?.refusalShown;
+  const refusalStands = Object.keys(refusals).some((field) => !refusalShown || refusalShown(field)) || !!options?.refused;
   const progress: AutosaveStatus = holding && (status === 'idle' || status === 'saved') ? 'pending' : status;
   const busy = progress === 'pending' || progress === 'saving' || progress === 'conflict';
   const shownStatus: AutosaveStatus = busy ? progress

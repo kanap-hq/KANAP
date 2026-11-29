@@ -471,6 +471,42 @@ describe('RolesPage name and description', () => {
     expect(api.put).not.toHaveBeenCalled();
   });
 
+  const notSaved = () => screen.getAllByRole('status').some((node) => node.textContent === 'common:status.notSaved');
+
+  async function refuseName() {
+    api.put.mockRejectedValueOnce({ response: { status: 400, data: { code: 'ROLE_NAME_RESERVED', message: 'Reserved.' } } });
+    renderPage();
+    const name = await screen.findByLabelText('roles.fields.roleName') as HTMLInputElement;
+    await waitFor(() => expect(name.value).toBe('Buyers'));
+    fireEvent.change(name, { target: { value: 'Lecteur budget' } });
+    fireEvent.blur(name);
+    expect(await screen.findByText('errors:ROLE_NAME_RESERVED')).toBeTruthy();
+    expect(notSaved()).toBe(true);
+  }
+
+  it('says Not saved only while the refusal of a role shows: not on another role, again back on it', async () => {
+    await refuseName();
+    fireEvent.click(screen.getByRole('button', { name: /Readers/ }));
+    await waitFor(() => expect((screen.getByLabelText('roles.fields.roleName') as HTMLInputElement).value).toBe('Readers'));
+    expect(screen.queryByText('errors:ROLE_NAME_RESERVED')).toBeNull();
+    expect(notSaved()).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: /Buyers/ }));
+    await waitFor(() => expect((screen.getByLabelText('roles.fields.roleName') as HTMLInputElement).value).toBe('Buyers'));
+    expect(screen.getByText('errors:ROLE_NAME_RESERVED')).toBeTruthy();
+    expect(notSaved()).toBe(true);
+  });
+
+  it('no longer says Not saved once the role whose refusal showed is deleted', async () => {
+    api.delete.mockResolvedValueOnce({ data: { ok: true } });
+    await refuseName();
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.delete' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'common:buttons.delete' }));
+    await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/roles/r1'));
+    await waitFor(() => expect((screen.getByLabelText('roles.fields.roleName') as HTMLInputElement).value).toBe('Readers'));
+    expect(screen.queryByText('errors:ROLE_NAME_RESERVED')).toBeNull();
+    expect(notSaved()).toBe(false);
+  });
+
   it('puts the stored name back when the server refuses it, the refusal under the field', async () => {
     api.put.mockRejectedValueOnce({ response: { status: 400, data: { code: 'ROLE_NAME_RESERVED', message: 'This name belongs to a system or built-in role.' } } });
     renderPage();

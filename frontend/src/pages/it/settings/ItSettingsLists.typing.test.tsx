@@ -524,6 +524,7 @@ describe('A save answered while another field of the list is typed', () => {
     await wait(50);
     const alerts = () => within(section).queryAllByRole('alert').filter((one) => one.textContent === 'CIDR refused.');
     expect(alerts()).toHaveLength(1);
+    expect(screen.getByRole('status')).toHaveTextContent('Not saved');
     const first = alerts()[0];
     // Back into view: the cell shows its reason, the announcement is the same one.
     box.scrollTop = 0;
@@ -577,6 +578,37 @@ describe('A save answered while another field of the list is typed', () => {
     await wait(50);
     expect(within(section).queryByText('CIDR refused.')).toBeNull();
     expect(header()).toHaveTextContent('Saved');
+  }, 20000);
+
+  const notSaved = () => screen.queryAllByRole('status').some((node) => node.textContent === 'Not saved');
+
+  it('no longer says Not saved once the list loaded again has other rows, which no mark names', async () => {
+    const { section, refuse, queryClient } = await openSubnets(twoSubnets);
+    await refuseCidrOfFirstRow(section, refuse);
+    expect(notSaved()).toBe(true);
+    const elsewhere = { ...twoSubnets, subnets: [{ ...twoSubnets.subnets[0], cidr: '10.8.0.0/24' }, twoSubnets.subnets[1]] } as unknown as ItOpsSettings;
+    get.mockImplementation(async (url: string) => {
+      if (url === '/it-ops/settings') return { data: elsewhere };
+      if (String(url).startsWith('/locations')) return { data: { items: LOCATIONS } };
+      return { data: { total: 0, usage: [] } };
+    });
+    await act(async () => { await queryClient.refetchQueries({ queryKey: ['it-ops-settings'] }); });
+    await wait(50);
+    expect(within(section).getByDisplayValue('10.8.0.0/24')).toBeTruthy();
+    expect(shownReasons(section, 'CIDR refused.')).toHaveLength(0);
+    expect(notSaved()).toBe(false);
+  }, 20000);
+
+  it('says Not saved while the lists tab shows a refusal, not on the other tab', async () => {
+    const { section, refuse } = await openSubnets(twoSubnets);
+    await refuseCidrOfFirstRow(section, refuse);
+    expect(notSaved()).toBe(true);
+    fireEvent.click(screen.getByRole('tab', { name: 'Netbox' }));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Netbox', selected: true })).toBeTruthy());
+    expect(notSaved()).toBe(false);
+    fireEvent.click(screen.getByRole('tab', { name: 'Lists' }));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Lists', selected: true })).toBeTruthy());
+    expect(notSaved()).toBe(true);
   }, 20000);
 
   it('says Not saved while a refusal of the whole list shows under it, a change typed back included', async () => {

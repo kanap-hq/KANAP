@@ -328,6 +328,21 @@ describe('KnowledgeTypesManager', () => {
     expect((field('Stop offering Runbook') as HTMLInputElement).checked).toBe(true);
   });
 
+  it('no longer says Not saved once the type whose refusal showed is deleted', async () => {
+    mocked.patch.mockRejectedValueOnce(refused('Order refused by the server.'));
+    renderManager();
+    const order = await screen.findByLabelText('Order of Runbook');
+    fireEvent.focus(order);
+    fireEvent.change(order, { target: { value: '5' } });
+    fireEvent.blur(order);
+    expect(await screen.findByText('Order refused by the server.')).toBeTruthy();
+    expect(screen.getByText('Not saved')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Runbook' }));
+    await waitFor(() => expect(screen.queryByLabelText('Name of Runbook')).toBeNull());
+    expect(screen.queryByText('Order refused by the server.')).toBeNull();
+    expect(screen.queryByText('Not saved')).toBeNull();
+  });
+
   it('deletes a free type without a dialog, and offers Stop offering for a type documents use', async () => {
     mocked.delete.mockImplementation(async (url: string) => {
       if (url.endsWith('/policy')) throw refused('Cannot delete document type in use.', 409, { code: 'RECORD_USED_BY', usages: [{ type: 'documents', total: 3 }] });

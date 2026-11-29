@@ -766,6 +766,13 @@ describe('AgentWorkspacePage mission', { timeout: 20000 }, () => {
     expect(rowInput('Tickets per check').value).toBe(stored);
     expect(rowInput('Tickets per check').getAttribute('aria-invalid')).toBe('true');
     expect(screen.queryByRole('alert', { name: /Couldn't save/ })).toBeNull();
+    // The section says Not saved while the refusal shows, and no longer once the field is changed again.
+    const notSaved = () => screen.queryAllByRole('status').some((node) => node.textContent === 'Not saved');
+    expect(notSaved()).toBe(true);
+    fireEvent.change(rowInput('Tickets per check'), { target: { value: '8' } });
+    fireEvent.blur(rowInput('Tickets per check'));
+    await waitFor(() => expect(screen.queryByText('The server refused this value.')).toBeNull());
+    await waitFor(() => expect(notSaved()).toBe(false));
   });
 });
 
