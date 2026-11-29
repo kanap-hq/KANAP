@@ -11,7 +11,7 @@ import { AuditLogsService } from '../audit-logs.service';
 import { loadAuditHistoryItem, loadAuditReferences } from '../audit-references';
 import { readableFamilies, type ReferenceReader } from '../record-history/families';
 import type { RecordHistoryChange, RecordHistoryItem } from '../record-history.service';
-import { audit, seedHistoryData, type HistorySeed } from './record-history.fixtures';
+import { audit, seedHistoryData, seedPerson, type HistorySeed } from './record-history.fixtures';
 
 // The audit log detail of a child row whose payload the field table cannot read (a list of month
 // amounts, a set of owners, a set of linked records): `GET /audit-logs/:id` also answers the row as
@@ -208,6 +208,66 @@ async function testDeletedRecordSide(tenantId: string, data: HistorySeed) {
   console.log('  a link set whose writing record is deleted reads on the side its payload lists: OK');
 }
 
+/** The presentation of one entry for one reader, and every statement it sent. */
+async function presentWithStatements(
+  runner: QueryRunner, tenantId: string, entryId: string, permissions: Record<string, string>,
+  userId = '00000000-0000-4000-8000-000000000001',
+) {
+  const [found] = await runner.query(`SELECT * FROM audit_log WHERE tenant_id = $1 AND id = $2`, [tenantId, entryId]);
+  const statements: string[] = [];
+  const manager = new Proxy(runner.manager, {
+    get(target, property, receiver) {
+      if (property === 'query') {
+        return (sql: string, params?: unknown[]) => {
+          statements.push(sql);
+          return target.query(sql, params);
+        };
+      }
+      return Reflect.get(target, property, receiver);
+    },
+  }) as EntityManager;
+  const reader: ReferenceReader = { manager, tenantId, userId, isAdmin: false, viewer: { userId, isAdmin: false } };
+  const rights = { tenantId, isAdmin: false, permissions };
+  const references = await loadAuditReferences(reader, found, readableFamilies(rights));
+  const presented = await loadAuditHistoryItem(reader, rights, found, references);
+  return { presented, references, statements };
+}
+
+/**
+ * A reader bounded by their participation reads none of the own data of a record outside it (an
+ * application's deployments), as the record's History tab answers them 404; the record they take
+ * part in reads it.
+ */
+async function testParticipationReader(tenantId: string, data: HistorySeed) {
+  await withRunner(tenantId, async (runner) => {
+    const permissions = { applications: 'reader', infrastructure: 'reader' } as const;
+    const contributor = await seedPerson(runner, tenantId, { first: 'Bea', last: 'Contributor' }, permissions, { exactRoleName: 'Business Contributor' });
+    const [owned] = await runner.query(
+      `INSERT INTO applications (tenant_id, name, sequential_id) VALUES ($1, 'Owned App', 'APP-77') RETURNING id`, [tenantId],
+    );
+    await runner.query(
+      `INSERT INTO application_owners (tenant_id, application_id, user_id, owner_type) VALUES ($1, $2, $3, 'business')`,
+      [tenantId, owned.id, contributor.id],
+    );
+    for (const [application, expected] of [[data.application, false], [owned.id, true]] as const) {
+      const [instance] = await runner.query(
+        `INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id`, [tenantId, application],
+      );
+      const entryId = await audit(runner, {
+        table: 'app_asset_assignments', recordId: randomUUID(), action: 'update',
+        before: { app_instance_id: instance.id, ids: [] }, after: { app_instance_id: instance.id, ids: [data.asset] },
+      });
+      const { presented, statements } = await presentWithStatements(runner, tenantId, entryId, permissions, contributor.id);
+      assert.equal(presented?.table, 'applications');
+      assert.equal(
+        statements.some((sql) => /\bFROM\s+app_instances\b/i.test(sql)), expected,
+        expected ? 'the application the contributor owns reads its deployments' : 'an application outside the participation reads none of its deployments',
+      );
+    }
+  });
+  console.log('  a reader bounded by participation reads no own data of a record outside it: OK');
+}
+
 /** Every statement the presentation sends names its tenant. */
 async function testTenantPredicate(tenantId: string, entries: Entries) {
   await withRunner(tenantId, async (runner) => {
@@ -255,6 +315,7 @@ async function run() {
     await testOrganizationReader(tenantId, entries);
     await testTenantPredicate(tenantId, entries);
     await testDeletedRecordSide(tenantId, data);
+    await testParticipationReader(tenantId, data);
     console.log('audit-log-detail-history.integration.spec: ok');
   } finally {
     await dropRaceTenant(tenantId);

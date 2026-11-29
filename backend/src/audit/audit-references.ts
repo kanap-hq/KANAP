@@ -1,7 +1,7 @@
 import { hasLevel } from '../common/relations/relations-access';
 import { RECORD_HISTORY, recordHistoryChildKind, recordHistoryEntry, type RecordHistoryRecord } from './record-history.inventory';
 import { historyFields } from './record-history/fields';
-import { REFERENCE_FAMILIES, resolveReferences, type FamilyKey, type ReferenceReader } from './record-history/families';
+import { recordIsVisible, REFERENCE_FAMILIES, resolveReferences, type FamilyKey, type ReferenceReader } from './record-history/families';
 import { loadPageContext, type PageContextReader } from './record-history/page-context';
 import { presentItem, type RecordHistoryItem } from './record-history/presenters';
 
@@ -269,8 +269,8 @@ async function candidateByPayload(
  * detail names as the row's record (`record_parent`); for a reader who may name none, the first
  * candidate whose record exists, else the candidate whose kind holds the records the payload lists
  * (a link written from either side names the record of one side only); with none, nothing. The references are named under the reader's rights, as the
- * history names them; a reader who may not open the record reads none of its own data (its
- * versions, dimensions...). Null for any other entry.
+ * history names them; a reader who may not open the record (its module, its visibility) reads none
+ * of its own data (its versions, dimensions...). Null for any other entry.
  */
 export async function loadAuditHistoryItem(
   reader: ReferenceReader,
@@ -305,7 +305,10 @@ export async function loadAuditHistoryItem(
     created_at: createdAt,
     created_at_text: new Date(createdAt).toISOString(),
   };
-  const recordReadable = hasLevel(rights, chosen.entry.module, chosen.entry.level);
+  // The record's own data needs the record's module and the record itself, as its History tab
+  // answers 404 to a reader outside their participation.
+  const recordReadable = hasLevel(rights, chosen.entry.module, chosen.entry.level)
+    && await recordIsVisible(reader, chosen.family, chosen.id);
   const context = await loadPageContext(rights, chosen.entry, chosen.id, [row], reader, { recordReadable });
   return { table: chosen.entry.table, item: presentItem(row, chosen.entry, context) };
 }
