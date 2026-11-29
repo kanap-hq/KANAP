@@ -923,6 +923,24 @@
       },
       "before": null,
       "writer": "audit/security-events.ts:296"
+    },
+    {
+      "writer": "audit/security-events.ts:296",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/audit-logs/export",
+        "query": {
+          "format": "csv",
+          "q": "Ava",
+          "sort": "created_at:DESC"
+        },
+        "resource": "audit-logs",
+        "rows": 2589,
+        "user_agent": "Mozilla/5.0"
+      }
     }
   ],
   "freeze_states": [
@@ -2091,6 +2109,341 @@
         "trial_end": null
       },
       "writer": "admin/tenants/admin-tenants.service.ts:293"
+    }
+  ],
+  "spend_round_inputs": [
+    {
+      "writer": "spend/round-inputs.util.ts:484",
+      "action": "create",
+      "before": null,
+      "after": {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "44444444-4444-4444-8444-444444444444",
+        "measure": "planned",
+        "period_start": "2026-01-01",
+        "period_end": "2026-12-31",
+        "method": "manual",
+        "spread_profile_name": null,
+        "last_calculation": null,
+        "fte": null,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "updated_by": "55555555-5555-4555-8555-555555555555"
+      }
+    },
+    {
+      "writer": "spend/round-inputs.util.ts:484",
+      "action": "update",
+      "before": {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "44444444-4444-4444-8444-444444444444",
+        "measure": "planned",
+        "period_start": "2026-01-01",
+        "period_end": "2026-12-31",
+        "method": "spread",
+        "spread_profile_name": "flat",
+        "last_calculation": {
+          "kind": "annual",
+          "total": "150000",
+          "profile": "flat",
+          "active_months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "weights": [
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1"
+          ]
+        },
+        "fte": null,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "updated_by": "55555555-5555-4555-8555-555555555555"
+      },
+      "after": {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "version_id": "44444444-4444-4444-8444-444444444444",
+        "measure": "planned",
+        "period_start": "2026-01-01",
+        "period_end": "2026-08-31",
+        "method": "computed",
+        "spread_profile_name": null,
+        "last_calculation": {
+          "kind": "computed",
+          "total": "100520.00",
+          "fte": "0.67",
+          "fte_period": "1",
+          "month_amounts": [
+            "12565.00",
+            "12565.00",
+            "12565.00",
+            "12565.00",
+            "12565.00",
+            "12565.00",
+            "12565.00",
+            "12565.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00"
+          ],
+          "fte_months": [
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "active_months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "lines": [
+            {
+              "fte": "0.67",
+              "label": "Contractor",
+              "total": "100520.00",
+              "quantity": "1",
+              "frequency": "monthly",
+              "unit_price": "12565",
+              "kind": "people",
+              "working_day_profile_code": null,
+              "working_day_profile_name": null,
+              "active_months": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "day_counts": null,
+              "total_days": null,
+              "month_amounts": [
+                "12565.00",
+                "12565.00",
+                "12565.00",
+                "12565.00",
+                "12565.00",
+                "12565.00",
+                "12565.00",
+                "12565.00",
+                "0.00",
+                "0.00",
+                "0.00",
+                "0.00"
+              ],
+              "fte_months": [
+                "1",
+                "1",
+                "1",
+                "1",
+                "1",
+                "1",
+                "1",
+                "1",
+                "0",
+                "0",
+                "0",
+                "0"
+              ],
+              "fte_period": "1"
+            }
+          ]
+        },
+        "fte": "0.67",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "updated_by": "55555555-5555-4555-8555-555555555555",
+        "lines": [
+          {
+            "id": "66666666-6666-4666-8666-666666666666",
+            "sort": 0,
+            "label": "Contractor",
+            "kind": "people",
+            "quantity": "1",
+            "unit_price": "12565",
+            "frequency": "monthly"
+          }
+        ]
+      }
+    }
+  ],
+  "contracts": [
+    {
+      "writer": "contracts/contract-renewal.service.ts:690",
+      "action": "update",
+      "before": {
+        "renewal_task": null
+      },
+      "after": {
+        "renewal_task": {
+          "task_id": "77777777-7777-4777-8777-777777777777",
+          "item_number": 40,
+          "term_end": "2027-03-31",
+          "deadline": "2026-12-31"
+        }
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "writer": "tasks/tasks-unified.service.ts:883",
+      "action": "create",
+      "before": null,
+      "after": {
+        "id": "77777777-7777-4777-8777-777777777777",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "item_number": 40,
+        "title": "Decide the renewal",
+        "description": "Decide on the contract page.",
+        "status": "open",
+        "priority_level": "normal",
+        "due_date": "2026-12-31",
+        "related_object_type": "contract",
+        "related_object_id": "88888888-8888-4888-8888-888888888888",
+        "assignee_user_id": "55555555-5555-4555-8555-555555555555",
+        "creator_id": null,
+        "owner_ids": [],
+        "viewer_ids": [],
+        "labels": [],
+        "created_at": "2026-11-02T09:30:00.000Z"
+      }
+    }
+  ],
+  "app_asset_assignments": [
+    {
+      "writer": "app-asset-assignments/app-asset-assignments.service.ts:476",
+      "action": "create",
+      "before": null,
+      "after": {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "app_instance_id": "99999999-9999-4999-8999-999999999999",
+        "asset_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "role": "virtualization",
+        "since_date": null,
+        "notes": null,
+        "created_at": "2026-11-02T09:30:00.000Z"
+      }
+    }
+  ],
+  "asset_technologies": [
+    {
+      "writer": "technologies/operating-system.service.ts:386",
+      "action": "create",
+      "before": null,
+      "after": {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "asset_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "technology_version_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "is_operating_system": true,
+        "source": "manual"
+      }
+    }
+  ],
+  "asset_relations": [
+    {
+      "writer": "assets/services/assets-relations.service.ts:186",
+      "action": "update",
+      "before": {
+        "relations": []
+      },
+      "after": {
+        "relations": [
+          {
+            "related_asset_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "relation_type": "contains"
+          }
+        ]
+      }
+    }
+  ],
+  "technologies": [
+    {
+      "writer": "technologies/technologies.service.ts:368",
+      "action": "create",
+      "before": null,
+      "after": {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "name": "Veeam Backup & Replication",
+        "cve_names": [
+          {
+            "vendor": "Veeam",
+            "product": "Backup & Replication",
+            "version": null
+          }
+        ],
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "editor": "Veeam"
+      }
+    }
+  ],
+  "portfolio_requests": [
+    {
+      "writer": "portfolio/portfolio-requests.service.ts:1236",
+      "action": "create",
+      "before": null,
+      "after": {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "item_number": 4,
+        "name": "Warehouse inventory",
+        "feasibility_review": {},
+        "criteria_values": {},
+        "created_at": "2026-11-02T09:30:00.000Z"
+      }
+    }
+  ],
+  "roles": [
+    {
+      "writer": "roles/roles.controller.ts:93",
+      "action": "delete",
+      "before": {
+        "role_name": "Old role",
+        "role_description": null,
+        "permissions": {}
+      },
+      "after": null
     }
   ]
 }

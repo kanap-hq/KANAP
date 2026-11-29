@@ -72,6 +72,43 @@ function historyLabels(): Set<string> {
   return names;
 }
 
+/** The fields each label of the record history declares (`<NAME>_FIELDS` of `records/*.ts`, mapped by label). */
+/** The fields of the record history that declare their family (`shown('asset')`, `hidden(reason, 'user')`): the server names their ids. */
+function historyFamilyFields(): Set<string> {
+  const out = new Set<string>();
+  if (!hasBackend) return out;
+  const constants = new Map<string, string[]>();
+  const labels = new Map<string, string>();
+  for (const file of backendFiles().filter((name) => /^audit\/record-history\/records\//.test(name))) {
+    const source = fs.readFileSync(new URL(file, BACKEND_SRC), 'utf8');
+    for (const block of source.matchAll(/const (\w+)(?::[^=]+)? = \{\n([\s\S]*?)\n\};/g)) {
+      const fields = [...block[2].matchAll(/^ {2}(\w+): (?:shown\('\w+'\)|hidden\('[^']*', '\w+'\))/gm)].map((match) => match[1]);
+      if (fields.length > 0) constants.set(block[1], fields);
+      for (const match of block[2].matchAll(/^ {2}(\w+): (\w+_FIELDS),?$/gm)) labels.set(match[1], match[2]);
+    }
+  }
+  for (const [label, constant] of labels) for (const field of constants.get(constant) ?? []) out.add(`${label}.${field}`);
+  return out;
+}
+
+function historyDeclaredFields(): Map<string, string[]> {
+  const constants = new Map<string, string[]>();
+  const labels = new Map<string, string>();
+  for (const file of backendFiles().filter((name) => /^audit\/record-history\/records\//.test(name))) {
+    const source = fs.readFileSync(new URL(file, BACKEND_SRC), 'utf8');
+    for (const block of source.matchAll(/const (\w+)(?::[^=]+)? = \{\n([\s\S]*?)\n\};/g)) {
+      const fields = [...block[2].matchAll(/^ {2}(\w+): (?:shown|hidden|hiddenChanged|listChanged)\(/gm)].map((match) => match[1]);
+      if (fields.length > 0) constants.set(block[1], fields);
+      for (const match of block[2].matchAll(/^ {2}(\w+): (\w+_FIELDS),?$/gm)) labels.set(match[1], match[2]);
+    }
+  }
+  return new Map([...labels].map(([label, constant]) => [label, constants.get(constant) ?? []]));
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
 /**
  * A writer's payload. `legacy` names the commit that removed a former writer: the log keeps its old
  * entries, which read by the same rule, and its line is no longer in the sources.
@@ -116,6 +153,11 @@ const NO_WRITER = new Set<string>([
 const RAW_VALUE_FIELDS = new Set<string>([
   // The first characters of a key, as the keys page shows them to tell the keys apart.
   'ai_api_keys.key_prefix',
+  // The scopes of the MCP protocol a key grants, as MCP clients ask for them: the keys page shows none.
+  'ai_api_keys.mcp_scopes',
+  // A file's name and a workspace's short name, as written.
+  'import.filename',
+  'tenants_admin.slug',
   // The names of the server's MCP tools, as the connector names them to the assistant.
   'ai_api_keys.mcp_allowed_capabilities',
   'ai_api_keys.mcp_denied_capabilities',
@@ -171,7 +213,13 @@ function serverNamedFields(): Set<string> {
   const out = new Set<string>();
   if (!hasBackend) return out;
   const source = fs.readFileSync(new URL('audit/audit-references.ts', BACKEND_SRC), 'utf8');
-  for (const [name, entry] of [['OUTSIDE_HISTORY_FAMILIES', /(\w+): '\w+'/g], ['SETTING_NAMES', /(\w+): \{ table:/g]] as const) {
+  const lists = [
+    ['OUTSIDE_HISTORY_FAMILIES', /(\w+): '\w+'/g],
+    ['SETTING_NAMES', /(\w+): \{ table:/g],
+    ['POLYMORPHIC_REFERENCES', /(\w+): '\w+'/g],
+    ['DERIVED_REFERENCES', /(\w+): [A-Z][A-Z_]+\b/g],
+  ] as const;
+  for (const [name, entry] of lists) {
     const start = source.indexOf(`const ${name}`);
     const body = source.slice(source.indexOf('= {', start) + 3, source.indexOf('\n};', start));
     let table = '';
@@ -183,7 +231,7 @@ function serverNamedFields(): Set<string> {
   }
   return out;
 }
-const SERVER_NAMED = serverNamedFields();
+const SERVER_NAMED = new Set([...serverNamedFields(), ...historyFamilyFields()]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Every id a value holds, at any depth: in an object, the fields of an id only (`isNestedIdKey`), as the detail reads them. */
@@ -193,7 +241,12 @@ function uuidsIn(value: unknown, idPlace = true): string[] {
   if (value && typeof value === 'object') return Object.entries(value).flatMap(([key, item]) => uuidsIn(item, isNestedIdKey(key)));
   return [];
 }
-const CODE = /^[a-z][a-z0-9_-]*$/;
+/**
+ * A stored code: lower case words, joined by `_ - . :` (`mcp:tools:list`, `kanap.read.core`), or
+ * an upper case word of four letters or more (`COUNTRY`). A shorter upper case code is a currency,
+ * a country or a region, shown as the screens show it.
+ */
+const CODE = /^(?:[a-z][a-z_-]*(?:[.:][a-z_-]+)*|[A-Z][A-Z_]{3,})$/;
 
 /** A set of ids (`{ ids }`, `{ members }`): the server presents it by the record history only (`auditPayloadUnreadable`). */
 function isIdSet(payload: unknown): boolean {
@@ -226,7 +279,8 @@ function unread(table: string, payload: WriterPayload): string[] {
     const first = row.path?.[0];
     if (first && 'field' in first && RAW_VALUE_PATHS.has(`${table}.${first.field}`)) continue;
     const identifierAllowed = IDENTIFIER_FIELDS.has(`${auditReadTable(table)}.${field}`);
-    const named = isUserIdField(field) || SERVER_NAMED.has(`${table}.${field}`);
+    const named = isUserIdField(field) || SERVER_NAMED.has(`${table}.${field}`)
+      || (!!first && 'field' in first && SERVER_NAMED.has(`${table}.${first.field}`));
     for (const value of [row.before, row.after, row.value]) {
       if (value === undefined) continue;
       // The whole value, as the page's cell formats it, its ids named as the API names them.
@@ -237,6 +291,8 @@ function unread(table: string, payload: WriterPayload): string[] {
       const parts = text.split(/\n|, /);
       // An id the detail cannot name reads "Identifier": allowed only where declared.
       if (text.includes(IDENTIFIER) && !identifierAllowed) out.push(`${table}.${field}: identifier`);
+      // An empty object reads as nothing, and a list or an object reads in words, never as JSON.
+      if (/^\s*[[{]/.test(text)) out.push(`${table}.${field}: json`);
       // No id is ever shown, wherever it sits in the value (a list, a nested object, a list of
       // objects); free text that reads as an id (a description) stays as written.
       if (uuidsIn(value).some((id) => text.toLowerCase().includes(id.toLowerCase()))) out.push(`${table}.${field}: uuid`);
@@ -282,7 +338,14 @@ describe('audit log detail coverage', () => {
   });
 
   it('reads every writer payload of the fixture in words: labels, never keys; screen names, never codes', () => {
-    const problems = Object.entries(payloads).flatMap(([table, list]) => list.flatMap((payload) => unread(table, payload)));
+    // Each payload as written, then each of its sides whole (as a creation and a deletion show it):
+    // an update shows only what changed, and a field it leaves alone must read too.
+    const whole = (payload: WriterPayload): WriterPayload[] => [
+      payload,
+      ...(isObject(payload.after) ? [{ ...payload, action: 'create', before: null }] : []),
+      ...(isObject(payload.before) ? [{ ...payload, action: 'delete', after: null }] : []),
+    ];
+    const problems = Object.entries(payloads).flatMap(([table, list]) => list.flatMap(whole).flatMap((payload) => unread(table, payload)));
     expect([...new Set(problems)]).toEqual([]);
   });
 
@@ -364,9 +427,24 @@ describe('audit log detail coverage', () => {
     }
   });
 
-  it.skipIf(!hasBackend)('keeps the fixture to the tables the record history does not present', () => {
+  it.skipIf(!hasBackend)('holds object payloads only for the tables the record history presents', () => {
+    // The detail presents as the History tab only a payload its field table cannot read: an object
+    // payload of a history table reads as fields, so the fixture holds it like any other.
     const labels = historyLabels();
-    expect(Object.keys(payloads).filter((name) => labels.has(name))).toEqual([]);
+    for (const [table, list] of Object.entries(payloads).filter(([name]) => labels.has(name))) {
+      for (const payload of list) expect([payload.before, payload.after].every((side) => side === null || isObject(side)), table).toBe(true);
+    }
+  });
+
+  it.skipIf(!hasBackend)('labels every field the record history declares', () => {
+    const problems: string[] = [];
+    for (const [table, fields] of historyDeclaredFields()) {
+      const after = Object.fromEntries(fields.map((field) => [field, 'Some text']));
+      for (const row of auditFields({ action: 'create', table_name: table, before_json: null, after_json: after }).rows) {
+        if (!row.path && auditRowLabel(row, t, undefined, table) === row.key) problems.push(`${table}.${row.key}`);
+      }
+    }
+    expect(problems).toEqual([]);
   });
 
   it('fails a raw key, a raw code, a payload that is not an object and a set of ids', () => {
