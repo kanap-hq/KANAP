@@ -207,16 +207,22 @@ export default function MasterDataCopyPage() {
   // The preview runs by itself once the options are complete, and again on each change; an answer to
   // options changed meanwhile is not shown.
   React.useEffect(() => {
-    if (!canPreview) return;
+    if (!canPreview) return undefined;
+    // Only the request of this run answers: a later run (other options, or the same ones again) drops it.
+    let live = true;
     const sentFor = optionsKey;
     setCalculating(true);
     setPreviewError(null);
     copyMasterData(buildPayload(true)).then(
-      (response) => { if (optionsKeyRef.current === sentFor) setOutcome({ mode: 'preview', response, key: sentFor }); },
+      (response) => { if (live) setOutcome({ mode: 'preview', response, key: sentFor }); },
       (err: unknown) => {
-        if (optionsKeyRef.current === sentFor) setPreviewError(previewFailure(err, t, { fallback: t('admin.copy.operationFailed'), refused: t('ops:operations.previewRefused') }));
+        if (live) setPreviewError(previewFailure(err, t, { fallback: t('admin.copy.operationFailed'), refused: t('ops:operations.previewRefused') }));
       },
-    ).finally(() => { if (optionsKeyRef.current === sentFor) setCalculating(false); });
+    ).finally(() => { if (live) setCalculating(false); });
+    return () => {
+      live = false;
+      setCalculating(false);
+    };
     // `optionsKey` names the options; `buildPayload` and `t` follow them.
   }, [optionsKey, canPreview, attempt]);
 

@@ -386,6 +386,55 @@ describe('MasterDataCopyPage preview and copy', () => {
     expect(newValue.cellStyle({ data: alpha })).toMatchObject({ fontWeight: '500' });
   });
 
+
+  it('takes the answer of the last preview only, when the options come back to former ones', async () => {
+    const thisYear = new Date().getFullYear();
+    const deferred = () => { let resolve!: (value: unknown) => void; let reject!: (error: unknown) => void; const promise = new Promise((ok, ko) => { resolve = ok; reject = ko; }); return { promise, resolve, reject }; };
+    const first = deferred();
+    const last = deferred();
+    vi.mocked(copyMasterData)
+      .mockImplementationOnce(() => first.promise as never)
+      .mockResolvedValueOnce(PREVIEW as never)
+      .mockImplementationOnce(() => last.promise as never);
+    renderPage();
+    await waitFor(() => expect(copyMasterData).toHaveBeenCalledTimes(1));
+    const destination = screen.getByRole('combobox', { name: 'admin.copy.destinationYear' }).textContent!;
+    const other = Number(destination) === thisYear + 1 ? thisYear + 2 : thisYear + 1;
+    await pickYear('admin.copy.destinationYear', other);
+    await waitFor(() => expect(grid.props.rowData).toHaveLength(7));
+    await pickYear('admin.copy.destinationYear', Number(destination));
+    await waitFor(() => expect(copyMasterData).toHaveBeenCalledTimes(3));
+    // The first preview, for the same options, answers late: the page waits for the last one.
+    await act(async () => { first.resolve({ ...PREVIEW, results: PREVIEW.results.slice(0, 2) }); });
+    expect(grid.props.loading).toBe(true);
+    expect(copyButton()).toBeDisabled();
+    await act(async () => { last.resolve(PREVIEW); });
+    await waitFor(() => expect(grid.props.loading).toBe(false));
+    expect(grid.props.rowData).toHaveLength(7);
+  });
+
+  it('drops a failure of a former preview that answers beside a fresh one', async () => {
+    const thisYear = new Date().getFullYear();
+    let fail!: (error: unknown) => void;
+    vi.mocked(copyMasterData)
+      .mockImplementationOnce(() => new Promise((_ok, ko) => { fail = ko; }) as never)
+      .mockResolvedValueOnce(PREVIEW as never)
+      .mockResolvedValueOnce(PREVIEW as never);
+    renderPage();
+    await waitFor(() => expect(copyMasterData).toHaveBeenCalledTimes(1));
+    const destination = screen.getByRole('combobox', { name: 'admin.copy.destinationYear' }).textContent!;
+    const other = Number(destination) === thisYear + 1 ? thisYear + 2 : thisYear + 1;
+    await pickYear('admin.copy.destinationYear', other);
+    await screen.findByText(BILAN);
+    await pickYear('admin.copy.destinationYear', Number(destination));
+    await waitFor(() => expect(copyMasterData).toHaveBeenCalledTimes(3));
+    await screen.findByText(BILAN);
+    await act(async () => { fail(new Error('network')); });
+    expect(screen.queryByText(/admin\.copy\.operationFailed/)).toBeNull();
+    expect(screen.getByText(BILAN)).toBeInTheDocument();
+    expect(copyButton()).toBeEnabled();
+  });
+
 });
 
 /** The locale file's sentence for a key and its count, with its values put in. */
