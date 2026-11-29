@@ -32,6 +32,8 @@ import {
  */
 export type FamilyKey =
   | 'user'
+  | 'user_account'
+  | 'role'
   | 'company'
   | 'supplier'
   | 'chart_of_accounts'
@@ -120,6 +122,16 @@ export const REFERENCE_FAMILIES: Readonly<Record<FamilyKey, ReferenceFamily>> = 
     label: `COALESCE(NULLIF(trim(concat_ws(' ', r.first_name, r.last_name)), ''), r.email)`,
     visibility: {},
   },
+  // A person as a record of Administration › Users (its history), not as a name: the users page
+  // and the roles page need `users`. The family above stays the one every other record names
+  // people with.
+  user_account: {
+    module: 'users',
+    table: 'users',
+    label: `COALESCE(NULLIF(trim(concat_ws(' ', r.first_name, r.last_name)), ''), r.email)`,
+    visibility: {},
+  },
+  role: { module: 'users', table: 'roles', label: 'r.role_name', visibility: {} },
   company: { module: 'companies', table: 'companies', label: 'r.name', reference: `'COMP-' || r.item_number`, visibility: {} },
   supplier: { module: 'suppliers', table: 'suppliers', label: 'r.name', reference: `'SUP-' || r.item_number`, visibility: {} },
   chart_of_accounts: {

@@ -815,30 +815,57 @@ export class AiPolicyService {
     requested: Array<AiQueryEntityType | AiContextEntityType>,
     manager: EntityManager,
   ): Promise<Array<AiQueryEntityType | AiContextEntityType>> {
+    return (await this.listReadableFamilies(context, requested, manager)).readable;
+  }
+
+  /**
+   * The families of `requested` the user reads, and, of `stricter`, those whose requirement the
+   * user also meets (a family's level, and access to all data when `unscopedOnly`): the history of
+   * a person or a role asks users at admin level, unscoped. The rights and the data access mode
+   * are read once for both.
+   */
+  async listReadableFamilies(
+    context: AiExecutionContext,
+    requested: Array<AiQueryEntityType | AiContextEntityType>,
+    manager: EntityManager,
+    stricter: ReadonlyArray<{ entityType: AiQueryEntityType | AiContextEntityType; level: PermissionLevel; unscopedOnly: boolean }> = [],
+  ): Promise<{ readable: Array<AiQueryEntityType | AiContextEntityType>; meeting: Set<string> }> {
     await this.assertSurfaceAccess(context, manager);
 
-    const readable: Array<AiQueryEntityType | AiContextEntityType> = [];
-    // Read once, and only when a requested family is reserved to people whose access is not limited.
-    let limited: boolean | null = null;
-    for (const entityType of requested) {
-      // Checked before the permissions: an administrator passes every permission check.
-      if (!KNOWN_ENTITY_TYPES.has(entityType) || entityTypeFeature(entityType)) continue;
-      try {
-        await this.assertUserPermission(context.userId, ENTITY_RESOURCE[entityType], entityReadLevel(entityType), manager);
-        if (UNSCOPED_ONLY_ENTITY_TYPES.has(entityType)) {
-          limited ??= await this.isReservedFamilyClosed(context, entityType, manager);
-          if (limited) continue;
-        }
-        readable.push(entityType);
-      } catch (error) {
-        if (!(error instanceof ForbiddenException)) {
-          this.logger.warn(
-            `Unexpected error while probing ${entityType} read access for user ${context.userId}: ${error instanceof Error ? error.message : String(error)}`,
-          );
-        }
-      }
+    let state: EffectivePermissionState | null = null;
+    try {
+      state = await this.getEffectivePermissionStateOrNull(context.userId, manager);
+    } catch (error) {
+      this.logger.warn(
+        `Unexpected error while probing read access for user ${context.userId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
-    return readable;
+    // Read once, and only when a family reserved to people whose access is not limited is asked.
+    let limited: boolean | null = null;
+    const isLimited = async () => {
+      try {
+        return (limited ??= (await dataAccessModeOf({ manager, userId: context.userId })) === 'limited');
+      } catch (error) {
+        this.logger.warn(`Unexpected error while probing the data access of user ${context.userId}: ${error instanceof Error ? error.message : String(error)}`);
+        return true;
+      }
+    };
+    const reads = async (entityType: AiQueryEntityType | AiContextEntityType, level: PermissionLevel, unscopedOnly: boolean) =>
+      // Checked before the permissions: an administrator passes every permission check.
+      KNOWN_ENTITY_TYPES.has(entityType) && !entityTypeFeature(entityType)
+      && this.hasPermission(state, ENTITY_RESOURCE[entityType], entityReadLevel(entityType, level))
+      && (!unscopedOnly || !(await isLimited()));
+
+    const readable: Array<AiQueryEntityType | AiContextEntityType> = [];
+    for (const entityType of requested) {
+      if (await reads(entityType, entityReadLevel(entityType), UNSCOPED_ONLY_ENTITY_TYPES.has(entityType))) readable.push(entityType);
+    }
+    const meeting = new Set<string>();
+    for (const { entityType, level, unscopedOnly } of stricter) {
+      if (!readable.includes(entityType)) continue;
+      if (await reads(entityType, level, unscopedOnly || UNSCOPED_ONLY_ENTITY_TYPES.has(entityType))) meeting.add(entityType);
+    }
+    return { readable, meeting };
   }
 
   /**

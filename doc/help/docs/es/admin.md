@@ -219,6 +219,8 @@ Acciones de fila, desde el menú al final de cada fila:
 
 Sin el rol Administrador, no modifica a ninguna persona que tenga más derechos que usted (un Administrador, o un nivel superior al suyo en un módulo): su menú ofrece **Ver** y **Enviar restablecimiento de contraseña**, su ventana de usuario se abre en solo lectura y su fila no se puede seleccionar. En los roles de un usuario, un rol por encima de sus derechos aparece en gris, salvo que la persona ya lo tenga.
 
+Con acceso a todos los datos, la ventana de usuario tiene también una pestaña **Historial**: los cambios hechos a la persona, a sus roles y a su acceso a los datos. Vea [Historial de los registros](record-history.md).
+
 ### Archivo CSV de usuarios
 
 **Exportar** descarga la lista de usuarios como archivo CSV o libro de Excel. **Importar** vuelve a leer un archivo. El diálogo de importación incluye también **Descargar plantilla**: un archivo solo con los encabezados.
@@ -467,6 +469,7 @@ La página de Roles tiene un diseño de dos paneles:
 - **Eliminar**: Eliminar un rol personalizado. Un rol asignado a usuarios no se puede eliminar: asígneles primero otro rol. La ventana lo indica antes de cualquier confirmación.
 - **Guardar detalles**: Actualizar nombre y descripción del rol
 - **Guardar permisos**: Aplicar cambios de permisos. Sin el rol Administrador, un nivel por encima de sus derechos aparece en gris, salvo que el rol ya lo otorgue.
+- **Historial**: Los cambios hechos al rol, derecho por derecho. Se muestra a las personas con acceso a todos los datos. Vea [Historial de los registros](record-history.md).
 
 Un administrador de usuarios con acceso a todos los datos también puede preguntar a [Kad](ai-assistant.md#tool-calls) por los roles, su número de usuarios y sus derechos. Los cambios se quedan en esta página.
 

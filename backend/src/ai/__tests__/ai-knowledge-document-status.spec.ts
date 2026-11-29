@@ -59,6 +59,7 @@ const policy = {
   assertSurfaceAccess: async () => undefined,
   assertKnowledgeReadAccess: async () => undefined,
   listReadableEntityTypes: async () => [],
+  listReadableFamilies: async () => ({ readable: [], meeting: new Set<string>() }),
   canReadKnowledge: async () => true,
   assertWriteAccess: async () => { throw new Error('no write'); },
 };

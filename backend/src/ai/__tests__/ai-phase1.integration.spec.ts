@@ -1468,6 +1468,7 @@ function createPermissivePolicyStub() {
   return {
     assertSurfaceAccess: async () => undefined,
     listReadableEntityTypes: async (_context: unknown, requested: string[]) => requested,
+    listReadableFamilies: async (_context: unknown, requested: string[]) => ({ readable: requested, meeting: new Set<string>() }),
     canReadKnowledge: async () => true,
     canReadEntityType: async () => true,
     assertKnowledgeReadAccess: async () => undefined,
