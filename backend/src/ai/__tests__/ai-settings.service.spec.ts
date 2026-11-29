@@ -199,6 +199,78 @@ async function testRejectsInternalGlpiUrlInCloud() {
   );
 }
 
+const INCOMPLETE: Readiness = { errors: ['API key is required.'], errorCode: 'provider_invalid', usesBuiltin: false, builtinIdentity: null };
+const NOT_CONFIRMED: Readiness = { errors: ['Confirm the included model.'], errorCode: 'builtin_not_accepted', usesBuiltin: true, builtinIdentity: { name: 'Included', location: 'EU', key: 'k1' } };
+
+const refusedAsIncomplete = (error: any) => {
+  assert.equal(error?.response?.message, 'AI chat cannot be enabled until the provider is fully configured.');
+  assert.deepEqual(error?.response?.errors, ['API key is required.']);
+  return true;
+};
+
+// The assistant is on and its model lost its key: the other settings still save; only turning the
+// assistant on and changing its model are refused while the model is incomplete.
+async function testIncompleteModelRefusesOnlyTurningOnAndChangingTheModel() {
+  const active = () => createMockSettings({ chat_enabled: true, chat_model_config_id: 'model-a' });
+  const incomplete = { readiness: () => INCOMPLETE };
+
+  for (const input of [
+    { conversation_retention_days: 30 },
+    { mcp_key_max_lifetime_days: 90 },
+    { mcp_enabled: true },
+    { chat_model_config_id: 'model-a' }, // the same model: nothing changes
+    { chat_enabled: false },
+  ]) {
+    const saved: AiSettings[] = [];
+    const result = await createService(active(), { ...incomplete, saved }).update('tenant-1', input);
+    assert.equal(saved.length, 1, `${JSON.stringify(input)} saves`);
+    for (const [key, value] of Object.entries(input)) assert.equal((result as any)[key], value, key);
+  }
+
+  for (const input of [
+    { chat_enabled: true },
+    { chat_model_config_id: 'model-b' },
+    { chat_model_config_id: null }, // back to the default entry, incomplete too
+    { chat_enabled: true, conversation_retention_days: 30 },
+  ]) {
+    const saved: AiSettings[] = [];
+    await assert.rejects(() => createService(active(), { ...incomplete, saved }).update('tenant-1', input), refusedAsIncomplete);
+    assert.equal(saved.length, 0, `${JSON.stringify(input)} writes nothing`);
+  }
+}
+
+// The assistant is off: its model may change to an incomplete one; turning it on is refused, in
+// the same request as the model change too.
+async function testIncompleteModelWhileTheAssistantIsOff() {
+  const off = () => createMockSettings({ chat_enabled: false, chat_model_config_id: 'model-a' });
+  const saved: AiSettings[] = [];
+  const result = await createService(off(), { readiness: () => INCOMPLETE, saved }).update('tenant-1', { chat_model_config_id: 'model-b' });
+  assert.equal(result.chat_model_config_id, 'model-b');
+  assert.equal(saved.length, 1);
+
+  await assert.rejects(
+    () => createService(off(), { readiness: () => INCOMPLETE }).update('tenant-1', { chat_enabled: true, chat_model_config_id: 'model-b' }),
+    refusedAsIncomplete,
+  );
+  // A complete model in the same request turns the assistant on.
+  const on = await createService(off(), { readiness: (id) => (id === 'model-c' ? READY : INCOMPLETE) })
+    .update('tenant-1', { chat_enabled: true, chat_model_config_id: 'model-c' });
+  assert.equal(on.chat_enabled, true);
+}
+
+// The included model not confirmed: turning the assistant on needs the confirmation; any other
+// change saves, as before.
+async function testIncludedModelConfirmationStillRequiredToTurnOn() {
+  await assert.rejects(
+    () => createService(createMockSettings(), { readiness: () => NOT_CONFIRMED }).update('tenant-1', { chat_enabled: true }),
+    (error: any) => error?.response?.code === 'BUILTIN_PROVIDER_CONFIRMATION_REQUIRED',
+  );
+  const active = createMockSettings({ chat_enabled: true });
+  const result = await createService(active, { readiness: () => NOT_CONFIRMED }).update('tenant-1', { chat_model_config_id: 'model-b', conversation_retention_days: 7 });
+  assert.equal(result.chat_model_config_id, 'model-b');
+  assert.equal(result.conversation_retention_days, 7);
+}
+
 // The former model columns are gone: the request pipe drops their fields (whitelist), and a field
 // that reaches the service anyway writes nothing.
 async function testRemovedFieldsAreDropped() {
@@ -233,6 +305,9 @@ async function run() {
   await testGlpiUrlNormalizesApiEndpointToBaseUrl();
   await testGlpiUrlNormalizesCopiedApiRoutes();
   await testRejectsInternalGlpiUrlInCloud();
+  await testIncompleteModelRefusesOnlyTurningOnAndChangingTheModel();
+  await testIncompleteModelWhileTheAssistantIsOff();
+  await testIncludedModelConfirmationStillRequiredToTurnOn();
   await testRemovedFieldsAreDropped();
   console.log('ai-settings.service.spec: ok');
 }

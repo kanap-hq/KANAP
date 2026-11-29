@@ -309,6 +309,7 @@ export class AiSettingsService {
     // Compared in the form a save writes them, so an address stored before a change of
     // that form (an API route kept on GLPI, a query string) is not a new address.
     const previousGlpiUrl = storedUrlForm(settings.glpi_url, 'glpi_url');
+    const previousChatModelId = settings.chat_model_config_id ?? null;
 
     if (Object.prototype.hasOwnProperty.call(input, 'chat_enabled')) {
       settings.chat_enabled = input.chat_enabled === true;
@@ -422,12 +423,18 @@ export class AiSettingsService {
       }
     }
 
-    if (settings.chat_enabled) {
+    // The assistant's model is checked when the request turns the assistant on, or changes its
+    // model while it is (or becomes) on. Any other change saves, even when that model is
+    // incomplete (its key gone, for instance): the assistant then waits, refused at each call
+    // (AiPolicyService.assertSurfaceAccess).
+    const turnsChatOn = input.chat_enabled === true;
+    const changesChatModel = (settings.chat_model_config_id ?? null) !== previousChatModelId;
+    if (settings.chat_enabled && (turnsChatOn || changesChatModel)) {
       const readiness = await this.getProviderReadiness(settings, opts?.manager);
       if (readiness.errorCode === 'builtin_not_accepted') {
         // Turning the assistant on needs the included model confirmed, in this
         // payload or before. Other changes save; the assistant waits for it.
-        if (input.chat_enabled === true) {
+        if (turnsChatOn) {
           throw new BadRequestException({
             code: BUILTIN_PROVIDER_CONFIRMATION_REQUIRED,
             message: `Confirm the ${PRODUCT_NAME} included model before turning on the assistant.`,
