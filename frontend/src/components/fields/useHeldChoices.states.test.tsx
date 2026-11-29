@@ -57,6 +57,8 @@ const count = (text: string | null | undefined, part: string) => (text ?? '').sp
 describe('a field with held choices, in every state', () => {
   const failure = i18n.t('common:messages.loadFailed');
   const waiting = i18n.t('common:selects.loading');
+  const notLoaded = i18n.t('common:selects.valueNotLoaded');
+  const gone = i18n.t('common:selects.valueUnavailable');
 
   it.each(STATES)('reading %s, value %s, list %s, all row %s', (reading, value, list, withAll) => {
     const onChange = vi.fn();
@@ -83,6 +85,16 @@ describe('a field with held choices, in every state', () => {
     if (VALUES[value].length > 0) expect(closedText).not.toBe(ALL);
 
     if (list === 'closed') return;
+    // A chosen value is "not loaded" when the options failed, "no longer available" only when
+    // options were read without it.
+    const named = OPTIONS.map((option) => option.id);
+    const rowsReading = (label: string) => within(screen.getByRole('listbox', { hidden: true }))
+      .queryAllByRole('option', { hidden: true }).filter((option) => option.textContent === label).length;
+    if (reading !== 'pending' && VALUES[value].length > 0) {
+      const outside = VALUES[value].filter((id) => reading === 'loadedEmpty' || !named.includes(id)).length;
+      expect(rowsReading(notLoaded)).toBe(reading === 'failed' ? VALUES[value].length : 0);
+      expect(rowsReading(gone)).toBe(reading === 'failed' ? 0 : outside);
+    }
     // Tick then untick the first row that can be ticked (or untick then tick it). A list with no
     // row shows its text without a listbox: nothing to tick there.
     const firstOpen = () => {

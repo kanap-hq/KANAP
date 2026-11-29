@@ -32,6 +32,16 @@ describe('useHeldChoices', () => {
     expect(onChange).toHaveBeenLastCalledWith(['gone']);
   });
 
+  it('reads a chosen value as not loaded when the options failed, as gone only from options read', () => {
+    const onChange = vi.fn();
+    const { result, rerender } = renderHook(({ options, failed }) => useHeldChoices<Option>({ options, value: ['a', 'gone'], make, onChange, failed }), {
+      initialProps: { options: undefined as Option[] | undefined, failed: true },
+    });
+    expect(result.current.value.map((option) => option.name)).toEqual(['Name not loaded', 'Name not loaded']);
+    rerender({ options: OPTIONS, failed: false });
+    expect(result.current.value.map((option) => option.name)).toEqual(['Alpha', 'Value no longer available']);
+  });
+
   it('hands over each identifier once', () => {
     const onChange = vi.fn();
     const { result } = renderHook(() => useHeldChoices<Option>({ options: OPTIONS, value: ['a', 'a', 'b'], make, onChange }));

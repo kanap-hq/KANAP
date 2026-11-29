@@ -254,7 +254,7 @@ describe('ProjectTeamFilters', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('reads the failure once in the closed field and once in the open list, a chosen project kept as unavailable', () => {
+  it('reads the failure once in the closed field and once in the open list, a chosen project kept as not loaded', () => {
     const onChange = vi.fn();
     render(
       <ThemeProvider theme={createAppTheme('light')}>
@@ -268,8 +268,8 @@ describe('ProjectTeamFilters', () => {
     expect(popover.textContent?.split('Failed to load data').length).toBe(2);
     expect(within(screen.getByRole('listbox')).getAllByRole('option').map((option) => [option.textContent, option.getAttribute('aria-selected')])).toEqual([
       ['All projects', 'false'],
-      ['Value no longer available', 'true'],
-      ['Value no longer available', 'true'],
+      ['Name not loaded', 'true'],
+      ['Name not loaded', 'true'],
     ]);
     fireEvent.click(within(screen.getByRole('listbox')).getAllByRole('option')[1]);
     expect(onChange).toHaveBeenLastCalledWith(['p-done']);
