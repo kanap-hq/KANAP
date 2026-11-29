@@ -472,7 +472,18 @@ describe('CopyBudgetPage', () => {
     expect(pageFrame()).not.toContainElement(screen.getByTestId('grid'));
     expect(pageFrame()).not.toContainElement(screen.getByRole('heading', { name: 'operations.copyBudget.allLinesTitle' }));
     // One group, the amounts, beside the line and its type.
-    expect(gridGroups()).toEqual(['name', 'nature', { group: 'operations.copyBudget.grid.amounts', columns: ['sourceValue', 'destinationValue'] }]);
+    expect(gridGroups()).toEqual(['name', 'nature', { group: `operations.copyBudget.grid.amountsSameColumn {"column":"ops:operations.budgetColumns.budget","sourceYear":${Y},"destinationYear":${Y + 1}}`, columns: ['sourceValue', 'destinationValue'] }]);
+    // Under a group, the titles are short: the group's title names the columns and the years.
+    expect(gridColumns().slice(2).map((col) => col.headerName)).toEqual(['operations.copyBudget.grid.source', 'operations.copyBudget.grid.current']);
+    // Two columns: the group names both.
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'operations.copyBudget.sourceColumn' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'ops:operations.budgetColumns.followUp' }));
+    await waitFor(() => expect(grid.props.columnDefs[2].headerName).toBe(
+      `operations.copyBudget.grid.amountsOtherColumn {"sourceColumn":"ops:operations.budgetColumns.followUp","sourceYear":${Y},"destinationColumn":"ops:operations.budgetColumns.budget","destinationYear":${Y + 1}}`,
+    ));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'operations.copyBudget.sourceColumn' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'ops:operations.budgetColumns.budget' }));
+    await linesLoaded();
 
     await previewed();
     // Both parts, both types: the ten columns of the worst case.
@@ -489,19 +500,13 @@ describe('CopyBudgetPage', () => {
     // Two groups; under them the titles drop the words of their group.
     expect(gridGroups()).toEqual([
       'name', 'nature',
-      { group: 'operations.copyBudget.grid.amounts', columns: ['sourceValue', 'destinationValue', 'afterValue', 'amountsStatus'] },
-      { group: 'operations.copyBudget.grid.allocations', columns: ['allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus'] },
+      { group: `operations.copyBudget.grid.amountsSameColumn {"column":"ops:operations.budgetColumns.budget","sourceYear":${Y},"destinationYear":${Y + 1}}`, columns: ['sourceValue', 'destinationValue', 'afterValue', 'amountsStatus'] },
+      { group: `operations.copyBudget.grid.allocations {"sourceYear":${Y},"destinationYear":${Y + 1}}`, columns: ['allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus'] },
     ]);
     expect(gridColumns().map((col) => col.headerName)).toEqual([
       'operations.copyBudget.line', 'operations.scope.label',
-      `operations.copyBudget.sourceHeader {"column":"ops:operations.budgetColumns.budget","year":${Y}}`,
-      `operations.copyBudget.currentHeader {"column":"ops:operations.budgetColumns.budget","year":${Y + 1}}`,
-      `operations.copyBudget.afterHeader {"column":"ops:operations.budgetColumns.budget","year":${Y + 1}}`,
-      'operations.copyBudget.grid.status',
-      `operations.copyBudget.grid.allocationSource {"year":${Y}}`,
-      `operations.copyBudget.grid.allocationCurrent {"year":${Y + 1}}`,
-      `operations.copyBudget.grid.allocationAfter {"year":${Y + 1}}`,
-      'operations.copyBudget.grid.status',
+      'operations.copyBudget.grid.source', 'operations.copyBudget.grid.current', 'operations.copyBudget.grid.after', 'operations.copyBudget.grid.status',
+      'operations.copyBudget.grid.source', 'operations.copyBudget.grid.currentAllocation', 'operations.copyBudget.grid.after', 'operations.copyBudget.grid.status',
     ]);
     // The room beyond them goes to the line, the statuses and the methods; the amounts and the type keep theirs.
     act(() => grid.props.onGridSizeChanged({ clientWidth: 1338, clientHeight: 0 }));
@@ -533,7 +538,7 @@ describe('CopyBudgetPage', () => {
     expectTextsWrap(['amountsStatus']);
     expect(gridGroups()).toEqual([
       'name', 'nature',
-      { group: 'operations.copyBudget.grid.amounts', columns: ['sourceValue', 'destinationValue', 'afterValue', 'amountsStatus'] },
+      { group: `operations.copyBudget.grid.amountsSameColumn {"column":"ops:operations.budgetColumns.budget","sourceYear":${Y},"destinationYear":${Y + 1}}`, columns: ['sourceValue', 'destinationValue', 'afterValue', 'amountsStatus'] },
     ]);
 
     // The allocations alone.
@@ -548,7 +553,7 @@ describe('CopyBudgetPage', () => {
     // One part, one group.
     expect(gridGroups()).toEqual([
       'name', 'nature',
-      { group: 'operations.copyBudget.grid.allocations', columns: ['allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus'] },
+      { group: `operations.copyBudget.grid.allocations {"sourceYear":${Y},"destinationYear":${Y + 1}}`, columns: ['allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus'] },
     ]);
 
     // One type: no type column.

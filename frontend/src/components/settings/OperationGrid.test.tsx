@@ -44,9 +44,10 @@ const ROWS: Row[] = [
   { id: '1', name: 'Microsoft Enterprise (M365 + Azure)', nature: 'OPEX', source: 650000, status: 'To copy', method: 'Manual by company' },
   { id: '2', name: 'Datacenter', nature: 'CAPEX', source: 340080, status: 'Not valid in 2027', method: 'Default' },
 ];
-/** What the columns need, measured as the grid does: without a canvas (jsdom), from the characters. */
+/** What the columns need, measured as the rendered grid does, on its probe: without layout or canvas (jsdom), from the characters. */
 const measured = () => {
-  const sizes = operationColumnSizes(COLUMNS, ROWS, createOperationTextMetrics());
+  const probe = document.querySelector('[data-font="cell"]')!.parentElement!.parentElement as HTMLElement;
+  const sizes = operationColumnSizes(COLUMNS, ROWS, createOperationTextMetrics(probe));
   return { min: operationGridMinWidth(sizes), size: Object.fromEntries(sizes.map((size) => [size.id, size])) };
 };
 
@@ -69,10 +70,10 @@ afterEach(() => restoreCanvas());
 
 describe('OperationGrid', () => {
   it('sizes the columns from the texts of every row, inside their groups, and hands AG Grid no option of its own', () => {
+    renderGrid();
     const { min, size } = measured();
     // The longest name wants more than its smallest width.
     expect(size.name.desired).toBeGreaterThan(240);
-    renderGrid();
     act(() => grid.props.onGridSizeChanged({ clientWidth: min + 40, clientHeight: 0 }));
     expect(grid.props.columnDefs.map((col: any) => col.headerName)).toEqual(['Line', 'Line type', 'Amounts', 'Allocations']);
     // The 40 px of room go to the name first: its longest name wants more.
@@ -88,8 +89,8 @@ describe('OperationGrid', () => {
   });
 
   it('pins the name when the grid is narrower than the smallest widths the texts need', () => {
-    const { min } = measured();
     renderGrid();
+    const { min } = measured();
     act(() => grid.props.onGridSizeChanged({ clientWidth: min, clientHeight: 0 }));
     expect(grid.props.domLayout).toBe('autoHeight');
     act(() => grid.props.onGridSizeChanged({ clientWidth: min - 1, clientHeight: 0 }));
@@ -97,11 +98,39 @@ describe('OperationGrid', () => {
     expect(grid.props.domLayout).toBe('normal');
   });
 
-  it('shows a cut name whole in a tooltip, only when it is cut', () => {
+  it('shows a cut name or group title whole in a tooltip, only when it is cut, after the delay of the other tooltips', () => {
     renderGrid();
     expect(grid.props.tooltipShowMode).toBe('whenTruncated');
+    // MUI's tooltips open after 100 ms (the theme keeps that delay); AG Grid's own would wait 2 s.
+    expect(grid.props.tooltipShowDelay).toBe(100);
     expect(byField().name.tooltipValueGetter({ value: 'Datacenter', valueFormatted: null })).toBe('Datacenter');
     expect(byField().source.tooltipValueGetter).toBeUndefined();
+    expect(grid.props.columnDefs.filter((col: any) => col.children).map((col: any) => col.headerTooltip)).toEqual(['Amounts', 'Allocations']);
+  });
+
+  it('measures each text in the real font of its cell, on a probe inside the grid box', () => {
+    // The probe's spans lay out: each font gives its own width per character.
+    const PER_CHAR: Record<string, number> = { cell: 7, strong: 8, figures: 9, strongFigures: 10, header: 5, note: 6 };
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const font = this.dataset.font;
+      return { width: font ? (this.textContent ?? '').length * PER_CHAR[font] : 0 } as DOMRect;
+    });
+    try {
+      const strong: OperationColumnDef<Row>[] = [
+        COLUMNS[0],
+        { field: 'source', headerName: 'After', valueFormatter: (p) => `${p.value} EUR`, fit: { kind: 'amount', strong: true } },
+      ];
+      renderGrid(strong);
+      const box = screen.getByTestId('grid').parentElement!;
+      const probe = box.querySelector('[data-font="strongFigures"]')!;
+      // Inside the grid box: the theme's fonts, the bold of the cell, the tabular figures of an amount.
+      expect(probe.closest('.ag-right-aligned-cell')).not.toBeNull();
+      expect((probe as HTMLElement).style.fontWeight).toBe('500');
+      // "650000 EUR": 10 characters at 10 px, then the padding and the safety margin.
+      expect(byField().source.minWidth).toBe(10 * 10 + 22);
+    } finally {
+      rect.mockRestore();
+    }
   });
 
   it('measures again once the fonts are loaded', async () => {
@@ -119,8 +148,8 @@ describe('OperationGrid', () => {
   });
 
   it('takes the whole content area for columns wider than the frame, in a positioned box', () => {
-    const { min } = measured();
     renderGrid();
+    const { min } = measured();
     const box = screen.getByTestId('grid').parentElement!;
     // AG Grid places its screen reader helpers against this box: unpositioned, they sit under the page and lengthen it.
     expect(getComputedStyle(box).position).toBe('relative');
@@ -145,7 +174,8 @@ describe('OperationGrid', () => {
     expect(css).toMatch(new RegExp(`${twice} \\.ag-cell-wrap-text[^{]*\\{[^}]*hyphens:none;[^}]*overflow-wrap:normal;[^}]*word-break:normal`));
     const ownRules = css.split('}').filter((rule) => rule.includes(twice)).join('}');
     expect(ownRules).not.toMatch(/hyphens:auto|overflow-wrap:anywhere|overflow-wrap:break-word|word-break:break-/);
-    expect(css).toMatch(new RegExp(`${twice} \\.ag-header-group-text\\{[^}]*font-size:11px;[^}]*font-weight:500`));
+    // A group title holds on one line, cut short with an ellipsis (and read whole in its tooltip).
+    expect(css).toMatch(new RegExp(`${twice} \\.ag-header-group-text\\{[^}]*font-size:11px;[^}]*font-weight:500;[^}]*white-space:nowrap`));
     // The shared style sheet no longer holds them.
     expect(sheet).not.toContain('kanap-operation-grid');
   });

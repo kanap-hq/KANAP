@@ -22,8 +22,13 @@ export type OperationColumn<Row = any> = ColDef<Row> & { fit?: OperationFit<Row>
 /** A column, or a group of columns under one title. */
 export type OperationColumnDef<Row = any> = OperationColumn<Row> | (Omit<ColGroupDef<Row>, 'children'> & { children: OperationColumn<Row>[] });
 
-/** The fonts of the grid's texts: a cell, a bold cell, a column title, a note after a name. */
-export type OperationFont = 'cell' | 'strong' | 'header' | 'note';
+/**
+ * The fonts of the grid's texts: a cell, a bold cell, an amount's cell and a bold one (tabular figures,
+ * wider than the figures of text), a column title, a note after a name.
+ */
+export type OperationFont = 'cell' | 'strong' | 'figures' | 'strongFigures' | 'header' | 'note';
+/** Every font, in the order of the grid's probe. */
+export const OPERATION_FONTS: readonly OperationFont[] = ['cell', 'strong', 'figures', 'strongFigures', 'header', 'note'];
 /** A text's width in pixels, in one of the grid's fonts. */
 export type OperationMeasurer = (text: string, font: OperationFont) => number;
 /** The measurer, and the width of the sort arrow beside a column title. */
@@ -36,6 +41,11 @@ export type OperationColumnSize = { id: string; min: number; desired: number; gr
 export const OPERATION_CELL_PADDING = 10;
 /** The size of a note after a line's name. */
 export const OPERATION_NOTE_FONT_SIZE = 12;
+/**
+ * Pixels kept beyond every measured text: the measure and the page round differently by a pixel or so
+ * (subpixel text, a display scale of 1.5, a browser zoom), and a value one pixel short is cut.
+ */
+const TEXT_SAFETY = 2;
 /** The grid's left and right borders. */
 const GRID_BORDERS = 2;
 /** An amount column is never narrower: a column of small figures stays a column. */
@@ -83,7 +93,7 @@ const widest = (texts: Iterable<string>, width: (text: string) => number) => {
   for (const text of texts) if (text) most = Math.max(most, width(text));
   return most;
 };
-const withPadding = (width: number) => Math.ceil(width) + 2 * OPERATION_CELL_PADDING;
+const withPadding = (width: number) => Math.ceil(width) + TEXT_SAFETY + 2 * OPERATION_CELL_PADDING;
 
 function columnSize<Row>(col: OperationColumn<Row>, rows: ReadonlyArray<Row>, { measure, sortIcon }: OperationTextMetrics): OperationColumnSize {
   const id = operationColumnId(col);
@@ -92,8 +102,9 @@ function columnSize<Row>(col: OperationColumn<Row>, rows: ReadonlyArray<Row>, { 
     const width = col.minWidth ?? col.width ?? 0;
     return { id, min: width, desired: width, grows: null };
   }
-  // The title on two lines at most, beside the arrow of the sorted column.
-  const header = twoLineWidth(col.headerName ?? '', 'header', measure) + (col.sort || col.initialSort ? sortIcon : 0);
+  // The title on two lines at most, beside the arrow a click may put there: sorting a column changes
+  // neither a width nor the header's height.
+  const header = twoLineWidth(col.headerName ?? '', 'header', measure) + (col.sortable === false ? 0 : sortIcon);
   if (fit.kind === 'name') {
     let longest = 0;
     for (const row of rows) {
@@ -103,11 +114,25 @@ function columnSize<Row>(col: OperationColumn<Row>, rows: ReadonlyArray<Row>, { 
     const min = Math.max(fit.min, withPadding(header));
     return { id, min, desired: Math.max(min, Math.min(withPadding(longest), NAME_WANTS_AT_MOST)), grows: 'name' };
   }
-  const texts = new Set(rows.map((row) => cellText(col, row)));
-  const font: OperationFont = fit.kind !== 'value' && fit.strong ? 'strong' : 'cell';
+  // How many rows carry each text.
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    const text = cellText(col, row);
+    counts.set(text, (counts.get(text) ?? 0) + 1);
+  }
+  const texts = [...counts.keys()];
+  const strong = fit.kind !== 'value' && fit.strong;
+  const font: OperationFont = fit.kind === 'amount' ? (strong ? 'strongFigures' : 'figures') : strong ? 'strong' : 'cell';
   const oneLine = widest(texts, (text) => measure(text, font));
   if (fit.kind === 'label') {
-    const min = withPadding(Math.max(header, widest(texts, (text) => twoLineWidth(text, font, measure))));
+    // The label most rows carry holds on one line, so most rows keep one line; every other on two at most.
+    // Between labels as frequent, the narrowest.
+    let usual = '';
+    for (const [text, count] of counts) {
+      const most = counts.get(usual) ?? 0;
+      if (count > most || (count === most && measure(text, font) < measure(usual, font))) usual = text;
+    }
+    const min = withPadding(Math.max(header, usual ? measure(usual, font) : 0, widest(texts, (text) => twoLineWidth(text, font, measure))));
     return { id, min, desired: Math.max(min, withPadding(oneLine)), grows: fit.share };
   }
   const min = Math.max(fit.kind === 'amount' ? AMOUNT_FLOOR : 0, withPadding(Math.max(header, oneLine)));
@@ -173,49 +198,67 @@ export function operationColumnWidths(sizes: ReadonlyArray<OperationColumnSize>,
   return widths;
 }
 
-/** The grid's fonts and the sort arrow's width, read from the theme on a hidden probe carrying its classes. */
-function readOperationFonts(doc: Document) {
-  const probe = doc.createElement('div');
-  probe.className = 'ag-theme-quartz';
-  probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none';
-  const title = doc.createElement('span');
-  title.className = 'ag-header-cell-text';
-  probe.appendChild(title);
-  doc.body.appendChild(probe);
-  try {
-    const box = doc.defaultView?.getComputedStyle(probe);
-    const head = doc.defaultView?.getComputedStyle(title);
-    const number = (value: string | undefined, fallback: number) => {
-      const parsed = parseFloat(value ?? '');
-      return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-    };
-    const family = box?.getPropertyValue('--ag-font-family').trim() || box?.fontFamily || 'sans-serif';
-    return {
-      family,
-      size: number(box?.getPropertyValue('--ag-font-size'), 13),
-      headerFamily: head?.fontFamily || family,
-      headerSize: number(head?.fontSize, 11),
-      headerWeight: head?.fontWeight || '500',
-      sortIcon: number(box?.getPropertyValue('--ag-icon-size'), 16) + number(box?.getPropertyValue('--ag-grid-size'), 8),
-    };
-  } finally {
-    probe.remove();
-  }
+/**
+ * Where each font is read on the grid's probe (`OperationGrid`): a span inside the grid box, in a cell
+ * of the class and weight the column's cells have. An amount's cell is right-aligned, which gives its
+ * tabular figures (`ag-grid-overrides.css`).
+ */
+export const OPERATION_FONT_PROBES: Record<OperationFont, { className: string; style?: Record<string, string | number> }> = {
+  cell: { className: 'ag-cell' },
+  strong: { className: 'ag-cell', style: { fontWeight: 500 } },
+  figures: { className: 'ag-cell ag-right-aligned-cell' },
+  strongFigures: { className: 'ag-cell ag-right-aligned-cell', style: { fontWeight: 500 } },
+  header: { className: 'ag-header-cell-text' },
+  note: { className: 'ag-cell', style: { fontSize: OPERATION_NOTE_FONT_SIZE } },
+};
+
+const number = (value: string | undefined, fallback: number) => {
+  const parsed = parseFloat(value ?? '');
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+};
+
+/** Without layout (jsdom): a canvas in each font the probe computes, or an estimate from the characters. */
+function canvasMeasurers(probe: HTMLElement | null): Record<OperationFont, (text: string) => number> {
+  const view = probe?.ownerDocument.defaultView;
+  const fontOf = (font: OperationFont, size: number, weight: number) => {
+    const span = probe?.querySelector<HTMLElement>(`[data-font="${font}"]`);
+    const style = span && view ? view.getComputedStyle(span) : null;
+    const px = number(style?.fontSize, size);
+    return createTextMeasurer(`${style?.fontWeight || weight} ${px}px ${style?.fontFamily || 'sans-serif'}`, px);
+  };
+  return {
+    cell: fontOf('cell', 13, 400),
+    strong: fontOf('strong', 13, 500),
+    figures: fontOf('figures', 13, 400),
+    strongFigures: fontOf('strongFigures', 13, 500),
+    header: fontOf('header', 11, 500),
+    note: fontOf('note', OPERATION_NOTE_FONT_SIZE, 400),
+  };
+}
+
+/** On the page: each text laid out in its cell's span, as wide as the page draws it; `null` without layout. */
+function layoutMeasurers(probe: HTMLElement | null): Record<OperationFont, (text: string) => number> | null {
+  if (!probe) return null;
+  const spans = Object.fromEntries(OPERATION_FONTS.map((font) => [font, probe.querySelector<HTMLElement>(`[data-font="${font}"]`)]));
+  if (OPERATION_FONTS.some((font) => !spans[font])) return null;
+  const measureIn = (span: HTMLElement) => (text: string) => {
+    span.textContent = text;
+    return span.getBoundingClientRect().width;
+  };
+  if (!(measureIn(spans.cell!)('0') > 0)) return null;
+  return Object.fromEntries(OPERATION_FONTS.map((font) => [font, measureIn(spans[font]!)])) as Record<OperationFont, (text: string) => number>;
 }
 
 /**
- * The grid's measurer: a canvas in each of the grid's fonts, read from the theme, every digit measured as
- * a tabular `0` (`createTextMeasurer`). Without a canvas (jsdom), an estimate from the character count.
- * Each text is measured once.
+ * The grid's measurer, on its probe: each text laid out in the font of its cell (family, size, weight,
+ * tabular figures, and whatever else the theme sets), so the measure is the page's. Without layout
+ * (jsdom), a canvas, or an estimate from the characters. Each text is measured once. The sort arrow's
+ * width is the theme's icon and its gap.
  */
-export function createOperationTextMetrics(doc: Document = document): OperationTextMetrics {
-  const fonts = readOperationFonts(doc);
-  const measurers: Record<OperationFont, (text: string) => number> = {
-    cell: createTextMeasurer(`400 ${fonts.size}px ${fonts.family}`, fonts.size),
-    strong: createTextMeasurer(`500 ${fonts.size}px ${fonts.family}`, fonts.size),
-    header: createTextMeasurer(`${fonts.headerWeight} ${fonts.headerSize}px ${fonts.headerFamily}`, fonts.headerSize),
-    note: createTextMeasurer(`400 ${OPERATION_NOTE_FONT_SIZE}px ${fonts.family}`, OPERATION_NOTE_FONT_SIZE),
-  };
+export function createOperationTextMetrics(probe: HTMLElement | null = null): OperationTextMetrics {
+  const measurers = layoutMeasurers(probe) ?? canvasMeasurers(probe);
+  const style = probe?.ownerDocument.defaultView?.getComputedStyle(probe);
+  const sortIcon = number(style?.getPropertyValue('--ag-icon-size'), 16) + number(style?.getPropertyValue('--ag-grid-size'), 8);
   const known = new Map<string, number>();
   const measure: OperationMeasurer = (text, font) => {
     const key = `${font}:${text}`;
@@ -226,5 +269,5 @@ export function createOperationTextMetrics(doc: Document = document): OperationT
     }
     return width;
   };
-  return { measure, sortIcon: fonts.sortIcon };
+  return { measure, sortIcon };
 }

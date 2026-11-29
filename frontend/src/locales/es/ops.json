@@ -836,12 +836,14 @@
       "allocationAfter": "Asignación {{year}}, tras la copia",
       "allocationsStatus": "Asignaciones",
       "grid": {
-        "amounts": "Importes",
-        "allocations": "Asignaciones",
-        "status": "Estado",
-        "allocationSource": "{{year}}",
-        "allocationCurrent": "{{year}}, actual",
-        "allocationAfter": "{{year}}, tras la copia"
+        "amountsSameColumn": "Importes: {{column}}, {{sourceYear}} → {{destinationYear}}",
+        "amountsOtherColumn": "Importes: {{sourceColumn}} {{sourceYear}} → {{destinationColumn}} {{destinationYear}}",
+        "allocations": "Asignaciones: {{sourceYear}} → {{destinationYear}}",
+        "source": "Origen",
+        "current": "Actual",
+        "currentAllocation": "Actual",
+        "after": "Tras la copia",
+        "status": "Estado"
       },
       "status": {
         "toCopy": "Por copiar",

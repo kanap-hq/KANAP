@@ -6,6 +6,8 @@ import AgGridBox from '../AgGridBox';
 import { useAgGridLocaleText } from '../grid/useAgGridLocaleText';
 import {
   createOperationTextMetrics,
+  OPERATION_FONT_PROBES,
+  OPERATION_FONTS,
   operationColumnId,
   operationColumnSizes,
   operationColumnWidths,
@@ -30,37 +32,46 @@ const NARROW_ROW_HEIGHT = 40;
  * whatever order the style sheets load in. Every cell reads on 20 px lines with 8 px above and below: a
  * row on one line keeps its 38 px (1 + 8 + 20 + 8 + 1), and a cell on one line shares its first line with
  * a cell on two. A text breaks only between its words: the columns are wide enough for their longest word
- * (`operationColumnSizes`). Group titles take the look of the column titles.
+ * (`operationColumnSizes`). Group titles take the look of the column titles, on one line.
  */
 const LIST_SX = {
   '&&': {
     '--ag-cell-horizontal-padding': '10px',
     '& .ag-cell': { lineHeight: '20px', paddingTop: '8px', paddingBottom: '8px' },
     '& .ag-cell-wrap-text, & .ag-header-cell-wrap-text .ag-header-cell-text': { hyphens: 'none', overflowWrap: 'normal', wordBreak: 'normal' },
-    '& .ag-header-group-text': { fontSize: '11px', fontWeight: 500 },
+    '& .ag-header-group-text': { fontSize: '11px', fontWeight: 500, whiteSpace: 'nowrap' },
   },
 } as const;
 
 /** The whole name, for the tooltip of a name cut short. */
 const nameTooltip = (params: ITooltipParams) => String(params.valueFormatted ?? params.value ?? '');
+/** The delay of the application's other tooltips (MUI's, which the theme keeps), not AG Grid's 2 s. */
+const TOOLTIP_DELAY = 100;
+
+/** The probe, inside the grid box: out of the flow and unseen, a span per font of the grid's texts. */
+const PROBE_STYLE = { position: 'absolute', top: 0, left: 0, visibility: 'hidden', pointerEvents: 'none', whiteSpace: 'nowrap' } as const;
+const PROBE_CELL_STYLE = { position: 'static', display: 'block', height: 'auto', padding: 0 } as const;
 
 /**
- * The grid's measurer, made again once the page's fonts are loaded: measured before, the texts would be
- * in the fallback font.
+ * The grid's measurer, on the probe once it is in the page, and made again once the page's fonts are
+ * loaded: measured before, the texts would be in the fallback font.
  */
-function useOperationTextMetrics(): OperationTextMetrics {
-  const [metrics, setMetrics] = useState(createOperationTextMetrics);
+function useOperationTextMetrics(): [OperationTextMetrics | null, (probe: HTMLDivElement | null) => void] {
+  const [probe, setProbe] = useState<HTMLDivElement | null>(null);
+  const [fontsLoaded, setFontsLoaded] = useState(0);
   useEffect(() => {
     const fonts = (document as { fonts?: FontFaceSet }).fonts;
     if (!fonts || fonts.status === 'loaded') return undefined;
     let live = true;
-    fonts.ready.then(() => { if (live) setMetrics(createOperationTextMetrics()); }, () => undefined);
+    fonts.ready.then(() => { if (live) setFontsLoaded((count) => count + 1); }, () => undefined);
     return () => { live = false; };
   }, []);
-  return metrics;
+  // `fontsLoaded` only asks for a new measurer: the texts measure differently in the loaded fonts.
+  const metrics = useMemo(() => (probe ? createOperationTextMetrics(probe) : null), [probe, fontsLoaded]);
+  return [metrics, setProbe];
 }
 
-type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'defaultColDef' | 'domLayout' | 'onGridSizeChanged' | 'localeText' | 'tooltipShowMode'> & {
+type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'defaultColDef' | 'domLayout' | 'onGridSizeChanged' | 'localeText' | 'tooltipShowMode' | 'tooltipShowDelay'> & {
   columns: OperationColumnDef<Row>[];
   /** The column that names the line (its `colId` or `field`), out of any group: kept in view when the columns do not fit. */
   pinnedColumn: string;
@@ -77,12 +88,12 @@ type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'defau
  */
 export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, ...gridProps }: OperationGridProps<Row>) {
   const localeText = useAgGridLocaleText();
-  const metrics = useOperationTextMetrics();
+  const [metrics, setProbe] = useOperationTextMetrics();
   const [gridWidth, setGridWidth] = useState<number | null>(null);
   const onGridSizeChanged = useCallback((event: Pick<GridSizeChangedEvent, 'clientWidth'>) => setGridWidth(event.clientWidth), []);
 
   // Measured once per list, language and font: never while scrolling.
-  const sizes = useMemo(() => operationColumnSizes(columns, rowData ?? [], metrics), [columns, rowData, metrics]);
+  const sizes = useMemo(() => (metrics ? operationColumnSizes(columns, rowData ?? [], metrics) : []), [columns, rowData, metrics]);
   const minWidth = operationGridMinWidth(sizes);
   const narrow = gridWidth != null && gridWidth < minWidth;
 
@@ -99,7 +110,10 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, ...
       const sized: ColDef<Row> = fit ? { ...col, ...wraps, width: widths[id], minWidth: smallest[id] } : col;
       return id === pinnedColumn ? { ...sized, pinned: narrow ? 'left' : null, tooltipValueGetter: nameTooltip } : sized;
     };
-    return columns.map((col): ColDef<Row> | ColGroupDef<Row> => ('children' in col ? { ...col, children: col.children.map(leaf) } : leaf(col)));
+    // A group title holds on one line: cut short, it reads whole in a tooltip.
+    return columns.map((col): ColDef<Row> | ColGroupDef<Row> => ('children' in col
+      ? { ...col, headerTooltip: col.headerTooltip ?? col.headerName, children: col.children.map(leaf) }
+      : leaf(col)));
   }, [columns, sizes, pinnedColumn, narrow, gridWidth]);
 
   const rows = rowData?.length ?? 0;
@@ -115,16 +129,26 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, ...
         ...(narrow ? { height: `min(70vh, ${NARROW_HEADER_HEIGHT + rows * NARROW_ROW_HEIGHT}px)` } : {}),
       }}
     >
-      <AgGridReact<Row>
-        {...gridProps}
-        rowData={rowData}
-        localeText={localeText}
-        columnDefs={columnDefs}
-        defaultColDef={DEFAULT_COL_DEF}
-        domLayout={narrow ? 'normal' : 'autoHeight'}
-        tooltipShowMode="whenTruncated"
-        onGridSizeChanged={onGridSizeChanged}
-      />
+      <div ref={setProbe} aria-hidden style={PROBE_STYLE}>
+        {OPERATION_FONTS.map((font) => (
+          <div key={font} className={OPERATION_FONT_PROBES[font].className} style={PROBE_CELL_STYLE}>
+            <span data-font={font} style={OPERATION_FONT_PROBES[font].style} />
+          </div>
+        ))}
+      </div>
+      {metrics && (
+        <AgGridReact<Row>
+          {...gridProps}
+          rowData={rowData}
+          localeText={localeText}
+          columnDefs={columnDefs}
+          defaultColDef={DEFAULT_COL_DEF}
+          domLayout={narrow ? 'normal' : 'autoHeight'}
+          tooltipShowMode="whenTruncated"
+          tooltipShowDelay={TOOLTIP_DELAY}
+          onGridSizeChanged={onGridSizeChanged}
+        />
+      )}
     </Box>
   );
 }

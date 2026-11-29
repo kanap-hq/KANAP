@@ -397,7 +397,7 @@ export default function CopyBudgetPage() {
       const amounts: OperationColumn<Row>[] = [
         {
           field: 'sourceValue',
-          headerName: t('operations.copyBudget.sourceHeader', { column: columnName(sourceColumn), year: sourceYear }),
+          headerName: t('operations.copyBudget.grid.source'),
           ...amountColumn,
           // The first sort lives on the column: a grid `initialState` would not follow the columns' widths.
           initialSort: 'desc',
@@ -405,7 +405,7 @@ export default function CopyBudgetPage() {
         },
         {
           field: 'destinationValue',
-          headerName: t('operations.copyBudget.currentHeader', { column: columnName(destinationColumn), year: destinationYear }),
+          headerName: t('operations.copyBudget.grid.current'),
           ...amountColumn,
           valueFormatter: (p) => formatOperationAmount(p.value, locale),
         },
@@ -414,7 +414,7 @@ export default function CopyBudgetPage() {
         amounts.push(
           {
             colId: 'afterValue',
-            headerName: t('operations.copyBudget.afterHeader', { column: columnName(destinationColumn), year: destinationYear }),
+            headerName: t('operations.copyBudget.grid.after'),
             ...amountColumn,
             fit: { kind: 'amount', strong: true },
             valueGetter: (p) => (p.data ? copyAfterValue(p.data) : 0),
@@ -431,29 +431,35 @@ export default function CopyBudgetPage() {
           },
         );
       }
-      defs.push({ groupId: 'amounts', headerName: t('operations.copyBudget.grid.amounts'), children: amounts });
+      // The group's title names the columns and the years; one column named once when both are the same.
+      const amountsTitle = sourceColumn === destinationColumn
+        ? t('operations.copyBudget.grid.amountsSameColumn', { column: columnName(sourceColumn), sourceYear, destinationYear })
+        : t('operations.copyBudget.grid.amountsOtherColumn', {
+          sourceColumn: columnName(sourceColumn), sourceYear, destinationColumn: columnName(destinationColumn), destinationYear,
+        });
+      defs.push({ groupId: 'amounts', headerName: amountsTitle, children: amounts });
     }
     if (copyAllocations && outcome) {
       const method = (pick: (part: AllocationsPart) => string) => (row: Row | undefined) => (row?.allocations ? pick(row.allocations) || '—' : '—');
       defs.push({
         groupId: 'allocations',
-        headerName: t('operations.copyBudget.grid.allocations'),
+        headerName: t('operations.copyBudget.grid.allocations', { sourceYear, destinationYear }),
         children: [
           {
             colId: 'allocationSource',
-            headerName: t('operations.copyBudget.grid.allocationSource', { year: sourceYear }),
+            headerName: t('operations.copyBudget.grid.source'),
             fit: methodFit,
             valueGetter: (p) => method((part) => allocationMethodLabel(t, part.sourceMethod))(p.data),
           },
           {
             colId: 'allocationCurrent',
-            headerName: t('operations.copyBudget.grid.allocationCurrent', { year: destinationYear }),
+            headerName: t('operations.copyBudget.grid.currentAllocation'),
             fit: methodFit,
             valueGetter: (p) => method((part) => allocationMethodLabel(t, part.destinationMethod))(p.data),
           },
           {
             colId: 'allocationAfter',
-            headerName: t('operations.copyBudget.grid.allocationAfter', { year: destinationYear }),
+            headerName: t('operations.copyBudget.grid.after'),
             fit: methodFit,
             valueGetter: (p) => method((part) => allocationMethodLabel(t, part.resultMethod))(p.data),
           },
