@@ -1,38 +1,52 @@
 import React from 'react';
+import i18n from '../../i18n';
 import { useApplicationClassificationCatalog } from '../../hooks/useApplicationClassificationCatalog';
 import { useItOpsEnumOptions } from '../../hooks/useItOpsEnumOptions';
+import type { ItOpsEnumOption } from '../../services/itOpsSettings';
 import type { AuditCatalogList } from '../../lib/audit/auditLogValues';
+import { catalogOptionLabel } from '../../utils/catalogOffered';
 
 /** The IT settings lists. The classification axes are read from the classification catalog. */
-type ItCatalogList = 'applicationCategories' | 'accessMethods' | 'incidentCategories' | 'serverRoles';
+type ItCatalogList = Exclude<AuditCatalogList, 'businessCriticalityLevels' | 'cyberCriticalityLevels' | 'recoveryWaves'>;
 
-/** The catalog list of the IT settings that holds each code list of the history. */
-const CATALOG_FIELDS: Record<ItCatalogList, Parameters<ReturnType<typeof useItOpsEnumOptions>['labelFor']>[0]> = {
-  applicationCategories: 'applicationCategory',
-  accessMethods: 'accessMethod',
+/** The list of the IT settings (as `useLocalizedItOpsSettings` localizes them) that holds each code list. */
+const IT_SETTINGS_LISTS: Record<ItCatalogList, string> = {
+  applicationCategories: 'applicationCategories',
+  accessMethods: 'accessMethods',
   incidentCategories: 'incidentCategories',
-  serverRoles: 'serverRole',
+  serverRoles: 'serverRoles',
+  serverKinds: 'serverKinds',
+  serverProviders: 'serverProviders',
+  hostingTypes: 'hostingTypes',
+  entities: 'entities',
+  pathHopFunctions: 'pathHopFunctions',
+  connectionTypes: 'connectionTypes',
 };
 
 export function isItCatalogList(list: AuditCatalogList): list is ItCatalogList {
-  return list === 'applicationCategories' || list === 'accessMethods' || list === 'incidentCategories' || list === 'serverRoles';
+  return Object.prototype.hasOwnProperty.call(IT_SETTINGS_LISTS, list);
 }
 
 /**
  * The tenant's label of a catalog code, as the record's screen shows it: the IT settings for a
- * category or a role, the classification catalog for a criticality or a recovery wave. Null when
- * that catalog has no such code, so the shipped label or the code shows instead. The record's
- * History tab and the audit log detail read it; each says which catalogs it needs.
+ * category, a role, a type, a provider, a hosting type, an entity, a hop function or a protocol,
+ * the classification catalog for a criticality or a recovery wave. Null when that catalog has no
+ * such code, so the shipped label or the code shows instead. An entity code is matched whatever its
+ * case, as the connection screens match it. The record's History tab and the audit log detail read
+ * it; each says which catalogs it needs. Without the settings right, the labels come from the
+ * catalog labels every member may read (`useLocalizedItOpsSettings`).
  */
 export function useCatalogLabel({ it, classification: readClassification }: { it: boolean; classification: boolean }) {
-  const { byField, labelFor } = useItOpsEnumOptions({ enabled: it });
+  const { settings } = useItOpsEnumOptions({ enabled: it });
   const classification = useApplicationClassificationCatalog({ enabled: readClassification });
   return React.useCallback((list: AuditCatalogList, code: string): string | null => {
     if (!isItCatalogList(list)) {
       const level = classification.data?.[list]?.find((item) => item.code === code);
       return level?.label || null;
     }
-    const field = CATALOG_FIELDS[list];
-    return (byField[field] ?? []).some((option) => option.code === code) ? labelFor(field, code) : null;
-  }, [byField, classification.data, labelFor]);
+    const options = ((settings as Record<string, unknown> | undefined)?.[IT_SETTINGS_LISTS[list]] ?? []) as ItOpsEnumOption[];
+    const found = options.find((option) => option.code === code)
+      ?? (list === 'entities' ? options.find((option) => option.code.toLowerCase() === code.toLowerCase()) : undefined);
+    return found ? catalogOptionLabel(found, i18n.t) : null;
+  }, [classification.data, settings]);
 }

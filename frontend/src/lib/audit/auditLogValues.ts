@@ -93,13 +93,19 @@ export type AuditReferencedRecord = { ref: string | null; name: string | null } 
 
 /**
  * The catalog lists an audit value may name with a tenant label: the IT settings
- * (`useItOpsEnumOptions`) and the classification catalog (`useApplicationClassificationCatalog`).
+ * (`useLocalizedItOpsSettings`) and the classification catalog (`useApplicationClassificationCatalog`).
  */
 export type AuditCatalogList =
   | 'applicationCategories'
   | 'accessMethods'
   | 'incidentCategories'
   | 'serverRoles'
+  | 'serverKinds'
+  | 'serverProviders'
+  | 'hostingTypes'
+  | 'entities'
+  | 'pathHopFunctions'
+  | 'connectionTypes'
   | 'businessCriticalityLevels'
   | 'cyberCriticalityLevels'
   | 'recoveryWaves';
@@ -111,6 +117,15 @@ export function auditCatalogList(field: string, table: string | undefined): Audi
   }
   if (field === 'access_methods') return 'accessMethods';
   if (field === 'server_role') return 'serverRoles';
+  // A server of a deployment, by its role; a hop of a connection, by its function and protocols.
+  if (field === 'role' && table === 'app_asset_assignments') return 'serverRoles';
+  if (field === 'function_code') return 'pathHopFunctions';
+  if (field === 'protocol_codes') return 'connectionTypes';
+  // A connection's endpoints and a hop's equipment, as the IT settings name the entities.
+  if (field === 'source_entity_code' || field === 'destination_entity_code' || field === 'equipment_entity_code') return 'entities';
+  if (field === 'kind' && table === 'assets') return 'serverKinds';
+  if (field === 'provider' && (table === 'assets' || table === 'locations')) return 'serverProviders';
+  if (field === 'hosting_type') return 'hostingTypes';
   // Business criticality, cyber criticality and the recovery wave: the classification catalog,
   // as the application, connection, interface and technology screens name them.
   if (field === 'criticality') return 'businessCriticalityLevels';
@@ -268,6 +283,56 @@ const FREEZE_COLUMN_LABEL_KEYS: Record<string, string> = {
   actual: 'ops:operations.budgetColumns.followUp',
   landing: 'ops:operations.budgetColumns.landing',
 };
+
+/** The tables of a budget line's own rows and month amounts, whose `source` is the writer's origin. */
+const BUDGET_WRITE_TABLES = new Set(['spend_items', 'capex_items', 'spend_amounts', 'capex_amounts']);
+
+/** The operation a budget write records (`operation`), named as the page or the file that ran it. */
+const OPERATION_LABEL_KEYS: Record<string, string> = {
+  budget_file_import: 'auditLogs.sources.budget_file',
+  budget_column_copy: 'ops:operations.copyBudget.title',
+  allocation_copy: 'ops:operations.copyBudget.title',
+  budget_column_clear: 'ops:operations.columnReset.title',
+  analytics_dimension_delete: 'auditLogs.values.operation.analytics_dimension_delete',
+  analytics_value_delete: 'auditLogs.values.operation.analytics_value_delete',
+};
+
+/** Where a link of a technology came from (`source`), when it is not an entry source of the log. */
+const LINK_SOURCE_LABEL_KEYS: Record<string, string> = {
+  manual: 'auditLogs.values.linkSource.manual',
+  agent: 'auditLogs.values.linkSource.agent',
+  ai: 'auditLogs.sources.ai_chat',
+  netbox: 'it:pages.settings.tabs.netbox',
+};
+
+/** The tables whose `category` is the effort type of a time entry, as the work log names it. */
+const TIME_ENTRY_TABLES = new Set(['portfolio_project_time_entries', 'task_time_entries']);
+
+/** The tables whose `measure` is a budget column (a costed calculation of the line). */
+const ROUND_INPUT_TABLES = new Set(['spend_round_inputs', 'capex_round_inputs']);
+
+/** A team of a project or a request (`role`), named as the project's history names it. */
+const TEAM_ROLE_LABEL_KEYS: Record<string, string> = {
+  it_team: 'portfolio:activity.history.fields.itTeam',
+  business_team: 'portfolio:activity.history.fields.businessTeam',
+};
+const TEAM_TABLES = new Set(['portfolio_project_team', 'portfolio_request_team']);
+
+/** Where the model of the former AI settings came from (`provider_source`, rows written before the model registry). */
+const PROVIDER_SOURCE_LABEL_KEYS: Record<string, string> = {
+  builtin: 'admin:aiAdmin.provider.modelSelector.builtin',
+  custom: 'auditLogs.values.providerSource.custom',
+};
+
+/** The choices of the first steps (`onboarding`), named as the first-open dialog offers them. */
+function onboardingLabel(field: string, code: string, context: AuditValueContext): string | null {
+  const snapshot = isPlainObject(context.snapshot) ? context.snapshot : {};
+  // `previous` holds the former angle or mode, beside the one the entry chose.
+  const kind = field === 'previous' ? ('angle' in snapshot ? 'angle' : 'mode' in snapshot ? 'mode' : null) : field;
+  if (kind === 'angle') return screenLabel(context, `common:onboarding.angles.${code}`);
+  if (kind === 'mode') return screenLabel(context, `common:onboarding.modes.${code}`);
+  return null;
+}
 
 /** `spread_profile_name` holds `flat` and `4-4-5`; its keys cannot use the stored code as is. */
 const SPREAD_PROFILE_KEYS: Record<string, string> = {
@@ -826,6 +891,47 @@ function enumerationLabel(field: string, code: string, context: AuditValueContex
   }
   // The default budget column, named as the column is (`planned` → "Budget").
   if (field === 'default_column') return screenLabel(context, `auditLogs.fields.${code}`);
+  // The shipped labels of the IT settings lists the workspace catalog did not name.
+  if (field === 'role' && context.table === 'app_asset_assignments') {
+    return screenLabel(context, `it:catalogDefaults.serverRoles.${code}`);
+  }
+  if (field === 'function_code') return screenLabel(context, `it:catalogDefaults.pathHopFunctions.${code}`);
+  if (field === 'protocol_codes') return screenLabel(context, `it:catalogDefaults.connectionTypes.${code}`);
+  if (field === 'provider' && context.table === 'locations') {
+    return screenLabel(context, `it:catalogDefaults.serverProviders.${code}`);
+  }
+  if (field === 'role' && TEAM_TABLES.has(context.table ?? '')) {
+    const key = TEAM_ROLE_LABEL_KEYS[code];
+    return key ? screenLabel(context, key) : null;
+  }
+  if (field === 'operation') {
+    const key = OPERATION_LABEL_KEYS[code];
+    return key ? screenLabel(context, key) : null;
+  }
+  // The origin of a budget write, as the log names its sources; a technology link's, as its provenance.
+  if (field === 'source' && BUDGET_WRITE_TABLES.has(context.table ?? '')) return screenLabel(context, `auditLogs.sources.${code}`);
+  if (field === 'source') {
+    const key = LINK_SOURCE_LABEL_KEYS[code] ?? `auditLogs.sources.${code}`;
+    return screenLabel(context, key);
+  }
+  if (field === 'measure' && ROUND_INPUT_TABLES.has(context.table ?? '')) {
+    const key = EXPORT_COLUMN_LABEL_KEYS[code];
+    return key ? screenLabel(context, key) : null;
+  }
+  if (field === 'category' && TIME_ENTRY_TABLES.has(context.table ?? '')) {
+    return screenLabel(context, `portfolio:dialogs.logTime.categories.${code}`);
+  }
+  // The record a task belongs to, by its type, as the task list names its context.
+  if (field === 'related_object_type' && context.table === 'tasks') return screenLabel(context, `portfolio:context.${code}`);
+  if (context.table === 'onboarding' && (field === 'angle' || field === 'mode' || field === 'previous')) {
+    return onboardingLabel(field, code, context);
+  }
+  // A person's language, in its own name, as the profile offers it.
+  if (field === 'locale' && context.table === 'users') return EXPORT_LANGUAGE_NAMES[code.toLowerCase()] ?? null;
+  if (field === 'provider_source') {
+    const key = PROVIDER_SOURCE_LABEL_KEYS[code];
+    return key ? screenLabel(context, key) : null;
+  }
   if (field === 'spread_profile_name') {
     const key = SPREAD_PROFILE_KEYS[code];
     return key ? screenLabel(context, `auditLogs.values.spreadProfile.${key}`) : null;
@@ -869,7 +975,9 @@ function enumerationLabel(field: string, code: string, context: AuditValueContex
     return screenLabel(context, `${REQUEST_ENUM_GROUPS[field]}.${code}`);
   }
   if (field === 'hosting_type') {
-    return screenLabel(context, `auditLogs.values.hostingType.${code}`);
+    // A technology's former code (`saas`) is a hosting model of the IT screens.
+    return screenLabel(context, `auditLogs.values.hostingType.${code}`)
+      ?? screenLabel(context, `it:enums.hostingModel.${enumerationCode(field, code)}`);
   }
   // A task's time entry: IT or business time, named as the work log names it.
   if (field === 'category' && context.table === 'tasks') {

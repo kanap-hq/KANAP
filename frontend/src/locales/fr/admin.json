@@ -2009,7 +2009,18 @@
         "it": "IT",
         "business": "Métier"
       },
-      "deletedRecord": "Fiche supprimée"
+      "deletedRecord": "Fiche supprimée",
+      "operation": {
+        "analytics_dimension_delete": "Dimension supprimée",
+        "analytics_value_delete": "Valeur supprimée"
+      },
+      "linkSource": {
+        "manual": "Saisie manuelle",
+        "agent": "Agent"
+      },
+      "providerSource": {
+        "custom": "Modèle propre"
+      }
     },
     "dataAccess": {
       "allData": "Toutes les données",

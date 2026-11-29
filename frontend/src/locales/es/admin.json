@@ -2009,7 +2009,18 @@
         "it": "IT",
         "business": "Negocio"
       },
-      "deletedRecord": "Registro eliminado"
+      "deletedRecord": "Registro eliminado",
+      "operation": {
+        "analytics_dimension_delete": "Dimensión eliminada",
+        "analytics_value_delete": "Valor eliminado"
+      },
+      "linkSource": {
+        "manual": "Introducido a mano",
+        "agent": "Agente"
+      },
+      "providerSource": {
+        "custom": "Modelo propio"
+      }
     },
     "dataAccess": {
       "allData": "Todos los datos",

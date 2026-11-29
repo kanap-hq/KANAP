@@ -2009,7 +2009,18 @@
         "it": "IT",
         "business": "Fachbereich"
       },
-      "deletedRecord": "Gelöschter Datensatz"
+      "deletedRecord": "Gelöschter Datensatz",
+      "operation": {
+        "analytics_dimension_delete": "Dimension gelöscht",
+        "analytics_value_delete": "Wert gelöscht"
+      },
+      "linkSource": {
+        "manual": "Manuell erfasst",
+        "agent": "Agent"
+      },
+      "providerSource": {
+        "custom": "Eigenes Modell"
+      }
     },
     "dataAccess": {
       "allData": "Alle Daten",

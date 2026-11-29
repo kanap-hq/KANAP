@@ -2009,7 +2009,18 @@
         "it": "IT",
         "business": "Business"
       },
-      "deletedRecord": "Deleted record"
+      "deletedRecord": "Deleted record",
+      "operation": {
+        "analytics_dimension_delete": "Dimension deleted",
+        "analytics_value_delete": "Value deleted"
+      },
+      "linkSource": {
+        "manual": "Entered by hand",
+        "agent": "Agent"
+      },
+      "providerSource": {
+        "custom": "Own model"
+      }
     },
     "dataAccess": {
       "allData": "All data",
