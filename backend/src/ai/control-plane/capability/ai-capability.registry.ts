@@ -2447,9 +2447,10 @@ export class AiCapabilityRegistry {
     if (!parsed.success) {
       throw new BadRequestException(legacyFlattenError(parsed.error));
     }
-    // BraveSearchService.search() sanitises the query to public-only terms (stripping UUIDs,
-    // PRJ/REQ/DOC/T-N refs, emails, internal hostnames) and throws if nothing public-meaningful
-    // remains, so no tenant-internal data leaves the control plane.
+    // BraveSearchService.search() sends the query to Brave Search (api.search.brave.com), cut to
+    // 256 characters, after removing UUIDs, PRJ/REQ/DOC/T-N references, e-mail addresses and
+    // internal-looking host names; it refuses a query left empty. Everything else in the query
+    // leaves as written: names, IP addresses, amounts, any other text.
     const results: BraveSearchResult[] = await this.braveSearch.search(parsed.data.query, { count: parsed.data.count });
     return {
       items: results.map((result) => ({

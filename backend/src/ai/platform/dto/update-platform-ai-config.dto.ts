@@ -1,4 +1,4 @@
-import { IsIn, IsInt, IsString, IsUrl, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsIn, IsInt, IsString, IsUrl, MaxLength, ValidateIf } from 'class-validator';
 
 export class UpdatePlatformAiConfigDto {
   @ValidateIf((_, value) => value !== undefined && value !== null)
@@ -21,14 +21,13 @@ export class UpdatePlatformAiConfigDto {
   @IsUrl({ require_protocol: true, require_tld: false })
   endpoint_url?: string | null;
 
+  // Bounds: PlatformAiConfigService (platform-ai-limits.ts), refused with their code.
   @ValidateIf((_, value) => value !== undefined && value !== null)
   @IsInt()
-  @Min(1)
   rate_limit_tenant_per_minute?: number;
 
   @ValidateIf((_, value) => value !== undefined && value !== null)
   @IsInt()
-  @Min(1)
   rate_limit_user_per_hour?: number;
 
   // Shown to customers; validated in PlatformAiConfigService (1 to 80 characters, region code).

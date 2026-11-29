@@ -1,6 +1,6 @@
 # Kad Settings
 
-This page controls the [Kad chat assistant](ai-assistant.md): which AI model it talks to, whether chat and the MCP API are switched on, how long conversations are kept, and which keys and connections let external MCP clients reach your data. It is a chat-focused screen. The models themselves (providers, keys, prices) are defined once on the [AI models](ai-models.md) page, and each [AI agent](agents-workspace.md) picks its own model on its Settings tab, so nothing you change here alters how the agents run.
+This page controls the [Kad chat assistant](ai-assistant.md): which AI model it talks to, whether chat and the MCP API are switched on, how long conversations are kept, and which keys and connections let external MCP clients reach your data. Each field saves as soon as you change it (see [Saving](#saving)). It is a chat-focused screen. The models themselves (providers, keys, prices) are defined once on the [AI models](ai-models.md) page, and each [AI agent](agents-workspace.md) picks its own model on its Settings tab, so nothing you change here alters how the agents run.
 
 ## Where to find it
 
@@ -12,7 +12,7 @@ This page controls the [Kad chat assistant](ai-assistant.md): which AI model it 
 
 ---
 
-## Provider
+## Model
 
 ### Model used by Kad
 
@@ -23,22 +23,22 @@ A single selector decides which model answers chat questions:
 - **No model configured**: shown when there is no default *and* no included model, which is the on-premise case. Note that this option keeps saying *No model configured* until some model is starred as the organization default, even if you have already registered several. It describes the fallback, not your registry.
 - **Any active model by name**: pin Kad to one specific model, independent of the default. Archived models are not offered.
 
-On the hosted service, a line under the selector says *Kad does not use the Kadratis included model.* when the option shown runs Kad on a model of your own: the default model, or a model chosen by name. It follows the selector before you save. On the [AI models](ai-models.md) page, the included model then reads **Not used** when no agent runs on it either.
+On the hosted service, a line under the selector says *Kad does not use the Kadratis included model.* when the option shown runs Kad on a model of your own: the default model, or a model chosen by name. It follows the selector. On the [AI models](ai-models.md) page, the included model then reads **Not used** when no agent runs on it either.
 
 So there are two ways to get chat working: star a default on the [AI models](ai-models.md) page and leave this selector on the first option, or pick a model here by name. Pinning one here works whether or not a default exists.
 
-The hint underneath links straight to the **AI models page**, which is where every option in the list comes from. There is no provider, endpoint, or API key to fill in here any more, and no separate multimodal switch: whether the model can read images is a property of the model, set once in its editor.
+The help icon next to the label names the **AI models** page, which is where every option in the list comes from. There is no provider, endpoint, or API key to fill in here any more, and no separate multimodal switch: whether the model can read images is a property of the model, set once in its editor.
 
 ### Confirming the Kadratis included model { #confirming-the-kanap-included-model }
 
 On the hosted service, an administrator confirms which provider receives your data before Kad or an agent uses the included model. Until then, they wait.
 
-When Kad, or an agent without a model of its own, would run on the included model, a status line appears in the Provider card. It names the provider and the place where it processes data, for example *Kadratis included model: Anthropic (processing location: United States)*. **Needs confirmation** or **Confirmed** sits beside it. Under the line you see who confirmed and when. If Kad and all your agents use models you added, the line is not shown and there is nothing to confirm.
+When Kad, or an agent without a model of its own, would run on the included model, a status line appears in the **Model** section. It names the provider and the place where it processes data, for example *Kadratis included model: Anthropic (processing location: United States)*. **Needs confirmation** or **Confirmed** sits beside it. Under the line you see who confirmed and when. If Kad and all your agents use models you added, the line is not shown and there is nothing to confirm.
 
 A confirmation covers what these features send to the provider: the questions people ask Kad, the questions agents work on, and the Kadratis data they read to answer.
 
 - **Confirm** records your confirmation. It does not switch Kad on.
-- **Enable chat** asks for the confirmation when it is still missing. Switch it on and save: a window shows the provider and the processing location. **Confirm and turn on** saves your changes and the confirmation together. If you close the window, nothing is saved. The window also links to the [AI models](ai-models.md) page, in case you prefer to use your own model.
+- **Enable chat** asks for the confirmation when it is still missing. Switch it on: a window shows the provider and the processing location before anything is saved. **Confirm and turn on** records the confirmation and turns chat on. If you close the window, nothing is saved and chat stays off. The window also links to the [AI models](ai-models.md) page, in case you prefer to use your own model.
 - While the confirmation is missing, Kad's page shows a box in place of the message field. Ticking it, as an administrator of the Kad settings, records the confirmation and turns Kad on. See [Kad](ai-assistant.md#included-model-acceptance).
 - **Withdraw** removes the confirmation, after a second confirmation. AI features that use the included model stop until an administrator confirms again. Kad stays switched on and shows a notice to its users.
 - You are asked again when the provider, its connection address, the name shown or the processing location changes. A new model from the same provider does not ask again. If the provider changes while your window is open, the window shows the new one and asks you to review it.
@@ -48,23 +48,19 @@ On an on-premise installation there is no included model, so this section does n
 
 ### Built-in usage
 
-When Kad is running on the Kadratis included model (no explicit choice, no organization default), a **Built-in usage** card appears with:
+When Kad is running on the Kadratis included model (no explicit choice, no organization default), a **Built-in usage** block appears in the **Model** section, with:
 
 - How many **messages used this month** against the limit, with a progress bar that turns amber past three-quarters and red near the top
 - The date the allowance **resets**
-- A reminder that using your own API keys removes the cap
+- In the help icon next to **Built-in usage**, a reminder that using your own API keys removes the cap
 
-As the card says, chat and the agents of this workspace share the allowance. One message is one chat question or one ticket reviewed by an agent. Requests from external assistants over MCP do not count. A busy agent fleet consumes it faster, so if you are watching this bar, watch the [Usage & costs](ai-usage.md) page too.
+Chat and the agents of this workspace share the allowance. One message is one chat question or one ticket reviewed by an agent. Requests from external assistants over MCP do not count. A busy agent fleet consumes it faster, so if you are watching this bar, watch the [Usage & costs](ai-usage.md) page too.
 
-### Status chips
+### Provider status
 
-The header of the Provider card shows three at-a-glance indicators:
+Under the selector, **Provider ready** or **Provider incomplete** says whether the model Kad resolves to is actually usable. While the only thing missing is the confirmation of the included model, this line is hidden and the status line above stands in for it.
 
-- **Chat enabled / Chat disabled**: the master switch for end-user chat
-- **MCP enabled / MCP disabled**: whether external MCP clients can connect
-- **Provider ready / Provider incomplete**: whether the model Kad resolves to is actually usable. While the only thing missing is the confirmation of the included model, this chip is hidden and the status line above stands in for it.
-
-When something is missing, **Current provider validation errors** lists it above the form: an incomplete model, or no model at all. The fix is normally on the [AI models](ai-models.md) page rather than here.
+When something is missing, a list under it gives the causes: an incomplete model, or no model at all. The fix is normally on the [AI models](ai-models.md) page rather than here.
 
 ---
 
@@ -72,17 +68,61 @@ When something is missing, **Current provider validation errors** lists it above
 
 The **Features** section toggles the optional AI surfaces:
 
-- **Enable chat**: turns the in-app chat workspace on or off for end users. It cannot be switched on while the header says **Provider incomplete**: the save is refused with the reasons listed, and you fix them on the [AI models](ai-models.md) page first. A missing confirmation of the included model is the exception: the save opens the confirmation window instead. The same check runs on every save while chat is already on, so a model that becomes incomplete later will block unrelated changes on this page until it is sorted out.
+- **Enable chat**: turns the in-app chat workspace on or off for end users. It cannot be switched on while the **Model** section says **Provider incomplete**: the change is refused, the refusal shows under the switch, and you fix the causes on the [AI models](ai-models.md) page first. A missing confirmation of the included model is the exception: switching chat on opens the confirmation window instead. While the provider is incomplete, only two changes are refused: switching chat on, and choosing a model that is not usable. Every other field still saves.
 - **Enable MCP**: turns the MCP API on or off for external clients. It does not wait for the confirmation of the included model. MCP requests do not count against the included monthly allowance.
-- **Web search**: lets the Kad chat assistant search the web. It requires the instance-level web-search key to be configured; without it, the toggle is disabled and a tooltip explains why. Switching it on automatically runs a connectivity test and reports the result. This toggle applies to the **chat assistant only**. AI agents have their own, independent web-search setting on each agent's [Settings tab](agents-workspace.md), which relies on the same instance-level configuration.
+- **Web search**: lets the Kad chat assistant search the web. It needs a web search key on the installation; without one, the switch is greyed out and its info icon says that web search is not available on this installation. Switching it on saves at once, with no test of the key. This toggle applies to the **chat assistant only**. AI agents have their own, independent web-search setting on each agent's [Settings tab](agents-workspace.md), which relies on the same instance-level configuration.
 
 ---
 
-## Retention
+## Conversation retention
 
-- **Conversation retention (days)**: chat conversations and their messages older than this value become eligible for automatic cleanup. Leave it empty to keep them indefinitely.
+- **Duration (days)**: chat conversations and their messages older than this value become eligible for automatic cleanup. Leave it empty to keep them indefinitely.
 
-Changes in **Provider**, **Features**, **Retention** *and* the **Key max lifetime (days)** field further down are all applied by the single **Save settings** button at the bottom of this card. Nothing on this page saves by itself.
+## Saving { #saving }
+
+There is no save button on this page. A switch or a choice saves as soon as you change it. A number saves a moment after you stop typing, or when you leave the field. The header of the page says when a change is being saved and when it is saved.
+
+When Kadratis refuses a change, the field shows the stored value again and the reason under it. Fix the cause and change the field again.
+
+---
+
+## Web search key and limits { #web-search-key-and-limits }
+
+On an on-premise installation, an Administrator whose access is not limited to part of the data also sees two blocks marked *installation*. They apply to the whole installation, every organization included. On the hosted service, the platform administrator sets them for all organizations on the AI page of the platform.
+
+### Web search key
+
+The **Web search key** card, in the **Features** section, holds the Brave Search API key that web search uses. You find it in the Brave Search API dashboard, on the **API Keys** page.
+
+- **Test** runs one search with the key you typed, or with the saved key when the field is empty, and shows the result.
+- **Save** stores the key. Once a key is saved, the **Web search** switch can be turned on.
+- To remove a saved key, click **Replace**, leave the field empty and click **Save**.
+- When the key comes from `BRAVE_SEARCH_API_KEY` in the configuration file, the field is locked and only **Test** remains. To set the key here, remove that line from the file and restart Kadratis.
+- Without `SETTINGS_ENCRYPTION_SECRET` (see [AI features](on-premise/configuration.md#optional-ai-features)), Kadratis cannot store a key and the card says so.
+
+### Answers and ticket images
+
+The **Answers and ticket images** section sets three values:
+
+| Field | Range | Default |
+|---|---|---|
+| **Maximum length of a Kad answer (tokens)** | 1,024 to 128,000 | 16,384 |
+| **Images analysed per ticket** | 1 to 10 | 5 |
+| **Maximum size of a ticket image (MB)** | 1 to 50 | 20 |
+
+An answer that reaches the maximum length stops there, and Kad says so after what it wrote. The model's reasoning counts in that length, so a low value can leave no room for the answer itself.
+
+An empty field uses the default, shown in grey. A value outside its range is not saved: the range shows under the field. A value set in the configuration file (`AI_CHAT_MAX_TOKENS`, `AI_AGENT_VISION_MAX_IMAGES`, `AI_AGENT_VISION_MAX_IMAGE_BYTES`) is shown locked, with *Set in the configuration file* under it.
+
+### What web search sends to Brave
+
+Each web search calls `https://api.search.brave.com/res/v1/web/search` with the key and the words of the search, and nothing else from Kadratis. Before the words leave:
+
+- they are cut to 256 characters;
+- internal identifiers are removed: record identifiers, business references such as `PRJ-3`, `REQ-1`, `DOC-12` or `T-4`, e-mail addresses, and host or asset names such as `srv-paris-01`;
+- a search left with no words once they are removed is not sent.
+
+A search stops after 5 seconds. The key is never written to a log.
 
 ---
 
@@ -114,13 +154,13 @@ Both ways share the rest:
 - A limit of 60 MCP requests a minute for each key and each connection. Past it, requests are refused with a `Retry-After` header that gives the number of seconds to wait.
 - The same [MCP journal](#mcp-journal).
 
-The **MCP keys and connections** card shows a **Create key** button (for people with MCP access, see below), the **Server address** that clients connect to (with a copy button), the **Key max lifetime (days)** cap, and a table with **Label**, **Type**, **Person**, **Created**, **Expires**, **Last used** and **Status** (**Active** or **Revoked**).
+The **MCP keys and connections** section shows a **Create key** button (while MCP is on, for people with MCP access, see below), the **Server address** that clients connect to (with a copy button), the **Key max lifetime (days)** cap, and a table with **Label**, **Type**, **Person**, **Created**, **Expires**, **Last used** and **Status** (**Active** or **Revoked**).
 
 The **Type** column says **API key** or **Connection**. A connection row shows the name of the application and the host it returns to, for example *Claude · claude.ai*. An API key shows its prefix next to its label, for example *Laptop · abcd1234*. **Person** names who created the key or approved the connection.
 
 ### Creating a key
 
-Keys are created on this page by people who can open it and also have MCP access (`ai_mcp:reader`, or Administrator): **Create key** appears for them only. A key reads with the access of the person who created it: a key created by an administrator reads everything an administrator sees. Treat it like that person's password, and prefer a connection when each user can sign in.
+Keys are created on this page by people who can open it and also have MCP access (`ai_mcp:reader`, or Administrator): **Create key** appears for them only, and only while **Enable MCP** is on. When MCP is off, a line in the section says that no key can be created; existing keys stay listed and can still be revoked. A key reads with the access of the person who created it: a key created by an administrator reads everything an administrator sees. Treat it like that person's password, and prefer a connection when each user can sign in.
 
 1. Click **Create key**.
 2. Enter a descriptive **Label** (for example, "Cursor on my laptop"). **Create** stays disabled until a label is entered.
@@ -129,7 +169,7 @@ Keys are created on this page by people who can open it and also have MCP access
 5. Copy the **Claude Code command** shown under the key if you use Claude Code with a key. It already contains the server address and the key.
 6. Click **Done**. Closing the dialog, with **Done** or Escape, drops the secret from the screen: the next **Create key** starts a new key.
 
-The **Key max lifetime (days)** field caps how long any newly issued key can live, regardless of what the request asks for. It also caps how long a connection lasts. Leave it empty for no expiration limit. This field belongs to the settings above rather than to this card: it is written by the **Save settings** button, not by creating a key.
+The **Key max lifetime (days)** field caps how long any newly issued key can live, regardless of what the request asks for. It also caps how long a connection lasts. Leave it empty for no expiration limit. It saves by itself, like the other fields of the page.
 
 ### Revoking a key or a connection
 
@@ -145,7 +185,7 @@ Users can also revoke their own keys and disconnect their own applications on th
 
 ### Connecting an MCP client { #connecting-an-mcp-client }
 
-Every client needs the **Server address**: your Kadratis address followed by `/api/ai/mcp`, for example `https://acme.kadratis.com/api/ai/mcp`. The **MCP keys and connections** card on this page shows it, with a copy button. Users who cannot open this page take the address of Kadratis in their browser and add `/api/ai/mcp`.
+Every client needs the **Server address**: your Kadratis address followed by `/api/ai/mcp`, for example `https://acme.kadratis.com/api/ai/mcp`. The **MCP keys and connections** section on this page shows it, with a copy button. Users who cannot open this page take the address of Kadratis in their browser and add `/api/ai/mcp`.
 
 Each key or connected application accepts up to 60 requests a minute. Past that, the server refuses the request and the client can retry a minute later.
 
@@ -256,7 +296,7 @@ A call the server refuses comes back with its cause, so that the assistant can e
 
 ## MCP journal { #mcp-journal }
 
-The **MCP journal** card lists every tool call made by MCP clients in your organization, newest first:
+The **MCP journal**, folded at the bottom of the page, lists every tool call made by MCP clients in your organization, newest first:
 
 - **Date**
 - **Person**: the owner of the key or the connection

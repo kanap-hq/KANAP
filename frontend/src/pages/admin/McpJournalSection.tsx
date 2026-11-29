@@ -4,8 +4,6 @@ import {
   Alert,
   Box,
   Button,
-  Card,
-  CardContent,
   CircularProgress,
   MenuItem,
   Select,
@@ -272,12 +270,9 @@ export default function McpJournalSection() {
   const pageStart = offset + 1;
   const pageEnd = offset + items.length;
 
+  // The page frames it (a collapsible section under its title).
   return (
-    <Card>
-      <CardContent>
         <Stack spacing={2}>
-          <Typography variant="h6">{t('aiAdmin.journal.title')}</Typography>
-
           <Box
             sx={{
               display: 'grid',
@@ -426,7 +421,5 @@ export default function McpJournalSection() {
             </>
           )}
         </Stack>
-      </CardContent>
-    </Card>
   );
 }

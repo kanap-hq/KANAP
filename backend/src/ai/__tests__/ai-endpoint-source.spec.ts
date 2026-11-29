@@ -88,19 +88,18 @@ async function testPlatformTestRoute() {
 async function testTenantProviderTest() {
   const input = { llm_provider: 'custom', llm_model: 'm', llm_endpoint_url: TENANT_ENDPOINT, llm_api_key: 'test-key' };
   const service = (registry: unknown) => new AiProviderTestService(
-    { find: async () => null } as any,
     { decrypt: (value: string) => value } as any,
     registry as any,
   );
 
   const ok = recordingAdapter();
-  const success = await service(ok.registry).testProvider('tenant-1', input, { skipStoredFallback: true });
+  const success = await service(ok.registry).testProvider(input);
   assert.equal(success.ok, true, success.message);
   assert.notEqual(ok.recorded.params[0].endpointSource, 'platform', 'a tenant endpoint is never marked platform');
   assert.equal(ok.recorded.closed, 1, 'provider test: the stream is closed after the first event');
 
   const failing = recordingAdapter({ type: 'error', message: 'model unavailable' });
-  const failed = await service(failing.registry).testProvider('tenant-1', input, { skipStoredFallback: true });
+  const failed = await service(failing.registry).testProvider(input);
   assert.equal(failed.ok, false);
   assert.equal(failed.message, 'model unavailable');
   assert.equal(failing.recorded.closed, 1, 'provider test error: the stream is closed after the first event');

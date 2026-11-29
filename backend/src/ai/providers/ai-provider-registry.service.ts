@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { AiSettings } from '../ai-settings.entity';
 import { CustomAiProviderAdapter } from './custom-ai-provider.adapter';
 import { AnthropicAiProviderAdapter } from './anthropic-ai-provider.adapter';
 import { OllamaAiProviderAdapter } from './ollama-ai-provider.adapter';
@@ -10,6 +9,7 @@ import {
   AiProviderId,
   AiProviderSettingsSnapshot,
 } from './ai-provider.types';
+import { PROVIDER_VALIDATION_MESSAGES } from './provider-validation';
 
 @Injectable()
 export class AiProviderRegistry {
@@ -35,9 +35,7 @@ export class AiProviderRegistry {
     return this.adapters.get(providerId as AiProviderId) ?? null;
   }
 
-  toSnapshot(settings: Pick<AiSettings, 'llm_provider' | 'llm_model' | 'llm_endpoint_url'> & {
-    has_llm_api_key: boolean;
-  }): AiProviderSettingsSnapshot {
+  toSnapshot(settings: AiProviderSettingsSnapshot): AiProviderSettingsSnapshot {
     return {
       llm_provider: settings.llm_provider,
       llm_model: settings.llm_model,
@@ -46,19 +44,15 @@ export class AiProviderRegistry {
     };
   }
 
-  validate(settings: Pick<AiSettings, 'llm_provider' | 'llm_model' | 'llm_endpoint_url'> & {
-    has_llm_api_key: boolean;
-  }): string[] {
+  validate(settings: AiProviderSettingsSnapshot): string[] {
     const adapter = this.get(settings.llm_provider);
     if (!adapter) {
-      return settings.llm_provider ? ['Unknown provider.'] : ['Provider is required.'];
+      return settings.llm_provider ? [PROVIDER_VALIDATION_MESSAGES.unknown_provider] : [PROVIDER_VALIDATION_MESSAGES.provider_required];
     }
     return adapter.validateConfiguration(this.toSnapshot(settings));
   }
 
-  isChatReady(settings: Pick<AiSettings, 'llm_provider' | 'llm_model' | 'llm_endpoint_url'> & {
-    has_llm_api_key: boolean;
-  }): boolean {
+  isChatReady(settings: AiProviderSettingsSnapshot): boolean {
     return this.validate(settings).length === 0;
   }
 }

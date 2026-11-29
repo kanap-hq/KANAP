@@ -67,4 +67,15 @@ describe('SettingsSection', () => {
     rerender(<SettingsSection variant="flat" title="Objective" status="idle"><p>fields</p></SettingsSection>);
     expect(screen.getByRole('status').textContent).toBe('');
   });
+
+  it('puts a grey word beside the title of a section given a tag, and none otherwise', () => {
+    const { rerender } = render(<SettingsSection variant="flat" title="Limits" tag="installation"><p>fields</p></SettingsSection>);
+    const heading = screen.getByRole('heading', { level: 2, name: 'Limits' });
+    expect(heading.parentElement?.textContent).toBe('Limitsinstallation');
+    expect(screen.getByRole('region', { name: 'Limits' })).toBeTruthy();
+    rerender(<SettingsSection title="Limits" tag="installation">rows</SettingsSection>);
+    expect(screen.getByText('installation')).toBeTruthy();
+    rerender(<SettingsSection variant="flat" title="Limits"><p>fields</p></SettingsSection>);
+    expect(screen.queryByText('installation')).toBeNull();
+  });
 });

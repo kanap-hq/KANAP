@@ -78,7 +78,7 @@ export async function missingEncryptionSecretWarning(
               SELECT EXISTS (
                        SELECT 1 FROM ai_settings
                         WHERE tenant_id = $1
-                          AND (llm_api_key_encrypted IS NOT NULL OR glpi_user_token_encrypted IS NOT NULL OR glpi_app_token_encrypted IS NOT NULL)
+                          AND (glpi_user_token_encrypted IS NOT NULL OR glpi_app_token_encrypted IS NOT NULL)
                      )
                   OR EXISTS (SELECT 1 FROM ai_model_configs WHERE tenant_id = $1 AND api_key_encrypted IS NOT NULL)
                   OR EXISTS (SELECT 1 FROM ai_adapter_configs WHERE tenant_id = $1 AND credential_ref_json->>'kind' = 'encrypted')

@@ -37,16 +37,26 @@ export interface SettingsSectionProps {
   onExpandedChange?: (expanded: boolean) => void;
   /** A collapsible section its page opens and folds (with `onExpandedChange`). Omitted, it keeps its own state. */
   expanded?: boolean;
+  /** A grey word beside the title: "installation" on a section of the installation's settings. */
+  tag?: string;
+}
+
+/** The grey word beside a title (`tag`). */
+export function SettingsTitleTag({ children }: { children: React.ReactNode }) {
+  return (
+    <Typography component="span" sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{children}</Typography>
+  );
 }
 
 /** A flat section of a settings page: its title, then its fields. */
-function FlatSettingsSection({ title, hint, status, children }: Pick<SettingsSectionProps, 'title' | 'hint' | 'status' | 'children'>) {
+function FlatSettingsSection({ title, hint, status, tag, children }: Pick<SettingsSectionProps, 'title' | 'hint' | 'status' | 'tag' | 'children'>) {
   const titleId = React.useId();
   const heading = (
     <Stack direction="row" alignItems="center" spacing={0.5} sx={status === undefined ? { mb: 1 } : undefined}>
       <Typography id={titleId} component="h2" sx={{ fontSize: 13, fontWeight: 500, color: 'kanap.text.primary' }}>
         {title}
       </Typography>
+      {tag && <SettingsTitleTag>{tag}</SettingsTitleTag>}
       {hint && <InfoHint text={hint} />}
     </Stack>
   );
@@ -68,7 +78,7 @@ function FlatSettingsSection({ title, hint, status, children }: Pick<SettingsSec
  */
 export function SettingsSection(props: SettingsSectionProps) {
   if (props.variant === 'flat') {
-    return <FlatSettingsSection title={props.title} hint={props.hint} status={props.status}>{props.children}</FlatSettingsSection>;
+    return <FlatSettingsSection title={props.title} hint={props.hint} status={props.status} tag={props.tag}>{props.children}</FlatSettingsSection>;
   }
   return <CollapsibleSettingsSection {...props} />;
 }
@@ -83,6 +93,7 @@ function CollapsibleSettingsSection({
   controls,
   onExpandedChange,
   expanded: expandedByPage,
+  tag,
 }: SettingsSectionProps) {
   const [ownExpanded, setExpanded] = React.useState(defaultExpanded);
   const expanded = expandedByPage ?? ownExpanded;
@@ -115,6 +126,7 @@ function CollapsibleSettingsSection({
           <Stack spacing={0.25} sx={{ flex: 1 }}>
             <Stack direction="row" alignItems="center" spacing={0.5}>
               <Typography variant="subtitle1" sx={{ fontWeight: 500 }}>{title}</Typography>
+              {tag && <SettingsTitleTag>{tag}</SettingsTitleTag>}
               {hint && <InfoHint text={hint} />}
             </Stack>
             {description && (

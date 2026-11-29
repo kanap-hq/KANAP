@@ -658,5 +658,6 @@
   "prtg_timeout": "Der PRTG-Server hat nicht rechtzeitig geantwortet.",
   "prtg_rate_limited": "PRTG lehnt im Moment weitere Anfragen ab. Versuchen Sie es in einigen Minuten erneut.",
   "prtg_invalid_response": "Der PRTG-Server hat eine unlesbare Antwort zurückgegeben. Prüfen Sie, ob die Adresse auf PRTG zeigt.",
-  "prtg_unreachable": "Der PRTG-Server war nicht erreichbar."
+  "prtg_unreachable": "Der PRTG-Server war nicht erreichbar.",
+  "AI_LIMIT_OUT_OF_RANGE": "Geben Sie eine ganze Zahl von {{min}} bis {{max}} ein."
 }

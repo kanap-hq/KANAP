@@ -408,7 +408,7 @@ function createManager(options: { limited?: boolean; locale?: string } = {}) {
 }
 
 function createPolicy(permissions: Record<string, string>) {
-  const settings = { tenant_id: TENANT, chat_enabled: true, mcp_enabled: true, provider_source: 'custom' };
+  const settings = { tenant_id: TENANT, chat_enabled: true, mcp_enabled: true };
   return new AiPolicyService(
     { findById: async () => ({ id: USER, status: 'enabled', role_id: 'role-1', role: { role_name: 'Member', is_system: false } }) } as any,
     { listForRoles: async () => new Map(Object.entries({ ai_chat: 'member', ...permissions })) } as any,

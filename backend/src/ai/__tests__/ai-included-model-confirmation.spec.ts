@@ -55,16 +55,10 @@ function settingsRow(overrides?: Partial<AiSettings>): AiSettings {
     tenant_id: TENANT_ID,
     chat_enabled: false,
     mcp_enabled: false,
-    provider_source: 'builtin',
     chat_model_config_id: null,
-    llm_provider: null,
-    llm_api_key_encrypted: null,
-    llm_endpoint_url: null,
-    llm_model: null,
     mcp_key_max_lifetime_days: null,
     conversation_retention_days: null,
     web_search_enabled: false,
-    llm_supports_vision: true,
     glpi_enabled: false,
     glpi_url: null,
     glpi_user_token_encrypted: null,
@@ -592,6 +586,10 @@ async function testWithdrawKeepsOtherSettingsSavable() {
   assert.equal(view.builtin_provider.accepted_at, null);
   assert.equal(stack.audits[0].before.builtin_provider.accepted, true);
   assert.equal(stack.audits[0].after.builtin_provider.accepted, false);
+  // The reasons by code, on the page and in the history, which names them in the reader's language.
+  assert.deepEqual(view.provider_validation_codes, ['builtin_not_accepted']);
+  assert.deepEqual(stack.audits[0].after.provider_validation_codes, ['builtin_not_accepted']);
+  assert.equal('provider_validation_errors' in stack.audits[0].after, false, 'the history keeps no English sentence');
 
   // Other settings still save while the assistant waits.
   const saved = await stack.settings.update(TENANT_ID, { mcp_enabled: true }, { manager: stack.manager, userId: ADMIN_ID });
@@ -687,7 +685,7 @@ async function testConfirmationByAUserNoLongerFoundAndSingleTenantView() {
   assert.equal('presumed' in view.builtin_provider, false, 'no confirmation is presumed');
 
   await withFeatures({ SINGLE_TENANT: true }, async () => {
-    const stack = createStack(workspace({ settings: settingsRow({ provider_source: 'custom' }) }));
+    const stack = createStack(workspace({ settings: settingsRow() }));
     const settings = await stack.settings.get(TENANT_ID, { manager: stack.manager });
     const singleView = await stack.settings.toView(settings, { manager: stack.manager });
     assert.deepEqual(singleView.builtin_provider, {

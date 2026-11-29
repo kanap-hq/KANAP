@@ -7,6 +7,7 @@ import {
   AiStreamParams,
 } from './ai-provider.types';
 import { openaiCompatibleStream } from './openai-stream.util';
+import { PROVIDER_VALIDATION_MESSAGES } from './provider-validation';
 
 @Injectable()
 export class OllamaAiProviderAdapter implements AiProviderAdapter {
@@ -25,8 +26,8 @@ export class OllamaAiProviderAdapter implements AiProviderAdapter {
 
   validateConfiguration(settings: AiProviderSettingsSnapshot): string[] {
     const errors: string[] = [];
-    if (!settings.llm_model) errors.push('Model is required.');
-    if (!settings.llm_endpoint_url) errors.push('Endpoint URL is required.');
+    if (!settings.llm_model) errors.push(PROVIDER_VALIDATION_MESSAGES.model_required);
+    if (!settings.llm_endpoint_url) errors.push(PROVIDER_VALIDATION_MESSAGES.endpoint_required);
     return errors;
   }
 
