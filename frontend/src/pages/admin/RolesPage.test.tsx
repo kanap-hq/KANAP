@@ -367,6 +367,9 @@ describe('RolesPage rights saved when chosen', () => {
     expect(combobox('contracts').textContent).toBe('roles.levels.reader');
     expect(combobox('contracts').getAttribute('aria-invalid')).toBeNull();
     expect(screen.queryByText(/Only an Administrator/)).toBeNull();
+    // The other right saved: the refusal still stands, the page still says it is not saved.
+    await waitFor(() => expect(screen.getAllByRole('status').some((node) => node.textContent === 'common:status.notSaved')).toBe(true));
+    expect(screen.getAllByRole('status').some((node) => node.textContent === 'common:status.saved')).toBe(false);
   }, RULE_TEST_TIMEOUT);
 
   it('offers no selector before the rights of the role are read, then sends the stored tasks right', async () => {

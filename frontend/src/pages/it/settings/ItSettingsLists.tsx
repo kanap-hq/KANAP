@@ -234,7 +234,12 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
   const readOnly = !hasLevel('settings', 'admin');
   const queryClient = useQueryClient();
   const { data, isError } = useItOpsSettings();
-  const autosave = useSettingsAutosave();
+  // The refusals of the lists: by cell when the save changed cells, else of the whole list (until
+  // the next save of the list that goes through). While one shows, the page says "Not saved".
+  const [cellRefusals, setCellRefusals] = React.useState<Partial<Record<ListId, CellRefusal[]>>>({});
+  const [listRefusals, setListRefusals] = React.useState<Partial<Record<ListId, unknown>>>({});
+  const refused = Object.values(cellRefusals).some((list) => !!list?.length) || Object.values(listRefusals).some(Boolean);
+  const autosave = useSettingsAutosave({ refused });
   const requested = useRequestedValues();
   const [state, applyAction] = React.useReducer(reducer, initialState);
   // The editors hand their rows to the page inside a transition, which React may not have rendered yet when
@@ -246,10 +251,6 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
   }, []);
 
   const { data: locations } = useLocationOptions();
-  // The refusals of the lists: by cell when the save changed cells, else of the whole list (until
-  // the next save of the list that goes through).
-  const [cellRefusals, setCellRefusals] = React.useState<Partial<Record<ListId, CellRefusal[]>>>({});
-  const [listRefusals, setListRefusals] = React.useState<Partial<Record<ListId, unknown>>>({});
   // The refusal that last put each cell's stored value back, by list, row and column: its field
   // drops the text typed under the cursor.
   const [putBacks, setPutBacks] = React.useState<ReadonlyMap<string, object>>(new Map());

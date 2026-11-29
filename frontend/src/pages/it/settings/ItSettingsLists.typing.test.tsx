@@ -500,6 +500,53 @@ describe('A save answered while another field of the list is typed', () => {
     expect(document.activeElement).toBe(cidrs()[1]);
   }, 20000);
 
+  const header = () => screen.getByRole('status');
+
+  it('says Not saved while a refused cell stays marked, after another cell is saved, until the cell is accepted', async () => {
+    const { section, answer, refuse } = await openSubnets(twoSubnets);
+    await refuseCidrOfFirstRow(section, refuse);
+    expect(header()).toHaveTextContent('Not saved');
+    const lab = within(section).getByDisplayValue('Lab');
+    fireEvent.change(lab, { target: { value: 'Lab 2' } });
+    fireEvent.blur(lab);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
+    expect(header()).toHaveTextContent('Saving…');
+    await act(async () => { answer(); });
+    await wait(50);
+    expect(within(section).getByText('CIDR refused.')).toBeTruthy();
+    expect(header()).toHaveTextContent('Not saved');
+    await wait(1600);
+    expect(header()).toHaveTextContent('Not saved');
+    const cidr = within(section).getByRole('textbox', { name: 'CIDR 10.1.0.0/24' });
+    fireEvent.change(cidr, { target: { value: '10.4.0.0/24' } });
+    fireEvent.blur(cidr);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(3));
+    await act(async () => { answer(); });
+    await wait(50);
+    expect(within(section).queryByText('CIDR refused.')).toBeNull();
+    expect(header()).toHaveTextContent('Saved');
+  }, 20000);
+
+  it('says Not saved while a refusal of the whole list shows under it, a change typed back included', async () => {
+    const { section, refuse } = await openSubnets(twoSubnets);
+    const cidr = within(section).getByDisplayValue('10.1.0.0/24');
+    fireEvent.change(cidr, { target: { value: '10.3.0.0/24' } });
+    fireEvent.blur(cidr);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    await act(async () => { refuse(refusal('Server down.', 500)); });
+    await wait(50);
+    expect(within(section).getByText('Failed to update settings')).toBeTruthy();
+    expect(header()).toHaveTextContent('Not saved');
+    // A change of the list typed back to what is stored before its pause: nothing goes, the reason stays.
+    const lab = within(section).getByDisplayValue('Lab');
+    fireEvent.change(lab, { target: { value: 'Lab x' } });
+    fireEvent.change(lab, { target: { value: 'Lab' } });
+    await wait(800);
+    expect(patch).toHaveBeenCalledTimes(1);
+    expect(within(section).getByText('Failed to update settings')).toBeTruthy();
+    expect(header()).toHaveTextContent('Not saved');
+  }, 20000);
+
   it('says a refusal of the whole save under the list, marks no cell, and drops it at the next save that goes through', async () => {
     const { section, answer, refuse } = await openSubnets();
     const cidr = within(section).getByDisplayValue('10.1.0.0/24');

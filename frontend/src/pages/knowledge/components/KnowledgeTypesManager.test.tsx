@@ -197,6 +197,21 @@ describe('KnowledgeTypesManager', () => {
     expect(screen.getByText('Not saved')).toBeTruthy();
   });
 
+  it('still says Not saved after another type is saved, while the refusal stays under its field', async () => {
+    mocked.patch.mockRejectedValueOnce(refused('Order refused by the server.'));
+    renderManager();
+    const order = await screen.findByLabelText('Order of Runbook');
+    fireEvent.focus(order);
+    fireEvent.change(order, { target: { value: '5' } });
+    fireEvent.blur(order);
+    expect(await screen.findByText('Order refused by the server.')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Stop offering Policy'));
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/knowledge-types/policy', { is_active: false }));
+    await waitFor(() => expect(screen.queryByText('Saving…')).toBeNull());
+    expect(screen.getByText('Order refused by the server.')).toBeTruthy();
+    expect(screen.getByText('Not saved')).toBeTruthy();
+  });
+
   it('shows the stored name again when the server refuses a name sent after its pause, the field still focused', async () => {
     mocked.patch.mockRejectedValueOnce(refused('Name refused by the server.'));
     renderManager();

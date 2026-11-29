@@ -310,7 +310,7 @@ describe('useSettingsAutosave', () => {
       expect(confirm).not.toHaveBeenCalled();
     });
 
-    it('reports a refusal at once and still once the text waiting behind it went', async () => {
+    it('reports a refusal still standing once the text waiting behind it went', async () => {
       const text = vi.fn(async () => undefined);
       const { getByTestId } = render(<Probe />);
       let refuse: (failure: unknown) => void = () => undefined;
@@ -319,7 +319,8 @@ describe('useSettingsAutosave', () => {
       act(() => current.type('vlan', text));
       await act(async () => { refuse(refused); });
       await flushPromises();
-      expect(getByTestId('status').textContent).toBe('error');
+      // A text waits: the state says so first.
+      expect(getByTestId('status').textContent).toBe('pending');
       await act(async () => { vi.advanceTimersByTime(700); });
       await flushPromises();
       expect(text).toHaveBeenCalledTimes(1);
@@ -335,15 +336,19 @@ describe('useSettingsAutosave', () => {
       act(() => current.type('name', async () => undefined));
       await act(async () => { refuse(refused); });
       await flushPromises();
-      expect(getByTestId('status').textContent).toBe('error');
+      expect(getByTestId('status').textContent).toBe('pending');
       // The text waiting is typed back to its stored value: the refusal still stands.
       act(() => current.type('name', null));
       await flushPromises();
       expect(current.errorOf('enabled')).toBe(refused);
       expect(getByTestId('status').textContent).toBe('error');
-      // Another field saved: the refusal still stands, the header still says so.
-      const zone = vi.fn(async () => undefined);
+      // Another field saved: Saving while it goes, then the refusal, which still stands.
+      let answerZone: () => void = () => undefined;
+      const zone = vi.fn(() => new Promise<void>((resolve) => { answerZone = resolve; }));
       act(() => current.choose('zone', zone));
+      await flushPromises();
+      expect(getByTestId('status').textContent).toBe('saving');
+      await act(async () => { answerZone(); });
       await flushPromises();
       expect(zone).toHaveBeenCalledTimes(1);
       expect(getByTestId('status').textContent).toBe('error');
