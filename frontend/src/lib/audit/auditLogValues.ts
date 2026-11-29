@@ -438,8 +438,8 @@ function lineValue(value: unknown): unknown {
   return nameList(value) ?? value;
 }
 
-/** Whether a field is a writer's flag set on this side: its row is a sentence. */
-function isFlag(key: string, value: unknown): boolean {
+/** Whether a field is a writer's flag set on this side: its row is a sentence (the History tab's too). */
+export function isFlag(key: string, value: unknown): boolean {
   return value === true && FLAG_FIELD_PATTERN.test(key);
 }
 

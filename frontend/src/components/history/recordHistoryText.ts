@@ -1,7 +1,7 @@
 import { DASH } from '../workspace/relations/helpers';
 import { formatAmount } from '../../i18n/formatters';
 import type { Translate } from '../../lib/audit/auditLogLabels';
-import { auditFieldLabel, formatAuditValue, isPlainObject, type AuditValueContext } from '../../lib/audit/auditLogValues';
+import { auditFieldLabel, formatAuditValue, isFlag, isPlainObject, type AuditValueContext } from '../../lib/audit/auditLogValues';
 import type { TFunction } from 'i18next';
 import { roleLabel } from '../../utils/roleLabel';
 import { RESOURCE_LABELS, moduleRightLabel, rightLevelLabel } from '../../utils/permissionLabels';
@@ -835,6 +835,10 @@ function fieldLine(change: RecordHistoryChange, context: HistoryTextContext): Hi
     return amountLine(change, context);
   }
   if (!has(change, 'before') && !has(change, 'after')) return null;
+  // A writer's flag (`protocols_changed: true`) is a sentence, as in the audit log detail.
+  if (isFlag(change.field, change.after) && !change.before) {
+    return { text: auditFieldLabel(change.field, context.t, context.table) };
+  }
   return {
     label: auditFieldLabel(change.field, context.t, context.table),
     ...(has(change, 'before') ? { before: historyValueText(change.before, change.field, context) } : {}),

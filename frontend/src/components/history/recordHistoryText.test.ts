@@ -731,3 +731,18 @@ describe('history of a person and of a role', () => {
     ]);
   });
 });
+
+describe('a writer\'s flag in the History tab', () => {
+  it('reads as a sentence, as in the audit log detail, never as "— → Yes"', () => {
+    const tFr = i18n.getFixedT('fr', ['admin', 'ops', 'common']) as unknown as Translate;
+    const entry = item({ kind: 'record' }, [
+      { field: 'protocols_changed', before: null, after: true },
+      { field: 'servers_changed', after: true },
+    ]);
+    expect(historyLines(entry, { t: tFr, locale: 'fr', table: 'connections' })).toEqual([
+      { text: 'Protocoles modifiés' },
+      { text: auditFieldLabel('servers_changed', tFr, 'connections') },
+    ]);
+    expect(historyLines(entry, { t, locale: 'en', table: 'connections' })[0]).toEqual({ text: 'Protocols changed' });
+  });
+});
