@@ -97,11 +97,11 @@ const routeToDocSlug: [RegExp, string][] = [
 
   // Admin
   [/^\/admin\/data-access/, 'data-access'],
-  [/^\/admin\/users/, 'admin'],
-  [/^\/admin\/roles/, 'admin'],
-  [/^\/admin\/audit-logs/, 'admin'],
-  [/^\/admin\/billing/, 'admin'],
-  [/^\/admin\/auth/, 'admin'],
+  [/^\/admin\/users/, 'users'],
+  [/^\/admin\/roles/, 'roles'],
+  [/^\/admin\/audit-logs/, 'audit-log'],
+  [/^\/admin\/billing/, 'billing'],
+  [/^\/admin\/auth/, 'authentication'],
   [/^\/admin\/branding/, 'branding'],
   [/^\/admin\/sample-data/, 'sample-data'],
   [/^\/admin\/ai-models/, 'ai-models'],
@@ -139,7 +139,7 @@ const STEP_GUIDES: Record<string, string> = Object.fromEntries(Object.entries({
  * The guide of the trial step a screen was opened from (`?step=<key>`, while its hint shows).
  * `own_invite` ends the three own-data paths. The contributor profile is the portfolio guide.
  * The users list ends the IT budget path and the IT landscape map path, and the link names the
- * path (`angle=budget` or `angle=cartography`). Without that name, the Administration manual applies.
+ * path (`angle=budget` or `angle=cartography`). Without that name, the users page of the manual applies.
  */
 function stepGuideSlug(pathname: string, search?: string): string | null {
   const params = new URLSearchParams(search ?? '');
