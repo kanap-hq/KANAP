@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  Logger,
   NotFoundException,
   Patch,
   Post,
@@ -26,7 +27,13 @@ import { TenantsService } from '../../tenants/tenants.service';
 import { brandingLogoPaths, Tenant, TenantBranding } from '../../tenants/tenant.entity';
 import { StorageService } from '../../common/storage/storage.service';
 import { fixMulterFilename, inlineImageMulterOptions } from '../../common/upload';
-import { validateUploadedFile } from '../../common/upload-validation';
+import {
+  codedUploadRefusal,
+  hasInlineImageSignature,
+  INLINE_IMAGE_TYPE_MESSAGE,
+  UPLOAD_IMAGE_TYPE,
+  validateUploadedFile,
+} from '../../common/upload-validation';
 import { ReservedToUnscopedDataAccess } from '../../data-access/reserved-operations';
 import { AuditService } from '../../audit/audit.service';
 
@@ -118,6 +125,8 @@ class UpdateBrandingSettingsDto {
 @UseGuards(JwtAuthGuard, PermissionGuard)
 @Controller('admin/branding')
 export class AdminBrandingController {
+  private readonly logger = new Logger(AdminBrandingController.name);
+
   constructor(
     private readonly tenants: TenantsService,
     private readonly storage: StorageService,
@@ -159,6 +168,9 @@ export class AdminBrandingController {
       buffer: buf,
       size: file.size,
     }, { scope: 'inline-image' });
+    // A logo is shown on every page, the sign-in page and the e-mails: a file whose content is no
+    // image of the accepted formats (a text file under an image name) is refused.
+    if (!hasInlineImageSignature(buf)) throw codedUploadRefusal(INLINE_IMAGE_TYPE_MESSAGE, UPLOAD_IMAGE_TYPE);
 
     const key = path.posix.join('files', tenant.id, 'branding', `${fileName}${validated.extension || '.png'}`);
     await this.storage.putObject({
@@ -168,16 +180,6 @@ export class AdminBrandingController {
       contentLength: validated.size,
       sse: 'AES256',
     });
-
-    const branding = this.normalizeBranding(tenant.branding);
-    const oldPath = branding[field];
-    if (oldPath && oldPath !== key) {
-      try {
-        await this.storage.deleteObject(oldPath);
-      } catch {
-        // Ignore storage cleanup failures to avoid blocking new uploads.
-      }
-    }
 
     // Merged after the storage calls, from the stored branding: a colour saved
     // meanwhile is kept.
@@ -189,6 +191,9 @@ export class AdminBrandingController {
       this.auditedBranding(stored),
       prior[field] ? { [replacedFlag]: true } : {},
     ));
+    // The file the stored branding named, read under the row's lock: another extension leaves no orphan.
+    const oldPath = prior[field];
+    if (oldPath && oldPath !== key) await this.deleteFiles([oldPath]);
 
     return { ok: true, ...this.logoState(stored) };
   }
@@ -202,21 +207,15 @@ export class AdminBrandingController {
     const tenant = await this.getTenantFromRequest(req, manager);
     const branding = this.normalizeBranding(tenant.branding);
 
-    const oldPath = branding[field];
     // No such logo: nothing to remove, nothing written (the version stays).
-    if (!oldPath) return { ok: true, ...this.logoState(branding) };
-    try {
-      await this.storage.deleteObject(oldPath);
-    } catch {
-      // Ignore delete failures to keep endpoint idempotent.
-    }
+    if (!branding[field]) return { ok: true, ...this.logoState(branding) };
 
     const merged = await this.tenants.mergeBranding(tenant.id, { unset: [field], bumpLogoVersion: true }, { manager });
+    const prior = this.normalizeBranding(merged.before);
     const stored = this.normalizeBranding(merged.after);
-    await this.writeAudit(req, manager, 'update', auditedChange(
-      this.auditedBranding(this.normalizeBranding(merged.before)),
-      this.auditedBranding(stored),
-    ));
+    await this.writeAudit(req, manager, 'update', auditedChange(this.auditedBranding(prior), this.auditedBranding(stored)));
+    const oldPath = prior[field];
+    if (oldPath) await this.deleteFiles([oldPath]);
 
     return { ok: true, ...this.logoState(stored) };
   }
@@ -250,7 +249,7 @@ export class AdminBrandingController {
       }
       // The name before, read under the row's lock: a rename that waited on another one records it.
       if (manager) {
-        const [locked] = await manager.query(`SELECT name FROM tenants WHERE id = $1 FOR UPDATE`, [tenant.id]);
+        const [locked] = await manager.query(`SELECT name FROM tenants WHERE id = $1 FOR NO KEY UPDATE`, [tenant.id]);
         if (typeof locked?.name === 'string') nameBefore = locked.name;
       }
       current = await this.tenants.updateTenant(tenant.id, { name: body.name }, { manager });
@@ -279,14 +278,6 @@ export class AdminBrandingController {
   async reset(@Req() req: any) {
     const manager = req?.queryRunner?.manager;
     const tenant = await this.getTenantFromRequest(req, manager);
-    for (const logoPath of brandingLogoPaths(tenant.branding)) {
-      try {
-        await this.storage.deleteObject(logoPath);
-      } catch {
-        // Ignore delete failures to keep reset resilient.
-      }
-    }
-
     const merged = await this.tenants.mergeBranding(
       tenant.id,
       {
@@ -302,6 +293,7 @@ export class AdminBrandingController {
       this.auditedBranding(this.normalizeBranding(merged.before)),
       this.auditedBranding(stored),
     ));
+    await this.deleteFiles(brandingLogoPaths(merged.before));
 
     return {
       ok: true,
@@ -309,6 +301,22 @@ export class AdminBrandingController {
       primary_color_light: null,
       primary_color_dark: null,
     };
+  }
+
+  /**
+   * Removes the files of logos the branding no longer names, last: once the row is written and the
+   * audit entry with it, so a refused write keeps the file its stored path names. The request's
+   * transaction commits after the handler, and nothing in the repository runs after that commit.
+   * Best effort: a storage failure is logged, never thrown; the orphan cleanup catches what is left.
+   */
+  private async deleteFiles(paths: string[]) {
+    for (const key of paths) {
+      try {
+        await this.storage.deleteObject(key);
+      } catch (error: any) {
+        this.logger.warn(`Failed to delete storage object "${key}": ${error?.message || 'Unknown error'}`);
+      }
+    }
   }
 
   /** One audit entry for the gesture, on the workspace; none when it changed nothing. */

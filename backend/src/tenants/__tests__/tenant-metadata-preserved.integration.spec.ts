@@ -308,11 +308,9 @@ async function testBrandingKeyMerge() {
         objects.push(`put ${key}`);
         await writeConcurrently(runner, tenantId);
       },
-      // Deleting the old logo also lets another request save meanwhile.
+      // A file is removed last, once the row is written.
       deleteObject: async (key: string) => {
         objects.push(`delete ${key}`);
-        await writeConcurrently(runner, tenantId);
-        await runner.query(`UPDATE tenants SET branding = branding || '{"use_logo_in_dark":false}'::jsonb WHERE id = $1`, [tenantId]);
       },
     };
     // The audit entries of these gestures are the branding audit spec's subject.
@@ -339,7 +337,15 @@ async function testBrandingKeyMerge() {
     assert.equal(stored.branding.primary_color_dark, '#445566');
 
     // Delete: the version bumps from the stored value, the logo key goes, and
-    // what was saved during the storage call (a colour, the dark-mode flag) stays.
+    // what was saved after the controller read the workspace (a colour, the
+    // dark-mode flag) stays. From here on another request saves right after that read.
+    const findById = tenants.findById.bind(tenants);
+    tenants.findById = (async (...args: Parameters<typeof findById>) => {
+      const found = await findById(...args);
+      await writeConcurrently(runner, tenantId);
+      await runner.query(`UPDATE tenants SET branding = branding || '{"use_logo_in_dark":false}'::jsonb WHERE id = $1`, [tenantId]);
+      return found;
+    }) as typeof tenants.findById;
     await runner.query(`UPDATE tenants SET metadata = '{}'::jsonb, branding = branding || '{"logo_version":7}'::jsonb WHERE id = $1`, [tenantId]);
     const deleted = await controller.deleteLogo(req);
     assert.deepEqual(deleted, { ok: true, has_logo: false, has_dark_logo: false, logo_version: 8, use_logo_in_dark: false });
@@ -347,7 +353,7 @@ async function testBrandingKeyMerge() {
     assert.equal('logo_storage_path' in stored.branding, false);
     assert.deepEqual([stored.branding.primary_color_light, stored.branding.use_logo_in_dark], ['#ABCDEF', false]);
 
-    // Reset: colours, flag and logo go even when saved during the storage call;
+    // Reset: colours, flag and logo go even when saved after the controller's read;
     // the version keeps counting up and the other columns are kept.
     await runner.query(
       `UPDATE tenants SET metadata = '{}'::jsonb, branding = branding || '{"logo_storage_path":"files/old/logo.webp"}'::jsonb WHERE id = $1`,

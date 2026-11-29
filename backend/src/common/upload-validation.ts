@@ -340,6 +340,16 @@ function unsupportedTypeRefusal(scope: UploadValidationScope): BadRequestExcepti
     : new BadRequestException(message);
 }
 
+/**
+ * Whether the content starts with the signature of an image of the inline-image scope (PNG, JPEG,
+ * GIF, WEBP). `validateUploadedFile` takes the type from the name when the content has no known
+ * signature; a route that must hold a real image checks this too.
+ */
+export function hasInlineImageSignature(buffer: Buffer): boolean {
+  const signature = detectSignature(buffer);
+  return signature === 'png' || signature === 'jpeg' || signature === 'gif' || signature === 'webp';
+}
+
 export function isUploadTypeAllowedForScope(
   file: Pick<Express.Multer.File, 'mimetype' | 'originalname'>,
   options?: ValidateUploadOptions,

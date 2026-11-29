@@ -321,9 +321,11 @@ export class TenantsService {
     // that waited on a concurrent one merges onto its result. The numeric cast
     // sits in a nested CASE so it only runs on a JSON number.
     // `locked` takes the row's lock first and reads its latest committed value: the `before`.
+    // NO KEY: a transaction of the workspace that created a row referencing it (FOR KEY SHARE)
+    // does not hold the write back.
     const rows: Array<{ before: TenantBranding; after: TenantBranding }> = await repo.query(
       `WITH locked AS (
-         SELECT id, branding FROM tenants WHERE id = $1 FOR UPDATE
+         SELECT id, branding FROM tenants WHERE id = $1 FOR NO KEY UPDATE
        ), updated AS (
          UPDATE tenants t
          SET branding = (CASE WHEN jsonb_typeof(t.branding) = 'object' THEN t.branding ELSE '{}'::jsonb END - $2::text[])

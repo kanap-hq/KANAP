@@ -31,7 +31,9 @@ import { AdminBrandingController } from '../admin-branding.controller';
 // with the keys that changed only: the name, each colour, the dark mode switch, each logo added,
 // replaced or removed, and the restore of the default visual identity. A gesture that changes
 // nothing writes nothing, and no entry names a storage path, a file name or the logo version.
-// The file refusals the page can meet carry a code the screen translates.
+// The file refusals the page can meet carry a code the screen translates, and a file whose content
+// is no image is refused. The replaced or removed file goes once the row and its entry are written,
+// and the row's lock lets a transaction that created a row of the workspace go on.
 
 process.env.JWT_SECRET = process.env.JWT_SECRET || `branding-audit-${randomUUID()}`;
 
@@ -41,6 +43,10 @@ const PNG = Buffer.from(
   'base64',
 );
 const IMAGE_TYPE_MESSAGE = 'Unsupported image type. Allowed: PNG, JPG, JPEG, GIF, WEBP';
+// The first bytes of each accepted format: the route reads the signature only.
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
+const GIF = Buffer.from('GIF89a\x01\x00\x01\x00\x00\x00\x00', 'latin1');
+const WEBP = Buffer.concat([Buffer.from('RIFF', 'ascii'), Buffer.from([0x1a, 0, 0, 0]), Buffer.from('WEBPVP8 ', 'ascii'), Buffer.alloc(8)]);
 
 const objects = new Map<string, Buffer>();
 const storageStub = {
@@ -280,6 +286,75 @@ async function main() {
     res = await call('POST', '/admin/branding/reset', {});
     assert.equal(res.status, 201, res.text);
     await expectEntry('restore on the default', null);
+
+    // A file whose content is no image is refused, even under an image name and type.
+    const notImage = await upload('', Buffer.from('just some text'), 'notes.png', 'image/png');
+    assert.equal(notImage.status, 400, notImage.text);
+    assert.equal(notImage.json?.code, 'UPLOAD_IMAGE_TYPE', notImage.text);
+    assert.equal(notImage.json?.message, IMAGE_TYPE_MESSAGE, notImage.text);
+    await expectEntry('a text file named as an image', null);
+
+    // Each accepted format, one after the other: the file of the one before goes, a single one is left.
+    const lightFiles = () => [...objects.keys()].filter((key) => key.startsWith(`files/${id}/branding/logo.`)).sort();
+    for (const [name, content, type] of [
+      ['a.png', PNG, 'image/png'],
+      ['b.jpg', JPEG, 'image/jpeg'],
+      ['c.gif', GIF, 'image/gif'],
+      ['d.webp', WEBP, 'image/webp'],
+    ] as const) {
+      const accepted = await upload('', content, name, type);
+      assert.equal(accepted.status, 201, `${name}: ${accepted.text}`);
+      assert.deepEqual(lightFiles(), [`files/${id}/branding/logo${name.slice(1)}`], `${name}: one file left`);
+    }
+    seen = (await entries()).length;
+
+    // A write refused after the file was stored (here its audit entry) keeps the file the row names.
+    const refusingController = new AdminBrandingController(
+      app.get(TenantsService),
+      storageStub as any,
+      { log: async () => { throw new Error('audit refused'); } } as any,
+    );
+    const runner = dataSource.createQueryRunner();
+    await runner.connect();
+    await runner.startTransaction();
+    try {
+      await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [id]);
+      const req = { tenant: { id }, user: { sub: people.admin.id }, queryRunner: { manager: runner.manager } };
+      await assert.rejects(() => refusingController.uploadLogo(
+        { buffer: PNG, originalname: 'e.png', mimetype: 'image/png', size: PNG.length } as any,
+        req,
+      ), /audit refused/);
+      assert.equal(objects.has(`files/${id}/branding/logo.webp`), true, 'a refused upload keeps the stored file');
+      await assert.rejects(() => refusingController.deleteLogo(req), /audit refused/);
+      assert.equal(objects.has(`files/${id}/branding/logo.webp`), true, 'a refused removal keeps the stored file');
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
+
+    // A transaction that created a row of the workspace holds FOR KEY SHARE on its row: the
+    // branding write goes through without waiting for it.
+    const holder = dataSource.createQueryRunner();
+    const writer = dataSource.createQueryRunner();
+    await holder.connect();
+    await writer.connect();
+    try {
+      await holder.startTransaction();
+      await holder.query(`SELECT 1 FROM tenants WHERE id = $1 FOR KEY SHARE`, [id]);
+      await writer.startTransaction();
+      await writer.query(`SELECT set_config('app.current_tenant', $1, true)`, [id]);
+      await writer.query(`SET LOCAL lock_timeout = '800ms'`);
+      const controller = app.get(AdminBrandingController);
+      const req = { tenant: { id }, user: { sub: people.admin.id }, queryRunner: { manager: writer.manager } };
+      const renamed = await controller.updateSettings({ name: 'Acme Locked', primary_color_light: '#111111' } as any, req);
+      assert.equal(renamed.name, 'Acme Locked');
+      assert.equal(renamed.primary_color_light, '#111111');
+    } finally {
+      if (writer.isTransactionActive) await writer.rollbackTransaction();
+      if (holder.isTransactionActive) await holder.rollbackTransaction();
+      await writer.release();
+      await holder.release();
+    }
 
     console.log('admin branding audit: ok');
   } finally {
