@@ -39,7 +39,9 @@ export interface SettingsAutosave {
   choose: (field: string, save: SettingSave | null) => void;
   /**
    * A text being typed: sent 700 ms after the last key, or at once when the field loses the focus
-   * (`commit`). `null` when the value is refused (or back to the stored one): nothing waits for the field.
+   * (`commit`). Typed while a save is on its way, it still waits for its own pause, then goes in one
+   * request. `null` when the value is refused (or back to the value the server holds or was last
+   * asked for, `useRequestedValues`): nothing waits for the field.
    */
   type: (field: string, save: SettingSave | null) => void;
   /**
@@ -48,9 +50,9 @@ export interface SettingsAutosave {
    * waits meanwhile (`isBusy`). `null` as for `type`.
    */
   hold: (field: string, save: SettingSave | null) => void;
-  /** The text field lost the focus: what waits is sent now. */
+  /** The text field lost the focus: what waits is sent now (after the save on its way, if any). */
   commit: () => void;
-  /** Sends what waits; false when a save failed. */
+  /** Sends what waits, a text typed meanwhile included; false when a save failed. */
   flush: () => Promise<boolean>;
   /** Something waits or is being sent. */
   isBusy: () => boolean;
@@ -116,7 +118,8 @@ function joinLeaveGuard(registry: AutosaveRegistry, member: LeaveMember): () => 
 /**
  * The one autosave of a settings page, on `useAutosave`. Every field of the page goes through it, so
  * the page has a single "Saving… / Saved" state. Saves of different fields queue in order; a new
- * value of a field replaces the one still waiting for it. Every waiting field is sent, whatever the
+ * value of a field replaces the one still waiting for it. A text typed while a save is on its way
+ * waits for its own pause, so a field never has two requests on their way. Every waiting field is sent, whatever the
  * server answers the others: a refusal is kept for its field (`errorOf`), a field the busy server
  * puts off is sent again.
  *
@@ -137,7 +140,7 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
     if (isTransientSaveFailure(failure)) setError(failure);
   }, []);
   // The hook registers itself below: the registry must also see the saves held for a field's exit.
-  const autosave = useAutosave({ delay: SETTINGS_TEXT_DELAY_MS, queue: options?.queue, onError });
+  const autosave = useAutosave({ delay: SETTINGS_TEXT_DELAY_MS, queue: options?.queue, onError, waitForPause: true });
   const { schedule, flush: flushAutosave, discard, isBusy: autosaveBusy, status } = autosave;
   // Field -> its latest save, in the order the fields changed.
   const pendingRef = React.useRef(new Map<string, SettingSave>());
@@ -150,6 +153,8 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
   const runningRef = React.useRef(false);
   const scheduleRef = React.useRef(schedule);
   scheduleRef.current = schedule;
+  const flushRef = React.useRef(flushAutosave);
+  flushRef.current = flushAutosave;
 
   // Runs every save waiting at that moment, in order, whatever the server answers each one. A
   // refusal is kept for its field; a save the busy server puts off goes back in the queue, unless a
@@ -181,8 +186,12 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
       runningRef.current = false;
     }
     if (refusal) {
-      // `useAutosave` drops a refused run: what the busy server put off goes in a run of its own.
-      if (putOff) scheduleRef.current(run);
+      // `useAutosave` drops a refused run: what the busy server put off goes in a run of its own,
+      // right after this one.
+      if (putOff) {
+        scheduleRef.current(run);
+        void flushRef.current({ once: true });
+      }
       throw refusal;
     }
     if (putOff) throw putOff;
@@ -222,8 +231,9 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
     schedule(runPending);
   }, [schedule, runPending, syncHolding]);
 
+  // Sent after the save on its way, if any; a text typed meanwhile waits for its own pause.
   const choose = React.useCallback((field: string, save: SettingSave | null) => {
-    if (put(field, save)) void flushAutosave();
+    if (put(field, save)) void flushAutosave({ once: true });
   }, [put, flushAutosave]);
 
   const type = React.useCallback((field: string, save: SettingSave | null) => {
@@ -236,7 +246,7 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
 
   const commit = React.useCallback(() => {
     release();
-    if (pendingRef.current.size > 0) void flushAutosave();
+    if (pendingRef.current.size > 0) void flushAutosave({ once: true });
   }, [release, flushAutosave]);
 
   const flush = React.useCallback(() => {

@@ -179,6 +179,10 @@ describe('useSettingsAutosave', () => {
     act(() => current.type('name', null));
     await act(async () => { rejectFirst(refused); });
     await flushPromises();
+    // The pause of the text runs on: the refusal shows once it ends.
+    expect(getByTestId('status').textContent).toBe('pending');
+    await act(async () => { vi.advanceTimersByTime(700); });
+    await flushPromises();
     expect(getByTestId('status').textContent).toBe('error');
     expect(current.errorOf?.('enabled')).toBe(refused);
   });
@@ -201,6 +205,80 @@ describe('useSettingsAutosave', () => {
     await flushPromises();
     expect(choice).toHaveBeenCalledTimes(2);
     expect(getByTestId('status').textContent).toBe('saved');
+  });
+
+  describe('a text typed while a save is on its way', () => {
+    /** A choice sent and on its way; `answer` lets the server reply. */
+    function choiceOnItsWay() {
+      let answer: () => void = () => undefined;
+      const choice = vi.fn(() => new Promise<void>((resolve) => { answer = resolve; }));
+      act(() => current.choose('enabled', choice));
+      return { choice, answer: () => answer() };
+    }
+
+    it('waits for its own pause, then goes once with the last value', async () => {
+      const save = vi.fn(async (_value: string) => undefined);
+      const { getByTestId } = render(<Probe />);
+      const { choice, answer } = choiceOnItsWay();
+      await flushPromises();
+      expect(choice).toHaveBeenCalledTimes(1);
+      act(() => current.type('vlan', () => save('1')));
+      await act(async () => { vi.advanceTimersByTime(200); });
+      act(() => current.type('vlan', () => save('12')));
+      await act(async () => { answer(); });
+      await flushPromises();
+      expect(save).not.toHaveBeenCalled();
+      expect(getByTestId('status').textContent).toBe('pending');
+      await act(async () => { vi.advanceTimersByTime(200); });
+      act(() => current.type('vlan', () => save('125')));
+      await act(async () => { vi.advanceTimersByTime(699); });
+      await flushPromises();
+      expect(save).not.toHaveBeenCalled();
+      expect(getByTestId('status').textContent).toBe('pending');
+      await act(async () => { vi.advanceTimersByTime(1); });
+      await flushPromises();
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(save).toHaveBeenCalledWith('125');
+      expect(getByTestId('status').textContent).toBe('saved');
+    });
+
+    it('goes on the answer when a choice or the field exit comes meanwhile', async () => {
+      const typed = vi.fn(async () => undefined);
+      const chosen = vi.fn(async () => undefined);
+      render(<Probe />);
+      const first = choiceOnItsWay();
+      await flushPromises();
+      act(() => current.type('vlan', typed));
+      act(() => current.choose('zone', chosen));
+      await act(async () => { first.answer(); });
+      await flushPromises();
+      expect(typed).toHaveBeenCalledTimes(1);
+      expect(chosen).toHaveBeenCalledTimes(1);
+
+      const left = vi.fn(async () => undefined);
+      const second = choiceOnItsWay();
+      await flushPromises();
+      act(() => current.type('cidr', left));
+      act(() => current.commit());
+      await act(async () => { second.answer(); });
+      await flushPromises();
+      expect(left).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes when the page is left meanwhile, without a question', async () => {
+      const save = vi.fn(async () => undefined);
+      render(<Probe />);
+      const { answer } = choiceOnItsWay();
+      await flushPromises();
+      act(() => current.type('vlan', save));
+      let allowed: boolean | null = null;
+      const leaving = confirmLeave().then((value) => { allowed = value; });
+      await act(async () => { answer(); });
+      await act(async () => { await leaving; });
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(allowed).toBe(true);
+      expect(confirm).not.toHaveBeenCalled();
+    });
   });
 
   it('stays on the page, without a question, when the save sent on leaving is refused', async () => {
