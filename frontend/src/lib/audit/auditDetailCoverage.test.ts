@@ -72,37 +72,42 @@ function historyLabels(): Set<string> {
   return names;
 }
 
-/** The fields each label of the record history declares (`<NAME>_FIELDS` of `records/*.ts`, mapped by label). */
-/** The fields of the record history that declare their family (`shown('asset')`, `hidden(reason, 'user')`): the server names their ids. */
-function historyFamilyFields(): Set<string> {
-  const out = new Set<string>();
-  if (!hasBackend) return out;
-  const constants = new Map<string, string[]>();
-  const labels = new Map<string, string>();
+/**
+ * The top-level object constants of the record history declarations (`records/*.ts`), by name: each
+ * from its `const NAME ... = {` line to the first line that closes it at the margin (`};`,
+ * `} as const;`, `} satisfies ...;`).
+ */
+function historyConstants(): Map<string, string> {
+  const out = new Map<string, string>();
   for (const file of backendFiles().filter((name) => /^audit\/record-history\/records\//.test(name))) {
     const source = fs.readFileSync(new URL(file, BACKEND_SRC), 'utf8');
-    for (const block of source.matchAll(/const (\w+)(?::[^=]+)? = \{\n([\s\S]*?)\n\};/g)) {
-      const fields = [...block[2].matchAll(/^ {2}(\w+): (?:shown\('\w+'\)|hidden\('[^']*', '\w+'\))/gm)].map((match) => match[1]);
-      if (fields.length > 0) constants.set(block[1], fields);
-      for (const match of block[2].matchAll(/^ {2}(\w+): (\w+_FIELDS),?$/gm)) labels.set(match[1], match[2]);
-    }
+    for (const block of source.matchAll(/^(?:export )?const (\w+)\b[^\n]*= \{\n([\s\S]*?)^\}[^\n]*$/gm)) out.set(block[1], block[2]);
   }
-  for (const [label, constant] of labels) for (const field of constants.get(constant) ?? []) out.add(`${label}.${field}`);
   return out;
 }
 
-function historyDeclaredFields(): Map<string, string[]> {
+/** The fields each label of the record history declares, by its `<NAME>_FIELDS` constant; `family` keeps those that declare their family. */
+function historyFieldsByLabel(family: boolean): Map<string, string[]> {
   const constants = new Map<string, string[]>();
   const labels = new Map<string, string>();
-  for (const file of backendFiles().filter((name) => /^audit\/record-history\/records\//.test(name))) {
-    const source = fs.readFileSync(new URL(file, BACKEND_SRC), 'utf8');
-    for (const block of source.matchAll(/const (\w+)(?::[^=]+)? = \{\n([\s\S]*?)\n\};/g)) {
-      const fields = [...block[2].matchAll(/^ {2}(\w+): (?:shown|hidden|hiddenChanged|listChanged)\(/gm)].map((match) => match[1]);
-      if (fields.length > 0) constants.set(block[1], fields);
-      for (const match of block[2].matchAll(/^ {2}(\w+): (\w+_FIELDS),?$/gm)) labels.set(match[1], match[2]);
-    }
+  const field = family ? /^ {2}(\w+): (?:shown\('\w+'\)|hidden\('[^']*', '\w+'\))/gm : /^ {2}(\w+): (?:shown|hidden|hiddenChanged|listChanged)\(/gm;
+  for (const [name, body] of historyConstants()) {
+    const fields = [...body.matchAll(field)].map((match) => match[1]);
+    if (fields.length > 0) constants.set(name, fields);
+    for (const match of body.matchAll(/^ {2}(\w+): (\w+_FIELDS),?$/gm)) labels.set(match[1], match[2]);
   }
   return new Map([...labels].map(([label, constant]) => [label, constants.get(constant) ?? []]));
+}
+
+/** The fields of the record history that declare their family (`shown('asset')`, `hidden(reason, 'user')`): the server names their ids. */
+function historyFamilyFields(): Set<string> {
+  if (!hasBackend) return new Set();
+  return new Set([...historyFieldsByLabel(true)].flatMap(([label, fields]) => fields.map((name) => `${label}.${name}`)));
+}
+
+/** The fields each label of the record history declares (`<NAME>_FIELDS` of `records/*.ts`, mapped by label). */
+function historyDeclaredFields(): Map<string, string[]> {
+  return historyFieldsByLabel(false);
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -175,6 +180,18 @@ const RAW_VALUE_FIELDS = new Set<string>([
   'ai_adapter_configs.os_map',
   // A task's labels: the free tags its people give it.
   'tasks.labels',
+  // The ids the payment provider gives a customer, a subscription, a price, a product, an invoice
+  // and a card: the billing pages show them as the provider writes them.
+  'subscriptions.stripe_customer_id', 'subscriptions.stripe_subscription_id', 'subscriptions.stripe_price_id',
+  'subscriptions.stripe_product_id', 'subscriptions.latest_invoice_id', 'subscriptions.default_payment_method_id',
+  'tenants_plan.stripe_customer_id', 'tenants_plan.stripe_subscription_id', 'tenants_plan.stripe_price_id',
+  'tenants_plan.stripe_product_id', 'tenants_plan.latest_invoice_id', 'tenants_admin.stripe_customer_id',
+  // A model's name, as its provider names it and the models page shows it.
+  'ai_model_configs.model', 'platform_ai_config.model',
+  // A tax or VAT number, as the company wrote it.
+  'tenants.vat_number', 'tenants.billing_tax_id', 'tenants_admin.billing_tax_id',
+  // The address of a mail server, as entered on the Email page.
+  'installation_email_settings.smtp_host',
 ]);
 
 /**
@@ -242,11 +259,34 @@ function uuidsIn(value: unknown, idPlace = true): string[] {
   return [];
 }
 /**
- * A stored code: lower case words, joined by `_ - . :` (`mcp:tools:list`, `kanap.read.core`), or
- * an upper case word of four letters or more (`COUNTRY`). A shorter upper case code is a currency,
- * a country or a region, shown as the screens show it.
+ * A stored code: lower case words and digits, joined by `_ - . :` (`tier1`, `mcp:tools:list`,
+ * `kanap.read.core`), or an upper case word of four characters or more (`COUNTRY`). A shorter upper
+ * case code is a currency, a country or a region, shown as the screens show it. A value of another
+ * system that reads as a code (a payment provider's id, a model's name) is declared in
+ * `RAW_VALUE_FIELDS` with its reason.
  */
-const CODE = /^(?:[a-z][a-z_-]*(?:[.:][a-z_-]+)*|[A-Z][A-Z_]{3,})$/;
+const CODE = /^(?:[a-z][a-z0-9_-]*(?:[.:][a-z0-9_-]+)*|[A-Z][A-Z0-9_]{3,})$/;
+
+/** The parts of a cell's text: its lines, list items, an element's fields and their values. */
+const TEXT_PARTS = /\n|, | · |; |: | : |\(|\)/;
+
+/** One-line JSON, anywhere in a text: an object's key or the opening of an object or a list. */
+const JSON_TEXT = /\{"|\["|\[\{|":/;
+
+/** Every stored string of a value, at any depth (list items, an element's fields), never a key. */
+function stringsIn(value: unknown): string[] {
+  if (typeof value === 'string') return [value];
+  if (Array.isArray(value)) return value.flatMap(stringsIn);
+  if (isObject(value)) return Object.values(value).flatMap(stringsIn);
+  return [];
+}
+
+/** Every key of the objects a value holds below its top (an element of a list, a nested object). */
+function innerKeys(value: unknown): string[] {
+  if (Array.isArray(value)) return value.flatMap(innerKeys);
+  if (isObject(value)) return Object.entries(value).flatMap(([key, item]) => [key, ...innerKeys(item)]);
+  return [];
+}
 
 /** A set of ids (`{ ids }`, `{ members }`): the server presents it by the record history only (`auditPayloadUnreadable`). */
 function isIdSet(payload: unknown): boolean {
@@ -275,7 +315,8 @@ function unread(table: string, payload: WriterPayload): string[] {
     });
     if (row.flag) continue;
     const field = row.field ?? row.key;
-    if (RAW_VALUE_FIELDS.has(`${auditReadTable(table)}.${field}`)) continue;
+    // A value kept as stored keeps its codes; its fields are labelled all the same.
+    const rawValue = RAW_VALUE_FIELDS.has(`${auditReadTable(table)}.${field}`);
     const first = row.path?.[0];
     if (first && 'field' in first && RAW_VALUE_PATHS.has(`${table}.${first.field}`)) continue;
     const identifierAllowed = IDENTIFIER_FIELDS.has(`${auditReadTable(table)}.${field}`);
@@ -288,16 +329,21 @@ function unread(table: string, payload: WriterPayload): string[] {
         ? Object.fromEntries(uuidsIn(value).map((id) => [id.toLowerCase(), { ref: 'REF-1', name: 'Named record' }]))
         : undefined;
       const text = formatAuditValue(value, field, { locale: 'en', t, table, snapshot, referencedRecords }).text;
-      const parts = text.split(/\n|, /);
+      const parts = text.split(TEXT_PARTS).map((part) => part.trim());
       // An id the detail cannot name reads "Identifier": allowed only where declared.
       if (text.includes(IDENTIFIER) && !identifierAllowed) out.push(`${table}.${field}: identifier`);
       // An empty object reads as nothing, and a list or an object reads in words, never as JSON.
-      if (/^\s*[[{]/.test(text)) out.push(`${table}.${field}: json`);
+      if (JSON_TEXT.test(text) || /^\s*[[{]/.test(text)) out.push(`${table}.${field}: json`);
       // No id is ever shown, wherever it sits in the value (a list, a nested object, a list of
       // objects); free text that reads as an id (a description) stays as written.
       if (uuidsIn(value).some((id) => text.toLowerCase().includes(id.toLowerCase()))) out.push(`${table}.${field}: uuid`);
-      for (const item of Array.isArray(value) ? value : [value]) {
-        if (typeof item === 'string' && CODE.test(item) && parts.includes(item)) out.push(`${table}.${field}=${item}: code`);
+      // Every stored string, wherever it sits (an element of a list, a field of an element).
+      for (const item of rawValue ? [] : stringsIn(value)) {
+        if (CODE.test(item.trim()) && parts.includes(item.trim())) out.push(`${table}.${field}=${item.trim()}: code`);
+      }
+      // An element read field by field names each field by its label, never by its stored key.
+      for (const key of new Set(innerKeys(value))) {
+        if (!isNestedIdKey(key) && auditFieldLabel(key, t, table) === key && text.includes(`${key}: `)) out.push(`${table}.${field}.${key}: key`);
       }
       // A stored integer of a field the detail names as a code reads in words, never as the number.
       if (typeof value === 'number' && Number.isInteger(value) && auditEnumeratedField(field, table) && text === value.toLocaleString('en')) {
@@ -317,6 +363,12 @@ describe('audit log detail coverage', () => {
     for (const name of ['spend_items', 'capex_items', 'spend_amounts', 'application_owners', 'incident_assets', 'users']) {
       expect(labels.has(name), name).toBe(true);
     }
+    // The fields are read from the declarations' layout (\`<label>: <NAME>_FIELDS\`, \`  <field>: shown(...)\`):
+    // a layout these reads no longer see fails here, never silently.
+    const declared = historyDeclaredFields();
+    for (const label of ['spend_items', 'spend_round_inputs', 'applications', 'tasks']) expect(declared.get(label)?.length ?? 0, label).toBeGreaterThan(3);
+    expect([...declared.values()].filter((fields) => fields.length === 0), 'labels whose fields were not read').toEqual([]);
+    expect(historyFamilyFields().has('spend_items.supplier_id')).toBe(true);
   });
 
   it.skipIf(!hasBackend)('reads every audited table as the History tab does or as fields', () => {
@@ -468,6 +520,13 @@ describe('audit log detail coverage', () => {
     }
     expect(unread('notification_preferences', { writer: 'x.ts:1', action: 'update', before: { weekly_review_day: 1 }, after: { weekly_review_day: 42 } }))
       .toContain('notification_preferences.weekly_review_day=42: code');
+    // A code with a digit, a code or a raw key inside an element of a list, and JSON anywhere.
+    expect(one({ status: 'x' }, { status: 'tier1' })).toContain('some_new_table.status=tier1: code');
+    expect(one({ things: [] }, { things: [{ foo_bar: 'a' }, { foo_bar: 'b' }] })).toEqual(expect.arrayContaining([
+      'some_new_table.things=a: code', 'some_new_table.things.foo_bar: key',
+    ]));
+    expect(one({ things: [] }, { things: [{ note: 'Free text', meta: { x: 1 } }] })).not.toContain('some_new_table.things: json');
+    expect(one({ notes: null }, { notes: 'See {"a":1}' })).toContain('some_new_table.notes: json');
     expect(one(null, ['11111111-1111-4111-8111-111111111111'])).toEqual(['some_new_table: raw payload']);
     expect(one(null, { ids: ['11111111-1111-4111-8111-111111111111'] })).toEqual(['some_new_table: raw payload']);
   });
