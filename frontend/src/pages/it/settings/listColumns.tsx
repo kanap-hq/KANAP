@@ -48,7 +48,8 @@ function textColumn<T extends ItOpsEnumOption>(args: {
         disabled={isLocked}
         inputRef={isFocused ? focusRef : undefined}
         error={!!cell?.issueProps(args.key).error}
-        inputProps={{ ...(args.maxLength ? { maxLength: args.maxLength } : {}), 'aria-label': `${args.header} ${cell?.shownName ?? ''}`.trim(), 'aria-describedby': cell?.issueProps(args.key).describedBy }}
+        // A field takes the width of its column: its own default width (20 characters) never widens the table.
+        inputProps={{ size: 1, ...(args.maxLength ? { maxLength: args.maxLength } : {}), 'aria-label': `${args.header} ${cell?.shownName ?? ''}`.trim(), 'aria-describedby': cell?.issueProps(args.key).describedBy }}
         sx={tableCellTextFieldSx}
       />
     )),
@@ -103,18 +104,18 @@ function numberColumn<T extends ItOpsEnumOption>(args: {
 /** Connection types: the name, the category (shown translated while shipped) and the typical ports. */
 export function connectionTypeColumns(t: TFunction, tc: TFunction, locale: CatalogLocale): EnumEditorColumn<any>[] {
   return [
-    nameColumn(tc, '30%', t('pages.settings.placeholders.connectionName')),
+    nameColumn(tc, '26%', t('pages.settings.placeholders.connectionName')),
     textColumn<ItOpsEnumOption>({
       key: 'category',
       header: tc('enumEditor.category'),
-      width: '25%',
+      width: '24%',
       shown: (item) => connectionTypeCategoryLabel(item.category || '', locale),
       stored: (text) => ({ category: connectionTypeCategoryBase(text, locale) }),
     }),
     textColumn<ItOpsEnumOption & { typicalPorts?: string }>({
       key: 'typicalPorts',
       header: t('pages.settings.columns.typicalPorts'),
-      width: '25%',
+      width: '24%',
       placeholder: t('pages.settings.placeholders.typicalPorts'),
       // The shipped "custom" types store "specify": the person gives the port, as everywhere else.
       shown: (item) => (item.typicalPorts === 'specify' ? '' : item.typicalPorts || ''),
