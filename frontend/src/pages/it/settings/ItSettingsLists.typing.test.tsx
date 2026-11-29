@@ -535,6 +535,24 @@ describe('A save answered while another field of the list is typed', () => {
     expect(alerts()).toEqual([first]);
   }, 20000);
 
+  it('reads out a second refusal with the same reason as one still marked, without reading the first again', async () => {
+    const { section, refuse } = await openSubnets(twoSubnets);
+    await refuseCidrOfFirstRow(section, refuse);
+    const alerts = () => within(section).queryAllByRole('alert').filter((one) => one.textContent === 'CIDR refused.');
+    expect(alerts()).toHaveLength(1);
+    const first = alerts()[0];
+    const second = within(section).getByDisplayValue('10.2.0.0/24');
+    fireEvent.change(second, { target: { value: '10.5.0.0/24' } });
+    fireEvent.blur(second);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
+    await act(async () => { refuse(refusal('CIDR refused.', 409)); });
+    await wait(50);
+    expect(within(section).getByRole('textbox', { name: 'CIDR 10.2.0.0/24' }).getAttribute('aria-invalid')).toBe('true');
+    // One announcement per refusal: the first stays as it was, the second is a node of its own.
+    expect(alerts()).toHaveLength(2);
+    expect(alerts()[0]).toBe(first);
+  }, 20000);
+
   it('keeps a row added and still empty, with the cursor, when a save is refused', async () => {
     const { section, refuse } = await openSubnets();
     const cidr = within(section).getByDisplayValue('10.1.0.0/24');

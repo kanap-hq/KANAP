@@ -163,8 +163,9 @@ const failedWhole = (error: unknown) => {
 };
 
 /** A cell a refused save put back: marked, with the reason, until the person changes it. */
-// `announce`: the cell whose reason is read out, the first one a refusal marks (once per refusal).
-type CellRefusal = { localId: string; column: string; keys: string[]; error: unknown; announce: boolean };
+// `announce`: the refusal's name on the cell whose reason is read out, the first one it marks (once
+// per refusal); the other cells it marks carry none.
+type CellRefusal = { localId: string; column: string; keys: string[]; error: unknown; announce?: string };
 
 /** A list's rows as compared with the stored ones (`sameAsStored`): what the server holds or is asked for. */
 const rowsKeyOf = (rows: any[]) => rowsKey(rows);
@@ -265,6 +266,8 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
   // The refusal that last put each cell's stored value back, by list, row and column: its field
   // drops the text typed under the cursor.
   const [putBacks, setPutBacks] = React.useState<ReadonlyMap<string, object>>(new Map());
+  // Counts the refusals, to name each one its list reads out.
+  const refusalCount = React.useRef(0);
   const putBackKey = (id: ListId, localId: string, column: string) => `${id}|${localId}|${column}`;
 
   // Hydrate from the query on first load, or when nothing is being edited: a refetch must never replace a draft.
@@ -310,10 +313,12 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
         if (cells.length === 0) setListRefusals((current) => ({ ...current, [id]: error }));
         else {
           const added: CellRefusal[] = [];
+          refusalCount.current += 1;
+          const announce = `refusal-${refusalCount.current}`;
           for (const { localId, key, column } of cells) {
             const same = added.find((one) => one.localId === localId && one.column === column);
             if (same) same.keys.push(key);
-            else added.push({ localId, column, keys: [key], error, announce: added.length === 0 });
+            else added.push({ localId, column, keys: [key], error, announce: added.length === 0 ? announce : undefined });
           }
           setCellRefusals((current) => ({
             ...current,

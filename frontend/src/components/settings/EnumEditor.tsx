@@ -94,9 +94,11 @@ export interface EnumEditorRowIssue {
   text: string;
   /**
    * Read out as it appears (a server's refusal, which comes after the change), once, by the list
-   * itself: also when its row is out of view in a long list.
+   * itself: also when its row is out of view in a long list. The value names the refusal: a new
+   * refusal is read out even with the reason of one still shown; the same refusal on several
+   * cells is read once.
    */
-  announce?: boolean;
+  announce?: string;
 }
 
 /** The id of the texts written under a cell. */
@@ -643,8 +645,10 @@ export function EnumEditor<T extends EnumItem>({
     [forbidComma, localItems, lockedSet, rowIdentity, shown],
   );
   const ownIssues = React.useMemo(() => rowIssues?.(localItems) ?? new Map<number, EnumEditorRowIssue[]>(), [localItems, rowIssues]);
-  // The texts read out, of every row (rendered or not), outside the rows: read once, when they appear.
-  const announced = [...new Set([...ownIssues.values()].flat().filter((item) => item.announce).map((item) => item.text))];
+  // The refusals read out, of every row (rendered or not), outside the rows: each read once, when it
+  // appears; one that stays keeps its node, so a later one does not have it read again.
+  const announced = [...new Map([...ownIssues.values()].flat().filter((item) => item.announce)
+    .map((item) => [`${item.announce}\u0000${item.text}`, item.text] as const)).entries()];
   const issueOf = (item: T): CatalogIssue | undefined => issues.get(localItems.indexOf(item));
 
   const rowCells = (typedItem: T & { localId: string }) => {
@@ -800,7 +804,7 @@ export function EnumEditor<T extends EnumItem>({
       ) : table}
       {announced.length > 0 && (
         <Box sx={visuallyHiddenSx}>
-          {announced.map((text) => <span key={text} role="alert">{text}</span>)}
+          {announced.map(([key, text]) => <span key={key} role="alert">{text}</span>)}
         </Box>
       )}
       {noneOffered && <Typography role="alert" sx={{ ...issueTextSx, mt: 0.5 }}>{t('enumEditor.keepOneOffered')}</Typography>}
