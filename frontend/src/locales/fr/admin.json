@@ -1218,7 +1218,19 @@
       "smtp_from": "Expéditeur SMTP",
       "resend_api_key_set": "Clé d'API Resend définie",
       "resend_api_key_replaced": "Clé d'API Resend remplacée",
-      "resend_from_email": "Expéditeur Resend"
+      "resend_from_email": "Expéditeur Resend",
+      "links": "Liens",
+      "attachments": "Pièces jointes",
+      "data_residency": "Résidence des données",
+      "converted_to_technology": "Convertie en technologie",
+      "derived_total_users": "Utilisateurs au total",
+      "classification_review_state": "État de la revue des classifications",
+      "classification_review_reason": "Motif de la revue des classifications",
+      "classification_reviewed_at": "Classifications revues le",
+      "classification_reviewer_name": "Auteur de la revue des classifications",
+      "data_access_updated_at": "Accès aux données modifié le",
+      "data_access_updated_by": "Accès aux données modifié par",
+      "product": "Produit"
     },
     "history": {
       "empty": "Aucun historique",

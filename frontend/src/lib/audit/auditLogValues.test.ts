@@ -207,9 +207,9 @@ describe('formatAuditValue', () => {
 
   it('renders an object as one line of JSON, a list of objects one element per line, an empty object as nothing', () => {
     expect(formatAuditValue({ a: 1, b: 'two' }, 'notes', context()).text).toBe('{"a":1,"b":"two"}');
-    expect(formatAuditValue([{ a: 1 }, { b: 2 }], 'notes', context()).text).toBe('1\n2');
-    expect(formatAuditValue([{ name: 'Veeam', version: null }, { vendor: 'Veeam', product: 'Backup', version: null }], 'notes', context()).text)
-      .toBe('Veeam\nVeeam · Backup');
+    expect(formatAuditValue([{ quantity: 1 }, { quantity: 2 }], 'notes', context()).text).toBe('Quantity: 1\nQuantity: 2');
+    expect(formatAuditValue([{ name: 'Veeam', version: null }, { vendor: 'Veeam', product: 'Backup', version: null }], 'cve_names', context({ table: 'technologies' })).text)
+      .toBe('Veeam\nVendor: Veeam · Product: Backup');
     expect(formatAuditValue({}, 'permissions', context()).text).toBe('—');
   });
 
@@ -956,6 +956,87 @@ describe('values the screens write that the detail read raw', () => {
     expect(rows.length).toBeGreaterThan(0);
   });
 
+  const costedLine = (label: string, quantity = '1') => ({
+    label, quantity_unit: 'people', quantity, unit_price: '12565', price_basis: 'per_month', frequency: 'per_month', days_per_month: null,
+    period_start: '2026-01-01', period_end: '2026-08-31', working_day_profile_id: null, working_day_profile_code: null,
+    working_day_profile_name: null, active_months: [1, 2, 3, 4, 5, 6, 7, 8], day_counts: null, total_days: null,
+    month_amounts: ['12565.00', '12565.00'], fte_months: ['1', '1'], fte: '0.67', fte_period: '1', total: '100520.00',
+  });
+
+  it('reads a costed line in the words of the lines editor, with or without its description', () => {
+    const rows = rowsOf('spend_round_inputs', { method: 'manual', last_calculation: null },
+      { method: 'computed', last_calculation: { kind: 'computed', total: '100520.00', lines: [costedLine(''), costedLine('Contractor')] } });
+    const lines = read('spend_round_inputs', rows).find(([label]) => label === 'Last calculation › Costed lines');
+    // The editor's own figures: grouped as the budget tab groups them.
+    expect(lines?.[1].replace(/\s/g, ' ')).toBe('1 person × 12 565 per month, Jan to Aug\nContractor: 1 person × 12 565 per month, Jan to Aug'.replace(/\s/g, ' '));
+  });
+
+  it('shows a costed line\'s change under the same description', () => {
+    const rows = rowsOf('spend_round_inputs',
+      { last_calculation: { kind: 'computed', lines: [costedLine('Contractor'), costedLine('Contractor', '2')] } },
+      { last_calculation: { kind: 'computed', lines: [costedLine('Contractor'), costedLine('Contractor', '3')] } });
+    const [before, after] = [read('spend_round_inputs', rows, 'before')[0][1], read('spend_round_inputs', rows)[0][1]];
+    expect(before).not.toBe(after);
+    expect(after.replace(/\s/g, ' ')).toContain('Contractor: 3 people × 12 565 per month');
+  });
+
+  it('names an element without a description by its position, and a line\'s unit, basis and frequency in words', () => {
+    const line = (quantity: string, basis = 'per_month') => ({
+      id: uuid, sort: 1, label: '', quantity_unit: 'people', quantity, unit_price: '100', price_basis: basis, frequency: 'per_month',
+    });
+    const rows = rowsOf('spend_round_inputs', { lines: [line('2'), { ...line('1'), id: otherUuid, sort: 2 }] },
+      { lines: [line('3', 'per_day'), { ...line('1'), id: otherUuid, sort: 2 }] });
+    expect(rows.map((row) => [
+      auditRowLabel(row, t, undefined, 'spend_round_inputs'),
+      formatAuditValue(row.before, row.field ?? row.key, context({ table: 'spend_round_inputs' })).text,
+      formatAuditValue(row.after, row.field ?? row.key, context({ table: 'spend_round_inputs' })).text,
+    ])).toEqual([
+      ['Costed lines › Line 1 › Quantity', '2', '3'],
+      ['Costed lines › Line 1 › Price per', 'per month', 'per day'],
+    ]);
+  });
+
+  it('reads an element without a name field by field, by its labels, never its noise, hidden keys or JSON', () => {
+    const text = formatAuditValue([{ relation_type: 'contains', related_asset_id: uuid, __secret: 'z', search_text: 'noise', metadata: { notes: 'x' } }],
+      'relations', context({ table: 'asset_relations', referencedRecords: { [uuid]: { ref: 'AST-1', name: 'Rack' } } })).text;
+    expect(text).toBe('Relation type: Contains · Related asset: AST-1 Rack · Additional data: (Notes: x)');
+  });
+
+  it('reads a scoring criterion\'s values as its dialog names them', () => {
+    const value = (mandatory: boolean) => ({ name: 'Value', values: [{ id: uuid, label: 'High', position: 0, triggers_mandatory_bypass: mandatory }] });
+    const rows = rowsOf('portfolio_criteria', value(false), value(true));
+    expect(rows.map((row) => auditRowLabel(row, t, undefined, 'portfolio_criteria'))).toEqual(['Scale values (in order) › High › Mandatory']);
+  });
+
+  it('leaves out the inner key of the included provider, stored nested or flat', () => {
+    expect(rowsOf('ai_settings', { builtin_provider: 'k1' }, { builtin_provider: 'k2' })).toEqual([]);
+  });
+
+  it('names a subnet\'s network zone by the zones its settings hold', () => {
+    const settings = (zone: string) => ({ networkSegments: [{ code: 'lan', label: 'Office network' }], subnets: [{ cidr: '10.0.0.0/24', network_zone: zone }] });
+    const entry = { action: 'update', table_name: 'tenants', before_json: settings('dmz'), after_json: settings('lan') };
+    const [row] = auditFields(entry).rows;
+    const snapshot = { ...settings('dmz'), ...settings('lan') };
+    expect(formatAuditValue(row.after, row.field ?? row.key, context({ table: 'tenants', snapshot })).text).toBe('CIDR: 10.0.0.0/24 · Network zone: Office network');
+  });
+
+  it('reads the installation\'s e-mail settings in the words of the Email page, its secrets as their presence', () => {
+    const entry = (before: unknown, after: unknown, action = 'update') => auditFields({ action, table_name: 'installation_email_settings', before_json: before, after_json: after }).rows;
+    const words = (rows: ReturnType<typeof entry>) => rows.map((row) => [
+      auditRowLabel(row, t, undefined, 'installation_email_settings'),
+      row.flag ? null : formatAuditValue(row.value ?? row.after, row.field ?? row.key, context({ table: 'installation_email_settings' })).text,
+    ]);
+    expect(words(entry(null, { smtp_host: 'smtp.example.com', smtp_port: 587, smtp_password_set: true, provider: 'smtp' }, 'create'))).toEqual([
+      ['SMTP server address', 'smtp.example.com'], ['SMTP port', '587'], ['SMTP password set', 'Yes'], ['Send through', 'SMTP server'],
+    ]);
+    expect(words(entry({ smtp_password_set: true }, { smtp_password_set: true, smtp_password_replaced: true }))).toEqual([['SMTP password replaced', null]]);
+  });
+
+  it('names the installation\'s e-mail provider and its choice as the Email page does', () => {
+    const rows = rowsOf('installation_email_settings', { provider: 'smtp' }, { provider: 'resend' });
+    expect(read('installation_email_settings', rows)).toEqual([['Send through', 'Resend']]);
+  });
+
   it('names an export\'s sort by its column and direction', () => {
     const query = formatAuditValue({ sort: 'created_at:DESC' }, 'query', context({ table: 'export', resource: 'audit-logs' } as Partial<AuditValueContext>));
     expect(query.text).toMatch(/: .+, descending$/);
@@ -1009,7 +1090,7 @@ describe('nested values', () => {
     const subnets = [{ cidr: '10.0.0.0/24' }];
     const rows = rowsOf({ subnets, a: { b: { c: { d: 1 } } } }, { subnets: [{ cidr: '10.0.1.0/24' }], a: { b: { c: { d: 2 } } } });
     expect(rows.map((row) => auditRowLabel(row, t))).toEqual(['Subnets', 'a › b › c']);
-    expect(formatAuditValue(rows[0].after, rows[0].field ?? rows[0].key, context()).text).toBe('10.0.1.0/24');
+    expect(formatAuditValue(rows[0].after, rows[0].field ?? rows[0].key, context({ table: 'tenants' })).text).toBe('CIDR: 10.0.1.0/24');
     expect(formatAuditValue(rows[1].after, rows[1].field!, context()).text).toBe('{"d":2}');
   });
 
@@ -1151,7 +1232,7 @@ describe('lists of ids in the audit detail', () => {
     const subnets = [{ location_id: ids[0], cidr: '10.0.0.0/24', description: ids[1] }];
     const text = formatAuditValue(subnets, 'subnets', context({ table: 'tenants', referencedRecords })).text;
     expect(text).toContain('COMP-1 Alpha');
-    expect(text).toBe(`COMP-1 Alpha · 10.0.0.0/24 · ${ids[1]}`);
+    expect(text).toBe(`Site: COMP-1 Alpha · CIDR: 10.0.0.0/24 · Description: ${ids[1]}`);
   });
 });
 

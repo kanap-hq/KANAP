@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next';
+import { lineText, type Frequency, type PriceBasis, type QuantityUnit } from '../../components/finance/roundPeriod';
 import { DASH } from '../../components/workspace/relations/helpers';
 import { AGENT_NAME } from '../../config/product';
 import { countryNameFor } from '../../i18n/countries';
@@ -43,7 +44,8 @@ export type AuditFieldRow = {
 };
 
 /** One segment of a nested row's label: a field, labelled like a top-level one, or a list element, named by itself. */
-export type AuditPathSegment = { field: string } | { item: string };
+/** A segment of a nested row's label: a field, or an element of a list (by its name, or by its id and its position when it has none). */
+export type AuditPathSegment = { field: string } | { item: string; position?: number };
 
 export type AuditFields = {
   /** `change`: one row per changed field, two value columns. `single`: one value column. */
@@ -162,7 +164,8 @@ const USER_ID_FIELDS = new Set([
 ]);
 
 /** Noise that stays in the raw JSON (created_at stays in a create, where it is the record's date). */
-const OMITTED_FIELDS = new Set(['id', 'tenant_id', 'updated_at']);
+/** Never shown: the record's own ids, its date of change, and a person's sign-in secrets should an entry hold them. */
+const OMITTED_FIELDS = new Set(['id', 'tenant_id', 'updated_at', 'password_hash', 'mfa_secret']);
 /**
  * Derived or internal columns the table never shows; the raw JSON keeps them. `system_key` is the
  * code name of a built-in value, which the Built-in field already tells a reader.
@@ -417,9 +420,16 @@ const ORDINARY_VALUE_TABLES = new Set(['portfolio_sources', 'portfolio_categorie
  */
 const OMITTED_PATHS = new Set(['ai_settings.builtin_provider.key', 'platform_ai_config.disclosure_key']);
 
+/** The fields of a costed line its calendar's name already says: the calendar's id and code. */
+const ROUND_LINE_OMITTED_FIELDS = new Set(['working_day_profile_id', 'working_day_profile_code']);
+
 function omittedPath(row: AuditFieldRow, table: string): boolean {
   const path = row.path ? row.path.map((segment) => ('field' in segment ? segment.field : segment.item)).join('.') : row.key;
-  return OMITTED_PATHS.has(`${table}.${path}`);
+  if (OMITTED_PATHS.has(`${table}.${path}`)) return true;
+  // The same value stored flat, as one text (the joined key itself).
+  const flat = row.before ?? row.after ?? row.value;
+  if (typeof flat === 'string' && [...OMITTED_PATHS].some((omittedOne) => omittedOne.startsWith(`${table}.${path}.`))) return true;
+  return ROUND_INPUT_TABLES.has(table) && !!row.path?.some((segment) => 'item' in segment) && ROUND_LINE_OMITTED_FIELDS.has(row.field ?? '');
 }
 
 function omitted(key: string, action: string, table: string): boolean {
@@ -511,13 +521,18 @@ function stableItemKey(list: unknown[]): string | null {
   return null;
 }
 
-/** An element's own name: its label or name, else its key. */
-function itemName(item: Record<string, unknown>, keyName: string): string {
+/** An element's own name: its label or name, else null. */
+function ownName(item: Record<string, unknown>): string | null {
   for (const name of ['label', 'name']) {
     const value = item[name];
     if (typeof value === 'string' && value.trim()) return value.trim();
   }
-  return String(item[keyName]);
+  return null;
+}
+
+/** An element's name: its label or name, else its key. */
+function itemName(item: Record<string, unknown>, keyName: string): string {
+  return ownName(item) ?? String(item[keyName]);
 }
 
 /** Whether a value splits into lines: an object with keys, or a list of objects with a stable key that are more than names. */
@@ -553,14 +568,19 @@ function leavesOf(key: string, path: AuditPathSegment[], field: string, value: u
   // An element's fields sit two segments below its list: the list splits only if they fit.
   const keyName = path.length + 2 <= MAX_PATH_DEPTH && Array.isArray(value) && nameList(value) === null ? stableItemKey(value) : null;
   if (keyName) {
-    for (const item of value as Record<string, unknown>[]) {
+    (value as Record<string, unknown>[]).forEach((item, index) => {
       const itemKey = `${key}[${String(item[keyName])}]`;
-      // The element itself: its name, so that an added or removed element reads the empty-cell glyph on one side.
-      out.set(itemKey, { key: itemKey, path, field, value: itemName(item, keyName) });
+      const name = ownName(item);
+      // Without a name, an element keyed by an id is named by the record the id names, else by its position.
+      const segment: AuditPathSegment = name ? { item: name }
+        : isIdKey(String(item[keyName])) ? { item: String(item[keyName]), position: index + 1 } : { item: String(item[keyName]) };
+      // The element itself: its name, so that an added or removed element reads the empty-cell glyph
+      // on one side; without a name, the element as its list reads it (a list of one).
+      out.set(itemKey, { key: itemKey, path, field, value: name ?? ('position' in segment ? [item] : segment.item) });
       for (const [child, inner] of Object.entries(item)) {
-        leavesOf(`${itemKey}.${child}`, [...path, { item: itemName(item, keyName) }, { field: child }], child, inner, out);
+        leavesOf(`${itemKey}.${child}`, [...path, segment, { field: child }], child, inner, out);
       }
-    }
+    });
     return;
   }
   out.set(key, { key, path, field, value: lineValue(value) });
@@ -728,6 +748,38 @@ export function auditFieldLabel(key: string, t: Translate, table?: string): stri
 
 /** The labels of a field on one table (`<table>.<field>`), and their text when the key is missing. */
 const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: string; values?: Record<string, string> }>> = {
+  // The fields of a costed line, as the lines editor names them; the fields the record history declares.
+  'spend_round_inputs.quantity_unit': { key: 'ops:budgetTab.lines.unit', fallback: 'Unit' },
+  'spend_round_inputs.unit_price': { key: 'ops:budgetTab.lines.unitPrice', fallback: 'Unit price' },
+  'spend_round_inputs.price_basis': { key: 'ops:budgetTab.lines.priceFor', fallback: 'Price per' },
+  'spend_round_inputs.frequency': { key: 'ops:budgetTab.lines.howOften', fallback: 'How often' },
+  'spend_round_inputs.working_day_profile_name': { key: 'ops:budgetTab.lines.calendar', fallback: 'Calendar' },
+  'spend_round_inputs.label': { key: 'ops:budgetTab.lines.description', fallback: 'Description' },
+  'spend_round_inputs.sort': { key: 'auditLogs.fields.sort_order', fallback: 'Order' },
+  'capex_round_inputs.quantity_unit': { key: 'ops:budgetTab.lines.unit', fallback: 'Unit' },
+  'capex_round_inputs.unit_price': { key: 'ops:budgetTab.lines.unitPrice', fallback: 'Unit price' },
+  'capex_round_inputs.price_basis': { key: 'ops:budgetTab.lines.priceFor', fallback: 'Price per' },
+  'capex_round_inputs.frequency': { key: 'ops:budgetTab.lines.howOften', fallback: 'How often' },
+  'capex_round_inputs.working_day_profile_name': { key: 'ops:budgetTab.lines.calendar', fallback: 'Calendar' },
+  'capex_round_inputs.label': { key: 'ops:budgetTab.lines.description', fallback: 'Description' },
+  'capex_round_inputs.sort': { key: 'auditLogs.fields.sort_order', fallback: 'Order' },
+  'tenants.cidr': { key: 'it:pages.settings.columns.cidr', fallback: 'CIDR' },
+  'tenants.vlan_number': { key: 'it:pages.settings.columns.vlan', fallback: 'VLAN' },
+  'tenants.network_zone': { key: 'it:pages.settings.columns.networkZone', fallback: 'Network zone' },
+  'technologies.vendor': { key: 'auditLogs.fields.vendor_id', fallback: 'Vendor' },
+  'installation_email_settings.provider': { key: 'admin:emailSettings.choice.label', fallback: 'Send through' },
+  'portfolio_criteria.values': { key: 'portfolio:settings.scoring.dialog.scaleValues', fallback: 'Scale values (in order)' },
+  'applications.owners': { key: 'auditLogs.fields.owner_ids', fallback: 'Owners' },
+  'applications.companies': { key: 'auditLogs.fields.company_ids', fallback: 'Companies' },
+  'applications.departments': { key: 'auditLogs.tableNames.departments', fallback: 'Departments' },
+  'interfaces.source_application_name': { key: 'auditLogs.fields.source_application_id', fallback: 'Source application' },
+  'interfaces.target_application_name': { key: 'auditLogs.fields.target_application_id', fallback: 'Target application' },
+  'interfaces.business_process_name': { key: 'auditLogs.fields.business_process_id', fallback: 'Business process' },
+  'interfaces.middleware_application_names': { key: 'auditLogs.fields.middleware_application_ids', fallback: 'Middleware applications' },
+  'portfolio_requests.origin_task': { key: 'auditLogs.fields.origin_task_id', fallback: 'Created from task' },
+  'roles.is_built_in': { key: 'auditLogs.fields.system', fallback: 'Built-in' },
+  'users.department': { key: 'auditLogs.fields.department_id', fallback: 'Department' },
+  'users.data_access_mode': { key: 'admin:dataAccess.title', fallback: 'Data access' },
   // A line's own id in its legacy payload, a task's conversion, a sub-location order: the words the detail already uses.
   'spend_items.item_id': { key: 'auditLogs.fields.spend_item_id', fallback: 'Budget line' },
   'capex_items.item_id': { key: 'auditLogs.fields.spend_item_id', fallback: 'Budget line' },
@@ -868,7 +920,8 @@ export function auditRowLabel(
       if (!isIdKey(segment.item)) return segment.item;
       const record = referencedRecords?.[segment.item.toLowerCase()];
       const name = record && 'name' in record ? [record.ref, record.name].filter(Boolean).join(' ') : '';
-      return name || t('auditLogs.values.identifier');
+      if (name) return name;
+      return segment.position ? t('ops:operations.copyBudget.lineNumber', { n: segment.position }) : t('auditLogs.values.identifier');
     })
     .join(AUDIT_PATH_SEPARATOR);
 }
@@ -1080,6 +1133,14 @@ function enumerationCode(field: string, code: string): string {
  * the key of each code. A code it does not name goes on to the shared enumerations.
  */
 const TABLE_FIELD_ENUM_KEYS: Readonly<Record<string, string | Readonly<Record<string, string>>>> = {
+  // A costed line's unit, price basis and frequency, in the words of the lines editor.
+  'spend_round_inputs.quantity_unit': 'ops:budgetTab.lines.unitNames',
+  'spend_round_inputs.price_basis': 'ops:budgetTab.lines.basis',
+  'spend_round_inputs.frequency': 'ops:budgetTab.lines.frequency',
+  'capex_round_inputs.quantity_unit': 'ops:budgetTab.lines.unitNames',
+  'capex_round_inputs.price_basis': 'ops:budgetTab.lines.basis',
+  'capex_round_inputs.frequency': 'ops:budgetTab.lines.frequency',
+  'asset_relations.relation_type': { contains: 'it:workspace.asset.relations.contains', depends_on: 'it:workspace.asset.relations.dependsOn' },
   'ai_adapter_configs.default_environment': 'it:enums.environment',
   'ai_api_keys.credential_kind': 'admin:aiAdmin.keys.kinds',
   'ai_api_keys.mcp_max_effect': 'auditLogs.values.mcpMaxEffect',
@@ -1158,8 +1219,22 @@ export function auditEnumeratedField(field: string, table: string | undefined): 
     || INTEGER_CODE_FIELDS.has(`${read}.${field}`);
 }
 
+/** Codes of a list the same settings hold (`<table>.<field>` to the list): a subnet's network zone, by the IT settings' zones. */
+const SNAPSHOT_LIST_CODES: Readonly<Record<string, string>> = { 'tenants.network_zone': 'networkSegments' };
+
+/** The label of a code in the list of the entry's own settings that holds it, or null. */
+function snapshotListLabel(field: string, code: string, context: AuditValueContext): string | null {
+  const name = SNAPSHOT_LIST_CODES[`${context.table ?? ''}.${field}`];
+  const list = name && isPlainObject(context.snapshot) ? context.snapshot[name] : undefined;
+  if (!Array.isArray(list)) return null;
+  const found = list.find((option) => isPlainObject(option) && option.code === code) as Record<string, unknown> | undefined;
+  return found ? trimmedText(found.label) || null : null;
+}
+
 /** The screen label of a known enumeration, or null so an unknown code stays as stored. */
 function enumerationLabel(field: string, code: string, context: AuditValueContext): string | null {
+  const listed = snapshotListLabel(field, code, context);
+  if (listed) return listed;
   // A tenant catalog code: the tenant's own label first, as the screen shows it, then the shipped one.
   const catalog = auditCatalogList(field, context.table);
   const tenantLabel = catalog ? context.catalogLabel?.(catalog, code) : null;
@@ -1818,15 +1893,56 @@ export function formatAuditValue(value: unknown, field: string, given: AuditValu
   return { text: String(value) };
 }
 
-/** One element of a list of objects: its name when it has one, else its values in words, joined. */
+/**
+ * One element of a list of objects: a costed line in the words of the lines editor; an element with
+ * a name, by its name; any other, field by field, each by its label and its value in words.
+ */
 function elementText(item: Record<string, unknown>, context: AuditValueContext): string {
+  const costed = costedLineText(item, context);
+  if (costed) return costed;
   const name = RECORD_NAME_FIELDS.map((key) => trimmedText(item[key])).find(Boolean);
   if (name) return name;
-  const parts = Object.entries(item)
-    .filter(([key, part]) => !isEmptyValue(part) && !OMITTED_FIELDS.has(key))
-    // In an object, only the fields of an id are ids: a description that reads as one stays as written.
-    .map(([key, part]) => (isIdText(part) && !isNestedIdKey(key) ? part : formatAuditValue(part, key, context).text));
-  return parts.join(' · ') || DASH;
+  return fieldsText(item, context) || DASH;
+}
+
+/**
+ * The fields of an object, each as "label: value", joined: never a hidden, noise or empty field. A
+ * nested object reads the same way in parentheses, never as JSON. In an object, only the fields of
+ * an id are ids: a description that reads as one stays as written.
+ */
+function fieldsText(item: Record<string, unknown>, context: AuditValueContext): string {
+  const table = context.table ?? '';
+  return Object.entries(item)
+    .filter(([key, part]) => !isEmptyValue(part) && !omitted(key, 'create', table))
+    .map(([key, part]) => {
+      const text = isIdText(part) && !isNestedIdKey(key) ? part
+        : isPlainObject(part) ? `(${fieldsText(part, context) || DASH})`
+          : Array.isArray(part) && part.length > 0 && part.every(isPlainObject)
+            ? part.map((inner) => `(${elementText(inner as Record<string, unknown>, context)})`).join(', ')
+            : formatAuditValue(part, key, context).text;
+      return exportPair(auditFieldLabel(key, context.t, table), text, context.locale);
+    })
+    .join(' · ');
+}
+
+/** A line of a column's calculation, as the budget tab's lines editor writes it (`lineText`); null for any other element. */
+function costedLineText(item: Record<string, unknown>, context: AuditValueContext): string | null {
+  if (!ROUND_INPUT_TABLES.has(context.table ?? '')) return null;
+  const { quantity_unit: unit, price_basis: basis, frequency, period_start: start, period_end: end } = item;
+  if (![unit, basis, frequency, start, end].every((part) => typeof part === 'string' && part)) return null;
+  if (item.quantity == null || item.unit_price == null) return null;
+  const t = ((key: string, options?: Record<string, unknown>) => context.t(`ops:${key}`, options)) as unknown as TFunction;
+  return lineText(t, context.locale, {
+    label: typeof item.label === 'string' ? item.label : '',
+    quantity_unit: unit as QuantityUnit,
+    quantity: String(item.quantity),
+    unit_price: String(item.unit_price),
+    price_basis: basis as PriceBasis,
+    frequency: frequency as Frequency,
+    days_per_month: item.days_per_month == null ? null : String(item.days_per_month),
+    period_start: start as string,
+    period_end: end as string,
+  });
 }
 
 function isIdText(value: unknown): value is string {
