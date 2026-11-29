@@ -370,6 +370,44 @@ describe('InstallationEmailPage', () => {
     expect((screen.getByLabelText('Sender') as HTMLInputElement).value).toBe('Kadratis <mail@example.test>');
   });
 
+  it('reads an unreadable Resend key as saved, and removes it with an empty field once confirmed', async () => {
+    state = siteState({
+      provider: value('resend', { values: ['smtp', 'resend'] }),
+      resend_api_key: secret(false, { stored_unreadable: true, max_length: 512 }),
+    });
+    renderPage();
+    const resend = await card('Resend');
+    expect(within(resend).getByText('Saved, not tested yet')).toBeTruthy();
+    expect(within(resend).queryByText('Never tested')).toBeNull();
+    expect(button(resend, 'Save').disabled).toBe(false);
+    fireEvent.click(button(resend, 'Save'));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    expect(api.patch).toHaveBeenCalledWith('/admin/installation/email', { resend_api_key: null });
+  });
+
+  it('replaces an unreadable Resend key with a typed one, without a confirmation', async () => {
+    state = siteState({
+      provider: value('resend', { values: ['smtp', 'resend'] }),
+      resend_api_key: secret(false, { stored_unreadable: true, max_length: 512 }),
+    });
+    renderPage();
+    const resend = await card('Resend');
+    typeIn('API key', 're_new');
+    fireEvent.click(button(resend, 'Save'));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(api.patch).toHaveBeenCalledWith('/admin/installation/email', { provider: 'resend', resend_api_key: 're_new' });
+  });
+
+  it('reads an SMTP server with an unreadable password as saved', async () => {
+    state = siteState({ ...STORED_SMTP, smtp_password: secret(false, { stored_unreadable: true, max_length: 1024 }) });
+    renderPage();
+    const smtp = await card('SMTP server');
+    expect(within(smtp).getByText('Saved, not tested yet')).toBeTruthy();
+  });
+
   it('keeps the saved Resend key when its removal is cancelled, or on Escape in the field', async () => {
     state = siteState({ provider: value('resend', { values: ['smtp', 'resend'] }), resend_api_key: secret(true, { max_length: 512 }) });
     renderPage();

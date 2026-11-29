@@ -57,6 +57,11 @@ export interface ConnectionCardProps {
   /** Save cannot run although something changed (a secret to enter again). */
   saveDisabled?: boolean;
   /**
+   * Save stays on while nothing changed: a saved value that cannot be read is removed with it.
+   * Leaving the page does not ask first.
+   */
+  removable?: boolean;
+  /**
    * Back to the saved values (masked secret, Replace): a Cancel after Save. Give it only while
    * something on the card differs from what is saved, or a secret is being replaced.
    */
@@ -142,6 +147,7 @@ export function ConnectionCard(props: ConnectionCardProps) {
     testDisabled = false,
     onSave,
     saveDisabled = false,
+    removable = false,
     onCancel,
     source = 'screen',
     fileHint,
@@ -233,7 +239,7 @@ export function ConnectionCard(props: ConnectionCardProps) {
                 </Button>
               )}
               {!locked && (actions ?? (onSave && (
-                <Button variant="action-primary" onClick={onSave} disabled={!dirty || saving || saveDisabled}>
+                <Button variant="action-primary" onClick={onSave} disabled={!(dirty || removable) || saving || saveDisabled}>
                   {saving ? t('common:status.saving') : t('common:buttons.save')}
                 </Button>
               )))}

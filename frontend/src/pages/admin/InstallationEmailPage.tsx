@@ -440,9 +440,11 @@ function ResendCard({ state, site, providerChanged, onSaved }: CardProps) {
   const typed = form.key.trim();
   const keyTooLong = tooLong(typed, key) || (!locked && tooLong(form.from, from));
   const fromChanged = form.from.trim() !== storedFrom;
-  // Replace, then an empty field: Save removes the saved key, once confirmed.
-  const removing = !locked && replacing && !typed && key.source === 'database';
-  const cardDirty = fromChanged || !!typed || removing;
+  // Replace, then an empty field: Save removes the saved key, once confirmed. A saved key that
+  // cannot be read is removed the same way, its field left empty (a new key replaces it).
+  const unreadableKey = !locked && key.stored_unreadable && !typed;
+  const removing = !locked && !typed && ((replacing && key.has_value && key.source === 'database') || key.stored_unreadable);
+  const cardDirty = fromChanged || !!typed || (removing && !unreadableKey);
   const dialogs = useKanapDialogs();
 
   const edit = (field: 'from' | 'key', value: string, setting: EmailSettingKey) => {
@@ -531,7 +533,8 @@ function ResendCard({ state, site, providerChanged, onSaved }: CardProps) {
   return (
     <ConnectionCard
       title={t('emailSettings.resend.title')}
-      configured={key.has_value && key.source === 'database'}
+      // An unreadable key is still in the row: saved, as long as it is not removed.
+      configured={(key.has_value && key.source === 'database') || (!locked && key.stored_unreadable)}
       dirty={cardDirty || providerChanged}
       sessionTest={sessionTest}
       status={testStatus(sessionTest, testMutation.isPending, t)}
@@ -541,6 +544,7 @@ function ResendCard({ state, site, providerChanged, onSaved }: CardProps) {
       testDisabled={!locked && (keyTooLong || removing || (!typed && !key.has_value))}
       onSave={() => void save()}
       saveDisabled={keyTooLong || (!!typed && !state.encryption_available)}
+      removable={unreadableKey}
       onCancel={cardDirty || replacing ? cancel : undefined}
       source={locked ? 'file' : 'screen'}
       fileHint={t('emailSettings.resend.fileHint', { product: PRODUCT_NAME })}

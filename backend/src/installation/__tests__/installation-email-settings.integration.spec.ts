@@ -449,6 +449,32 @@ async function testRemoval(seeded: Seeded) {
   }
 }
 
+/** A Resend key stored under another encryption key cannot be read: the page still removes it. */
+async function testUnreadableResendKeyRemoved(seeded: Seeded) {
+  const restore = withEnv({ DEPLOYMENT_MODE: 'single-tenant' });
+  const { service } = services();
+  const runner = await begin(seeded.tenantId);
+  try {
+    const context = { manager: runner.manager, userId: seeded.userId };
+    await service.update('email', { provider: 'resend', resend_api_key: RESEND_KEY }, context);
+    process.env.SETTINGS_ENCRYPTION_SECRET = `${SECRET}-another`;
+    const unreadable = await service.getState('email', runner.manager);
+    assert.deepEqual(
+      [(unreadable.settings.resend_api_key as any).has_value, (unreadable.settings.resend_api_key as any).stored_unreadable],
+      [false, true],
+    );
+    await service.update('email', { resend_api_key: null }, context);
+    const [row] = await runner.query(`SELECT resend_api_key_encrypted AS cipher FROM installation_email_settings`);
+    assert.equal(row.cipher, null, 'the unreadable key is removed: no cipher text left for the former encryption key');
+    const entries = await auditEntries(runner, seeded.tenantId);
+    assert.deepEqual([entries.at(-1).before_json, entries.at(-1).after_json], [{ resend_api_key_set: true }, { resend_api_key_set: false }]);
+  } finally {
+    process.env.SETTINGS_ENCRYPTION_SECRET = SECRET;
+    restore();
+    await finish(runner, 'rollback');
+  }
+}
+
 async function testWithoutEncryptionKey(seeded: Seeded) {
   const restore = withEnv({ DEPLOYMENT_MODE: 'single-tenant', SETTINGS_ENCRYPTION_SECRET: undefined, AI_SETTINGS_ENCRYPTION_SECRET: undefined });
   const { service } = services();
@@ -789,6 +815,7 @@ async function run() {
       ['Test in the cloud', () => testCloudTest(s)],
       ['the sixth test of ten minutes', () => testSixthTestRefusedBeforeSending(s)],
       ['removing the Resend key and the SMTP server', () => testRemoval(s)],
+      ['an unreadable Resend key is removed', () => testUnreadableResendKeyRemoved(s)],
     ]);
   } finally {
     await dataSource.query(`DELETE FROM installation_email_settings`).catch(() => undefined);
