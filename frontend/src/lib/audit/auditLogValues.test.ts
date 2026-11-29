@@ -644,6 +644,13 @@ describe('audit entry helpers', () => {
     expect(auditRecordLabel({ table_name: 'suppliers', record_id: uuid, before_json: { status: 'a' }, after_json: { status: 'b' } }, t)).toBeNull();
   });
 
+  it('gives no record line to an entry about the workspace itself, its name changed or not', () => {
+    const workspace = { table_name: 'tenants', record_id: uuid };
+    expect(auditRecordLabel({ ...workspace, action: 'update', before_json: { name: 'Acme' }, after_json: { name: 'Globex' } }, t)).toBeNull();
+    expect(auditRecordLabel({ ...workspace, action: 'update', before_json: { primary_color_light: null }, after_json: { primary_color_light: '#0D47A1' } }, t)).toBeNull();
+    expect(auditRecordLabel({ ...workspace, action: 'restored', before_json: { has_logo: true }, after_json: { has_logo: false } }, t)).toBeNull();
+  });
+
   it('takes the reference or the name the API read when the payload has neither', () => {
     const row = { table_name: 'portfolio_requests', record_id: uuid.toUpperCase(), before_json: { status: 'a' }, after_json: { status: 'b' } };
     expect(auditRecordLabel({ ...row, referenced_records: { [uuid]: { ref: 'REQ-3', name: 'New CRM' } } }, t)).toEqual({ text: 'REQ-3 New CRM' });

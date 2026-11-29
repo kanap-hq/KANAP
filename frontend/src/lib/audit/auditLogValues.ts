@@ -654,6 +654,9 @@ function trimmedText(value: unknown): string | null {
 
 /** The record's name as its own payload holds it: a name field, a person's name, or the connected system. */
 function payloadRecordName(row: AuditPayloadRow): string | null {
+  // An entry about the workspace itself names no record, as its settings entries do: its name,
+  // when the entry changes it, is a field of the detail.
+  if (row.table_name === 'tenants') return null;
   for (const snapshot of [row.after_json, row.before_json]) {
     if (!isPlainObject(snapshot)) continue;
     for (const field of RECORD_NAME_FIELDS) {
