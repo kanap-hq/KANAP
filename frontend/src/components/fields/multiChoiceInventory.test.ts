@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 // Every multiple choice of the interface goes through `MultiChoiceField`: the same closed text,
 // the same list (chosen values first, a search, keyboard moves) on every screen. This reads the
 // sources and refuses an `Autocomplete`, a `Select` or a `TextField select` that carries
-// `multiple` anywhere else. A file input (`<input type="file" multiple>`) and the relation
+// `multiple` anywhere else, and a `Popover` or a `Menu` holding check boxes outside the files listed. A file input (`<input type="file" multiple>`) and the relation
 // picker's own `multiple` prop are other elements: they are not read.
 // The frontend type-checks without Node's types: the two calls this test needs, typed here.
 type DirEntry = { name: string; isDirectory(): boolean };
@@ -22,6 +22,23 @@ const WAITING: Record<string, string> = {
   // Its filter grid is rewritten in a change of its own, which moves the data sources filter
   // to the common field.
   'pages/admin/master-data/MasterDataCopyPage.tsx': 'filter grid rewritten separately',
+};
+
+/**
+ * A list of check boxes in a popover or a menu: the other form a multiple choice takes. The files
+ * that keep one, with the reason. Each must still hold one: a file that no longer does leaves this list.
+ */
+const CHECKBOX_LISTS: Record<string, string> = {
+  // Which columns a grid shows: a setting of the view, not a value of a record.
+  'components/ServerDataGrid.tsx': 'column chooser',
+  'pages/it/workspace/InterfaceMappingTab.tsx': 'column chooser of the mapping rules',
+  // Rows ticked, then added together by one confirmation: a picker of new links, not a value.
+  'components/workspace/RelationAddPicker.tsx': 'add picker confirmed at once',
+  'pages/it/workspace/TechnologyServersProposal.tsx': 'proposal confirmed at once',
+  // The protocols open from a line of text items (a connection's bar, a hop of its path): the
+  // common field's closed box would change that line, so they keep their own list for now.
+  'pages/it/workspace/ConnectionMetadataBar.tsx': 'protocols of the connection bar',
+  'pages/it/workspace/ConnectionPathSection.tsx': 'protocols of a hop',
 };
 
 function sourceFiles(dir: string, prefix = ''): string[] {
@@ -72,6 +89,29 @@ function multipleChoices(text: string): number[] {
   return lines;
 }
 
+/** The element that starts at `start` (`<Name ...>` to its matching `</Name>`), nested ones counted. */
+function element(text: string, start: number, name: string): string {
+  const tags = new RegExp(`<(/?)${name}\\b`, 'g');
+  tags.lastIndex = start;
+  let depth = 0;
+  for (let match = tags.exec(text); match; match = tags.exec(text)) {
+    if (match[1]) depth -= 1;
+    else if (!openingTag(text, match.index).endsWith('/>')) depth += 1;
+    if (depth === 0) return text.slice(start, match.index + match[0].length);
+  }
+  return text.slice(start);
+}
+
+/** The lines of a file where a Popover or a Menu holds check boxes. */
+function checkboxLists(text: string): number[] {
+  const lines: number[] = [];
+  const tag = /<(Popover|Menu)\b/g;
+  for (let match = tag.exec(text); match; match = tag.exec(text)) {
+    if (/<Checkbox\b/.test(element(text, match.index, match[1]))) lines.push(text.slice(0, match.index).split('\n').length);
+  }
+  return lines;
+}
+
 describe('multiple-choice fields', () => {
   const fs = nodeProcess.getBuiltinModule('node:fs');
   const root = `${nodeProcess.cwd()}/src`;
@@ -94,5 +134,26 @@ describe('multiple-choice fields', () => {
 
   it('lists a waiting file only while it still holds its own multiple choice', () => {
     expect(Object.keys(WAITING).filter((file) => !found[file])).toEqual([]);
+  });
+
+  const lists = Object.fromEntries(
+    sourceFiles(root)
+      .map((file) => [file, checkboxLists(fs.readFileSync(`${root}/${file}`, 'utf8'))] as const)
+      .filter(([, lines]) => lines.length > 0),
+  );
+
+  it('sees the check boxes in the popover of the common field itself', () => {
+    expect(lists[FIELD_FILE]?.length ?? 0).toBeGreaterThan(0);
+  });
+
+  it('finds no other list of check boxes in a popover or a menu than the files listed', () => {
+    const others = Object.entries(lists)
+      .filter(([file]) => file !== FIELD_FILE && !(file in CHECKBOX_LISTS))
+      .map(([file, lines]) => `${file}:${lines.join(',')}`);
+    expect(others).toEqual([]);
+  });
+
+  it('lists a file only while it still holds its list of check boxes', () => {
+    expect(Object.keys(CHECKBOX_LISTS).filter((file) => !lists[file])).toEqual([]);
   });
 });
