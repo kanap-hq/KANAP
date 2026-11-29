@@ -125,6 +125,14 @@ describe('history lines', () => {
     }]);
   });
 
+  it('names a country of residency added or removed, as the detail names the other countries', () => {
+    const fr: HistoryTextContext = { t: i18n.getFixedT('fr', ['admin', 'ops', 'common']) as unknown as Translate, locale: 'fr' };
+    expect(historyLines(item({ kind: 'application' }, [{ field: 'country', event: 'added', after: 'DE' }]), fr))
+      .toEqual([{ text: 'Pays ajouté\u00a0: Allemagne (DE)' }]);
+    expect(historyLines(item({ kind: 'application' }, [{ field: 'country', event: 'removed', before: 'FR' }]), context))
+      .toEqual([{ text: 'Country removed: France (FR)' }]);
+  });
+
   it('writes the child writes as sentences', () => {
     expect(historyLines(item({ kind: 'link', label: 'Spec link' }, [
       { field: 'link', event: 'added', after: { kind: 'link', id: ID, label: 'Spec link' } },

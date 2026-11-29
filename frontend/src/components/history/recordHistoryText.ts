@@ -491,14 +491,17 @@ function eventLabel(change: RecordHistoryChange, value: unknown, t: Translate): 
   return null;
 }
 
-function eventLine(change: RecordHistoryChange, t: Translate): HistoryLine | null {
+function eventLine(change: RecordHistoryChange, context: Pick<HistoryTextContext, 't' | 'locale'>): HistoryLine | null {
+  const { t } = context;
   if (change.event !== 'added' && change.event !== 'removed') return null;
   if (!EVENT_KINDS.has(change.field)) return null;
   const value = change.event === 'added' ? change.after : change.before;
   // A deployment reads as its environment, named as the Deployments tab names it.
   const label = eventLabel(change, value, t) ?? (change.field === 'instance' && typeof value === 'string' && value.trim()
     ? environmentText(value.trim(), t)
-    : namedValue(value, change.field, t));
+    : change.field === 'country' && typeof value === 'string' && value.trim()
+      ? formatAuditValue(value.trim(), 'country_iso', { locale: context.locale, t }).text
+      : namedValue(value, change.field, t));
   return {
     text: t(`auditLogs.history.events.${change.field}.${change.event}`, { label }),
   };
@@ -816,7 +819,7 @@ function fieldLine(change: RecordHistoryChange, context: HistoryTextContext): Hi
   }
   const calc = calcLine(change, context);
   if (calc) return calc;
-  const event = eventLine(change, context.t);
+  const event = eventLine(change, context);
   if (event) return event;
   if (context.table === 'users' || context.table === 'roles') {
     const people = peopleLine(change, context);
@@ -847,7 +850,7 @@ function fieldLine(change: RecordHistoryChange, context: HistoryTextContext): Hi
 }
 
 function roundInputLine(change: RecordHistoryChange, context: HistoryTextContext): HistoryLine | null {
-  if (change.field === 'line') return eventLine(change, context.t);
+  if (change.field === 'line') return eventLine(change, context);
   if (change.field === 'lines') {
     const label = auditFieldLabel('lines', context.t);
     const before = countText(change.before);

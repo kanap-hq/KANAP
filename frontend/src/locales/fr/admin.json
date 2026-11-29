@@ -1314,7 +1314,8 @@
         "risksChanged": "Risques modifiés",
         "currentSituationChanged": "Situation actuelle modifiée",
         "expectedBenefitsChanged": "Bénéfices attendus modifiés",
-        "feasibilityReviewChanged": "Revue de faisabilité modifiée"
+        "feasibilityReviewChanged": "Revue de faisabilité modifiée",
+        "criteriaValuesChanged": "Valeurs des critères modifiées"
       },
       "actors": {
         "assistant": "{{agent}}",
@@ -1577,7 +1578,8 @@
         "portfolio_source": "une source",
         "portfolio_category": "une catégorie",
         "portfolio_stream": "une filière",
-        "role": "un rôle"
+        "role": "un rôle",
+        "task_type": "un type de tâche"
       },
       "deleted": {
         "record": "un enregistrement supprimé",
@@ -2128,6 +2130,35 @@
       "sortDirection": {
         "asc": "croissant",
         "desc": "décroissant"
+      },
+      "ppeType": {
+        "hardware": "Matériel",
+        "software": "Logiciel"
+      },
+      "investmentType": {
+        "business_growth": "Croissance de l'activité",
+        "capacity": "Capacité",
+        "conformity": "Conformité",
+        "other": "Autre",
+        "productivity": "Productivité",
+        "replacement": "Remplacement",
+        "security": "Sécurité"
+      },
+      "capexPriority": {
+        "high": "Haute",
+        "low": "Basse",
+        "mandatory": "Obligatoire",
+        "medium": "Moyenne"
+      },
+      "linkPurpose": {
+        "general": "Général",
+        "recovery_plan": "Plan de reprise",
+        "recovery_test": "Test de reprise"
+      },
+      "matchBasis": {
+        "version_in_range": "Version dans la plage concernée",
+        "version_not_comparable": "Version non comparable",
+        "version_unknown": "Version inconnue"
       }
     },
     "dataAccess": {

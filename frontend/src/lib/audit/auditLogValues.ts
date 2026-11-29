@@ -416,9 +416,14 @@ const ORDINARY_VALUE_TABLES = new Set(['portfolio_sources', 'portfolio_categorie
 
 /**
  * Lines left out (`<table>.<path>`): the key of the built-in AI provider, the server's join of the
- * provider, its host, its name and its location, each shown on a line of its own.
+ * provider, its host, its name and its location, each shown on a line of its own; the allocation
+ * rule and the rate set a version or an allocation was computed with, rows no screen opens or
+ * names (the version's method and currency read on rows of their own).
  */
-const OMITTED_PATHS = new Set(['ai_settings.builtin_provider.key', 'platform_ai_config.disclosure_key']);
+const OMITTED_PATHS = new Set([
+  'ai_settings.builtin_provider.key', 'platform_ai_config.disclosure_key',
+  'spend_allocations.rule_id', 'capex_allocations.rule_id', 'spend_versions.fx_rate_set_id', 'capex_versions.fx_rate_set_id',
+]);
 
 /** The fields of a costed line its calendar's name already says: the calendar's id and code. */
 const ROUND_LINE_OMITTED_FIELDS = new Set(['working_day_profile_id', 'working_day_profile_code']);
@@ -716,6 +721,17 @@ export function auditHasNonObjectPayload(row: AuditPayloadRow | null | undefined
     || (row.after_json != null && !isPlainObject(row.after_json));
 }
 
+/**
+ * A row a "Copy budget columns" run wrote says which run it was (`budgetCopy`: its line type, the
+ * nature of the line, the parts it copied): read as rows of their own, as the copy screen names them.
+ */
+function copyTagged(side: Record<string, unknown>): Record<string, unknown> {
+  if (!isPlainObject(side.budgetCopy)) return side;
+  const { budgetCopy, ...rest } = side;
+  const tag = budgetCopy as Record<string, unknown>;
+  return { ...rest, copy_scope: tag.scope, copy_nature: tag.nature, copy_parts: tag.parts };
+}
+
 /** The rows of the field table: the changed keys of an update or a restore, else the fields of the one side present. */
 export function auditFields(row: AuditPayloadRow | null | undefined): AuditFields {
   if (!row) return { mode: 'single', rows: [] };
@@ -725,8 +741,8 @@ export function auditFields(row: AuditPayloadRow | null | undefined): AuditField
   if (isRemovedAccountsEntry(row)) return { mode: 'single', rows: removedAccountRows(row.before_json as Record<string, unknown>[]) };
   const action = String(row.action || '').toLowerCase();
   const table = auditReadTable(String(row.table_name || ''));
-  const before = isPlainObject(row.before_json) ? row.before_json : {};
-  const after = isPlainObject(row.after_json) ? row.after_json : {};
+  const before = copyTagged(isPlainObject(row.before_json) ? row.before_json : {});
+  const after = copyTagged(isPlainObject(row.after_json) ? row.after_json : {});
 
   // A restore puts back stored values: it reads as the change it made, before and after.
   if (action === 'update' || action === 'restored') {
@@ -807,6 +823,9 @@ const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: s
   ...Object.fromEntries(['spend_items', 'capex_items', 'spend_versions', 'capex_versions', 'spend_allocations', 'capex_allocations'].flatMap((table) => [
     [`${table}.overwrite`, { key: 'ops:operations.copyBudget.overwrite', fallback: 'Overwrite existing data' }],
     [`${table}.copied`, { key: 'auditLogs.fields.copied_links', fallback: 'Copied to the new line' }],
+    [`${table}.copy_scope`, { key: 'ops:operations.scope.label', fallback: 'Line type' }],
+    [`${table}.copy_nature`, { key: 'auditLogs.fields.nature', fallback: 'Nature' }],
+    [`${table}.copy_parts`, { key: 'ops:operations.copyBudget.partsLabel', fallback: 'To copy' }],
   ])),
   'tenants.cidr': { key: 'it:pages.settings.columns.cidr', fallback: 'CIDR' },
   'tenants.vlan_number': { key: 'it:pages.settings.columns.vlan', fallback: 'VLAN' },
@@ -943,16 +962,32 @@ export const AUDIT_PATH_SEPARATOR = ' › ';
  * The label of a row: its field's label, or the segments of a nested value joined (`Labels › Budget`).
  * A segment that is an id is never shown: the record the API names (`referencedRecords`), else "Identifier".
  */
+/** An object keyed by ids that changed, read as the sentence its History tab says (`criteria_values`). */
+const ID_KEYED_CHANGED_TEXTS: Readonly<Record<string, string>> = { criteria_values: 'auditLogs.history.texts.criteriaValuesChanged' };
+
 export function auditRowLabel(
-  row: Pick<AuditFieldRow, 'key' | 'path'>,
+  row: Pick<AuditFieldRow, 'key' | 'path'> & { flag?: boolean },
   t: Translate,
   referencedRecords?: AuditValueContext['referencedRecords'],
   table?: string,
 ): string {
+  const changedText = row.flag && row.path?.length === 1 && 'field' in row.path[0] ? ID_KEYED_CHANGED_TEXTS[row.path[0].field] : undefined;
+  if (changedText) return t(changedText);
   if (!row.path) return auditFieldLabel(row.key, t, table);
   const right = roleRightOfPath(row.path);
   if (right) return moduleRightLabel(t as unknown as TFunction, right);
   const path = row.path;
+  // A record a path names: its reference and name, its kind when the reader may not name it (as its
+  // value reads), the word that it was deleted; never "Identifier" when the API answered for it.
+  const pathRecordText = (id: string, fallback: string): string => {
+    const record = referencedRecords?.[id.toLowerCase()];
+    if (record && 'hidden' in record) {
+      return t(`auditLogs.history.unnamed.${record.kind}`, { defaultValue: t('auditLogs.history.unnamed.record') });
+    }
+    if (record && 'deleted' in record) return t('auditLogs.values.deletedRecord');
+    const name = record && 'name' in record ? [record.ref, record.name].filter(Boolean).join(' ') : '';
+    return name || fallback || t('auditLogs.values.identifier');
+  };
   return path
     .map((segment, index) => {
       const parent = index > 0 ? path[index - 1] : undefined;
@@ -961,13 +996,10 @@ export function auditRowLabel(
         return auditTableFilterLabel(segment.field, t);
       }
       if ('field' in segment && parent && 'field' in parent && DATA_KEYED_FIELDS.has(`${table ?? ''}.${parent.field}`)) return segment.field;
-      if ('field' in segment) return isIdKey(segment.field) ? t('auditLogs.values.identifier') : auditFieldLabel(segment.field, t, table);
+      if ('field' in segment) return isIdKey(segment.field) ? pathRecordText(segment.field, '') : auditFieldLabel(segment.field, t, table);
       const lineNumber = segment.position ? t('ops:operations.copyBudget.lineNumber', { n: segment.position }) : '';
       if (!isIdKey(segment.item)) return segment.item || lineNumber;
-      const record = referencedRecords?.[segment.item.toLowerCase()];
-      const name = record && 'name' in record ? [record.ref, record.name].filter(Boolean).join(' ') : '';
-      if (name) return name;
-      return lineNumber || t('auditLogs.values.identifier');
+      return pathRecordText(segment.item, lineNumber);
     })
     .join(AUDIT_PATH_SEPARATOR);
 }
@@ -1188,6 +1220,23 @@ const TABLE_FIELD_ENUM_KEYS: Readonly<Record<string, string | Readonly<Record<st
   'capex_round_inputs.frequency': 'ops:budgetTab.lines.frequency',
   'asset_relations.relation_type': { contains: 'it:workspace.asset.relations.contains', depends_on: 'it:workspace.asset.relations.dependsOn' },
   'ai_adapter_configs.default_environment': 'it:enums.environment',
+  // The run of "Copy budget columns" that wrote a budget row: its line type, the nature, the parts.
+  ...Object.fromEntries(['spend_items', 'capex_items', 'spend_versions', 'capex_versions', 'spend_allocations', 'capex_allocations'].flatMap((table) => [
+    [`${table}.copy_scope`, 'ops:operations.scope'],
+    [`${table}.copy_nature`, 'auditLogs.values.nature'],
+    [`${table}.copy_parts`, { amounts: 'ops:operations.copyBudget.amounts', allocations: 'ops:operations.copyBudget.allocations' }],
+  ])),
+  // A line's former CAPEX fields, kept by its older entries.
+  'spend_items.ppe_type': 'auditLogs.values.ppeType',
+  'capex_items.ppe_type': 'auditLogs.values.ppeType',
+  'spend_items.investment_type': 'auditLogs.values.investmentType',
+  'capex_items.investment_type': 'auditLogs.values.investmentType',
+  'spend_items.priority': 'auditLogs.values.capexPriority',
+  'capex_items.priority': 'auditLogs.values.capexPriority',
+  'application_links.purpose': 'auditLogs.values.linkPurpose',
+  'technology_vulnerabilities.state': 'auditLogs.values.vulnerabilityState',
+  'technology_vulnerabilities.match_basis': 'auditLogs.values.matchBasis',
+  'users.data_access_mode': { all: 'auditLogs.dataAccess.allData', limited: 'auditLogs.dataAccess.limitedTo' },
   'ai_api_keys.credential_kind': 'admin:aiAdmin.keys.kinds',
   'ai_api_keys.mcp_max_effect': 'auditLogs.values.mcpMaxEffect',
   'ai_api_keys.revocation_reason': 'auditLogs.values.revocationReason',
@@ -1456,6 +1505,24 @@ function countryText(field: string, value: string, locale: string): string | nul
   return name && name !== code ? `${name} (${code})` : null;
 }
 
+/**
+ * Fields whose text may look like a decimal number and is not one: a version, a name, a code, a
+ * reference, a model.
+ */
+const NOT_DECIMAL_FIELD = /version|label|name|code|reference|number|model|title|slug|cidr|address|endpoint|url/i;
+
+/**
+ * A decimal column as stored (`12740.00`, `1.50`): as the detail's other numbers read, in the
+ * reader's language, without trailing zeros (`12,740`, `1.5`).
+ */
+function decimalText(field: string, text: string, locale: string): string | null {
+  const match = /^-?\d+\.(\d+)$/.exec(text);
+  if (!match || NOT_DECIMAL_FIELD.test(field)) return null;
+  const value = Number(text);
+  if (!Number.isFinite(value)) return null;
+  return value.toLocaleString(locale, { maximumFractionDigits: Math.min(match[1].length, 20) });
+}
+
 function scalarText(value: unknown, field: string, context: AuditValueContext): string {
   if (value === null || value === undefined) return DASH;
   if (typeof value === 'boolean') {
@@ -1470,6 +1537,7 @@ function scalarText(value: unknown, field: string, context: AuditValueContext): 
     return countryText(field, text, context.locale)
       ?? dateText(text, context.locale)
       ?? enumerationLabel(field, text, context)
+      ?? decimalText(field, text, context.locale)
       ?? value;
   }
   return String(value);
@@ -1922,6 +1990,8 @@ export function formatAuditValue(value: unknown, field: string, given: AuditValu
     }
     const label = enumerationLabel(field, text, context);
     if (label) return { text: label };
+    const decimal = decimalText(field, text, context.locale);
+    if (decimal) return { text: decimal };
     return { text: value };
   }
   if (Array.isArray(value)) {

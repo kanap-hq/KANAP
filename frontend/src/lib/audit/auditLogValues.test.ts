@@ -1485,3 +1485,74 @@ describe('portfolio settings values in the audit detail', () => {
     expect(type.rows.map((entry) => entry.key)).toContain('is_system');
   });
 });
+
+describe('what the budget screens and the portfolio write, read in words', () => {
+  const read = (row: Record<string, unknown>, language: Translate, locale: string, referencedRecords?: AuditValueContext['referencedRecords']) => {
+    const table = String(row.table_name);
+    return auditFields(row as any).rows.map((entry) => [
+      auditRowLabel(entry, language, referencedRecords, table),
+      // The values the row holds: before and after for a change, its one value for a creation.
+      ...[entry.before, entry.after, entry.value].filter((value) => value !== undefined)
+        .map((value) => formatAuditValue(value, entry.field ?? entry.key, context({ t: language, locale, table, referencedRecords })).text),
+    ]);
+  };
+
+  it('reads a row of "Copy budget columns" as the copy screen names its run, the years without a separator', () => {
+    const row = {
+      table_name: 'spend_allocations', action: 'update', before_json: { count: 0 },
+      after_json: {
+        count: 1, operation: 'allocation_copy', sourceYear: 2026, destinationYear: 2027, overwrite: true,
+        budgetCopy: { scope: 'all', nature: 'opex', parts: ['allocations'] },
+      },
+    };
+    const french = read(row, tFr, 'fr');
+    const text = JSON.stringify(french);
+    expect(text).not.toMatch(/budgetCopy|overwrite|2\s027|2 027|2 027/);
+    expect(french).toEqual([
+      ['Nombre', '0', '1'],
+      ['Opération', 'Copier les colonnes budgétaires'],
+      ['Année source', '2026'],
+      ['Année de destination', '2027'],
+      ['Écraser les données existantes', 'Oui'],
+      ['Type de ligne', 'Tout'],
+      ['Nature', 'OPEX'],
+      ['À copier', 'Ventilations'],
+    ]);
+  });
+
+  it('reads an amount, a percentage and a quantity stored as decimals as the detail\'s other numbers', () => {
+    expect(formatAuditValue('12740.00', 'planned', context({ table: 'spend_amounts' })).text).toBe('12,740');
+    expect(formatAuditValue('12740.00', 'planned', context({ t: tFr, locale: 'fr', table: 'spend_amounts' })).text).toBe('12\u202f740');
+    expect(formatAuditValue('260000.00', 'yearly_amount_at_signature', context({ table: 'contracts' })).text).toBe('260,000');
+    expect(formatAuditValue('10.0', 'allocation_pct', context({ table: 'spend_allocations' })).text).toBe('10');
+    expect(formatAuditValue('12.50', 'fte', context({ table: 'spend_round_inputs' })).text).toBe('12.5');
+    // A version or a code that reads as a number stays as written.
+    expect(formatAuditValue('16.0', 'version', context({ table: 'technology_versions' })).text).toBe('16.0');
+  });
+
+  it('names a converted project, a task type and a line\'s dimension, or says their kind, never "Identifier"', () => {
+    const project = '33333333-3333-4333-8333-333333333333';
+    const type = '44444444-4444-4444-8444-444444444444';
+    const converted = { table_name: 'portfolio_requests', action: 'update', before_json: { converted_to_project_id: null }, after_json: { converted_to_project_id: project } };
+    const typed = { table_name: 'tasks', action: 'update', before_json: { task_type_id: null }, after_json: { task_type_id: type } };
+    const line = { table_name: 'spend_items', action: 'create', before_json: null, after_json: { analytics_values: { [uuid]: otherUuid } } };
+    const named = { [project]: { ref: 'PRJ-7', name: 'Cheese cellar' }, [type]: { ref: null, name: 'Review' }, [uuid]: { ref: null, name: 'Business domain' }, [otherUuid]: { ref: null, name: 'Sales' } };
+    const hidden = {
+      [project]: { hidden: true as const, kind: 'project' }, [type]: { hidden: true as const, kind: 'task_type' },
+      [uuid]: { hidden: true as const, kind: 'analytics_axis' }, [otherUuid]: { hidden: true as const, kind: 'analytics_category' },
+    };
+    expect(read(converted, tFr, 'fr', named)).toEqual([['Converti en projet', '—', 'PRJ-7 Cheese cellar']]);
+    expect(read(converted, tFr, 'fr', hidden)).toEqual([['Converti en projet', '—', 'un projet']]);
+    expect(read(typed, tFr, 'fr', named)).toEqual([['Type de tâche', '—', 'Review']]);
+    expect(read(typed, tFr, 'fr', hidden)).toEqual([['Type de tâche', '—', 'un type de tâche']]);
+    expect(read(line, tFr, 'fr', named)).toEqual([['Dimensions › Business domain', 'Sales']]);
+    expect(read(line, tFr, 'fr', hidden)).toEqual([['Dimensions › une dimension analytique', 'une valeur analytique']]);
+    expect(read(line, t, 'en', hidden)).toEqual([['Dimensions › an analytics dimension', 'an analytics value']]);
+  });
+
+  it('says the criteria values of a request changed, in a sentence of its own', () => {
+    const row = { table_name: 'portfolio_requests', action: 'update', before_json: { criteria_values: { [uuid]: otherUuid } }, after_json: { criteria_values: { [uuid]: uuid } } };
+    const rows = auditFields(row).rows;
+    expect(rows.map((entry) => auditRowLabel(entry, tFr, undefined, 'portfolio_requests'))).toEqual(['Valeurs des critères modifiées']);
+  });
+});
