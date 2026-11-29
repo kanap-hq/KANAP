@@ -144,7 +144,7 @@ const preview = (dryRun = true) => ({
   results: [
     {
       itemId: 'o-1', itemNumber: 1, reference: 'BL-1', nature: 'opex', itemName: 'Licences',
-      amounts: { sourceValue: 1200, currentDestinationValue: 0, newValue: 1200, skipped: false, skip: null, prorated: true, fromLines: false, calendarIssues: [] },
+      amounts: { sourceValue: 1200, currentDestinationValue: 0, destinationHasAmounts: false, newValue: 1200, skipped: false, skip: null, prorated: true, fromLines: false, calendarIssues: [] },
       allocations: {
         sourceMethod: 'headcount', sourceMethodLabel: 'Headcount', destinationMethod: 'it_users', destinationMethodLabel: 'IT users',
         resultMethod: 'headcount', resultMethodLabel: 'Headcount', sourceAllocationsCount: 2, destinationAllocationsCount: 0, action: 'copy',
@@ -152,7 +152,7 @@ const preview = (dryRun = true) => ({
     },
     {
       itemId: 'c-1', itemNumber: 500001, reference: 'BL-500001', nature: 'capex', itemName: 'Servers',
-      amounts: { sourceValue: 9000, currentDestinationValue: 300, newValue: 300, skipped: true, skip: 'destination_filled', prorated: false, fromLines: false, calendarIssues: [] },
+      amounts: { sourceValue: 9000, currentDestinationValue: 300, destinationHasAmounts: true, newValue: 300, skipped: true, skip: 'destination_filled', prorated: false, fromLines: false, calendarIssues: [] },
       allocations: {
         sourceMethod: 'manual_pct', sourceMethodLabel: 'Manual', destinationMethod: 'manual_pct', destinationMethodLabel: 'Manual',
         resultMethod: 'manual_pct', resultMethodLabel: 'Manual', sourceAllocationsCount: 1, destinationAllocationsCount: 1, action: 'skip_destination_has_data',
@@ -964,7 +964,7 @@ describe('CopyBudgetPage', () => {
     // The copy was saved after all: Licences now holds the copied amount and its allocation.
     operation.mockImplementation(async (_url: string, body: any) => {
       const answer = preview(body.dryRun);
-      Object.assign(answer.results[0].amounts, { currentDestinationValue: 1200, newValue: 1200, skipped: true, skip: 'destination_filled' });
+      Object.assign(answer.results[0].amounts, { currentDestinationValue: 1200, destinationHasAmounts: true, newValue: 1200, skipped: true, skip: 'destination_filled' });
       Object.assign(answer.results[0].allocations, { action: 'skip_destination_has_data' });
       return { data: answer };
     });
@@ -1078,6 +1078,27 @@ describe('CopyBudgetPage', () => {
     await waitFor(() => expect(copyCalls()).toHaveLength(3), { timeout: 2000 });
     await previewed();
     offThenOn();
+  });
+
+
+  it('counts as replaced a destination whose months add up to zero, as the server judges it', async () => {
+    operation.mockImplementation(async (_url: string, body: any) => {
+      const answer = preview(body.dryRun);
+      // Licences holds +100 and -100 in two months of the destination: a total of 0, amounts all the same.
+      Object.assign(answer.results[0].amounts, { currentDestinationValue: 0, destinationHasAmounts: true });
+      answer.results[0].allocations = { ...answer.results[0].allocations, destinationMethod: null as never, destinationMethodLabel: '' };
+      return { data: answer };
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'operations.copyBudget.overwrite' }));
+    await previewed();
+    fireEvent.click(filter('operations.copyBudget.effects.replace 1'));
+    expect(grid.props.rowData.map((row: any) => row.id)).toEqual(['o-1']);
+    expect(cell(screen.getByTestId('row-o-1'), 'amountsStatus')).toBe('operations.copyBudget.gridStatus.replaces');
+    // Before and after as the server answers them: 0, then the amount written.
+    expect(grid.props.rowData[0]).toMatchObject({ destinationValue: 0 });
+    expect(cell(screen.getByTestId('row-o-1'), 'afterValue')).toBe('1 200');
+    expect(screen.queryByRole('button', { name: /operations\.copyBudget\.effects\.copy / })).toBeNull();
   });
 
 });

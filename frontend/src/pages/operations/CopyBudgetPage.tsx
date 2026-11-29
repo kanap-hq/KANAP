@@ -77,8 +77,11 @@ const EFFECTS: Effect[] = ['copy', 'replace', 'skip', 'error'];
 
 /** The copy writes the line's amounts. */
 const amountsWritten = (row: Row) => !!row.amounts && !row.amounts.skipped && row.answered;
-/** The copy writes the line's amounts over amounts it already holds ("Overwrite existing data"). */
-const amountsReplaced = (row: Row) => amountsWritten(row) && row.amounts!.currentDestinationValue !== 0;
+/**
+ * The copy writes the line's amounts over amounts it already holds ("Overwrite existing data"), as the
+ * server judges them: months that add up to zero hold amounts too.
+ */
+const amountsReplaced = (row: Row) => amountsWritten(row) && row.amounts!.destinationHasAmounts;
 
 /** A line's effect, from the statuses of its two parts. */
 function effectOf(row: Row, context: CopyStatusContext): Effect {

@@ -52,6 +52,8 @@ export type AmountsSkip = 'no_source' | 'source_empty' | 'destination_filled';
 export type AmountsPart = {
   sourceValue: number;
   currentDestinationValue: number;
+  /** The destination column holds amounts: one month at least is not zero, whatever its total (the server's rule). */
+  destinationHasAmounts: boolean;
   newValue: number;
   skipped: boolean;
   skip: AmountsSkip | null;
