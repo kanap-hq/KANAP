@@ -23,6 +23,7 @@ import { drawerAutocompleteListboxSx, drawerFieldValueSx } from '../../theme/for
 import { foldText } from '../../utils/foldText';
 import { summarizeMultiChoice } from './multiChoiceSummary';
 import { OPTION_HINT_DELAY_MS } from './OptionWithHint';
+import WindowedListbox, { WINDOW_ROW_HEIGHT, WindowedListContext, createHighlightStore, type WindowedListLayout } from './WindowedListbox';
 
 /**
  * The one field for a choice of several values.
@@ -54,12 +55,26 @@ const closedTextSx = {
 const MORE_GAP = 4;
 const SEPARATOR = ', ';
 
+/** In a windowed list, the height of a separator and of a group header, in pixels. */
+const WINDOW_SEPARATOR_HEIGHT = 9;
+const WINDOW_HEADER_HEIGHT = 24;
+
 /** The row that adds the typed text, in a field that takes new values. */
 class CreateRow {
   constructor(readonly text: string, readonly label: string) {}
 }
 
-type Row<T> = T | CreateRow;
+/** The row "All …" of a field where nothing chosen means every value (`allLabel`). */
+class AllRow {
+  constructor(readonly label: string) {}
+}
+
+type Row<T> = T | CreateRow | AllRow;
+
+const isValueRow = <T,>(row: Row<T> | string): row is T => !(row instanceof CreateRow) && !(row instanceof AllRow);
+
+/** What a windowed list draws around a row: separators before it, a group header, a separator after. */
+type Decor = { separators: number; header: string; after: boolean };
 
 export type MultiChoiceFieldProps<T> = {
   options: readonly T[];
@@ -114,6 +129,22 @@ export type MultiChoiceFieldProps<T> = {
   createOption?: (text: string) => T | null | undefined;
   /** The text of the closed field while nothing is chosen. */
   placeholder?: string;
+  /**
+   * Nothing chosen means every value (a filter): a row with this text leads the list, ticked and
+   * inactive while nothing is chosen; ticking it clears the value. Closed and empty, the field
+   * reads this text in the normal text colour, as a value.
+   */
+  allLabel?: string;
+  /**
+   * Closed, the field reads this text when every option is chosen (a filter where everything
+   * ticked means every value). The list and what `onChange` receives do not change.
+   */
+  allChosenLabel?: string;
+  /**
+   * A long list (more than 100 rows) draws only the rows in view. Each row is then one line of
+   * fixed height, its full text in a tooltip of the browser.
+   */
+  windowed?: boolean;
   searchPlaceholder?: string;
   ariaLabel?: string;
   /** Ids of the lines that describe the field (its error line, for one). */
@@ -146,6 +177,28 @@ const listboxSx = {
   // A locked row reads normally; only its check box is inactive.
   '& .MuiAutocomplete-option[aria-disabled="true"]': { opacity: 1 },
 } as const;
+
+/** A row of a windowed list: one line of fixed height. */
+const windowedListboxSx = {
+  ...listboxSx,
+  '& .MuiAutocomplete-option': {
+    ...drawerAutocompleteListboxSx['& .MuiAutocomplete-option'],
+    height: WINDOW_ROW_HEIGHT,
+    py: 0,
+  },
+} as const;
+
+/** The closed field's text when it is not a list of names ("All projects"). */
+const plainTextSx = { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const;
+
+/** A separator of a windowed list: a row of fixed height holding the rule. */
+function WindowSeparator() {
+  return (
+    <li role="presentation" data-multi-choice-separator="" style={{ height: WINDOW_SEPARATOR_HEIGHT, display: 'flex', alignItems: 'center' }}>
+      <Divider sx={{ flex: 1 }} />
+    </li>
+  );
+}
 
 /** The list of the inner Autocomplete renders in place, inside the popover. */
 const InlineList = React.forwardRef<HTMLDivElement, Record<string, unknown>>(function InlineList(props, ref) {
@@ -295,6 +348,9 @@ export default function MultiChoiceField<T>({
   createOption,
   autoHighlight = false,
   placeholder,
+  allLabel,
+  allChosenLabel,
+  windowed = false,
   searchPlaceholder,
   ariaLabel,
   describedBy,
@@ -329,6 +385,21 @@ export default function MultiChoiceField<T>({
   // The first chosen row, when rows listed first come before it: a separator sets them apart.
   const afterFirstRowsRef = React.useRef<Row<T> | null>(null);
   const headCountRef = React.useRef(0);
+  // A windowed list: the listed index of each row, the decoration of each row, the highlight.
+  const indexRef = React.useRef(new Map<Row<T>, number>());
+  const decorRef = React.useRef<Decor[]>([]);
+  const [highlight] = React.useState(createHighlightStore);
+  const windowLayout = React.useMemo<WindowedListLayout>(() => ({
+    highlight,
+    before: (index) => {
+      const decor = decorRef.current[index];
+      return decor ? decor.separators * WINDOW_SEPARATOR_HEIGHT + (decor.header ? WINDOW_HEADER_HEIGHT : 0) : 0;
+    },
+    after: (index) => (decorRef.current[index]?.after ? WINDOW_SEPARATOR_HEIGHT : 0),
+  }), [highlight]);
+  const allRow = React.useMemo(() => (allLabel ? new AllRow(allLabel) : null), [allLabel]);
+  // A windowed list draws its group headers among the rows, so the list stays one flat sequence.
+  const listGroupBy = windowed ? undefined : groupBy;
 
   const same = React.useCallback(
     (a: T, b: T) => (isOptionEqualToValue ? isOptionEqualToValue(a, b) : a === b),
@@ -369,21 +440,34 @@ export default function MultiChoiceField<T>({
   );
 
   const filterRows = (list: Row<T>[], state: FilterOptionsState<Row<T>>): Row<T>[] => {
-    const real = list.filter((row): row is T => !(row instanceof CreateRow));
-    const head = matches(real.slice(0, leading.length), state.inputValue);
+    const real = list.filter(isValueRow);
+    const needle = foldText(state.inputValue.trim());
+    const allShown = allRow && (!needle || foldText(allRow.label).includes(needle)) ? [allRow] : [];
+    const head: Row<T>[] = [...allShown, ...matches(real.slice(0, leading.length), state.inputValue)];
     const tail = real.slice(leading.length);
     const others = filterOptions
       ? filterOptions(tail, state as unknown as FilterOptionsState<T>)
       : matches(tail, state.inputValue);
     firstOtherRef.current = head.length > 0 && others.length > 0 ? others[0] : null;
-    const firstCount = head.filter((row) => firstRows.some((first) => same(first, row))).length;
+    const firstCount = allShown.length + head.filter((row) => isValueRow(row) && firstRows.some((first) => same(first, row))).length;
     afterFirstRowsRef.current = firstCount > 0 && head.length > firstCount ? head[firstCount] : null;
     headCountRef.current = head.length;
     const out: Row<T>[] = [...head, ...others];
     if (addLabel) {
-      const needle = foldText(typed);
-      const known = [...out, ...value].some((row) => !(row instanceof CreateRow) && foldText((getOptionLabel(row) ?? '').trim()) === needle);
+      const typedNeedle = foldText(typed);
+      const known = [...out, ...value].some((row) => isValueRow(row) && foldText((getOptionLabel(row) ?? '').trim()) === typedNeedle);
       if (!known) out.push(new CreateRow(typed, addLabel));
+    }
+    if (windowed) {
+      indexRef.current = new Map(out.map((row, index) => [row, index]));
+      decorRef.current = out.map((row, index) => {
+        const separators = (row === afterFirstRowsRef.current ? 1 : 0) + (row === firstOtherRef.current ? 1 : 0);
+        const isOther = index >= head.length && isValueRow(row);
+        const group = isOther && groupBy ? groupBy(row) : '';
+        const previous = index > head.length ? out[index - 1] : null;
+        const header = group && !(previous && isValueRow(previous) && groupBy?.(previous) === group) ? group : '';
+        return { separators, header, after: isOther && !!separatorAfter?.(row) };
+      });
     }
     return out;
   };
@@ -421,12 +505,18 @@ export default function MultiChoiceField<T>({
     onInputChange?.(null, '', 'clear');
   };
 
-  const isImplied = (row: Row<T>) => !(row instanceof CreateRow) && !!getOptionImplied?.(row);
-  const isDisabled = (row: Row<T>) => !(row instanceof CreateRow) && (!!getOptionDisabled?.(row) || isImplied(row));
+  const isImplied = (row: Row<T>) => isValueRow(row) && !!getOptionImplied?.(row);
+  const isDisabled = (row: Row<T>) => (row instanceof AllRow
+    ? value.length === 0
+    : isValueRow(row) && (!!getOptionDisabled?.(row) || isImplied(row)));
 
   const toggle = (row: Row<T>) => {
     if (row instanceof CreateRow) {
       add(row.text);
+      return;
+    }
+    if (row instanceof AllRow) {
+      if (value.length > 0) onChange([]);
       return;
     }
     if (isDisabled(row)) return;
@@ -449,8 +539,12 @@ export default function MultiChoiceField<T>({
       add(option.text);
       return;
     }
+    if (option instanceof AllRow) {
+      if (value.length > 0) onChange([]);
+      return;
+    }
     if (option !== undefined && typeof option !== 'string' && isDisabled(option)) return;
-    onChange(next.filter((row): row is T => !(row instanceof CreateRow) && (typeof row !== 'string' || !!createOption)) as T[]);
+    onChange(next.filter((row): row is T => isValueRow(row) && (typeof row !== 'string' || !!createOption)) as T[]);
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement> & { defaultMuiPrevented?: boolean }) => {
@@ -515,7 +609,11 @@ export default function MultiChoiceField<T>({
           displayEmpty: true,
           IconComponent: readOnly ? NoIcon : undefined,
           renderValue: () => {
-            if (value.length > 0) return <SummaryText labels={valueLabels} quiet={open} />;
+            if (value.length > 0) {
+              const everyChosen = !!allChosenLabel && options.length > 0 && options.every((option) => value.some((chosen) => same(option, chosen)));
+              return everyChosen ? <Box component="span" sx={plainTextSx}>{allChosenLabel}</Box> : <SummaryText labels={valueLabels} quiet={open} />;
+            }
+            if (allLabel) return <Box component="span" sx={plainTextSx}>{allLabel}</Box>;
             return placeholder ? (
               <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{placeholder}</Box>
             ) : null;
@@ -542,6 +640,7 @@ export default function MultiChoiceField<T>({
         transformOrigin={{ vertical: 'top', horizontal: 'left' }}
         slotProps={{ paper: { sx: { width: paperWidth, mt: '4px', pt: '8px', pb: '4px' } } }}
       >
+        <WindowedListContext.Provider value={windowLayout}>
         <Autocomplete<Row<T>, true, true, boolean>
           id={listId}
           open
@@ -551,7 +650,7 @@ export default function MultiChoiceField<T>({
           autoHighlight={autoHighlight && typed !== ''}
           forcePopupIcon={false}
           freeSolo={!!createOption}
-          options={rows}
+          options={allRow ? [allRow, ...rows] : rows}
           value={value as Row<T>[]}
           inputValue={inputValue}
           onInputChange={(event, next, reason) => {
@@ -567,24 +666,26 @@ export default function MultiChoiceField<T>({
           }}
           onHighlightChange={(_event, option, reason) => {
             highlightedRef.current = option;
+            if (windowed) highlight.set(option ? indexRef.current.get(option) ?? null : null);
             if (reason === 'keyboard') arrowsRef.current = true;
             else if (reason === 'mouse') arrowsRef.current = false;
           }}
           onKeyDown={handleKeyDown}
           filterOptions={filterRows}
-          getOptionLabel={(row) => (typeof row === 'string' ? row : row instanceof CreateRow ? row.label : getOptionLabel(row))}
-          getOptionKey={(row) => (typeof row === 'string' ? row : row instanceof CreateRow ? '\u0000create' : getOptionKey ? getOptionKey(row) : getOptionLabel(row))}
-          isOptionEqualToValue={(row, chosen) => !(row instanceof CreateRow) && !(chosen instanceof CreateRow) && same(row as T, chosen as T)}
+          getOptionLabel={(row) => (typeof row === 'string' ? row : row instanceof CreateRow || row instanceof AllRow ? row.label : getOptionLabel(row))}
+          getOptionKey={(row) => (typeof row === 'string' ? row : row instanceof CreateRow ? '\u0000create' : row instanceof AllRow ? '\u0000all' : getOptionKey ? getOptionKey(row) : getOptionLabel(row))}
+          isOptionEqualToValue={(row, chosen) => isValueRow(row) && isValueRow(chosen) && same(row, chosen)}
           getOptionDisabled={isDisabled}
           loading={loading}
           loadingText={loadingText ?? t('selects.loading')}
           noOptionsText={noOptionsText}
           renderTags={() => null}
-          groupBy={groupBy ? (row) => {
+          groupBy={listGroupBy ? (row) => {
+            if (row instanceof AllRow) return CHOSEN_GROUP;
             if (row instanceof CreateRow || typeof row === 'string') return '';
-            return leading.some((item) => same(item, row)) ? CHOSEN_GROUP : groupBy(row);
+            return leading.some((item) => same(item, row)) ? CHOSEN_GROUP : listGroupBy(row);
           } : undefined}
-          renderGroup={groupBy ? (params) => (
+          renderGroup={listGroupBy ? (params) => (
             <li key={params.key}>
               {params.group !== CHOSEN_GROUP && headCountRef.current > 0 && Number(params.key) === headCountRef.current ? (
                 <Divider role="presentation" data-multi-choice-separator="" sx={{ my: '4px' }} />
@@ -598,20 +699,24 @@ export default function MultiChoiceField<T>({
           PopperComponent={InlineList as unknown as React.JSXElementConstructor<PopperProps>}
           PaperComponent={PaperComponent}
           slotProps={{ paper: { ...paperSlot, sx: paperSx } as PaperProps }}
-          ListboxProps={{ sx: listboxSx, 'aria-multiselectable': true } as React.HTMLAttributes<HTMLUListElement>}
+          ListboxComponent={windowed ? WindowedListbox : undefined}
+          ListboxProps={{ sx: windowed ? windowedListboxSx : listboxSx, 'aria-multiselectable': true } as React.HTMLAttributes<HTMLUListElement>}
           sx={{ px: '8px', pb: '4px' }}
           renderOption={(props, row, state) => {
             const { key, ...optionProps } = props as React.HTMLAttributes<HTMLLIElement> & { key: React.Key };
             if (row instanceof CreateRow) {
               return <li key={key} {...optionProps}>{row.label}</li>;
             }
-            const note = getOptionNote?.(row);
+            const all = row instanceof AllRow;
+            const note = all ? null : getOptionNote?.(row);
             const locked = isDisabled(row);
-            const ticked = state.selected || isImplied(row);
-            const hint = getOptionHint?.(row)?.trim() || '';
+            const ticked = all ? value.length === 0 : state.selected || isImplied(row);
+            const hint = all ? '' : getOptionHint?.(row)?.trim() || '';
             const hintId = hint ? `${listId}-hint-${String(optionProps.id ?? key)}` : undefined;
+            const text = all ? row.label : renderOption ? renderOption(row, { selected: state.selected }) : getOptionLabel(row);
+            const fullText = all ? row.label : getOptionLabel(row);
             const line = (
-              <li {...optionProps} aria-selected={ticked} aria-describedby={hintId}>
+              <li {...optionProps} aria-selected={ticked} aria-describedby={hintId} title={windowed ? fullText : undefined}>
                 <Checkbox
                   size="small"
                   checked={ticked}
@@ -621,8 +726,13 @@ export default function MultiChoiceField<T>({
                   inputProps={{ 'aria-hidden': true, tabIndex: -1 }}
                   sx={{ p: 0, mr: 1, flex: 'none', '& .MuiSvgIcon-root': { fontSize: 18 } }}
                 />
-                <Box component="span" sx={{ minWidth: 0, flex: '1 1 auto' }}>
-                  {renderOption ? renderOption(row, { selected: state.selected }) : getOptionLabel(row)}
+                <Box
+                  component="span"
+                  sx={windowed
+                    ? { minWidth: 0, flex: '1 1 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
+                    : { minWidth: 0, flex: '1 1 auto' }}
+                >
+                  {text}
                 </Box>
                 {note ? (
                   <Box component="span" sx={{ flex: 'none', ml: 'auto', pl: '12px', fontSize: 12, color: 'kanap.text.tertiary' }}>
@@ -632,6 +742,26 @@ export default function MultiChoiceField<T>({
                 {hint ? <span id={hintId} hidden>{hint}</span> : null}
               </li>
             );
+            if (windowed) {
+              const decor = decorRef.current[indexRef.current.get(row) ?? -1];
+              return (
+                <React.Fragment key={key}>
+                  {row === afterFirstRowsRef.current ? <WindowSeparator /> : null}
+                  {row === firstOtherRef.current ? <WindowSeparator /> : null}
+                  {decor?.header ? (
+                    <li role="presentation" className="MuiAutocomplete-groupLabel" style={{ height: WINDOW_HEADER_HEIGHT, boxSizing: 'border-box', padding: '6px 14px 2px' }}>
+                      {decor.header}
+                    </li>
+                  ) : null}
+                  {hint ? (
+                    <Tooltip title={hint} placement="left" enterDelay={OPTION_HINT_DELAY_MS} enterNextDelay={OPTION_HINT_DELAY_MS} describeChild disableInteractive>
+                      {line}
+                    </Tooltip>
+                  ) : line}
+                  {decor?.after ? <WindowSeparator /> : null}
+                </React.Fragment>
+              );
+            }
             return (
               <React.Fragment key={key}>
                 {row === afterFirstRowsRef.current ? (
@@ -652,7 +782,7 @@ export default function MultiChoiceField<T>({
                     {line}
                   </Tooltip>
                 ) : line}
-                {separatorAfter?.(row) && !leading.some((item) => same(item, row)) ? (
+                {isValueRow(row) && separatorAfter?.(row) && !leading.some((item) => same(item, row)) ? (
                   <Divider component="li" role="presentation" sx={{ my: '4px' }} />
                 ) : null}
               </React.Fragment>
@@ -674,6 +804,7 @@ export default function MultiChoiceField<T>({
             />
           )}
         />
+        </WindowedListContext.Provider>
       </Popover>
     </>
   );
