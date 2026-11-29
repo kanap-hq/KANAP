@@ -252,6 +252,10 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
   // the next save of the list that goes through).
   const [cellRefusals, setCellRefusals] = React.useState<Partial<Record<ListId, CellRefusal[]>>>({});
   const [listRefusals, setListRefusals] = React.useState<Partial<Record<ListId, unknown>>>({});
+  // The refusal that last put each cell's stored value back, by list, row and column: its field
+  // drops the text typed under the cursor.
+  const [putBacks, setPutBacks] = React.useState<ReadonlyMap<string, object>>(new Map());
+  const putBackKey = (id: ListId, localId: string, column: string) => `${id}|${localId}|${column}`;
 
   // Hydrate from the query on first load, or when nothing is being edited: a refetch must never replace a draft.
   const hasDrafts = Object.values(state.dirty).some(Boolean) || autosave.isBusy();
@@ -281,8 +285,15 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
         // Refused: each cell still showing what was sent shows its stored value again, marked with
         // the reason; a cell changed since keeps the change, which goes next. A failure that names
         // no value is said under the list.
-        const cells = failedWhole(error) ? [] : refusedCells(latestStateRef.current, id, rows);
+        const putBack = refusedCells(latestStateRef.current, id, rows);
+        const cells = failedWhole(error) ? [] : putBack;
         dispatch({ type: 'refused', id, sent: rows });
+        const refusal = {};
+        setPutBacks((current) => {
+          const next = new Map(current);
+          for (const { localId, key } of putBack) next.set(putBackKey(id, localId, columnOfKey(key)), refusal);
+          return next;
+        });
         if (cells.length === 0) setListRefusals((current) => ({ ...current, [id]: error }));
         else {
           const added: CellRefusal[] = [];
@@ -429,6 +440,7 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
     // The editor's default columns are the name and "Stop offering".
     const shownColumns = (props.columns ?? [{ key: 'label' }, { key: 'deprecated' }]).map((column) => String(column.key));
     props.rowIssues = rowIssuesOf(id, shownColumns);
+    props.putBackOf = (row, column) => putBacks.get(putBackKey(id, row.localId, column));
     return (
       <>
         <EnumEditor {...props} />

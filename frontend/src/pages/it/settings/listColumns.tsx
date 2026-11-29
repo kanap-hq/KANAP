@@ -41,6 +41,7 @@ function textColumn<T extends ItOpsEnumOption>(args: {
     render: (item, onChange, isLocked, isFocused, focusRef, cell) => (cell?.builtIn ? null : (
       <TypedTextField
         value={args.shown ? args.shown(item) : String((item as any)[args.key] ?? '')}
+        putBack={cell?.putBack(args.key)}
         onText={(text) => onChange(args.stored ? args.stored(text, item) : ({ [args.key]: text || undefined } as Partial<T>))}
         size="small"
         fullWidth
@@ -85,6 +86,7 @@ function numberColumn<T extends ItOpsEnumOption>(args: {
       return (
         <TypedTextField
           value={value === undefined || value === null ? '' : String(value)}
+          putBack={cell?.putBack(args.key)}
           onText={(text) => onChange({ [args.key]: parse(text) } as Partial<T>)}
           size="small"
           fullWidth
@@ -144,6 +146,7 @@ export function domainColumns(t: TFunction, tc: TFunction, openTrusts: (item: Do
         return (
           <TypedTextField
             value={cell.shownName}
+            putBack={cell.putBack('label')}
             onText={(text) => {
               const patch = cell.retype('label', text) as Partial<DomainOption>;
               const auto = (label: string) => label.toLowerCase().replace(/\s+/g, '');

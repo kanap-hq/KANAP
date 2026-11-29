@@ -71,6 +71,8 @@ export interface EnumEditorCell {
    * check of `rowIssues`): `error`, and the message under the column it describes. Empty otherwise.
    */
   issueProps: (column: string) => { error?: true; describedBy?: string };
+  /** The refusal that last put the stored value of a column back (`putBackOf`), for its text field. */
+  putBack: (column: string) => unknown;
 }
 
 /** The texts of a value that the person types and the application translates. */
@@ -172,6 +174,11 @@ export interface EnumEditorProps<T extends EnumItem> {
   focusKey?: string;
   /** The checks of the list's own columns: the issues of each row, by row index. A row with one is not sent. */
   rowIssues?: (rows: T[]) => Map<number, EnumEditorRowIssue[]>;
+  /**
+   * The refusal that last put the stored value of a row's column back: a new one replaces the text
+   * typed in that cell's field, even under the cursor. Any value that changes on each refusal.
+   */
+  putBackOf?: (row: T, column: string) => unknown;
   /** The list keeps at least one value offered: the last one cannot be ticked nor deleted. */
   keepOneOffered?: boolean;
 }
@@ -283,20 +290,22 @@ const tableSx = {
 /**
  * A text field of a list that keeps what the person types while it has the cursor. The text shown
  * may differ from the text stored (a shipped value typed in English shows in the person's
- * language): the field shows it once it is left, never under the cursor. A value changed from
- * outside while the cursor stays (a refused save put back) replaces the typed text at once.
+ * language, a save answers with the form the server stores): the field shows it once it is left,
+ * never under the cursor. Only a refusal that puts the stored value back (a new `putBack`) shows
+ * it at once.
  */
-export function TypedTextField({ value, onText, onBlur, ...props }: Omit<TextFieldProps, 'value' | 'onChange'> & { value: string; onText: (text: string) => void }) {
-  // `echo` is the value the field received for the last keystroke; another value came from outside.
-  const [typed, setTyped] = React.useState<{ text: string; echo?: string } | null>(null);
-  if (typed && typed.echo === undefined) setTyped({ text: typed.text, echo: value });
-  else if (typed && typed.echo !== value) setTyped(null);
-  const shown = typed && (typed.echo === undefined || typed.echo === value) ? typed.text : value;
+export function TypedTextField({ value, onText, onBlur, putBack, ...props }: Omit<TextFieldProps, 'value' | 'onChange'> & { value: string; onText: (text: string) => void; putBack?: unknown }) {
+  const [typed, setTyped] = React.useState<string | null>(null);
+  const [putBackSeen, setPutBackSeen] = React.useState(putBack);
+  if (putBack !== putBackSeen) {
+    setPutBackSeen(putBack);
+    if (putBack !== undefined) setTyped(null);
+  }
   return (
     <TextField
       {...props}
-      value={shown}
-      onChange={(e) => { setTyped({ text: e.target.value }); onText(e.target.value); }}
+      value={typed ?? value}
+      onChange={(e) => { setTyped(e.target.value); onText(e.target.value); }}
       onBlur={(e) => { setTyped(null); onBlur?.(e); }}
     />
   );
@@ -315,6 +324,7 @@ export function nameColumn<T extends EnumItem>(t: TFunction, width = '40%', plac
       <TypedTextField
         value={cell ? cell.shownName : item.label}
         onText={(text) => (cell ? cell.rename(text) : onChange({ label: text } as Partial<T>))}
+        putBack={cell?.putBack('label')}
         error={!!cell?.issueProps('label').error}
         size="small"
         fullWidth
@@ -360,6 +370,7 @@ export function descriptionColumn<T extends EnumItem & { description?: string }>
     render: (item, onChange, isLocked, isFocused, focusRef, cell) => (cell?.builtIn ? null : (
       <TypedTextField
         value={cell ? cell.shownDescription : item.description ?? ''}
+        putBack={cell?.putBack('description')}
         onText={(text) => {
           const patch = (cell ? cell.retype('description', text) : { description: text }) as Partial<T>;
           onChange(options.optional && !text.trim() ? { ...patch, description: undefined } : patch);
@@ -486,6 +497,7 @@ export function EnumEditor<T extends EnumItem>({
   translateDescription = false,
   focusKey,
   rowIssues,
+  putBackOf,
   keepOneOffered = false,
 }: EnumEditorProps<T>) {
   const { t } = useTranslation('common');
@@ -663,6 +675,7 @@ export function EnumEditor<T extends EnumItem>({
       retype: (field, text) => retypedCatalogItem(typedItem, field, text, locale, defaults),
       lastOffered: isLastOffered(typedItem),
       issueProps: (column) => (hasIssue(column) ? { error: true, describedBy: describedBy(column) } : {}),
+      putBack: (column) => putBackOf?.(typedItem, column),
     };
     return (
       <>

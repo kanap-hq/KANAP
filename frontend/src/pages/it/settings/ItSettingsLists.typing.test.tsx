@@ -77,14 +77,16 @@ describe('A save answered while another field of the list is typed', () => {
       if (String(url).startsWith('/locations')) return { data: { items: LOCATIONS } };
       return { data: { total: 0, usage: [] } };
     });
-    const server = { answer: () => undefined as void, refuse: (_failure: unknown) => undefined as void };
+    // `answer(storedForm)` replies with the rows as the server stores them (by default, as sent).
+    const server = { answer: (_storedForm?: (body: any) => any) => undefined as void, refuse: (_failure: unknown) => undefined as void };
     patch.mockImplementation((_url: string, body: Partial<ItOpsSettings>) => new Promise((resolve, reject) => {
-      server.answer = () => resolve({ data: { ...stored, ...body } });
+      server.answer = (storedForm = (sent) => sent) => resolve({ data: { ...stored, ...storedForm(body) } });
       server.refuse = reject;
     }));
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <ThemeProvider theme={createAppTheme('light')}>
-        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <QueryClientProvider client={queryClient}>
           <MemoryRouter>
             <KanapDialogProvider>
               <ItOperationsSettingsPage />
@@ -96,7 +98,12 @@ describe('A save answered while another field of the list is typed', () => {
     const title = await screen.findByRole('button', { name: /^Subnets/ });
     await wait(50);
     fireEvent.click(title);
-    return { section: title.closest('.MuiAccordion-root') as HTMLElement, answer: () => server.answer(), refuse: (failure: unknown) => server.refuse(failure) };
+    return {
+      section: title.closest('.MuiAccordion-root') as HTMLElement,
+      answer: (storedForm?: (body: any) => any) => server.answer(storedForm),
+      refuse: (failure: unknown) => server.refuse(failure),
+      queryClient,
+    };
   }
 
   const vlanOf = (call: number) => (patch.mock.calls[call][1] as { subnets: Array<{ vlan_number: unknown }> }).subnets[0].vlan_number;
@@ -331,6 +338,99 @@ describe('A save answered while another field of the list is typed', () => {
     expect(zone.getAttribute('aria-invalid')).toBe('true');
     expect(describedText(zone)).toContain('Zone refused.');
     expect(within(section).getByRole('textbox', { name: 'CIDR 10.1.0.0/24' }).getAttribute('aria-invalid')).toBe('true');
+  }, 20000);
+
+  // The server stores a description without its outer spaces.
+  const trimmed = (body: any) => ({ ...body, subnets: body.subnets.map((row: any) => ({ ...row, description: row.description.trim() })) });
+  const descriptionsSent = (call: number) => (patch.mock.calls[call][1] as { subnets: Array<{ description: string }> }).subnets.map((row) => row.description);
+
+  it('keeps the text under the cursor when the save answered stores it in another form, until the field is left', async () => {
+    const { section, answer } = await openSubnets(twoSubnets);
+    const lab = within(section).getByDisplayValue('Lab') as HTMLInputElement;
+    fireEvent.focus(lab);
+    await typeKeys(lab, ' ');
+    await wait(800);
+    expect(patch).toHaveBeenCalledTimes(1);
+    expect(descriptionsSent(0)).toEqual(['Office', 'Lab ']);
+    await act(async () => { answer(trimmed); });
+    await wait(50);
+    expect(lab.value).toBe('Lab ');
+    await typeKeys(lab, 'x');
+    expect(lab.value).toBe('Lab x');
+    await wait(800);
+    expect(patch).toHaveBeenCalledTimes(2);
+    expect(descriptionsSent(1)).toEqual(['Office', 'Lab x']);
+    await act(async () => { answer(trimmed); });
+    await wait(50);
+    expect(lab.value).toBe('Lab x');
+  }, 20000);
+
+  it('shows the stored form of a text answered while the cursor stayed once the field is left', async () => {
+    const { section, answer } = await openSubnets(twoSubnets);
+    const lab = within(section).getByDisplayValue('Lab') as HTMLInputElement;
+    fireEvent.focus(lab);
+    await typeKeys(lab, ' ');
+    await wait(800);
+    await act(async () => { answer(trimmed); });
+    await wait(50);
+    expect(lab.value).toBe('Lab ');
+    fireEvent.blur(lab);
+    await wait(50);
+    expect(lab.value).toBe('Lab');
+    await wait(800);
+    expect(patch).toHaveBeenCalledTimes(1);
+  }, 20000);
+
+  it('keeps the text typed since when the answer of an earlier save of the same cell comes back', async () => {
+    const { section, answer } = await openSubnets(twoSubnets);
+    const lab = within(section).getByDisplayValue('Lab') as HTMLInputElement;
+    fireEvent.focus(lab);
+    await typeKeys(lab, ' ');
+    await wait(800);
+    expect(patch).toHaveBeenCalledTimes(1);
+    await typeKeys(lab, 'x');
+    await act(async () => { answer(trimmed); });
+    await wait(50);
+    expect(lab.value).toBe('Lab x');
+    await wait(800);
+    expect(patch).toHaveBeenCalledTimes(2);
+    expect(descriptionsSent(1)).toEqual(['Office', 'Lab x']);
+    expect(lab.value).toBe('Lab x');
+  }, 20000);
+
+  it('keeps the text under the cursor when the list is loaded again while it is typed, or as stored once its save is answered', async () => {
+    const { section, answer, queryClient } = await openSubnets(twoSubnets);
+    const lab = within(section).getByDisplayValue('Lab') as HTMLInputElement;
+    fireEvent.focus(lab);
+    await typeKeys(lab, ' ');
+    // Someone else renamed the first row meanwhile: the list loaded again says so.
+    const elsewhere = { ...twoSubnets, subnets: [{ ...twoSubnets.subnets[0], description: 'Head office' }, twoSubnets.subnets[1]] } as unknown as ItOpsSettings;
+    get.mockImplementation(async (url: string) => {
+      if (url === '/it-ops/settings') return { data: elsewhere };
+      if (String(url).startsWith('/locations')) return { data: { items: LOCATIONS } };
+      return { data: { total: 0, usage: [] } };
+    });
+    await act(async () => { await queryClient.refetchQueries({ queryKey: ['it-ops-settings'] }); });
+    await wait(50);
+    expect(lab.value).toBe('Lab ');
+    await wait(800);
+    expect(patch).toHaveBeenCalledTimes(1);
+    await act(async () => { answer(trimmed); });
+    await wait(50);
+    expect(lab.value).toBe('Lab ');
+    // Loaded again once the save is answered: the list as the save stored it.
+    const answered = { ...twoSubnets, ...trimmed(patch.mock.calls[0][1]) } as ItOpsSettings;
+    get.mockImplementation(async (url: string) => {
+      if (url === '/it-ops/settings') return { data: answered };
+      if (String(url).startsWith('/locations')) return { data: { items: LOCATIONS } };
+      return { data: { total: 0, usage: [] } };
+    });
+    await act(async () => { await queryClient.refetchQueries({ queryKey: ['it-ops-settings'] }); });
+    await wait(50);
+    expect(lab.isConnected).toBe(true);
+    expect(lab.value).toBe('Lab ');
+    await typeKeys(lab, 'x');
+    expect(lab.value).toBe('Lab x');
   }, 20000);
 
   it('says a refusal of the whole save under the list, marks no cell, and drops it at the next save that goes through', async () => {
