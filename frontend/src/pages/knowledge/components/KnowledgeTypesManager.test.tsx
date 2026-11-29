@@ -197,6 +197,66 @@ describe('KnowledgeTypesManager', () => {
     expect(screen.getByText('Not saved')).toBeTruthy();
   });
 
+  it('still says Not saved after another type is saved, while the refusal stays under its field', async () => {
+    mocked.patch.mockRejectedValueOnce(refused('Order refused by the server.'));
+    renderManager();
+    const order = await screen.findByLabelText('Order of Runbook');
+    fireEvent.focus(order);
+    fireEvent.change(order, { target: { value: '5' } });
+    fireEvent.blur(order);
+    expect(await screen.findByText('Order refused by the server.')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Stop offering Policy'));
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/knowledge-types/policy', { is_active: false }));
+    await waitFor(() => expect(screen.queryByText('Saving…')).toBeNull());
+    expect(screen.getByText('Order refused by the server.')).toBeTruthy();
+    expect(screen.getByText('Not saved')).toBeTruthy();
+  });
+
+  it('shows the stored name again when the server refuses a name sent after its pause, the field still focused', async () => {
+    mocked.patch.mockRejectedValueOnce(refused('Name refused by the server.'));
+    renderManager();
+    const name = await screen.findByLabelText('Name of Policy');
+    fireEvent.focus(name);
+    fireEvent.change(name, { target: { value: 'Guide' } });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 800)); });
+    expect(mocked.patch).toHaveBeenCalledWith('/knowledge-types/policy', { name: 'Guide' });
+    expect(await screen.findByText('Name refused by the server.')).toBeTruthy();
+    expect(field('Name of Policy').value).toBe('Policy');
+  });
+
+  it('shows on leaving the field the name as stored once a name typed with a trailing space is saved', async () => {
+    renderManager();
+    const name = await screen.findByLabelText('Name of Policy');
+    fireEvent.focus(name);
+    fireEvent.change(name, { target: { value: 'Guide ' } });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 800)); });
+    expect(mocked.patch).toHaveBeenCalledWith('/knowledge-types/policy', { name: 'Guide' });
+    await waitFor(() => expect(screen.getByLabelText('Name of Guide')).toBeTruthy());
+    fireEvent.blur(field('Name of Guide'));
+    expect(field('Name of Guide').value).toBe('Guide');
+    expect(mocked.patch).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the stored description again when it is typed back while the one before is on its way', async () => {
+    let release: () => void = () => undefined;
+    mocked.patch.mockImplementationOnce((url: string, body: Partial<Row>) => new Promise((resolve) => {
+      release = () => { void echoPatch(url, body).then(resolve); };
+    }));
+    renderManager();
+    const description = await screen.findByLabelText('Description of Policy');
+    fireEvent.focus(description);
+    fireEvent.change(description, { target: { value: 'House rules' } });
+    fireEvent.blur(description);
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(1));
+    fireEvent.focus(description);
+    fireEvent.change(description, { target: { value: 'Rules' } });
+    fireEvent.blur(description);
+    await act(async () => { release(); });
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(2));
+    expect(mocked.patch).toHaveBeenLastCalledWith('/knowledge-types/policy', { description: 'Rules' });
+    expect(field('Description of Policy').value).toBe('Rules');
+  });
+
   it('shows the shipped description of a built-in type in the language of the person while it is untouched', async () => {
     language.current = 'fr';
     stored = [
@@ -266,6 +326,21 @@ describe('KnowledgeTypesManager', () => {
     fireEvent.click(await screen.findByLabelText('Stop offering Runbook'));
     await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/knowledge-types/runbook', { is_active: false }));
     expect((field('Stop offering Runbook') as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('no longer says Not saved once the type whose refusal showed is deleted', async () => {
+    mocked.patch.mockRejectedValueOnce(refused('Order refused by the server.'));
+    renderManager();
+    const order = await screen.findByLabelText('Order of Runbook');
+    fireEvent.focus(order);
+    fireEvent.change(order, { target: { value: '5' } });
+    fireEvent.blur(order);
+    expect(await screen.findByText('Order refused by the server.')).toBeTruthy();
+    expect(screen.getByText('Not saved')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Runbook' }));
+    await waitFor(() => expect(screen.queryByLabelText('Name of Runbook')).toBeNull());
+    expect(screen.queryByText('Order refused by the server.')).toBeNull();
+    expect(screen.queryByText('Not saved')).toBeNull();
   });
 
   it('deletes a free type without a dialog, and offers Stop offering for a type documents use', async () => {

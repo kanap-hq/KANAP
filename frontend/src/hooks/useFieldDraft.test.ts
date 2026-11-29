@@ -37,4 +37,52 @@ describe('useFieldDraft', () => {
     rerender({ value: 'saved elsewhere' });
     expect(result.current.draft).toBe('saved elsewhere');
   });
+
+  it('shows the stored value again when the value sent after a pause is refused, the field still focused', () => {
+    const { result } = setup();
+    act(() => { result.current.onFocus(); });
+    act(() => { result.current.setDraft('refused'); });
+    act(() => { result.current.revert('refused'); });
+    expect(result.current.draft).toBe('stored');
+  });
+
+  it('keeps what was typed after the value refused', () => {
+    const { result } = setup();
+    act(() => { result.current.onFocus(); });
+    act(() => { result.current.setDraft('refused'); });
+    act(() => { result.current.setDraft('refused, then more'); });
+    act(() => { result.current.revert('refused'); });
+    expect(result.current.draft).toBe('refused, then more');
+  });
+
+  it('follows the stored value again once the refused value is reverted, the field still focused', () => {
+    const { result, rerender } = setup();
+    act(() => { result.current.onFocus(); });
+    act(() => { result.current.setDraft('refused'); });
+    act(() => { result.current.revert('refused'); });
+    rerender({ value: 'saved elsewhere' });
+    expect(result.current.draft).toBe('saved elsewhere');
+  });
+
+  it('shows on leaving the field the value the server stored for what was typed (normalised)', () => {
+    const normalize = (text: string) => text.trim().replace(/\s+/g, ' ');
+    const { result, rerender } = renderHook(({ value }) => useFieldDraft(value, normalize), { initialProps: { value: 'stored' } });
+    act(() => { result.current.onFocus(); });
+    act(() => { result.current.setDraft('  Two   words '); });
+    // Saved after the pause, the field still focused: the stored value lands while the person edits.
+    rerender({ value: 'Two words' });
+    expect(result.current.draft).toBe('  Two   words ');
+    act(() => { result.current.onBlur(); });
+    expect(result.current.draft).toBe('Two words');
+  });
+
+  it('keeps on leaving the field a text the stored value does not hold yet', () => {
+    const normalize = (text: string) => text.trim();
+    const { result, rerender } = renderHook(({ value }) => useFieldDraft(value, normalize), { initialProps: { value: 'stored' } });
+    act(() => { result.current.onFocus(); });
+    act(() => { result.current.setDraft('ab'); });
+    rerender({ value: 'a' });
+    act(() => { result.current.onBlur(); });
+    expect(result.current.draft).toBe('ab');
+  });
 });

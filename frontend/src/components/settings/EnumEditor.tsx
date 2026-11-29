@@ -71,6 +71,8 @@ export interface EnumEditorCell {
    * check of `rowIssues`): `error`, and the message under the column it describes. Empty otherwise.
    */
   issueProps: (column: string) => { error?: true; describedBy?: string };
+  /** The refusal that last put the stored value of a column back (`putBackOf`), for its text field. */
+  putBack: (column: string) => unknown;
 }
 
 /** The texts of a value that the person types and the application translates. */
@@ -91,6 +93,13 @@ export interface EnumEditorRowIssue {
   column: string;
   text: string;
 }
+
+/** The id of the texts written under a cell. */
+const enumEditorIssueId = (localId: string, column: string) => `${localId}-${column}-issue`;
+
+/** The attributes of a check box or a radio group of a cell that breaks a rule (`issueProps`). */
+const issueAria = (issue?: { error?: true; describedBy?: string }) => (issue?.error ? { 'aria-invalid': true as const, 'aria-describedby': issue.describedBy } : {});
+const issueColorSx = (issue?: { error?: true }) => (issue?.error ? { color: 'kanap.danger' } : {});
 
 // Column definition for the editor
 export interface EnumEditorColumn<T extends EnumItem> {
@@ -158,6 +167,11 @@ export interface EnumEditorProps<T extends EnumItem> {
   focusKey?: string;
   /** The checks of the list's own columns: the issues of each row, by row index. A row with one is not sent. */
   rowIssues?: (rows: T[]) => Map<number, EnumEditorRowIssue[]>;
+  /**
+   * The refusal that last put the stored value of a row's column back: a new one replaces the text
+   * typed in that cell's field, even under the cursor. Any value that changes on each refusal.
+   */
+  putBackOf?: (row: T, column: string) => unknown;
   /** The list keeps at least one value offered: the last one cannot be ticked nor deleted. */
   keepOneOffered?: boolean;
 }
@@ -269,10 +283,17 @@ const tableSx = {
 /**
  * A text field of a list that keeps what the person types while it has the cursor. The text shown
  * may differ from the text stored (a shipped value typed in English shows in the person's
- * language): the field shows it once it is left, never under the cursor.
+ * language, a save answers with the form the server stores): the field shows it once it is left,
+ * never under the cursor. Only a refusal that puts the stored value back (a new `putBack`) shows
+ * it at once.
  */
-export function TypedTextField({ value, onText, onBlur, ...props }: Omit<TextFieldProps, 'value' | 'onChange'> & { value: string; onText: (text: string) => void }) {
+export function TypedTextField({ value, onText, onBlur, putBack, ...props }: Omit<TextFieldProps, 'value' | 'onChange'> & { value: string; onText: (text: string) => void; putBack?: unknown }) {
   const [typed, setTyped] = React.useState<string | null>(null);
+  const [putBackSeen, setPutBackSeen] = React.useState(putBack);
+  if (putBack !== putBackSeen) {
+    setPutBackSeen(putBack);
+    if (putBack !== undefined) setTyped(null);
+  }
   return (
     <TextField
       {...props}
@@ -296,6 +317,7 @@ export function nameColumn<T extends EnumItem>(t: TFunction, width = '40%', plac
       <TypedTextField
         value={cell ? cell.shownName : item.label}
         onText={(text) => (cell ? cell.rename(text) : onChange({ label: text } as Partial<T>))}
+        putBack={cell?.putBack('label')}
         error={!!cell?.issueProps('label').error}
         size="small"
         fullWidth
@@ -322,8 +344,8 @@ export function retiredColumn<T extends EnumItem>(t: TFunction, width = '20%'): 
         checked={!!item.deprecated}
         onChange={(e) => onChange({ deprecated: e.target.checked } as Partial<T>, 'choose')}
         disabled={isLocked || !!cell?.lastOffered}
-        sx={{ p: '3px' }}
-        inputProps={{ 'aria-label': `${t('enumEditor.noLongerOffered')} ${cell?.shownName ?? item.label}` }}
+        sx={{ p: '3px', ...issueColorSx(cell?.issueProps('deprecated')) }}
+        inputProps={{ 'aria-label': `${t('enumEditor.noLongerOffered')} ${cell?.shownName ?? item.label}`, ...issueAria(cell?.issueProps('deprecated')) }}
       />
     )),
   };
@@ -341,6 +363,7 @@ export function descriptionColumn<T extends EnumItem & { description?: string }>
     render: (item, onChange, isLocked, isFocused, focusRef, cell) => (cell?.builtIn ? null : (
       <TypedTextField
         value={cell ? cell.shownDescription : item.description ?? ''}
+        putBack={cell?.putBack('description')}
         onText={(text) => {
           const patch = (cell ? cell.retype('description', text) : { description: text }) as Partial<T>;
           onChange(options.optional && !text.trim() ? { ...patch, description: undefined } : patch);
@@ -352,7 +375,8 @@ export function descriptionColumn<T extends EnumItem & { description?: string }>
         placeholder={options.placeholder}
         disabled={isLocked}
         inputRef={isFocused ? focusRef : undefined}
-        inputProps={{ maxLength: options.maxLength, 'aria-label': `${t('enumEditor.description')} ${cell?.shownName ?? item.label}` }}
+        error={!!cell?.issueProps('description').error}
+        inputProps={{ maxLength: options.maxLength, 'aria-label': `${t('enumEditor.description')} ${cell?.shownName ?? item.label}`, 'aria-describedby': cell?.issueProps('description').describedBy }}
         sx={tableCellTextFieldSx}
       />
     )),
@@ -365,9 +389,10 @@ export function hostingCategoryColumn<T extends EnumItem & { category?: 'on_prem
     key: 'category',
     header: t('enumEditor.category'),
     width,
-    render: (item, onChange, isLocked) => (
+    render: (item, onChange, isLocked, _isFocused, _focusRef, cell) => (
       <RadioGroup
         row
+        {...issueAria(cell?.issueProps('category'))}
         value={item.category === 'on_prem' ? 'on_prem' : 'cloud'}
         onChange={(e) => onChange({ category: e.target.value as 'on_prem' | 'cloud' } as Partial<T>, 'choose')}
       >
@@ -390,8 +415,8 @@ export function physicalColumn<T extends EnumItem & { is_physical?: boolean }>(t
         checked={!!item.is_physical}
         onChange={(e) => onChange({ is_physical: e.target.checked } as Partial<T>, 'choose')}
         disabled={isLocked}
-        sx={{ p: '3px' }}
-        inputProps={{ 'aria-label': `${t('enumEditor.physical')} ${cell?.shownName ?? item.label}` }}
+        sx={{ p: '3px', ...issueColorSx(cell?.issueProps('is_physical')) }}
+        inputProps={{ 'aria-label': `${t('enumEditor.physical')} ${cell?.shownName ?? item.label}`, ...issueAria(cell?.issueProps('is_physical')) }}
       />
     ),
   };
@@ -415,8 +440,9 @@ export function graphTierColumn<T extends EnumItem & { graph_tier?: GraphTier }>
         size="small"
         fullWidth
         disabled={isLocked}
+        error={!!cell?.issueProps('graph_tier').error}
         sx={tableCellTextFieldSx}
-        SelectProps={{ SelectDisplayProps: { 'aria-label': `${t('enumEditor.graphTier')} ${cell?.shownName ?? item.label}` } as React.HTMLAttributes<HTMLDivElement> }}
+        SelectProps={{ SelectDisplayProps: { 'aria-label': `${t('enumEditor.graphTier')} ${cell?.shownName ?? item.label}`, ...issueAria(cell?.issueProps('graph_tier')) } as React.HTMLAttributes<HTMLDivElement> }}
       >
         {GRAPH_TIERS.map((tier) => (
           <MenuItem key={tier} value={tier}>
@@ -464,6 +490,7 @@ export function EnumEditor<T extends EnumItem>({
   translateDescription = false,
   focusKey,
   rowIssues,
+  putBackOf,
   keepOneOffered = false,
 }: EnumEditorProps<T>) {
   const { t } = useTranslation('common');
@@ -624,8 +651,10 @@ export function EnumEditor<T extends EnumItem>({
     const name = rowIdentity ? identity.name(typedItem) : shown(typedItem);
     const nameIssueShown = !!issue && issue !== 'nameRequired';
     const firstColumn = String(effectiveColumns[0]?.key ?? '');
-    const issueId = (column: string) => `${typedItem.localId}-${column}-issue`;
+    const issueId = (column: string) => enumEditorIssueId(typedItem.localId, column);
     const hasIssue = (column: string) => (column === firstColumn && nameIssueShown) || own.some((item) => item.column === column);
+    // The texts written under the cell.
+    const textsOf = (column: string) => own.filter((item) => item.column === column);
     const cell: EnumEditorCell = {
       shownName: name,
       rename: (text) => handleUpdate(typedItem.localId, renamedCatalogItem(typedItem, text, locale, defaults), 'type'),
@@ -634,6 +663,7 @@ export function EnumEditor<T extends EnumItem>({
       retype: (field, text) => retypedCatalogItem(typedItem, field, text, locale, defaults),
       lastOffered: isLastOffered(typedItem),
       issueProps: (column) => (hasIssue(column) ? { error: true, describedBy: issueId(column) } : {}),
+      putBack: (column) => putBackOf?.(typedItem, column),
     };
     return (
       <>
@@ -658,7 +688,7 @@ export function EnumEditor<T extends EnumItem>({
             {hasIssue(String(col.key)) && (
               <Box id={issueId(String(col.key))}>
                 {colIndex === 0 && nameIssueShown && <Typography sx={issueTextSx}>{t(`enumEditor.${issue}`)}</Typography>}
-                {own.filter((item) => item.column === String(col.key)).map((item) => <Typography key={item.text} sx={issueTextSx}>{item.text}</Typography>)}
+                {textsOf(String(col.key)).map((item) => <Typography key={item.text} sx={issueTextSx}>{item.text}</Typography>)}
               </Box>
             )}
             {colIndex === 0 && keptOffered === typedItem.localId && <Typography role="alert" sx={issueTextSx}>{t('enumEditor.keepOneOffered')}</Typography>}

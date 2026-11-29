@@ -26,6 +26,37 @@ describe('SettingsSection', () => {
     expect(screen.queryByRole('img')).toBeNull();
   });
 
+  it('tells when a collapsible section opens and folds', () => {
+    const onExpandedChange = vi.fn();
+    render(<SettingsSection title="Domains" onExpandedChange={onExpandedChange}>rows</SettingsSection>);
+    const title = screen.getByRole('button', { name: /^Domains/ });
+    fireEvent.click(title);
+    expect(onExpandedChange).toHaveBeenLastCalledWith(true);
+    fireEvent.click(title);
+    expect(onExpandedChange).toHaveBeenLastCalledWith(false);
+    expect(onExpandedChange).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens a collapsible section at each request of its page, the person still able to fold it', () => {
+    const onExpandedChange = vi.fn();
+    const { rerender } = render(<SettingsSection title="Domains" onExpandedChange={onExpandedChange}><p>rows</p></SettingsSection>);
+    const title = screen.getByRole('button', { name: /^Domains/ });
+    expect(title.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText('rows')).toBeNull();
+    const first = {};
+    rerender(<SettingsSection title="Domains" openRequest={first} onExpandedChange={onExpandedChange}><p>rows</p></SettingsSection>);
+    expect(title.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText('rows')).toBeTruthy();
+    fireEvent.click(title);
+    expect(onExpandedChange).toHaveBeenLastCalledWith(false);
+    expect(title.getAttribute('aria-expanded')).toBe('false');
+    // The same request again changes nothing; a new one opens it again.
+    rerender(<SettingsSection title="Domains" openRequest={first} onExpandedChange={onExpandedChange}><p>rows</p></SettingsSection>);
+    expect(title.getAttribute('aria-expanded')).toBe('false');
+    rerender(<SettingsSection title="Domains" openRequest={{}} onExpandedChange={onExpandedChange}><p>rows</p></SettingsSection>);
+    expect(title.getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('titles a group without a sentence under it', () => {
     const { container } = render(<SettingsGroup title="Locations"><div /></SettingsGroup>);
     expect(container.textContent).toBe('Locations');

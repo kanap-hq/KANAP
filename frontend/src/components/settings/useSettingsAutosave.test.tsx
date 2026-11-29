@@ -9,7 +9,7 @@ vi.mock('react-i18next', () => {
 const confirm = vi.fn(async (_options: unknown) => true);
 vi.mock('../design', () => ({ useKanapDialogs: () => ({ confirm }) }));
 
-import { useSettingsAutosave, type SettingsAutosave, type SettingsAutosaveOptions } from './useSettingsAutosave';
+import { SETTINGS_NOTHING_SAVED, useSettingsAutosave, type SettingsAutosave, type SettingsAutosaveOptions } from './useSettingsAutosave';
 import { confirmLeave } from '../../hooks/leaveGuard';
 import { createAutosaveQueue, createAutosaveRegistry } from '../../hooks/useAutosave';
 
@@ -47,6 +47,16 @@ describe('useSettingsAutosave', () => {
     expect(getByTestId('status').textContent).toBe('saved');
     await act(async () => { vi.advanceTimersByTime(1500); });
     expect(getByTestId('status').textContent).toBe('idle');
+  });
+
+  it('never says Saved after a run whose saves stored nothing', async () => {
+    const { getByTestId } = render(<Probe />);
+    act(() => current.choose('mode', async () => SETTINGS_NOTHING_SAVED));
+    await flushPromises();
+    expect(getByTestId('status').textContent).toBe('idle');
+    act(() => current.choose('mode', async () => undefined));
+    await flushPromises();
+    expect(getByTestId('status').textContent).toBe('saved');
   });
 
   it('sends a text 700 ms after the last key, once, with the last value', async () => {
@@ -164,10 +174,13 @@ describe('useSettingsAutosave', () => {
     await flushPromises();
     act(() => current.choose('b', async () => undefined));
     await flushPromises();
-    expect(getByTestId('status').textContent).toBe('saved');
+    // The refusal of a still stands: the header says so.
+    expect(getByTestId('status').textContent).toBe('error');
     expect(current.errorOf?.('a')).toBe(refused);
     act(() => current.choose('a', async () => undefined));
     expect(current.errorOf?.('a') ?? null).toBeNull();
+    await flushPromises();
+    expect(getByTestId('status').textContent).toBe('saved');
   });
 
   it('a text typed then put back while another save is on its way leaves that save its outcome: refused', async () => {
@@ -179,8 +192,13 @@ describe('useSettingsAutosave', () => {
     act(() => current.type('name', null));
     await act(async () => { rejectFirst(refused); });
     await flushPromises();
+    // Nothing waits any more: the refusal shows at once, and nothing holds the page.
     expect(getByTestId('status').textContent).toBe('error');
     expect(current.errorOf?.('enabled')).toBe(refused);
+    expect(current.isBusy()).toBe(false);
+    const reload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(reload);
+    expect(reload.defaultPrevented).toBe(false);
   });
 
   it('a text typed then put back while another save is on its way leaves that save its outcome: put off, then sent again', async () => {
@@ -201,6 +219,171 @@ describe('useSettingsAutosave', () => {
     await flushPromises();
     expect(choice).toHaveBeenCalledTimes(2);
     expect(getByTestId('status').textContent).toBe('saved');
+  });
+
+  describe('a text typed while a save is on its way', () => {
+    /** A choice sent and on its way; `answer` lets the server reply. */
+    function choiceOnItsWay() {
+      let answer: () => void = () => undefined;
+      const choice = vi.fn(() => new Promise<void>((resolve) => { answer = resolve; }));
+      act(() => current.choose('enabled', choice));
+      return { choice, answer: () => answer() };
+    }
+
+    it('waits for its own pause, then goes once with the last value', async () => {
+      const save = vi.fn(async (_value: string) => undefined);
+      const { getByTestId } = render(<Probe />);
+      const { choice, answer } = choiceOnItsWay();
+      await flushPromises();
+      expect(choice).toHaveBeenCalledTimes(1);
+      act(() => current.type('vlan', () => save('1')));
+      await act(async () => { vi.advanceTimersByTime(200); });
+      act(() => current.type('vlan', () => save('12')));
+      await act(async () => { answer(); });
+      await flushPromises();
+      expect(save).not.toHaveBeenCalled();
+      expect(getByTestId('status').textContent).toBe('pending');
+      await act(async () => { vi.advanceTimersByTime(200); });
+      act(() => current.type('vlan', () => save('125')));
+      await act(async () => { vi.advanceTimersByTime(699); });
+      await flushPromises();
+      expect(save).not.toHaveBeenCalled();
+      expect(getByTestId('status').textContent).toBe('pending');
+      await act(async () => { vi.advanceTimersByTime(1); });
+      await flushPromises();
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(save).toHaveBeenCalledWith('125');
+      expect(getByTestId('status').textContent).toBe('saved');
+    });
+
+    it('goes on the answer when a choice or the field exit comes meanwhile', async () => {
+      const typed = vi.fn(async () => undefined);
+      const chosen = vi.fn(async () => undefined);
+      render(<Probe />);
+      const first = choiceOnItsWay();
+      await flushPromises();
+      act(() => current.type('vlan', typed));
+      act(() => current.choose('zone', chosen));
+      await act(async () => { first.answer(); });
+      await flushPromises();
+      expect(typed).toHaveBeenCalledTimes(1);
+      expect(chosen).toHaveBeenCalledTimes(1);
+
+      const left = vi.fn(async () => undefined);
+      const second = choiceOnItsWay();
+      await flushPromises();
+      act(() => current.type('cidr', left));
+      act(() => current.commit());
+      await act(async () => { second.answer(); });
+      await flushPromises();
+      expect(left).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops the refusal of a choice made again before the text waiting goes: Saved once both went', async () => {
+      const text = vi.fn(async () => undefined);
+      const { getByTestId } = render(<Probe />);
+      let refuse: (failure: unknown) => void = () => undefined;
+      act(() => current.choose('enabled', () => new Promise((_, reject) => { refuse = reject; })));
+      await flushPromises();
+      act(() => current.type('vlan', text));
+      await act(async () => { refuse(refused); });
+      await flushPromises();
+      expect(current.errorOf('enabled')).toBe(refused);
+      // A valid value for the refused field, before the text's pause ends.
+      const again = vi.fn(async () => undefined);
+      act(() => current.choose('enabled', again));
+      await flushPromises();
+      await act(async () => { vi.advanceTimersByTime(700); });
+      await flushPromises();
+      expect(again).toHaveBeenCalledTimes(1);
+      expect(text).toHaveBeenCalledTimes(1);
+      expect(current.errorOf('enabled')).toBeNull();
+      expect(getByTestId('status').textContent).toBe('saved');
+    });
+
+    it('leaves at the first click once the refused text is put back, the text waiting sent', async () => {
+      const text = vi.fn(async () => undefined);
+      render(<Probe />);
+      let refuse: (failure: unknown) => void = () => undefined;
+      act(() => current.type('name', () => new Promise((_, reject) => { refuse = reject; })));
+      act(() => current.commit());
+      await flushPromises();
+      act(() => current.type('vlan', text));
+      await act(async () => { refuse(refused); });
+      await flushPromises();
+      // The refused text back to the stored value: nothing to send for it.
+      act(() => current.type('name', null));
+      let allowed: boolean | null = null;
+      await act(async () => { allowed = await confirmLeave(); });
+      expect(text).toHaveBeenCalledTimes(1);
+      expect(allowed).toBe(true);
+      expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it('reports a refusal still standing once the text waiting behind it went', async () => {
+      const text = vi.fn(async () => undefined);
+      const { getByTestId } = render(<Probe />);
+      let refuse: (failure: unknown) => void = () => undefined;
+      act(() => current.choose('enabled', () => new Promise((_, reject) => { refuse = reject; })));
+      await flushPromises();
+      act(() => current.type('vlan', text));
+      await act(async () => { refuse(refused); });
+      await flushPromises();
+      // A text waits: the state says so first.
+      expect(getByTestId('status').textContent).toBe('pending');
+      await act(async () => { vi.advanceTimersByTime(700); });
+      await flushPromises();
+      expect(text).toHaveBeenCalledTimes(1);
+      expect(getByTestId('status').textContent).toBe('error');
+      expect(current.errorOf('enabled')).toBe(refused);
+    });
+
+    it('says Not saved while a refusal stands under its field, whatever happens to the other fields', async () => {
+      const { getByTestId } = render(<Probe />);
+      let refuse: (failure: unknown) => void = () => undefined;
+      act(() => current.choose('enabled', () => new Promise((_, reject) => { refuse = reject; })));
+      await flushPromises();
+      act(() => current.type('name', async () => undefined));
+      await act(async () => { refuse(refused); });
+      await flushPromises();
+      expect(getByTestId('status').textContent).toBe('pending');
+      // The text waiting is typed back to its stored value: the refusal still stands.
+      act(() => current.type('name', null));
+      await flushPromises();
+      expect(current.errorOf('enabled')).toBe(refused);
+      expect(getByTestId('status').textContent).toBe('error');
+      // Another field saved: Saving while it goes, then the refusal, which still stands.
+      let answerZone: () => void = () => undefined;
+      const zone = vi.fn(() => new Promise<void>((resolve) => { answerZone = resolve; }));
+      act(() => current.choose('zone', zone));
+      await flushPromises();
+      expect(getByTestId('status').textContent).toBe('saving');
+      await act(async () => { answerZone(); });
+      await flushPromises();
+      expect(zone).toHaveBeenCalledTimes(1);
+      expect(getByTestId('status').textContent).toBe('error');
+      // The refused field changed: no refusal stands any more.
+      const again = vi.fn(async () => undefined);
+      act(() => current.choose('enabled', again));
+      await flushPromises();
+      expect(again).toHaveBeenCalledTimes(1);
+      expect(getByTestId('status').textContent).toBe('saved');
+    });
+
+    it('goes when the page is left meanwhile, without a question', async () => {
+      const save = vi.fn(async () => undefined);
+      render(<Probe />);
+      const { answer } = choiceOnItsWay();
+      await flushPromises();
+      act(() => current.type('vlan', save));
+      let allowed: boolean | null = null;
+      const leaving = confirmLeave().then((value) => { allowed = value; });
+      await act(async () => { answer(); });
+      await act(async () => { await leaving; });
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(allowed).toBe(true);
+      expect(confirm).not.toHaveBeenCalled();
+    });
   });
 
   it('stays on the page, without a question, when the save sent on leaving is refused', async () => {
