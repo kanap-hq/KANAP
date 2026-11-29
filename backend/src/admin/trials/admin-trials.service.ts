@@ -77,8 +77,14 @@ type Milestones = {
 };
 
 const SIGN_IN_ACTIONS = ['login', 'sso_login'];
-/** The audit labels of the records (the history inventory): what a "record" is. */
-const RECORD_LABELS = [...new Set(Object.values(RECORD_HISTORY).flatMap((entry) => entry.auditLabels))];
+/**
+ * The audit labels of the records (the history inventory): what a "record" is. A person and a role
+ * have a history too, but they are the workspace's administration: creating them is not a first
+ * record of the trial (a person's invitation has its own milestone, `first_invitation_at`).
+ */
+const NOT_A_FIRST_RECORD: ReadonlySet<string> = new Set(['users', 'roles']);
+const RECORD_LABELS = [...new Set(Object.values(RECORD_HISTORY).flatMap((entry) => entry.auditLabels))]
+  .filter((label) => !NOT_A_FIRST_RECORD.has(label));
 /** Workspaces read at once: each holds a connection for its transaction. */
 const CONCURRENCY = 4;
 

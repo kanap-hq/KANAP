@@ -41,7 +41,7 @@ const EVENT_KINDS = ['link', 'attachment', 'contact', 'application', 'technology
   'budget_line', 'relation_contains', 'relation_depends_on', 'member', 'owner_it', 'owner_business', 'operating_system',
   'sub_item', 'person', 'owner', 'company', 'dependency', 'country', 'key_identifier', 'interface_leg', 'mapping_set', 'mapping_group', 'mapping_rule',
   'middleware', 'renewal_task', 'instance', 'assignment', 'department', 'suite', 'business_process', 'task_owner', 'task_viewer',
-  'phase', 'milestone', 'time_entry', 'it_team', 'business_team'];
+  'phase', 'milestone', 'time_entry', 'it_team', 'business_team', 'role', 'permission', 'data_access_node'];
 const ACTORS = ['assistant', 'assistantFor', 'unknown'];
 const ACTIONS = ['create', 'update', 'delete'];
 
@@ -112,6 +112,7 @@ describe('record history locales', () => {
     }
     for (const kind of RECORD_HISTORY_UNNAMED_KINDS) paths.push(`unnamed.${kind}`, `deleted.${kind}`);
     paths.push('versionNumber', 'versionChanged', 'texts.contentChanged', 'texts.workingDaysChanged');
+    paths.push('primaryRole', 'dataAccessLimited', 'duplicatedFrom');
 
     for (const language of LANGUAGE_NAMES) {
       const target = LOCALES[language].auditLogs.history;

@@ -56,6 +56,8 @@ type Seeded = {
   foreignDocumentType: string;
   classification: Classification;
   foreignClassification: Classification;
+  role: string;
+  foreignRole: string;
 };
 
 /** A source, a category and a stream of the portfolio classification. */
@@ -85,6 +87,12 @@ async function seedDocumentType(runner: QueryRunner, tenantId: string): Promise<
      VALUES ($1, 'Spec type', true, false, false, 10, now(), now()) RETURNING id`,
     [tenantId],
   );
+  return row.id;
+}
+
+/** A custom role: the family of the roles screen's own history. */
+async function seedRole(runner: QueryRunner, tenantId: string): Promise<string> {
+  const [row] = await runner.query(`INSERT INTO roles (tenant_id, role_name) VALUES ($1, 'Spec role') RETURNING id`, [tenantId]);
   return row.id;
 }
 
@@ -164,6 +172,8 @@ function familyCases(seeded: Seeded): FamilyCase[] {
   const away = seeded.foreign;
   return [
     { family: 'user', home: home.owner, away: away.owner, label: 'user' },
+    { family: 'user_account', home: home.owner, away: away.owner, label: 'person' },
+    { family: 'role', home: seeded.role, away: seeded.foreignRole, label: 'role' },
     { family: 'company', home: home.companyA, away: away.companyA, label: 'company' },
     { family: 'supplier', home: home.supplier, away: away.supplier, label: 'supplier' },
     { family: 'chart_of_accounts', home: home.coa, away: away.coa, label: 'chart of accounts' },
@@ -252,6 +262,17 @@ async function testFamilyModules(seeded: Seeded) {
     assert.ok(!withoutModules.get(entry.family)?.has(entry.home.toLowerCase()), `${entry.label}: hidden without its module`);
   }
   console.log(`  ${cases.length} new families named with their module, hidden without it: OK`);
+
+  // A person and a role, the records of the users screens, follow the users module.
+  const people = familyCases(seeded).filter((entry) => entry.family === 'user_account' || entry.family === 'role');
+  const peopleIds = idMap(people.map((entry) => [entry.family, [entry.home]]));
+  const withUsers = await referencesFor(seeded.reader, peopleIds, { ...ALL_MODULES, users: 'admin' });
+  const withoutUsers = await referencesFor(seeded.reader, peopleIds, ALL_MODULES);
+  for (const entry of people) {
+    assert.ok(withUsers.get(entry.family)?.has(entry.home.toLowerCase()), `${entry.label}: named with the users module`);
+    assert.ok(!withoutUsers.get(entry.family)?.has(entry.home.toLowerCase()), `${entry.label}: hidden without the users module`);
+  }
+  console.log('  a person and a role named with the users module, hidden without it: OK');
 }
 
 type ParticipationFixtures = {
@@ -445,7 +466,11 @@ async function run() {
         { exactRoleName: 'Business Contributor' },
       );
       const documentType = await seedDocumentType(runner, tenantId);
-      return { seed: seedData, reader, bc, documentType, classification: await seedClassification(runner, tenantId) };
+      return {
+        seed: seedData, reader, bc, documentType,
+        classification: await seedClassification(runner, tenantId),
+        role: await seedRole(runner, tenantId),
+      };
     });
     const foreign = await seed(foreignTenantId, async (runner) => {
       const seedRow = await seedHistoryData(runner, foreignTenantId);
@@ -453,6 +478,7 @@ async function run() {
         seed: seedRow,
         documentType: await seedDocumentType(runner, foreignTenantId),
         classification: await seedClassification(runner, foreignTenantId),
+        role: await seedRole(runner, foreignTenantId),
       };
     });
     const full = {
@@ -460,6 +486,7 @@ async function run() {
       foreign: foreign.seed,
       foreignDocumentType: foreign.documentType,
       foreignClassification: foreign.classification,
+      foreignRole: foreign.role,
     };
 
     const participation = await seed(tenantId, (runner) => createParticipationFixtures(full.seed, full.bc, runner));

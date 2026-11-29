@@ -83,7 +83,7 @@ function createRegistry(overrides?: {
     } as any,
     {
       assertSurfaceAccess: async () => undefined,
-      listReadableEntityTypes: async () => ['applications', 'documents'],
+      listReadableFamilies: async () => ({ readable: ['applications', 'documents'], meeting: new Set<string>() }),
       canReadKnowledge: async () => true,
       assertKnowledgeReadAccess: async () => undefined,
       assertEntityTypeReadAccess: async () => undefined,
@@ -721,7 +721,7 @@ async function testReadToolTextStatesFacts() {
 async function testTaskReadersSeeEntityCommentsTool() {
   const registry = createRegistry({
     policy: {
-      listReadableEntityTypes: async () => ['tasks'],
+      listReadableFamilies: async () => ({ readable: ['tasks'], meeting: new Set<string>() }),
     },
   });
 
@@ -735,9 +735,17 @@ async function testTaskReadersSeeEntityCommentsTool() {
  * answers that applications have no history. The record's own right is checked on the call.
  */
 async function testRecordHistoryOfferFollowsTheFamilyRights() {
-  const offered = async (readable: string[], recordHistory?: any) => {
+  // `historyFamilies`: the families whose history the person meets the page's own requirement for
+  // (a person's and a role's: users at admin level and access to all data), as the policy answers.
+  const asked: any[] = [];
+  const offered = async (readable: string[], recordHistory?: any, historyFamilies: string[] = []) => {
     const registry = createRegistry({
-      policy: { listReadableEntityTypes: async () => readable },
+      policy: {
+        listReadableFamilies: async (_context: any, _requested: string[], _manager: any, stricter: any[]) => {
+          asked.push(stricter);
+          return { readable, meeting: new Set(historyFamilies) };
+        },
+      },
       ...(recordHistory === undefined ? {} : { recordHistory }),
     });
     return (await registry.listAvailableTools(createContext())).some((tool) => tool.name === 'get_record_history');
@@ -745,7 +753,16 @@ async function testRecordHistoryOfferFollowsTheFamilyRights() {
   assert.equal(await offered(['technologies']), true, 'a reader of technologies');
   assert.equal(await offered(['budget_lines']), true, 'a reader of the budget');
   assert.equal(await offered(['projects']), true, 'a reader of projects');
-  assert.equal(await offered(['users', 'vulnerabilities', 'roles']), false, 'no family with a history');
+  assert.equal(await offered(['vulnerabilities']), false, 'no family with a history');
+  assert.deepEqual(asked[0], [
+    { entityType: 'roles', level: 'admin', unscopedOnly: true },
+    { entityType: 'users', level: 'admin', unscopedOnly: true },
+  ], 'only the families whose history asks more than their read carry a requirement, read with the families');
+  // A person's and a role's history need users at admin level and access to all data: a users
+  // reader, or an administrator of the users in limited access, reads the people's names but is
+  // not offered their history; an administrator of the users with all data is.
+  assert.equal(await offered(['users', 'vulnerabilities']), false, 'a users reader');
+  assert.equal(await offered(['users', 'roles'], undefined, ['users', 'roles']), true, 'an administrator of the users with all data');
   // Master data (Plaid L9): a calendar's History tab is its table working_day_profiles, a dimension's analytics_axes.
   assert.equal(await offered(['working_day_calendars']), true, 'a reader of working-day calendars');
   assert.equal(await offered(['analytics_axes']), true, 'a reader of analytics dimensions');
@@ -861,7 +878,7 @@ async function testRegisteredToolCategoriesMatchExpectedAssignments() {
 async function testDescribeEntityFiltersExposesAssigneeFormat() {
   const registry = createRegistry({
     policy: {
-      listReadableEntityTypes: async () => ['tasks'],
+      listReadableFamilies: async () => ({ readable: ['tasks'], meeting: new Set<string>() }),
       // The linked fields of tasks follow the caller's reads: this caller reads everything.
       canReadEntityType: async () => true,
     },
@@ -891,7 +908,7 @@ async function testChatSurfaceIncludesWritePreviewToolsWhenWriteAllowed() {
   const registry = createRegistry({
     policy: {
       assertWriteAccess: async () => undefined,
-      listReadableEntityTypes: async () => ['applications', 'documents'],
+      listReadableFamilies: async () => ({ readable: ['applications', 'documents'], meeting: new Set<string>() }),
     },
     previews: {
       hasExecutedUndoablePreviewInConversation: async () => true,
@@ -930,7 +947,7 @@ async function testAdministratorOnlyIncidentToolsNeedTheAdminLevel() {
       assertWriteAccess: async (_context: any, _resource: string, _manager: any, options: { level: string }) => {
         if (options.level === 'admin') throw new Error('missing admin');
       },
-      listReadableEntityTypes: async () => ['incidents'],
+      listReadableFamilies: async () => ({ readable: ['incidents'], meeting: new Set<string>() }),
     },
   });
   const tools = await registry.listAvailableTools(createChatContext());
@@ -1000,7 +1017,7 @@ async function testUpdateTaskAssigneesCreatesOnePreviewPerTaskAndReturnsPartialE
   const registry = createRegistry({
     policy: {
       assertWriteAccess: async () => undefined,
-      listReadableEntityTypes: async () => ['tasks'],
+      listReadableFamilies: async () => ({ readable: ['tasks'], meeting: new Set<string>() }),
     },
     previews: {
       createPreview: async (_context: any, toolName: string, input: any) => {
@@ -1057,7 +1074,7 @@ async function testPrepareMutationPlanDelegatesToPreviewService() {
   const registry = createRegistry({
     policy: {
       assertWriteAccess: async () => undefined,
-      listReadableEntityTypes: async () => ['projects', 'tasks'],
+      listReadableFamilies: async () => ({ readable: ['projects', 'tasks'], meeting: new Set<string>() }),
     },
     previews: {
       createMutationPlan: async (_context: any, input: any) => {
@@ -1195,7 +1212,7 @@ async function testUndoPreviewStaysHiddenWhenOnlyNonReversibleWritesExist() {
   const registry = createRegistry({
     policy: {
       assertWriteAccess: async () => undefined,
-      listReadableEntityTypes: async () => ['applications', 'documents'],
+      listReadableFamilies: async () => ({ readable: ['applications', 'documents'], meeting: new Set<string>() }),
     },
     previews: {
       hasExecutedUndoablePreviewInConversation: async () => false,
@@ -1211,7 +1228,7 @@ async function testGenericImportToolAppearsWhenLegacyGlpiSettingsAreConfigured()
   const registry = createRegistry({
     policy: {
       assertWriteAccess: async () => undefined,
-      listReadableEntityTypes: async () => ['tasks'],
+      listReadableFamilies: async () => ({ readable: ['tasks'], meeting: new Set<string>() }),
     },
     settingsService: {
       find: async () => ({
@@ -1232,7 +1249,7 @@ async function testImportTicketToolAppearsWhenTicketingAdapterConfigExists() {
   const registry = createRegistry({
     policy: {
       assertWriteAccess: async () => undefined,
-      listReadableEntityTypes: async () => ['tasks'],
+      listReadableFamilies: async () => ({ readable: ['tasks'], meeting: new Set<string>() }),
     },
     settingsService: {
       find: async () => ({
@@ -1271,7 +1288,7 @@ async function testImportTicketToolStaysHiddenForCredentiallessTicketingAdapterC
   const registry = createRegistry({
     policy: {
       assertWriteAccess: async () => undefined,
-      listReadableEntityTypes: async () => ['tasks'],
+      listReadableFamilies: async () => ({ readable: ['tasks'], meeting: new Set<string>() }),
     },
     settingsService: {
       find: async () => ({
@@ -1315,7 +1332,7 @@ async function testCreateDocumentToolSchemaExposesBodyFields() {
   const registry = createRegistry({
     policy: {
       assertWriteAccess: async () => undefined,
-      listReadableEntityTypes: async () => ['applications', 'documents'],
+      listReadableFamilies: async () => ({ readable: ['applications', 'documents'], meeting: new Set<string>() }),
     },
     mutationOperations: {
       listOperations: () => [operation],
@@ -1342,7 +1359,7 @@ async function testCreateTaskToolSchemaExposesRelationAndAssignmentFields() {
   const registry = createRegistry({
     policy: {
       assertWriteAccess: async () => undefined,
-      listReadableEntityTypes: async () => ['tasks'],
+      listReadableFamilies: async () => ({ readable: ['tasks'], meeting: new Set<string>() }),
     },
     mutationOperations: {
       listOperations: () => [operation],
@@ -1373,7 +1390,7 @@ async function testImportGlpiTicketToolSchemaUsesNumericExclusiveMinimum() {
   const registry = createRegistry({
     policy: {
       assertWriteAccess: async () => undefined,
-      listReadableEntityTypes: async () => ['tasks'],
+      listReadableFamilies: async () => ({ readable: ['tasks'], meeting: new Set<string>() }),
     },
     settingsService: {
       find: async () => ({
@@ -1414,7 +1431,7 @@ async function testImportTicketToolSchemaRequiresProviderKey() {
   const registry = createRegistry({
     policy: {
       assertWriteAccess: async () => undefined,
-      listReadableEntityTypes: async () => ['tasks'],
+      listReadableFamilies: async () => ({ readable: ['tasks'], meeting: new Set<string>() }),
     },
     mutationOperations: {
       listOperations: () => [operation],
@@ -1464,7 +1481,7 @@ async function testUpdateDocumentContentToolSchemaExposesDocumentAndBodyFields()
   const registry = createRegistry({
     policy: {
       assertWriteAccess: async () => undefined,
-      listReadableEntityTypes: async () => ['applications', 'documents'],
+      listReadableFamilies: async () => ({ readable: ['applications', 'documents'], meeting: new Set<string>() }),
     },
     mutationOperations: {
       listOperations: () => [operation],
@@ -1497,7 +1514,7 @@ async function testUpdateDocumentRelationsToolSchemaExposesRelationFields() {
   const registry = createRegistry({
     policy: {
       assertWriteAccess: async () => undefined,
-      listReadableEntityTypes: async () => ['applications', 'documents'],
+      listReadableFamilies: async () => ({ readable: ['applications', 'documents'], meeting: new Set<string>() }),
     },
     mutationOperations: {
       listOperations: () => [operation],
@@ -1528,7 +1545,7 @@ async function testSearchAllDelegatesToEntityTools() {
       },
     },
     policy: {
-      listReadableEntityTypes: async () => ['applications'],
+      listReadableFamilies: async () => ({ readable: ['applications'], meeting: new Set<string>() }),
     },
   });
 
@@ -1586,7 +1603,7 @@ async function testGetEntityContextDelegatesToEntityTools() {
       },
     },
     policy: {
-      listReadableEntityTypes: async () => ['applications'],
+      listReadableFamilies: async () => ({ readable: ['applications'], meeting: new Set<string>() }),
     },
   });
 
@@ -1625,7 +1642,7 @@ async function testGetEntityCommentsDelegatesToEntityTools() {
       },
     },
     policy: {
-      listReadableEntityTypes: async () => ['projects'],
+      listReadableFamilies: async () => ({ readable: ['projects'], meeting: new Set<string>() }),
     },
   });
 
@@ -1668,7 +1685,7 @@ async function testSearchKnowledgeMapsStableDto() {
       },
     },
     policy: {
-      listReadableEntityTypes: async () => ['documents'],
+      listReadableFamilies: async () => ({ readable: ['documents'], meeting: new Set<string>() }),
     },
   });
 
@@ -1737,7 +1754,7 @@ async function testGetDocumentMapsStableDto() {
       }),
     },
     policy: {
-      listReadableEntityTypes: async () => ['documents'],
+      listReadableFamilies: async () => ({ readable: ['documents'], meeting: new Set<string>() }),
     },
   });
 
@@ -1906,7 +1923,7 @@ async function testSchemasExposeDefaultLimits() {
 async function testGetEntityCommentsSchemaExposesPaginationDefaults() {
   const registry = createRegistry({
     policy: {
-      listReadableEntityTypes: async () => ['projects'],
+      listReadableFamilies: async () => ({ readable: ['projects'], meeting: new Set<string>() }),
     },
   });
   const schemas = await registry.getToolJsonSchemas(createContext()) as any[];

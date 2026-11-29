@@ -7,6 +7,7 @@ El historial de un registro lista los cambios que se le han hecho: quién cambi�
 - **Pestaña Historial**, la última pestaña del registro: líneas presupuestarias (vea [Líneas presupuestarias](budget-lines.md#historial)), contratos, empresas, departamentos, proveedores, ubicaciones, conexiones, interfaces, aplicaciones, activos, tecnologías, incidentes, proyectos, solicitudes y tareas.
 - **Botón Historial** en la cabecera, que abre el historial en un panel lateral: cuentas, centros de coste, calendarios laborales, procesos de negocio, dimensiones y valores analíticos, y contactos.
 - **Pestaña Historial** en el panel derecho de un documento de la base de conocimiento.
+- **Pestaña Historial** en la ventana de una persona, después de **Identidad** y **Acceso a los datos** (**Administración > Usuarios**), y **botón Historial** en la tarjeta de un rol (**Administración > Roles**).
 
 Un incidente conserva también su pestaña **Diario**. El diario cuenta lo que ocurrió durante el incidente. El historial lista los cambios del registro.
 
@@ -17,6 +18,8 @@ El flujo de actividad de un proyecto, una solicitud o una tarea solo muestra los
 - Cualquier persona que pueda abrir el registro puede leer su historial. No se necesita ningún permiso adicional.
 - Con un acceso a los datos limitado a ciertas empresas o centros de coste, una persona solo ve el historial de los registros incluidos en su acceso. Vea [Acceso a los datos](data-access.md).
 - Un incidente restringido sigue oculto para quien no puede verlo, y también el historial de sus tareas.
+- El historial de una persona y de un rol es la excepción: solo una persona que administra los usuarios y tiene acceso a todos los datos puede leerlo. Se muestra para cada persona que abra, incluidas su propia cuenta y una persona con más derechos que usted.
+- Una vez eliminada una persona o un rol, su historial ya no se abre desde estas pantallas. La entrada de la eliminación queda en el [Registro de auditoría](admin.md#registro-de-auditoria).
 
 ## Qué muestra una entrada
 
@@ -66,6 +69,8 @@ En un contrato, un proyecto o una solicitud, una persona con acceso a los datos 
 ## Valores que el historial no muestra
 
 - Un cambio del correo, del teléfono, del móvil o de las notas de un contacto se lee **Correo modificado**, **Teléfono modificado**, **Móvil modificado** o **Notas modificadas**. El valor queda fuera del historial.
+- El historial de una persona muestra su nombre, correo, cargo, teléfonos, empresa, departamento, estado, tipo de cuenta, roles (incluido el rol principal) y acceso a los datos. Su contraseña, su autenticación de dos factores, su identificador de Microsoft y sus inicios de sesión quedan fuera; los inicios de sesión están en el [Registro de auditoría](admin.md#registro-de-auditoria).
+- El historial de un rol muestra su nombre, su descripción, cada derecho con su nivel antes y después, y el rol del que se copió.
 - Para un contenido largo, la entrada indica solo que ha cambiado: **Contenido modificado** para el cuerpo de un documento de la base de conocimiento, **Días laborables modificados** para los días de un calendario laboral, **Descripción modificada**, **Objetivo modificado** o **Situación actual modificada** para los textos largos de los demás registros.
 
 ## Preguntar al asistente

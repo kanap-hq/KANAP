@@ -598,7 +598,7 @@
       "retired_date": "Date de retrait",
       "revocation_reason": "Motif de révocation",
       "revoked_by_user_id": "Révoqué par",
-      "role_id": "Rôle",
+      "role_id": "Rôle principal",
       "rows": "Lignes",
       "rpo_minutes": "Objectif de perte de données (minutes)",
       "rto_minutes": "Objectif de délai de reprise (minutes)",
@@ -1418,6 +1418,18 @@
         "business_team": {
           "added": "Membre de l'équipe métier ajouté : {{label}}",
           "removed": "Membre de l'équipe métier retiré : {{label}}"
+        },
+        "role": {
+          "added": "Rôle ajouté : {{label}}",
+          "removed": "Rôle retiré : {{label}}"
+        },
+        "permission": {
+          "added": "Autorisation ajoutée : {{label}}",
+          "removed": "Autorisation retirée : {{label}}"
+        },
+        "data_access_node": {
+          "added": "Accès aux données ajouté : {{label}}",
+          "removed": "Accès aux données retiré : {{label}}"
         }
       },
       "unnamed": {
@@ -1481,7 +1493,8 @@
         "criterion_value": "une option",
         "portfolio_source": "une source",
         "portfolio_category": "une catégorie",
-        "portfolio_stream": "une filière"
+        "portfolio_stream": "une filière",
+        "role": "un rôle"
       },
       "deleted": {
         "record": "un enregistrement supprimé",
@@ -1541,7 +1554,8 @@
         "time_entry": "un temps saisi supprimé",
         "team": "une équipe supprimée",
         "dependency": "une dépendance supprimée",
-        "criterion_value": "une option supprimée"
+        "criterion_value": "une option supprimée",
+        "role": "un rôle supprimé"
       },
       "title": "Historique",
       "metricsYear": "Indicateurs {{year}}",
@@ -1586,7 +1600,11 @@
       "effortAllocationIt": "Part de la charge IT, {{name}}",
       "effortAllocationBusiness": "Part de la charge métier, {{name}}",
       "documentUpdated": "Document modifié : {{label}}",
-      "documentUpdatedNoName": "Document modifié"
+      "documentUpdatedNoName": "Document modifié",
+      "primaryRole": "Rôle principal",
+      "formerRight": "Ancienne permission",
+      "dataAccessLimited": "Limité",
+      "duplicatedFrom": "Copié de {{name}}"
     },
     "messages": {
       "loadDetailsFailed": "Impossible de charger les détails de l'entrée d'audit."

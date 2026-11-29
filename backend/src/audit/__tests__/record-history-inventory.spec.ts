@@ -14,6 +14,16 @@ import { RECORD_HISTORY_TABLES } from '../../../../frontend/src/components/histo
 // tables of the line family agree both ways. A record family added later without its child rules,
 // or a data-access table that follows a line without a history or an exclusion, fails here.
 
+/**
+ * The records whose page asks more than reading its module: a person and a role, behind
+ * Administration › Users and › Roles (`users` at admin level, the right of both pages). Each one is
+ * also reserved to people with access to all data. Every other record opens with its module read.
+ */
+const ADMIN_LEVEL_ENTRIES: Readonly<Record<string, string>> = {
+  users: 'the users page needs users at admin level',
+  roles: 'the roles page needs users at admin level',
+};
+
 function testEntries() {
   const entries = Object.values(RECORD_HISTORY);
   assert.ok(entries.length > 0, 'the inventory declares a record');
@@ -21,7 +31,15 @@ function testEntries() {
   for (const [key, entry] of Object.entries(RECORD_HISTORY)) {
     assert.equal(key, entry.table, `${key}: the route key is the record table`);
     assert.ok((RESOURCES as readonly string[]).includes(entry.module), `${key}: ${entry.module} is a permission resource`);
-    assert.equal(entry.level, 'reader', `${key}: opening the record's page is a read`);
+    if (Object.prototype.hasOwnProperty.call(ADMIN_LEVEL_ENTRIES, key)) {
+      assert.equal(entry.level, 'admin', `${key}: ${ADMIN_LEVEL_ENTRIES[key]}`);
+      assert.equal(entry.unscopedOnly, true, `${key}: reserved to people with access to all data, as its page`);
+    } else {
+      assert.equal(entry.level, 'reader', `${key}: opening the record's page is a read`);
+      assert.equal(entry.unscopedOnly, undefined, `${key}: the history of a record follows the record`);
+    }
+    // A sign-in event names the account in record_id: it is never a record's row or child.
+    assert.ok(!entry.auditLabels.includes('auth') && recordHistoryChildKind(entry, 'auth') === null, `${key}: the sign-in events stay out`);
     assert.deepEqual(entry.auditLabels, Array.from(new Set(entry.auditLabels)), `${key}: audit labels are unique`);
     assert.ok(entry.auditLabels.length > 0, `${key}: the record has an audit label`);
     assert.ok(FAMILY_KEYS.includes(entry.family), `${key}: ${entry.family} is a reference family`);
@@ -46,6 +64,7 @@ function testEntries() {
       'accounts', 'analytics', 'applications', 'budget', 'business_processes', 'companies', 'contacts',
       'contracts', 'cost_centers', 'departments', 'incidents', 'infrastructure', 'knowledge', 'locations', 'portfolio_projects', 'portfolio_requests', 'suppliers',
       'tasks',
+      'users',
       'working_day_profiles',
     ],
     'the modules of the route guard',
