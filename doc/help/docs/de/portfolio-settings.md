@@ -1,6 +1,6 @@
 # Portfolio-Einstellungen
 
-Die Portfolio-Einstellungen ermöglichen es Ihnen, das Bewertungssystem, die Teamfähigkeiten, Projektphasenvorlagen, die Klassifizierungsstruktur und die Vertragsarten zu konfigurieren, die über alle Portfolio-Anfragen und -Projekte hinweg verwendet werden. Diese Einstellungen bestimmen, wie Anfragen bewertet, wie Projekte strukturiert und wie Elemente kategorisiert werden.
+Die Portfolio-Einstellungen ermöglichen es Ihnen, das Bewertungssystem, die Teamfähigkeiten, Projektphasenvorlagen, die Klassifizierungsstruktur, die Teams und die Vertragsarten zu konfigurieren, die über alle Portfolio-Anfragen und -Projekte hinweg verwendet werden. Diese Einstellungen bestimmen, wie Anfragen bewertet, wie Projekte strukturiert und wie Elemente kategorisiert werden.
 
 ## Wo Sie es finden
 
@@ -203,9 +203,9 @@ Aufgabentypen sind die Liste, die für Portfolio-Aufgaben verwendet wird. Siehe 
 
 Ein Aufgabentyp, den Aufgaben noch verwenden, kann nicht gelöscht werden. Kadratis sagt es, bevor Sie bestätigen, und zählt die Aufgaben, die ihn verwenden. Schalten Sie ihn aus.
 
-**Systemelemente**:
-- Eine Quelle, eine Kategorie oder ein Aufgabentyp mit der Markierung **System** kann bearbeitet oder ausgeschaltet werden. Löschen wird abgelehnt.
-- Quellen, Kategorien und Streams, die noch von Anfragen oder Projekten verwendet werden, können nicht gelöscht werden. Dasselbe gilt für einen Aufgabentyp, den Aufgaben noch verwenden. Kadratis sagt es, bevor Sie bestätigen, und zählt die Verwendungen. Schalten Sie das Element aus.
+**Verwendete Werte**:
+- Quellen, Kategorien und Streams, die noch von Anfragen, Projekten, Aufgaben, den Standardwerten von Mitwirkenden oder klassifizierten Dokumenten verwendet werden, können nicht gelöscht werden. Bei einer Kategorie zählt Kadratis auch, was ihre Streams verwendet. Ein Aufgabentyp, den Aufgaben noch verwenden, kann nicht gelöscht werden. Kadratis sagt es, bevor Sie bestätigen, und zählt die Verwendungen. Schalten Sie das Element aus.
+- Sobald nichts mehr einen Wert verwendet, wird er wie jeder andere gelöscht, auch die Werte, mit denen ein Arbeitsbereich angelegt wurde.
 
 ### Best Practices
 
@@ -213,6 +213,23 @@ Ein Aufgabentyp, den Aufgaben noch verwenden, kann nicht gelöscht werden. Kadra
 - Verwenden Sie Kategorien für wichtige Geschäftsbereiche oder strategische Themen
 - Verwenden Sie Streams für spezifischere Gruppierungen innerhalb einer Kategorie
 - Prüfen Sie ungenutzte Quellen, Kategorien, Streams und Aufgabentypen von Zeit zu Zeit und schalten Sie diejenigen aus, die Sie nicht mehr anbieten
+
+---
+
+## Teams
+
+Teams gruppieren die Mitwirkenden. Das Team jedes Mitwirkenden wird in seinem Eigenschaftenbereich festgelegt, und die Zahl neben jedem Team nennt seine Mitglieder.
+
+**Ein Team hinzufügen**:
+1. Öffnen Sie den Tab **Teams**
+2. Klicken Sie auf **Team hinzufügen**
+3. Geben Sie einen Namen und optional eine Beschreibung ein und klicken Sie auf **Speichern**
+
+**Ein Team deaktivieren**: Verwenden Sie den Schalter. Ein ausgeschaltetes Team wird für neue Zuordnungen nicht mehr angeboten.
+
+**Ein Team löschen**: Klicken Sie auf das Löschen-Symbol. Ein Team, das noch Mitglieder oder Unterteams hat, kann nicht gelöscht werden: Kadratis sagt es vor der Bestätigung, mit den Zahlen. Verschieben Sie diese zuerst in ein anderes Team.
+
+**Standardwerte hinzufügen**: Ist die Liste leer, legt **Standardwerte hinzufügen** sechs Teams an: Infrastructure, Business Applications, Engineering Applications, Service Desk, Master Data und Cybersecurity. Sie können sie wie jedes andere Team umbenennen oder löschen.
 
 ---
 
@@ -227,6 +244,8 @@ Vier Arten werden mit jedem Arbeitsbereich angelegt:
 - **Auszubildender**
 - **Sonstige**
 
+Jede Person sieht diese vier Namen in ihrer eigenen Sprache, solange eine Art ihren Namen behält.
+
 ### Vertragsarten verwalten
 
 **Eine Art hinzufügen**:
@@ -238,9 +257,11 @@ Vier Arten werden mit jedem Arbeitsbereich angelegt:
 
 **Eine Art deaktivieren**: Verwenden Sie den Schalter. Eine inaktive Art verschwindet aus dem Dropdown für neue Zuordnungen, aber Mitwirkende, die sie bereits haben, behalten und zeigen sie weiterhin.
 
-**Eine Art löschen**: Klicken Sie auf das Löschen-Symbol. Eine integrierte Art oder eine Art, die Mitwirkende haben, wird vor der Bestätigung abgelehnt, mit dem Grund. Die Zahl neben jeder Art zeigt, wie viele Mitwirkende sie haben. Die vier integrierten Arten können umbenannt, aber nie gelöscht werden. Um eine Art außer Gebrauch zu nehmen, die Mitwirkende haben, schalten Sie sie mit dem Schalter aus.
+**Eine Art löschen**: Klicken Sie auf das Löschen-Symbol. Eine Art, die Mitwirkende haben, wird vor der Bestätigung abgelehnt, mit der Zahl. Die Zahl neben jeder Art zeigt, wie viele Mitwirkende sie haben. Um eine Art außer Gebrauch zu nehmen, die Mitwirkende haben, schalten Sie sie mit dem Schalter aus.
 
-**Standardwerte laden**: Sollte die Liste jemals leer sein, legt **Standardwerte laden** Intern, Extern, Auszubildender und Sonstige erneut an.
+**Integrierte Arten**: Die vier Arten, die mit dem Arbeitsbereich angelegt werden, sind als **Integriert** markiert und haben kein Löschen-Symbol. Sie können sie umbenennen oder ausschalten.
+
+**Standardwerte hinzufügen**: Sollte die Liste jemals leer sein, legt **Standardwerte hinzufügen** Intern, Extern, Auszubildender und Sonstige erneut an.
 
 Vertragsarten werden nie aus Microsoft Entra importiert: Sie pflegen sie selbst.
 

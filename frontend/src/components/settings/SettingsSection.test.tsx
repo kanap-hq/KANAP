@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { SettingsGroup, SettingsSection } from './SettingsSection';
 
@@ -10,6 +10,15 @@ describe('SettingsSection', () => {
     render(<SettingsSection title="Domains" description="Assets / Identity section" hint="Active Directory or DNS domains of your assets.">rows</SettingsSection>);
     expect(screen.getByText('Domains')).toBeTruthy();
     expect(screen.getByRole('img', { name: 'Active Directory or DNS domains of your assets.' })).toBeTruthy();
+  });
+
+  it('folds a section from its header: a button named after the section, with its state and its description', () => {
+    render(<SettingsSection title="Domains" description="Assets / Identity section">rows</SettingsSection>);
+    const header = screen.getByRole('button', { name: 'Domains' });
+    expect(header).toHaveAttribute('aria-expanded', 'false');
+    expect(header).toHaveAccessibleDescription('Assets / Identity section');
+    fireEvent.click(header);
+    expect(screen.getByRole('button', { name: 'Domains' })).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('shows no icon for a list whose rows say what it is', () => {

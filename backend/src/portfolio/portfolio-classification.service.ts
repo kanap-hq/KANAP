@@ -8,14 +8,11 @@ import { ensureStartingPortfolioClassification } from './starting-classification
 import { tenantSeedLanguage } from '../analytics/recommended-dimensions.seed';
 import { PortfolioTaskType, DEFAULT_TASK_TYPES } from './portfolio-task-type.entity';
 import { checkIds, RecordInUseException, refusalsFrom, type DeleteRefusal, type UsageCount } from '../common/record-in-use';
+import { duplicateNameException } from '../common/duplicate-name';
 import { assertMemberMoveAllowed } from '../common/record-membership-moves';
 import { writeAuditLog, writeAuditLogs, type AuditEntry } from '../audit/audit.service';
 import { assignFields } from './settings-fields';
-
-/** A built-in classification item cannot be deleted (`BUILT_IN_RECORD`): disable it instead. */
-function builtInRefusal(entity: string, name: string): RecordInUseException {
-  return new RecordInUseException('BUILT_IN_RECORD', entity, name, [], `Cannot delete system ${entity} "${name}". Disable it instead.`);
-}
+import { isShippedLabelOf, shippedValueTaken, SHIPPED_TASK_TYPE_LABELS } from '../it-ops-settings/catalog-shipped-labels.data';
 
 /** The classification lists whose items a check before the delete answers (`POST .../<kind>/delete-check`). */
 export type ClassificationKind = 'sources' | 'categories' | 'streams' | 'task-types';
@@ -27,9 +24,9 @@ const CLASSIFICATION_TABLES: Record<ClassificationKind, string> = {
   'task-types': 'portfolio_task_types',
 };
 
-type ClassificationRow = { id: string; name: string; is_system?: boolean };
+type ClassificationRow = { id: string; name: string };
 
-/** A classification item that requests, projects or tasks still name (`RECORD_USED_BY`, counted): disable it instead. */
+/** A classification item that records still name (`RECORD_USED_BY`, counted): disable it instead. */
 function usedByRefusal(entity: string, name: string, usages: UsageCount[]): RecordInUseException | null {
   if (usages.length === 0) return null;
   return new RecordInUseException('RECORD_USED_BY', entity, name, usages);
@@ -141,7 +138,7 @@ export class PortfolioClassificationService {
       where: { tenant_id: tenantId, name: data.name },
     });
     if (existing) {
-      throw new BadRequestException(`Source with name "${data.name}" already exists`);
+      throw duplicateNameException(`Source with name "${data.name}" already exists`);
     }
 
     // Get max display_order if not provided
@@ -186,7 +183,7 @@ export class PortfolioClassificationService {
         where: { tenant_id: tenantId, name: data.name },
       });
       if (existing) {
-        throw new BadRequestException(`Source with name "${data.name}" already exists`);
+        throw duplicateNameException(`Source with name "${data.name}" already exists`);
       }
     }
 
@@ -203,6 +200,7 @@ export class PortfolioClassificationService {
     const mg = opts?.manager ?? this.sourceRepo.manager;
     const repo = mg.getRepository(PortfolioSource);
 
+    await this.lockForDelete('sources', id, tenantId, mg);
     const source = await repo.findOne({
       where: { id, tenant_id: tenantId },
     });
@@ -218,22 +216,19 @@ export class PortfolioClassificationService {
   }
 
   /**
-   * The refusal the delete of a classification item would throw, or null: a built-in item
-   * (`BUILT_IN_RECORD`), or one that requests, projects or tasks still name (`RECORD_USED_BY`).
+   * The refusal the delete of a classification item would throw, or null: one that records still
+   * name (`RECORD_USED_BY`, counted). A value an older version shipped is deleted like any other.
    * The delete and its check both ask it, so they agree.
    */
   private async refusalOf(kind: ClassificationKind, row: ClassificationRow, tenantId: string, mg: EntityManager): Promise<RecordInUseException | null> {
     switch (kind) {
       case 'sources':
-        if (row.is_system) return builtInRefusal('source', row.name);
-        return usedByRefusal('source', row.name, await this.portfolioUsages('source_id', row.id, tenantId, mg));
+        return usedByRefusal('source', row.name, await this.portfolioUsages('source', row.id, tenantId, mg));
       case 'categories':
-        if (row.is_system) return builtInRefusal('category', row.name);
-        return usedByRefusal('category', row.name, await this.portfolioUsages('category_id', row.id, tenantId, mg));
+        return usedByRefusal('category', row.name, await this.portfolioUsages('category', row.id, tenantId, mg));
       case 'streams':
-        return usedByRefusal('stream', row.name, await this.portfolioUsages('stream_id', row.id, tenantId, mg));
+        return usedByRefusal('stream', row.name, await this.portfolioUsages('stream', row.id, tenantId, mg));
       case 'task-types': {
-        if (row.is_system) return builtInRefusal('task type', row.name);
         const [used] = await mg.query(
           `SELECT count(*)::int AS n FROM tasks WHERE tenant_id = $1 AND task_type_id = $2`,
           [tenantId, row.id],
@@ -243,35 +238,63 @@ export class PortfolioClassificationService {
     }
   }
 
+  /**
+   * Locks the value before its delete counts what names it, and a category's streams with it, in
+   * the delete's transaction: a record that takes it meanwhile (its foreign key takes `FOR KEY
+   * SHARE`) is either counted, or waits and then fails on its key (409), as `record-membership-moves.ts`.
+   */
+  private async lockForDelete(kind: ClassificationKind, id: string, tenantId: string, mg: EntityManager): Promise<void> {
+    if (!mg.queryRunner?.isTransactionActive) return;
+    await mg.query(`SELECT id FROM ${CLASSIFICATION_TABLES[kind]} WHERE tenant_id = $1 AND id = $2 FOR UPDATE`, [tenantId, id]);
+    if (kind === 'categories') {
+      await mg.query(`SELECT id FROM portfolio_streams WHERE tenant_id = $1 AND category_id = $2 FOR UPDATE`, [tenantId, id]);
+    }
+  }
+
   /** The check before a delete (`POST .../<kind>/delete-check`): the items of `ids` the delete would refuse, and why. Nothing is written. */
   async deleteCheck(kind: ClassificationKind, ids: unknown[], tenantId: string, opts?: ServiceOpts): Promise<{ refused: DeleteRefusal[] }> {
     const mg = opts?.manager ?? this.sourceRepo.manager;
     const wanted = checkIds(ids);
     if (wanted.length === 0) return { refused: [] };
     const table = CLASSIFICATION_TABLES[kind];
-    const systemColumn = kind === 'streams' ? 'false' : 'is_system';
     const rows: ClassificationRow[] = await mg.query(
-      `SELECT id::text AS id, name, ${systemColumn} AS is_system FROM ${table} WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+      `SELECT id::text AS id, name FROM ${table} WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
       [tenantId, wanted],
     );
     return refusalsFrom(wanted, rows, (row) => row.name, (row) => this.refusalOf(kind, row, tenantId, mg));
   }
 
-  /** The requests and projects whose `column` names `id`, each kind only when not zero. */
+  /**
+   * What names the source, category or stream `id`, each kind only when not zero, in one statement:
+   * the requests, projects and tasks, the contributors through their default value, and the
+   * documents classified under it (a source classifies no document). A category also counts what
+   * names one of its streams, since its delete takes them along; a record is counted once.
+   */
   private async portfolioUsages(
-    column: 'source_id' | 'category_id' | 'stream_id',
+    kind: 'source' | 'category' | 'stream',
     id: string,
     tenantId: string,
     mg: EntityManager,
   ): Promise<UsageCount[]> {
+    const streamsOfCategory = `(SELECT s.id FROM portfolio_streams s WHERE s.tenant_id = $1 AND s.category_id = $2)`;
+    const names = (prefix: '' | 'default_') => (kind === 'category'
+      ? `(${prefix}category_id = $2 OR ${prefix}stream_id IN ${streamsOfCategory})`
+      : `${prefix}${kind}_id = $2`);
+    const documents = kind === 'source'
+      ? '0'
+      : `(SELECT count(DISTINCT document_id)::int FROM document_classifications WHERE tenant_id = $1 AND ${names('')})`;
     const [row] = await mg.query(
-      `SELECT (SELECT count(*)::int FROM portfolio_requests WHERE tenant_id = $1 AND ${column} = $2) AS requests,
-              (SELECT count(*)::int FROM portfolio_projects WHERE tenant_id = $1 AND ${column} = $2) AS projects`,
+      `SELECT (SELECT count(*)::int FROM portfolio_requests WHERE tenant_id = $1 AND ${names('')}) AS requests,
+              (SELECT count(*)::int FROM portfolio_projects WHERE tenant_id = $1 AND ${names('')}) AS projects,
+              (SELECT count(*)::int FROM tasks WHERE tenant_id = $1 AND ${names('')}) AS tasks,
+              (SELECT count(*)::int FROM portfolio_team_member_configs WHERE tenant_id = $1 AND ${names('default_')}) AS contributors,
+              ${documents} AS documents`,
       [tenantId, id],
     );
     const usages: UsageCount[] = [];
-    if (row?.requests > 0) usages.push({ type: 'requests', total: row.requests });
-    if (row?.projects > 0) usages.push({ type: 'projects', total: row.projects });
+    for (const type of ['requests', 'projects', 'tasks', 'contributors', 'documents'] as const) {
+      if (row?.[type] > 0) usages.push({ type, total: row[type] });
+    }
     return usages;
   }
 
@@ -303,7 +326,7 @@ export class PortfolioClassificationService {
       where: { tenant_id: tenantId, name: data.name },
     });
     if (existing) {
-      throw new BadRequestException(`Category with name "${data.name}" already exists`);
+      throw duplicateNameException(`Category with name "${data.name}" already exists`);
     }
 
     // Get max display_order if not provided
@@ -348,7 +371,7 @@ export class PortfolioClassificationService {
         where: { tenant_id: tenantId, name: data.name },
       });
       if (existing) {
-        throw new BadRequestException(`Category with name "${data.name}" already exists`);
+        throw duplicateNameException(`Category with name "${data.name}" already exists`);
       }
     }
 
@@ -365,6 +388,7 @@ export class PortfolioClassificationService {
     const mg = opts?.manager ?? this.categoryRepo.manager;
     const repo = mg.getRepository(PortfolioCategory);
 
+    await this.lockForDelete('categories', id, tenantId, mg);
     const category = await repo.findOne({
       where: { id, tenant_id: tenantId },
     });
@@ -384,7 +408,10 @@ export class PortfolioClassificationService {
     const userId = opts?.userId ?? null;
     await writeAuditLogs(mg, [
       { table: 'portfolio_categories', recordId: id, action: 'delete', before: category, after: null, userId },
-      ...streams.map((stream) => ({ table: 'portfolio_streams', recordId: stream.id, action: 'delete', before: stream, after: null, userId })),
+      // Each stream keeps its category's name (`__category_name`): the audit detail names the category once it is gone.
+      ...streams.map((stream) => ({
+        table: 'portfolio_streams', recordId: stream.id, action: 'delete', before: { ...stream, __category_name: category.name }, after: null, userId,
+      })),
     ]);
   }
 
@@ -430,7 +457,7 @@ export class PortfolioClassificationService {
       where: { tenant_id: tenantId, category_id: data.category_id, name: data.name },
     });
     if (existing) {
-      throw new BadRequestException(`Stream with name "${data.name}" already exists in this category`);
+      throw duplicateNameException(`Stream with name "${data.name}" already exists in this category`);
     }
 
     // Get max display_order if not provided
@@ -457,7 +484,7 @@ export class PortfolioClassificationService {
     });
 
     const saved = await streamRepoLocal.save(stream);
-    await writeAuditLog(mg, { table: 'portfolio_streams', recordId: saved.id, action: 'create', before: null, after: saved, userId: opts?.userId ?? null });
+    await writeAuditLog(mg, { table: 'portfolio_streams', recordId: saved.id, action: 'create', before: null, after: { ...saved, __category_name: category.name }, userId: opts?.userId ?? null });
     return saved;
   }
 
@@ -497,7 +524,7 @@ export class PortfolioClassificationService {
         },
       });
       if (existing && existing.id !== id) {
-        throw new BadRequestException(`Stream with name "${data.name ?? stream.name}" already exists in this category`);
+        throw duplicateNameException(`Stream with name "${data.name ?? stream.name}" already exists in this category`);
       }
     }
 
@@ -514,6 +541,7 @@ export class PortfolioClassificationService {
     const mg = opts?.manager ?? this.streamRepo.manager;
     const repo = mg.getRepository(PortfolioStream);
 
+    await this.lockForDelete('streams', id, tenantId, mg);
     const stream = await repo.findOne({
       where: { id, tenant_id: tenantId },
     });
@@ -524,8 +552,14 @@ export class PortfolioClassificationService {
     const refusal = await this.refusalOf('streams', stream, tenantId, mg);
     if (refusal) throw refusal;
 
+    const [category] = await mg.query(
+      `SELECT name FROM portfolio_categories WHERE tenant_id = $1 AND id = $2`, [tenantId, stream.category_id],
+    );
     await repo.delete(id);
-    await writeAuditLog(mg, { table: 'portfolio_streams', recordId: id, action: 'delete', before: stream, after: null, userId: opts?.userId ?? null });
+    await writeAuditLog(mg, {
+      table: 'portfolio_streams', recordId: id, action: 'delete',
+      before: { ...stream, __category_name: category?.name ?? null }, after: null, userId: opts?.userId ?? null,
+    });
   }
 
   // ============================================
@@ -556,8 +590,9 @@ export class PortfolioClassificationService {
       where: { tenant_id: tenantId, name: data.name },
     });
     if (existing) {
-      throw new BadRequestException(`Task type with name "${data.name}" already exists`);
+      throw duplicateNameException(`Task type with name "${data.name}" already exists`);
     }
+    await this.assertShippedTaskTypeNameFree(mg, tenantId, data.name);
 
     // Get max display_order if not provided
     let displayOrder = data.display_order;
@@ -601,8 +636,9 @@ export class PortfolioClassificationService {
         where: { tenant_id: tenantId, name: data.name },
       });
       if (existing) {
-        throw new BadRequestException(`Task type with name "${data.name}" already exists`);
+        throw duplicateNameException(`Task type with name "${data.name}" already exists`);
       }
+      await this.assertShippedTaskTypeNameFree(mg, tenantId, data.name, id);
     }
 
     const before = { ...taskType };
@@ -618,10 +654,30 @@ export class PortfolioClassificationService {
     return saved;
   }
 
+  /**
+   * A task type that keeps its code and shipped name is shown in each person's language: it holds
+   * that name in the four languages, so another type may not take one of them (trimmed, whatever
+   * the case). `selfId`, the type renamed, may take its own.
+   */
+  private async assertShippedTaskTypeNameFree(mg: EntityManager, tenantId: string, name: string, selfId?: string): Promise<void> {
+    const coded: Array<{ id: string; code: string; name: string }> = await mg.query(
+      `SELECT id::text AS id, code, name FROM portfolio_task_types WHERE tenant_id = $1 AND code IS NOT NULL`,
+      [tenantId],
+    );
+    for (const row of coded) {
+      if (selfId && row.id === selfId.toLowerCase()) continue;
+      const shipped = SHIPPED_TASK_TYPE_LABELS[row.code];
+      if (shipped && shipped.source === row.name && isShippedLabelOf(shipped, name)) {
+        throw duplicateNameException(`Task type with name "${name}" already exists`);
+      }
+    }
+  }
+
   async deleteTaskType(id: string, tenantId: string, opts?: ServiceOpts): Promise<void> {
     const mg = opts?.manager ?? this.taskTypeRepo.manager;
     const repo = mg.getRepository(PortfolioTaskType);
 
+    await this.lockForDelete('task-types', id, tenantId, mg);
     const taskType = await repo.findOne({
       where: { id, tenant_id: tenantId },
     });
@@ -641,15 +697,13 @@ export class PortfolioClassificationService {
     const repo = manager ? manager.getRepository(PortfolioTaskType) : this.taskTypeRepo;
     const created: PortfolioTaskType[] = [];
 
+    const present = await repo.find({ where: { tenant_id: tenantId }, select: { code: true, name: true } });
     for (const def of DEFAULT_TASK_TYPES) {
-      // A renamed default keeps its code: it is still there.
-      const existing = await repo.findOne({
-        where: [
-          { tenant_id: tenantId, name: def.name },
-          { tenant_id: tenantId, code: def.code },
-        ],
-      });
-      if (!existing) {
+      // A renamed default keeps its code: it is still there. A type holding one of its shipped
+      // names, in any language, takes its place: created, the two would show the same name.
+      const taken = present.some((type) => type.code === def.code)
+        || shippedValueTaken(SHIPPED_TASK_TYPE_LABELS[def.code], present.map((type) => type.name));
+      if (!taken) {
         const taskType = repo.create({
           tenant_id: tenantId,
           ...def,

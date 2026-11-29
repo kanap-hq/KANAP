@@ -9,6 +9,7 @@ import { PermissionsService, PermissionLevel } from '../permissions/permissions.
 import { isReservedTenantSlug, normalizeTenantSlug } from './tenant-slug-policy';
 import { DEFAULT_TASK_TYPES } from '../portfolio/portfolio-task-type.entity';
 import { DEFAULT_EMPLOYMENT_TYPES } from '../portfolio/portfolio-employment-type.entity';
+import { shippedEmploymentTypeLabels, shippedValueTaken, SHIPPED_TASK_TYPE_LABELS } from '../it-ops-settings/catalog-shipped-labels.data';
 import { seedManagedDocsKnowledgeAssets } from '../knowledge/integrated-document-seed';
 import { ensureDefaultAnalyticsAxis } from '../analytics/analytics-axes.util';
 import { ensureRecommendedDimensions, SeedLanguage, TENANT_LANGUAGE_METADATA_KEY, tenantSeedLanguage } from '../analytics/recommended-dimensions.seed';
@@ -422,7 +423,12 @@ export class TenantsService {
   }
 
   private async seedDefaultTaskTypes(manager: EntityManager, tenantId: string) {
+    const present: Array<{ name: string }> = await manager.query(
+      `SELECT name FROM portfolio_task_types WHERE tenant_id = $1`, [tenantId],
+    );
     for (const def of DEFAULT_TASK_TYPES) {
+      // A type holding one of its shipped names, in any language, takes its place (two would show the same name).
+      if (shippedValueTaken(SHIPPED_TASK_TYPE_LABELS[def.code], present.map((type) => type.name))) continue;
       await manager.query(
         // No conflict target: a type already holding this name or this code (a renamed default) is kept.
         `INSERT INTO portfolio_task_types (tenant_id, code, name, description, display_order, is_system)
@@ -436,7 +442,12 @@ export class TenantsService {
   // Unlike teams, employment types are seeded here as well as by migration: the
   // list is three universal values, and an empty select reads as a broken field.
   private async seedDefaultEmploymentTypes(manager: EntityManager, tenantId: string) {
+    const present: Array<{ name: string }> = await manager.query(
+      `SELECT name FROM portfolio_employment_types WHERE tenant_id = $1`, [tenantId],
+    );
     for (const def of DEFAULT_EMPLOYMENT_TYPES) {
+      // A type holding one of its shipped names, in any language, takes its place.
+      if (shippedValueTaken(shippedEmploymentTypeLabels(def.name), present.map((type) => type.name))) continue;
       await manager.query(
         `INSERT INTO portfolio_employment_types (tenant_id, name, display_order, is_system)
          VALUES ($1, $2, $3, $4)

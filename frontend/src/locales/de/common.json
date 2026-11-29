@@ -1273,7 +1273,9 @@
   },
   "settingsSection": {
     "addItem": "Element hinzufügen",
-    "saveChanges": "Änderungen speichern"
+    "saveChanges": "Änderungen speichern",
+    "collapse": "Einklappen",
+    "expand": "Ausklappen"
   },
   "contacts": {
     "title": "Kontakte",
@@ -1627,6 +1629,12 @@
       "label": "Vorfall",
       "description": "Serviceunterbrechung oder Sicherheitsereignis"
     }
+  },
+  "employmentTypes": {
+    "internal": "Intern",
+    "external": "Extern",
+    "apprentice": "Auszubildender",
+    "other": "Sonstige"
   },
   "tenant": {
     "notFound": {
