@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import deOps from '../../locales/de/ops.json';
+import enOps from '../../locales/en/ops.json';
+import esOps from '../../locales/es/ops.json';
+import frOps from '../../locales/fr/ops.json';
 import {
   operationColumnSizes,
   operationColumnWidths,
@@ -194,6 +198,20 @@ describe('operationColumnWidths', () => {
     expect([wide.allocationSource, wide.allocationCurrent, wide.allocationAfter]).toEqual([140, 140, 140]);
     // "Après la copie" then on one line in both groups.
     expect(operationTitleCuts(french, wide)).toEqual({});
+  });
+
+  it('holds the full copy grid at 1,380 px with the widest grid status of each language in both status columns', () => {
+    // The French replay's smallest widths, measured on the page (the method "Manuel par société" takes
+    // 118 px: 6.55 px a character in a cell, so about 6.9 in the bold of a status). A 1,380 px window leaves
+    // the grid 1,118 px; both status columns take the widest status any line may show.
+    const replay = { name: 200, nature: 73, sourceValue: 88, destinationValue: 97, afterValue: 97, methods: 3 * 91 };
+    const bold: OperationTextMetrics = { measure: (text) => text.length * 6.9, sortIcon: 24 };
+    for (const [lang, ops] of Object.entries({ fr: frOps, en: enOps, de: deOps, es: esOps })) {
+      const words = Object.values(ops.operations.copyBudget.gridStatus).map((text) => text.replace('{{year}}', '2027'));
+      const [widest] = operationColumnSizes([status], words.map((text) => row({ status: text })), bold);
+      const total = Object.values(replay).reduce((sum, width) => sum + width, 0) + 2 * widest.min + 2;
+      expect({ lang, total: total <= 1118 }).toEqual({ lang, total: true });
+    }
   });
 
   it('then to the name up to its widest name, up to 360 px; a status, an amount or a type does not grow', () => {

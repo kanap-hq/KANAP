@@ -156,7 +156,7 @@ Jeder Teil hat in jeder Zeile seinen eigenen Status:
 | **Übersprungen: 2027 hat eine von Hand erfasste Zuordnung** | Das Zieljahr hat eine von Hand erfasste Zuordnung, und **Vorhandene Daten überschreiben** ist aus |
 | **Fehler** | Die Zuordnungsregeln der Zeile lehnen die Kopie ab, mit dem Grund. **Kopieren** bleibt deaktiviert, solange eine Zeile einen Fehler hat |
 
-Das Raster zeigt jeden Status in wenigen Wörtern, zum Beispiel **In 2027 nicht gültig** oder **Schon ein Betrag**. Fahren Sie mit der Maus darüber, um den ganzen Status zu lesen. Der Export behält den ganzen Status.
+Das Raster zeigt jeden Status in wenigen Wörtern, zum Beispiel **Nicht gültig** oder **Schon ein Betrag**. Fahren Sie mit der Maus darüber, um den ganzen Status zu lesen. Der Export behält den ganzen Status.
 
 ### Warnungen und Ablehnungen
 

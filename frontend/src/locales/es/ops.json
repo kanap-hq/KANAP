@@ -860,13 +860,13 @@
         "copied": "Copiada",
         "replaces": "Sustituye",
         "replaced": "Sustituyó",
-        "notValid": "No válida en {{year}}",
+        "notValid": "No válida",
         "error": "Error",
         "noSource": "Nada en {{year}}",
         "sourceEmpty": "Origen vacío",
         "destinationFilled": "Ya tiene importe",
-        "noSourceAllocation": "Sin asignación",
-        "destinationAllocation": "Asignación manual"
+        "noSourceAllocation": "Nada en {{year}}",
+        "destinationAllocation": "Ya introducida"
       },
       "prorated": "Prorrateada",
       "proratedHelp": "Esta línea empieza o termina en {{year}}. Solo se copian los meses dentro de su periodo de validez.",

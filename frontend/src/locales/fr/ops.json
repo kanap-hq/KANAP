@@ -860,13 +860,13 @@
         "copied": "Copié",
         "replaces": "Remplace",
         "replaced": "A remplacé",
-        "notValid": "Non valide en {{year}}",
+        "notValid": "Non valide",
         "error": "Erreur",
         "noSource": "Rien en {{year}}",
         "sourceEmpty": "Source vide",
         "destinationFilled": "Déjà un montant",
-        "noSourceAllocation": "Aucune ventilation",
-        "destinationAllocation": "Ventilation saisie"
+        "noSourceAllocation": "Rien en {{year}}",
+        "destinationAllocation": "Déjà saisie"
       },
       "prorated": "Au prorata",
       "proratedHelp": "Cette ligne commence ou se termine en {{year}}. Seuls les mois de sa période de validité sont copiés.",

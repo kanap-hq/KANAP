@@ -156,7 +156,7 @@ Chaque partie a son propre statut sur chaque ligne :
 | **Ignoré : 2027 a une ventilation saisie à la main** | L'année de destination a une ventilation saisie à la main, et **Écraser les données existantes** est désactivé |
 | **Erreur** | Les règles de ventilation de la ligne refusent la copie, avec la raison. **Copier** reste désactivé tant qu'une ligne est en erreur |
 
-La grille écrit chaque statut en quelques mots, par exemple **Non valide en 2027** ou **Déjà un montant**. Survolez-le pour lire le statut entier. L'export garde le statut entier.
+La grille écrit chaque statut en quelques mots, par exemple **Non valide** ou **Déjà un montant**. Survolez-le pour lire le statut entier. L'export garde le statut entier.
 
 ### Avertissements et refus
 

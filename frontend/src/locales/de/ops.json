@@ -860,13 +860,13 @@
         "copied": "Kopiert",
         "replaces": "Ersetzt",
         "replaced": "Hat ersetzt",
-        "notValid": "In {{year}} nicht gültig",
+        "notValid": "Nicht gültig",
         "error": "Fehler",
         "noSource": "Nichts in {{year}}",
         "sourceEmpty": "Quelle leer",
         "destinationFilled": "Schon ein Betrag",
-        "noSourceAllocation": "Keine Zuordnung",
-        "destinationAllocation": "Zuordnung erfasst"
+        "noSourceAllocation": "Nichts in {{year}}",
+        "destinationAllocation": "Schon erfasst"
       },
       "prorated": "Anteilig",
       "proratedHelp": "Diese Zeile beginnt oder endet im Jahr {{year}}. Nur die Monate innerhalb ihrer Gültigkeit werden kopiert.",

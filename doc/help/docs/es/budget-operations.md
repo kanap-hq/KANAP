@@ -156,7 +156,7 @@ Cada parte tiene su propio estado en cada línea:
 | **Omitida: 2027 tiene una asignación introducida a mano** | El año de destino tiene una asignación introducida a mano, y **Sobrescribir datos existentes** está desactivado |
 | **Error** | Las reglas de asignación de la línea rechazan la copia, con el motivo. **Copiar** sigue desactivado mientras una línea tenga un error |
 
-La cuadrícula muestra cada estado en pocas palabras, por ejemplo **No válida en 2027** o **Ya tiene importe**. Pase el ratón por encima para leer el estado completo. La exportación conserva el estado completo.
+La cuadrícula muestra cada estado en pocas palabras, por ejemplo **No válida** o **Ya tiene importe**. Pase el ratón por encima para leer el estado completo. La exportación conserva el estado completo.
 
 ### Advertencias y rechazos
 

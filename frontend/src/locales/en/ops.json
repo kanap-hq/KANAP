@@ -860,13 +860,13 @@
         "copied": "Copied",
         "replaces": "Replaces",
         "replaced": "Replaced",
-        "notValid": "Not valid in {{year}}",
+        "notValid": "Not valid",
         "error": "Error",
         "noSource": "Nothing in {{year}}",
         "sourceEmpty": "Empty source",
         "destinationFilled": "Already an amount",
-        "noSourceAllocation": "No allocation",
-        "destinationAllocation": "Allocation entered"
+        "noSourceAllocation": "Nothing in {{year}}",
+        "destinationAllocation": "Already entered"
       },
       "prorated": "Prorated",
       "proratedHelp": "This line starts or ends during {{year}}. Only the months within its validity are copied.",
