@@ -431,8 +431,79 @@ function testFteFromNoneToZero() {
   console.log('  an FTE from none to zero, or back, is no change: OK');
 }
 
+/**
+ * A person's and a role's entries: the roles by id with the name stored then, the main role only
+ * among several roles, the data access by node, a role's rights at the level the roles screen reads,
+ * and a writer that names a few fields of the person.
+ */
+function testPeopleAndRoles() {
+  const PERSON = 'ffffffff-6666-4666-8666-666666666666';
+  const A = { id: '11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa', name: 'Budget Reader' };
+  const B = { id: '22222222-bbbb-4bbb-8bbb-bbbbbbbbbbbb', name: 'Tasks Member' };
+  const users = recordHistoryEntry('users')!;
+  const people = { ...context(), entry: users, recordId: PERSON };
+  const changes = (table: string, before: unknown, after: unknown, action = 'update', entry = users, ctx = people) =>
+    presentItem(row({ table_name: table, record_id: PERSON, action, before_json: before, after_json: after }), entry, ctx).changes;
+
+  // A role renamed since is the same role: no line; a single role replaced names no main role.
+  assert.deepEqual(changes('user_roles', { roles: [A] }, { roles: [{ ...A, name: 'Budget readers' }] }), []);
+  assert.deepEqual(changes('user_roles', { roles: [A], primary_role: A.name }, { roles: [B], primary_role: B.name }), [
+    { field: 'role', event: 'added', after: 'Tasks Member' },
+    { field: 'role', event: 'removed', before: 'Budget Reader' },
+  ]);
+  // The main role is the person's own `role_id`: a roles entry that names it makes no second line.
+  assert.deepEqual(changes('user_roles', { roles: [A], primary_role: A.name }, { roles: [A, B], primary_role: B.name }), [
+    { field: 'role', event: 'added', after: 'Tasks Member' },
+  ]);
+  const ROLE_RECORD_A = { id: A.id, label: 'Budget Reader' };
+  const ROLE_RECORD_B = { id: B.id, label: 'Tasks Member' };
+  const named = {
+    ...people,
+    readable: { role: true } as Record<FamilyKey, boolean>,
+    references: new Map([['role' as FamilyKey, new Map([[A.id, ROLE_RECORD_A], [B.id, ROLE_RECORD_B]])]]),
+  };
+  assert.deepEqual(changes('users', { role_id: A.id }, { role_id: B.id }, 'update', users, named), [
+    { field: 'primary_role', before: { kind: 'role', ...ROLE_RECORD_A }, after: { kind: 'role', ...ROLE_RECORD_B } },
+  ], 'the main role of the person, by the role it names');
+  assert.deepEqual(changes('users', null, { email: 'ada@example.invalid', role_id: A.id }, 'create', users, named), [
+    { field: 'email', after: 'ada@example.invalid' },
+    { field: 'primary_role', after: { kind: 'role', ...ROLE_RECORD_A } },
+  ], 'a creation names the role it gives');
+  // The data access: back to all data, the "everything" node named by its type.
+  assert.deepEqual(changes('user_data_access', { mode: 'limited', nodes: [{ type: 'all', name: null, access: 'read' }] }, { mode: 'all', nodes: [] }), [
+    { field: 'data_access_mode', before: 'limited', after: 'all' },
+    { field: 'data_access_node', event: 'removed', node: { type: 'all', name: null }, access: 'read' },
+  ]);
+  // A person created by the Microsoft sign-in: the account type and the address, never the identifier.
+  assert.deepEqual(changes('users', null, { external_auth_provider: 'entra', external_subject: 'oid-x', email: 'ada@example.invalid' }), [
+    { field: 'external_auth_provider', after: 'entra' },
+    { field: 'email', after: 'ada@example.invalid' },
+  ]);
+
+  const roles = recordHistoryEntry('roles')!;
+  const roleCtx = { ...context(), entry: roles, recordId: PERSON };
+  // Levels stored before the two-level rights read as the roles screen reads them: no change.
+  assert.deepEqual(changes('roles', { role_name: 'R', permissions: { knowledge: 'contributor', organization: 'member' } }, { role_name: 'R', permissions: { knowledge: 'reader', organization: 'reader' } }, 'update', roles, roleCtx), []);
+  // The two rights of before the budget right fold on it at the higher level, whatever their order,
+  // as the rights service reads them.
+  assert.deepEqual(changes('roles', { role_name: 'R', permissions: { budget: 'reader' } }, { role_name: 'R', permissions: { opex: 'admin', capex: 'reader' } }, 'update', roles, roleCtx), [
+    { field: 'permission', resource: 'budget', before: 'reader', after: 'admin' },
+  ]);
+  assert.deepEqual(changes('roles', { role_name: 'R', permissions: { capex: 'member', opex: 'reader' } }, { role_name: 'R', permissions: { budget: 'member' } }, 'update', roles, roleCtx), []);
+  // A rename writes no rights: none is removed.
+  assert.deepEqual(changes('roles', { role_name: 'R', role_description: null }, { role_name: 'S', role_description: null }, 'update', roles, roleCtx), [
+    { field: 'role_name', before: 'R', after: 'S' },
+  ]);
+  // A deletion is the entry itself.
+  assert.deepEqual(changes('roles', { role_name: 'S', permissions: { budget: 'reader' } }, null, 'delete', roles, roleCtx), [
+    { field: 'role_name', before: 'S' },
+  ]);
+  console.log('  a person\'s roles, main role and data access, a role\'s rights and a Microsoft creation: OK');
+}
+
 function run() {
   console.log('record history presenters');
+  testPeopleAndRoles();
   testVersionYear();
   testDimensionCreation();
   testCalcLineProperties();

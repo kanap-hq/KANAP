@@ -598,7 +598,7 @@
       "retired_date": "Datum der Außerbetriebnahme",
       "revocation_reason": "Widerrufsgrund",
       "revoked_by_user_id": "Widerrufen von",
-      "role_id": "Rolle",
+      "role_id": "Hauptrolle",
       "rows": "Zeilen",
       "rpo_minutes": "Datenverlustziel (Minuten)",
       "rto_minutes": "Wiederanlaufzeitziel (Minuten)",
@@ -1411,6 +1411,18 @@
         "business_team": {
           "added": "Fachbereichs-Teammitglied hinzugefügt: {{label}}",
           "removed": "Fachbereichs-Teammitglied entfernt: {{label}}"
+        },
+        "role": {
+          "added": "Rolle hinzugefügt: {{label}}",
+          "removed": "Rolle entfernt: {{label}}"
+        },
+        "permission": {
+          "added": "Berechtigung hinzugefügt: {{label}}",
+          "removed": "Berechtigung entfernt: {{label}}"
+        },
+        "data_access_node": {
+          "added": "Datenzugriff hinzugefügt: {{label}}",
+          "removed": "Datenzugriff entfernt: {{label}}"
         }
       },
       "unnamed": {
@@ -1474,7 +1486,8 @@
         "criterion_value": "eine Option",
         "portfolio_source": "eine Quelle",
         "portfolio_category": "eine Kategorie",
-        "portfolio_stream": "ein Stream"
+        "portfolio_stream": "ein Stream",
+        "role": "eine Rolle"
       },
       "deleted": {
         "record": "ein gelöschter Datensatz",
@@ -1534,7 +1547,8 @@
         "time_entry": "ein gelöschter Zeiteintrag",
         "team": "ein gelöschtes Team",
         "dependency": "eine gelöschte Abhängigkeit",
-        "criterion_value": "eine gelöschte Option"
+        "criterion_value": "eine gelöschte Option",
+        "role": "eine gelöschte Rolle"
       },
       "title": "Verlauf",
       "metricsYear": "Kennzahlen {{year}}",
@@ -1579,7 +1593,11 @@
       "effortAllocationIt": "Anteil IT-Aufwand, {{name}}",
       "effortAllocationBusiness": "Anteil Fachbereichs-Aufwand, {{name}}",
       "documentUpdated": "Dokument geändert: {{label}}",
-      "documentUpdatedNoName": "Dokument geändert"
+      "documentUpdatedNoName": "Dokument geändert",
+      "primaryRole": "Hauptrolle",
+      "formerRight": "Frühere Berechtigung",
+      "dataAccessLimited": "Begrenzt",
+      "duplicatedFrom": "Kopiert von {{name}}"
     },
     "messages": {
       "loadDetailsFailed": "Details des Audit-Eintrags konnten nicht geladen werden."

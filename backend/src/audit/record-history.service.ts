@@ -3,6 +3,7 @@ import type { EntityManager } from 'typeorm';
 import type { TenantRequest } from '../common/decorators/tenant.decorator';
 import { hasLevel } from '../common/relations/relations-access';
 import { moduleRightRequired } from '../auth/module-right-required';
+import { DataAccessReservedException, dataAccessModeOf } from '../data-access/reserved-operations';
 import { incidentViewerFromContext } from '../incidents/incident-visibility';
 import {
   recordHistoryChildKind,
@@ -533,7 +534,8 @@ export class RecordHistoryService {
   /**
    * The history of one record, newest first. The record is read first under `ctx.manager` (the
    * tenant and the person's access); a table outside the inventory or an id that is not a uuid is a
-   * 404, a module the person does not read a 403, a missing or out-of-access record a 404.
+   * 404, a module the person does not read a 403, a history reserved to people with access to all
+   * data a 403 `DATA_ACCESS_LIMITED` for a limited person, a missing or out-of-access record a 404.
    */
   async list(
     ctx: RecordHistoryContext,
@@ -549,6 +551,11 @@ export class RecordHistoryService {
     }
     const manager = ctx.manager;
     if (!manager) throw new Error('RecordHistoryService.list needs the request transaction (ctx.manager).');
+    // A history reserved to people with access to all data (a person, a role): refused to a limited
+    // person before the record or a single audit row is read, as the record's own page is.
+    if (entry.unscopedOnly && (await dataAccessModeOf({ manager, userId: ctx.userId })) === 'limited') {
+      throw new DataAccessReservedException();
+    }
 
     // One spelling of the id for every read: a payload key is compared as text, so an upper-case
     // URL id must not miss the lower-case uuid a writer stored there.

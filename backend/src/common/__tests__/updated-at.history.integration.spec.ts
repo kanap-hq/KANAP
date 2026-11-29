@@ -254,6 +254,28 @@ async function testNoUselessWrite() {
   });
 }
 
+/**
+ * A person's roles and data access date the person, as their History tab shows them; a role's
+ * rights date the role. The same roles written again and a sign-in date nothing.
+ */
+function testPeopleAndRoles() {
+  const person = randomUUID();
+  const role = randomUUID();
+  const budget = { id: randomUUID(), name: 'Budget Administrator' };
+  const dated = recordsToDate([
+    { table: 'user_roles', recordId: person, action: 'update', before: { roles: [] }, after: { roles: [budget] } },
+    { table: 'user_data_access', recordId: person, action: 'update', before: { mode: 'all', nodes: [] }, after: { mode: 'limited', nodes: [{ type: 'company', name: 'Alpha Co', access: 'edit' }] } },
+    { table: 'roles', recordId: role, action: 'update', before: { role_name: 'R', role_description: null, permissions: { budget: 'reader' } }, after: { role_name: 'R', role_description: null, permissions: { budget: 'member' } } },
+  ]);
+  assert.deepEqual(Object.fromEntries(dated), { roles: [role.toLowerCase()], users: [person.toLowerCase()] });
+  const nothing = recordsToDate([
+    { table: 'user_roles', recordId: person, action: 'update', before: { roles: [budget] }, after: { roles: [budget], primary_role: 'Budget Administrator' } },
+    { table: 'auth', recordId: person, action: 'login', before: null, after: { ip: '203.0.113.9', user_agent: 'Spec' } },
+  ]);
+  assert.equal(nothing.size, 0, 'the same roles and a sign-in date nothing');
+  console.log('  a person\'s roles and data access date the person, a role\'s rights the role');
+}
+
 async function main() {
   ds = dataSource;
   await ds.initialize();
@@ -264,6 +286,7 @@ async function main() {
       ['a batch dates with one statement per table', testBatchDatesWithOneStatementPerTable],
       ['opposite orders do not deadlock', testOppositeOrdersDoNotDeadlock],
       ['no useless write', testNoUselessWrite],
+      ['a person\'s roles and access, a role\'s rights', async () => testPeopleAndRoles()],
     ] as const) {
       try {
         await fn();

@@ -56,6 +56,7 @@ function realExposure(settings: { webSearch: boolean; knowledge?: boolean }) {
   const policy = {
     assertSurfaceAccess: async () => undefined,
     listReadableEntityTypes: async (_ctx: unknown, types: string[]) => types,
+    listReadableFamilies: async (_ctx: unknown, types: string[]) => ({ readable: types, meeting: new Set<string>() }),
     canReadKnowledge: async () => settings.knowledge ?? true,
     assertWriteAccess: async () => { throw new Error('no write'); },
     assertBusinessPermission: async () => undefined,
