@@ -3,8 +3,13 @@ import React from 'react';
 /** One value asked of the server for a field. */
 type Request = {
   value: unknown;
-  /** The stored value when it was asked: once the stored value differs, it is what the server holds. */
-  storedThen: unknown;
+  /**
+   * The values the field went through before this one: the stored value when the first of the
+   * values still counting was asked, and those asked since. A stored value among them is an answer
+   * not shown yet (a late render, a reread from before): the server holds `value`. Any other stored
+   * value is what the server holds now.
+   */
+  earlier: unknown[];
   answered: boolean;
 };
 
@@ -38,7 +43,7 @@ export function useRequestedValues(): RequestedValues {
     storedRef.current.set(field, stored);
     const request = requestsRef.current.get(field);
     if (!request) return stored;
-    if (request.answered && !Object.is(stored, request.storedThen)) {
+    if (request.answered && !request.earlier.some((value) => Object.is(value, stored))) {
       requestsRef.current.delete(field);
       return stored;
     }
@@ -46,7 +51,9 @@ export function useRequestedValues(): RequestedValues {
   }, []);
 
   const send = React.useCallback(async <R,>(field: string, value: unknown, save: () => Promise<R>): Promise<R> => {
-    const request: Request = { value, storedThen: storedRef.current.get(field), answered: false };
+    const before = requestsRef.current.get(field);
+    const earlier = before ? [...before.earlier, before.value] : [storedRef.current.get(field)];
+    const request: Request = { value, earlier, answered: false };
     requestsRef.current.set(field, request);
     try {
       const result = await save();

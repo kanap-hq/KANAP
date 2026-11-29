@@ -82,4 +82,21 @@ describe('useRequestedValues', () => {
     await act(async () => { await two; });
     expect(result.current.held('name', 'A')).toBe('C');
   });
+
+  it('holds the latest value answered while the stored value shows an earlier one of the same field', async () => {
+    const { result } = renderHook(() => useRequestedValues());
+    result.current.held('name', 'A');
+    const first = deferred();
+    let one: Promise<unknown> | undefined;
+    act(() => { one = result.current.send('name', 'B', () => first.promise); });
+    // C is typed while B is on its way; B lands, then C goes.
+    expect(result.current.held('name', 'A')).toBe('B');
+    first.resolve();
+    await act(async () => { await one; });
+    await act(async () => { await result.current.send('name', 'C', async () => undefined); });
+    // B's answer shows (a late render or a reread from before C): the server holds C.
+    expect(result.current.held('name', 'B')).toBe('C');
+    expect(result.current.held('name', 'C')).toBe('C');
+    expect(result.current.held('name', 'B')).toBe('B');
+  });
 });
