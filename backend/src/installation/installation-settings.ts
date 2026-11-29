@@ -16,12 +16,16 @@ import { parseDeploymentMode } from '../common/deployment-mode';
 export type InstallationSettingSource = 'file' | 'database' | 'default';
 export type InstallationSettingValue = number | string | boolean;
 /** The fields of `Features` (config/features.ts) a domain may set: a new switch is named here. */
-export type InstallationFeature = 'AI_WEB_SEARCH_READY';
+export type InstallationFeature = 'AI_WEB_SEARCH_READY' | 'EMAIL_ENABLED';
+/** The deployment modes a setting may exist in (`modes`). */
+export type InstallationModeName = 'single-tenant' | 'multi-tenant';
 
 /** What a default may depend on: the mode, and the settings declared before it in the domain. */
 export type InstallationDefaultContext = {
   singleTenant: boolean;
   value(key: string): InstallationSettingValue | null;
+  /** Whether the file sets a variable of the group, readable or not (`group`). */
+  groupInFile(group: string): boolean;
 };
 
 type Default<T> = T | ((context: InstallationDefaultContext) => T);
@@ -41,6 +45,14 @@ type DeclarationBase = {
   /** The variable of the configuration file, then the former names it still accepts. */
   env: string;
   aliases?: readonly string[];
+  /**
+   * The group, or groups, of the setting. As soon as the file sets a variable of a group (readable
+   * or not), every setting of that group is locked and takes the file value or its default, never
+   * the database: a group the file sets is read from the file only.
+   */
+  group?: string | readonly string[];
+  /** The modes the setting exists in (all when absent): elsewhere it is not in the state, and a write of it is unknown. */
+  modes?: readonly InstallationModeName[];
 };
 
 export type IntegerSettingDeclaration = DeclarationBase & {
@@ -64,6 +76,14 @@ export type SecretSettingDeclaration = DeclarationBase & {
   type: 'secret';
   /** Encrypted in the database; the API and the audit say only whether one is set, under this name. */
   auditKey: string;
+  /** The longest value a write accepts. */
+  maxLength?: number;
+  /**
+   * The settings the secret is entered for (an address, a port): a write that changes the resolved
+   * value of one of them without bringing a new secret clears the stored one, so that it never
+   * goes to another destination than the one it was entered for.
+   */
+  destination?: readonly string[];
 };
 
 export type StringSettingDeclaration = DeclarationBase & {
@@ -77,11 +97,29 @@ export type BooleanSettingDeclaration = DeclarationBase & {
   default: Default<boolean>;
 };
 
+/** One of a list of values. It may have no variable of its own (a choice the file makes through its group's default). */
+export type ChoiceSettingDeclaration = Omit<DeclarationBase, 'env'> & {
+  type: 'choice';
+  env?: string;
+  values: readonly string[];
+  default: Default<string | null>;
+};
+
 export type InstallationSettingDeclaration =
   | IntegerSettingDeclaration
   | SecretSettingDeclaration
   | StringSettingDeclaration
-  | BooleanSettingDeclaration;
+  | BooleanSettingDeclaration
+  | ChoiceSettingDeclaration;
+
+/** What a domain's rule reads of a write: the settings as they resolve once it is stored. */
+export type InstallationWriteCheck = {
+  value(key: string): InstallationSettingValue | null;
+  locked(key: string): boolean;
+};
+
+/** A domain's refusal of a write: a code of its own, the setting the screen shows it under. */
+export type InstallationDomainRefusal = { code: string; setting: string; message: string };
 
 export type InstallationDomain = {
   /** The route segment (`admin/installation/<name>`) and the snapshot key. */
@@ -94,6 +132,11 @@ export type InstallationDomain = {
     value: (key: string) => InstallationSettingValue | null,
     mode: InstallationDeploymentMode,
   ) => Partial<Record<InstallationFeature, boolean>>;
+  /**
+   * The rule between settings a write must keep (two settings that go together), read on the
+   * settings as they resolve once the write is stored; null when it holds.
+   */
+  validate?: (after: InstallationWriteCheck, mode: InstallationDeploymentMode) => InstallationDomainRefusal | null;
 };
 
 export type ResolvedSetting = {
@@ -135,6 +178,7 @@ export function parsePositiveInteger(raw: string): number | null {
 
 function fileValue(declaration: InstallationSettingDeclaration, env: NodeJS.ProcessEnv): FileValue {
   const raw = [declaration.env, ...(declaration.aliases ?? [])]
+    .filter((name): name is string => typeof name === 'string')
     .map((name) => env[name])
     .find((value): value is string => typeof value === 'string' && value.trim() !== '');
   if (raw === undefined) return { present: false };
@@ -152,9 +196,13 @@ function fileValue(declaration: InstallationSettingDeclaration, env: NodeJS.Proc
     }
     case 'boolean':
       return { present: true, readable: true, value: parseBoolean(raw) };
+    case 'choice': {
+      const value = raw.trim();
+      return declaration.values.includes(value) ? { present: true, readable: true, value } : { present: true, readable: false };
+    }
     case 'secret':
     case 'string':
-      // Trimmed, as readTrimmedEnv (email/email-config.ts) reads a text of the file.
+      // Trimmed, as the code read a text of the file before the settings existed.
       return { present: true, readable: true, value: raw.trim() };
   }
 }
@@ -169,10 +217,23 @@ function databaseValue(declaration: InstallationSettingDeclaration, row: Record<
     }
     case 'boolean':
       return typeof value === 'boolean' ? value : null;
+    case 'choice':
+      return typeof value === 'string' && declaration.values.includes(value) ? value : null;
     case 'secret':
     case 'string':
       return typeof value === 'string' && value.trim() !== '' ? value : null;
   }
+}
+
+function groupsOf(declaration: InstallationSettingDeclaration): readonly string[] {
+  if (declaration.group === undefined) return [];
+  return typeof declaration.group === 'string' ? [declaration.group] : declaration.group;
+}
+
+/** The settings of the domain that exist in the mode (`modes`). */
+function declarationsIn(domain: InstallationDomain, singleTenant: boolean): InstallationSettingDeclaration[] {
+  const mode: InstallationModeName = singleTenant ? 'single-tenant' : 'multi-tenant';
+  return domain.settings.filter((declaration) => !declaration.modes || declaration.modes.includes(mode));
 }
 
 function defaultValue(declaration: InstallationSettingDeclaration, context: InstallationDefaultContext): InstallationSettingValue | null {
@@ -182,9 +243,9 @@ function defaultValue(declaration: InstallationSettingDeclaration, context: Inst
 }
 
 /**
- * Resolves each setting of a domain, in the order of its declaration. `row` holds the values
- * stored in the database by setting key (a secret already decrypted), or null without a row;
- * `storedUnreadable` the keys of the secrets stored that cannot be decrypted.
+ * Resolves each setting of a domain that exists in the mode, in the order of its declaration.
+ * `row` holds the values stored in the database by setting key (a secret already decrypted), or
+ * null without a row; `storedUnreadable` the keys of the secrets stored that cannot be decrypted.
  */
 export function resolveDomain(
   domain: InstallationDomain,
@@ -193,12 +254,17 @@ export function resolveDomain(
   storedUnreadable: ReadonlySet<string> = new Set(),
 ): ResolvedDomain {
   const resolved: ResolvedDomain = new Map();
+  const singleTenant = installationDeploymentMode(env).singleTenant;
+  const declarations = declarationsIn(domain, singleTenant);
+  const files = new Map(declarations.map((declaration) => [declaration.key, fileValue(declaration, env)] as const));
+  const groupsInFile = new Set(declarations.filter((declaration) => files.get(declaration.key)!.present).flatMap(groupsOf));
   const context: InstallationDefaultContext = {
-    singleTenant: installationDeploymentMode(env).singleTenant,
+    singleTenant,
     value: (key) => resolved.get(key)?.value ?? null,
+    groupInFile: (group) => groupsInFile.has(group),
   };
-  for (const declaration of domain.settings) {
-    const file = fileValue(declaration, env);
+  for (const declaration of declarations) {
+    const file = files.get(declaration.key)!;
     const fallback = defaultValue(declaration, context);
     const stored = databaseValue(declaration, row);
     const base = {
@@ -209,6 +275,9 @@ export function resolveDomain(
     };
     if (file.present && file.readable) {
       resolved.set(declaration.key, { ...base, value: file.value, source: 'file', locked: true });
+    } else if (groupsOf(declaration).some((group) => groupsInFile.has(group))) {
+      // The file sets the group: its settings are read from the file only.
+      resolved.set(declaration.key, { ...base, value: fallback, source: 'default', locked: true });
     } else if (stored !== null) {
       resolved.set(declaration.key, { ...base, value: stored, source: 'database', locked: false });
     } else {
@@ -229,6 +298,7 @@ export type SecretSettingState = {
   source: InstallationSettingSource;
   locked: boolean;
   file_unreadable: boolean;
+  max_length?: number;
 };
 export type ValueSettingState = {
   value: InstallationSettingValue | null;
@@ -239,6 +309,7 @@ export type ValueSettingState = {
   min?: number;
   max?: number;
   max_length?: number;
+  values?: readonly string[];
 };
 
 /** The state the API returns: never a secret, only whether one is set. */
@@ -248,7 +319,12 @@ export function domainState(resolved: ResolvedDomain): Record<string, SecretSett
     const common = { source: setting.source, locked: setting.locked, file_unreadable: setting.fileUnreadable };
     const declaration = setting.declaration;
     if (declaration.type === 'secret') {
-      state[key] = { has_value: setting.value !== null, stored_unreadable: setting.storedUnreadable, ...common };
+      state[key] = {
+        has_value: setting.value !== null,
+        stored_unreadable: setting.storedUnreadable,
+        ...common,
+        ...(declaration.maxLength !== undefined ? { max_length: declaration.maxLength } : {}),
+      };
       continue;
     }
     state[key] = {
@@ -257,6 +333,7 @@ export function domainState(resolved: ResolvedDomain): Record<string, SecretSett
       ...common,
       ...(declaration.type === 'integer' ? { min: declaration.min, max: declaration.max } : {}),
       ...(declaration.type === 'string' ? { max_length: declaration.maxLength } : {}),
+      ...(declaration.type === 'choice' ? { values: [...declaration.values] } : {}),
     };
   }
   return state;
@@ -270,7 +347,8 @@ export type InstallationSettingWriteErrorCode =
 
 export class InstallationSettingWriteError extends Error {
   constructor(
-    readonly code: InstallationSettingWriteErrorCode,
+    /** One of the codes above, or the code of a domain's rule (`validate`). */
+    readonly code: InstallationSettingWriteErrorCode | InstallationDomainRefusal['code'],
     readonly setting: string | null,
     message: string,
     readonly details: Record<string, unknown> = {},
@@ -280,16 +358,28 @@ export class InstallationSettingWriteError extends Error {
   }
 }
 
+export type WriteOptions = {
+  /** Whether a secret can be stored (the encryption key is set). */
+  canEncrypt: boolean;
+  /** The values stored by setting key (a secret decrypted), or null without a row. */
+  row?: Record<string, unknown> | null;
+  env?: NodeJS.ProcessEnv;
+  /** A setting the file gives is left out of the write instead of refused (a test of the values on the screen). */
+  ignoreLocked?: boolean;
+};
+
 /**
  * The values a write sets, by setting key: null clears the stored value (the file or the default
  * applies again). Refuses an unknown setting, a setting the file gives, a value outside its type
- * or its bounds, and a secret while no encryption key is set.
+ * or its bounds, and a secret while no encryption key is set. Then a stored secret whose
+ * destination the write changes, without a new one, is cleared (`destination`), and the domain's
+ * rule is read on the settings as they resolve once the write is stored (`validate`).
  */
 export function validateWrite(
   domain: InstallationDomain,
   body: unknown,
   resolved: ResolvedDomain,
-  options: { canEncrypt: boolean },
+  options: WriteOptions,
 ): Map<string, InstallationSettingValue | null> {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw new InstallationSettingWriteError('installation_setting_invalid', null, 'The body must be an object of settings.');
@@ -299,11 +389,52 @@ export function validateWrite(
     const setting = resolved.get(key);
     if (!setting) throw new InstallationSettingWriteError('installation_setting_unknown', key, `${key} is not a setting of this page.`);
     if (setting.locked) {
+      if (options.ignoreLocked) continue;
       throw new InstallationSettingWriteError('installation_setting_locked', key, `${key} is set in the configuration file.`);
     }
     values.set(key, validateValue(setting.declaration, raw, options));
   }
+
+  const row = options.row ?? null;
+  const env = options.env ?? process.env;
+  let after = resolveWrite(domain, values, row, env);
+  let cleared = false;
+  for (const setting of resolved.values()) {
+    const declaration = setting.declaration;
+    if (declaration.type !== 'secret' || !declaration.destination || setting.locked || setting.value === null) continue;
+    if (values.get(declaration.key) != null) continue; // A new secret comes with the new destination.
+    const moved = declaration.destination.some((key) => !sameDestinationValue(resolved.get(key)?.value ?? null, after.get(key)?.value ?? null));
+    if (moved) {
+      values.set(declaration.key, null);
+      cleared = true;
+    }
+  }
+  if (cleared) after = resolveWrite(domain, values, row, env);
+
+  const refusal = domain.validate?.(
+    { value: (key) => after.get(key)?.value ?? null, locked: (key) => after.get(key)?.locked ?? false },
+    installationDeploymentMode(env),
+  );
+  if (refusal) throw new InstallationSettingWriteError(refusal.code, refusal.setting, refusal.message);
   return values;
+}
+
+/** The settings as they resolve once the values of a write are stored over `row`. */
+export function resolveWrite(
+  domain: InstallationDomain,
+  values: ReadonlyMap<string, InstallationSettingValue | null>,
+  row: Record<string, unknown> | null,
+  env: NodeJS.ProcessEnv = process.env,
+): ResolvedDomain {
+  const merged: Record<string, unknown> = { ...(row ?? {}) };
+  for (const [key, value] of values) merged[key] = value;
+  return resolveDomain(domain, merged, env);
+}
+
+/** Two values of a destination: a text compared without case or surrounding spaces (a host name). */
+function sameDestinationValue(a: InstallationSettingValue | null, b: InstallationSettingValue | null): boolean {
+  const key = (value: InstallationSettingValue | null) => (typeof value === 'string' ? value.trim().toLowerCase() : value);
+  return key(a) === key(b);
 }
 
 function validateValue(
@@ -326,6 +457,14 @@ function validateValue(
     case 'boolean':
       if (typeof raw !== 'boolean') throw invalid(`${declaration.key} must be true or false.`);
       return raw;
+    case 'choice': {
+      const value = typeof raw === 'string' ? raw.trim() : null;
+      if (value === '') return null;
+      if (value === null || !declaration.values.includes(value)) {
+        throw invalid(`${declaration.key} must be one of ${declaration.values.join(', ')}.`, { values: [...declaration.values] });
+      }
+      return value;
+    }
     case 'string': {
       if (typeof raw !== 'string') throw invalid(`${declaration.key} must be text.`);
       const value = raw.trim();
@@ -338,6 +477,9 @@ function validateValue(
       if (typeof raw !== 'string') throw invalid(`${declaration.key} must be text.`);
       const value = raw.trim();
       if (value === '') return null;
+      if (declaration.maxLength !== undefined && value.length > declaration.maxLength) {
+        throw invalid(`${declaration.key} must be at most ${declaration.maxLength} characters.`, { max_length: declaration.maxLength });
+      }
       if (!options.canEncrypt) {
         throw new InstallationSettingWriteError(
           'settings_encryption_unavailable',

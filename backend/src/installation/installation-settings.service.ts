@@ -87,7 +87,8 @@ export class InstallationSettingsService implements OnModuleDestroy {
         if (!setting.fileUnreadable) continue;
         lines.push(
           `[CONFIG] ${setting.declaration.env} cannot be read (${expected(setting.declaration)}): it is ignored, `
-          + 'the value set on the screen or the default applies.',
+          // A setting of a group the file sets is read from the file only (installation-settings.ts, `group`).
+          + (setting.locked ? 'the default applies.' : 'the value set on the screen or the default applies.'),
         );
       }
     }
@@ -108,11 +109,17 @@ export class InstallationSettingsService implements OnModuleDestroy {
     }
   }
 
-  /** A domain's row read in the given transaction and resolved there: the snapshot does not move. */
-  private async resolveIn(domain: InstallationDomain, manager: EntityManager): Promise<{ row: Record<string, unknown> | null; resolved: ResolvedDomain }> {
+  /**
+   * A domain's row read in the given transaction and resolved there: the snapshot does not move.
+   * `values` is the row by setting key, a secret decrypted (never sent out).
+   */
+  private async resolveIn(
+    domain: InstallationDomain,
+    manager: EntityManager,
+  ): Promise<{ row: Record<string, unknown> | null; values: Record<string, unknown> | null; resolved: ResolvedDomain }> {
     const row = await this.readRow(domain, manager);
     const stored = row ? this.decryptRow(domain, row) : null;
-    return { row, resolved: resolveDomain(domain, stored?.values ?? null, process.env, stored?.unreadable) };
+    return { row, values: stored?.values ?? null, resolved: resolveDomain(domain, stored?.values ?? null, process.env, stored?.unreadable) };
   }
 
   private async readRow(domain: InstallationDomain, manager: EntityManager): Promise<Record<string, unknown> | null> {
@@ -179,23 +186,8 @@ export class InstallationSettingsService implements OnModuleDestroy {
     const domain = this.domainOf(name);
     const { manager, userId } = context;
     await manager.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [domain.table]);
-    const { row: existing, resolved } = await this.resolveIn(domain, manager);
-    let values: Map<string, InstallationSettingValue | null>;
-    try {
-      values = validateWrite(domain, body, resolved, { canEncrypt: this.cipher.canEncrypt() });
-    } catch (error) {
-      if (error instanceof InstallationSettingWriteError) {
-        throw new BadRequestException({
-          statusCode: 400,
-          error: 'Bad Request',
-          code: error.code,
-          setting: error.setting,
-          message: error.message,
-          ...error.details,
-        });
-      }
-      throw error;
-    }
+    const { row: existing, values: stored, resolved } = await this.resolveIn(domain, manager);
+    const values = asBadRequest(() => validateWrite(domain, body, resolved, { canEncrypt: this.cipher.canEncrypt(), row: stored }));
 
     const before: Record<string, unknown> = {};
     const after: Record<string, unknown> = {};
@@ -241,6 +233,25 @@ export class InstallationSettingsService implements OnModuleDestroy {
       { manager },
     );
     return this.stateOf((await this.resolveIn(domain, manager)).resolved);
+  }
+}
+
+/** A refusal of the rule as a 400 with its code, the setting it is about and its details. */
+export function asBadRequest<T>(fn: () => T): T {
+  try {
+    return fn();
+  } catch (error) {
+    if (error instanceof InstallationSettingWriteError) {
+      throw new BadRequestException({
+        statusCode: 400,
+        error: 'Bad Request',
+        code: error.code,
+        setting: error.setting,
+        message: error.message,
+        ...error.details,
+      });
+    }
+    throw error;
   }
 }
 
