@@ -37,31 +37,34 @@ const METRICS: ColDef[] = [
 ];
 
 describe('operationGridWidth', () => {
-  it('keeps a grid of few columns to the width of the page frame', () => {
+  it('keeps a grid whose columns hold in the page frame to the frame', () => {
     expect(operationGridWidth(FOUR_COLUMNS)).toBe(880);
   });
 
-  it('widens a grid whose columns need more than the frame, by some room for the name and no more', () => {
-    const ten = operationGridWidth(TEN_COLUMNS);
-    expect(ten).toBeGreaterThan(1084);
-    expect(ten).toBeLessThanOrEqual(1178);
-    const metrics = operationGridWidth(METRICS);
-    expect(metrics).toBeGreaterThan(898);
-    expect(metrics).toBeLessThanOrEqual(1018);
+  it('leaves a grid whose columns need more than the frame the whole content area', () => {
+    expect(operationGridWidth(TEN_COLUMNS)).toBeUndefined();
+    expect(operationGridWidth(METRICS)).toBeUndefined();
   });
 });
 
 describe('OperationGrid', () => {
-  it('holds its grid to the width its columns need, in a positioned box', () => {
-    render(
-      <ThemeProvider theme={createAppTheme('light')}>
-        <OperationGrid columns={TEN_COLUMNS} rowData={[]} pinnedColumn="name" />
-      </ThemeProvider>,
-    );
+  const renderGrid = (columns: ColDef[]) => render(
+    <ThemeProvider theme={createAppTheme('light')}>
+      <OperationGrid columns={columns} rowData={[]} pinnedColumn="name" />
+    </ThemeProvider>,
+  );
+
+  it('takes the whole content area for columns wider than the frame, in a positioned box', () => {
+    renderGrid(TEN_COLUMNS);
     const box = screen.getByTestId('grid').parentElement!;
     expect(box).toHaveClass('kanap-operation-grid');
     // AG Grid places its screen reader helpers against this box: unpositioned, they sit under the page and lengthen it.
     expect(getComputedStyle(box).position).toBe('relative');
-    expect(getComputedStyle(box).maxWidth).toBe(`${operationGridWidth(TEN_COLUMNS)}px`);
+    expect(getComputedStyle(box).maxWidth).toBe('none');
+  });
+
+  it('lines a grid of few columns up with the page frame', () => {
+    renderGrid(FOUR_COLUMNS);
+    expect(getComputedStyle(screen.getByTestId('grid').parentElement!).maxWidth).toBe('880px');
   });
 });

@@ -15,15 +15,15 @@ export function operationGridMinWidth(columns: ReadonlyArray<ColDef>): number {
 
 /** The page frame's width: a grid of few columns lines up with the options above it. */
 const FRAME_WIDTH = 880;
-/** The room a grid wider than the frame gives its columns beyond their smallest widths, mostly to the name. */
+/** The room the frame must leave the columns beyond their smallest widths, mostly for the name. */
 const NAME_ROOM = 90;
 
 /**
- * The widest the grid gets: what its columns need (their smallest widths and some room for the name),
- * never less than the page frame. The content area narrows it further on a smaller screen.
+ * The widest the grid gets: the page frame's 880 px when its columns hold there (their smallest widths
+ * and some room for the name), otherwise no limit: the grid takes the whole content area.
  */
-export function operationGridWidth(columns: ReadonlyArray<ColDef>): number {
-  return Math.max(FRAME_WIDTH, operationGridMinWidth(columns) + NAME_ROOM);
+export function operationGridWidth(columns: ReadonlyArray<ColDef>): number | undefined {
+  return operationGridMinWidth(columns) + NAME_ROOM <= FRAME_WIDTH ? FRAME_WIDTH : undefined;
 }
 
 /** Headers wrap over several lines rather than widen their column. */
@@ -37,8 +37,8 @@ type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'defau
 
 /**
  * The grid of every line under an operation panel. Its columns give their smallest widths and their texts
- * wrap (`kanap-operation-grid`), so they hold within the page; the grid is as wide as they need
- * (`operationGridWidth`), the frame's width at least. A grid narrower than those widths together
+ * wrap (`kanap-operation-grid`), so they hold within the page; the grid keeps to the frame when they hold
+ * there, and takes the whole content area otherwise (`operationGridWidth`). A grid narrower than those widths together
  * keeps the line's name pinned on the left and a height within the screen, so its horizontal scrollbar is
  * in view without going down to the last line.
  */
@@ -64,7 +64,7 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, ...
         // AG Grid places its screen reader helpers against this box: unpositioned, they sit under the
         // page and lengthen it.
         position: 'relative',
-        maxWidth: operationGridWidth(columns),
+        maxWidth: operationGridWidth(columns) ?? 'none',
         // About two lines a row under a wrapped header, never taller than most of the screen.
         ...(narrow ? { height: `min(70vh, ${96 + rows * 56}px)` } : {}),
       }}
