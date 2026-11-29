@@ -1843,6 +1843,47 @@
     {
       "action": "update",
       "after": {
+        "chart_of_accounts": "provisioned",
+        "demo_users_removed": 3,
+        "purged_rows": 120,
+        "purged_tables": {
+          "spend_items": 80,
+          "suppliers": 40
+        },
+        "storage_objects": 2
+      },
+      "before": null,
+      "writer": "admin/tenants/tenant-reset.service.ts:146"
+    },
+    {
+      "action": "update",
+      "after": {
+        "chart_of_accounts": "failed",
+        "demo_users_removed": 0,
+        "purged_rows": 0,
+        "purged_tables": {},
+        "storage_objects": 0
+      },
+      "before": null,
+      "writer": "admin/tenants/tenant-reset.service.ts:146"
+    },
+    {
+      "action": "update",
+      "after": {
+        "chart_of_accounts": "skipped",
+        "demo_users_removed": 0,
+        "purged_rows": 5,
+        "purged_tables": {
+          "tasks": 5
+        },
+        "storage_objects": 0
+      },
+      "before": null,
+      "writer": "admin/tenants/tenant-reset.service.ts:146"
+    },
+    {
+      "action": "update",
+      "after": {
         "billing_address": null,
         "billing_company_name": "Brasserie du Port",
         "billing_customer_info": null,

@@ -2076,6 +2076,11 @@
       },
       "ssoProvider": {
         "none": "Ninguno"
+      },
+      "defaultChart": {
+        "provisioned": "Creado",
+        "skipped": "Ninguna plantilla para crearlo",
+        "failed": "Fallido"
       }
     },
     "dataAccess": {

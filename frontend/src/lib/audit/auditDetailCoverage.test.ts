@@ -5,7 +5,7 @@ import OBJECT_PAYLOADS from './__fixtures__/audit-object-payloads.json';
 import { SETTINGS_AUDIT_PAYLOADS } from './__fixtures__/settingsAuditPayloads';
 import type { Translate } from './auditLogLabels';
 import {
-  auditFieldLabel, auditFields, auditHasNonObjectPayload, auditReadTable, auditRecordRef, auditRowLabel, formatAuditValue, type AuditFieldRow,
+  auditFieldLabel, auditFields, AUDIT_PATH_SEPARATOR, auditHasNonObjectPayload, auditReadTable, auditRecordRef, auditRowLabel, formatAuditValue,
 } from './auditLogValues';
 
 // Every table the audit log may name reads in the detail: either the record history declares it
@@ -116,8 +116,6 @@ const NO_WRITER = new Set<string>([
 const NOT_ESTABLISHED: Record<string, string> = {
   // The Netbox mapping: its keys are the Netbox names of roles, sites, systems and clusters.
   'netbox/netbox-config.service.ts:577': 'ai_adapter_configs',
-  // The reset of a workspace: `purged_tables` is keyed by the names of the tables it emptied.
-  'admin/tenants/tenant-reset.service.ts:146': 'tenants_admin',
   // The deletion of template accounts: `before` is the list of the rows removed.
   'admin/coa-templates/admin-coa-templates.service.ts:522': 'coa_template_accounts',
   // The acceptance of the terms: `plan_key` names the plan by its key, whose name the server's plan list holds.
@@ -156,12 +154,6 @@ function isIdSet(payload: unknown): boolean {
     && ['ids', 'members'].some((key) => Array.isArray((payload as Record<string, unknown>)[key]));
 }
 
-/** The label segments of a row: its own field, or each field of its path. */
-function rowFields(row: AuditFieldRow): string[] {
-  if (!row.path) return [row.key];
-  return row.path.flatMap((segment) => ('field' in segment ? [segment.field] : []));
-}
-
 /** What the detail cannot read of one payload: raw keys, raw codes, or the payload itself. */
 function unread(table: string, payload: WriterPayload): string[] {
   const entry = { action: payload.action, table_name: table, before_json: payload.before, after_json: payload.after };
@@ -171,11 +163,13 @@ function unread(table: string, payload: WriterPayload): string[] {
   const out: string[] = [];
   const snapshot = { ...(payload.before as object ?? {}), ...(payload.after as object ?? {}) };
   for (const row of [...fields.rows, ...(fields.identity ?? [])]) {
-    if (!row.path && auditRowLabel(row, t, undefined, table) === row.key) out.push(`${table}.${row.key}: key`);
+    const label = auditRowLabel(row, t, undefined, table);
+    if (!row.path && label === row.key) out.push(`${table}.${row.key}: key`);
     // A nested row: each field of its path has a label (an id segment reads as the record it names).
-    for (const field of row.path ? rowFields(row) : []) {
-      if (!/_id$/.test(field) && auditFieldLabel(field, t, table) === field) out.push(`${table}.${field}: key`);
-    }
+    const segments = label.split(AUDIT_PATH_SEPARATOR);
+    (row.path ?? []).forEach((segment, index) => {
+      if ('field' in segment && !/_id$/.test(segment.field) && segments[index] === segment.field) out.push(`${table}.${segment.field}: key`);
+    });
     if (row.flag) continue;
     const field = row.field ?? row.key;
     if (RAW_VALUE_FIELDS.has(`${auditReadTable(table)}.${field}`)) continue;
@@ -244,6 +238,18 @@ describe('audit log detail coverage', () => {
     expect(value('weekly_review_day', 4, 'fr')).toBe('Jeudi');
     expect(value('weekly_review_day', 9)).toBe('9');
     expect([8, 17].map((hour) => value('weekly_review_hour', hour))).toEqual(['08:00', '17:00']);
+  });
+
+  it('names the tables a workspace reset emptied as the log names them, an unknown one as stored', () => {
+    const entry = {
+      table_name: 'tenants_admin', action: 'update', before_json: null,
+      after_json: { purged_tables: { spend_items: 80, some_unknown_table: 2 } },
+    };
+    const labels = auditFields(entry).rows.map((row) => auditRowLabel(row, t, undefined, 'tenants_admin'));
+    expect(labels).toEqual(expect.arrayContaining([
+      `${auditFieldLabel('purged_tables', t)}${AUDIT_PATH_SEPARATOR}OPEX lines`,
+      `${auditFieldLabel('purged_tables', t)}${AUDIT_PATH_SEPARATOR}some_unknown_table`,
+    ]));
   });
 
   it('names the writer of every payload, and leaves out the writers not established', () => {

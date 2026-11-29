@@ -6,7 +6,9 @@ import { formatShortDate, formatShortDateTime } from '../../lib/dateFormat';
 import { formatItemRef } from '../../utils/item-ref';
 import { roleLabel } from '../../utils/roleLabel';
 import { moduleRightLabel, RESOURCE_LABELS, rightLevelLabel } from '../../utils/permissionLabels';
-import { EXPORT_EVENT_TABLE, exportResourceKey, IMPORT_EVENT_TABLE, importListKey, providerValidationSentenceCode, type Translate } from './auditLogLabels';
+import {
+  auditTableFilterLabel, EXPORT_EVENT_TABLE, exportResourceKey, IMPORT_EVENT_TABLE, importListKey, providerValidationSentenceCode, type Translate,
+} from './auditLogLabels';
 import { auditIdentity } from './auditIdentity';
 
 /**
@@ -708,6 +710,9 @@ const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: s
   'tenants.entra_tenant_id': { key: 'admin:auth.entra.tenantId', fallback: 'Tenant ID' },
 };
 
+/** The fields whose keys are table names (`<table>.<field>`): a workspace reset's count of rows per table emptied. */
+const TABLE_KEYED_FIELDS = new Set(['tenants_admin.purged_tables']);
+
 /** The separator of a nested row's label segments. */
 export const AUDIT_PATH_SEPARATOR = ' › ';
 
@@ -724,8 +729,14 @@ export function auditRowLabel(
   if (!row.path) return auditFieldLabel(row.key, t, table);
   const right = roleRightOfPath(row.path);
   if (right) return moduleRightLabel(t as unknown as TFunction, right);
-  return row.path
-    .map((segment) => {
+  const path = row.path;
+  return path
+    .map((segment, index) => {
+      const parent = index > 0 ? path[index - 1] : undefined;
+      // A map keyed by table names (the tables a workspace reset emptied): each table as the log names it.
+      if ('field' in segment && parent && 'field' in parent && TABLE_KEYED_FIELDS.has(`${table ?? ''}.${parent.field}`)) {
+        return auditTableFilterLabel(segment.field, t);
+      }
       if ('field' in segment) return isIdKey(segment.field) ? t('auditLogs.values.identifier') : auditFieldLabel(segment.field, t, table);
       if (!isIdKey(segment.item)) return segment.item;
       const record = referencedRecords?.[segment.item.toLowerCase()];
@@ -964,6 +975,8 @@ const TABLE_FIELD_ENUM_KEYS: Readonly<Record<string, string | Readonly<Record<st
   'tenants.payment_path': { card: 'admin:billing.subscription.values.card', transfer: 'admin:billing.subscription.values.bankTransfer' },
   'tenants.sso_provider': { entra: 'admin:auth.entra.title', none: 'auditLogs.values.ssoProvider.none' },
   'tenants_admin.status': 'admin:tenants.statuses',
+  // What a workspace reset did with the default chart of accounts.
+  'tenants_admin.chart_of_accounts': 'auditLogs.values.defaultChart',
 };
 
 function tableEnumLabel(keys: string | Readonly<Record<string, string>>, code: string, context: AuditValueContext): string | null {
