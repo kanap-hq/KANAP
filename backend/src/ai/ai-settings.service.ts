@@ -16,6 +16,7 @@ import { AiProviderRegistry } from './providers/ai-provider-registry.service';
 import { PRODUCT_NAME } from '../config/product';
 import { WEB_SEARCH_UNAVAILABLE } from './web-search/brave-search.service';
 import { providerValidationCode } from './providers/provider-validation';
+import { AI_SETTINGS_DAY_BOUNDS, assertWholeNumberInBounds } from './ai-limit-bounds';
 
 export type AiSettingsView = {
   id: string;
@@ -122,8 +123,10 @@ function readGlpiLastTest(value: unknown): StoredConnectionTest | null {
   return { ok: raw.ok, tested_at: testedAt, ...storedTestDetail(raw) };
 }
 
-/** The view an audit entry keeps: everything but the last test, which is never audited. */
-/** The history keeps the codes of the provider's reasons, named in the reader's language. */
+/**
+ * The view an audit entry keeps: everything but the last test, which is never audited, and the
+ * provider's reasons in English (the history keeps their codes, named in the reader's language).
+ */
 function auditView(view: AiSettingsView): Omit<AiSettingsView, 'glpi_last_test' | 'provider_validation_errors'> {
   const { glpi_last_test: _lastTest, provider_validation_errors: _messages, ...rest } = view;
   return rest;
@@ -338,16 +341,12 @@ export class AiSettingsService {
     }
     if (Object.prototype.hasOwnProperty.call(input, 'mcp_key_max_lifetime_days')) {
       const value = input.mcp_key_max_lifetime_days;
-      if (value != null && (!Number.isInteger(value) || value <= 0)) {
-        throw new BadRequestException('mcp_key_max_lifetime_days must be a positive integer.');
-      }
+      assertWholeNumberInBounds('mcp_key_max_lifetime_days', value, AI_SETTINGS_DAY_BOUNDS);
       settings.mcp_key_max_lifetime_days = value ?? null;
     }
     if (Object.prototype.hasOwnProperty.call(input, 'conversation_retention_days')) {
       const value = input.conversation_retention_days;
-      if (value != null && (!Number.isInteger(value) || value <= 0)) {
-        throw new BadRequestException('conversation_retention_days must be a positive integer.');
-      }
+      assertWholeNumberInBounds('conversation_retention_days', value, AI_SETTINGS_DAY_BOUNDS);
       settings.conversation_retention_days = value ?? null;
     }
     if (Object.prototype.hasOwnProperty.call(input, 'web_search_enabled')) {

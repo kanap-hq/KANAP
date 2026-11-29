@@ -1,4 +1,6 @@
 import * as assert from 'node:assert/strict';
+import { BadRequestException } from '@nestjs/common';
+import { AI_LIMIT_OUT_OF_RANGE, AI_SETTINGS_DAY_BOUNDS } from '../ai-limit-bounds';
 import { AiSettingsService } from '../ai-settings.service';
 import { AiSettings } from '../ai-settings.entity';
 import { Features } from '../../config/features';
@@ -296,6 +298,29 @@ async function testRemovedFieldsAreDropped() {
   for (const key of [...Object.keys(removed), 'has_llm_api_key']) assert.equal(key in view, false, `${key} is not in the view`);
 }
 
+async function testDaysOutOfTheirBoundsAreRefusedWithTheirCode() {
+  // 3000000000 days passed the old check and overflowed the integer column (a 500).
+  for (const field of ['conversation_retention_days', 'mcp_key_max_lifetime_days'] as const) {
+    for (const value of [3_000_000_000, 3_651, 0, 1.5]) {
+      const saved: AiSettings[] = [];
+      const service = createService(createMockSettings(), { saved });
+      const body = await service.update('tenant-1', { [field]: value }).then(
+        () => assert.fail(`${field} ${value} should be refused`),
+        (error: unknown) => {
+          assert.ok(error instanceof BadRequestException, `${field} ${value}: expected a 400, got ${String(error)}`);
+          return error.getResponse() as any;
+        },
+      );
+      assert.equal(body.code, AI_LIMIT_OUT_OF_RANGE, `${field} ${value}`);
+      assert.deepEqual(body.params, { min: 1, max: 3650 });
+      assert.equal(saved.length, 0);
+    }
+    const accepted = await createService(createMockSettings()).update('tenant-1', { [field]: 3650 });
+    assert.equal(accepted[field], 3650);
+  }
+  assert.deepEqual(AI_SETTINGS_DAY_BOUNDS, { min: 1, max: 3650 });
+}
+
 async function run() {
   await testRejectsWebSearchWhenEnvVarAbsent();
   await testAcceptsWebSearchWhenEnvVarPresent();
@@ -309,6 +334,7 @@ async function run() {
   await testIncompleteModelWhileTheAssistantIsOff();
   await testIncludedModelConfirmationStillRequiredToTurnOn();
   await testRemovedFieldsAreDropped();
+  await testDaysOutOfTheirBoundsAreRefusedWithTheirCode();
   console.log('ai-settings.service.spec: ok');
 }
 

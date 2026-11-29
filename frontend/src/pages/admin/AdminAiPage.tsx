@@ -86,12 +86,13 @@ function getBuiltinUsageRatio(usage?: { count: number; limit: number } | null): 
   return Math.min(1, usage.count / usage.limit);
 }
 
-/** A number of days: empty for none, else a whole number of 1 or more. */
-function parseDays(text: string): { ok: true; value: number | null } | { ok: false } {
+/** A number of days: empty for none, else a whole number within the bounds the server checks. */
+function parseDays(text: string, bounds: { min: number; max: number }): { ok: true; value: number | null } | { ok: false } {
   const trimmed = text.trim();
   if (!trimmed) return { ok: true, value: null };
-  if (!/^\d+$/.test(trimmed) || Number(trimmed) < 1) return { ok: false };
-  return { ok: true, value: Number(trimmed) };
+  const value = Number(trimmed);
+  if (!/^\d+$/.test(trimmed) || value < bounds.min || value > bounds.max) return { ok: false };
+  return { ok: true, value };
 }
 
 /** A switch left of its label, its refusal under it. */
@@ -140,13 +141,16 @@ function DaysField({
   label,
   stored,
   placeholder,
+  bounds,
   autosave,
   save,
 }: {
   field: 'conversation_retention_days' | 'mcp_key_max_lifetime_days';
   label: string;
   stored: number | null;
-  placeholder?: string;
+  /** What an empty field means. */
+  placeholder: string;
+  bounds: { min: number; max: number };
   autosave: ReturnType<typeof useSettingsAutosave>;
   save: (field: string, value: number | null) => Promise<void>;
 }) {
@@ -156,7 +160,7 @@ function DaysField({
   const [invalid, setInvalid] = useState(false);
   const onChange = (text: string) => {
     draft.setDraft(text);
-    const parsed = parseDays(text);
+    const parsed = parseDays(text, bounds);
     setInvalid(!parsed.ok);
     const value = parsed.ok ? parsed.value : null;
     autosave.type(field, !parsed.ok || value === requested.held() ? null : async () => {
@@ -171,7 +175,7 @@ function DaysField({
   };
   const refusal = autosave.errorOf(field);
   const error = invalid
-    ? t('aiAdmin.fields.daysInvalid')
+    ? t('aiAdmin.limits.outOfBounds', bounds)
     : refusal ? getApiErrorMessage(refusal, t, t('aiAdmin.messages.saveFailed')) : null;
   return (
     <SettingField label={label} error={error}>
@@ -589,6 +593,8 @@ export default function AdminAiPage() {
                 field="conversation_retention_days"
                 label={t('aiAdmin.fields.conversationRetentionDays')}
                 stored={settings.conversation_retention_days}
+                placeholder={t('it:pages.settings.placeholders.noLimit')}
+                bounds={settingsQuery.data!.day_bounds}
                 autosave={autosave}
                 save={saveField}
               />
@@ -634,6 +640,7 @@ export default function AdminAiPage() {
                 label={t('aiAdmin.fields.keyMaxLifetimeDays')}
                 stored={settings.mcp_key_max_lifetime_days}
                 placeholder={t('aiAdmin.shared.never')}
+                bounds={settingsQuery.data!.day_bounds}
                 autosave={autosave}
                 save={saveField}
               />

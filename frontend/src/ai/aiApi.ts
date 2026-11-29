@@ -123,6 +123,8 @@ export type AiSettingsPayload = {
     updated_at: string;
   };
   available_providers: ProviderDescriptor[];
+  /** The bounds of both numbers of days (retention, key lifetime), as the server checks them. */
+  day_bounds: { min: number; max: number };
 };
 
 export type AiProviderTestResult = {

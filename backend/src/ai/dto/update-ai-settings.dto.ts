@@ -1,4 +1,4 @@
-import { IsBoolean, IsInt, IsString, IsUrl, IsUUID, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsBoolean, IsInt, IsString, IsUrl, IsUUID, MaxLength, ValidateIf } from 'class-validator';
 
 export class UpdateAiSettingsDto {
   @ValidateIf((_, value) => value !== undefined)
@@ -14,13 +14,13 @@ export class UpdateAiSettingsDto {
   chat_model_config_id?: string | null;
 
   @ValidateIf((_, value) => value !== undefined && value !== null)
+  // Bounds: AI_SETTINGS_DAY_BOUNDS, checked by the service with a code the page writes.
   @IsInt()
-  @Min(1)
   mcp_key_max_lifetime_days?: number | null;
 
   @ValidateIf((_, value) => value !== undefined && value !== null)
+  // Bounds: AI_SETTINGS_DAY_BOUNDS, checked by the service with a code the page writes.
   @IsInt()
-  @Min(1)
   conversation_retention_days?: number | null;
 
   @ValidateIf((_, value) => value !== undefined)

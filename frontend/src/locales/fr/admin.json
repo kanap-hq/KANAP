@@ -24,8 +24,7 @@
       "conversationRetentionDays": "Conservation des conversations (jours)",
       "keyMaxLifetimeDays": "Durée de vie maximale de la clé (jours)",
       "label": "Libellé",
-      "labelPlaceholder": "Ex. : Client MCP de bureau",
-      "daysInvalid": "Saisissez un nombre entier de jours, 1 ou plus."
+      "labelPlaceholder": "Ex. : Client MCP de bureau"
     },
     "glpi": {
       "description": "Configurez des identifiants GLPI propres à l'espace de travail pour que {{agent}} puisse importer des tickets GLPI sélectionnés en tâches après confirmation de l'utilisateur.",

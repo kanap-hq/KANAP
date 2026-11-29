@@ -24,8 +24,7 @@
       "conversationRetentionDays": "Conversation retention (days)",
       "keyMaxLifetimeDays": "Key max lifetime (days)",
       "label": "Label",
-      "labelPlaceholder": "e.g., desktop MCP client",
-      "daysInvalid": "Enter a whole number of days, 1 or more."
+      "labelPlaceholder": "e.g., desktop MCP client"
     },
     "glpi": {
       "description": "Configure GLPI credentials for this workspace so {{agent}} can import selected GLPI tickets as tasks after user confirmation.",

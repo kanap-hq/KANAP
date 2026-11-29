@@ -908,6 +908,8 @@ describe('AdminAiPage autosave', () => {
               instance_features: { ai_chat: true, ai_mcp: true, ai_settings: true, ai_web_search: webSearchReady },
               settings,
               available_providers: [],
+              // As `GET /ai/settings` answers them (ai-limit-bounds.ts).
+              day_bounds: { min: 1, max: 3650 },
             },
           });
         case '/ai/model-configs':
@@ -1129,16 +1131,42 @@ describe('AdminAiPage autosave', () => {
     expect(within(causes).queryByText('API key is required.')).not.toBeInTheDocument();
   });
 
-  it('says nothing is sent for a number of days that is not one', async () => {
+  it('says nothing is sent for a number of days out of its bounds', async () => {
     renderPage();
     const retention = await screen.findByRole('textbox', { name: 'Conversation retention (days)' });
     fireEvent.focus(retention);
     fireEvent.change(retention, { target: { value: '0' } });
     fireEvent.blur(retention);
-    expect(await screen.findByText('Enter a whole number of days, 1 or more.')).toBeInTheDocument();
+    expect(await screen.findByText('Enter a whole number from 1 to 3650.')).toBeInTheDocument();
     expect(retention).toHaveAttribute('aria-invalid', 'true');
+    // Above the bound the server reads from the settings route: refused on screen too.
+    const lifetime = screen.getByRole('textbox', { name: 'Key max lifetime (days)' });
+    fireEvent.focus(lifetime);
+    fireEvent.change(lifetime, { target: { value: '3000000000' } });
+    fireEvent.blur(lifetime);
+    expect(lifetime).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getAllByText('Enter a whole number from 1 to 3650.')).toHaveLength(2);
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
     expect(settingsBodies()).toEqual([]);
+  });
+
+  it('writes the server refusal of a number of days under its field', async () => {
+    (api.patch as any).mockRejectedValue(Object.assign(new Error('Request failed'), {
+      response: { status: 400, data: { code: 'AI_LIMIT_OUT_OF_RANGE', message: 'conversation_retention_days must be a whole number from 1 to 3650.', params: { min: 1, max: 3650 } } },
+    }));
+    renderPage();
+    const retention = await screen.findByRole('textbox', { name: 'Conversation retention (days)' });
+    fireEvent.focus(retention);
+    fireEvent.change(retention, { target: { value: '30' } });
+    fireEvent.blur(retention);
+    expect(await screen.findByText('Enter a whole number from 1 to 3650.')).toBeInTheDocument();
+  });
+
+  it('says what an empty number of days means', async () => {
+    settings = { ...STORED, conversation_retention_days: null, mcp_key_max_lifetime_days: null };
+    renderPage();
+    expect(await screen.findByRole('textbox', { name: 'Conversation retention (days)' })).toHaveAttribute('placeholder', 'No limit');
+    expect(screen.getByRole('textbox', { name: 'Key max lifetime (days)' })).toHaveAttribute('placeholder', 'Never');
   });
 
   it('shows the stored value again with the refusal under its field', async () => {

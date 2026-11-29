@@ -12,6 +12,7 @@ import { AiProviderRegistry } from './providers/ai-provider-registry.service';
 import { GlpiService } from './glpi/glpi.service';
 import { AiExecutionContext } from './ai.types';
 import { ReservedToUnscopedDataAccess } from '../data-access/reserved-operations';
+import { AI_SETTINGS_DAY_BOUNDS } from './ai-limit-bounds';
 
 type AiSettingsRequest = {
   tenant?: { id?: string };
@@ -71,6 +72,7 @@ export class AiSettingsController {
           },
           settings: await this.settingsService.toView(settings, { manager }),
           available_providers: this.providerRegistry.list(),
+          day_bounds: AI_SETTINGS_DAY_BOUNDS,
         };
       },
     );

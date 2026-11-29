@@ -24,8 +24,7 @@
       "conversationRetentionDays": "Retención de conversaciones (días)",
       "keyMaxLifetimeDays": "Vida útil máxima de la clave (días)",
       "label": "Etiqueta",
-      "labelPlaceholder": "Ej.: Cliente MCP de escritorio",
-      "daysInvalid": "Introduzca un número entero de días, 1 o más."
+      "labelPlaceholder": "Ej.: Cliente MCP de escritorio"
     },
     "glpi": {
       "description": "Configure credenciales GLPI de este espacio de trabajo para que {{agent}} pueda importar tickets GLPI seleccionados como tareas después de la confirmación del usuario.",

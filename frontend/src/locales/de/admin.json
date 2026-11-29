@@ -24,8 +24,7 @@
       "conversationRetentionDays": "Aufbewahrung von Gesprächen (Tage)",
       "keyMaxLifetimeDays": "Max. Lebensdauer des Schlüssels (Tage)",
       "label": "Bezeichnung",
-      "labelPlaceholder": "z. B. Desktop MCP-Client",
-      "daysInvalid": "Geben Sie eine ganze Zahl von Tagen ein, mindestens 1."
+      "labelPlaceholder": "z. B. Desktop MCP-Client"
     },
     "glpi": {
       "description": "Konfigurieren Sie die GLPI-Zugangsdaten dieses Arbeitsbereichs, damit {{agent}} ausgewählte GLPI-Tickets nach Benutzerbestätigung als Aufgaben importieren kann.",
