@@ -589,6 +589,11 @@ async function testSideWithoutModule(tenantId: string, data: HistorySeed) {
       assert.equal(read.history?.table, 'portfolio_projects', message);
       withheld(change(read.history?.item, 'application').after, 'application');
     }
+    // An id two families ask for reads as the one that may hold it: the project, for a reader of the
+    // applications who does not read the portfolio; for a reader of neither, a record.
+    const project = data.project.toLowerCase();
+    withheld((await detail(runner, tenantId, fromProject, { organization: 'reader', applications: 'reader' })).referenced_records?.[project], 'project');
+    withheld((await detail(runner, tenantId, fromProject, {})).referenced_records?.[project], 'record');
   });
   console.log('  a reader with no module reads a link set on the side that exists or that the payload lists: OK');
 }

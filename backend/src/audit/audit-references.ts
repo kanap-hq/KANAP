@@ -251,9 +251,13 @@ export async function loadAuditReferences(
     const row = families.map((family) => rows.get(family)?.get(id)).find((found) => found !== undefined);
     if (row) records[id] = { ref: row.reference ?? null, name: row.label?.trim() || null };
     // Deleted only when every family that asks for the id was read and holds no such record. A
-    // family the reader does not read, or a record outside their scope, reads as its kind.
+    // family the reader does not read, or a record outside their scope, reads as its kind: the
+    // family that may still hold it, or "a record" when several may.
     else if (families.every((family) => deleted.get(family)?.has(id))) records[id] = { deleted: true };
-    else records[id] = { hidden: true, kind: families[0] };
+    else {
+      const possible = families.filter((family) => !deleted.get(family)?.has(id));
+      records[id] = { hidden: true, kind: possible.length === 1 ? possible[0] : 'record' };
+    }
   }
   for (const [table, setting] of settings) {
     if (!readable[setting.parent]) {
