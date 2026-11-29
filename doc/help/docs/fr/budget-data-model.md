@@ -192,7 +192,7 @@ Chaque fichier ci-dessous s'exporte et s'importe depuis la page qui gère l'obje
 | Fournisseurs | Oui | Oui | `name` | [Fournisseurs](suppliers.md) |
 | Valeurs analytiques | Oui | Oui | `axis_code` et `name` | [Dimensions analytiques](analytics.md) |
 | Calendriers de jours ouvrés | Oui | Oui | `code`, une ligne par calendrier et par année | [Calendriers de jours ouvrés](working-day-calendars.md) |
-| Utilisateurs | Oui | Oui | `email` | [Fichier CSV des utilisateurs](admin.md#fichier-csv-des-utilisateurs) |
+| Utilisateurs | Oui | Oui | `email` | [Fichier CSV des utilisateurs](users.md#fichier-csv-des-utilisateurs) |
 | Contrats | Oui | Oui | `name` et `supplier_name` | [Contrats](contracts.md). Le fichier ne porte pas les liens vers les lignes budgétaires |
 | Ventilations | Depuis les rapports de refacturation | Non | | [Rapports](reports.md) |
 | Lignes Quantité et prix, paramètres des colonnes budgétaires, gels, devises | Non | Non | | Réglés à l'écran |

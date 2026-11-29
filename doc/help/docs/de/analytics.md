@@ -55,7 +55,7 @@ Ein neuer Arbeitsbereich beginnt mit vier empfohlenen Dimensionen und ihren Wert
 - Klicken Sie auf **Hinzufügen**. Eine Meldung nennt, was angelegt wurde, zum Beispiel „3 Dimensionen hinzugefügt: Kostenart, IT-Bereich, Zweck.“
 - Die Kostenart kommt auf die Standarddimension, wenn diese weder einen Namen noch Werte hat. Andernfalls wird sie als neue Dimension mit dem Code `cost_pool` angelegt.
 - Trägt eine andere Dimension bereits den Namen, erhält die neue eine Nummer, zum Beispiel **Priorität (2)**.
-- Das [Audit-Protokoll](admin.md#audit-protokoll) erfasst jede angelegte Dimension und jeden angelegten Wert.
+- Das [Audit-Protokoll](audit-log.md) erfasst jede angelegte Dimension und jeden angelegten Wert.
 
 **Arbeitsbereiche, die vor den empfohlenen Dimensionen angelegt wurden**, behalten drei Dimensionen zur Klassifizierung von CAPEX-Zeilen, die für **Nur CAPEX** gelten, erforderlich und aktiviert sind: **PP&E type** (`ppe_type`: Hardware, Software), **Investment type** (`investment_type`: Replacement, Capacity, Productivity, Security, Conformity, Business growth, Other) und **Priority** (`priority`: Mandatory, High, Medium, Low). Ihre Namen und Werte sind englisch. Sie funktionieren wie jede andere Dimension.
 
@@ -179,7 +179,7 @@ So ändern Sie die Reihenfolge:
 2. Ziehen Sie die Dimensionen an ihren Platz, mit der Maus oder mit der Tastatur. Die Tasten sind dieselben wie bei den Werten: Siehe [Werte ordnen](#werte-ordnen).
 3. Klicken Sie auf **Speichern**. **Abbrechen** lässt die Reihenfolge, wie sie war.
 
-Die neue Reihenfolge erscheint sofort. Das [Audit-Protokoll](admin.md#audit-protokoll) erfasst eine Änderung für jede verschobene Dimension, mit ihrer Position vorher und nachher.
+Die neue Reihenfolge erscheint sofort. Das [Audit-Protokoll](audit-log.md) erfasst eine Änderung für jede verschobene Dimension, mit ihrer Position vorher und nachher.
 
 ### OPEX- oder CAPEX-Dimensionen
 
@@ -233,7 +233,7 @@ Die Schaltfläche **Löschen** (Papierkorbsymbol) in der Kopfzeile löscht die D
 - Eine Dimension, deren Werte keine Zeile verwendet, fragt zuerst, zum Beispiel „Wiederkehr löschen?“ mit „Ihre 2 Werte werden ebenfalls gelöscht.“, dann **Löschen**.
 - Eine von Budgetzeilen verwendete Dimension fragt zuerst, mit der Anzahl der Zeilen: „Ihre 3 Werte werden gelöscht, und sie wird aus 6 Budgetzeilen entfernt. Diese Daten können nicht wiederhergestellt werden.“ Klicken Sie auf **Trotzdem löschen**, um fortzufahren. Die Zeilen verlieren ihren Wert in dieser Dimension, und ihr Verlauf erfasst die Änderung.
 
-Die Standarddimension hat keine Schaltfläche **Löschen**: Sie kann nicht gelöscht werden. Das [Audit-Protokoll](admin.md#audit-protokoll) erfasst die gelöschte Dimension mit der Anzahl ihrer Werte und Zeilen, jeden gelöschten Wert und jede Zeile, die einen Wert verloren hat.
+Die Standarddimension hat keine Schaltfläche **Löschen**: Sie kann nicht gelöscht werden. Das [Audit-Protokoll](audit-log.md) erfasst die gelöschte Dimension mit der Anzahl ihrer Werte und Zeilen, jeden gelöschten Wert und jede Zeile, die einen Wert verloren hat.
 
 Um die Werte stattdessen auf den Zeilen zu behalten, deaktivieren Sie die Dimension.
 
@@ -284,7 +284,7 @@ So ändern Sie die Reihenfolge:
 2. Ziehen Sie die Werte mit der Maus an ihren Platz. Mit der Tastatur gehen Sie zu einem Wert, drücken Leertaste oder Eingabe, um ihn aufzunehmen, verschieben ihn mit den Pfeiltasten und drücken dann Leertaste oder Eingabe, um ihn abzulegen. Escape setzt ihn an seinen Platz zurück.
 3. Klicken Sie auf **Speichern**. **Abbrechen** lässt die Reihenfolge, wie sie war.
 
-Die neue Reihenfolge erscheint sofort in den Listen und Filtern. Das [Audit-Protokoll](admin.md#audit-protokoll) erfasst die Änderung an der Dimension, mit der Reihenfolge vorher und nachher.
+Die neue Reihenfolge erscheint sofort in den Listen und Filtern. Das [Audit-Protokoll](audit-log.md) erfasst die Änderung an der Dimension, mit der Reihenfolge vorher und nachher.
 
 ### OPEX- oder CAPEX-Werte
 

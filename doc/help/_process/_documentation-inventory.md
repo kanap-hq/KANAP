@@ -28,6 +28,7 @@ _Note: Supplemental Fast Track guides are excluded from these route-based counts
 
 | Date | Doc File | Changes |
 |------|----------|---------|
+| 2026-11-29 | `admin.md`, `users.md`, `roles.md`, `audit-log.md`, `billing.md`, `authentication.md` (en; fr/de/es moved, their new passages by the translation pass) | The administration chapter is split into pages. `admin.md` keeps its address as the overview of the **Administration** menu: where it is, who opens each page, cloud and on-premise differences, one short section per menu entry (the sections of the moved pages keep the former anchors), Branding, Sample data, **My account** (formerly Settings) and Tips; the removed administration hub is gone. Each new page opens on **Where to find it**; Users opens with `users:admin`, Billing with `billing:reader` (changes by a billing admin). Links into the moved chapters point to the new pages. Wired mkdocs nav (fr/de/es labels from the menu), `index.md`, `docUrls.ts`, the settings page registry, `doc-update-map.tsv`. |
 | 2026-11-28 | `currencies.md`, `budget-operations.md` (en; fr/de/es by the translation pass) | `currencies`: retitled **Currencies**; the page opens read-only to readers of Budget settings and operations (`budget_ops:reader`, the built-in Budget Member, not the Budget Reader), without the **Operations** section or **Enter a rate**; currencies chosen in the ISO list and the allowed currencies as chips (empty reads **All currencies**, grey chips for the reporting and default currencies, the clear button allows every currency again); each field saved when chosen, no Save or Reset; Cancel or Escape in the reporting currency dialog puts the former currency back; **Force FX rates sync** becomes **Refresh rates** (Operations section, no confirmation, result beside the button), with every mention; a new currency fetches the current year, a removal fetches nothing; the import example now describes the budget file's refusal. `budget-operations`: Currencies moves to the read-only row of the card table. |
 | 2026-11-28 | _Settings vocabulary (en)_ | Three words: **Administration** (the organisation, top tab), **Settings** (a module: **Budget management > Settings**, formerly Administration; section renamed **Budget settings** in the navigation), **My account** (the user menu and its page, formerly My profile). "Workspace: **X**" lines read "Module: **X**"; **Admin** paths read **Administration**; **Reset budget column** reads **Clear a budget column**. 39 English pages; fr, de and es follow in the translation pass. |
 | 2026-11-28 | `budget-operations.md` (en; fr/de/es by the translation pass) | The built-in Budget Reader no longer reads Budget settings and operations (`budget_ops`): it reads the budget lines, not their settings. The **Settings** entry of the Budget management menu does not show for it, and it cannot open **Budget columns** or **Default allocation method**. Budget Member keeps both pages read-only. `doc/page-and-feature-overview.md` and `doc/features/master-data/currency-management.md` say who opens the budget settings landing and the currency page (`budget_ops:admin`). |
@@ -244,12 +245,12 @@ _Note: `/knowledge/new`, `/knowledge/:id`, and `/knowledge/:id/:tab` are covered
 
 | Route | Component | Status | Doc File |
 |-------|-----------|--------|----------|
-| `/admin/users` | UsersPage | **DOCUMENTED** | `admin.md` |
-| `/admin/roles` | RolesPage | **DOCUMENTED** | `admin.md` |
-| `/admin/audit-logs` | AuditLogsPage | **DOCUMENTED** | `admin.md` |
+| `/admin/users` | UsersPage | **DOCUMENTED** | `users.md` |
+| `/admin/roles` | RolesPage | **DOCUMENTED** | `roles.md` |
+| `/admin/audit-logs` | AuditLogsPage | **DOCUMENTED** | `audit-log.md` |
 | `/admin/data-access` | DataAccessPage | **DOCUMENTED** | `data-access.md` |
-| `/admin/billing` | BillingCenter | **DOCUMENTED** | `admin.md` |
-| `/admin/auth` | AdminAuthPage | **DOCUMENTED** | `admin.md` |
+| `/admin/billing` | BillingCenter | **DOCUMENTED** | `billing.md` |
+| `/admin/auth` | AdminAuthPage | **DOCUMENTED** | `authentication.md` |
 | `/admin/branding` | AdminBrandingPage | **DOCUMENTED** | `branding.md` |
 | `/admin/sample-data` | SampleDataPage | **DOCUMENTED** | `sample-data.md` |
 | `/admin/ai-models` | AdminAiModelsPage | **DOCUMENTED** | `ai-models.md` |

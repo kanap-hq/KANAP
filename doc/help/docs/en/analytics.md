@@ -55,7 +55,7 @@ A new workspace starts with four recommended dimensions and their values, in the
 - Click **Add**. A message lists what was created, for example "3 dimensions added: Cost pool, IT tower, Purpose."
 - The cost pool goes on the default dimension when it has neither a name nor values. Otherwise it is created as a new dimension, with the code `cost_pool`.
 - When another dimension already has the name, the new one gets a number, for example **Priority (2)**.
-- The [Audit log](admin.md#audit-log) records each dimension and value created.
+- The [Audit log](audit-log.md) records each dimension and value created.
 
 **Workspaces created before the recommended dimensions** keep three dimensions that classify CAPEX lines, used for **CAPEX only**, required and enabled: **PP&E type** (`ppe_type`: Hardware, Software), **Investment type** (`investment_type`: Replacement, Capacity, Productivity, Security, Conformity, Business growth, Other) and **Priority** (`priority`: Mandatory, High, Medium, Low). Their names and values are in English. They work like any other dimension.
 
@@ -179,7 +179,7 @@ To change the order:
 2. Drag the dimensions into place, with the mouse or with the keyboard. The keys are the same as for values: see [Ordering values](#ordering-values).
 3. Click **Save**. **Cancel** leaves the order as it was.
 
-The new order shows at once. The [Audit log](admin.md#audit-log) records one change for each dimension that moved, with its position before and after.
+The new order shows at once. The [Audit log](audit-log.md) records one change for each dimension that moved, with its position before and after.
 
 ### OPEX or CAPEX dimensions
 
@@ -233,7 +233,7 @@ The **Delete** button (trash icon) in the header deletes the dimension with its 
 - A dimension whose values no line uses asks first, for example "Delete Recurrence?" with "Its 2 values are deleted too.", then **Delete**.
 - A dimension used by budget lines asks first, with the number of lines: "Its 3 values are deleted, and it is removed from 6 budget lines. This data cannot be recovered." Click **Delete anyway** to go on. The lines lose their value on this dimension, and their history records the change.
 
-The default dimension has no **Delete** button: it cannot be deleted. The [Audit log](admin.md#audit-log) records the deleted dimension with its counts of values and lines, each deleted value, and each line that lost a value.
+The default dimension has no **Delete** button: it cannot be deleted. The [Audit log](audit-log.md) records the deleted dimension with its counts of values and lines, each deleted value, and each line that lost a value.
 
 To keep the values on the lines instead, disable the dimension.
 
@@ -284,7 +284,7 @@ To change the order:
 2. Drag the values into place with the mouse. With the keyboard, move to a value, press Space or Enter to pick it up, move it with the arrow keys, then press Space or Enter to drop it. Escape puts it back.
 3. Click **Save**. **Cancel** leaves the order as it was.
 
-The new order shows at once in the lists and filters. The [Audit log](admin.md#audit-log) records the change on the dimension, with the order before and after.
+The new order shows at once in the lists and filters. The [Audit log](audit-log.md) records the change on the dimension, with the order before and after.
 
 ### OPEX or CAPEX values
 
