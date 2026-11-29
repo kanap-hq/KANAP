@@ -504,7 +504,7 @@ describe('CopyBudgetPage', () => {
       { group: `operations.copyBudget.grid.allocations {"sourceYear":${Y},"destinationYear":${Y + 1}}`, columns: ['allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus'] },
     ]);
     expect(gridColumns().map((col) => col.headerName)).toEqual([
-      'operations.copyBudget.line', 'operations.scope.label',
+      'operations.copyBudget.line', 'budget.type',
       'operations.copyBudget.grid.source', 'operations.copyBudget.grid.current', 'operations.copyBudget.grid.after', 'operations.copyBudget.grid.status',
       'operations.copyBudget.grid.source', 'operations.copyBudget.grid.currentAllocation', 'operations.copyBudget.grid.after', 'operations.copyBudget.grid.status',
     ]);
@@ -856,7 +856,7 @@ describe('CopyBudgetPage', () => {
     expect(screen.queryByRole('columnheader', { name: 'operations.scope.label' })).toBeNull();
     openGrid(1);
     expect(await screen.findByRole('link', { name: 'Servers' })).toHaveAttribute('href', '/ops/budget/BL-500001');
-    expect(screen.queryByRole('columnheader', { name: 'operations.scope.label' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'budget.type' })).toBeNull();
     fireEvent.click(button('preview'));
     await waitFor(() => expect(copyCalls()).toHaveLength(1));
     expect(copyCalls()[0]).toMatchObject({ scope: 'capex' });

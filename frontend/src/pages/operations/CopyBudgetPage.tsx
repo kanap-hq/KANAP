@@ -387,7 +387,8 @@ export default function CopyBudgetPage() {
     if (scope === 'all') {
       defs.push({
         field: 'nature',
-        headerName: t('operations.scope.label'),
+        // One word, as on the list of budget lines: two lines and the sort arrow would take the name's room.
+        headerName: t('budget.type'),
         fit: { kind: 'value' },
         valueFormatter: (p) => (p.value ? t(`operations.scope.${p.value}`) : ''),
         cellStyle: { color: theme.palette.kanap.text.secondary },

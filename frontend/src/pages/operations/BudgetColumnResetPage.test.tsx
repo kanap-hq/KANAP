@@ -195,7 +195,8 @@ describe('BudgetColumnResetPage', () => {
     // In the page frame, the type and the amount keep the width their texts need; the name takes the rest.
     act(() => grid.props.onGridSizeChanged({ clientWidth: 880, clientHeight: 0 }));
     const defs = Object.fromEntries(grid.props.columnDefs.map((col: any) => [col.field, col]));
-    expect(defs.nature.width).toBe(defs.nature.minWidth);
+    // The type's title is one word, as on the list of budget lines: it leaves the room to the name.
+    expect(defs.nature).toMatchObject({ headerName: 'budget.type', width: defs.nature.minWidth });
     expect(defs.currentValue).toMatchObject({ width: 88, minWidth: 88, initialSort: 'desc' });
     expect(defs.product_name).toMatchObject({ minWidth: 220, width: 880 - 2 - defs.nature.width - 88 });
     // The first sort is the amount column's own `initialSort`: a grid `initialState` would not follow the widths.
