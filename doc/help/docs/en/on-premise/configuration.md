@@ -271,16 +271,20 @@ Kadratis uses the AWS SDK v3 S3 client; any provider with S3-compatible behavior
 
 ## Optional: email via Resend
 
+You can set Resend on the [Email](../email.md) page (**Administration → Installation → Email**) instead of the file. As soon as the file sets one of the two variables below, the page shows the Resend settings locked and the file chooses the provider.
+
 | Variable | Description | Example |
 |----------|-------------|---------|
 | `RESEND_API_KEY` | Resend API key | `re_xxxxx` |
 | `RESEND_FROM_EMAIL` | From address. Set it to an address your Resend account may send as: without it, mail is sent from a Kadratis address. | `Kadratis <noreply@company.com>` |
 
-If not configured, Kadratis can still send email through SMTP in single-tenant deployments. If neither Resend nor SMTP is configured, email features are disabled, including user invitations and password reset. See [Password reset](operations.md#password-reset) for the fallback.
+If not configured, Kadratis can still send email through SMTP in single-tenant deployments. If neither Resend nor SMTP is configured, in the file or on the Email page, email features are disabled, including user invitations and password reset. See [Password reset](operations.md#password-reset) for the fallback.
 
 ## Optional: email via SMTP (single-tenant / on-premise only)
 
 SMTP is supported only in `DEPLOYMENT_MODE=single-tenant`. Multi-tenant/cloud deployments continue to use Resend.
+
+You can set the SMTP server on the [Email](../email.md) page (**Administration → Installation → Email**) instead of the file, with no restart. As soon as the file sets one of the variables below, the page shows the whole SMTP server locked and the file chooses the provider. A password entered on the page needs `SETTINGS_ENCRYPTION_SECRET` (see [Optional: AI features](#optional-ai-features)).
 
 | Variable        | Description                          | Example                       |
 | --------------- | ------------------------------------ | ----------------------------- |
@@ -296,7 +300,7 @@ Notes:
 - `SMTP_HOST` and `SMTP_FROM` are both required. With only one of them, SMTP stays off.
 - `SMTP_USER` and `SMTP_PASSWORD` go together: set both, or leave both unset for relays that trust the source host/IP. Setting only one stops the API from starting.
 - If `SMTP_SECURE` is unset, Kadratis defaults to `true` for port `465` and `false` otherwise.
-- If both SMTP and Resend are configured in single-tenant mode, SMTP takes precedence.
+- If the file configures both SMTP and Resend in single-tenant mode, SMTP takes precedence. On the Email page, **Send through** chooses.
 - `SMTP_FROM` should be an address your SMTP server is allowed to send as.
 - A relay on the Kadratis server itself: set `SMTP_HOST=host.docker.internal`, which is how the API container reaches the server. The relay must listen on the Docker bridge address (`172.17.0.1` by default). A relay installed on the server also needs a firewall rule that allows its port from the Docker networks (see the command below). A relay run as a Docker container with a published port needs none.
 - The address `172.17.0.1` exists only once Docker runs. A relay installed on the server that listens on it must start after Docker, as the storage does in the [installation example](installation-example.md#5-object-storage-rustfs). With systemd, create the file `/etc/systemd/system/<relay service>.service.d/override.conf` (the name of the relay's service in place of `<relay service>`) with two lines, `[Unit]` then `After=docker.service`, and run `sudo systemctl daemon-reload`.
@@ -349,9 +353,11 @@ This rule is for a relay installed on the server. A relay that runs in a Docker 
 
 ### Test the email
 
-After a change to the email settings, recreate the API (`docker compose -f infra/compose.onprem.yml up -d api`). The API log then shows `Email transport selected` (see [What the API log shows at start](#what-the-api-log-shows-at-start)). To send a test message, open the sign-in page, choose **Forgot password** and enter the email of an existing account that signs in with a password. The message arrives with a link that starts with your `APP_BASE_URL`. Accounts that sign in with Microsoft Entra receive no reset message.
+After a change to the email variables of the file, recreate the API (`docker compose -f infra/compose.onprem.yml up -d api`). The API log then shows `Email transport selected` (see [What the API log shows at start](#what-the-api-log-shows-at-start)). A change made on the Email page applies at once.
 
-When sending fails, the message does not arrive and the API log has an `ERROR` line with the reason. For a relay whose certificate the API does not trust, the reason is `unable to verify the first certificate` (or `self-signed certificate`) and the code is `ESOCKET`. The API does not trust the authority that signed the relay's certificate: see [Certificates from an internal authority](#optional-certificates-from-an-internal-authority). Installing the authority on the server itself does not change the container.
+To send a test message, open **Administration → Installation → Email** and choose **Test** on the card of your provider. Kadratis sends one message to your own sign-in address, with the values on the card, and says on the card why a failure happened. See [Testing](../email.md#testing).
+
+When an invitation or a password reset fails to send, the message does not arrive and the API log has an `ERROR` line with the reason. For a relay whose certificate the API does not trust, the reason is `unable to verify the first certificate` (or `self-signed certificate`) and the code is `ESOCKET`. The API does not trust the authority that signed the relay's certificate: see [Certificates from an internal authority](#optional-certificates-from-an-internal-authority). Installing the authority on the server itself does not change the container.
 
 ## Optional: certificates from an internal authority
 
@@ -394,11 +400,11 @@ All AI features are off by default on an on-premise installation. Three switches
 | `AI_CHAT_ENABLED` | Turns on the [Kad chat assistant](../ai-assistant.md) for the installation. | `false` |
 | `AI_MCP_ENABLED` | Turns on the MCP server: API keys and connections without a key. See [Connecting AI assistants over MCP](#connecting-ai-assistants-over-mcp). | `false` |
 | `AI_SETTINGS_ENABLED` | Opens **Administration → Artificial intelligence** (AI models, Kad settings) and the [agents](../agents-overview.md) to administrators. Without it nobody can set up a provider. | `false` |
-| `SETTINGS_ENCRYPTION_SECRET` | Secret that encrypts the provider keys and connection tokens you enter in Kadratis. Generate it with `openssl rand -hex 32`. Its former name, `AI_SETTINGS_ENCRYPTION_SECRET`, still works. | *unset* |
+| `SETTINGS_ENCRYPTION_SECRET` | Secret that encrypts the provider keys, connection tokens, SMTP password and Resend key you enter in Kadratis. Generate it with `openssl rand -hex 32`. Its former name, `AI_SETTINGS_ENCRYPTION_SECRET`, still works. | *unset* |
 
 Notes:
 
-- Without `SETTINGS_ENCRYPTION_SECRET`, Kadratis refuses to store a provider key ("AI secret storage is not configured on this instance"). When keys are already stored, the API says so in its start-up log.
+- Without `SETTINGS_ENCRYPTION_SECRET`, Kadratis refuses to store a provider key ("AI secret storage is not configured on this instance"), an SMTP password or a Resend key. When keys are already stored, the API says so in its start-up log.
 - Changing `SETTINGS_ENCRYPTION_SECRET` later makes the stored keys unreadable. Back it up with `.env`, and enter the keys again if you lose it.
 - If your `.env` still uses `AI_SETTINGS_ENCRYPTION_SECRET`, keep it, or rename it with the same value. The API refuses to start when both names are set to different values.
 - An on-premise installation has no model included: you add your own provider or model server under **Administration → Artificial intelligence → AI models**. See [AI models](../ai-models.md) and [Kad settings](../ai-settings.md). Each tenant also has its own switches there.

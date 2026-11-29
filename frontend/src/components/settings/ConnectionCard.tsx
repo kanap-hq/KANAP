@@ -57,6 +57,11 @@ export interface ConnectionCardProps {
   /** Save cannot run although something changed (a secret to enter again). */
   saveDisabled?: boolean;
   /**
+   * Save stays on while nothing changed: a saved value that cannot be read is removed with it.
+   * Leaving the page does not ask first.
+   */
+  removable?: boolean;
+  /**
    * Back to the saved values (masked secret, Replace): a Cancel after Save. Give it only while
    * something on the card differs from what is saved, or a secret is being replaced.
    */
@@ -142,6 +147,7 @@ export function ConnectionCard(props: ConnectionCardProps) {
     testDisabled = false,
     onSave,
     saveDisabled = false,
+    removable = false,
     onCancel,
     source = 'screen',
     fileHint,
@@ -233,7 +239,7 @@ export function ConnectionCard(props: ConnectionCardProps) {
                 </Button>
               )}
               {!locked && (actions ?? (onSave && (
-                <Button variant="action-primary" onClick={onSave} disabled={!dirty || saving || saveDisabled}>
+                <Button variant="action-primary" onClick={onSave} disabled={!(dirty || removable) || saving || saveDisabled}>
                   {saving ? t('common:status.saving') : t('common:buttons.save')}
                 </Button>
               )))}
@@ -279,6 +285,8 @@ export interface ConnectionSecretFieldProps {
    * a neutral line says the saved value will not follow and how to keep it.
    */
   optional?: boolean;
+  /** The neutral line of an optional secret emptied for another reason than its address. */
+  emptiedNote?: string;
   /** The card's `locked`: the saved secret only says it is set. */
   locked?: boolean;
   /** An example of the shape, for an empty field. */
@@ -306,6 +314,7 @@ export function ConnectionSecretField({
   onChange,
   addressChanged = false,
   optional = false,
+  emptiedNote,
   locked = false,
   placeholder,
   error,
@@ -319,7 +328,7 @@ export function ConnectionSecretField({
   const showDots = stored && !addressChanged && (locked || !replacing);
   const emptiedByAddress = addressChanged && !value.trim();
   const shownError = error ?? (emptiedByAddress && !optional ? t('admin:integrations.secretAddressChanged') : null);
-  const note = emptiedByAddress && optional && !error ? t('admin:integrations.optionalSecretAddressChanged') : null;
+  const note = emptiedByAddress && optional && !error ? emptiedNote ?? t('admin:integrations.optionalSecretAddressChanged') : null;
 
   React.useEffect(() => {
     if (replacing) inputRef.current?.focus();

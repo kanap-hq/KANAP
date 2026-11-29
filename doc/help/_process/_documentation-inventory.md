@@ -13,7 +13,7 @@ This document tracks documentation coverage for the Kadratis user manual.
 | IT Landscape | 14 | 14 | 0 |
 | Knowledge | 1 | 1 | 0 |
 | Master Data | 8 | 8 | 0 |
-| Admin & Settings | 19 | 19 | 0 |
+| Admin & Settings | 20 | 20 | 0 |
 | Kad | 1 | 1 | 0 |
 | AI Agents | 5 | 5 | 0 |
 | Reports | 9 | 9 | 0 |
@@ -28,6 +28,7 @@ _Note: Supplemental Fast Track guides are excluded from these route-based counts
 
 | Date | Doc File | Changes |
 |------|----------|---------|
+| 2026-11-29 | `email.md` (new), `on-premise/configuration.md` (en; fr/de/es by the translation pass) | New page **Email** (`/admin/installation/email`, Installation section of the Administration menu): the choice between SMTP server and Resend on site, the two cards, **Test** to one's own address and its failure causes, a group set in the configuration file shown locked, the encryption key for the password and the key. `configuration.md`: the Resend and SMTP sections point to the page, **Test the email** describes the button. Wired mkdocs nav (fr/de/es labels from the menu), `docUrls.ts`, the settings page registry, `doc-update-map.tsv`. |
 | 2026-11-29 | `ai-settings.md` (en; fr/de/es by the translation pass) | Every field saves by itself (new **Saving** section, the **Save settings** button is gone); a refusal shows under its field; **Provider** renamed **Model**, the status chips replaced by the **Provider ready / Provider incomplete** line and its causes; **Enable chat** opens the confirmation as it is switched on; while the provider is incomplete only switching chat on and choosing an unusable model are refused; **Web search** saves without a test; **Create key** only while MCP is on; the MCP journal folded at the bottom. New section **Web search key and limits** (on-premise operator: the Brave Search key card, the three limits with their ranges, what a search sends to Brave). `doc-update-map.tsv` maps `frontend/src/pages/admin/AiInstallationBlocks.tsx`. |
 | 2026-11-29 | `admin.md`, `users.md`, `roles.md`, `audit-log.md`, `billing.md`, `authentication.md` (en; fr/de/es moved, their new passages by the translation pass) | The administration chapter is split into pages. `admin.md` keeps its address as the overview of the **Administration** menu: where it is, who opens each page, cloud and on-premise differences, one short section per menu entry (the sections of the moved pages keep the former anchors), Branding, Sample data, **My account** (formerly Settings) and Tips; the removed administration hub is gone. Each new page opens on **Where to find it**; Users opens with `users:admin`, Billing with `billing:reader` (changes by a billing admin). Links into the moved chapters point to the new pages. Wired mkdocs nav (fr/de/es labels from the menu), `index.md`, `docUrls.ts`, the settings page registry, `doc-update-map.tsv`. |
 | 2026-11-28 | `currencies.md`, `budget-operations.md` (en; fr/de/es by the translation pass) | `currencies`: retitled **Currencies**; the page opens read-only to readers of Budget settings and operations (`budget_ops:reader`, the built-in Budget Member, not the Budget Reader), without the **Operations** section or **Enter a rate**; currencies chosen in the ISO list and the allowed currencies as chips (empty reads **All currencies**, grey chips for the reporting and default currencies, the clear button allows every currency again); each field saved when chosen, no Save or Reset; Cancel or Escape in the reporting currency dialog puts the former currency back; **Force FX rates sync** becomes **Refresh rates** (Operations section, no confirmation, result beside the button), with every mention; a new currency fetches the current year, a removal fetches nothing; the import example now describes the budget file's refusal. `budget-operations`: Currencies moves to the read-only row of the card table. |
@@ -259,6 +260,7 @@ _Note: `/knowledge/new`, `/knowledge/:id`, and `/knowledge/:id/:tab` are covered
 | `/admin/ai-usage` | AdminAiUsagePage | **DOCUMENTED** | `ai-usage.md` |
 | `/admin/integrations` | AdminIntegrationsPage | **DOCUMENTED** | `integrations.md` |
 | `/admin/all-settings` | AllSettingsPage | **DOCUMENTED** | `all-settings.md` |
+| `/admin/installation/email` | InstallationEmailPage | **DOCUMENTED** | `email.md` |
 | `/admin/installation/scheduled-tasks` | ScheduledTasksPage | **DOCUMENTED** | `scheduled-tasks.md` (former address `/admin/scheduled-tasks` redirects) |
 | `/settings` | SettingsPage | **DOCUMENTED** | mapped to `fast-track/getting-started.md` in `docUrls.ts` (personal settings are covered in the Getting Started guide) |
 | `/settings/connected-apps` | ConnectedAppsTab | **DOCUMENTED** | `connected-apps.md` (mapped before the `/settings` rule in `docUrls.ts`) |

@@ -89,5 +89,8 @@ export class InstallationSettingsSnapshot {
   }
 }
 
+/** Another snapshot than this process's one (a spec standing for a second process). */
+export const INSTALLATION_SETTINGS_SNAPSHOT = Symbol('INSTALLATION_SETTINGS_SNAPSHOT');
+
 /** The snapshot of this process, read by the reading sites. */
 export const installationSettingsSnapshot = new InstallationSettingsSnapshot();

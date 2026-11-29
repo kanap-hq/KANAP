@@ -115,7 +115,8 @@
         "integrations": "Intégrations",
         "installation": "Installation"
       },
-      "dataAccess": "Accès aux données"
+      "dataAccess": "Accès aux données",
+      "email": "Courriel"
     },
     "platform": {
       "tenants": "Tenants",

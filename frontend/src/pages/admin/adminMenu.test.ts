@@ -63,7 +63,7 @@ describe('adminMenu: the first page /admin opens, by profile of the recette', ()
 
   it('opens the first page of a group when one is asked', () => {
     expect(firstAdminEntry(context({ singleTenant: true, claims: administrator }), 'installation')?.to)
-      .toBe('/admin/installation/scheduled-tasks');
+      .toBe('/admin/installation/email');
     expect(firstAdminEntry(context({ singleTenant: true, grants: { users: 'admin' } }), 'installation')).toBeNull();
   });
 });
@@ -98,7 +98,7 @@ describe('adminMenu: the pages of the Organization right', () => {
 
   it('shows every page to the Administrator on site, Installation last', () => {
     expect(paths(context({ singleTenant: true, claims: administrator }))).toEqual([
-      ...users, ...organizationPages, '/admin/installation/scheduled-tasks', allSettings,
+      ...users, ...organizationPages, '/admin/installation/email', '/admin/installation/scheduled-tasks', allSettings,
     ]);
   });
 

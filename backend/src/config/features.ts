@@ -1,6 +1,5 @@
 import { parseDeploymentMode } from '../common/deployment-mode';
 import { parseBoolean } from '../common/env';
-import { hasConfiguredEmailTransport } from '../email/email-config';
 import { installationSettingsSnapshot } from '../installation/installation-settings.snapshot';
 
 // Throws at load on any value other than single-tenant, multi-tenant or unset (unset is
@@ -20,7 +19,8 @@ export const Features = {
   SINGLE_TENANT: isSingleTenant,
   STRIPE_BILLING: !isSingleTenant && !!process.env.STRIPE_SECRET_KEY,
   ENTRA_SSO: !!process.env.ENTRA_CLIENT_ID,
-  EMAIL_ENABLED: hasConfiguredEmailTransport(),
+  // An e-mail transport with what it needs (the file, else the installation's Email page).
+  EMAIL_ENABLED: installationFeatures.EMAIL_ENABLED === true,
   AI_CHAT_ENABLED: parseBoolean(process.env.AI_CHAT_ENABLED),
   AI_MCP_ENABLED: parseBoolean(process.env.AI_MCP_ENABLED),
   AI_SETTINGS_ENABLED: parseBoolean(process.env.AI_SETTINGS_ENABLED),
