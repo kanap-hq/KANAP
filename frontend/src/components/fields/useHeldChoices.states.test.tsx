@@ -1,0 +1,101 @@
+import React, { useState } from 'react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
+import { describe, expect, it, vi } from 'vitest';
+import i18n from '../../i18n';
+import { createAppTheme } from '../../config/ThemeContext';
+import MultiChoiceField from './MultiChoiceField';
+import { useHeldChoices } from './useHeldChoices';
+
+// Every state of a field fed by `useHeldChoices`, crossed: the reading of its options, its value,
+// its list, and whether nothing chosen means every value. Each state gets the same checks.
+
+type Item = { id: string; name: string };
+const OPTIONS: Item[] = [{ id: 'a', name: 'Alpha' }, { id: 'b', name: 'Beta' }];
+const ALL = 'All items';
+
+type Reading = 'pending' | 'failed' | 'loaded' | 'loadedEmpty';
+type Value = 'empty' | 'inOptions' | 'outside' | 'twoOutside';
+type List = 'closed' | 'openedBefore' | 'openedAfter';
+
+const VALUES: Record<Value, string[]> = { empty: [], inOptions: ['a'], outside: ['x'], twoOutside: ['x', 'y'] };
+const optionsOf = (reading: Reading) => (reading === 'loaded' ? OPTIONS : reading === 'loadedEmpty' ? [] : undefined);
+
+function Probe({ reading, initial, allLabel, onChange }: { reading: Reading; initial: string[]; allLabel?: string; onChange: (ids: string[]) => void }) {
+  const [ids, setIds] = useState(initial);
+  const held = useHeldChoices<Item>({
+    options: optionsOf(reading),
+    value: ids,
+    make: (id, name) => ({ id, name }),
+    failed: reading === 'failed',
+    onChange: (next) => { setIds(next); onChange(next); },
+  });
+  return (
+    <ThemeProvider theme={createAppTheme('light')}>
+      <MultiChoiceField<Item> {...held} getOptionLabel={(item) => item.name} getOptionKey={(item) => item.id} allLabel={allLabel} ariaLabel="Items" />
+    </ThemeProvider>
+  );
+}
+
+const STATES: Array<[Reading, Value, List, boolean]> = [];
+for (const reading of ['pending', 'failed', 'loaded', 'loadedEmpty'] as Reading[]) {
+  for (const value of ['empty', 'inOptions', 'outside', 'twoOutside'] as Value[]) {
+    for (const list of ['closed', 'openedBefore', 'openedAfter'] as List[]) {
+      for (const withAll of [true, false]) {
+        // Still loading, the list opened "after" the options is the list opened before them.
+        if (reading === 'pending' && list === 'openedAfter') continue;
+        // No option to hold the value: an empty catalogue has no value in its options.
+        if (reading === 'loadedEmpty' && value === 'inOptions') continue;
+        STATES.push([reading, value, list, withAll]);
+      }
+    }
+  }
+}
+
+const count = (text: string | null | undefined, part: string) => (text ?? '').split(part).length - 1;
+
+describe('a field with held choices, in every state', () => {
+  const failure = i18n.t('common:messages.loadFailed');
+  const waiting = i18n.t('common:selects.loading');
+
+  it.each(STATES)('reading %s, value %s, list %s, all row %s', (reading, value, list, withAll) => {
+    const onChange = vi.fn();
+    const ui = (state: Reading) => <Probe reading={state} initial={VALUES[value]} allLabel={withAll ? ALL : undefined} onChange={onChange} />;
+    const { rerender } = render(ui(list === 'openedBefore' ? 'pending' : reading));
+    const field = () => screen.getByRole('combobox', { name: 'Items', hidden: true });
+    if (list !== 'closed') fireEvent.mouseDown(field());
+    if (list === 'openedBefore') rerender(ui(reading));
+
+    // No gesture, no change.
+    expect(onChange).not.toHaveBeenCalled();
+    const popover = list === 'closed' ? null : document.querySelector('.MuiPopover-paper');
+    const closedText = field().textContent;
+    // A finished reading leaves no waiting row.
+    if (reading !== 'pending') {
+      expect(count(closedText, waiting)).toBe(0);
+      expect(count(popover?.textContent, waiting)).toBe(0);
+    }
+    // The failure is said once in the closed field, once in the open list; never "No options".
+    expect(count(closedText, failure)).toBe(reading === 'failed' ? 1 : 0);
+    expect(count(popover?.textContent, failure)).toBe(reading === 'failed' && popover ? 1 : 0);
+    if (reading === 'failed') expect(document.body.textContent).not.toContain('No options');
+    // A value sent never reads as every value.
+    if (VALUES[value].length > 0) expect(closedText).not.toBe(ALL);
+
+    if (list === 'closed') return;
+    // Tick then untick the first row that can be ticked (or untick then tick it). A list with no
+    // row shows its text without a listbox: nothing to tick there.
+    const firstOpen = () => {
+      const list = screen.queryByRole('listbox');
+      return list ? within(list).queryAllByRole('option').find((option) => option.getAttribute('aria-disabled') !== 'true') : undefined;
+    };
+    for (let gesture = 0; gesture < 2; gesture += 1) {
+      const row = firstOpen();
+      if (row) fireEvent.click(row);
+    }
+    for (const [ids] of onChange.mock.calls as Array<[string[]]>) {
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(ids.filter((id) => id.startsWith('\u0000'))).toEqual([]);
+    }
+  });
+});
