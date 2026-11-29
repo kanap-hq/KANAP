@@ -419,6 +419,16 @@ export default function MultiChoiceField<T>({
 
   // The rows listed first whatever is chosen, then the chosen values (as they are now, so a label
   // that loaded shows), then a value added meanwhile that no option holds, then the other options.
+  // A row kept from the opening that is now neither chosen nor an option (a row that stood for
+  // values while they loaded) leaves the list, which only holds rows that exist: the chosen values
+  // it stood for take its place among the chosen rows.
+  if (open) {
+    const gone = (item: T) => !value.some((chosen) => same(item, chosen)) && !options.some((option) => same(item, option));
+    if (pinned.some(gone)) {
+      const kept = pinned.filter((item) => !gone(item));
+      setPinned([...kept, ...value.filter((chosen) => !kept.some((item) => same(item, chosen)))]);
+    }
+  }
   const firstRows = React.useMemo(
     () => (getOptionFirst ? options.filter((option) => getOptionFirst(option)) : []),
     [options, getOptionFirst],

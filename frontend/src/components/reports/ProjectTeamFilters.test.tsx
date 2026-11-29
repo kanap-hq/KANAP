@@ -161,6 +161,79 @@ describe('ProjectTeamFilters', () => {
     expect(screen.getByRole('combobox', { name: 'Project' }).textContent).toBe('PRJ-3 · Cellar probes, PRJ-1 · Aging room');
   });
 
+  describe('a linked project, whatever the order of the gestures', () => {
+    function Linked({ options, onChange }: { options: ReportFilterProject[] | undefined; onChange: (ids: string[]) => void }) {
+      const [ids, setIds] = useState(['p-gone', 'p-open']);
+      return (
+        <ThemeProvider theme={createAppTheme('light')}>
+          <ProjectFilter options={options} value={ids} onChange={(next) => { setIds(next); onChange(next); }} />
+        </ThemeProvider>
+      );
+    }
+    const field = () => screen.getByRole('combobox', { name: 'Project', hidden: true });
+    const listed = () => within(screen.getByRole('listbox')).getAllByRole('option');
+    const close = () => fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search' }), { key: 'Escape' });
+    /** Every row of the open list, ticked or unticked in turn, twice. */
+    const clickEveryRow = () => {
+      for (let round = 0; round < 2; round += 1) {
+        for (let index = 0; index < listed().length; index += 1) fireEvent.click(listed()[index]);
+      }
+    };
+    /** No identifier twice, none of a placeholder row, in any call. */
+    const expectCleanCalls = (onChange: ReturnType<typeof vi.fn>) => {
+      expect(onChange).toHaveBeenCalled();
+      for (const [ids] of onChange.mock.calls as Array<[string[]]>) {
+        expect(new Set(ids).size).toBe(ids.length);
+        expect(ids.every((id) => !id.startsWith('\u0000'))).toBe(true);
+      }
+    };
+
+    it('opened while the projects load: the waiting row leaves once they arrive', () => {
+      const onChange = vi.fn();
+      const { rerender } = render(<Linked options={undefined} onChange={onChange} />);
+      fireEvent.mouseDown(field());
+      expect(listed().map((option) => option.textContent)).toEqual(['All projects', 'Loading…']);
+      rerender(<Linked options={PROJECTS} onChange={onChange} />);
+      expect(listed().map((option) => option.textContent)).not.toContain('Loading…');
+      expect(listed().map((option) => [option.textContent, option.getAttribute('aria-selected')]).slice(0, 3)).toEqual([
+        ['All projects', 'false'],
+        ['Value no longer available', 'true'],
+        ['PRJ-3 · Cellar probes', 'true'],
+      ]);
+      clickEveryRow();
+      close();
+      fireEvent.mouseDown(field());
+      clickEveryRow();
+      close();
+      expectCleanCalls(onChange);
+    });
+
+    it('opened once the projects are there', () => {
+      const onChange = vi.fn();
+      const { rerender } = render(<Linked options={undefined} onChange={onChange} />);
+      rerender(<Linked options={PROJECTS} onChange={onChange} />);
+      fireEvent.mouseDown(field());
+      expect(listed().map((option) => option.textContent)).not.toContain('Loading…');
+      clickEveryRow();
+      close();
+      fireEvent.mouseDown(field());
+      clickEveryRow();
+      expectCleanCalls(onChange);
+    });
+
+    it('unticked while the projects load, then ticked again once they arrive', () => {
+      const onChange = vi.fn();
+      const { rerender } = render(<Linked options={undefined} onChange={onChange} />);
+      fireEvent.mouseDown(field());
+      fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Loading…' }));
+      expect(onChange).toHaveBeenLastCalledWith([]);
+      rerender(<Linked options={PROJECTS} onChange={onChange} />);
+      expect(listed().map((option) => option.textContent)).not.toContain('Loading…');
+      clickEveryRow();
+      expectCleanCalls(onChange);
+    });
+  });
+
   it('keeps its width whatever it holds, and sums up what does not fit as +N', () => {
     // jsdom has no layout: the text box is 100 px wide and each character 10 px.
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {

@@ -33,7 +33,11 @@ export function useHeldChoices<TOption extends { id: string }>(
         selected.push(make(LOADING_ID, loadingLabel));
       }
     });
-    const toIds = (next: TOption[]) => next.flatMap((option) => (option.id === LOADING_ID ? missing : [option.id]));
+    // The waiting row stands for the identifiers not yet named only while the options load: once
+    // they are there, a waiting row kept from before stands for nothing. Each identifier once.
+    const toIds = (next: TOption[]) => Array.from(new Set(next.flatMap((option) => (
+      option.id === LOADING_ID ? (options ? [] : missing) : [option.id]
+    ))));
     return { selected, toIds };
     // `make` builds a plain row: a new function on each render changes nothing.
   }, [options, value, unavailable, loadingLabel]); // eslint-disable-line react-hooks/exhaustive-deps
