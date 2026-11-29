@@ -2515,7 +2515,7 @@
       "addTaskType": "Añadir tipo de tarea",
       "addValue": "Añadir valor",
       "addPhase": "Añadir fase",
-      "seedDefaults": "Cargar valores predeterminados",
+      "seedDefaults": "Añadir los valores predeterminados",
       "addEmploymentType": "Añadir tipo de contrato"
     },
     "fields": {
@@ -2549,6 +2549,7 @@
         "scaleValuesDescription": "Para criterios no invertidos: primer valor = puntuación más baja, último valor = puntuación más alta. Para criterios invertidos: primer valor = puntuación más alta, último valor = puntuación más baja.",
         "valueLabelPlaceholder": "Etiqueta del valor",
         "mandatory": "Obligatorio",
+        "mandatoryHint": "Solo un valor del portafolio puede ser obligatorio: marcar este desmarca el otro.",
         "defaults": {
           "low": "Bajo",
           "high": "Alto"
@@ -2558,7 +2559,8 @@
         "updateFailed": "Error al actualizar el criterio",
         "updateSettingsFailed": "Error al actualizar la configuración",
         "deleteFailed": "Error al eliminar el criterio",
-        "reorderFailed": "Error al reordenar los criterios"
+        "reorderFailed": "Error al reordenar los criterios",
+        "duplicateName": "Otro criterio ya tiene este nombre."
       },
       "confirmDelete": "Sus evaluaciones existentes también se eliminan. Esta acción no se puede deshacer."
     },
@@ -2574,7 +2576,8 @@
       "messages": {
         "seedDefaultsFailed": "Error al cargar los valores predeterminados",
         "updateFailed": "Error al actualizar la competencia",
-        "deleteFailed": "Error al eliminar la competencia"
+        "deleteFailed": "Error al eliminar la competencia",
+        "duplicateName": "Esta categoría ya tiene una competencia con este nombre."
       }
     },
     "phaseTemplates": {
@@ -2598,7 +2601,8 @@
         }
       },
       "messages": {
-        "deleteFailed": "Error al eliminar la plantilla"
+        "deleteFailed": "Error al eliminar la plantilla",
+        "duplicateName": "Otra plantilla de fase ya tiene este nombre."
       }
     },
     "classification": {

@@ -126,11 +126,6 @@ function PhaseTemplatesSection({
               <Box sx={{ flex: 1 }}>
                 <Stack direction="row" alignItems="center" spacing={1}>
                   <Typography variant="subtitle1">{template.name}</Typography>
-                  {template.is_system && (
-                    <Typography variant="body2" color="info.main" sx={{ fontSize: '0.8125rem' }}>
-                      {t('settings.labels.system')}
-                    </Typography>
-                  )}
                   <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.8125rem' }}>
                     {t('settings.phaseTemplates.chips.phaseCount', { count: template.items.length })}
                   </Typography>

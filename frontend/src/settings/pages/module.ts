@@ -89,7 +89,7 @@ const PORTFOLIO_SETTINGS_TABS: SettingsPageEntry[] = [
   portfolioSettingsTab('phase-templates', 'PhaseTemplatesTab', 'portfolio:settings.tabs.phaseTemplates', [
     'portfolio:settings.actions.addTemplate',
     'portfolio:settings.phaseTemplates.chips.phaseCount',
-    'portfolio:settings.labels.system',
+    'portfolio:settings.phaseTemplates.empty',
   ], 'Phase Templates'),
   // The four lists' titles are in the files of their sections: the tab file names them in its messages.
   portfolioSettingsTab('classification', 'ClassificationTab', 'portfolio:settings.tabs.classification', [

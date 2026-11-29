@@ -2515,7 +2515,7 @@
       "addTaskType": "Aufgabentyp hinzufügen",
       "addValue": "Wert hinzufügen",
       "addPhase": "Phase hinzufügen",
-      "seedDefaults": "Standardwerte laden",
+      "seedDefaults": "Standardwerte hinzufügen",
       "addEmploymentType": "Vertragsart hinzufügen"
     },
     "fields": {
@@ -2549,6 +2549,7 @@
         "scaleValuesDescription": "Für nicht invertierte Kriterien: erster Wert = niedrigster Score, letzter Wert = höchster Score. Für invertierte Kriterien: erster Wert = höchster Score, letzter Wert = niedrigster Score.",
         "valueLabelPlaceholder": "Wert-Label",
         "mandatory": "Obligatorisch",
+        "mandatoryHint": "Nur ein Wert des Portfolios kann obligatorisch sein: Wird dieser angekreuzt, verliert der andere sein Häkchen.",
         "defaults": {
           "low": "Niedrig",
           "high": "Hoch"
@@ -2558,7 +2559,8 @@
         "updateFailed": "Kriterium konnte nicht aktualisiert werden",
         "updateSettingsFailed": "Einstellungen konnten nicht aktualisiert werden",
         "deleteFailed": "Kriterium konnte nicht gelöscht werden",
-        "reorderFailed": "Kriterien konnten nicht neu angeordnet werden"
+        "reorderFailed": "Kriterien konnten nicht neu angeordnet werden",
+        "duplicateName": "Ein anderes Kriterium hat bereits diesen Namen."
       },
       "confirmDelete": "Seine bestehenden Bewertungen werden ebenfalls entfernt. Dies kann nicht rückgängig gemacht werden."
     },
@@ -2574,7 +2576,8 @@
       "messages": {
         "seedDefaultsFailed": "Standardwerte konnten nicht geladen werden",
         "updateFailed": "Kompetenz konnte nicht aktualisiert werden",
-        "deleteFailed": "Kompetenz konnte nicht gelöscht werden"
+        "deleteFailed": "Kompetenz konnte nicht gelöscht werden",
+        "duplicateName": "Diese Kategorie hat bereits eine Kompetenz mit diesem Namen."
       }
     },
     "phaseTemplates": {
@@ -2598,7 +2601,8 @@
         }
       },
       "messages": {
-        "deleteFailed": "Vorlage konnte nicht gelöscht werden"
+        "deleteFailed": "Vorlage konnte nicht gelöscht werden",
+        "duplicateName": "Eine andere Phasenvorlage hat bereits diesen Namen."
       }
     },
     "classification": {
