@@ -23,8 +23,8 @@ export function normalizeTranslations(raw: unknown): CatalogTranslations | undef
     if (!entry || typeof entry !== 'object') continue;
     const label = String((entry as Record<string, unknown>).label ?? '').trim();
     const description = String((entry as Record<string, unknown>).description ?? '').trim();
-    if (label.length > 200) throw new BadRequestException(`Translation "${label}" is too long (200 characters maximum)`);
-    if (description.length > 4000) throw new BadRequestException('A translated description is too long (4000 characters maximum)');
+    if (label.length > 200) throw codedRefusal('catalog_translation_too_long', `Translation "${label}" is too long (200 characters maximum)`, { value: label, max: 200 });
+    if (description.length > 4000) throw codedRefusal('catalog_translation_too_long', 'A translated description is too long (4000 characters maximum)', { value: '', max: 4000 });
     if (!label && !description) continue;
     result[locale] = { ...(label ? { label } : {}), ...(description ? { description } : {}) };
   }
@@ -89,36 +89,51 @@ export type PrepareListOptions = {
  * name, and enforces the alias rule. Reads stay tolerant; this runs only on the lists a PATCH carries.
  */
 export function prepareCatalogListForWrite<T extends CatalogRowLike>(rows: unknown, options: PrepareListOptions): T[] {
-  if (!Array.isArray(rows)) throw new BadRequestException(`${options.listName}: a list of values is expected`);
-  const list = rows.map((row) => ({ ...(row as Record<string, unknown>) })) as T[];
+  const list = { list: options.listName };
+  if (!Array.isArray(rows)) throw codedRefusal('catalog_list_expected', `${options.listName}: a list of values is expected`, list);
+  const prepared = rows.map((row) => ({ ...(row as Record<string, unknown>) })) as T[];
   const taken = new Set<string>();
   // Reserve every explicit code first so generation never depends on row order.
-  for (const row of list) {
+  for (const row of prepared) {
     const code = normalizeAlias(row.code);
     if (!code) continue;
-    if (!/^[a-z0-9][a-z0-9_.-]{0,63}$/.test(code) || code.length > MAX_CODE_LENGTH) throw new BadRequestException(`${options.listName}: "${String(row.code)}" is not a valid code`);
-    if (taken.has(code) && !options.skipCodes?.has(code)) throw new BadRequestException(`${options.listName}: the code "${code}" appears twice`);
+    if (!/^[a-z0-9][a-z0-9_.-]{0,63}$/.test(code) || code.length > MAX_CODE_LENGTH) throw codedRefusal('catalog_code_invalid', `${options.listName}: "${String(row.code)}" is not a valid code`, { ...list, value: String(row.code) });
+    if (taken.has(code) && !options.skipCodes?.has(code)) throw codedRefusal('catalog_code_twice', `${options.listName}: the code "${code}" appears twice`, { ...list, value: code });
     taken.add(code);
     row.code = code;
   }
   const aliases = new Map<string, number>();
-  list.forEach((row, index) => {
+  prepared.forEach((row, index) => {
     const label = String(row.label ?? '').trim();
     if (options.skipCodes?.has(String(row.code))) return;
-    if (!label) throw new BadRequestException(`${options.listName}: every value needs a name`);
-    if (label.length > 200) throw new BadRequestException(`${options.listName}: "${label}" is too long (200 characters maximum)`);
-    if (options.commaSeparatedInCsv && /[,;]/.test(label)) throw new BadRequestException(`${options.listName}: "${label}" cannot contain a comma or a semicolon`);
+    if (!label) throw codedRefusal('catalog_name_required', `${options.listName}: every value needs a name`, list);
+    if (label.length > 200) throw codedRefusal('catalog_name_too_long', `${options.listName}: "${label}" is too long (200 characters maximum)`, { ...list, value: label, max: 200 });
+    if (options.commaSeparatedInCsv && /[,;]/.test(label)) throw codedRefusal('catalog_name_comma', `${options.listName}: "${label}" cannot contain a comma or a semicolon`, { ...list, value: label });
     row.label = label;
     const translations = normalizeTranslations(row.translations);
     if (translations) row.translations = translations; else delete row.translations;
-    if (options.commaSeparatedInCsv && Object.values(translations ?? {}).some((entry) => /[,;]/.test(entry.label ?? ''))) throw new BadRequestException(`${options.listName}: a translation of "${label}" contains a comma or a semicolon`);
+    if (options.commaSeparatedInCsv && Object.values(translations ?? {}).some((entry) => /[,;]/.test(entry.label ?? ''))) throw codedRefusal('catalog_name_comma', `${options.listName}: a translation of "${label}" contains a comma or a semicolon`, { ...list, value: label });
     if (!normalizeAlias(row.code)) row.code = generateCatalogCode(label, taken);
     // Names, codes and translated names are all aliases: each designates one entry, in any language.
     for (const alias of catalogAliases({ code: row.code, label, translations })) {
       const owner = aliases.get(alias);
-      if (owner !== undefined && owner !== index) throw new BadRequestException(`${options.listName}: "${label}" clashes with "${String(list[owner].label)}" (names, translations and codes must be unique)`);
+      if (owner !== undefined && owner !== index) throw catalogNameConflict(options.listName, label, String(prepared[owner].label), false);
       aliases.set(alias, index);
     }
   });
-  return list;
+  return prepared;
+}
+
+/**
+ * A refused write, coded: the screens say it in the person's language from `code` and `params`;
+ * `message` keeps the English sentence for the API and the assistant.
+ */
+export function codedRefusal(code: string, message: string, params: Record<string, unknown> = {}): BadRequestException {
+  return new BadRequestException({ code, message, params });
+}
+
+/** Two values of a list answering to one name (a name, a translated name or a code). `kept`: the other one is a value the list always keeps. */
+export function catalogNameConflict(listName: string, value: string, other: string, kept: boolean): BadRequestException {
+  const keeps = kept ? ', a value Kadratis always keeps' : '';
+  return codedRefusal(kept ? 'catalog_name_conflict_kept' : 'catalog_name_conflict', `${listName}: "${value}" clashes with "${other}"${keeps} (names, translations and codes must be unique)`, { list: listName, value, other });
 }
