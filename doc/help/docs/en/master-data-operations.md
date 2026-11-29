@@ -75,7 +75,7 @@ The outcome shows beside the button and stays until you change an option: how ma
 
 ### The preview
 
-The page calculates the preview as soon as the options are complete, and again each time an option changes. While it calculates, the grid says **Calculating…**. When it fails, a sentence says so with **Retry**.
+The page calculates the preview as soon as the options are complete, and again each time an option changes. While it calculates, the lines are dimmed and the sentence above the grid reads **Calculating…**. When it fails, a sentence says so with **Retry**.
 
 One sentence sums up the preview, with **Copy data** on its right, for example "118 values will be written into 2027, 102 of them replacing an existing value. 16 lines are not copied. This cannot be undone." A value that already equals the new one is not counted as replaced. Without a data source, or without a company metric, the sentence asks for one.
 

@@ -375,8 +375,8 @@ export default function MasterDataCopyPage() {
         )}
       </>
     );
-  // The wait is said once, over the grid, where its word keeps in view; the summary keeps its place.
-  } else if (!fresh) summary = waiting ? '' : t('ops:operations.calculating');
+  // The wait is said here, in place of the sentence, and once to a screen reader (the line is live).
+  } else if (!fresh) summary = t('ops:operations.calculating');
   // Once copied, the result under the summary says what the copy did.
   else if (done) summary = '';
   else if (rows.length === 0) summary = t('admin.copy.nothingToCopy', { year: sourceYear });
@@ -407,7 +407,6 @@ export default function MasterDataCopyPage() {
             suppressRowClickSelection
             getRowStyle={rowStyle}
             loading={waiting}
-            loadingText={t('ops:operations.calculating')}
           />
         </Stack>
       )}

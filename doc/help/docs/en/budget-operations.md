@@ -121,7 +121,7 @@ Hidden columns are not offered. With nothing ticked under **To copy**, the page 
 
 ### The preview, then Copy
 
-The page previews the copy by itself, without changing any data, as soon as the options are complete, and again each time an option changes. While it calculates, the grid says **Calculating…**. After a typed percentage, it waits for a short pause. When the preview fails, a sentence says so with **Retry**.
+The page previews the copy by itself, without changing any data, as soon as the options are complete, and again each time an option changes. While it calculates, the lines are dimmed and the sentence above the grid reads **Calculating…**. After a typed percentage, it waits for a short pause. When the preview fails, a sentence says so with **Retry**.
 
 One sentence sums up the preview, with **Copy** on its right, for example "118 amounts will be written into Budget 2027, 102 of them replacing an existing amount. 124 allocations will be copied to 2027. 16 lines are not copied. This action cannot be undone." When lines left on the default allocation follow another default in the destination year, the sentence says so too (see below).
 

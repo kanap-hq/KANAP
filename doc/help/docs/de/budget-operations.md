@@ -121,7 +121,7 @@ Ausgeblendete Spalten werden nicht angeboten. Ist unter **Zu kopieren** nichts a
 
 ### Die Vorschau, dann Kopieren
 
-Die Seite berechnet die Vorschau der Kopie von selbst, ohne Daten zu ändern, sobald die Optionen vollständig sind, und erneut bei jeder geänderten Option. Während der Berechnung zeigt das Raster **Berechnung…**. Nach einem eingetippten Prozentsatz wartet sie eine kurze Pause ab. Schlägt die Vorschau fehl, sagt ein Satz dies, mit **Erneut versuchen**.
+Die Seite berechnet die Vorschau der Kopie von selbst, ohne Daten zu ändern, sobald die Optionen vollständig sind, und erneut bei jeder geänderten Option. Während der Berechnung sind die Zeilen abgeblendet, und der Satz über dem Raster zeigt **Berechnung…**. Nach einem eingetippten Prozentsatz wartet sie eine kurze Pause ab. Schlägt die Vorschau fehl, sagt ein Satz dies, mit **Erneut versuchen**.
 
 Ein Satz fasst die Vorschau zusammen, mit **Kopieren** rechts daneben, zum Beispiel „118 Beträge werden in Budget 2027 geschrieben, 102 davon anstelle eines vorhandenen Betrags. 124 Zuordnungen werden nach 2027 kopiert. 16 Zeilen werden nicht kopiert. Diese Aktion kann nicht rückgängig gemacht werden.“ Folgen Zeilen mit der Standardzuordnung im Zieljahr einem anderen Standard, sagt der Satz auch dies (siehe unten).
 

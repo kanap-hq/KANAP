@@ -147,15 +147,14 @@ describe('OperationGrid', () => {
     expect(setTooltip).not.toHaveBeenCalled();
   });
 
-  it('says it is calculating over its lines, and sizes its columns for the totals at its foot', () => {
+  it('tells AG Grid it calculates, and sizes its columns for the totals at its foot', () => {
     const total = { id: 'total', name: 'Total EUR', nature: '', source: 99999999999999, status: '', method: '' };
     render(
       <ThemeProvider theme={createAppTheme('light')}>
-        <OperationGrid<Row> columns={COLUMNS} rowData={ROWS} pinnedColumn="name" pinnedBottomRowData={[total]} loading loadingText="Calculating…" />
+        <OperationGrid<Row> columns={COLUMNS} rowData={ROWS} pinnedColumn="name" pinnedBottomRowData={[total]} loading />
       </ThemeProvider>,
     );
     expect(grid.props.loading).toBe(true);
-    expect(grid.props.overlayLoadingTemplate).toContain('Calculating…');
     expect(grid.props.pinnedBottomRowData).toEqual([total]);
     const probe = document.querySelector('[data-font="cell"]')!.parentElement!.parentElement as HTMLElement;
     const withTotal = operationColumnSizes(COLUMNS, [...ROWS, total], createOperationTextMetrics(probe));
@@ -166,7 +165,7 @@ describe('OperationGrid', () => {
   it('keeps every column at its width while it calculates, whatever texts its lines lose meanwhile', () => {
     const draw = (rows: Row[], loading: boolean) => (
       <ThemeProvider theme={createAppTheme('light')}>
-        <OperationGrid<Row> columns={COLUMNS} rowData={rows} pinnedColumn="name" loading={loading} loadingText="Calculating…" />
+        <OperationGrid<Row> columns={COLUMNS} rowData={rows} pinnedColumn="name" loading={loading} />
       </ThemeProvider>
     );
     const view = render(draw(ROWS, false));
@@ -182,64 +181,44 @@ describe('OperationGrid', () => {
     expect(widths().status).not.toEqual(before.status);
   });
 
-  it('tells a screen reader once, through a live region, that it calculates, and that the grid is busy meanwhile', () => {
+  it('marks the grid busy while it calculates, and writes no word of its own: the page says it once', () => {
     const draw = (loading: boolean) => (
       <ThemeProvider theme={createAppTheme('light')}>
-        <OperationGrid<Row> columns={COLUMNS} rowData={ROWS} pinnedColumn="name" loading={loading} loadingText="Calculating…" />
+        <OperationGrid<Row> columns={COLUMNS} rowData={ROWS} pinnedColumn="name" loading={loading} />
       </ThemeProvider>
     );
     const view = render(draw(false));
     const box = screen.getByTestId('grid').parentElement!;
-    const live = () => box.querySelector('[aria-live="polite"]')!;
-    // There before the wait, so the word is announced when it is written.
-    expect(live().textContent).toBe('');
     expect(box).not.toHaveAttribute('aria-busy');
     view.rerender(draw(true));
-    expect(live().textContent).toBe('Calculating…');
-    expect(live()).toHaveAttribute('aria-atomic', 'true');
     expect(box).toHaveAttribute('aria-busy', 'true');
-    // Hidden from the eye: the word on screen is the grid's, hidden from screen readers so it is said once.
-    expect(getComputedStyle(live())).toMatchObject({ position: 'absolute', width: '1px', height: '1px' });
-    expect(grid.props.overlayLoadingTemplate).toContain('aria-hidden="true"');
-    expect(grid.props.overlayLoadingTemplate).toContain('Calculating…');
+    expect(box.querySelector('[aria-live]')).toBeNull();
+    expect(grid.props.overlayLoadingTemplate).toBeUndefined();
     view.rerender(draw(false));
-    expect(live().textContent).toBe('');
     expect(box).not.toHaveAttribute('aria-busy');
   });
 
-  it('puts its word of the wait under the column titles, over the lines only', () => {
+  it('veils its lines and totals while it calculates, never the titles, and draws no layer over the grid', () => {
     const draw = (loading: boolean) => (
       <ThemeProvider theme={createAppTheme('light')}>
-        <OperationGrid<Row> columns={COLUMNS} rowData={ROWS} pinnedColumn="name" loading={loading} loadingText="Calculating…" />
+        <OperationGrid<Row> columns={COLUMNS} rowData={ROWS} pinnedColumn="name" loading={loading} />
       </ThemeProvider>
     );
     const view = render(draw(false));
-    const box = screen.getByTestId('grid').parentElement!;
-    // The grid's titles, two rows of them.
-    const header = document.createElement('div');
-    header.className = 'ag-header';
-    header.getBoundingClientRect = () => ({ height: 64 } as DOMRect);
-    box.appendChild(header);
+    const box = () => screen.getByTestId('grid').parentElement!;
+    const rules = () => {
+      const own = [...box().classList].filter((name) => name.startsWith('css-'));
+      const css = [...document.querySelectorAll('style')].map((style) => style.textContent).join('\n');
+      return { own, css };
+    };
+    const veil = (own: string) => new RegExp(`\\.${own} \\.ag-body,\\.${own} \\.ag-floating-bottom\\{[^}]*opacity:0\\.5`);
+    expect(rules().own.some((own) => veil(own).test(rules().css))).toBe(false);
     view.rerender(draw(true));
-    expect(box.style.getPropertyValue('--operation-header-height')).toBe('64px');
-    const own = [...box.classList].find((name) => name.startsWith('css-'))!;
-    const css = [...document.querySelectorAll('style')].map((style) => style.textContent).join('\n');
-    // The layer of the wait starts under the titles and keeps to the lines.
-    expect(css).toMatch(new RegExp(`\\.${own}\\.${own} \\.ag-overlay\\{[^}]*top:var\\(--operation-header-height, 0px\\)`));
-    expect(css).toMatch(new RegExp(`\\.${own}\\.${own} \\.ag-overlay\\{[^}]*height:calc\\(100% - var\\(--operation-header-height, 0px\\)\\)`));
-  });
-
-  it('says it is calculating at the top of the lines in view, however long the grid', () => {
-    renderGrid();
-    const box = screen.getByTestId('grid').parentElement!;
-    const own = [...box.classList].find((name) => name.startsWith('css-'))!;
-    const css = [...document.querySelectorAll('style')].map((style) => style.textContent).join('\n');
-    const twice = `.${own}.${own}`;
-    // The word sits at the top of the lines and follows the scroll of the page; the grid's frames clip without
-    // scrolling, so the page's scroll is the one it follows.
-    expect(css).toMatch(new RegExp(`${twice} \\.ag-overlay-loading-wrapper\\{[^}]*align-items:flex-start`));
-    expect(css).toMatch(new RegExp(`${twice} \\.ag-overlay-loading-center\\{[^}]*position:sticky;[^}]*top:`));
-    expect(css).toMatch(new RegExp(`${twice} \\.ag-root-wrapper,${twice} \\.ag-root\\{[^}]*overflow:clip`));
+    const { own, css } = rules();
+    expect(own.some((name) => veil(name).test(css))).toBe(true);
+    // AG Grid's layer of the wait, over the titles too, is not drawn; its layer of an empty grid stays.
+    expect(own.some((name) => new RegExp(`\\.${name}\\.${name} \\.ag-overlay-loading-wrapper\\{display:none`).test(css))).toBe(true);
+    expect(css).not.toMatch(/ag-overlay-loading-center\{[^}]*sticky/);
   });
 
   it('measures each text in the real font of its cell, on a probe inside the grid box', () => {

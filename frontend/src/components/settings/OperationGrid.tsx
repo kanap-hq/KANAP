@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Box } from '@mui/material';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { AgGridReact, type AgGridReactProps } from 'ag-grid-react';
@@ -41,9 +41,6 @@ const NARROW_ROW_HEIGHT = 40;
  * a cell on two. A text breaks only between its words: the columns are wide enough for their longest word
  * (`operationColumnSizes`). Group titles take the look of the column titles, on one line.
  */
-/** The height of the grid's titles, for the layer of the wait. */
-const HEADER_HEIGHT_VAR = '--operation-header-height';
-
 const LIST_SX = {
   '&&': {
     '--ag-cell-horizontal-padding': '10px',
@@ -51,19 +48,18 @@ const LIST_SX = {
     '& .ag-cell-wrap-text, & .ag-header-cell-wrap-text .ag-header-cell-text': { hyphens: 'none', overflowWrap: 'normal', wordBreak: 'normal' },
     '& .ag-header-group-text': { fontSize: '11px', fontWeight: 500, whiteSpace: 'nowrap' },
     [`& .${TITLE_CUT_CLASS} .ag-header-cell-text`]: { whiteSpace: 'pre-line' },
-    // The word of a calculation sits at the top of the lines and stays in view while the page scrolls down
-    // a long grid. The grid's frames clip without being scroll boxes, so the word follows the page's scroll.
-    '& .ag-root-wrapper, & .ag-root': { overflow: 'clip' },
     // The rows of titles and of totals follow the lines' scroll, set by the grid, and never scroll by
     // themselves: a browser puts a box that scrolls by itself in the Tab order (a header a pixel too wide
     // is enough), and Tab from that box, which is no title, fails in AG Grid's header navigation.
     '& .ag-header-viewport, & .ag-floating-top-viewport, & .ag-floating-bottom-viewport': { overflowX: 'hidden' },
-    // The layer of the wait keeps to the lines, under the column titles (their height read as the wait starts).
-    '& .ag-overlay': { top: `var(${HEADER_HEIGHT_VAR}, 0px)`, height: `calc(100% - var(${HEADER_HEIGHT_VAR}, 0px))` },
-    '& .ag-overlay-loading-wrapper': { alignItems: 'flex-start' },
-    '& .ag-overlay-loading-center': { position: 'sticky', top: '8px', marginTop: '8px' },
+    // AG Grid's layer of the wait would lie over the titles and hide values under its word: the wait is a
+    // veil on the lines (`WAIT_SX`), its word is written by the page, in the summary above the grid.
+    '& .ag-overlay-loading-wrapper': { display: 'none' },
   },
 } as const;
+
+/** The veil on the lines and their totals while the operation calculates; the titles stay as they are. */
+const WAIT_SX = { '& .ag-body, & .ag-floating-bottom': { opacity: 0.5, pointerEvents: 'none' } } as const;
 
 /** The whole name, for the tooltip of a name cut short. */
 const nameTooltip = (params: ITooltipParams) => String(params.valueFormatted ?? params.value ?? '');
@@ -134,15 +130,12 @@ type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'compo
   columns: OperationColumnDef<Row>[];
   /** The column that names the line (its `colId` or `field`), out of any group: kept in view when the columns do not fit. */
   pinnedColumn: string;
-  /** The operation is calculating its lines: `loadingText` shows over them, which stay in place. */
+  /** The operation is calculating its lines: a veil over them, which stay in place, and the grid busy. */
   loading?: boolean;
-  loadingText?: string;
 };
 
 /** Every group title of the grid, the padding above a column out of any group included. */
 const GRID_COMPONENTS = { agColumnGroupHeader: OperationGroupHeader };
-
-const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /**
  * The grid of every line under an operation panel. Its columns take their widths from the texts of every
@@ -153,7 +146,7 @@ const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '
  * horizontal scrollbar is in view without going down to the last line. A name cut short reads whole in a
  * tooltip.
  */
-export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loading, loadingText, ...gridProps }: OperationGridProps<Row>) {
+export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loading, ...gridProps }: OperationGridProps<Row>) {
   const localeText = useAgGridLocaleText();
   const [metrics, setProbe] = useOperationTextMetrics();
   const [gridWidth, setGridWidth] = useState<number | null>(null);
@@ -208,23 +201,13 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
       : leaf(col)));
   }, [columns, sizes, pinnedColumn, narrow, gridWidth]);
 
-  // The titles do not change during a wait (the page keeps its image): their height, read as it starts,
-  // places the word of the wait under them.
-  const boxRef = useRef<HTMLDivElement | null>(null);
-  useLayoutEffect(() => {
-    const box = boxRef.current;
-    if (!loading || !box) return;
-    const header = box.querySelector('.ag-header');
-    box.style.setProperty(HEADER_HEIGHT_VAR, `${header ? header.getBoundingClientRect().height : 0}px`);
-  }, [loading]);
-
   const rows = rowData?.length ?? 0;
   return (
     <Box
-      ref={boxRef}
       component={AgGridBox}
       sx={{
         ...LIST_SX,
+        ...(loading ? WAIT_SX : {}),
         // AG Grid places its screen reader helpers against this box: unpositioned, they sit under the
         // page and lengthen it.
         position: 'relative',
@@ -233,8 +216,6 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
       }}
       aria-busy={loading ? true : undefined}
     >
-      {/* The wait, said once to a screen reader: there before it, so its word is announced when written. */}
-      <Box component="span" aria-live="polite" aria-atomic="true" sx={visuallyHiddenSx}>{loading ? loadingText : ''}</Box>
       <div ref={setProbe} aria-hidden style={PROBE_STYLE}>
         {OPERATION_FONTS.map((font) => (
           <div key={font} className={OPERATION_FONT_PROBES[font].className} style={PROBE_CELL_STYLE}>
@@ -254,8 +235,6 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
           tooltipShowMode="whenTruncated"
           tooltipShowDelay={TOOLTIP_DELAY}
           loading={!!loading}
-          // The word on screen; the status above says it to a screen reader.
-          overlayLoadingTemplate={`<span class="ag-overlay-loading-center" aria-hidden="true">${escapeHtml(loadingText ?? '')}</span>`}
           onGridSizeChanged={onGridSizeChanged}
         />
       )}

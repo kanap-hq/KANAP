@@ -121,7 +121,7 @@ Las columnas ocultas no se ofrecen. Si no hay nada marcado en **Qué copiar**, l
 
 ### La vista previa, luego Copiar
 
-La página calcula por sí sola la vista previa de la copia, sin modificar ningún dato, en cuanto las opciones están completas, y de nuevo cada vez que cambia una opción. Mientras calcula, la cuadrícula muestra **Calculando…**. Tras un porcentaje tecleado, espera una breve pausa. Cuando la vista previa falla, una frase lo dice, con **Reintentar**.
+La página calcula por sí sola la vista previa de la copia, sin modificar ningún dato, en cuanto las opciones están completas, y de nuevo cada vez que cambia una opción. Mientras calcula, las líneas aparecen atenuadas y la frase sobre la cuadrícula muestra **Calculando…**. Tras un porcentaje tecleado, espera una breve pausa. Cuando la vista previa falla, una frase lo dice, con **Reintentar**.
 
 Una frase resume la vista previa, con **Copiar** a su derecha, por ejemplo «Se escribirán 118 importes en Presupuesto 2027, 102 de ellos en lugar de un importe existente. Se copiarán 124 asignaciones a 2027. 16 líneas no se copian. Esta acción no se puede deshacer.» Cuando líneas que siguen la asignación por defecto siguen otro valor por defecto en el año de destino, la frase también lo dice (vea más abajo).
 

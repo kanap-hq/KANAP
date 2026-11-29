@@ -75,7 +75,7 @@ El resultado aparece junto al botón y permanece hasta que cambie una opción: c
 
 ### La vista previa
 
-La página calcula la vista previa en cuanto las opciones están completas, y de nuevo cada vez que cambia una opción. Mientras calcula, la cuadrícula muestra **Calculando…**. Cuando falla, una frase lo dice, con **Reintentar**.
+La página calcula la vista previa en cuanto las opciones están completas, y de nuevo cada vez que cambia una opción. Mientras calcula, las líneas aparecen atenuadas y la frase sobre la cuadrícula muestra **Calculando…**. Cuando falla, una frase lo dice, con **Reintentar**.
 
 Una frase resume la vista previa, con **Copiar datos** a su derecha, por ejemplo «Se escribirán 118 valores en 2027, 102 de ellos en lugar de un valor existente. 16 líneas no se copian. No se puede deshacer.» Un valor que ya es igual al nuevo no cuenta como reemplazado. Sin fuente de datos, o sin indicador de empresa, la frase pide uno.
 

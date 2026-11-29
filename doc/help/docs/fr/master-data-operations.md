@@ -75,7 +75,7 @@ Le résultat s'affiche à côté du bouton et reste jusqu'au prochain changement
 
 ### L'aperçu
 
-La page calcule l'aperçu dès que les options sont complètes, et de nouveau à chaque option changée. Pendant le calcul, la grille affiche **Calcul…**. Quand il échoue, une phrase le dit, avec **Réessayer**.
+La page calcule l'aperçu dès que les options sont complètes, et de nouveau à chaque option changée. Pendant le calcul, les lignes sont estompées et la phrase au-dessus de la grille affiche **Calcul…**. Quand il échoue, une phrase le dit, avec **Réessayer**.
 
 Une phrase résume l'aperçu, avec **Copier les données** à sa droite, par exemple « 118 valeurs seront écrites dans 2027, dont 102 à la place d'une valeur existante. 16 lignes ne sont pas copiées. Cette action est irréversible. » Une valeur déjà égale à la nouvelle n'est pas comptée comme remplacée. Sans source de données, ou sans indicateur de société, la phrase en demande un.
 

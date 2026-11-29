@@ -75,7 +75,7 @@ Das Ergebnis erscheint neben der Schaltfläche und bleibt, bis Sie eine Option �
 
 ### Die Vorschau
 
-Die Seite berechnet die Vorschau, sobald die Optionen vollständig sind, und erneut bei jeder geänderten Option. Während der Berechnung zeigt das Raster **Berechnung…**. Schlägt sie fehl, sagt ein Satz dies, mit **Erneut versuchen**.
+Die Seite berechnet die Vorschau, sobald die Optionen vollständig sind, und erneut bei jeder geänderten Option. Während der Berechnung sind die Zeilen abgeblendet, und der Satz über dem Raster zeigt **Berechnung…**. Schlägt sie fehl, sagt ein Satz dies, mit **Erneut versuchen**.
 
 Ein Satz fasst die Vorschau zusammen, mit **Daten kopieren** rechts daneben, zum Beispiel „118 Werte werden in 2027 geschrieben, 102 davon anstelle eines vorhandenen Werts. 16 Zeilen werden nicht kopiert. Dies kann nicht rückgängig gemacht werden.“ Ein Wert, der bereits dem neuen entspricht, zählt nicht als ersetzt. Ohne Datenquelle oder ohne Unternehmenskennzahl fragt der Satz danach.
 

@@ -281,12 +281,13 @@ function expectTextsWrap(ids: string[]) {
   }
 }
 
-/** The wait is said once, over the grid (its word keeps in view); the summary keeps its place, without it. */
+/** The wait is written once, in the summary line in place of its sentence (a live line), never over the grid. */
 function expectWaitWord() {
   expect(grid.props.loading).toBe(true);
-  expect(grid.props.overlayLoadingTemplate).toContain('operations.calculating');
-  // Said to a screen reader once, by the grid's hidden live region; nowhere else.
-  expect(screen.getAllByText('operations.calculating').map((el) => el.getAttribute('aria-live'))).toEqual(['polite']);
+  expect(grid.props.overlayLoadingTemplate).toBeUndefined();
+  const words = screen.getAllByText('operations.calculating');
+  expect(words.map((el) => el.getAttribute('aria-live'))).toEqual(['polite']);
+  expect(screen.getByTestId('grid').parentElement!.contains(words[0])).toBe(false);
 }
 async function pickYear(label: 'sourceYear' | 'destinationYear', year: number) {
   fireEvent.mouseDown(screen.getByRole('combobox', { name: `operations.copyBudget.${label}` }));

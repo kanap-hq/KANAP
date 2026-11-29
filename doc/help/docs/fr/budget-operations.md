@@ -121,7 +121,7 @@ Les colonnes masquées ne sont pas proposées. Lorsque rien n'est coché sous **
 
 ### L'aperçu, puis Copier
 
-La page calcule l'aperçu de la copie d'elle-même, sans modifier aucune donnée, dès que les options sont complètes, et de nouveau à chaque option changée. Pendant le calcul, la grille affiche **Calcul…**. Après un pourcentage tapé, elle attend une courte pause. Quand l'aperçu échoue, une phrase le dit, avec **Réessayer**.
+La page calcule l'aperçu de la copie d'elle-même, sans modifier aucune donnée, dès que les options sont complètes, et de nouveau à chaque option changée. Pendant le calcul, les lignes sont estompées et la phrase au-dessus de la grille affiche **Calcul…**. Après un pourcentage tapé, elle attend une courte pause. Quand l'aperçu échoue, une phrase le dit, avec **Réessayer**.
 
 Une phrase résume l'aperçu, avec **Copier** à sa droite, par exemple « 118 montants seront écrits dans Budget 2027, dont 102 à la place d'un montant existant. 124 ventilations seront copiées vers 2027. 16 lignes ne sont pas copiées. Cette action est irréversible. » Quand des lignes laissées en ventilation par défaut suivent un autre défaut dans l'année de destination, la phrase le dit aussi (voir plus bas).
 

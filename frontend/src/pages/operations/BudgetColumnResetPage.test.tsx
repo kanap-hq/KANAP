@@ -169,12 +169,12 @@ const operation = vi.fn();
 /** The title of the grid's amount column. */
 const amountHeader = () => grid.props.columnDefs.find((col: any) => col.field === 'currentValue')?.headerName;
 
-/** The wait is said once, over the grid (its word keeps in view); the summary keeps its place, without it. */
+/** The wait is written once, in the summary line in place of its sentence (a live line), never over the grid. */
 function expectWaitWord() {
   expect(grid.props.loading).toBe(true);
-  expect(grid.props.overlayLoadingTemplate).toContain('operations.calculating');
-  // Said to a screen reader once, by the grid's hidden live region; nowhere else.
-  expect(screen.getAllByText('operations.calculating').map((el) => el.getAttribute('aria-live'))).toEqual(['polite']);
+  expect(grid.props.overlayLoadingTemplate).toBeUndefined();
+  const words = screen.getAllByText('operations.calculating');
+  expect(words.map((el) => el.getAttribute('aria-live'))).toEqual(['polite']);
 }
 async function chooseColumn(name: string) {
   fireEvent.mouseDown(screen.getAllByRole('combobox')[1]);

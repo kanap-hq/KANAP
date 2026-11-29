@@ -307,8 +307,8 @@ export default function BudgetColumnResetPage() {
     );
   } else if (!column) summary = t('operations.columnReset.chooseColumnFirst');
   // The same word as over the grid: one wait, one word.
-  // The wait is said once, over the grid, where its word keeps in view; the summary keeps its place.
-  else if (gridLoading) summary = '';
+  // The wait is said here, in place of the sentence, and once to a screen reader (the line is live).
+  else if (gridLoading) summary = t('operations.calculating');
   // Once cleared, the result beside the pill says what the clear did; a frozen column, the banner above.
   else if (clearedNow || columnFrozen) summary = '';
   else if (stats.itemsWithData === 0) summary = t('operations.columnReset.noDataInfo', { column: columnLabel, year });
@@ -433,7 +433,6 @@ export default function BudgetColumnResetPage() {
           pinnedBottomRowData={footer}
           getRowStyle={rowStyle}
           loading={gridLoading}
-          loadingText={t('operations.calculating')}
         />
       </Stack>
     </SettingsPage>

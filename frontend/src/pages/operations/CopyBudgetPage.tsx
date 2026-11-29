@@ -760,8 +760,9 @@ export default function CopyBudgetPage() {
         )}
       </>
     );
-  // The wait is said once, over the grid, where its word keeps in view; the summary keeps its place.
-  } else if (waiting || !outcome) summary = '';
+  // The wait is said here, in place of the sentence, and once to a screen reader (the line is live).
+  } else if (waiting) summary = t('operations.calculating');
+  else if (!outcome) summary = '';
   // Once copied, the result under the summary says what the copy did.
   else if (done) summary = '';
   else if (ready === 0 && counts.error === 0) summary = t('operations.copyBudget.bilan.nothing');
@@ -838,7 +839,6 @@ export default function CopyBudgetPage() {
             pinnedBottomRowData={footer}
             getRowStyle={rowStyle}
             loading={waiting}
-            loadingText={t('operations.calculating')}
           />
         </Stack>
       )}
