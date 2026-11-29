@@ -1,6 +1,6 @@
 # Paramètres Kad
 
-Cette page pilote l'[assistant de chat Kad](ai-assistant.md) : le modèle IA auquel il s'adresse, l'activation du chat et de l'API MCP, la durée de conservation des conversations, et les clés et connexions qui permettent aux clients MCP externes d'accéder à vos données. C'est un écran centré sur le chat. Les modèles eux-mêmes (fournisseurs, clés, prix) se définissent une fois pour toutes sur la page [Modèles IA](ai-models.md), et chaque [agent IA](agents-workspace.md) choisit son propre modèle dans son onglet Paramètres : rien de ce que vous changez ici ne modifie donc le fonctionnement des agents.
+Cette page pilote l'[assistant de chat Kad](ai-assistant.md) : le modèle IA auquel il s'adresse, l'activation du chat et de l'API MCP, la durée de conservation des conversations, et les clés et connexions qui permettent aux clients MCP externes d'accéder à vos données. Chaque champ s'enregistre dès que vous le modifiez (voir [Enregistrement](#saving)). C'est un écran centré sur le chat. Les modèles eux-mêmes (fournisseurs, clés, prix) se définissent une fois pour toutes sur la page [Modèles IA](ai-models.md), et chaque [agent IA](agents-workspace.md) choisit son propre modèle dans son onglet Paramètres : rien de ce que vous changez ici ne modifie donc le fonctionnement des agents.
 
 ## Où la trouver
 
@@ -12,7 +12,7 @@ Cette page pilote l'[assistant de chat Kad](ai-assistant.md) : le modèle IA auq
 
 ---
 
-## Fournisseur
+## Modèle
 
 ### Modèle utilisé par Kad
 
@@ -23,7 +23,7 @@ Un unique sélecteur décide quel modèle répond aux questions du chat :
 - **Aucun modèle configuré** : affiché lorsqu'il n'y a ni modèle par défaut *ni* modèle inclus, c'est-à-dire le cas d'une installation on-premise. Notez que cette option continue d'afficher *Aucun modèle configuré* tant qu'aucun modèle n'a été marqué d'une étoile comme modèle par défaut de l'organisation, même si vous en avez déjà enregistré plusieurs : elle décrit le repli, pas votre registre.
 - **N'importe quel modèle actif, par son nom** : épinglez Kad à un modèle précis, indépendamment du modèle par défaut. Les modèles archivés ne sont pas proposés.
 
-Sur le service hébergé, une ligne sous le sélecteur indique *Kad n'utilise pas le modèle inclus de Kadratis.* quand l'option affichée fait fonctionner Kad sur l'un de vos modèles : le modèle par défaut, ou un modèle choisi par son nom. Elle suit le sélecteur avant l'enregistrement. Sur la page [Modèles IA](ai-models.md), le modèle inclus affiche alors **Non utilisé** si aucun agent ne fonctionne dessus non plus.
+Sur le service hébergé, une ligne sous le sélecteur indique *Kad n'utilise pas le modèle inclus de Kadratis.* quand l'option affichée fait fonctionner Kad sur l'un de vos modèles : le modèle par défaut, ou un modèle choisi par son nom. Elle suit le sélecteur. Sur la page [Modèles IA](ai-models.md), le modèle inclus affiche alors **Non utilisé** si aucun agent ne fonctionne dessus non plus.
 
 Il y a donc deux façons de faire fonctionner le chat : marquer un modèle par défaut d'une étoile sur la page [Modèles IA](ai-models.md) et laisser ce sélecteur sur la première option, ou choisir ici un modèle par son nom. Épingler un modèle ici fonctionne qu'un modèle par défaut existe ou non.
 
@@ -33,12 +33,12 @@ L'indication en dessous renvoie directement vers la page **Modèles IA**, d'où 
 
 Sur le service hébergé, un administrateur confirme quel fournisseur reçoit vos données avant que Kad ou un agent n'utilise le modèle inclus. D'ici là, ils attendent.
 
-Lorsque Kad, ou un agent sans modèle propre, s'exécuterait sur le modèle inclus, une ligne d'état apparaît dans la carte Fournisseur. Elle nomme le fournisseur et le lieu où il traite les données, par exemple *Modèle inclus Kadratis : Anthropic (lieu de traitement : États-Unis)*. **À confirmer** ou **Confirmé** s'affiche à côté. Sous la ligne, vous voyez qui a confirmé et quand. Si Kad et tous vos agents utilisent des modèles que vous avez ajoutés, la ligne n'apparaît pas et il n'y a rien à confirmer.
+Lorsque Kad, ou un agent sans modèle propre, s'exécuterait sur le modèle inclus, une ligne d'état apparaît dans la section **Modèle**. Elle nomme le fournisseur et le lieu où il traite les données, par exemple *Modèle inclus Kadratis : Anthropic (lieu de traitement : États-Unis)*. **À confirmer** ou **Confirmé** s'affiche à côté. Sous la ligne, vous voyez qui a confirmé et quand. Si Kad et tous vos agents utilisent des modèles que vous avez ajoutés, la ligne n'apparaît pas et il n'y a rien à confirmer.
 
 Une confirmation couvre ce que ces fonctions envoient au fournisseur : les questions posées à Kad, les questions sur lesquelles travaillent les agents et les données Kadratis qu'ils lisent pour y répondre.
 
 - **Confirmer** enregistre votre confirmation. Cela n'active pas Kad.
-- **Activer le chat** demande la confirmation lorsqu'elle manque encore. Activez-le et enregistrez : une fenêtre affiche le fournisseur et le lieu de traitement. **Confirmer et activer** enregistre vos modifications et la confirmation ensemble. Si vous fermez la fenêtre, rien n'est enregistré. La fenêtre renvoie aussi vers la page [Modèles IA](ai-models.md), si vous préférez utiliser votre propre modèle.
+- **Activer le chat** demande la confirmation lorsqu'elle manque encore. Activez-le : une fenêtre affiche le fournisseur et le lieu de traitement avant tout enregistrement. **Confirmer et activer** enregistre la confirmation et active le chat. Si vous fermez la fenêtre, rien n'est enregistré et le chat reste désactivé. La fenêtre renvoie aussi vers la page [Modèles IA](ai-models.md), si vous préférez utiliser votre propre modèle.
 - Tant que la confirmation manque, la page de Kad affiche une case à la place du champ de message. La cocher, en tant qu'administrateur des paramètres de Kad, enregistre la confirmation et active Kad. Voir [Kad](ai-assistant.md#included-model-acceptance).
 - **Retirer** supprime la confirmation, après une seconde confirmation. Les fonctions d'IA qui utilisent le modèle inclus s'arrêtent jusqu'à ce qu'un administrateur confirme à nouveau. Kad reste activé et affiche un avis à ses utilisateurs.
 - Une nouvelle confirmation est demandée lorsque le fournisseur, son adresse de connexion, le nom affiché ou le lieu de traitement change. Un nouveau modèle du même fournisseur n'en demande pas. Si le fournisseur change pendant que votre fenêtre est ouverte, elle affiche le nouveau et vous demande de le vérifier.
@@ -48,23 +48,19 @@ Sur une installation on-premise, il n'y a pas de modèle inclus : cette section 
 
 ### Utilisation intégrée
 
-Lorsque Kad tourne sur le modèle inclus Kadratis (aucun choix explicite, aucun modèle par défaut d'organisation), une carte **Utilisation intégrée** apparaît avec :
+Lorsque Kad tourne sur le modèle inclus Kadratis (aucun choix explicite, aucun modèle par défaut d'organisation), un bloc **Utilisation intégrée** apparaît dans la section **Modèle**, avec :
 
 - Le nombre de **messages utilisés ce mois-ci** par rapport à la limite, avec une barre de progression qui passe à l'ambre au-delà des trois quarts et au rouge à l'approche du plafond
 - La date de **réinitialisation** du volume
 - Un rappel indiquant que l'utilisation de vos propres clés API supprime le plafond
 
-Comme le dit la carte, le chat et les agents de cet espace de travail se partagent le volume. Un message correspond à une question de chat ou à un ticket examiné par un agent. Les requêtes des assistants externes via MCP ne comptent pas. Un parc d'agents actif le consomme plus vite : si vous surveillez cette barre, surveillez aussi la page [Utilisation & coûts](ai-usage.md).
+Le chat et les agents de cet espace de travail se partagent le volume. Un message correspond à une question de chat ou à un ticket examiné par un agent. Les requêtes des assistants externes via MCP ne comptent pas. Un parc d'agents actif le consomme plus vite : si vous surveillez cette barre, surveillez aussi la page [Utilisation & coûts](ai-usage.md).
 
-### Indicateurs d'état
+### État du fournisseur
 
-L'en-tête de la carte Fournisseur affiche trois indicateurs consultables d'un coup d'œil :
+Sous le sélecteur, **Fournisseur prêt** ou **Fournisseur incomplet** indique si le modèle vers lequel Kad se résout est réellement utilisable. Tant que seule la confirmation du modèle inclus manque, cette ligne est masquée et la ligne d'état ci-dessus la remplace.
 
-- **Chat activé / Chat désactivé** : l'interrupteur principal du chat pour les utilisateurs finaux
-- **MCP activé / MCP désactivé** : indique si les clients MCP externes peuvent se connecter
-- **Fournisseur prêt / Fournisseur incomplet** : indique si le modèle vers lequel Kad se résout est réellement utilisable. Tant que seule la confirmation du modèle inclus manque, ce voyant est masqué et la ligne d'état ci-dessus le remplace.
-
-Lorsqu'il manque quelque chose, **Erreurs de validation du fournisseur actuel** le liste au-dessus du formulaire : un modèle incomplet, ou aucun modèle du tout. La correction se fait normalement sur la page [Modèles IA](ai-models.md) plutôt qu'ici.
+Lorsqu'il manque quelque chose, une liste en dessous en donne les causes : un modèle incomplet, ou aucun modèle du tout. La correction se fait normalement sur la page [Modèles IA](ai-models.md) plutôt qu'ici.
 
 ---
 
@@ -72,9 +68,9 @@ Lorsqu'il manque quelque chose, **Erreurs de validation du fournisseur actuel** 
 
 La section **Fonctionnalités** active ou désactive les surfaces d'IA facultatives :
 
-- **Activer le chat** : active ou désactive l'espace de chat intégré pour les utilisateurs finaux. Il ne peut pas être activé tant que l'en-tête affiche **Fournisseur incomplet** : l'enregistrement est refusé avec la liste des raisons, et vous les corrigez d'abord sur la page [Modèles IA](ai-models.md). Une confirmation manquante du modèle inclus fait exception : l'enregistrement ouvre alors la fenêtre de confirmation. Le même contrôle s'exécute à chaque enregistrement tant que le chat est déjà activé : un modèle devenu incomplet par la suite bloquera donc des modifications sans rapport sur cette page tant qu'il n'aura pas été réglé.
+- **Activer le chat** : active ou désactive l'espace de chat intégré pour les utilisateurs finaux. Il ne peut pas être activé tant que la section **Modèle** affiche **Fournisseur incomplet** : la modification est refusée, le refus s'affiche sous le commutateur, et vous en corrigez les causes d'abord sur la page [Modèles IA](ai-models.md). Une confirmation manquante du modèle inclus fait exception : activer le chat ouvre alors la fenêtre de confirmation. Tant que le fournisseur est incomplet, seules deux modifications sont refusées : activer le chat, et choisir un modèle inutilisable. Tous les autres champs s'enregistrent normalement.
 - **Activer MCP** : active ou désactive l'API MCP pour les clients externes. Elle n'attend pas la confirmation du modèle inclus. Les requêtes MCP ne comptent pas dans le volume mensuel inclus.
-- **Recherche web** : permet à l'assistant de chat Kad d'effectuer des recherches sur le web. Cela nécessite que la clé de recherche web au niveau de l'instance soit configurée ; sans elle, le commutateur est désactivé et une infobulle en explique la raison. Son activation lance automatiquement un test de connectivité et en signale le résultat. Ce commutateur s'applique **uniquement à l'assistant de chat**. Les agents IA disposent de leur propre réglage de recherche web indépendant, dans l'onglet [Paramètres](agents-workspace.md) de chaque agent, qui repose sur la même configuration au niveau de l'instance.
+- **Recherche web** : permet à l'assistant de chat Kad d'effectuer des recherches sur le web. Cela nécessite une clé de recherche web sur l'installation. Sans clé, le commutateur est grisé et son icône d'information indique que la recherche web n'est pas disponible sur cette installation. Son activation s'enregistre aussitôt, sans test de la clé. Ce commutateur s'applique **uniquement à l'assistant de chat**. Les agents IA disposent de leur propre réglage de recherche web indépendant, dans l'onglet [Paramètres](agents-workspace.md) de chaque agent, qui repose sur la même configuration au niveau de l'instance.
 
 ---
 
@@ -82,7 +78,49 @@ La section **Fonctionnalités** active ou désactive les surfaces d'IA facultati
 
 - **Conservation des conversations (jours)** : les conversations de chat et leurs messages plus anciens que cette valeur deviennent éligibles à un nettoyage automatique. Laissez le champ vide pour les conserver indéfiniment.
 
-Les modifications apportées à **Fournisseur**, **Fonctionnalités**, **Conservation** *et* au champ **Durée de vie maximale de la clé (jours)** situé plus bas sont toutes appliquées par l'unique bouton **Enregistrer les paramètres**, en bas de cette carte. Rien sur cette page ne s'enregistre tout seul.
+## Enregistrement { #saving }
+
+Cette page n'a pas de bouton d'enregistrement. Un commutateur ou un choix s'enregistre dès que vous le modifiez. Un nombre s'enregistre un instant après la fin de la saisie, ou quand vous quittez le champ. L'en-tête de la page indique quand une modification est en cours d'enregistrement et quand elle est enregistrée.
+
+Lorsque Kadratis refuse une modification, le champ affiche de nouveau la valeur enregistrée, avec la raison en dessous. Corrigez la cause et modifiez de nouveau le champ.
+
+---
+
+## Clé de recherche web et limites { #web-search-key-and-limits }
+
+Sur une installation on-premise, un Administrateur dont l'accès n'est pas limité à une partie des données voit aussi deux blocs marqués *installation*. Ils s'appliquent à toute l'installation, toutes organisations comprises. Sur le service hébergé, l'administrateur de la plateforme les règle pour toutes les organisations, sur la page IA de la plateforme.
+
+### Clé de recherche web
+
+La carte **Clé de recherche web**, dans la section **Fonctionnalités**, contient la clé d'API Brave Search qu'utilise la recherche web. Vous la trouvez dans le tableau de bord de l'API Brave Search, page **API Keys**.
+
+- **Tester** lance une recherche avec la clé saisie, ou avec la clé enregistrée si le champ est vide, et affiche le résultat.
+- **Enregistrer** stocke la clé. Une fois une clé enregistrée, le commutateur **Recherche web** peut être activé.
+- Pour retirer une clé enregistrée, cliquez sur **Remplacer**, laissez le champ vide et cliquez sur **Enregistrer**.
+- Quand la clé vient de `BRAVE_SEARCH_API_KEY` dans le fichier de configuration, le champ est verrouillé et seul **Tester** reste. Pour définir la clé ici, retirez cette ligne du fichier et redémarrez Kadratis.
+- Sans `SETTINGS_ENCRYPTION_SECRET` (voir [Fonctions d'IA](on-premise/configuration.md#facultatif-fonctions-dia)), Kadratis ne peut pas stocker de clé et la carte l'indique.
+
+### Limites
+
+La section **Limites** règle trois valeurs :
+
+| Champ | Plage | Par défaut |
+|---|---|---|
+| **Longueur maximale d'une réponse de Kad (jetons)** | 1 024 à 128 000 | 16 384 |
+| **Images analysées par ticket** | 1 à 10 | 5 |
+| **Taille maximale d'une image d'un ticket (Mo)** | 1 à 50 | 20 |
+
+Un champ vide utilise la valeur par défaut, affichée en gris. Une valeur hors de sa plage n'est pas enregistrée : la plage s'affiche sous le champ. Une valeur définie dans le fichier de configuration (`AI_CHAT_MAX_TOKENS`, `AI_AGENT_VISION_MAX_IMAGES`, `AI_AGENT_VISION_MAX_IMAGE_BYTES`) s'affiche verrouillée, avec *Défini dans le fichier de configuration* en dessous.
+
+### Ce que la recherche web envoie à Brave
+
+Chaque recherche web appelle `https://api.search.brave.com/res/v1/web/search` avec la clé et les mots de la recherche, et rien d'autre venant de Kadratis. Avant leur envoi, les mots :
+
+- sont coupés à 256 caractères ;
+- sont débarrassés des identifiants internes : identifiants d'enregistrements, références métier comme `PRJ-3`, `REQ-1`, `DOC-12` ou `T-4`, adresses e-mail, et noms d'hôtes ou d'actifs comme `srv-paris-01` ;
+- ne partent pas si la recherche ne contient plus aucun mot une fois ces éléments retirés.
+
+Une recherche s'arrête après 5 secondes. La clé n'est jamais écrite dans un journal.
 
 ---
 
@@ -114,13 +152,13 @@ Les deux modes partagent le reste :
 - Une limite de 60 requêtes MCP par minute pour chaque clé et chaque connexion. Au-delà, les requêtes sont refusées avec un en-tête `Retry-After` qui indique le nombre de secondes à attendre.
 - Le même [journal MCP](#mcp-journal).
 
-La carte **Clés et connexions MCP** présente un bouton **Créer une clé** (pour les personnes qui ont l'accès MCP, voir plus bas), l'**Adresse du serveur** à laquelle les clients se connectent (avec un bouton de copie), le plafond **Durée de vie maximale de la clé (jours)** et un tableau avec **Libellé**, **Type**, **Personne**, **Créé**, **Expire**, **Dernière utilisation** et **Statut** (**Active** ou **Révoquée**).
+La section **Clés et connexions MCP** présente un bouton **Créer une clé** (tant que MCP est activé, pour les personnes qui ont l'accès MCP, voir plus bas), l'**Adresse du serveur** à laquelle les clients se connectent (avec un bouton de copie), le plafond **Durée de vie maximale de la clé (jours)** et un tableau avec **Libellé**, **Type**, **Personne**, **Créé**, **Expire**, **Dernière utilisation** et **Statut** (**Active** ou **Révoquée**).
 
 La colonne **Type** indique **Clé API** ou **Connexion**. Une ligne de connexion affiche le nom de l'application et l'hôte vers lequel elle revient, par exemple *Claude · claude.ai*. Une clé API affiche son préfixe à côté de son libellé, par exemple *Portable · abcd1234*. **Personne** nomme qui a créé la clé ou approuvé la connexion.
 
 ### Créer une clé
 
-Les clés se créent sur cette page, par les personnes qui peuvent l'ouvrir et ont aussi l'accès MCP (`ai_mcp:reader`, ou Administrateur) : **Créer une clé** n'apparaît que pour elles. Une clé lit avec les accès de la personne qui l'a créée : une clé créée par un administrateur lit tout ce qu'un administrateur voit. Traitez-la comme le mot de passe de cette personne, et préférez une connexion quand chaque utilisateur peut se connecter.
+Les clés se créent sur cette page, par les personnes qui peuvent l'ouvrir et ont aussi l'accès MCP (`ai_mcp:reader`, ou Administrateur) : **Créer une clé** n'apparaît que pour elles, et seulement tant que **Activer MCP** est actif. Quand MCP est désactivé, une ligne de la section indique qu'aucune clé ne peut être créée ; les clés existantes restent listées et peuvent toujours être révoquées. Une clé lit avec les accès de la personne qui l'a créée : une clé créée par un administrateur lit tout ce qu'un administrateur voit. Traitez-la comme le mot de passe de cette personne, et préférez une connexion quand chaque utilisateur peut se connecter.
 
 1. Cliquez sur **Créer une clé**.
 2. Saisissez un **Libellé** descriptif (par exemple « Cursor sur mon portable »). **Créer** reste désactivé tant qu'aucun libellé n'est saisi.
@@ -129,7 +167,7 @@ Les clés se créent sur cette page, par les personnes qui peuvent l'ouvrir et o
 5. Si vous utilisez Claude Code avec une clé, copiez la **Commande Claude Code** affichée sous la clé. Elle contient déjà l'adresse du serveur et la clé.
 6. Cliquez sur **Terminé**. Fermer le dialogue, avec **Terminé** ou Échap, retire le secret de l'écran : le prochain **Créer une clé** commence une nouvelle clé.
 
-Le champ **Durée de vie maximale de la clé (jours)** limite la durée de vie de toute clé nouvellement émise, quelle que soit la valeur demandée. Il limite aussi la durée d'une connexion. Laissez-le vide pour aucune limite d'expiration. Ce champ appartient aux paramètres ci-dessus plutôt qu'à cette carte : il est écrit par le bouton **Enregistrer les paramètres**, et non par la création d'une clé.
+Le champ **Durée de vie maximale de la clé (jours)** limite la durée de vie de toute clé nouvellement émise, quelle que soit la valeur demandée. Il limite aussi la durée d'une connexion. Laissez-le vide pour aucune limite d'expiration. Il s'enregistre tout seul, comme les autres champs de la page.
 
 ### Révoquer une clé ou une connexion
 
@@ -145,7 +183,7 @@ Les utilisateurs peuvent aussi révoquer leurs propres clés et déconnecter leu
 
 ### Connecter un client MCP { #connecting-an-mcp-client }
 
-Chaque client a besoin de l'**Adresse du serveur** : votre adresse Kadratis suivie de `/api/ai/mcp`, par exemple `https://acme.kadratis.com/api/ai/mcp`. La carte **Clés et connexions MCP** de cette page l'affiche, avec un bouton de copie. Les utilisateurs qui ne peuvent pas ouvrir cette page reprennent l'adresse de Kadratis dans leur navigateur et y ajoutent `/api/ai/mcp`.
+Chaque client a besoin de l'**Adresse du serveur** : votre adresse Kadratis suivie de `/api/ai/mcp`, par exemple `https://acme.kadratis.com/api/ai/mcp`. La section **Clés et connexions MCP** de cette page l'affiche, avec un bouton de copie. Les utilisateurs qui ne peuvent pas ouvrir cette page reprennent l'adresse de Kadratis dans leur navigateur et y ajoutent `/api/ai/mcp`.
 
 Chaque clé ou application connectée accepte jusqu'à 60 requêtes par minute. Au-delà, le serveur refuse la requête et le client peut réessayer une minute plus tard.
 
@@ -254,7 +292,7 @@ Un appel refusé par le serveur revient avec sa cause, pour que l'assistant puis
 
 ## Journal MCP { #mcp-journal }
 
-La carte **Journal MCP** liste chaque appel d'outil fait par les clients MCP de votre organisation, du plus récent au plus ancien :
+Le **Journal MCP**, replié en bas de la page, liste chaque appel d'outil fait par les clients MCP de votre organisation, du plus récent au plus ancien :
 
 - **Date**
 - **Personne** : le propriétaire de la clé ou de la connexion
