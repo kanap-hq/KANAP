@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
@@ -61,6 +61,33 @@ function renderPage() {
   );
 }
 
+/** A promise the test settles itself: a request still on its way. */
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+
+/** Every right of the screen at none, as `GET /roles/:id/permissions` answers for a new role. */
+const EMPTY_MATRIX = Object.fromEntries([
+  'ai_chat', 'ai_mcp', 'ai_agents', 'ai_settings', 'budget', 'budget_ops', 'contracts', 'analytics', 'reporting',
+  'portfolio_requests', 'portfolio_projects', 'portfolio_planning', 'portfolio_reports', 'portfolio_settings',
+  'applications', 'infrastructure', 'locations', 'incidents', 'settings', 'companies', 'departments', 'cost_centers',
+  'working_day_profiles', 'suppliers', 'contacts', 'accounts', 'business_processes', 'tasks', 'knowledge', 'users',
+  'organization', 'billing',
+].map((resource) => [resource, null]));
+
+/** The answer of `GET` for the roles and the rights given, in the shape of the API. */
+function serve(matrices: Record<string, Record<string, string | null>>) {
+  api.get.mockImplementation(async (url: string) => {
+    if (url === '/roles') return { data: roles };
+    const id = /^\/roles\/([^/]+)\/permissions$/.exec(url)?.[1];
+    if (id) return { data: { ...EMPTY_MATRIX, ...(matrices[id] ?? {}) } };
+    return { data: {} };
+  });
+}
+
 const SHIPPED_BUDGET_ADMIN = {
   id: 'built-in',
   role_name: 'Budget Administrator',
@@ -77,34 +104,69 @@ function frenchBuiltIn(key: string): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
-describe('RolesPage delete', () => {
-  beforeEach(() => {
-    i18nState.language = 'en';
-    i18nState.text = () => undefined;
-    api.get.mockReset();
-    api.delete.mockReset();
-    api.get.mockImplementation(async (url: string) => (url === '/roles' ? { data: roles } : { data: {} }));
-  });
+const combobox = (resource: string) => screen.getByRole('combobox', { name: `roles.resources.${resource}` });
 
-  it('says why a role given to users is kept, with Close only', async () => {
-    roles.items = [{ id: 'r1', role_name: 'Buyers', role_description: '', user_count: 2 }];
+async function choose(resource: string, level: string) {
+  fireEvent.mouseDown(combobox(resource));
+  const listbox = await screen.findByRole('listbox');
+  fireEvent.click(within(listbox).getByRole('option', { name: level === '' ? 'roles.levels.none' : `roles.levels.${level}` }));
+  await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+}
+
+beforeEach(() => {
+  i18nState.language = 'en';
+  i18nState.text = () => undefined;
+  reader.rights = null;
+  reader.dataAccess = null;
+  api.get.mockReset();
+  api.delete.mockReset();
+  api.post.mockReset();
+  api.put.mockReset();
+  serve({});
+});
+
+afterEach(() => {
+  reader.rights = null;
+  reader.dataAccess = null;
+});
+
+describe('RolesPage delete', () => {
+  it('says why a role given to users is kept, with Close only and no call', async () => {
+    roles.items = [{ id: 'r1', role_name: 'Buyers', role_description: null, user_count: 2 }];
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'common:buttons.delete' }));
-    expect(await screen.findByText('errors:ROLE_IN_USE [common:delete.usages.users]')).toBeTruthy();
-    expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'common:buttons.delete' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'common:buttons.close' })).toBeTruthy();
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('errors:ROLE_IN_USE [common:delete.usages.users]')).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'common:buttons.delete' })).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: 'buttons.cancel' })).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'buttons.close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(api.delete).not.toHaveBeenCalled();
   });
 
+  it('deletes a free role once confirmed', async () => {
+    roles.items = [
+      { id: 'r2', role_name: 'Auditors', role_description: null, user_count: 0 },
+      { id: 'r3', role_name: 'Buyers', role_description: null, user_count: 0 },
+    ];
+    api.delete.mockResolvedValueOnce({ data: { ok: true } });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'common:buttons.delete' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('roles.dialogs.deleteMessage')).toBeTruthy();
+    expect(api.delete).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'common:buttons.delete' }));
+    await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/roles/r2'));
+  });
+
   it('words a refused delete in the interface language', async () => {
-    roles.items = [{ id: 'r2', role_name: 'Auditors', role_description: '', user_count: 0 }];
+    roles.items = [{ id: 'r2', role_name: 'Auditors', role_description: null, user_count: 0 }];
     api.delete.mockRejectedValueOnce({
       response: { status: 409, data: { code: 'ROLE_IN_USE', message: 'Cannot delete role "Auditors" with users assigned.', usages: [{ type: 'users', total: 1 }] } },
     });
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'common:buttons.delete' }));
-    const buttons = await screen.findAllByRole('button', { name: 'common:buttons.delete' });
-    fireEvent.click(buttons[buttons.length - 1]);
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'common:buttons.delete' }));
     expect(await screen.findByText('errors:ROLE_IN_USE [common:delete.usages.users]')).toBeTruthy();
     expect(screen.queryByText(/Cannot delete role/)).toBeNull();
   });
@@ -114,13 +176,6 @@ describe('RolesPage built-in names', () => {
   beforeEach(() => {
     i18nState.language = 'fr';
     i18nState.text = frenchBuiltIn;
-    api.get.mockReset();
-    api.get.mockImplementation(async (url: string) => (url === '/roles' ? { data: roles } : { data: {} }));
-  });
-
-  afterEach(() => {
-    i18nState.language = 'en';
-    i18nState.text = () => undefined;
   });
 
   it('shows a built-in role in French and leaves a custom role as stored', async () => {
@@ -147,66 +202,278 @@ describe('RolesPage built-in names', () => {
   });
 });
 
-describe('RolesPage refused writes', () => {
+describe('RolesPage new role', () => {
   beforeEach(() => {
-    i18nState.language = 'en';
-    i18nState.text = () => undefined;
-    api.get.mockReset();
-    api.post.mockReset();
-    api.put.mockReset();
+    roles.items = [{ id: 'r1', role_name: 'Buyers', role_description: null, user_count: 0 }];
   });
 
-  it('keeps the new role dialog open with the refusal in the interface language', async () => {
-    roles.items = [{ id: 'r1', role_name: 'Buyers', role_description: '', user_count: 0 }];
-    api.get.mockImplementation(async (url: string) => (url === '/roles' ? { data: roles } : { data: {} }));
-    api.post.mockRejectedValueOnce({
-      response: { status: 400, data: { code: 'ROLE_NAME_RESERVED', message: 'This name is the name of a built-in role.' } },
-    });
+  async function openDialog() {
     renderPage();
     await screen.findAllByText('Buyers');
     fireEvent.click(screen.getByRole('button', { name: 'roles.actions.newRole' }));
-    const dialog = await screen.findByRole('dialog');
-    fireEvent.change(within(dialog).getByLabelText('roles.fields.roleName'), { target: { value: 'Administrateur' } });
+    return screen.findByRole('dialog');
+  }
+
+  it.each([['ROLE_NAME_RESERVED', 'Administrateur'], ['ROLE_NAME_TAKEN', 'Buyers']])('keeps the dialog open with %s under the name', async (code, name) => {
+    api.post.mockRejectedValueOnce({ response: { status: 400, data: { code, message: 'An English sentence.' } } });
+    const dialog = await openDialog();
+    fireEvent.change(within(dialog).getByLabelText('roles.fields.roleName'), { target: { value: name } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'common:buttons.create' }));
-    expect(await within(dialog).findByText('errors:ROLE_NAME_RESERVED')).toBeTruthy();
-    expect(screen.queryByText(/name of a built-in role/)).toBeNull();
+    const refusal = await within(dialog).findByText(`errors:${code}`);
+    expect(within(dialog).getByLabelText('roles.fields.roleName').getAttribute('aria-describedby')).toBe(refusal.id);
+    expect(screen.queryByText(/English sentence/)).toBeNull();
   });
 
-  it('says why a right was refused and shows the saved level again', async () => {
-    roles.items = [{ id: 'r1', role_name: 'Buyers', role_description: '', user_count: 0 }];
-    api.get.mockImplementation(async (url: string) => {
-      if (url === '/roles') return { data: roles };
-      if (url === '/roles/r1/permissions') return { data: { budget: 'reader' } };
-      return { data: {} };
+  it('creates with Enter, then shows the new role with every right at none', async () => {
+    api.post.mockImplementationOnce(async () => {
+      roles.items = [...roles.items, { id: 'r9', role_name: 'Auditors', role_description: 'Reads the log', user_count: 0 }];
+      return { data: { id: 'r9', role_name: 'Auditors', role_description: 'Reads the log' } };
     });
-    api.put.mockRejectedValueOnce({
-      response: { status: 403, data: { code: 'administrator_required', message: 'Only an Administrator can do this.' } },
-    });
+    const dialog = await openDialog();
+    fireEvent.change(within(dialog).getByLabelText('roles.fields.roleName'), { target: { value: ' Auditors ' } });
+    fireEvent.change(within(dialog).getByLabelText('roles.fields.description'), { target: { value: 'Reads the log' } });
+    fireEvent.keyDown(within(dialog).getByLabelText('roles.fields.roleName'), { key: 'Enter' });
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/roles', { role_name: 'Auditors', role_description: 'Reads the log' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect((screen.getByLabelText('roles.fields.roleName') as HTMLInputElement).value).toBe('Auditors'));
+    await waitFor(() => expect(within(combobox('budget')).getByText('roles.levels.none')).toBeTruthy());
+  });
+
+  it('sends nothing without a name, and Escape cancels', async () => {
+    const dialog = await openDialog();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'common:buttons.create' }));
+    expect(await within(dialog).findByText('common:enumEditor.nameRequired')).toBeTruthy();
+    expect(api.post).not.toHaveBeenCalled();
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.post).not.toHaveBeenCalled();
+  });
+});
+
+describe('RolesPage rights saved when chosen', () => {
+  beforeEach(() => {
+    roles.items = [{ id: 'r1', role_name: 'Buyers', role_description: null, user_count: 0 }];
+    serve({ r1: { budget: 'reader', tasks: 'reader', suppliers: 'reader' } });
+  });
+
+  it('sends the right chosen alone, with tasks as shown, and shows the stored answer', async () => {
+    // The answer of the server: the stored rights only, no null.
+    api.put.mockResolvedValueOnce({ data: { budget: 'admin', tasks: 'reader', suppliers: 'reader' } });
+    renderPage();
+    await within(await screen.findByRole('combobox', { name: 'roles.resources.budget' })).findByText('roles.levels.reader');
+    await choose('budget', 'admin');
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
+    expect(api.put).toHaveBeenCalledWith('/roles/r1/permissions', { permissions: { budget: 'admin', tasks: 'reader' } });
+    await waitFor(() => expect(screen.getAllByRole('status').some((node) => node.textContent === 'common:status.saved')).toBe(true));
+    expect(within(combobox('budget')).getByText('roles.levels.admin')).toBeTruthy();
+    expect(within(combobox('contracts')).getByText('roles.levels.none')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /save/i })).toBeNull();
+  });
+
+  it('sends three rights chosen quickly one after the other, in order', async () => {
+    const first = deferred<{ data: Record<string, string> }>();
+    api.put
+      .mockImplementationOnce(() => first.promise)
+      .mockResolvedValueOnce({ data: { budget: 'member', contracts: 'reader', tasks: 'reader', suppliers: 'reader' } })
+      .mockResolvedValueOnce({ data: { budget: 'member', contracts: 'reader', tasks: 'reader', suppliers: 'member' } });
+    renderPage();
+    await within(await screen.findByRole('combobox', { name: 'roles.resources.budget' })).findByText('roles.levels.reader');
+    await choose('budget', 'member');
+    await choose('contracts', 'reader');
+    await choose('suppliers', 'member');
+    // The levels chosen show at once, the first request still on its way.
+    expect(within(combobox('contracts')).getByText('roles.levels.reader')).toBeTruthy();
+    expect(within(combobox('suppliers')).getByText('roles.levels.member')).toBeTruthy();
+    expect(api.put).toHaveBeenCalledTimes(1);
+    await act(async () => { first.resolve({ data: { budget: 'member', tasks: 'reader', suppliers: 'reader' } }); });
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(3));
+    expect(api.put.mock.calls.map((call) => call[1])).toEqual([
+      { permissions: { budget: 'member', tasks: 'reader' } },
+      { permissions: { contracts: 'reader', tasks: 'reader' } },
+      { permissions: { suppliers: 'member', tasks: 'reader' } },
+    ]);
+    await waitFor(() => expect(within(combobox('suppliers')).getByText('roles.levels.member')).toBeTruthy());
+    expect(within(combobox('contracts')).getByText('roles.levels.reader')).toBeTruthy();
+  });
+
+  it('shows a refusal under the selector that caused it, with the stored level again', async () => {
+    api.put
+      .mockRejectedValueOnce({ response: { status: 403, data: { code: 'administrator_required', message: 'Only an Administrator can do this.' } } })
+      .mockResolvedValueOnce({ data: { budget: 'reader', contracts: 'reader', tasks: 'reader', suppliers: 'reader' } });
+    renderPage();
+    await within(await screen.findByRole('combobox', { name: 'roles.resources.budget' })).findByText('roles.levels.reader');
+    await choose('budget', 'admin');
+    await choose('contracts', 'reader');
+    const refusal = await screen.findByText('errors:administrator_required');
+    expect(combobox('budget').getAttribute('aria-describedby')).toBe(refusal.id);
+    expect(combobox('budget').getAttribute('aria-invalid')).toBe('true');
+    expect(within(combobox('budget')).getByText('roles.levels.reader')).toBeTruthy();
+    // The other right went through, without the refusal.
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2));
+    expect(within(combobox('contracts')).getByText('roles.levels.reader')).toBeTruthy();
+    expect(combobox('contracts').getAttribute('aria-invalid')).toBeNull();
+    expect(screen.queryByText(/Only an Administrator/)).toBeNull();
+  });
+
+  it('does not offer None on Contacts while Suppliers gives Contributor or more', async () => {
+    serve({ r1: { suppliers: 'contributor', contacts: 'reader' } });
+    renderPage();
+    const contacts = await screen.findByRole('combobox', { name: 'roles.resources.contacts' });
+    await within(contacts).findByText('roles.levels.reader');
+    fireEvent.mouseDown(contacts);
+    const options = within(await screen.findByRole('listbox')).getAllByRole('option').map((option) => option.textContent);
+    expect(options).not.toContain('roles.levels.none');
+    expect(options).toContain('roles.levels.reader');
+  });
+});
+
+describe('RolesPage name and description', () => {
+  beforeEach(() => {
+    roles.items = [
+      { id: 'r1', role_name: 'Buyers', role_description: null, user_count: 0 },
+      { id: 'r2', role_name: 'Readers', role_description: 'Read everything', user_count: 0 },
+    ];
+  });
+
+  it('saves the name when the field is left, never after a pause', async () => {
+    api.put.mockResolvedValue({ data: { id: 'r1', role_name: 'Purchasers', role_description: null } });
+    renderPage();
+    const name = await screen.findByLabelText('roles.fields.roleName') as HTMLInputElement;
+    await waitFor(() => expect(name.value).toBe('Buyers'));
+    fireEvent.change(name, { target: { value: ' Purchasers ' } });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 800)); });
+    expect(api.put).not.toHaveBeenCalled();
+    expect(screen.getAllByRole('status').some((node) => node.textContent === 'common:status.saving')).toBe(true);
+    fireEvent.blur(name);
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/roles/r1', { role_name: 'Purchasers' }));
+    expect(api.put).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends an emptied description as none, and nothing for the stored value', async () => {
+    api.put.mockResolvedValue({ data: {} });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: /Readers/ }));
+    await waitFor(() => expect((screen.getByLabelText('roles.fields.roleName') as HTMLInputElement).value).toBe('Readers'));
+    const description = screen.getByLabelText('roles.fields.description') as HTMLInputElement;
+    expect(description.value).toBe('Read everything');
+    fireEvent.change(description, { target: { value: 'Read everything ' } });
+    fireEvent.blur(description);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    expect(api.put).not.toHaveBeenCalled();
+    fireEvent.change(description, { target: { value: '' } });
+    fireEvent.blur(description);
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/roles/r2', { role_description: null }));
+  });
+
+  it('refuses an empty name on the screen and sends nothing', async () => {
+    renderPage();
+    const name = await screen.findByLabelText('roles.fields.roleName') as HTMLInputElement;
+    await waitFor(() => expect(name.value).toBe('Buyers'));
+    fireEvent.change(name, { target: { value: '  ' } });
+    fireEvent.blur(name);
+    const error = await screen.findByText('common:enumEditor.nameRequired');
+    expect(name.getAttribute('aria-describedby')).toBe(error.id);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    expect(api.put).not.toHaveBeenCalled();
+  });
+
+  it('puts the stored name back when the server refuses it, the refusal under the field', async () => {
+    api.put.mockRejectedValueOnce({ response: { status: 400, data: { code: 'ROLE_NAME_RESERVED', message: 'This name belongs to a system or built-in role.' } } });
+    renderPage();
+    const name = await screen.findByLabelText('roles.fields.roleName') as HTMLInputElement;
+    await waitFor(() => expect(name.value).toBe('Buyers'));
+    fireEvent.change(name, { target: { value: 'Lecteur budget' } });
+    fireEvent.blur(name);
+    expect(await screen.findByText('errors:ROLE_NAME_RESERVED')).toBeTruthy();
+    expect(name.value).toBe('Buyers');
+  });
+
+  it('waits for the name to be saved before showing another role', async () => {
+    const save = deferred<{ data: unknown }>();
+    api.put.mockImplementationOnce(() => save.promise);
+    renderPage();
+    const name = await screen.findByLabelText('roles.fields.roleName') as HTMLInputElement;
+    await waitFor(() => expect(name.value).toBe('Buyers'));
+    fireEvent.change(name, { target: { value: 'Purchasers' } });
+    fireEvent.click(screen.getByRole('button', { name: /Readers/ }));
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/roles/r1', { role_name: 'Purchasers' }));
+    expect((screen.getByLabelText('roles.fields.roleName') as HTMLInputElement).value).toBe('Purchasers');
+    await act(async () => { save.resolve({ data: {} }); });
+    await waitFor(() => expect((screen.getByLabelText('roles.fields.roleName') as HTMLInputElement).value).toBe('Readers'));
+  });
+
+  it('stays on the role when the name is refused on the way out', async () => {
+    api.put.mockRejectedValueOnce({ response: { status: 400, data: { code: 'ROLE_NAME_TAKEN', message: 'A role already has this name.' } } });
+    renderPage();
+    const name = await screen.findByLabelText('roles.fields.roleName') as HTMLInputElement;
+    await waitFor(() => expect(name.value).toBe('Buyers'));
+    fireEvent.change(name, { target: { value: 'Readers' } });
+    fireEvent.click(screen.getByRole('button', { name: /Readers/ }));
+    expect(await screen.findByText('errors:ROLE_NAME_TAKEN')).toBeTruthy();
+    expect((screen.getByLabelText('roles.fields.roleName') as HTMLInputElement).value).toBe('Buyers');
+  });
+});
+
+describe('RolesPage read-only', () => {
+  it('shows a built-in role read-only: no name field, no delete, no choice', async () => {
+    roles.items = [SHIPPED_BUDGET_ADMIN];
+    serve({ 'built-in': { budget: 'admin' } });
     renderPage();
     const budget = await screen.findByRole('combobox', { name: 'roles.resources.budget' });
-    await within(budget).findByText('roles.levels.reader');
+    await within(budget).findByText('roles.levels.admin');
     fireEvent.mouseDown(budget);
-    fireEvent.click(await screen.findByRole('option', { name: 'roles.levels.admin' }));
-    expect(within(budget).getByText('roles.levels.admin')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'roles.actions.savePermissions' }));
-    expect(await screen.findByText('errors:administrator_required')).toBeTruthy();
-    expect(within(screen.getByRole('combobox', { name: 'roles.resources.budget' })).getByText('roles.levels.reader')).toBeTruthy();
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(screen.queryByLabelText('roles.fields.roleName')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'common:buttons.delete' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'roles.actions.duplicate' })).toBeTruthy();
+    expect(screen.getByText('roles.messages.builtInLocked')).toBeTruthy();
+  });
+
+  it('opens read-only for a reader of the organization, with only the two reads', async () => {
+    reader.rights = { organization: 'reader' };
+    roles.items = [
+      { id: 'r1', role_name: 'Buyers', role_description: 'Buy things', user_count: 1 },
+      SHIPPED_BUDGET_ADMIN,
+    ];
+    serve({ r1: { budget: 'member' }, 'built-in': { budget: 'admin' } });
+    renderPage();
+    // The shipped role comes first: read-only, without the sentence that offers to duplicate it.
+    await within(await screen.findByRole('combobox', { name: 'roles.resources.budget' })).findByText('roles.levels.admin');
+    expect(screen.queryByText('roles.messages.builtInLocked')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Buyers/ }));
+    await waitFor(() => expect(within(combobox('budget')).getByText('roles.levels.member')).toBeTruthy());
+    const name = screen.getByLabelText('roles.fields.roleName') as HTMLInputElement;
+    expect(name.readOnly).toBe(true);
+    expect((screen.getByLabelText('roles.fields.description') as HTMLInputElement).readOnly).toBe(true);
+    for (const select of screen.getAllByRole('combobox')) {
+      fireEvent.mouseDown(select);
+      expect(screen.queryByRole('listbox')).toBeNull();
+    }
+    expect(screen.queryByRole('status')).toBeNull();
+    for (const action of ['roles.actions.newRole', 'roles.actions.duplicate', 'common:buttons.delete', 'admin:auditLogs.history.title']) {
+      expect(screen.queryByRole('button', { name: action }), action).toBeNull();
+    }
+    expect(api.get.mock.calls.map((call) => call[0]).every((url: string) => url === '/roles' || /^\/roles\/[^/]+\/permissions$/.test(url))).toBe(true);
+    expect(api.put).not.toHaveBeenCalled();
+    expect(api.post).not.toHaveBeenCalled();
+    expect(api.delete).not.toHaveBeenCalled();
+  });
+
+  it('shows a failed read alone, with no list and no action', async () => {
+    api.get.mockRejectedValue({ response: { status: 500, data: {} } });
+    renderPage();
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByText('roles.messages.loadFailed')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'roles.actions.newRole' })).toBeNull();
+    expect(screen.queryByText('roles.empty')).toBeNull();
   });
 });
 
 describe('RolesPage levels above own rights', () => {
   beforeEach(() => {
-    i18nState.language = 'en';
-    i18nState.text = () => undefined;
-    api.get.mockReset();
-    roles.items = [{ id: 'r1', role_name: 'Buyers', role_description: '', user_count: 0 }];
-    api.get.mockImplementation(async (url: string) => {
-      if (url === '/roles') return { data: roles };
-      if (url === '/roles/r1/permissions') return { data: { budget: 'member' } };
-      return { data: {} };
-    });
+    roles.items = [{ id: 'r1', role_name: 'Buyers', role_description: null, user_count: 0 }];
+    serve({ r1: { budget: 'member' } });
   });
-  afterEach(() => { reader.rights = null; });
 
   async function budgetOptions() {
     const budget = await screen.findByRole('combobox', { name: 'roles.resources.budget' });
@@ -234,9 +501,9 @@ describe('RolesPage levels above own rights', () => {
   // Organization and the IT landscape settings have two levels: read or administer.
   it('offers reader and admin only for organization and the IT landscape settings', async () => {
     renderPage();
+    await within(await screen.findByRole('combobox', { name: 'roles.resources.budget' })).findByText('roles.levels.member');
     for (const resource of ['organization', 'settings']) {
-      const select = await screen.findByRole('combobox', { name: `roles.resources.${resource}` });
-      fireEvent.mouseDown(select);
+      fireEvent.mouseDown(combobox(resource));
       const listbox = await screen.findByRole('listbox');
       const levels = within(listbox).getAllByRole('option').map((option) => option.textContent);
       expect(levels, resource).toEqual(['roles.levels.none', 'roles.levels.reader', 'roles.levels.admin']);
@@ -254,19 +521,6 @@ describe('RolesPage levels above own rights', () => {
 });
 
 describe('RolesPage history', () => {
-  beforeEach(() => {
-    i18nState.language = 'en';
-    i18nState.text = () => undefined;
-    reader.rights = null;
-    reader.dataAccess = null;
-    api.get.mockReset();
-    api.get.mockImplementation(async (url: string) => (url === '/roles' ? { data: roles } : { data: {} }));
-  });
-
-  afterEach(() => {
-    reader.dataAccess = null;
-  });
-
   it('offers the history of a shipped role and of a custom one, before the delete action', async () => {
     roles.items = [
       SHIPPED_BUDGET_ADMIN,
@@ -292,14 +546,6 @@ describe('RolesPage history', () => {
 });
 
 describe('RolesPage duplicate', () => {
-  beforeEach(() => {
-    i18nState.language = 'en';
-    i18nState.text = () => undefined;
-    api.get.mockReset();
-    api.post.mockReset();
-    api.get.mockImplementation(async (url: string) => (url === '/roles' ? { data: roles } : { data: {} }));
-  });
-
   it('asks the name of the copy, proposed in the language on screen, and sends it', async () => {
     roles.items = [{ id: 'r5', role_name: 'Acheteurs', role_description: null, user_count: 0 }];
     api.post.mockResolvedValueOnce({ data: { id: 'r6', role_name: 'Acheteurs bis', role_description: null } });
@@ -343,7 +589,7 @@ describe('RolesPage duplicate', () => {
       renderPage();
       fireEvent.click(await screen.findByText('Auditeurs'));
       await waitFor(() => expect((screen.getByLabelText('roles.fields.description') as HTMLInputElement).value).toBe(''));
-      const warnings = errors.mock.calls.map((call) => String(call[0])).filter((text) => /should not be null|uncontrolled|controlled/.test(text));
+      const warnings = errors.mock.calls.map((call) => String(call[0])).filter((text) => /should not be null|uncontrolled|controlled|out-of-range/.test(text));
       expect(warnings).toEqual([]);
     } finally {
       errors.mockRestore();

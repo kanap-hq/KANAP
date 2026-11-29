@@ -2493,9 +2493,7 @@
     "actions": {
       "duplicate": "Duplicate",
       "duplicating": "Duplicating…",
-      "newRole": "New role",
-      "saveDetails": "Save details",
-      "savePermissions": "Save permissions"
+      "newRole": "New role"
     },
     "badges": {
       "builtIn": "Built-in",
@@ -2651,6 +2649,7 @@
       "duplicated": "Role duplicated.",
       "permissionsSaved": "Role permissions saved.",
       "deleteFailed": "The role could not be deleted.",
+      "loadFailed": "The roles could not be loaded.",
       "saveFailed": "The role could not be saved."
     },
     "resources": {

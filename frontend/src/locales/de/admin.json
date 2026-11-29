@@ -2493,9 +2493,7 @@
     "actions": {
       "duplicate": "Duplizieren",
       "duplicating": "Wird dupliziert…",
-      "newRole": "Neue Rolle",
-      "saveDetails": "Details speichern",
-      "savePermissions": "Berechtigungen speichern"
+      "newRole": "Neue Rolle"
     },
     "badges": {
       "builtIn": "Integriert",
@@ -2651,6 +2649,7 @@
       "duplicated": "Rolle dupliziert.",
       "permissionsSaved": "Rollenberechtigungen gespeichert.",
       "deleteFailed": "Die Rolle konnte nicht gelöscht werden.",
+      "loadFailed": "Die Rollen konnten nicht geladen werden.",
       "saveFailed": "Die Rolle konnte nicht gespeichert werden."
     },
     "resources": {
