@@ -1969,7 +1969,7 @@ export class AiQueryExecutor {
 
   /**
    * The roles and their rights, checked again here though the tool checked them, as the data access
-   * branch: users at admin level and access not limited, refused in the policy's words (the right
+   * branch: users at admin level or the organization read, and access not limited, refused in the policy's words (the right
    * and the screen, or the reserved message). Closed without the policy.
    */
   private async assertRolesRead(context: AiExecutionContextWithManager, entityType: 'roles' | 'role_permissions'): Promise<void> {
