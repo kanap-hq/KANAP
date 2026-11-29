@@ -569,10 +569,10 @@ export function auditRowLabel(
   referencedRecords?: AuditValueContext['referencedRecords'],
 ): string {
   if (!row.path) return auditFieldLabel(row.key, t);
+  const right = roleRightOfPath(row.path);
+  if (right) return moduleRightLabel(t as unknown as TFunction, right);
   return row.path
-    .map((segment, index) => {
-      const right = roleRightSegment(row.path!, index);
-      if (right) return moduleRightLabel(t as unknown as TFunction, right);
+    .map((segment) => {
       if ('field' in segment) return isIdKey(segment.field) ? t('auditLogs.values.identifier') : auditFieldLabel(segment.field, t);
       if (!isIdKey(segment.item)) return segment.item;
       const record = referencedRecords?.[segment.item.toLowerCase()];
@@ -1244,12 +1244,12 @@ function formatExportValue(value: unknown, field: string, context: AuditValueCon
  * and its parameters. A code with no label stays as stored.
  */
 export function formatAuditValue(value: unknown, field: string, context: AuditValueContext): AuditValue {
+  const level = roleRightLevelText(value, field, context);
+  if (level) return level;
   if (value === null || value === undefined) return { text: DASH };
   const exported = formatExportValue(value, field, context);
   if (exported) return exported;
   if (field === LINKED_RECORDS_FIELD && Array.isArray(value)) return linkedRecordsText(value, context);
-  const level = roleRightLevelText(value, field, context);
-  if (level) return level;
   if (field === 'mode' && isDataAccessSnapshot(context.snapshot)) {
     const mode = dataAccessModeText(value, context);
     if (mode) return mode;
@@ -1307,23 +1307,23 @@ export function formatAuditValue(value: unknown, field: string, context: AuditVa
   return { text: String(value) };
 }
 
-// The rights of a role (`roles`, `permissions.<right>`): the right and its level as the roles
-// screen and the role's history name them (`utils/permissionLabels.ts`).
+// The rights of a role (`roles`, `permissions.<right>`): the module alone, its level, and "None"
+// for no right, as the roles screen and the role's history name them (`utils/permissionLabels.ts`).
 
 function isRoleRight(resource: string): boolean {
   return Object.prototype.hasOwnProperty.call(RESOURCE_LABELS, resource);
 }
 
-/** The right a segment names: a field right under `permissions`, else null. */
-function roleRightSegment(path: AuditPathSegment[], index: number): string | null {
-  const segment = path[index];
-  const parent = path[index - 1];
-  if (!segment || !('field' in segment) || !parent || !('field' in parent) || parent.field !== 'permissions') return null;
+/** The right a row's path names (`permissions › <right>`), else null. */
+function roleRightOfPath(path: AuditPathSegment[]): string | null {
+  const [parent, segment] = path;
+  if (path.length !== 2 || !('field' in parent) || parent.field !== 'permissions' || !('field' in segment)) return null;
   return isRoleRight(segment.field) ? segment.field : null;
 }
 
-/** The level of a right of a role, on the roles table only. */
+/** The level of a right of a role, "None" when it has none, on the roles table only. */
 function roleRightLevelText(value: unknown, field: string, context: AuditValueContext): AuditValue | null {
-  if (context.table !== 'roles' || typeof value !== 'string' || !isRoleRight(field)) return null;
-  return { text: rightLevelLabel(context.t as unknown as TFunction, value) };
+  if (context.table !== 'roles' || !isRoleRight(field)) return null;
+  const level = typeof value === 'string' && value.trim() ? value.trim() : value == null || value === '' ? 'none' : null;
+  return level ? { text: rightLevelLabel(context.t as unknown as TFunction, level) } : null;
 }
