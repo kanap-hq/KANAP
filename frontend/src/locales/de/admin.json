@@ -1166,7 +1166,32 @@
       "logo_replaced": "Logo für den Hellmodus ersetzt",
       "dark_logo_replaced": "Logo für den Dunkelmodus ersetzt",
       "use_workspace_name": "Namen des Arbeitsbereichs verwenden",
-      "provider_validation_codes": "Validierungsfehler des Anbieters"
+      "provider_validation_codes": "Validierungsfehler des Anbieters",
+      "weekly_review_day": "Tag der Wochenübersicht",
+      "weekly_review_hour": "Uhrzeit der Wochenübersicht",
+      "weekly_review_last_sent_at": "Letzte Wochenübersicht gesendet am",
+      "chat_max_tokens": "Maximale Länge einer Antwort (Token)",
+      "ticket_max_image_bytes": "Maximale Größe eines Ticketbilds (Byte)",
+      "csv_payload_length": "Größe der Kontenliste (Zeichen)",
+      "author_id": "Verfasser",
+      "request_id": "Antrag",
+      "changed_fields": "Geänderte Felder",
+      "content": "Text",
+      "company_ids": "Unternehmen",
+      "scheduled_change": "Geplante Änderung",
+      "effective_at": "Wirksam ab",
+      "payment": "Zahlung",
+      "sso_provider": "Single-Sign-on-Anbieter",
+      "accounts_made_local": "Auf Passwortanmeldung umgestellte Konten",
+      "consented_directory": "Verzeichnis, das zugestimmt hat",
+      "directory_sync_consent": "Zustimmung zur Verzeichnissynchronisierung",
+      "logo_version": "Logo-Version",
+      "frozen_by": "Eingefroren von",
+      "deletion_requested_by": "Löschung angefordert von",
+      "automatic": "Automatisch erledigt",
+      "deletion_reason": "Löschgrund",
+      "deletion_requested_at": "Löschung angefordert am",
+      "deletion_confirmed_at": "Löschung bestätigt am"
     },
     "history": {
       "empty": "Noch kein Verlauf",
@@ -2020,6 +2045,37 @@
       },
       "providerSource": {
         "custom": "Eigenes Modell"
+      },
+      "mcpMaxEffect": {
+        "read": "Nur lesen"
+      },
+      "revocationReason": {
+        "admin_revocation": "Von einem Administrator widerrufen",
+        "oauth_client_revocation": "Von der verbundenen App widerrufen",
+        "oauth_code_replayed": "Autorisierungscode zweimal verwendet",
+        "oauth_refresh_replayed": "Erneuerung der Verbindung zweimal verwendet",
+        "oauth_superseded": "Durch eine neuere Verbindung ersetzt",
+        "user_self_service": "Vom Inhaber widerrufen"
+      },
+      "authentication": {
+        "failed": "Fehlgeschlagen"
+      },
+      "keyRefusal": {
+        "invalid_key": "Unbekannter Schlüssel",
+        "invalid_key_format": "Fehlerhafter Schlüssel",
+        "revoked": "Schlüssel widerrufen",
+        "expired": "Schlüssel abgelaufen",
+        "owner_not_allowed": "Inhaber darf sich nicht anmelden"
+      },
+      "oauthGrant": {
+        "granted": "Verbindung erteilt",
+        "refreshed": "Verbindung erneuert"
+      },
+      "managerSource": {
+        "manual": "Manuell festgelegt"
+      },
+      "ssoProvider": {
+        "none": "Keiner"
       }
     },
     "dataAccess": {

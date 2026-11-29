@@ -1166,7 +1166,32 @@
       "logo_replaced": "Light mode logo replaced",
       "dark_logo_replaced": "Dark mode logo replaced",
       "use_workspace_name": "Use the workspace name",
-      "provider_validation_codes": "Provider validation errors"
+      "provider_validation_codes": "Provider validation errors",
+      "weekly_review_day": "Weekly review day",
+      "weekly_review_hour": "Weekly review time",
+      "weekly_review_last_sent_at": "Last weekly review sent on",
+      "chat_max_tokens": "Maximum length of an answer (tokens)",
+      "ticket_max_image_bytes": "Maximum size of a ticket image (bytes)",
+      "csv_payload_length": "Size of the account list (characters)",
+      "author_id": "Author",
+      "request_id": "Request",
+      "changed_fields": "Fields changed",
+      "content": "Text",
+      "company_ids": "Companies",
+      "scheduled_change": "Scheduled change",
+      "effective_at": "Takes effect on",
+      "payment": "Payment",
+      "sso_provider": "Single sign-on provider",
+      "accounts_made_local": "Accounts switched to password sign-in",
+      "consented_directory": "Directory that gave consent",
+      "directory_sync_consent": "Directory sync consent",
+      "logo_version": "Logo version",
+      "frozen_by": "Frozen by",
+      "deletion_requested_by": "Deletion requested by",
+      "automatic": "Done automatically",
+      "deletion_reason": "Deletion reason",
+      "deletion_requested_at": "Deletion requested on",
+      "deletion_confirmed_at": "Deletion confirmed on"
     },
     "history": {
       "empty": "No history yet",
@@ -2020,6 +2045,37 @@
       },
       "providerSource": {
         "custom": "Own model"
+      },
+      "mcpMaxEffect": {
+        "read": "Read only"
+      },
+      "revocationReason": {
+        "admin_revocation": "Revoked by an administrator",
+        "oauth_client_revocation": "Revoked by the connected app",
+        "oauth_code_replayed": "Authorization code used twice",
+        "oauth_refresh_replayed": "Renewal of the connection used twice",
+        "oauth_superseded": "Replaced by a newer connection",
+        "user_self_service": "Revoked by its owner"
+      },
+      "authentication": {
+        "failed": "Failed"
+      },
+      "keyRefusal": {
+        "invalid_key": "Unknown key",
+        "invalid_key_format": "Malformed key",
+        "revoked": "Key revoked",
+        "expired": "Key expired",
+        "owner_not_allowed": "Owner not allowed to sign in"
+      },
+      "oauthGrant": {
+        "granted": "Connection granted",
+        "refreshed": "Connection renewed"
+      },
+      "managerSource": {
+        "manual": "Set by hand"
+      },
+      "ssoProvider": {
+        "none": "None"
       }
     },
     "dataAccess": {

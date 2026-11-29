@@ -1166,7 +1166,32 @@
       "logo_replaced": "Logo del modo claro reemplazado",
       "dark_logo_replaced": "Logo del modo oscuro reemplazado",
       "use_workspace_name": "Usar el nombre del espacio de trabajo",
-      "provider_validation_codes": "Errores de validación del proveedor"
+      "provider_validation_codes": "Errores de validación del proveedor",
+      "weekly_review_day": "Día de la revisión semanal",
+      "weekly_review_hour": "Hora de la revisión semanal",
+      "weekly_review_last_sent_at": "Última revisión semanal enviada el",
+      "chat_max_tokens": "Longitud máxima de una respuesta (tokens)",
+      "ticket_max_image_bytes": "Tamaño máximo de una imagen de ticket (bytes)",
+      "csv_payload_length": "Tamaño de la lista de cuentas (caracteres)",
+      "author_id": "Autor",
+      "request_id": "Solicitud",
+      "changed_fields": "Campos modificados",
+      "content": "Texto",
+      "company_ids": "Empresas",
+      "scheduled_change": "Cambio programado",
+      "effective_at": "Entra en vigor el",
+      "payment": "Pago",
+      "sso_provider": "Proveedor de inicio de sesión único",
+      "accounts_made_local": "Cuentas pasadas al inicio de sesión con contraseña",
+      "consented_directory": "Directorio que dio su consentimiento",
+      "directory_sync_consent": "Consentimiento de sincronización del directorio",
+      "logo_version": "Versión del logotipo",
+      "frozen_by": "Congelado por",
+      "deletion_requested_by": "Eliminación solicitada por",
+      "automatic": "Hecho automáticamente",
+      "deletion_reason": "Motivo de la eliminación",
+      "deletion_requested_at": "Eliminación solicitada el",
+      "deletion_confirmed_at": "Eliminación confirmada el"
     },
     "history": {
       "empty": "Todavía no hay historial",
@@ -2020,6 +2045,37 @@
       },
       "providerSource": {
         "custom": "Modelo propio"
+      },
+      "mcpMaxEffect": {
+        "read": "Solo lectura"
+      },
+      "revocationReason": {
+        "admin_revocation": "Revocada por un administrador",
+        "oauth_client_revocation": "Revocada por la aplicación conectada",
+        "oauth_code_replayed": "Código de autorización usado dos veces",
+        "oauth_refresh_replayed": "Renovación de la conexión usada dos veces",
+        "oauth_superseded": "Sustituida por una conexión más reciente",
+        "user_self_service": "Revocada por su propietario"
+      },
+      "authentication": {
+        "failed": "Fallida"
+      },
+      "keyRefusal": {
+        "invalid_key": "Clave desconocida",
+        "invalid_key_format": "Clave mal formada",
+        "revoked": "Clave revocada",
+        "expired": "Clave caducada",
+        "owner_not_allowed": "Propietario sin permiso para iniciar sesión"
+      },
+      "oauthGrant": {
+        "granted": "Conexión concedida",
+        "refreshed": "Conexión renovada"
+      },
+      "managerSource": {
+        "manual": "Definido a mano"
+      },
+      "ssoProvider": {
+        "none": "Ninguno"
       }
     },
     "dataAccess": {

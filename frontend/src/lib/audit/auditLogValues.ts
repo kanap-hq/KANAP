@@ -655,6 +655,29 @@ const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: s
   'business_processes.parent_id': { key: 'master-data:businessProcesses.fields.parent', fallback: 'Parent process' },
   'users.job_title': { key: 'admin:userForm.fields.jobTitle', fallback: 'Job title' },
   'tasks.creator_id': { key: 'portfolio:workspace.task.sidebar.fields.requestor', fallback: 'Requestor' },
+  // The fields of the settings and administration tables, named as the screen that edits them.
+  'notification_preferences.timezone': { key: 'settings:notifications.weeklyReview.timezone', fallback: 'Timezone' },
+  'ai_model_configs.reasoning_effort': { key: 'admin:aiModels.dialog.reasoningEffort', fallback: 'Reasoning effort' },
+  'coa_templates.template_code': { key: 'admin:coaTemplates.columns.code', fallback: 'Code' },
+  'coa_templates.template_name': { key: 'admin:coaTemplates.columns.name', fallback: 'Name' },
+  'coa_templates.loaded_by_default': { key: 'admin:coaTemplates.columns.loadedByDefault', fallback: 'Loaded by default' },
+  'coa_templates.is_global': { key: 'admin:coaTemplates.dialog.fields.allCountries', fallback: 'All countries' },
+  'installation_ai_settings.ticket_max_images': { key: 'admin:aiAdmin.limits.ticketMaxImages', fallback: 'Images analysed per ticket' },
+  'platform_ai_config.rate_limit_user_per_hour': { key: 'admin:platformAi.fields.userRateLimit', fallback: 'Rate limit per person / hour' },
+  'platform_ai_plan_limits.monthly_message_limit': {
+    key: 'admin:platformAi.planLimits.monthlyLimit', fallback: 'Monthly messages included per organization',
+  },
+  'portfolio_activities.decision_outcome': { key: 'portfolio:activity.form.fields.decisionOutcome', fallback: 'Decision outcome' },
+  'portfolio_activities.context': { key: 'portfolio:activity.form.fields.contextMeeting', fallback: 'Context / meeting' },
+  'portfolio_criteria.weight': { key: 'portfolio:settings.scoring.dialog.weight', fallback: 'Weight' },
+  'portfolio_criteria.inverted': { key: 'portfolio:settings.scoring.chips.inverted', fallback: 'Inverted' },
+  'portfolio_criteria.triggers_mandatory_bypass': { key: 'portfolio:settings.scoring.dialog.mandatory', fallback: 'Mandatory' },
+  'portfolio_phase_templates.items': { key: 'portfolio:settings.phaseTemplates.dialog.phases', fallback: 'Phases' },
+  'portfolio_phase_templates.has_milestone': { key: 'portfolio:settings.phaseTemplates.dialog.milestone', fallback: 'Milestone' },
+  'portfolio_phase_templates.milestone_name': {
+    key: 'portfolio:settings.phaseTemplates.dialog.milestoneNamePlaceholder', fallback: 'Milestone name',
+  },
+  'tenants.entra_tenant_id': { key: 'admin:auth.entra.tenantId', fallback: 'Tenant ID' },
 };
 
 /** The separator of a nested row's label segments. */
@@ -675,7 +698,7 @@ export function auditRowLabel(
   if (right) return moduleRightLabel(t as unknown as TFunction, right);
   return row.path
     .map((segment) => {
-      if ('field' in segment) return isIdKey(segment.field) ? t('auditLogs.values.identifier') : auditFieldLabel(segment.field, t);
+      if ('field' in segment) return isIdKey(segment.field) ? t('auditLogs.values.identifier') : auditFieldLabel(segment.field, t, table);
       if (!isIdKey(segment.item)) return segment.item;
       const record = referencedRecords?.[segment.item.toLowerCase()];
       const name = record && 'name' in record ? [record.ref, record.name].filter(Boolean).join(' ') : '';
@@ -873,12 +896,66 @@ function enumerationCode(field: string, code: string): string {
   return code.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
 }
 
+/**
+ * The values of one table's field (`<table>.<field>`), named as the screen that shows them: a key
+ * prefix the code completes (as stored, then in camelCase; `{code}` stands for it inside a key), or
+ * the key of each code. A code it does not name goes on to the shared enumerations.
+ */
+const TABLE_FIELD_ENUM_KEYS: Readonly<Record<string, string | Readonly<Record<string, string>>>> = {
+  'ai_adapter_configs.default_environment': 'it:enums.environment',
+  'ai_api_keys.credential_kind': 'admin:aiAdmin.keys.kinds',
+  'ai_api_keys.mcp_max_effect': 'auditLogs.values.mcpMaxEffect',
+  'ai_api_keys.revocation_reason': 'auditLogs.values.revocationReason',
+  'ai_api_keys.authentication': 'auditLogs.values.authentication',
+  'ai_api_keys.reason': 'auditLogs.values.keyRefusal',
+  'ai_api_keys.oauth': 'auditLogs.values.oauthGrant',
+  'ai_model_configs.reasoning_effort': 'admin:aiModels.dialog.reasoningEffortValues',
+  'ai_model_configs.status': { archived: 'admin:aiModels.archivedChip' },
+  'allocation_rules.method': 'auditLogs.values.allocationMethod',
+  // The rate sources, as the currency page names them under each rate.
+  'currency_rate_sets.source': {
+    'exchangerateapi-spot': 'ops:operations.currency.liveSpot',
+    'world-bank-quarterly': 'ops:operations.currency.quarterlyAvg',
+    'world-bank-forward': 'ops:operations.currency.forwardEstimate',
+    'world-bank-annual': 'ops:operations.currency.annualAvg',
+  },
+  'onboarding.step_key': 'common:onboarding.firstSteps.steps.{code}.title',
+  'portfolio_activities.type': 'portfolio:activity.labels',
+  'portfolio_activities.decision_outcome': 'portfolio:statuses.decisionOutcome',
+  'portfolio_team_member_configs.manager_source': {
+    manual: 'auditLogs.values.managerSource.manual',
+    entra: 'portfolio:workspace.contributor.values.fromEntra',
+  },
+  'subscriptions.status': 'admin:billing.statuses',
+  'subscriptions.latest_invoice_status': 'admin:billing.invoiceStatuses',
+  'subscriptions.payment': 'admin:billing.invoiceStatuses',
+  'subscriptions.interval': 'admin:billing.subscription.values',
+  'tenants_plan.status': 'admin:billing.statuses',
+  'tenants_plan.latest_invoice_status': 'admin:billing.invoiceStatuses',
+  'tenants.interval': 'admin:billing.subscription.values',
+  'tenants.payment_path': { card: 'admin:billing.subscription.values.card', transfer: 'admin:billing.subscription.values.bankTransfer' },
+  'tenants.sso_provider': { entra: 'admin:auth.entra.title', none: 'auditLogs.values.ssoProvider.none' },
+  'tenants_admin.status': 'admin:tenants.statuses',
+};
+
+function tableEnumLabel(keys: string | Readonly<Record<string, string>>, code: string, context: AuditValueContext): string | null {
+  if (typeof keys !== 'string') return Object.prototype.hasOwnProperty.call(keys, code) ? screenLabel(context, keys[code]) : null;
+  if (keys.includes('{code}')) return screenLabel(context, keys.replace('{code}', code));
+  const camel = code.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
+  return screenLabel(context, `${keys}.${code}`) ?? (camel === code ? null : screenLabel(context, `${keys}.${camel}`));
+}
+
 /** The screen label of a known enumeration, or null so an unknown code stays as stored. */
 function enumerationLabel(field: string, code: string, context: AuditValueContext): string | null {
   // A tenant catalog code: the tenant's own label first, as the screen shows it, then the shipped one.
   const catalog = auditCatalogList(field, context.table);
   const tenantLabel = catalog ? context.catalogLabel?.(catalog, code) : null;
   if (tenantLabel) return tenantLabel;
+  const tableEnum = TABLE_FIELD_ENUM_KEYS[`${context.table ?? ''}.${field}`];
+  if (tableEnum) {
+    const label = tableEnumLabel(tableEnum, code, context);
+    if (label) return label;
+  }
   // The classification catalog nests each code under `label`/`description`; the other groups map
   // the code straight to the label.
   if (field === 'data_class') {
