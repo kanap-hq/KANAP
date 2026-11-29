@@ -107,13 +107,11 @@ export const DATA_ACCESS_PATHS: DataAccessPathEntry[] = [
   { file: 'ai/ai-model-configs.controller.ts', member: 'test', site: 'transaction_false', class: 'reserved', reason: AI_SETTINGS },
 
   // AI settings and administration.
-  { file: 'ai/ai-settings.controller.ts', member: 'AiSettingsController', site: 'skip_tenant_transaction', class: 'reserved', reason: AI_SETTINGS , routes: ['getBuiltinUsage', 'getSettings', 'testGlpi', 'testWebSearch', 'updateSettings'] },
+  { file: 'ai/ai-settings.controller.ts', member: 'AiSettingsController', site: 'skip_tenant_transaction', class: 'reserved', reason: AI_SETTINGS , routes: ['getBuiltinUsage', 'getSettings', 'testGlpi', 'updateSettings'] },
   { file: 'ai/ai-settings.controller.ts', member: 'getSettings', site: 'tenant_executor_run', class: 'reserved', reason: AI_SETTINGS },
   { file: 'ai/ai-settings.controller.ts', member: 'updateSettings', site: 'tenant_executor_run', class: 'reserved', reason: AI_SETTINGS },
   { file: 'ai/ai-settings.controller.ts', member: 'getBuiltinUsage', site: 'tenant_executor_run', class: 'reserved', reason: AI_SETTINGS },
   { file: 'ai/ai-settings.controller.ts', member: 'getBuiltinUsage', site: 'transaction_false', class: 'reserved', reason: AI_SETTINGS },
-  { file: 'ai/ai-settings.controller.ts', member: 'testWebSearch', site: 'tenant_executor_run', class: 'reserved', reason: AI_SETTINGS },
-  { file: 'ai/ai-settings.controller.ts', member: 'testWebSearch', site: 'transaction_false', class: 'reserved', reason: AI_SETTINGS },
   { file: 'ai/ai-settings.controller.ts', member: 'testGlpi', site: 'tenant_executor_run', class: 'reserved', reason: AI_SETTINGS },
   { file: 'ai/ai-settings.controller.ts', member: 'testGlpi', site: 'transaction_false', class: 'reserved', reason: AI_SETTINGS },
   { file: 'ai/ai-integrations.controller.ts', member: 'AiIntegrationsController', site: 'skip_tenant_transaction', class: 'reserved', reason: AI_SETTINGS , routes: ['listMonitoring', 'savePrtg', 'testPrtg'] },

@@ -200,7 +200,7 @@ async function testControllersBuildPlatformAwareContexts() {
     aiApiKeyId: null,
   });
 
-  const settings = new AiSettingsController({} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+  const settings = new AiSettingsController({} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
   assertBaseContext((settings as any).buildContext(req), {
     surface: 'chat',
     authMethod: 'jwt',
@@ -217,7 +217,7 @@ async function testControllersBuildPlatformAwareContexts() {
 
 async function testControllersRejectMissingTenantContext() {
   const req = createRequest({ tenant: undefined });
-  const settings = new AiSettingsController({} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+  const settings = new AiSettingsController({} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
   const mcp = new AiMcpController({} as any, {} as any, {} as any, {} as any, {} as any);
 
   assert.throws(
@@ -232,7 +232,7 @@ async function testControllersRejectMissingTenantContext() {
 
 async function testControllersRejectInvalidTenantContext() {
   const req = createRequest({ tenant: { id: 'tenant-1' } });
-  const settings = new AiSettingsController({} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+  const settings = new AiSettingsController({} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
   const overview = new AiAdminOverviewController({} as any, {} as any, {} as any);
   const mcp = new AiMcpController({} as any, {} as any, {} as any, {} as any, {} as any);
 
@@ -400,9 +400,11 @@ async function testMcpPostInitializeRequiresKeyOwnerMcpPermission() {
   assert.equal(exposureCalls.list, 0);
 }
 
-// The settings model test is gone: the model registry tests its own entries.
+// The settings model test is gone: the model registry tests its own entries. The web search test
+// is the installation's (`POST admin/installation/ai/test-web-search`), on the key it may change.
 async function testSettingsControllerHasNoProviderTest() {
   assert.equal((AiSettingsController.prototype as any).testProvider, undefined);
+  assert.equal((AiSettingsController.prototype as any).testWebSearch, undefined);
 }
 
 async function testSettingsControllerDelegatesGlpiTest() {
@@ -417,7 +419,6 @@ async function testSettingsControllerDelegatesGlpiTest() {
     {
       toView: () => ({ ok: true }),
     } as any,
-    {} as any,
     {} as any,
     {
       testConnection: async (tenantId: string, body: any, manager: any) => {

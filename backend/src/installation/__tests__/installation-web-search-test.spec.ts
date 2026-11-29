@@ -12,7 +12,9 @@ import { InstallationSettingsController } from '../installation-settings.control
 // The test of a web search key (`POST admin/installation/ai/test-web-search`): the key typed on
 // the screen, else the key that applies. The key goes to the Brave Search address alone; it is
 // never kept, logged or returned; the test writes nothing. Only the operator of the installation
-// reaches it (the guards of the controller), within a rate limit per user.
+// reaches it (the guards of the controller), within a rate limit per user. The guards read in the
+// request's transaction; the search runs once that transaction is committed and its connection
+// given back, so no transaction or pooled connection waits on Brave.
 
 const BRAVE_ADDRESS = 'https://api.search.brave.com/res/v1/web/search';
 const TYPED = 'typed-key-7f3a91c2';
@@ -44,6 +46,24 @@ const captureLogger: LoggerService = {
 function controller() {
   const untouched = new Proxy({}, { get: (_target, name) => () => { throw new Error(`settings.${String(name)} called`); } });
   return new InstallationSettingsController(untouched as any, new BraveSearchService());
+}
+
+type Runner = { isReleased: boolean; isTransactionActive: boolean; commitTransaction: () => Promise<void>; release: () => Promise<void> };
+
+/** The request's runner as TenantInitGuard leaves it: connected, transaction open. */
+function requestRunner(log: string[]): Runner {
+  const runner: Runner = {
+    isReleased: false,
+    isTransactionActive: true,
+    commitTransaction: async () => { log.push('commit'); runner.isTransactionActive = false; },
+    release: async () => { log.push('release'); runner.isReleased = true; },
+  };
+  return runner;
+}
+
+/** The route as Nest calls it: the body, and a request holding its transaction. */
+function testWebSearch(body: unknown, req: Record<string, unknown> = { queryRunner: requestRunner([]) }) {
+  return controller().testWebSearch(body as any, req);
 }
 
 async function testRouteShapeAndGuards() {
@@ -85,7 +105,7 @@ async function testTypedKeyGoesToBraveOnly() {
   const calls: Call[] = [];
   stubFetch(calls, {});
   process.env.BRAVE_SEARCH_API_KEY = RESOLVED;
-  const result = await controller().testWebSearch({ web_search_api_key: `  ${TYPED}  ` });
+  const result = await testWebSearch({ web_search_api_key: `  ${TYPED}  ` });
   assert.equal(result.ok, true);
   assert.equal(calls.length, 1, 'one search');
   assert.ok(calls[0].url.startsWith(`${BRAVE_ADDRESS}?`), calls[0].url);
@@ -98,14 +118,14 @@ async function testResolvedKeyWithoutBody() {
     const calls: Call[] = [];
     stubFetch(calls, {});
     process.env.BRAVE_SEARCH_API_KEY = RESOLVED;
-    const result = await controller().testWebSearch(body as any);
+    const result = await testWebSearch(body as any);
     assert.equal(result.ok, true, JSON.stringify(body));
     assert.equal(calls[0]?.token, RESOLVED, `${JSON.stringify(body)}: the key that applies`);
   }
   const calls: Call[] = [];
   stubFetch(calls, {});
   delete process.env.BRAVE_SEARCH_API_KEY;
-  const none = await controller().testWebSearch({});
+  const none = await testWebSearch({});
   assert.deepEqual(none, { ok: false, message: 'Web search is not available on this installation.', latency_ms: null });
   assert.equal(calls.length, 0, 'no key: nothing is sent');
 }
@@ -117,7 +137,7 @@ async function testKeyNeverReturnedNorLogged() {
     const calls: Call[] = [];
     stubFetch(calls, answer);
     logged.length = 0;
-    const result = await controller().testWebSearch({ web_search_api_key: TYPED });
+    const result = await testWebSearch({ web_search_api_key: TYPED });
     assert.equal(result.ok, false);
     assert.equal(calls[0].token, TYPED);
     assert.doesNotMatch(JSON.stringify(result), new RegExp(TYPED), 'the answer never holds the key');
@@ -126,11 +146,34 @@ async function testKeyNeverReturnedNorLogged() {
   }
 }
 
+async function testNoTransactionDuringTheSearch() {
+  const log: string[] = [];
+  const runner = requestRunner(log);
+  const req: Record<string, unknown> = { queryRunner: runner };
+  let seen: { released: boolean; inTransaction: boolean; onRequest: unknown } | null = null;
+  globalThis.fetch = (async () => {
+    log.push('search');
+    seen = { released: runner.isReleased, inTransaction: runner.isTransactionActive, onRequest: req.queryRunner };
+    return new Response(JSON.stringify({ web: { results: [] } }), { status: 200 });
+  }) as typeof fetch;
+  const result = await testWebSearch({ web_search_api_key: TYPED }, req);
+  assert.equal(result.ok, true);
+  assert.deepEqual(log, ['commit', 'release', 'search'], 'committed and given back before the search');
+  assert.deepEqual(seen, { released: true, inTransaction: false, onRequest: null }, 'no transaction or connection during the search');
+  assert.equal(req._tenantRunnerReleased, true, 'the interceptor finds the runner already given back');
+
+  // A refused key is refused before the transaction ends: nothing is sent, the request keeps its runner.
+  const kept: string[] = [];
+  const keptRunner = requestRunner(kept);
+  await assert.rejects(() => testWebSearch({ web_search_api_key: 42 }, { queryRunner: keptRunner }), BadRequestException);
+  assert.deepEqual(kept, []);
+}
+
 async function testRefusesAnythingButText() {
   for (const value of [42, true, { key: TYPED }, ['k'], 'k'.repeat(4097)]) {
     const calls: Call[] = [];
     stubFetch(calls, {});
-    await assert.rejects(async () => controller().testWebSearch({ web_search_api_key: value } as any), BadRequestException);
+    await assert.rejects(async () => testWebSearch({ web_search_api_key: value } as any), BadRequestException);
     assert.equal(calls.length, 0, 'nothing is sent');
   }
 }
@@ -146,6 +189,7 @@ async function run() {
     await testResolvedKeyWithoutBody();
     await testKeyNeverReturnedNorLogged();
     await testRefusesAnythingButText();
+    await testNoTransactionDuringTheSearch();
   } finally {
     globalThis.fetch = originalFetch;
     if (originalKey === undefined) delete process.env.BRAVE_SEARCH_API_KEY;

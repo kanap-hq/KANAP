@@ -10,7 +10,6 @@ import { AiTenantExecutionService } from './execution/ai-tenant-execution.servic
 import { AiBuiltinUsageService } from './platform/ai-builtin-usage.service';
 import { AiProviderRegistry } from './providers/ai-provider-registry.service';
 import { GlpiService } from './glpi/glpi.service';
-import { BraveSearchService } from './web-search/brave-search.service';
 import { AiExecutionContext } from './ai.types';
 import { ReservedToUnscopedDataAccess } from '../data-access/reserved-operations';
 
@@ -31,7 +30,6 @@ export class AiSettingsController {
     private readonly policy: AiPolicyService,
     private readonly settingsService: AiSettingsService,
     private readonly providerRegistry: AiProviderRegistry,
-    private readonly braveSearch: BraveSearchService,
     private readonly glpi: GlpiService,
     private readonly builtinUsage: AiBuiltinUsageService,
   ) {}
@@ -109,19 +107,6 @@ export class AiSettingsController {
       async (manager) => {
         await this.policy.assertSettingsAccess(context, manager);
         return this.builtinUsage.getCurrentUsage(context.tenantId, manager);
-      },
-      { transaction: false },
-    );
-  }
-
-  @Post('test-web-search')
-  async testWebSearch(@Req() req: AiSettingsRequest) {
-    const context = this.buildContext(req);
-    return this.tenantExecutor.run(
-      context.tenantId,
-      async (manager) => {
-        await this.policy.assertSettingsAccess(context, manager);
-        return this.braveSearch.testConnectivity();
       },
       { transaction: false },
     );
