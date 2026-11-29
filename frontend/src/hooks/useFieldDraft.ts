@@ -5,32 +5,56 @@ import React from 'react';
  * it (focused and changed since focus): a save that lands while the user types again must not
  * replace what they typed. A stored change that lands while the field only has focus (a value
  * the server normalised, for example) still shows.
+ *
+ * `normalize`: the page's form of a text as the server stores it (trimmed, for example). Leaving
+ * the field shows the stored value when the text typed is that value in another form, so the
+ * server's form shows even when it landed while the user was editing.
  */
-export function useFieldDraft(value: string) {
+export function useFieldDraft(value: string, normalize?: (text: string) => string) {
   const [draft, setDraftState] = React.useState(value);
+  // The text on screen, read at once (a refusal compares it with the value refused).
+  const draftRef = React.useRef(value);
+  const show = React.useCallback((next: string) => {
+    draftRef.current = next;
+    setDraftState(next);
+  }, []);
   const focusedRef = React.useRef(false);
   const dirtyRef = React.useRef(false);
   React.useEffect(() => {
-    if (!(focusedRef.current && dirtyRef.current)) setDraftState(value);
-  }, [value]);
+    if (!(focusedRef.current && dirtyRef.current)) show(value);
+  }, [value, show]);
   const setDraft = React.useCallback((next: string) => {
     if (focusedRef.current) dirtyRef.current = true;
-    setDraftState(next);
-  }, []);
+    show(next);
+  }, [show]);
   const onFocus = React.useCallback(() => {
     focusedRef.current = true;
     dirtyRef.current = false;
   }, []);
+  const valueRef = React.useRef(value);
+  valueRef.current = value;
+  const normalizeRef = React.useRef(normalize);
+  normalizeRef.current = normalize;
   const onBlur = React.useCallback(() => {
     focusedRef.current = false;
     dirtyRef.current = false;
-  }, []);
-  const valueRef = React.useRef(value);
-  valueRef.current = value;
-  // A refused value shows the stored text again, unless the user has typed something since.
-  const revert = React.useCallback(() => {
+    const form = normalizeRef.current;
+    if (form && draftRef.current !== valueRef.current && form(draftRef.current) === form(valueRef.current)) show(valueRef.current);
+  }, [show]);
+  /**
+   * A refused value shows the stored text again. With the value refused: when the field still
+   * shows it, focused or not (sent after a pause while the user kept the focus), and the field
+   * follows the stored value again. Without: unless the user has typed something since focus.
+   */
+  const revert = React.useCallback((refused?: string) => {
+    if (refused !== undefined) {
+      if (draftRef.current !== refused) return;
+      dirtyRef.current = false;
+      show(valueRef.current);
+      return;
+    }
     if (focusedRef.current && dirtyRef.current) return;
-    setDraftState(valueRef.current);
-  }, []);
+    show(valueRef.current);
+  }, [show]);
   return { draft, setDraft, onFocus, onBlur, revert };
 }

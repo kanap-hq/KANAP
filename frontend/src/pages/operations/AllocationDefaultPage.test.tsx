@@ -195,6 +195,21 @@ describe('AllocationDefaultPage settings', () => {
     expect(combobox('Default method')).toHaveTextContent('Turnover');
   });
 
+  it('says Not saved while the refusal of the rule shows, and no longer once the rule is chosen again', async () => {
+    mocked.patch.mockRejectedValueOnce(Object.assign(new Error('Bad Request'), { response: { status: 400, data: { message: 'Refused by the server.' } } }));
+    mocked.patch.mockImplementation(async (_url: string, body: unknown) => answer(body));
+    await renderPage();
+    await screen.findByText('35 M USD');
+    fireEvent.mouseDown(combobox('Default method'));
+    fireEvent.click(await screen.findByRole('option', { name: 'Headcount' }));
+    await waitFor(() => expect(combobox('Default method')).toHaveAccessibleDescription('Refused by the server.'), { timeout: 2000 });
+    expect(screen.getByRole('status')).toHaveTextContent('Not saved');
+    fireEvent.mouseDown(combobox('Default method'));
+    fireEvent.click(await screen.findByRole('option', { name: 'Headcount' }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Saved'), { timeout: 2000 });
+    expect(screen.queryByText('Refused by the server.')).toBeNull();
+  });
+
   it('marks a refused list invalid while its refusal shows', async () => {
     mocked.patch.mockRejectedValue(Object.assign(new Error('Bad Request'), { response: { status: 400, data: { message: 'Refused by the server.' } } }));
     await renderPage();

@@ -23,6 +23,7 @@ const harness = vi.hoisted(() => ({
     settings: { glpi_enabled: false, glpi_url: null as string | null, has_glpi_user_token: false },
   })),
   getAgentAutonomy: vi.fn(),
+  listAssignableModels: vi.fn(async () => ({ model_configs: [] as Array<Record<string, unknown>> })),
   getHelpdeskEvaluationDaily: vi.fn(async () => ({ days: [] })),
   setAutonomyMutate: vi.fn(),
   // The agent of each mount of the control bar and of the approvals tab, in order.
@@ -64,6 +65,10 @@ vi.mock('../../ai/aiApi', async () => {
     aiAdminApi: {
       ...actual.aiAdminApi,
       getSettings: harness.getSettings,
+    },
+    aiModelConfigsApi: {
+      ...actual.aiModelConfigsApi,
+      listAssignable: harness.listAssignableModels,
     },
   };
 });
@@ -771,6 +776,239 @@ describe('AgentWorkspacePage mission', { timeout: 20000 }, () => {
     expect(rowInput('Tickets per check').value).toBe(stored);
     expect(rowInput('Tickets per check').getAttribute('aria-invalid')).toBe('true');
     expect(screen.queryByRole('alert', { name: /Couldn't save/ })).toBeNull();
+    // The section says Not saved while the refusal shows, and no longer once the field is changed again.
+    const notSaved = () => screen.queryAllByRole('status').some((node) => node.textContent === 'Not saved');
+    expect(notSaved()).toBe(true);
+    fireEvent.change(rowInput('Tickets per check'), { target: { value: '8' } });
+    fireEvent.blur(rowInput('Tickets per check'));
+    await waitFor(() => expect(screen.queryByText('The server refused this value.')).toBeNull());
+    await waitFor(() => expect(notSaved()).toBe(false));
+  });
+});
+
+// Each section that saves on its own: a refusal shows under the field changed, and the section (that
+// one only) says Not saved exactly while it shows.
+describe('AgentWorkspacePage refusals by section', { timeout: 20000 }, () => {
+  const REFUSED = 'The server refused this value.';
+  const refused = Object.assign(new Error('Bad Request'), {
+    isAxiosError: true,
+    response: { status: 400, data: { message: REFUSED } },
+  });
+  const glpi = { ticketing: { provider_kind: 'ticketing', provider_key: 'glpi' } };
+  const monitoring = { monitoring: { provider_kind: 'monitoring', provider_key: 'prtg' } };
+  const helpdesk: AiAgentControlAgentDefinition = { ...definition, provider_bindings_json: glpi, allowed_capabilities_json: [{ name: 'ticketing.ticket.participant_context.get', max_autonomy_level: 'A1' }] };
+  const sre: AiAgentControlAgentDefinition = { ...definition, agent_type: 'sre', provider_bindings_json: monitoring };
+  const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
+
+  function rowInput(label: string): HTMLInputElement {
+    let row: HTMLElement | null = screen.getByText(label);
+    while (row && !row.querySelector('input')) row = row.parentElement;
+    return row!.querySelector('input')!;
+  }
+  const section = (name: string) => screen.getByRole('region', { name });
+  const stateOf = (name: string) => section(name).querySelector('[role="status"]')?.textContent ?? '';
+  const sectionsNotSaved = () => screen.getAllByRole('region')
+    .filter((region) => region.querySelector('[role="status"]')?.textContent === 'Not saved')
+    .map((region) => region.getAttribute('aria-labelledby') && document.getElementById(region.getAttribute('aria-labelledby')!)?.textContent);
+  const typeNumber = (label: string, value: string) => {
+    fireEvent.change(rowInput(label), { target: { value } });
+    fireEvent.blur(rowInput(label));
+  };
+  // A preset replaces the filters shown, after a question when there are some.
+  const applyPreset = (name: string) => {
+    fireEvent.click(screen.getByRole('button', { name }));
+    const dialog = screen.queryByRole('dialog');
+    if (dialog) fireEvent.click(within(dialog).getByRole('button', { name: 'Replace' }));
+  };
+  const chooseModel = async (name: string) => {
+    fireEvent.mouseDown(within(section('Operating settings')).getAllByRole('combobox')[0]);
+    fireEvent.click(await screen.findByRole('option', { name }));
+  };
+
+  beforeEach(async () => {
+    otherDefinitions = [];
+    harness.canAdmin = true;
+    harness.webSearch = false;
+    harness.updateAgent.mockReset();
+    harness.updateAgent.mockImplementation(async () => ({ agent_definition: shownDefinition, diff: {} }));
+    harness.listKnowledgeLibraries.mockReset();
+    harness.listKnowledgeLibraries.mockResolvedValue([]);
+    harness.getSettings.mockResolvedValue({ settings: { glpi_enabled: true, glpi_url: 'https://desk.example', has_glpi_user_token: true } });
+    harness.getAgentTargetingOptions.mockResolvedValue({ options: [{ value: '1', label: 'New' }] });
+    harness.listAssignableModels.mockResolvedValue({ model_configs: [{ id: 'model-1', name: 'Model one', status: 'active' }] });
+    await i18n.changeLanguage('en');
+  });
+  afterEach(() => {
+    harness.getSettings.mockResolvedValue({ settings: { glpi_enabled: false, glpi_url: null, has_glpi_user_token: false } });
+    harness.getAgentTargetingOptions.mockResolvedValue({ options: [] });
+    harness.listAssignableModels.mockResolvedValue({ model_configs: [] });
+  });
+
+  const cases: Array<{
+    point: string;
+    agent: AiAgentControlAgentDefinition;
+    title: string;
+    ready: () => Promise<unknown>;
+    change: () => Promise<void> | void;
+    changeAgain: () => Promise<void> | void;
+    field: () => HTMLElement;
+  }> = [
+    {
+      point: 'the mission',
+      agent: helpdesk,
+      title: 'Objective',
+      ready: () => screen.findByPlaceholderText('e.g., draft a first response for new work', {}, { timeout: 5000 }),
+      change: () => {
+        const field = screen.getByPlaceholderText('e.g., draft a first response for new work');
+        fireEvent.focus(field);
+        fireEvent.change(field, { target: { value: 'Draft replies' } });
+        fireEvent.blur(field);
+      },
+      changeAgain: () => {
+        const field = screen.getByPlaceholderText('e.g., draft a first response for new work');
+        fireEvent.focus(field);
+        fireEvent.change(field, { target: { value: 'Draft first replies' } });
+        fireEvent.blur(field);
+      },
+      field: () => screen.getByPlaceholderText('e.g., draft a first response for new work'),
+    },
+    {
+      point: 'an operating number',
+      agent: helpdesk,
+      title: 'Operating settings',
+      ready: () => screen.findByText('Tickets per check', {}, { timeout: 5000 }),
+      change: () => typeNumber('Tickets per check', '7'),
+      changeAgain: () => typeNumber('Tickets per check', '8'),
+      field: () => rowInput('Tickets per check'),
+    },
+    {
+      point: 'the ticket filters',
+      agent: helpdesk,
+      title: 'Targeting',
+      ready: () => waitFor(() => expect(screen.getByRole('button', { name: 'New tickets' })).not.toBeDisabled(), { timeout: 5000 }),
+      change: () => applyPreset('New tickets'),
+      changeAgain: () => applyPreset('New tickets'),
+      field: () => screen.getByRole('button', { name: 'New tickets' }),
+    },
+    {
+      point: 'a monitoring number',
+      agent: sre,
+      title: 'Operating settings',
+      ready: () => screen.findByText('Check every (minutes)', {}, { timeout: 5000 }),
+      change: () => typeNumber('Check every (minutes)', '20'),
+      changeAgain: () => typeNumber('Check every (minutes)', '25'),
+      field: () => rowInput('Check every (minutes)'),
+    },
+    {
+      point: 'the monitoring filters',
+      agent: sre,
+      title: 'Targeting',
+      ready: () => screen.findByRole('button', { name: 'Unacknowledged down' }, { timeout: 5000 }),
+      change: () => applyPreset('Unacknowledged down'),
+      changeAgain: () => applyPreset('Unacknowledged down'),
+      field: () => screen.getByRole('button', { name: 'Unacknowledged down' }),
+    },
+    {
+      point: 'the model',
+      agent: sre,
+      title: 'Operating settings',
+      ready: () => screen.findByText('Check every (minutes)', {}, { timeout: 5000 }),
+      change: () => chooseModel('Model one'),
+      changeAgain: () => chooseModel('Model one'),
+      field: () => within(section('Operating settings')).getAllByRole('combobox')[0],
+    },
+    {
+      point: 'the knowledge search',
+      agent: helpdesk,
+      title: 'Knowledge and web sources',
+      ready: () => screen.findByLabelText('Search the knowledge base', {}, { timeout: 5000 }),
+      change: () => { fireEvent.click(screen.getByLabelText('Search the knowledge base')); },
+      changeAgain: () => { fireEvent.click(screen.getByLabelText('Search the knowledge base')); },
+      field: () => screen.getByLabelText('Search the knowledge base'),
+    },
+    {
+      point: 'a capability',
+      agent: helpdesk,
+      title: 'Capabilities',
+      ready: () => screen.findByLabelText('Observers', {}, { timeout: 5000 }),
+      change: () => { fireEvent.click(screen.getByLabelText('Observers')); },
+      changeAgain: () => { fireEvent.click(screen.getByLabelText('Observers')); },
+      field: () => screen.getByLabelText('Observers'),
+    },
+  ];
+
+  it.each(cases)('shows the refusal of $point under it and says Not saved in its section only, until it is changed again', async ({ agent, title, ready, change, changeAgain, field }) => {
+    shownDefinition = agent;
+    renderPage('/agents/payroll?tab=settings');
+    await ready();
+    await wait(50);
+    harness.updateAgent.mockRejectedValueOnce(refused);
+    await change();
+    const reason = await within(section(title)).findByText(REFUSED, {}, { timeout: 3000 });
+    // Under the field changed: after it in its section.
+    expect(field().compareDocumentPosition(reason) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('alert', { name: /Couldn't save/ })).toBeNull();
+    expect(sectionsNotSaved()).toEqual([title]);
+    await changeAgain();
+    await waitFor(() => expect(screen.queryByText(REFUSED)).toBeNull(), { timeout: 3000 });
+    await waitFor(() => expect(sectionsNotSaved()).toEqual([]), { timeout: 3000 });
+  });
+
+  it.each([
+    { point: 'a number', change: () => typeNumber('Agent priority', '50'), field: () => rowInput('Agent priority') },
+    { point: 'the model', change: () => chooseModel('Model one'), field: () => within(section('Operating settings')).getAllByRole('combobox')[0] },
+  ])('opens More options again when a refusal comes for $point they hold, folded meanwhile', async ({ change, field }) => {
+    shownDefinition = helpdesk;
+    renderPage('/agents/payroll?tab=settings');
+    await screen.findByText('Tickets per check', {}, { timeout: 5000 });
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    await screen.findByText('Agent priority');
+    let refuse: (failure: unknown) => void = () => undefined;
+    harness.updateAgent.mockImplementationOnce(() => new Promise((_resolve, reject) => { refuse = reject; }));
+    await change();
+    await waitFor(() => expect(harness.updateAgent).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Hide extra options' }));
+    await waitFor(() => expect(screen.queryByText('Agent priority')).toBeNull());
+    await act(async () => { refuse(refused); });
+    const reason = await within(section('Operating settings')).findByText(REFUSED, {}, { timeout: 3000 });
+    expect(field().compareDocumentPosition(reason) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(sectionsNotSaved()).toEqual(['Operating settings']);
+    fireEvent.click(screen.getByRole('button', { name: 'Hide extra options' }));
+  });
+
+  it('leaves More options folded when a refusal comes for a field outside them', async () => {
+    shownDefinition = helpdesk;
+    renderPage('/agents/payroll?tab=settings');
+    await screen.findByText('Tickets per check', {}, { timeout: 5000 });
+    const hide = screen.queryByRole('button', { name: 'Hide extra options' });
+    if (hide) fireEvent.click(hide);
+    await waitFor(() => expect(screen.queryByText('Agent priority')).toBeNull());
+    harness.updateAgent.mockRejectedValueOnce(refused);
+    typeNumber('Tickets per check', '7');
+    expect(await within(section('Operating settings')).findByText(REFUSED, {}, { timeout: 3000 })).toBeInTheDocument();
+    await wait(400);
+    expect(screen.queryByText('Agent priority')).toBeNull();
+    expect(screen.getByRole('button', { name: 'More options' })).toBeInTheDocument();
+    expect(stateOf('Operating settings')).toBe('Not saved');
+  });
+
+  it('does not say Not saved while More options hide the refused field, and says it again once they are open', async () => {
+    shownDefinition = helpdesk;
+    renderPage('/agents/payroll?tab=settings');
+    await screen.findByText('Tickets per check', {}, { timeout: 5000 });
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    await screen.findByText('Agent priority');
+    harness.updateAgent.mockRejectedValueOnce(refused);
+    typeNumber('Agent priority', '50');
+    expect(await within(section('Operating settings')).findByText(REFUSED, {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(stateOf('Operating settings')).toBe('Not saved');
+    fireEvent.click(screen.getByRole('button', { name: 'Hide extra options' }));
+    await waitFor(() => expect(screen.queryByText('Agent priority')).toBeNull());
+    expect(stateOf('Operating settings')).not.toBe('Not saved');
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    expect(await within(section('Operating settings')).findByText(REFUSED)).toBeInTheDocument();
+    expect(stateOf('Operating settings')).toBe('Not saved');
+    fireEvent.click(screen.getByRole('button', { name: 'Hide extra options' }));
   });
 });
 

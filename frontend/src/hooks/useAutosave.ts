@@ -132,6 +132,12 @@ export type FlushOptions = {
    * waits for the saves that can go.
    */
   ignoreHeld?: boolean;
+  /**
+   * Sends what waits now, after the save in flight, and resolves once that run ends. With
+   * `waitForPause`, a save scheduled while it is on its way waits for its own pause (a choice made
+   * while a text is typed elsewhere); without it, the same as a plain flush.
+   */
+  once?: boolean;
 };
 
 export interface AutosaveHandle {
@@ -226,6 +232,13 @@ export interface UseAutosaveOptions {
    * the user's choice.
    */
   held?: () => boolean;
+  /**
+   * A save scheduled while another one is in flight waits for its own debounce (a text still being
+   * typed) instead of running as soon as the one in flight lands; a debounce that ran out meanwhile
+   * runs it on the answer. A flush, an unmount or a hard unload still run everything at once. Off
+   * by default.
+   */
+  waitForPause?: boolean;
 }
 
 export interface AutosaveController {
@@ -233,7 +246,8 @@ export interface AutosaveController {
   status: AutosaveStatus;
   /**
    * Schedule a debounced save. The most recently scheduled save wins; if a save
-   * is already in flight, the latest pending one runs immediately after it.
+   * is already in flight, the latest pending one runs immediately after it, or
+   * once its own debounce ran out with `waitForPause`.
    */
   schedule: (save: () => Promise<void>) => void;
   /**
@@ -258,6 +272,12 @@ export interface AutosaveController {
    * server's values again.
    */
   discard: () => void;
+  /**
+   * Drop the save waiting for its debounce or for its turn, without touching the one in flight:
+   * that one keeps its outcome, retried, kept or reported. For a caller whose scheduled save
+   * would find nothing left to send.
+   */
+  unschedule: () => void;
 }
 
 /**
@@ -291,6 +311,7 @@ export interface AutosaveController {
 export default function useAutosave(options?: UseAutosaveOptions): AutosaveController {
   const delay = options?.delay ?? 700;
   const savedLingerMs = options?.savedLingerMs ?? 1500;
+  const waitForPause = options?.waitForPause ?? false;
   const onError = options?.onError;
   const registry = options?.registry;
   // Read at call time: the page's buffer may be created after the controller.
@@ -307,6 +328,10 @@ export default function useAutosave(options?: UseAutosaveOptions): AutosaveContr
   // Bumped by discard(): a save started before it is neither retried, kept nor reported.
   const generationRef = useRef(0);
   const drainingRef = useRef<Promise<void> | null>(null);
+  // `waitForPause`: what waits goes without its pause. Set by a `once` flush and an unmount, until
+  // the run takes the next save; held for the whole of a plain flush (`flushingRef`).
+  const urgentRef = useRef(false);
+  const flushingRef = useRef(0);
   // Read at execution time so a queue/handler swap never strands a running drain.
   const queueRef = useRef(options?.queue);
   queueRef.current = options?.queue;
@@ -330,6 +355,8 @@ export default function useAutosave(options?: UseAutosaveOptions): AutosaveContr
     // Nothing to run (e.g. the debounce fires after the running loop already
     // picked the work up): that loop has set the terminal status itself.
     if (!pendingRef.current) return;
+    // The next save waits for its own debounce: a text typed while a save was in flight.
+    const waitsForPause = () => waitForPause && timerRef.current != null && !urgentRef.current && flushingRef.current === 0;
     let run: Promise<void> | null = null;
     run = (async () => {
       // Yield once so `drainingRef` is assigned before `finally` can clear it;
@@ -341,10 +368,11 @@ export default function useAutosave(options?: UseAutosaveOptions): AutosaveContr
       let conflicted: unknown = null;
       let saved = false;
       try {
-        while (pendingRef.current) {
+        while (pendingRef.current && !waitsForPause()) {
           const fn = pendingRef.current;
           const generation = generationRef.current;
           pendingRef.current = null;
+          urgentRef.current = false;
           setStatus('saving');
           const queue = queueRef.current;
           try {
@@ -375,13 +403,18 @@ export default function useAutosave(options?: UseAutosaveOptions): AutosaveContr
             await new Promise((resolve) => window.setTimeout(resolve, wait));
           }
         }
+        if (pendingRef.current && !dropped && !conflicted) {
+          // A text typed meanwhile waits for its pause.
+          setStatus('pending');
+          return;
+        }
         if (dropped) throw dropped;
         // Still waiting for a choice (a later save may have carried it already).
         if (conflicted && (!heldRef.current || heldRef.current())) throw conflicted;
         if (!saved) {
-          // A conflict already decided, nothing saved since: nothing pending either.
-          if (conflicted) setStatus('idle');
-          // Everything left was discarded: discard() already set the status.
+          // A conflict already decided, nothing saved since, or everything left was discarded or
+          // unscheduled: nothing pending either.
+          setStatus('idle');
           return;
         }
         retriesLeftRef.current = AUTOSAVE_RETRY_DELAYS_MS.length;
@@ -402,11 +435,12 @@ export default function useAutosave(options?: UseAutosaveOptions): AutosaveContr
         throw error;
       } finally {
         if (drainingRef.current === run) drainingRef.current = null;
+        urgentRef.current = false;
       }
     })();
     drainingRef.current = run;
     return run;
-  }, [onError, savedLingerMs]);
+  }, [onError, savedLingerMs, waitForPause]);
 
   const schedule = useCallback((save: () => Promise<void>) => {
     pendingRef.current = save;
@@ -433,22 +467,37 @@ export default function useAutosave(options?: UseAutosaveOptions): AutosaveContr
 
   const flush = useCallback(async (options?: FlushOptions): Promise<boolean> => {
     clearTimer();
+    if (options?.once && waitForPause) {
+      if (!pendingRef.current && !drainingRef.current) return !!options.ignoreHeld || !heldRef.current?.();
+      urgentRef.current = true;
+      try {
+        await drain();
+      } catch (error) {
+        if (!(options.ignoreHeld && classifySaveFailure(error).kind === 'edit_conflict')) return false;
+      }
+      return !!options.ignoreHeld || !heldRef.current?.();
+    }
     if (pendingRef.current || drainingRef.current) {
-      // A save scheduled while the drain was finishing still needs its own run.
-      for (let round = 0; round === 0 || (round === 1 && pendingRef.current); round += 1) {
-        try {
-          await drain();
-        } catch (error) {
-          // An answer kept for the user's choice, when the caller keeps the page and its banner.
-          if (options?.ignoreHeld && classifySaveFailure(error).kind === 'edit_conflict') continue;
-          // Surfaced via status / onError. Report failure so callers can abort navigation.
-          return false;
+      flushingRef.current += 1;
+      try {
+        // A save scheduled while the drain was finishing still needs its own run.
+        for (let round = 0; round === 0 || (round === 1 && pendingRef.current); round += 1) {
+          try {
+            await drain();
+          } catch (error) {
+            // An answer kept for the user's choice, when the caller keeps the page and its banner.
+            if (options?.ignoreHeld && classifySaveFailure(error).kind === 'edit_conflict') continue;
+            // Surfaced via status / onError. Report failure so callers can abort navigation.
+            return false;
+          }
         }
+      } finally {
+        flushingRef.current -= 1;
       }
     }
     // Edits waiting for the user's choice cannot be flushed.
     return !!options?.ignoreHeld || !heldRef.current?.();
-  }, [drain]);
+  }, [drain, waitForPause]);
 
   const discard = useCallback(() => {
     clearTimer();
@@ -456,7 +505,15 @@ export default function useAutosave(options?: UseAutosaveOptions): AutosaveContr
     pendingRef.current = null;
     generationRef.current += 1;
     retriesLeftRef.current = AUTOSAVE_RETRY_DELAYS_MS.length;
+    urgentRef.current = false;
     setStatus('idle');
+  }, []);
+
+  const unschedule = useCallback(() => {
+    clearTimer();
+    pendingRef.current = null;
+    // A run on its way sets the status once it ends.
+    if (!drainingRef.current) setStatus((current) => (current === 'pending' ? 'idle' : current));
   }, []);
 
   const isSaving = useCallback(() => pendingRef.current != null || drainingRef.current != null, []);
@@ -492,11 +549,12 @@ export default function useAutosave(options?: UseAutosaveOptions): AutosaveContr
     // Uncontrolled unmount (route change, back button, a parent that did not
     // flush): run the pending save anyway. Dropping it here is silent data loss.
     if (pendingRef.current || drainingRef.current) {
+      urgentRef.current = true;
       void drainRef.current().catch(() => {
         /* surfaced via onError */
       });
     }
   }, []);
 
-  return { status, schedule, flush, isBusy, isSaving, resetConflict, discard };
+  return { status, schedule, flush, isBusy, isSaving, resetConflict, discard, unschedule };
 }

@@ -162,6 +162,77 @@ describe('The IT landscape lists on the shared editor', () => {
     expect(sent('connectionTypes')[sent('connectionTypes').length - 1].connectionTypes[0].category).toBe('Database');
   }, 20000);
 
+  it('sends the untouched translation again when a description retyped is refused while the name is retyped', async () => {
+    await i18n.changeLanguage('fr');
+    const stored = {
+      ...settings,
+      adminZones: [{ code: 'zone_a', label: 'Zone', description: 'Desc', deprecated: false, translations: { fr: { label: 'Zone FR', description: 'Desc FR' } } }],
+    } as unknown as ItOpsSettings;
+    renderPage(stored);
+    let refuse: (failure: unknown) => void = () => undefined;
+    patch.mockImplementationOnce(() => new Promise((_, reject) => { refuse = reject; }));
+    const section = await openSection('adminZones');
+    const description = within(section).getByDisplayValue('Desc FR');
+    fireEvent.focus(description);
+    fireEvent.change(description, { target: { value: 'Noyau' } });
+    fireEvent.blur(description);
+    await waitFor(() => expect(sent('adminZones')).toHaveLength(1));
+    const name = within(section).getByDisplayValue('Zone FR');
+    fireEvent.focus(name);
+    fireEvent.change(name, { target: { value: 'Zone Y' } });
+    fireEvent.blur(name);
+    await act(async () => { refuse(Object.assign(new Error('No'), { response: { status: 409, data: { message: 'Description refused.' } } })); });
+    await waitFor(() => expect(sent('adminZones')).toHaveLength(2));
+    const zone = sent('adminZones')[1].adminZones[0];
+    expect([zone.label, zone.description, zone.translations]).toEqual(['Zone Y', 'Desc', { fr: { description: 'Desc FR' } }]);
+    expect(description).toHaveValue('Desc FR');
+  }, 20000);
+
+  it('says nothing of a refused description typed over since on a zone stored without one', async () => {
+    renderPage();
+    let refuse: (failure: unknown) => void = () => undefined;
+    patch.mockImplementationOnce(() => new Promise((_, reject) => { refuse = reject; }));
+    const section = await openSection('adminZones');
+    const description = within(section).getByRole('textbox', { name: 'Description Zone A' });
+    fireEvent.focus(description);
+    fireEvent.change(description, { target: { value: 'Core' } });
+    fireEvent.blur(description);
+    await waitFor(() => expect(sent('adminZones')).toHaveLength(1));
+    fireEvent.focus(description);
+    fireEvent.change(description, { target: { value: 'Core 2' } });
+    await act(async () => { refuse(Object.assign(new Error('No'), { response: { status: 409, data: { message: 'Zone refused.' } } })); });
+    await wait(50);
+    expect(screen.queryByText('Zone refused.')).toBeNull();
+    expect(screen.getAllByRole('status').some((node) => node.textContent === 'Not saved')).toBe(false);
+    expect(description).toHaveValue('Core 2');
+    await wait(800);
+    expect(sent('adminZones')).toHaveLength(2);
+    expect(sent('adminZones')[1].adminZones.find((zone: { code: string }) => zone.code === 'zone_a').description).toBe('Core 2');
+  }, 20000);
+
+  it('says Not saved while a refused order shows under its list, after another list is saved', async () => {
+    renderPage();
+    layRowsOut();
+    patch.mockImplementationOnce(async () => { throw Object.assign(new Error('No'), { response: { status: 409, data: { message: 'Order refused.' } } }); });
+    const zones = await openSection('adminZones');
+    await waitFor(() => expect(names(zones)).toEqual(['Zone B', 'Zone C', 'Zone A']));
+    await keyboardMove(within(zones).getByRole('button', { name: 'Drag to reorder Zone A' }), 'ArrowUp');
+    await waitFor(() => expect(sent('adminZones')).toHaveLength(1));
+    expect(await within(zones).findByText('Order refused.')).toBeTruthy();
+    await waitFor(() => expect(names(zones)).toEqual(['Zone B', 'Zone C', 'Zone A']));
+    const notSaved = () => screen.getAllByRole('status').some((node) => node.textContent === 'Not saved');
+    expect(notSaved()).toBe(true);
+    // Another list of the page saved: the refusal still shows, the header still says so.
+    const subnets = await openSection('subnets');
+    const description = within(subnets).getByDisplayValue('Office');
+    fireEvent.change(description, { target: { value: 'Head office' } });
+    fireEvent.blur(description);
+    await waitFor(() => expect(sent('subnets')).toHaveLength(1));
+    await wait(100);
+    expect(within(zones).getByText('Order refused.')).toBeTruthy();
+    expect(notSaved()).toBe(true);
+  }, 20000);
+
   it('keeps the zones in their order after an edit, and saves a drag as shown', async () => {
     renderPage();
     layRowsOut();

@@ -54,8 +54,9 @@ export default function BudgetFreezePage() {
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const queryClient = useQueryClient();
   const { data, error } = useFreezeState(year);
-  // Each change is written at once; the header says "Saving…", "Saved" or "Not saved".
-  const autosave = useSettingsAutosave();
+  // Each change is written at once; the header says "Saving…", "Saved" or "Not saved". A refusal
+  // shows in the alert above the states, and counts while it shows.
+  const autosave = useSettingsAutosave({ refused: !!errorMessage, refusalShown: () => false });
 
   const mutation = useMutation({
     mutationFn: ({ year: target, freeze, targets }: Change) => (freeze ? freezeTargets : unfreezeTargets)(target, targets),

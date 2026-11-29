@@ -31,8 +31,10 @@ export type {
   ConnectionStatus,
   ConnectionTest,
 } from './ConnectionCard';
-export { useSettingsAutosave, SETTINGS_TEXT_DELAY_MS } from './useSettingsAutosave';
+export { useSettingsAutosave, SETTINGS_NOTHING_SAVED, SETTINGS_TEXT_DELAY_MS } from './useSettingsAutosave';
 export type { SettingsAutosave, SettingsAutosaveOptions, SettingSave } from './useSettingsAutosave';
+export { useRequestedValues } from './useRequestedValues';
+export type { RequestedValues } from './useRequestedValues';
 
 export {
   EnumEditor,
