@@ -1,5 +1,3 @@
-import React from 'react';
-import { Box } from '@mui/material';
 import type { AggregateRequest, AggregateResult } from '../reports/reportAggregates';
 import { joinNames } from '../working-day-calendars/workingDayCalendarFields';
 import { formatOperationAmount } from './operationAmount';
@@ -67,14 +65,4 @@ function totalText({ currency, value }: CurrencyTotal, locale: string): string {
 export function currencyTotalsSentence(totals: readonly CurrencyTotal[], locale: string): string {
   if (totals.length === 0) return formatOperationAmount(0, locale);
   return joinNames(totals.map((total) => totalText(total, locale).replace(/ /g, '\u00a0')), locale);
-}
-
-/** The totals as a number of the panel: one currency under the other. */
-export function CurrencyTotals({ totals, locale }: { totals: readonly CurrencyTotal[]; locale: string }) {
-  if (totals.length === 0) return <>{formatOperationAmount(0, locale)}</>;
-  return (
-    <Box component="span" sx={{ display: 'flex', flexDirection: 'column' }}>
-      {totals.map((total) => <span key={total.currency}>{totalText(total, locale)}</span>)}
-    </Box>
-  );
 }

@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert,
   Box,
-  Button,
   Checkbox,
   FormControlLabel,
   InputAdornment,
@@ -15,7 +14,7 @@ import {
   Typography,
   useTheme,
 } from '@mui/material';
-import type { CellStyle, ICellRendererParams } from 'ag-grid-community';
+import type { CellStyle, ICellRendererParams, RowClassParams, RowStyle } from 'ag-grid-community';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -23,12 +22,13 @@ import { ReportFilter, reportFilterMenuProps, reportFilterSelectSx } from '../..
 import ReportExportButton from '../../components/reports/ReportExportButton';
 import { forgetAllAllocations } from '../../components/finance/allocationsCache';
 import { SettingsPage } from '../../components/settings/SettingsPage';
-import { SettingsSection } from '../../components/settings/SettingsSection';
-import { OperationPanel, type OperationPreviewColumn, type OperationPreviewRow, type OperationStat } from '../../components/settings/OperationPanel';
+import { OperationPanel } from '../../components/settings/OperationPanel';
+import OperationEffectFilters, { ALL_EFFECTS } from '../../components/settings/OperationEffectFilters';
 import OperationGrid, { type OperationColumn, type OperationColumnDef } from '../../components/settings/OperationGrid';
 import { OPERATION_NOTE_FONT_SIZE } from '../../components/settings/operationGridSizes';
 import { useBudgetColumns } from '../../hooks/useBudgetColumns';
 import { useFreezeState } from '../../hooks/useFreezeState';
+import useDebouncedValue from '../../hooks/useDebouncedValue';
 import FormattedNumberField from '../../components/inputs/FormattedNumberField';
 import { decimalMark } from '../../i18n/formatters';
 import { useLocale } from '../../i18n/useLocale';
@@ -51,18 +51,42 @@ import { SUMMARY_QUERY_KEY, useBudgetAggregate } from '../reports/useBudgetAggre
 import ItemScopeTabs, { SCOPE_NATURES } from './ItemScopeTabs';
 import OperationLineCell from './OperationLineCell';
 import { formatOperationAmount } from './operationAmount';
-import { CurrencyTotals, linesCurrency, totalsByCurrency, withLineCurrency, type CurrencyTotal } from './currencyTotals';
-import { copyAfterValue, copyAllocationsStatus, copyAmountsStatus, copyBudgetRows, type CopyRow, type CopyStatus } from './copyBudgetRows';
+import { currencyFooter, linesCurrency, withLineCurrency } from './currencyTotals';
+import {
+  copyAfterValue, copyAllocationsStatus, copyAmountsStatus, copyBudgetRows, type CopyRow, type CopyStatus, type CopyStatusContext,
+} from './copyBudgetRows';
 
-/** One budget line of the table: what the aggregate reads, and what the copy answered for it (`copyBudgetRows.ts`). */
-type Row = CopyRow<AmountsPart, AllocationsPart>;
+/**
+ * One budget line of the table: what the aggregate reads, and what the copy answered for it
+ * (`copyBudgetRows.ts`). A total at the grid's foot is a row too, with the total after the copy.
+ */
+type Row = CopyRow<AmountsPart, AllocationsPart> & { total?: boolean; afterTotal?: number | null };
 
 /** The copy's answer, for a preview or once done. */
 type Outcome = { mode: 'preview' | 'done'; response: CopyBudgetResponse };
 
 type Tone = 'copy' | 'skip' | 'error';
-/** A status: its sentence (`text`), and the word or two the full grid shows on one line (`short`). */
+/** A status: its sentence (`text`), and the words the grid shows on one line (`short`). */
 type Status = { text: string; short: string; tone: Tone };
+
+/** What the copy does to a line: writes it, writes over what it holds, leaves it, or cannot copy it. */
+type Effect = 'copy' | 'replace' | 'skip' | 'error';
+const EFFECTS: Effect[] = ['copy', 'replace', 'skip', 'error'];
+
+/** The copy writes the line's amounts. */
+const amountsWritten = (row: Row) => !!row.amounts && !row.amounts.skipped && row.answered;
+/** The copy writes the line's amounts over amounts it already holds ("Overwrite existing data"). */
+const amountsReplaced = (row: Row) => amountsWritten(row) && row.amounts!.currentDestinationValue !== 0;
+
+/** A line's effect, from the statuses of its two parts. */
+function effectOf(row: Row, context: CopyStatusContext): Effect {
+  const amounts = copyAmountsStatus(row, context);
+  const allocations = copyAllocationsStatus(row, context);
+  if (allocations?.tone === 'error') return 'error';
+  if (amounts?.tone !== 'copy' && allocations?.tone !== 'copy') return 'skip';
+  if (amountsReplaced(row) || allocations?.key === 'replaces' || allocations?.key === 'replaced') return 'replace';
+  return 'copy';
+}
 
 const noteSx = { fontSize: OPERATION_NOTE_FONT_SIZE, color: 'kanap.text.tertiary', flexShrink: 0 } as const;
 
@@ -74,11 +98,6 @@ const amountColumn = { type: 'rightAligned', fit: { kind: 'amount' } } as const;
 const statusFit = { kind: 'status', strong: true } as const;
 const methodFit = { kind: 'label', share: 'method' } as const;
 
-/**
- * The word of a status in the full grid: a skipped line says "Skipped", and the reason, the year, the
- * method or the error stay in the sentence, in its tooltip. The group's title names the years.
- */
-const gridStatusKey = (status: CopyStatus) => (status.tone === 'skip' && status.key !== 'notValid' ? 'skipped' : status.key);
 /** A status cell, rendered so the grid offers its tooltip whatever its length. */
 const StatusCell = (params: ICellRendererParams<Row>) => <>{params.value ?? ''}</>;
 
@@ -133,8 +152,9 @@ function LineNotes({ part, year }: { part?: AmountsPart; year: number }) {
 
 /**
  * "Copy budget columns" of Budget administration: the amounts of a column (to another year or column, with a
- * percentage), the allocations (to another year), or both, for all lines, OPEX or CAPEX. One preview
- * shows both parts line by line, then one copy writes them (`POST /budget-lines/budget-operations/copy`).
+ * percentage), the allocations (to another year), or both, for all lines, OPEX or CAPEX. The preview runs
+ * by itself on each change of the options and shows both parts on every line, then one copy writes them
+ * (`POST /budget-lines/budget-operations/copy`).
  */
 export default function CopyBudgetPage() {
   const { t } = useTranslation(['ops', 'common']);
@@ -167,16 +187,23 @@ export default function CopyBudgetPage() {
   // Point-decimal text ("" when empty or zero). The field shows the language's
   // decimal mark; blur drops a lone zero and a leading zero ("03" -> "3").
   const [percentageInput, setPercentageInput] = useState('');
-  const percentageIncrease = parseFloat(percentageInput) || 0;
+  const typedPercentage = parseFloat(percentageInput) || 0;
+  // The preview waits for a short pause in the typing.
+  const percentageIncrease = useDebouncedValue(typedPercentage, 300);
+  const percentagePending = percentageIncrease !== typedPercentage;
   const [overwrite, setOverwrite] = useState<boolean>(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // The copy runs: the options are held.
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  // The preview runs, by itself; a failed one is said in place of the summary, with a retry (`attempt`).
+  const [calculating, setCalculating] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   // Lines whose calendar has no days for the destination year: the user confirms the change after the preview.
   const [acceptCalendarChanges, setAcceptCalendarChanges] = useState<boolean>(false);
-  // Beside the Copy pill: a refusal, a result unknown, a failed preview, or a copy whose table is gone.
+  // Beside the Copy pill: a refusal, a result unknown, or a copy whose table is gone.
   const [runResult, setRunResult] = useState<{ ok: boolean; message: string } | null>(null);
-  // The grid of every line, under the panel: opened from the first lines.
-  const [showAll, setShowAll] = useState(false);
+  const [effect, setEffect] = useState<string>(ALL_EFFECTS);
 
   // Allocations belong to a year: offered only between two years, ticked by default there.
   const yearsDiffer = sourceYear !== destinationYear;
@@ -223,36 +250,49 @@ export default function CopyBudgetPage() {
   const paramsKey = JSON.stringify([scope, sourceYear, destinationYear, copyAmounts, sourceColumn, destinationColumn, percentageIncrease, copyAllocations, overwrite]);
   const paramsKeyRef = useRef(paramsKey);
   paramsKeyRef.current = paramsKey;
+  // The parameters of the copy shown in the grid: no preview runs for them until an option changes.
+  const doneKeyRef = useRef<string | null>(null);
   useEffect(() => {
     setOutcome(null);
     setAcceptCalendarChanges(false);
     setRunResult(null);
+    setPreviewError(null);
+    setEffect(ALL_EFFECTS);
+    doneKeyRef.current = null;
   }, [paramsKey]);
 
   // The window's lines joined with the copy's answer, by the rule the API's export runs too.
   const rows = useMemo<Row[]>(() => copyBudgetRows(readOperationLines(lines, scope), outcome?.response.results), [lines, outcome, scope]);
 
   const done = outcome?.mode === 'done';
+  const context = useMemo<CopyStatusContext>(() => ({ done, sourceYear, destinationYear }), [done, sourceYear, destinationYear]);
   // A status of `copyBudgetRows.ts` in words: `year`, the method's name and the error fill the message.
+  // The grid says the reason of a line left aside in a few words; the sentence stays in its tooltip.
   const statusText = useCallback((status: CopyStatus | null): Status | null => {
     if (!status) return null;
     const options: Record<string, unknown> = {};
     if (status.year !== undefined) options.year = status.year;
     if (status.method !== undefined) options.method = allocationMethodLabel(t, status.method);
     if (status.message !== undefined) options.message = status.message;
-    const key = `operations.copyBudget.status.${status.key}`;
+    const words = (key: string) => (Object.keys(options).length > 0 ? t(key, options) : t(key));
     return {
-      text: Object.keys(options).length > 0 ? t(key, options) : t(key),
-      short: t(`operations.copyBudget.gridStatus.${gridStatusKey(status)}`),
+      text: words(`operations.copyBudget.status.${status.key}`),
+      short: words(`operations.copyBudget.gridStatus.${status.key}`),
       tone: status.tone,
     };
   }, [t]);
-  const amountsStatus = useCallback((row: Row | undefined): Status | null => (
-    outcome && row ? statusText(copyAmountsStatus(row, { done, sourceYear, destinationYear })) : null
-  ), [outcome, done, destinationYear, sourceYear, statusText]);
+  const amountsStatus = useCallback((row: Row | undefined): Status | null => {
+    if (!outcome || !row || row.total) return null;
+    // Amounts written over the destination's own: the line says it replaces them.
+    if (amountsReplaced(row)) {
+      const replaced = t(`operations.copyBudget.gridStatus.${done ? 'replaced' : 'replaces'}`);
+      return { text: replaced, short: replaced, tone: 'copy' };
+    }
+    return statusText(copyAmountsStatus(row, context));
+  }, [outcome, done, context, statusText, t]);
   const allocationsStatus = useCallback((row: Row | undefined): Status | null => (
-    outcome && row ? statusText(copyAllocationsStatus(row, { done, sourceYear, destinationYear })) : null
-  ), [outcome, done, destinationYear, sourceYear, statusText]);
+    outcome && row && !row.total ? statusText(copyAllocationsStatus(row, context)) : null
+  ), [outcome, context, statusText]);
 
   const toneStyle = useCallback((status: Status | null): CellStyle => {
     if (status?.tone === 'error') return { color: theme.palette.kanap.danger, fontWeight: 500 };
@@ -262,29 +302,55 @@ export default function CopyBudgetPage() {
 
   const stats = useMemo(() => {
     const answered = rows.filter((row) => row.answered);
+    const allocationsWritten = answered.filter((row) => row.allocations?.action === 'copy');
     return {
       totalLines: rows.length,
       answeredLines: answered.length,
-      // Before the preview, an estimate from the totals; the preview decides month by month.
-      amountsToCopy: outcome
-        ? answered.filter((row) => row.amounts && !row.amounts.skipped).length
-        : rows.filter((row) => row.sourceValue !== 0 && (overwrite || row.destinationValue === 0)).length,
+      amountsToCopy: rows.filter(amountsWritten).length,
       // Lines whose destination amounts the copy replaces ("Overwrite existing data").
-      amountsReplaced: answered.filter((row) => row.amounts && !row.amounts.skipped && row.amounts.currentDestinationValue !== 0).length,
-      allocationsToCopy: answered.filter((row) => row.allocations?.action === 'copy').length,
-      sourceTotal: totalsByCurrency(rows, currencyOf, (row) => row.sourceValue),
-      currentTotal: totalsByCurrency(rows, currencyOf, (row) => row.destinationValue),
-      afterTotal: totalsByCurrency(rows, currencyOf, copyAfterValue),
-      withAmounts: rows.filter((row) => row.destinationValue !== 0).length,
-      allocationsKept: answered.filter((row) => row.allocations?.action === 'skip_destination_has_data').length,
-      methodsReplaced: answered.filter((row) => row.allocations?.action === 'copy' && row.allocations.destinationAllocationsCount === 0
-        && row.allocations.destinationMethod != null && row.allocations.destinationMethod !== row.allocations.resultMethod).length,
+      amountsReplaced: rows.filter(amountsReplaced).length,
+      allocationsToCopy: allocationsWritten.length,
+      // An allocation that takes the place of another method.
+      allocationsReplaced: allocationsWritten.filter((row) => copyAllocationsStatus(row, context)?.key === 'replaces').length,
       onDefault: answered.filter((row) => row.allocations?.sourceMethod === 'default').length,
       allocationErrors: answered.filter((row) => row.allocations?.action === 'error').length,
       // Lines the copy writes whose lines change calendar or cannot be recalculated.
       calendarChanges: answered.filter((row) => row.amounts && !row.amounts.skipped && needsCalendarConfirmation(row.amounts.calendarIssues)).length,
     };
-  }, [rows, outcome, overwrite, currencyOf]);
+  }, [rows, context]);
+
+  // The lines by effect, once the copy has answered; the filter keeps one effect, the totals follow it.
+  const counts = useMemo(() => {
+    const byEffect: Record<Effect, number> = { copy: 0, replace: 0, skip: 0, error: 0 };
+    if (outcome) for (const row of rows) byEffect[effectOf(row, context)] += 1;
+    return byEffect;
+  }, [rows, outcome, context]);
+  const shownRows = useMemo(
+    () => (!outcome || effect === ALL_EFFECTS ? rows : rows.filter((row) => effectOf(row, context) === effect)),
+    [rows, outcome, effect, context],
+  );
+  const footer = useMemo<Row[]>(() => (copyAmounts
+    ? currencyFooter(shownRows, currencyOf, {
+      sourceValue: (row) => row.sourceValue,
+      destinationValue: (row) => row.destinationValue,
+      afterValue: copyAfterValue,
+    }).map(({ currency, values }) => ({
+      id: `total-${currency}`,
+      itemNumber: null,
+      nature: null,
+      name: t('operations.footerTotal', { currency }),
+      sourceValue: values.sourceValue,
+      destinationValue: values.destinationValue,
+      answered: false,
+      total: true,
+      afterTotal: outcome ? values.afterValue : null,
+    }))
+    : []), [copyAmounts, shownRows, currencyOf, outcome, t]);
+  // A line the copy leaves as it is reads in grey.
+  const rowStyle = useMemo(() => (params: RowClassParams): RowStyle | undefined => {
+    const row = params.data as Row | undefined;
+    return outcome && row && !row.total && effectOf(row, context) === 'skip' ? { color: theme.palette.kanap.text.tertiary } : undefined;
+  }, [outcome, context, theme]);
 
   const defaultBasisChanged = copyAllocations && !!sourceRule && !!destinationRule
     && (sourceRule.mode !== destinationRule.mode || sourceRule.method !== destinationRule.method);
@@ -302,45 +368,49 @@ export default function CopyBudgetPage() {
   });
 
   /**
-   * The preview's or the copy's summary: lines, then what each part does or did, then (for the copy) the
-   * allocation errors, which the preview shows as a refusal above it. The copy answers the lines valid in
-   * the destination year; `leftOut` counts the table's other lines, so the count matches the table.
+   * The copy's summary: lines, then what each part did, then the allocation errors. The copy answers the
+   * lines valid in the destination year; `leftOut` counts the table's other lines, so the count matches the table.
    */
-  const summaryText = (response: CopyBudgetResponse, isDone: boolean, leftOut = 0) => {
+  const summaryText = (response: CopyBudgetResponse, leftOut = 0) => {
     const counts = response.summary;
     const part = (name: 'amounts' | 'allocations') => (counts[name]
-      ? t(`operations.copyBudget.summary.${name}${isDone ? 'Done' : ''}`, { processed: counts[name]!.processed, skipped: counts[name]!.skipped })
+      ? t(`operations.copyBudget.summary.${name}Done`, { processed: counts[name]!.processed, skipped: counts[name]!.skipped })
       : null);
     const errors = response.results.filter((line) => line.allocations?.action === 'error').length;
     return [
-      t(isDone ? 'operations.copyBudget.summary.done' : 'operations.copyBudget.summary.preview', { count: counts.lines + leftOut }),
+      t('operations.copyBudget.summary.done', { count: counts.lines + leftOut }),
       leftOut > 0 ? t('operations.copyBudget.summary.leftOut', { count: leftOut, year: destinationYear }) : null,
       part('amounts'),
       part('allocations'),
-      isDone && errors > 0 ? t('operations.copyBudget.summary.errors', { count: errors }) : null,
-      isDone && counts.toCheck?.rows ? t('common:bulkEdit.toCheck', { count: counts.toCheck.rows }) : null,
+      errors > 0 ? t('operations.copyBudget.summary.errors', { count: errors }) : null,
+      counts.toCheck?.rows ? t('common:bulkEdit.toCheck', { count: counts.toCheck.rows }) : null,
     ].filter(Boolean).join(' ');
   };
 
-  const handlePreview = async () => {
-    const runKey = paramsKey;
-    setIsProcessing(true);
-    // A new preview asks for the calendar confirmation again.
-    setAcceptCalendarChanges(false);
-    setRunResult(null);
-    try {
-      const response = await copyBudget(operation(true));
-      if (paramsKeyRef.current !== runKey) return;
-      setOutcome({ mode: 'preview', response });
-    } catch (error) {
-      console.error('Copy preview failed:', error);
-      // A failure that arrives after a change belongs to options no longer on screen.
-      if (paramsKeyRef.current !== runKey) return;
-      setRunResult({ ok: false, message: getApiErrorMessage(error, t, t('operations.copyBudget.previewFailed')) });
-    } finally {
-      setIsProcessing(false);
-    }
-  };
+  const loadFailed = !!budgetColumns.error || (freezeFailed && !freezeData);
+  const blockedByFreeze = copyAmounts && (freezeLoading || frozenNatures.length > 0);
+  const canPreview = hasPart && budgetColumns.ready && !loadFailed && !blockedByFreeze;
+
+  // The preview runs once the options are complete, and again on each change; an answer that comes after a change is dropped.
+  useEffect(() => {
+    if (!canPreview || doneKeyRef.current === paramsKey) return undefined;
+    let live = true;
+    setCalculating(true);
+    setPreviewError(null);
+    copyBudget(operation(true))
+      .then((response) => { if (live) setOutcome({ mode: 'preview', response }); })
+      .catch((error: unknown) => {
+        console.error('Copy preview failed:', error);
+        if (live) setPreviewError(getApiErrorMessage(error, t, t('operations.copyBudget.previewFailed')));
+      })
+      .finally(() => { if (live) setCalculating(false); });
+    return () => {
+      live = false;
+      setCalculating(false);
+    };
+    // The parameters are all in `paramsKey`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paramsKey, canPreview, attempt]);
 
   // The lines' Allocations tabs and every list and report of the budget read again.
   const refreshBudget = async () => {
@@ -358,9 +428,12 @@ export default function CopyBudgetPage() {
       setAcceptCalendarChanges(false);
       if (paramsKeyRef.current !== runKey) {
         // The parameters changed meanwhile: the table would show this copy under other headers. Say it is done, without it.
-        setRunResult({ ok: true, message: summaryText(response, true) });
+        setRunResult({ ok: true, message: summaryText(response) });
         return;
       }
+      // The grid shows what the copy did until an option changes.
+      doneKeyRef.current = runKey;
+      setEffect(ALL_EFFECTS);
       setOutcome({ mode: 'done', response });
     } catch (error) {
       console.error('Copy failed:', error);
@@ -369,10 +442,11 @@ export default function CopyBudgetPage() {
         setRunResult({ ok: false, message: getApiErrorMessage(error, t, t('operations.copyBudget.copyFailed')) });
         return;
       }
-      // Maybe saved: the preview is stale and the budget is read again.
+      // Maybe saved: the budget is read again and the preview runs again on it.
       setOutcome(null);
       await refreshBudget();
       setRunResult({ ok: false, message: t('operations.copyBudget.copyUnknown') });
+      setAttempt((n) => n + 1);
     } finally {
       setIsProcessing(false);
     }
@@ -406,7 +480,7 @@ export default function CopyBudgetPage() {
         headerName: t('operations.copyBudget.line'),
         fit: { kind: 'name', min: 200, notes: (row) => lineNotes(row.amounts) },
         cellRenderer: (params: any) => (
-          <OperationLineCell {...params} notes={outcome ? <LineNotes part={params.data?.amounts} year={destinationYear} /> : undefined} />
+          <OperationLineCell {...params} notes={outcome && !params.data?.total ? <LineNotes part={params.data?.amounts} year={destinationYear} /> : undefined} />
         ),
       },
     ];
@@ -437,21 +511,24 @@ export default function CopyBudgetPage() {
           valueFormatter: (p) => formatOperationAmount(p.value, locale),
         },
       ];
-      if (outcome) {
-        amounts.push(
-          {
-            colId: 'afterValue',
-            headerName: t('operations.copyBudget.grid.after'),
-            ...amountColumn,
-            fit: { kind: 'amount', strong: true },
-            valueGetter: (p) => (p.data ? copyAfterValue(p.data) : 0),
-            valueFormatter: (p) => formatOperationAmount(p.value, locale),
-            // A skipped line keeps its current value: shown muted.
-            cellStyle: (p) => (amountsStatus(p.data)?.tone === 'skip' ? { color: theme.palette.kanap.text.tertiary, fontWeight: 400 } : { color: 'inherit', fontWeight: 500 }),
+      amounts.push(
+        {
+          colId: 'afterValue',
+          headerName: t('operations.copyBudget.grid.after'),
+          ...amountColumn,
+          fit: { kind: 'amount', strong: true },
+          // Empty until the copy answers.
+          valueGetter: (p) => {
+            if (!p.data) return null;
+            if (p.data.total) return p.data.afterTotal ?? null;
+            return outcome ? copyAfterValue(p.data) : null;
           },
-          statusColumn('amountsStatus', amountsStatus),
-        );
-      }
+          valueFormatter: (p) => (p.value == null ? '' : formatOperationAmount(p.value, locale)),
+          // A value the copy changes stands out.
+          cellStyle: (p) => ({ fontWeight: p.data && !p.data.total && outcome && copyAfterValue(p.data) !== p.data.destinationValue ? 500 : 400 }),
+        },
+        statusColumn('amountsStatus', amountsStatus),
+      );
       // The group's title names the columns and the years; one column named once when both are the same.
       const amountsTitle = sourceColumn === destinationColumn
         ? t('operations.copyBudget.grid.amountsSameColumn', { column: columnName(sourceColumn), sourceYear, destinationYear })
@@ -460,8 +537,12 @@ export default function CopyBudgetPage() {
         });
       defs.push({ groupId: 'amounts', headerName: amountsTitle, children: amounts });
     }
-    if (copyAllocations && outcome) {
-      const method = (pick: (part: AllocationsPart) => string) => (row: Row | undefined) => (row?.allocations ? pick(row.allocations) || '—' : '—');
+    if (copyAllocations) {
+      // A line the copy has not answered yet shows no method; a total, none.
+      const method = (pick: (part: AllocationsPart) => string) => (row: Row | undefined) => {
+        if (!row || row.total || !outcome) return '';
+        return row.allocations ? pick(row.allocations) || '—' : '—';
+      };
       defs.push({
         groupId: 'allocations',
         headerName: t('operations.copyBudget.grid.allocations', { sourceYear, destinationYear }),
@@ -536,73 +617,49 @@ export default function CopyBudgetPage() {
     ? t('operations.copyBudget.frozenNatureError', { year: destinationYear, column: columnName(destinationColumn), nature: t(`operations.scope.${frozenNatures[0]}`) })
     : t('operations.copyBudget.frozenError', { year: destinationYear, column: columnName(destinationColumn) });
 
-  // The column names or the freeze of the destination year not read: a copy could run under names that
-  // are not the tenant's, or into a frozen column. Nothing is offered.
-  const loadFailed = !!budgetColumns.error || (freezeFailed && !freezeData);
-  const loaded = hasPart && !isLoading;
   const leftOut = stats.totalLines - stats.answeredLines;
+  const ready = counts.copy + counts.replace;
 
-  let message: React.ReactNode;
-  if (!hasPart) message = t('operations.copyBudget.chooseParts');
-  else if (isLoading) message = t('operations.copyBudget.loadingData');
-  else if (!outcome) message = t('operations.copyBudget.previewPrompt');
+  // What the copy will do, in one sentence: the amounts and allocations written, those they replace, the lines left aside.
+  const bilan = [
+    copyAmounts && stats.amountsToCopy > 0
+      ? t(`operations.copyBudget.bilan.${stats.amountsReplaced > 0 ? 'amountsReplacing' : 'amounts'}`, {
+        count: stats.amountsToCopy, replaced: stats.amountsReplaced, column: columnName(destinationColumn), year: destinationYear,
+      })
+      : null,
+    copyAllocations && stats.allocationsToCopy > 0
+      ? t(`operations.copyBudget.bilan.${stats.allocationsReplaced > 0 ? 'allocationsReplacing' : 'allocations'}`, {
+        count: stats.allocationsToCopy, replaced: stats.allocationsReplaced, year: destinationYear,
+      })
+      : null,
+    counts.skip > 0 ? t('operations.copyBudget.bilan.notCopied', { count: counts.skip }) : null,
+    // Lines left on the default allocation follow the default of their own year, which the copy does not carry over.
+    stats.onDefault > 0 && defaultBasisChanged
+      ? t('operations.copyBudget.defaultBasisWarning', {
+        count: stats.onDefault, sourceYear, destinationYear, sourceLabel: ruleLabel(sourceRule), destinationLabel: ruleLabel(destinationRule),
+      })
+      : null,
+    t('operations.copyBudget.confirmUndoWarning'),
+  ].filter(Boolean).join(' ');
 
-  // A total per currency, one under the other: the lines' own amounts are never added across currencies.
-  const totalText = (totals: CurrencyTotal[]) => <CurrencyTotals totals={totals} locale={locale} />;
-  const panelStats: OperationStat[] | undefined = loaded ? [
-    { label: t('operations.copyBudget.totalLines'), value: stats.totalLines.toLocaleString(locale) },
-    ...(copyAmounts ? [
-      { label: t(done ? 'operations.copyBudget.amountsCopied' : 'operations.copyBudget.amountsToCopy'), value: stats.amountsToCopy.toLocaleString(locale) },
-      { label: t('operations.copyBudget.sourceTotal'), value: totalText(stats.sourceTotal) },
-      { label: t('operations.copyBudget.currentTotal'), value: totalText(stats.currentTotal) },
-      ...(outcome && !done ? [{ label: t('operations.copyBudget.afterTotal'), value: totalText(stats.afterTotal) }] : []),
-    ] : []),
-    ...(copyAllocations && outcome ? [
-      { label: t(done ? 'operations.copyBudget.allocationsCopied' : 'operations.copyBudget.allocationsToCopy'), value: stats.allocationsToCopy.toLocaleString(locale) },
-    ] : []),
-  ] : undefined;
-
-  // The first lines: with the amounts, the largest source amounts by size; the allocations alone, the page's order.
-  const statusCell = (status: Status | null) => (status ? (
-    <Box
-      component="span"
-      sx={{
-        color: status.tone === 'error' ? 'kanap.danger' : status.tone === 'skip' ? 'kanap.text.tertiary' : 'inherit',
-        fontWeight: status.tone === 'skip' ? 400 : 500,
-      }}
-    >
-      {status.text}
-    </Box>
-  ) : '');
-  const previewColumns: OperationPreviewColumn[] = [
-    { key: 'line', label: t('operations.copyBudget.line') },
-    ...(scope === 'all' ? [{ key: 'nature', label: t('operations.scope.label') }] : []),
-    ...(copyAmounts
-      ? [
-        { key: 'source', label: t('operations.copyBudget.sourceHeader', { column: columnName(sourceColumn), year: sourceYear }), align: 'right' as const },
-        ...(outcome ? [
-          { key: 'after', label: t('operations.copyBudget.afterHeader', { column: columnName(destinationColumn), year: destinationYear }), align: 'right' as const },
-          { key: 'status', label: t('operations.copyBudget.amountsStatus') },
-        ] : []),
-      ]
-      : outcome ? [{ key: 'status', label: t('operations.copyBudget.allocationsStatus') }] : []),
-  ];
-  const previewRows: OperationPreviewRow[] = (copyAmounts ? [...rows].sort((a, b) => Math.abs(b.sourceValue) - Math.abs(a.sourceValue)) : rows)
-    .map((row) => ({
-      id: row.id,
-      cells: {
-        line: row.name,
-        nature: row.nature ? t(`operations.scope.${row.nature}`) : '',
-        source: formatOperationAmount(row.sourceValue, locale),
-        after: formatOperationAmount(copyAfterValue(row), locale),
-        status: statusCell(copyAmounts ? amountsStatus(row) : allocationsStatus(row)),
-      },
-    }));
-  const allLinesLink = loaded && rows.length > 0 ? (
-    <Link component="button" type="button" onClick={() => setShowAll((open) => !open)} aria-expanded={showAll} sx={{ fontSize: 13 }}>
-      {t(showAll ? 'operations.copyBudget.hideAllLines' : 'operations.copyBudget.showAllLines', { count: rows.length })}
-    </Link>
-  ) : undefined;
+  let summary: React.ReactNode;
+  if (!hasPart) summary = t('operations.copyBudget.chooseParts');
+  // A load error says it at the top, a frozen column above.
+  else if (loadFailed || blockedByFreeze) summary = '';
+  else if (previewError) {
+    summary = (
+      <>
+        {previewError}{' '}
+        <Link component="button" type="button" onClick={() => setAttempt((n) => n + 1)} sx={{ fontSize: 13, verticalAlign: 'baseline' }}>
+          {t('common:buttons.retry')}
+        </Link>
+      </>
+    );
+  } else if (calculating || percentagePending || !outcome) summary = t('operations.calculating');
+  // Once copied, the result under the summary says what the copy did.
+  else if (done) summary = '';
+  else if (ready === 0 && counts.error === 0) summary = t('operations.copyBudget.bilan.nothing');
+  else summary = bilan;
 
   // The question asks with the verb and what is copied, then says the effect in numbers.
   const columnsNamed = {
@@ -626,7 +683,7 @@ export default function CopyBudgetPage() {
   );
 
   // The copy's summary beside the pill once it ran; otherwise what the last run left there.
-  const result = done && outcome ? { ok: true, message: summaryText(outcome.response, true, leftOut) } : runResult;
+  const result = done && outcome ? { ok: true, message: summaryText(outcome.response, leftOut) } : runResult;
 
   const notices = (
     <>
@@ -634,30 +691,6 @@ export default function CopyBudgetPage() {
 
       {outcome && !done && stats.allocationErrors > 0 && (
         <Alert severity="error">{t('operations.copyBudget.summary.errors', { count: stats.allocationErrors })}</Alert>
-      )}
-
-      {copyAmounts && !overwrite && !done && stats.withAmounts > 0 && (
-        <Alert severity="warning">{t('operations.copyBudget.existingAmounts', { count: stats.withAmounts })}</Alert>
-      )}
-
-      {outcome && !done && !overwrite && stats.allocationsKept > 0 && (
-        <Alert severity="warning">{t('operations.copyBudget.existingAllocations', { count: stats.allocationsKept, year: destinationYear })}</Alert>
-      )}
-
-      {outcome && !done && !overwrite && stats.methodsReplaced > 0 && (
-        <Alert severity="warning">{t('operations.copyBudget.methodsReplaced', { count: stats.methodsReplaced, year: destinationYear })}</Alert>
-      )}
-
-      {outcome && !done && stats.onDefault > 0 && defaultBasisChanged && (
-        <Alert severity="warning">
-          {t('operations.copyBudget.defaultBasisWarning', {
-            count: stats.onDefault,
-            sourceYear,
-            destinationYear,
-            sourceLabel: ruleLabel(sourceRule),
-            destinationLabel: ruleLabel(destinationRule),
-          })}
-        </Alert>
       )}
 
       {!done && stats.calendarChanges > 0 && (
@@ -679,11 +712,33 @@ export default function CopyBudgetPage() {
     <SettingsPage
       title={t('operations.copyBudget.title')}
       error={loadFailed ? t('operations.copyBudget.loadError') : undefined}
-      // Every line, under the panel and as wide as the content area.
-      wide={showAll && loaded && (
-        <SettingsSection variant="flat" title={t(!outcome ? 'operations.copyBudget.allLinesTitle' : done ? 'operations.copyBudget.resultTitle' : 'operations.copyBudget.previewTitle')}>
-          <OperationGrid<Row> rowData={rows} columns={columns} pinnedColumn="name" getRowId={(p) => p.data.id} />
-        </SettingsSection>
+      // Every line, under the panel and as wide as the content area, from the first load.
+      wide={hasPart && !loadFailed && (
+        <Stack spacing={1.5}>
+          {outcome && !calculating && (
+            <OperationEffectFilters
+              ariaLabel={t('operations.effects.label')}
+              allLabel={t('operations.effects.all')}
+              effects={EFFECTS.map((id) => ({
+                id,
+                label: t(`operations.copyBudget.effects.${done && (id === 'copy' || id === 'replace') ? `${id}Done` : id}`),
+                count: counts[id],
+              }))}
+              value={effect}
+              onChange={setEffect}
+            />
+          )}
+          <OperationGrid<Row>
+            rowData={shownRows}
+            columns={columns}
+            pinnedColumn="name"
+            getRowId={(p) => p.data.id}
+            pinnedBottomRowData={footer}
+            getRowStyle={rowStyle}
+            loading={isLoading || calculating || percentagePending}
+            loadingText={t('operations.calculating')}
+          />
+        </Stack>
       )}
     >
       <OperationPanel
@@ -774,29 +829,15 @@ export default function CopyBudgetPage() {
           />
         )}
         notices={notices}
-        message={message}
-        stats={panelStats}
-        preview={loaded ? { columns: previewColumns, rows: previewRows, allLines: allLinesLink } : undefined}
-        consequence={outcome && !done
-          ? `${summaryText(outcome.response, false, leftOut)} ${t('operations.copyBudget.confirmUndoWarning')}`
-          : undefined}
-        secondaryActions={(
-          <Button
-            variant="action"
-            onClick={handlePreview}
-            disabled={isProcessing || !hasPart || rows.length === 0 || (copyAmounts && (freezeLoading || frozenNatures.length > 0)) || !budgetColumns.ready}
-          >
-            {isProcessing ? t('operations.copyBudget.processing') : t('operations.copyBudget.preview')}
-          </Button>
-        )}
+        summary={summary}
         action={{
           label: t('operations.copyBudget.copy'),
           busyLabel: t('operations.copyBudget.processing'),
           busy: isProcessing,
           // The copy writes on the whole budget and cannot be undone: danger, as clearing a column.
           intent: 'danger',
-          disabled: outcome?.mode !== 'preview' || frozenNatures.length > 0 || stats.allocationErrors > 0
-            || (stats.calendarChanges > 0 && !acceptCalendarChanges),
+          disabled: outcome?.mode !== 'preview' || calculating || percentagePending || !!previewError || blockedByFreeze
+            || stats.allocationErrors > 0 || ready === 0 || (stats.calendarChanges > 0 && !acceptCalendarChanges),
           confirm: { title: confirmTitle, message: confirmMessage, cancelLabel: t('common:buttons.cancel') },
           onRun: handleCopy,
         }}
