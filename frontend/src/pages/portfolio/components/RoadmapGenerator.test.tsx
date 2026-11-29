@@ -119,6 +119,35 @@ describe('RoadmapGenerator', () => {
     expect(screen.getByRole('spinbutton', { name: 'Tolérance de changement de contexte' })).toHaveValue(1);
   });
 
+  it('reads the statuses as text, sends those ticked, and offers no generation without one', async () => {
+    api.post.mockReset();
+    api.post.mockResolvedValue({ data: generated });
+    await i18n.loadNamespaces(['portfolio', 'common']);
+    await i18n.changeLanguage('en');
+    renderGenerator();
+    const label = (status: string) => i18n.t(`portfolio:statuses.project.${status}`);
+    const field = () => screen.getByRole('combobox', { name: i18n.t('portfolio:planning.roadmap.fields.statuses'), hidden: true });
+    const defaults = ['waiting_list', 'planned', 'in_progress', 'in_testing'];
+    expect(field().textContent).toBe(defaults.map(label).join(', '));
+
+    fireEvent.mouseDown(field());
+    for (const status of ['waiting_list', 'in_testing']) {
+      fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: label(status) }));
+    }
+    fireEvent.keyDown(screen.getByRole('combobox', { name: i18n.t('common:selects.multiChoiceSearch') }), { key: 'Escape' });
+    expect(field().textContent).toBe(['planned', 'in_progress'].map(label).join(', '));
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    await screen.findByRole('button', { name: 'Apply dates' });
+    expect((api.post.mock.calls[api.post.mock.calls.length - 1][1] as { statuses: string[] }).statuses).toEqual(['planned', 'in_progress']);
+
+    fireEvent.mouseDown(field());
+    for (const status of ['planned', 'in_progress']) {
+      fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: label(status) }));
+    }
+    fireEvent.keyDown(screen.getByRole('combobox', { name: i18n.t('common:selects.multiChoiceSearch') }), { key: 'Escape' });
+    expect(screen.getByRole('button', { name: 'Generate' })).toBeDisabled();
+  });
+
   it('offers apply and the scheduling mode to a contributor', async () => {
     auth.contributor = true;
     api.post.mockResolvedValue({ data: generated });

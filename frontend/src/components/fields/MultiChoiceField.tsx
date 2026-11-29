@@ -556,7 +556,9 @@ export default function MultiChoiceField<T>({
       return;
     }
     if (option !== undefined && typeof option !== 'string' && isDisabled(option)) return;
-    onChange(next.filter((row): row is T => isValueRow(row) && (typeof row !== 'string' || !!createOption)) as T[]);
+    // A typed text reaches here only in a field that takes new values (`createOption`), where it is
+    // a value; otherwise a text is one of the options (a field of plain strings).
+    onChange(next.filter(isValueRow) as T[]);
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement> & { defaultMuiPrevented?: boolean }) => {

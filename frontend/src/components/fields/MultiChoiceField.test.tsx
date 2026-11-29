@@ -299,6 +299,26 @@ describe('MultiChoiceField open', () => {
     expect(optionNames(screen.getByRole('listbox'))).toEqual(['backend']);
   });
 
+  it('ticks and unticks plain string options with the pointer', () => {
+    const onChange = vi.fn();
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <MultiChoiceField<string>
+          options={['planned', 'in_progress', 'done']}
+          value={['planned', 'in_progress']}
+          onChange={onChange}
+          getOptionLabel={(status) => status}
+          ariaLabel="Statuses"
+        />
+      </ThemeProvider>,
+    );
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Statuses' }));
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'planned' }));
+    expect(onChange).toHaveBeenLastCalledWith(['in_progress']);
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'done' }));
+    expect(onChange).toHaveBeenLastCalledWith(['planned', 'in_progress', 'done']);
+  });
+
   it('closes when the person clicks outside', async () => {
     renderField();
     open();
