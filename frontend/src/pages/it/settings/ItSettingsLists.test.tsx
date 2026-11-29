@@ -138,6 +138,22 @@ describe('The IT landscape lists on the shared editor', () => {
     expect(within(types).getByDisplayValue('3389')).toBeInTheDocument();
   }, 20000);
 
+  it('keeps a typed connection type category under the cursor, and stores a shipped one as shipped', async () => {
+    await i18n.changeLanguage('fr');
+    renderPage({ ...settings, connectionTypes: [{ code: 'sql', label: 'SQL', category: 'Custom', typicalPorts: '1433', deprecated: false }] } as unknown as ItOpsSettings);
+    const section = await openSection('connectionTypes');
+    const category = within(section).getByDisplayValue('Custom');
+    fireEvent.focus(category);
+    fireEvent.change(category, { target: { value: 'Database' } });
+    expect(category).toHaveValue('Database');
+    fireEvent.change(category, { target: { value: 'Base de données' } });
+    expect(category).toHaveValue('Base de données');
+    fireEvent.blur(category);
+    expect(category).toHaveValue('Base de données');
+    await wait(900);
+    expect(sent('connectionTypes').at(-1).connectionTypes[0].category).toBe('Database');
+  }, 20000);
+
   it('keeps the zones in their order after an edit, and saves a drag as shown', async () => {
     renderPage();
     layRowsOut();

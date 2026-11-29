@@ -20,6 +20,7 @@ import {
   TableHead,
   TableRow,
   TextField,
+  type TextFieldProps,
   Tooltip,
   Typography,
 } from '@mui/material';
@@ -245,6 +246,23 @@ const tableSx = {
   '& .MuiTableCell-body': { py: 0.5, px: 1, verticalAlign: 'top', borderBottom: '1px solid', borderColor: 'kanap.border.default' },
 } as const;
 
+/**
+ * A text field of a list that keeps what the person types while it has the cursor. The text shown
+ * may differ from the text stored (a shipped value typed in English shows in the person's
+ * language): the field shows it once it is left, never under the cursor.
+ */
+export function TypedTextField({ value, onText, onBlur, ...props }: Omit<TextFieldProps, 'value' | 'onChange'> & { value: string; onText: (text: string) => void }) {
+  const [typed, setTyped] = React.useState<string | null>(null);
+  return (
+    <TextField
+      {...props}
+      value={typed ?? value}
+      onChange={(e) => { setTyped(e.target.value); onText(e.target.value); }}
+      onBlur={(e) => { setTyped(null); onBlur?.(e); }}
+    />
+  );
+}
+
 /** Name column shared by every editor: the visible identity of a value. */
 export function nameColumn<T extends EnumItem>(t: TFunction, width = '40%', placeholder?: string): EnumEditorColumn<T> {
   return {
@@ -255,9 +273,9 @@ export function nameColumn<T extends EnumItem>(t: TFunction, width = '40%', plac
     render: (item, onChange, isLocked, isFocused, focusRef, cell) => (cell?.builtIn ? (
       <Typography sx={{ fontSize: 13, color: 'kanap.text.primary', py: '4px' }}>{cell.shownName}</Typography>
     ) : (
-      <TextField
+      <TypedTextField
         value={cell ? cell.shownName : item.label}
-        onChange={(e) => (cell ? cell.rename(e.target.value) : onChange({ label: e.target.value } as Partial<T>))}
+        onText={(text) => (cell ? cell.rename(text) : onChange({ label: text } as Partial<T>))}
         size="small"
         fullWidth
         required
@@ -300,10 +318,9 @@ export function descriptionColumn<T extends EnumItem & { description?: string }>
     header: t('enumEditor.description'),
     width: options.width,
     render: (item, onChange, isLocked, isFocused, focusRef, cell) => (cell?.builtIn ? null : (
-      <TextField
+      <TypedTextField
         value={cell ? cell.shownDescription : item.description ?? ''}
-        onChange={(e) => {
-          const text = e.target.value;
+        onText={(text) => {
           const patch = (cell ? cell.retype('description', text) : { description: text }) as Partial<T>;
           onChange(options.optional && !text.trim() ? { ...patch, description: undefined } : patch);
         }}

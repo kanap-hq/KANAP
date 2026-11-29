@@ -408,6 +408,32 @@ describe('EnumEditor additions', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Keep at least one value offered.');
   });
 
+  it('keeps the typed text under the cursor, and shows it in the person\'s language once the field is left', async () => {
+    await act(async () => { await i18n.changeLanguage('fr'); });
+    const t = i18n.getFixedT('fr', 'common');
+    const description = 'Business servers, applications, databases and middleware.';
+    const { onChange } = renderEditor({
+      items: [{ code: 'tier_1', label: 'Zone métier', description: 'Nos serveurs', deprecated: false }],
+      columns: [nameColumn(t), descriptionColumn(t, { maxLength: 2000, optional: true }), retiredColumn(t)],
+      defaults: catalogDefaults('adminZones'),
+    });
+    // The English shipped texts, typed in French: stored as shipped, shown as typed while the field has the cursor.
+    const name = screen.getByRole('textbox', { name: 'Nom' });
+    fireEvent.focus(name);
+    fireEvent.change(name, { target: { value: 'Tier 1 (servers and applications)' } });
+    await waitFor(() => expect(lastRows(onChange)[0].label).toBe('Tier 1 (servers and applications)'));
+    expect(name).toHaveValue('Tier 1 (servers and applications)');
+    fireEvent.blur(name);
+    expect(name).not.toHaveValue('Tier 1 (servers and applications)');
+    const field = screen.getByRole('textbox', { name: /^Description / });
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: description } });
+    await waitFor(() => expect(lastRows(onChange)[0].description).toBe(description));
+    expect(field).toHaveValue(description);
+    fireEvent.blur(field);
+    expect(field).toHaveValue('Serveurs métier, applications, bases de données et middleware.');
+  });
+
   it('shows a shipped description in the language of the person and makes a retyped one the base description', async () => {
     await act(async () => { await i18n.changeLanguage('fr'); });
     const t = i18n.getFixedT('fr', 'common');

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, MenuItem, TextField, Typography } from '@mui/material';
 import type { TFunction } from 'i18next';
-import { descriptionColumn, nameColumn, retiredColumn, type EnumEditorColumn } from '../../../components/settings';
+import { descriptionColumn, nameColumn, retiredColumn, TypedTextField, type EnumEditorColumn } from '../../../components/settings';
 import { tableCellTextFieldSx, tealLinkSx } from '../../../theme/formSx';
 import type { CatalogLocale, DomainOption, ItOpsEnumOption } from '../../../services/itOpsSettings';
 import type { LocationOption } from '../../../hooks/useLocationOptions';
@@ -39,9 +39,9 @@ function textColumn<T extends ItOpsEnumOption>(args: {
     header: args.header,
     width: args.width,
     render: (item, onChange, isLocked, isFocused, focusRef, cell) => (cell?.builtIn ? null : (
-      <TextField
+      <TypedTextField
         value={args.shown ? args.shown(item) : String((item as any)[args.key] ?? '')}
-        onChange={(e) => onChange(args.stored ? args.stored(e.target.value, item) : ({ [args.key]: e.target.value || undefined } as Partial<T>))}
+        onText={(text) => onChange(args.stored ? args.stored(text, item) : ({ [args.key]: text || undefined } as Partial<T>))}
         size="small"
         fullWidth
         placeholder={args.placeholder}
@@ -139,10 +139,9 @@ export function domainColumns(t: TFunction, tc: TFunction, openTrusts: (item: Do
       render: (item, onChange, isLocked, isFocused, focusRef, cell) => {
         if (cell.builtIn) return name.render!(item, onChange, isLocked, isFocused, focusRef, cell);
         return (
-          <TextField
+          <TypedTextField
             value={cell.shownName}
-            onChange={(e) => {
-              const text = e.target.value;
+            onText={(text) => {
               const patch = cell.retype('label', text) as Partial<DomainOption>;
               const auto = (label: string) => label.toLowerCase().replace(/\s+/g, '');
               const suffix = item.dns_suffix || '';

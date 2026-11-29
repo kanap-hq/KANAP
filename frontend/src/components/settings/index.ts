@@ -42,6 +42,7 @@ export {
   physicalColumn,
   graphTierColumn,
   descriptionColumn,
+  TypedTextField,
   shownCatalogName,
   renamedCatalogItem,
   retypedCatalogItem,
