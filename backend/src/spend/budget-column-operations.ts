@@ -703,6 +703,11 @@ export type ColumnCopyLine = {
   itemNumber: number;
   sourceValue: number;
   currentDestinationValue: number;
+  /**
+   * The destination column holds amounts: one month at least is not zero, whatever its total. The rule
+   * that keeps it without overwrite (`destination_filled`), and that says it is replaced with overwrite.
+   */
+  destinationHasAmounts: boolean;
   newValue: number;
   skipped: boolean;
   skip: ColumnCopySkip | null;
@@ -820,7 +825,11 @@ export async function planColumnCopyRun(
     const destinationVersion = versions.get(`${item.id}:${destinationYear}`) ?? (sourceVersion ? undefined : shown.get(`${item.id}:${destinationYear}`));
     const current = destinationVersion ? months.get(destinationVersion.id)!.months[destinationMeasure] : [];
     const currentTotal = sum(current);
-    const base = { itemId: item.id, itemName: item.name, itemNumber: Number(item.item_number), currentDestinationValue: toNumber(currentTotal) };
+    // A destination that holds amounts: one month at least that is not zero (months that add up to zero included).
+    const destinationHasAmounts = current.some((v) => v !== 0n);
+    const base = {
+      itemId: item.id, itemName: item.name, itemNumber: Number(item.item_number), currentDestinationValue: toNumber(currentTotal), destinationHasAmounts,
+    };
     if (!sourceVersion) {
       lines.push({ ...base, sourceValue: 0, newValue: toNumber(currentTotal), skipped: true, skip: 'no_source', prorated: false, fromLines: false, calendarIssues: [] });
       skipped++;
@@ -829,7 +838,7 @@ export async function planColumnCopyRun(
     const fullSource = months.get(sourceVersion.id)!.months[sourceMeasure];
     const sourceRecord = sourceRecordOf(sourceVersion);
     // A destination that holds amounts is kept, unless the copy overwrites it.
-    const kept = !overwrite && current.some((v) => v !== 0n);
+    const kept = !overwrite && destinationHasAmounts;
     const plan = planColumnCopy(item, fullSource, sourceRecord, destinationYear, pct, copyCalendars, kept);
     const skip: ColumnCopySkip | null = plan.empty ? 'source_empty' : kept ? 'destination_filled' : null;
     const { sourceTotal, prorated, target, targetTotal, lines: fromLines, reference, issues } = plan;
@@ -909,7 +918,7 @@ export async function writeColumnCopyRun(
         if (locked.months[destinationMeasure].some((v) => v !== 0n)) {
           const kept = sum(locked.months[destinationMeasure]);
           Object.assign(plan.line, {
-            currentDestinationValue: toNumber(kept), newValue: toNumber(kept), skipped: true, skip: 'destination_filled', fromLines: false, calendarIssues: [],
+            currentDestinationValue: toNumber(kept), destinationHasAmounts: true, newValue: toNumber(kept), skipped: true, skip: 'destination_filled', fromLines: false, calendarIssues: [],
           });
           skipped++;
           continue;
