@@ -80,8 +80,8 @@ export type SecretSettingDeclaration = DeclarationBase & {
   maxLength?: number;
   /**
    * The settings the secret is entered for (an address, a port): a write that changes the resolved
-   * value of one of them without bringing a new secret clears the stored one, so that it never
-   * goes to another destination than the one it was entered for.
+   * value of one of them without bringing a new secret clears the stored one, readable or not, so
+   * that it never goes to another destination than the one it was entered for.
    */
   destination?: readonly string[];
 };
@@ -401,7 +401,9 @@ export function validateWrite(
   let cleared = false;
   for (const setting of resolved.values()) {
     const declaration = setting.declaration;
-    if (declaration.type !== 'secret' || !declaration.destination || setting.locked || setting.value === null) continue;
+    // A stored secret that cannot be decrypted counts too: once the key is back, it would be read again.
+    if (declaration.type !== 'secret' || !declaration.destination || setting.locked) continue;
+    if (setting.value === null && !setting.storedUnreadable) continue;
     if (values.get(declaration.key) != null) continue; // A new secret comes with the new destination.
     const moved = declaration.destination.some((key) => !sameDestinationValue(resolved.get(key)?.value ?? null, after.get(key)?.value ?? null));
     if (moved) {

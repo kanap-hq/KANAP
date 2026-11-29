@@ -294,6 +294,42 @@ async function testWritesAndAudit(seeded: Seeded) {
   }
 }
 
+/**
+ * A password stored under another encryption key cannot be read: another server clears it all the
+ * same (column NULL, `smtp_password_set: false`), so that the key back, it never goes to that server.
+ */
+async function testUnreadablePasswordLeavesWithItsServer(seeded: Seeded) {
+  const restore = withEnv({ DEPLOYMENT_MODE: 'single-tenant' });
+  const { service } = services();
+  const runner = await begin(seeded.tenantId);
+  try {
+    const context = { manager: runner.manager, userId: seeded.userId };
+    await service.update('email', {
+      provider: 'smtp', smtp_host: 'a.example.test', smtp_port: 587, smtp_secure: false, smtp_user: 'mailer', smtp_password: PASSWORD,
+      smtp_from: 'Kadratis <noreply@example.test>',
+    }, context);
+    process.env.SETTINGS_ENCRYPTION_SECRET = `${SECRET}-another`;
+    const unreadable = await service.getState('email', runner.manager);
+    assert.equal((unreadable.settings.smtp_password as any).stored_unreadable, true);
+    await service.update('email', { smtp_host: 'b.example.test', smtp_user: null }, context);
+    const [row] = await runner.query(`SELECT smtp_host, smtp_password_encrypted AS cipher FROM installation_email_settings`);
+    assert.deepEqual([row.smtp_host, row.cipher], ['b.example.test', null], 'the unreadable password is cleared with its server');
+    const entries = await auditEntries(runner, seeded.tenantId);
+    assert.deepEqual([entries.at(-1).before_json, entries.at(-1).after_json], [
+      { smtp_host: 'a.example.test', smtp_user: 'mailer', smtp_password_set: true },
+      { smtp_host: 'b.example.test', smtp_user: null, smtp_password_set: false },
+    ]);
+    // The key back: a user needs a password again, the old one is gone.
+    process.env.SETTINGS_ENCRYPTION_SECRET = SECRET;
+    const user = await refusal(service.update('email', { smtp_user: 'u' }, context));
+    assert.deepEqual([user.code, user.setting], ['email_smtp_password_required', 'smtp_password']);
+  } finally {
+    process.env.SETTINGS_ENCRYPTION_SECRET = SECRET;
+    restore();
+    await finish(runner, 'rollback');
+  }
+}
+
 async function testWithoutEncryptionKey(seeded: Seeded) {
   const restore = withEnv({ DEPLOYMENT_MODE: 'single-tenant', SETTINGS_ENCRYPTION_SECRET: undefined, AI_SETTINGS_ENCRYPTION_SECRET: undefined });
   const { service } = services();
@@ -598,6 +634,7 @@ async function run() {
     await each([
       ['the migration', testMigration],
       ['writes and their audit entry', () => testWritesAndAudit(s)],
+      ['an unreadable password leaves with its server', () => testUnreadablePasswordLeavesWithItsServer(s)],
       ['without an encryption key', () => testWithoutEncryptionKey(s)],
       ['the start-up warning with an SMTP password only', testMissingKeyWarningWithSmtpPasswordOnly],
       ['the route and its guards', testRouteShapeAndGuards],

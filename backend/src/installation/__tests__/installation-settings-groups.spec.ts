@@ -146,6 +146,20 @@ function testDestination() {
   );
   // A setting outside the destination keeps it.
   assert.equal(write({ relay_user: 'other-user' }).has('relay_password'), false);
+  // A stored password that cannot be decrypted is cleared as well: once the key is back, it would
+  // otherwise go to the new destination.
+  const unreadableRow = { ...ROW, relay_password: null };
+  const unreadable = resolveDomain(DOMAIN, unreadableRow, SITE(), new Set(['relay_password']));
+  assert.deepEqual(
+    [...validateWrite(DOMAIN, { relay_host: 'other.relay.test', relay_user: null }, unreadable, { canEncrypt: true, row: unreadableRow, env: SITE() }).entries()],
+    [['relay_host', 'other.relay.test'], ['relay_user', null], ['relay_password', null]],
+    'an unreadable password leaves with its destination',
+  );
+  assert.equal(
+    validateWrite(DOMAIN, { relay_user: null }, unreadable, { canEncrypt: true, row: unreadableRow, env: SITE() }).has('relay_password'),
+    false,
+    'the same destination keeps it',
+  );
   // The resolution once the write is stored.
   const after = resolveWrite(DOMAIN, new Map([['relay_host', 'x.test']]), ROW, SITE());
   assert.deepEqual([after.get('relay_host')!.value, after.get('relay_port')!.value], ['x.test', 2525]);
