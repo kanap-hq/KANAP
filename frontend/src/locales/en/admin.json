@@ -1158,6 +1158,14 @@
       "insecure_tls": "Ignore certificate errors",
       "request_timeout_seconds": "Request timeout (seconds)",
       "server_timezone": "Server time zone",
+      "primary_color_light": "Light mode primary color",
+      "primary_color_dark": "Dark mode primary color",
+      "use_logo_in_dark": "Light mode logo in dark mode",
+      "has_logo": "Light mode logo",
+      "has_dark_logo": "Dark mode logo",
+      "logo_replaced": "Light mode logo replaced",
+      "dark_logo_replaced": "Dark mode logo replaced",
+      "use_workspace_name": "Use the workspace name",
       "provider_validation_codes": "Provider validation errors"
     },
     "history": {
@@ -2197,68 +2205,64 @@
   "branding": {
     "actions": {
       "clear": "Clear",
-      "discard": "Discard",
       "removeLogo": "Remove logo",
-      "removingLogo": "Removing…",
-      "replaceSelectedFile": "Replace selected file",
-      "resetToDefault": "Reset to default",
-      "resetting": "Resetting…",
-      "uploadLogo": "Upload logo"
+      "uploadLogo": "Upload logo",
+      "restoreDefault": "Restore the default visual identity"
     },
     "colors": {
-      "darkHelper": "Used in dark mode. If empty, light mode color is reused.",
       "darkModePrimary": "Dark mode primary",
-      "description": "Set one color for light mode and one for dark mode. Leave blank to keep the default colors.",
-      "lightHelper": "Used for app bar, primary buttons, and links in light mode.",
       "lightModePrimary": "Light mode primary",
-      "lowDarkContrast": "Dark mode contrast is low ({{ratio}}:1 vs {{tone}} text{{fallback}}). ",
-      "lowLightContrast": "Light mode contrast is low ({{ratio}}:1 vs {{tone}} text{{fallback}}). ",
-      "openColorPicker": "Open color picker",
-      "readabilityWarning": "You can still save, but readability may suffer.",
-      "selectedText": "selected",
-      "swatch": "Swatch",
+      "lowDarkContrast": "Dark mode contrast is low ({{ratio}}:1 vs {{text}}{{fallback}}).",
+      "lowLightContrast": "Light mode contrast is low ({{ratio}}:1 vs {{text}}{{fallback}}).",
       "title": "Primary colors",
       "usingDarkFallback": ", using dark-mode fallback color",
-      "usingLightFallback": ", using light-mode fallback color"
-    },
-    "confirmations": {
-      "reset": "Reset branding to the default settings? This removes the logo and custom colors."
+      "usingLightFallback": ", using light-mode fallback color",
+      "hint": "Used for the app bar, primary buttons and links. A mode left empty takes the other mode's color; with both empty, the default colors apply.",
+      "openLightPicker": "Choose the light mode color",
+      "openDarkPicker": "Choose the dark mode color",
+      "clearLight": "Clear the light mode color",
+      "clearDark": "Clear the dark mode color",
+      "textTone": {
+        "white": "white text",
+        "dark": "dark text"
+      }
     },
     "fields": {
       "organizationName": "Workspace name",
-      "organizationNameHelper": "Shown in the header when there is no logo, in the browser tab, in e-mails, and when an AI tool connects. The workspace address stays as it is.",
+      "organizationNameHelper": "Shown in the header when \"Use the workspace name\" is ticked, in the browser tab, in e-mails, and when an AI tool connects. The workspace address stays as it is.",
       "organizationNamePlaceholder": "e.g., Northwind",
-      "useLightLogoInDark": "Use the light mode logo"
+      "useLightLogoInDark": "Use the light mode logo",
+      "useWorkspaceName": "Use the workspace name",
+      "useWorkspaceNameHint": "While this box is ticked, the logos and the dark mode switch have no effect."
     },
     "logo": {
       "alt": "Logo preview",
       "darkAlt": "Dark mode logo preview",
-      "description": "Logos for the app header and the sign-in page, one per mode. Best results: transparent PNG, JPG, GIF or WEBP with a wide ratio. The dark mode logo is optional.",
       "previews": {
         "dark": "Dark header preview",
-        "darkHidden": "Dark header preview (logo hidden)",
         "light": "Light header preview"
       },
       "title": "Logo",
       "uploadDark": "Dark mode logo",
       "uploadLight": "Light mode logo",
-      "version": "Logo version: {{count}}"
+      "hint": "PNG, JPG, GIF or WEBP, up to 20 MB. A wide logo with a transparent background works best. The dark mode logo is optional."
     },
     "messages": {
       "loadFailed": "Failed to load branding settings.",
-      "logoRemoved": "Logo removed.",
-      "noChanges": "No changes to save.",
-      "removeLogoFailed": "Failed to remove logo.",
-      "resetDone": "Branding reset to defaults.",
-      "resetFailed": "Failed to reset branding.",
-      "saveFailed": "Failed to save branding settings.",
-      "selectedFile": "Selected file: {{name}}. Save changes to publish it.",
-      "updated": "Branding updated."
+      "saveFailed": "Failed to save branding settings."
     },
     "title": "Branding",
     "validation": {
       "hexColorFormat": "Use format #RRGGBB (example: #1F3A5F)",
-      "organizationNameLength": "Use 1 to 120 characters."
+      "organizationNameLength": "Use 1 to 120 characters.",
+      "fileTooLarge": "This file is larger than 20 MB."
+    },
+    "restore": {
+      "title": "Restore the default visual identity?",
+      "message": "Both logos and the custom colors are removed, and the header shows the {{product}} logo. The workspace name stays.",
+      "confirm": "Restore",
+      "done": "Default visual identity restored.",
+      "failed": "The default visual identity could not be restored."
     }
   },
   "coaTemplates": {
