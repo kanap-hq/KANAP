@@ -7,8 +7,11 @@ import type { SmtpTimeouts } from './transports/smtp.transport';
  * their messages name the host, its address and port, and repeat the user or the sender.
  */
 
-/** The waits of the test's SMTP connection, then of the whole test. */
-export const EMAIL_TEST_TIMEOUTS: SmtpTimeouts = { connectionTimeout: 5_000, greetingTimeout: 5_000, socketTimeout: 10_000 };
+/**
+ * The waits of the test's SMTP connection, then of the whole test. At the deadline the send is
+ * aborted and its socket destroyed at once: a slow server cannot deliver after the answer.
+ */
+export const EMAIL_TEST_TIMEOUTS: SmtpTimeouts = { connectionTimeout: 5_000, greetingTimeout: 5_000, socketTimeout: 10_000, socketCloseTimeout: 0 };
 export const EMAIL_TEST_DEADLINE_MS = 15_000;
 
 export const EMAIL_TEST_CODES = [

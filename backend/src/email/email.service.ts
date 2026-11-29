@@ -338,12 +338,15 @@ export class EmailService implements OnApplicationBootstrap {
     const deadline = new Promise<'timeout'>((resolve) => {
       timer = setTimeout(() => resolve('timeout'), deadlineMs);
     });
-    const sent = (transport instanceof ResendTransport ? transport.send(message, abort.signal) : transport.send(message))
+    const sent = (transport instanceof ResendTransport || transport instanceof SmtpTransport
+      ? transport.send(message, abort.signal)
+      : transport.send(message))
       .then(() => null, (error: unknown) => ({ error }));
     try {
       const outcome = await Promise.race([sent, deadline]);
       if (outcome === 'timeout') {
-        // The connection is closed below; the send then settles on its own, its error unread.
+        // Aborting ends the send: Resend's request is cancelled, the SMTP socket destroyed at once
+        // (EMAIL_TEST_TIMEOUTS.socketCloseTimeout). The send then settles with an abort, unread.
         abort.abort();
         this.logger.warn(`Email test failed: email_test_timeout (${provider}, deadline)`);
         return done('email_test_timeout');
@@ -357,8 +360,8 @@ export class EmailService implements OnApplicationBootstrap {
       this.logger.log(`Email test sent via ${provider}`);
       return done();
     } finally {
+      // nodemailer closes the SMTP connection itself once the send ends, sent, failed or aborted.
       if (timer) clearTimeout(timer);
-      if (transport instanceof SmtpTransport) transport.close();
     }
   }
 
