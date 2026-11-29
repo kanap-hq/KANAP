@@ -116,6 +116,8 @@ export type InstallationSettingDeclaration =
 export type InstallationWriteCheck = {
   value(key: string): InstallationSettingValue | null;
   locked(key: string): boolean;
+  /** Whether the write sets this setting (given in the body, or a secret cleared with its destination). */
+  written(key: string): boolean;
 };
 
 /** A domain's refusal of a write: a code of its own, the setting the screen shows it under. */
@@ -414,7 +416,7 @@ export function validateWrite(
   if (cleared) after = resolveWrite(domain, values, row, env);
 
   const refusal = domain.validate?.(
-    { value: (key) => after.get(key)?.value ?? null, locked: (key) => after.get(key)?.locked ?? false },
+    { value: (key) => after.get(key)?.value ?? null, locked: (key) => after.get(key)?.locked ?? false, written: (key) => values.has(key) },
     installationDeploymentMode(env),
   );
   if (refusal) throw new InstallationSettingWriteError(refusal.code, refusal.setting, refusal.message);

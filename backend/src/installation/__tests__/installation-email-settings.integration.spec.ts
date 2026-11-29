@@ -510,6 +510,26 @@ async function testTheTest(seeded: Seeded) {
   }
 }
 
+/** A Test of Resend is not refused for an SMTP server left without a sender (a value the migration cleared). */
+async function testResendTestBesideABrokenSmtpServer(seeded: Seeded) {
+  const restore = withEnv({ DEPLOYMENT_MODE: 'single-tenant' });
+  const { service } = services();
+  try {
+    await dataSource.query(`DELETE FROM installation_email_settings`);
+    await dataSource.query(`INSERT INTO installation_email_settings (provider, smtp_host) VALUES ('smtp', 'mail.example.test')`);
+    sent.length = 0;
+    const result = await testRoute(service, { provider: 'resend', resend_api_key: RESEND_KEY }, seeded);
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.equal(sent[0].via, 'resend Kadratis <no-reply@kadratis.com>');
+    // Testing the SMTP server itself still says what it lacks.
+    const smtp = await refusal(testRoute(service, {}, seeded));
+    assert.deepEqual([smtp.code, smtp.setting], ['email_smtp_from_required', 'smtp_from']);
+  } finally {
+    restore();
+    await dataSource.query(`DELETE FROM installation_email_settings`);
+  }
+}
+
 async function testCloudTest(seeded: Seeded) {
   const restore = withEnv({ DEPLOYMENT_MODE: 'multi-tenant', RESEND_API_KEY: 'file-key', RESEND_FROM_EMAIL: 'Kadratis <mail@kadratis.test>' });
   const { service } = services();
@@ -640,6 +660,7 @@ async function run() {
       ['the route and its guards', testRouteShapeAndGuards],
       ['refused outside the operator of the installation', testRefusedOutsideTheOperator],
       ['Test', () => testTheTest(s)],
+      ['Test of Resend beside a broken SMTP server', () => testResendTestBesideABrokenSmtpServer(s)],
       ['Test in the cloud', () => testCloudTest(s)],
       ['the sixth test of ten minutes', () => testSixthTestRefusedBeforeSending(s)],
     ]);

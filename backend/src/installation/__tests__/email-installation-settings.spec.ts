@@ -113,6 +113,42 @@ function testSettingsThatGoTogether() {
   });
 }
 
+/**
+ * The SMTP rule is read only when the write concerns the SMTP server: it sets one of its settings,
+ * or SMTP is the provider once it is stored. A Resend write is not refused for a server the page
+ * does not show; a Test reads the same rule (same validation, settings of the file left out).
+ */
+function testSmtpRuleOnlyForTheSmtpServer() {
+  const unreadableRow = { ...STORED_SMTP, smtp_password: null };
+  const unreadable = resolveDomain(EMAIL_INSTALLATION_DOMAIN, unreadableRow, SITE(), new Set(['smtp_password']));
+  const repairedRow = { provider: 'smtp', smtp_host: 'mail.example.test', smtp_from: null };
+  const repaired = resolveDomain(EMAIL_INSTALLATION_DOMAIN, repairedRow, SITE());
+  for (const ignoreLocked of [false, true]) {
+    const on = (resolved: ResolvedDomain, row: Record<string, unknown>) => (body: Record<string, unknown>) =>
+      validateWrite(EMAIL_INSTALLATION_DOMAIN, body, resolved, { canEncrypt: true, row, env: SITE(), ignoreLocked });
+    const label = ignoreLocked ? 'Test' : 'write';
+    // Switch to Resend with a typed key: an SMTP user without a readable password, a server without a sender.
+    assert.equal(on(unreadable, unreadableRow)({ provider: 'resend', resend_api_key: 'k' }).get('provider'), 'resend', `${label}: unreadable password`);
+    assert.equal(on(repaired, repairedRow)({ provider: 'resend', resend_api_key: 'k' }).get('provider'), 'resend', `${label}: no sender`);
+    // Resend already chosen, its sender alone.
+    const onResend = { ...unreadableRow, provider: 'resend', resend_api_key: 'k' };
+    const resendChosen = resolveDomain(EMAIL_INSTALLATION_DOMAIN, onResend, SITE(), new Set(['smtp_password']));
+    assert.equal(on(resendChosen, onResend)({ resend_from_email: 'Acme <a@acme.test>' }).get('resend_from_email'), 'Acme <a@acme.test>', `${label}: Resend sender`);
+    // Still read when the write sets an SMTP setting, or when SMTP sends once it is stored.
+    assert.deepEqual(refusal(() => on(resendChosen, onResend)({ smtp_from: 'Other <o@example.test>' })), {
+      code: 'email_smtp_password_required', setting: 'smtp_password',
+    }, `${label}: an SMTP setting written`);
+    assert.deepEqual(refusal(() => on(repaired, repairedRow)({ resend_api_key: 'k' })), { code: 'email_smtp_from_required', setting: 'smtp_from' }, `${label}: SMTP still sends`);
+  }
+  // The other way round: Resend without a readable key does not stop an SMTP write.
+  const resendUnreadableRow = { provider: 'resend', resend_api_key: null };
+  const resendUnreadable = resolveDomain(EMAIL_INSTALLATION_DOMAIN, resendUnreadableRow, SITE(), new Set(['resend_api_key']));
+  assert.equal(
+    validateWrite(EMAIL_INSTALLATION_DOMAIN, { provider: 'smtp', smtp_host: 'h', smtp_from: 'f' }, resendUnreadable, { canEncrypt: true, row: resendUnreadableRow, env: SITE() }).get('provider'),
+    'smtp',
+  );
+}
+
 function testBounds() {
   const empty = resolveDomain(EMAIL_INSTALLATION_DOMAIN, null, SITE());
   const code = (body: Record<string, unknown>) => refusal(() => validateWrite(EMAIL_INSTALLATION_DOMAIN, body, empty, { canEncrypt: true, env: SITE() }));
@@ -174,6 +210,7 @@ testTheFileChoosesTheProvider();
 testCloudHasResendOnly();
 testPasswordStaysWithItsDestination();
 testSettingsThatGoTogether();
+testSmtpRuleOnlyForTheSmtpServer();
 testBounds();
 testEmailEnabledFollowsTheTransport();
 // eslint-disable-next-line no-console

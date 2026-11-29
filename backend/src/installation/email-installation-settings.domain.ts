@@ -8,6 +8,9 @@ export type EmailProvider = 'smtp' | 'resend';
 
 const ON_PREMISE: readonly InstallationModeName[] = ['single-tenant'];
 
+/** The settings of the SMTP server (the provider, shared by both groups, is not one of them). */
+const SMTP_SETTINGS = ['smtp_host', 'smtp_port', 'smtp_secure', 'smtp_user', 'smtp_password', 'smtp_from'] as const;
+
 /**
  * The provider the file chooses when it sets a variable of either group, as the code chose from
  * the file before the settings existed: on-premise, a complete SMTP server wins, else Resend with
@@ -59,9 +62,13 @@ export const EMAIL_INSTALLATION_DOMAIN: InstallationDomain = {
     { key: 'provider', column: 'provider', type: 'choice', values: ['smtp', 'resend'], group: ['smtp', 'resend'], modes: ON_PREMISE, default: providerOfTheFile },
   ],
   features: (value, mode) => ({ EMAIL_ENABLED: emailTransportComplete(value, mode.singleTenant) }),
-  validate: (after) => {
+  validate: (after, mode) => {
     // A group the file sets is the file's business: its start-up checks apply (email-config.ts).
     if (after.locked('smtp_host')) return null;
+    // Only a write that concerns the SMTP server: one of its settings, or SMTP sends once it is
+    // stored. A Resend write is never refused for a server the page does not show.
+    const smtpConcerned = SMTP_SETTINGS.some((key) => after.written(key)) || emailProviderOf(after.value, mode.singleTenant) === 'smtp';
+    if (!smtpConcerned) return null;
     const set = (key: string) => after.value(key) !== null;
     if (set('smtp_host') && !set('smtp_from')) {
       return { code: 'email_smtp_from_required', setting: 'smtp_from', message: 'An SMTP server needs a sender.' };
