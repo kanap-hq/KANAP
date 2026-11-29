@@ -98,7 +98,7 @@ export class InstallationSettingsController {
    * apply), sends one message to the address of the person who asks, read in the request's
    * transaction. The settings and the address are read, then that transaction is committed and its
    * connection given back before the message leaves (up to 15 seconds). Nothing is written, no
-   * audit entry; the answer is `{ ok, code?, tested_at }`, never what the provider said.
+   * audit entry; the answer is `{ ok, code?, redirected?, tested_at }`, never what the provider said.
    * Limited per user.
    */
   @Post('email/test')

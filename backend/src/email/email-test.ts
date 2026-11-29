@@ -33,7 +33,11 @@ export const EMAIL_TEST_CODES = [
 ] as const;
 export type EmailTestCode = (typeof EMAIL_TEST_CODES)[number];
 
-export type EmailTestResult = { ok: boolean; code?: EmailTestCode; tested_at: string };
+/**
+ * The answer of a test. `redirected`, on a message that left: EMAIL_OVERRIDE sent it to the
+ * override address instead of the person who asked (the address itself is never returned).
+ */
+export type EmailTestResult = { ok: boolean; code?: EmailTestCode; redirected?: boolean; tested_at: string };
 
 type ProviderError = {
   code?: unknown;

@@ -358,7 +358,7 @@ export class EmailService implements OnApplicationBootstrap {
         return done(code);
       }
       this.logger.log(`Email test sent via ${provider}`);
-      return done();
+      return { ...done(), redirected: !!this.emailOverride };
     } finally {
       // nodemailer closes the SMTP connection itself once the send ends, sent, failed or aborted.
       if (timer) clearTimeout(timer);

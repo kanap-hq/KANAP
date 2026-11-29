@@ -448,7 +448,8 @@ async function testTheTest(seeded: Seeded) {
     const typed = await testRoute(service, { provider: 'smtp', smtp_host: 'typed.example.test', smtp_port: 25, smtp_from: 'Typed <t@example.test>' }, seeded);
     assert.equal(typed.ok, true);
     assert.ok(!Number.isNaN(Date.parse(typed.tested_at)), 'dated');
-    assert.deepEqual(Object.keys(typed).sort(), ['ok', 'tested_at']);
+    assert.deepEqual(Object.keys(typed).sort(), ['ok', 'redirected', 'tested_at']);
+    assert.equal(typed.redirected, false, 'no EMAIL_OVERRIDE: to the person who asks');
     assert.equal(sent.length, 1);
     assert.equal(sent[0].via, 'smtp typed.example.test:25 secure=false auth=- timeouts=5000/5000/10000', 'a transport of its own, with short waits');
     assert.equal(sent[0].to, seeded.email, 'to the person who asks');
