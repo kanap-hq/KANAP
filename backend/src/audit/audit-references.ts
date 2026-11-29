@@ -81,12 +81,27 @@ type DerivedReference = { family: FamilyKey; table: string; parent: string; suff
 const LINE_VERSION: DerivedReference = { family: 'budget_line', table: 'spend_versions', parent: 'spend_item_id', suffix: 'version_name' };
 const DEPLOYMENT: DerivedReference = { family: 'application', table: 'app_instances', parent: 'application_id', suffix: null };
 const TECHNOLOGY_VERSION: DerivedReference = { family: 'technology', table: 'technology_versions', parent: 'technology_id', suffix: 'label' };
+const PROJECT_PHASE: DerivedReference = { family: 'project', table: 'portfolio_project_phases', parent: 'project_id', suffix: 'name' };
+const INTERFACE_LEG: DerivedReference = { family: 'interface', table: 'interface_legs', parent: 'interface_id', suffix: null };
+const MAPPING_SET: DerivedReference = { family: 'interface', table: 'interface_mapping_sets', parent: 'interface_id', suffix: 'name' };
+const MAPPING_GROUP: DerivedReference = { family: 'interface', table: 'interface_mapping_groups', parent: 'interface_id', suffix: 'title' };
 const DERIVED_REFERENCES: Readonly<Record<string, Readonly<Record<string, DerivedReference>>>> = {
   spend_round_inputs: { version_id: LINE_VERSION },
   capex_round_inputs: { version_id: LINE_VERSION },
+  spend_amounts: { version_id: LINE_VERSION },
+  capex_amounts: { version_id: LINE_VERSION },
+  spend_allocations: { version_id: LINE_VERSION },
+  capex_allocations: { version_id: LINE_VERSION },
   app_asset_assignments: { app_instance_id: DEPLOYMENT },
   asset_technologies: { technology_version_id: TECHNOLOGY_VERSION },
   application_technologies: { technology_version_id: TECHNOLOGY_VERSION },
+  technology_vulnerabilities: { technology_version_id: TECHNOLOGY_VERSION },
+  portfolio_project_milestones: { phase_id: PROJECT_PHASE },
+  interface_mapping_groups: { mapping_set_id: MAPPING_SET },
+  interface_mapping_rules: { mapping_set_id: MAPPING_SET, group_id: MAPPING_GROUP, applies_to_leg_id: INTERFACE_LEG },
+  // A task's project phase, and the deployments and the leg an interface's environment links.
+  tasks: { phase_id: PROJECT_PHASE },
+  interface_bindings: { source_instance_id: DEPLOYMENT, target_instance_id: DEPLOYMENT, interface_leg_id: INTERFACE_LEG },
 };
 
 type DerivedRow = { id: string; parent: string; suffix: string | null };
@@ -244,6 +259,10 @@ const SETTING_NAMES: Readonly<Record<string, Readonly<Record<string, { table: st
   },
   portfolio_teams: {
     parent_id: { table: 'portfolio_teams', parent: 'contributor', kind: 'team' },
+  },
+  // A task's type, for a reader of tasks, as the task screen names it.
+  tasks: {
+    task_type_id: { table: 'portfolio_task_types', parent: 'task', kind: 'task_type' },
   },
   // The model of the assistant: a model's name, for every reader of the entry, as the AI settings name it.
   ai_settings: {

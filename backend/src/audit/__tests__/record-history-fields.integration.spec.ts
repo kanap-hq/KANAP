@@ -14,19 +14,6 @@ import {
 } from '../record-history.service';
 import { audit, seedHistoryData, seedPerson, seedPilotAudits, type Person } from './record-history.fixtures';
 
-/** The hidden fields that declare their family, for the audit log detail alone. */
-const HIDDEN_FIELDS_NAMED_BY_THE_DETAIL = [
-  'contacts.supplier_id supplier',
-  'spend_items.analytics_category_id analytics_category',
-  // The same rule under the CAPEX label of the budget line.
-  'capex_items.analytics_category_id analytics_category',
-  'portfolio_project_time_entries.logged_by_id user',
-  'task_time_entries.logged_by_id user',
-  // The line a budget line's rows belong to (its versions, contacts, links and attachments, and its
-  // own former keys), under both labels: the detail names the line under the reader's rights.
-  ...['spend', 'capex'].flatMap((nature) => [`${nature}_items`, `${nature}_versions`, `${nature}_item_contacts`, `${nature}_links`, `${nature}_attachments`]
-    .flatMap((label) => ['spend_item_id', 'capex_item_id', ...(label.endsWith('_items') ? ['item_id'] : [])].map((field) => `${label}.${field} budget_line`))),
-];
 
 // The allow-list of the history (review I1): every physical column of `spend_items` is classified,
 // shown or hidden with its reason, so a new column fails this spec until it is classified. The
@@ -69,13 +56,14 @@ async function testCatalogs(payloadKeys: Record<string, string[]>) {
     }
   }
   // A hidden id that declares its family: the history never presents it, the audit log detail names
-  // it. Only these pairs may; any other hidden field with a family is refused.
+  // it (a child row's record, a person, a link). Only an id may declare a family: a hidden field of
+  // another kind with one is refused.
   const hiddenNamed = Object.entries(HISTORY_FIELDS)
     .flatMap(([label, catalog]) => Object.entries(catalog)
       .filter(([, rule]) => rule.hidden && rule.family)
-      .map(([field, rule]) => `${label}.${field} ${rule.family}`))
-    .sort();
-  assert.deepEqual(hiddenNamed, [...HIDDEN_FIELDS_NAMED_BY_THE_DETAIL].sort(), 'hidden fields that declare a family');
+      .map(([field, rule]) => `${label}.${field} ${rule.family}`));
+  assert.ok(hiddenNamed.includes('contacts.supplier_id supplier') && hiddenNamed.includes('tasks.owner_ids user'), 'hidden ids named by the detail');
+  assert.deepEqual(hiddenNamed.filter((pair) => !/^\w+\.\w+(_id|_ids|_by) \w+$/.test(pair)), [], 'hidden fields that declare a family');
   // The keys the pilot writers put in a payload are the stored row's columns; the spec takes them
   // from the tenant's real audit rows, so a writer that adds a key fails here.
   for (const [table, keys] of Object.entries(payloadKeys)) {

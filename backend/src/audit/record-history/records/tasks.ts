@@ -89,13 +89,13 @@ const TASK_FIELDS: HistoryFields = {
   related_object_type: hidden('presented with related_object_id as the record the task belongs to'),
   related_object_id: hidden('presented with related_object_type as the record the task belongs to'),
   // People lists: the presenter reads each person added or removed.
-  owner_ids: hidden('presented as the owners added or removed'),
-  viewer_ids: hidden('presented as the viewers added or removed'),
+  owner_ids: hidden('presented as the owners added or removed', 'user'),
+  viewer_ids: hidden('presented as the viewers added or removed', 'user'),
   // Settings of the task screen with no reference family: the entry says that they changed.
   task_type_id: hiddenChanged('task type setting: no reference family', 'taskTypeChanged'),
   phase_id: hiddenChanged('project phase: no reference family', 'phaseChanged'),
   // Written beside the saved row by the conversion into a request: the presenter names the request.
-  converted_to_request_id: hidden('conversion marker, presented as its own sentence'),
+  converted_to_request_id: hidden('conversion marker, presented as its own sentence', 'request'),
   item_number: hidden('business reference, never a change'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
@@ -110,11 +110,11 @@ const TASK_ATTACHMENT_FIELDS: HistoryFields = {
   size: shown(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  task_id: hidden('the task, the record itself'),
+  task_id: hidden('the task, the record itself', 'task'),
   stored_filename: hidden('storage detail'),
   storage_path: hidden('storage detail'),
   source_field: hidden('technical source of the upload'),
-  uploaded_by_id: hidden('upload author, already the entry actor'),
+  uploaded_by_id: hidden('upload author, already the entry actor', 'user'),
   uploaded_at: hidden('timestamp, already the entry date'),
 };
 
@@ -127,7 +127,7 @@ const TASK_TIME_ENTRY_FIELDS: HistoryFields = {
   notes: shown(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  task_id: hidden('the task, the record itself'),
+  task_id: hidden('the task, the record itself', 'task'),
   logged_by_id: hidden('write author, already the entry actor', 'user'),
   created_at: hidden('timestamp'),
   updated_at: hidden('timestamp'),

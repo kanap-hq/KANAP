@@ -131,7 +131,7 @@ const PHASE_FIELDS: HistoryFields = {
   sequence: hidden('order on the timeline'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  project_id: hidden('the project, the record itself'),
+  project_id: hidden('the project, the record itself', 'project'),
   created_at: hidden('timestamp'),
   updated_at: hidden('timestamp'),
 };
@@ -144,7 +144,7 @@ const MILESTONE_FIELDS: HistoryFields = {
   phase_id: hidden('a phase of the same project, without a reference family'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  project_id: hidden('the project, the record itself'),
+  project_id: hidden('the project, the record itself', 'project'),
   created_at: hidden('timestamp'),
   updated_at: hidden('timestamp'),
 };
@@ -159,7 +159,7 @@ const ATTACHMENT_FIELDS: HistoryFields = {
   storage_path: hidden('storage detail'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  project_id: hidden('the project, the record itself'),
+  project_id: hidden('the project, the record itself', 'project'),
   created_at: hidden('timestamp'),
 };
 
@@ -173,7 +173,7 @@ const TIME_ENTRY_FIELDS: HistoryFields = {
   logged_by_id: hidden('write author, already the entry actor', 'user'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  project_id: hidden('the project, the record itself'),
+  project_id: hidden('the project, the record itself', 'project'),
   created_at: hidden('timestamp'),
   updated_at: hidden('timestamp'),
 };

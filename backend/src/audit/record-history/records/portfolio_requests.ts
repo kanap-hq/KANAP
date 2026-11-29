@@ -80,7 +80,7 @@ const REQUEST_FIELDS: HistoryFields = {
   // The task the request was created from, named under the reader's rights on tasks.
   origin_task_id: shown('task'),
   // Written beside the saved row by the conversion into a project, presented as its own change.
-  converted_to_project_id: hidden('conversion marker, presented as its own sentence'),
+  converted_to_project_id: hidden('conversion marker, presented as its own sentence', 'project'),
   // The scoring: the criteria are read by the presenter, with their labels.
   criteria_values: hidden('criterion and option ids, presented as the criteria labels'),
   priority_score: shown(),
@@ -97,7 +97,7 @@ const REQUEST_FIELDS: HistoryFields = {
   // without the tasks module may not read; its id is read as `origin_task_id`.
   origin_task: hidden('label of the deleted origin task, with its title; the id beside it names the task'),
   __origin_task_id: hidden('the deleted origin task id, read as origin_task_id'),
-  created_by_id: hidden('write author, already the entry actor'),
+  created_by_id: hidden('write author, already the entry actor', 'user'),
   item_number: hidden('business reference, named by the page'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
@@ -132,7 +132,7 @@ const ATTACHMENT_FIELDS: HistoryFields = {
   storage_path: hidden('storage detail'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  request_id: hidden('the request, the record itself'),
+  request_id: hidden('the request, the record itself', 'request'),
   created_at: hidden('timestamp'),
 };
 

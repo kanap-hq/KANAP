@@ -700,6 +700,37 @@ async function testSideWithoutModule(tenantId: string, data: HistorySeed) {
   console.log('  a reader with no module reads a link set on the side that exists or that the payload lists: OK');
 }
 
+/**
+ * A request's converted project, a task's type and a budget line's dimension: named for a reader of
+ * their family, read as their kind by the others, never as an id.
+ */
+async function testConversionTaskTypeAndDimension(tenantId: string, data: HistorySeed) {
+  await withRunner(tenantId, async (runner) => {
+    const [type] = await runner.query(`INSERT INTO portfolio_task_types (tenant_id, name) VALUES ($1, 'Review') RETURNING id`, [tenantId]);
+    const converted = await audit(runner, {
+      table: 'portfolio_requests', recordId: data.request, action: 'update',
+      before: { converted_to_project_id: null }, after: { converted_to_project_id: data.project },
+    });
+    const typed = await audit(runner, {
+      table: 'tasks', recordId: data.task, action: 'update', before: { task_type_id: null }, after: { task_type_id: type.id },
+    });
+    const line = await audit(runner, {
+      table: 'spend_items', recordId: data.opexLine, action: 'create', before: null, after: { analytics_values: { [data.axis]: data.categoryA } },
+    });
+    const everything = { ...ALL_MODULES, tasks: 'reader', analytics: 'reader' };
+    const record = async (entryId: string, permissions: Record<string, string>, id: string) =>
+      (await detail(runner, tenantId, entryId, permissions)).referenced_records?.[id.toLowerCase()];
+    assert.deepEqual(await record(converted, everything, data.project), { ref: 'PRJ-7', name: 'Project Alpha' }, 'the converted project');
+    assert.equal(nameOf({ referenced_records: { [type.id]: await record(typed, everything, type.id) } }, type.id), 'Review', 'the task type');
+    assert.equal(nameOf({ referenced_records: { [data.axis]: await record(line, everything, data.axis) } }, data.axis), 'Cost pool', 'the dimension');
+    withheld(await record(converted, ORGANIZATION_ONLY, data.project), 'project');
+    withheld(await record(typed, ORGANIZATION_ONLY, type.id), 'task_type');
+    withheld(await record(line, ORGANIZATION_ONLY, data.axis), 'analytics_axis');
+    withheld(await record(line, ORGANIZATION_ONLY, data.categoryA), 'analytics_category');
+  });
+  console.log('  a converted project, a task type and a dimension: named for their reader, their kind for the others: OK');
+}
+
 /** Every statement the presentation sends names its tenant. */
 async function testTenantPredicate(tenantId: string, entries: Entries) {
   await withRunner(tenantId, async (runner) => {
@@ -760,6 +791,7 @@ async function run() {
     await testHiddenFieldsOnHistoryTab(tenantId, data);
     await testLineNature(tenantId, data);
     await testSideWithoutModule(tenantId, data);
+    await testConversionTaskTypeAndDimension(tenantId, data);
     console.log('audit-log-detail-history.integration.spec: ok');
   } finally {
     await dropRaceTenant(foreignTenant);

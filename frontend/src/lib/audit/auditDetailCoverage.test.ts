@@ -68,6 +68,43 @@ function backendAuditTables({ capexLabels = true } = {}): Set<string> {
 const HISTORY_LABELS = new Set<string>(SERVER_READS.historyLabels);
 const HISTORY_FIELDS = SERVER_READS.historyFields as Record<string, Record<string, string | null>>;
 
+type FieldKind = { kind: string; family?: string; values?: string[] };
+const HISTORY_KINDS = SERVER_READS.historyFieldKinds as Record<string, Record<string, FieldKind>>;
+
+/** A value of each kind, before and after, as its column stores it (a decimal as a string, a date as text). */
+function kindValues(kind: FieldKind): [unknown, unknown] | null {
+  const ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'];
+  switch (kind.kind) {
+    case 'reference': case 'id': return [ids[0], ids[1]];
+    case 'references': case 'ids': return [[ids[0]], [ids[0], ids[1]]];
+    case 'boolean': return [false, true];
+    case 'date': return ['2026-01-15', '2026-02-15'];
+    case 'integer': return [2, 3];
+    case 'decimal': return ['12.50', '1250.00'];
+    case 'code': return [kind.values![0], kind.values![kind.values!.length - 1]];
+    case 'text': return ['Some text', 'Other text'];
+    case '_text': return [['Some text'], ['Some text', 'Other text']];
+    default: return null;
+  }
+}
+
+/** One update per field the record history declares, from the kind its column gives it. */
+function declaredFieldCases(): { cases: Array<{ table: string; payload: WriterPayload }>; skipped: Record<string, number> } {
+  const cases: Array<{ table: string; payload: WriterPayload }> = [];
+  const skipped: Record<string, number> = { payload: 0, json: 0, other: 0 };
+  for (const [table, fields] of Object.entries(HISTORY_KINDS)) {
+    for (const [field, kind] of Object.entries(fields)) {
+      const values = kindValues(kind);
+      if (!values) {
+        skipped[kind.kind in skipped ? kind.kind : 'other'] += 1;
+        continue;
+      }
+      cases.push({ table, payload: { writer: 'declared', action: 'update', before: { [field]: values[0] }, after: { [field]: values[1] } } });
+    }
+  }
+  return { cases, skipped };
+}
+
 /** The fields of the record history that declare their family: the server names their ids. */
 const HISTORY_FAMILY_FIELDS = new Set(Object.entries(HISTORY_FIELDS)
   .flatMap(([label, fields]) => Object.entries(fields).filter(([, family]) => family).map(([field]) => `${label}.${field}`)));
@@ -339,6 +376,26 @@ describe('audit log detail coverage', () => {
     ];
     const problems = Object.entries(payloads).flatMap(([table, list]) => list.flatMap(whole).flatMap((payload) => unread(table, payload)));
     expect([...new Set(problems)]).toEqual([]);
+  });
+
+  it('reads every field the record history declares, in the form its column stores it', () => {
+    const { cases, skipped } = declaredFieldCases();
+    const problems = cases.flatMap(({ table, payload }) => {
+      const out = unread(table, payload);
+      if (out.some((problem) => problem.endsWith(': no row'))) return [];
+      // A decimal column reads as the detail's other numbers, never as stored ("12.50").
+      const [field, before] = Object.entries(payload.before as Record<string, unknown>)[0];
+      if (HISTORY_KINDS[table]?.[field]?.kind === 'decimal') {
+        const text = formatAuditValue(before, field, { locale: 'en', t, table }).text;
+        if (text === before) out.push(`${table}.${field}=${String(before)}: decimal`);
+      }
+      return out;
+    });
+    expect([...new Set(problems)]).toEqual([]);
+    // What no column gives a form to (a key the writers add, a JSON document) is read from the
+    // writers' own payloads only: counted here, listed in the fixture's cases.
+    expect(cases.length).toBeGreaterThan(1000);
+    expect(skipped.payload + skipped.json).toBeLessThan(260);
   });
 
   it('reads the costed lines its writer rewrote as the one line that changed', () => {
