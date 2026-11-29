@@ -130,7 +130,7 @@ export default function BudgetColumnResetPage() {
       // The first sort lives on the column: a grid `initialState` would drop the name's flex.
       initialSort: 'desc',
       type: 'rightAligned',
-      valueFormatter: (p) => formatOperationAmount(p.value),
+      valueFormatter: (p) => formatOperationAmount(p.value, locale),
       // Values that will be cleared stand out by weight; empty ones stay muted.
       cellStyle: (params) => (params.value !== 0
         ? { color: 'inherit', fontWeight: 500 }
@@ -183,10 +183,10 @@ export default function BudgetColumnResetPage() {
         cells: {
           line: row.product_name,
           nature: row.nature ? t(`operations.scope.${row.nature}`) : '',
-          amount: formatOperationAmount(row.currentValue),
+          amount: formatOperationAmount(row.currentValue, locale),
         },
       })),
-    [processedData, t],
+    [processedData, t, locale],
   );
   const loaded = !!column && !isLoading;
   const hasAmounts = loaded && stats.itemsWithData > 0;
@@ -212,7 +212,10 @@ export default function BudgetColumnResetPage() {
         options={
           <>
             <ReportFilter label={t('operations.scope.label')} width={0}>
-              <ItemScopeTabs level="admin" allowAll value={scope} onChange={(next) => { setScope(next); setClearResult(null); }} />
+              {/* As tall as a field, so the label lines up with the labels of the selects beside it. */}
+              <Box sx={{ display: 'flex', alignItems: 'center', height: 32 }}>
+                <ItemScopeTabs level="admin" allowAll value={scope} onChange={(next) => { setScope(next); setClearResult(null); }} />
+              </Box>
             </ReportFilter>
             <ReportFilter label={t('operations.columnReset.year')} width={120}>
               <TextField
@@ -272,7 +275,7 @@ export default function BudgetColumnResetPage() {
         stats={hasAmounts ? [
           { label: t('operations.columnReset.totalItems'), value: stats.totalItems.toLocaleString(locale) },
           { label: t('operations.columnReset.itemsWithData'), value: stats.itemsWithData.toLocaleString(locale) },
-          { label: t('operations.columnReset.currentTotalValue'), value: formatOperationAmount(stats.totalValue) },
+          { label: t('operations.columnReset.currentTotalValue'), value: formatOperationAmount(stats.totalValue, locale) },
         ] : undefined}
         preview={loaded ? {
           columns: [
@@ -297,7 +300,7 @@ export default function BudgetColumnResetPage() {
                 {/* With no amount left, the reset still removes the spread periods (and how the column was produced). */}
                 <span>
                   {stats.itemsWithData > 0
-                    ? t('operations.columnReset.confirmAffected', { count: stats.itemsWithData, value: formatOperationAmount(stats.totalValue) })
+                    ? t('operations.columnReset.confirmAffected', { count: stats.itemsWithData, value: formatOperationAmount(stats.totalValue, locale) })
                     : t('operations.columnReset.confirmPeriodsOnly', { column: columnLabel, year })}
                 </span>
                 <span>{t('operations.columnReset.confirmKept')}</span>

@@ -57,6 +57,21 @@ import { copyAfterValue, copyAllocationsStatus, copyAmountsStatus, copyBudgetRow
 /** One budget line of the table: what the aggregate reads, and what the copy answered for it (`copyBudgetRows.ts`). */
 type Row = CopyRow<AmountsPart, AllocationsPart>;
 
+/** A total of the lines of one currency, in that currency. */
+type CurrencyTotal = { currency: string; value: number };
+
+/** The sum of `value` per line currency, in the order of the codes; currencies whose lines add up to zero are left out. */
+function totalsByCurrency(rows: Row[], currencyOf: ReadonlyMap<string, string>, value: (row: Row) => number): CurrencyTotal[] {
+  const sums = new Map<string, number>();
+  for (const row of rows) {
+    const currency = currencyOf.get(row.id) ?? '';
+    sums.set(currency, (sums.get(currency) ?? 0) + value(row));
+  }
+  return Array.from(sums, ([currency, total]) => ({ currency, value: total }))
+    .filter((total) => Math.round(total.value * 100) !== 0)
+    .sort((a, b) => a.currency.localeCompare(b.currency));
+}
+
 /** The copy's answer, for a preview or once done. */
 type Outcome = { mode: 'preview' | 'done'; response: CopyBudgetResponse };
 
@@ -178,14 +193,22 @@ export default function CopyBudgetPage() {
   const frozenNatures = copyAmounts ? natures.filter((nature) => freezeData?.summary?.scopes[nature][freezeKey]?.frozen) : [];
 
   // Every line of the window from the earlier year, with both amounts in the line's own currency, from one server aggregate.
-  const request = useMemo(() => operationLinesRequest(
-    scope,
-    [sourceYear, destinationYear],
-    copyAmounts
-      ? [{ id: 'source', year: sourceYear, metric: sourceColumn }, { id: 'destination', year: destinationYear, metric: destinationColumn }]
-      : [],
-  ), [scope, sourceYear, destinationYear, copyAmounts, sourceColumn, destinationColumn]);
+  // Its currency comes last among the keys: the totals add the amounts of one currency only.
+  const request = useMemo(() => {
+    const base = operationLinesRequest(
+      scope,
+      [sourceYear, destinationYear],
+      copyAmounts
+        ? [{ id: 'source', year: sourceYear, metric: sourceColumn }, { id: 'destination', year: destinationYear, metric: destinationColumn }]
+        : [],
+    );
+    return { ...base, spec: { ...base.spec, groupBy: [...base.spec.groupBy, 'currency'] } };
+  }, [scope, sourceYear, destinationYear, copyAmounts, sourceColumn, destinationColumn]);
   const { data: lines, isLoading } = useBudgetAggregate(scope, request);
+  const currencyOf = useMemo(
+    () => new Map((lines?.groups ?? []).map((group) => [String(group.keys[0] ?? ''), String(group.keys[group.keys.length - 1] ?? '')])),
+    [lines],
+  );
 
   // Lines left on the default allocation follow the default of their own year, which the copy does not
   // carry over: the preview says when the two years differ.
@@ -247,9 +270,9 @@ export default function CopyBudgetPage() {
       // Lines whose destination amounts the copy replaces ("Overwrite existing data").
       amountsReplaced: answered.filter((row) => row.amounts && !row.amounts.skipped && row.amounts.currentDestinationValue !== 0).length,
       allocationsToCopy: answered.filter((row) => row.allocations?.action === 'copy').length,
-      sourceTotal: rows.reduce((sum, row) => sum + row.sourceValue, 0),
-      currentTotal: rows.reduce((sum, row) => sum + row.destinationValue, 0),
-      afterTotal: rows.reduce((sum, row) => sum + copyAfterValue(row), 0),
+      sourceTotal: totalsByCurrency(rows, currencyOf, (row) => row.sourceValue),
+      currentTotal: totalsByCurrency(rows, currencyOf, (row) => row.destinationValue),
+      afterTotal: totalsByCurrency(rows, currencyOf, copyAfterValue),
       withAmounts: rows.filter((row) => row.destinationValue !== 0).length,
       allocationsKept: answered.filter((row) => row.allocations?.action === 'skip_destination_has_data').length,
       methodsReplaced: answered.filter((row) => row.allocations?.action === 'copy' && row.allocations.destinationAllocationsCount === 0
@@ -259,7 +282,7 @@ export default function CopyBudgetPage() {
       // Lines the copy writes whose lines change calendar or cannot be recalculated.
       calendarChanges: answered.filter((row) => row.amounts && !row.amounts.skipped && needsCalendarConfirmation(row.amounts.calendarIssues)).length,
     };
-  }, [rows, outcome, overwrite]);
+  }, [rows, outcome, overwrite, currencyOf]);
 
   const defaultBasisChanged = copyAllocations && !!sourceRule && !!destinationRule
     && (sourceRule.mode !== destinationRule.mode || sourceRule.method !== destinationRule.method);
@@ -309,6 +332,8 @@ export default function CopyBudgetPage() {
       setOutcome({ mode: 'preview', response });
     } catch (error) {
       console.error('Copy preview failed:', error);
+      // A failure that arrives after a change belongs to options no longer on screen.
+      if (paramsKeyRef.current !== runKey) return;
       setRunResult({ ok: false, message: getApiErrorMessage(error, t, t('operations.copyBudget.previewFailed')) });
     } finally {
       setIsProcessing(false);
@@ -382,14 +407,14 @@ export default function CopyBudgetPage() {
           // The first sort lives on the column: a grid `initialState` would drop the name's flex.
           initialSort: 'desc',
           type: 'rightAligned',
-          valueFormatter: (p) => formatOperationAmount(p.value),
+          valueFormatter: (p) => formatOperationAmount(p.value, locale),
         },
         {
           field: 'destinationValue',
           headerName: t('operations.copyBudget.currentHeader', { column: columnName(destinationColumn), year: destinationYear }),
           width: 170,
           type: 'rightAligned',
-          valueFormatter: (p) => formatOperationAmount(p.value),
+          valueFormatter: (p) => formatOperationAmount(p.value, locale),
         },
       );
       if (outcome) {
@@ -400,7 +425,7 @@ export default function CopyBudgetPage() {
             width: 190,
             type: 'rightAligned',
             valueGetter: (p) => (p.data ? copyAfterValue(p.data) : 0),
-            valueFormatter: (p) => formatOperationAmount(p.value),
+            valueFormatter: (p) => formatOperationAmount(p.value, locale),
             // A skipped line keeps its current value: shown muted.
             cellStyle: (p) => (amountsStatus(p.data)?.tone === 'skip' ? { color: theme.palette.kanap.text.tertiary, fontWeight: 400 } : { color: 'inherit', fontWeight: 500 }),
           },
@@ -503,13 +528,21 @@ export default function CopyBudgetPage() {
   else if (isLoading) message = t('operations.copyBudget.loadingData');
   else if (!outcome) message = t('operations.copyBudget.previewPrompt');
 
+  // A total per currency, one under the other: the lines' own amounts are never added across currencies.
+  const totalText = (totals: CurrencyTotal[]) => (totals.length === 0 ? formatOperationAmount(0, locale) : (
+    <Box component="span" sx={{ display: 'flex', flexDirection: 'column' }}>
+      {totals.map(({ currency, value }) => (
+        <span key={currency}>{currency ? `${formatOperationAmount(value, locale)} ${currency}` : formatOperationAmount(value, locale)}</span>
+      ))}
+    </Box>
+  ));
   const panelStats: OperationStat[] | undefined = loaded ? [
     { label: t('operations.copyBudget.totalLines'), value: stats.totalLines.toLocaleString(locale) },
     ...(copyAmounts ? [
       { label: t(done ? 'operations.copyBudget.amountsCopied' : 'operations.copyBudget.amountsToCopy'), value: stats.amountsToCopy.toLocaleString(locale) },
-      { label: t('operations.copyBudget.sourceTotal'), value: formatOperationAmount(stats.sourceTotal) },
-      { label: t('operations.copyBudget.currentTotal'), value: formatOperationAmount(stats.currentTotal) },
-      ...(outcome && !done ? [{ label: t('operations.copyBudget.afterTotal'), value: formatOperationAmount(stats.afterTotal) }] : []),
+      { label: t('operations.copyBudget.sourceTotal'), value: totalText(stats.sourceTotal) },
+      { label: t('operations.copyBudget.currentTotal'), value: totalText(stats.currentTotal) },
+      ...(outcome && !done ? [{ label: t('operations.copyBudget.afterTotal'), value: totalText(stats.afterTotal) }] : []),
     ] : []),
     ...(copyAllocations && outcome ? [
       { label: t(done ? 'operations.copyBudget.allocationsCopied' : 'operations.copyBudget.allocationsToCopy'), value: stats.allocationsToCopy.toLocaleString(locale) },
@@ -547,8 +580,8 @@ export default function CopyBudgetPage() {
       cells: {
         line: row.name,
         nature: row.nature ? t(`operations.scope.${row.nature}`) : '',
-        source: formatOperationAmount(row.sourceValue),
-        after: formatOperationAmount(copyAfterValue(row)),
+        source: formatOperationAmount(row.sourceValue, locale),
+        after: formatOperationAmount(copyAfterValue(row), locale),
         status: statusCell(copyAmounts ? amountsStatus(row) : allocationsStatus(row)),
       },
     }));
@@ -635,7 +668,10 @@ export default function CopyBudgetPage() {
         options={
           <>
             <ReportFilter label={t('operations.scope.label')} width={0}>
-              <ItemScopeTabs level="admin" allowAll value={scope} onChange={setScope} disabled={isProcessing} />
+              {/* As tall as a field, so the label lines up with the labels of the selects beside it. */}
+              <Box sx={controlRowSx}>
+                <ItemScopeTabs level="admin" allowAll value={scope} onChange={setScope} disabled={isProcessing} />
+              </Box>
             </ReportFilter>
             {yearSelect(t('operations.copyBudget.sourceYear'), sourceYear, (year) => pickYears(year, destinationYear))}
             {yearSelect(t('operations.copyBudget.destinationYear'), destinationYear, (year) => pickYears(sourceYear, year))}
@@ -746,7 +782,7 @@ export default function CopyBudgetPage() {
       />
 
       {showAll && loaded && (
-        <SettingsSection variant="flat" title={t(done ? 'operations.copyBudget.resultTitle' : 'operations.copyBudget.previewTitle')}>
+        <SettingsSection variant="flat" title={t(!outcome ? 'operations.copyBudget.allLinesTitle' : done ? 'operations.copyBudget.resultTitle' : 'operations.copyBudget.previewTitle')}>
           <Box component={AgGridBox}>
             <AgGridReact<Row>
               localeText={gridLocaleText}

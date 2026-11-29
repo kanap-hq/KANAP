@@ -11,4 +11,12 @@ describe('formatOperationAmount', () => {
     expect(formatOperationAmount(0)).toBe('0');
     expect(formatOperationAmount(null)).toBe('0');
   });
+
+  it('writes the cents with the decimal mark of the language, the thousands as the rest of the app', () => {
+    expect(formatOperationAmount(12912312.78, 'fr')).toBe('12 912 312,78');
+    expect(formatOperationAmount(243646.5, 'de')).toBe('243 646,50');
+    expect(formatOperationAmount(-1204.05, 'es')).toBe('-1 204,05');
+    expect(formatOperationAmount(243646.5, 'en')).toBe('243 646.50');
+    expect(formatOperationAmount(14542902, 'fr')).toBe('14 542 902');
+  });
 });

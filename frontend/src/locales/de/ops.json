@@ -900,6 +900,7 @@
       "showAllLines_one": "Die Zeile anzeigen",
       "showAllLines_other": "Alle {{count}} Zeilen anzeigen",
       "hideAllLines": "Zeilen ausblenden",
+      "allLinesTitle": "Alle Zeilen",
       "confirmTitle": "Die Spalte {{sourceColumn}} {{sourceYear}} nach {{destinationColumn}} {{destinationYear}} kopieren?",
       "confirmTitleWithAllocations": "Die Spalte {{sourceColumn}} {{sourceYear}} mit den Zuordnungen nach {{destinationColumn}} {{destinationYear}} kopieren?",
       "confirmTitleAllocations": "Die Zuordnungen von {{sourceYear}} nach {{destinationYear}} kopieren?",

@@ -237,6 +237,12 @@ describe('BudgetColumnResetPage', () => {
     expect(within(table).getAllByRole('row').slice(1, 4).map((r) => r.firstElementChild?.textContent)).toEqual(['Asset 1', 'Asset 2', 'Asset 0']);
   });
 
+  it('gives the line type tabs the height of a field, so their label lines up with the others', () => {
+    renderPage();
+    const tabs = screen.getByRole('tablist').closest('.MuiTabs-root') as HTMLElement;
+    expect(getComputedStyle(tabs.parentElement!).height).toBe('32px');
+  });
+
   it('offers nothing when the budget columns cannot be read', () => {
     columnsSetting.failed = true;
     renderPage();

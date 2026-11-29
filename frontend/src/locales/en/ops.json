@@ -900,6 +900,7 @@
       "showAllLines_one": "Show the line",
       "showAllLines_other": "Show all {{count}} lines",
       "hideAllLines": "Hide the lines",
+      "allLinesTitle": "All lines",
       "confirmTitle": "Copy the {{sourceColumn}} {{sourceYear}} column to {{destinationColumn}} {{destinationYear}}?",
       "confirmTitleWithAllocations": "Copy the {{sourceColumn}} {{sourceYear}} column to {{destinationColumn}} {{destinationYear}}, with the allocations?",
       "confirmTitleAllocations": "Copy the allocations of {{sourceYear}} to {{destinationYear}}?",

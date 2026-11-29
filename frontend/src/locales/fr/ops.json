@@ -900,6 +900,7 @@
       "showAllLines_one": "Voir la ligne",
       "showAllLines_other": "Voir les {{count}} lignes",
       "hideAllLines": "Masquer les lignes",
+      "allLinesTitle": "Toutes les lignes",
       "confirmTitle": "Copier la colonne {{sourceColumn}} {{sourceYear}} vers {{destinationColumn}} {{destinationYear}} ?",
       "confirmTitleWithAllocations": "Copier la colonne {{sourceColumn}} {{sourceYear}} vers {{destinationColumn}} {{destinationYear}}, avec les ventilations ?",
       "confirmTitleAllocations": "Copier les ventilations de {{sourceYear}} vers {{destinationYear}} ?",

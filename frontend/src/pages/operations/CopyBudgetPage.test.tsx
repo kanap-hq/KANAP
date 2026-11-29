@@ -357,7 +357,7 @@ describe('CopyBudgetPage', () => {
     expect(screen.queryByTestId('grid')).toBeNull();
     fireEvent.click(table.getByRole('button', { name: 'operations.copyBudget.showAllLines {"count":7}' }));
     expect(screen.getByTestId('row-o-10')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'operations.copyBudget.previewTitle' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'operations.copyBudget.allLinesTitle' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'operations.copyBudget.hideAllLines {"count":7}' }));
     expect(screen.queryByTestId('grid')).toBeNull();
   });
@@ -738,6 +738,62 @@ describe('CopyBudgetPage', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('operations.copyBudget.loadError');
     expect(screen.queryByRole('button', { name: 'operations.copyBudget.copy' })).toBeNull();
     expect(screen.queryByRole('combobox')).toBeNull();
+  });
+
+  it('totals the amounts per currency, never adding two currencies together', async () => {
+    const eur = { ...opexLine, currency: 'EUR', versions: { [`y${Y}`]: slot(Y, 1204.8) } };
+    const usd = { ...capexLine, currency: 'USD' };
+    post.mockImplementation(async (url: string, body: any) => {
+      if (url === '/budget-lines/summary/aggregate') return { data: fakeAggregate([eur, usd], body) };
+      return operation(url, body);
+    });
+    localeState.value = 'fr';
+    renderPage();
+    await linesLoaded();
+    const total = (label: string) => screen.getByText(`operations.copyBudget.${label}`).nextElementSibling as HTMLElement;
+    expect([...total('sourceTotal').querySelectorAll('span span')].map((span) => span.textContent)).toEqual(['1 204,80 EUR', '9 000 USD']);
+    // Only the USD line has an amount in the destination column.
+    expect([...total('currentTotal').querySelectorAll('span span')].map((span) => span.textContent)).toEqual(['300 USD']);
+    expect(total('sourceTotal').textContent).not.toContain('10 204');
+    await previewed();
+    expect([...total('afterTotal').querySelectorAll('span span')].map((span) => span.textContent)).toEqual(['1 200 EUR', '300 USD']);
+  });
+
+  it('names the full grid after the lines until a preview is read, then after the preview and the result', async () => {
+    renderPage();
+    await linesLoaded();
+    openGrid(2);
+    expect(screen.getByRole('heading', { name: 'operations.copyBudget.allLinesTitle' })).toBeInTheDocument();
+    await previewed();
+    expect(screen.getByRole('heading', { name: 'operations.copyBudget.previewTitle' })).toBeInTheDocument();
+    // An option changes: the preview is dropped, and so is its title.
+    fireEvent.click(screen.getByRole('checkbox', { name: 'operations.copyBudget.overwrite' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'operations.copyBudget.allLinesTitle' })).toBeInTheDocument());
+    expect(screen.queryByRole('heading', { name: 'operations.copyBudget.previewTitle' })).toBeNull();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'operations.copyBudget.overwrite' }));
+    await previewed();
+    fireEvent.click(button('copy'));
+    expect(await screen.findByRole('heading', { name: 'operations.copyBudget.resultTitle' })).toBeInTheDocument();
+  });
+
+  it('ignores a failed preview that answers after an option changed', async () => {
+    let fail: (error: unknown) => void = () => undefined;
+    renderPage();
+    await linesLoaded();
+    operation.mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
+    fireEvent.click(button('preview'));
+    await waitFor(() => expect(copyCalls()).toHaveLength(1));
+    typeOver(screen.getByRole('textbox', { name: 'operations.copyBudget.percentageIncrease' }) as HTMLInputElement, '5');
+    fail(Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' }));
+    await waitFor(() => expect(button('preview')).toBeEnabled());
+    expect(result().textContent).toBe('');
+  });
+
+  it('gives the line type tabs the height of a field, so their label lines up with the others', async () => {
+    renderPage();
+    await linesLoaded();
+    const tabs = screen.getByRole('tablist').closest('.MuiTabs-root') as HTMLElement;
+    expect(getComputedStyle(tabs.parentElement!).height).toBe('32px');
   });
 
   it('offers nothing when the freeze of the destination year cannot be read', () => {
