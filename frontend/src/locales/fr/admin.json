@@ -1223,14 +1223,16 @@
       "attachments": "Pièces jointes",
       "data_residency": "Résidence des données",
       "converted_to_technology": "Convertie en technologie",
-      "derived_total_users": "Utilisateurs au total",
+      "derived_total_users": "Utilisateurs dérivés",
       "classification_review_state": "État de la revue des classifications",
       "classification_review_reason": "Motif de la revue des classifications",
       "classification_reviewed_at": "Classifications revues le",
       "classification_reviewer_name": "Auteur de la revue des classifications",
       "data_access_updated_at": "Accès aux données modifié le",
       "data_access_updated_by": "Accès aux données modifié par",
-      "product": "Produit"
+      "product": "Produit",
+      "copied_links": "Copié sur la nouvelle ligne",
+      "from_lines": "Copié avec ses lignes chiffrées"
     },
     "history": {
       "empty": "Aucun historique",
@@ -1957,6 +1959,7 @@
         "p445": "4-4-5"
       },
       "roundInputMethod": {
+        "copied": "Copié",
         "spread": "Réparti",
         "manual": "Manuel (mensuel)",
         "computed": "Lignes chiffrées"

@@ -1012,6 +1012,58 @@ describe('values the screens write that the detail read raw', () => {
     expect(rowsOf('ai_settings', { builtin_provider: 'k1' }, { builtin_provider: 'k2' })).toEqual([]);
   });
 
+  it('reads lines a writer rewrote with new ids by their place: one change, never a removal and an addition', () => {
+    const line = (id: string, sort: number, label: string, quantity: string) => ({
+      id, sort, label, quantity_unit: 'people', quantity, unit_price: '100', price_basis: 'per_month', frequency: 'per_month',
+      days_per_month: null, period_start: '2026-01-01', period_end: '2026-12-31', working_day_profile_id: null,
+    });
+    const ids = ['31111111-1111-4111-8111-111111111111', '32222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333', '34444444-4444-4444-8444-444444444444'];
+    const rows = rowsOf('spend_round_inputs', { lines: [line(ids[0], 1, 'Dev', '2'), line(ids[1], 2, 'Ops', '1')] },
+      { lines: [line(ids[2], 1, 'Dev', '3'), line(ids[3], 2, 'Ops', '1')] });
+    expect(read('spend_round_inputs', rows, 'before').map(([label, before], index) => [label, before, read('spend_round_inputs', rows)[index][1]]))
+      .toEqual([['Costed lines › Dev › Quantity', '2', '3']]);
+    // Lines whose ids are kept still read by id: an added line is one line.
+    const kept = rowsOf('spend_round_inputs', { lines: [line(ids[0], 1, 'Dev', '2')] }, { lines: [line(ids[0], 1, 'Dev', '2'), line(ids[1], 2, 'Ops', '1')] });
+    expect(kept.map((row) => auditRowLabel(row, t, undefined, 'spend_round_inputs'))).toEqual(['Costed lines']);
+  });
+
+  it('reads a costed line it cannot put in the editor\'s words field by field', () => {
+    const text = (over: Record<string, unknown>) => formatAuditValue([{
+      label: '', quantity_unit: 'people', quantity: '1', unit_price: '100', price_basis: 'per_month', frequency: 'per_month',
+      days_per_month: null, period_start: '2026-01-01', period_end: '2026-08-31', ...over,
+    }], 'lines', context({ table: 'spend_round_inputs' })).text;
+    expect(text({ period_start: '2026-09-01', period_end: '2026-03-31' })).not.toMatch(/, $/);
+    expect(text({ period_start: 'xx', period_end: 'yy' })).toContain('Quantity: 1');
+    expect(text({ quantity_unit: 'boxes' })).not.toContain('budgetTab.');
+  });
+
+  it('reads the budget operations in the words of the operations screens', () => {
+    const lines = (table: string, before: unknown, after: unknown) => {
+      const rows = rowsOf(table, before, after);
+      return rows.map((row) => [auditRowLabel(row, t, undefined, table), formatAuditValue(row.after, row.field ?? row.key, context({ table, snapshot: after })).text]);
+    };
+    expect(lines('spend_items', { planned: 100 }, {
+      planned: 120, operation: 'budget_column_copy', sourceYear: 2025, sourceColumn: 'planned', destinationYear: 2026,
+      destinationColumn: 'expected_landing', percentageIncrease: '20', prorated: true, from_lines: true,
+      calendar_issues: [{ line: 'Dev', lineNumber: 1, calendar: 'France', kind: 'fallback', fallback: 'Germany' }],
+    })).toEqual([
+      ['Budget', '120'],
+      ['Operation', 'Copy budget columns'],
+      ['Source year', '2025'],
+      ['Source column', 'Budget'],
+      ['Destination year', '2026'],
+      ['Destination column', 'Expected landing'],
+      ['Percentage increase', '20'],
+      ['Prorated', 'Yes'],
+      ['Copied with its costed lines', 'Yes'],
+      ['Calendar', 'Dev: France has no working days for 2026, uses Germany instead.'],
+    ]);
+    expect(lines('spend_items', { planned: 0 }, { planned: 0, operation: 'budget_column_clear', year: 2026, column: 'planned' }))
+      .toEqual([['Operation', 'Clear a budget column'], ['Year', '2026'], ['Column', 'Budget']]);
+    expect(lines('spend_allocations', { count: 2 }, { count: 3, operation: 'allocation_copy', sourceYear: 2025, destinationYear: 2026, overwrite: true }))
+      .toEqual([['Count', '3'], ['Operation', 'Copy budget columns'], ['Source year', '2025'], ['Destination year', '2026'], ['Overwrite existing data', 'Yes']]);
+  });
+
   it('names a subnet\'s network zone by the zones its settings hold', () => {
     const settings = (zone: string) => ({ networkSegments: [{ code: 'lan', label: 'Office network' }], subnets: [{ cidr: '10.0.0.0/24', network_zone: zone }] });
     const entry = { action: 'update', table_name: 'tenants', before_json: settings('dmz'), after_json: settings('lan') };

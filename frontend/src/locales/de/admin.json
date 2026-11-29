@@ -1223,14 +1223,16 @@
       "attachments": "Anhänge",
       "data_residency": "Datenresidenz",
       "converted_to_technology": "In Technologie umgewandelt",
-      "derived_total_users": "Benutzer insgesamt",
+      "derived_total_users": "Abgeleitete Benutzer",
       "classification_review_state": "Status der Überprüfung der Einstufung",
       "classification_review_reason": "Grund der Überprüfung der Einstufung",
       "classification_reviewed_at": "Einstufung überprüft am",
       "classification_reviewer_name": "Prüfer der Einstufung",
       "data_access_updated_at": "Datenzugriff geändert am",
       "data_access_updated_by": "Datenzugriff geändert von",
-      "product": "Produkt"
+      "product": "Produkt",
+      "copied_links": "Auf die neue Zeile kopiert",
+      "from_lines": "Mit seinen berechneten Zeilen kopiert"
     },
     "history": {
       "empty": "Noch kein Verlauf",
@@ -1957,6 +1959,7 @@
         "p445": "4-4-5"
       },
       "roundInputMethod": {
+        "copied": "Kopiert",
         "spread": "Verteilt",
         "manual": "Manuell (monatlich)",
         "computed": "Berechnete Zeilen"

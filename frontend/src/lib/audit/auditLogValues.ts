@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { lineText, type Frequency, type PriceBasis, type QuantityUnit } from '../../components/finance/roundPeriod';
+import { activeMonths, isYmd, lineText, type Frequency, type PriceBasis, type QuantityUnit } from '../../components/finance/roundPeriod';
 import { DASH } from '../../components/workspace/relations/helpers';
 import { AGENT_NAME } from '../../config/product';
 import { countryNameFor } from '../../i18n/countries';
@@ -448,7 +448,7 @@ function isEmptyValue(value: unknown): boolean {
 }
 
 function isYearField(field: string): boolean {
-  return field === 'year' || field.endsWith('_year');
+  return field === 'year' || field.endsWith('_year') || field.endsWith('Year');
 }
 
 function changedKeys(before: Record<string, unknown>, after: Record<string, unknown>): string[] {
@@ -547,7 +547,9 @@ function nested(value: unknown): boolean {
  * name, else its key, and the changed fields of an element under it. Deeper, or a list without a
  * stable key: the value stays whole (one-line JSON).
  */
-function leavesOf(key: string, path: AuditPathSegment[], field: string, value: unknown, out: Map<string, AuditLeaf>) {
+function leavesOf(
+  key: string, path: AuditPathSegment[], field: string, value: unknown, out: Map<string, AuditLeaf>, byPlace: ReadonlySet<string> = new Set(),
+) {
   if (isIdKeyed(value)) {
     // Keyed by ids: a line per id the API names (labelled by its name), else one line, its count.
     if (NAMED_ID_KEYED_FIELDS.has(field) && path.length < MAX_PATH_DEPTH) {
@@ -561,24 +563,27 @@ function leavesOf(key: string, path: AuditPathSegment[], field: string, value: u
   }
   if (path.length < MAX_PATH_DEPTH && isPlainObject(value) && Object.keys(value).length > 0) {
     for (const [child, item] of Object.entries(value)) {
-      leavesOf(`${key}.${child}`, [...path, { field: child }], child, item, out);
+      leavesOf(`${key}.${child}`, [...path, { field: child }], child, item, out, byPlace);
     }
     return;
   }
   // An element's fields sit two segments below its list: the list splits only if they fit.
   const keyName = path.length + 2 <= MAX_PATH_DEPTH && Array.isArray(value) && nameList(value) === null ? stableItemKey(value) : null;
   if (keyName) {
+    const placed = byPlace.has(key);
     (value as Record<string, unknown>[]).forEach((item, index) => {
-      const itemKey = `${key}[${String(item[keyName])}]`;
+      // A list its writer rewrote with new ids: its elements match by their place in it.
+      const itemKey = placed ? `${key}[#${index + 1}]` : `${key}[${String(item[keyName])}]`;
       const name = ownName(item);
       // Without a name, an element keyed by an id is named by the record the id names, else by its position.
       const segment: AuditPathSegment = name ? { item: name }
-        : isIdKey(String(item[keyName])) ? { item: String(item[keyName]), position: index + 1 } : { item: String(item[keyName]) };
+        : placed ? { item: '', position: index + 1 }
+          : isIdKey(String(item[keyName])) ? { item: String(item[keyName]), position: index + 1 } : { item: String(item[keyName]) };
       // The element itself: its name, so that an added or removed element reads the empty-cell glyph
       // on one side; without a name, the element as its list reads it (a list of one).
       out.set(itemKey, { key: itemKey, path, field, value: name ?? ('position' in segment ? [item] : segment.item) });
       for (const [child, inner] of Object.entries(item)) {
-        leavesOf(`${itemKey}.${child}`, [...path, segment, { field: child }], child, inner, out);
+        leavesOf(`${itemKey}.${child}`, [...path, segment, { field: child }], child, inner, out, byPlace);
       }
     });
     return;
@@ -602,12 +607,34 @@ function topRow(key: string, sides: Pick<AuditFieldRow, 'before' | 'after' | 'va
   ]) as AuditFieldRow;
 }
 
+/**
+ * The lists keyed by id whose two sides share no id: their writer deleted the rows and inserted
+ * them again (a column's costed lines), so the ids say nothing and the elements match by their
+ * place. A list that keeps one id on both sides reads by id: an element added or removed is one line.
+ */
+function rewrittenLists(key: string, before: unknown, after: unknown, out = new Set<string>()): Set<string> {
+  if (Array.isArray(before) && Array.isArray(after)) {
+    if (before.length > 0 && after.length > 0 && stableItemKey(before) === 'id' && stableItemKey(after) === 'id') {
+      const ids = new Set(before.map((item) => String((item as Record<string, unknown>).id)));
+      if (!after.some((item) => ids.has(String((item as Record<string, unknown>).id)))) out.add(key);
+    }
+    return out;
+  }
+  if (isPlainObject(before) && isPlainObject(after)) {
+    for (const child of Object.keys(after)) {
+      if (Object.prototype.hasOwnProperty.call(before, child)) rewrittenLists(`${key}.${child}`, before[child], after[child], out);
+    }
+  }
+  return out;
+}
+
 /** The changed lines of a nested field: a leaf of either side whose value differs. */
 function changedNestedRows(key: string, before: unknown, after: unknown): AuditFieldRow[] {
   const beforeLeaves = new Map<string, AuditLeaf>();
   const afterLeaves = new Map<string, AuditLeaf>();
-  leavesOf(key, [{ field: key }], key, before, beforeLeaves);
-  leavesOf(key, [{ field: key }], key, after, afterLeaves);
+  const byPlace = rewrittenLists(key, before, after);
+  leavesOf(key, [{ field: key }], key, before, beforeLeaves, byPlace);
+  leavesOf(key, [{ field: key }], key, after, afterLeaves, byPlace);
   const rows: AuditFieldRow[] = [];
   for (const leafKey of new Set([...beforeLeaves.keys(), ...afterLeaves.keys()])) {
     const from = beforeLeaves.get(leafKey);
@@ -627,6 +654,8 @@ function changedNestedRows(key: string, before: unknown, after: unknown): AuditF
     const elementKey = leafKey.slice(0, leafKey.lastIndexOf('].') + 1);
     if (elementKey && (!beforeLeaves.has(elementKey) || !afterLeaves.has(elementKey))) continue;
     const leaf = (to ?? from)!;
+    // An element's own id, tenant and date of change are never a line (a rewritten list renews its ids).
+    if (leaf.path.some((segment) => 'item' in segment) && omitted(leaf.field, 'update', '')) continue;
     rows.push({ key: leafKey, field: leaf.field, path: leaf.path, before: from?.value, after: to?.value });
   }
   return rows;
@@ -763,6 +792,22 @@ const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: s
   'capex_round_inputs.working_day_profile_name': { key: 'ops:budgetTab.lines.calendar', fallback: 'Calendar' },
   'capex_round_inputs.label': { key: 'ops:budgetTab.lines.description', fallback: 'Description' },
   'capex_round_inputs.sort': { key: 'auditLogs.fields.sort_order', fallback: 'Order' },
+  // The budget operations, as the copy and the clearing screens name them.
+  'spend_items.prorated': { key: 'ops:operations.copyBudget.prorated', fallback: 'Prorated' },
+  'spend_items.from_lines': { key: 'auditLogs.fields.from_lines', fallback: 'Copied with its costed lines' },
+  'spend_items.calendar_issues': { key: 'ops:operations.copyBudget.calendarNote', fallback: 'Calendar' },
+  'capex_items.prorated': { key: 'ops:operations.copyBudget.prorated', fallback: 'Prorated' },
+  'capex_items.from_lines': { key: 'auditLogs.fields.from_lines', fallback: 'Copied with its costed lines' },
+  'capex_items.calendar_issues': { key: 'ops:operations.copyBudget.calendarNote', fallback: 'Calendar' },
+  'spend_items.follow_up': { key: 'ops:operations.budgetColumns.followUp', fallback: 'Actuals' },
+  'spend_items.landing': { key: 'ops:operations.budgetColumns.landing', fallback: 'Expected landing' },
+  'capex_items.follow_up': { key: 'ops:operations.budgetColumns.followUp', fallback: 'Actuals' },
+  'capex_items.landing': { key: 'ops:operations.budgetColumns.landing', fallback: 'Expected landing' },
+  // The operation details every budget table declares (`OPERATION_FIELDS` of the record history).
+  ...Object.fromEntries(['spend_items', 'capex_items', 'spend_versions', 'capex_versions', 'spend_allocations', 'capex_allocations'].flatMap((table) => [
+    [`${table}.overwrite`, { key: 'ops:operations.copyBudget.overwrite', fallback: 'Overwrite existing data' }],
+    [`${table}.copied`, { key: 'auditLogs.fields.copied_links', fallback: 'Copied to the new line' }],
+  ])),
   'tenants.cidr': { key: 'it:pages.settings.columns.cidr', fallback: 'CIDR' },
   'tenants.vlan_number': { key: 'it:pages.settings.columns.vlan', fallback: 'VLAN' },
   'tenants.network_zone': { key: 'it:pages.settings.columns.networkZone', fallback: 'Network zone' },
@@ -917,11 +962,12 @@ export function auditRowLabel(
       }
       if ('field' in segment && parent && 'field' in parent && DATA_KEYED_FIELDS.has(`${table ?? ''}.${parent.field}`)) return segment.field;
       if ('field' in segment) return isIdKey(segment.field) ? t('auditLogs.values.identifier') : auditFieldLabel(segment.field, t, table);
-      if (!isIdKey(segment.item)) return segment.item;
+      const lineNumber = segment.position ? t('ops:operations.copyBudget.lineNumber', { n: segment.position }) : '';
+      if (!isIdKey(segment.item)) return segment.item || lineNumber;
       const record = referencedRecords?.[segment.item.toLowerCase()];
       const name = record && 'name' in record ? [record.ref, record.name].filter(Boolean).join(' ') : '';
       if (name) return name;
-      return segment.position ? t('ops:operations.copyBudget.lineNumber', { n: segment.position }) : t('auditLogs.values.identifier');
+      return lineNumber || t('auditLogs.values.identifier');
     })
     .join(AUDIT_PATH_SEPARATOR);
 }
@@ -1219,6 +1265,10 @@ export function auditEnumeratedField(field: string, table: string | undefined): 
     || INTEGER_CODE_FIELDS.has(`${read}.${field}`);
 }
 
+/** The columns a budget operation names on a line (`sourceColumn`, `destinationColumn`, `column`), as the operations screens name them. */
+const OPERATION_COLUMN_FIELDS = new Set(['sourceColumn', 'destinationColumn', 'column']);
+const BUDGET_LINE_AUDIT_TABLES = new Set(['spend_items', 'capex_items']);
+
 /** Codes of a list the same settings hold (`<table>.<field>` to the list): a subnet's network zone, by the IT settings' zones. */
 const SNAPSHOT_LIST_CODES: Readonly<Record<string, string>> = { 'tenants.network_zone': 'networkSegments' };
 
@@ -1235,6 +1285,10 @@ function snapshotListLabel(field: string, code: string, context: AuditValueConte
 function enumerationLabel(field: string, code: string, context: AuditValueContext): string | null {
   const listed = snapshotListLabel(field, code, context);
   if (listed) return listed;
+  if (OPERATION_COLUMN_FIELDS.has(field) && BUDGET_LINE_AUDIT_TABLES.has(context.table ?? '')) {
+    const key = EXPORT_COLUMN_LABEL_KEYS[code];
+    return key ? screenLabel(context, key) : null;
+  }
   // A tenant catalog code: the tenant's own label first, as the screen shows it, then the shipped one.
   const catalog = auditCatalogList(field, context.table);
   const tenantLabel = catalog ? context.catalogLabel?.(catalog, code) : null;
@@ -1900,6 +1954,8 @@ export function formatAuditValue(value: unknown, field: string, given: AuditValu
 function elementText(item: Record<string, unknown>, context: AuditValueContext): string {
   const costed = costedLineText(item, context);
   if (costed) return costed;
+  const calendarIssue = calendarIssueText(item, context);
+  if (calendarIssue) return calendarIssue;
   const name = RECORD_NAME_FIELDS.map((key) => trimmedText(item[key])).find(Boolean);
   if (name) return name;
   return fieldsText(item, context) || DASH;
@@ -1925,11 +1981,33 @@ function fieldsText(item: Record<string, unknown>, context: AuditValueContext): 
     .join(' · ');
 }
 
-/** A line of a column's calculation, as the budget tab's lines editor writes it (`lineText`); null for any other element. */
+/** A calendar a column copy could not keep, in the words of the copy preview; null for any other element. */
+function calendarIssueText(item: Record<string, unknown>, context: AuditValueContext): string | null {
+  if (!BUDGET_LINE_AUDIT_TABLES.has(context.table ?? '') || typeof item.kind !== 'string') return null;
+  if (!['fallback', 'missing', 'disabled'].includes(item.kind) || typeof item.calendar !== 'string') return null;
+  const line = trimmedText(item.line) || context.t('ops:operations.copyBudget.lineNumber', { n: item.lineNumber ?? '' });
+  const year = isPlainObject(context.snapshot) ? context.snapshot.destinationYear : undefined;
+  return context.t(`ops:operations.copyBudget.calendarIssue.${item.kind}`, {
+    line, year: year ?? '', calendar: item.calendar, fallback: trimmedText(item.fallback) || '',
+  });
+}
+
+const LINE_UNITS = new Set(['people', 'days', 'pieces']);
+const LINE_BASES = new Set(['per_day', 'per_month', 'per_piece']);
+const LINE_FREQUENCIES = new Set(['per_month', 'once']);
+
+/**
+ * A line of a column's calculation, as the budget tab's lines editor writes it (`lineText`); null
+ * for any other element, and for a line the editor cannot write (an unknown unit, a period with no
+ * month), which then reads field by field.
+ */
 function costedLineText(item: Record<string, unknown>, context: AuditValueContext): string | null {
   if (!ROUND_INPUT_TABLES.has(context.table ?? '')) return null;
   const { quantity_unit: unit, price_basis: basis, frequency, period_start: start, period_end: end } = item;
-  if (![unit, basis, frequency, start, end].every((part) => typeof part === 'string' && part)) return null;
+  if (!LINE_UNITS.has(String(unit)) || !LINE_BASES.has(String(basis)) || !LINE_FREQUENCIES.has(String(frequency))) return null;
+  if (!isYmd(start as string) || !isYmd(end as string)) return null;
+  const once = frequency === 'once' && start === end;
+  if (!once && activeMonths(Number(String(start).slice(0, 4)), start as string, end as string).length === 0) return null;
   if (item.quantity == null || item.unit_price == null) return null;
   const t = ((key: string, options?: Record<string, unknown>) => context.t(`ops:${key}`, options)) as unknown as TFunction;
   return lineText(t, context.locale, {
