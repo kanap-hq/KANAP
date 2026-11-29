@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, Box, Button, Card, CardContent, IconButton, Stack, Typography } from '@mui/material';
+import { Fragment, useCallback, useEffect, useState } from 'react';
+import { Alert, Box, Button, Card, CardContent, IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../../api';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { PhaseTemplateEditDialog } from './PhaseTemplateEditDialog';
+import { ListSeparator } from './ListSeparator';
 import TabActions from './TabActions';
 import type { PhaseTemplate, SettingsTabProps } from './types';
 import { useSettingsDelete } from './useSettingsDelete';
@@ -133,26 +134,28 @@ function PhaseTemplatesSection({
 
                 <Stack direction="row" spacing={0.5} mt={1} flexWrap="wrap" useFlexGap>
                   {template.items.map((item, idx) => (
-                    <Typography
-                      key={item.id || idx}
-                      variant="body2"
-                      color="text.secondary"
-                      sx={{ fontSize: '0.8125rem' }}
-                    >
-                      {item.name}
-                    </Typography>
+                    <Fragment key={item.id || idx}>
+                      {idx > 0 && <ListSeparator />}
+                      <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.8125rem' }}>
+                        {item.name}
+                      </Typography>
+                    </Fragment>
                   ))}
                 </Stack>
               </Box>
 
               {canEdit && (
                 <>
-                  <IconButton onClick={() => onEdit(template)}>
-                    <EditIcon />
-                  </IconButton>
-                  <IconButton color="error" onClick={() => onDelete(template.id)}>
-                    <DeleteIcon />
-                  </IconButton>
+                  <Tooltip title={t('common:buttons.edit')}>
+                    <IconButton aria-label={`${t('common:buttons.edit')} ${template.name}`} onClick={() => onEdit(template)}>
+                      <EditIcon />
+                    </IconButton>
+                  </Tooltip>
+                  <Tooltip title={t('common:buttons.delete')}>
+                    <IconButton aria-label={`${t('common:buttons.delete')} ${template.name}`} color="error" onClick={() => onDelete(template.id)}>
+                      <DeleteIcon />
+                    </IconButton>
+                  </Tooltip>
                 </>
               )}
             </Stack>

@@ -7,6 +7,8 @@ import { createAppTheme } from '../../../config/ThemeContext';
 import { KanapDialogProvider } from '../../../components/design';
 import { CriterionEditDialog } from './CriterionEditDialog';
 import PhaseTemplatesTab from './PhaseTemplatesTab';
+import ScoringTab from './ScoringTab';
+import SkillsTab from './SkillsTab';
 import { PhaseTemplateEditDialog } from './PhaseTemplateEditDialog';
 import { SkillEditDialog } from './SkillEditDialog';
 
@@ -243,5 +245,56 @@ describe('phase templates tab', () => {
     renderDialog(<PhaseTemplatesTab canEdit />);
     expect(await screen.findByText('Standard')).toBeInTheDocument();
     expect(screen.queryByText('settings.labels.system')).toBeNull();
+  });
+
+  it('separates its phases and names its icon buttons', async () => {
+    const items = ['Build', 'Handover'].map((name, index) => ({ id: `i-${index}`, name, has_milestone: false, milestone_name: null }));
+    api.get.mockResolvedValue({ data: [{ id: 't-1', name: 'Standard', is_system: false, sequence: 0, items }] });
+    renderDialog(<PhaseTemplatesTab canEdit />);
+    const card = (await screen.findByText('Standard')).closest('.MuiCard-root') as HTMLElement;
+    expect(card.textContent).toContain('Build·Handover');
+    expect(within(card).getByRole('button', { name: 'common:buttons.edit Standard' })).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'common:buttons.delete Standard' })).toBeInTheDocument();
+  });
+});
+
+describe('criteria tab', () => {
+  const stored = {
+    id: 'c-1', name: 'Impact', enabled: true, inverted: false, weight: '1.00', display_order: 0,
+    values: [
+      { id: 'v-1', label: 'Low', position: 0, triggers_mandatory_bypass: false },
+      { id: 'v-2', label: 'High', position: 1, triggers_mandatory_bypass: false },
+    ],
+  };
+  const open = async (canEdit: boolean) => {
+    api.get.mockImplementation(async (url: string) => (
+      url === '/portfolio/settings' ? { data: { mandatory_bypass_enabled: false } } : { data: [stored] }
+    ));
+    renderDialog(<ScoringTab canEdit={canEdit} />);
+    return (await screen.findByText('Impact')).closest('.MuiCard-root') as HTMLElement;
+  };
+
+  it('shows the grip and the named icon buttons to whoever can edit', async () => {
+    const card = await open(true);
+    expect(within(card).getByLabelText('settings.scoring.dragToReorder')).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'common:buttons.edit Impact' })).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'common:buttons.delete Impact' })).toBeInTheDocument();
+    expect(card.textContent).toContain('Low·High');
+  });
+
+  it('shows a reader neither the grip nor the icon buttons', async () => {
+    const card = await open(false);
+    expect(within(card).queryByLabelText('settings.scoring.dragToReorder')).toBeNull();
+    expect(within(card).queryAllByRole('button')).toHaveLength(0);
+  });
+});
+
+describe('skills tab', () => {
+  it('names the icon buttons of each skill', async () => {
+    const skill = { id: 's-1', category: 'Data', name: 'SQL', enabled: true, display_order: 0 };
+    api.get.mockResolvedValue({ data: { items: [skill], grouped: { Data: [skill] } } });
+    renderDialog(<SkillsTab canEdit />);
+    expect(await screen.findByRole('button', { name: 'common:buttons.edit SQL' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'common:buttons.delete SQL' })).toBeInTheDocument();
   });
 });

@@ -120,7 +120,8 @@ export function CriterionEditDialog({
       sx={{ maxWidth: 600 }}
     >
       <Stack spacing={1.5}>
-        <PropertyRow label={t('settings.fields.name')} required>
+        {/* As wide as the value rows below, past the 480 px a field takes on a wide page. */}
+        <PropertyRow label={t('settings.fields.name')} required valueSx={{ maxWidth: 'none' }}>
           <TextField
             variant="standard"
             value={name}

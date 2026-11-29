@@ -86,6 +86,12 @@ describe('portfolio criterion weight', () => {
     })));
   });
 
+  it('shows the stored weight on the card with the decimal mark of the language', async () => {
+    serveCriteria('1.50');
+    renderPage();
+    expect((await screen.findByText(/^Pondération/)).textContent).toBe('Pondération\u00a0: 1,5');
+  });
+
   it('sends 1.5 when French types 1,5 as the criterion weight', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Ajouter un critère' }));

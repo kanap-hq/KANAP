@@ -116,7 +116,8 @@ export function PhaseTemplateEditDialog({
       sx={{ maxWidth: 760 }}
     >
       <Stack spacing={1.5}>
-        <PropertyRow label={t('settings.phaseTemplates.dialog.templateName')} required>
+        {/* As wide as the phase rows below, past the 480 px a field takes on a wide page. */}
+        <PropertyRow label={t('settings.phaseTemplates.dialog.templateName')} required valueSx={{ maxWidth: 'none' }}>
           <TextField
             variant="standard"
             value={name}
