@@ -32,13 +32,17 @@ describe('DeleteSelectedButton usages', () => {
   // A record page's delete window names the record ("Delete Acme?"); its unnamed title is only the
   // fallback while the name is unknown.
   it('names the record in the title of each record delete window', () => {
-    const unnamed = ['workspace.connection.deleteDialog.title', 'workspace.location.deleteTitle', 'roles.dialogs.deleteTitle',
+    const unnamed = ['workspace.connection.deleteDialog.title', 'workspace.location.deleteTitle',
       'workspace.request.deleteDialog.title', 'dialogs.deleteLibrary.title'];
     const lines = Object.entries(files).flatMap(([file, text]) => text.split('\n')
       .filter((line) => unnamed.some((key) => line.includes(`${key}'`)))
       .map((line) => ({ file, line: line.trim() })));
     expect(lines.length).toBe(unnamed.length);
     for (const { file, line } of lines) expect(line, file).toContain("t('common:delete.recordTitle', { name:");
+    // The roles page has no unnamed title left: its windows open on the role shown, named.
+    const roles = files['../pages/admin/RolesPage.tsx'];
+    expect(roles).toContain("const title = t('common:delete.recordTitle', { name: selectedLabel });");
+    expect(roles).not.toContain('roles.dialogs.deleteTitle');
   });
 
   it('finds the lists that delete a selection', () => {

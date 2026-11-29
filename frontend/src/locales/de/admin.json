@@ -2616,7 +2616,6 @@
     "dialogs": {
       "createTitle": "Neue Rolle",
       "deleteMessage": "Diese Aktion ist endgültig. Sie können nur Rollen ohne zugewiesene Benutzer löschen.",
-      "deleteTitle": "Rolle löschen",
       "duplicateTitle": "Rolle duplizieren",
       "duplicateName": "{{name}} (Kopie)"
     },

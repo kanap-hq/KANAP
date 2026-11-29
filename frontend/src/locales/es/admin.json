@@ -2616,7 +2616,6 @@
     "dialogs": {
       "createTitle": "Nuevo rol",
       "deleteMessage": "Esta acción es permanente. Solo puede eliminar roles sin usuarios asignados.",
-      "deleteTitle": "Eliminar rol",
       "duplicateTitle": "Duplicar rol",
       "duplicateName": "{{name}} (copia)"
     },

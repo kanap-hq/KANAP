@@ -2616,7 +2616,6 @@
     "dialogs": {
       "createTitle": "New role",
       "deleteMessage": "This action is permanent. You can only delete roles with no users assigned.",
-      "deleteTitle": "Delete role",
       "duplicateTitle": "Duplicate role",
       "duplicateName": "{{name}} (copy)"
     },
