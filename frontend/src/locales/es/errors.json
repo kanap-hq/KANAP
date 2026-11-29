@@ -290,6 +290,7 @@
   "ANALYTICS_DIMENSION_HAS_VALUES_other": "Esta dimensión aún tiene {{usages}}. Elimínelos primero, o elimine la dimensión con sus valores desde su página.",
   "ANALYTICS_DEFAULT_DIMENSION": "Esta dimensión no se puede eliminar: archivos antiguos y preguntas a la IA la usan. Desactive sus valores en su lugar.",
   "BUDGET_LINE_FROZEN": "Esta línea tiene importes en {{column}} {{year}}, una columna presupuestaria congelada. Descongele primero la columna, o indique un fin de validez en lugar de eliminar la línea.",
+  "budget_frozen": "Esta línea tiene importes en {{column}} {{year}}, una columna {{nature}} congelada. Descongele primero la columna, o cambie el tipo a partir de un año posterior.",
   "DATA_FROZEN": "{{scope}} {{column}} de {{year}} está congelado. Un administrador de presupuesto puede descongelarlo.",
   "DATA_FROZEN_opex": "La columna {{column}} (OPEX) de {{year}} está congelada. Un administrador de presupuesto puede descongelarla.",
   "DATA_FROZEN_capex": "La columna {{column}} (CAPEX) de {{year}} está congelada. Un administrador de presupuesto puede descongelarla.",
@@ -300,6 +301,10 @@
   "DATA_FROZEN_ACTION_capex": "{{action}} no está permitido. La columna {{column}} (CAPEX) de {{year}} está congelada. Un administrador de presupuesto puede descongelarla.",
   "DATA_FROZEN_ACTION_companies": "{{action}} no está permitido. Los indicadores de las empresas de {{year}} están congelados. Un administrador de presupuesto puede descongelarlos.",
   "DATA_FROZEN_ACTION_departments": "{{action}} no está permitido. Los indicadores de los departamentos de {{year}} están congelados. Un administrador de presupuesto puede descongelarlos.",
+  "frozenActions": {
+    "copy": "Copiar",
+    "clear": "Vaciar"
+  },
   "DEPARTMENT_IN_USE": "Este departamento se usa en las asignaciones de {{usages}}. Desactívelo en lugar de eliminarlo.",
   "DEPARTMENT_OUTSIDE_COMPANY": "El departamento «{{child}}» pertenece a la empresa «{{childParent}}». No puede ir con la empresa «{{parent}}».",
   "STREAM_OUTSIDE_CATEGORY": "La línea «{{child}}» pertenece a la categoría «{{childParent}}». No puede ir con la categoría «{{parent}}».",

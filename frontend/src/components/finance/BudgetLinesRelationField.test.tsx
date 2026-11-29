@@ -78,8 +78,11 @@ describe('BudgetLinesRelationField', () => {
     })));
     const option = await screen.findByRole('option', { name: /BL-125 · Migration S\/4HANA/ });
     expect(within(option).getByText('ops:budget.capex')).toBeTruthy();
-    // The linked line is not offered twice.
-    expect(screen.queryByRole('option', { name: /BL-2 · / })).toBeNull();
+    // The linked line leads the list, checked, once.
+    const linked = screen.getAllByRole('option', { name: /BL-2 · / });
+    expect(linked).toHaveLength(1);
+    expect(linked[0]).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getAllByRole('option')[0]).toBe(linked[0]);
 
     fireEvent.click(option);
     expect(onChange).toHaveBeenCalledWith([
@@ -120,10 +123,8 @@ describe('BudgetLinesRelationField', () => {
   it('sends the typed text to the server search', async () => {
     mocked.get.mockResolvedValue({ data: { items: [] } } as never);
     renderField([]);
-    const input = screen.getByRole('combobox');
-    input.focus();
-    fireEvent.mouseDown(input);
-    fireEvent.change(input, { target: { value: 'BL-125' } });
+    fireEvent.mouseDown(screen.getByRole('combobox'));
+    fireEvent.change(screen.getByRole('combobox', { name: 'common:selects.searchBudgetLines' }), { target: { value: 'BL-125' } });
     await waitFor(() => expect(mocked.get).toHaveBeenCalledWith('/budget-lines/summary', expect.objectContaining({
       params: expect.objectContaining({ q: 'BL-125' }),
     })));

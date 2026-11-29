@@ -1,11 +1,8 @@
 import React from 'react';
 import {
   Alert,
-  Autocomplete,
   Box,
   Button,
-  Chip,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -20,6 +17,7 @@ import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import api from '../api';
 import { narrowToText, useLookupSearch } from '../hooks/useLookupPicker';
 import LookupListPaper, { type LookupListPaperProps } from './fields/LookupListPaper';
+import MultiChoiceField from './fields/MultiChoiceField';
 import { formatUserOption, USERS_LOOKUP_ENDPOINT, type UserOption } from './fields/userLookup';
 import { useTranslation } from 'react-i18next';
 import { MONO_FONT_FAMILY } from '../config/ThemeContext';
@@ -141,6 +139,22 @@ export default function ShareDialog({
   const [listOpen, setListOpen] = React.useState(false);
   const search = useLookupSearch<User>({ endpoint: USERS_LOOKUP_ENDPOINT, open: open && listOpen, text: inputValue });
   const isLoading = listOpen && search.isFetching;
+  /** Adds the typed text as a recipient when it reads as an address no recipient has yet. */
+  const addTypedEmail = (typed: string) => {
+    const trimmed = typed.trim();
+    if (trimmed && EMAIL_RE.test(trimmed)) {
+      const alreadyAdded = recipients.some(
+        (r) =>
+          (typeof r === 'string' && r === trimmed) ||
+          (typeof r !== 'string' && r.email === trimmed),
+      );
+      if (!alreadyAdded) {
+        setRecipients((prev) => [...prev, trimmed]);
+      }
+    }
+    setInputValue('');
+  };
+
   const listPaperProps = React.useMemo(
     () => ({ moreResults: listOpen && search.hasMore }) as LookupListPaperProps,
     [listOpen, search.hasMore],
@@ -289,25 +303,29 @@ export default function ShareDialog({
 
           <Box>
             <Typography sx={fieldLabelSx}>{t('labels.recipients')}</Typography>
-              <Autocomplete<RecipientValue, true, false, true>
-              multiple
-              freeSolo
+            <MultiChoiceField<RecipientValue>
               options={search.items}
               value={recipients}
-              open={listOpen}
               onOpen={() => setListOpen(true)}
-              onClose={() => setListOpen(false)}
-              inputValue={inputValue}
+              onClose={() => {
+                setListOpen(false);
+                // An address typed and left in the search is kept, as when leaving the field.
+                addTypedEmail(inputValue);
+              }}
               onInputChange={(_, value, reason) => {
                 if (reason !== 'reset') setInputValue(value);
               }}
-              onChange={(_, newValue) => {
+              onChange={(newValue) => {
                 setRecipients(newValue);
                 setInputValue('');
               }}
+              // A typed entry is kept only when it reads as an address.
+              createOption={(text) => (EMAIL_RE.test(text) ? text : null)}
+              autoHighlight
               getOptionLabel={(option) =>
                 typeof option === 'string' ? option : formatUserOption(option)
               }
+              getOptionKey={(option) => (typeof option === 'string' ? option : option.id)}
               // The server matched the names; while the next page loads, the rows shown keep only
               // the names that still match the text typed (no stale person picked by Enter).
               filterOptions={(options) => narrowToText(options, search.pendingText, (option) => (
@@ -321,62 +339,12 @@ export default function ShareDialog({
                 }
                 return option.id === value.id;
               }}
-              renderOption={(props, option) => {
-                // React wants the key passed on its own, not spread with the other props.
-                const { key, ...optionProps } = props;
-                if (typeof option === 'string') return <li key={key} {...optionProps}>{option}</li>;
-                return (
-                  <li key={option.id} {...optionProps}>
-                    {formatUserOption(option)}
-                  </li>
-                );
-              }}
-              renderTags={(tagValue, getTagProps) =>
-                tagValue.map((item, index) => {
-                  const label = typeof item === 'string' ? item : formatUserOption(item);
-                  const key = typeof item === 'string' ? item : item.id;
-                  return (
-                    <Chip {...getTagProps({ index })} key={key} label={label} size="small" />
-                  );
-                })
-              }
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  size="small"
-                  placeholder={t('share.searchUsersOrEmail')}
-                  InputProps={{
-                    ...params.InputProps,
-                    endAdornment: (
-                      <>
-                        {isLoading ? <CircularProgress color="inherit" size={20} /> : null}
-                        {params.InputProps.endAdornment}
-                      </>
-                    ),
-                  }}
-                />
-              )}
+              size="small"
+              placeholder={t('share.searchUsersOrEmail')}
+              searchPlaceholder={t('share.searchUsersOrEmail')}
+              ariaLabel={t('labels.recipients')}
               loading={isLoading}
               noOptionsText={isLoading ? t('selects.loading') : t('share.typeEmailAddress')}
-              autoHighlight
-              handleHomeEndKeys
-              // Only accept free-text entries that look like valid emails
-              autoSelect={false}
-              onBlur={() => {
-                const trimmed = inputValue.trim();
-                if (trimmed && EMAIL_RE.test(trimmed)) {
-                  const alreadyAdded = recipients.some(
-                    (r) =>
-                      (typeof r === 'string' && r === trimmed) ||
-                      (typeof r !== 'string' && r.email === trimmed),
-                  );
-                  if (!alreadyAdded) {
-                    setRecipients((prev) => [...prev, trimmed]);
-                  }
-                }
-                setInputValue('');
-              }}
-              fullWidth
             />
             {tooManyRecipients && (
               <Typography sx={{ fontSize: 11, color: 'warning.main', mt: 0.75 }}>

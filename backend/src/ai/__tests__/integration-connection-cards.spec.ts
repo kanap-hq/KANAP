@@ -424,6 +424,16 @@ async function testPrtgSaveMarksAReplacedKeyAndDropsTheTest() {
     assert.equal(harness.audits.at(-1).after_json.secret_replaced, undefined);
   }
   {
+    // The same values saved again write no entry; the same key typed again keeps its entry.
+    const harness = await seeded();
+    const entries = harness.audits.length;
+    await harness.service.savePrtgIntegration(harness.context, { enabled: true, base_url: 'https://prtg.example.test', server_timezone: 'Europe/Paris' });
+    assert.equal(harness.audits.length, entries, 'an unchanged save writes no entry');
+    await harness.service.savePrtgIntegration(harness.context, { enabled: true, base_url: 'https://prtg.example.test', api_token: 'stored-prtg-key' });
+    assert.equal(harness.audits.length, entries + 1, 'a key typed again keeps its entry');
+    assert.equal(harness.audits.at(-1).after_json.secret_replaced, true);
+  }
+  {
     const harness = await seeded();
     await harness.service.savePrtgIntegration(harness.context, { enabled: true, base_url: '' });
     assert.equal(harness.rows[0].metadata_json?.last_connection_test, undefined, 'the removed server takes its test along');

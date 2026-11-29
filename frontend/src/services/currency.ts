@@ -2,8 +2,8 @@ import api from '../api';
 
 export type CurrencySettings = {
   reportingCurrency: string;
+  /** The one default currency, of every new budget line (OPEX or CAPEX) and contract. */
   defaultSpendCurrency: string;
-  defaultCapexCurrency: string;
   allowedCurrencies: string[] | null;
 };
 

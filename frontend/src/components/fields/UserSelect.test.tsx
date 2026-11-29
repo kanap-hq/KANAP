@@ -132,8 +132,45 @@ describe('person pickers with two accounts of one name', () => {
 
   it('labels the chosen twins of a multiple pick by email', async () => {
     wrap(<UserMultiSelect value={['twin', 'ana']} onChange={() => undefined} />);
-    expect(await screen.findByText('admin@kanap.net')).toBeInTheDocument();
-    expect(screen.getByText('Ana Diaz')).toBeInTheDocument();
+    // The closed field reads the chosen people as one line of text.
+    await waitFor(() => expect(screen.getByRole('combobox').textContent).toBe('admin@kanap.net, Ana Diaz'));
+  });
+
+  it('keeps a chosen person on top, checked, when the lookup does not return them', async () => {
+    // The lookup never returns the chosen person in its pages: their label is read by id only.
+    apiGet.mockImplementation(async (url: string, config?: { params?: Record<string, unknown> }) => {
+      if (url !== '/users/lookup') throw new Error(`unexpected ${url}`);
+      if (config?.params?.ids) return { data: { items: lookupPeople(config), has_more: false } };
+      return { data: { items: lookupPeople(config).filter((p) => p.id !== 'ana'), has_more: true } };
+    });
+    const onChange = vi.fn();
+    wrap(<UserMultiSelect value={['ana']} onChange={onChange} />);
+    await waitFor(() => expect(screen.getByRole('combobox').textContent).toBe('Ana Diaz'));
+    fireEvent.mouseDown(screen.getByRole('combobox'));
+    const listbox = await screen.findByRole('listbox');
+    await waitFor(() => expect(within(listbox).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Ana Diaz',
+      'fried@kanap.net selects.meSuffix',
+      'admin@kanap.net',
+    ]));
+    expect(within(listbox).getAllByRole('option')[0]).toHaveAttribute('aria-selected', 'true');
+    // Every read is one page or a list of ids: the field never loads the whole directory.
+    for (const [, config] of apiGet.mock.calls) {
+      expect(config?.params?.ids ?? config?.params?.limit).toBeTruthy();
+    }
+    const search = screen.getByRole('combobox', { name: 'selects.multiChoiceSearch' });
+    fireEvent.change(search, { target: { value: 'diaz' } });
+    await waitFor(() => expect(within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Ana Diaz',
+    ]));
+    fireEvent.change(search, { target: { value: 'fried' } });
+    await waitFor(() => expect(within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'admin@kanap.net',
+      'fried@kanap.net selects.meSuffix',
+    ]));
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: /fried@kanap.net/ }));
+    expect(onChange).toHaveBeenLastCalledWith(['ana', 'me']);
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
   });
 });
 

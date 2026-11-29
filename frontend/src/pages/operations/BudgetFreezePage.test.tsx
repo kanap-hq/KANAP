@@ -12,7 +12,6 @@ vi.mock('react-i18next', () => {
 vi.mock('../../api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 const auth = vi.hoisted(() => ({ admin: true }));
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => auth.admin }) }));
-vi.mock('../../components/PageHeader', () => ({ default: () => null }));
 
 // Freeze state of the selected year: the columns frozen for OPEX.
 const frozenOpex = vi.hoisted(() => ({ columns: [] as string[] }));
@@ -47,6 +46,7 @@ vi.mock('../../hooks/useBudgetColumns', async (importOriginal) => {
 });
 
 import api from '../../api';
+import { KanapDialogProvider } from '../../components/design';
 import BudgetFreezePage from './BudgetFreezePage';
 import { DEFAULT_BUDGET_COLUMNS } from '../../services/budgetColumns';
 
@@ -57,7 +57,9 @@ function renderPage() {
   return render(
     <QueryClientProvider client={queryClient}>
       <ThemeProvider theme={createAppTheme('light')}>
-        <BudgetFreezePage />
+        <KanapDialogProvider>
+          <BudgetFreezePage />
+        </KanapDialogProvider>
       </ThemeProvider>
     </QueryClientProvider>,
   );
@@ -140,12 +142,16 @@ describe('BudgetFreezePage', () => {
     ] });
   });
 
-  it('lets a reader see the states without toggling them', () => {
+  it('lets a reader see the states without toggling them, and without a notice', () => {
     auth.admin = false;
     frozenOpex.columns = ['budget'];
     renderPage();
-    expect(screen.getByText('operations.budgetAdminOnly')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('operations.freeze.title');
+    expect(screen.queryByText('operations.budgetAdminOnly')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(within(screen.getByRole('table')).queryAllByRole('button')).toHaveLength(0);
+    // No action column for a reader.
+    expect(screen.getAllByRole('columnheader').map((el) => el.textContent)).toEqual(['operations.freeze.column', 'budget.opex', 'budget.capex']);
     expect(screen.getByLabelText('A0, budget.opex: operations.freeze.frozen')).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('A0, budget.capex: operations.freeze.open'));
     expect(post).not.toHaveBeenCalled();
@@ -157,5 +163,35 @@ describe('BudgetFreezePage', () => {
     fireEvent.click(cell('A0', 'budget.opex'));
     expect(await screen.findByRole('alert')).toHaveTextContent('operations.freeze.freezeError');
     expect(cell('A0', 'budget.opex')).not.toBeDisabled();
+    expect(screen.getByText('common:status.notSaved')).toHaveAttribute('role', 'status');
+  });
+
+  it('says in the header that a change is being saved, then saved', async () => {
+    let resolve: (value: unknown) => void = () => {};
+    post.mockReturnValue(new Promise((r) => { resolve = r; }));
+    renderPage();
+    fireEvent.click(cell('A0', 'budget.opex'));
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(await within(heading.parentElement!).findByText('common:status.saving', {}, { timeout: 2000 })).toHaveAttribute('role', 'status');
+    // The year waits for the save: the states on screen are those of the year saved.
+    expect(screen.getByRole('tab', { name: '2027' })).toBeDisabled();
+    resolve({ data: { year: 2026, entries: [], summary: { year: 2026, scopes: {} } } });
+    expect(await within(heading.parentElement!).findByText('common:status.saved', {}, { timeout: 2000 })).toBeInTheDocument();
+  });
+
+  it('sends a change again when the server is busy, without a refusal', async () => {
+    post.mockRejectedValueOnce({ response: { status: 503, data: { code: 'busy' } } });
+    renderPage();
+    fireEvent.click(cell('A0', 'budget.opex'));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2), { timeout: 3000 });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(await screen.findByText('common:status.saved', {}, { timeout: 2000 })).toBeInTheDocument();
+  });
+
+  it('keeps the page to the settings width', () => {
+    renderPage();
+    // jsdom lays nothing out: the width is the one the page frame gives its content.
+    const frame = screen.getByRole('heading', { level: 1 }).parentElement!.parentElement!;
+    expect(getComputedStyle(frame).maxWidth).toBe('880px');
   });
 });

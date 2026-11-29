@@ -172,6 +172,8 @@ export class AiModelConfigService {
       throw new BadRequestException('An archived AI model configuration cannot be edited; restore it first.');
     }
     const before = this.toView(config, { chat: false, agents: [] });
+    // A stored key replaced by a typed one leaves both sides of the entry alike: the entry says so.
+    const apiKeyReplaced = !!config.api_key_encrypted && !!normalizeNullableString(input.api_key);
     this.applyInput(config, input, { isCreate: false });
     config.updated_by = opts?.userId ?? null;
     config.updated_at = new Date();
@@ -184,7 +186,7 @@ export class AiModelConfigService {
     }
 
     const saved = await this.saveHandlingConflicts(repo, config);
-    await this.logAudit('update', saved, before, opts);
+    await this.logAudit('update', saved, before, opts, apiKeyReplaced ? { api_key_replaced: true } : undefined);
     const usage = await this.loadUsage(tenantId, [saved.id], opts?.manager);
     return this.toView(saved, usage.get(saved.id) ?? { chat: false, agents: [] });
   }
@@ -551,6 +553,8 @@ export class AiModelConfigService {
     config: AiModelConfig,
     before: AiModelConfigView | null,
     opts?: { manager?: EntityManager; userId?: string | null; sourceRef?: string | null },
+    /** What the view cannot show (`api_key_replaced`). */
+    flags?: Record<string, true>,
   ): Promise<void> {
     if (!this.audit) return;
     await this.audit.log(
@@ -559,7 +563,7 @@ export class AiModelConfigService {
         recordId: config.id,
         action,
         before,
-        after: this.toView(config, { chat: false, agents: [] }),
+        after: { ...this.toView(config, { chat: false, agents: [] }), ...(flags ?? {}) },
         userId: opts?.userId ?? null,
         sourceRef: opts?.sourceRef ?? null,
       },

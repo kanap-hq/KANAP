@@ -1,9 +1,7 @@
 import useApplicationClassificationCatalog from '../../../hooks/useApplicationClassificationCatalog';
 import React from 'react';
 import {
-  Autocomplete,
   Box,
-  Chip,
   IconButton,
   Stack,
   Table,
@@ -31,6 +29,7 @@ import { CreationPreview } from '../../../components/workspace/creation';
 import ConnectionLinkInterfacesDialog from './ConnectionLinkInterfacesDialog';
 import ConnectionProtocolsTable, { type ConnectionProtocol } from './ConnectionProtocolsTable';
 import ConnectionServersPicker from './ConnectionServersPicker';
+import MultiChoiceField from '../../../components/fields/MultiChoiceField';
 import type { ServerOption } from '../../../components/fields/serverOptionRender';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
@@ -416,29 +415,17 @@ export default function ConnectionOverviewTab({
         <SectionHeader missing={missing('protocols')}>{t('workspace.connection.overview.protocols')}</SectionHeader>
         <Box sx={{ maxWidth: 760 }}>
           <MissingFieldBox missing={missing('protocols')}>
-            <Autocomplete
+            <MultiChoiceField<(typeof connectionTypes)[number]>
               size="small"
-              multiple
-              disableClearable
               disabled={!canManage}
               options={connectionTypes}
               getOptionLabel={(opt) => opt.label}
+              getOptionKey={(opt) => opt.code}
               isOptionEqualToValue={(opt, val) => opt.code === val.code}
               value={selectedProtocols}
-              onChange={(_, val) => handleProtocolsSelected(val.map((v) => v.code))}
-              renderTags={(value, getTagProps) =>
-                value.map((opt, index) => (
-                  <Chip {...getTagProps({ index })} key={opt.code} label={opt.label} size="small" />
-                ))
-              }
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  variant="standard"
-                  placeholder={t('workspace.connection.overview.addProtocol')}
-                  sx={{ '& input': { fontSize: 13, padding: '4px 0 !important' } }}
-                />
-              )}
+              onChange={(val) => handleProtocolsSelected(val.map((v) => v.code))}
+              placeholder={t('workspace.connection.overview.addProtocol')}
+              ariaLabel={t('workspace.connection.overview.protocols')}
             />
           </MissingFieldBox>
           <FieldRefusal message={refusals?.protocols} />

@@ -151,6 +151,8 @@ async function main() {
       await service().save(runner.manager, tenantId, { base_url: STORED_URL, api_token: 'nbt_rotated' }, { userId: null });
       await service().save(runner.manager, tenantId, { base_url: 'https://other.example.com', api_token: 'nbt_other' }, { userId: null });
       await service().save(runner.manager, tenantId, { auto_sync: true }, { userId: null });
+      // The same values saved again write no entry.
+      await service().save(runner.manager, tenantId, { base_url: 'https://other.example.com', auto_sync: true }, { userId: null });
       const audits = await auditRows(runner, configId);
       assert.deepEqual(audits.map((row: any) => row.after_json.secret_replaced), [true, undefined, undefined]);
       assert.equal(audits[0].before_json.secret_replaced, undefined);

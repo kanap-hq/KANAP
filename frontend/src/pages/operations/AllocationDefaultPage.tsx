@@ -52,13 +52,16 @@ type RuleControl = 'mode' | 'companies' | 'method' | 'restore';
  * server refuses it without one). A choice the server refuses shows the stored rule again, the
  * refusal under the field; a choice a busy server puts off stays on screen while it is sent again.
  * The year cannot change while a save of the rule is on its way or kept. A budget administration
- * reader sees the same fields, read-only.
+ * reader sees the same fields, read-only. A person who does not read the companies sees how many
+ * the rule keeps, never their names or ids: the list is not asked for, the selection stays
+ * read-only, and a change of the method keeps it.
  */
 export default function AllocationDefaultPage() {
   const { t } = useTranslation(['ops', 'common']);
   const { hasLevel } = useAuth();
   const canManage = hasLevel('budget_ops', 'admin');
   const readOnly = !canManage;
+  const canReadCompanies = hasLevel('companies', 'reader');
   const queryClient = useQueryClient();
   const autosave = useSettingsAutosave();
 
@@ -89,6 +92,7 @@ export default function AllocationDefaultPage() {
       return res.data?.items ?? [];
     },
     staleTime: 60_000,
+    enabled: canReadCompanies,
   });
   const companies = companiesData ?? [];
 
@@ -124,8 +128,12 @@ export default function AllocationDefaultPage() {
       }
     });
   };
+  // Without the companies, the selection on screen is blank items: it is not sent, the server keeps the one in place.
   const save = (from: RuleControl, payload: { mode: AllocationRuleMode; method: AllocationMethod; companyIds: string[] | null }) =>
-    saveRule(from, (fiscalYear) => saveAllocationRule(fiscalYear, payload));
+    saveRule(from, (fiscalYear) => saveAllocationRule(
+      fiscalYear,
+      canReadCompanies || payload.mode !== 'manual_company' ? payload : { mode: payload.mode, method: payload.method },
+    ));
 
   const methodLabel = React.useCallback(
     (method: AllocationMethod | null | undefined) =>
@@ -282,7 +290,13 @@ export default function AllocationDefaultPage() {
             SelectDisplayProps={aria}
           >
             {MODES.map((value) => (
-              <MenuItem key={value} value={value} sx={drawerMenuItemSx}>
+              // Without the companies, a new selection cannot be made: a stored one is kept.
+              <MenuItem
+                key={value}
+                value={value}
+                sx={drawerMenuItemSx}
+                disabled={value === 'manual_company' && !canReadCompanies && data?.mode !== 'manual_company'}
+              >
                 {t(`${A}.${value === 'auto' ? 'modeAuto' : 'modeManual'}`)}
               </MenuItem>
             ))}
@@ -299,7 +313,7 @@ export default function AllocationDefaultPage() {
               value={selectedCompanies}
               onChange={(e) => applyCompanies(e.target.value as string[])}
               onClose={commitCompanies}
-              readOnly={fieldReadOnly}
+              readOnly={fieldReadOnly || !canReadCompanies}
               sx={pageSelectSx}
               MenuProps={compactSelectMenuProps}
               disabled={isLoading}
@@ -365,7 +379,8 @@ export default function AllocationDefaultPage() {
         </Typography>
       )}
 
-      {mode === 'manual_company' && (
+      {/* The split names each company: without them it would show dashes only. */}
+      {mode === 'manual_company' && canReadCompanies && (
         <SettingsSection variant="flat" title={t(`${A}.sharesTitle`)}>
           {shares.length === 0 ? (
             <Typography sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>

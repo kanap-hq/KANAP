@@ -5,8 +5,9 @@ import {
 } from '@mui/material';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined';
-import PageHeader from '../../components/PageHeader';
-import { PropertyRow } from '../../components/design/PropertyRow';
+import { SettingsPage } from '../../components/settings/SettingsPage';
+import { useSettingsAutosave } from '../../components/settings/useSettingsAutosave';
+import { autosaveErrorMessage, isTransientSaveFailure } from '../../hooks/useAutosave';
 import YearTabs from '../../components/navigation/YearTabs';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../auth/AuthContext';
@@ -18,7 +19,7 @@ import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 
 const NATURES = ['opex', 'capex'] as const;
 type Nature = (typeof NATURES)[number];
-type Change = { freeze: boolean; targets: FreezeTarget[] };
+type Change = { year: number; freeze: boolean; targets: FreezeTarget[] };
 
 const cellKey = (nature: Nature, col: FreezeColumn) => `${nature}:${col}`;
 
@@ -53,13 +54,17 @@ export default function BudgetFreezePage() {
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const queryClient = useQueryClient();
   const { data, error } = useFreezeState(year);
+  // Each change is written at once; the header says "Saving…", "Saved" or "Not saved".
+  const autosave = useSettingsAutosave();
 
   const mutation = useMutation({
-    mutationFn: ({ freeze, targets }: Change) => (freeze ? freezeTargets : unfreezeTargets)(year, targets),
+    mutationFn: ({ year: target, freeze, targets }: Change) => (freeze ? freezeTargets : unfreezeTargets)(target, targets),
     onSuccess: (res) => queryClient.setQueryData(['freeze-state', res.year], res),
-    onError: (err, { freeze }) => setErrorMessage(
-      getApiErrorMessage(err, t, t(freeze ? 'operations.freeze.freezeError' : 'operations.freeze.unfreezeError')),
-    ),
+    // A busy server's refusal is sent again; once the retries are spent, the notice says so below.
+    onError: (err, { freeze }) => {
+      if (isTransientSaveFailure(err)) return;
+      setErrorMessage(getApiErrorMessage(err, t, t(freeze ? 'operations.freeze.freezeError' : 'operations.freeze.unfreezeError')));
+    },
   });
 
   const keysOf = (targets: FreezeTarget[]) =>
@@ -69,26 +74,31 @@ export default function BudgetFreezePage() {
     const keys = keysOf(targets);
     setErrorMessage(null);
     setPending((prev) => new Set([...prev, ...keys]));
-    mutation.mutate({ freeze, targets }, {
-      onSettled: () => setPending((prev) => new Set([...prev].filter((key) => !keys.includes(key)))),
+    autosave.choose(keys.join('|'), async () => {
+      try {
+        await mutation.mutateAsync({ year, freeze, targets });
+      } finally {
+        setPending((prev) => new Set([...prev].filter((key) => !keys.includes(key))));
+      }
     });
   };
   const isFrozen = (nature: Nature, col: FreezeColumn) => !!data?.summary.scopes[nature]?.[col]?.frozen;
   const editable = canModify && budgetColumns.ready && !!data;
+  // A change on its way, waiting or kept: the year it is for stays on screen.
+  const saving = pending.size > 0 || autosave.status === 'pending' || autosave.status === 'saving' || !!autosave.error;
 
+  // A reader of the budget settings sees the states, read-only: no toggle, no action column.
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <PageHeader title={t('operations.freeze.title')} />
-      {!canModify && <Alert severity="info">{t('operations.budgetAdminOnly')}</Alert>}
-      {errorMessage && <Alert severity="error" onClose={() => setErrorMessage(null)}>{errorMessage}</Alert>}
-      {error && <Alert severity="error">{t('operations.freeze.loadError')}</Alert>}
-      {/* The year tabs sit centred over the matrix, which keeps its width. */}
-      <Box sx={{ maxWidth: 640, display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <YearTabs currentYear={year} availableYears={years} disabled={pending.size > 0}
+    <SettingsPage title={t('operations.freeze.title')} status={autosave.status} readOnly={!canModify}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        {errorMessage && <Alert severity="error" onClose={() => setErrorMessage(null)}>{errorMessage}</Alert>}
+        {!!autosave.error && <Alert severity="error">{autosaveErrorMessage(autosave.error, t, t('operations.freeze.freezeError'))}</Alert>}
+        {/* Another year may load: the tabs stay. */}
+        {error && <Alert severity="error">{t('operations.freeze.loadError')}</Alert>}
+        <YearTabs currentYear={year} availableYears={years} disabled={saving}
           onYearChange={(y) => { setYear(y); setErrorMessage(null); }} />
         <Box sx={{ overflowX: 'auto' }}>
           <Table size="small" aria-label={t('operations.freeze.title')} sx={{
-            maxWidth: 640,
             '& th': { fontSize: 12, fontWeight: 500, color: 'kanap.text.tertiary', borderColor: 'kanap.border.default' },
             '& tbody th': { fontSize: 13, fontWeight: 400, color: 'kanap.text.primary', borderColor: 'kanap.border.soft' },
             '& td': { fontSize: 13, fontWeight: 400, color: 'kanap.text.primary', borderColor: 'kanap.border.soft' },
@@ -144,6 +154,6 @@ export default function BudgetFreezePage() {
           </Table>
         </Box>
       </Box>
-    </Box>
+    </SettingsPage>
   );
 }

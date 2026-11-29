@@ -45,6 +45,9 @@
         "readers": "Leser",
         "writers": "Bearbeiter"
       },
+      "notes": {
+        "writer": "Bearbeiter"
+      },
       "messages": {
         "failed": "Bibliothek konnte nicht aktualisiert werden.",
         "restrictedEmpty": "Wenn Sie keine Leser oder Bearbeiter hinzufügen, können nur der Eigentümer und die Knowledge-Administratoren auf diese Bibliothek zugreifen."

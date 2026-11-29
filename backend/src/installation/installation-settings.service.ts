@@ -209,6 +209,8 @@ export class InstallationSettingsService implements OnModuleDestroy {
         if (next === null && current === null) continue;
         before[declaration.auditKey] = current !== null;
         after[declaration.auditKey] = next !== null;
+        // A key replaced by another leaves both sides alike: the entry says it was replaced.
+        if (current !== null && next !== null) after[secretReplacedKey(declaration.auditKey)] = true;
         writes.push({ declaration, stored: next === null ? null : this.cipher.encrypt(String(next)) });
         continue;
       }
@@ -240,6 +242,11 @@ export class InstallationSettingsService implements OnModuleDestroy {
     );
     return this.stateOf((await this.resolveIn(domain, manager)).resolved);
   }
+}
+
+/** The flag of a secret replaced by another, next to its presence (`web_search_key_set` → `web_search_key_replaced`). */
+function secretReplacedKey(auditKey: string): string {
+  return `${auditKey.replace(/_set$/, '')}_replaced`;
 }
 
 function expected(declaration: InstallationSettingDeclaration): string {

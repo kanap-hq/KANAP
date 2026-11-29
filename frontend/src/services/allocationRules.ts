@@ -17,7 +17,10 @@ export type AllocationRuleResolution = {
   standard_method: AllocationMethod;
   tenant_mode: AllocationRuleMode | null;
   tenant_method: AllocationMethod | null;
-  /** Effective company selection, `manual_company` mode only. */
+  /**
+   * Effective company selection, `manual_company` mode only. One blank item per company for a person
+   * who does not read the companies: counted, never sent back.
+   */
   company_ids: string[] | null;
   /** Computed split of the effective selection; empty in `auto` mode. */
   shares: AllocationRuleShare[];
@@ -30,8 +33,11 @@ export type AllocationRuleResolution = {
 export type AllocationRulePayload = {
   mode: AllocationRuleMode;
   method: AllocationMethod;
-  /** Required in `manual_company` mode, ignored in `auto`. */
-  companyIds: string[] | null;
+  /**
+   * Required in `manual_company` mode, ignored in `auto`. Left out by a person who does not read the
+   * companies (the server sends them blank items): the selection in place is kept.
+   */
+  companyIds?: string[] | null;
 };
 
 export async function fetchAllocationRule(year: number): Promise<AllocationRuleResolution> {
@@ -47,7 +53,7 @@ export async function saveAllocationRule(
 ): Promise<AllocationRuleResolution> {
   const { data } = await api.patch<AllocationRuleResolution>(
     '/allocation-rules/active',
-    { mode: payload.mode, method: payload.method, company_ids: payload.companyIds },
+    { mode: payload.mode, method: payload.method, ...(payload.companyIds !== undefined ? { company_ids: payload.companyIds } : {}) },
     { params: { year } },
   );
   return data;

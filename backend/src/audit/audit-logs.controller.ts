@@ -119,6 +119,8 @@ export class AuditLogsController {
       manager: ctx.manager,
       tenantId: ctx.tenantId,
       viewer: incidentViewerFromContext(ctx),
+      // The names of the records the entry refers to follow the reader's module rights.
+      reader: { userId: ctx.userId, isAdmin: ctx.isAdmin, permissions: ctx.permissions },
     });
   }
 }

@@ -7,21 +7,21 @@ Die Budget-Einstellungen bieten Ihnen eine Reihe von Werkzeugen zur Verwaltung u
 - Pfad: **Budgetverwaltung > Einstellungen**
 - Berechtigungen: Jede Karte wird nur den Benutzern angezeigt, die sie verwenden können (siehe die Tabelle unten). **Einstellungen** erscheint im Menü, sobald Sie mindestens eine Karte verwenden können.
 
-Die Startseite hat zwei Abschnitte. Jede Karte führt zu einem eigenen Werkzeug. Ein leerer Abschnitt wird ausgeblendet.
+Die Startseite zeigt zuerst die Einstellungen, unter dem Seitentitel, dann den Abschnitt **Vorgänge**. Jede Karte führt zu einem eigenen Werkzeug. Ein leerer Abschnitt wird ausgeblendet.
 
 **Einstellungen**
 
 | Werkzeug | Zweck |
 |----------|-------|
-| **Währungen** | Die Reporting- und Standardwährungen festlegen und die Wechselkurse prüfen. Siehe [Währungseinstellungen](currencies.md) |
+| **Währungen** | Die Reporting- und Standardwährungen festlegen und die Wechselkurse prüfen. Siehe [Währungen](currencies.md) |
 | **Budgetspalten** | Die fünf Budgetspalten benennen, die angezeigten Spalten und die Standardspalte wählen |
 | **Standard-Zuordnungsmethode** | Die Methode festlegen, der OPEX- und CAPEX-Zeilen standardmäßig folgen |
+| **Daten einfrieren / auftauen** | Budgetspalten für ein Jahr sperren, um Änderungen zu verhindern |
 
 **Vorgänge**
 
 | Werkzeug | Zweck |
 |----------|-------|
-| **Daten einfrieren / auftauen** | Budgetspalten sperren, um Änderungen zu verhindern |
 | **Budgetspalten kopieren** | Beträge zwischen Jahren und Spalten kopieren, mit optionalem Prozentsatz, und Zuordnungen in ein anderes Jahr |
 | **Budgetspalte leeren** | Alle Daten einer bestimmten Spalte löschen |
 | **Stammdaten einfrieren** | Die Kennzahlen der Unternehmen und Abteilungen für ein Jahr sperren. Siehe [Stammdaten einfrieren und Jahreskennzahlen kopieren](master-data-operations.md) |
@@ -29,12 +29,11 @@ Die Startseite hat zwei Abschnitte. Jede Karte führt zu einem eigenen Werkzeug.
 
 | Karten | Wer sie sieht |
 |---|---|
-| Währungen, Daten einfrieren / auftauen | Budgeteinstellungen und -operationen auf Stufe Administrator (`budget_ops:admin`) |
-| Budgetspalten, Standard-Zuordnungsmethode | Budgeteinstellungen und -operationen auf Stufe Leser (`budget_ops:reader`, wie die integrierte Rolle Budget-Mitglied), schreibgeschützt. Zum Ändern ist die Administratorebene nötig (`budget_ops:admin`) |
+| Währungen, Budgetspalten, Standard-Zuordnungsmethode, Daten einfrieren / auftauen | Budgeteinstellungen und -operationen auf Stufe Leser (`budget_ops:reader`, wie die integrierte Rolle Budget-Mitglied), schreibgeschützt. Zum Ändern ist die Administratorebene nötig (`budget_ops:admin`) |
 | Budgetspalten kopieren, Budgetspalte leeren | Budget auf Administratorebene (`budget:admin`). Jeder **Zeilentyp** (**Alle**, **OPEX**, **CAPEX**) öffnet sich mit dieser Stufe |
 | Stammdaten einfrieren, Jahreskennzahlen kopieren | Benutzer mit Zugriff auf das Budget, die Administratoren von Budgeteinstellungen und -operationen, von Unternehmen oder Abteilungen sind. Administratoren von Unternehmen und Abteilungen handeln für ihren eigenen Bereich |
 
-Die integrierte Rolle Budget-Administrator sieht alle Karten. Budget-Mitglied sieht die Karten **Budgetspalten** und **Standard-Zuordnungsmethode**, die sich schreibgeschützt öffnen, und keine Operation. Budget-Leser liest die Budgetzeilen und nicht ihre Einstellungen: Der Eintrag **Einstellungen** im Menü Budgetverwaltung wird für diese Rolle nicht angezeigt. Eine Person mit eingeschränktem Datenzugriff sieht keine dieser Karten.
+Die integrierte Rolle Budget-Administrator sieht alle Karten. Budget-Mitglied sieht die Karten **Währungen**, **Budgetspalten**, **Standard-Zuordnungsmethode** und **Daten einfrieren / auftauen**, die sich schreibgeschützt öffnen, und keine Operation. Budget-Leser liest die Budgetzeilen und nicht ihre Einstellungen: Der Eintrag **Einstellungen** im Menü Budgetverwaltung wird für diese Rolle nicht angezeigt. Eine Person mit eingeschränktem Datenzugriff sieht keine dieser Karten.
 
 Die Budgetspalten sind Budget, Revision, Prognose, Ist-Werte und Erwarteter Endwert. Das sind die Standardnamen. Ihre Organisation kann sie umbenennen, einige ausblenden und unter [Budgetspalten](#budgetspalten) eine Standardspalte wählen. Jede der folgenden Seiten zeigt die Namen, die Ihre Organisation gewählt hat.
 
@@ -62,7 +61,7 @@ Unter den Tabs hat eine Tabelle eine Zeile pro Budgetspalte und eine Spalte pro 
 - Die Aktion am Ende einer Zeile wirkt auf beide Typen zugleich. Sie lautet **Beide einfrieren**, solange eine der beiden Zellen offen ist, und friert die offene ein. Sind beide eingefroren, lautet sie **Beide auftauen**
 - Eine Zelle bleibt deaktiviert, solange ihre Änderung gespeichert wird. Die Jahres-Tabs warten, bis jede Änderung abgeschlossen ist
 
-Ohne die Stufe Administrator für Budgeteinstellungen und -operationen zeigt die Seite die Zustände schreibgeschützt an, mit der Meldung „Sie benötigen das Recht ‚Administrator‘ für ‚Budgeteinstellungen und -operationen‘, um diese Seite zu verwenden.“
+Ohne die Stufe Administrator für Budgeteinstellungen und -operationen zeigt die Seite die Zustände schreibgeschützt an: Keine Zelle lässt sich umschalten, und die Zeilenaktionen werden nicht angezeigt.
 
 ### Was das Einfrieren bewirkt
 
@@ -86,7 +85,9 @@ Das Einfrieren einer anderen Spalte berührt die Kurse nicht. Eine spätere Änd
 
 ### Berechtigungen
 
-Einfrieren und Auftauen erfordern `budget_ops:admin`. Die Karte ist für andere Benutzer ausgeblendet.
+Einfrieren und Auftauen erfordern `budget_ops:admin`. Leser von Budgeteinstellungen und -operationen (`budget_ops:reader`), etwa Budget-Mitglied, öffnen die Seite schreibgeschützt. Die Karte ist für andere Benutzer ausgeblendet.
+
+Jedes Einfrieren und jedes Auftauen wird im Audit-Protokoll erfasst: wer, das Jahr, der Typ, die Spalte und der Zustand vorher und nachher. Das Einfrieren einer bereits eingefrorenen Spalte ändert nichts: Sie behält die Person und das Datum ihres ersten Einfrierens, und nichts wird erfasst. Auch das Auftauen einer offenen Spalte ändert nichts.
 
 ---
 
@@ -330,6 +331,8 @@ Der Standard wird bei jeder Anzeige der Zuordnungen neu aufgelöst: Eine Änderu
 ### Berechtigungen
 
 Das Ändern der Standardmethode erfordert `budget_ops:admin`. Budget-Mitglied, das Budgeteinstellungen und -operationen liest (`budget_ops:reader`), öffnet die Seite schreibgeschützt: dieselben Felder, die es nicht ändern kann, und keine Schaltfläche **Standardzuordnung wiederherstellen**. Es kann weiterhin das Geschäftsjahr wählen, das es lesen möchte. Budget-Leser und eine Person mit eingeschränktem Datenzugriff können die Seite nicht öffnen.
+
+Ohne Lesezugriff auf Unternehmen zeigt die Seite, wie viele Unternehmen die Auswahl enthält, ohne ihre Namen, und die Auswahl lässt sich nicht ändern: **Ausgewählte Unternehmen** kann beibehalten, aber nicht neu gewählt werden. Die berechnete Aufteilung wird nicht angezeigt, und die Warnung zu den Unternehmen, die mangels Kurs ausgelassen werden, nennt ihre Anzahl ohne ihre Namen.
 
 Jede Änderung schreibt einen eigenen Eintrag in das Audit-Protokoll.
 

@@ -45,6 +45,9 @@
         "readers": "Readers",
         "writers": "Writers"
       },
+      "notes": {
+        "writer": "Writer"
+      },
       "messages": {
         "failed": "Unable to update library.",
         "restrictedEmpty": "If you do not add any readers or writers, only the owner and knowledge administrators will be able to access this library."

@@ -310,6 +310,8 @@ export type BudgetFileFailure =
   | { kind: 'forbidden' }
   /** A refusal for the person's data access (403 `DATA_ACCESS_LIMITED`), by the server's sentence. */
   | { kind: 'dataAccess'; text: string }
+  /** A column frozen since the check (403 `DATA_FROZEN`): the refusal, worded by `getApiErrorMessage`. */
+  | { kind: 'frozen'; refusal: { response: { status: number; data: ErrorBody } } }
   | { kind: 'message'; text: string }
   | { kind: 'unknown' };
 
@@ -349,6 +351,7 @@ export async function budgetFileFailure(error: unknown): Promise<BudgetFileFailu
   }
   if (status === 409 && message === STALE_SENTENCE) return { kind: 'stale' };
   if (status === 403 && code === 'DATA_ACCESS_LIMITED') return { kind: 'dataAccess', text: message };
+  if (status === 403 && code.startsWith('DATA_FROZEN')) return { kind: 'frozen', refusal: { response: { status, data: body } } };
   if (status === 401 || status === 403) return { kind: 'forbidden' };
   // A 400, 404, 409 or 422 carries a sentence written for the user (a frozen year, a missing file).
   if (message && status >= 400 && status < 500) return { kind: 'message', text: message };

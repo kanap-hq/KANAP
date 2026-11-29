@@ -8,7 +8,7 @@ import type { AiExecutionContextWithManager } from '../ai.types';
 import { compareText, numberMatch, paged, setMatch } from './ai-support.query';
 
 /**
- * The exchange rates and the currency settings as the Currency settings screen shows them, for the
+ * The exchange rates and the currency settings as the Currencies page shows them, for the
  * assistant and the MCP server: the family `exchange_rates`, one row per year and currency of the
  * screen's matrix (`ManualRatesService.listRateMatrix`, `GET /currency/rates`), the reporting
  * currency included, never a second formula. Each year reads its latest set of rates in the
@@ -55,8 +55,8 @@ export type AiExchangeRateRow = {
 
 export type AiExchangeRatesSettings = {
   reporting_currency: string;
-  default_opex_currency: string;
-  default_capex_currency: string;
+  /** The currency every new budget line, whatever its nature, and every new contract receive. */
+  default_currency: string;
   /** Empty: every currency is allowed (`allowed_currencies_note`). */
   allowed_currencies: string[];
   allowed_currencies_note?: string;
@@ -136,7 +136,7 @@ function againstOf(filters: Record<string, any> | undefined): string | null {
 function rateGapText(currency: string, year: number, missing: boolean): string {
   return missing
     ? `No ${currency} rate is recorded for ${year}, a year where ${currency} is used (missing_rates)`
-    : `The rate matrix of the Currency settings screen has no ${currency} rate for ${year} (the screen leaves the cell empty)`;
+    : `The rate matrix of the Currencies page has no ${currency} rate for ${year} (the page leaves the cell empty)`;
 }
 
 /**
@@ -234,12 +234,11 @@ function sortRows(rows: AiExchangeRateRow[], sort: string | undefined): AiExchan
     .map((entry) => entry.row);
 }
 
-function settingsBlock(settings: { reportingCurrency: string; defaultSpendCurrency: string; defaultCapexCurrency: string; allowedCurrencies: string[] | null }): AiExchangeRatesSettings {
+function settingsBlock(settings: { reportingCurrency: string; defaultSpendCurrency: string; allowedCurrencies: string[] | null }): AiExchangeRatesSettings {
   const allowed = settings.allowedCurrencies ?? [];
   return {
     reporting_currency: settings.reportingCurrency,
-    default_opex_currency: settings.defaultSpendCurrency,
-    default_capex_currency: settings.defaultCapexCurrency,
+    default_currency: settings.defaultSpendCurrency,
     allowed_currencies: [...allowed],
     ...(allowed.length ? {} : { allowed_currencies_note: 'Every currency is allowed: no list restricts the currencies of the budget lines.' }),
   };
@@ -275,11 +274,11 @@ export async function listAiExchangeRates(
   const notes = [
     directionNote(all, reporting),
     `A pair with ${reporting}, the reporting currency, reads on the row of the other currency: its rate and inverse_rate give both directions. against serves a pair of two other currencies.`,
-    `The rows are the matrix of the Currency settings screen: each year reads its latest set of rates in ${reporting}, and the currencies are those in use (the reporting currency, the default and allowed currencies, the currencies of the budget lines, of the company turnovers and of the contracts) and those with a manual rate. A currency outside them has no row. The reporting currency is 1 by definition (source identity).`,
+    `The rows are the matrix of the Currencies page: each year reads its latest set of rates in ${reporting}, and the currencies are those in use (the reporting currency, the default and allowed currencies, the currencies of the budget lines, of the company turnovers and of the contracts) and those with a manual rate. A currency outside them has no row. The reporting currency is 1 by definition (source identity).`,
     'A frozen budget version keeps the set of rates captured when it was frozen: its lines convert at that set, which can differ from the rate of the year here.',
   ];
   if (!all.some((row) => row.rate != null)) {
-    notes.push('No exchange rate is recorded in this workspace. Rates come from the configured rate sources or are entered by hand on the Currency settings screen; on an installation without a rate source they stay empty until someone enters them there.');
+    notes.push('No exchange rate is recorded in this workspace. Rates come from the configured rate sources or are entered by hand on the Currencies page; on an installation without a rate source they stay empty until someone enters them there.');
   }
   if (opts.limited) {
     notes.push('Within your access: the currencies in use are read from the budget lines and contracts you see, so a currency used only by lines outside your access has no row here, and its missing rates are not listed.');
@@ -295,7 +294,7 @@ export async function listAiExchangeRates(
     settings: settingsBlock(settings),
     missing_rates: missing,
     missing_rates_note: missing.length
-      ? `These currencies are used in these years without a rate in ${reporting}: their amounts are left out of the figures in ${reporting} until a rate is downloaded or entered on the Currency settings screen. The list covers every year, whatever the filters.`
+      ? `These currencies are used in these years without a rate in ${reporting}: their amounts are left out of the figures in ${reporting} until a rate is downloaded or entered on the Currencies page. The list covers every year, whatever the filters.`
       : 'No rate is missing: every currency in use has a rate for every year it is used in.',
     ...(against ? {
       against: {

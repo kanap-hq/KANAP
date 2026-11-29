@@ -1135,7 +1135,9 @@
     "allDepartments": "Tous les départements",
     "newCategoryName": "Nom de la nouvelle catégorie",
     "removeNamed": "Retirer {{name}}",
-    "chooseServer": "Choisir un serveur"
+    "chooseServer": "Choisir un serveur",
+    "multiChoiceSearch": "Rechercher",
+    "multiChoiceAdd": "Ajouter « {{value}} »"
   },
   "documentEditor": {
     "expandDocument": "Agrandir le document",

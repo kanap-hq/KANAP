@@ -41,7 +41,7 @@ The list gives you a filterable overview of every connection in your registry.
   - **Name**: Connection name (click to open workspace)
   - **Topology**: Server to server or Multi-server
   - **Source** / **Destination**: The connected endpoints
-  - **Protocols**: Network protocols shown as chips
+  - **Protocols**: Network protocols, ticked in a list
   - **Criticality**: Business importance, which may be derived from linked interfaces
   - **Data class**: Data sensitivity level
   - **PII**: Whether personal data traverses this connection

@@ -709,7 +709,7 @@
     },
     "cards": {
       "freezeTitle": "Daten einfrieren / auftauen",
-      "freezeDesc": "Sperren Sie Budgetspalten oder Mitarbeiterzahl-Metriken für ein bestimmtes Jahr",
+      "freezeDesc": "Sperren Sie Budgetspalten für ein bestimmtes Jahr",
       "copyBudgetTitle": "Budgetspalten kopieren",
       "copyBudgetDesc": "Kopieren Sie Beträge zwischen Jahren und Spalten, mit optionalem Prozentsatz, und Zuordnungen in ein anderes Jahr",
       "resetColumnTitle": "Budgetspalte leeren",
@@ -898,24 +898,24 @@
       "copyUnknown": "Der Server hat die Kopie nicht bestätigt, ihr Ergebnis ist daher unbekannt: Sie ist entweder vollständig ausgeführt oder gar nicht. Starten Sie die Vorschau erneut, um den aktuellen Stand zu sehen, bevor Sie erneut kopieren."
     },
     "currency": {
-      "title": "Währungseinstellungen",
+      "title": "Währungen",
       "loadError": "Aktuelle Währungseinstellungen konnten nicht geladen werden.",
-      "saveSuccess": "Währungseinstellungen erfolgreich aktualisiert",
       "failedToRefreshFx": "Wechselkurse konnten nicht aktualisiert werden",
       "failedToUpdate": "Einstellungen konnten nicht aktualisiert werden",
       "reportingCurrency": "Reporting-Währung",
       "reportingCurrencyHelp": "Hauptwährung für Berichte und Totale",
-      "defaultOpexCurrency": "Standard-OPEX-Währung",
-      "defaultOpexCurrencyHelp": "Füllt die Währung beim Erstellen neuer OPEX-Zeilen vor",
-      "defaultCapexCurrency": "Standard-CAPEX-Währung",
-      "defaultCapexCurrencyHelp": "Füllt die Währung beim Erstellen neuer CAPEX-Zeilen vor",
+      "defaultCurrency": "Standardwährung",
+      "defaultCurrencyHelp": "Füllt die Währung einer neuen Budgetzeile und eines neuen Vertrags vor",
       "allowedCurrencies": "Erlaubte Währungen",
-      "forceFxSync": "Wechselkurssynchronisierung erzwingen",
-      "fxRatesTitle": "Neueste Wechselkurs-Snapshots",
+      "allowedAll": "Alle Währungen",
+      "allowedLocked": "Reporting- oder Standardwährung: immer erlaubt",
+      "refreshRates": "Kurse aktualisieren",
+      "operationsTitle": "Vorgänge",
+      "fxRatesTitle": "Wechselkurse",
       "loadingRates": "Wechselkurse werden geladen…",
       "loadRatesError": "Wechselkurshistorie konnte nicht geladen werden.",
       "noRatesYet": "Noch keine Wechselkurs-Snapshots vorhanden.",
-      "noRatesHint": "Führen Sie \"Wechselkurssynchronisierung erzwingen\" aus, um einen zu erstellen.",
+      "noRatesHint": "Führen Sie \"Kurse aktualisieren\" aus, um einen zu erstellen.",
       "currencyCol": "Währung",
       "liveSpot": "Live-Spot",
       "quarterlyAvg": "Quartalsdurchschnitt",
@@ -1254,7 +1254,9 @@
     },
     "allocationWarnings": {
       "turnoverFxMissing": "{{company}} ist von der Zuordnung ausgeschlossen: kein Wechselkurs von {{currency}} nach {{reportingCurrency}} für {{year}}.",
-      "turnoverFxMissing_one": "{{company}} ist von der Zuordnung ausgeschlossen: kein Wechselkurs von {{currency}} nach {{reportingCurrency}} für {{year}}."
+      "turnoverFxMissing_one": "{{company}} ist von der Zuordnung ausgeschlossen: kein Wechselkurs von {{currency}} nach {{reportingCurrency}} für {{year}}.",
+      "turnoverFxMissingCount_one": "{{count}} Unternehmen ist von der Zuordnung ausgeschlossen: kein Wechselkurs von {{currencies}} nach {{reportingCurrency}} für {{year}}.",
+      "turnoverFxMissingCount_other": "{{count}} Unternehmen sind von der Zuordnung ausgeschlossen: kein Wechselkurs von {{currencies}} nach {{reportingCurrency}} für {{year}}."
     },
     "fxMissing": {
       "excluding_one": "{{count}} Zeile ohne Wechselkurs ausgeschlossen: {{pairs}}.",

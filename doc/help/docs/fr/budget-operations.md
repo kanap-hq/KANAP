@@ -7,21 +7,21 @@ Les paramètres du budget mettent à votre disposition un ensemble d'outils pour
 - Chemin : **Gestion budgétaire > Paramètres**
 - Autorisations : chaque carte s'affiche uniquement pour les utilisateurs qui peuvent l'utiliser (voir le tableau ci-dessous). **Paramètres** apparaît dans le menu dès que vous pouvez utiliser au moins une carte.
 
-La page d'accueil comporte deux sections. Chaque carte renvoie à un outil dédié. Une section vide est masquée.
+La page d'accueil affiche d'abord les paramètres, sous le titre de la page, puis la section **Opérations**. Chaque carte renvoie à un outil dédié. Une section vide est masquée.
 
 **Paramètres**
 
 | Outil | Objectif |
 |-------|----------|
-| **Devises** | Définir les devises de reporting et par défaut, et consulter les taux de change. Voir [Paramètres de devises](currencies.md) |
+| **Devises** | Définir les devises de reporting et par défaut, et consulter les taux de change. Voir [Devises](currencies.md) |
 | **Colonnes budgétaires** | Nommer les cinq colonnes budgétaires, choisir celles qui sont affichées et la colonne par défaut |
 | **Méthode de ventilation par défaut** | Définir la méthode que les lignes OPEX et CAPEX suivent par défaut |
+| **Geler / dégeler les données** | Verrouiller les colonnes budgétaires d'une année pour empêcher les modifications |
 
 **Opérations**
 
 | Outil | Objectif |
 |-------|----------|
-| **Geler / dégeler les données** | Verrouiller les colonnes budgétaires pour empêcher les modifications |
 | **Copier les colonnes budgétaires** | Copier les montants entre années et colonnes, avec un pourcentage facultatif, et les ventilations vers une autre année |
 | **Vider une colonne budgétaire** | Effacer toutes les données d'une colonne spécifique |
 | **Geler les données de référence** | Verrouiller les indicateurs des sociétés et des départements pour une année. Voir [Geler les données de référence et copier les indicateurs annuels](master-data-operations.md) |
@@ -29,12 +29,11 @@ La page d'accueil comporte deux sections. Chaque carte renvoie à un outil dédi
 
 | Cartes | Qui les voit |
 |---|---|
-| Devises, Geler / dégeler les données | Paramètres et opérations du budget au niveau Administrateur (`budget_ops:admin`) |
-| Colonnes budgétaires, Méthode de ventilation par défaut | Paramètres et opérations du budget au niveau Lecteur (`budget_ops:reader`, comme le rôle intégré Membre budget), en lecture seule. Les modifier nécessite le niveau administrateur (`budget_ops:admin`) |
+| Devises, Colonnes budgétaires, Méthode de ventilation par défaut, Geler / dégeler les données | Paramètres et opérations du budget au niveau Lecteur (`budget_ops:reader`, comme le rôle intégré Membre budget), en lecture seule. Les modifier nécessite le niveau administrateur (`budget_ops:admin`) |
 | Copier les colonnes budgétaires, Vider une colonne budgétaire | Budget au niveau administrateur (`budget:admin`). Chaque **Type de ligne** (**Tout**, **OPEX**, **CAPEX**) s'ouvre avec ce niveau |
 | Geler les données de référence, Copier les indicateurs annuels | Utilisateurs ayant accès au budget qui sont administrateurs de Paramètres et opérations du budget, des sociétés ou des départements. Les administrateurs des sociétés et des départements agissent sur leur propre périmètre |
 
-Le rôle intégré Administrateur budget voit toutes les cartes. Membre budget voit les cartes **Colonnes budgétaires** et **Méthode de ventilation par défaut**, qui s'ouvrent en lecture seule, et aucune opération. Lecteur budget lit les lignes budgétaires et non leurs réglages : l'entrée **Paramètres** du menu Gestion budgétaire ne s'affiche pas pour lui. Une personne dont l'accès aux données est limité ne voit aucune de ces cartes.
+Le rôle intégré Administrateur budget voit toutes les cartes. Membre budget voit les cartes **Devises**, **Colonnes budgétaires**, **Méthode de ventilation par défaut** et **Geler / dégeler les données**, qui s'ouvrent en lecture seule, et aucune opération. Lecteur budget lit les lignes budgétaires et non leurs réglages : l'entrée **Paramètres** du menu Gestion budgétaire ne s'affiche pas pour lui. Une personne dont l'accès aux données est limité ne voit aucune de ces cartes.
 
 Les colonnes budgétaires sont Budget, Révision, Prévision, Réalisé et Atterrissage prévu. Ce sont les noms standard. Votre organisation peut les renommer, en masquer certaines et choisir une colonne par défaut dans [Colonnes budgétaires](#colonnes-budgetaires). Chaque page ci-dessous affiche les noms choisis par votre organisation.
 
@@ -62,7 +61,7 @@ Sous les onglets, un tableau a une ligne par colonne budgétaire et une colonne 
 - L'action en bout de ligne agit sur les deux types à la fois. Elle affiche **Geler les deux** tant que l'une des deux cellules est ouverte, et gèle celle qui est ouverte. Une fois les deux gelées, elle affiche **Dégeler les deux**
 - Une cellule reste désactivée pendant l'enregistrement de son changement. Les onglets d'année attendent la fin de chaque changement
 
-Sans le niveau Administrateur sur Paramètres et opérations du budget, la page affiche les états en lecture seule, avec le message « Il vous faut le droit “Administrateur” sur “Paramètres et opérations du budget” pour utiliser cette page. »
+Sans le niveau Administrateur sur Paramètres et opérations du budget, la page affiche les états en lecture seule : aucune cellule ne peut être basculée et les actions de ligne ne sont pas affichées.
 
 ### Ce que fait le gel
 
@@ -86,7 +85,9 @@ Geler une autre colonne ne touche pas aux taux. Changer ensuite de colonne par d
 
 ### Autorisations
 
-Geler et dégeler nécessitent `budget_ops:admin`. La carte est masquée pour les autres utilisateurs.
+Geler et dégeler nécessitent `budget_ops:admin`. Les lecteurs de Paramètres et opérations du budget (`budget_ops:reader`), comme Membre budget, ouvrent la page en lecture seule. La carte est masquée pour les autres utilisateurs.
+
+Chaque gel et chaque dégel est inscrit au journal d'audit : qui, l'année, le type, la colonne, et l'état avant et après. Geler une colonne déjà gelée ne change rien : elle garde la personne et la date de son premier gel, et rien n'est inscrit. Dégeler une colonne ouverte ne change rien non plus.
 
 ---
 
@@ -330,6 +331,8 @@ La valeur par défaut est résolue à chaque affichage des ventilations : la mod
 ### Autorisations
 
 Modifier la méthode par défaut nécessite `budget_ops:admin`. Membre budget, qui lit Paramètres et opérations du budget (`budget_ops:reader`), ouvre la page en lecture seule : les mêmes champs, qu'il ne peut pas modifier, et pas de bouton **Rétablir la ventilation par défaut**. Il peut toujours choisir l'exercice à consulter. Lecteur budget et une personne dont l'accès aux données est limité ne peuvent pas ouvrir la page.
+
+Sans droit de lecture sur les sociétés, la page indique combien de sociétés contient la sélection, sans leurs noms, et la sélection ne peut pas être modifiée : **Sociétés sélectionnées** peut être conservé, pas choisi à nouveau. La répartition calculée n'est pas affichée, et l'avertissement sur les sociétés exclues faute de taux indique combien il y en a, sans leurs noms.
 
 Chaque modification inscrit sa propre entrée au journal d'audit.
 

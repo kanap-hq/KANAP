@@ -141,13 +141,13 @@ export const MODULE_SETTINGS_PAGES: SettingsPageEntry[] = [
     'ops:operations.cards.currencyTitle',
     [
       'ops:operations.currency.reportingCurrency',
-      'ops:operations.currency.defaultOpexCurrency',
-      'ops:operations.currency.defaultCapexCurrency',
+      'ops:operations.currency.defaultCurrency',
       'ops:operations.currency.allowedCurrencies',
       'ops:operations.currency.fxRatesTitle',
     ],
-    budgetSettingsAdmin,
+    budgetSettingsReader,
     { page: 'currencies' },
+    budgetSettingsAdmin,
   ),
   budgetOperation(
     'budget.columns',
@@ -190,8 +190,9 @@ export const MODULE_SETTINGS_PAGES: SettingsPageEntry[] = [
       'ops:operations.freeze.freezeBoth',
       'ops:operations.freeze.frozen',
     ],
-    budgetSettingsAdmin,
+    budgetSettingsReader,
     { page: 'budget-operations', section: 'Freeze / Unfreeze Data' },
+    budgetSettingsAdmin,
   ),
   budgetOperation(
     'budget.copy-budget',

@@ -599,7 +599,6 @@ async function setupSettings() {
   await apiPatch('/currency/settings', {
     reportingCurrency: 'EUR',
     defaultSpendCurrency: 'EUR',
-    defaultCapexCurrency: 'EUR',
     allowedCurrencies: ['EUR', 'USD'],
   });
   await ensureSampleExchangeRates();

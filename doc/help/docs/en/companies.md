@@ -60,7 +60,7 @@ The list shows all companies for your workspace. Use it to review key informatio
 
 - A metric that was never entered for the year shows **—**. A zero that was entered shows **0**
 - Numbers follow the language of Kadratis: a decimal comma in French, German and Spanish, a decimal point in English
-- The turnover of each row is in the company's base currency. The **Total** row is in the reporting currency: each turnover is converted at the rates of the year. When the default budget column of the year is frozen, those are the rates it fixed. Otherwise they are the current rates (see [Currency Settings](currencies.md))
+- The turnover of each row is in the company's base currency. The **Total** row is in the reporting currency: each turnover is converted at the rates of the year. When the default budget column of the year is frozen, those are the rates it fixed. Otherwise they are the current rates (see [Currencies](currencies.md))
 - When a currency has no rate for the year, the turnover of the companies in that currency is left out of the total, and the total names the currency and the number of companies left out. Kadratis fetches the missing rate in the background. A [manual rate](currencies.md#manual-rates) fixes it at once
 
 **Actions**:

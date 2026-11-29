@@ -303,7 +303,7 @@ Bei einem von Netbox verwalteten Asset sagt eine Zeile oben, dass Netbox die Fel
 - **Hostname**: Der Netzwerk-Hostname des Assets. Wird beim Erstellen des Assets aus dem Titel abgeleitet. Sie können ihn jederzeit ändern. Erforderlich, wenn eine Domäne ausgewählt ist. Erlaubt sind Buchstaben, Ziffern, Bindestriche und Punkte, wobei jeder Teil zwischen zwei Punkten höchstens 63 Zeichen lang ist. Ein Name wie `DL3.ROBOT-15MS.IE2000` ist also so gültig.
 - **Domäne**: Die Active Directory- oder DNS-Domäne, zu der das Asset gehört. Wählen Sie aus den in **IT-Landschaft > Einstellungen** konfigurierten Domänen. Systemoptionen umfassen „Workgroup“ (eigenständig) und „N/A“ (nicht zutreffend).
 - **FQDN**: Fully Qualified Domain Name, automatisch aus Hostname und DNS-Suffix der Domäne berechnet. Schreibgeschützt.
-- **Aliase**: Zusätzliche DNS-Namen oder Aliase für dieses Asset. Tippen und Enter drücken zum Hinzufügen.
+- **Aliase**: Zusätzliche DNS-Namen oder Aliase für dieses Asset. Öffnen Sie das Feld, geben Sie einen Alias ein und drücken Sie Enter, um ihn hinzuzufügen.
 
 **IP-Adressen**:
 

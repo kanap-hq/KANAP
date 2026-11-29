@@ -173,7 +173,7 @@ describe('ChangeTypeDialog', () => {
   it('a frozen column refuses the change: it says which, the button stays off', async () => {
     mocked.get.mockResolvedValue({ data: { ...BASE, blockers: [{ year: 2026, column: 'budget', column_name: 'Budget', nature: 'opex' }] } });
     renderDialog();
-    expect(await screen.findByText(/ops:shared\.changeType\.frozen .*"column":"Budget".*"year":2026.*"type":"OPEX"/)).toBeInTheDocument();
+    expect(await screen.findByText(/ops:shared\.changeType\.frozen .*"column":"ops:operations\.budgetColumns\.budget.*"year":2026.*"type":"OPEX"/)).toBeInTheDocument();
     expect(screen.getByText('ops:shared.changeType.frozenHelp')).toBeInTheDocument();
     expect(saveButton()).toBeDisabled();
   });
@@ -184,6 +184,17 @@ describe('ChangeTypeDialog', () => {
     expect(await screen.findByText(/ops:shared\.changeType\.datedRefusal\.successor .*"reference":"BL-40"/)).toBeInTheDocument();
     expect(screen.queryByLabelText('ops:shared.changeType.fromLabel')).toBeNull();
     expect(screen.getByText(/ops:shared\.changeType\.fromFirstYear .*"year":2025/)).toBeInTheDocument();
+  });
+
+  it('names a frozen column in the person\'s language, or as the workspace named it', async () => {
+    mocked.get.mockResolvedValue({ data: { ...BASE, blockers: [
+      { year: 2026, column: 'actual', column_name: 'Actuals', nature: 'opex' },
+      { year: 2027, column: 'revision', column_name: 'Revue T2', column_given_name: 'Revue T2', nature: 'capex' },
+    ] } });
+    renderDialog();
+    // The stand-in `t` shows the key of the column's label: the product name goes through the translation.
+    expect(await screen.findByText(/ops:shared\.changeType\.frozen .*"column":"ops:operations\.budgetColumns\.followUp/)).toBeInTheDocument();
+    expect(screen.getByText(/ops:shared\.changeType\.frozen .*"column":"Revue T2".*"year":2027/)).toBeInTheDocument();
   });
 
   it('shows the refusal of the server and keeps the dialog open', async () => {
