@@ -146,9 +146,16 @@ theme draws it on `kanap.bg.drawer`.
   longer offered." Its button "Stop offering" ticks the box for the person; Cancel closes. A
   free value is deleted without a dialog.
 - **Order**: a handle on the left only when order means something (administration zones: from
-  level 0 down). Otherwise no handle.
-- **Product values** that cannot be changed (lifecycle statuses): a line of text and the word
-  "Built-in" in grey, no action.
+  level 0 down; the classification catalogs: from the most critical level down, recovery waves in
+  restoration order). Otherwise no handle, and the list keeps its stored order: never a sort.
+- **Product values** that cannot be changed (lifecycle statuses, system domains): a line of text
+  and the word "Built-in" in grey, no box and no action. A box the server would ignore is not
+  shown.
+- **Checks of the list's own columns** (a CIDR, a VLAN, a duration): the sentence under the
+  column at fault, as soon as the row is typed; the list is not sent while a row breaks one. A row
+  just added and still empty says nothing.
+- **A catalog that must keep one value offered**: the "Stop offering" box of the last one is
+  disabled, and its Delete says "Keep at least one value offered." under the row.
 - **Restore the default lists**: a page header pill, confirmed ("The lists go back to the values
   shipped with Kadratis. Values still used by records are kept."), then a notice at the bottom of
   the page. The operation always succeeds.
@@ -164,7 +171,8 @@ theme draws it on `kanap.bg.drawer`.
 - The help sentence is in the `InfoHint` of the name reminder: "An empty field takes the
   translation shipped with Kadratis when there is one, otherwise the name."
 - A list has the button when its storage keeps translations: today the IT landscape lists and the
-  classification.
+  classification, except the subnets, which have no name. The administration zones and the
+  classification levels also translate their description.
 
 ## 6. The external connection
 

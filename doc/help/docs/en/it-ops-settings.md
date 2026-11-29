@@ -26,26 +26,27 @@ The page has two tabs, each with its own address, so a link or a bookmark opens 
 
 Changes save on their own. One indicator in the page header says whether they are saving, saved or not saved. When a list is refused, the reason shows under that list and the list goes back to its saved values.
 
-On the **Lists** tab, the **Classifications and continuity** editor sits at the top. Below it, lists are grouped into four collapsible sections:
+On the **Lists** tab, lists are grouped into five collapsible sections:
 
-1. **Locations**
-2. **Servers & connections**
-3. **Apps, services & interfaces**
-4. **Incidents**
+1. **Classifications and continuity**
+2. **Locations**
+3. **Servers & connections**
+4. **Apps, services & interfaces**
+5. **Incidents**
 
 The lists of the technologies are in two sections: **Technology families** and **Administration zones** under **Servers & connections**, **Hosting types** under **Locations**.
 
-Within a section, lists are sorted by name. Each list appears as an expandable panel with a short hint that says where its values are used (for example, *Applications / Category selector*). When the values alone do not say what a list is for, an information icon beside its name says it on hover. Click a panel header to expand it and see the values. Only one section loads its content when you first expand it, which keeps the page fast even when you have many lists.
+Within a section, lists are sorted by name, except the four catalogs of **Classifications and continuity**, which keep their business order. Each list appears as an expandable panel with a short hint that says where its values are used (for example, *Applications / Category selector*). When the values alone do not say what a list is for, an information icon beside its name says it on hover. Click a panel header to expand it and see the values. Only one section loads its content when you first expand it, which keeps the page fast even when you have many lists.
 
 ### Editor controls
 
-Each list is a table: the name, the list's own columns, **Stop offering**, then two icons per row, **Translate** and **Delete**.
+Each list is a table: the name, the list's own columns, **Stop offering**, then two icons per row, **Translate** and **Delete**. Subnets have no name: a subnet is known by its location and its CIDR, and has no **Translate** icon.
 
 - **Add an item**, under the table, adds a row at the bottom of the list with the cursor in its name. Its name field shows an example for that list. A row left empty is never saved.
 - Values keep the order you see. Kadratis does not sort them.
 - A typed name saves shortly after your last keystroke, or when you leave the field. A ticked box or a choice saves at once. Nothing saves while a row of the list breaks a rule below.
-
-Administration zones, connection types, domains and subnets have their own layout: their **Add an item** button sits above the table. It adds the row at the bottom of the list with the cursor in it, except for administration zones, where a new zone starts at the top.
+- Administration zones and the classification catalogs have a handle at the start of each row: drag a row by it to move it. With the keyboard, focus the handle, press Space, move with the arrow keys and press Space again.
+- A value that cannot change shows as a line of text, without a box or an icon.
 
 For long lists (more than 25 rows), the table virtualizes rows, showing about 20 at a time with smooth scrolling and sticky headers.
 
@@ -73,7 +74,7 @@ A list shows each value under the name the rest of Kadratis shows in your langua
 
 Typing a new name in the list makes it the base name of the value. The translation your workspace typed for your language goes, so that the field keeps what you typed; the translations of the other languages stay. Typing the name Kadratis ships for a shipped value in your language gives the value back its shipped name and its shipped translations.
 
-The **Translate** icon opens the languages of the value: the base name (and description for classification levels) and one field per language. A field left empty shows what is displayed instead, a shipped translation included. The icon stands out when the value has a translation your workspace typed. Saving translations never changes the base text, and a translated name can be used in CSV files and the API like the name itself, which is why it must not duplicate another value of the list.
+The **Translate** icon opens the languages of the value: the base name (and the description, for administration zones and classification levels) and one field per language. A field left empty shows what is displayed instead, a shipped translation included. The icon stands out when the value has a translation your workspace typed. Saving translations never changes the base text, and a translated name can be used in CSV files and the API like the name itself, which is why it must not duplicate another value of the list.
 
 ### Restore the default lists
 
@@ -132,7 +133,7 @@ The zones of your administration model. Kadratis ships the three tiers of the ti
 
 Rename them, add your own or retire them to match your administration policy or your privileged access model. The three tiers appear as long as the list has never been saved. Once it has been saved, even empty, Kadratis no longer adds them: add them yourself if you need them.
 
-The order of the list matters: the first zone is the most sensitive. Drag a row by its handle to move it. A new zone is added at the top, so move it to its place. The [Administration zones](administration-view.md) page shows the zones in this order and checks the assets against the first zone still offered.
+The order of the list matters: the first zone is the most sensitive. Drag a row by its handle to move it. A new zone is added at the bottom, as the least sensitive: move it to its place. A shipped zone shows its name and its description in your language until you change them. The [Administration zones](administration-view.md) page shows the zones in this order and checks the assets against the first zone still offered.
 
 **Columns**: Name, Administrator group, Description, Stop offering
 
@@ -162,12 +163,14 @@ The default list has a **Network** family for switches, routers and load balance
 
 A two-level catalog (category and entry) of connection protocols, with typical ports.
 
-**Columns**: Category (e.g., Database, Remote Access), Name, Typical ports, Stop offering
+**Columns**: Name, Category (e.g., Database, Remote Access), Typical ports, Stop offering
 
 **Where used**:
 - Connections workspace → **Connection Type** selector
 
-The **Typical ports** field is free text: you can enter single ports (`443`), lists (`80, 443`), ranges (`9101-9103`), or placeholders like `multiple` or `specify`.
+The **Typical ports** field is free text: you can enter single ports (`443`), lists (`80, 443`), ranges (`9101-9103`), or a word like `multiple`. The shipped custom types have no fixed port: their field is empty, and the port is given on each connection.
+
+A shipped category shows in your language. Typing it in your language keeps it shipped.
 
 Default categories include: Application, Authentication, Backup, Database, Email, File Sharing, File Transfer, Messaging, Monitoring, Network Services, Remote Access, Replication, Storage, VPN / Tunnel, Generic.
 
@@ -188,7 +191,7 @@ Hover the **Forest**, **Number of accounts** and **Number of computers** headers
 - Assets workspace → Network tab → **FQDN** (auto-computed from hostname + DNS suffix)
 - **IT Landscape > Administration zones**: domains grouped by forest, with their trusts, counts and domain controllers. See [Administration zones](administration-view.md#directory-services-and-domains).
 
-**System entries** (cannot be modified or deleted):
+**System entries** (cannot be modified or deleted, and shown as a line of text):
 - **Workgroup**: For standalone assets not joined to a domain
 - **N/A**: For asset types where domain membership doesn't apply (e.g., network devices, racks)
 
@@ -252,9 +255,12 @@ Define network subnets with CIDR notation and optional VLAN assignments. Each su
 - Assets workspace → Network tab → **Subnet** selector
 
 **Validation rules**:
+- each subnet needs a location and a network zone
 - CIDR must be valid IPv4 notation (e.g., `192.168.1.0/24`)
-- VLAN numbers must be between 1 and 4094
+- VLAN numbers must be whole numbers between 1 and 4094
 - CIDR and VLAN numbers are unique per location (same values can exist at different locations)
+
+The rule a row breaks shows under its column as you type, and the list saves once every row follows them. A new subnet starts at the first location, in the LAN zone, with the cursor in its CIDR.
 
 **Auto-population**: When you select a subnet on an Asset, the Network Zone is automatically populated from the subnet's configuration.
 
@@ -316,16 +322,18 @@ Categories that describe the primary purpose of each application or service.
 
 ### Classifications and continuity
 
-This editor configures the levels used to classify applications, and technologies in their Compliance tab. It is available to `settings:admin` users at the top of the page and opens as a single dialog with one list per catalog:
+The first section of the **Lists** tab holds the levels used to classify applications, and technologies in their Compliance tab. It has one list per catalog, in this order, each saved on its own:
 
-- **Business criticality**: the levels an application can be assigned. Each level has a name, a description shown under the name when choosing a level, an optional **maximum tolerable downtime** in minutes, and a **No longer offered** flag. The downtime documents the level and triggers a warning on an application whose RTO reaches it; it is an attribute of the level, not a value entered on applications.
+- **Business criticality**: the levels an application can be assigned. Each level has a name, a description shown under the name when choosing a level, an optional **maximum tolerable downtime** in whole minutes (empty means no limit), and **Stop offering**. The downtime documents the level and triggers a warning on an application whose RTO reaches it; it is an attribute of the level, not a value entered on applications.
 - **Cyber criticality**: independent consequence levels.
 - **Data confidentiality**: the data classes catalog, with descriptions.
 - **Recovery waves**: ordered restoration stages. The order does not represent severity or a time estimate.
 
-**Order is the position in the list.** Severity catalogs are listed from the most critical level at the top to the least critical at the bottom; recovery waves in restoration order. Use the arrows to move a level; the position drives the sort order of lists, the "highest level" rule used by interfaces and connections, and the order of the pickers. **Add level** appends at the bottom.
+**Order is the position in the list.** Severity catalogs are listed from the most critical level at the top to the least critical at the bottom; recovery waves in restoration order. Drag a level by its handle to move it; the position drives the sort order of lists, the "highest level" rule used by interfaces and connections, and the order of the pickers. **Add an item** adds a level at the bottom. A catalog holds 100 levels at most.
 
-**Changing the catalog never changes applications.** An application stores the code of its level. Renaming a level, editing its description or downtime, and reordering the catalog leave every application on the same level and do not invalidate reviews. A level still used by an application, interface or connection cannot be removed; mark it **No longer offered** instead: it stays visible on existing records and is no longer proposed for new ones.
+Each catalog keeps at least one level offered: the **Stop offering** box of the last one cannot be ticked, and its deletion is refused.
+
+**Changing the catalog never changes applications.** An application stores the code of its level. Renaming a level, editing its description or downtime, and reordering the catalog leave every application on the same level and do not invalidate reviews. A level still used by an application, interface or connection cannot be removed; tick **Stop offering** instead: it stays visible on existing records and is no longer proposed for new ones.
 
 Codes are generated from names and never shown; the naming rules above apply.
 
@@ -333,7 +341,7 @@ The business levels also power operational criticality on interfaces and connect
 
 #### Data confidentiality
 
-The **Data confidentiality** list holds the data classes used by applications and interfaces. The built-in levels (Public, Internal, Confidential, Restricted) cannot be deleted or deprecated.
+The **Data confidentiality** list holds the data classes used by applications and interfaces. Kadratis ships four levels (Public, Internal, Confidential, Restricted); like the other levels, they can be renamed, retired, or deleted while nothing uses them.
 
 **Where used**:
 - Applications workspace → Compliance tab → **Data Class** field
