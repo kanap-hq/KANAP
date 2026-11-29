@@ -188,6 +188,28 @@ describe('The IT landscape lists on the shared editor', () => {
     expect(description).toHaveValue('Desc FR');
   }, 20000);
 
+  it('says nothing of a refused description typed over since on a zone stored without one', async () => {
+    renderPage();
+    let refuse: (failure: unknown) => void = () => undefined;
+    patch.mockImplementationOnce(() => new Promise((_, reject) => { refuse = reject; }));
+    const section = await openSection('adminZones');
+    const description = within(section).getByRole('textbox', { name: 'Description Zone A' });
+    fireEvent.focus(description);
+    fireEvent.change(description, { target: { value: 'Core' } });
+    fireEvent.blur(description);
+    await waitFor(() => expect(sent('adminZones')).toHaveLength(1));
+    fireEvent.focus(description);
+    fireEvent.change(description, { target: { value: 'Core 2' } });
+    await act(async () => { refuse(Object.assign(new Error('No'), { response: { status: 409, data: { message: 'Zone refused.' } } })); });
+    await wait(50);
+    expect(screen.queryByText('Zone refused.')).toBeNull();
+    expect(screen.getAllByRole('status').some((node) => node.textContent === 'Not saved')).toBe(false);
+    expect(description).toHaveValue('Core 2');
+    await wait(800);
+    expect(sent('adminZones')).toHaveLength(2);
+    expect(sent('adminZones')[1].adminZones.find((zone: { code: string }) => zone.code === 'zone_a').description).toBe('Core 2');
+  }, 20000);
+
   it('keeps the zones in their order after an edit, and saves a drag as shown', async () => {
     renderPage();
     layRowsOut();

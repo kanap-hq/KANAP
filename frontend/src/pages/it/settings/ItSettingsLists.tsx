@@ -43,6 +43,8 @@ import {
   reducer,
   refusedCells,
   cellChanged,
+  sameRows,
+  rowsKey,
   sameAsStored,
   sendableRows,
   stripLocalIds,
@@ -164,8 +166,8 @@ const failedWhole = (error: unknown) => {
 type CellRefusal = { localId: string; column: string; keys: string[]; error: unknown; announce: boolean };
 
 /** A list's rows as compared with the stored ones (`sameAsStored`): what the server holds or is asked for. */
-const rowsKeyOf = (rows: any[]) => JSON.stringify(stripLocalIds(rows));
-const storedKeyOf = (state: SettingsState, id: ListId) => JSON.stringify((state.baseline as Record<string, unknown> | null)?.[id] || []);
+const rowsKeyOf = (rows: any[]) => rowsKey(rows);
+const storedKeyOf = (state: SettingsState, id: ListId) => rowsKey(((state.baseline as Record<string, unknown> | null)?.[id] as any[] | undefined) || []);
 
 /** The checks of a list's own columns (subnets, classification levels), by row. */
 function ownIssues(id: ListId, rows: any[]): Map<number, ListIssue[]> {
@@ -287,9 +289,9 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
         // changed since) is not one of what is shown: nothing is said, what is shown goes next.
         const putBack = refusedCells(latestStateRef.current, id, rows);
         const cells = failedWhole(error) ? [] : putBack;
-        const shownBefore = JSON.stringify(listRows(latestStateRef.current, id));
+        const shownBefore = listRows(latestStateRef.current, id);
         dispatch({ type: 'refused', id, sent: rows });
-        if (JSON.stringify(listRows(latestStateRef.current, id)) === shownBefore) return;
+        if (sameRows(listRows(latestStateRef.current, id), shownBefore)) return;
         const refusal = {};
         setPutBacks((current) => {
           const next = new Map(current);

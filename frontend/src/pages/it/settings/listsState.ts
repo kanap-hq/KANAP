@@ -141,7 +141,12 @@ export function sendableRows(state: SettingsState, id: ListId): any[] {
 
 /** The rows, blank ones aside, are those stored. */
 export function sameAsStored(state: SettingsState, id: ListId, rows: any[]): boolean {
-  return JSON.stringify(stripLocalIds(rows)) === JSON.stringify(storedRows(state.baseline, id));
+  return rowsKey(rows) === rowsKey(storedRows(state.baseline, id));
+}
+
+/** A list's rows as one text, whatever the order of their keys: what the server holds or is asked for. */
+export function rowsKey(rows: any[]): string {
+  return cell(stripLocalIds(rows));
 }
 
 /**
@@ -155,8 +160,20 @@ function storedWithIds(state: SettingsState, id: ListId, keepIds = false): Setti
   return { ...withRows(state, id, rows), storedIds: { ...state.storedIds, [id]: rows.map((row) => row.localId) } };
 }
 
-const cell = (value: unknown) => JSON.stringify(value);
-const rowText = (row: any) => JSON.stringify(stripLocalIds([row])[0]);
+// A value as text, its keys in a fixed order: two rows that hold the same values read the same,
+// whatever order their keys were written in.
+const ordered = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(ordered);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, ordered((value as Record<string, unknown>)[key])]));
+};
+const cell = (value: unknown) => JSON.stringify(ordered(value));
+const rowText = (row: any) => cell(stripLocalIds([row])[0]);
+
+/** Two lists show the same rows: the same rows (local ids), in the same order, with the same values. */
+export function sameRows(one: any[], other: any[]): boolean {
+  return one.length === other.length && one.every((row, index) => row.localId === other[index].localId && rowText(row) === rowText(other[index]));
+}
 
 /**
  * The rows after a refused save, cell by cell: a cell that still shows what was sent shows its
@@ -291,7 +308,7 @@ export function reducer(state: SettingsState, action: Action): SettingsState {
       if (!state.baseline) return state;
       // Nothing changed since the save was sent, no row added since: the stored list, as it is stored.
       const shown = listRows(state, action.id);
-      if (shown.length === action.sent.length && shown.every((row, index) => row.localId === action.sent[index].localId && rowText(row) === rowText(action.sent[index]))) {
+      if (sameRows(shown, action.sent)) {
         return reducer(state, { type: 'revertList', id: action.id });
       }
       return withDirty(state, action.id, afterRefusal(state, action.id, action.sent));
