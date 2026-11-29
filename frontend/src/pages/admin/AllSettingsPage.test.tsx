@@ -185,14 +185,14 @@ describe('AllSettingsPage', () => {
     expect(linksOf('Administration')).not.toContain('Data access');
   });
 
-  it.each([['reader'], ['admin']])('shows an organization %s alone the audit log, Authentication and Branding', (level) => {
+  it.each([['reader'], ['admin']])('shows an organization %s alone Roles, the audit log, Authentication and Branding', (level) => {
     as({ perms: { organization: level } });
     renderPage();
     expect(groupNames()).toEqual(['My account', 'Administration']);
-    expect(linksOf('Administration')).toEqual(['Audit log', 'Authentication', 'Branding']);
+    expect(linksOf('Administration')).toEqual(['Roles', 'Audit log', 'Authentication', 'Branding']);
   });
 
-  it('shows an organization reader with limited data access Authentication and Branding, not the audit log', () => {
+  it('shows an organization reader with limited data access Authentication and Branding, not the audit log nor Roles', () => {
     as({ perms: { organization: 'reader' }, limited: true });
     renderPage();
     expect(linksOf('Administration')).toEqual(['Authentication', 'Branding']);

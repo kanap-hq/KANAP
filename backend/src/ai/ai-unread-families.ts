@@ -86,6 +86,12 @@ export type AiUnreadFamily = {
    */
   usersAdminOnly?: true;
   /**
+   * With `usersAdminOnly`: also read for a person who reads the organization with access to all
+   * data, as its screen opens to them read-only (Admin › Roles, the family `entityType`): left out
+   * for them too (`AiUnreadFamiliesReach.readable`), and both rights are named for the others.
+   */
+  organizationReaders?: { entityType: string };
+  /**
    * Read by the tools for a person with the Reporting right, as its screens (the families
    * `chargeback` and `chargeback_lines`): left out for them, and said with the right for the others.
    */
@@ -118,7 +124,7 @@ export type AiAdminFamiliesGap = 'right' | 'all_data' | null;
 /**
  * What the person reads among the families kept for one right: `reports`, the chargeback reports
  * (the Reporting right, `canReadEntityType(…, 'chargeback')`); `readable`, the families of the
- * entries read as a family (`readAs`) the person reads. Undefined: not known (the tool
+ * entries read as a family (`readAs`, `organizationReaders`) the person reads. Undefined: not known (the tool
  * descriptions, common to everyone), the right is named. `omitReadAs`: the readable families are
  * not known and the families read with the right of their page are left out, as in
  * `AI_UNREAD_FAMILIES_SENTENCE` (a chat profile without the read tools).
@@ -126,7 +132,13 @@ export type AiAdminFamiliesGap = 'right' | 'all_data' | null;
 export type AiUnreadFamiliesReach = { reports?: boolean; readable?: readonly string[]; omitReadAs?: boolean };
 
 /** What a person lacks to read a family of the administrators of users, in words. */
-function usersAdminGapHint(gap: AiAdminFamiliesGap | undefined): string {
+function usersAdminGapHint(gap: AiAdminFamiliesGap | undefined, organizationReaders: boolean): string {
+  if (organizationReaders && gap !== 'all_data') {
+    // Without the users right: neither right with access to all data, since the family is not read.
+    return gap === 'right'
+      ? 'The tools read it for a person with the right to administer users or to read the organization, with access to all data; this person has neither with access to all data.'
+      : 'The tools read it for a person with the right to administer users or to read the organization, and access to all data only.';
+  }
   if (gap === 'right') return 'The tools read it for a person with the right to administer users, which this person\'s role does not give.';
   if (gap === 'all_data') return 'The tools read it for a person with the right to administer users and access to all data; this person\'s access is limited to part of the data.';
   return 'The tools read it for a person with the right to administer users and access to all data only.';
@@ -152,7 +164,7 @@ function readsFamily(entry: AiUnreadFamily, reach: AiUnreadFamiliesReach | undef
 
 /** The words that say what is missing for a family kept for a right; undefined for the others. */
 function gapHint(entry: AiUnreadFamily, gap: AiAdminFamiliesGap | undefined, reach: AiUnreadFamiliesReach | undefined): string | undefined {
-  if (entry.usersAdminOnly) return usersAdminGapHint(gap);
+  if (entry.usersAdminOnly) return usersAdminGapHint(gap, !!entry.organizationReaders);
   if (entry.reportingOnly) return reportingGapHint(reach?.reports);
   if (entry.readAs) return readAsGapHint(entry.readAs, reach);
   return undefined;
@@ -226,6 +238,7 @@ export const AI_UNREAD_FAMILIES: readonly AiUnreadFamily[] = [
     screen: ['admin', 'roles'],
     terms: /\br[oô]les?\b|\brollen?\b|\bpermissions?\s+(of|du|des|de)\b|\bdroits?\s+(du|des|d['’]un)\s+r[oô]les?\b/i,
     usersAdminOnly: true,
+    organizationReaders: { entityType: 'roles' },
   },
   {
     family: 'audit log',
@@ -309,7 +322,9 @@ export function unreadFamilyScreen(entry: AiUnreadFamily, language: AiScreenLang
  * is null, and the chargeback reports when they read them.
  */
 function unreadFamilies(gap: AiAdminFamiliesGap | undefined, reach: AiUnreadFamiliesReach | undefined): AiUnreadFamily[] {
-  return AI_UNREAD_FAMILIES.filter((entry) => !(entry.usersAdminOnly && gap === null) && !(entry.reportingOnly && reach?.reports === true)
+  return AI_UNREAD_FAMILIES.filter((entry) => !(entry.usersAdminOnly && gap === null)
+    && !(entry.organizationReaders && reach?.readable?.includes(entry.organizationReaders.entityType))
+    && !(entry.reportingOnly && reach?.reports === true)
     && !readsFamily(entry, reach) && !(entry.readAs && reach?.omitReadAs));
 }
 
@@ -344,7 +359,7 @@ export const AI_UNREAD_FAMILIES_SENTENCE =
     // The families read with the right of their page are families of these tools, as any other.
     .filter((entry) => !entry.readAs)
     .map((entry) => (entry.usersAdminOnly
-      ? `${entry.family} (read for administrators of users with access to all data only)`
+      ? `${entry.family} (read for administrators of users${entry.organizationReaders ? ' or readers of the organization' : ''} with access to all data only)`
       : entry.reportingOnly ? `${entry.family} (read for people with the Reporting right only)` : entry.family))
     .join('; ')}. `
   + 'A search or list without a match is no proof that such a record does not exist: say that you cannot read it and name the screen that shows it, '
@@ -469,7 +484,10 @@ export function unmatchedReferenceFamilyNote(
 }
 
 /** The families of the entries read as a family (`readAs`), whose right `unreadFamiliesReachOf` probes. */
-const READ_AS_ENTITY_TYPES = AI_UNREAD_FAMILIES.flatMap((entry) => (entry.readAs ? [entry.readAs.entityType] : []));
+const READ_AS_ENTITY_TYPES = AI_UNREAD_FAMILIES.flatMap((entry) => [
+  ...(entry.readAs ? [entry.readAs.entityType] : []),
+  ...(entry.organizationReaders ? [entry.organizationReaders.entityType] : []),
+]);
 
 /**
  * What the person reads among the families kept for a right (`AiUnreadFamiliesReach`), through the

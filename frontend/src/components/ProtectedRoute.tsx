@@ -31,7 +31,19 @@ type RouteRequirement = {
   level: 'reader' | 'contributor' | 'member' | 'manager' | 'admin';
   /** Also refused to a person whose data access is limited. */
   allData?: true;
+  /** A second right that also opens the page (Admin › Roles, read-only for a reader of the organization). */
+  or?: RouteRequirement;
 };
+
+/** Whether the person meets a requirement or its second right (`or`). */
+function meetsRouteRequirement(
+  requirement: RouteRequirement,
+  hasLevel: (resource: string, level: RouteRequirement['level']) => boolean,
+  dataAccessLimited: boolean,
+): boolean {
+  return (hasLevel(requirement.resource, requirement.level) && !(requirement.allData && dataAccessLimited))
+    || (!!requirement.or && meetsRouteRequirement(requirement.or, hasLevel, dataAccessLimited));
+}
 
 /**
  * What opens each page under `/admin/`, by its first segment. A page of the Administration menu
@@ -43,7 +55,7 @@ type RouteRequirement = {
  */
 export const ADMIN_ROUTE_REQUIREMENTS: Record<string, RouteRequirement | 'signedIn'> = {
   users: { resource: 'users', level: 'admin' },
-  roles: { resource: 'users', level: 'admin' },
+  roles: { resource: 'users', level: 'admin', or: { resource: 'organization', level: 'reader', allData: true } },
   'data-access': { resource: 'users', level: 'admin', allData: true },
   auth: { resource: 'organization', level: 'reader' },
   branding: { resource: 'organization', level: 'reader' },
@@ -385,6 +397,11 @@ export default function ProtectedRoute() {
     } else if (isAdminIntegrationsRoute) {
       if (!hasLevel('ai_settings', 'admin') && !hasLevel('infrastructure', 'admin')) {
         return refuse();
+      }
+    } else if (requirement?.or) {
+      if (!meetsRouteRequirement(requirement, hasLevel, dataAccessLimited)) {
+        // Neither right: the first one is named, unless the access is limited (no right would help).
+        return dataAccessLimited ? refuse() : refuse(requirement);
       }
     } else if (requirement?.allData && dataAccessLimited) {
       // Reserved to people with access to all data: no module right would help.
