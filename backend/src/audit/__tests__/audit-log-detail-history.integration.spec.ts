@@ -466,6 +466,16 @@ async function testOutsideHistoryIds(tenantId: string, data: HistorySeed, foreig
     });
     assert.equal(nameOf(await detail(runner, tenantId, subnets, everything), data.location), names.location, 'a subnet\'s location');
     withheld((await detail(runner, tenantId, subnets, ORGANIZATION_ONLY)).referenced_records?.[data.location.toLowerCase()], 'location');
+    // Only its location is an id: a description that reads as one names and announces nothing.
+    const described = await audit(runner, {
+      table: 'tenants', recordId: tenantId, action: 'update',
+      before: { subnets: [] }, after: { subnets: [{ location_id: data.location, cidr: '10.0.2.0/24', description: data.asset }] },
+    });
+    for (const permissions of [everything, ORGANIZATION_ONLY]) {
+      const answered = (await detail(runner, tenantId, described, permissions)).referenced_records ?? {};
+      assert.equal(answered[data.asset.toLowerCase()], undefined, `a description is free text: ${JSON.stringify(answered)}`);
+      assert.ok(answered[data.location.toLowerCase()], 'the subnet\'s location is still read');
+    }
 
     // One read per family, whatever the number of ids, each scoped by its tenant.
     const familyReads = (statements: string[]) => statements.filter((sql) => /\bFROM\s+(locations|assets)\b/i.test(sql));

@@ -52,11 +52,14 @@ function uuidsOf(value: unknown): string[] {
   return [];
 }
 
-/** The ids a value holds at any depth: a map's values, the fields of a list of objects. */
-function uuidsWithin(value: unknown): string[] {
-  if (Array.isArray(value)) return value.flatMap(uuidsWithin);
-  if (isObject(value)) return Object.values(value).flatMap(uuidsWithin);
-  return uuidsOf(value);
+/** The id field of the objects of a list outside the history (`<table>.<field>`): a subnet's location. */
+const OBJECT_LIST_ID_FIELDS: Readonly<Record<string, string>> = { 'tenants.subnets': 'location_id' };
+
+/** The ids of a field outside the history: an id, a list of ids, a map's values, or the id field of a list of objects. */
+function outsideIds(table: string, field: string, value: unknown): string[] {
+  const idField = OBJECT_LIST_ID_FIELDS[`${table}.${field}`];
+  if (idField) return Array.isArray(value) ? value.flatMap((item) => (isObject(item) ? uuidsOf(item[idField]) : [])) : [];
+  return uuidsOf(isObject(value) ? Object.values(value) : value);
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -207,7 +210,7 @@ export function auditReferenceIds(entry: AuditEntryPayload): Map<FamilyKey, Set<
       const outsideFamily = Object.prototype.hasOwnProperty.call(outside, field) ? outside[field] : undefined;
       const family = rule?.family ?? outsideFamily;
       // Outside the history, the ids may sit in a map of matches or in a list of objects.
-      if (family) add(family, outsideFamily ? uuidsWithin(value) : uuidsOf(value));
+      if (family) add(family, outsideFamily ? outsideIds(entry.table_name, field, value) : uuidsOf(value));
       else if (isPersonField(field)) add('user', uuidsOf(value));
     }
     // A budget line's dimensions (`analytics_values`): the dimension by its key, its value by the

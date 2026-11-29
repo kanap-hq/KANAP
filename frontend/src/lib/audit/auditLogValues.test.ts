@@ -1082,6 +1082,13 @@ describe('lists of ids in the audit detail', () => {
     expect(text).toContain(t('auditLogs.values.identifier'));
     expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/);
   });
+
+  it('keeps as written a description that reads as an id', () => {
+    const subnets = [{ location_id: ids[0], cidr: '10.0.0.0/24', description: ids[1] }];
+    const text = formatAuditValue(subnets, 'subnets', context({ table: 'tenants', referencedRecords })).text;
+    expect(text).toContain('COMP-1 Alpha');
+    expect(text).toContain(`"description":"${ids[1]}"`);
+  });
 });
 
 describe('installation limits in the audit detail', () => {

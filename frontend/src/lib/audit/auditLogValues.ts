@@ -1724,11 +1724,19 @@ function isIdText(value: unknown): value is string {
   return typeof value === 'string' && UUID_PATTERN.test(value.trim());
 }
 
-/** A value kept whole (a list of objects), each id it holds replaced by the record the API names. */
-function namedIds(value: unknown, context: AuditValueContext): unknown {
-  if (isIdText(value)) return (referencedText(context, value.trim()) ?? identifier(context, value)).text;
-  if (Array.isArray(value)) return value.map((item) => namedIds(item, context));
-  if (isPlainObject(value)) return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, namedIds(item, context)]));
+/** A key of a nested object that holds an id (`id`, `location_id`, `owner_ids`): any other text stays as written. */
+export function isNestedIdKey(key: string): boolean {
+  return key === 'id' || /_ids?$/.test(key);
+}
+
+/**
+ * A value kept whole (a list of objects), each id it holds replaced by the record the API names. In
+ * an object, only the fields of an id are ids: a description that reads as one stays as written.
+ */
+function namedIds(value: unknown, context: AuditValueContext, idPlace = true): unknown {
+  if (isIdText(value)) return idPlace ? (referencedText(context, value.trim()) ?? identifier(context, value)).text : value;
+  if (Array.isArray(value)) return value.map((item) => namedIds(item, context, idPlace));
+  if (isPlainObject(value)) return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, namedIds(item, context, isNestedIdKey(key))]));
   return value;
 }
 

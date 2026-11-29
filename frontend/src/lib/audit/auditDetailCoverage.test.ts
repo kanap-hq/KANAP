@@ -5,7 +5,7 @@ import OBJECT_PAYLOADS from './__fixtures__/audit-object-payloads.json';
 import { SETTINGS_AUDIT_PAYLOADS } from './__fixtures__/settingsAuditPayloads';
 import type { Translate } from './auditLogLabels';
 import {
-  auditFieldLabel, auditFields, AUDIT_PATH_SEPARATOR, auditEnumeratedField, auditHasNonObjectPayload, auditReadTable, auditRecordRef, auditRowLabel, formatAuditValue, isUserIdField,
+  auditFieldLabel, auditFields, AUDIT_PATH_SEPARATOR, auditEnumeratedField, auditHasNonObjectPayload, auditReadTable, auditRecordRef, auditRowLabel, formatAuditValue, isNestedIdKey, isUserIdField,
 } from './auditLogValues';
 
 // Every table the audit log may name reads in the detail: either the record history declares it
@@ -185,13 +185,12 @@ function serverNamedFields(): Set<string> {
 }
 const SERVER_NAMED = serverNamedFields();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const UUID_ANYWHERE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
-/** Every id a value holds, at any depth. */
-function uuidsIn(value: unknown): string[] {
-  if (typeof value === 'string') return UUID.test(value.trim()) ? [value.trim()] : [];
-  if (Array.isArray(value)) return value.flatMap(uuidsIn);
-  if (value && typeof value === 'object') return Object.values(value).flatMap(uuidsIn);
+/** Every id a value holds, at any depth: in an object, the fields of an id only (`isNestedIdKey`), as the detail reads them. */
+function uuidsIn(value: unknown, idPlace = true): string[] {
+  if (typeof value === 'string') return idPlace && UUID.test(value.trim()) ? [value.trim()] : [];
+  if (Array.isArray(value)) return value.flatMap((item) => uuidsIn(item, idPlace));
+  if (value && typeof value === 'object') return Object.entries(value).flatMap(([key, item]) => uuidsIn(item, isNestedIdKey(key)));
   return [];
 }
 const CODE = /^[a-z][a-z0-9_-]*$/;
@@ -238,8 +237,9 @@ function unread(table: string, payload: WriterPayload): string[] {
       const parts = text.split(/\n|, /);
       // An id the detail cannot name reads "Identifier": allowed only where declared.
       if (text.includes(IDENTIFIER) && !identifierAllowed) out.push(`${table}.${field}: identifier`);
-      // No id is ever shown, wherever it sits in the value (a list, a nested object, a list of objects).
-      if (UUID_ANYWHERE.test(text)) out.push(`${table}.${field}: uuid`);
+      // No id is ever shown, wherever it sits in the value (a list, a nested object, a list of
+      // objects); free text that reads as an id (a description) stays as written.
+      if (uuidsIn(value).some((id) => text.toLowerCase().includes(id.toLowerCase()))) out.push(`${table}.${field}: uuid`);
       for (const item of Array.isArray(value) ? value : [value]) {
         if (typeof item === 'string' && CODE.test(item) && parts.includes(item)) out.push(`${table}.${field}=${item}: code`);
       }
@@ -377,6 +377,11 @@ describe('audit log detail coverage', () => {
     // A list of ids reads as the page's cell reads it, whole: never an id shown.
     expect(one({ company_ids: [] }, { company_ids: ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'] }))
       .toEqual(['some_new_table.company_ids: identifier']);
+    // Free text that reads as an id (a subnet's description) is no forgotten id; its location is named.
+    expect(unread('tenants', {
+      writer: 'x.ts:1', action: 'update', before: { subnets: [] },
+      after: { subnets: [{ location_id: '11111111-1111-4111-8111-111111111111', cidr: '10.0.0.0/24', description: '22222222-2222-4222-8222-222222222222' }] },
+    })).toEqual([]);
     // The ids the server names are read from its lists, so a field it stops naming fails here.
     if (hasBackend) {
       for (const field of ['ai_adapter_configs.site_map', 'ai_adapter_configs.cluster_map', 'portfolio_team_member_configs.team_id', 'portfolio_teams.parent_id']) {
