@@ -170,7 +170,7 @@ Klicken Sie auf eine Zeile, um den Arbeitsbereich zu öffnen. Der Arbeitsbereich
 
 Die Reiter sind **Übersicht**, **Bereitstellungen**, **Schnittstellen**, **Betrieb**, **Compliance**, **Beziehungen** und **Verlauf** (die Änderungen an der Anwendung, siehe [Verlauf der Datensätze](record-history.md)).
 
-**Nicht mehr angebotene Werte**: Kategorie, Lebenszyklus, Zugriffsmethoden und der Lebenszyklus einer Bereitstellung bieten die Werte an, die in den [IT-Landschaft-Einstellungen](it-ops-settings.md) noch angeboten werden. Ein als **Nicht mehr anbieten** markierter Wert bleibt bei den Anwendungen, die ihn bereits haben, und sie behalten ihn beim Speichern. Andere Anwendungen können ihn nicht übernehmen, weder auf dieser Seite noch per Massenänderung, CSV-Import oder über Kad.
+**Nicht mehr angebotene Werte**: Kategorie, Lebenszyklus, Zugriffsmethoden und der Lebenszyklus einer Bereitstellung bieten die Werte an, die in den [IT-Landschaft-Einstellungen](it-ops-settings.md) noch angeboten werden. Ein Wert, bei dem **Nicht mehr anbieten** angekreuzt ist, bleibt bei den Anwendungen, die ihn bereits haben, und sie behalten ihn beim Speichern. Andere Anwendungen können ihn nicht übernehmen, weder auf dieser Seite noch per Massenänderung, CSV-Import oder über Kad.
 
 ### Kopfzeile
 
@@ -715,7 +715,7 @@ Für Felder, die in **IT-Landschaft > Einstellungen** konfiguriert sind, können
 
 Das System normalisiert Werte automatisch beim Import, sodass `Line-of-business`, `line-of-business` und `lob` alle zur gleichen Kategorie aufgelöst werden. Die Bezeichnungen, die der Bildschirm zeigt, werden auf Englisch, Französisch, Deutsch und Spanisch akzeptiert: `Active`, `Actif`, `Aktiv` und `Activo` bezeichnen denselben Lebenszyklus. Eine in einer Sprache exportierte Datei lässt sich daher in einer anderen importieren.
 
-Eine Kategorie, ein Lebenszyklus oder eine Zugriffsmethode, die als **Nicht mehr anbieten** markiert ist, wird in einer Zeile abgelehnt, deren Anwendung den Wert nicht bereits hat. Der Zeilenfehler listet die zulässigen Werte auf.
+Eine Kategorie, ein Lebenszyklus oder eine Zugriffsmethode, bei der **Nicht mehr anbieten** angekreuzt ist, wird in einer Zeile abgelehnt, deren Anwendung den Wert nicht bereits hat. Der Zeilenfehler listet die zulässigen Werte auf.
 
 ### Abgleich und Updates
 

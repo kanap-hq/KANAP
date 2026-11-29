@@ -2515,7 +2515,7 @@
       "addTaskType": "Ajouter un type de tâche",
       "addValue": "Ajouter une valeur",
       "addPhase": "Ajouter une phase",
-      "seedDefaults": "Initialiser les valeurs par défaut",
+      "seedDefaults": "Ajouter les valeurs par défaut",
       "addEmploymentType": "Ajouter un type de contrat"
     },
     "fields": {
@@ -2536,6 +2536,7 @@
       "empty": "Aucun critère d'évaluation configuré pour le moment. Ajoutez des critères pour activer l'évaluation des demandes.",
       "dragToReorder": "Glisser pour réorganiser",
       "reorderHint": "Faites glisser la poignée à gauche pour réorganiser les critères. L'ordre s'applique à l'évaluation des demandes.",
+      "orderHint": "L'ordre s'applique à l'évaluation des demandes.",
       "chips": {
         "inverted": "Inversé",
         "weight": "Pondération : {{value}}"
@@ -2544,11 +2545,13 @@
         "editTitle": "Modifier le critère",
         "createTitle": "Créer un critère",
         "weight": "Pondération",
+        "weightPositive": "Saisissez une pondération supérieure à 0.",
         "inverted": "Inversé (position plus haute = score plus bas)",
         "scaleValues": "Valeurs de l'échelle (dans l'ordre)",
         "scaleValuesDescription": "Pour les critères non inversés : première valeur = score le plus bas, dernière valeur = score le plus haut. Pour les critères inversés : première valeur = score le plus haut, dernière valeur = score le plus bas.",
         "valueLabelPlaceholder": "Libellé de la valeur",
         "mandatory": "Obligatoire",
+        "mandatoryHint": "Une seule valeur du portefeuille peut être obligatoire : cocher celle-ci décoche l'autre.",
         "defaults": {
           "low": "Bas",
           "high": "Haut"
@@ -2558,7 +2561,8 @@
         "updateFailed": "Échec de la mise à jour du critère",
         "updateSettingsFailed": "Échec de la mise à jour des paramètres",
         "deleteFailed": "Échec de la suppression du critère",
-        "reorderFailed": "Échec de la réorganisation des critères"
+        "reorderFailed": "Échec de la réorganisation des critères",
+        "duplicateName": "Un autre critère porte déjà ce nom."
       },
       "confirmDelete": "Ses évaluations existantes sont supprimées aussi. Cette action est irréversible."
     },
@@ -2574,7 +2578,8 @@
       "messages": {
         "seedDefaultsFailed": "Échec de l'initialisation des valeurs par défaut",
         "updateFailed": "Échec de la mise à jour de la compétence",
-        "deleteFailed": "Échec de la suppression de la compétence"
+        "deleteFailed": "Échec de la suppression de la compétence",
+        "duplicateName": "Cette catégorie a déjà une compétence de ce nom."
       }
     },
     "phaseTemplates": {
@@ -2598,7 +2603,8 @@
         }
       },
       "messages": {
-        "deleteFailed": "Échec de la suppression du modèle"
+        "deleteFailed": "Échec de la suppression du modèle",
+        "duplicateName": "Un autre modèle de phase porte déjà ce nom."
       }
     },
     "classification": {

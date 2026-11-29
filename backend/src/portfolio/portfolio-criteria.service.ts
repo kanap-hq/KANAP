@@ -15,6 +15,7 @@ import {
   listChangedCriteria,
 } from './utils/activity-labels';
 import { detectChanges, FieldConfig } from '../common/change-detection';
+import { duplicateNameException } from '../common/duplicate-name';
 import { tenantSeedLanguage } from '../analytics/recommended-dimensions.seed';
 import { defaultCriteriaIn } from './default-criteria.seed';
 
@@ -31,6 +32,171 @@ const OVERRIDE_FIELDS: FieldConfig[] = [
   { field: 'override_justification' },
   { field: 'priority_score', compare: 'number' },
 ];
+
+const DUPLICATE_CRITERION = 'Another criterion already has this name.';
+
+/** An enabled criterion as the score reads it: its weight, its direction and its scale in order. */
+export type ScoringCriterion = {
+  id: string;
+  weight: number | string;
+  inverted: boolean;
+  values: Array<{ id: string; position: number; triggers_mandatory_bypass: boolean }> | null;
+};
+
+/** The enabled criteria of the tenant with their scales, read once for any number of evaluations. */
+export async function loadScoringCriteria(mg: EntityManager, tenantId: string): Promise<ScoringCriterion[]> {
+  return mg.query(
+    `SELECT c.id, c.weight, c.inverted,
+       (SELECT json_agg(json_build_object('id', v.id, 'position', v.position, 'triggers_mandatory_bypass', v.triggers_mandatory_bypass) ORDER BY v.position)
+          FROM portfolio_criterion_values v
+         WHERE v.tenant_id = $1 AND v.criterion_id = c.id) AS values
+       FROM portfolio_criteria c
+      WHERE c.tenant_id = $1 AND c.enabled = true
+      ORDER BY c.display_order`,
+    [tenantId],
+  );
+}
+
+/**
+ * The priority score of one evaluation (`{ criterionId: valueId }`): none when it chooses no value
+ * on the scale of an enabled criterion (a record not evaluated has no score); 100 when the
+ * mandatory setting is on and a mandatory value is chosen; otherwise the weighted average of each
+ * criterion's place on its scale. A criterion left empty counts at the bottom of its scale (the top
+ * when reversed); a value no longer on the scale does not count.
+ */
+export function scoreFromCriteria(
+  criteria: ScoringCriterion[],
+  mandatoryBypassEnabled: boolean,
+  criteriaValues: Record<string, string>,
+): number | null {
+  if (!choosesAnyValue(criteria, criteriaValues)) return null;
+
+  if (mandatoryBypassEnabled && choosesMandatoryValue(criteria, criteriaValues)) return 100;
+
+  let totalWeightedScore = 0;
+  let totalWeight = 0;
+
+  for (const criterion of criteria) {
+    const weight = Number(criterion.weight) || 1;
+    const values = criterion.values || [];
+
+    if (values.length < 2) continue; // Skip invalid criteria
+
+    const selectedValueId = criteriaValues[criterion.id];
+    if (!selectedValueId) {
+      const percentage = criterion.inverted ? 100 : 0;
+      totalWeightedScore += percentage * weight;
+      totalWeight += weight;
+      continue;
+    }
+
+    const selectedValue = values.find((v) => v.id === selectedValueId);
+    if (!selectedValue) continue;
+
+    const maxPosition = values.length - 1;
+    const percentage = criterion.inverted
+      ? ((maxPosition - selectedValue.position) / maxPosition) * 100
+      : (selectedValue.position / maxPosition) * 100;
+
+    totalWeightedScore += percentage * weight;
+    totalWeight += weight;
+  }
+
+  if (totalWeight === 0) return null;
+
+  return Math.round((totalWeightedScore / totalWeight) * 100) / 100;
+}
+
+/** Whether an evaluation chooses a value still on the scale of an enabled criterion. */
+function choosesAnyValue(criteria: ScoringCriterion[], criteriaValues: Record<string, string>): boolean {
+  return criteria.some((criterion) => {
+    const selectedValueId = criteriaValues[criterion.id];
+    return !!selectedValueId && (criterion.values || []).some((v) => v.id === selectedValueId);
+  });
+}
+
+/**
+ * Where an evaluation on a deleted scale value goes (spec 4.5.2): among the values kept, the
+ * nearest by former place on the side of the lower score (a lower place on a normal scale, a
+ * higher one on a reversed scale), else the nearest on the other side; null when none is kept.
+ */
+export function neighbourOfDeletedValue(
+  deletedPosition: number,
+  kept: Array<{ id: string; position: number }>,
+  inverted: boolean,
+): string | null {
+  const below = kept.filter((v) => v.position < deletedPosition).sort((a, b) => b.position - a.position)[0];
+  const above = kept.filter((v) => v.position > deletedPosition).sort((a, b) => a.position - b.position)[0];
+  return (inverted ? above ?? below : below ?? above)?.id ?? null;
+}
+
+/** What of a criterion counts in a score: activation, direction, weight, and its scale in order with the mandatory mark. */
+function scoringShape(criterion: {
+  enabled: boolean;
+  inverted: boolean;
+  weight: number | string;
+  values: Array<{ id: string; triggers_mandatory_bypass: boolean }>;
+}): string {
+  return JSON.stringify([
+    criterion.enabled,
+    criterion.inverted,
+    Number(criterion.weight),
+    criterion.values.map((v) => [v.id, v.triggers_mandatory_bypass]),
+  ]);
+}
+
+/** Whether an evaluation chooses the mandatory value of an enabled criterion. */
+export function choosesMandatoryValue(criteria: ScoringCriterion[], criteriaValues: Record<string, string>): boolean {
+  return criteria.some((criterion) => {
+    const selectedValueId = criteriaValues[criterion.id];
+    return !!selectedValueId && (criterion.values || []).some((v) => v.id === selectedValueId && v.triggers_mandatory_bypass);
+  });
+}
+
+/**
+ * Compute again the score of every request not converted and every project neither done nor
+ * cancelled of the tenant, a forced score kept: the criteria, their weights and the mandatory
+ * setting count for every evaluation, and a record with no value chosen loses its score. Only a
+ * score that changes is written; a score
+ * is technical, so the record keeps its modification date, and no activity or audit row is written
+ * for it (the change of the setting carries its own).
+ */
+export async function recalculatePortfolioScores(mg: EntityManager, tenantId: string): Promise<void> {
+  const criteria = await loadScoringCriteria(mg, tenantId);
+  const [settings] = await mg.query(
+    `SELECT mandatory_bypass_enabled FROM portfolio_settings WHERE tenant_id = $1`,
+    [tenantId],
+  );
+  const mandatory = settings?.mandatory_bypass_enabled === true;
+
+  const targets: Array<{ table: 'portfolio_requests' | 'portfolio_projects'; open: string }> = [
+    { table: 'portfolio_requests', open: `status <> 'converted'` },
+    { table: 'portfolio_projects', open: `status NOT IN ('done', 'cancelled')` },
+  ];
+  for (const { table, open } of targets) {
+    const rows: Array<{ id: string; criteria_values: Record<string, string> | null }> = await mg.query(
+      `SELECT id, criteria_values FROM ${table}
+        WHERE tenant_id = $1 AND ${open} AND priority_override IS NOT TRUE`,
+      [tenantId],
+    );
+    if (rows.length === 0) continue;
+    // A score is written only on the evaluation it was computed from: one changed meanwhile keeps
+    // the score its own save gave it.
+    await mg.query(
+      `UPDATE ${table} AS t SET priority_score = s.score
+         FROM unnest($2::uuid[], $3::numeric[], $4::jsonb[]) AS s(id, score, evaluation)
+        WHERE t.tenant_id = $1 AND t.id = s.id
+          AND t.criteria_values IS NOT DISTINCT FROM s.evaluation
+          AND t.priority_score IS DISTINCT FROM s.score`,
+      [
+        tenantId,
+        rows.map((row) => row.id),
+        rows.map((row) => scoreFromCriteria(criteria, mandatory, row.criteria_values || {})),
+        rows.map((row) => (row.criteria_values == null ? null : JSON.stringify(row.criteria_values))),
+      ],
+    );
+  }
+}
 
 @Injectable()
 export class PortfolioCriteriaService {
@@ -64,6 +230,8 @@ export class PortfolioCriteriaService {
         where: { tenant_id: tenantId },
         order: { display_order: 'ASC', name: 'ASC' },
       });
+      // The criteria given back count in every open score, as a new active criterion does.
+      if (criteria.length > 0) await recalculatePortfolioScores(mg, tenantId);
     }
 
     if (criteria.length === 0) return [];
@@ -133,7 +301,7 @@ export class PortfolioCriteriaService {
     const existing = await criteriaRepo.findOne({
       where: { tenant_id: tenantId, name },
     });
-    if (existing) throw new BadRequestException('Criterion name must be unique');
+    if (existing) throw duplicateNameException(DUPLICATE_CRITERION);
 
     // Validate values (minimum 2)
     const values = body.values || [];
@@ -184,6 +352,12 @@ export class PortfolioCriteriaService {
       savedValues.push(await valuesRepo.save(value));
     }
 
+    // An active criterion counts in every score, given or not; a mandatory value took the mark
+    // from another criterion.
+    if (savedCriterion.enabled || savedValues.some((v) => v.triggers_mandatory_bypass)) {
+      await recalculatePortfolioScores(mg, tenantId);
+    }
+
     await this.audit.log({
       table: 'portfolio_criteria',
       recordId: savedCriterion.id,
@@ -203,7 +377,7 @@ export class PortfolioCriteriaService {
     tenantId: string,
     mg: EntityManager,
     excludeCriterionId?: string,
-  ) {
+  ): Promise<number> {
     let query = `
       UPDATE portfolio_criterion_values v
       SET triggers_mandatory_bypass = false
@@ -219,7 +393,8 @@ export class PortfolioCriteriaService {
       params.push(excludeCriterionId);
     }
 
-    await mg.query(query, params);
+    const [row] = await mg.query(`WITH cleared AS (${query} RETURNING 1) SELECT count(*)::int AS n FROM cleared`, params);
+    return row?.n ?? 0;
   }
 
   // ==================== UPDATE ====================
@@ -259,9 +434,7 @@ export class PortfolioCriteriaService {
       const existing = await criteriaRepo.findOne({
         where: { tenant_id: tenantId, name },
       });
-      if (existing && existing.id !== id) {
-        throw new BadRequestException('Criterion name must be unique');
-      }
+      if (existing && existing.id !== id) throw duplicateNameException(DUPLICATE_CRITERION);
       criterion.name = name;
     }
 
@@ -279,6 +452,7 @@ export class PortfolioCriteriaService {
     await criteriaRepo.save(criterion);
 
     // Update values if provided
+    let otherFlagsCleared = 0;
     if (has('values')) {
       const newValues = body.values || [];
       if (newValues.length < 2) {
@@ -289,7 +463,7 @@ export class PortfolioCriteriaService {
       const hasBypassFlag = newValues.some((v) => v.triggers_mandatory_bypass);
       if (hasBypassFlag) {
         // Clear from other criteria
-        await this.clearMandatoryBypassFlag(tenantId, mg, id);
+        otherFlagsCleared = await this.clearMandatoryBypassFlag(tenantId, mg, id);
         // Clear from this criterion's values (will be re-set below)
         await valuesRepo.update(
           { criterion_id: id },
@@ -300,6 +474,8 @@ export class PortfolioCriteriaService {
       // Get existing values
       const existingValues = await valuesRepo.find({ where: { criterion_id: id } });
       const existingMap = new Map(existingValues.map((v) => [v.id, v]));
+      // The places before this save: a deleted value finds its neighbour among them.
+      const formerPosition = new Map(existingValues.map((v) => [v.id, v.position]));
 
       // Track which values to keep
       const toKeep = new Set<string>();
@@ -327,25 +503,21 @@ export class PortfolioCriteriaService {
         }
       }
 
-      // Handle deleted values - reassign requests per spec 4.5.2
-      const toDelete = existingValues.filter((v) => !toKeep.has(v.id));
-      for (const deletedValue of toDelete) {
-        await this.reassignRequestsOnValueDelete(
-          id,
-          deletedValue.id,
-          deletedValue.position,
-          criterion.inverted,
-          newValues.length,
-          mg,
-        );
+      // Deleted values: the requests and projects on them move to a neighbour (spec 4.5.2).
+      const kept = [...toKeep].map((keptId) => ({ id: keptId, position: formerPosition.get(keptId)! }));
+      for (const deletedValue of existingValues.filter((v) => !toKeep.has(v.id))) {
+        const target = neighbourOfDeletedValue(formerPosition.get(deletedValue.id)!, kept, criterion.inverted);
+        await this.reassignEvaluationsOnValueDelete(id, deletedValue.id, target, tenantId, mg);
         await valuesRepo.delete({ id: deletedValue.id });
       }
     }
 
-    // Recalculate scores for affected requests
-    await this.recalculateScoresForCriterion(id, tenantId, mg);
-
     const after = await this.get(id, { manager: mg });
+
+    // A name alone changes no score; weight, direction, activation and the scale count for every one.
+    if (otherFlagsCleared > 0 || scoringShape(before) !== scoringShape(after)) {
+      await recalculatePortfolioScores(mg, tenantId);
+    }
 
     await this.audit.log({
       table: 'portfolio_criteria',
@@ -413,56 +585,33 @@ export class PortfolioCriteriaService {
   }
 
   /**
-   * When a scale value is deleted, reassign requests to adjacent lower-score position
-   * per spec section 4.5.2
+   * Move every request and every project on a deleted scale value (converted, done or cancelled
+   * included) to `targetValueId`, by identifier; with no value left to move to, the criterion
+   * leaves their evaluation, so none keeps the identifier of a value that is gone.
    */
-  private async reassignRequestsOnValueDelete(
+  private async reassignEvaluationsOnValueDelete(
     criterionId: string,
     deletedValueId: string,
-    deletedPosition: number,
-    inverted: boolean,
-    newScaleLength: number,
+    targetValueId: string | null,
+    tenantId: string,
     mg: EntityManager,
   ) {
-    // Find requests that had this value selected
-    const requests = await mg.query(
-      `SELECT id, criteria_values FROM portfolio_requests
-       WHERE criteria_values ? $1
-       AND criteria_values->>$1 = $2`,
-      [criterionId, deletedValueId]
-    );
-
-    if (requests.length === 0) return;
-
-    // Determine new position (adjacent that yields lower score)
-    let newPosition: number;
-    if (inverted) {
-      // For inverted: higher position = lower score, so move to next position
-      newPosition = Math.min(deletedPosition + 1, newScaleLength - 1);
-    } else {
-      // For non-inverted: lower position = lower score, so move to previous position
-      newPosition = Math.max(deletedPosition - 1, 0);
-    }
-
-    // Get the value at new position
-    const newValue = await mg.query(
-      `SELECT id FROM portfolio_criterion_values
-       WHERE criterion_id = $1 AND position = $2`,
-      [criterionId, newPosition]
-    );
-
-    if (newValue.length === 0) return;
-
-    const newValueId = newValue[0].id;
-
-    // Update requests
-    for (const req of requests) {
-      const criteriaValues = req.criteria_values || {};
-      criteriaValues[criterionId] = newValueId;
-      await mg.query(
-        `UPDATE portfolio_requests SET criteria_values = $1 WHERE id = $2`,
-        [JSON.stringify(criteriaValues), req.id]
-      );
+    for (const table of ['portfolio_requests', 'portfolio_projects']) {
+      if (targetValueId) {
+        await mg.query(
+          `UPDATE ${table}
+              SET criteria_values = jsonb_set(criteria_values, ARRAY[$2::text], to_jsonb($4::text))
+            WHERE tenant_id = $1 AND criteria_values ->> $2::text = $3::text`,
+          [tenantId, criterionId, deletedValueId, targetValueId]
+        );
+      } else {
+        await mg.query(
+          `UPDATE ${table}
+              SET criteria_values = criteria_values - $2::text
+            WHERE tenant_id = $1 AND criteria_values ->> $2::text = $3::text`,
+          [tenantId, criterionId, deletedValueId]
+        );
+      }
     }
   }
 
@@ -482,13 +631,15 @@ export class PortfolioCriteriaService {
     const before = await this.get(id, { manager: mg });
     const tenantId = criterion.tenant_id;
 
-    // Remove criterion values from all requests
-    await mg.query(
-      `UPDATE portfolio_requests
-       SET criteria_values = criteria_values - $1
-       WHERE criteria_values ? $1`,
-      [id]
-    );
+    // Take the criterion out of every evaluation: requests and projects, whatever their status.
+    for (const table of ['portfolio_requests', 'portfolio_projects']) {
+      await mg.query(
+        `UPDATE ${table}
+            SET criteria_values = criteria_values - $2::text
+          WHERE tenant_id = $1 AND criteria_values ? $2::text`,
+        [tenantId, id]
+      );
+    }
 
     // Delete values (cascade handles this, but be explicit)
     await valuesRepo.delete({ criterion_id: id });
@@ -496,8 +647,8 @@ export class PortfolioCriteriaService {
     // Delete criterion
     await criteriaRepo.delete({ id });
 
-    // Recalculate scores for all requests (since weights changed)
-    await this.recalculateAllScores(tenantId, mg);
+    // Recalculate every open score (the average lost a criterion)
+    await recalculatePortfolioScores(mg, tenantId);
 
     await this.audit.log({
       table: 'portfolio_criteria',
@@ -520,7 +671,7 @@ export class PortfolioCriteriaService {
     requestId: string,
     tenantId: string,
     opts?: { manager?: EntityManager; criteriaValues?: Record<string, string> },
-  ): Promise<number> {
+  ): Promise<number | null> {
     const mg = opts?.manager ?? this.repo.manager;
 
     // Get criteria values - use provided values or load from request
@@ -535,82 +686,15 @@ export class PortfolioCriteriaService {
       criteriaValues = request.criteria_values || {};
     }
 
-    // Get all enabled criteria for tenant
-    const criteria = await mg.query(
-      `SELECT c.*,
-        (SELECT json_agg(v ORDER BY v.position)
-         FROM portfolio_criterion_values v
-         WHERE v.criterion_id = c.id) as values
-       FROM portfolio_criteria c
-       WHERE c.tenant_id = $1 AND c.enabled = true
-       ORDER BY c.display_order`,
-      [tenantId]
-    );
+    return this.scoreOf(criteriaValues, tenantId, mg);
+  }
 
-    if (criteria.length === 0) {
-      return 0; // No criteria = score 0
-    }
-
-    // Get settings for mandatory bypass
+  /** The score of one evaluation, on the tenant's criteria and mandatory setting; none when nothing is chosen. */
+  private async scoreOf(criteriaValues: Record<string, string>, tenantId: string, mg: EntityManager): Promise<number | null> {
+    const criteria = await loadScoringCriteria(mg, tenantId);
+    if (criteria.length === 0) return null;
     const settings = await this.getSettings(tenantId, mg);
-
-    // Check for mandatory bypass first
-    if (settings.mandatory_bypass_enabled) {
-      for (const criterion of criteria) {
-        const selectedValueId = criteriaValues[criterion.id];
-        if (!selectedValueId) continue;
-
-        const values = criterion.values || [];
-        const selectedValue = values.find((v: any) => v.id === selectedValueId);
-        if (selectedValue?.triggers_mandatory_bypass) {
-          // Mandatory bypass active - return 100
-          return 100;
-        }
-      }
-    }
-
-    // Calculate weighted average
-    let totalWeightedScore = 0;
-    let totalWeight = 0;
-
-    for (const criterion of criteria) {
-      const weight = Number(criterion.weight) || 1;
-      const values = criterion.values || [];
-
-      if (values.length < 2) continue; // Skip invalid criteria
-
-      const selectedValueId = criteriaValues[criterion.id];
-      if (!selectedValueId) {
-        // No value selected - defaults to first position (0% for non-inverted)
-        const percentage = criterion.inverted ? 100 : 0;
-        totalWeightedScore += percentage * weight;
-        totalWeight += weight;
-        continue;
-      }
-
-      const selectedValue = values.find((v: any) => v.id === selectedValueId);
-      if (!selectedValue) continue;
-
-      const position = selectedValue.position;
-      const maxPosition = values.length - 1;
-
-      // Calculate percentage per spec
-      let percentage: number;
-      if (criterion.inverted) {
-        percentage = ((maxPosition - position) / maxPosition) * 100;
-      } else {
-        percentage = (position / maxPosition) * 100;
-      }
-
-      totalWeightedScore += percentage * weight;
-      totalWeight += weight;
-    }
-
-    if (totalWeight === 0) {
-      return 0;
-    }
-
-    return Math.round((totalWeightedScore / totalWeight) * 100) / 100;
+    return scoreFromCriteria(criteria, settings.mandatory_bypass_enabled, criteriaValues);
   }
 
   /**
@@ -894,82 +978,9 @@ export class PortfolioCriteriaService {
     criteriaValues: Record<string, string>,
     tenantId: string,
     opts?: { manager?: EntityManager },
-  ): Promise<number> {
+  ): Promise<number | null> {
     const mg = opts?.manager ?? this.repo.manager;
-
-    // Get all enabled criteria for tenant
-    const criteria = await mg.query(
-      `SELECT c.*,
-        (SELECT json_agg(v ORDER BY v.position)
-         FROM portfolio_criterion_values v
-         WHERE v.criterion_id = c.id) as values
-       FROM portfolio_criteria c
-       WHERE c.tenant_id = $1 AND c.enabled = true
-       ORDER BY c.display_order`,
-      [tenantId]
-    );
-
-    if (criteria.length === 0) {
-      return 0;
-    }
-
-    // Get settings for mandatory bypass
-    const settings = await this.getSettings(tenantId, mg);
-
-    // Check for mandatory bypass first
-    if (settings.mandatory_bypass_enabled) {
-      for (const criterion of criteria) {
-        const selectedValueId = criteriaValues[criterion.id];
-        if (!selectedValueId) continue;
-
-        const values = criterion.values || [];
-        const selectedValue = values.find((v: any) => v.id === selectedValueId);
-        if (selectedValue?.triggers_mandatory_bypass) {
-          return 100;
-        }
-      }
-    }
-
-    // Calculate weighted average
-    let totalWeightedScore = 0;
-    let totalWeight = 0;
-
-    for (const criterion of criteria) {
-      const weight = Number(criterion.weight) || 1;
-      const values = criterion.values || [];
-
-      if (values.length < 2) continue;
-
-      const selectedValueId = criteriaValues[criterion.id];
-      if (!selectedValueId) {
-        const percentage = criterion.inverted ? 100 : 0;
-        totalWeightedScore += percentage * weight;
-        totalWeight += weight;
-        continue;
-      }
-
-      const selectedValue = values.find((v: any) => v.id === selectedValueId);
-      if (!selectedValue) continue;
-
-      const position = selectedValue.position;
-      const maxPosition = values.length - 1;
-
-      let percentage: number;
-      if (criterion.inverted) {
-        percentage = ((maxPosition - position) / maxPosition) * 100;
-      } else {
-        percentage = (position / maxPosition) * 100;
-      }
-
-      totalWeightedScore += percentage * weight;
-      totalWeight += weight;
-    }
-
-    if (totalWeight === 0) {
-      return 0;
-    }
-
-    return Math.round((totalWeightedScore / totalWeight) * 100) / 100;
+    return this.scoreOf(criteriaValues, tenantId, mg);
   }
 
   /**
@@ -1169,71 +1180,8 @@ export class PortfolioCriteriaService {
     mg: EntityManager,
   ): Promise<boolean> {
     if (!settings.mandatory_bypass_enabled) return false;
-
-    const valueIds = Object.values(criteriaValues).filter(Boolean);
-    if (valueIds.length === 0) return false;
-
-    const result = await mg.query(
-      `SELECT id FROM portfolio_criterion_values
-       WHERE id = ANY($1) AND tenant_id = $2 AND triggers_mandatory_bypass = true`,
-      [valueIds, tenantId]
-    );
-
-    return result.length > 0;
-  }
-
-  /**
-   * Recalculate scores for all requests affected by criterion change
-   */
-  private async recalculateScoresForCriterion(
-    criterionId: string,
-    tenantId: string,
-    mg: EntityManager,
-  ) {
-    // Find requests that have this criterion in their values
-    const requests = await mg.query(
-      `SELECT id FROM portfolio_requests
-       WHERE tenant_id = $1
-       AND criteria_values ? $2
-       AND status != 'converted'`,
-      [tenantId, criterionId]
-    );
-
-    for (const req of requests) {
-      await this.recalculateSingleRequest(req.id, tenantId, mg);
-    }
-  }
-
-  /**
-   * Recalculate scores for all non-converted requests
-   */
-  private async recalculateAllScores(tenantId: string, mg: EntityManager) {
-    const requests = await mg.query(
-      `SELECT id FROM portfolio_requests
-       WHERE tenant_id = $1 AND status != 'converted'`,
-      [tenantId]
-    );
-
-    for (const req of requests) {
-      await this.recalculateSingleRequest(req.id, tenantId, mg);
-    }
-  }
-
-  private async recalculateSingleRequest(
-    requestId: string,
-    tenantId: string,
-    mg: EntityManager,
-  ) {
-    const requestRepo = mg.getRepository(PortfolioRequest);
-    const request = await requestRepo.findOne({ where: { id: requestId } });
-
-    if (!request) return;
-    if (request.priority_override) return; // Don't override manual scores
-
-    const newScore = await this.calculateScore(requestId, tenantId, { manager: mg });
-    // A recomputed score is no edit of the request: its modification date stays (migration 1856270000000).
-    request.priority_score = newScore;
-    await requestRepo.save(request);
+    // The rule of the score: the mandatory value of an enabled criterion.
+    return choosesMandatoryValue(await loadScoringCriteria(mg, tenantId), criteriaValues);
   }
 
   // ==================== EFFORT CALCULATION FROM CRITERIA ====================

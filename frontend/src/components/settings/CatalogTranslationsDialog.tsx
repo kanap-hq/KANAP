@@ -4,11 +4,12 @@ import { useTranslation } from 'react-i18next';
 import KanapDialog from '../design/KanapDialog';
 import { SUPPORTED_LANGUAGES } from '../../i18n';
 import type { CatalogLocale, CatalogTranslations } from '../../services/itOpsSettings';
-import { previewCatalogField, type CatalogDefaults, type LocalizableCatalogItem } from '../../utils/catalogLocalization';
+import { useCatalogLocale } from '../../hooks/useLocalizedTaskTypes';
+import { localizeCatalogItem, previewCatalogField, type CatalogDefaults, type LocalizableCatalogItem } from '../../utils/catalogLocalization';
 
 export type CatalogTranslationsTarget = {
   item: LocalizableCatalogItem;
-  /** The catalog carries a description (classification levels). */
+  /** The catalog carries a description (administration zones, classification levels). */
   withDescription?: boolean;
   /** Shipped defaults, so the preview shows the automatic translation of an untouched value. */
   defaults?: CatalogDefaults;
@@ -37,14 +38,17 @@ const fieldSx = { '& input, & textarea': { fontSize: 13 } } as const;
  */
 export default function CatalogTranslationsDialog({ target, onClose }: Props) {
   const { t } = useTranslation('common');
+  const locale = useCatalogLocale();
   const [draft, setDraft] = React.useState<CatalogTranslations>({});
   React.useEffect(() => { setDraft(target?.item.translations ? JSON.parse(JSON.stringify(target.item.translations)) : {}); }, [target]);
   if (!target) return null;
   const { item, withDescription, defaults } = target;
   const patch = (locale: CatalogLocale, field: 'label' | 'description', value: string) => setDraft((current) => ({ ...current, [locale]: { ...current[locale], [field]: value } }));
-  const preview = (locale: CatalogLocale, field: 'label' | 'description') => previewCatalogField(item, locale, field, compactTranslations({ ...draft, [locale]: { ...draft[locale], [field]: '' } }), defaults);
+  const preview = (language: CatalogLocale, field: 'label' | 'description') => previewCatalogField(item, language, field, compactTranslations({ ...draft, [language]: { ...draft[language], [field]: '' } }), defaults);
+  // The title names the value as its row shows it, in the person's language.
+  const shownName = localizeCatalogItem(item, locale, defaults).label;
   return (
-    <KanapDialog open title={t('enumEditor.translationsTitle', { name: item.label })} onClose={onClose} onSave={() => { target.onSave(compactTranslations(draft)); onClose(); }} saveLabel={t('buttons.save')} sx={{ maxWidth: 620 }}>
+    <KanapDialog open title={t('enumEditor.translationsTitle', { name: shownName })} onClose={onClose} onSave={() => { target.onSave(compactTranslations(draft)); onClose(); }} saveLabel={t('buttons.save')} sx={{ maxWidth: 620 }}>
       <Stack spacing={2}>
         <Box>
           <Typography sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{t('enumEditor.baseName')}</Typography>
@@ -59,10 +63,10 @@ export default function CatalogTranslationsDialog({ target, onClose }: Props) {
           <Stack key={code} spacing={0.75}>
             <Typography sx={{ fontSize: 12, fontWeight: 500, color: 'kanap.text.secondary' }}>{nativeLabel}</Typography>
             <TextField value={draft[code]?.label ?? ''} onChange={(event) => patch(code, 'label', event.target.value)} size="small" fullWidth sx={fieldSx}
-              placeholder={t('enumEditor.shownAs', { value: preview(code, 'label') })} inputProps={{ 'aria-label': `${t('enumEditor.name')} ${nativeLabel}` }} />
+              placeholder={t('enumEditor.shownAs', { value: preview(code, 'label') })} inputProps={{ maxLength: 200, 'aria-label': `${t('enumEditor.name')} ${nativeLabel}` }} />
             {withDescription && (
               <TextField value={draft[code]?.description ?? ''} onChange={(event) => patch(code, 'description', event.target.value)} size="small" fullWidth multiline minRows={2} sx={fieldSx}
-                placeholder={t('enumEditor.shownAs', { value: preview(code, 'description') || '—' })} inputProps={{ 'aria-label': `${t('enumEditor.description')} ${nativeLabel}` }} />
+                placeholder={t('enumEditor.shownAs', { value: preview(code, 'description') || '—' })} inputProps={{ maxLength: 4000, 'aria-label': `${t('enumEditor.description')} ${nativeLabel}` }} />
             )}
           </Stack>
         ))}

@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { matchCatalogAliases, normalizeTranslations, type CatalogTranslations } from './catalog-codes';
+import { codedRefusal, matchCatalogAliases, normalizeTranslations, type CatalogTranslations } from './catalog-codes';
 
 export type ClassificationLevel = { code: string; label: string; description: string; rank: number; deprecated?: boolean; translations?: CatalogTranslations };
 export type BusinessCriticalityLevel = ClassificationLevel & { maxMtdMinutes: number | null };
@@ -93,17 +93,17 @@ export function validateClassificationCatalog(catalog: ClassificationCatalog): C
   const next = structuredClone(catalog);
   for (const key of CLASSIFICATION_CATALOG_KEYS) {
     const list = next[key];
-    if (!Array.isArray(list) || list.length === 0 || list.length > 100) throw new BadRequestException(`${key} requires 1 to 100 options`);
+    if (!Array.isArray(list) || list.length === 0 || list.length > 100) throw codedRefusal('classification_size_invalid', `${key} requires 1 to 100 options`, { list: key, min: 1, max: 100 });
     const codes = new Set<string>();
     const labels = new Set<string>();
     list.forEach((item: any, index) => {
-      if (typeof item.code !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(item.code) || codes.has(item.code)) throw new BadRequestException(`${key}: codes must be unique, stable lowercase identifiers`);
+      if (typeof item.code !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(item.code) || codes.has(item.code)) throw codedRefusal('classification_code_invalid', `${key}: codes must be unique, stable lowercase identifiers`, { list: key, value: String(item.code ?? '') });
       codes.add(item.code);
-      if (typeof item.label !== 'string' || !item.label.trim() || item.label.length > 200 || typeof item.description !== 'string' || item.description.length > 4000) throw new BadRequestException(`${key}: label and description are required strings`);
+      if (typeof item.label !== 'string' || !item.label.trim() || item.label.length > 200 || typeof item.description !== 'string' || item.description.length > 4000) throw codedRefusal('classification_level_invalid', `${key}: label and description are required strings`, { list: key, max: 200, maxDescription: 4000 });
       const label = item.label.trim().toLowerCase();
-      if (labels.has(label)) throw new BadRequestException(`${key}: names must be unique`);
+      if (labels.has(label)) throw codedRefusal('classification_name_taken', `${key}: names must be unique`, { list: key, value: item.label.trim() });
       labels.add(label);
-      if (item.deprecated !== undefined && typeof item.deprecated !== 'boolean') throw new BadRequestException(`${key}: deprecated must be boolean`);
+      if (item.deprecated !== undefined && typeof item.deprecated !== 'boolean') throw codedRefusal('classification_level_invalid', `${key}: deprecated must be boolean`, { list: key, max: 200, maxDescription: 4000 });
       item.label = item.label.trim();
       item.description = item.description.trim();
       const translations = normalizeTranslations(item.translations);
@@ -112,14 +112,14 @@ export function validateClassificationCatalog(catalog: ClassificationCatalog): C
       else { delete item.order; item.rank = list.length - index; }
       if (key === 'businessCriticalityLevels') item.maxMtdMinutes = validateDuration(item.maxMtdMinutes ?? null, 'maxMtdMinutes');
     });
-    if (!list.some((item) => !item.deprecated)) throw new BadRequestException(`${key}: at least one active option is required`);
+    if (!list.some((item) => !item.deprecated)) throw codedRefusal('classification_offered_required', `${key}: at least one active option is required`, { list: key });
   }
   return next;
 }
 
 export function resolveClassificationOption(value: unknown, options: Array<{ code: string; label: string; deprecated?: boolean; translations?: CatalogTranslations; shippedLabels?: string[] }>, existing?: string | null): string | null {
   if (value === null) return null;
-  if (typeof value !== 'string' || !value.trim()) throw new BadRequestException('Classification must be a tenant code or unambiguous label; use null to clear it');
+  if (typeof value !== 'string' || !value.trim()) throw codedRefusal('classification_value_required', 'Classification must be a tenant code or unambiguous label; use null to clear it');
   const text = value.trim().toLowerCase();
   // Code, name and translated names are aliases; an input matching several entries is refused.
   const matches = [...new Map(matchCatalogAliases(options, text).map((item) => [item.code, item])).values()];
@@ -130,7 +130,7 @@ export function resolveClassificationOption(value: unknown, options: Array<{ cod
       params: { value },
     });
   }
-  if (matches[0].deprecated && matches[0].code !== existing) throw new BadRequestException(`Classification "${value}" is deprecated and cannot be newly assigned`);
+  if (matches[0].deprecated && matches[0].code !== existing) throw codedRefusal('classification_retired', `Classification "${value}" is deprecated and cannot be newly assigned`, { value: matches[0].label || value });
   return matches[0].code;
 }
 

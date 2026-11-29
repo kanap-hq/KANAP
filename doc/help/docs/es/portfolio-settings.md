@@ -19,7 +19,7 @@ Defina los criterios de evaluación utilizados para calcular las puntuaciones de
 ### Configuración de omisión obligatoria
 
 En la parte superior de la pestaña Criterios de evaluación:
-- **Las solicitudes obligatorias obtienen automáticamente 100 puntos**: Cuando está habilitado, cualquier solicitud con un valor de criterio marcado como "obligatorio" recibe una puntuación de prioridad de 100 independientemente de otros criterios
+- **Las solicitudes obligatorias obtienen automáticamente 100 puntos**: Cuando está habilitado, cualquier solicitud o proyecto con un valor de criterio marcado como "obligatorio" recibe una puntuación de prioridad de 100 independientemente de otros criterios. Activarlo o desactivarlo actualiza las puntuaciones de las solicitudes y proyectos abiertos.
 
 ### Gestión de criterios
 
@@ -36,18 +36,23 @@ Cada criterio tiene:
 3. Establezca el peso (predeterminado es 1)
 4. Marque "Invertido" si una posición más alta debe significar puntuación más baja
 5. Defina los valores en orden (mínimo 2)
-6. Opcionalmente marque un valor como "Obligatorio" (activa la omisión)
+6. Opcionalmente marque un valor como "Obligatorio" (activa la omisión). Solo un valor del portafolio puede ser obligatorio: marcar uno desmarca el otro.
 7. Haga clic en **Guardar**
+
+Cada nombre de criterio es único: un nombre que ya tiene otro criterio se rechaza, y el diálogo lo indica bajo el nombre.
 
 **Para editar un criterio**:
 - Haga clic en el icono de editar
 - Modifique nombre, peso, inversión o valores
 - Haga clic en **Guardar**
+- Al eliminar un valor, las solicitudes y proyectos que lo tenían pasan al valor restante más cercano del lado de la puntuación más baja, o al más cercano del otro lado si no hay ninguno. Si no queda ninguno de los valores anteriores, el criterio se vacía en esas solicitudes y proyectos
+
+Un nuevo criterio habilitado, y un cambio de peso, inversión, habilitación o valores, actualizan las puntuaciones de las solicitudes y proyectos abiertos. Una solicitud o un proyecto sin ningún valor elegido en un criterio habilitado no tiene puntuación. En los que tienen uno, un criterio vacío cuenta como su primer valor (la puntuación más baja, o la más alta en un criterio invertido).
 
 **Para eliminar un criterio**:
 - Haga clic en el icono de eliminar
 - Confirme la eliminación
-- Nota: Las evaluaciones existentes que usan este criterio serán eliminadas
+- Nota: El criterio sale de las evaluaciones de todas las solicitudes y proyectos. Las solicitudes y proyectos abiertos obtienen una nueva puntuación; las solicitudes convertidas y los proyectos completados o cancelados conservan la suya
 
 **Ejemplos de criterios**:
 - Alineación estratégica: Baja, Media, Alta (peso 2)
@@ -67,8 +72,8 @@ Las competencias están agrupadas por categoría:
 - Active o desactive competencias para hacerlas disponibles para asignaciones de equipo
 - Añada, edite o elimine competencias según necesite
 
-**Para establecer valores predeterminados**:
-- Si no existen competencias, haga clic en **Establecer valores predeterminados** para llenar con competencias estándar de IT y negocio
+**Para añadir los valores predeterminados**:
+- Si no existen competencias, haga clic en **Añadir los valores predeterminados** para llenar con competencias estándar de IT y negocio
 - Las categorías incluyen: Desarrollo, Infraestructura, Análisis de negocio, Gestión de proyectos, etc.
 
 **Para añadir una competencia**:
@@ -76,6 +81,8 @@ Las competencias están agrupadas por categoría:
 2. Seleccione o escriba un nombre de categoría
 3. Introduzca el nombre de la competencia
 4. Haga clic en **Guardar**
+
+Una categoría contiene cada nombre de competencia una sola vez: un nombre ya usado en la categoría se rechaza, con un mensaje bajo el nombre.
 
 **Para deshabilitar una competencia**:
 - Active/desactive el interruptor junto al nombre de la competencia
@@ -94,10 +101,9 @@ Las plantillas de fases proporcionan:
 - Configuración rápida al crear o planificar proyectos
 - Hitos opcionales vinculados a cada fase
 
-**Plantillas del sistema**:
-- Plantillas predefinidas proporcionadas por Kadratis
-- Marcadas con una etiqueta "Sistema"
-- Se pueden editar pero proporcionan valores predeterminados razonables
+**Plantillas predeterminadas**:
+- Plantillas proporcionadas por Kadratis al iniciar el portafolio
+- Se editan y eliminan como cualquier otra plantilla
 
 **Plantillas personalizadas**:
 - Plantillas que usted crea para la metodología de su organización
@@ -114,6 +120,8 @@ Las plantillas de fases proporcionan:
    - Opcionalmente personalice el nombre del hito
 4. Añada más fases según necesite
 5. Haga clic en **Guardar**
+
+Cada nombre de plantilla es único: un nombre que ya tiene otra plantilla se rechaza, con un mensaje bajo el nombre.
 
 **Para editar una plantilla**:
 - Haga clic en el icono de editar
