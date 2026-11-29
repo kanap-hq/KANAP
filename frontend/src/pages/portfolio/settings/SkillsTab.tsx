@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Alert, Button, Card, CardContent, Collapse, IconButton, Stack, Switch, Typography,
+  Alert, Button, Card, CardContent, Collapse, IconButton, Stack, Switch, Tooltip, Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -232,16 +232,21 @@ function SkillsSection({
                       </Typography>
                       {canEdit && (
                         <>
-                          <IconButton size="small" onClick={() => onEdit(skill)}>
-                            <EditIcon fontSize="small" />
-                          </IconButton>
-                          <IconButton
-                            size="small"
-                            color="error"
-                            onClick={() => onDelete(skill.id)}
-                          >
-                            <DeleteIcon fontSize="small" />
-                          </IconButton>
+                          <Tooltip title={t('common:buttons.edit')}>
+                            <IconButton size="small" aria-label={`${t('common:buttons.edit')} ${skill.name}`} onClick={() => onEdit(skill)}>
+                              <EditIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                          <Tooltip title={t('common:buttons.delete')}>
+                            <IconButton
+                              size="small"
+                              color="error"
+                              aria-label={`${t('common:buttons.delete')} ${skill.name}`}
+                              onClick={() => onDelete(skill.id)}
+                            >
+                              <DeleteIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
                         </>
                       )}
                     </Stack>

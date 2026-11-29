@@ -19,7 +19,7 @@ Définissez les critères d'évaluation utilisés pour calculer les scores de pr
 ### Paramètre de contournement obligatoire
 
 En haut de l'onglet Critères d'évaluation :
-- **Les demandes obligatoires obtiennent automatiquement 100 points** : Lorsque activé, toute demande avec une valeur de critère marquée « obligatoire » reçoit un score de priorité de 100 indépendamment des autres critères
+- **Les demandes obligatoires obtiennent automatiquement 100 points** : Lorsque activé, toute demande ou tout projet avec une valeur de critère marquée « obligatoire » reçoit un score de priorité de 100 indépendamment des autres critères. L'activer ou le désactiver met à jour les scores des demandes et projets ouverts.
 
 ### Gérer les critères
 
@@ -36,18 +36,23 @@ Chaque critère possède :
 3. Définissez le poids (1 par défaut)
 4. Cochez « Inversé » si une position plus haute devrait signifier un score plus bas
 5. Définissez les valeurs dans l'ordre (minimum 2)
-6. Marquez éventuellement une valeur comme « Obligatoire » (déclenche le contournement)
+6. Marquez éventuellement une valeur comme « Obligatoire » (déclenche le contournement). Une seule valeur du portefeuille peut être obligatoire : en cocher une décoche l'autre.
 7. Cliquez sur **Enregistrer**
+
+Chaque nom de critère est unique : un nom que porte déjà un autre critère est refusé, et le dialogue le signale sous le nom.
 
 **Pour modifier un critère** :
 - Cliquez sur l'icône de modification
 - Modifiez le nom, le poids, l'inversion ou les valeurs
 - Cliquez sur **Enregistrer**
+- Supprimer une valeur place les demandes et projets qui l'avaient sur la valeur restante la plus proche du côté du score le plus bas, ou sur la plus proche de l'autre côté s'il n'y en a aucune. S'il ne reste aucune des anciennes valeurs, le critère est vidé sur ces demandes et projets
+
+Un nouveau critère activé, ainsi qu'un changement de poids, d'inversion, d'activation ou de valeurs, met à jour les scores des demandes et des projets ouverts. Une demande ou un projet sans aucune valeur choisie sur un critère activé n'a pas de score. Sur ceux qui en ont une, un critère laissé vide compte comme sa première valeur (le score le plus bas, ou le plus haut sur un critère inversé).
 
 **Pour supprimer un critère** :
 - Cliquez sur l'icône de suppression
 - Confirmez la suppression
-- Remarque : Les évaluations existantes utilisant ce critère seront supprimées
+- Remarque : Le critère quitte les évaluations de toutes les demandes et de tous les projets. Les demandes et projets ouverts reçoivent un nouveau score ; les demandes converties et les projets terminés ou annulés conservent le leur
 
 **Exemples de critères** :
 - Alignement stratégique : Faible, Moyen, Élevé (poids 2)
@@ -67,8 +72,8 @@ Les compétences sont groupées par catégorie :
 - Activez/désactivez les compétences pour les rendre disponibles aux affectations d'équipe
 - Ajoutez, modifiez ou supprimez des compétences selon les besoins
 
-**Pour charger les valeurs par défaut** :
-- Si aucune compétence n'existe, cliquez sur **Charger les valeurs par défaut** pour remplir avec les compétences IT et métier standard
+**Pour ajouter les valeurs par défaut** :
+- Si aucune compétence n'existe, cliquez sur **Ajouter les valeurs par défaut** pour remplir avec les compétences IT et métier standard
 - Les catégories incluent : Développement, Infrastructure, Analyse métier, Gestion de projet, etc.
 
 **Pour ajouter une compétence** :
@@ -76,6 +81,8 @@ Les compétences sont groupées par catégorie :
 2. Sélectionnez ou saisissez un nom de catégorie
 3. Saisissez le nom de la compétence
 4. Cliquez sur **Enregistrer**
+
+Une catégorie contient chaque nom de compétence une seule fois : un nom déjà pris dans la catégorie est refusé, avec un message sous le nom.
 
 **Pour désactiver une compétence** :
 - Basculez l'interrupteur à côté du nom de la compétence
@@ -94,10 +101,9 @@ Les modèles de phases fournissent :
 - Une mise en place rapide lors de la création ou planification de projets
 - Des jalons optionnels liés à chaque phase
 
-**Modèles système** :
-- Modèles prédéfinis fournis par Kadratis
-- Marqués d'une pastille « Système »
-- Peuvent être modifiés mais fournissent des valeurs par défaut sensées
+**Modèles par défaut** :
+- Modèles fournis par Kadratis au démarrage du portefeuille
+- Modifiés et supprimés comme tout autre modèle
 
 **Modèles personnalisés** :
 - Modèles que vous créez pour la méthodologie de votre organisation
@@ -114,6 +120,8 @@ Les modèles de phases fournissent :
    - Personnalisez éventuellement le nom du jalon
 4. Ajoutez d'autres phases selon les besoins
 5. Cliquez sur **Enregistrer**
+
+Chaque nom de modèle est unique : un nom que porte déjà un autre modèle est refusé, avec un message sous le nom.
 
 **Pour modifier un modèle** :
 - Cliquez sur l'icône de modification

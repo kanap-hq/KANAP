@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
 import {
-  Alert, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel, IconButton, Stack, TextField, Typography,
+  Box, Button, Checkbox, FormControlLabel, IconButton, Stack, TextField, Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import InfoHint from '../../../components/workspace/InfoHint';
 import { useTranslation } from 'react-i18next';
+import { FieldLabel, KanapDialog, PropertyRow } from '../../../components/design';
 import api from '../../../api';
-import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import { isDuplicateError } from '../../../utils/apiErrorMessage';
+import { SaveRefusal, keepEnterInRow, saveRefusal } from './dialogErrors';
 import type { PhaseTemplate, PhaseTemplateItem } from './types';
 
-// Phase Template Edit Dialog Component
+/** Create or edit a phase template: its name and its phases, each with an optional milestone. */
 export function PhaseTemplateEditDialog({
   open,
   template,
@@ -26,6 +28,7 @@ export function PhaseTemplateEditDialog({
   const [name, setName] = useState('');
   const [items, setItems] = useState<PhaseTemplateItem[]>([]);
   const [saving, setSaving] = useState(false);
+  const [nameTaken, setNameTaken] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -42,6 +45,7 @@ export function PhaseTemplateEditDialog({
         },
       ]);
     }
+    setNameTaken(false);
     setError(null);
   }, [template, open, t]);
 
@@ -65,6 +69,7 @@ export function PhaseTemplateEditDialog({
   };
 
   const handleSave = async () => {
+    setNameTaken(false);
     setError(null);
     setSaving(true);
 
@@ -87,7 +92,8 @@ export function PhaseTemplateEditDialog({
 
       onSave();
     } catch (e: any) {
-      setError(getApiErrorMessage(e, t, t('settings.messages.saveFailed')));
+      if (isDuplicateError(e)) setNameTaken(true);
+      else setError(saveRefusal(e, t, t('settings.messages.saveFailed')));
     } finally {
       setSaving(false);
     }
@@ -99,96 +105,94 @@ export function PhaseTemplateEditDialog({
     items.every((item) => item.name.trim());
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle>
-        {template ? t('settings.phaseTemplates.dialog.editTitle') : t('settings.phaseTemplates.dialog.createTitle')}
-      </DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ mt: 1 }}>
-          {error && <Alert severity="error">{error}</Alert>}
-
+    <KanapDialog
+      open={open}
+      title={template ? t('settings.phaseTemplates.dialog.editTitle') : t('settings.phaseTemplates.dialog.createTitle')}
+      onClose={onClose}
+      onSave={handleSave}
+      saveDisabled={!isValid}
+      saveLoading={saving}
+      footerLeft={<SaveRefusal message={error} />}
+      sx={{ maxWidth: 760 }}
+    >
+      <Stack spacing={1.5}>
+        {/* As wide as the phase rows below, past the 480 px a field takes on a wide page. */}
+        <PropertyRow label={t('settings.phaseTemplates.dialog.templateName')} required valueSx={{ maxWidth: 'none' }}>
           <TextField
-            label={t('settings.phaseTemplates.dialog.templateName')}
+            variant="standard"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => { setNameTaken(false); setName(e.target.value); }}
+            error={nameTaken}
+            helperText={nameTaken ? t('settings.phaseTemplates.messages.duplicateName') : undefined}
+            inputProps={{ 'aria-label': t('settings.phaseTemplates.dialog.templateName') }}
             fullWidth
-            required
           />
+        </PropertyRow>
 
-          <Divider />
-
-          <Stack direction="row" spacing={0.5} alignItems="center">
-            <Typography variant="subtitle2">{t('settings.phaseTemplates.dialog.phases')}</Typography>
+        <Box>
+          <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mb: 0.5 }}>
+            <FieldLabel>{t('settings.phaseTemplates.dialog.phases')}</FieldLabel>
             <InfoHint text={t('settings.phaseTemplates.dialog.phasesDescription')} />
           </Stack>
 
-          {items.map((item, idx) => (
-            <Stack
-              key={idx}
-              direction="row"
-              spacing={1}
-              alignItems="center"
-              sx={{ p: 1, bgcolor: 'action.hover', borderRadius: 1 }}
-            >
-              <Typography variant="caption" sx={{ width: 24 }}>
-                {idx + 1}.
-              </Typography>
-              <TextField
-                value={item.name}
-                onChange={(e) => handleItemChange(idx, 'name', e.target.value)}
-                size="small"
-                placeholder={t('settings.phaseTemplates.dialog.phaseNamePlaceholder')}
-                sx={{ flex: 1 }}
-              />
-              <FormControlLabel
-                control={
-                  <Checkbox
-                    checked={item.has_milestone}
-                    onChange={(e) =>
-                      handleItemChange(idx, 'has_milestone', e.target.checked)
-                    }
-                    size="small"
-                  />
-                }
-                label={t('settings.phaseTemplates.dialog.milestone')}
-                sx={{ minWidth: 100 }}
-              />
-              {item.has_milestone && (
+          <Stack spacing={1}>
+            {items.map((item, idx) => (
+              <Stack key={idx} direction="row" spacing={1} alignItems="center">
+                <Typography sx={{ width: 20, fontSize: 12, color: 'kanap.text.tertiary' }}>
+                  {idx + 1}.
+                </Typography>
                 <TextField
-                  value={item.milestone_name || ''}
-                  onChange={(e) =>
-                    handleItemChange(idx, 'milestone_name', e.target.value)
-                  }
-                  size="small"
-                  placeholder={t('settings.phaseTemplates.dialog.milestoneNamePlaceholder')}
-                  sx={{ width: 200 }}
+                  variant="standard"
+                  value={item.name}
+                  onChange={(e) => handleItemChange(idx, 'name', e.target.value)}
+                  onKeyDown={keepEnterInRow}
+                  placeholder={t('settings.phaseTemplates.dialog.phaseNamePlaceholder')}
+                  inputProps={{ 'aria-label': `${t('settings.phaseTemplates.dialog.phaseNamePlaceholder')} ${idx + 1}` }}
+                  sx={{ flex: 1 }}
                 />
-              )}
-              <IconButton
-                size="small"
-                onClick={() => handleRemoveItem(idx)}
-                disabled={items.length <= 1}
-              >
-                <DeleteIcon fontSize="small" />
-              </IconButton>
-            </Stack>
-          ))}
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      size="small"
+                      checked={item.has_milestone}
+                      onChange={(e) => handleItemChange(idx, 'has_milestone', e.target.checked)}
+                    />
+                  }
+                  label={t('settings.phaseTemplates.dialog.milestone')}
+                  sx={{ minWidth: 100, mr: 0, '& .MuiFormControlLabel-label': { fontSize: 13 } }}
+                />
+                <Box sx={{ width: 220, flexShrink: 0 }}>
+                  {item.has_milestone && (
+                    <TextField
+                      variant="standard"
+                      value={item.milestone_name || ''}
+                      onChange={(e) => handleItemChange(idx, 'milestone_name', e.target.value)}
+                      onKeyDown={keepEnterInRow}
+                      placeholder={t('settings.phaseTemplates.dialog.milestoneNamePlaceholder')}
+                      inputProps={{ 'aria-label': `${t('settings.phaseTemplates.dialog.milestoneNamePlaceholder')} ${idx + 1}` }}
+                      fullWidth
+                    />
+                  )}
+                </Box>
+                <IconButton
+                  size="small"
+                  onClick={() => handleRemoveItem(idx)}
+                  disabled={items.length <= 1}
+                  aria-label={`${t('common:buttons.delete')} ${idx + 1}`}
+                >
+                  <DeleteIcon fontSize="small" />
+                </IconButton>
+              </Stack>
+            ))}
+          </Stack>
+        </Box>
 
+        <Box>
           <Button startIcon={<AddIcon />} onClick={handleAddItem} size="small">
             {t('settings.actions.addPhase')}
           </Button>
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button variant="action" onClick={onClose}>{t('common:buttons.cancel')}</Button>
-        <Button
-          variant="action-primary"
-          onClick={handleSave}
-          disabled={saving || !isValid}
-        >
-          {saving ? t('common:status.saving') : t('common:buttons.save')}
-        </Button>
-      </DialogActions>
-    </Dialog>
+        </Box>
+      </Stack>
+    </KanapDialog>
   );
 }

@@ -3,6 +3,9 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { PortfolioSkill, DEFAULT_SKILLS } from './portfolio-skill.entity';
 import { AuditService, writeAuditLogs } from '../audit/audit.service';
+import { duplicateNameException } from '../common/duplicate-name';
+
+const DUPLICATE_SKILL = 'This category already has a skill with this name.';
 
 @Injectable()
 export class PortfolioSkillsService {
@@ -54,7 +57,7 @@ export class PortfolioSkillsService {
     const existing = await repo.findOne({
       where: { tenant_id: tenantId, category, name },
     });
-    if (existing) throw new BadRequestException('Skill already exists in this category');
+    if (existing) throw duplicateNameException(DUPLICATE_SKILL);
 
     // Get max display_order for category
     const maxResult = await repo
@@ -116,6 +119,13 @@ export class PortfolioSkillsService {
 
     if (body.enabled !== undefined) {
       existing.enabled = body.enabled;
+    }
+
+    if (body.category !== undefined || body.name !== undefined) {
+      const taken = await repo.findOne({
+        where: { tenant_id: existing.tenant_id, category: existing.category, name: existing.name },
+      });
+      if (taken && taken.id !== id) throw duplicateNameException(DUPLICATE_SKILL);
     }
 
     existing.updated_at = new Date();

@@ -1417,6 +1417,8 @@ export class CsvImportService {
   ): Promise<void> {
     for (const field of fields) {
       if (field.type === CsvFieldType.JSON && field.jsonValidator) {
+        // A blank cell on a stored record keeps its stored value: the row brings nothing to check.
+        if (!row.isInsert && importCell(row.raw, field.csvColumn).kind === 'blank') continue;
         const value = row.parsed[field.entityProperty];
         if (value !== null && value !== undefined) {
           const errors = await this.jsonValidators.validate(
