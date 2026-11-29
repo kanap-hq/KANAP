@@ -13,6 +13,19 @@ export function operationGridMinWidth(columns: ReadonlyArray<ColDef>): number {
   return columns.reduce((sum, col) => sum + (col.minWidth ?? col.width ?? 0), 0) + GRID_BORDERS;
 }
 
+/** The page frame's width: a grid of few columns lines up with the options above it. */
+const FRAME_WIDTH = 880;
+/** The room a grid wider than the frame gives its columns beyond their smallest widths, mostly to the name. */
+const NAME_ROOM = 90;
+
+/**
+ * The widest the grid gets: what its columns need (their smallest widths and some room for the name),
+ * never less than the page frame. The content area narrows it further on a smaller screen.
+ */
+export function operationGridWidth(columns: ReadonlyArray<ColDef>): number {
+  return Math.max(FRAME_WIDTH, operationGridMinWidth(columns) + NAME_ROOM);
+}
+
 /** Headers wrap over several lines rather than widen their column. */
 const DEFAULT_COL_DEF: ColDef = { sortable: true, resizable: true, wrapHeaderText: true, autoHeaderHeight: true };
 
@@ -24,7 +37,8 @@ type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'defau
 
 /**
  * The grid of every line under an operation panel. Its columns give their smallest widths and their texts
- * wrap (`kanap-operation-grid`), so they hold within the page. A grid narrower than those widths together
+ * wrap (`kanap-operation-grid`), so they hold within the page; the grid is as wide as they need
+ * (`operationGridWidth`), the frame's width at least. A grid narrower than those widths together
  * keeps the line's name pinned on the left and a height within the screen, so its horizontal scrollbar is
  * in view without going down to the last line.
  */
@@ -46,8 +60,14 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, ...
     <Box
       component={AgGridBox}
       className="kanap-operation-grid"
-      // About two lines a row under a wrapped header, never taller than most of the screen.
-      sx={narrow ? { height: `min(70vh, ${96 + rows * 56}px)` } : undefined}
+      sx={{
+        // AG Grid places its screen reader helpers against this box: unpositioned, they sit under the
+        // page and lengthen it.
+        position: 'relative',
+        maxWidth: operationGridWidth(columns),
+        // About two lines a row under a wrapped header, never taller than most of the screen.
+        ...(narrow ? { height: `min(70vh, ${96 + rows * 56}px)` } : {}),
+      }}
     >
       <AgGridReact<Row>
         {...gridProps}

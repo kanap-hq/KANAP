@@ -213,20 +213,6 @@ export default function BudgetColumnResetPage() {
     <SettingsPage
       title={t('operations.columnReset.title')}
       error={loadFailed ? t('operations.columnReset.loadError') : undefined}
-      // Every line, under the panel and as wide as the content area.
-      wide={showAll && loaded && (
-        <SettingsSection variant="flat" title={t('operations.columnReset.allLinesTitle')}>
-          <Box component={AgGridBox}>
-            <AgGridReact
-              localeText={gridLocaleText}
-              rowData={processedData}
-              columnDefs={columns}
-              defaultColDef={{ sortable: true, resizable: true }}
-              domLayout="autoHeight"
-            />
-          </Box>
-        </SettingsSection>
-      )}
     >
       <OperationPanel
         options={
@@ -333,6 +319,21 @@ export default function BudgetColumnResetPage() {
         }}
         result={clearResult}
       />
+
+      {showAll && loaded && (
+        <SettingsSection variant="flat" title={t('operations.columnReset.allLinesTitle')}>
+          {/* Positioned: AG Grid places its screen reader helpers against this box, which would otherwise lengthen the page. */}
+          <Box component={AgGridBox} sx={{ position: 'relative' }}>
+            <AgGridReact
+              localeText={gridLocaleText}
+              rowData={processedData}
+              columnDefs={columns}
+              defaultColDef={{ sortable: true, resizable: true }}
+              domLayout="autoHeight"
+            />
+          </Box>
+        </SettingsSection>
+      )}
     </SettingsPage>
   );
 }

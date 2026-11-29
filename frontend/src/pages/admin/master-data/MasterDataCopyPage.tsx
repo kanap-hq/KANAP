@@ -154,20 +154,21 @@ export default function MasterDataCopyPage() {
   const hasFrozenBlocking = blockedScopes.length > 0;
 
   const columns = React.useMemo<ColDef[]>(() => [
-    {
-      field: 'entityType',
-      headerName: t('admin.copy.columns.type'),
-      width: COLUMN_WIDTH.type,
-      ...wrapped,
-      valueFormatter: (params) => (params.value === 'company' ? t('admin.copy.entityTypes.company') : t('admin.copy.entityTypes.department')),
-      cellStyle: (params) => params.data?.skipped ? { color: theme.palette.warning.dark } : undefined,
-    },
+    // The name first, as the line on the budget copy: pinned on the left, it keeps its place.
     {
       field: 'entityName',
       headerName: t('admin.copy.columns.name'),
       flex: 1,
       minWidth: COLUMN_WIDTH.name,
       valueGetter: (params) => copyEntityLabel(t, params.data),
+      cellStyle: (params) => params.data?.skipped ? { color: theme.palette.warning.dark } : undefined,
+    },
+    {
+      field: 'entityType',
+      headerName: t('admin.copy.columns.type'),
+      width: COLUMN_WIDTH.type,
+      ...wrapped,
+      valueFormatter: (params) => (params.value === 'company' ? t('admin.copy.entityTypes.company') : t('admin.copy.entityTypes.department')),
       cellStyle: (params) => params.data?.skipped ? { color: theme.palette.warning.dark } : undefined,
     },
     {

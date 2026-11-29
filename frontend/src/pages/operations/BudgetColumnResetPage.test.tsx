@@ -37,7 +37,10 @@ vi.mock('ag-grid-react', () => ({
     </ul>
   ); },
 }));
-vi.mock('../../components/AgGridBox', () => ({ default: ({ children }: { children?: React.ReactNode }) => <div>{children}</div> }));
+// The theme box, with the classes and the styles the page gives it.
+vi.mock('../../components/AgGridBox', () => ({
+  default: ({ children, className }: { children?: React.ReactNode; className?: string }) => <div className={className} data-testid="grid-box">{children}</div>,
+}));
 // The server export the page offers, as the export button receives it.
 const layout = vi.hoisted(() => ({ tableExport: undefined as any }));
 vi.mock('../../components/reports/ReportExportButton', () => ({
@@ -193,15 +196,16 @@ describe('BudgetColumnResetPage', () => {
     expect(grid.props.autoSizeStrategy).toBeUndefined();
   });
 
-  it('draws the full grid and its title across the content area, outside the page frame', async () => {
+  it('keeps its three columns in the page frame, in a positioned grid box', async () => {
     renderPage();
     await chooseColumn('ops:operations.budgetColumns.budget');
     fireEvent.click(await screen.findByRole('button', { name: 'operations.columnReset.showAllLines:2' }));
     const row = await screen.findByTestId('row-o-1');
     const frame = screen.getByRole('heading', { level: 1 }).parentElement!.parentElement!;
-    expect(frame).toContainElement(screen.getByRole('button', { name: 'operations.columnReset.hideAllLines:2' }));
-    expect(frame).not.toContainElement(row);
-    expect(frame).not.toContainElement(screen.getByRole('heading', { name: 'operations.columnReset.allLinesTitle' }));
+    expect(frame).toContainElement(row);
+    expect(frame).toContainElement(screen.getByRole('heading', { name: 'operations.columnReset.allLinesTitle' }));
+    // AG Grid places its screen reader helpers against this box: unpositioned, they sit under the page and lengthen it.
+    expect(getComputedStyle(screen.getByTestId('grid-box')).position).toBe('relative');
   });
 
   it('reads another operation running as a refusal beside the pill', async () => {

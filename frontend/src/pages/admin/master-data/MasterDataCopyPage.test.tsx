@@ -165,9 +165,12 @@ describe('MasterDataCopyPage preview and copy', () => {
     for (const col of columns()) expect(col).toMatchObject({ wrapHeaderText: true, autoHeaderHeight: true });
     for (const field of ['entityType', 'metric', 'reason']) expect(byField()[field]).toMatchObject({ wrapText: true, autoHeight: true });
     expect(grid.props.domLayout).toBe('autoHeight');
+    // The name comes first, as the line on the budget copy, whether the grid fits or not.
+    expect(columns().map((col) => col.field)).toEqual(['entityName', 'entityType', 'metric', 'sourceValue', 'destinationValue', 'newValue', 'reason']);
 
     act(() => grid.props.onGridSizeChanged({ clientWidth: 752, clientHeight: 0 }));
     expect(byField().entityName).toMatchObject({ pinned: 'left' });
+    expect(columns()[0].field).toBe('entityName');
     expect(grid.props.domLayout).toBe('normal');
   });
 
