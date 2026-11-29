@@ -388,6 +388,38 @@ describe('BudgetColumnResetPage', () => {
     await waitFor(() => expect(grid.props.loading).toBe(false));
   });
 
+
+  it('keeps what it cleared readable in the grid until an option changes, and holds Clear meanwhile', async () => {
+    const year = `y${new Date().getFullYear()}`;
+    const totals = (budget: number) => ({ [year]: { totals: { budget, revision: 0, follow_up: 0, landing: 0 } } });
+    capexRows.current = [100, 0, 300].map((amount, i) => ({ id: `c-${i}`, description: `Asset ${i}`, item_number: i + 1, line_number: 500100 + i, versions: totals(amount) }));
+    operation.mockImplementation(async () => {
+      capexRows.current = capexRows.current.map((row: any) => ({ ...row, versions: totals(0) }));
+      return { data: { success: true, summary: { totalItems: 3, cleared: 2, skipped: 1, errors: 0 } } };
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
+    await chooseColumn('ops:operations.budgetColumns.budget');
+    await screen.findByTestId('row-c-2');
+    const before = post.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' }));
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('operations.columnReset.clearDone:2'));
+    await waitFor(() => expect(post.mock.calls.length).toBeGreaterThanOrEqual(before + 2));
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+    // The amounts the clear removed, under a header that says so; the effect says it is done.
+    const amounts = () => Object.fromEntries(grid.props.rowData.map((row: any) => [row.id, row.currentValue]));
+    expect(amounts()).toEqual({ 'c-0': 100, 'c-1': 0, 'c-2': 300 });
+    expect(grid.props.columnDefs.map((col: any) => col.headerName)).toContain('operations.columnReset.clearedHeader');
+    expect(screen.getByRole('button', { name: 'operations.columnReset.effects.clearDone 2' })).toBeInTheDocument();
+    expect(screen.queryByText(/operations\.columnReset\.clearWarning/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeDisabled();
+    // Another year: the lines as they are read for it.
+    fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
+    fireEvent.click(await screen.findByRole('option', { name: String(new Date().getFullYear() + 1) }));
+    await waitFor(() => expect(amounts()).toEqual({ 'c-0': 0, 'c-1': 0, 'c-2': 0 }));
+    expect(grid.props.columnDefs.map((col: any) => col.headerName)).toContain('operations.columnReset.currentHeader');
+  });
+
 });
 
 

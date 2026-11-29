@@ -798,8 +798,10 @@
       "confirmKept": "Die Zeilen und ihre anderen Spalten bleiben erhalten.",
       "effects": {
         "clear": "Zu leeren",
-        "none": "Ohne Betrag"
-      }
+        "none": "Ohne Betrag",
+        "clearDone": "Geleert"
+      },
+      "clearedHeader": "{{column}} {{year}}, vor dem Leeren"
     },
     "copyBudget": {
       "title": "Budgetspalten kopieren",

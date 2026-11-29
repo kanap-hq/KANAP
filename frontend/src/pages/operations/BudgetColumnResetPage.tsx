@@ -97,8 +97,13 @@ export default function BudgetColumnResetPage() {
     currencyOf: linesCurrency(lines),
   } : undefined), [lines, scope]);
   const held = useLastDefined(read);
-  const processedData = useMemo(() => held?.rows ?? [], [held]);
-  const currencyOf = useMemo(() => held?.currencyOf ?? new Map<string, string>(), [held]);
+  // What the clear removed, as the grid showed it before: it stays readable until an option changes.
+  const optionsKey = JSON.stringify([scope, year, column]);
+  const [cleared, setCleared] = useState<{ key: string; rows: ProcessedRow[]; currencyOf: Map<string, string> } | null>(null);
+  const done = cleared?.key === optionsKey;
+  const shown = done ? cleared : held;
+  const processedData = useMemo(() => shown?.rows ?? [], [shown]);
+  const currencyOf = useMemo(() => shown?.currencyOf ?? new Map<string, string>(), [shown]);
 
   const stats = useMemo(() => {
     const totalItems = processedData.length;
@@ -118,9 +123,9 @@ export default function BudgetColumnResetPage() {
   const filtersOffered = !!column && !isLoading;
   const effects = useMemo(() => (['clear', 'none'] as const).map((id) => ({
     id,
-    label: t(`operations.columnReset.effects.${id}`),
+    label: t(`operations.columnReset.effects.${done && id === 'clear' ? 'clearDone' : id}`),
     count: processedData.filter((row) => effectOf(row) === id).length,
-  })), [processedData, t]);
+  })), [processedData, done, t]);
   const activeEffect = shownEffect(effect, effects, filtersOffered);
   const shownRows = useMemo(
     () => (activeEffect === ALL_EFFECTS ? processedData : processedData.filter((row) => effectOf(row) === activeEffect)),
@@ -159,7 +164,7 @@ export default function BudgetColumnResetPage() {
     } as OperationColumnDef<ProcessedRow>] : []),
     ...(column ? [{
       field: 'currentValue',
-      headerName: t('operations.columnReset.currentHeader', { column: columnLabel, year }),
+      headerName: t(`operations.columnReset.${done ? 'clearedHeader' : 'currentHeader'}`, { column: columnLabel, year }),
       fit: { kind: 'amount', strong: true },
       // The first sort lives on the column: a grid `initialState` would not follow the columns' widths.
       initialSort: 'desc',
@@ -170,10 +175,12 @@ export default function BudgetColumnResetPage() {
         ? { color: 'inherit', fontWeight: 500 }
         : { color: theme.palette.kanap.text.tertiary, fontWeight: 400 }),
     } as OperationColumnDef<ProcessedRow>] : []),
-  ], [column, columnLabel, year, locale, theme, t, scope]);
+  ], [column, columnLabel, year, locale, theme, t, scope, done]);
 
   const runClear = async () => {
     if (!column) return;
+    const runKey = optionsKey;
+    const before = { rows: processedData, currencyOf };
     setIsProcessing(true);
     setClearResult(null);
 
@@ -188,13 +195,14 @@ export default function BudgetColumnResetPage() {
       // The lines whose amounts went, as the preview counts them. The server also passes over the
       // lines without an amount in the column (no version of the year, or zero months): nothing to
       // say about them. It clears all or nothing, so no line fails on its own.
-      const { cleared } = result.summary;
+      const count = result.summary.cleared;
       setClearResult({
         ok: true,
-        message: cleared > 0
-          ? t('operations.columnReset.clearDone', { count: cleared })
+        message: count > 0
+          ? t('operations.columnReset.clearDone', { count })
           : t('operations.columnReset.clearDoneNoAmount'),
       });
+      setCleared({ key: runKey, ...before });
 
       // Every list and report of the budget reads again.
       await Promise.all(Object.values(SUMMARY_QUERY_KEY).map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
@@ -211,6 +219,8 @@ export default function BudgetColumnResetPage() {
   let summary: React.ReactNode;
   if (!column) summary = t('operations.columnReset.chooseColumnFirst');
   else if (isLoading) summary = t('operations.columnReset.loadingData');
+  // Once cleared, the result beside the pill says what the clear did.
+  else if (done) summary = '';
   else if (stats.itemsWithData === 0) summary = t('operations.columnReset.noDataInfo', { column: columnLabel, year });
   else summary = t('operations.columnReset.clearWarning', { column: columnLabel, year, count: stats.itemsWithData });
 
@@ -292,7 +302,7 @@ export default function BudgetColumnResetPage() {
           busyLabel: t('operations.columnReset.processing'),
           busy: isProcessing,
           // A column without amounts can still hold spread periods: the server clears them and skips the rest.
-          disabled: !column || isLoading || stats.totalItems === 0 || freezeLoading || columnFrozen,
+          disabled: !column || isLoading || done || stats.totalItems === 0 || freezeLoading || columnFrozen,
           confirm: {
             title: t('operations.columnReset.confirmMessage', { column: columnLabel, year }),
             message: (

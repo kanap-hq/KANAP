@@ -798,8 +798,10 @@
       "confirmKept": "Les lignes et leurs autres colonnes sont conservées.",
       "effects": {
         "clear": "À vider",
-        "none": "Sans montant"
-      }
+        "none": "Sans montant",
+        "clearDone": "Vidées"
+      },
+      "clearedHeader": "{{column}} {{year}}, avant vidage"
     },
     "copyBudget": {
       "title": "Copier les colonnes budgétaires",

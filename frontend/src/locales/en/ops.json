@@ -798,8 +798,10 @@
       "confirmKept": "The lines and their other columns are kept.",
       "effects": {
         "clear": "To clear",
-        "none": "No amount"
-      }
+        "none": "No amount",
+        "clearDone": "Cleared"
+      },
+      "clearedHeader": "{{column}} {{year}}, before the clear"
     },
     "copyBudget": {
       "title": "Copy budget columns",

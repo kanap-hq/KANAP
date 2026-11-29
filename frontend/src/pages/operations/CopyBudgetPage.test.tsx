@@ -1025,4 +1025,27 @@ describe('CopyBudgetPage', () => {
     expect(grid.props.loading).toBe(false);
   });
 
+
+  it('shows the amounts before and after the copy it just did, once the budget is read again', async () => {
+    renderPage();
+    await previewed();
+    // The budget read after the copy holds the copied amount.
+    const copied = { ...opexLine, versions: { ...opexLine.versions, [`y${Y + 1}`]: slot(Y + 1, 1260) } };
+    post.mockImplementation(async (url: string, body: any) => {
+      if (url === '/budget-lines/summary/aggregate') return { data: fakeAggregate([copied, capexLine], body) };
+      return operation(url, body);
+    });
+    const reads = aggregateUrls().length;
+    fireEvent.click(button('copy'));
+    await waitFor(() => expect(result().textContent).toMatch(/^operations\.copyBudget\.summary\.done /));
+    expect(aggregateUrls().length).toBeGreaterThan(reads);
+    // "Current" stays what the copy replaced, "After" what it wrote, in bold.
+    const row = grid.props.rowData.find((line: any) => line.id === 'o-1');
+    expect(row.destinationValue).toBe(0);
+    expect(gridById().afterValue.cellStyle({ data: row }).fontWeight).toBe(500);
+    const total = grid.props.pinnedBottomRowData[0];
+    expect(total.destinationValue).toBe(300);
+    expect(total.afterTotal).toBe(1560);
+  });
+
 });

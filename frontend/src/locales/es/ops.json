@@ -798,8 +798,10 @@
       "confirmKept": "Las líneas y sus demás columnas se conservan.",
       "effects": {
         "clear": "Por vaciar",
-        "none": "Sin importe"
-      }
+        "none": "Sin importe",
+        "clearDone": "Vaciadas"
+      },
+      "clearedHeader": "{{column}} {{year}}, antes de vaciar"
     },
     "copyBudget": {
       "title": "Copiar columnas presupuestarias",

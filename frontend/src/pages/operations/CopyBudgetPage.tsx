@@ -268,9 +268,13 @@ export default function CopyBudgetPage() {
   }, [paramsKey]);
 
   // The window's lines joined with the copy's answer, by the rule the API's export runs too.
-  const rows = useMemo<Row[]>(() => copyBudgetRows(windowLines, outcome?.response.results), [windowLines, outcome]);
-
   const done = outcome?.mode === 'done';
+  // Once copied, the budget read again already holds the copied amounts: "Current" shows what the copy
+  // replaced, as it answered it, until an option changes.
+  const rows = useMemo<Row[]>(() => copyBudgetRows(windowLines, outcome?.response.results).map((row) => (
+    done && row.answered && row.amounts ? { ...row, destinationValue: row.amounts.currentDestinationValue } : row
+  )), [windowLines, outcome, done]);
+
   const context = useMemo<CopyStatusContext>(() => ({ done, sourceYear, destinationYear }), [done, sourceYear, destinationYear]);
   // A status of `copyBudgetRows.ts` in words: `year`, the method's name and the error fill the message.
   // The grid says the reason of a line left aside in a few words; the sentence stays in its tooltip.

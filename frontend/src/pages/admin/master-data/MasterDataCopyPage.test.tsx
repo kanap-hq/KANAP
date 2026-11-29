@@ -368,6 +368,22 @@ describe('MasterDataCopyPage preview and copy', () => {
     }
   });
 
+
+  it('keeps the value the copy replaced beside the one it wrote, once copied', async () => {
+    vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
+    renderPage();
+    await screen.findByText(BILAN);
+    // The server reads the destination before it writes: its answer names the value replaced.
+    vi.mocked(copyMasterData).mockResolvedValue({ ...PREVIEW, dryRun: false } as never);
+    fireEvent.click(copyButton());
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'admin.copy.copyDataBtn' }));
+    await screen.findByText('admin.copy.copyDone:5 admin.copy.copySkipped:2');
+    const alpha = grid.props.rowData.find((line: any) => line.entityName === 'Alpha' && line.metric === 'headcount');
+    expect(alpha).toMatchObject({ destinationValue: 8, newValue: 10 });
+    const newValue = grid.props.columnDefs.find((col: any) => col.field === 'newValue');
+    expect(newValue.cellStyle({ data: alpha })).toMatchObject({ fontWeight: '500' });
+  });
+
 });
 
 /** The locale file's sentence for a key and its count, with its values put in. */
