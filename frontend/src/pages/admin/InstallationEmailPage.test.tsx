@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -223,6 +223,75 @@ describe('InstallationEmailPage', () => {
     fireEvent.click(button(smtp, 'Save'));
     await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
     expect(api.patch).toHaveBeenCalledWith('/admin/installation/email', { provider: 'smtp', smtp_user: null, smtp_password: null });
+  });
+
+  it('shows in the password field what Save would send, whatever the order of the gestures', async () => {
+    type Gesture = 'emptyUser' | 'typePassword' | 'typeUser' | 'changeHost';
+    const permutations = <T,>(items: T[]): T[][] => (items.length <= 1 ? [items]
+      : items.flatMap((item, index) => permutations([...items.slice(0, index), ...items.slice(index + 1)]).map((rest) => [item, ...rest])));
+    const sequences: Gesture[][] = [];
+    for (const order of permutations<Gesture>(['emptyUser', 'typePassword', 'typeUser'])) {
+      sequences.push(order);
+      sequences.push([order[0], 'changeHost', order[1], order[2]]);
+      sequences.push([order[0], order[1], 'changeHost', order[2]]);
+    }
+    const NOTE = 'The saved password is removed with the user name.';
+    for (const sequence of sequences) {
+      vi.clearAllMocks();
+      state = siteState(STORED_SMTP);
+      renderPage();
+      const smtp = await card('SMTP server');
+      let typed = '';
+      for (const gesture of sequence) {
+        if (gesture === 'emptyUser') typeIn('User name', '');
+        if (gesture === 'typeUser') typeIn('User name', 'new-user');
+        if (gesture === 'changeHost') typeIn('Server address', 'other.example.test');
+        if (gesture === 'typePassword') {
+          typed = 'new-secret';
+          // Typed into the open field, one character first, as a person types.
+          if (within(smtp).queryByRole('button', { name: /Replace/ })) fireEvent.click(within(smtp).getByRole('button', { name: /Replace/ }));
+          typeIn('Password', 'n');
+          typeIn('Password', typed);
+        }
+        const label = `${sequence.join(' > ')} (after ${gesture})`;
+        const dots = !!within(smtp).queryByRole('button', { name: /Replace/ });
+        const shown = dots ? null : (within(smtp).getByLabelText('Password') as HTMLInputElement).value;
+        const note = !!within(smtp).queryByText(NOTE);
+        // A typed password always shows, open, with its text.
+        if (typed) expect([dots, shown], label).toEqual([false, typed]);
+        // What Save would send: a refused save keeps the card as it is.
+        const calls = (api.patch as any).mock.calls.length;
+        (api.patch as any).mockRejectedValueOnce(crashed());
+        const save = button(smtp, 'Save');
+        if (!save.disabled) {
+          await act(async () => { fireEvent.click(save); });
+        }
+        const body = (api.patch as any).mock.calls.length > calls ? (api.patch as any).mock.calls.at(-1)[1] : undefined;
+        if (body) {
+          if (!('smtp_password' in body)) expect([shown ?? '', note], label).toEqual(['', false]);
+          else if (body.smtp_password === null) expect([dots, shown, note], label).toEqual([false, '', true]);
+          else expect([dots, shown, note], label).toEqual([false, body.smtp_password, false]);
+        }
+        if (dots) expect(body && 'smtp_password' in body, label).toBeFalsy();
+      }
+      cleanup();
+    }
+  });
+
+  it('shows in the Resend key field what Save would send', async () => {
+    state = siteState({ provider: value('resend', { values: ['smtp', 'resend'] }), resend_api_key: secret(true, { max_length: 512 }) });
+    renderPage();
+    const resend = await card('Resend');
+    expect(within(resend).getByRole('button', { name: /Replace/ })).toBeTruthy();
+    fireEvent.click(within(resend).getByRole('button', { name: /Replace/ }));
+    typeIn('API key', 'r');
+    typeIn('API key', 're_new');
+    typeIn('Sender', 'Other <other@example.test>');
+    expect(within(resend).queryByRole('button', { name: /Replace/ })).toBeNull();
+    expect((within(resend).getByLabelText('API key') as HTMLInputElement).value).toBe('re_new');
+    fireEvent.click(button(resend, 'Save'));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    expect((api.patch as any).mock.calls[0][1]).toMatchObject({ resend_api_key: 're_new' });
   });
 
   it('keeps the TLS mode following the port when the switch goes back to what the port gives', async () => {

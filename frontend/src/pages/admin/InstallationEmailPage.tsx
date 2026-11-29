@@ -374,7 +374,8 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
         hint={state.encryption_available
           ? t('emailSettings.smtp.passwordHint')
           : `${t('emailSettings.smtp.passwordHint')} ${t('emailSettings.encryptionHint', { product: PRODUCT_NAME })}`}
-        stored={passwordStored}
+        // The field shows what Save sends: a typed password keeps it open, whatever comes after.
+        stored={passwordStored && !typed}
         value={form.password}
         onChange={(value) => edit('password', value, 'smtp_password')}
         addressChanged={addressChanged || passwordRemoved}
