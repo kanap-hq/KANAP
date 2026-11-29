@@ -385,7 +385,7 @@ View budget data grouped by consolidation account, with chart type adapting to t
 - **Start year** and **End year**: Previous, current, or next year
 - **Metric**: Any shown budget column. Starts on the default column
 - **Chart type**: Pie chart or horizontal bar chart (only available when a single year is selected)
-- **Exclude accounts**: Tick the accounts to leave out. Offers every account used by the report's lines, by name and number, whether or not you can open the chart of accounts. The list starts with "Unassigned": choosing it leaves out the lines without a consolidation account
+- **Exclude accounts**: Tick the accounts to leave out. Offers every account used by the report's lines, by name and number, whether or not you can open the chart of accounts. The list starts with "Unassigned": ticking it leaves out the lines without a consolidation account
 - **Cost center**, **Run or build**, **Lines** and the analytics dimension filters: See [Cost center, run or build and analytics filters](#cost-center-run-or-build-and-analytics-filters)
 
 ### What you'll see
@@ -419,7 +419,7 @@ View budget data grouped by the values of one analytics dimension. The layout mi
 - **Chart type**: Pie chart or horizontal bar chart. Available for a single year, when **OPEX / CAPEX split** is off
 - **Detail by line**: lists the lines of each value under it
 - **OPEX / CAPEX split**: adds the OPEX and CAPEX shares of each value. Available with the **All** line type only
-- **Exclude values**: Tick the values of the chosen dimension to leave out. It offers the values used for the selected line type, plus the values the report's lines hold. The list starts with "Unassigned": choosing it leaves out the lines without a value on the dimension. Switching the line type or the dimension clears it
+- **Exclude values**: Tick the values of the chosen dimension to leave out. It offers the values used for the selected line type, plus the values the report's lines hold. The list starts with "Unassigned": ticking it leaves out the lines without a value on the dimension. Switching the line type or the dimension clears it
 - **Cost center**, **Run or build**, **Lines** and the analytics dimension filters: See [Cost center, run or build and analytics filters](#cost-center-run-or-build-and-analytics-filters)
 
 The chart title and the first column of the table name the chosen dimension, for example "OPEX by Nature". The page address also keeps the two boxes, so a shared link opens with the same detail and split.

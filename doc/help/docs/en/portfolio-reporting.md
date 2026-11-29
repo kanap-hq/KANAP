@@ -236,7 +236,7 @@ Filters apply to all nine lists, and to the by-person reading.
 
 Each of these filters except the dates starts with every value ticked and reads **All sources**, **All categories** and so on. Untick values to narrow it. Unticking the last one, or ticking the last one missing, goes back to every value.
 
-**Status reached** keeps the items whose last status change of the period left them in one of the selected statuses. The creation counts as a status change: an item created during the period and never moved afterwards reached the status it was created with. An item whose status did not change during the period matches no status, so it drops out as soon as a status is selected. The status shown in the Status column is the one the item holds today, which can differ: a task closed during the period and reopened since then reached **Done**, and shows **Open**.
+**Status reached** keeps the items whose last status change of the period left them in one of the selected statuses. The creation counts as a status change: an item created during the period and never moved afterwards reached the status it was created with. An item whose status did not change during the period matches no status, so it drops out as soon as you untick a status. The status shown in the Status column is the one the item holds today, which can differ: a task closed during the period and reopened since then reached **Done**, and shows **Open**.
 
 A status shared by several types, such as Done or On hold, is one choice: ticking it under Tasks also ticks it under Projects.
 
