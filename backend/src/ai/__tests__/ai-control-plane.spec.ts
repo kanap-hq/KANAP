@@ -7929,6 +7929,42 @@ async function testPhase135TargetingPreviewUsesControlPlaneAgentInvolvedAndRejec
     }),
     (error: unknown) => error instanceof ForbiddenException,
   );
+
+  // Watching off (Manual mode): the preview still reads the matching tickets, as "Check now" does.
+  const triggerPolicy = (definition.trigger_policy_json ?? {}) as Record<string, any>;
+  definition.trigger_policy_json = {
+    ...triggerPolicy,
+    scheduled_poll: { ...(triggerPolicy.scheduled_poll ?? {}), enabled: false },
+  };
+  await manager.getRepository(AiAgentDefinition).save(definition);
+  getCalls.length = 0;
+  const manual = await service.previewAgentTargeting(context, definition.id);
+  assert.deepEqual(getCalls.sort(), ['preview-1', 'preview-2']);
+  assert.equal(manual.preview.matchEstimate, 1);
+
+  // A stopped or archived agent checks nothing: refused before the ticket system is read.
+  let providerCalls = 0;
+  const countingService = new AiAgentControlService(
+    {} as any,
+    {} as any,
+    {} as any,
+    { findEnabledTargets: async () => [] } as any,
+    { ticketing: async () => { providerCalls += 1; return provider; } } as any,
+    queue,
+  );
+  for (const status of ['disabled', 'archived'] as const) {
+    definition.status = status;
+    await manager.getRepository(AiAgentDefinition).save(definition);
+    getCalls.length = 0;
+    listCalls = 0;
+    await assert.rejects(
+      () => countingService.previewAgentTargeting(context, definition.id),
+      refusedWith('AGENT_TURNED_OFF'),
+    );
+    assert.equal(providerCalls, 0);
+    assert.deepEqual(getCalls, []);
+    assert.equal(listCalls, 0);
+  }
 }
 
 async function testPhase135TargetStateSchedulingWakeOnChangeAndSelfWrite() {
@@ -11146,6 +11182,33 @@ async function testAgentSaveWithoutChangeCreatesNoVersionNorAuditLine() {
   assert.equal(stored().config_version, versionAfterChange + 1);
   assert.equal(configEvents(), eventsAfterChange + 1);
   assert.deepEqual(Object.keys(changed.diff), ['persona_json', 'config_version']);
+}
+
+// A save that only turns a capability off (or changes the provider bindings) is a change: it
+// gets a new version, a line in the audit trail, and stays saved.
+async function testAgentCapabilityOrBindingChangeAloneIsSaved() {
+  const { manager, stores } = createMemoryManager();
+  const context = createContext(manager);
+  const { queue, definition } = await seedAgentDefinitionForAutonomy(context);
+  const service = new AiAgentControlService({} as any, {} as any, {} as any, {} as any, {} as any, queue);
+  const stored = () => (stores.get(AiAgentDefinition.name) ?? []).find((row: AiAgentDefinition) => row.id === definition.id);
+  const names = (value: unknown) => (Array.isArray(value) ? value : []).map((entry: any) => entry?.name);
+  const versionBefore = stored().config_version;
+  const allowedBefore = Array.isArray(stored().allowed_capabilities_json) ? stored().allowed_capabilities_json : [];
+  const participantNames = names(allowedBefore).filter((name: string) => name.startsWith('ticketing.ticket.participant_'));
+  assert.equal(participantNames.length > 0, true);
+
+  const withoutParticipants = allowedBefore.filter((entry: any) => !participantNames.includes(entry?.name));
+  const changed = await service.updateAgentDefinition(context, definition.id, { allowed_capabilities_json: withoutParticipants });
+  assert.equal(stored().config_version, versionBefore + 1);
+  assert.equal(names(stored().allowed_capabilities_json).some((name: string) => participantNames.includes(name)), false);
+  assert.deepEqual(Object.keys(changed.diff), ['allowed_capabilities_json', 'config_version']);
+
+  const bound = await service.updateAgentDefinition(context, definition.id, {
+    provider_bindings_json: { ticketing: { provider_kind: 'ticketing', provider_key: 'another-glpi' } },
+  });
+  assert.equal(stored().config_version, versionBefore + 2);
+  assert.deepEqual(Object.keys(bound.diff), ['provider_bindings_json', 'config_version']);
 }
 
 async function testAgentPersonaRejectsOverLimitAndClearsEmptyFields() {
@@ -18708,6 +18771,7 @@ async function run() {
   await testAttentionRerunEnqueuesWithManualTrigger();
   await testAgentPersonaCannotWidenCapabilityFrameAndSeedingSkipsUserEdits();
   await testAgentSaveWithoutChangeCreatesNoVersionNorAuditLine();
+  await testAgentCapabilityOrBindingChangeAloneIsSaved();
   await testAgentPersonaRejectsOverLimitAndClearsEmptyFields();
   await testEffectivePromptExposesBoundsApplied();
   await testAgentConfigRejectsCapabilityBeyondFrame();

@@ -2027,6 +2027,10 @@ export class AiAgentControlService {
     if (!definition) {
       throw new NotFoundException('Agent definition not found.');
     }
+    // A stopped or archived agent checks nothing: refused before the ticket system is read.
+    if (definition.status !== 'enabled') {
+      throw codedForbidden('AGENT_TURNED_OFF', 'This agent is turned off. Set its run mode to Manual or Watching first.');
+    }
     const scopePolicy = Object.prototype.hasOwnProperty.call(input, 'scope_policy_json')
       ? normalizeServiceDeskScopePolicy(input.scope_policy_json)
       : normalizeServiceDeskScopePolicy(definition.scope_policy_json);
@@ -2035,7 +2039,8 @@ export class AiAgentControlService {
       scope_policy_json: scopePolicy,
     } as AiAgentDefinition;
     const targeting = normalizeServiceDeskTargeting(scopePolicy);
-    const config = this.agentQueue.resolveScopeIngestionConfig(previewDefinition);
+    // Read on demand like "Check now": the preview shows in Manual mode as under automatic watching.
+    const config = this.agentQueue.resolveScopeIngestionConfig(previewDefinition, { trigger: 'manual' });
     const maxResults = Math.max(1, Math.min(config.maxTicketsPerCycle, config.maxProviderRequestsPerCycle, 20));
     const ticketingBinding = requireTicketingBinding(definition);
     const provider = await this.providers.ticketing(context, ticketingBinding.providerKey);

@@ -697,6 +697,8 @@ export function configSnapshot(definition: AiAgentDefinition): Record<string, un
     status: definition.status,
     environment: definition.environment,
     agent_priority: cleanAgentPriority(definition.agent_priority),
+    provider_bindings_json: definition.provider_bindings_json ?? null,
+    allowed_capabilities_json: definition.allowed_capabilities_json ?? null,
     persona_json: definition.persona_json ?? null,
     trigger_policy_json: definition.trigger_policy_json,
     scope_policy_json: definition.scope_policy_json,

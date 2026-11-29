@@ -29,7 +29,9 @@ import { RolePermission } from '../../permissions/role-permission.entity';
 import { UserPageRole } from '../../permissions/user-page-role.entity';
 import { User } from '../../users/user.entity';
 import { resolveIncidentViewer } from '../../incidents/incident-visibility';
-import { writeAuditLog } from '../audit.service';
+import { AuditLog } from '../audit.entity';
+import { AuditService, writeAuditLog } from '../audit.service';
+import { AuditLogsService } from '../audit-logs.service';
 import { RecordHistoryService, type RecordHistoryContext, type RecordHistoryPage } from '../record-history.service';
 import {
   loadReferences,
@@ -48,7 +50,7 @@ import {
 // (a cited document is named only when the reader may open it).
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
 
-function createKnowledgeService(manager: any): KnowledgeService {
+function createKnowledgeService(manager: any, audit: any = { log: async () => undefined }): KnowledgeService {
   const permissions = new PermissionsService(
     manager.getRepository(UserPageRole),
     manager.getRepository(RolePermission),
@@ -58,7 +60,6 @@ function createKnowledgeService(manager: any): KnowledgeService {
       .getRepository(User)
       .findOne({ where: { id }, relations: ['role'] }),
   };
-  const audit: any = { log: async () => undefined };
   const storage: any = {
     putObject: async () => undefined,
     deleteObject: async () => undefined,
@@ -524,6 +525,47 @@ async function testDocumentEntries(f: Fixture) {
   });
 }
 
+/**
+ * A document saved with the values it has still writes its row: every save takes a revision
+ * (`KnowledgeService.update`), and the revision is a field the history shows. The row's only
+ * change is the revision.
+ */
+async function testIdenticalSaveTakesARevision(f: Fixture) {
+  await withTenantRunner(f.tenantId, async (runner) => {
+    const knowledge = createKnowledgeService(runner.manager, new AuditService(runner.manager.getRepository(AuditLog)));
+    const documentId = await seedDocument(runner, f.tenantId, f.openLibrary, f.openFolder, f.documentType, `Saved again ${f.tag}`);
+    const [current] = await runner.query(
+      `SELECT title, summary, content_markdown, revision FROM documents WHERE tenant_id = $1 AND id = $2`,
+      [f.tenantId, documentId],
+    );
+    const { lock_token: token } = await knowledge.acquireLock(documentId, f.users.member, { manager: runner.manager }) as any;
+    await knowledge.update(
+      documentId,
+      { title: current.title, summary: current.summary, content_markdown: current.content_markdown, revision: current.revision },
+      f.users.member,
+      token,
+      { manager: runner.manager },
+    );
+    const rows: Array<{ before_json: Record<string, unknown>; after_json: Record<string, unknown> }> = await runner.query(
+      `SELECT before_json, after_json FROM audit_log
+        WHERE tenant_id = $1 AND table_name = 'documents' AND record_id = $2 AND action = 'update'`,
+      [f.tenantId, documentId],
+    );
+    assert.equal(rows.length, 1, 'the identical save writes its row');
+    const { before_json: before, after_json: after } = rows[0];
+    assert.equal(Number(after.revision), Number(current.revision) + 1);
+    const service = new RecordHistoryService(knowledge);
+    const page = await service.list(historyContext(f, f.users.member, { knowledge: 'member' }, runner), 'documents', documentId, { limit: '100' });
+    const update = findItem(page, 'update', 'record');
+    assert.deepEqual(
+      update.changes.map((change) => [change.field, change.before, change.after]),
+      [['revision', Number(before.revision), Number(after.revision)]],
+      'the revision is the only change the row shows',
+    );
+    console.log('  document saved with the values it has: one row, the revision its only change: OK');
+  });
+}
+
 async function testAttachmentEntries(f: Fixture) {
   await withTenantRunner(f.tenantId, async (runner) => {
     const service = new RecordHistoryService(createKnowledgeService(runner.manager));
@@ -603,6 +645,53 @@ async function testHistoryAccess(f: Fixture, foreign: { tenantId: string; docume
   });
 }
 
+async function testAuditLogDetailNamesLibraries(f: Fixture, foreign: { libraryId: string }) {
+  // The audit log detail (`GET /audit-logs/:id`) asks the real Knowledge service which libraries
+  // the reader may open; a service that does not resolve leaves them unnamed, without an error.
+  await withTenantRunner(f.tenantId, async (runner) => {
+    const entry = async (before: unknown, after: unknown) => {
+      await auditRow(runner, 'documents', f.docs.open, 'update', before, after, f.users.member);
+      const [row] = await runner.query(
+        `SELECT id FROM audit_log WHERE tenant_id = $1 AND table_name = 'documents' AND record_id = $2 ORDER BY created_at DESC, id DESC LIMIT 1`,
+        [f.tenantId, f.docs.open],
+      );
+      return row.id as string;
+    };
+    const moved = await entry({ library_id: f.restrictedLibrary }, { library_id: f.openLibrary });
+    const foreignLibrary = await entry({ library_id: null }, { library_id: foreign.libraryId });
+    const knowledge = { get: () => createKnowledgeService(runner.manager) };
+    const detail = (service: AuditLogsService, entryId: string, permissions: Record<string, string>) => service.getById(entryId, {
+      manager: runner.manager,
+      tenantId: f.tenantId,
+      reader: { userId: f.users.nonMember, isAdmin: false, permissions },
+    });
+    const withKnowledge = new AuditLogsService(runner.manager.getRepository(AuditLog), knowledge as any);
+    const open = f.openLibrary.toLowerCase();
+    const restricted = f.restrictedLibrary.toLowerCase();
+
+    const named = await detail(withKnowledge, moved, { organization: 'reader', knowledge: 'reader' });
+    assert.deepEqual(named.referenced_records?.[open], { ref: null, name: `Library open-${f.tag}` }, 'a library the reader opens is named');
+    assert.equal(named.referenced_records?.[restricted], undefined, 'a restricted library the reader is not a member of is neither named nor deleted');
+
+    const noKnowledge = await detail(withKnowledge, moved, { organization: 'reader' });
+    assert.equal(noKnowledge.referenced_records?.[open], undefined, 'no library name without Knowledge');
+    assert.equal(noKnowledge.referenced_records?.[restricted], undefined);
+
+    const elsewhere = await detail(withKnowledge, foreignLibrary, { organization: 'reader', knowledge: 'reader' });
+    const foreignName = elsewhere.referenced_records?.[foreign.libraryId.toLowerCase()];
+    assert.equal(foreignName && 'name' in foreignName, false, 'a library of another tenant is never named');
+
+    const unresolved = { get: () => { throw new Error('KnowledgeService is not available'); } };
+    for (const service of [new AuditLogsService(runner.manager.getRepository(AuditLog), unresolved as any), new AuditLogsService(runner.manager.getRepository(AuditLog))]) {
+      const fallback = await detail(service, moved, { organization: 'reader', knowledge: 'reader' });
+      assert.equal(fallback.id, moved, 'without the Knowledge service the detail still answers');
+      assert.equal(fallback.referenced_records?.[open], undefined, 'and names no library');
+      assert.equal(fallback.referenced_records?.[restricted], undefined);
+    }
+  });
+  console.log('  audit log detail: libraries named through the Knowledge service: OK');
+}
+
 async function run() {
   await dataSource.initialize();
   const tenantId = await createRaceTenant('record-history-documents');
@@ -615,7 +704,7 @@ async function run() {
       const libraryId = await seedLibrary(runner, foreignTenantId, `foreign-${tag}`, 'default');
       const documentType = await seedDocumentType(runner, foreignTenantId, `Foreign type ${tag}`);
       const documentId = await seedDocument(runner, foreignTenantId, libraryId, null, documentType, `Foreign doc ${tag}`);
-      return { tenantId: foreignTenantId, documentId };
+      return { tenantId: foreignTenantId, documentId, libraryId };
     });
 
     await testRestrictedLibrary(fixture);
@@ -623,7 +712,9 @@ async function run() {
     await testCrossTenant(fixture, foreign);
     await testDocumentEntries(fixture);
     await testAttachmentEntries(fixture);
+    await testIdenticalSaveTakesARevision(fixture);
     await testHistoryAccess(fixture, foreign);
+    await testAuditLogDetailNamesLibraries(fixture, foreign);
     console.log('record-history-documents.integration.spec: ok');
   } finally {
     await dropRaceTenant(tenantId);

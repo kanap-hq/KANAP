@@ -317,6 +317,8 @@ async function testReplacements(runner: QueryRunner, s: Seed, o: Objects): Promi
     assert.deepEqual(row.before_json, { ids: [L1], hidden_kept: 1 }, 'application audit before: L1, one hidden line');
     assert.deepEqual(row.after_json, { ids: [], hidden_kept: 1 }, 'application audit after: no visible line, the hidden one kept');
     assert.ok(!JSON.stringify(row).includes(L5), 'the audit row never names the hidden line');
+    // L1 removed then put back: a replacement that changes nothing writes no row (`audit.service.ts`).
+    await assetLinks.bulkReplaceLinkedSpendItems(o.asset.both, [], s.tenantId, rita, { manager: m, tenantId: s.tenantId });
     await assetLinks.bulkReplaceLinkedSpendItems(o.asset.both, [L1], s.tenantId, rita, { manager: m, tenantId: s.tenantId });
     assert.deepEqual((await lastAudit(runner, o.asset.both)).after_json, { ids: [L1], hidden_kept: 1 }, 'asset audit after');
     // A hidden link is not addressable: removing it answers as a missing line.

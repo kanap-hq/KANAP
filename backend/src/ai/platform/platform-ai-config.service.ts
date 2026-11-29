@@ -372,7 +372,8 @@ export class PlatformAiConfigService {
         recordId: result?.[0]?.id ?? saved.id,
         action: existing ? 'update' : 'create',
         before: existing ? this.toView(existing) : null,
-        after: this.toView(saved),
+        // A stored key replaced by a typed one leaves both sides of the entry alike: the entry says so.
+        after: { ...this.toView(saved), ...(apiKey && existing?.api_key_encrypted ? { api_key_replaced: true } : {}) },
         userId: userId ?? null,
       },
       { manager },

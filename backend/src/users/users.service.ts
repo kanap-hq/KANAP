@@ -960,7 +960,8 @@ export class UsersService {
           recordId: saved.id,
           action: 'update',
           before: userAuditSnapshot(existing),
-          after: userAuditSnapshot(saved),
+          // The hash never enters the entry: the change of password is said by a flag.
+          after: { ...userAuditSnapshot(saved), ...(body.password ? { password_changed: true } : {}) },
           userId: actorUserId,
         },
         { manager: opts?.manager ?? repo.manager },

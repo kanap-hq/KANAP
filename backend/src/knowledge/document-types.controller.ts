@@ -21,20 +21,20 @@ export class DocumentTypesController {
   @RequireLevel('knowledge', 'admin')
   @Post()
   create(@Body() body: any, @Tenant() ctx: TenantRequest) {
-    return this.docs.createType(body, { manager: ctx.manager });
+    return this.docs.createType(body, { manager: ctx.manager, userId: ctx.userId || null });
   }
 
   @UseGuards(PermissionGuard)
   @RequireLevel('knowledge', 'admin')
   @Patch(':id')
   update(@Param('id') id: string, @Body() body: any, @Tenant() ctx: TenantRequest) {
-    return this.docs.updateType(id, body, { manager: ctx.manager });
+    return this.docs.updateType(id, body, { manager: ctx.manager, userId: ctx.userId || null });
   }
 
   @UseGuards(PermissionGuard)
   @RequireLevel('knowledge', 'admin')
   @Delete(':id')
   remove(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
-    return this.docs.deleteType(id, { manager: ctx.manager });
+    return this.docs.deleteType(id, { manager: ctx.manager, userId: ctx.userId || null });
   }
 }
