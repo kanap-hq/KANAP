@@ -22,7 +22,9 @@ vi.mock('ag-grid-react', () => ({
 }));
 vi.mock('../../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 vi.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true }) }));
-vi.mock('../../../hooks/useFreezeState', () => ({ useFreezeState: () => ({ data: undefined, isLoading: false }) }));
+// The freeze of the destination year: read, or still being read (`freezeState.loading`).
+const freezeState = vi.hoisted(() => ({ loading: false }));
+vi.mock('../../../hooks/useFreezeState', () => ({ useFreezeState: () => ({ data: undefined, isLoading: freezeState.loading }) }));
 vi.mock('../../../services/masterDataOperations', () => ({ copyMasterData: vi.fn() }));
 vi.mock('../../../components/AgGridBox', () => ({ default: ({ children }: { children?: React.ReactNode }) => <div>{children}</div> }));
 // The texts here are translation keys: measured, they take no room, and each column keeps the smallest
@@ -336,6 +338,34 @@ describe('MasterDataCopyPage preview and copy', () => {
     expect(await screen.findByText('ops:operations.previewRefused')).toBeInTheDocument();
     expect(screen.queryByText(/Unsupported/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'common:buttons.retry' })).toBeNull();
+  });
+
+  it('keeps the lines under Calculating while a new preview runs and while the freeze of a new year is read', async () => {
+    const thisYear = new Date().getFullYear();
+    vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
+    renderPage();
+    await screen.findByText(BILAN);
+    let answer: (value: unknown) => void = () => undefined;
+    vi.mocked(copyMasterData).mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }) as never);
+    await pickYear('admin.copy.destinationYear', thisYear + 1);
+    await waitFor(() => expect(copyMasterData).toHaveBeenCalledTimes(2));
+    expect(grid.props.rowData).toHaveLength(7);
+    expect(grid.props.loading).toBe(true);
+    expect(screen.queryByText(BILAN)).toBeNull();
+    expect(copyButton()).toBeDisabled();
+    await act(async () => { answer(PREVIEW); });
+    expect(await screen.findByText(BILAN)).toBeInTheDocument();
+    // The freeze of another year is being read: the grid stays, under "Calculating…".
+    freezeState.loading = true;
+    try {
+      grid.props = undefined;
+      await pickYear('admin.copy.destinationYear', thisYear + 2);
+      expect(grid.props?.rowData).toHaveLength(7);
+      expect(grid.props.loading).toBe(true);
+      expect(copyButton()).toBeDisabled();
+    } finally {
+      freezeState.loading = false;
+    }
   });
 
 });

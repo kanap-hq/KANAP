@@ -30,6 +30,7 @@ import { OPERATION_NOTE_FONT_SIZE } from '../../components/settings/operationGri
 import { useBudgetColumns } from '../../hooks/useBudgetColumns';
 import { useFreezeState } from '../../hooks/useFreezeState';
 import useDebouncedValue from '../../hooks/useDebouncedValue';
+import useLastDefined from '../../hooks/useLastDefined';
 import FormattedNumberField from '../../components/inputs/FormattedNumberField';
 import { decimalMark } from '../../i18n/formatters';
 import { useLocale } from '../../i18n/useLocale';
@@ -234,7 +235,11 @@ export default function CopyBudgetPage() {
     return withLineCurrency(base);
   }, [scope, sourceYear, destinationYear, copyAmounts, sourceColumn, destinationColumn]);
   const { data: lines, isLoading } = useBudgetAggregate(scope, request);
-  const currencyOf = useMemo(() => linesCurrency(lines), [lines]);
+  // While other lines are read, the former ones stay on screen under "Calculating…".
+  const read = useMemo(() => (lines ? { lines: readOperationLines(lines, scope), currencyOf: linesCurrency(lines) } : undefined), [lines, scope]);
+  const held = useLastDefined(read);
+  const windowLines = useMemo(() => held?.lines ?? [], [held]);
+  const currencyOf = useMemo(() => held?.currencyOf ?? new Map<string, string>(), [held]);
 
   // Lines left on the default allocation follow the default of their own year, which the copy does not
   // carry over: the preview says when the two years differ.
@@ -263,7 +268,7 @@ export default function CopyBudgetPage() {
   }, [paramsKey]);
 
   // The window's lines joined with the copy's answer, by the rule the API's export runs too.
-  const rows = useMemo<Row[]>(() => copyBudgetRows(readOperationLines(lines, scope), outcome?.response.results), [lines, outcome, scope]);
+  const rows = useMemo<Row[]>(() => copyBudgetRows(windowLines, outcome?.response.results), [windowLines, outcome]);
 
   const done = outcome?.mode === 'done';
   const context = useMemo<CopyStatusContext>(() => ({ done, sourceYear, destinationYear }), [done, sourceYear, destinationYear]);
@@ -672,7 +677,7 @@ export default function CopyBudgetPage() {
         )}
       </>
     );
-  } else if (calculating || percentagePending || !outcome) summary = t('operations.calculating');
+  } else if (calculating || percentagePending || isLoading || !outcome) summary = t('operations.calculating');
   // Once copied, the result under the summary says what the copy did.
   else if (done) summary = '';
   else if (ready === 0 && counts.error === 0) summary = t('operations.copyBudget.bilan.nothing');
@@ -849,7 +854,7 @@ export default function CopyBudgetPage() {
           busy: isProcessing,
           // The copy writes on the whole budget and cannot be undone: danger, as clearing a column.
           intent: 'danger',
-          disabled: outcome?.mode !== 'preview' || calculating || percentagePending || !!previewError || blockedByFreeze || !!optionsRefused
+          disabled: outcome?.mode !== 'preview' || calculating || percentagePending || isLoading || !!previewError || blockedByFreeze || !!optionsRefused
             || stats.allocationErrors > 0 || ready === 0 || (stats.calendarChanges > 0 && !acceptCalendarChanges),
           confirm: { title: confirmTitle, message: confirmMessage, cancelLabel: t('common:buttons.cancel') },
           onRun: handleCopy,

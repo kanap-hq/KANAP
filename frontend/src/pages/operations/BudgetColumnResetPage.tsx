@@ -21,6 +21,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { forgetAllAllocations } from '../../components/finance/allocationsCache';
 import { clearBudgetColumn, BudgetColumn, BudgetOperationScope, BudgetScope } from '../../services/budgetOperations';
 import { useFreezeState } from '../../hooks/useFreezeState';
+import useLastDefined from '../../hooks/useLastDefined';
 import { useBudgetColumns } from '../../hooks/useBudgetColumns';
 import { selectPlaceholderSx } from '../../theme/formSx';
 import { useLocale } from '../../i18n/useLocale';
@@ -84,18 +85,20 @@ export default function BudgetColumnResetPage() {
     [scope, year, column],
   );
   const { data: lines, isLoading } = useBudgetAggregate(scope, request);
-  const currencyOf = useMemo(() => linesCurrency(lines), [lines]);
-
-  const processedData = useMemo<ProcessedRow[]>(() => {
-    if (!lines) return [];
-    return readOperationLines(lines, scope).map((line) => ({
+  // While other lines are read, the former ones stay on screen under "Calculating…".
+  const read = useMemo(() => (lines ? {
+    rows: readOperationLines(lines, scope).map((line): ProcessedRow => ({
       id: line.id,
       itemNumber: line.itemNumber,
       nature: line.nature,
       product_name: line.name,
       currentValue: line.values.current ?? 0,
-    }));
-  }, [lines, scope]);
+    })),
+    currencyOf: linesCurrency(lines),
+  } : undefined), [lines, scope]);
+  const held = useLastDefined(read);
+  const processedData = useMemo(() => held?.rows ?? [], [held]);
+  const currencyOf = useMemo(() => held?.currencyOf ?? new Map<string, string>(), [held]);
 
   const stats = useMemo(() => {
     const totalItems = processedData.length;
@@ -289,7 +292,7 @@ export default function BudgetColumnResetPage() {
           busyLabel: t('operations.columnReset.processing'),
           busy: isProcessing,
           // A column without amounts can still hold spread periods: the server clears them and skips the rest.
-          disabled: !column || stats.totalItems === 0 || freezeLoading || columnFrozen,
+          disabled: !column || isLoading || stats.totalItems === 0 || freezeLoading || columnFrozen,
           confirm: {
             title: t('operations.columnReset.confirmMessage', { column: columnLabel, year }),
             message: (

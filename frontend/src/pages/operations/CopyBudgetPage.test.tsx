@@ -1002,4 +1002,27 @@ describe('CopyBudgetPage', () => {
     expect(button('copy')).toBeDisabled();
   });
 
+  it('keeps the lines under Calculating while another year is read and previewed, and holds the summary and Copy meanwhile', async () => {
+    renderPage();
+    await previewed();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    post.mockImplementation(async (url: string, body: any) => {
+      await gate;
+      if (url === '/budget-lines/summary/aggregate') return { data: fakeAggregate([opexLine, capexLine], body) };
+      return operation(url, body);
+    });
+    await pickYear('destinationYear', Y + 2);
+    await waitFor(() => expect(post.mock.calls.some(([url, body]) => url === COPY_URL && body.destinationYear === Y + 2)).toBe(true));
+    // The lines of the former year stay, without their effect, under "Calculating…".
+    expect(grid.props.rowData.map((row: any) => row.id).sort()).toEqual(['c-1', 'o-1']);
+    expect(grid.props.loading).toBe(true);
+    expect(screen.getByText('operations.calculating')).toBeInTheDocument();
+    expect(screen.queryByText(BILAN)).toBeNull();
+    expect(button('copy')).toBeDisabled();
+    await act(async () => { release(); });
+    await previewed();
+    expect(grid.props.loading).toBe(false);
+  });
+
 });

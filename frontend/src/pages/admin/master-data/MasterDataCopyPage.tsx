@@ -119,7 +119,8 @@ export default function MasterDataCopyPage() {
   const [selectedScopes, setSelectedScopes] = React.useState<ScopeOption[]>(['companies']);
   const [companyMetrics, setCompanyMetrics] = React.useState<MasterDataMetric[]>(['headcount', 'it_users', 'turnover']);
   // The dry run of the options on screen, or what the copy did, line by line.
-  const [outcome, setOutcome] = React.useState<{ mode: 'preview' | 'done'; response: MasterDataCopyResponse } | null>(null);
+  // `key` names the options it answers: after a change it stays on screen, under "Calculating…", until the next answer.
+  const [outcome, setOutcome] = React.useState<{ mode: 'preview' | 'done'; response: MasterDataCopyResponse; key: string } | null>(null);
   const [calculating, setCalculating] = React.useState(false);
   const [previewError, setPreviewError] = React.useState<PreviewFailure | null>(null);
   // A new try of a failed preview.
@@ -139,9 +140,8 @@ export default function MasterDataCopyPage() {
     });
   }, [canManageCompanies, canManageDepartments]);
 
-  // Another option: the preview, the result and the filter go; a new preview starts below.
+  // Another option: the result and the filter go; a new preview starts below.
   React.useEffect(() => {
-    setOutcome(null);
     setPreviewError(null);
     setResult(null);
     setEffect(ALL_EFFECTS);
@@ -157,59 +157,6 @@ export default function MasterDataCopyPage() {
   if (includeCompanies && companiesFrozen) blockedScopes.push('companies');
   if (includeDepartments && departmentsFrozen) blockedScopes.push('departments');
   const hasFrozenBlocking = blockedScopes.length > 0;
-
-  const done = outcome?.mode === 'done';
-  const columns = React.useMemo<OperationColumnDef[]>(() => [
-    // The name first, as the line on the budget copy: pinned on the left, it keeps its place.
-    {
-      field: 'entityName',
-      headerName: t('admin.copy.columns.name'),
-      fit: { kind: 'name', min: 220 },
-      valueGetter: (params) => copyEntityLabel(t, params.data),
-    },
-    {
-      field: 'entityType',
-      headerName: t('admin.copy.columns.type'),
-      fit: { kind: 'value' },
-      valueFormatter: (params) => (params.value === 'company' ? t('admin.copy.entityTypes.company') : t('admin.copy.entityTypes.department')),
-    },
-    {
-      field: 'metric',
-      headerName: t('admin.copy.columns.metric'),
-      fit: { kind: 'label', share: 'method' },
-      valueFormatter: (params) => metricLabel(params.value as MasterDataMetric, t),
-    },
-    {
-      field: 'sourceValue',
-      headerName: t('admin.copy.columns.sourceValue'),
-      ...valueColumn,
-      valueFormatter: (params) => formatValue(params.value ?? null, locale, params.data.metric),
-    },
-    {
-      field: 'destinationValue',
-      headerName: t('admin.copy.columns.currentDestination'),
-      ...valueColumn,
-      valueFormatter: (params) => formatValue(params.value ?? null, locale, params.data.metric),
-    },
-    {
-      field: 'newValue',
-      headerName: t('admin.copy.columns.newValue'),
-      ...valueColumn,
-      fit: { kind: 'amount', strong: true },
-      valueFormatter: (params) => formatValue(params.value ?? null, locale, params.data.metric),
-      // What changes stands out: a value the copy writes over another one, in bold.
-      cellStyle: (params): CellStyle => ({ fontWeight: params.data && effectOf(params.data) === 'replace' ? '500' : '400' }),
-    },
-    {
-      field: 'reason',
-      headerName: t('admin.copy.columns.status'),
-      fit: { kind: 'label', share: 'status' },
-      valueGetter: (params) => {
-        if (!params.data) return '';
-        return t(`admin.copy.status.${done && !params.data.skipped ? 'copied' : masterDataCopyStatus(params.data)}`);
-      },
-    },
-  ], [locale, t, done]);
 
   const disabledScopes: Record<ScopeOption, boolean> = React.useMemo(() => ({
     companies: !canManageCompanies,
@@ -265,7 +212,7 @@ export default function MasterDataCopyPage() {
     setCalculating(true);
     setPreviewError(null);
     copyMasterData(buildPayload(true)).then(
-      (response) => { if (optionsKeyRef.current === sentFor) setOutcome({ mode: 'preview', response }); },
+      (response) => { if (optionsKeyRef.current === sentFor) setOutcome({ mode: 'preview', response, key: sentFor }); },
       (err: unknown) => {
         if (optionsKeyRef.current === sentFor) setPreviewError(previewFailure(err, t, { fallback: t('admin.copy.operationFailed'), refused: t('ops:operations.previewRefused') }));
       },
@@ -291,7 +238,7 @@ export default function MasterDataCopyPage() {
           reasons: skippedReasonsOf(response.results),
         }),
       });
-      setOutcome({ mode: 'done', response });
+      setOutcome({ mode: 'done', response, key: sentFor });
       setEffect(ALL_EFFECTS);
     } catch (err: unknown) {
       if (optionsKeyRef.current !== sentFor) return;
@@ -302,13 +249,73 @@ export default function MasterDataCopyPage() {
     }
   };
 
-  const rows = React.useMemo(() => outcome?.response.results ?? [], [outcome]);
+  // The answer of the options on screen; while the next one is calculated (or the destination's freeze
+  // read), the former lines stay under "Calculating…". No preview to come: no line.
+  const fresh = !!outcome && outcome.key === optionsKey && !calculating;
+  const waiting = !fresh && !previewError && (canPreview || (freezeLoading && !optionsIncomplete && !metricsMissing && !sameYear));
+  const rows = React.useMemo(
+    () => (fresh || waiting || previewError ? outcome?.response.results ?? [] : []),
+    [outcome, fresh, waiting, previewError],
+  );
+  // The copy ran with the options on screen: the grid shows what it did.
+  const done = fresh && outcome?.mode === 'done';
+  const columns = React.useMemo<OperationColumnDef[]>(() => [
+    // The name first, as the line on the budget copy: pinned on the left, it keeps its place.
+    {
+      field: 'entityName',
+      headerName: t('admin.copy.columns.name'),
+      fit: { kind: 'name', min: 220 },
+      valueGetter: (params) => copyEntityLabel(t, params.data),
+    },
+    {
+      field: 'entityType',
+      headerName: t('admin.copy.columns.type'),
+      fit: { kind: 'value' },
+      valueFormatter: (params) => (params.value === 'company' ? t('admin.copy.entityTypes.company') : t('admin.copy.entityTypes.department')),
+    },
+    {
+      field: 'metric',
+      headerName: t('admin.copy.columns.metric'),
+      fit: { kind: 'label', share: 'method' },
+      valueFormatter: (params) => metricLabel(params.value as MasterDataMetric, t),
+    },
+    {
+      field: 'sourceValue',
+      headerName: t('admin.copy.columns.sourceValue'),
+      ...valueColumn,
+      valueFormatter: (params) => formatValue(params.value ?? null, locale, params.data.metric),
+    },
+    {
+      field: 'destinationValue',
+      headerName: t('admin.copy.columns.currentDestination'),
+      ...valueColumn,
+      valueFormatter: (params) => formatValue(params.value ?? null, locale, params.data.metric),
+    },
+    {
+      field: 'newValue',
+      headerName: t('admin.copy.columns.newValue'),
+      ...valueColumn,
+      fit: { kind: 'amount', strong: true },
+      valueFormatter: (params) => formatValue(params.value ?? null, locale, params.data.metric),
+      // What changes stands out: a value the copy writes over another one, in bold.
+      cellStyle: (params): CellStyle => ({ fontWeight: params.data && effectOf(params.data) === 'replace' ? '500' : '400' }),
+    },
+    {
+      field: 'reason',
+      headerName: t('admin.copy.columns.status'),
+      fit: { kind: 'label', share: 'status' },
+      valueGetter: (params) => {
+        if (!params.data) return '';
+        return t(`admin.copy.status.${done && !params.data.skipped ? 'copied' : masterDataCopyStatus(params.data)}`);
+      },
+    },
+  ], [locale, t, done]);
   const counts = React.useMemo(() => Object.fromEntries(EFFECTS.map((id) => [id, rows.filter((row) => effectOf(row) === id).length])) as Record<Effect, number>, [rows]);
   const effects = React.useMemo(
     () => EFFECTS.map((id) => ({ id, label: t(`admin.copy.effects.${done && id !== 'skip' ? `${id}Done` : id}`), count: counts[id] })),
     [counts, done, t],
   );
-  const activeEffect = shownEffect(effect, effects, !!outcome && !calculating);
+  const activeEffect = shownEffect(effect, effects, fresh);
   const shownRows = React.useMemo(
     () => (activeEffect === ALL_EFFECTS ? rows : rows.filter((row) => effectOf(row) === activeEffect)),
     [rows, activeEffect],
@@ -333,7 +340,7 @@ export default function MasterDataCopyPage() {
   else if (metricsMissing) summary = t('admin.copy.selectMetricWarning');
   else if (sameYear) summary = t('admin.copy.sameYear');
   // The frozen year says it above.
-  else if (hasFrozenBlocking || freezeLoading) summary = '';
+  else if (hasFrozenBlocking) summary = '';
   else if (previewError) {
     summary = (
       <>
@@ -348,7 +355,7 @@ export default function MasterDataCopyPage() {
         )}
       </>
     );
-  } else if (calculating || !outcome) summary = t('ops:operations.calculating');
+  } else if (!fresh) summary = t('ops:operations.calculating');
   // Once copied, the result under the summary says what the copy did.
   else if (done) summary = '';
   else if (rows.length === 0) summary = t('admin.copy.nothingToCopy', { year: sourceYear });
@@ -360,9 +367,9 @@ export default function MasterDataCopyPage() {
     <SettingsPage
       title={t('admin.copy.title')}
       // Every line, under the panel and as wide as the content area.
-      wide={canPreview && (
+      wide={(
         <Stack spacing={1.5}>
-          {outcome && !calculating && (
+          {fresh && (
             <OperationEffectFilters
               ariaLabel={t('ops:operations.effects.label')}
               allLabel={t('ops:operations.effects.all')}
@@ -377,7 +384,7 @@ export default function MasterDataCopyPage() {
             pinnedColumn="entityName"
             suppressRowClickSelection
             getRowStyle={rowStyle}
-            loading={calculating}
+            loading={waiting}
             loadingText={t('ops:operations.calculating')}
           />
         </Stack>
@@ -500,7 +507,7 @@ export default function MasterDataCopyPage() {
           busyLabel: t('admin.copy.copyingBtn'),
           intent: 'danger',
           busy: copying,
-          disabled: disableActions || calculating || !outcome || done || !!previewError || ready === 0,
+          disabled: disableActions || !fresh || done || !!previewError || ready === 0,
           confirm: {
             title: t('admin.copy.confirmTitle', { source: sourceYear, destination: destinationYear }),
             message: bilan,

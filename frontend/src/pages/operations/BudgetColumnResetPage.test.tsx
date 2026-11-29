@@ -368,6 +368,26 @@ describe('BudgetColumnResetPage', () => {
     expect(grid.props.rowData.length).toBeGreaterThan(0);
   });
 
+  it('keeps the lines under Calculating while another year is read, and holds Clear meanwhile', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
+    await chooseColumn('ops:operations.budgetColumns.budget');
+    await screen.findByTestId('row-c-1');
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    post.mockImplementation(async (url: string, body: any) => {
+      await gate;
+      return { data: fakeAggregate(capexRows.current as any[], body) };
+    });
+    fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
+    fireEvent.click(await screen.findByRole('option', { name: String(new Date().getFullYear() + 1) }));
+    expect(grid.props.rowData.map((row: any) => row.id)).toEqual(['c-1']);
+    expect(grid.props.loading).toBe(true);
+    expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeDisabled();
+    await act(async () => { release(); });
+    await waitFor(() => expect(grid.props.loading).toBe(false));
+  });
+
 });
 
 
