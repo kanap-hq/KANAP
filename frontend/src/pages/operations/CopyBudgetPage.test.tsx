@@ -1354,6 +1354,45 @@ describe('CopyBudgetPage', () => {
   });
 
 
+  // The effect chosen stays chosen from one option to the next: under the wait, then at the answer while it
+  // has lines there; with none of its lines in the new image, every line shows again.
+  const allCopied = () => {
+    const answer = preview();
+    answer.results[1].amounts = { ...answer.results[1].amounts, newValue: 9000, skipped: false, skip: null as never };
+    answer.results[1].allocations = { ...answer.results[1].allocations, action: 'copy' };
+    return answer;
+  };
+  it.each([
+    { issue: 'kept at the answer, which has its lines', next: () => preview(), lines: 1, pressed: 'operations.copyBudget.effects.skip 1' },
+    { issue: 'every line again, the answer having none of its lines', next: allCopied, lines: 2, pressed: null },
+  ])('keeps the effect chosen across an option change: $issue', async ({ next, lines, pressed }) => {
+    renderPage();
+    await previewed();
+    fireEvent.click(filter('operations.copyBudget.effects.skip 1'));
+    expect(grid.props.rowData).toHaveLength(1);
+    let answer: (value: unknown) => void = () => undefined;
+    operation.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    await pickYear('destinationYear', Y + 2);
+    await waitFor(() => expect(copyCalls()).toHaveLength(2));
+    // Under the wait: still chosen, inactive, its lines kept.
+    expect(grid.props.loading).toBe(true);
+    expect(filter('operations.copyBudget.effects.skip 1')).toHaveAttribute('aria-pressed', 'true');
+    expect(filter('operations.copyBudget.effects.skip 1')).toBeDisabled();
+    expect(grid.props.rowData).toHaveLength(1);
+    await act(async () => { answer({ data: next() }); });
+    await waitFor(() => expect(grid.props.loading).toBe(false));
+    expect(grid.props.rowData).toHaveLength(lines);
+    if (pressed) expect(filter(pressed)).toHaveAttribute('aria-pressed', 'true');
+    else expect(screen.queryByRole('button', { name: /^operations\.copyBudget\.effects\.skip/ })).toBeNull();
+    // Gone once, it does not come back by itself with a later image that has its lines.
+    if (!pressed) {
+      fireEvent.click(screen.getByRole('checkbox', { name: 'operations.copyBudget.overwrite' }));
+      await previewed();
+      expect(filter('operations.effects.all 2')).toHaveAttribute('aria-pressed', 'true');
+      expect(grid.props.rowData).toHaveLength(2);
+    }
+  });
+
   /**
    * The page waits from the first drawing after a change, whatever the change: every drawing until the
    * answer keeps the filters in place, inactive, with their counts, the grid under its wait with its

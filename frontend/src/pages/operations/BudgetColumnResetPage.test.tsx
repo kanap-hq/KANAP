@@ -331,11 +331,12 @@ describe('BudgetColumnResetPage', () => {
     expect(grid.props.pinnedBottomRowData[0].currentValue).toBe(0);
     fireEvent.click(screen.getByRole('button', { name: 'operations.columnReset.effects.clear 3' }));
     expect(grid.props.rowData).toHaveLength(3);
-    // An option change shows every line again.
+    // An option change keeps the effect chosen, its lines being in the new image.
     fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.opex' }));
     fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
-    expect(await screen.findByRole('button', { name: 'operations.effects.all 4' })).toHaveAttribute('aria-pressed', 'true');
-    expect(grid.props.rowData).toHaveLength(4);
+    await waitFor(() => expect(grid.props.loading).toBe(false));
+    expect(screen.getByRole('button', { name: 'operations.columnReset.effects.clear 3' })).toHaveAttribute('aria-pressed', 'true');
+    expect(grid.props.rowData).toHaveLength(3);
   });
 
   it('gives the line type tabs the height of a field, so their label lines up with the others', () => {
@@ -961,6 +962,41 @@ describe('BudgetColumnResetPage on all lines', () => {
       expect(screen.getByRole('status').textContent).toBe('');
       await answered();
       expectStillWhileWaiting(journal.entries, start, before);
+    });
+
+    // The effect chosen stays chosen under the wait and at the answer while it has lines there; else every
+    // line shows again.
+    it.each([
+      { issue: 'kept, the new year has its lines', amount: 0, lines: 1, kept: true },
+      { issue: 'every line again, the new year has none of its lines', amount: 50, lines: 2, kept: false },
+    ])('keeps the effect chosen across a year change: $issue', async ({ amount, lines, kept }) => {
+      const read = post.getMockImplementation()! as (url: string, body: any) => Promise<any>;
+      post.mockImplementation(async (url: string, body: any) => {
+        const data = (await read(url, body)).data;
+        if (!url.endsWith('/summary/aggregate') || !JSON.stringify(body).includes(String(Y + 1))) return { data };
+        const totals = (value: number) => ({ totals: { budget: value, revision: 0, follow_up: 0, landing: value } });
+        const rows = [
+          { id: 'o-1', nature: 'opex', item_number: 1, product_name: 'Licences', versions: { [`y${Y + 1}`]: totals(900) } },
+          { id: 'o-2', nature: 'opex', item_number: 2, product_name: 'Support', versions: { [`y${Y + 1}`]: totals(amount) } },
+        ];
+        return { data: fakeAggregate(rows as any[], body) };
+      });
+      renderPage();
+      await chooseColumn('ops:operations.budgetColumns.budget');
+      await answered();
+      fireEvent.click(screen.getByRole('button', { name: 'operations.columnReset.effects.none 1' }));
+      expect(grid.props.rowData).toHaveLength(1);
+      const change = await OPTIONS.year.to();
+      change();
+      // Under the wait: still chosen, inactive, its lines kept.
+      expect(grid.props.loading).toBe(true);
+      expect(screen.getByRole('button', { name: 'operations.columnReset.effects.none 1' })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('button', { name: 'operations.columnReset.effects.none 1' })).toBeDisabled();
+      expect(grid.props.rowData).toHaveLength(1);
+      await waitFor(() => expect(grid.props.loading).toBe(false));
+      expect(grid.props.rowData).toHaveLength(lines);
+      if (kept) expect(screen.getByRole('button', { name: 'operations.columnReset.effects.none 1' })).toHaveAttribute('aria-pressed', 'true');
+      else expect(screen.queryByRole('button', { name: /^operations\.columnReset\.effects\.none/ })).toBeNull();
     });
   });
 });

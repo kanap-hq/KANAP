@@ -290,7 +290,7 @@ export default function CopyBudgetPage() {
   const image = useLastDefined(complete, failed);
   // The image is that of the options chosen.
   const current = !!image && image.key === answerKey;
-  // The effect whose lines the grid shows, chosen over one image: another image shows every line.
+  // The effect whose lines the grid shows, and the image it was last chosen or kept on.
   const [pickedEffect, setPickedEffect] = useState<{ image: unknown; id: string } | null>(null);
   // The parameters of the copy shown in the grid: no preview runs for them until an option changes.
   const doneKeyRef = useRef<string | null>(null);
@@ -321,7 +321,7 @@ export default function CopyBudgetPage() {
   const linesFor = shownRead?.options ?? chosen;
   const windowLines = useMemo(() => shownRead?.lines ?? [], [shownRead]);
   const currencyOf = useMemo(() => shownRead?.currencyOf ?? new Map<string, string>(), [shownRead]);
-  const effect = kept && pickedEffect?.image === kept ? pickedEffect.id : ALL_EFFECTS;
+  const effect = kept && pickedEffect ? pickedEffect.id : ALL_EFFECTS;
 
   // The window's lines joined with the copy's answer, by the rule the API's export runs too.
   const done = outcome?.mode === 'done';
@@ -403,6 +403,9 @@ export default function CopyBudgetPage() {
   })), [counts, done, t]);
   // The filters count the lines of the image on screen; inactive while the page waits.
   const activeEffect = shownEffect(effect, effects);
+  // The effect chosen stays chosen from one image to the next while the new image has its lines; else it goes,
+  // and the grid shows every line.
+  if (pickedEffect && kept && pickedEffect.image !== kept) setPickedEffect(activeEffect === pickedEffect.id ? { image: kept, id: pickedEffect.id } : null);
   const shownRows = useMemo(
     () => (activeEffect === ALL_EFFECTS ? rows : rows.filter((row) => effectOf(row, context) === activeEffect)),
     [rows, activeEffect, context],

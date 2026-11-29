@@ -128,7 +128,7 @@ export default function MasterDataCopyPage() {
   // The result of a copy beside the pill, with the options it ran with.
   const [ran, setRan] = React.useState<{ key: string; ok: boolean; message: string } | null>(null);
   const [copying, setCopying] = React.useState(false);
-  // The lines of one effect, chosen over one answer, or all of them: another answer shows all of them again.
+  // The lines of one effect, or all of them; with the answer it was last chosen or kept on.
   const [pickedEffect, setPickedEffect] = React.useState<{ outcome: unknown; id: string } | null>(null);
 
   React.useEffect(() => {
@@ -331,8 +331,11 @@ export default function MasterDataCopyPage() {
     [counts, done, t],
   );
   // While the next answer is calculated, the filters stay in place, inactive, and keep their lines.
-  const effect = outcome && pickedEffect?.outcome === outcome ? pickedEffect.id : ALL_EFFECTS;
+  const effect = outcome && pickedEffect ? pickedEffect.id : ALL_EFFECTS;
   const activeEffect = shownEffect(effect, effects, fresh || waiting);
+  // The effect chosen stays chosen from one image to the next while the new image has its lines; else it goes,
+  // and the grid shows every line.
+  if (pickedEffect && outcome && (fresh || waiting) && pickedEffect.outcome !== outcome) setPickedEffect(activeEffect === pickedEffect.id ? { outcome, id: pickedEffect.id } : null);
   const shownRows = React.useMemo(
     () => (activeEffect === ALL_EFFECTS ? rows : rows.filter((row) => effectOf(row) === activeEffect)),
     [rows, activeEffect],

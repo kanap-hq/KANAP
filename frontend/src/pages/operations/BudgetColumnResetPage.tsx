@@ -76,8 +76,8 @@ export default function BudgetColumnResetPage() {
   // lines read after a clear never go with its preview read before. A read of the background (the
   // cache's own) changes nothing to the wait.
   const [rereading, setRereading] = useState(false);
-  // The lines of one effect, chosen over one image of the grid (`shown`, below), or all of them: another
-  // image shows all of them again.
+  // The lines of one effect, or all of them; with the image of the grid (`shown`, below) it was last
+  // chosen or kept on.
   const [pickedEffect, setPickedEffect] = useState<{ image: unknown; id: string } | null>(null);
 
   const { data: freezeData, isLoading: freezeLoading, isError: freezeFailed } = useFreezeState(year);
@@ -180,7 +180,7 @@ export default function BudgetColumnResetPage() {
   // The filters by effect, once a column is read; the lines the filter keeps, and their totals per currency at the grid's foot.
   // The grid shows its last complete image (the lines and the clear's preview on them) until the next one
   // is there: its filters stay in place, inactive, and keep their lines meanwhile.
-  const effect = shown && pickedEffect?.image === shown ? pickedEffect.id : ALL_EFFECTS;
+  const effect = shown && pickedEffect ? pickedEffect.id : ALL_EFFECTS;
   const filtersOffered = !!shownColumn;
   const effects = useMemo(() => (['clear', 'none'] as const).map((id) => ({
     id,
@@ -188,6 +188,9 @@ export default function BudgetColumnResetPage() {
     count: processedData.filter((row) => effectOf(row) === id).length,
   })), [processedData, done, t]);
   const activeEffect = shownEffect(effect, effects, filtersOffered);
+  // The effect chosen stays chosen from one image to the next while the new image has its lines; else it goes,
+  // and the grid shows every line.
+  if (pickedEffect && shown && pickedEffect.image !== shown) setPickedEffect(activeEffect === pickedEffect.id ? { image: shown, id: pickedEffect.id } : null);
   // The page waits for the image of the options chosen: computed in the render, from the first drawing after a change.
   const gridLoading = !failed && !image;
   const shownRows = useMemo(

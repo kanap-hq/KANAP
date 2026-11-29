@@ -628,6 +628,24 @@ describe('MasterDataCopyPage waits from the first drawing after a change', () =>
     await answered();
     expectStillWhileWaiting(journal.entries, start, before);
   });
+
+  // The effect chosen stays chosen under the wait, and at the answer while it has lines there.
+  it('keeps the effect chosen across an option change, its lines being in the new image', async () => {
+    renderPage();
+    await answered();
+    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.effects.replace 2' }));
+    let answer: (value: unknown) => void = () => undefined;
+    vi.mocked(copyMasterData).mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }) as never);
+    (await option('admin.copy.destinationYear', String(Y + 1))())();
+    expect(grid.props.loading).toBe(true);
+    expect(screen.getByRole('button', { name: 'admin.copy.effects.replace 2' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'admin.copy.effects.replace 2' })).toBeDisabled();
+    expect(grid.props.rowData).toHaveLength(2);
+    await act(async () => { answer(PREVIEW); });
+    await answered();
+    expect(screen.getByRole('button', { name: 'admin.copy.effects.replace 2' })).toHaveAttribute('aria-pressed', 'true');
+    expect(grid.props.rowData).toHaveLength(2);
+  });
 });
 
 describe('MasterDataCopyPage keyboard', () => {
