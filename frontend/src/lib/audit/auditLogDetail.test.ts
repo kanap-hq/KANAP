@@ -111,3 +111,45 @@ describe('audit log detail: an enumeration reads as its screen names it', () => 
     expect(read('custom', 'provider_source', 'ai_settings')).toBe('Own model');
   });
 });
+
+describe('audit log detail: the parameters of an operation export', () => {
+  const read = (query: Record<string, unknown>, t: Translate = tEn, locale = 'en') => (
+    formatAuditValue(query, 'query', { locale, t, table: 'export' }).text.split('\n')
+  );
+
+  it('names the parts, the columns and the overwrite of a column copy, its flags in words', () => {
+    expect(read({
+      scope: 'opex', sourceYear: '2026', destinationYear: '2027', amounts: 'true', allocations: 'false',
+      sourceColumn: 'planned', destinationColumn: 'expected_landing', percentageIncrease: '5', overwrite: 'false',
+    })).toEqual([
+      'Scope: OPEX',
+      'Source year: 2026',
+      'Destination year: 2027',
+      'Amounts: Yes',
+      'Allocations: No',
+      'Source column: Budget',
+      'Destination column: Expected landing',
+      'Percentage increase: 5',
+      'Overwrite existing data: No',
+    ]);
+    expect(read({ amounts: 'true', overwrite: 'true', sourceColumn: 'committed' }, tFr, 'fr')).toEqual([
+      'Montants : Oui',
+      'Écraser les données existantes : Oui',
+      'Colonne source : Révision',
+    ]);
+  });
+
+  it('names the data sources and the metrics of a metrics copy, and the column of a clear', () => {
+    expect(read({
+      sourceYear: '2026', destinationYear: '2027', includeCompanies: 'true', includeDepartments: 'false',
+      companyMetrics: 'headcount,it_users',
+    })).toEqual([
+      'Source year: 2026',
+      'Destination year: 2027',
+      'Companies: Yes',
+      'Departments: No',
+      'Company metrics: Headcount, IT users',
+    ]);
+    expect(read({ scope: 'capex', year: '2027', column: 'actual' })).toEqual(['Scope: CAPEX', 'Year: 2027', 'Column: Actuals']);
+  });
+});

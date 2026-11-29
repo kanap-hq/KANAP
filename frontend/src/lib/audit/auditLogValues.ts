@@ -1088,6 +1088,13 @@ const EXPORT_CONTEXT_KEYS = new Set(['ctx', 'truncated']);
 /** Parameter names that already have a screen label outside `auditLogs.fields`. */
 const EXPORT_PARAM_LABEL_KEYS: Record<string, string> = {
   all: 'ops:operations.budgetFile.allLines',
+  // The operations' previews: a column copy and a metrics copy, named as their pages name them.
+  amounts: 'ops:operations.copyBudget.amounts',
+  allocations: 'ops:operations.copyBudget.allocations',
+  overwrite: 'ops:operations.copyBudget.overwrite',
+  includeCompanies: 'master-data:admin.freeze.scopeCompanies',
+  includeDepartments: 'master-data:admin.freeze.scopeDepartments',
+  companyMetrics: 'master-data:admin.copy.companyMetrics',
   amountYears: 'ops:operations.budgetFile.years',
   analytics: 'ops:reports.filters.dimension',
   columns: 'ops:operations.budgetFile.columns',
@@ -1151,6 +1158,12 @@ const EXPORT_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
     with: 'ops:reports.filters.fteItemsWith',
   },
 };
+
+/** Parameters sent as `true` or `false` (a checkbox of the page): Yes or No. */
+const EXPORT_FLAG_PARAMS = new Set(['all', 'includeDisabled', 'amounts', 'allocations', 'overwrite', 'includeCompanies', 'includeDepartments']);
+
+/** Parameters whose values are budget columns or metrics, named as the budget screens name them. */
+const EXPORT_COLUMN_PARAMS = new Set(['columns', 'metric', 'sourceColumn', 'destinationColumn', 'column', 'companyMetrics']);
 
 /** A file language, in its own name: the code is what the export stored. */
 const EXPORT_LANGUAGE_NAMES: Record<string, string> = {
@@ -1266,7 +1279,7 @@ function flagText(code: string, context: AuditValueContext): string | null {
 function oneParamToken(key: string, part: string, context: AuditValueContext): ExportPiece {
   const code = part.trim();
   if (!code) return { text: '' };
-  if (key === 'all' || key === 'includeDisabled') {
+  if (EXPORT_FLAG_PARAMS.has(key)) {
     const flag = flagText(code, context);
     if (flag) return { text: flag };
   }
@@ -1274,7 +1287,7 @@ function oneParamToken(key: string, part: string, context: AuditValueContext): E
     const name = EXPORT_LANGUAGE_NAMES[code.toLowerCase()];
     if (name) return { text: name };
   }
-  if (key === 'columns' || key === 'metric') {
+  if (EXPORT_COLUMN_PARAMS.has(key)) {
     const label = columnLabel(code, context);
     if (label) return { text: label };
   }
