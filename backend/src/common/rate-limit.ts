@@ -25,6 +25,15 @@ export const RATE_LIMITS = {
    * sign-in clears the count of its pair, so only refused attempts add up.
    */
   authLoginFailures: { limit: 5, ttl: 15 * 60_000 },
+  /** A change of one's own password (`POST /auth/change-password`), per signed-in user (`UserRateLimitGuard`). */
+  authPasswordChange: { limit: 10, ttl: 15 * 60_000 },
+  /**
+   * Current passwords refused by a change of one's own password, per person in a tenant, whatever
+   * the client address (auth/password-change-attempt-limit.ts): five within 15 minutes, then the
+   * person's changes are refused for 15 minutes. Counted apart from the sign-in attempts, so a block
+   * here leaves the sign-in open.
+   */
+  authPasswordChangeFailures: { limit: 5, ttl: 15 * 60_000 },
   /**
    * Sign-in with Microsoft (`GET /auth/entra/callback`, `POST /auth/entra/session`): every
    * successful sign-in passes through both routes, and the staff of one organisation often share

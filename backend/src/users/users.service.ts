@@ -168,6 +168,34 @@ function microsoftSignInNotSetUp(): BadRequestException {
   });
 }
 
+/** The fields of one's own profile that Microsoft Entra writes (entra-directory-sync.util.ts); the language is not one. */
+const DIRECTORY_FIELDS = ['first_name', 'last_name', 'job_title', 'business_phone', 'mobile_phone'] as const;
+
+const sameProfileText = (a: unknown, b: unknown) =>
+  (typeof a === 'string' ? a.trim() : a ?? '') === (typeof b === 'string' ? b.trim() : b ?? '');
+
+/**
+ * A person changing their own profile changes none of DIRECTORY_FIELDS when Microsoft Entra
+ * manages them: an Entra account in a workspace that signs in with Entra (the condition of the
+ * person's record, team-member-config.service.ts). A field sent with its stored value passes. 403
+ * `PROFILE_FIELD_FROM_ENTRA` otherwise.
+ */
+async function assertNoDirectoryFieldChange(manager: EntityManager, existing: User, body: Record<string, unknown>): Promise<void> {
+  const changed = DIRECTORY_FIELDS.filter((field) =>
+    Object.prototype.hasOwnProperty.call(body, field) && !sameProfileText(body[field], existing[field]));
+  if (changed.length === 0 || existing.external_auth_provider !== 'entra') return;
+  const rows: Array<{ sso_provider: string | null; sso_enabled: boolean | null }> = await manager.query(
+    `SELECT sso_provider, sso_enabled FROM tenants WHERE id = $1`,
+    [existing.tenant_id],
+  );
+  if (rows[0]?.sso_provider === 'entra' && rows[0]?.sso_enabled === true) {
+    throw new ForbiddenException({
+      code: 'PROFILE_FIELD_FROM_ENTRA',
+      message: 'This field comes from Microsoft Entra and cannot be changed here.',
+    });
+  }
+}
+
 /** A user as written to the audit log: a copy without its password hash or MFA secret. */
 export function userAuditSnapshot(user: Partial<User>): Record<string, unknown> {
   const snapshot: Record<string, unknown> = { ...user };
@@ -758,6 +786,56 @@ export class UsersService {
       .getOne();
   }
 
+  /**
+   * A change of one's own password only: the person, with the password hash no other read selects,
+   * read after their row is locked (see lockPeople), so two changes at once run one after the other.
+   */
+  async findByIdForPasswordChange(id: string, opts?: { manager?: EntityManager }) {
+    const repo = this.getRepo(opts?.manager);
+    await lockPeople(opts?.manager ?? repo.manager, [id]);
+    return repo
+      .createQueryBuilder('u')
+      .addSelect('u.password_hash')
+      .where('u.tenant_id = app_current_tenant()')
+      .andWhere('u.id = :id', { id })
+      .getOne();
+  }
+
+  /** Whether the person has a password of their own. The hash itself is never read here. */
+  async hasPassword(id: string, opts?: { manager?: EntityManager }): Promise<boolean> {
+    const rows: Array<{ has_password: boolean }> = await (opts?.manager ?? this.repo.manager).query(
+      `SELECT (password_hash IS NOT NULL AND password_hash <> '') AS has_password
+         FROM users WHERE tenant_id = app_current_tenant() AND id = $1`,
+      [id],
+    );
+    return rows[0]?.has_password === true;
+  }
+
+  /**
+   * Sets the person's own password (`POST /auth/change-password`, once its checks passed): the
+   * argon2id hash, and the history entry written by the person with `password_changed`, never the
+   * hash. The caller has locked the row (`findByIdForPasswordChange`).
+   */
+  async setOwnPassword(id: string, password: string, opts?: { manager?: EntityManager }): Promise<void> {
+    const repo = this.getRepo(opts?.manager);
+    const existing = await repo.findOne({ where: { id } });
+    if (!existing) throw new NotFoundException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+    const saved = await repo.save({ ...existing, password_hash: await argon2.hash(password, { type: argon2.argon2id }) } as User);
+    if (this.audit) {
+      await this.audit.log(
+        {
+          table: 'users',
+          recordId: saved.id,
+          action: 'update',
+          before: userAuditSnapshot(existing),
+          after: { ...userAuditSnapshot(saved), password_changed: true },
+          userId: id,
+        },
+        { manager: opts?.manager ?? repo.manager },
+      );
+    }
+  }
+
   /** Every role name of a user, primary first, as the users list's admin columns read them. */
   async rolesOf(
     user: { id: string; role_id: string | null; role?: { role_name?: string | null } | null },
@@ -909,6 +987,9 @@ export class UsersService {
     }
 
     const allowedFields = (isInternalUpdate || canManageUsers ? ADMIN_FIELDS : SELF_SERVICE_FIELDS) as readonly UpdateUserField[];
+    if (!isInternalUpdate && !canManageUsers) {
+      await assertNoDirectoryFieldChange(opts?.manager ?? repo.manager, existing, body as Record<string, unknown>);
+    }
     const safeFields: Partial<User> = {};
     for (const field of allowedFields) {
       if (!Object.prototype.hasOwnProperty.call(body, field)) continue;
