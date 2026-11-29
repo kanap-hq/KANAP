@@ -58,17 +58,18 @@ export async function loadScoringCriteria(mg: EntityManager, tenantId: string): 
 }
 
 /**
- * The priority score of one evaluation (`{ criterionId: valueId }`): 100 when the mandatory setting
- * is on and a mandatory value is chosen; otherwise the weighted average of each criterion's place
- * on its scale. A criterion left empty counts at the bottom of its scale (the top when reversed);
- * a value no longer on the scale does not count.
+ * The priority score of one evaluation (`{ criterionId: valueId }`): none when it chooses no value
+ * on the scale of an enabled criterion (a record not evaluated has no score); 100 when the
+ * mandatory setting is on and a mandatory value is chosen; otherwise the weighted average of each
+ * criterion's place on its scale. A criterion left empty counts at the bottom of its scale (the top
+ * when reversed); a value no longer on the scale does not count.
  */
 export function scoreFromCriteria(
   criteria: ScoringCriterion[],
   mandatoryBypassEnabled: boolean,
   criteriaValues: Record<string, string>,
-): number {
-  if (criteria.length === 0) return 0;
+): number | null {
+  if (!choosesAnyValue(criteria, criteriaValues)) return null;
 
   if (mandatoryBypassEnabled && choosesMandatoryValue(criteria, criteriaValues)) return 100;
 
@@ -101,9 +102,17 @@ export function scoreFromCriteria(
     totalWeight += weight;
   }
 
-  if (totalWeight === 0) return 0;
+  if (totalWeight === 0) return null;
 
   return Math.round((totalWeightedScore / totalWeight) * 100) / 100;
+}
+
+/** Whether an evaluation chooses a value still on the scale of an enabled criterion. */
+function choosesAnyValue(criteria: ScoringCriterion[], criteriaValues: Record<string, string>): boolean {
+  return criteria.some((criterion) => {
+    const selectedValueId = criteriaValues[criterion.id];
+    return !!selectedValueId && (criterion.values || []).some((v) => v.id === selectedValueId);
+  });
 }
 
 /**
@@ -147,7 +156,8 @@ export function choosesMandatoryValue(criteria: ScoringCriterion[], criteriaValu
 /**
  * Compute again the score of every request not converted and every project neither done nor
  * cancelled of the tenant, a forced score kept: the criteria, their weights and the mandatory
- * setting count for every evaluation, given or not. Only a score that changes is written; a score
+ * setting count for every evaluation, and a record with no value chosen loses its score. Only a
+ * score that changes is written; a score
  * is technical, so the record keeps its modification date, and no activity or audit row is written
  * for it (the change of the setting carries its own).
  */
@@ -661,7 +671,7 @@ export class PortfolioCriteriaService {
     requestId: string,
     tenantId: string,
     opts?: { manager?: EntityManager; criteriaValues?: Record<string, string> },
-  ): Promise<number> {
+  ): Promise<number | null> {
     const mg = opts?.manager ?? this.repo.manager;
 
     // Get criteria values - use provided values or load from request
@@ -679,10 +689,10 @@ export class PortfolioCriteriaService {
     return this.scoreOf(criteriaValues, tenantId, mg);
   }
 
-  /** The score of one evaluation, on the tenant's criteria and mandatory setting. */
-  private async scoreOf(criteriaValues: Record<string, string>, tenantId: string, mg: EntityManager): Promise<number> {
+  /** The score of one evaluation, on the tenant's criteria and mandatory setting; none when nothing is chosen. */
+  private async scoreOf(criteriaValues: Record<string, string>, tenantId: string, mg: EntityManager): Promise<number | null> {
     const criteria = await loadScoringCriteria(mg, tenantId);
-    if (criteria.length === 0) return 0; // No criteria = score 0
+    if (criteria.length === 0) return null;
     const settings = await this.getSettings(tenantId, mg);
     return scoreFromCriteria(criteria, settings.mandatory_bypass_enabled, criteriaValues);
   }
@@ -968,7 +978,7 @@ export class PortfolioCriteriaService {
     criteriaValues: Record<string, string>,
     tenantId: string,
     opts?: { manager?: EntityManager },
-  ): Promise<number> {
+  ): Promise<number | null> {
     const mg = opts?.manager ?? this.repo.manager;
     return this.scoreOf(criteriaValues, tenantId, mg);
   }

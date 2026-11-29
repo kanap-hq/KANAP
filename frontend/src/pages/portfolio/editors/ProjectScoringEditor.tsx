@@ -169,6 +169,8 @@ export const ProjectScoringEditor = forwardRef<ProjectScoringEditorHandle, Props
       vals: Record<string, string>,
     ): number | null => {
       if (crits.length === 0) return null;
+      // A record with no value chosen has no score, as the server computes it.
+      if (!crits.some((c) => c.values?.some((v) => v.id === vals[c.id]))) return null;
 
       let totalWeightedScore = 0;
       let totalWeight = 0;

@@ -47,7 +47,7 @@ Cada nombre de criterio es único: un nombre que ya tiene otro criterio se recha
 - Haga clic en **Guardar**
 - Al eliminar un valor, las solicitudes y proyectos que lo tenían pasan al valor restante más cercano del lado de la puntuación más baja, o al más cercano del otro lado si no hay ninguno. Si no queda ninguno de los valores anteriores, el criterio se vacía en esas solicitudes y proyectos
 
-Un nuevo criterio habilitado, y un cambio de peso, inversión, habilitación o valores, actualizan las puntuaciones de todas las solicitudes y proyectos abiertos: un criterio vacío cuenta como su primer valor (la puntuación más baja, o la más alta en un criterio invertido).
+Un nuevo criterio habilitado, y un cambio de peso, inversión, habilitación o valores, actualizan las puntuaciones de las solicitudes y proyectos abiertos. Una solicitud o un proyecto sin ningún valor elegido en un criterio habilitado no tiene puntuación. En los que tienen uno, un criterio vacío cuenta como su primer valor (la puntuación más baja, o la más alta en un criterio invertido).
 
 **Para eliminar un criterio**:
 - Haga clic en el icono de eliminar

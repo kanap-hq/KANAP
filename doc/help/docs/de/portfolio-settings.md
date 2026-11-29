@@ -47,7 +47,7 @@ Jeder Kriteriumsname ist eindeutig: Ein Name, den bereits ein anderes Kriterium 
 - Klicken Sie auf **Speichern**
 - Wird ein Wert entfernt, erhalten die Anfragen und Projekte, die ihn hatten, den nächstgelegenen verbleibenden Wert auf der Seite des niedrigeren Scores, oder den nächstgelegenen auf der anderen Seite, wenn es dort keinen gibt. Bleibt keiner der früheren Werte übrig, wird das Kriterium bei diesen Anfragen und Projekten geleert
 
-Ein neues aktiviertes Kriterium sowie eine Änderung von Gewichtung, Invertierung, Aktivierung oder Werten aktualisieren die Scores aller offenen Anfragen und Projekte: Ein leer gelassenes Kriterium zählt als sein erster Wert (der niedrigste Score, bei einem invertierten Kriterium der höchste).
+Ein neues aktiviertes Kriterium sowie eine Änderung von Gewichtung, Invertierung, Aktivierung oder Werten aktualisieren die Scores offener Anfragen und Projekte. Eine Anfrage oder ein Projekt ohne gewählten Wert bei einem aktivierten Kriterium hat keinen Score. Bei denen mit einem Wert zählt ein leer gelassenes Kriterium als sein erster Wert (der niedrigste Score, bei einem invertierten Kriterium der höchste).
 
 **Um ein Kriterium zu löschen**:
 - Klicken Sie auf das Löschsymbol

@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../config/ThemeContext';
@@ -26,6 +26,23 @@ const CRITERIA = [{
     { id: 'v-yes', label: 'Required', position: 1, triggers_mandatory_bypass: true },
   ],
 }];
+
+const COST = {
+  id: 'c-cost',
+  name: 'Cost',
+  enabled: true,
+  inverted: true,
+  weight: '2.00',
+  values: [
+    { id: 'v-cheap', label: 'Cheap', position: 0, triggers_mandatory_bypass: false },
+    { id: 'v-dear', label: 'Dear', position: 1, triggers_mandatory_bypass: false },
+  ],
+};
+
+function priorityFigure(): string {
+  const label = screen.getByText('editors.scoring.labels.priorityScore');
+  return label.parentElement?.lastElementChild?.textContent ?? '';
+}
 
 function renderEditor(props: Partial<ComponentProps<typeof ProjectScoringEditor>> = {}) {
   return render(
@@ -58,5 +75,20 @@ describe('ProjectScoringEditor bypass mark', () => {
     off.unmount();
     renderEditor({ mandatoryBypassEnabled: true });
     expect((await screen.findByRole('button', { name: 'Required *' })).textContent).toBe('Required *');
+  });
+
+  it('shows no score until an enabled criterion is answered, then the weighted live score', async () => {
+    get.mockImplementation(async (url: string) => (url === '/portfolio/criteria' ? { data: [...CRITERIA, COST] } : { data: {} }));
+    renderEditor({ priorityScore: null });
+    expect(await screen.findByText('Cost')).toBeInTheDocument();
+    expect(priorityFigure()).toBe('-');
+    expect(screen.getByText('editors.scoring.values.weight')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Required' }));
+    // (100 x 1 + 100 x 2) / 3: an empty reversed Cost counts at the top of its scale.
+    await waitFor(() => expect(priorityFigure()).toBe('100'));
+    fireEvent.click(screen.getByRole('button', { name: 'Dear' }));
+    // (100 x 1 + 0 x 2) / 3
+    await waitFor(() => expect(priorityFigure()).toBe('33'));
   });
 });

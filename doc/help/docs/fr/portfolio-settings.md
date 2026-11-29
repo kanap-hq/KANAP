@@ -47,7 +47,7 @@ Chaque nom de critère est unique : un nom que porte déjà un autre critère es
 - Cliquez sur **Enregistrer**
 - Supprimer une valeur place les demandes et projets qui l'avaient sur la valeur restante la plus proche du côté du score le plus bas, ou sur la plus proche de l'autre côté s'il n'y en a aucune. S'il ne reste aucune des anciennes valeurs, le critère est vidé sur ces demandes et projets
 
-Un nouveau critère activé, ainsi qu'un changement de poids, d'inversion, d'activation ou de valeurs, met à jour les scores de toutes les demandes et de tous les projets ouverts : un critère laissé vide compte comme sa première valeur (le score le plus bas, ou le plus haut sur un critère inversé).
+Un nouveau critère activé, ainsi qu'un changement de poids, d'inversion, d'activation ou de valeurs, met à jour les scores des demandes et des projets ouverts. Une demande ou un projet sans aucune valeur choisie sur un critère activé n'a pas de score. Sur ceux qui en ont une, un critère laissé vide compte comme sa première valeur (le score le plus bas, ou le plus haut sur un critère inversé).
 
 **Pour supprimer un critère** :
 - Cliquez sur l'icône de suppression

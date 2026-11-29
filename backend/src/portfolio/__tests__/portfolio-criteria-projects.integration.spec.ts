@@ -70,13 +70,13 @@ async function record(
   table: 'portfolio_requests' | 'portfolio_projects',
   tenantId: string,
   status: string,
-  evaluation: Evaluation,
+  evaluation: Evaluation | null,
   forced?: number,
 ): Promise<string> {
   const [row] = await runner.query(
     `INSERT INTO ${table} (tenant_id, item_number, name, status, criteria_values, priority_score, priority_override, override_value, updated_at)
      VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, '2020-01-01T00:00:00Z') RETURNING id`,
-    [tenantId, itemNumber, `Record ${itemNumber}`, status, JSON.stringify(evaluation), forced ?? 11, forced != null, forced ?? null],
+    [tenantId, itemNumber, `Record ${itemNumber}`, status, evaluation == null ? null : JSON.stringify(evaluation), forced ?? 11, forced != null, forced ?? null],
   );
   itemNumber += 1;
   return row.id;
@@ -84,7 +84,7 @@ async function record(
 
 const request = (runner: QueryRunner, tenantId: string, evaluation: Evaluation, status = 'pending_review') =>
   record(runner, 'portfolio_requests', tenantId, status, evaluation);
-const project = (runner: QueryRunner, tenantId: string, evaluation: Evaluation, status = 'in_progress', forced?: number) =>
+const project = (runner: QueryRunner, tenantId: string, evaluation: Evaluation | null, status = 'in_progress', forced?: number) =>
   record(runner, 'portfolio_projects', tenantId, status, evaluation, forced);
 
 async function stored(runner: QueryRunner, table: string, id: string) {
@@ -92,7 +92,7 @@ async function stored(runner: QueryRunner, table: string, id: string) {
     `SELECT criteria_values, priority_score::float8 AS score, updated_at > '2020-01-02' AS dated FROM ${table} WHERE id = $1`,
     [id],
   );
-  return row as { criteria_values: Evaluation; score: number; dated: boolean };
+  return row as { criteria_values: Evaluation | null; score: number | null; dated: boolean };
 }
 
 const requestOf = (runner: QueryRunner, id: string) => stored(runner, 'portfolio_requests', id);
@@ -311,17 +311,98 @@ async function testMandatoryValueOfASwitchedOffCriterion() {
   });
 }
 
-/** The default criteria given back to an empty list count in every open score. */
+/** The default criteria given back to an empty list count in every open score; a record not evaluated stays without one. */
 async function testDefaultCriteriaScore() {
   await inRolledBackTransaction(async (runner) => {
     const tenantId = await seedTenant(runner, 'crit-defaults');
     const pending = await request(runner, tenantId, {});
-    const open = await project(runner, tenantId, {});
+    const open = await project(runner, tenantId, null);
     const { criteria } = services(runner);
-    await criteria.list(tenantId, opts(runner));
-    const expected = await criteria.calculateScoreFromCriteria({}, tenantId, opts(runner));
-    assert.notEqual(expected, 11);
-    assert.deepEqual([(await requestOf(runner, pending)).score, (await projectOf(runner, open)).score], [expected, expected]);
+    const given = await criteria.list(tenantId, opts(runner));
+    assert.ok(given.length > 0, 'the defaults are given back');
+    assert.deepEqual([(await requestOf(runner, pending)).score, (await projectOf(runner, open)).score], [null, null], 'not evaluated: the score 11 taken away');
+  });
+}
+
+/**
+ * A record whose evaluation chooses no value of an enabled criterion has no score: a recompute gives
+ * none and takes away a computed one, a forced score kept; a value of a switched-off or deleted
+ * criterion counts as no value. Saving an emptied evaluation gives no score either.
+ */
+async function testNoEvaluationNoScore() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'crit-no-evaluation');
+    const impact = await criterion(runner, tenantId, 'Impact', ['No', 'Yes']);
+    const urgent = await criterion(runner, tenantId, 'Urgency', ['No', 'Yes'], { mandatory: 'Yes' });
+    const dormant = await criterion(runner, tenantId, 'Dormant', ['No', 'Yes'], { enabled: false });
+    const old = await criterion(runner, tenantId, 'Old', ['No', 'Yes']);
+
+    // Each one starts with the computed score 11, which no evaluation gives. A request's
+    // evaluation is never null: an empty one stands for none.
+    const unevaluated = {
+      'a request with an empty evaluation': await request(runner, tenantId, {}),
+      'a project with no evaluation': await project(runner, tenantId, null),
+      'a project with an empty evaluation': await project(runner, tenantId, {}),
+      'a request on a switched-off criterion only': await request(runner, tenantId, { [dormant.id]: dormant.value.Yes }),
+      'a project on a criterion gone': await project(runner, tenantId, { [randomUUID()]: randomUUID() }),
+      'a project on a value gone': await project(runner, tenantId, { [impact.id]: randomUUID() }),
+      'a project on a criterion deleted later': await project(runner, tenantId, { [old.id]: old.value.Yes }),
+    };
+    const forced = await project(runner, tenantId, {}, 'in_progress', 60);
+    const done = await project(runner, tenantId, {}, 'done');
+    const converted = await request(runner, tenantId, {}, 'converted');
+    const witness = await project(runner, tenantId, { [urgent.id]: urgent.value.Yes });
+
+    const { criteria, settings } = services(runner);
+    await criteria.delete(old.id, null, opts(runner));
+    const check = async (step: string, witnessScore: number) => {
+      for (const [label, id] of Object.entries(unevaluated)) {
+        const table = label.startsWith('a request') ? 'portfolio_requests' : 'portfolio_projects';
+        assert.equal((await stored(runner, table, id)).score, null, `${step}: ${label} has no score`);
+      }
+      assert.equal((await projectOf(runner, forced)).score, 60, `${step}: a forced score is kept`);
+      assert.equal((await projectOf(runner, done)).score, 11, `${step}: a done project does not move`);
+      assert.equal((await requestOf(runner, converted)).score, 11, `${step}: a converted request does not move`);
+      assert.equal((await projectOf(runner, witness)).score, witnessScore, `${step}: an evaluated project is scored`);
+    };
+    await check('a deleted criterion', 50);
+    await criteria.update(impact.id, { weight: 3 }, tenantId, null, opts(runner));
+    await check('a weight change', 25);
+    await criterion(runner, tenantId, 'Value', ['No', 'Yes']);
+    await check('a new active criterion', 20);
+    await settings.update(tenantId, { mandatory_bypass_enabled: true }, { manager: runner.manager, userId: null });
+    await check('the mandatory setting on', 100);
+    await settings.update(tenantId, { mandatory_bypass_enabled: false }, { manager: runner.manager, userId: null });
+    await check('the mandatory setting off', 20);
+    assert.equal((await projectOf(runner, unevaluated['a project with no evaluation'])).dated, false, 'a score taken away alone does not date the project');
+  });
+}
+
+/** Saving an evaluation emptied of its values gives no score; a forced score stays. */
+async function testEmptiedEvaluationSaves() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'crit-emptied');
+    const impact = await criterion(runner, tenantId, 'Impact', ['No', 'Yes']);
+    const dormant = await criterion(runner, tenantId, 'Dormant', ['No', 'Yes'], { enabled: false });
+    const pending = await request(runner, tenantId, { [impact.id]: impact.value.Yes });
+    const open = await project(runner, tenantId, { [impact.id]: impact.value.Yes });
+    const forced = await project(runner, tenantId, { [impact.id]: impact.value.Yes }, 'in_progress', 60);
+    const { criteria } = services(runner);
+
+    await criteria.updateRequestCriteria(pending, { [impact.id]: impact.value.Yes }, tenantId, null, opts(runner));
+    await criteria.updateProjectCriteria(open, { [impact.id]: impact.value.Yes }, tenantId, null, opts(runner));
+    assert.deepEqual([(await requestOf(runner, pending)).score, (await projectOf(runner, open)).score], [100, 100], 'evaluated: scored');
+
+    await criteria.updateRequestCriteria(pending, {}, tenantId, null, opts(runner));
+    await criteria.updateProjectCriteria(open, {}, tenantId, null, opts(runner));
+    await criteria.updateProjectCriteria(forced, {}, tenantId, null, opts(runner));
+    assert.deepEqual(await requestOf(runner, pending), { criteria_values: {}, score: null, dated: true }, 'a request emptied: no score');
+    assert.deepEqual(await projectOf(runner, open), { criteria_values: {}, score: null, dated: true }, 'a project emptied: no score');
+    assert.equal((await projectOf(runner, forced)).score, 60, 'a forced score is kept');
+
+    await criteria.updateProjectCriteria(open, { [impact.id]: impact.value.Yes }, tenantId, null, opts(runner));
+    await criteria.updateProjectCriteria(open, { [dormant.id]: dormant.value.Yes }, tenantId, null, opts(runner));
+    assert.equal((await projectOf(runner, open)).score, null, 'a value of a switched-off criterion only: no score');
   });
 }
 
@@ -465,6 +546,8 @@ void runSpecs('portfolio-criteria-projects.integration.spec', [
   ['the neighbour of removed values', testNeighbourOfRemovedValues],
   ['the mandatory value of a switched-off criterion', testMandatoryValueOfASwitchedOffCriterion],
   ['the default criteria', testDefaultCriteriaScore],
+  ['no evaluation, no score', testNoEvaluationNoScore],
+  ['an emptied evaluation saved', testEmptiedEvaluationSaves],
   ['a newer evaluation', testRecomputeKeepsANewerEvaluation],
   ['a rename', testRenameScoresNothing],
   ['duplicate names', testDuplicateNames],
