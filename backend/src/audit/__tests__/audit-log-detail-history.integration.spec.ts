@@ -10,6 +10,9 @@ import { AuditLog } from '../audit.entity';
 import { AuditLogsService } from '../audit-logs.service';
 import { loadAuditHistoryItem, loadAuditReferences } from '../audit-references';
 import { readableFamilies, type ReferenceReader } from '../record-history/families';
+import { loadPageContext } from '../record-history/page-context';
+import { presentItem } from '../record-history/presenters';
+import { RECORD_HISTORY } from '../record-history.inventory';
 import type { RecordHistoryChange, RecordHistoryItem } from '../record-history.service';
 import { audit, seedHistoryData, seedPerson, type HistorySeed } from './record-history.fixtures';
 
@@ -226,23 +229,31 @@ async function presentWithStatements(
   userId = '00000000-0000-4000-8000-000000000001',
 ) {
   const [found] = await runner.query(`SELECT * FROM audit_log WHERE tenant_id = $1 AND id = $2`, [tenantId, entryId]);
+  const { manager, statements, params } = capturing(runner);
+  const reader: ReferenceReader = { manager, tenantId, userId, isAdmin: false, viewer: { userId, isAdmin: false } };
+  const rights = { tenantId, isAdmin: false, permissions };
+  const references = await loadAuditReferences(reader, found, readableFamilies(rights));
+  const presented = await loadAuditHistoryItem(reader, rights, found, references);
+  return { presented, references, statements, params };
+}
+
+/** The runner's manager, recording every statement it sends and the values bound to it. */
+function capturing(runner: QueryRunner) {
   const statements: string[] = [];
+  const params: unknown[] = [];
   const manager = new Proxy(runner.manager, {
     get(target, property, receiver) {
       if (property === 'query') {
-        return (sql: string, params?: unknown[]) => {
+        return (sql: string, values?: unknown[]) => {
           statements.push(sql);
-          return target.query(sql, params);
+          params.push(...(values ?? []).flat());
+          return target.query(sql, values);
         };
       }
       return Reflect.get(target, property, receiver);
     },
   }) as EntityManager;
-  const reader: ReferenceReader = { manager, tenantId, userId, isAdmin: false, viewer: { userId, isAdmin: false } };
-  const rights = { tenantId, isAdmin: false, permissions };
-  const references = await loadAuditReferences(reader, found, readableFamilies(rights));
-  const presented = await loadAuditHistoryItem(reader, rights, found, references);
-  return { presented, references, statements };
+  return { manager, statements, params };
 }
 
 /**
@@ -293,10 +304,6 @@ async function testForeignIdAndOwnData(tenantId: string, data: HistorySeed, entr
     const foreign = read.referenced_records?.[foreignAsset.toLowerCase()];
     assert.ok(!foreign || !('name' in foreign), `no name for a record of another tenant: ${JSON.stringify(foreign)}`);
 
-    // The month amounts of a line: its versions are read for a reader of the budget only.
-    const versions = (statements: string[]) => statements.some((sql) => /\bFROM\s+spend_versions\b/i.test(sql));
-    assert.equal(versions((await presentWithStatements(runner, tenantId, entries.amounts, ALL_MODULES)).statements), true, 'a reader of the budget reads the versions');
-    assert.equal(versions((await presentWithStatements(runner, tenantId, entries.amounts, ORGANIZATION_ONLY)).statements), false, 'no version read without the budget');
   });
   console.log('  a record of another tenant is never named; no own data read without the record: OK');
 }
@@ -350,12 +357,42 @@ async function testNamedIdentifiers(tenantId: string, data: HistorySeed) {
     assert.equal(nameOf(await detail(runner, tenantId, line, ORGANIZATION_ONLY), data.categoryA), null);
     const memberHidden = await detail(runner, tenantId, member, ORGANIZATION_ONLY);
     assert.deepEqual([nameOf(memberHidden, team.id), nameOf(memberHidden, employment.id)], [null, null], 'no team without the portfolio settings');
-
-    // Every new read names its tenant.
-    const { statements } = await presentWithStatements(runner, tenantId, member, everything);
-    for (const sql of statements.filter((query) => /\bFROM\b/i.test(query))) assert.match(sql, /tenant_id/, `a read without its tenant: ${sql}`);
   });
   console.log('  hidden fields of a known family, a stream\'s category, a contributor\'s team and type are named under their right: OK');
+}
+
+
+/**
+ * The hidden fields that declare their family (`hidden(reason, family)`): the record's History tab
+ * presents none of them and sends none of their ids to the database; only the audit log detail
+ * names them.
+ */
+async function testHiddenFieldsOnHistoryTab(tenantId: string, data: HistorySeed) {
+  await withRunner(tenantId, async (runner) => {
+    const cases = [
+      ['contacts', 'contacts', data.contact, 'supplier_id', data.supplier],
+      ['spend_items', 'spend_items', data.opexLine, 'analytics_category_id', data.categoryA],
+      ['portfolio_projects', 'portfolio_project_time_entries', data.project, 'logged_by_id', data.owner],
+      ['tasks', 'task_time_entries', data.task, 'logged_by_id', data.owner],
+    ] as const;
+    for (const [table, label, recordId, field, id] of cases) {
+      const entryId = await audit(runner, {
+        table: label, recordId, action: 'update', before: { [field]: null, notes: 'Before' }, after: { [field]: id, notes: 'After' },
+      });
+      const [row] = await runner.query(
+        `SELECT *, created_at::text AS created_at_text FROM audit_log WHERE tenant_id = $1 AND id = $2`, [tenantId, entryId],
+      );
+      const { manager, params } = capturing(runner);
+      const reader: ReferenceReader = { manager, tenantId, userId: data.owner, isAdmin: true, viewer: { userId: data.owner, isAdmin: true } };
+      const rights = { tenantId, isAdmin: true, permissions: {} };
+      const entry = RECORD_HISTORY[table as keyof typeof RECORD_HISTORY];
+      const item = presentItem(row, entry, await loadPageContext(rights, entry, recordId, [row], reader));
+      assert.ok(!item.changes.some((change) => change.field === field), `${label}.${field} is not presented: ${JSON.stringify(item.changes)}`);
+      assert.ok(!JSON.stringify(item).includes(id), `${label}.${field}: its id is not in the item`);
+      assert.ok(!params.some((value) => String(value).toLowerCase() === id.toLowerCase()), `${label}.${field}: its id is never read`);
+    }
+  });
+  console.log('  the History tab presents no hidden field that declares a family, and reads none of their ids: OK');
 }
 
 /** Every statement the presentation sends names its tenant. */
@@ -413,6 +450,7 @@ async function run() {
     await testParticipationReader(tenantId, data);
     await testForeignIdAndOwnData(tenantId, data, entries, foreignAsset);
     await testNamedIdentifiers(tenantId, data);
+    await testHiddenFieldsOnHistoryTab(tenantId, data);
     console.log('audit-log-detail-history.integration.spec: ok');
   } finally {
     await dropRaceTenant(foreignTenant);

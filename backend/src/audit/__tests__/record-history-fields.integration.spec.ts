@@ -14,6 +14,16 @@ import {
 } from '../record-history.service';
 import { audit, seedHistoryData, seedPerson, seedPilotAudits, type Person } from './record-history.fixtures';
 
+/** The hidden fields that declare their family, for the audit log detail alone. */
+const HIDDEN_FIELDS_NAMED_BY_THE_DETAIL = [
+  'contacts.supplier_id supplier',
+  'spend_items.analytics_category_id analytics_category',
+  // The same rule under the CAPEX label of the budget line.
+  'capex_items.analytics_category_id analytics_category',
+  'portfolio_project_time_entries.logged_by_id user',
+  'task_time_entries.logged_by_id user',
+] as const;
+
 // The allow-list of the history (review I1): every physical column of `spend_items` is classified,
 // shown or hidden with its reason, so a new column fails this spec until it is classified. The
 // cited type change then reads through the service: the successor resolves with the reader's
@@ -49,12 +59,19 @@ async function testCatalogs(payloadKeys: Record<string, string[]>) {
         // Shown (plain, as a reference, or as a writer's flag of changed rows of their own), or hidden.
         const flag = rule.listChanged === true && Object.keys(rule).length === 1;
         assert.ok(rule.hidden || rule.family || flag || Object.keys(rule).length === 0, `${label}.${field}: shown or hidden`);
-        // A hidden id may declare its family: the history never presents it, the audit log detail names it.
         assert.ok(!(rule.hidden && rule.listChanged), `${label}.${field}: a field is not both shown and hidden`);
       }
       classified += real.length;
     }
   }
+  // A hidden id that declares its family: the history never presents it, the audit log detail names
+  // it. Only these pairs may; any other hidden field with a family is refused.
+  const hiddenNamed = Object.entries(HISTORY_FIELDS)
+    .flatMap(([label, catalog]) => Object.entries(catalog)
+      .filter(([, rule]) => rule.hidden && rule.family)
+      .map(([field, rule]) => `${label}.${field} ${rule.family}`))
+    .sort();
+  assert.deepEqual(hiddenNamed, [...HIDDEN_FIELDS_NAMED_BY_THE_DETAIL].sort(), 'hidden fields that declare a family');
   // The keys the pilot writers put in a payload are the stored row's columns; the spec takes them
   // from the tenant's real audit rows, so a writer that adds a key fails here.
   for (const [table, keys] of Object.entries(payloadKeys)) {
