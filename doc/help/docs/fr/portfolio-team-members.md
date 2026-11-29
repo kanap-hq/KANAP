@@ -272,7 +272,7 @@ Les contributeurs peuvent être assignés à des équipes organisationnelles pou
 **Gérer les équipes** :
 - Rendez-vous dans **Portefeuille > Paramètres** et cliquez sur l'onglet **Équipes**
 - Ajoutez, modifiez ou désactivez des équipes
-- Utilisez **Initialiser les valeurs par défaut** pour remplir avec les équipes standard
+- Utilisez **Ajouter les valeurs par défaut** pour remplir avec les équipes standard
 - Une équipe qui a des membres ou des sous-équipes ne peut pas être supprimée : déplacez-les d'abord vers une autre équipe, ou désactivez l'équipe. Une fois vide, toute équipe peut être supprimée
 
 ---

@@ -272,7 +272,7 @@ Contributors can be assigned to organizational teams for better organization. Te
 **Managing teams**:
 - Go to **Portfolio > Settings** and click the **Teams** tab
 - Add, edit, or disable teams
-- Use **Seed Defaults** to populate with standard teams
+- Use **Add default values** to populate with standard teams
 - A team with members or sub-teams cannot be deleted: move them to another team first, or disable the team. Once empty, any team can be deleted
 
 ---

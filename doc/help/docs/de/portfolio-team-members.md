@@ -272,7 +272,7 @@ Mitwirkende können organisatorischen Teams zugewiesen werden, um die Organisati
 **Teams verwalten**:
 - Gehen Sie zu **Portfolio > Einstellungen** und klicken Sie auf den Reiter **Teams**
 - Teams hinzufügen, bearbeiten oder deaktivieren
-- Verwenden Sie **Standardwerte laden**, um mit Standardteams zu befüllen
+- Verwenden Sie **Standardwerte hinzufügen**, um mit Standardteams zu befüllen
 - Ein Team mit Mitgliedern oder Unterteams kann nicht gelöscht werden: Verschieben Sie diese zuerst in ein anderes Team, oder deaktivieren Sie das Team. Sobald ein Team leer ist, kann es gelöscht werden
 
 ---
