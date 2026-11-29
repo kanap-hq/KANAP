@@ -971,6 +971,22 @@ describe('AgentWorkspacePage refusals by section', { timeout: 20000 }, () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hide extra options' }));
   });
 
+  it('leaves More options folded when a refusal comes for a field outside them', async () => {
+    shownDefinition = helpdesk;
+    renderPage('/agents/payroll?tab=settings');
+    await screen.findByText('Tickets per check', {}, { timeout: 5000 });
+    const hide = screen.queryByRole('button', { name: 'Hide extra options' });
+    if (hide) fireEvent.click(hide);
+    await waitFor(() => expect(screen.queryByText('Agent priority')).toBeNull());
+    harness.updateAgent.mockRejectedValueOnce(refused);
+    typeNumber('Tickets per check', '7');
+    expect(await within(section('Operating settings')).findByText(REFUSED, {}, { timeout: 3000 })).toBeInTheDocument();
+    await wait(400);
+    expect(screen.queryByText('Agent priority')).toBeNull();
+    expect(screen.getByRole('button', { name: 'More options' })).toBeInTheDocument();
+    expect(stateOf('Operating settings')).toBe('Not saved');
+  });
+
   it('does not say Not saved while More options hide the refused field, and says it again once they are open', async () => {
     shownDefinition = helpdesk;
     renderPage('/agents/payroll?tab=settings');

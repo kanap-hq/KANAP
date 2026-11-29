@@ -628,6 +628,39 @@ describe('A save answered while another field of the list is typed', () => {
     expect(header()).toHaveTextContent('Not saved');
   }, 20000);
 
+  it('opens a folded section when its whole list is refused, says it under the list once and says Not saved', async () => {
+    const { section, refuse } = await openSubnets(twoSubnets);
+    const cidr = within(section).getByDisplayValue('10.1.0.0/24');
+    fireEvent.change(cidr, { target: { value: '10.3.0.0/24' } });
+    fireEvent.blur(cidr);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    await fold();
+    expect(subnetsOpen()).toBe(false);
+    await act(async () => { refuse(refusal('Server down.', 500)); });
+    await wait(600);
+    expect(subnetsOpen()).toBe(true);
+    expect(shownReasons(section, 'Failed to update settings')).toHaveLength(1);
+    expect(screen.queryAllByRole('alert').filter((one) => one.textContent === 'Failed to update settings')).toHaveLength(1);
+    expect(header()).toHaveTextContent('Not saved');
+  }, 20000);
+
+  it('keeps a section folded by the person after a whole-list refusal, with nothing in the header, when the page renders again', async () => {
+    const { section, refuse, queryClient } = await openSubnets(twoSubnets);
+    const cidr = within(section).getByDisplayValue('10.1.0.0/24');
+    fireEvent.change(cidr, { target: { value: '10.3.0.0/24' } });
+    fireEvent.blur(cidr);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    await act(async () => { refuse(refusal('Server down.', 500)); });
+    await wait(50);
+    expect(header()).toHaveTextContent('Not saved');
+    await fold();
+    expect(subnetsOpen()).toBe(false);
+    await act(async () => { await queryClient.refetchQueries({ queryKey: ['it-ops-settings'] }); });
+    await wait(600);
+    expect(subnetsOpen()).toBe(false);
+    expect(header().textContent).toBe('');
+  }, 20000);
+
   it('opens the folded section of a list refused while the other tab shows, for the return to the lists', async () => {
     const { section, refuse } = await openSubnets(twoSubnets);
     const cidr = within(section).getByDisplayValue('10.1.0.0/24');
