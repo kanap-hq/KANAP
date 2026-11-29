@@ -64,7 +64,7 @@ export function tokenDurationWarning(
  * string. `jwt.sign` throws on a number that is not an integer and on a string it cannot read,
  * so those values keep the family's default instead. Blank keeps it with no substitution to report.
  */
-function parseLinkTtl(raw: string | undefined, fallback: string): string | number {
+export function parseLinkTtl(raw: string | undefined, fallback: string): string | number {
   if (raw == null) return fallback;
   const trimmed = raw.trim();
   if (trimmed === '') return fallback;
@@ -93,6 +93,31 @@ const MINUTES_PER_UNIT: Array<[RegExp, number]> = [
   [/^(w|weeks?)$/, 7 * 24 * 60],
   [/^(y|yrs?|years?)$/, 365.25 * 24 * 60],
 ];
+
+/** The units of the `ms` package, in milliseconds, as `jwt.sign` reads a string lifetime. */
+const MS_PER_UNIT: Array<[RegExp, number]> = [
+  [/^(ms|msecs?|milliseconds?)$/, 1],
+  [/^(s|secs?|seconds?)$/, 1000],
+  [/^(m|mins?|minutes?)$/, 60 * 1000],
+  [/^(h|hrs?|hours?)$/, 60 * 60 * 1000],
+  [/^(d|days?)$/, 24 * 60 * 60 * 1000],
+  [/^(w|weeks?)$/, 7 * 24 * 60 * 60 * 1000],
+  [/^(y|yrs?|years?)$/, 365.25 * 24 * 60 * 60 * 1000],
+];
+
+/**
+ * Whole seconds of a lifetime `parseLinkTtl` returned, as `jwt.sign` adds it to the issue time: a
+ * number is seconds, a string is read as the `ms` package reads it (no unit: milliseconds), then
+ * rounded down. NaN for a string it cannot read.
+ */
+export function linkTtlSeconds(ttl: string | number): number {
+  if (typeof ttl === 'number') return ttl;
+  const match = ttl.trim().match(RESET_TIMESPAN);
+  if (!match) return Number.NaN;
+  const unit = (match[2] ?? 'ms').toLowerCase();
+  const perUnit = MS_PER_UNIT.find(([pattern]) => pattern.test(unit))?.[1] ?? 1;
+  return Math.floor((parseFloat(match[1]) * perUnit) / 1000);
+}
 
 /**
  * Whole minutes (at least 1) of a lifetime `parsePasswordResetTtl` or `parseInviteLinkTtl`

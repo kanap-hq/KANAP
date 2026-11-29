@@ -1,3 +1,4 @@
+import { linkTtlSeconds, parseDurationMs, parseLinkTtl } from '../auth/token-ttl.util';
 import { parseDeploymentMode } from '../common/deployment-mode';
 
 /**
@@ -55,7 +56,9 @@ type DeclarationBase = {
   modes?: readonly InstallationModeName[];
 };
 
-export type IntegerSettingDeclaration = DeclarationBase & {
+/** An integer may have no variable of its own: the screen alone sets it. */
+export type IntegerSettingDeclaration = Omit<DeclarationBase, 'env'> & {
+  env?: string;
   type: 'integer';
   /**
    * The bounds of a value: the route writes nothing outside them, the database value and, unless
@@ -69,6 +72,25 @@ export type IntegerSettingDeclaration = DeclarationBase & {
    * `ceiling` it is read as `ceiling`, and it has no other upper bound.
    */
   file?: { min: number; ceiling?: number };
+  default: Default<number>;
+};
+
+/**
+ * A duration, in seconds: the value the API takes and returns, the bounds, the stored column and
+ * the audit entry. The file is read as the code read the variable before the setting existed,
+ * `token` as the session tokens (`parseDurationMs`: a whole number followed by s, m, h or d),
+ * `link` as the links that set a password (`parseLinkTtl`: a positive whole number of seconds, or
+ * a timespan such as `30m`, `2 days`, `1.5h`). The spaces around the value are read. What these
+ * readings replace with the default cannot be read, and neither can a duration under one second
+ * (`0`, `0m`, a negative one): it counts as absent. The file has no other bound.
+ */
+export type DurationSettingDeclaration = DeclarationBase & {
+  type: 'duration';
+  /** The bounds of a value set on the screen, in seconds; the database value is read within them. */
+  min: number;
+  max: number;
+  file: 'token' | 'link';
+  /** In seconds. */
   default: Default<number>;
 };
 
@@ -108,6 +130,7 @@ export type ChoiceSettingDeclaration = Omit<DeclarationBase, 'env'> & {
 
 export type InstallationSettingDeclaration =
   | IntegerSettingDeclaration
+  | DurationSettingDeclaration
   | SecretSettingDeclaration
   | StringSettingDeclaration
   | BooleanSettingDeclaration
@@ -179,6 +202,23 @@ export function parsePositiveInteger(raw: string): number | null {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
+/**
+ * The seconds of a duration of the file (DurationSettingDeclaration), or null when it cannot be
+ * read. `token`: as `parseDurationMs`; `link`: as `parseLinkTtl`, then as `jwt.sign` reads it.
+ */
+export function fileDurationSeconds(raw: string, reading: 'token' | 'link'): number | null {
+  const value = raw.trim();
+  let seconds: number;
+  if (reading === 'token') {
+    seconds = Math.floor(parseDurationMs(value, Number.NaN) / 1000);
+  } else {
+    // `parseLinkTtl` gives its fallback back for what it cannot read: here none, the empty text.
+    const ttl = parseLinkTtl(value, '');
+    seconds = ttl === '' ? Number.NaN : linkTtlSeconds(ttl);
+  }
+  return Number.isFinite(seconds) && seconds >= 1 ? seconds : null;
+}
+
 function fileValue(declaration: InstallationSettingDeclaration, env: NodeJS.ProcessEnv): FileValue {
   const raw = [declaration.env, ...(declaration.aliases ?? [])]
     .filter((name): name is string => typeof name === 'string')
@@ -197,6 +237,10 @@ function fileValue(declaration: InstallationSettingDeclaration, env: NodeJS.Proc
       if (parsed > declaration.max) return { present: true, readable: false };
       return { present: true, readable: true, value: parsed };
     }
+    case 'duration': {
+      const seconds = fileDurationSeconds(raw, declaration.file);
+      return seconds === null ? { present: true, readable: false } : { present: true, readable: true, value: seconds };
+    }
     case 'boolean':
       return { present: true, readable: true, value: parseBoolean(raw) };
     case 'choice': {
@@ -214,7 +258,8 @@ function databaseValue(declaration: InstallationSettingDeclaration, row: Record<
   const value = row?.[declaration.key];
   if (value === null || value === undefined) return null;
   switch (declaration.type) {
-    case 'integer': {
+    case 'integer':
+    case 'duration': {
       const number = typeof value === 'number' ? value : Number(value);
       return Number.isInteger(number) && number >= declaration.min && number <= declaration.max ? number : null;
     }
@@ -334,7 +379,7 @@ export function domainState(resolved: ResolvedDomain): Record<string, SecretSett
       value: setting.value,
       default: setting.defaultValue,
       ...common,
-      ...(declaration.type === 'integer' ? { min: declaration.min, max: declaration.max } : {}),
+      ...(declaration.type === 'integer' || declaration.type === 'duration' ? { min: declaration.min, max: declaration.max } : {}),
       ...(declaration.type === 'string' ? { max_length: declaration.maxLength } : {}),
       ...(declaration.type === 'choice' ? { values: [...declaration.values] } : {}),
     };
@@ -473,8 +518,10 @@ function validateValue(
     new InstallationSettingWriteError('installation_setting_invalid', declaration.key, message, details);
   switch (declaration.type) {
     case 'integer':
+    case 'duration':
       if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < declaration.min || raw > declaration.max) {
-        throw invalid(`${declaration.key} must be a whole number from ${declaration.min} to ${declaration.max}.`, {
+        const unit = declaration.type === 'duration' ? ' seconds' : '';
+        throw invalid(`${declaration.key} must be a whole number from ${declaration.min} to ${declaration.max}${unit}.`, {
           min: declaration.min,
           max: declaration.max,
         });

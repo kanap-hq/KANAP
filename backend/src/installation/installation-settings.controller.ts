@@ -116,6 +116,22 @@ export class InstallationSettingsController {
     return result;
   }
 
+  @Get('security')
+  async getSecurity(@Tenant() ctx: TenantRequest) {
+    return this.settings.getState('security', requestManager(ctx));
+  }
+
+  /**
+   * As the AI page. A new duration holds for the links sent after it and for each session at its
+   * next refresh; a shorter retention of the sign-in events deletes them at the next nightly run.
+   */
+  @Patch('security')
+  async updateSecurity(@Body() body: Record<string, unknown>, @Tenant() ctx: TenantRequest, @Req() req: any) {
+    const state = await this.settings.update('security', body, { manager: requestManager(ctx), userId: ctx.userId || null });
+    this.refreshAfterResponse(req);
+    return state;
+  }
+
   /** Never rejects: a failed refresh leaves the snapshot to the next one, with a warning. */
   private refreshAfterResponse(req: any): void {
     void (responseSent(req) ?? Promise.resolve())

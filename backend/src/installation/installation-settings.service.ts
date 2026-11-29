@@ -275,6 +275,11 @@ function secretReplacedKey(auditKey: string): string {
 }
 
 function expected(declaration: InstallationSettingDeclaration): string {
+  if (declaration.type === 'duration') {
+    return declaration.file === 'token'
+      ? 'a duration of at least 1 second, a whole number followed by s, m, h or d such as 4h, is expected'
+      : 'a duration of at least 1 second, a number of seconds or a duration such as 30m or 2h, is expected';
+  }
   if (declaration.type !== 'integer') return 'a value is expected';
   if (declaration.file) return `a whole number of at least ${declaration.file.min} is expected`;
   return `a whole number from ${declaration.min} to ${declaration.max} is expected`;
