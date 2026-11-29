@@ -23,7 +23,7 @@ Nur On-Premise. Die Felder:
 
 - **Serveradresse**: der Hostname Ihres Mailservers oder Relays.
 - **Port**: meist `587`, oder `465` mit implizitem TLS. Leer bedeutet `587`.
-- **Implizites TLS**: ein für Port `465`. Aus für `587` und `25`: Die Verbindung wechselt dann zu TLS, wenn der Server es anbietet. Unverändert folgt es dem Port.
+- **Implizites TLS**: ein für Port `465`. Aus für `587` und `25`: Die Verbindung wechselt dann zu TLS, wenn der Server es anbietet. Es folgt dem Port; nur ein dem Port entgegengesetzter Modus wird beibehalten.
 - **Benutzername** und **Passwort**: das Konto, mit dem der Server das Senden erlaubt. Lassen Sie beide leer für ein Relay, das dem Kadratis-Server ohne Anmeldung vertraut. Ein Passwort braucht einen Benutzernamen; wird der Benutzername geleert, wird das gespeicherte Passwort entfernt.
 - **Absender**: die Adresse, von der die Nachrichten kommen, in der Form `Name <Adresse>`. Ihr Mailserver muss sie zulassen.
 
@@ -42,7 +42,7 @@ Der gespeicherte Schlüssel wird nie angezeigt. **Ersetzen** öffnet das Feld f�
 
 **Testen** sendet eine Nachricht an Ihre eigene Anmeldeadresse, mit den Werten der Karte, eingegeben oder gespeichert. Ein Test speichert nichts: Sie können also ein neues Passwort testen, bevor Sie es speichern. Pro Person sind fünf Tests in zehn Minuten möglich.
 
-Eine grüne Zeile meldet, dass die Nachricht gesendet wurde: Sehen Sie in Ihrem Postfach nach. Schlägt der Test fehl, nennt die Karte den Grund, zum Beispiel:
+Eine grüne Zeile meldet, dass die Nachricht gesendet wurde: Sehen Sie in Ihrem Postfach nach. Setzt die Konfigurationsdatei `EMAIL_OVERRIDE`, geht die Nachricht stattdessen an diese Ersatzadresse, und die grüne Zeile meldet das. Schlägt der Test fehl, nennt die Karte den Grund, zum Beispiel:
 
 - Die Serveradresse wurde nicht gefunden.
 - Der Server hat die Verbindung abgelehnt oder ist über diesen Port nicht erreichbar.

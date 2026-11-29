@@ -23,7 +23,7 @@ Sur site uniquement. Les champs :
 
 - **Adresse du serveur** : le nom d'hôte de votre serveur de messagerie ou de votre relais.
 - **Port** : en général `587`, ou `465` avec TLS implicite. Vide signifie `587`.
-- **TLS implicite** : activé pour le port `465`. Désactivé pour `587` et `25` : la connexion passe alors en TLS quand le serveur le propose. Si vous n'y touchez pas, il suit le port.
+- **TLS implicite** : activé pour le port `465`. Désactivé pour `587` et `25` : la connexion passe alors en TLS quand le serveur le propose. Il suit le port ; seul un mode contraire au port est conservé.
 - **Nom d'utilisateur** et **Mot de passe** : le compte que le serveur accepte pour l'envoi. Laissez les deux vides pour un relais qui fait confiance au serveur Kadratis sans identification. Un mot de passe a besoin d'un nom d'utilisateur ; vider le nom d'utilisateur supprime le mot de passe enregistré.
 - **Expéditeur** : l'adresse d'où partent les messages, sous la forme `Nom <adresse>`. Votre serveur de messagerie doit l'autoriser.
 
@@ -42,7 +42,7 @@ La clé enregistrée n'est jamais affichée. **Remplacer** ouvre le champ pour e
 
 **Tester** envoie un message à votre propre adresse de connexion, avec les valeurs de la carte, saisies ou enregistrées. Un essai n'enregistre rien : vous pouvez donc tester un nouveau mot de passe avant de l'enregistrer. Chaque personne a droit à cinq essais en dix minutes.
 
-Une ligne verte indique que le message est parti : vérifiez votre boîte de réception. Quand l'essai échoue, la carte en donne la raison, par exemple :
+Une ligne verte indique que le message est parti : vérifiez votre boîte de réception. Quand le fichier de configuration définit `EMAIL_OVERRIDE`, le message part plutôt vers cette adresse de remplacement, et la ligne verte le signale. Quand l'essai échoue, la carte en donne la raison, par exemple :
 
 - L'adresse du serveur est introuvable.
 - Le serveur a refusé la connexion ou ne répond pas sur ce port.

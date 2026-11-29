@@ -23,7 +23,7 @@ Solo en instalaciones locales. Los campos:
 
 - **Dirección del servidor**: el nombre de host de su servidor de correo o relay.
 - **Puerto**: normalmente `587`, o `465` con TLS implícito. Vacío significa `587`.
-- **TLS implícito**: activado para el puerto `465`. Desactivado para `587` y `25`: la conexión pasa entonces a TLS cuando el servidor lo ofrece. Si no lo toca, sigue al puerto.
+- **TLS implícito**: activado para el puerto `465`. Desactivado para `587` y `25`: la conexión pasa entonces a TLS cuando el servidor lo ofrece. Sigue al puerto; solo se conserva un modo contrario al puerto.
 - **Nombre de usuario** y **Contraseña**: la cuenta que el servidor acepta para enviar. Deje ambos vacíos para un relay que confía en el servidor de Kadratis sin inicio de sesión. Una contraseña necesita un nombre de usuario; vaciar el nombre de usuario elimina la contraseña guardada.
 - **Remitente**: la dirección desde la que salen los mensajes, con la forma `Nombre <dirección>`. Su servidor de correo debe permitirla.
 
@@ -42,7 +42,7 @@ La clave guardada nunca se muestra. **Reemplazar** abre el campo para una nueva,
 
 **Probar** envía un mensaje a su propia dirección de inicio de sesión, con los valores de la tarjeta, escritos o guardados. Una prueba no guarda nada, así que puede probar una contraseña nueva antes de guardarla. Cada persona puede hacer cinco pruebas en diez minutos.
 
-Una línea verde indica que el mensaje salió: revise su buzón. Cuando la prueba falla, la tarjeta indica el motivo, por ejemplo:
+Una línea verde indica que el mensaje salió: revise su buzón. Cuando el archivo de configuración define `EMAIL_OVERRIDE`, el mensaje va en su lugar a esa dirección de sustitución, y la línea verde lo indica. Cuando la prueba falla, la tarjeta indica el motivo, por ejemplo:
 
 - No se encuentra la dirección del servidor.
 - El servidor rechazó la conexión o no responde en este puerto.
