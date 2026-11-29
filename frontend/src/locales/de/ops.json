@@ -803,7 +803,7 @@
       },
       "clearedHeader": "{{column}} {{year}}, vor dem Leeren",
       "previewFailed": "Die zu leerenden Beträge konnten nicht gelesen werden.",
-      "offsetTooltip": "Seine Monate gleichen sich aus: Sie werden geleert."
+      "offsetTooltip": "Seine Monate gleichen sich aus und werden geleert."
     },
     "copyBudget": {
       "title": "Budgetspalten kopieren",
