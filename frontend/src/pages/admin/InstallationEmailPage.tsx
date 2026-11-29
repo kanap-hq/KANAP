@@ -440,7 +440,10 @@ function ResendCard({ state, site, providerChanged, onSaved }: CardProps) {
   const typed = form.key.trim();
   const keyTooLong = tooLong(typed, key) || (!locked && tooLong(form.from, from));
   const fromChanged = form.from.trim() !== storedFrom;
-  const cardDirty = fromChanged || !!typed;
+  // Replace, then an empty field: Save removes the saved key, once confirmed.
+  const removing = !locked && replacing && !typed && key.source === 'database';
+  const cardDirty = fromChanged || !!typed || removing;
+  const dialogs = useKanapDialogs();
 
   const edit = (field: 'from' | 'key', value: string, setting: EmailSettingKey) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -462,11 +465,14 @@ function ResendCard({ state, site, providerChanged, onSaved }: CardProps) {
   };
 
   const saveMutation = useMutation({
-    mutationFn: () => installationEmailApi.update({
-      ...(site ? { provider: 'resend' } : {}),
-      ...(fromChanged ? { resend_from_email: form.from.trim() || null } : {}),
-      ...(typed ? { resend_api_key: typed } : {}),
-    }),
+    mutationFn: () => installationEmailApi.update(removing
+      // The removal: the key only (and the sender if it changed too), the provider as it is.
+      ? { ...(fromChanged ? { resend_from_email: form.from.trim() || null } : {}), resend_api_key: null }
+      : {
+        ...(site ? { provider: 'resend' } : {}),
+        ...(fromChanged ? { resend_from_email: form.from.trim() || null } : {}),
+        ...(typed ? { resend_api_key: typed } : {}),
+      }),
     onMutate: () => card.clear(),
     onSuccess: async (next) => {
       await onSaved(next);
@@ -494,6 +500,19 @@ function ResendCard({ state, site, providerChanged, onSaved }: CardProps) {
     },
   });
 
+  const save = async () => {
+    if (removing) {
+      const confirmed = await dialogs.confirm({
+        title: t('integrations.removeConnection.title', { name: t('emailSettings.resend.title') }),
+        message: t('emailSettings.resend.removeMessage'),
+        confirmLabel: t('common:buttons.remove'),
+        intent: 'danger',
+      });
+      if (!confirmed) return;
+    }
+    saveMutation.mutate();
+  };
+
   const cancel = () => {
     setForm({ from: storedFrom, key: '' });
     setReplacing(false);
@@ -519,8 +538,8 @@ function ResendCard({ state, site, providerChanged, onSaved }: CardProps) {
       testing={testMutation.isPending}
       saving={saveMutation.isPending}
       onTest={() => testMutation.mutate()}
-      testDisabled={!locked && (keyTooLong || (!typed && !key.has_value))}
-      onSave={() => saveMutation.mutate()}
+      testDisabled={!locked && (keyTooLong || removing || (!typed && !key.has_value))}
+      onSave={() => void save()}
       saveDisabled={keyTooLong || (!!typed && !state.encryption_available)}
       onCancel={cardDirty || replacing ? cancel : undefined}
       source={locked ? 'file' : 'screen'}

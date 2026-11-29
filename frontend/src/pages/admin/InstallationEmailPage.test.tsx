@@ -240,6 +240,48 @@ describe('InstallationEmailPage', () => {
     expect((screen.getByLabelText('Server address') as HTMLInputElement).value).toBe('');
   });
 
+  it('removes the saved Resend key with Replace and an empty field, once confirmed; its sender stays', async () => {
+    state = siteState({
+      provider: value('resend', { values: ['smtp', 'resend'] }),
+      resend_api_key: secret(true, { max_length: 512 }),
+      resend_from_email: { value: 'Kadratis <mail@example.test>', default: RESEND_DEFAULT, source: 'database', locked: false, file_unreadable: false, max_length: 400 },
+    });
+    (api.patch as any).mockImplementationOnce(async () => ({ data: siteState({ provider: value('resend', { values: ['smtp', 'resend'] }), resend_from_email: state.settings.resend_from_email }) }));
+    renderPage();
+    const resend = await card('Resend');
+    expect(button(resend, 'Save').disabled).toBe(true);
+    fireEvent.click(within(resend).getByRole('button', { name: /Replace/ }));
+    expect(button(resend, 'Save').disabled).toBe(false);
+    expect(button(resend, 'Test').disabled).toBe(true);
+    fireEvent.click(button(resend, 'Save'));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Remove the Resend connection?')).toBeTruthy();
+    expect(within(dialog).getByText('The saved API key is deleted. No email is sent through Resend until a key is set.')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    expect(api.patch).toHaveBeenCalledWith('/admin/installation/email', { resend_api_key: null });
+    const after = await card('Resend');
+    expect(await within(after).findByText('Never tested')).toBeTruthy();
+    expect(within(after).queryByRole('button', { name: /Replace/ })).toBeNull();
+    expect((screen.getByLabelText('Sender') as HTMLInputElement).value).toBe('Kadratis <mail@example.test>');
+  });
+
+  it('keeps the saved Resend key when its removal is cancelled, or on Escape in the field', async () => {
+    state = siteState({ provider: value('resend', { values: ['smtp', 'resend'] }), resend_api_key: secret(true, { max_length: 512 }) });
+    renderPage();
+    const resend = await card('Resend');
+    fireEvent.click(within(resend).getByRole('button', { name: /Replace/ }));
+    fireEvent.click(button(resend, 'Save'));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.patch).not.toHaveBeenCalled();
+    fireEvent.keyDown(within(resend).getByLabelText('API key'), { key: 'Escape' });
+    expect(await within(resend).findByRole('button', { name: /Replace/ })).toBeTruthy();
+    expect(button(resend, 'Save').disabled).toBe(true);
+    expect(api.patch).not.toHaveBeenCalled();
+  });
+
   it('sends nothing when the removal of the SMTP server is cancelled, and keeps the entry', async () => {
     state = siteState(STORED_SMTP);
     renderPage();
