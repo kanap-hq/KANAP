@@ -155,6 +155,22 @@ export type AllocationCopyRun = {
   errors: number;
 };
 
+/** The audit row an allocation copy writes on the destination version's method, when it changes. */
+export function allocationMethodCopyAuditValues(copy: { sourceYear: number; destinationYear: number }, before: string | null, after: string) {
+  return {
+    before: { allocation_method: before },
+    after: { allocation_method: after, operation: 'allocation_copy', sourceYear: copy.sourceYear, destinationYear: copy.destinationYear },
+  };
+}
+
+/** The audit row an allocation copy writes on the destination version's allocations: their count before and after. */
+export function allocationCopyAuditValues(copy: { sourceYear: number; destinationYear: number; overwrite: boolean }, before: number, after: number) {
+  return {
+    before: { count: before },
+    after: { count: after, operation: 'allocation_copy', sourceYear: copy.sourceYear, destinationYear: copy.destinationYear, overwrite: copy.overwrite },
+  };
+}
+
 /**
  * Copy the allocations of `sourceYear` to `destinationYear` for every item
  * valid in the destination year (see `validityInYear`), reading the newest
@@ -335,8 +351,7 @@ export async function runAllocationCopy(
         table: auditTableOf(scope, t.versions),
         recordId: destinationVersion.id,
         action: 'update',
-        before: { allocation_method: beforeMethod },
-        after: { allocation_method: sourceMethod, operation: 'allocation_copy', sourceYear, destinationYear },
+        ...allocationMethodCopyAuditValues({ sourceYear, destinationYear }, beforeMethod, sourceMethod),
         userId,
       }, { manager: mg });
     }
@@ -372,8 +387,7 @@ export async function runAllocationCopy(
       table: auditTableOf(scope, t.allocations),
       recordId: destinationVersion.id,
       action: 'update',
-      before: { count: lockedManual },
-      after: { count: isManual ? sourceManual.length : 0, operation: 'allocation_copy', sourceYear, destinationYear, overwrite },
+      ...allocationCopyAuditValues({ sourceYear, destinationYear, overwrite }, lockedManual, isManual ? sourceManual.length : 0),
       userId,
     }, { manager: mg });
     processed++;
