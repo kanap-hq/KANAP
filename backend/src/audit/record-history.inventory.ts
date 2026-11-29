@@ -18,10 +18,12 @@ import { interfacesRecord } from './record-history/records/interfaces';
 import { locationsRecord } from './record-history/records/locations';
 import { portfolioProjectsRecord } from './record-history/records/portfolio_projects';
 import { portfolioRequestsRecord } from './record-history/records/portfolio_requests';
+import { rolesRecord } from './record-history/records/roles';
 import { spendItemsRecord } from './record-history/records/spend_items';
 import { suppliersRecord } from './record-history/records/suppliers';
 import { tasksRecord } from './record-history/records/tasks';
 import { technologiesRecord } from './record-history/records/technologies';
+import { usersRecord } from './record-history/records/users';
 import { workingDayProfilesRecord } from './record-history/records/working_day_profiles';
 
 /**
@@ -128,6 +130,13 @@ export type RecordHistoryRecord = {
   module: string;
   /** The level of that resource the page requires. */
   level: PermissionLevel;
+  /**
+   * The history is reserved to people with access to all data: a person in limited access is
+   * refused (403 `DATA_ACCESS_LIMITED`) before the record or its audit rows are read. For the
+   * records whose page is itself closed to them (a person, whose history holds their data access,
+   * and a role).
+   */
+  unscopedOnly?: true;
   /** The audit labels of the record's own rows, both natures where the family has two (`budget-nature.ts`). */
   auditLabels: readonly string[];
   /**
@@ -174,10 +183,12 @@ const RECORD_HISTORY_DEFINITION = [
   locationsRecord,
   portfolioProjectsRecord,
   portfolioRequestsRecord,
+  rolesRecord,
   spendItemsRecord,
   suppliersRecord,
   tasksRecord,
   technologiesRecord,
+  usersRecord,
   workingDayProfilesRecord,
 ] as const satisfies readonly RecordHistoryRecord[];
 

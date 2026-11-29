@@ -101,6 +101,7 @@ it-ops-settings.md	frontend/src/pages/it/settings/**/*.ts
 it-ops-settings.md	frontend/src/components/settings/EnumEditor.tsx
 admin.md	frontend/src/pages/UsersPage.tsx
 admin.md	frontend/src/pages/admin/RolesPage.tsx
+admin.md	frontend/src/pages/users/UserDialog.tsx
 admin.md	frontend/src/pages/admin/AuditLogsPage.tsx
 admin.md	frontend/src/pages/admin/BillingCenter.tsx
 admin.md	frontend/src/pages/admin/AdminAuthPage.tsx

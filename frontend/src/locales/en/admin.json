@@ -598,7 +598,7 @@
       "retired_date": "Retirement date",
       "revocation_reason": "Revocation reason",
       "revoked_by_user_id": "Revoked by",
-      "role_id": "Role",
+      "role_id": "Main role",
       "rows": "Rows",
       "rpo_minutes": "Recovery point objective (minutes)",
       "rto_minutes": "Recovery time objective (minutes)",
@@ -674,6 +674,7 @@
       "library_id": "Library",
       "document_type_id": "Document type",
       "template_document_id": "Template",
+      "template_content": "Template content",
       "review_due_at": "Review due",
       "last_reviewed_at": "Last reviewed",
       "published_at": "Published on",
@@ -1410,6 +1411,18 @@
         "business_team": {
           "added": "Business team member added: {{label}}",
           "removed": "Business team member removed: {{label}}"
+        },
+        "role": {
+          "added": "Role added: {{label}}",
+          "removed": "Role removed: {{label}}"
+        },
+        "permission": {
+          "added": "Permission added: {{label}}",
+          "removed": "Permission removed: {{label}}"
+        },
+        "data_access_node": {
+          "added": "Data access added: {{label}}",
+          "removed": "Data access removed: {{label}}"
         }
       },
       "unnamed": {
@@ -1473,7 +1486,8 @@
         "criterion_value": "an option",
         "portfolio_source": "a source",
         "portfolio_category": "a category",
-        "portfolio_stream": "a stream"
+        "portfolio_stream": "a stream",
+        "role": "a role"
       },
       "deleted": {
         "record": "a deleted record",
@@ -1533,7 +1547,8 @@
         "time_entry": "a deleted time entry",
         "team": "a deleted team",
         "dependency": "a deleted dependency",
-        "criterion_value": "a deleted option"
+        "criterion_value": "a deleted option",
+        "role": "a deleted role"
       },
       "title": "History",
       "metricsYear": "Metrics {{year}}",
@@ -1578,7 +1593,11 @@
       "effortAllocationIt": "IT effort share, {{name}}",
       "effortAllocationBusiness": "Business effort share, {{name}}",
       "documentUpdated": "Document modified: {{label}}",
-      "documentUpdatedNoName": "Document modified"
+      "documentUpdatedNoName": "Document modified",
+      "primaryRole": "Main role",
+      "formerRight": "Former permission",
+      "dataAccessLimited": "Limited",
+      "duplicatedFrom": "Copied from {{name}}"
     },
     "messages": {
       "loadDetailsFailed": "Failed to load audit entry details."
@@ -1706,6 +1725,7 @@
       "document_projects": "Document projects",
       "document_requests": "Document requests",
       "document_tasks": "Document tasks",
+      "document_types": "Document types",
       "document_versions": "Document versions",
       "documents": "Documents",
       "expiry_reminders": "Expiry reminders sent",

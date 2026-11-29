@@ -104,25 +104,28 @@ type DialogProps = React.ComponentProps<typeof UserDialog>;
 function renderDialog(props: Partial<DialogProps> = {}) {
   const onClose = props.onClose ?? vi.fn();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const view = render(
+  const tree = (open: boolean) => (
     <QueryClientProvider client={client}>
       <ThemeProvider theme={createAppTheme('light')}>
         <KanapDialogProvider>
           <MemoryRouter>
             <UserDialog
-              open
               mode="edit"
               userId="u-1"
               personName="Marta Ruiz"
               onClose={onClose}
               {...props}
+              open={open}
             />
           </MemoryRouter>
         </KanapDialogProvider>
       </ThemeProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
-  return { ...view, onClose };
+  const view = render(tree(props.open ?? true));
+  // The same dialog kept mounted, closed or opened again by its parent.
+  const setOpen = (open: boolean) => view.rerender(tree(open));
+  return { ...view, onClose, setOpen };
 }
 
 const saveButton = () => screen.getByRole('button', { name: 'buttons.save' }) as HTMLButtonElement;
@@ -153,11 +156,44 @@ beforeEach(() => {
 });
 
 describe('UserDialog tabs', () => {
-  it('shows both tabs to a users administrator and opens on Identity', async () => {
+  it('shows the three tabs to a users administrator and opens on Identity', async () => {
     renderDialog();
     expect(await screen.findByRole('tab', { name: 'users.dialogs.identity' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: 'users.actions.dataAccess' })).toBeInTheDocument();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'users.dialogs.identity',
+      'users.actions.dataAccess',
+      'auditLogs.history.title',
+    ]);
     expect(await screen.findByRole('textbox', { name: 'userForm.fields.email' })).toBeInTheDocument();
+  });
+
+  it('reads the history on the first open of its tab only, and keeps it when the tab changes', async () => {
+    renderDialog();
+    await screen.findByRole('textbox', { name: 'userForm.fields.email' });
+    const historyUrl = '/records/users/u-1/history';
+    const historyReads = () => get.mock.calls.filter(([url]) => url === historyUrl).length;
+    expect(historyReads()).toBe(0);
+    fireEvent.click(screen.getByRole('tab', { name: 'auditLogs.history.title' }));
+    await waitFor(() => expect(historyReads()).toBe(1));
+    expect(screen.getByRole('tabpanel', { name: 'auditLogs.history.title' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'users.dialogs.identity' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'auditLogs.history.title' }));
+    expect(historyReads()).toBe(1);
+    expect(screen.getByRole('button', { name: 'buttons.save' })).toBeDisabled();
+  });
+
+  it('opens again on Identity without reading the history when the parent keeps it mounted', async () => {
+    const { setOpen } = renderDialog();
+    await screen.findByRole('textbox', { name: 'userForm.fields.email' });
+    const historyReads = () => get.mock.calls.filter(([url]) => url === '/records/users/u-1/history').length;
+    fireEvent.click(screen.getByRole('tab', { name: 'auditLogs.history.title' }));
+    await waitFor(() => expect(historyReads()).toBe(1));
+    setOpen(false);
+    setOpen(true);
+    expect(await screen.findByRole('tab', { name: 'users.dialogs.identity' })).toHaveAttribute('aria-selected', 'true');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(historyReads()).toBe(1);
+    expect(screen.queryByRole('tabpanel', { name: 'auditLogs.history.title' })).toBeNull();
   });
 
   it('has no tab bar in create mode and keeps Save and invite', async () => {
@@ -167,11 +203,11 @@ describe('UserDialog tabs', () => {
     expect(screen.getByRole('button', { name: 'users.dialogs.saveAndInvite' })).toBeInTheDocument();
   });
 
-  it('has no tab bar on the viewer’s own account', async () => {
+  it('shows the history of the viewer’s own account, without its access', async () => {
     auth.profileId = 'u-1';
     renderDialog();
     expect(await screen.findByRole('textbox', { name: 'userForm.fields.email' })).toBeInTheDocument();
-    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['users.dialogs.identity', 'auditLogs.history.title']);
   });
 
   it('has no tab bar for a limited viewer', async () => {
@@ -239,6 +275,52 @@ describe('UserDialog validation', () => {
 });
 
 describe('UserDialog save', () => {
+  it('opens again on what the server holds after a save, as its parents open it with a new key', async () => {
+    // The application's cache keeps a read for 30 seconds (`appQueryClient.ts`).
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+    const SECOND_ROLE = { id: '22222222-2222-4222-8222-222222222222', role_name: 'Tasks member', role_description: '' };
+    const dialog = (opening: number | null) => (
+      <QueryClientProvider client={client}>
+        <ThemeProvider theme={createAppTheme('light')}>
+          <KanapDialogProvider>
+            <MemoryRouter>
+              {opening !== null && (
+                <UserDialog key={opening} open mode="edit" userId="u-1" personName="Marta Ruiz" onClose={vi.fn()} />
+              )}
+            </MemoryRouter>
+          </KanapDialogProvider>
+        </ThemeProvider>
+      </QueryClientProvider>
+    );
+    const view = render(dialog(1));
+    const firstName = await screen.findByRole('textbox', { name: 'userForm.fields.firstName' });
+    fireEvent.change(firstName, { target: { value: 'Marta2' } });
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    // The server now holds the new name and a second role.
+    get.mockImplementation(async (url: string) => {
+      if (url === '/users/u-1') return { data: { ...USER, first_name: 'Marta2', role_ids: [ROLE_ID, SECOND_ROLE.id] } };
+      if (url === '/users/u-1/roles') return { data: { items: [ROLE, SECOND_ROLE] } };
+      if (url === '/users/u-1/data-access') return { data: PERSON_ACCESS };
+      if (url === '/roles') return { data: { items: [ROLE, SECOND_ROLE] } };
+      return { data: { items: [] } };
+    });
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    view.rerender(dialog(null));
+    view.rerender(dialog(2));
+    // The reopened dialog has read the person again: a short wait, then what it shows.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(screen.getByRole('textbox', { name: 'userForm.fields.firstName' })).toHaveValue('Marta2');
+    // A second save sends the roles the server holds, never those of the first opening.
+    fireEvent.change(screen.getByRole('textbox', { name: 'userForm.fields.lastName' }), { target: { value: 'Ruiz2' } });
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
+    expect(patch.mock.calls[1][1]).toEqual(expect.objectContaining({ last_name: 'Ruiz2', role_ids: [ROLE_ID, SECOND_ROLE.id] }));
+  });
+
   it('saves only the identity when only it changed', async () => {
     renderDialog();
     const firstName = await screen.findByRole('textbox', { name: 'userForm.fields.firstName' });
@@ -391,6 +473,9 @@ describe('UserDialog rights of the reader', () => {
     expect(screen.queryByRole('button', { name: 'buttons.save' })).toBeNull();
     expect(screen.getByRole('button', { name: 'common:buttons.close' })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'users.actions.dataAccess' })).toBeNull();
+    // The history only reads: it is shown for a person above the reader's rights too.
+    fireEvent.click(screen.getByRole('tab', { name: 'auditLogs.history.title' }));
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/records/users/u-1/history', expect.anything()));
   });
 
   it('offers only the roles the reader may give, and keeps those the person holds', async () => {

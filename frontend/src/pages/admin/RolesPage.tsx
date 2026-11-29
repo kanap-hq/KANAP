@@ -11,6 +11,8 @@ import { RESOURCE_LABELS } from '../../utils/permissionLabels';
 import { PERMISSION_GROUPS } from './rolePermissionGroups';
 import { roleDescription, roleLabel } from '../../utils/roleLabel';
 import DeleteIconButton from '../../components/workspace/DeleteIconButton';
+import RecordHistoryButton from '../../components/history/RecordHistoryButton';
+import { useDataAccessAdmin } from '../../auth/dataAccess';
 import { useKanapDialogs } from '../../components/design';
 
 type Role = {
@@ -63,6 +65,8 @@ export default function RolesPage() {
   const { hasLevel } = useAuth();
   const { t, i18n } = useTranslation(['admin', 'common']);
   const canEdit = hasLevel('users','admin');
+  // A role's history: users at admin level with access to all data, shipped roles included.
+  const canReadHistory = useDataAccessAdmin();
   const qc = useQueryClient();
   const dialogs = useKanapDialogs();
   const { data: roles } = useQuery({ queryKey: ['roles'], queryFn: async () => (await api.get<{ items: Role[] }>('/roles')).data.items });
@@ -294,6 +298,7 @@ export default function RolesPage() {
                   </Stack>
                   <Stack direction="row" spacing={1} alignItems="center">
                     {typeof selected.user_count === 'number' && <Typography variant="body2" color="text.secondary">{t('roles.userCount', { count: selected.user_count })}</Typography>}
+                    {canReadHistory && <RecordHistoryButton table="roles" recordId={selected.id} />}
                     {canEdit && !locked && (
                       <DeleteIconButton onClick={openDelete} />
                     )}

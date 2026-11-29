@@ -65,6 +65,9 @@ async function testMilestones() {
 
     await signIn(t, at(HOUR));
     await audit(t, at(2 * HOUR), { table: 'technologies', action: 'create', source: 'system', userId: null });
+    // A person and a role have a history, but creating them is the workspace's administration.
+    await audit(t, at(2 * HOUR + 10 * 60_000), { table: 'users', action: 'create', after: { status: 'enabled' } });
+    await audit(t, at(2 * HOUR + 20 * 60_000), { table: 'roles', action: 'create', after: { role_name: 'Reviewers' } });
     await audit(t, at(3 * HOUR), { table: 'applications', action: 'create' });
     await audit(t, at(5 * HOUR), { table: 'spend_items', action: 'create', source: 'budget_file' });
     await audit(t, at(6 * HOUR), { table: 'users', action: 'update', after: { status: 'invited' } });
@@ -100,7 +103,7 @@ async function testMilestones() {
     assert.equal(date(row!.back_after_1_day_at), at(2 * DAY).getTime(), 'back after a day: the step done on day two');
     assert.equal(date(row!.back_after_7_days_at), at(8 * DAY).getTime(), 'back after a week: the sign-in of day eight');
     assert.equal(date(row!.sample_data_loaded_at), at(30 * 60_000).getTime());
-    assert.equal(date(row!.first_record_at), at(3 * HOUR).getTime(), 'neither the sample data nor a system creation');
+    assert.equal(date(row!.first_record_at), at(3 * HOUR).getTime(), 'neither the sample data, a system creation, a person nor a role');
     assert.equal(date(row!.first_import_at), at(5 * HOUR).getTime(), 'the budget file after the sample data');
     assert.equal(date(row!.first_invitation_at), at(6 * HOUR).getTime());
     assert.equal(date(row!.first_plaid_question_at), at(4 * HOUR).getTime(), 'the first question, not the answer');

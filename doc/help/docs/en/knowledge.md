@@ -85,7 +85,15 @@ Document types matter because they:
 
 One subtle but important behavior: if a document was created from a template and you later change its document type to a different type, the template link is cleared. That prevents the article from pretending it still follows a template it no longer matches.
 
-When browsing the **Templates** library, administrators can open the **Manage Types** panel to create, rename, deactivate, or reorder document types.
+When browsing the **Templates** library, administrators open **Manage types** to change the document types. Each change saves by itself, and the bottom of the dialog says when it is saved.
+
+- **Add a type** adds a row at the bottom, with the cursor in its name. The type is created once its name is saved; a row left empty is never created. A name another type already has is refused.
+- Name, description and order save when you leave the field, or a moment after you stop typing. **Stop offering** saves at once: the type stays on the documents that have it and is no longer proposed for new ones.
+- A built-in type keeps its name, shown with **Built-in**; its description and order still change. Built-in types are always offered, because Kadratis uses them itself. The default type is marked **Default**.
+- The delete icon removes a type that no document uses, without a question. A type that documents use cannot be deleted: Kadratis says how many documents use it and offers to stop offering it instead. Built-in types have no delete icon.
+- **Close** or Escape sends what is still waiting first. When a change is refused at that moment, the dialog stays open, the field shows its saved value again and the reason shows under it. A refusal already shown holds nothing back: **Close** or Escape closes the dialog and leaves the refused value behind.
+
+Every change to a document type is recorded in the audit log.
 
 ### Managed documents
 
@@ -162,7 +170,7 @@ Folder moves follow the same idea as document moves. Reorganizing a folder chang
 - **New** (split button): creates a blank document in the active library, or opens the template picker to create from a published template
 - **Move**: moves selected documents to a different folder or library
 - **Delete**: permanently removes selected documents (admin only; unavailable for managed documents). Before anything is deleted, the confirmation lists the documents kept, with the reason
-- **Manage Types**: visible only inside the **Templates** library to administrators; opens the document type editor
+- **Manage types**: visible only inside the **Templates** library to administrators; opens the list of document types
 
 ## Creating and shaping a document
 

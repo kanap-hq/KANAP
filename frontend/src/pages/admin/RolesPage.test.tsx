@@ -38,9 +38,10 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 // The reader's own rights: every level by default (an Administrator), or the levels listed.
-const reader = vi.hoisted(() => ({ rights: null as null | Record<string, string> }));
+const reader = vi.hoisted(() => ({ rights: null as null | Record<string, string>, dataAccess: null as null | { mode: string; nodes: unknown[] } }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
+    dataAccess: reader.dataAccess,
     hasLevel: (resource: string, level: string) => {
       if (!reader.rights) return true;
       const rank: Record<string, number> = { reader: 1, contributor: 2, member: 3, admin: 4 };
@@ -249,6 +250,44 @@ describe('RolesPage levels above own rights', () => {
     const users = await screen.findByRole('combobox', { name: 'roles.resources.users' });
     const organization = screen.getByRole('combobox', { name: 'roles.resources.organization' });
     expect(users.compareDocumentPosition(organization) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe('RolesPage history', () => {
+  beforeEach(() => {
+    i18nState.language = 'en';
+    i18nState.text = () => undefined;
+    reader.rights = null;
+    reader.dataAccess = null;
+    api.get.mockReset();
+    api.get.mockImplementation(async (url: string) => (url === '/roles' ? { data: roles } : { data: {} }));
+  });
+
+  afterEach(() => {
+    reader.dataAccess = null;
+  });
+
+  it('offers the history of a shipped role and of a custom one, before the delete action', async () => {
+    roles.items = [
+      SHIPPED_BUDGET_ADMIN,
+      { id: 'custom', role_name: 'Buyers', role_description: '', is_built_in: false, user_count: 0 },
+    ];
+    renderPage();
+    const history = await screen.findByRole('button', { name: 'admin:auditLogs.history.title' });
+    expect(screen.queryByRole('button', { name: 'common:buttons.delete' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Buyers/ }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'common:buttons.delete' })).toBeTruthy());
+    const custom = screen.getByRole('button', { name: 'admin:auditLogs.history.title' });
+    expect(history).toBeTruthy();
+    expect(custom.compareDocumentPosition(screen.getByRole('button', { name: 'common:buttons.delete' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('leaves the history out for a person limited to part of the data', async () => {
+    reader.dataAccess = { mode: 'limited', nodes: [] };
+    roles.items = [{ id: 'custom', role_name: 'Buyers', role_description: '', is_built_in: false, user_count: 0 }];
+    renderPage();
+    expect((await screen.findAllByText('Buyers')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'admin:auditLogs.history.title' })).toBeNull();
   });
 });
 

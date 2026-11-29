@@ -598,7 +598,7 @@
       "retired_date": "Fecha de retirada",
       "revocation_reason": "Motivo de revocación",
       "revoked_by_user_id": "Revocado por",
-      "role_id": "Rol",
+      "role_id": "Rol principal",
       "rows": "Filas",
       "rpo_minutes": "Objetivo de punto de recuperación (minutos)",
       "rto_minutes": "Objetivo de tiempo de recuperación (minutos)",
@@ -674,6 +674,7 @@
       "library_id": "Biblioteca",
       "document_type_id": "Tipo de documento",
       "template_document_id": "Plantilla",
+      "template_content": "Contenido de la plantilla",
       "review_due_at": "Revisión pendiente",
       "last_reviewed_at": "Última revisión",
       "published_at": "Publicado el",
@@ -1410,6 +1411,18 @@
         "business_team": {
           "added": "Miembro del equipo de negocio añadido: {{label}}",
           "removed": "Miembro del equipo de negocio eliminado: {{label}}"
+        },
+        "role": {
+          "added": "Rol añadido: {{label}}",
+          "removed": "Rol eliminado: {{label}}"
+        },
+        "permission": {
+          "added": "Permiso añadido: {{label}}",
+          "removed": "Permiso eliminado: {{label}}"
+        },
+        "data_access_node": {
+          "added": "Acceso a los datos añadido: {{label}}",
+          "removed": "Acceso a los datos eliminado: {{label}}"
         }
       },
       "unnamed": {
@@ -1473,7 +1486,8 @@
         "criterion_value": "una opción",
         "portfolio_source": "un origen",
         "portfolio_category": "una categoría",
-        "portfolio_stream": "una línea"
+        "portfolio_stream": "una línea",
+        "role": "un rol"
       },
       "deleted": {
         "record": "un registro eliminado",
@@ -1533,7 +1547,8 @@
         "time_entry": "un registro de tiempo eliminado",
         "team": "un equipo eliminado",
         "dependency": "una dependencia eliminada",
-        "criterion_value": "una opción eliminada"
+        "criterion_value": "una opción eliminada",
+        "role": "un rol eliminado"
       },
       "title": "Historial",
       "metricsYear": "Indicadores {{year}}",
@@ -1578,7 +1593,11 @@
       "effortAllocationIt": "Parte del esfuerzo IT, {{name}}",
       "effortAllocationBusiness": "Parte del esfuerzo de negocio, {{name}}",
       "documentUpdated": "Documento modificado: {{label}}",
-      "documentUpdatedNoName": "Documento modificado"
+      "documentUpdatedNoName": "Documento modificado",
+      "primaryRole": "Rol principal",
+      "formerRight": "Permiso anterior",
+      "dataAccessLimited": "Limitado",
+      "duplicatedFrom": "Copiado de {{name}}"
     },
     "messages": {
       "loadDetailsFailed": "No se pudieron cargar los detalles de la entrada de auditoría."
@@ -1706,6 +1725,7 @@
       "document_projects": "Proyectos de documento",
       "document_requests": "Solicitudes de documento",
       "document_tasks": "Tareas de documento",
+      "document_types": "Tipos de documento",
       "document_versions": "Versiones de documento",
       "documents": "Documentos",
       "expiry_reminders": "Recordatorios de vencimiento enviados",

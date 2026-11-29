@@ -430,6 +430,7 @@ function registryFor(manager: any, output: unknown) {
     {
       assertSurfaceAccess: async () => undefined,
       listReadableEntityTypes: async () => ['projects'],
+      listReadableFamilies: async () => ({ readable: ['projects'], meeting: new Set<string>() }),
       canReadKnowledge: async () => false,
       assertEntityTypeReadAccess: async () => undefined,
       adminFamiliesGap: async () => 'right',

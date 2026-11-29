@@ -17,10 +17,12 @@ import { interfacesFields } from './records/interfaces';
 import { locationsFields } from './records/locations';
 import { portfolioProjectsFields } from './records/portfolio_projects';
 import { portfolioRequestsFields } from './records/portfolio_requests';
+import { rolesFields } from './records/roles';
 import { spendItemsFields } from './records/spend_items';
 import { suppliersFields } from './records/suppliers';
 import { tasksFields } from './records/tasks';
 import { technologiesFields } from './records/technologies';
+import { usersFields } from './records/users';
 import { workingDayProfilesFields } from './records/working_day_profiles';
 
 /**
@@ -47,10 +49,12 @@ const FIELD_SETS = [
   locationsFields,
   portfolioProjectsFields,
   portfolioRequestsFields,
+  rolesFields,
   spendItemsFields,
   suppliersFields,
   tasksFields,
   technologiesFields,
+  usersFields,
   workingDayProfilesFields,
 ] as const;
 

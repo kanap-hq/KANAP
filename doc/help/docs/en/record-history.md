@@ -7,6 +7,7 @@ The history of a record lists the changes made to it: who changed what, and when
 - **History tab**, the last tab of the record: budget lines (see [Budget lines](budget-lines.md#history)), contracts, companies, departments, suppliers, locations, connections, interfaces, applications, assets, technologies, incidents, projects, requests and tasks.
 - **History button** in the header, which opens the history in a side panel: accounts, cost centers, working-day calendars, business processes, analytics dimensions and values, and contacts.
 - **History tab** in the right panel of a knowledge document.
+- **History tab** in the window of a person, after **Identity** and **Data access** (**Administration > Users**), and **History button** in the card of a role (**Administration > Roles**).
 
 An incident also keeps its **Journal** tab. The journal tells what happened during the incident. The history lists the changes made to the record.
 
@@ -17,6 +18,8 @@ The activity feed of a project, a request or a task shows comments and decisions
 - Anyone who can open the record can read its history. No extra permission is needed.
 - With data access limited to some companies or cost centers, a person sees the history of the records within their access only. See [Data access](data-access.md).
 - A restricted incident stays hidden from people who cannot see it, and so does the history of its tasks.
+- The history of a person and of a role is the exception: only a person who administers users and has access to all data can read it. It shows for every person you open, your own account and a person with more rights than you included.
+- Once a person or a role is deleted, its history no longer opens from these screens. The deletion entry stays in the [Audit log](admin.md#audit-log).
 
 ## What an entry shows
 
@@ -66,6 +69,8 @@ On a contract, a project or a request, a person with limited data access sees th
 ## Values the history does not show
 
 - A change of the email, phone, mobile or notes of a contact reads as **Email changed**, **Phone changed**, **Mobile changed** or **Notes changed**. The value stays out of the history.
+- The history of a person shows their name, email, job title, phones, company, department, status, account type, roles (the main role included) and data access. Their password, two-step verification, Microsoft identifier and sign-ins stay out of it; sign-ins are in the [Audit log](admin.md#audit-log).
+- The history of a role shows its name, description, each right with its level before and after, and the role a copy was made from.
 - For long content, the entry says only that it changed: **Content changed** for the body of a knowledge document, **Working days changed** for the days of a working-day calendar, **Description changed**, **Purpose changed** or **Current situation changed** for the long texts of the other records.
 
 ## Ask the assistant

@@ -859,7 +859,6 @@
     },
     "charCounter": "{{used}} / {{max}} caracteres",
     "instructionsOverLimit": "Las instrucciones están limitadas a {{max}} caracteres. Más allá, una parte dejaría de llegar al agente. Esta sección no se guarda mientras lo supere.",
-    "personaBlockedSave": "Cambios sin guardar: el objetivo o las instrucciones superan su límite. Acorte el texto para reanudar el guardado.",
     "sharedContextTruncated": "{{count}} líneas de contexto compartido llegan recortadas al modelo (límite de 500 caracteres por línea).",
     "promptCostHint": "Las instrucciones y el contexto compartido ocupan unos {{tokens}} tokens del presupuesto de cada paso ({{cap}} por ejecución)."
   },
