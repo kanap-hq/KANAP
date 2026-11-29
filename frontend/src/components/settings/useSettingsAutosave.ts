@@ -19,7 +19,8 @@ export const SETTINGS_TEXT_DELAY_MS = 700;
 export interface SettingsAutosave {
   /**
    * The page's one save state, shown by `SettingsPage` in its header. `pending` while a text waits
-   * (`hold`), like a text waiting for its pause.
+   * (`hold`), like a text waiting for its pause. `error` ("Not saved") while a refusal stands under a
+   * field (`errorOf`), whatever the other fields do, and while the busy server keeps a save.
    */
   status: AutosaveStatus;
   /**
@@ -163,9 +164,9 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
 
   // Runs every save waiting at that moment, in order, whatever the server answers each one. A
   // refusal is kept for its field, unless a newer value of the field came meanwhile; a save the busy
-  // server puts off goes back in the queue, unless a newer value came. A refusal is raised (the
-  // page's state says "Not saved") once a run ends with nothing typed waiting, if its field has not
-  // changed since; a put off save is raised otherwise, so `useAutosave` retries it.
+  // server puts off goes back in the queue, unless a newer value came. A refusal is raised (a flush
+  // reports the failure) once a run ends with nothing typed waiting, if its field has not changed
+  // since; a put off save is raised otherwise, so `useAutosave` retries it.
   const runPending = React.useCallback(async function run(): Promise<void> {
     const entries = [...pendingRef.current.entries()].filter(([field]) => !heldRef.current.has(field));
     for (const [field] of entries) pendingRef.current.delete(field);
@@ -310,7 +311,11 @@ export function useSettingsAutosave(options?: SettingsAutosaveOptions): Settings
 
   const errorOf = React.useCallback((field: string) => refusals[field] ?? null, [refusals]);
 
-  const shownStatus: AutosaveStatus = holding && (status === 'idle' || status === 'saved') ? 'pending' : status;
+  // "Not saved" while, and only while, a refusal stands under a field (or the busy server keeps a
+  // save, `error`): the saves of the other fields neither clear it nor raise it.
+  const refusalStands = Object.keys(refusals).length > 0;
+  const progress: AutosaveStatus = holding && (status === 'idle' || status === 'saved') ? 'pending' : status;
+  const shownStatus: AutosaveStatus = refusalStands ? 'error' : progress === 'error' && !error ? 'idle' : progress;
 
   return { status: shownStatus, error, errorOf, choose, type, hold, commit, flush, isBusy };
 }

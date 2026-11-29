@@ -456,9 +456,10 @@ describe('BudgetColumnsSettingsPage', () => {
     expect(stored.group_spread.committed).toBe(false);
     expect(screen.getByRole('status')).toHaveTextContent('Not saved');
 
-    // Another change saves, and the refusal stays under its switch.
+    // Another change saves; the refusal stays under its switch, and the header still says so.
     fireEvent.click(row(4).getByRole('checkbox', { name: 'Show Actuals' }));
-    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(4));
+    expect(screen.getByRole('status')).toHaveTextContent('Not saved');
     expect(row(5).getByText('Refused by the server.')).toBeInTheDocument();
   });
 
@@ -521,9 +522,11 @@ describe('BudgetColumnsSettingsPage', () => {
     expect(field).toHaveAttribute('aria-invalid', 'true');
     expect(field).toHaveAccessibleDescription(expect.stringContaining('Refused by the server.'));
 
-    // Another field's change keeps it; the next change of this name drops it.
+    // Another field's change keeps it, and the header still says so; the next change of this name drops it.
+    const before = mocked.patch.mock.calls.length;
     fireEvent.click(row(3).getByRole('checkbox', { name: 'Show Forecast' }));
-    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(before + 1));
+    expect(screen.getByRole('status')).toHaveTextContent('Not saved');
     expect(row(2).getByText('Refused by the server.')).toBeInTheDocument();
     fireEvent.focus(field);
     fireEvent.change(field, { target: { value: 'Ze' } });
