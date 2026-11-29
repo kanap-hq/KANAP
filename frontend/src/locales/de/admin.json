@@ -185,7 +185,7 @@
       "integrations": "Integrationen",
       "retention": "Aufbewahrung",
       "model": "Modell",
-      "limits": "Grenzwerte"
+      "limits": "Antworten und Ticketbilder"
     },
     "shared": {
       "never": "Nie"
@@ -2300,7 +2300,7 @@
       "endpointUrl": "Serveradresse",
       "model": "Modell",
       "provider": "Anbieter",
-      "tenantRateLimit": "Limit pro Mandant / Minute",
+      "tenantRateLimit": "Limit pro Organisation / Minute",
       "userRateLimit": "Limit pro Benutzer / Stunde",
       "disclosureName": "Für Kunden angezeigter Anbietername",
       "disclosureLocation": "Ort der Datenverarbeitung"
@@ -2320,10 +2320,10 @@
     },
     "title": "Plattform-KI",
     "usage": {
-      "empty": "Noch keine Nutzung durch Mandanten erfasst.",
+      "empty": "Noch keine Organisation hat das enthaltene Modell genutzt.",
       "limit": "Limit",
       "percent": "Nutzung",
-      "tenant": "Mandant",
+      "tenant": "Organisation",
       "used": "Verbraucht"
     },
     "disclosure": {

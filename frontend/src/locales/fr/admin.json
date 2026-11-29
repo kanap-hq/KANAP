@@ -185,7 +185,7 @@
       "integrations": "Intégrations",
       "retention": "Conservation",
       "model": "Modèle",
-      "limits": "Limites"
+      "limits": "Réponses et images des tickets"
     },
     "shared": {
       "never": "Jamais"
@@ -2300,7 +2300,7 @@
       "endpointUrl": "Adresse du serveur",
       "model": "Modèle",
       "provider": "Fournisseur",
-      "tenantRateLimit": "Limite par tenant / minute",
+      "tenantRateLimit": "Limite par organisation / minute",
       "userRateLimit": "Limite par utilisateur / heure",
       "disclosureName": "Nom du fournisseur affiché aux clients",
       "disclosureLocation": "Lieu de traitement des données"
@@ -2320,10 +2320,10 @@
     },
     "title": "IA de la plateforme",
     "usage": {
-      "empty": "Aucune consommation de tenant enregistrée pour l'instant.",
+      "empty": "Aucune organisation n'a encore utilisé le modèle inclus.",
       "limit": "Limite",
       "percent": "Consommation",
-      "tenant": "Tenant",
+      "tenant": "Organisation",
       "used": "Utilisés"
     },
     "disclosure": {

@@ -640,7 +640,7 @@ export default function AdminAiPage() {
                 </Typography>
               ) : keysQuery.data && keysQuery.data.length > 0 ? (
                 <Box sx={{ overflowX: 'auto' }}>
-                  <Table size="small" sx={{ '& th, & td': { px: 1, whiteSpace: 'nowrap', fontSize: 13 }, '& th': { fontWeight: 500, color: 'kanap.text.tertiary', fontSize: 12 } }}>
+                  <Table size="small" sx={{ '& th, & td': { px: 1, whiteSpace: 'nowrap', fontSize: 13 }, '& td': { borderColor: 'kanap.border.soft' }, '& th': { fontWeight: 500, color: 'kanap.text.tertiary', fontSize: 12, borderColor: 'kanap.border.default' } }}>
                     <TableHead>
                       <TableRow>
                         <TableCell>{t('aiAdmin.keys.columns.label')}</TableCell>

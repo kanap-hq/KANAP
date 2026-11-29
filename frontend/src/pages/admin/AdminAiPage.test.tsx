@@ -1003,7 +1003,7 @@ describe('AdminAiPage autosave', () => {
     asOperatorOnSite();
     const gates = deferPatch((url, body) => url === '/admin/installation/ai' && body.chat_max_tokens === 2048);
     renderPage();
-    const limits = await screen.findByRole('region', { name: 'Limits' });
+    const limits = await screen.findByRole('region', { name: 'Answers and ticket images' });
     const field = within(limits).getByRole('textbox', { name: `Maximum length of a ${AGENT_NAME} answer (tokens)` });
     fireEvent.focus(field);
     fireEvent.change(field, { target: { value: '2048' } });
@@ -1174,7 +1174,7 @@ describe('AdminAiPage autosave', () => {
     expect(web).toBeDisabled();
     expect(screen.getByRole('img', { name: 'Web search is not available on this installation.' })).toBeInTheDocument();
     expect(screen.queryByText('Web search key')).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Limits' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Answers and ticket images' })).not.toBeInTheDocument();
     unmount();
 
     // On site, a person who is not an Administrator.
@@ -1192,7 +1192,7 @@ describe('AdminAiPage autosave', () => {
 
     const card = (await screen.findByRole('heading', { name: 'Web search key' })).closest('section') as HTMLElement;
     expect(within(card).getByText('installation')).toBeInTheDocument();
-    const limits = screen.getByRole('region', { name: 'Limits' });
+    const limits = screen.getByRole('region', { name: 'Answers and ticket images' });
     expect(within(limits).getByText('installation')).toBeInTheDocument();
     // Under the web search switch, in the features.
     expect(screen.getByRole('region', { name: 'Features' }).contains(card)).toBe(true);
@@ -1205,7 +1205,7 @@ describe('AdminAiPage autosave', () => {
   it('saves a limit alone, refuses one out of its bounds, and goes back to the default when emptied', async () => {
     asOperatorOnSite();
     renderPage();
-    const limits = await screen.findByRole('region', { name: 'Limits' });
+    const limits = await screen.findByRole('region', { name: 'Answers and ticket images' });
     const type = (name: string, value: string) => {
       const field = within(limits).getByRole('textbox', { name });
       fireEvent.focus(field);
@@ -1245,7 +1245,7 @@ describe('AdminAiPage autosave', () => {
     // A key set in the file: the server says web search can run.
     webSearchReady = true;
     renderPage();
-    const limits = await screen.findByRole('region', { name: 'Limits' });
+    const limits = await screen.findByRole('region', { name: 'Answers and ticket images' });
     const size = within(limits).getByRole('textbox', { name: 'Maximum size of a ticket image (MB)' });
     expect(size).toHaveValue('1.5');
     expect(size).toHaveAttribute('readonly');

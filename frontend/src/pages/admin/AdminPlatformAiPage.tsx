@@ -211,6 +211,12 @@ function WholeNumberField({
   );
 }
 
+/** The row lines of the simple tables (AdminAiModelsPage), the same tokens in light and dark mode. */
+const TABLE_SX = {
+  '& td': { fontSize: 13, borderColor: 'kanap.border.soft' },
+  '& th': { fontSize: 12, fontWeight: 500, color: 'kanap.text.tertiary', borderColor: 'kanap.border.default' },
+} as const;
+
 export default function AdminPlatformAiPage() {
   const { claims } = useAuth();
   const { isSingleTenant, refresh } = useFeatures();
@@ -520,7 +526,7 @@ export default function AdminPlatformAiPage() {
               {configQuery.data.usage.length === 0 ? (
                 <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t('platformAi.usage.empty')}</Typography>
               ) : (
-                <Table size="small" sx={{ '& td': { fontSize: 13 }, '& th': { fontSize: 12, fontWeight: 500, color: 'kanap.text.tertiary' } }}>
+                <Table size="small" sx={TABLE_SX}>
                   <TableHead>
                     <TableRow>
                       <TableCell>{t('platformAi.usage.tenant')}</TableCell>

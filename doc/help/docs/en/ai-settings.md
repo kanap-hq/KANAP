@@ -100,15 +100,17 @@ The **Web search key** card, in the **Features** section, holds the Brave Search
 - When the key comes from `BRAVE_SEARCH_API_KEY` in the configuration file, the field is locked and only **Test** remains. To set the key here, remove that line from the file and restart Kadratis.
 - Without `SETTINGS_ENCRYPTION_SECRET` (see [AI features](on-premise/configuration.md#optional-ai-features)), Kadratis cannot store a key and the card says so.
 
-### Limits
+### Answers and ticket images
 
-The **Limits** section sets three values:
+The **Answers and ticket images** section sets three values:
 
 | Field | Range | Default |
 |---|---|---|
 | **Maximum length of a Kad answer (tokens)** | 1,024 to 128,000 | 16,384 |
 | **Images analysed per ticket** | 1 to 10 | 5 |
 | **Maximum size of a ticket image (MB)** | 1 to 50 | 20 |
+
+An answer that reaches the maximum length stops there, and Kad says so after what it wrote. The model's reasoning counts in that length, so a low value can leave no room for the answer itself.
 
 An empty field uses the default, shown in grey. A value outside its range is not saved: the range shows under the field. A value set in the configuration file (`AI_CHAT_MAX_TOKENS`, `AI_AGENT_VISION_MAX_IMAGES`, `AI_AGENT_VISION_MAX_IMAGE_BYTES`) is shown locked, with *Set in the configuration file* under it.
 

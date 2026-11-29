@@ -253,8 +253,8 @@ describe('AdminPlatformAiPage included model identity', () => {
       fireEvent.blur(field);
       return field;
     };
-    expect(within(limits).getByRole('textbox', { name: 'Tenant rate limit / minute' })).toHaveValue('30');
-    type('Tenant rate limit / minute', '45');
+    expect(within(limits).getByRole('textbox', { name: 'Rate limit per organization / minute' })).toHaveValue('30');
+    type('Rate limit per organization / minute', '45');
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/ai/config', { rate_limit_tenant_per_minute: 45 }));
     const zero = type('User rate limit / hour', '0');
     expect(await within(limits).findByText('Enter a whole number from 1 to 10000.')).toBeInTheDocument();
@@ -272,7 +272,7 @@ describe('AdminPlatformAiPage included model identity', () => {
     });
     await renderLoadedPage();
     const limits = screen.getByRole('region', { name: 'Limits of the included model' });
-    const field = within(limits).getByRole('textbox', { name: 'Tenant rate limit / minute' });
+    const field = within(limits).getByRole('textbox', { name: 'Rate limit per organization / minute' });
     fireEvent.focus(field);
     fireEvent.change(field, { target: { value: '45' } });
     fireEvent.blur(field);
@@ -292,7 +292,7 @@ describe('AdminPlatformAiPage included model identity', () => {
     }));
     await renderLoadedPage();
     const limits = screen.getByRole('region', { name: 'Limits of the included model' });
-    const tenant = within(limits).getByRole('textbox', { name: 'Tenant rate limit / minute' });
+    const tenant = within(limits).getByRole('textbox', { name: 'Rate limit per organization / minute' });
     fireEvent.focus(tenant);
     fireEvent.change(tenant, { target: { value: '99999999999' } });
     fireEvent.blur(tenant);
@@ -313,7 +313,7 @@ describe('AdminPlatformAiPage included model identity', () => {
     config = null as unknown as Record<string, unknown>;
     renderPage();
     const limits = await screen.findByRole('region', { name: 'Limits of the included model' });
-    expect(within(limits).getByRole('textbox', { name: 'Tenant rate limit / minute' })).toBeDisabled();
+    expect(within(limits).getByRole('textbox', { name: 'Rate limit per organization / minute' })).toBeDisabled();
     expect(within(limits).getByRole('textbox', { name: 'User rate limit / hour' })).toBeDisabled();
     expect(within(limits).getAllByRole('img', { name: 'Available once the included model is saved.' })).toHaveLength(2);
     expect(within(limits).getByRole('textbox', { name: 'Monthly messages included per organization' })).toBeEnabled();
@@ -323,7 +323,7 @@ describe('AdminPlatformAiPage included model identity', () => {
     await renderLoadedPage();
     const card = (await screen.findByRole('heading', { name: 'Web search key' })).closest('section') as HTMLElement;
     expect(within(card).getByRole('button', { name: 'Replace Brave Search API key' })).toBeInTheDocument();
-    const limits = screen.getByRole('region', { name: 'Limits' });
+    const limits = screen.getByRole('region', { name: 'Answers and ticket images' });
     expect(within(limits).getByRole('textbox', { name: 'Maximum length of a Kad answer (tokens)' })).toHaveAttribute('placeholder', '16384');
     expect(screen.queryByText('installation')).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Current month usage' })).toBeInTheDocument();

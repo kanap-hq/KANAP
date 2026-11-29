@@ -185,7 +185,7 @@
       "integrations": "Integraciones",
       "retention": "Retención",
       "model": "Modelo",
-      "limits": "Límites"
+      "limits": "Respuestas e imágenes de tickets"
     },
     "shared": {
       "never": "Nunca"
@@ -2300,7 +2300,7 @@
       "endpointUrl": "Dirección del servidor",
       "model": "Modelo",
       "provider": "Proveedor",
-      "tenantRateLimit": "Límite por espacio de trabajo / minuto",
+      "tenantRateLimit": "Límite por organización / minuto",
       "userRateLimit": "Límite por usuario / hora",
       "disclosureName": "Nombre del proveedor que ven los clientes",
       "disclosureLocation": "Dónde se tratan los datos"
@@ -2320,10 +2320,10 @@
     },
     "title": "IA de la plataforma",
     "usage": {
-      "empty": "Aún no se ha registrado consumo de ningún espacio de trabajo.",
+      "empty": "Ninguna organización ha usado todavía el modelo incluido.",
       "limit": "Límite",
       "percent": "Consumo",
-      "tenant": "Espacio de trabajo",
+      "tenant": "Organización",
       "used": "Usados"
     },
     "disclosure": {

@@ -185,7 +185,7 @@
       "integrations": "Integrations",
       "retention": "Retention",
       "model": "Model",
-      "limits": "Limits"
+      "limits": "Answers and ticket images"
     },
     "shared": {
       "never": "Never"
@@ -2300,7 +2300,7 @@
       "endpointUrl": "Endpoint URL",
       "model": "Model",
       "provider": "Provider",
-      "tenantRateLimit": "Tenant rate limit / minute",
+      "tenantRateLimit": "Rate limit per organization / minute",
       "userRateLimit": "User rate limit / hour",
       "disclosureName": "Provider name shown to customers",
       "disclosureLocation": "Where data is processed"
@@ -2320,10 +2320,10 @@
     },
     "title": "Platform AI",
     "usage": {
-      "empty": "No tenant usage recorded yet.",
+      "empty": "No organization has used the included model yet.",
       "limit": "Limit",
       "percent": "Usage",
-      "tenant": "Tenant",
+      "tenant": "Organization",
       "used": "Used"
     },
     "disclosure": {
