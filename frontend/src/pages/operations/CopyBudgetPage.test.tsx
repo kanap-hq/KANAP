@@ -61,11 +61,42 @@ vi.mock('ag-grid-react', async (importOriginal) => {
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true }) }));
 // Each drawing of the panel and the state of its action: a frame with Copy on over options not previewed shows here.
 const panelFrames = vi.hoisted(() => ({ current: [] as Array<boolean | undefined> }));
+// The grid says it drew an image once it gets it, or when the test lets it (`drawn.held`, `drawn.waiting`).
+// `drawn.real` leaves the word to the grid itself (AG Grid's own events), for the tests on the real grid.
+const drawn = vi.hoisted(() => ({ held: false, real: false, waiting: [] as Array<() => void> }));
+vi.mock('../../components/settings/operationGridDrawn', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('../../components/settings/operationGridDrawn')>();
+  const { useEffect } = await import('react');
+  return {
+    ...mod,
+    useOperationGridDrawn: (args: Parameters<typeof mod.useOperationGridDrawn>[0]) => {
+      if (drawn.real) {
+        mod.useOperationGridDrawn(args);
+        return;
+      }
+      const { target, onDrawn } = args;
+      useEffect(() => {
+        if (!target) return;
+        const say = () => onDrawn?.(target.key);
+        if (drawn.held) drawn.waiting.push(say);
+        else say();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [target?.key]);
+    },
+  };
+});
+// Each test starts on the stand-in grid; those on the real one say so.
+beforeEach(() => {
+  grid.real = false;
+  drawn.held = false;
+  drawn.real = false;
+  drawn.waiting = [];
+});
 vi.mock('../../components/settings/OperationPanel', async (importOriginal) => {
   const mod = await importOriginal<typeof import('../../components/settings/OperationPanel')>();
   const OperationPanel = (props: React.ComponentProps<typeof mod.OperationPanel>) => {
     panelFrames.current.push(props.action?.disabled);
-    journal.entries.push({ kind: 'panel', disabled: props.action?.disabled });
+    journal.entries.push({ kind: 'panel', disabled: props.action?.disabled, summary: journalSummary(props.summary), result: props.result?.message ?? '' });
     return React.createElement(mod.OperationPanel, props);
   };
   return { ...mod, OperationPanel, default: OperationPanel };
@@ -74,7 +105,7 @@ vi.mock('../../components/settings/OperationPanel', async (importOriginal) => {
 vi.mock('../../components/settings/OperationEffectFilters', async (importOriginal) => {
   const mod = await importOriginal<typeof import('../../components/settings/OperationEffectFilters')>();
   const Filters = (props: React.ComponentProps<typeof mod.default>) => {
-    journal.entries.push({ kind: 'filters', disabled: !!props.disabled, effects: journalFilters(props.effects) });
+    journal.entries.push({ kind: 'filters', disabled: !!props.disabled, effects: journalFilters(props.effects), value: props.value });
     return React.createElement(mod.default, props);
   };
   return { ...mod, default: Filters };
@@ -140,7 +171,7 @@ import api from '../../api';
 import { DEFAULT_BUDGET_COLUMNS } from '../../services/budgetColumns';
 import { fakeAggregate } from '../../test/fakeBudgetAggregate';
 import { walkGridHeader } from '../../test/gridKeyboard';
-import { expectEmptyWhileWaiting, expectStillWhileWaiting, journalFilters, lastDrawing, operationDrawings } from '../../test/operationWait';
+import { expectEmptyWhileWaiting, expectStillWhileWaiting, journalFilters, journalSummary, lastDrawing, operationDrawings } from '../../test/operationWait';
 import CopyBudgetPage from './CopyBudgetPage';
 
 const get = (api as unknown as { get: ReturnType<typeof vi.fn> }).get;
@@ -298,6 +329,20 @@ async function pickYear(label: 'sourceYear' | 'destinationYear', year: number) {
 function typeOver(input: HTMLInputElement, text: string) {
   fireEvent.change(input, { target: { value: text[0] ?? '' } });
   for (const ch of text.slice(1)) fireEvent.change(input, { target: { value: input.value + ch } });
+}
+
+/**
+ * Holds the grid's word that it drew the next image while `change` runs and the page answers, then lets
+ * it go: until then, the page keeps everything outside the grid as it was.
+ */
+async function drawnLate(change: () => void) {
+  drawn.held = true;
+  change();
+  await waitFor(() => expect(drawn.waiting.length).toBeGreaterThan(0));
+  await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+  expect(lastDrawing(journal.entries).grid?.props.loading).toBe(true);
+  drawn.held = false;
+  await act(async () => { drawn.waiting.splice(0).forEach((say) => say()); });
 }
 
 describe('CopyBudgetPage', () => {
@@ -1394,6 +1439,65 @@ describe('CopyBudgetPage', () => {
     }
   });
 
+  // The grid itself says when it drew an image (AG Grid's events): no wait is left without an end.
+  describe('on the real grid, the wait ends', () => {
+    beforeEach(() => {
+      grid.real = true;
+      drawn.real = true;
+    });
+    const settled = async () => {
+      await waitFor(() => expect(grid.props.loading).toBe(false), { timeout: 3000 });
+      expect(screen.queryByText('operations.calculating')).toBeNull();
+    };
+
+    it('at the first opening', async () => {
+      renderPage();
+      await waitFor(() => expect(button('copy')).toBeEnabled(), { timeout: 3000 });
+      await settled();
+      expect(grid.props.rowData).toHaveLength(2);
+    });
+
+    it('with no line to show', async () => {
+      post.mockImplementation(async (url: string, body: any) => (url.endsWith('/summary/aggregate')
+        ? { data: fakeAggregate([], body) }
+        : operation(url, body)));
+      operation.mockImplementation(async (_url: string, body: any) => ({ data: { ...preview(body.dryRun), results: [] } }));
+      renderPage();
+      await waitFor(() => expect(copyCalls().length).toBeGreaterThan(0));
+      await settled();
+      expect(grid.props.rowData).toEqual([]);
+    });
+
+    it('after a failed preview', async () => {
+      operation.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' }));
+      renderPage();
+      await screen.findByText(/operations\.copyBudget\.previewFailed/);
+      await settled();
+    });
+
+    it('back to the lines of a year already read', async () => {
+      renderPage();
+      await waitFor(() => expect(button('copy')).toBeEnabled(), { timeout: 3000 });
+      await pickYear('destinationYear', Y + 2);
+      await waitFor(() => expect(copyCalls()).toHaveLength(2));
+      await settled();
+      await pickYear('destinationYear', Y + 1);
+      await waitFor(() => expect(copyCalls()).toHaveLength(3));
+      await settled();
+      expect(button('copy')).toBeEnabled();
+    });
+
+    it('when the page goes during a wait', async () => {
+      const view = renderPage();
+      await waitFor(() => expect(button('copy')).toBeEnabled(), { timeout: 3000 });
+      operation.mockImplementationOnce(() => new Promise(() => undefined));
+      await pickYear('destinationYear', Y + 2);
+      expect(grid.props.loading).toBe(true);
+      view.unmount();
+      await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 150); }); });
+    });
+  });
+
   /**
    * The page waits from the first drawing after a change, whatever the change: every drawing until the
    * answer keeps the filters in place, inactive, with their counts, the grid under its wait with its
@@ -1467,20 +1571,22 @@ describe('CopyBudgetPage', () => {
       for (const drawing of after.slice(0, end)) expect(drawing.grid?.props.loading).toBe(true);
     });
 
-    it.each(CASES)('$option, lines $lines', async ({ steps, shown }) => {
+    // Each case again with the grid slow to draw the answer: nothing outside it moves before it has.
+    it.each(CASES.flatMap((entry) => [{ ...entry, late: '' }, { ...entry, late: '(drawn late)' }]))('$option, lines $lines $late', async ({ steps, shown, late }) => {
       renderPage();
       await answered();
       for (const step of steps.slice(0, -1)) {
         (await step())();
         await answered();
       }
-      const act = await steps[steps.length - 1]();
+      const change = await steps[steps.length - 1]();
       const before = lastDrawing(journal.entries);
       if (shown) expect(before.grid!.props.rowData).toHaveLength(shown);
       const start = journal.entries.length;
-      act();
+      if (late) await drawnLate(change);
+      else change();
       await answered();
-      expectStillWhileWaiting(journal.entries, start, before);
+      expectStillWhileWaiting(journal.entries, start, before, { drawnLate: !!late });
     });
 
     // The preview and the lines of another year both late, answering in either order: the image before stays

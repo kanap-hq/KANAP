@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../config/ThemeContext';
 
 vi.mock('react-i18next', () => {
@@ -35,10 +35,41 @@ vi.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => 
 const freezeState = vi.hoisted(() => ({ loading: false }));
 vi.mock('../../../hooks/useFreezeState', () => ({ useFreezeState: () => ({ data: undefined, isLoading: freezeState.loading }) }));
 vi.mock('../../../services/masterDataOperations', () => ({ copyMasterData: vi.fn() }));
+// The grid says it drew an image once it gets it, or when the test lets it (`drawn.held`, `drawn.waiting`).
+// `drawn.real` leaves the word to the grid itself (AG Grid's own events), for the tests on the real grid.
+const drawn = vi.hoisted(() => ({ held: false, real: false, waiting: [] as Array<() => void> }));
+vi.mock('../../../components/settings/operationGridDrawn', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('../../../components/settings/operationGridDrawn')>();
+  const { useEffect } = await import('react');
+  return {
+    ...mod,
+    useOperationGridDrawn: (args: Parameters<typeof mod.useOperationGridDrawn>[0]) => {
+      if (drawn.real) {
+        mod.useOperationGridDrawn(args);
+        return;
+      }
+      const { target, onDrawn } = args;
+      useEffect(() => {
+        if (!target) return;
+        const say = () => onDrawn?.(target.key);
+        if (drawn.held) drawn.waiting.push(say);
+        else say();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [target?.key]);
+    },
+  };
+});
+// Each test starts on the stand-in grid; those on the real one say so.
+beforeEach(() => {
+  grid.real = false;
+  drawn.held = false;
+  drawn.real = false;
+  drawn.waiting = [];
+});
 vi.mock('../../../components/settings/OperationPanel', async (importOriginal) => {
   const mod = await importOriginal<typeof import('../../../components/settings/OperationPanel')>();
   const OperationPanel = (props: React.ComponentProps<typeof mod.OperationPanel>) => {
-    journal.entries.push({ kind: 'panel', disabled: props.action?.disabled });
+    journal.entries.push({ kind: 'panel', disabled: props.action?.disabled, summary: journalSummary(props.summary), result: props.result?.message ?? '' });
     return React.createElement(mod.OperationPanel, props);
   };
   return { ...mod, OperationPanel, default: OperationPanel };
@@ -46,7 +77,7 @@ vi.mock('../../../components/settings/OperationPanel', async (importOriginal) =>
 vi.mock('../../../components/settings/OperationEffectFilters', async (importOriginal) => {
   const mod = await importOriginal<typeof import('../../../components/settings/OperationEffectFilters')>();
   const Filters = (props: React.ComponentProps<typeof mod.default>) => {
-    journal.entries.push({ kind: 'filters', disabled: !!props.disabled, effects: journalFilters(props.effects) });
+    journal.entries.push({ kind: 'filters', disabled: !!props.disabled, effects: journalFilters(props.effects), value: props.value });
     return React.createElement(mod.default, props);
   };
   return { ...mod, default: Filters };
@@ -71,7 +102,7 @@ import frOps from '../../../locales/fr/ops.json';
 import { copyMasterData } from '../../../services/masterDataOperations';
 import { KanapDialogProvider } from '../../../components/design';
 import { walkGridHeader } from '../../../test/gridKeyboard';
-import { expectEmptyWhileWaiting, expectStillWhileWaiting, journalFilters, lastDrawing, operationDrawings } from '../../../test/operationWait';
+import { expectEmptyWhileWaiting, expectStillWhileWaiting, journalFilters, journalSummary, lastDrawing, operationDrawings } from '../../../test/operationWait';
 import MasterDataCopyPage, { copyEntityLabel, copyResultMessage, copyStatusLabel } from './MasterDataCopyPage';
 
 function opsT(ops: { reports: { shared: { unknownDepartment: string; unknownCompany: string } } }) {
@@ -128,6 +159,20 @@ const PREVIEW = {
   ],
   errors: [],
 };
+
+/**
+ * Holds the grid's word that it drew the next image while `change` runs and the page answers, then lets
+ * it go: until then, the page keeps everything outside the grid as it was.
+ */
+async function drawnLate(change: () => void) {
+  drawn.held = true;
+  change();
+  await waitFor(() => expect(drawn.waiting.length).toBeGreaterThan(0));
+  await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+  expect(lastDrawing(journal.entries).grid?.props.loading).toBe(true);
+  drawn.held = false;
+  await act(async () => { drawn.waiting.splice(0).forEach((say) => say()); });
+}
 
 describe('MasterDataCopyPage header', () => {
   beforeEach(() => { vi.mocked(copyMasterData).mockReset(); vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never); });
@@ -583,15 +628,71 @@ describe('MasterDataCopyPage waits from the first drawing after a change', () =>
     for (const drawing of after.slice(0, end)) expect(drawing.grid?.props.loading).toBe(true);
   });
 
-  it.each(CASES)('$option', async ({ change }) => {
+  // Each case again with the grid slow to draw the answer: nothing outside it moves before it has.
+  it.each(CASES.flatMap((entry) => [{ ...entry, late: '' }, { ...entry, late: '(drawn late)' }]))('$option $late', async ({ change, late }) => {
     renderPage();
     await answered();
-    const act = await change();
+    const apply = await change();
     const before = lastDrawing(journal.entries);
     const start = journal.entries.length;
-    act();
+    if (late) await drawnLate(apply);
+    else apply();
     await answered();
-    expectStillWhileWaiting(journal.entries, start, before);
+    expectStillWhileWaiting(journal.entries, start, before, { drawnLate: !!late });
+  });
+
+  // The grid itself says when it drew an answer (AG Grid's events): no wait is left without an end.
+  describe('on the real grid, the wait ends', () => {
+    beforeEach(() => {
+      grid.real = true;
+      drawn.real = true;
+    });
+    afterEach(() => {
+      grid.real = false;
+    });
+    const settled = async () => {
+      await waitFor(() => expect(grid.props.loading).toBe(false), { timeout: 3000 });
+      expect(screen.queryByText('ops:operations.calculating')).toBeNull();
+    };
+
+    it('at the first opening', async () => {
+      renderPage();
+      await waitFor(() => expect(copyButton()).toBeEnabled(), { timeout: 3000 });
+      await settled();
+    });
+
+    it('with no line to show', async () => {
+      vi.mocked(copyMasterData).mockResolvedValue({ ...PREVIEW, results: [], summary: { totalItems: 0, processed: 0, skipped: 0, errors: 0 } } as never);
+      renderPage();
+      await screen.findByText(/admin\.copy\.nothingToCopy/);
+      await settled();
+    });
+
+    it('after a failed preview', async () => {
+      vi.mocked(copyMasterData).mockRejectedValueOnce(new Error('network'));
+      renderPage();
+      await screen.findByText(/admin\.copy\.previewFailed/);
+      await settled();
+    });
+
+    it('with the very lines of the former answer under other options', async () => {
+      renderPage();
+      await waitFor(() => expect(copyButton()).toBeEnabled(), { timeout: 3000 });
+      (await option('admin.copy.destinationYear', String(Y + 1))())();
+      await settled();
+      (await option('admin.copy.destinationYear', String(Y + 2))())();
+      await settled();
+      expect(copyButton()).toBeEnabled();
+    });
+
+    it('when the page goes during a wait', async () => {
+      const view = renderPage();
+      await waitFor(() => expect(copyButton()).toBeEnabled(), { timeout: 3000 });
+      vi.mocked(copyMasterData).mockImplementationOnce(() => new Promise(() => undefined) as never);
+      (await option('admin.copy.destinationYear', String(Y + 1))())();
+      view.unmount();
+      await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 150); }); });
+    });
   });
 
   // A failure lets go of the image held: the next wait shows an empty grid, then the new image.

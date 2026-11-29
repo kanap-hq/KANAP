@@ -2,10 +2,11 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { Box } from '@mui/material';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { AgGridReact, type AgGridReactProps } from 'ag-grid-react';
-import type { ColDef, ColGroupDef, GridSizeChangedEvent, IHeaderGroupParams, ITooltipParams } from 'ag-grid-community';
+import type { ColDef, ColGroupDef, GridApi, GridReadyEvent, GridSizeChangedEvent, IHeaderGroupParams, ITooltipParams } from 'ag-grid-community';
 import AgGridBox from '../AgGridBox';
 import { visuallyHiddenSx } from '../design/FieldLabel';
 import { useAgGridLocaleText } from '../grid/useAgGridLocaleText';
+import { useOperationGridDrawn } from './operationGridDrawn';
 import {
   createOperationTextMetrics,
   OPERATION_FONT_PROBES,
@@ -126,12 +127,19 @@ function useOperationTextMetrics(): [OperationTextMetrics | null, (probe: HTMLDi
   return [metrics, setProbe];
 }
 
-type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'components' | 'defaultColDef' | 'domLayout' | 'onGridSizeChanged' | 'localeText' | 'tooltipShowMode' | 'tooltipShowDelay' | 'loading' | 'overlayLoadingTemplate'> & {
+type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'components' | 'defaultColDef' | 'domLayout' | 'onGridSizeChanged' | 'localeText' | 'tooltipShowMode' | 'tooltipShowDelay' | 'loading' | 'overlayLoadingTemplate' | 'animateRows'> & {
   columns: OperationColumnDef<Row>[];
   /** The column that names the line (its `colId` or `field`), out of any group: kept in view when the columns do not fit. */
   pinnedColumn: string;
   /** The operation is calculating its lines: a veil over them, which stay in place, and the grid busy. */
   loading?: boolean;
+  /**
+   * The image the page gives the grid (its lines, columns and totals): once the grid has drawn it, its rows
+   * laid out, `onDrawn` says so with this key. The page keeps what lies outside the grid on the former
+   * image until then.
+   */
+  drawKey?: string;
+  onDrawn?: (key: string) => void;
 };
 
 /** Every group title of the grid, the padding above a column out of any group included. */
@@ -146,7 +154,7 @@ const GRID_COMPONENTS = { agColumnGroupHeader: OperationGroupHeader };
  * horizontal scrollbar is in view without going down to the last line. A name cut short reads whole in a
  * tooltip.
  */
-export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loading, ...gridProps }: OperationGridProps<Row>) {
+export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loading, drawKey, onDrawn, ...gridProps }: OperationGridProps<Row>) {
   const localeText = useAgGridLocaleText();
   const [metrics, setProbe] = useOperationTextMetrics();
   const [gridWidth, setGridWidth] = useState<number | null>(null);
@@ -201,9 +209,24 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
       : leaf(col)));
   }, [columns, sizes, pinnedColumn, narrow, gridWidth]);
 
+  // Whether the grid shows the image it was given, said once per image.
+  const [api, setApi] = useState<GridApi | null>(null);
+  const [root, setRoot] = useState<HTMLElement | null>(null);
+  const { onGridReady } = gridProps;
+  const handleGridReady = useCallback((event: GridReadyEvent<Row>) => {
+    setApi(event.api as GridApi);
+    onGridReady?.(event);
+  }, [onGridReady]);
+  const drawTarget = useMemo(
+    () => (drawKey ? { key: drawKey, rowData, columnDefs, pinnedBottomRowData: footer } : null),
+    [drawKey, rowData, columnDefs, footer],
+  );
+  useOperationGridDrawn({ api, root, target: drawTarget, onDrawn });
+
   const rows = rowData?.length ?? 0;
   return (
     <Box
+      ref={setRoot}
       component={AgGridBox}
       sx={{
         ...LIST_SX,
@@ -235,7 +258,10 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
           tooltipShowMode="whenTruncated"
           tooltipShowDelay={TOOLTIP_DELAY}
           loading={!!loading}
+          // An image takes the place of the former one at once: no line fades out or slides beside the new ones.
+          animateRows={false}
           onGridSizeChanged={onGridSizeChanged}
+          onGridReady={handleGridReady}
         />
       )}
     </Box>
