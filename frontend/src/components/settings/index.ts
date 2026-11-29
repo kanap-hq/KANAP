@@ -49,7 +49,6 @@ export {
   renamedCatalogItem,
   retypedCatalogItem,
   reorderById,
-  enumEditorIssueId,
 } from './EnumEditor';
 export type {
   EnumItem,

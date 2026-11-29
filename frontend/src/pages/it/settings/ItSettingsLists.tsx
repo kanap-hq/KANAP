@@ -13,7 +13,6 @@ import {
   SettingsGroup,
   SettingsPage,
   SettingsSection,
-  enumEditorIssueId,
   useRequestedValues,
   useSettingsAutosave,
 } from '../../../components/settings';
@@ -161,7 +160,8 @@ const failedWhole = (error: unknown) => {
 };
 
 /** A cell a refused save put back: marked, with the reason, until the person changes it. */
-type CellRefusal = { localId: string; column: string; keys: string[]; error: unknown };
+// `announce`: the cell whose reason is read out, the first one a refusal marks (once per refusal).
+type CellRefusal = { localId: string; column: string; keys: string[]; error: unknown; announce: boolean };
 
 /** A list's rows as compared with the stored ones (`sameAsStored`): what the server holds or is asked for. */
 const rowsKeyOf = (rows: any[]) => JSON.stringify(stripLocalIds(rows));
@@ -282,10 +282,13 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
       if (!isTransientSaveFailure(error)) {
         // Refused: each cell still showing what was sent shows its stored value again, marked with
         // the reason; a cell changed since keeps the change, which goes next. A failure that names
-        // no value is said under the list.
+        // no value is said under the list. A refusal that puts nothing back (everything sent was
+        // changed since) is not one of what is shown: nothing is said, what is shown goes next.
         const putBack = refusedCells(latestStateRef.current, id, rows);
         const cells = failedWhole(error) ? [] : putBack;
+        const shownBefore = JSON.stringify(listRows(latestStateRef.current, id));
         dispatch({ type: 'refused', id, sent: rows });
+        if (JSON.stringify(listRows(latestStateRef.current, id)) === shownBefore) return;
         const refusal = {};
         setPutBacks((current) => {
           const next = new Map(current);
@@ -298,7 +301,7 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
           for (const { localId, key, column } of cells) {
             const same = added.find((one) => one.localId === localId && one.column === column);
             if (same) same.keys.push(key);
-            else added.push({ localId, column, keys: [key], error });
+            else added.push({ localId, column, keys: [key], error, announce: added.length === 0 });
           }
           setCellRefusals((current) => ({
             ...current,
@@ -393,20 +396,16 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
 
   /**
    * The issues of a list's rows, in the person's language: its own columns' checks, and the cells a
-   * refused save put back, each reason written under the first cell it marks.
+   * refused save put back, each with its reason (read out under the first cell the refusal marked).
    */
   const rowIssuesOf = (id: ListId, shownColumns: string[]) => (rows: any[]) => {
     const issues = new Map<number, EnumEditorRowIssue[]>();
     // A row added and left empty says nothing: it is never sent.
     for (const [index, list] of ownIssues(id, rows)) if (!isBlankRow(id, rows[index])) issues.set(index, list.map((issue) => ({ column: issue.column, text: t(`pages.settings.issues.${issue.key}`, issue.params) })));
-    const written = new Map<string, string>();
     rows.forEach((row, index) => {
       for (const one of cellRefusals[id] ?? []) {
         if (one.localId !== row.localId || !shownColumns.includes(one.column)) continue;
-        const text = refusalText(one.error);
-        const describedBy = written.get(text);
-        if (!describedBy) written.set(text, enumEditorIssueId(row.localId, one.column));
-        issues.set(index, [...(issues.get(index) ?? []), describedBy ? { column: one.column, text, describedBy } : { column: one.column, text, announce: true }]);
+        issues.set(index, [...(issues.get(index) ?? []), { column: one.column, text: refusalText(one.error), announce: one.announce }]);
       }
     });
     return issues;

@@ -433,6 +433,73 @@ describe('A save answered while another field of the list is typed', () => {
     expect(lab.value).toBe('Lab x');
   }, 20000);
 
+  it('says nothing of a refused value typed over since, and sends the value typed since', async () => {
+    const { section, answer, refuse } = await openSubnets();
+    const cidr = within(section).getByDisplayValue('10.1.0.0/24') as HTMLInputElement;
+    fireEvent.change(cidr, { target: { value: '10.3.0.0/24' } });
+    fireEvent.blur(cidr);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    fireEvent.focus(cidr);
+    fireEvent.change(cidr, { target: { value: '10.4.0.0/24' } });
+    await act(async () => { refuse(refusal('CIDR refused.', 409)); });
+    await wait(50);
+    expect(within(section).queryByText('CIDR refused.')).toBeNull();
+    expect(cidr.value).toBe('10.4.0.0/24');
+    expect(cidr.getAttribute('aria-invalid')).not.toBe('true');
+    await wait(800);
+    expect(patch).toHaveBeenCalledTimes(2);
+    expect((patch.mock.calls[1][1] as { subnets: Array<{ cidr: string }> }).subnets[0].cidr).toBe('10.4.0.0/24');
+    await act(async () => { answer(); });
+    await wait(50);
+    expect(within(section).queryByText('CIDR refused.')).toBeNull();
+    expect(cidr.value).toBe('10.4.0.0/24');
+  }, 20000);
+
+  it('writes the reason under every cell a refusal marks, read out once', async () => {
+    const { section, refuse } = await openSubnets(twoSubnets);
+    const office = within(section).getByDisplayValue('Office') as HTMLInputElement;
+    const lab = within(section).getByDisplayValue('Lab') as HTMLInputElement;
+    fireEvent.change(office, { target: { value: 'Head office' } });
+    fireEvent.change(lab, { target: { value: 'Lab 2' } });
+    fireEvent.blur(lab);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    await act(async () => { refuse(refusal('Descriptions refused.', 409)); });
+    await wait(50);
+    const ids = (field: HTMLElement) => (field.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean);
+    for (const field of [office, lab]) {
+      expect(field.getAttribute('aria-invalid')).toBe('true');
+      expect(ids(field).length).toBeGreaterThan(0);
+      for (const id of ids(field)) expect(document.getElementById(id)).not.toBeNull();
+      expect(describedText(field)).toContain('Descriptions refused.');
+    }
+    expect(within(section).getAllByText('Descriptions refused.')).toHaveLength(2);
+    expect(within(section).getAllByRole('alert').filter((one) => one.textContent === 'Descriptions refused.')).toHaveLength(1);
+    // The first cell corrected: the other one keeps its reason, which is not read out again.
+    fireEvent.change(office, { target: { value: 'Office 2' } });
+    await wait(50);
+    expect(within(section).getAllByText('Descriptions refused.')).toHaveLength(1);
+    expect(within(section).queryAllByRole('alert').filter((one) => one.textContent === 'Descriptions refused.')).toHaveLength(0);
+    expect(describedText(lab)).toContain('Descriptions refused.');
+  }, 20000);
+
+  it('keeps a row added and still empty, with the cursor, when a save is refused', async () => {
+    const { section, refuse } = await openSubnets();
+    const cidr = within(section).getByDisplayValue('10.1.0.0/24');
+    fireEvent.change(cidr, { target: { value: '10.3.0.0/24' } });
+    fireEvent.blur(cidr);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    fireEvent.click(within(section).getByRole('button', { name: 'Add an item' }));
+    await wait(50);
+    const cidrs = () => within(section).getAllByRole('textbox', { name: /^CIDR/ }) as HTMLInputElement[];
+    expect(cidrs()).toHaveLength(2);
+    const blank = cidrs()[1];
+    expect(document.activeElement).toBe(blank);
+    await act(async () => { refuse(refusal('CIDR refused.', 409)); });
+    await wait(50);
+    expect(cidrs().map((field) => field.value)).toEqual(['10.1.0.0/24', '']);
+    expect(document.activeElement).toBe(cidrs()[1]);
+  }, 20000);
+
   it('says a refusal of the whole save under the list, marks no cell, and drops it at the next save that goes through', async () => {
     const { section, answer, refuse } = await openSubnets();
     const cidr = within(section).getByDisplayValue('10.1.0.0/24');

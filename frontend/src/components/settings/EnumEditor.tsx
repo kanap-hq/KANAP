@@ -92,17 +92,12 @@ export interface EnumEditorRowIdentity<T> {
 export interface EnumEditorRowIssue {
   column: string;
   text: string;
-  /**
-   * The id of the same text written under another cell (`enumEditorIssueId`): this cell is marked
-   * and described by it, without writing it again.
-   */
-  describedBy?: string;
   /** Read out as it appears (a server's refusal, which comes after the change). */
   announce?: boolean;
 }
 
 /** The id of the texts written under a cell. */
-export const enumEditorIssueId = (localId: string, column: string) => `${localId}-${column}-issue`;
+const enumEditorIssueId = (localId: string, column: string) => `${localId}-${column}-issue`;
 
 /** The attributes of a check box or a radio group of a cell that breaks a rule (`issueProps`). */
 const issueAria = (issue?: { error?: true; describedBy?: string }) => (issue?.error ? { 'aria-invalid': true as const, 'aria-describedby': issue.describedBy } : {});
@@ -660,13 +655,8 @@ export function EnumEditor<T extends EnumItem>({
     const firstColumn = String(effectiveColumns[0]?.key ?? '');
     const issueId = (column: string) => enumEditorIssueId(typedItem.localId, column);
     const hasIssue = (column: string) => (column === firstColumn && nameIssueShown) || own.some((item) => item.column === column);
-    // The texts written under the cell; an issue described by a text under another cell writes none.
-    const textsOf = (column: string) => own.filter((item) => item.column === column && !item.describedBy);
-    const hasText = (column: string) => (column === firstColumn && nameIssueShown) || textsOf(column).length > 0;
-    const describedBy = (column: string) => [
-      ...(hasText(column) ? [issueId(column)] : []),
-      ...own.filter((item) => item.column === column && item.describedBy).map((item) => item.describedBy as string),
-    ].join(' ');
+    // The texts written under the cell.
+    const textsOf = (column: string) => own.filter((item) => item.column === column);
     const cell: EnumEditorCell = {
       shownName: name,
       rename: (text) => handleUpdate(typedItem.localId, renamedCatalogItem(typedItem, text, locale, defaults), 'type'),
@@ -674,7 +664,7 @@ export function EnumEditor<T extends EnumItem>({
       shownDescription: localizeCatalogItem(typedItem as T & { description?: string }, locale, defaults).description ?? '',
       retype: (field, text) => retypedCatalogItem(typedItem, field, text, locale, defaults),
       lastOffered: isLastOffered(typedItem),
-      issueProps: (column) => (hasIssue(column) ? { error: true, describedBy: describedBy(column) } : {}),
+      issueProps: (column) => (hasIssue(column) ? { error: true, describedBy: issueId(column) } : {}),
       putBack: (column) => putBackOf?.(typedItem, column),
     };
     return (
@@ -697,7 +687,7 @@ export function EnumEditor<T extends EnumItem>({
             ) : (
               String((typedItem as any)[col.key] || '')
             )}
-            {hasText(String(col.key)) && (
+            {hasIssue(String(col.key)) && (
               <Box id={issueId(String(col.key))}>
                 {colIndex === 0 && nameIssueShown && <Typography sx={issueTextSx}>{t(`enumEditor.${issue}`)}</Typography>}
                 {textsOf(String(col.key)).map((item) => <Typography key={item.text} role={item.announce ? 'alert' : undefined} sx={issueTextSx}>{item.text}</Typography>)}

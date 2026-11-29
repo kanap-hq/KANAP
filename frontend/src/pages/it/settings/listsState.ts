@@ -272,8 +272,8 @@ export function reducer(state: SettingsState, action: Action): SettingsState {
     }
     case 'refused': {
       if (!state.baseline) return state;
-      const shown = sendableRows(state, action.id);
-      // Nothing changed since the save was sent: the stored list, as it is stored.
+      // Nothing changed since the save was sent, no row added since: the stored list, as it is stored.
+      const shown = listRows(state, action.id);
       if (shown.length === action.sent.length && shown.every((row, index) => row.localId === action.sent[index].localId && rowText(row) === rowText(action.sent[index]))) {
         return reducer(state, { type: 'revertList', id: action.id });
       }
