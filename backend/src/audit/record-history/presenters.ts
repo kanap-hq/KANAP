@@ -10,7 +10,7 @@ import {
 import { taskRelatedFamily } from './records/tasks';
 import { PROJECT_NUMERIC_FIELDS } from './records/portfolio_projects';
 import { REQUEST_NUMERIC_FIELDS, requestAuditPayload } from './records/portfolio_requests';
-import { deepEqual, isPlainObject, isUuid, linkSetIds } from './values';
+import { deepEqual, isPlainObject, isUuid, linkSetIds, setStates } from './values';
 import { LEVEL_RANK, normalizePermissionLevel, normalizeResource, type PermissionLevel } from '../../permissions/permissions.service';
 
 /**
@@ -874,9 +874,7 @@ function setLinkChanges(kind: 'application' | 'technology' | 'asset', row: Audit
 /** The ids an owner set holds: the writers list `"<type>:<user_id>"` strings. */
 function ownerStates(value: unknown): Map<string, { userId: string; role: 'business' | 'it' }> {
   const out = new Map<string, { userId: string; role: 'business' | 'it' }>();
-  if (!Array.isArray(value)) return out;
-  for (const entry of value) {
-    if (typeof entry !== 'string') continue;
+  for (const entry of setStates(value)) {
     const [role, userId] = entry.split(':');
     if ((role !== 'business' && role !== 'it') || !isUuid(userId)) continue;
     out.set(entry.toLowerCase(), { userId: userId.toLowerCase(), role });
@@ -1317,8 +1315,7 @@ function bindingChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] 
 
 /** The string states of a whole-set write (`["business:<id>"]`), unique and ordered. */
 function stateStrings(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return Array.from(new Set(value.filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '')));
+  return Array.from(new Set(setStates(value)));
 }
 
 /** The id a `type:id` or `direction:id` state carries. */

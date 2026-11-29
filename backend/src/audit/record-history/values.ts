@@ -67,3 +67,21 @@ export function contactIds(value: unknown): string[] {
   }
   return Array.from(new Set(ids.filter(isUuid).map((id) => id.toLowerCase())));
 }
+
+/**
+ * The states of a whole-set write: its strings (`"business:<id>"`, `"FR"`), and the objects the
+ * file imports write for the same rows (`{ owner_type, user_id }`, `{ country_iso }`), as strings.
+ */
+export function setStates(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const entry of value) {
+    if (typeof entry === 'string') {
+      if (entry.trim() !== '') out.push(entry);
+    } else if (isPlainObject(entry)) {
+      if (typeof entry.owner_type === 'string' && typeof entry.user_id === 'string') out.push(`${entry.owner_type}:${entry.user_id}`);
+      else if (typeof entry.country_iso === 'string' && entry.country_iso.trim() !== '') out.push(entry.country_iso);
+    }
+  }
+  return out;
+}

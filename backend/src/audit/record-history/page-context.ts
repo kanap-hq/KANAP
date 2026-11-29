@@ -15,7 +15,7 @@ import { historyFields } from './fields';
 import { linkReference, type AuditRow, type PageContext } from './presenters';
 import { taskRelatedFamily } from './records/tasks';
 import { requestAuditPayload } from './records/portfolio_requests';
-import { contactIds, isPlainObject, isUuid, linkSetIds } from './values';
+import { contactIds, isPlainObject, isUuid, linkSetIds, setStates } from './values';
 
 /**
  * What one page of audit rows names, read before any row is presented (`presentItem`): the
@@ -47,10 +47,9 @@ function addVersionId(ctx: { versions: Set<string> }, value: unknown) {
   if (isUuid(value)) ctx.versions.add(value.toLowerCase());
 }
 
-/** The string states of a whole-set write (`["business:<id>"]`). */
+/** The string states of a whole-set write (`["business:<id>"]`), objects of a file import included. */
 function stateStrings(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '');
+  return setStates(value);
 }
 
 /** The id a `type:id` or `direction:id` state carries. */
@@ -182,8 +181,7 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
       }
       if (kind === 'member' && isPlainObject(payload)) addList('asset', payload.members);
       if (kind === 'owner' && Array.isArray(payload)) {
-        for (const state of payload) {
-          if (typeof state !== 'string') continue;
+        for (const state of setStates(payload)) {
           const [role, userId] = state.split(':');
           if ((role === 'it' || role === 'business') && isUuid(userId)) addFamilyId({ ids }, 'user', userId);
         }
