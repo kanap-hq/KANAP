@@ -10,7 +10,8 @@ The **Administration** module holds the pages that run your organization in Kadr
 - **All settings** is the last entry of the menu, set apart below the other sections
 
 **Permissions**:
-- Users and Roles: `users:admin`
+- Users: `users:admin`
+- Roles: `users:admin` to view and edit; `organization:reader` with access to all data to view
 - Data access: `users:admin` and access to all data
 - Audit log: `organization:reader` and access to all data
 - Billing: `billing:reader` to view; every change needs `billing:admin` or the Administrator role
@@ -22,7 +23,7 @@ The **Administration** module holds the pages that run your organization in Kadr
 - Installation: on an on-premise installation, the Administrator role with access to all data; on the cloud service, the platform administrator, on the platform host
 - All settings: every signed-in person
 
-The Users right covers people and roles. Authentication, Branding and the Audit log follow the Organization right: a role with `users:admin` and no Organization right neither sees them in the **Administration** menu nor opens them. Organization at Reader level alone is enough to show the **Administration** menu with these pages.
+The Users right covers people and roles. Authentication, Branding and the Audit log follow the Organization right: a role with `users:admin` and no Organization right neither sees them in the **Administration** menu nor opens them. Organization at Reader level alone is enough to show the **Administration** menu with these pages. With access to all data, it also opens Roles, read-only.
 
 **Cloud and on-premise**: Billing and Sample data exist on the cloud service only. Authentication shows when your installation offers sign-in with Microsoft. The Installation section shows on an on-premise installation; on the cloud service, it is on the platform host.
 

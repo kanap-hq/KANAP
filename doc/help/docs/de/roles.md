@@ -7,7 +7,7 @@ Definieren Sie, was jede Rolle in Kadratis tun kann.
 - Modul: **Administration**
 - Pfad: **Administration → Rollen**
 - Route: `/admin/roles`
-- Berechtigung: `users:admin`, um die Seite zu öffnen und um Rollen zu ändern
+- Berechtigung: `users:admin`, um die Seite zu öffnen und um Rollen zu ändern; `organization:reader` mit Zugriff auf alle Daten, um sie schreibgeschützt zu öffnen
 
 ## Wie Rollen funktionieren
 
@@ -146,22 +146,27 @@ Die Rollenseite hat ein zweispaltiges Layout:
 - **Rechte Spalte**: Details und Berechtigungen für die ausgewählte Rolle
 
 **Aktionen**:
-- **Neue Rolle**: Benutzerdefinierte Rolle von Grund auf erstellen. Eine neue oder umbenannte Rolle kann keinen Namen tragen, den die Seite für eine System- oder integrierte Rolle anzeigt, in einer ihrer Sprachen.
+- **Neue Rolle**: Benutzerdefinierte Rolle von Grund auf erstellen. Das Fenster fragt nach ihrem Namen und einer optionalen Beschreibung. Eine neue oder umbenannte Rolle kann weder den Namen einer anderen Rolle tragen noch einen Namen, den die Seite für eine System- oder integrierte Rolle anzeigt, in einer ihrer Sprachen.
 - **Duplizieren**: Bestehende Rolle (einschließlich integrierter Rollen) als Ausgangspunkt kopieren. Das Fenster fragt nach dem Namen der Kopie. Nicht verfügbar für Systemrollen und, ohne die Rolle Administrator, für eine Rolle über Ihren Rechten.
 - **Löschen**: Benutzerdefinierte Rolle entfernen. Eine Rolle, die Benutzern zugewiesen ist, kann nicht gelöscht werden: Weisen Sie ihnen zuerst eine andere Rolle zu. Das Fenster weist vor jeder Bestätigung darauf hin.
-- **Details speichern**: Rollenname und -beschreibung aktualisieren
-- **Berechtigungen speichern**: Berechtigungsänderungen anwenden. Ohne die Rolle Administrator ist eine Stufe über Ihren Rechten ausgegraut, außer die Rolle gibt sie bereits.
 - **Verlauf**: Die Änderungen an der Rolle, Recht für Recht. Sichtbar für Personen mit Zugriff auf alle Daten. Siehe [Verlauf der Datensätze](record-history.md).
 
-Ein Benutzeradministrator mit Zugriff auf alle Daten kann [Kad](ai-assistant.md#tool-calls) auch nach den Rollen, ihrer Benutzerzahl und ihren Rechten fragen. Änderungen bleiben auf dieser Seite.
+Änderungen werden gespeichert, sobald Sie sie vornehmen: ein Recht, wenn Sie seine Stufe wählen, der Name und die Beschreibung, wenn Sie das Feld verlassen. Der Status neben den Aktionen zeigt an, wann die Änderung gespeichert ist. Eine abgelehnte Änderung zeigt ihren Grund unter ihrem Feld.
+
+Ohne die Rolle Administrator ist eine Stufe über Ihren Rechten ausgegraut, außer die Rolle gibt sie bereits. Sie können das Recht Benutzer einer Rolle, die Sie selbst haben, nicht senken, wenn Ihnen keine andere Ihrer Rollen die Benutzerverwaltung gibt: Wenden Sie sich an einen anderen Administrator.
+
+Kontakte bietet die Stufe Keine nicht an, solange Lieferanten auf Mitwirkender oder höher steht, da die Kontakte der Lieferanten mit ihnen kommen.
+
+Eine Person, die die Organisation liest, mit Zugriff auf alle Daten, öffnet die Seite schreibgeschützt: die Rollen, die Zahl der Personen in jeder Rolle und ihre Rechte, ohne Aktionen.
+
+Ein Benutzeradministrator oder ein Leser der Organisation mit Zugriff auf alle Daten kann [Kad](ai-assistant.md#tool-calls) auch nach den Rollen, ihrer Benutzerzahl und ihren Rechten fragen. Änderungen bleiben auf dieser Seite.
 
 ## Benutzerdefinierte Rolle erstellen
 
 1. Klicken Sie auf **Neue Rolle**
-2. Geben Sie einen Namen und eine Beschreibung ein
+2. Geben Sie einen Namen und, wenn Sie möchten, eine Beschreibung ein
 3. Klicken Sie auf **Erstellen**
-4. Legen Sie die Berechtigungsstufen für jede Ressourcengruppe fest
-5. Klicken Sie auf **Berechtigungen speichern**
+4. Legen Sie die Berechtigungsstufen für jede Ressourcengruppe fest. Jede Stufe wird gespeichert, sobald Sie sie wählen.
 
 **Tipp**: Beginnen Sie damit, eine integrierte Rolle zu duplizieren, die Ihren Anforderungen nahekommt, und passen Sie dann die Berechtigungen an.
 

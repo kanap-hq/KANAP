@@ -10,7 +10,8 @@ Le module **Administration** regroupe les pages qui font fonctionner votre organ
 - **Tous les paramètres** est la dernière entrée du menu, à part, sous les autres sections
 
 **Autorisations** :
-- Utilisateurs et Rôles : `users:admin`
+- Utilisateurs : `users:admin`
+- Rôles : `users:admin` pour consulter et modifier ; `organization:reader` avec l'accès à toutes les données pour consulter
 - Accès aux données : `users:admin` et l'accès à toutes les données
 - Journal d'audit : `organization:reader` et l'accès à toutes les données
 - Facturation : `billing:reader` pour consulter ; toute modification nécessite `billing:admin` ou le rôle Administrateur
@@ -22,7 +23,7 @@ Le module **Administration** regroupe les pages qui font fonctionner votre organ
 - Installation : sur une installation on-premise, le rôle Administrateur avec l'accès à toutes les données ; sur le service cloud, l'administrateur de la plateforme, sur l'hôte de la plateforme
 - Tous les paramètres : toute personne connectée
 
-Le droit Utilisateurs couvre les personnes et les rôles. Authentification, Personnalisation et Journal d'audit suivent le droit Organisation : un rôle qui a `users:admin` sans le droit Organisation ne les voit pas dans le menu **Administration** et ne peut pas les ouvrir. Le niveau Lecteur d'Organisation suffit à lui seul pour afficher le menu **Administration** avec ces pages.
+Le droit Utilisateurs couvre les personnes et les rôles. Authentification, Personnalisation et Journal d'audit suivent le droit Organisation : un rôle qui a `users:admin` sans le droit Organisation ne les voit pas dans le menu **Administration** et ne peut pas les ouvrir. Le niveau Lecteur d'Organisation suffit à lui seul pour afficher le menu **Administration** avec ces pages. Avec l'accès à toutes les données, il ouvre aussi Rôles, en lecture seule.
 
 **Cloud et on-premise** : Facturation et Données d'exemple n'existent que sur le service cloud. Authentification s'affiche quand votre installation propose la connexion avec Microsoft. La section Installation s'affiche sur une installation on-premise ; sur le service cloud, elle se trouve sur l'hôte de la plateforme.
 

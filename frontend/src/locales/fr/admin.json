@@ -2502,9 +2502,7 @@
     "actions": {
       "duplicate": "Dupliquer",
       "duplicating": "Duplication en cours…",
-      "newRole": "Nouveau rôle",
-      "saveDetails": "Enregistrer les détails",
-      "savePermissions": "Enregistrer les autorisations"
+      "newRole": "Nouveau rôle"
     },
     "badges": {
       "builtIn": "Intégré",
@@ -2627,7 +2625,6 @@
     "dialogs": {
       "createTitle": "Nouveau rôle",
       "deleteMessage": "Cette action est définitive. Vous ne pouvez supprimer que les rôles sans utilisateurs assignés.",
-      "deleteTitle": "Supprimer le rôle",
       "duplicateTitle": "Dupliquer le rôle",
       "duplicateName": "{{name}} (copie)"
     },
@@ -2660,6 +2657,7 @@
       "duplicated": "Rôle dupliqué.",
       "permissionsSaved": "Autorisations du rôle enregistrées.",
       "deleteFailed": "Le rôle n’a pas pu être supprimé.",
+      "loadFailed": "Les rôles n’ont pas pu être chargés.",
       "saveFailed": "Le rôle n’a pas pu être enregistré."
     },
     "resources": {

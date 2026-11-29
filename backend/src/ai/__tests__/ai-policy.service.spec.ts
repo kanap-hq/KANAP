@@ -796,7 +796,7 @@ async function testRolesNeedUsersAdminAndUnlimitedAccess() {
       await assert.rejects(
         () => reader.assertEntityTypeReadAccess(context, family, createManager()),
         (error: any) => {
-          assert.equal(error.message, 'You need the right to administer users (the right the Administration › Roles screen asks for), which your role does not give. An administrator can add it to your role.');
+          assert.equal(error.message, 'You need the right to administer users or to read the organization (the rights the Administration › Roles screen asks for), which your role does not give. An administrator can add it to your role.');
           assert.equal(error.getResponse().code, 'MODULE_RIGHT_REQUIRED');
           return true;
         },
@@ -837,6 +837,48 @@ async function testRolesNeedUsersAdminAndUnlimitedAccess() {
     const noQuery = { ...createManager(), query: async () => { throw new Error('the access is read for the reserved families only'); } } as any;
     assert.equal(await withUsers('reader').canReadEntityType(context, 'users', noQuery), true, 'users stays at reader level');
     assert.equal(await withUsers('reader').canReadEntityType(context, 'users', noQuery, 'admin'), false, 'a level asked above it still applies');
+  } finally {
+    Features.AI_CHAT_ENABLED = originalFeature;
+  }
+}
+
+/**
+ * Admin › Roles opens read-only to a person who reads the organization with access to all data:
+ * the two families follow, limited access still refused. The history of a role (a stricter
+ * requirement: users at admin level) stays with the administrators of users.
+ */
+async function testRolesOpenToTheOrganizationReader() {
+  const originalFeature = Features.AI_CHAT_ENABLED;
+  Features.AI_CHAT_ENABLED = true;
+  const context = {
+    tenantId: 'tenant-1',
+    userId: 'user-1',
+    isPlatformHost: false,
+    surface: 'chat' as const,
+    authMethod: 'jwt' as const,
+  };
+  const organizationReader = createPolicy({ permissions: new Map([['ai_chat', 'reader'], ['organization', 'reader']]) });
+  const usersAdmin = createPolicy({ permissions: new Map([['ai_chat', 'reader'], ['users', 'admin']]) });
+  try {
+    for (const family of ['roles', 'role_permissions'] as const) {
+      await organizationReader.assertEntityTypeReadAccess(context, family, createManager());
+      assert.equal(await organizationReader.canReadEntityType(context, family, createManager()), true, `${family}: organization reader reads`);
+      assert.equal(await organizationReader.canReadEntityType(context, family, createManager(), 'admin'), false, `${family}: a stricter level asks the users right`);
+      await assert.rejects(
+        () => organizationReader.assertEntityTypeReadAccess(context, family, createManager({ limited: true })),
+        (error: any) => error.getResponse().code === 'DATA_ACCESS_LIMITED',
+        `${family}: organization reader in limited access is refused`,
+      );
+      assert.equal(await organizationReader.canReadEntityType(context, family, createManager({ limited: true })), false, `${family}: limited cannot read`);
+    }
+    const requested = ['users', 'roles', 'role_permissions'] as any[];
+    const history = [{ entityType: 'roles' as any, level: 'admin' as const, unscopedOnly: true }];
+    const reader = await organizationReader.listReadableFamilies(context, requested, createManager(), history);
+    assert.deepEqual(reader.readable, ['roles', 'role_permissions'], 'the organization reader reads the two families');
+    assert.equal(reader.meeting.has('roles'), false, 'not the history of a role');
+    const admin = await usersAdmin.listReadableFamilies(context, requested, createManager(), history);
+    assert.equal(admin.meeting.has('roles'), true, 'the administrator of users reads the history of a role');
+    assert.deepEqual((await organizationReader.listReadableFamilies(context, requested, createManager({ limited: true }))).readable, [], 'limited: none');
   } finally {
     Features.AI_CHAT_ENABLED = originalFeature;
   }
@@ -884,6 +926,7 @@ async function testCostCentersNeedTheirPageRight() {
 
 async function run() {
   await testRolesNeedUsersAdminAndUnlimitedAccess();
+  await testRolesOpenToTheOrganizationReader();
   await testCostCentersNeedTheirPageRight();
   await testExchangeRatesNeedBudgetReader();
   await testContributorWritesAtTheScreenLevel();

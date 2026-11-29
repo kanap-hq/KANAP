@@ -696,6 +696,7 @@ describe('history of a person and of a role', () => {
       { field: 'permission', event: 'added', resource: 'budget', after: 'member' },
       { field: 'permission', event: 'removed', resource: 'tasks', before: 'reader' },
       { field: 'permission', resource: 'contracts', before: 'reader', after: 'admin' },
+      { field: 'permission', resource: 'reporting', before: null, after: 'reader' },
     ]), action: 'create' };
     expect(historyLines(entry, roles)).toEqual([
       { label: 'Role name', after: 'Buyers (copy)' },
@@ -703,6 +704,8 @@ describe('history of a person and of a role', () => {
       { text: 'Permission added: Budget (Member)' },
       { text: 'Permission removed: Tasks (Reader)' },
       { label: 'Contracts', before: 'Reader', after: 'Admin' },
+      // A side with no right reads as the roles page shows it.
+      { label: 'Reporting', before: 'None', after: 'Reader' },
     ]);
   });
   it('names a person\'s job title with the word of the user form, a contact\'s with its own', () => {

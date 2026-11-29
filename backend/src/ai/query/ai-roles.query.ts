@@ -12,8 +12,9 @@ import { compareText, numberMatch, paged, setMatch, textMatch } from './ai-suppo
  * formula: `RolesService.list` and `userCounts` (`GET /roles`), and
  * `PermissionsService.getRolePermissionMatrix` (`GET /roles/:id/permissions`: aliases folded, the
  * derived contacts right included). A tenant holds a few dozen roles: filtering, grouping, sorting
- * and paging happen in memory, here. The policy reads both families with users at admin level and
- * for people whose access is not limited only (`ai-policy.service.ts`), as the screen.
+ * and paging happen in memory, here. The policy reads both families with users at admin level or
+ * the organization at reader level, for people whose access is not limited only
+ * (`ai-policy.service.ts`), as the screen.
  *
  * A right is read by its resource code; the executors add the screen's words (`ai-role-labels.ts`).
  * No person is named: a role carries the count of the people it is given to, as the screen.
