@@ -226,23 +226,23 @@ describe.each([
     const input = screen.getByRole('combobox', { name: label });
     fireEvent.keyDown(input, { key: 'ArrowDown' });
     fireEvent.click(await screen.findByRole('option', { name: option }));
-    fireEvent.keyDown(input, { key: 'Escape' });
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Escape' });
   }
+  const field = (label: string) => screen.getByRole('combobox', { name: label }).textContent;
 
   it('drops the item and account exclusions when the type changes', async () => {
     renderReport(<Report />);
     await waitFor(() => expect(screen.getByTestId('grid').textContent).toContain('Opex line'));
     await exclude('reports.filters.excludeItems', 'Opex line');
     await exclude('reports.filters.excludeAccounts', '1 - Account');
-    const filters = screen.getByTestId('filters');
-    expect(filters.textContent).toContain('reports.filters.itemSelected {"count":1}');
-    expect(filters.textContent).toContain('reports.filters.accountSelected {"count":1}');
+    expect(field('reports.filters.excludeItems')).toBe('Opex line');
+    expect(field('reports.filters.excludeAccounts')).toBe('1 - Account');
 
     fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
 
     await waitFor(() => expect(screen.getByTestId('grid').textContent).toContain('Capex growth'));
-    expect(filters.textContent).not.toContain('reports.filters.itemSelected');
-    expect(filters.textContent).not.toContain('reports.filters.accountSelected');
+    expect(field('reports.filters.excludeItems')).toBe('reports.filters.excludeItemsPlaceholder');
+    expect(field('reports.filters.excludeAccounts')).toBe('reports.filters.excludeAccountsPlaceholder');
   });
 });
 

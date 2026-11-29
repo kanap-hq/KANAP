@@ -54,12 +54,13 @@ function Harness({ onProjects, onTeams }: { onProjects: (ids: string[]) => void;
 describe('ProjectTeamFilters', () => {
   it('lists the projects by reference and name, the closed ones last', () => {
     render(<Harness onProjects={() => {}} onTeams={() => {}} />);
-    const input = screen.getByRole('combobox', { name: 'Project' });
-    expect((input as HTMLInputElement).placeholder).toBe('All projects');
+    const field = screen.getByRole('combobox', { name: 'Project' });
+    expect(field.textContent).toBe('All projects');
 
-    fireEvent.mouseDown(input);
-    const options = screen.getAllByRole('option').map((node) => node.textContent);
+    fireEvent.mouseDown(field);
+    const options = within(screen.getByRole('listbox')).getAllByRole('option').map((node) => node.textContent);
     expect(options).toEqual([
+      'All projects',
       'PRJ-3 · Cellar probes',
       'PRJ-4 · Dairy intake',
       'PRJ-1 · Aging room',
@@ -67,18 +68,43 @@ describe('ProjectTeamFilters', () => {
     ]);
   });
 
-  it('searches by reference and hands the picked ids over', () => {
+  it('searches by reference, hands the picked ids over and reads them by name', () => {
     const onProjects = vi.fn();
     render(<Harness onProjects={onProjects} onTeams={() => {}} />);
-    const input = screen.getByRole('combobox', { name: 'Project' });
+    const field = screen.getByRole('combobox', { name: 'Project' });
 
-    fireEvent.focus(input);
-    fireEvent.mouseDown(input);
-    fireEvent.change(input, { target: { value: 'PRJ-4' } });
-    const options = screen.getAllByRole('option');
+    fireEvent.mouseDown(field);
+    const search = screen.getByRole('combobox', { name: 'Search' });
+    fireEvent.change(search, { target: { value: 'PRJ-4' } });
+    const options = within(screen.getByRole('listbox')).getAllByRole('option');
     expect(options.map((node) => node.textContent)).toEqual(['PRJ-4 · Dairy intake']);
     fireEvent.click(options[0]);
     expect(onProjects).toHaveBeenLastCalledWith(['p-hold']);
+    fireEvent.change(search, { target: { value: 'PRJ-3' } });
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'PRJ-3 · Cellar probes' }));
+    expect(onProjects).toHaveBeenLastCalledWith(['p-hold', 'p-open']);
+    fireEvent.keyDown(search, { key: 'Escape' });
+    expect(screen.getByRole('combobox', { name: 'Project' }).textContent).toBe('PRJ-4 · Dairy intake, PRJ-3 · Cellar probes');
+  });
+
+  it('goes back to every project with the all row', () => {
+    const onProjects = vi.fn();
+    render(<Harness onProjects={onProjects} onTeams={() => {}} />);
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Project' }));
+    const listbox = screen.getByRole('listbox');
+    fireEvent.click(within(listbox).getByRole('option', { name: 'PRJ-1 · Aging room' }));
+    expect(onProjects).toHaveBeenLastCalledWith(['p-done']);
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'All projects' }));
+    expect(onProjects).toHaveBeenLastCalledWith([]);
+  });
+
+  it('opens on the projects a link names', () => {
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <ProjectFilter options={PROJECTS} value={idsFromParams(new URLSearchParams('projectIds=p-open,p-done'), 'projectIds')} onChange={() => {}} />
+      </ThemeProvider>,
+    );
+    expect(screen.getByRole('combobox', { name: 'Project' }).textContent).toBe('PRJ-3 · Cellar probes, PRJ-1 · Aging room');
   });
 
   it('offers every team and reads one pick by its name', () => {
