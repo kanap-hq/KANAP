@@ -11,4 +11,10 @@ describe('currencyFooter', () => {
     ]);
     expect(currencyFooter([], currencyOf, { s: () => 1 })).toEqual([]);
   });
+
+  it('adds no line whose currency was not read: its amounts could be in any currency', () => {
+    const rows = [{ id: 'a', s: 100 }, { id: 'late', s: 40 }];
+    expect(currencyFooter(rows, new Map([['a', 'EUR']]), { s: (row) => row.s })).toEqual([{ currency: 'EUR', values: { s: 100 } }]);
+    expect(currencyFooter([{ id: 'late', s: 40 }], new Map(), { s: (row) => row.s })).toEqual([]);
+  });
 });

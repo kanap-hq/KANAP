@@ -38,7 +38,8 @@ export function totalsByCurrency<R extends { id: string }>(
 
 /**
  * The totals at the foot of an operation's grid: one per currency of the lines, in the order of the
- * codes, with the sum of each amount column. Two currencies are never added together.
+ * codes, with the sum of each amount column. Two currencies are never added together: a line whose
+ * currency was not read (answered by the operation, outside the lines read) is in no total.
  */
 export function currencyFooter<R extends { id: string }>(
   rows: readonly R[],
@@ -47,7 +48,8 @@ export function currencyFooter<R extends { id: string }>(
 ): { currency: string; values: Record<string, number> }[] {
   const byCurrency = new Map<string, Record<string, number>>();
   for (const row of rows) {
-    const currency = currencyOf.get(row.id) ?? '';
+    const currency = currencyOf.get(row.id);
+    if (currency === undefined) continue;
     const values = byCurrency.get(currency) ?? Object.fromEntries(Object.keys(columns).map((key) => [key, 0]));
     for (const [key, value] of Object.entries(columns)) values[key] += value(row);
     byCurrency.set(currency, values);
