@@ -87,7 +87,7 @@
         "keyBody": "Tous les clients qui utilisent {{name}} perdent immédiatement leur accès. Cette action est définitive.",
         "connectionBody": "{{name}} perd immédiatement son accès. Pour l'utiliser à nouveau, son propriétaire doit la reconnecter."
       },
-      "mcpOff": "MCP est désactivé pour cette organisation : aucune clé ne peut être créée."
+      "mcpOff": "MCP est désactivé : aucune clé ne peut être créée."
     },
     "messages": {
       "createMcpKeyFailed": "Impossible de créer la clé MCP.",

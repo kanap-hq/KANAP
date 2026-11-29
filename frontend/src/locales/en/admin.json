@@ -87,7 +87,7 @@
         "keyBody": "Every client that uses {{name}} loses its access at once. This cannot be undone.",
         "connectionBody": "{{name}} loses its access at once. To use it again, its owner connects it again."
       },
-      "mcpOff": "MCP is turned off for this organization: no key can be created."
+      "mcpOff": "MCP is turned off: no key can be created."
     },
     "messages": {
       "createMcpKeyFailed": "Failed to create MCP key.",

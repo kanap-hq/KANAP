@@ -1362,7 +1362,7 @@ describe('AdminAiPage autosave', () => {
       expires_at: null, last_used_at: null, revoked_at: null,
     }];
     renderPage();
-    expect(await screen.findByText('MCP is turned off for this organization: no key can be created.')).toBeInTheDocument();
+    expect(await screen.findByText('MCP is turned off: no key can be created.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Create key' })).not.toBeInTheDocument();
     expect(await screen.findByText('abcd1234')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Revoke Laptop' })).toBeEnabled();
