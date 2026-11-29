@@ -31,12 +31,14 @@ Each field has a tooltip that says where to find its value.
 
 The saved password is never shown. **Replace** opens the field for a new one; **Escape** or **Cancel** keeps the saved password. A saved password only goes to the server it was entered for: when you change the server address, the port or the TLS mode, the page empties the password field and asks you to enter the password again before you save.
 
+To remove the SMTP server, empty **Server address** and choose **Save**, then **Remove** in the confirmation. The address, the user name, the password and the sender are deleted, the card starts again as never tested, and no email is sent until another way of sending is set.
+
 ## The Resend card
 
 - **API key**: in your Resend account, on the API Keys page. A key with sending access is enough.
 - **Sender**: an address on a domain verified in your Resend account (Domains page). Without it, mail is sent from a Kadratis address.
 
-The saved key is never shown. **Replace** opens the field for a new one, and **Escape** or **Cancel** keeps the saved key.
+The saved key is never shown. **Replace** opens the field for a new one, and **Escape** or **Cancel** keeps the saved key. To remove the key, choose **Replace**, leave the field empty, choose **Save**, then **Remove** in the confirmation: no email is sent through Resend until a key is set. The sender stays.
 
 ## Testing
 
