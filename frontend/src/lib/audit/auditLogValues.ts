@@ -129,6 +129,8 @@ export function auditCatalogList(field: string, table: string | undefined): Audi
   // A connection's endpoints and a hop's equipment, as the IT settings name the entities.
   if (field === 'source_entity_code' || field === 'destination_entity_code' || field === 'equipment_entity_code') return 'entities';
   if (field === 'kind' && table === 'assets') return 'serverKinds';
+  // The asset type a Netbox role imports as.
+  if (field === 'role_map' && table === 'ai_adapter_configs') return 'serverKinds';
   if (field === 'provider' && (table === 'assets' || table === 'locations')) return 'serverProviders';
   if (field === 'hosting_type') return 'hostingTypes';
   // Business criticality, cyber criticality and the recovery wave: the classification catalog,
@@ -665,7 +667,8 @@ export function auditFields(row: AuditPayloadRow | null | undefined): AuditField
         .filter((key) => !isEmptyValue(before[key]) || !isEmptyValue(after[key]))
         .flatMap((key) => (isFlag(key, after[key]) ? [{ key, flag: true as const }] : splits(key, table, before[key], after[key])
           ? changedNestedRows(key, before[key], after[key])
-          : [topRow(key, { before: before[key], after: after[key] })])),
+          : [topRow(key, { before: before[key], after: after[key] })]))
+        .map((row) => dataKeyedRow(row, table)),
     };
   }
 
@@ -678,7 +681,8 @@ export function auditFields(row: AuditPayloadRow | null | undefined): AuditField
       .filter((key) => !omitted(key, action, table))
       .flatMap((key) => (isFlag(key, source[key]) ? [{ key, flag: true as const }] : splits(key, table, source[key], undefined)
         ? singleNestedRows(key, source[key])
-        : [topRow(key, { value: source[key] })])),
+        : [topRow(key, { value: source[key] })]))
+      .map((row) => dataKeyedRow(row, table)),
   };
 }
 
@@ -732,10 +736,29 @@ const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: s
     key: 'portfolio:settings.phaseTemplates.dialog.milestoneNamePlaceholder', fallback: 'Milestone name',
   },
   'tenants.entra_tenant_id': { key: 'admin:auth.entra.tenantId', fallback: 'Tenant ID' },
+  // The Netbox matches, named as the Netbox page names its sections.
+  'ai_adapter_configs.role_map': { key: 'it:pages.netbox.mappings.roles', fallback: 'Netbox roles' },
+  'ai_adapter_configs.site_map': { key: 'it:pages.netbox.mappings.sites', fallback: 'Netbox sites' },
+  'ai_adapter_configs.os_map': { key: 'it:pages.netbox.mappings.operatingSystems', fallback: 'Operating systems' },
+  'ai_adapter_configs.cluster_map': { key: 'it:pages.netbox.mappings.clusters', fallback: 'Clusters' },
+  'ai_adapter_configs.cluster_names': { key: 'it:pages.netbox.mappings.columns.netboxCluster', fallback: 'Netbox cluster' },
 };
 
 /** The fields whose keys are table names (`<table>.<field>`): a workspace reset's count of rows per table emptied. */
 const TABLE_KEYED_FIELDS = new Set(['tenants_admin.purged_tables']);
+
+/**
+ * The maps keyed by another system's data (`<table>.<field>`): the Netbox matches, keyed by the
+ * names Netbox gives its roles, sites, platforms and clusters. A line keeps that name for label,
+ * and its value reads as the map's field (an asset type for a role).
+ */
+const DATA_KEYED_FIELDS = new Set(['role_map', 'site_map', 'os_map', 'cluster_map', 'cluster_names'].map((field) => `ai_adapter_configs.${field}`));
+
+/** A line of a map keyed by data: its value reads as the map's own field. */
+function dataKeyedRow(row: AuditFieldRow, table: string): AuditFieldRow {
+  const first = row.path?.[0];
+  return first && 'field' in first && row.path!.length > 1 && DATA_KEYED_FIELDS.has(`${table}.${first.field}`) ? { ...row, field: first.field } : row;
+}
 
 /** The separator of a nested row's label segments. */
 export const AUDIT_PATH_SEPARATOR = ' › ';
@@ -761,6 +784,7 @@ export function auditRowLabel(
       if ('field' in segment && parent && 'field' in parent && TABLE_KEYED_FIELDS.has(`${table ?? ''}.${parent.field}`)) {
         return auditTableFilterLabel(segment.field, t);
       }
+      if ('field' in segment && parent && 'field' in parent && DATA_KEYED_FIELDS.has(`${table ?? ''}.${parent.field}`)) return segment.field;
       if ('field' in segment) return isIdKey(segment.field) ? t('auditLogs.values.identifier') : auditFieldLabel(segment.field, t, table);
       if (!isIdKey(segment.item)) return segment.item;
       const record = referencedRecords?.[segment.item.toLowerCase()];
@@ -999,6 +1023,7 @@ const TABLE_FIELD_ENUM_KEYS: Readonly<Record<string, string | Readonly<Record<st
   'tenants.payment_path': { card: 'admin:billing.subscription.values.card', transfer: 'admin:billing.subscription.values.bankTransfer' },
   'tenants.sso_provider': { entra: 'admin:auth.entra.title', none: 'auditLogs.values.ssoProvider.none' },
   'tenants_admin.status': 'admin:tenants.statuses',
+  'ai_adapter_configs.role_map': 'auditLogs.values.assetKind',
   // What a workspace reset did with the default chart of accounts.
   'tenants_admin.chart_of_accounts': 'auditLogs.values.defaultChart',
 };

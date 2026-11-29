@@ -61,6 +61,35 @@
         "request_timeout_seconds": 30
       },
       "writer": "netbox/netbox-config.service.ts:433"
+    },
+    {
+      "action": "update",
+      "after": {
+        "cluster_map": {
+          "12": "22222222-2222-4222-8222-222222222222"
+        },
+        "cluster_names": {
+          "12": "Production"
+        },
+        "os_map": {
+          "ubuntu-24-04": "ubuntu"
+        },
+        "role_map": {
+          "hypervisor-vm": "virtual_machine",
+          "web-server": "physical_server"
+        },
+        "site_map": {
+          "paris-dc": "22222222-2222-4222-8222-222222222222"
+        }
+      },
+      "before": {
+        "cluster_map": {},
+        "cluster_names": {},
+        "os_map": {},
+        "role_map": {},
+        "site_map": {}
+      },
+      "writer": "netbox/netbox-config.service.ts:577"
     }
   ],
   "ai_api_keys": [

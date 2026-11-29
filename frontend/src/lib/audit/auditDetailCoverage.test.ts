@@ -110,15 +110,6 @@ const NO_WRITER = new Set<string>([
 ]);
 
 /**
- * Writers whose payload the field table cannot read in words with labels alone: they wait for a
- * decision (a formatter, or a read by the server), and stay out of the fixture until then.
- */
-const NOT_ESTABLISHED: Record<string, string> = {
-  // The Netbox mapping: its keys are the Netbox names of roles, sites, systems and clusters.
-  'netbox/netbox-config.service.ts:577': 'ai_adapter_configs',
-};
-
-/**
  * Fields whose value stays as stored on purpose: free text that looks like a code.
  * Each one says why.
  */
@@ -137,9 +128,18 @@ const RAW_VALUE_FIELDS = new Set<string>([
   // The plan's key: the billing screen names the plans from the server's list alone, never from a
   // translation, so the detail keeps the key it cannot name without a read.
   'tenants.plan_key',
+  // The operating systems a Netbox platform imports as: the server's list names them, read by the
+  // Netbox page alone.
+  'ai_adapter_configs.os_map',
   // A task's labels: the free tags its people give it.
   'tasks.labels',
 ]);
+
+/**
+ * Maps keyed by another system's data, whose lines keep that data for label: the Netbox matches,
+ * keyed by the names Netbox gives its roles, sites, platforms and clusters.
+ */
+const DATA_KEYED_PATHS = new Set(['role_map', 'site_map', 'os_map', 'cluster_map', 'cluster_names'].map((field) => `ai_adapter_configs.${field}`));
 
 /** Nested values that stay as stored: the codes of the IT settings values in use, as the lists show their codes. */
 const RAW_VALUE_PATHS = new Set<string>(['tenants.lockedCodes', 'tenants.protectedCodes']);
@@ -166,7 +166,10 @@ function unread(table: string, payload: WriterPayload): string[] {
     if (!row.path && label === row.key) out.push(`${table}.${row.key}: key`);
     // A nested row: each field of its path has a label (an id segment reads as the record it names).
     const segments = label.split(AUDIT_PATH_SEPARATOR);
+    const top = row.path?.[0];
+    const dataKeyed = !!top && 'field' in top && DATA_KEYED_PATHS.has(`${table}.${top.field}`);
     (row.path ?? []).forEach((segment, index) => {
+      if (dataKeyed && index > 0) return;
       if ('field' in segment && !/_id$/.test(segment.field) && segments[index] === segment.field) out.push(`${table}.${segment.field}: key`);
     });
     if (row.flag) continue;
@@ -260,20 +263,34 @@ describe('audit log detail coverage', () => {
       .toEqual([['Account removed', '606100 Fournitures'], ['Account removed', '606400 Fournitures administratives']]);
   });
 
-  it('names the writer of every payload, and leaves out the writers not established', () => {
+  it('reads a Netbox match under its section, by the Netbox name, its asset type in words', () => {
+    const entry = {
+      table_name: 'ai_adapter_configs', action: 'update',
+      before_json: { role_map: {} }, after_json: { role_map: { 'web-server': 'physical_server', status: 'virtual_machine' } },
+    };
+    const lines = auditFields(entry).rows.map((row) => [
+      auditRowLabel(row, t, undefined, 'ai_adapter_configs'),
+      formatAuditValue(row.after, row.field ?? row.key, { locale: 'en', t, table: 'ai_adapter_configs' }).text,
+    ]);
+    expect(lines).toEqual(expect.arrayContaining([
+      [`Netbox roles${AUDIT_PATH_SEPARATOR}web-server`, 'Physical server'],
+      [`Netbox roles${AUDIT_PATH_SEPARATOR}status`, 'Virtual machine'],
+    ]));
+  });
+
+  it('names the writer of every payload', () => {
     for (const [table, list] of Object.entries(payloads)) {
       expect(list.length, table).toBeGreaterThan(0);
       for (const payload of list) {
         expect(payload.writer, table).toMatch(/^[a-z0-9_/.-]+\.ts:\d+$/);
         if (payload.legacy !== undefined) expect(payload.legacy, `${table}: the commit that removed its writer`).toMatch(/^[0-9a-f]{9}$/);
-        expect(NOT_ESTABLISHED[payload.writer], payload.writer).toBeUndefined();
       }
     }
   });
 
   it.skipIf(!hasBackend)('finds each writer at its line', () => {
     const writers = [...Object.entries(payloads).flatMap(([table, list]) => list.filter((payload) => !payload.legacy).map((payload) => [table, payload.writer])),
-      ...Object.entries(NOT_ESTABLISHED).map(([writer, table]) => [table, writer])];
+    ];
     for (const [table, writer] of writers) {
       const [file, line] = writer.split(':');
       const lines = fs.readFileSync(new URL(file, BACKEND_SRC), 'utf8').split('\n');
