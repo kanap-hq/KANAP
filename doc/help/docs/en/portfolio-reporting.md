@@ -136,7 +136,7 @@ Use this report to understand current workload, capacity pressure, and unassigne
 - **People without a contributor profile** who are staffed on a project. They appear at the end of the list with their remaining days and no capacity, so their load stays visible. Create their contributor profile to give them a capacity.
 
 ### Filters
-- **Teams** (multi-select, includes **No team**)
+- **Teams**: starts with every team ticked, **No team** included, and reads **All teams**. Untick a team to leave it out
 - **Status** (default: Waiting List, Planned, In Progress, In Testing, On Hold)
 - **Capacity mode**: Historical (default) or Theoretical
 - **Group by**: Contributors (default) or Teams
@@ -233,6 +233,8 @@ The wording matches the history feed on the item itself. Fields rewritten on eve
 - **Status reached** (multi-select, grouped by requests, projects and tasks)
 
 Filters apply to all nine lists, and to the by-person reading.
+
+Each of these filters except the dates starts with every value ticked and reads **All sources**, **All categories** and so on. Untick values to narrow it. Unticking the last one, or ticking the last one missing, goes back to every value.
 
 **Status reached** keeps the items whose last status change of the period left them in one of the selected statuses. The creation counts as a status change: an item created during the period and never moved afterwards reached the status it was created with. An item whose status did not change during the period matches no status, so it drops out as soon as a status is selected. The status shown in the Status column is the one the item holds today, which can differ: a task closed during the period and reopened since then reached **Done**, and shows **Open**.
 
