@@ -95,6 +95,22 @@ describe('ConnectionCard', () => {
     expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
   });
 
+  it('offers a way back to the saved values only when its owner gives one', () => {
+    const onCancel = vi.fn();
+    const { rerender } = renderCard({ dirty: true });
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+
+    rerender({ dirty: true, onCancel });
+    const buttons = screen.getAllByRole('button').map((button) => button.textContent);
+    expect(buttons).toEqual(['Test', 'Save', 'Cancel']);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+
+    // Nothing to go back to on a file card.
+    rerender({ dirty: true, onCancel, source: 'file' });
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+  });
+
   it('puts the card actions in place of Save', () => {
     renderCard({ actions: <button type="button">Disconnect</button> });
     expect(screen.getByRole('button', { name: 'Disconnect' })).toBeInTheDocument();
@@ -190,6 +206,25 @@ describe('ConnectionSecretField', () => {
     expect(onReplace).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Replace API key' }));
     expect(onReplace).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes back to the saved secret on Escape when its owner gives a way back', async () => {
+    const onCancel = vi.fn();
+    renderSecret({ onCancel });
+    fireEvent.click(screen.getByRole('button', { name: 'Replace API key' }));
+    const input = screen.getByLabelText('API key');
+    fireEvent.change(input, { target: { value: 'typed' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('API key')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Replace API key' })).toBeInTheDocument();
+  });
+
+  it('keeps the field open on Escape without a way back', () => {
+    renderSecret();
+    fireEvent.click(screen.getByRole('button', { name: 'Replace API key' }));
+    fireEvent.keyDown(screen.getByLabelText('API key'), { key: 'Escape' });
+    expect(screen.getByLabelText('API key')).toBeEnabled();
   });
 
   it('asks for the secret again when the address changed', () => {

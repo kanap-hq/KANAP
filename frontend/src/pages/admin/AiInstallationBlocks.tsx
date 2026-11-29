@@ -218,6 +218,16 @@ export function WebSearchKeyCard({
     setSessionTest(null);
   };
 
+  // Back to the saved key: masked, with Replace (the field remounts on the new key).
+  const cancel = () => {
+    setTyped('');
+    setReplacing(false);
+    setNotice(null);
+    setSessionTest(null);
+    setSaveCount((count) => count + 1);
+  };
+  const canCancel = !!typed || replacing;
+
   const saveMutation = useMutation({
     mutationFn: () => installationAiApi.update({ web_search_api_key: key || null }),
     onMutate: () => setNotice(null),
@@ -274,6 +284,7 @@ export function WebSearchKeyCard({
       testDisabled={!key && !setting.has_value}
       onSave={() => saveMutation.mutate()}
       saveDisabled={!!key && encryptionMissing}
+      onCancel={canCancel ? cancel : undefined}
       source={setting.locked ? 'file' : 'screen'}
       fileHint={t('aiAdmin.webSearchKey.fileHint', { product: PRODUCT_NAME })}
       notice={notice || (encryptionMissing && !setting.locked) ? (
@@ -294,6 +305,7 @@ export function WebSearchKeyCard({
           value={typed}
           onChange={edit}
           onReplace={() => setReplacing(true)}
+          onCancel={canCancel ? cancel : undefined}
           locked={locked}
           error={setting.stored_unreadable && !key ? t('aiAdmin.webSearchKey.storedUnreadable') : null}
         />

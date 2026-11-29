@@ -319,6 +319,36 @@ describe('AdminPlatformAiPage included model identity', () => {
     expect(within(limits).getByRole('textbox', { name: 'Monthly messages included per organization' })).toBeEnabled();
   });
 
+  it('goes back to the saved web search key with Cancel or Escape after Replace', async () => {
+    await renderLoadedPage();
+    const card = (await screen.findByRole('heading', { name: 'Web search key' })).closest('section') as HTMLElement;
+    expect(within(card).queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    fireEvent.click(within(card).getByRole('button', { name: 'Replace Brave Search API key' }));
+    fireEvent.change(within(card).getByLabelText('Brave Search API key'), { target: { value: 'typed-not-saved' } });
+    fireEvent.click(within(card).getByRole('button', { name: 'Cancel' }));
+    expect(within(card).getByLabelText('Brave Search API key')).toBeDisabled();
+    expect(within(card).getByRole('button', { name: 'Replace Brave Search API key' })).toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Save' })).toBeDisabled();
+
+    fireEvent.click(within(card).getByRole('button', { name: 'Replace Brave Search API key' }));
+    fireEvent.keyDown(within(card).getByLabelText('Brave Search API key'), { key: 'Escape' });
+    expect(within(card).getByRole('button', { name: 'Replace Brave Search API key' })).toBeInTheDocument();
+    expect(api.put).not.toHaveBeenCalled();
+    expect(api.patch).not.toHaveBeenCalled();
+  });
+
+  it('puts the included model card back to its saved values with Cancel', async () => {
+    await renderLoadedPage();
+    expect(within(providerCard()).queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Model'), { target: { value: 'claude-included-2' } });
+    fireEvent.click(within(providerCard()).getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByLabelText('Model')).toHaveValue('claude-included-1');
+    expect(within(providerCard()).queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    expect(within(providerCard()).getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(api.patch).not.toHaveBeenCalled();
+  });
+
   it('sets the web search key and the three limits of the installation, without the word installation', async () => {
     await renderLoadedPage();
     const card = (await screen.findByRole('heading', { name: 'Web search key' })).closest('section') as HTMLElement;

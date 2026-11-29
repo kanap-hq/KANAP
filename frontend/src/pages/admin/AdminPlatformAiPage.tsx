@@ -265,6 +265,20 @@ export default function AdminPlatformAiPage() {
     setConfigForm((prev) => ({ ...prev, ...patch }));
   };
 
+  // Replace was chosen on the key: the card can go back to the masked key.
+  const [keyReplacing, setKeyReplacing] = React.useState(false);
+  // Back to the saved model: the saved values, the masked key with Replace.
+  const cancelConfig = () => {
+    editedRef.current = false;
+    setKeyReplacing(false);
+    setNotice(null);
+    setSessionTest(null);
+    setDisclosureChecked(false);
+    setConfigForm(buildConfigForm(config));
+    setSaveCount((count) => count + 1);
+  };
+  const canCancelConfig = dirty || keyReplacing;
+
   const setConfig = (next: Config) => {
     queryClient.setQueryData<PlatformAiConfigPayload>(CONFIG_QUERY_KEY, (old) => (old ? { ...old, config: next } : old));
   };
@@ -276,6 +290,7 @@ export default function AdminPlatformAiPage() {
       setConfirmDisclosureChange(false);
       setDisclosureChecked(false);
       editedRef.current = false;
+      setKeyReplacing(false);
       setConfig(result.config);
       setConfigForm(buildConfigForm(result.config));
       setSaveCount((count) => count + 1);
@@ -388,6 +403,7 @@ export default function AdminPlatformAiPage() {
                 saving={saveConfigMutation.isPending}
                 onTest={() => testConfigMutation.mutate()}
                 onSave={saveConfig}
+                onCancel={canCancelConfig ? cancelConfig : undefined}
                 notice={notice ? <ConnectionNotice tone={notice.tone}>{notice.text}</ConnectionNotice> : undefined}
               >
                 <SettingField label={t('platformAi.fields.provider')}>
@@ -424,6 +440,8 @@ export default function AdminPlatformAiPage() {
                   stored={!!config?.has_api_key}
                   value={configForm.api_key}
                   onChange={(value) => editForm({ api_key: value })}
+                  onReplace={() => setKeyReplacing(true)}
+                  onCancel={canCancelConfig ? cancelConfig : undefined}
                   placeholder={t('platformAi.placeholders.enterKey')}
                 />
                 <SettingField label={t('platformAi.fields.endpointUrl')}>

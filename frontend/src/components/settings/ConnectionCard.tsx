@@ -57,6 +57,11 @@ export interface ConnectionCardProps {
   /** Save cannot run although something changed (a secret to enter again). */
   saveDisabled?: boolean;
   /**
+   * Back to the saved values (masked secret, Replace): a Cancel after Save. Give it only while
+   * something on the card differs from what is saved, or a secret is being replaced.
+   */
+  onCancel?: () => void;
+  /**
    * `file`: the values come from the configuration file. A lock line at the top with
    * `fileHint`, every field read-only (`locked`), no Save and no Replace; Test stays.
    */
@@ -137,6 +142,7 @@ export function ConnectionCard(props: ConnectionCardProps) {
     testDisabled = false,
     onSave,
     saveDisabled = false,
+    onCancel,
     source = 'screen',
     fileHint,
     actions,
@@ -231,6 +237,11 @@ export function ConnectionCard(props: ConnectionCardProps) {
                   {saving ? t('common:status.saving') : t('common:buttons.save')}
                 </Button>
               )))}
+              {!locked && onCancel && (
+                <Button variant="action" onClick={onCancel} disabled={saving}>
+                  {t('common:buttons.cancel')}
+                </Button>
+              )}
             </Stack>
           )}
         </>
@@ -275,6 +286,8 @@ export interface ConnectionSecretFieldProps {
   error?: string | null;
   /** Replace was chosen: the field is open and empty (a secret that may be removed clears on an empty save). */
   onReplace?: () => void;
+  /** Escape in the open field: back to the saved secret, as the card's Cancel. Absent: Escape does nothing. */
+  onCancel?: () => void;
 }
 
 const DOTS = '••••••••••••';
@@ -297,6 +310,7 @@ export function ConnectionSecretField({
   placeholder,
   error,
   onReplace,
+  onCancel,
 }: ConnectionSecretFieldProps) {
   const { t } = useTranslation(['common', 'admin']);
   const [replacing, setReplacing] = React.useState(false);
@@ -346,6 +360,12 @@ export function ConnectionSecretField({
             autoComplete="new-password"
             value={value}
             onChange={(event) => onChange(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape' || !onCancel || locked) return;
+              event.preventDefault();
+              setReplacing(false);
+              onCancel();
+            }}
             placeholder={placeholder}
             required={addressChanged && !optional}
             error={invalid}
