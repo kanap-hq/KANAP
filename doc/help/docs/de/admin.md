@@ -10,7 +10,8 @@ Das Modul **Administration** enthält die Seiten, mit denen Sie Ihre Organisatio
 - **Alle Einstellungen** ist der letzte Eintrag des Menüs, abgesetzt unter den anderen Abschnitten
 
 **Berechtigungen**:
-- Benutzer und Rollen: `users:admin`
+- Benutzer: `users:admin`
+- Rollen: `users:admin` zum Anzeigen und Ändern; `organization:reader` mit Zugriff auf alle Daten zum Anzeigen
 - Datenzugriff: `users:admin` und Zugriff auf alle Daten
 - Audit-Protokoll: `organization:reader` und Zugriff auf alle Daten
 - Abrechnung: `billing:reader` zum Anzeigen; jede Änderung erfordert `billing:admin` oder die Rolle Administrator
@@ -22,7 +23,7 @@ Das Modul **Administration** enthält die Seiten, mit denen Sie Ihre Organisatio
 - Installation: auf einer On-Premise-Installation die Rolle Administrator mit Zugriff auf alle Daten; im Cloud-Dienst der Plattform-Administrator, auf dem Plattform-Host
 - Alle Einstellungen: jede angemeldete Person
 
-Das Recht Benutzer umfasst Personen und Rollen. Authentifizierung, Branding und das Audit-Protokoll folgen dem Recht Organisation: Eine Rolle mit `users:admin` ohne das Recht Organisation sieht sie nicht im Menü **Administration** und kann sie nicht öffnen. Organisation auf der Stufe Leser genügt allein, um das Menü **Administration** mit diesen Seiten anzuzeigen.
+Das Recht Benutzer umfasst Personen und Rollen. Authentifizierung, Branding und das Audit-Protokoll folgen dem Recht Organisation: Eine Rolle mit `users:admin` ohne das Recht Organisation sieht sie nicht im Menü **Administration** und kann sie nicht öffnen. Organisation auf der Stufe Leser genügt allein, um das Menü **Administration** mit diesen Seiten anzuzeigen. Mit Zugriff auf alle Daten öffnet sie auch Rollen, schreibgeschützt.
 
 **Cloud und On-Premise**: Abrechnung und Beispieldaten gibt es nur im Cloud-Dienst. Authentifizierung erscheint, wenn Ihre Installation die Anmeldung mit Microsoft anbietet. Der Abschnitt Installation erscheint auf einer On-Premise-Installation; im Cloud-Dienst befindet er sich auf dem Plattform-Host.
 
