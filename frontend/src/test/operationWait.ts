@@ -116,6 +116,20 @@ function expectWait(waiting: OperationDrawing[], answer: OperationDrawing, held:
 }
 
 /**
+ * The first drawing that does not wait (`end`) shows the page's last image, its filters active, and no
+ * drawing after it waits again: a drawing that ends the wait on another image is no answer.
+ */
+function expectAnswer(after: OperationDrawing[], end: number): void {
+  const last = [...after].reverse().find((drawing) => drawing.grid)!;
+  expect(after[end].filters?.disabled).toBe(false);
+  expect(gridImage(after[end].grid!.props)).toBe(gridImage(last.grid!.props));
+  for (const drawing of after.slice(end + 1)) {
+    if (drawing.grid) expect(drawing.grid.props.loading).toBe(false);
+    if (drawing.filters) expect(drawing.filters.disabled).toBe(false);
+  }
+}
+
+/**
  * The page waited from the first drawing after the change (`start`, an index in the journal) until its
  * answer: every drawing in between keeps the last complete image drawn before (`before`) whole under the
  * wait (its lines with their values and statuses, every cell as it reads, its totals, its titles, its filters in place, inactive,
@@ -137,7 +151,7 @@ export function expectStillWhileWaiting(
   // The first drawing that does not wait shows the answer of the options chosen, its filters active.
   if (fromCache) expect(end).toBeGreaterThanOrEqual(0);
   else expect(end).toBeGreaterThan(0);
-  expect(after[end].filters?.disabled).toBe(false);
+  expectAnswer(after, end);
   if (end > 0) expect(after[0].filters).toMatchObject({ effects: before.filters!.effects, value: before.filters!.value });
   const painted = expectWait(after.slice(0, end), after[end], (drawing) => {
     expect(drawing.grid!.props.rowData).toEqual(before.grid!.props.rowData);
@@ -164,7 +178,7 @@ export function expectEmptyWhileWaiting(entries: OperationJournalEntry[], start:
   const after = operationDrawings(entries, start);
   const end = after.findIndex((drawing) => drawing.grid && !drawing.grid.props.loading);
   expect(end).toBeGreaterThan(0);
-  expect(after[end].filters?.disabled).toBe(false);
+  expectAnswer(after, end);
   if (end > 0 && after[0].filters) expect(after[0].filters.effects).toEqual([]);
   expectWait(after.slice(0, end), after[end], (drawing) => {
     expect(drawing.grid!.props.rowData).toEqual([]);

@@ -1681,21 +1681,26 @@ describe('CopyBudgetPage', () => {
         if (url.endsWith('/summary/aggregate')) await gate;
         return read(url, body);
       });
-      operation.mockRejectedValueOnce(Object.assign(new Error('timeout of 120000ms exceeded'), { isAxiosError: true, code: 'ECONNABORTED' }));
+      let fail: () => void = () => undefined;
+      operation.mockImplementationOnce(() => new Promise((_resolve, reject) => {
+        fail = () => reject(Object.assign(new Error('timeout of 120000ms exceeded'), { isAxiosError: true, code: 'ECONNABORTED' }));
+      }));
       const clicked = journal.entries.length;
       fireEvent.click(button('copy'));
+      await waitFor(() => expect(copyCalls()).toHaveLength(2));
+      // While the copy runs, the image of before stays, without a wait.
+      for (const drawing of operationDrawings(journal.entries, clicked)) {
+        if (!drawing.grid) continue;
+        expect(drawing.grid.props.loading).toBe(false);
+        expect(drawing.grid.props.rowData).toEqual(before.grid!.props.rowData);
+      }
+      // The wait starts on the first drawing after the copy's failure: every one of them is read.
+      const start = journal.entries.length;
+      await act(async () => { fail(); });
       // The new preview answers while the lines are still read: the page keeps waiting.
       await waitFor(() => expect(copyCalls()).toHaveLength(3));
       await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
       expect(lastDrawing(journal.entries).grid?.props.loading).toBe(true);
-      // The wait starts on the drawing (from its panel) that first shows it after the copy's failure.
-      let start = -1;
-      for (let index = clicked; index < journal.entries.length && start < 0; index += 1) {
-        if (journal.entries[index].kind === 'grid' && journal.entries[index].props.loading) {
-          start = index;
-          while (journal.entries[start].kind !== 'panel') start -= 1;
-        }
-      }
       const held = operationDrawings(journal.entries, start).length;
       await act(async () => { release(); });
       await answered();
