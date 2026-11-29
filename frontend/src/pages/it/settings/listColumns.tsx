@@ -181,7 +181,14 @@ export function domainColumns(t: TFunction, tc: TFunction, openTrusts: (item: Do
         if (cell.builtIn || !item.code) return null;
         if (readOnly) return <Typography sx={{ fontSize: 13, color: 'kanap.text.primary', py: '4px' }}>{trustLabel(item)}</Typography>;
         return (
-          <Box component="button" type="button" onClick={() => openTrusts(item, (trusts) => onChange({ trusts }, 'choose'))} aria-label={`${t('pages.settings.columns.trusts')} ${cell.shownName}`} sx={{ ...tealLinkSx, fontSize: 13, py: '4px' }}>
+          <Box
+            component="button"
+            type="button"
+            onClick={() => openTrusts(item, (trusts) => onChange({ trusts }, 'choose'))}
+            aria-label={`${t('pages.settings.columns.trusts')} ${cell.shownName}`}
+            {...(cell.issueProps('trusts').error ? { 'aria-invalid': true, 'aria-describedby': cell.issueProps('trusts').describedBy } : {})}
+            sx={{ ...tealLinkSx, fontSize: 13, py: '4px', ...(cell.issueProps('trusts').error ? { color: 'kanap.danger' } : {}) }}
+          >
             {trustLabel(item)}
           </Box>
         );

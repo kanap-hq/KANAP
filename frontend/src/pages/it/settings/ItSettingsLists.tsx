@@ -13,6 +13,7 @@ import {
   SettingsGroup,
   SettingsPage,
   SettingsSection,
+  enumEditorIssueId,
   useRequestedValues,
   useSettingsAutosave,
 } from '../../../components/settings';
@@ -41,6 +42,7 @@ import {
   isBlankRow,
   listRows,
   reducer,
+  refusedCells,
   sameAsStored,
   sendableRows,
   stripLocalIds,
@@ -151,6 +153,18 @@ function subnetIdentity(stored: Map<string, SubnetKey>): EnumEditorRowIdentity<a
   };
 }
 
+/** The column of the editor that shows a key of a row: a name typed in another language is a translation. */
+const columnOfKey = (key: string) => (key === 'translations' ? 'label' : key);
+
+/** A refusal that names no value: the server failed or could not be reached. */
+const failedWhole = (error: unknown) => {
+  const status = (error as { response?: { status?: number } } | null)?.response?.status;
+  return typeof status !== 'number' || status >= 500;
+};
+
+/** A cell a refused save put back: marked, with the reason, until the person changes it. */
+type CellRefusal = { localId: string; column: string; keys: string[]; error: unknown };
+
 /** A list's rows as compared with the stored ones (`sameAsStored`): what the server holds or is asked for. */
 const rowsKeyOf = (rows: any[]) => JSON.stringify(stripLocalIds(rows));
 const storedKeyOf = (state: SettingsState, id: ListId) => JSON.stringify((state.baseline as Record<string, unknown> | null)?.[id] || []);
@@ -234,8 +248,10 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
   }, []);
 
   const { data: locations } = useLocationOptions();
-  // A refusal of a list changed while its save was on its way (`autosave.errorOf` keeps none then).
-  const [laterRefusals, setLaterRefusals] = React.useState<Partial<Record<ListId, unknown>>>({});
+  // The refusals of the lists: by cell when the save changed cells, else of the whole list (until
+  // the next save of the list that goes through).
+  const [cellRefusals, setCellRefusals] = React.useState<Partial<Record<ListId, CellRefusal[]>>>({});
+  const [listRefusals, setListRefusals] = React.useState<Partial<Record<ListId, unknown>>>({});
 
   // Hydrate from the query on first load, or when nothing is being edited: a refetch must never replace a draft.
   const hasDrafts = Object.values(state.dirty).some(Boolean) || autosave.isBusy();
@@ -254,6 +270,7 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
       const next = await requested.send(id, rowsKeyOf(rows), () => updateItOpsSettings({ [id]: stripLocalIds(rows) } as Partial<ItOpsSettings>));
       queryClient.setQueryData(['it-ops-settings'], next);
       dispatch({ type: 'saved', id, sent: rows, saved: next });
+      setListRefusals((current) => (id in current ? { ...current, [id]: undefined } : current));
       if (CLASSIFICATION_LISTS.has(id)) {
         // The levels name and rank the classification of applications, interfaces and connections.
         void queryClient.invalidateQueries({ queryKey: ['application-classification-catalog'] });
@@ -261,11 +278,25 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
       }
     } catch (error) {
       if (!isTransientSaveFailure(error)) {
-        // Refused: each cell still showing what was sent shows its stored value again. A list
-        // changed since keeps the change, which goes next: the refusal stays under the list until
-        // the list changes again.
-        if (rowsKeyOf(sendableRows(latestStateRef.current, id)) !== rowsKeyOf(rows)) setLaterRefusals((current) => ({ ...current, [id]: error }));
+        // Refused: each cell still showing what was sent shows its stored value again, marked with
+        // the reason; a cell changed since keeps the change, which goes next. A failure that names
+        // no value is said under the list.
+        const cells = failedWhole(error) ? [] : refusedCells(latestStateRef.current, id, rows);
         dispatch({ type: 'refused', id, sent: rows });
+        if (cells.length === 0) setListRefusals((current) => ({ ...current, [id]: error }));
+        else {
+          const added: CellRefusal[] = [];
+          for (const { localId, key } of cells) {
+            const column = columnOfKey(key);
+            const same = added.find((one) => one.localId === localId && one.column === column);
+            if (same) same.keys.push(key);
+            else added.push({ localId, column, keys: [key], error });
+          }
+          setCellRefusals((current) => ({
+            ...current,
+            [id]: [...(current[id] ?? []).filter((one) => !added.some((other) => other.localId === one.localId && other.column === one.column)), ...added],
+          }));
+        }
       }
       throw error;
     }
@@ -274,12 +305,12 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
   /** A list changed: it waits to be sent (a text) or goes at once (a choice), unless the checks refuse it. */
   const changeList = React.useCallback((id: ListId, items: any[], how: 'type' | 'choose' = 'type') => {
     if (readOnly) return;
-    setLaterRefusals((current) => {
-      if (!(id in current)) return current;
-      const next = { ...current };
-      delete next[id];
-      return next;
-    });
+    // A refused cell the person changes, or whose row goes, loses its mark and its reason.
+    const before = new Map(listRows(latestStateRef.current, id).map((row: any) => [row.localId, row]));
+    const after = new Map(items.map((row: any) => [row.localId, row]));
+    const changed = (one: CellRefusal) => !after.has(one.localId)
+      || one.keys.some((key) => JSON.stringify(after.get(one.localId)[key]) !== JSON.stringify(before.get(one.localId)?.[key]));
+    setCellRefusals((current) => (current[id]?.some(changed) ? { ...current, [id]: current[id]!.filter((one) => !changed(one)) } : current));
     dispatch({ type: 'setList', id, items });
     const current = latestStateRef.current;
     const rows = sendableRows(current, id);
@@ -289,10 +320,12 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
     else autosave.type(id, save);
   }, [autosave, dispatch, locale, readOnly, requested, saveOf]);
 
-  const refusal = (id: ListId) => {
-    const error = autosave.errorOf(id) ?? laterRefusals[id];
-    if (!error) return null;
-    return <Typography role="alert" sx={{ fontSize: 12, color: 'kanap.danger', mt: 1 }}>{getApiErrorMessage(error, t, t('pages.settings.updateFailed'))}</Typography>;
+  const refusalText = (error: unknown) => getApiErrorMessage(error, t, t('pages.settings.updateFailed'));
+  /** Under the list: a refusal of the whole list, and those of cells the editor does not show; one line per reason. */
+  const refusal = (id: ListId, shownColumns: string[]) => {
+    const errors = [listRefusals[id], ...(cellRefusals[id] ?? []).filter((one) => !shownColumns.includes(one.column)).map((one) => one.error)];
+    const texts = [...new Set(errors.filter(Boolean).map(refusalText))];
+    return texts.map((text) => <Typography key={text} role="alert" sx={{ fontSize: 12, color: 'kanap.danger', mt: 1 }}>{text}</Typography>);
   };
 
   // Locked rows come from the server (lifecycle statuses, system domains); protected rows are defaults it re-adds.
@@ -322,7 +355,8 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
       dispatch({ type: 'hydrate', payload: next });
       // Every list now shows what is stored: a refusal kept from before the restore no longer applies.
       for (const id of ALL_LISTS) autosave.choose(id, null);
-      setLaterRefusals({});
+      setCellRefusals({});
+      setListRefusals({});
       void queryClient.invalidateQueries({ queryKey: ['it-ops-catalog-labels'] });
       void queryClient.invalidateQueries({ queryKey: ['application-classification-catalog'] });
       notify({ message: t('pages.settings.restore.done'), tone: 'success' });
@@ -349,11 +383,24 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
     }));
   }
 
-  /** The issues of a list's own columns, in the person's language. */
-  const rowIssuesOf = (id: ListId) => (rows: any[]) => {
+  /**
+   * The issues of a list's rows, in the person's language: its own columns' checks, and the cells a
+   * refused save put back, each reason written under the first cell it marks.
+   */
+  const rowIssuesOf = (id: ListId, shownColumns: string[]) => (rows: any[]) => {
     const issues = new Map<number, EnumEditorRowIssue[]>();
     // A row added and left empty says nothing: it is never sent.
     for (const [index, list] of ownIssues(id, rows)) if (!isBlankRow(id, rows[index])) issues.set(index, list.map((issue) => ({ column: issue.column, text: t(`pages.settings.issues.${issue.key}`, issue.params) })));
+    const written = new Map<string, string>();
+    rows.forEach((row, index) => {
+      for (const one of cellRefusals[id] ?? []) {
+        if (one.localId !== row.localId || !shownColumns.includes(one.column)) continue;
+        const text = refusalText(one.error);
+        const describedBy = written.get(text);
+        if (!describedBy) written.set(text, enumEditorIssueId(row.localId, one.column));
+        issues.set(index, [...(issues.get(index) ?? []), describedBy ? { column: one.column, text, describedBy } : { column: one.column, text, announce: true }]);
+      }
+    });
     return issues;
   };
 
@@ -376,10 +423,18 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
     };
     if (kind === 'connectionType') Object.assign(props, { columns: connectionTypeColumns(t, tc, locale) });
     if (kind === 'domain') Object.assign(props, { columns: domainColumns(t, tc, (item, save) => setTrustsOf({ item, save }), readOnly) });
-    if (kind === 'subnet') Object.assign(props, { columns: subnetColumns(t, tc, locations || [], networkZones), rowIdentity: subnetIdentity(storedSubnetKeys.current), translatable: false, focusKey: 'cidr', rowIssues: rowIssuesOf(id) });
+    if (kind === 'subnet') Object.assign(props, { columns: subnetColumns(t, tc, locations || [], networkZones), rowIdentity: subnetIdentity(storedSubnetKeys.current), translatable: false, focusKey: 'cidr' });
     if (kind === 'adminZone') Object.assign(props, { columns: adminZoneColumns(t, tc), reorder: true, translateDescription: true });
-    if (kind === 'level') Object.assign(props, { columns: levelColumns(t, tc, id, namePlaceholder ?? ''), reorder: true, translateDescription: true, keepOneOffered: true, rowIssues: rowIssuesOf(id) });
-    return <EnumEditor {...props} />;
+    if (kind === 'level') Object.assign(props, { columns: levelColumns(t, tc, id, namePlaceholder ?? ''), reorder: true, translateDescription: true, keepOneOffered: true });
+    // The editor's default columns are the name and "Stop offering".
+    const shownColumns = (props.columns ?? [{ key: 'label' }, { key: 'deprecated' }]).map((column) => String(column.key));
+    props.rowIssues = rowIssuesOf(id, shownColumns);
+    return (
+      <>
+        <EnumEditor {...props} />
+        {refusal(id, shownColumns)}
+      </>
+    );
   };
 
   const hintOf = (id: ListId) => {
@@ -412,7 +467,6 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
                 {groupSections.map((section) => (
                   <SettingsSection key={section.id} title={section.title} description={t(listUsageKey(section.id))} hint={hintOf(section.id)}>
                     {editorOf(section)}
-                    {refusal(section.id)}
                   </SettingsSection>
                 ))}
               </SettingsGroup>

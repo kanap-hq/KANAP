@@ -144,9 +144,14 @@ export function sameAsStored(state: SettingsState, id: ListId, rows: any[]): boo
   return JSON.stringify(stripLocalIds(rows)) === JSON.stringify(storedRows(state.baseline, id));
 }
 
-/** The stored rows of a list, each with a new local id, and those ids. */
-function storedWithIds(state: SettingsState, id: ListId): SettingsState {
-  const rows = withLocalIds(storedRows(state.baseline, id), idPrefix[id] ?? id);
+/**
+ * The stored rows of a list and their local ids: new ones, or (`keepIds`) those the rows shown for
+ * them already had, so that a row shown again is the same row.
+ */
+function storedWithIds(state: SettingsState, id: ListId, keepIds = false): SettingsState {
+  const ids = keepIds ? state.storedIds[id] ?? [] : [];
+  const prefix = idPrefix[id] ?? id;
+  const rows = storedRows(state.baseline, id).map((row, index) => ({ ...row, localId: ids[index] ?? makeLocalId(prefix) }));
   return { ...withRows(state, id, rows), storedIds: { ...state.storedIds, [id]: rows.map((row) => row.localId) } };
 }
 
@@ -190,6 +195,28 @@ function afterRefusal(state: SettingsState, id: ListId, sent: any[]): any[] {
   return rows;
 }
 
+/**
+ * The cells a refused save of `sent` changed and that still show what was sent: those a refusal
+ * puts back (`refused`), by row (local id) and key. Rows added or removed by the save have none.
+ */
+export function refusedCells(state: SettingsState, id: ListId, sent: any[]): Array<{ localId: string; key: string }> {
+  const stored = storedRows(state.baseline, id);
+  const storedOf = new Map<string, any>();
+  (state.storedIds[id] ?? []).forEach((localId, index) => { if (localId) storedOf.set(localId, stored[index]); });
+  const shownOf = new Map(listRows(state, id).map((row) => [row.localId, row]));
+  const cells: Array<{ localId: string; key: string }> = [];
+  for (const asSent of sent) {
+    const before = storedOf.get(asSent.localId);
+    const shown = shownOf.get(asSent.localId);
+    if (!before || !shown) continue;
+    for (const key of new Set([...Object.keys(before), ...Object.keys(asSent)])) {
+      if (key === 'localId' || cell(asSent[key]) === cell(before[key]) || cell(shown[key]) !== cell(asSent[key])) continue;
+      cells.push({ localId: asSent.localId, key });
+    }
+  }
+  return cells;
+}
+
 function withDirty(state: SettingsState, id: ListId, rows: any[]): SettingsState {
   const kept = rows.filter((row) => !isBlankRow(id, row));
   const dirty = rows.length !== kept.length || !sameAsStored(state, id, kept);
@@ -200,7 +227,8 @@ export function reducer(state: SettingsState, action: Action): SettingsState {
   switch (action.type) {
     case 'hydrate': {
       let next: SettingsState = { ...state, baseline: action.payload, dirty: {} };
-      for (const id of allListIds) next = storedWithIds(next, id);
+      // A list stored as before keeps its rows' local ids (a refused cell stays marked).
+      for (const id of allListIds) next = storedWithIds(next, id, cell(storedRows(state.baseline, id)) === cell(storedRows(action.payload, id)));
       return next;
     }
     case 'setList': {
@@ -210,7 +238,7 @@ export function reducer(state: SettingsState, action: Action): SettingsState {
     }
     case 'revertList': {
       if (!state.baseline) return state;
-      const next = storedWithIds(state, action.id);
+      const next = storedWithIds(state, action.id, true);
       return { ...next, dirty: { ...state.dirty, [action.id]: false } };
     }
     case 'refused': {

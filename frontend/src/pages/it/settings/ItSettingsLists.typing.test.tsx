@@ -164,6 +164,96 @@ describe('A save answered while another field of the list is typed', () => {
     expect(patch).toHaveBeenCalledTimes(1);
   }, 20000);
 
+  const refusal = (message: string, status = 400) => Object.assign(new Error(message), { response: { status, data: { message } } });
+  const describedText = (field: HTMLElement) => (field.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean)
+    .map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
+
+  it('marks the refused cell and ties it to the reason, under the cell', async () => {
+    const { section, refuse } = await openSubnets();
+    const cidr = within(section).getByDisplayValue('10.1.0.0/24');
+    fireEvent.change(cidr, { target: { value: '10.3.0.0/24' } });
+    fireEvent.blur(cidr);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    await act(async () => { refuse(refusal('CIDR refused.')); });
+    await wait(50);
+    const back = within(section).getByRole('textbox', { name: 'CIDR 10.1.0.0/24' });
+    expect(back).toHaveValue('10.1.0.0/24');
+    expect(back.getAttribute('aria-invalid')).toBe('true');
+    expect(describedText(back)).toContain('CIDR refused.');
+    expect(within(section).getAllByText('CIDR refused.')).toHaveLength(1);
+    const vlan = within(section).getByRole('spinbutton', { name: 'VLAN 10.1.0.0/24' });
+    expect(vlan.getAttribute('aria-invalid')).not.toBe('true');
+  }, 20000);
+
+  it('keeps the mark and the reason while another cell is saved, and drops them once the cell is changed', async () => {
+    const { section, answer, refuse } = await openSubnets();
+    const cidr = within(section).getByDisplayValue('10.1.0.0/24');
+    fireEvent.change(cidr, { target: { value: '10.3.0.0/24' } });
+    fireEvent.blur(cidr);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    await act(async () => { refuse(refusal('CIDR refused.')); });
+    await wait(50);
+    const vlan = within(section).getByRole('spinbutton', { name: 'VLAN 10.1.0.0/24' });
+    fireEvent.change(vlan, { target: { value: '21' } });
+    fireEvent.blur(vlan);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
+    await act(async () => { answer(); });
+    await wait(50);
+    const back = within(section).getByRole('textbox', { name: 'CIDR 10.1.0.0/24' });
+    expect(back.getAttribute('aria-invalid')).toBe('true');
+    expect(within(section).getByText('CIDR refused.')).toBeTruthy();
+    fireEvent.change(back, { target: { value: '10.4.0.0/24' } });
+    await wait(50);
+    expect(within(section).getByRole('textbox', { name: 'CIDR 10.4.0.0/24' }).getAttribute('aria-invalid')).not.toBe('true');
+    expect(within(section).queryByText('CIDR refused.')).toBeNull();
+  }, 20000);
+
+  it('marks two refused cells, each with its own reason written once', async () => {
+    const { section, refuse } = await openSubnets();
+    const cidr = within(section).getByDisplayValue('10.1.0.0/24');
+    fireEvent.change(cidr, { target: { value: '10.3.0.0/24' } });
+    fireEvent.blur(cidr);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    await act(async () => { refuse(refusal('CIDR refused.')); });
+    await wait(50);
+    const description = within(section).getByDisplayValue('Office');
+    fireEvent.change(description, { target: { value: 'Head office' } });
+    fireEvent.blur(description);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
+    await act(async () => { refuse(refusal('Description refused.')); });
+    await wait(50);
+    const back = within(section).getByRole('textbox', { name: 'CIDR 10.1.0.0/24' });
+    const office = within(section).getByDisplayValue('Office');
+    expect(back.getAttribute('aria-invalid')).toBe('true');
+    expect(office.getAttribute('aria-invalid')).toBe('true');
+    expect(describedText(back)).toContain('CIDR refused.');
+    expect(describedText(office)).toContain('Description refused.');
+    expect(within(section).getAllByText('CIDR refused.')).toHaveLength(1);
+    expect(within(section).getAllByText('Description refused.')).toHaveLength(1);
+  }, 20000);
+
+  it('says a refusal of the whole save under the list, marks no cell, and drops it at the next save that goes through', async () => {
+    const { section, answer, refuse } = await openSubnets();
+    const cidr = within(section).getByDisplayValue('10.1.0.0/24');
+    fireEvent.change(cidr, { target: { value: '10.3.0.0/24' } });
+    fireEvent.blur(cidr);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    await act(async () => { refuse(refusal('Server failure.', 500)); });
+    await wait(50);
+    const back = within(section).getByRole('textbox', { name: 'CIDR 10.1.0.0/24' });
+    expect(back.getAttribute('aria-invalid')).not.toBe('true');
+    expect(within(section).getByText('Failed to update settings')).toBeTruthy();
+    const vlan = within(section).getByRole('spinbutton', { name: 'VLAN 10.1.0.0/24' });
+    fireEvent.change(vlan, { target: { value: '21' } });
+    await wait(50);
+    expect(within(section).getByText('Failed to update settings')).toBeTruthy();
+    fireEvent.blur(vlan);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
+    await act(async () => { answer(); });
+    await wait(50);
+    expect(within(section).queryByText('Failed to update settings')).toBeNull();
+  }, 20000);
+
   it('sends the stored VLAN again when it is typed back while the VLAN before is on its way', async () => {
     const { section, answer } = await openSubnets();
     const vlan = within(section).getByRole('spinbutton', { name: 'VLAN 10.1.0.0/24' }) as HTMLInputElement;
