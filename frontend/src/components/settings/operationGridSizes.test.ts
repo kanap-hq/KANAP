@@ -7,6 +7,7 @@ import {
   operationTitleCuts,
   twoLineWidth,
   type OperationColumnDef,
+  type OperationColumnSize,
   type OperationMeasurer,
   type OperationTextMetrics,
 } from './operationGridSizes';
@@ -162,21 +163,37 @@ describe('operationColumnWidths', () => {
     expect(operationColumnWidths(sizes, min + toName).name).toBe(280);
   });
 
-  it('then to the methods together, at one width, up to the longest method of the list on one line', () => {
-    const widths = operationColumnWidths(sizes, min + toName + 10);
-    expect(widths).toEqual({ ...mins, name: 280, methodSource: mins.methodSource + 5, methodAfter: mins.methodAfter + 5 });
+  it('then to the methods together, at one width, only when the room holds the longest method on one line in all', () => {
+    // Short of it, the methods keep their smallest widths and the name takes the room.
+    expect(operationColumnWidths(sizes, min + toName + 10)).toEqual({ ...mins, name: 290 });
+    // A pixel short, the name reaches its widest name; the methods grow only for their titles.
+    const short = operationColumnWidths(sizes, min + toName + toMethods - 1);
+    expect(short.name).toBeGreaterThanOrEqual(wants.name);
+    expect(Math.max(short.methodSource, short.methodAfter)).toBeLessThan(methodsLine);
     // Both reach the longest method, also the column whose own methods are shorter.
     const full = operationColumnWidths(sizes, min + toName + toMethods);
     expect(full).toMatchObject({ name: 280, methodSource: methodsLine, methodAfter: methodsLine });
   });
 
-  it('lifts the narrower method to the others first', () => {
-    const wide = methodOf('nature', 'methodAfter', 'After the copy of the lines');
-    const uneven = operationColumnSizes([name, methodOf('method', 'methodSource', 'Before the copy'), wide], rows, metrics);
-    const [, narrow, broad] = uneven;
-    expect(broad.min).toBeGreaterThan(narrow.min);
-    const widths = operationColumnWidths(uneven, operationGridMinWidth(uneven) + toName + (broad.min - narrow.min) + 4);
-    expect(widths).toMatchObject({ name: 280, methodSource: broad.min + 2, methodAfter: broad.min + 2 });
+  it('gives the French list of the replay its methods on one line at 1,338 px, and their room to the name below', () => {
+    // The smallest widths the replay measured in French, the longest method ("Manuel par société") at 140 px.
+    const at = (id: string, min: number, title: string, titleOneLine = 70, more: Partial<OperationColumnSize> = {}): OperationColumnSize => ({
+      id, min, desired: min, grows: null, title, titleOneLine, titleCut: null, ...more,
+    });
+    const method = { grows: 'label' as const, share: 'method', desired: 140 };
+    const french = [
+      at('name', 200, 'Ligne', 70, { grows: 'name', desired: 360 }), at('nature', 73, 'Type'),
+      at('sourceValue', 88, 'Source'), at('destinationValue', 97, 'Actuel'), at('afterValue', 97, 'Après la copie', 121), at('amountsStatus', 89, 'Statut'),
+      at('allocationSource', 91, 'Source', 70, method), at('allocationCurrent', 91, 'Actuelle', 70, method),
+      at('allocationAfter', 91, 'Après la copie', 121, method), at('allocationsStatus', 89, 'Statut'),
+    ];
+    const narrow = operationColumnWidths(french, 1118);
+    expect(narrow.name).toBeGreaterThanOrEqual(304);
+    expect([narrow.allocationSource, narrow.allocationCurrent, narrow.allocationAfter]).toEqual([91, 91, 91]);
+    const wide = operationColumnWidths(french, 1338);
+    expect([wide.allocationSource, wide.allocationCurrent, wide.allocationAfter]).toEqual([140, 140, 140]);
+    // "Après la copie" then on one line in both groups.
+    expect(operationTitleCuts(french, wide)).toEqual({});
   });
 
   it('then to the name up to its widest name, up to 360 px; a status, an amount or a type does not grow', () => {

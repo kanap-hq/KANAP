@@ -207,9 +207,10 @@ function sharedTitles(sizes: ReadonlyArray<OperationColumnSize>): OperationColum
  * The columns' widths, by id, in a grid `gridWidth` wide (their smallest widths before it is measured, or
  * when it is narrower). The room beyond the smallest widths goes, in turn:
  * 1. to the name, up to 280 px (or its widest name, when narrower);
- * 2. to the labels, together: the narrowest first, at one width for a share, up to the widest its texts
- *    want on one line;
- * 3. to a title shown in two columns, for both to hold it on one line when one of them does already;
+ * 2. to the labels of a share, all at once and at one width, the widest their texts want on one line,
+ *    when the room holds it; otherwise they keep their smallest widths;
+ * 3. to a title shown in two columns, for both to hold it on one line when one of them does already and
+ *    the room holds it;
  * 4. to the name, up to its widest name (360 px at most);
  * 5. to the titles still on two lines, each one whole, the cheapest first;
  * 6. and what is left to the name.
@@ -228,20 +229,20 @@ export function operationColumnWidths(sizes: ReadonlyArray<OperationColumnSize>,
   };
   growName(Math.min(nameSize?.desired ?? 0, NAME_FIRST));
 
-  // The labels rise as one level, each up to the widest of its share.
-  const reach: Record<string, number> = {};
-  for (const size of sizes) if (size.grows === 'label' && size.share) reach[size.share] = Math.max(reach[size.share] ?? 0, size.desired);
-  const target = (size: OperationColumnSize) => reach[size.share ?? ''] ?? size.desired;
-  for (;;) {
-    const open = sizes.filter((size) => size.grows === 'label' && widths[size.id] < target(size));
-    if (open.length === 0 || room <= 0) break;
-    const level = Math.min(...open.map((size) => widths[size.id]));
-    const lowest = open.filter((size) => widths[size.id] === level);
-    const next = Math.min(...open.filter((size) => widths[size.id] > level).map((size) => widths[size.id]), ...lowest.map(target));
-    const step = Math.min(next - level, Math.floor(room / lowest.length));
-    if (step <= 0) break;
-    for (const size of lowest) widths[size.id] += step;
-    room -= step * lowest.length;
+  // The labels of a share take the widest their texts want, all of them or none: a label still on two
+  // lines gains nothing from the room it would take from the name.
+  const shares = new Map<string, OperationColumnSize[]>();
+  for (const size of sizes) {
+    if (size.grows !== 'label') continue;
+    const share = size.share ?? size.id;
+    shares.set(share, [...(shares.get(share) ?? []), size]);
+  }
+  const reach = (set: OperationColumnSize[]) => Math.max(...set.map((size) => size.desired));
+  const cost = (set: OperationColumnSize[]) => set.reduce((sum, size) => sum + Math.max(0, reach(set) - widths[size.id]), 0);
+  for (const set of [...shares.values()].sort((one, other) => cost(one) - cost(other))) {
+    if (cost(set) === 0 || cost(set) > room) continue;
+    room -= cost(set);
+    for (const size of set) widths[size.id] = Math.max(widths[size.id], reach(set));
   }
 
   // A title on one line in some of its columns: the others follow when the room allows.
