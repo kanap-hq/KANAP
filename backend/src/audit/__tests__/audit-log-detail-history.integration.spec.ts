@@ -280,8 +280,11 @@ async function testParticipationReader(tenantId: string, data: HistorySeed) {
         table: 'app_asset_assignments', recordId: randomUUID(), action: 'update',
         before: { app_instance_id: instance.id, ids: [] }, after: { app_instance_id: instance.id, ids: [data.asset] },
       });
-      const { presented, statements } = await presentWithStatements(runner, tenantId, entryId, permissions, contributor.id);
+      const { presented, statements, references } = await presentWithStatements(runner, tenantId, entryId, permissions, contributor.id);
       assert.equal(presented?.table, 'applications');
+      const deployment = references.records?.[instance.id.toLowerCase()];
+      if (expected) assert.match(String((deployment as any)?.name), /Owned App/, 'the deployment of the owned application, by its application');
+      else withheld(deployment, 'application');
       assert.equal(
         statements.some((sql) => /\bFROM\s+app_instances\b/i.test(sql)), expected,
         expected ? 'the application the contributor owns reads its deployments' : 'an application outside the participation reads none of its deployments',
@@ -518,6 +521,77 @@ async function testOutsideHistoryIds(tenantId: string, data: HistorySeed, foreig
 }
 
 /**
+ * The shapes the screens write that the detail named as "Identifier" or read as nothing: a
+ * column's version, a contract's renewal task, a task's record, a deployment, a technology version,
+ * an asset's relations, and the owners and countries a file import writes as objects.
+ */
+async function testWrittenShapes(tenantId: string, data: HistorySeed) {
+  await withRunner(tenantId, async (runner) => {
+    const everything = { ...ALL_MODULES, tasks: 'reader' };
+    const write = (table: string, recordId: string, before: unknown, after: unknown) => audit(runner, {
+      table, recordId, action: before === null ? 'create' : 'update', before, after,
+    });
+    const [names] = await runner.query(
+      `SELECT (SELECT name FROM applications WHERE tenant_id = $1 AND id = $2) AS application,
+              (SELECT name FROM technologies WHERE tenant_id = $1 AND id = $3) AS technology,
+              (SELECT title FROM tasks WHERE tenant_id = $1 AND id = $4) AS task,
+              (SELECT name FROM contracts WHERE tenant_id = $1 AND id = $5) AS contract,
+              (SELECT name FROM assets WHERE tenant_id = $1 AND id = $6) AS asset,
+              (SELECT version_name FROM spend_versions WHERE tenant_id = $1 AND id = $7) AS version`,
+      [tenantId, data.application, data.technology, data.task, data.contractA, data.asset, data.opexVersion],
+    );
+    const [instance] = await runner.query(
+      `INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'test') RETURNING id`, [tenantId, data.application],
+    );
+    const [version] = await runner.query(
+      `INSERT INTO technology_versions (tenant_id, technology_id, label) VALUES ($1, $2, '16.4') RETURNING id`, [tenantId, data.technology],
+    );
+    const gone = randomUUID();
+    const nameIn = async (entryId: string, id: string, permissions: Record<string, string> = everything) => {
+      const record = (await detail(runner, tenantId, entryId, permissions)).referenced_records?.[id.toLowerCase()] as any;
+      return record && 'name' in record ? [record.ref, record.name].filter(Boolean).join(' ') : record;
+    };
+
+    const column = await write('spend_round_inputs', randomUUID(), null, { version_id: data.opexVersion, measure: 'actual', method: 'manual' });
+    assert.match(String(await nameIn(column, data.opexVersion)), new RegExp(`${names.version}$`), 'a column\'s version, by its line and its name');
+    withheld((await detail(runner, tenantId, column, ORGANIZATION_ONLY)).referenced_records?.[data.opexVersion.toLowerCase()], 'budget_line');
+
+    const renewal = await write('contracts', data.contractA, { renewal_task: null }, { renewal_task: { task_id: data.task, item_number: 5, term_end: '2027-03-31', deadline: '2026-12-31' } });
+    assert.match(String(await nameIn(renewal, data.task)), new RegExp(names.task), 'a contract\'s renewal task');
+
+    const task = await write('tasks', randomUUID(), null, { title: 'Decide', related_object_type: 'contract', related_object_id: data.contractA });
+    assert.match(String(await nameIn(task, data.contractA)), new RegExp(names.contract), 'a task\'s record, by its type');
+
+    const deployment = await write('app_asset_assignments', randomUUID(), null, { app_instance_id: instance.id, asset_id: data.asset, role: 'virtualization' });
+    assert.match(String(await nameIn(deployment, instance.id)), new RegExp(names.application), 'a deployment, by its application');
+    withheld((await detail(runner, tenantId, deployment, ORGANIZATION_ONLY)).referenced_records?.[instance.id.toLowerCase()], 'application');
+    const goneDeployment = await write('app_asset_assignments', randomUUID(), null, { app_instance_id: gone, asset_id: data.asset });
+    assert.deepEqual(await nameIn(goneDeployment, gone), { deleted: true }, 'a deleted deployment');
+
+    const os = await write('asset_technologies', data.technology, null, { asset_id: data.asset, technology_version_id: version.id, source: 'manual' });
+    assert.match(String(await nameIn(os, version.id)), new RegExp(`${names.technology} · 16\\.4$`), 'a technology version, by its technology and its label');
+
+    const relations = await write('asset_relations', randomUUID(), { relations: [] }, { relations: [{ related_asset_id: data.asset, relation_type: 'contains' }] });
+    assert.match(String(await nameIn(relations, data.asset)), new RegExp(names.asset), 'an asset\'s related asset');
+
+    // Every read names its tenant.
+    const { statements } = await presentWithStatements(runner, tenantId, deployment, everything);
+    for (const sql of statements.filter((query) => /\bFROM\b/i.test(query))) assert.match(sql, /tenant_id/, `a read without its tenant: ${sql}`);
+
+    // The owners and countries a file import writes as objects read as the screens' strings do.
+    const owners = await write('application_owners', data.application, [], [{ user_id: data.owner, owner_type: 'business' }]);
+    const ownersRead = await detail(runner, tenantId, owners, ALL_MODULES);
+    named(change(ownersRead.history?.item, 'owner_business').after, 'user', (await runner.query(
+      `SELECT trim(concat(first_name, ' ', last_name)) AS name FROM users WHERE tenant_id = $1 AND id = $2`, [tenantId, data.owner],
+    ))[0].name);
+    const residency = await write('application_data_residency', data.application, [], [{ country_iso: 'DE' }, { country_iso: 'FR' }]);
+    const countries = (await detail(runner, tenantId, residency, ALL_MODULES)).history?.item.changes.map((entry) => entry.after);
+    assert.deepEqual(countries, ['DE', 'FR'], 'the countries a file import writes');
+  });
+  console.log('  a column\'s version, a renewal task, a task\'s record, a deployment, a version, relations and imported sets are named: OK');
+}
+
+/**
  * The hidden fields that declare their family (`hidden(reason, family)`): the record's History tab
  * presents none of them and sends none of their ids to the database; only the audit log detail
  * names them.
@@ -680,6 +754,7 @@ async function run() {
     await testForeignIdAndOwnData(tenantId, data, entries, foreignAsset);
     await testNamedIdentifiers(tenantId, data);
     await testOutsideHistoryIds(tenantId, data, foreignAsset);
+    await testWrittenShapes(tenantId, data);
     await testHiddenFieldsOnHistoryTab(tenantId, data);
     await testLineNature(tenantId, data);
     await testSideWithoutModule(tenantId, data);

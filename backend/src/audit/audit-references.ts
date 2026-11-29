@@ -2,9 +2,10 @@ import { hasLevel } from '../common/relations/relations-access';
 import { BUDGET_LINE_TABLE, BUDGET_NATURES, naturesAnd } from '../spend/budget-nature';
 import { RECORD_HISTORY, recordHistoryChildKind, recordHistoryEntry, type RecordHistoryRecord } from './record-history.inventory';
 import { historyFields } from './record-history/fields';
-import { recordIsVisible, REFERENCE_FAMILIES, resolveReferences, type FamilyKey, type ReferenceReader } from './record-history/families';
+import { existingIds, familyVisibilitySql, recordIsVisible, REFERENCE_FAMILIES, resolveReferences, type FamilyKey, type ReferenceReader } from './record-history/families';
 import { loadPageContext, type PageContextReader } from './record-history/page-context';
 import { presentItem, type RecordHistoryItem } from './record-history/presenters';
+import { taskRelatedFamily } from './record-history/records/tasks';
 
 /**
  * The records an audit entry names, for its detail (`GET /audit-logs/:id`): the record of the
@@ -53,13 +54,86 @@ function uuidsOf(value: unknown): string[] {
 }
 
 /** The id field of the objects of a list outside the history (`<table>.<field>`): a subnet's location. */
-const OBJECT_LIST_ID_FIELDS: Readonly<Record<string, string>> = { 'tenants.subnets': 'location_id' };
+const OBJECT_ID_FIELDS: Readonly<Record<string, string>> = {
+  'tenants.subnets': 'location_id',
+  'contracts.renewal_task': 'task_id',
+  'asset_relations.relations': 'related_asset_id',
+};
 
-/** The ids of a field outside the history: an id, a list of ids, a map's values, or the id field of a list of objects. */
+/** The ids of a field outside the history: an id, a list of ids, a map's values, or the id field of an object or of a list of objects. */
 function outsideIds(table: string, field: string, value: unknown): string[] {
-  const idField = OBJECT_LIST_ID_FIELDS[`${table}.${field}`];
-  if (idField) return Array.isArray(value) ? value.flatMap((item) => (isObject(item) ? uuidsOf(item[idField]) : [])) : [];
+  const idField = OBJECT_ID_FIELDS[`${table}.${field}`];
+  if (idField) return (Array.isArray(value) ? value : [value]).flatMap((item) => (isObject(item) ? uuidsOf(item[idField]) : []));
   return uuidsOf(isObject(value) ? Object.values(value) : value);
+}
+
+/** The fields whose record's kind sits in another field of the payload: a task's record (`related_object_type`). */
+const POLYMORPHIC_REFERENCES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  tasks: { related_object_id: 'related_object_type' },
+};
+
+/**
+ * The ids of a row that is not a record of its own (a budget line's version, an application's
+ * deployment, a technology's version), each named by the record it belongs to (`parent`, a column
+ * of `table`), read under that record's family, and its own label (`suffix`) when it has one.
+ */
+type DerivedReference = { family: FamilyKey; table: string; parent: string; suffix: string | null };
+const LINE_VERSION: DerivedReference = { family: 'budget_line', table: 'spend_versions', parent: 'spend_item_id', suffix: 'version_name' };
+const DEPLOYMENT: DerivedReference = { family: 'application', table: 'app_instances', parent: 'application_id', suffix: null };
+const TECHNOLOGY_VERSION: DerivedReference = { family: 'technology', table: 'technology_versions', parent: 'technology_id', suffix: 'label' };
+const DERIVED_REFERENCES: Readonly<Record<string, Readonly<Record<string, DerivedReference>>>> = {
+  spend_round_inputs: { version_id: LINE_VERSION },
+  capex_round_inputs: { version_id: LINE_VERSION },
+  app_asset_assignments: { app_instance_id: DEPLOYMENT },
+  asset_technologies: { technology_version_id: TECHNOLOGY_VERSION },
+  application_technologies: { technology_version_id: TECHNOLOGY_VERSION },
+};
+
+type DerivedRow = { id: string; parent: string; suffix: string | null };
+
+/**
+ * The rows of a derived reference whose record the reader may read, one query scoped by
+ * `tenant_id`: of the given records, or else of the records the family's own rule lets through, so
+ * that no row of a record outside the reader's participation is read (its History tab answers 404).
+ */
+async function readDerivedRows(
+  reader: ReferenceReader, reference: DerivedReference, wanted: string[], parents?: string[],
+): Promise<DerivedRow[]> {
+  const spec = REFERENCE_FAMILIES[reference.family];
+  const params: unknown[] = [reader.tenantId, wanted];
+  let gate: string;
+  if (parents) {
+    params.push(parents);
+    gate = ` AND d.${reference.parent} = ANY($3::uuid[])`;
+  } else {
+    if (spec.visibility.check) return [];
+    const visibility = await familyVisibilitySql(reader, reference.family, new Map(), params);
+    gate = ` AND EXISTS (SELECT 1 FROM ${spec.table} r WHERE r.tenant_id = d.tenant_id AND r.id = d.${reference.parent}${visibility})`;
+  }
+  const rows: DerivedRow[] = await reader.manager.query(
+    `SELECT d.id::text AS id, d.${reference.parent}::text AS parent, ${reference.suffix ? `d.${reference.suffix}` : 'NULL::text'} AS suffix
+       FROM ${reference.table} d
+      WHERE d.tenant_id = $1 AND d.id = ANY($2::uuid[])${gate}`,
+    params,
+  );
+  return rows.map((row) => ({ id: row.id.toLowerCase(), parent: row.parent.toLowerCase(), suffix: row.suffix?.trim() || null }));
+}
+
+/** The record the write resolved as the entry's parent, when it is the derived reference's record. */
+function entryParent(entry: AuditEntryPayload, reference: DerivedReference): string | null {
+  return entry.parent_table === REFERENCE_FAMILIES[reference.family].table && isUuid(entry.parent_id)
+    ? entry.parent_id.toLowerCase()
+    : null;
+}
+
+/** The ids each derived reference of the entry asks for. */
+function derivedIds(entry: AuditEntryPayload): Array<{ reference: DerivedReference; ids: string[] }> {
+  const fields = DERIVED_REFERENCES[entry.table_name];
+  if (!fields) return [];
+  return Object.entries(fields).map(([field, reference]) => ({
+    reference,
+    ids: Array.from(new Set([entry.before_json, entry.after_json].flatMap((side) => (isObject(side) ? uuidsOf(side[field]) : [])))),
+  })).filter((wanted) => wanted.ids.length > 0);
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -140,6 +214,9 @@ export function auditParentCandidates(entry: AuditEntryPayload): AuditRecordKey[
 const OUTSIDE_HISTORY_FAMILIES: Readonly<Record<string, Readonly<Record<string, FamilyKey>>>> = {
   portfolio_streams: { category_id: 'portfolio_category' },
   tenants: { subnets: 'location' },
+  // A contract's renewal decision task, and an asset's relations to other assets.
+  contracts: { renewal_task: 'task' },
+  asset_relations: { relations: 'asset' },
   // The Netbox matches: a site imports into a location, a cluster's machines join an asset.
   ai_adapter_configs: { site_map: 'location', cluster_map: 'asset' },
   allocation_rules: { company_ids: 'company' },
@@ -167,6 +244,10 @@ const SETTING_NAMES: Readonly<Record<string, Readonly<Record<string, { table: st
   },
   portfolio_teams: {
     parent_id: { table: 'portfolio_teams', parent: 'contributor', kind: 'team' },
+  },
+  // The model of the assistant: a model's name, for every reader of the entry, as the AI settings name it.
+  ai_settings: {
+    chat_model_config_id: { table: 'ai_model_configs', parent: 'user', kind: 'record' },
   },
 };
 
@@ -212,6 +293,9 @@ export function auditReferenceIds(entry: AuditEntryPayload): Map<FamilyKey, Set<
       // Outside the history, the ids may sit in a map of matches or in a list of objects.
       if (family) add(family, outsideFamily ? outsideIds(entry.table_name, field, value) : uuidsOf(value));
       else if (isPersonField(field)) add('user', uuidsOf(value));
+      const kindField = POLYMORPHIC_REFERENCES[entry.table_name]?.[field];
+      const polymorphic = kindField ? taskRelatedFamily(side[kindField]) : null;
+      if (polymorphic) add(polymorphic, uuidsOf(value));
     }
     // A budget line's dimensions (`analytics_values`): the dimension by its key, its value by the
     // category, as the line's history names them.
@@ -242,7 +326,29 @@ export async function loadAuditReferences(
 ): Promise<AuditReferences> {
   const ids = auditReferenceIds(entry);
   const settings = settingIds(entry);
-  if (ids.size === 0 && settings.size === 0) return {};
+  const derived = derivedIds(entry);
+  if (ids.size === 0 && settings.size === 0 && derived.length === 0) return {};
+  // A derived id is named by the record it belongs to: that record joins the ids of its family. The
+  // entry's parent, resolved at write time, names it without a read; else a read gated by the
+  // record's own rule finds it.
+  const derivedRows: Array<{
+    reference: DerivedReference; wanted: string[]; parent: string | null; found: Map<string, DerivedRow>; present: Set<string>;
+  }> = [];
+  for (const { reference, ids: wanted } of derived) {
+    const known = readable[reference.family] ? entryParent(entry, reference) : null;
+    let found = new Map<string, DerivedRow>();
+    let present = new Set<string>();
+    if (readable[reference.family] && !known) {
+      found = new Map((await readDerivedRows(reader, reference, wanted)).map((row) => [row.id, row]));
+      // A row the reader's scope hides is withheld, never deleted.
+      present = await existingIds(reader, reference.table, wanted.filter((id) => !found.has(id)));
+    }
+    const parents = ids.get(reference.family) ?? new Set<string>();
+    if (known) parents.add(known);
+    for (const row of found.values()) parents.add(row.parent);
+    if (parents.size > 0) ids.set(reference.family, parents);
+    derivedRows.push({ reference, wanted, parent: known, found, present });
+  }
   const { rows, deleted } = await resolveReferences(reader, ids, readable);
   // Every family that asks for an id: a link written from either side asks for it in two.
   const familiesOf = new Map<string, FamilyKey[]>();
@@ -260,6 +366,31 @@ export async function loadAuditReferences(
     else {
       const possible = families.filter((family) => !deleted.get(family)?.has(id));
       records[id] = { hidden: true, kind: possible.length === 1 ? possible[0] : 'record' };
+    }
+  }
+  for (const derivedRow of derivedRows) {
+    const { reference, wanted, parent } = derivedRow;
+    let { found, present } = derivedRow;
+    if (parent) {
+      const record = records[parent];
+      if (!record || !('ref' in record)) {
+        // The record is withheld or deleted: so is its row, and none of its rows is read.
+        for (const id of wanted) records[id] = record ?? { hidden: true, kind: reference.family };
+        continue;
+      }
+      found = new Map((await readDerivedRows(reader, reference, wanted, [parent])).map((row) => [row.id, row]));
+      present = await existingIds(reader, reference.table, wanted.filter((id) => !found.has(id)));
+    }
+    for (const id of wanted) {
+      const row = found.get(id);
+      if (!row) {
+        records[id] = readable[reference.family] && !present.has(id) ? { deleted: true } : { hidden: true, kind: reference.family };
+        continue;
+      }
+      const record = records[row.parent];
+      records[id] = record && 'ref' in record
+        ? { ref: record.ref, name: [record.name, row.suffix].filter(Boolean).join(' · ') || null }
+        : record ?? { hidden: true, kind: reference.family };
     }
   }
   for (const [table, setting] of settings) {
