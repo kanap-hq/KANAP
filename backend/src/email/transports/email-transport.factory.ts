@@ -1,52 +1,33 @@
 import { Logger } from '@nestjs/common';
-import {
-  buildDisabledEmailMessage,
-  describeSmtpConfigurationIssue,
-  hasAnySmtpEnvConfigured,
-  isSingleTenantEmailDeployment,
-  readResendApiKey,
-  readResendFromEmail,
-  readSmtpConfig,
-} from '../email-config';
+import { chooseEmailTransport, type EmailLogLine, type EmailTransportChoice, resolvedEmailSettings } from '../email-config';
+import type { InstallationSettingsSnapshot } from '../../installation/installation-settings.snapshot';
 import type { EmailTransport } from './email-transport.interface';
 import { DisabledEmailTransport } from './disabled-email.transport';
 import { ResendTransport } from './resend.transport';
-import { SmtpTransport } from './smtp.transport';
+import { SmtpTransport, type SmtpTimeouts } from './smtp.transport';
 
-export function createEmailTransport(logger: Logger): EmailTransport {
-  const singleTenant = isSingleTenantEmailDeployment();
-  const resendApiKey = readResendApiKey();
-
-  if (singleTenant) {
-    const smtpIssue = describeSmtpConfigurationIssue();
-    const smtpConfig = readSmtpConfig();
-    if (smtpConfig) {
-      if (smtpConfig.passwordEnvName === 'SMTP_PASS') {
-        logger.warn('SMTP_PASS is deprecated; use SMTP_PASSWORD instead.');
-      }
-      logger.log(`Email transport selected: smtp (${smtpConfig.host}:${smtpConfig.port}, secure=${smtpConfig.secure})`);
-      return new SmtpTransport(smtpConfig);
-    }
-
-    if (smtpIssue) {
-      logger.warn(`SMTP configuration incomplete; ${smtpIssue}`);
-    }
-
-    if (resendApiKey) {
-      logger.log('Email transport selected: resend');
-      return new ResendTransport(resendApiKey, readResendFromEmail());
-    }
-  } else {
-    if (hasAnySmtpEnvConfigured()) {
-      logger.warn('SMTP configuration is ignored in multi-tenant deployments; cloud email remains on Resend.');
-    }
-
-    if (resendApiKey) {
-      logger.log('Email transport selected: resend');
-      return new ResendTransport(resendApiKey, readResendFromEmail());
-    }
+/** The transport of a choice; `timeouts` for a test, which waits less than the queue. */
+export function buildEmailTransport(choice: EmailTransportChoice, timeouts?: SmtpTimeouts): EmailTransport {
+  switch (choice.kind) {
+    case 'smtp':
+      return new SmtpTransport(choice.smtp, timeouts);
+    case 'resend':
+      return new ResendTransport(choice.apiKey, choice.from);
+    case 'disabled':
+      return new DisabledEmailTransport(choice.message);
   }
+}
 
-  logger.warn('No outbound email transport configured; email sending is disabled.');
-  return new DisabledEmailTransport(buildDisabledEmailMessage());
+export function logEmailTransportChoice(logger: Pick<Logger, 'log' | 'warn'>, lines: readonly EmailLogLine[]): void {
+  for (const line of lines) {
+    if (line.level === 'warn') logger.warn(line.message);
+    else logger.log(line.message);
+  }
+}
+
+/** The transport the e-mail settings call for now, with its log lines. Throws the start-up arrests of the file. */
+export function createEmailTransport(logger: Logger, snapshot?: InstallationSettingsSnapshot): EmailTransport {
+  const choice = chooseEmailTransport(resolvedEmailSettings(snapshot));
+  logEmailTransportChoice(logger, choice.lines);
+  return buildEmailTransport(choice);
 }

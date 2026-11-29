@@ -74,7 +74,8 @@ const DYNAMIC_READERS: Record<string, { names: readonly string[]; builtFrom?: st
   },
   // The installation settings read the variable of each setting their domains declare, and its former names.
   'src/installation/installation-settings.ts': {
-    names: INSTALLATION_DOMAINS.flatMap((domain) => domain.settings.flatMap((setting) => [setting.env, ...(setting.aliases ?? [])])),
+    names: INSTALLATION_DOMAINS.flatMap((domain) => domain.settings.flatMap((setting) => [setting.env, ...(setting.aliases ?? [])]))
+      .filter((name): name is string => typeof name === 'string'),
   },
   'src/installation/settings-encryption-secret.ts': { names: [SETTINGS_ENCRYPTION_SECRET_VARIABLE, SETTINGS_ENCRYPTION_SECRET_FORMER_VARIABLE] },
   'src/common/converter-env.ts': { names: [], why: 'copies the system variables (PATH, HOME, LANG, ...) into the environment of the converter it starts' },
@@ -101,6 +102,7 @@ const NOT_VARIABLES: Record<string, string> = {
   XDG_CACHE_HOME: 'system variable copied into the environment of the document converter',
   XDG_CONFIG_HOME: 'system variable copied into the environment of the document converter',
   AI_WEB_SEARCH_READY: 'switch of Features that the installation settings recompute (installation/installation-settings.ts)',
+  EMAIL_ENABLED: 'switch of Features that the installation settings recompute (installation/installation-settings.ts)',
 };
 
 const VARIABLE_LITERAL = /['"]([A-Z][A-Z0-9]*_[A-Z0-9_]+)['"]/g;
@@ -332,6 +334,9 @@ function testCoverage() {
 }
 
 const AI_INSTALLATION_SCREEN = new Set(['BRAVE_SEARCH_API_KEY', 'AI_CHAT_MAX_TOKENS', 'AI_AGENT_VISION_MAX_IMAGES', 'AI_AGENT_VISION_MAX_IMAGE_BYTES']);
+const EMAIL_INSTALLATION_SCREEN = new Set([
+  'RESEND_API_KEY', 'RESEND_FROM_EMAIL', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_USER', 'SMTP_PASSWORD', 'SMTP_PASS', 'SMTP_FROM',
+]);
 
 function testRegistryShape() {
   const names = ENV_REGISTRY.map((variable) => variable.name);
@@ -341,8 +346,9 @@ function testRegistryShape() {
     assert.match(label, /^[A-Z][A-Z0-9_]*(\*[A-Z0-9_]*)*$/, label);
     assert.equal(variable.family, label.includes('*'), label);
     assert.ok(variable.modes.length > 0, `${label}: modes`);
-    // The AI settings of the installation are set on the Kad page (on-premise, by the operator).
-    assert.equal(variable.screen, AI_INSTALLATION_SCREEN.has(label) ? 'org.ai' : null, `${label}: screen`);
+    // The installation's settings set on a screen: AI on the Kad page, e-mail on the Email page.
+    const screen = AI_INSTALLATION_SCREEN.has(label) ? 'org.ai' : EMAIL_INSTALLATION_SCREEN.has(label) ? 'ops.email' : null;
+    assert.equal(variable.screen, screen, `${label}: screen`);
     if (!variable.family) {
       const families = ENV_REGISTRY.filter((other) => other.family && envNamePattern(other.name).test(label)).map((other) => other.name);
       assert.deepEqual(families, [], `${label} is not also a member of a family`);

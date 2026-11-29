@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Logger, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Logger, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { EntityManager } from 'typeorm';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -8,6 +8,8 @@ import { createRequestCommitThenRun } from '../common/import-connection';
 import { RATE_LIMITS } from '../common/rate-limit';
 import { UserRateLimitGuard } from '../common/rate-limit.guard';
 import { ReservedToUnscopedDataAccess } from '../data-access/reserved-operations';
+import type { EmailTestResult } from '../email/email-test';
+import { EmailService } from '../email/email.service';
 import { InstallationAdminGuard } from './installation-admin.guard';
 import { InstallationSettingsService } from './installation-settings.service';
 
@@ -39,6 +41,7 @@ export class InstallationSettingsController {
   constructor(
     private readonly settings: InstallationSettingsService,
     private readonly braveSearch: BraveSearchService,
+    private readonly email: EmailService,
   ) {}
 
   @Get('ai')
@@ -73,6 +76,42 @@ export class InstallationSettingsController {
     let result!: Awaited<ReturnType<BraveSearchService['testConnectivity']>>;
     await createRequestCommitThenRun(req)(async () => {
       result = await this.braveSearch.testConnectivity(key);
+    });
+    return result;
+  }
+
+  @Get('email')
+  async getEmail(@Tenant() ctx: TenantRequest) {
+    return this.settings.getState('email', requestManager(ctx));
+  }
+
+  /** As the AI page: the state read in the transaction, this process's snapshot once the response is sent. */
+  @Patch('email')
+  async updateEmail(@Body() body: Record<string, unknown>, @Tenant() ctx: TenantRequest, @Req() req: any) {
+    const state = await this.settings.update('email', body, { manager: requestManager(ctx), userId: ctx.userId || null });
+    this.refreshAfterResponse(req);
+    return state;
+  }
+
+  /**
+   * Tests the e-mail settings: the values of the page in the body, saved or not (none: those that
+   * apply), sends one message to the address of the person who asks, read in the request's
+   * transaction. The settings and the address are read, then that transaction is committed and its
+   * connection given back before the message leaves (up to 15 seconds). Nothing is written, no
+   * audit entry; the answer is `{ ok, code?, redirected?, tested_at }`, never what the provider said.
+   * Limited per user.
+   */
+  @Post('email/test')
+  @HttpCode(200)
+  @UseGuards(UserRateLimitGuard)
+  @Throttle({ default: RATE_LIMITS.emailTest })
+  async testEmail(@Body() body: Record<string, unknown> | undefined, @Tenant() ctx: TenantRequest, @Req() req: any): Promise<EmailTestResult> {
+    const manager = requestManager(ctx);
+    const resolved = await this.settings.resolveForTest('email', body ?? {}, manager);
+    const [person] = await manager.query(`SELECT email, locale FROM users WHERE id = $1 AND tenant_id = $2`, [ctx.userId, ctx.tenantId]);
+    let result!: EmailTestResult;
+    await createRequestCommitThenRun(req)(async () => {
+      result = await this.email.sendTest(resolved, { email: person?.email ?? null, locale: person?.locale ?? null });
     });
     return result;
   }

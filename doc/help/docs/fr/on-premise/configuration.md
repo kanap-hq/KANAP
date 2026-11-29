@@ -271,16 +271,20 @@ Kadratis utilise le client S3 du SDK AWS v3 ; tout fournisseur au comportement c
 
 ## Facultatif : e-mail via Resend
 
+Vous pouvez régler Resend sur la page [Courriel](../email.md) (**Administration → Installation → Courriel**) au lieu du fichier. Dès que le fichier définit l'une des deux variables ci-dessous, la page affiche les paramètres Resend verrouillés et c'est le fichier qui choisit le fournisseur.
+
 | Variable | Description | Exemple |
 |----------|-------------|---------|
 | `RESEND_API_KEY` | Clé d'API Resend | `re_xxxxx` |
 | `RESEND_FROM_EMAIL` | Adresse d'expédition. Renseignez une adresse que votre compte Resend est autorisé à utiliser : sans elle, le courrier part d'une adresse Kadratis. | `Kadratis <noreply@company.com>` |
 
-Sans cette configuration, Kadratis peut quand même envoyer des e-mails par SMTP dans les déploiements single-tenant. Si ni Resend ni SMTP n'est configuré, les fonctions d'e-mail sont désactivées, y compris les invitations d'utilisateurs et la réinitialisation de mot de passe. Voir [Réinitialisation du mot de passe](operations.md#reinitialisation-du-mot-de-passe) pour la solution de secours.
+Sans cette configuration, Kadratis peut quand même envoyer des e-mails par SMTP dans les déploiements single-tenant. Si ni Resend ni SMTP n'est configuré, dans le fichier ou sur la page Courriel, les fonctions d'e-mail sont désactivées, y compris les invitations d'utilisateurs et la réinitialisation de mot de passe. Voir [Réinitialisation du mot de passe](operations.md#reinitialisation-du-mot-de-passe) pour la solution de secours.
 
 ## Facultatif : e-mail via SMTP (single-tenant / on-premise uniquement)
 
 SMTP n'est pris en charge qu'avec `DEPLOYMENT_MODE=single-tenant`. Les déploiements multi-tenant / cloud continuent d'utiliser Resend.
+
+Vous pouvez régler le serveur SMTP sur la page [Courriel](../email.md) (**Administration → Installation → Courriel**) au lieu du fichier, sans redémarrage. Dès que le fichier définit l'une des variables ci-dessous, la page affiche tout le serveur SMTP verrouillé et c'est le fichier qui choisit le fournisseur. Un mot de passe saisi sur la page nécessite `SETTINGS_ENCRYPTION_SECRET` (voir [Facultatif : fonctions d'IA](#facultatif-fonctions-dia)).
 
 | Variable        | Description                          | Exemple                       |
 | --------------- | ------------------------------------ | ----------------------------- |
@@ -296,7 +300,7 @@ Remarques :
 - `SMTP_HOST` et `SMTP_FROM` sont tous deux requis. Avec un seul des deux, SMTP reste désactivé.
 - `SMTP_USER` et `SMTP_PASSWORD` vont ensemble : renseignez les deux, ou laissez les deux vides pour les relais qui font confiance à l'hôte ou à l'IP source. En renseigner un seul empêche l'API de démarrer.
 - Si `SMTP_SECURE` n'est pas défini, Kadratis utilise `true` par défaut pour le port `465` et `false` sinon.
-- Si SMTP et Resend sont tous deux configurés en mode single-tenant, SMTP est prioritaire.
+- Si le fichier configure à la fois SMTP et Resend en mode single-tenant, SMTP est prioritaire. Sur la page Courriel, c'est **Envoi par** qui choisit.
 - `SMTP_FROM` doit être une adresse que votre serveur SMTP est autorisé à utiliser comme expéditeur.
 - Un relais sur le serveur Kadratis lui-même : renseignez `SMTP_HOST=host.docker.internal`, qui est le chemin par lequel le conteneur API atteint le serveur. Le relais doit écouter sur l'adresse du bridge Docker (`172.17.0.1` par défaut). Un relais installé sur le serveur a aussi besoin d'une règle de pare-feu qui autorise son port depuis les réseaux Docker (voir la commande ci-dessous). Un relais exécuté comme conteneur Docker avec un port publié n'en a pas besoin.
 - L'adresse `172.17.0.1` n'existe qu'une fois Docker démarré. Un relais installé sur le serveur qui écoute sur cette adresse doit démarrer après Docker, comme le stockage dans l'[exemple d'installation](installation-example.md#5-stockage-objet-rustfs). Avec systemd, créez le fichier `/etc/systemd/system/<relay service>.service.d/override.conf` (le nom du service du relais à la place de `<relay service>`) avec deux lignes, `[Unit]` puis `After=docker.service`, et lancez `sudo systemctl daemon-reload`.
@@ -349,9 +353,11 @@ Cette règle concerne un relais installé sur le serveur. Un relais qui s'exécu
 
 ### Tester l'envoi des e-mails
 
-Après une modification des paramètres d'e-mail, recréez l'API (`docker compose -f infra/compose.onprem.yml up -d api`). Le journal de l'API affiche alors `Email transport selected` (voir [Ce que le journal de l'API affiche au démarrage](#ce-que-le-journal-de-lapi-affiche-au-demarrage)). Pour envoyer un message de test, ouvrez la page de connexion, choisissez **Mot de passe oublié** et saisissez l'e-mail d'un compte existant qui se connecte avec un mot de passe. Le message arrive avec un lien qui commence par votre `APP_BASE_URL`. Les comptes qui se connectent avec Microsoft Entra ne reçoivent aucun message de réinitialisation.
+Après une modification des variables d'e-mail du fichier, recréez l'API (`docker compose -f infra/compose.onprem.yml up -d api`). Le journal de l'API affiche alors `Email transport selected` (voir [Ce que le journal de l'API affiche au démarrage](#ce-que-le-journal-de-lapi-affiche-au-demarrage)). Une modification faite sur la page Courriel s'applique aussitôt.
 
-Quand l'envoi échoue, le message n'arrive pas et le journal de l'API contient une ligne `ERROR` avec la raison. Pour un relais dont l'API ne reconnaît pas le certificat, la raison est `unable to verify the first certificate` (ou `self-signed certificate`) et le code est `ESOCKET`. L'API ne fait pas confiance à l'autorité qui a signé le certificat du relais : voir [Certificats d'une autorité interne](#facultatif-certificats-dune-autorite-interne). Installer l'autorité sur le serveur lui-même ne change rien pour le conteneur.
+Pour envoyer un message de test, ouvrez **Administration → Installation → Courriel** et choisissez **Tester** sur la carte de votre fournisseur. Kadratis envoie un message à votre propre adresse de connexion, avec les valeurs de la carte, et indique sur la carte la raison d'un échec. Voir [Tester](../email.md#tester).
+
+Quand l'envoi d'une invitation ou d'une réinitialisation de mot de passe échoue, le message n'arrive pas et le journal de l'API contient une ligne `ERROR` avec la raison. Pour un relais dont l'API ne reconnaît pas le certificat, la raison est `unable to verify the first certificate` (ou `self-signed certificate`) et le code est `ESOCKET`. L'API ne fait pas confiance à l'autorité qui a signé le certificat du relais : voir [Certificats d'une autorité interne](#facultatif-certificats-dune-autorite-interne). Installer l'autorité sur le serveur lui-même ne change rien pour le conteneur.
 
 ## Facultatif : certificats d'une autorité interne
 
@@ -394,11 +400,11 @@ Toutes les fonctions d'IA sont désactivées par défaut sur une installation on
 | `AI_CHAT_ENABLED` | Active l'[assistant conversationnel Kad](../ai-assistant.md) pour l'installation. | `false` |
 | `AI_MCP_ENABLED` | Active le serveur MCP : les clés API et les connexions sans clé. Voir [Connecter des assistants IA via MCP](#connecting-ai-assistants-over-mcp). | `false` |
 | `AI_SETTINGS_ENABLED` | Ouvre **Administration → Intelligence artificielle** (modèles IA, paramètres Kad) et les [agents](../agents-overview.md) aux administrateurs. Sans lui, personne ne peut configurer de fournisseur. | `false` |
-| `SETTINGS_ENCRYPTION_SECRET` | Secret qui chiffre les clés de fournisseur et les jetons de connexion que vous saisissez dans Kadratis. Générez-le avec `openssl rand -hex 32`. Son ancien nom, `AI_SETTINGS_ENCRYPTION_SECRET`, fonctionne encore. | *non défini* |
+| `SETTINGS_ENCRYPTION_SECRET` | Secret qui chiffre les clés de fournisseur, les jetons de connexion, le mot de passe SMTP et la clé Resend que vous saisissez dans Kadratis. Générez-le avec `openssl rand -hex 32`. Son ancien nom, `AI_SETTINGS_ENCRYPTION_SECRET`, fonctionne encore. | *non défini* |
 
 Remarques :
 
-- Sans `SETTINGS_ENCRYPTION_SECRET`, Kadratis refuse de stocker une clé de fournisseur (« AI secret storage is not configured on this instance »). Si des clés sont déjà stockées, l'API le signale dans son journal au démarrage.
+- Sans `SETTINGS_ENCRYPTION_SECRET`, Kadratis refuse de stocker une clé de fournisseur (« AI secret storage is not configured on this instance »), un mot de passe SMTP ou une clé Resend. Si des clés sont déjà stockées, l'API le signale dans son journal au démarrage.
 - Modifier `SETTINGS_ENCRYPTION_SECRET` par la suite rend les clés stockées illisibles. Sauvegardez-le avec `.env`, et saisissez de nouveau les clés si vous le perdez.
 - Si votre `.env` emploie encore `AI_SETTINGS_ENCRYPTION_SECRET`, gardez cette variable, ou renommez-la en gardant la même valeur. L'API refuse de démarrer si les deux noms sont définis avec des valeurs différentes.
 - Une installation on-premise ne comprend aucun modèle : vous ajoutez votre propre fournisseur ou serveur de modèles dans **Administration → Intelligence artificielle → Modèles IA**. Voir [Modèles IA](../ai-models.md) et [Paramètres Kad](../ai-settings.md). Chaque tenant y a aussi ses propres interrupteurs.

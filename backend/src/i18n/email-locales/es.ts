@@ -277,6 +277,12 @@ export const es: EmailStrings = {
       textAction: 'Abrir {{organisation}}: {{url}}',
     },
   },
+  installation: {
+    testMessage: {
+      subject: `Mensaje de prueba de ${PRODUCT_NAME}`,
+      sentence: `Este mensaje confirma que ${PRODUCT_NAME} puede enviar correos electrónicos desde su instalación. No tiene que hacer nada más.`,
+    },
+  },
   workspace: {
     reset: {
       subject: 'Su espacio {{organisation}} se ha restablecido',

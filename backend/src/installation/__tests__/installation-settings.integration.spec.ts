@@ -16,6 +16,7 @@ import { assertThrowawayConnection, assertThrowawayDatabase } from '../../common
 import { missingEncryptionSecretWarning } from '../settings-encryption-secret';
 import { BraveSearchService } from '../../ai/web-search/brave-search.service';
 import { InstallationAiSettings1856320000000 as Migration } from '../../migrations/1856320000000-installation-ai-settings';
+import { EmailService } from '../../email/email.service';
 import { InstallationSettingsController } from '../installation-settings.controller';
 import { InstallationSettingsService } from '../installation-settings.service';
 import { InstallationSettingsSnapshot } from '../installation-settings.snapshot';
@@ -358,7 +359,7 @@ async function testSnapshotFollowsTheCommit(seeded: Seeded) {
   await each([
     ['a rolled back write leaves the snapshot and the switch', async () => {
       const { service, snapshot } = services();
-      const controller = new InstallationSettingsController(service, new BraveSearchService());
+      const controller = new InstallationSettingsController(service, new BraveSearchService(), new EmailService());
       await service.refresh();
       const switchBefore = Features.AI_WEB_SEARCH_READY;
       const refreshes = watchRefreshes(service);
@@ -378,7 +379,7 @@ async function testSnapshotFollowsTheCommit(seeded: Seeded) {
     }],
     ['a committed write reaches the snapshot once the response is sent', async () => {
       const { service, snapshot } = services();
-      const controller = new InstallationSettingsController(service, new BraveSearchService());
+      const controller = new InstallationSettingsController(service, new BraveSearchService(), new EmailService());
       await service.refresh();
       const refreshes = watchRefreshes(service);
       const runner = await begin(seeded.tenantId);
@@ -397,7 +398,7 @@ async function testSnapshotFollowsTheCommit(seeded: Seeded) {
     }],
     ['a refresh begun before a commit does not bring the former row back', async () => {
       const { service, snapshot } = services();
-      const controller = new InstallationSettingsController(service, new BraveSearchService());
+      const controller = new InstallationSettingsController(service, new BraveSearchService(), new EmailService());
       await service.refresh();
       const formerValue = chat(snapshot);
       const [former] = await dataSource.query(
