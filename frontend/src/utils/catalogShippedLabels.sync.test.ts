@@ -3,6 +3,7 @@ import '../i18n';
 import { CATALOG_LISTS, catalogDefaults } from '../hooks/useLocalizedItOpsSettings';
 import { localizeCatalogItem } from './catalogLocalization';
 import { keepsShippedName, localizeTaskType } from './taskTypeLocalization';
+import { EMPLOYMENT_TYPE_SOURCE, employmentTypeLabel } from './employmentTypeLocalization';
 
 // The backend accepts in imports the labels the app shows for shipped catalog values
 // (backend/src/it-ops-settings/shipped-catalog-labels.json). This keeps that table equal to what
@@ -12,7 +13,11 @@ import { keepsShippedName, localizeTaskType } from './taskTypeLocalization';
 const LOCALES = ['en', 'fr', 'de', 'es'] as const;
 
 type ShippedLabels = { source: string; en: string; fr: string; de: string; es: string; former?: ShippedLabels[] };
-type ShippedFile = { catalog: Record<string, Record<string, ShippedLabels>>; taskTypes: Record<string, ShippedLabels> };
+type ShippedFile = {
+  catalog: Record<string, Record<string, ShippedLabels>>;
+  taskTypes: Record<string, ShippedLabels>;
+  employmentTypes: Record<string, ShippedLabels>;
+};
 type NodeFs = { existsSync(path: URL): boolean; readFileSync(path: URL, encoding: 'utf8'): string };
 
 const fs = (globalThis as unknown as { process: { getBuiltinModule(id: 'node:fs'): NodeFs } }).process.getBuiltinModule('node:fs');
@@ -23,6 +28,7 @@ const shipped: ShippedFile | null = fs.existsSync(SHIPPED_FILE) ? JSON.parse(fs.
 if (!shipped) console.warn(`Skipping the shipped catalog labels check: ${SHIPPED_FILE.pathname} is missing.`);
 const SHIPPED_CATALOG_LABELS = shipped?.catalog ?? {};
 const SHIPPED_TASK_TYPE_LABELS = shipped?.taskTypes ?? {};
+const SHIPPED_EMPLOYMENT_TYPE_LABELS = shipped?.employmentTypes ?? {};
 
 describe.skipIf(!shipped)('shipped catalog labels shared with the backend import', () => {
   it('lists every shipped value the frontend translates, with the same source label', () => {
@@ -71,6 +77,15 @@ describe.skipIf(!shipped)('shipped catalog labels shared with the backend import
       expect(keepsShippedName(entry.source, code)).toBe(true);
       for (const locale of LOCALES) {
         expect(`${code}.${locale}: ${localizeTaskType({ name: entry.source, code }, locale).name}`).toBe(`${code}.${locale}: ${entry[locale]}`);
+      }
+    }
+  });
+
+  it('gives each built-in contract type the name the frontend shows in each language', () => {
+    expect(Object.fromEntries(Object.entries(SHIPPED_EMPLOYMENT_TYPE_LABELS).map(([key, entry]) => [key, entry.source]))).toEqual(EMPLOYMENT_TYPE_SOURCE);
+    for (const [key, entry] of Object.entries(SHIPPED_EMPLOYMENT_TYPE_LABELS)) {
+      for (const locale of LOCALES) {
+        expect(`${key}.${locale}: ${employmentTypeLabel({ name: entry.source, is_system: true }, locale)}`).toBe(`${key}.${locale}: ${entry[locale]}`);
       }
     }
   });

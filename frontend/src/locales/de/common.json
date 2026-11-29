@@ -1628,6 +1628,12 @@
       "description": "Serviceunterbrechung oder Sicherheitsereignis"
     }
   },
+  "employmentTypes": {
+    "internal": "Intern",
+    "external": "Extern",
+    "apprentice": "Auszubildender",
+    "other": "Sonstige"
+  },
   "tenant": {
     "notFound": {
       "title": "Arbeitsbereich nicht gefunden",

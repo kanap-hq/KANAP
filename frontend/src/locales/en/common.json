@@ -1628,6 +1628,12 @@
       "description": "Service disruption or security event"
     }
   },
+  "employmentTypes": {
+    "internal": "Internal",
+    "external": "External",
+    "apprentice": "Apprentice",
+    "other": "Other"
+  },
   "tenant": {
     "notFound": {
       "title": "Workspace not found",

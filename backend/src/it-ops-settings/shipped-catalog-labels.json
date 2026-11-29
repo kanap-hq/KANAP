@@ -218,7 +218,7 @@
   "employmentTypes": {
     "internal": {"source": "Internal", "en": "Internal", "fr": "Interne", "de": "Intern", "es": "Interno"},
     "external": {"source": "External", "en": "External", "fr": "Externe", "de": "Extern", "es": "Externo"},
-    "apprentice": {"source": "Apprentice", "en": "Apprentice", "fr": "Apprenti", "de": "Auszubildende", "es": "Aprendiz"},
+    "apprentice": {"source": "Apprentice", "en": "Apprentice", "fr": "Apprenti", "de": "Auszubildender", "es": "Aprendiz"},
     "other": {"source": "Other", "en": "Other", "fr": "Autre", "de": "Sonstige", "es": "Otro"}
   }
 }

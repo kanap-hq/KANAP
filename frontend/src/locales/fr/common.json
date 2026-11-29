@@ -1628,6 +1628,12 @@
       "description": "Interruption de service ou événement de sécurité"
     }
   },
+  "employmentTypes": {
+    "internal": "Interne",
+    "external": "Externe",
+    "apprentice": "Apprenti",
+    "other": "Autre"
+  },
   "tenant": {
     "notFound": {
       "title": "Espace de travail introuvable",

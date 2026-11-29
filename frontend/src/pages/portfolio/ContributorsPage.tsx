@@ -28,6 +28,8 @@ import { useLocalStorageState } from '../../hooks/useLocalStorageState';
 import ContributorsSkillsMatrix, { type MatrixExportAction } from './components/ContributorsSkillsMatrix';
 import ExportFormatButton from '../../components/csv/ExportFormatButton';
 import ContributorsOrgChart from './components/ContributorsOrgChart';
+import { useCatalogLocale } from '../../hooks/useLocalizedTaskTypes';
+import { employmentTypeLabel } from '../../utils/employmentTypeLocalization';
 import { ORG_CHART_PARAMS } from './orgChart';
 import type { SkillOption } from './components/ContributorSkillsTab';
 
@@ -65,6 +67,7 @@ interface EmploymentType {
   id: string;
   name: string;
   is_active: boolean;
+  is_system?: boolean;
 }
 
 interface ContributorTimeStats {
@@ -105,6 +108,7 @@ export default function ContributorsPage() {
   const navigate = useNavigate();
   const { hasLevel } = useAuth();
   const { t } = useTranslation(['portfolio', 'common', 'errors']);
+  const catalogLocale = useCatalogLocale();
   const locale = useLocale();
   const canEdit = hasLevel('portfolio_settings', 'member');
 
@@ -304,7 +308,7 @@ export default function ContributorsPage() {
                   .filter((type) => type.is_active)
                   .map((type) => (
                     <MenuItem key={type.id} value={type.id} sx={drawerMenuItemSx}>
-                      {type.name}
+                      {employmentTypeLabel(type, catalogLocale)}
                     </MenuItem>
                   ))}
               </TextField>
