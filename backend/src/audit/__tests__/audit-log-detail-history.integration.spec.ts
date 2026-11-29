@@ -2,6 +2,7 @@
 import 'dotenv/config';
 import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import type { EntityManager, QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
 import { createRaceTenant, dropRaceTenant, seed } from '../../spend/__tests__/race-harness';
@@ -23,7 +24,7 @@ const YEAR = 2026;
 
 const ALL_MODULES: Record<string, string> = {
   organization: 'reader', budget: 'reader', applications: 'reader', infrastructure: 'reader', incidents: 'reader',
-  portfolio_projects: 'reader', contracts: 'reader',
+  portfolio_projects: 'reader', portfolio_requests: 'reader', contracts: 'reader',
 };
 const ORGANIZATION_ONLY: Record<string, string> = { organization: 'reader' };
 
@@ -155,6 +156,58 @@ async function testOrganizationReader(tenantId: string, entries: Entries) {
   console.log('  a reader of the organization alone reads the kind, never a name nor "deleted": OK');
 }
 
+/** The records of each kind a link set may list, and the table of the record that lists them. */
+const LINK_KINDS = {
+  application: { table: 'applications', seed: 'application' },
+  asset: { table: 'assets', seed: 'asset' },
+  contract: { table: 'contracts', seed: 'contractA' },
+  project: { table: 'portfolio_projects', seed: 'project' },
+  request: { table: 'portfolio_requests', seed: 'request' },
+  technology: { table: 'technologies', seed: 'technology' },
+} as const;
+type LinkKind = keyof typeof LINK_KINDS;
+
+/** The link sets written from either side: the label and its two kinds. */
+const LINK_SETS: ReadonlyArray<[string, LinkKind, LinkKind]> = [
+  ['application_contracts', 'application', 'contract'],
+  ['asset_contracts', 'asset', 'contract'],
+  ['application_projects', 'application', 'project'],
+  ['asset_projects', 'asset', 'project'],
+  ['portfolio_request_applications', 'application', 'request'],
+  ['portfolio_request_assets', 'asset', 'request'],
+  ['technology_contracts', 'technology', 'contract'],
+  ['technology_projects', 'technology', 'project'],
+];
+
+/**
+ * A link set whose writing record was deleted: the payload lists records of the other kind, so the
+ * row reads on the side whose kind the payload lists, never on a record of the first kind in the
+ * inventory. With both records gone, nothing is presented.
+ */
+async function testDeletedRecordSide(tenantId: string, data: HistorySeed) {
+  await withRunner(tenantId, async (runner) => {
+    for (const [label, first, second] of LINK_SETS) {
+      for (const [listed, writer] of [[first, second], [second, first]] as const) {
+        const listedId = data[LINK_KINDS[listed].seed];
+        const entryId = await audit(runner, {
+          table: label, recordId: randomUUID(), action: 'update', before: { ids: [] }, after: { ids: [listedId] },
+        });
+        const read = await detail(runner, tenantId, entryId, ALL_MODULES);
+        assert.equal(read.history?.table, LINK_KINDS[writer].table, `${label} written from a deleted ${writer} reads on the ${writer}`);
+        const added = change(read.history?.item, listed);
+        assert.equal(added.event, 'added', `${label}: the ${listed} is added`);
+        const after = added.after as any;
+        assert.ok(after?.kind === listed && typeof after.label === 'string' && !after.hidden, `${label}: the ${listed} is named: ${JSON.stringify(after)}`);
+      }
+      const gone = await audit(runner, {
+        table: label, recordId: randomUUID(), action: 'update', before: { ids: [] }, after: { ids: [randomUUID()] },
+      });
+      assert.equal((await detail(runner, tenantId, gone, ALL_MODULES)).history, undefined, `${label}: both records deleted, nothing presented`);
+    }
+  });
+  console.log('  a link set whose writing record is deleted reads on the side its payload lists: OK');
+}
+
 /** Every statement the presentation sends names its tenant. */
 async function testTenantPredicate(tenantId: string, entries: Entries) {
   await withRunner(tenantId, async (runner) => {
@@ -201,6 +254,7 @@ async function run() {
     await testPresented(tenantId, data, entries);
     await testOrganizationReader(tenantId, entries);
     await testTenantPredicate(tenantId, entries);
+    await testDeletedRecordSide(tenantId, data);
     console.log('audit-log-detail-history.integration.spec: ok');
   } finally {
     await dropRaceTenant(tenantId);

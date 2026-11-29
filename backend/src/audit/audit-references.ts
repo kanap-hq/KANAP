@@ -1,7 +1,7 @@
 import { hasLevel } from '../common/relations/relations-access';
 import { RECORD_HISTORY, recordHistoryChildKind, recordHistoryEntry, type RecordHistoryRecord } from './record-history.inventory';
 import { historyFields } from './record-history/fields';
-import { resolveReferences, type FamilyKey, type ReferenceReader } from './record-history/families';
+import { REFERENCE_FAMILIES, resolveReferences, type FamilyKey, type ReferenceReader } from './record-history/families';
 import { loadPageContext, type PageContextReader } from './record-history/page-context';
 import { presentItem, type RecordHistoryItem } from './record-history/presenters';
 
@@ -224,12 +224,51 @@ async function recordExists(reader: ReferenceReader, candidate: AuditRecordKey):
   return rows.length > 0;
 }
 
+/** The ids a set payload lists, both sides: a bare list, or the list under `ids` or `members`. */
+function payloadSetIds(entry: Pick<AuditEntryPayload, 'before_json' | 'after_json'>): string[] {
+  const ids = new Set<string>();
+  for (const side of [entry.before_json, entry.after_json]) {
+    const lists = Array.isArray(side) ? [side] : isObject(side) ? ID_SET_KEYS.map((key) => side[key]) : [];
+    for (const list of lists) for (const id of uuidsOf(list)) ids.add(id);
+  }
+  return Array.from(ids);
+}
+
+function isFamilyKey(kind: string | null): kind is FamilyKey {
+  return !!kind && Object.prototype.hasOwnProperty.call(REFERENCE_FAMILIES, kind);
+}
+
+/**
+ * The candidate whose child kind holds the records the payload lists, when no candidate's own
+ * record exists: a link set written from a record since deleted lists records of the other side's
+ * kind. One read of existence, ids only, scoped by `tenant_id`; null when no kind holds them.
+ */
+async function candidateByPayload(
+  reader: ReferenceReader,
+  candidates: AuditRecordKey[],
+  entry: AuditEntryPayload,
+): Promise<AuditRecordKey | null> {
+  const ids = payloadSetIds(entry);
+  if (ids.length === 0) return null;
+  const branches: string[] = [];
+  candidates.forEach((candidate, index) => {
+    const kind = recordHistoryChildKind(candidate.entry, entry.table_name);
+    if (!isFamilyKey(kind)) return;
+    branches.push(`SELECT ${index} AS candidate WHERE EXISTS (
+      SELECT 1 FROM ${REFERENCE_FAMILIES[kind].table} WHERE tenant_id = $1 AND id = ANY($2::uuid[]))`);
+  });
+  if (branches.length === 0) return null;
+  const rows: Array<{ candidate: number }> = await reader.manager.query(branches.join(' UNION ALL '), [reader.tenantId, ids]);
+  const found = rows.map((row) => Number(row.candidate)).sort((a, b) => a - b)[0];
+  return found === undefined ? null : candidates[found];
+}
+
 /**
  * The child row presented as the History tab of its record presents it (`presentItem`, on the page
  * context of that one row), for a payload the field table cannot read. The record is the one the
  * detail names as the row's record (`record_parent`); for a reader who may name none, the first
- * candidate whose record exists, else the first candidate: a link written from either side names
- * the record of one side only. The references are named under the reader's rights, as the
+ * candidate whose record exists, else the candidate whose kind holds the records the payload lists
+ * (a link written from either side names the record of one side only); with none, nothing. The references are named under the reader's rights, as the
  * history names them; a reader who may not open the record reads none of its own data (its
  * versions, dimensions...). Null for any other entry.
  */
@@ -251,7 +290,8 @@ export async function loadAuditHistoryItem(
     if (chosen) break;
     if (candidates.length === 1 || await recordExists(reader, candidate)) chosen = candidate;
   }
-  chosen ??= candidates[0];
+  if (!chosen) chosen = await candidateByPayload(reader, candidates, entry) ?? undefined;
+  if (!chosen) return null;
   const createdAt = entry.created_at ?? new Date(0);
   const row = {
     id: String(entry.id ?? ''),
