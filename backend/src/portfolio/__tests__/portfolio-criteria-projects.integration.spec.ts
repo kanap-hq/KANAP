@@ -9,7 +9,7 @@ import { CsvImportService } from '../../common/csv/csv-import.service';
 import { CsvResolverService } from '../../common/csv/csv-resolver.service';
 import { CsvJsonValidators } from '../../common/csv/csv-json-validators';
 import type { CsvImportResult } from '../../common/csv';
-import { PortfolioCriteriaService } from '../portfolio-criteria.service';
+import { PortfolioCriteriaService, recalculatePortfolioScores } from '../portfolio-criteria.service';
 import { PortfolioPhaseTemplatesService } from '../portfolio-phase-templates.service';
 import { portfolioProjectCsvConfig } from '../portfolio-project-csv.config';
 import { PortfolioSettingsService } from '../portfolio-settings.service';
@@ -239,6 +239,133 @@ async function testMandatorySetting() {
   });
 }
 
+/**
+ * Removing values: each evaluation on a removed value goes to the nearest value kept, by former
+ * place, on the side of the lower score, else on the other side; with no value kept, the criterion
+ * leaves the evaluation. No request or project keeps the identifier of a value that is gone.
+ */
+async function testNeighbourOfRemovedValues() {
+  const scenarios: Array<{ label: string; scale: string[]; inverted?: boolean; keep: string[]; add?: string[]; expected: Record<string, string | null> }> = [
+    { label: 'reversed scale of four, one removed', scale: ['V0', 'V1', 'V2', 'V3'], inverted: true, keep: ['V0', 'V2', 'V3'], expected: { V1: 'V2' } },
+    { label: 'reversed scale of six, one removed', scale: ['V0', 'V1', 'V2', 'V3', 'V4', 'V5'], inverted: true, keep: ['V0', 'V2', 'V3', 'V4', 'V5'], expected: { V1: 'V2' } },
+    { label: 'the last two removed', scale: ['A', 'B', 'C', 'D'], keep: ['A', 'B'], expected: { C: 'B', D: 'B' } },
+    { label: 'two values apart removed', scale: ['A', 'B', 'C', 'D', 'E'], keep: ['A', 'C', 'E'], expected: { B: 'A', D: 'C' } },
+    { label: 'all but one removed', scale: ['A', 'B', 'C'], keep: ['B'], add: ['X'], expected: { A: 'B', C: 'B' } },
+    { label: 'all but one removed, reversed', scale: ['A', 'B', 'C'], inverted: true, keep: ['B'], add: ['X'], expected: { A: 'B', C: 'B' } },
+    { label: 'none kept', scale: ['A', 'B'], keep: [], add: ['X', 'Y'], expected: { A: null, B: null } },
+  ];
+  for (const scenario of scenarios) {
+    await inRolledBackTransaction(async (runner) => {
+      const tenantId = await seedTenant(runner, 'crit-neighbour');
+      const scale = await criterion(runner, tenantId, 'Scale', scenario.scale, { inverted: scenario.inverted });
+      const records: Array<{ removed: string; request: string; project: string }> = [];
+      for (const removed of Object.keys(scenario.expected)) {
+        records.push({
+          removed,
+          request: await request(runner, tenantId, { [scale.id]: scale.value[removed] }),
+          project: await project(runner, tenantId, { [scale.id]: scale.value[removed] }, 'done'),
+        });
+      }
+      const values = [
+        ...scale.values.filter((value) => scenario.keep.includes(value.label)).map((value) => ({ id: value.id, label: value.label })),
+        ...(scenario.add ?? []).map((label) => ({ label })),
+      ];
+      await services(runner).criteria.update(scale.id, { values }, tenantId, null, opts(runner));
+
+      for (const { removed, request: requestId, project: projectId } of records) {
+        const target = scenario.expected[removed];
+        const expected = target ? { [scale.id]: scale.value[target] } : {};
+        assert.deepEqual((await requestOf(runner, requestId)).criteria_values, expected, `${scenario.label}: a request on ${removed}`);
+        assert.deepEqual((await projectOf(runner, projectId)).criteria_values, expected, `${scenario.label}: a project on ${removed}`);
+      }
+      const orphans = await count(runner, `
+        SELECT 1 FROM (
+          SELECT criteria_values FROM portfolio_requests WHERE tenant_id = $1
+          UNION ALL SELECT criteria_values FROM portfolio_projects WHERE tenant_id = $1
+        ) AS r, jsonb_each_text(r.criteria_values) AS e(criterion_id, value_id)
+        WHERE NOT EXISTS (SELECT 1 FROM portfolio_criterion_values v WHERE v.tenant_id = $1 AND v.id::text = e.value_id)`, [tenantId]);
+      assert.equal(orphans, 0, `${scenario.label}: no value that is gone`);
+    });
+  }
+}
+
+/** The mandatory value of a switched-off criterion counts nowhere: saving an evaluation scores as the recompute does. */
+async function testMandatoryValueOfASwitchedOffCriterion() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'crit-mandatory-off');
+    const legal = await criterion(runner, tenantId, 'Legal duty', ['No', 'Yes'], { mandatory: 'Yes' });
+    const urgent = await criterion(runner, tenantId, 'Urgency', ['No', 'Yes']);
+    const value = await criterion(runner, tenantId, 'Value', ['No', 'Yes']);
+    const { criteria, settings } = services(runner);
+    await settings.update(tenantId, { mandatory_bypass_enabled: true }, { manager: runner.manager, userId: null });
+    const evaluation = { [legal.id]: legal.value.Yes, [urgent.id]: urgent.value.No, [value.id]: value.value.No };
+    const pending = await request(runner, tenantId, evaluation);
+    const open = await project(runner, tenantId, evaluation);
+    await criteria.update(legal.id, { enabled: false }, tenantId, null, opts(runner));
+    assert.deepEqual([(await requestOf(runner, pending)).score, (await projectOf(runner, open)).score], [0, 0], 'the recompute: Urgency and Value only');
+
+    const changed = { ...evaluation, [value.id]: value.value.Yes };
+    await criteria.updateRequestCriteria(pending, changed, tenantId, null, opts(runner));
+    await criteria.updateProjectCriteria(open, changed, tenantId, null, opts(runner));
+    assert.deepEqual([(await requestOf(runner, pending)).score, (await projectOf(runner, open)).score], [50, 50], 'saving the evaluation: the same rule');
+  });
+}
+
+/** The default criteria given back to an empty list count in every open score. */
+async function testDefaultCriteriaScore() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'crit-defaults');
+    const pending = await request(runner, tenantId, {});
+    const open = await project(runner, tenantId, {});
+    const { criteria } = services(runner);
+    await criteria.list(tenantId, opts(runner));
+    const expected = await criteria.calculateScoreFromCriteria({}, tenantId, opts(runner));
+    assert.notEqual(expected, 11);
+    assert.deepEqual([(await requestOf(runner, pending)).score, (await projectOf(runner, open)).score], [expected, expected]);
+  });
+}
+
+/** An evaluation saved between the reading and the writing of a recompute keeps the score of its own save. */
+async function testRecomputeKeepsANewerEvaluation() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'crit-newer');
+    const impact = await criterion(runner, tenantId, 'Impact', ['No', 'Yes']);
+    const pending = await request(runner, tenantId, { [impact.id]: impact.value.No });
+    const manager = {
+      query: async (sql: string, params?: unknown[]) => {
+        const rows = await runner.manager.query(sql, params);
+        if (/^\s*SELECT id, criteria_values FROM portfolio_requests/.test(sql)) {
+          // Another person saves the request meanwhile.
+          await runner.query(
+            `UPDATE portfolio_requests SET criteria_values = $2::jsonb, priority_score = 100 WHERE id = $1`,
+            [pending, JSON.stringify({ [impact.id]: impact.value.Yes })],
+          );
+        }
+        return rows;
+      },
+    };
+    await recalculatePortfolioScores(manager as any, tenantId);
+    assert.equal((await requestOf(runner, pending)).score, 100, 'the newer evaluation keeps its score');
+  });
+}
+
+/** Renaming from the dialog sends the whole criterion: no score is computed again. */
+async function testRenameScoresNothing() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'crit-rename');
+    const impact = await criterion(runner, tenantId, 'Impact', ['No', 'Yes'], { weight: 2 });
+    const pending = await request(runner, tenantId, { [impact.id]: impact.value.No });
+    await services(runner).criteria.update(impact.id, {
+      name: 'Business impact',
+      weight: 2,
+      inverted: false,
+      enabled: true,
+      values: impact.values.map((value) => ({ id: value.id, label: value.label, triggers_mandatory_bypass: false })),
+    }, tenantId, null, opts(runner));
+    assert.equal((await requestOf(runner, pending)).score, 11, 'the stored score stays');
+  });
+}
+
 async function expectDuplicate(label: string, run: () => Promise<unknown>) {
   await assert.rejects(run, (error: unknown) => {
     assert.ok(error instanceof ConflictException, `${label}: a conflict`);
@@ -335,6 +462,11 @@ void runSpecs('portfolio-criteria-projects.integration.spec', [
   ['weight, direction and activation', testWeightDirectionActivation],
   ['a new criterion', testNewCriterion],
   ['the mandatory setting', testMandatorySetting],
+  ['the neighbour of removed values', testNeighbourOfRemovedValues],
+  ['the mandatory value of a switched-off criterion', testMandatoryValueOfASwitchedOffCriterion],
+  ['the default criteria', testDefaultCriteriaScore],
+  ['a newer evaluation', testRecomputeKeepsANewerEvaluation],
+  ['a rename', testRenameScoresNothing],
   ['duplicate names', testDuplicateNames],
   ['importing an orphaned project', testImportOfAnOrphanedProject],
 ]);
