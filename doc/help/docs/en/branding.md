@@ -13,7 +13,7 @@ Changes apply to your current tenant only.
 
 ## What you can customize
 
-The page has three cards: **Workspace name**, **Logo** and **Primary colors**. The logo and the colors are optional. Without a logo, the header shows the workspace name. Without custom colors, Kadratis uses its default theme colors.
+The page has the **Workspace name** field and two sections, **Logo** and **Primary colors**. The logo and the colors are optional. Without a logo, the header shows the workspace name. Without custom colors, Kadratis uses its default theme colors.
 
 - **Workspace name**
   - Identifies your workspace in the header, the browser tab, e-mails and AI tools (see [Where the workspace name appears](#where-the-workspace-name-appears))
@@ -30,10 +30,9 @@ The page has three cards: **Workspace name**, **Logo** and **Primary colors**. T
 
 ## Workspace name
 
-1. Type the name.
-2. Click **Save Changes**.
+Type the name. It is saved after a short pause in typing, or when you leave the field. An empty name or one longer than 120 characters is not saved: the error stays under the field until you correct it.
 
-**Reset to Default** leaves the name as it is. It removes the logos and the custom colors only.
+**Restore the default visual identity** leaves the name as it is. It removes the logos and the custom colors only.
 
 ## Where the workspace name appears
 
@@ -60,25 +59,27 @@ With no name set, or with the on-premise default name "My Organization", these p
 
 ### How to set it
 
-The card shows a light header preview and a dark header preview, each with its own **Upload Logo** and **Remove Logo** buttons.
+The section shows a light header preview and a dark header preview, each with its own **Upload logo** and **Remove logo** buttons.
 
-1. Under the light preview, click **Upload Logo** and choose your file.
+1. Under the light preview, click **Upload logo** and choose your file. The logo is published as soon as you choose it.
 2. If your logo does not read well on a dark background (dark text, for example), upload a second version under the dark preview.
-3. Without a dark mode logo, **Use the light mode logo** decides what dark mode shows: the light mode logo when it is on, the workspace name as text when it is off.
-4. Check both previews, then click **Save Changes** to publish.
+3. With a light mode logo and no dark mode logo, **Use the light mode logo** decides what dark mode shows: the light mode logo when it is on, the workspace name as text when it is off. The switch shows only in that case.
+4. Check both previews.
 
-To remove a logo, click **Remove Logo** under its preview. The other logo stays.
+A file larger than 20 MB is refused before it is sent. A file that is refused leaves the current logo in place, with the reason under its preview.
+
+To remove a logo, click **Remove logo** under its preview. It is removed at once, and the other logo stays.
 
 Dark mode shows the dark mode logo when there is one. Light mode always shows the light mode logo, or the workspace name as text when there is none. E-mails always use the light mode logo, since their background is light.
 
 ## Primary color setup
 
-You can set colors for **Light mode primary** and **Dark mode primary** independently. Each color picker offers four ways to enter a value:
+You can set colors for **Light mode primary** and **Dark mode primary** independently. Each color offers four ways to enter a value:
 
-- Hex input (`#RRGGBB`)
-- A color picker dialog (palette icon)
-- Preset palette chips (one curated row per mode)
-- A **Clear** action to remove the custom value
+- Hex input (`#RRGGBB`), saved when you leave the field. A value in another format is not saved, and the error stays under the field.
+- A color picker dialog (palette icon), saved when the picker closes
+- Preset palette chips (one curated row per mode), saved at the click
+- A **Clear** action to remove the custom value, saved at the click
 
 ### Light/dark behavior
 
@@ -91,21 +92,19 @@ You can set colors for **Light mode primary** and **Dark mode primary** independ
 
 After you pick colors, the page evaluates how readable text is against the chosen background. If contrast falls below the readable threshold for either mode, an advisory warning appears with the contrast ratio.
 
-The warning is informational (you can still save), but low contrast usually means white text on a pale color or dark text on a saturated color, both of which become tiring to read in real interfaces.
+The warning blocks nothing: the colors are saved. Low contrast usually means white text on a pale color or dark text on a saturated color, both of which become tiring to read in real interfaces.
 
-## Saving and resetting
+## Saving and restoring
 
-Three actions at the bottom of the page control persistence:
+Each field saves itself, with no Save button: the name after a pause in typing or when you leave the field, a typed color when you leave the field, a logo as soon as you choose it, and a preset, **Clear**, the color picker and the dark mode switch at once. Next to the page title, the page says **Saving…**, then **Saved**. A value that is refused goes back to the saved one, with the reason under its field.
 
-- **Save Changes**: commits the workspace name, the selected logos and the color values. Disabled while there are no pending changes, while the name is empty or longer than 120 characters, or while a hex input is invalid.
-- **Discard**: rolls back any unsaved edits on the page (does not affect what is already saved).
-- **Reset to Default**: removes both saved logos and clears all custom colors. The workspace name stays. Asks for confirmation before running.
+**Restore the default visual identity**, at the top of the page, removes both logos and clears the custom colors, and dark mode uses the light mode logo again. The workspace name stays. It asks for confirmation first, and shows only when something differs from the default.
 
-A small caption below the actions shows the **logo version** counter, which increments each time a logo is uploaded or removed. This is mainly a hint that browser caches will refresh.
+Every change is recorded in the **Audit log**, on the workspace: who changed what, with the value before and after. A logo replaced by another file is recorded as replaced. File names and storage locations are not recorded.
 
 ## Tips
 
-- **Test in both themes**: switch between light and dark theme before saving. The same brand color rarely works in both modes.
+- **Test in both themes**: switch between light and dark theme after a change. The same brand color rarely works in both modes.
 - **Prefer a transparent background**: simple logos with transparent backgrounds give the cleanest header rendering, especially in dark mode.
-- **Use Reset deliberately**: it removes both logos and all custom colors in one step. Use it when starting over, not as an "undo" for a single change. That is what **Discard** is for.
+- **Use Restore deliberately**: it removes both logos and all custom colors in one step. To take back a single change, set the previous value again.
 - **Brand colors are for accents**: Kadratis uses the primary color on app bars, primary buttons, and links. Pick something that reads cleanly at button size, not just on a marketing site.
