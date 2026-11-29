@@ -96,14 +96,16 @@ export function CategoriesSection({
                   sx={{ cursor: 'pointer' }}
                   onClick={() => toggleCategory(category.id)}
                 >
-                  <IconButton
-                    size="small"
-                    aria-label={category.name}
-                    aria-expanded={isExpanded}
-                    onClick={(e) => { e.stopPropagation(); toggleCategory(category.id); }}
-                  >
-                    {isExpanded ? <ExpandLessIcon /> : <ExpandMoreIcon />}
-                  </IconButton>
+                  <Tooltip title={t(isExpanded ? 'common:settingsSection.collapse' : 'common:settingsSection.expand')}>
+                    <IconButton
+                      size="small"
+                      aria-label={`${t(isExpanded ? 'common:settingsSection.collapse' : 'common:settingsSection.expand')} ${category.name}`}
+                      aria-expanded={isExpanded}
+                      onClick={(e) => { e.stopPropagation(); toggleCategory(category.id); }}
+                    >
+                      {isExpanded ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+                    </IconButton>
+                  </Tooltip>
                   <CategorySwitch category={category} canEdit={canEdit} onToggle={onToggleCategory} />
                   <Typography variant="subtitle1" sx={{ flex: 1 }}>
                     {category.name}

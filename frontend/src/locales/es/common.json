@@ -1273,7 +1273,9 @@
   },
   "settingsSection": {
     "addItem": "Añadir elemento",
-    "saveChanges": "Guardar cambios"
+    "saveChanges": "Guardar cambios",
+    "collapse": "Contraer",
+    "expand": "Expandir"
   },
   "contacts": {
     "title": "Contactos",

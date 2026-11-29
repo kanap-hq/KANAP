@@ -160,6 +160,25 @@ describe('portfolio SettingsPage deletes', () => {
     expect(api.patch).toHaveBeenCalledTimes(1);
   });
 
+  it('names the chevrons of the classification tab, with their tooltip, folded and unfolded', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: 'settings.tabs.classification' }));
+    const chevron = await screen.findByRole('button', { name: /settingsSection\.collapse Growth$/ });
+    expect(chevron).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.mouseOver(chevron);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/settingsSection\.collapse$/);
+    fireEvent.click(chevron);
+    expect(await screen.findByRole('button', { name: /settingsSection\.expand Growth$/ })).toHaveAttribute('aria-expanded', 'false');
+
+    // The sections' own chevron: named, its tooltip says what a click does.
+    const sources = screen.getByRole('button', { name: /settings\.classification\.sections\.sources/ });
+    const sectionChevron = within(sources).getByLabelText(/settingsSection\.collapse$/);
+    fireEvent.mouseOver(sectionChevron);
+    expect(await screen.findByText(/settingsSection\.collapse$/, { selector: '.MuiTooltip-tooltip' })).toBeInTheDocument();
+    fireEvent.click(sources);
+    await waitFor(() => expect(within(sources).getByLabelText(/settingsSection\.expand$/)).toBeInTheDocument());
+  });
+
   it('marks no value of the classification and the teams, a formerly shipped one included', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('tab', { name: 'settings.tabs.classification' }));

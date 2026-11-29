@@ -5,9 +5,11 @@ import {
   AccordionDetails,
   Box,
   Stack,
+  Tooltip,
   Typography,
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import { useTranslation } from 'react-i18next';
 import InfoHint from '../workspace/InfoHint';
 import type { AutosaveStatus } from '../../hooks/useAutosave';
 import { SettingsSaveStatus } from './SettingsPage';
@@ -78,6 +80,7 @@ function CollapsibleSettingsSection({
   actions,
   controls,
 }: SettingsSectionProps) {
+  const { t } = useTranslation('common');
   const [expanded, setExpanded] = React.useState(defaultExpanded);
   const [hasOpened, setHasOpened] = React.useState(defaultExpanded);
 
@@ -101,7 +104,13 @@ function CollapsibleSettingsSection({
         '&:before': { display: 'none' },
       }}
     >
-      <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+      <AccordionSummary
+        expandIcon={(
+          <Tooltip title={t(expanded ? 'settingsSection.collapse' : 'settingsSection.expand')}>
+            <ExpandMoreIcon />
+          </Tooltip>
+        )}
+      >
         <Stack direction="row" alignItems="center" sx={{ flex: 1, pr: 2 }}>
           <Stack spacing={0.25} sx={{ flex: 1 }}>
             <Stack direction="row" alignItems="center" spacing={0.5}>
