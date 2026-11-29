@@ -5,8 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../config/ThemeContext';
 
 vi.mock('react-i18next', () => {
-  // The key, with the count a sentence carries.
-  const t = (key: string, options?: { count?: number }) => (options?.count !== undefined ? `${key}:${options.count}` : key);
+  // The key, with the count a sentence carries (and how many it replaces).
+  const t = (key: string, options?: { count?: number; replaced?: number }) => (options?.count !== undefined
+    ? `${key}:${options.count}${options.replaced !== undefined ? `/${options.replaced}` : ''}`
+    : key);
   const translation = { t, i18n: { language: 'en', resolvedLanguage: 'en' } };
   return { useTranslation: () => translation };
 });
@@ -97,7 +99,7 @@ const PREVIEW = {
 };
 
 describe('MasterDataCopyPage header', () => {
-  beforeEach(() => vi.mocked(copyMasterData).mockReset());
+  beforeEach(() => { vi.mocked(copyMasterData).mockReset(); vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never); });
 
   it('shows its title alone, with no breadcrumb', () => {
     const { container } = renderPage();
@@ -110,53 +112,103 @@ describe('MasterDataCopyPage header', () => {
   });
 });
 
-describe('MasterDataCopyPage export', () => {
-  beforeEach(() => vi.mocked(copyMasterData).mockReset());
-
-  it('offers the server export of the preview, held once the copy has run', async () => {
-    vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
-    renderPage();
-    const exportButton = screen.getByRole('button', { name: 'reports.shared.exportTable' });
-    expect(exportButton).toBeEnabled();
-    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.dryRunBtn' }));
-    await waitFor(() => expect(copyMasterData).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' })).toBeEnabled());
-    expect(screen.getByRole('button', { name: 'reports.shared.exportTable' })).toBeEnabled();
-    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' }));
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'admin.copy.copyDataBtn' }));
-    await waitFor(() => expect(copyMasterData).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'reports.shared.exportTable' })).toBeDisabled());
-  });
-});
+/** Picks a year in one of the year selects. */
+async function pickYear(name: string, year: number) {
+  fireEvent.mouseDown(screen.getByRole('combobox', { name }));
+  fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: String(year) }));
+}
+const copyButton = () => screen.getByRole('button', { name: 'admin.copy.copyDataBtn' });
+const BILAN = 'admin.copy.bilan.writeReplacing:5/2 admin.copy.bilan.notCopied:2 admin.copy.bilan.undo';
 
 describe('MasterDataCopyPage preview and copy', () => {
   beforeEach(() => vi.mocked(copyMasterData).mockReset());
 
-  it('previews in three numbers, the skipped lines with their reason, and the first five lines in the page order', async () => {
+  it('calculates the preview by itself on opening, with no dry run button, and shows every line at once', async () => {
     vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
     renderPage();
-    expect(screen.getByText('admin.copy.dryRunHint')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.dryRunBtn' }));
-    await screen.findByText('admin.copy.summary.totalRows');
-    expect(copyMasterData).toHaveBeenCalledWith(expect.objectContaining({ dryRun: true }));
-    expect(screen.getByText('admin.copy.summary.readyToCopy').nextSibling).toHaveTextContent('5');
-    expect(screen.getByText('admin.copy.summary.skipped').nextSibling).toHaveTextContent('2admin.copy.status.noDataForSourceYear: 2');
-    expect(screen.queryByText('admin.copy.summary.errors')).toBeNull();
-    const table = screen.getByRole('table');
-    const names = within(table).getAllByRole('row').slice(1, 6).map((tr) => tr.querySelector('td')?.textContent);
-    expect(names).toEqual(['Alpha', 'Alpha', 'Beta', 'Beta', 'Gamma']);
-    expect(within(table).getByText('common:operationPanel.moreLines:2')).toBeInTheDocument();
-    expect(within(table).getByRole('button', { name: 'admin.copy.showAllLines:7' })).toBeInTheDocument();
-    // Two of the five values written replace one the destination holds.
-    expect(screen.getByText('admin.copy.replaceWarning:2')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /dryRun/ })).toBeNull();
+    await waitFor(() => expect(copyMasterData).toHaveBeenCalledWith(expect.objectContaining({ dryRun: true })));
+    // One sentence beside the pill: the values written, those replaced, the lines left aside.
+    const summary = await screen.findByText(BILAN);
+    expect(summary).toHaveAttribute('aria-live', 'polite');
+    expect(summary.parentElement!.parentElement).toContainElement(copyButton());
+    expect(copyButton()).toBeEnabled();
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(grid.props.rowData).toHaveLength(7);
+    // A value left as it is (skipped) reads in grey; a value written over another one in bold.
+    const style = (data: any) => grid.props.getRowStyle({ data, node: {} });
+    expect(style(PREVIEW.results[5])).toMatchObject({ color: expect.any(String) });
+    expect(style(PREVIEW.results[0])).toBeUndefined();
+    const newValue = grid.props.columnDefs.find((col: any) => col.field === 'newValue');
+    expect(newValue.cellStyle({ data: PREVIEW.results[0] })).toMatchObject({ fontWeight: '500' });
+    expect(newValue.cellStyle({ data: PREVIEW.results[1] })).toMatchObject({ fontWeight: '400' });
   });
 
-  it('holds every column of the full grid within the grid of a 1,280 px window, outside the page frame, and keeps the name in view in a narrower one', async () => {
+  it('filters the lines by effect, each filter named with its count', async () => {
     vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.dryRunBtn' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'admin.copy.showAllLines:7' }));
+    await screen.findByText(BILAN);
+    expect(screen.getByRole('button', { name: 'ops:operations.effects.all 7' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.effects.replace 2' }));
+    expect(grid.props.rowData.map((r: any) => r.entityName)).toEqual(['Alpha', 'Beta']);
+    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.effects.skip 2' }));
+    expect(grid.props.rowData.map((r: any) => r.entityName)).toEqual(['Delta', 'Delta']);
+    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.effects.copy 3' }));
+    expect(grid.props.rowData).toHaveLength(3);
+  });
+
+  it('calculates again on each option change and ignores an answer that comes after a change', async () => {
+    const thisYear = new Date().getFullYear();
+    let late!: (value: unknown) => void;
+    vi.mocked(copyMasterData).mockImplementationOnce(() => new Promise((resolve) => { late = resolve; }) as never);
+    vi.mocked(copyMasterData).mockResolvedValueOnce({ ...PREVIEW, results: PREVIEW.results.slice(0, 1) } as never);
+    renderPage();
+    await waitFor(() => expect(copyMasterData).toHaveBeenCalledTimes(1));
+    // While it calculates, the grid says so; the options stay open.
+    expect(grid.props.loading).toBe(true);
+    expect(screen.getByText('ops:operations.calculating')).toBeInTheDocument();
+    await pickYear('admin.copy.destinationYear', thisYear + 1);
+    await waitFor(() => expect(copyMasterData).toHaveBeenCalledTimes(2));
+    expect(copyMasterData).toHaveBeenLastCalledWith(expect.objectContaining({ dryRun: true, destinationYear: thisYear + 1 }));
+    await waitFor(() => expect(grid.props.rowData).toHaveLength(1));
+    // The first answer, for the former year, arrives last: it is not shown.
+    await act(async () => { late(PREVIEW); });
+    expect(grid.props.rowData).toHaveLength(1);
+    expect(grid.props.loading).toBe(false);
+  });
+
+  it('says a failed preview in place of the summary, and tries again', async () => {
+    vi.mocked(copyMasterData).mockRejectedValueOnce(new Error('network'));
+    renderPage();
+    const retry = await screen.findByRole('button', { name: 'common:buttons.retry' });
+    expect(screen.getByText(/admin\.copy\.operationFailed/)).toBeInTheDocument();
+    expect(copyButton()).toBeDisabled();
+    vi.mocked(copyMasterData).mockResolvedValueOnce(PREVIEW as never);
+    fireEvent.click(retry);
+    expect(await screen.findByText(BILAN)).toBeInTheDocument();
+    expect(copyMasterData).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks for a metric, without a preview, when none is chosen', async () => {
+    vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
+    renderPage();
+    await screen.findByText(BILAN);
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'admin.copy.companyMetrics' }));
+    const listbox = within(await screen.findByRole('listbox'));
+    for (const name of ['admin.copy.metrics.headcount', 'admin.copy.metrics.itUsers', 'admin.copy.metrics.turnover']) fireEvent.click(listbox.getByRole('option', { name }));
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    expect(await screen.findByText('admin.copy.selectMetricWarning')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(copyButton()).toBeDisabled();
+    // One preview on opening, one for each of the two metrics left; none once no metric is chosen.
+    expect(copyMasterData).toHaveBeenCalledTimes(3);
+    expect(grid.props.rowData).toEqual([]);
+  });
+
+  it('holds every column of the grid within the grid of a 1,280 px window, outside the page frame, and keeps the name in view in a narrower one', async () => {
+    vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
+    renderPage();
     await waitFor(() => expect(grid.props?.rowData).toHaveLength(7));
     const columns = (): any[] => grid.props.columnDefs.map((col: any) => ({ ...grid.props.defaultColDef, ...col }));
     const byField = () => Object.fromEntries(columns().map((col) => [col.field, col]));
@@ -164,8 +216,8 @@ describe('MasterDataCopyPage preview and copy', () => {
     const smallest = columns().reduce((sum, col) => sum + col.minWidth, 0) + 2;
     expect(smallest).toBeLessThanOrEqual(1018);
     const frame = screen.getByRole('heading', { level: 1 }).parentElement!.parentElement!;
-    expect(frame).toContainElement(screen.getByRole('button', { name: 'admin.copy.dryRunBtn' }));
-    expect(frame).not.toContainElement(screen.getByRole('heading', { name: 'admin.copy.allLinesTitle' }));
+    expect(frame).toContainElement(copyButton());
+    expect(frame).not.toContainElement(screen.getByRole('button', { name: 'ops:operations.effects.all 7' }));
     // The widths come from the texts: the name's 220 px, a value's 88 px at least; no column flexes.
     expect(byField().entityName.minWidth).toBe(220);
     for (const field of ['sourceValue', 'destinationValue', 'newValue']) expect(byField()[field].minWidth).toBeGreaterThanOrEqual(88);
@@ -185,56 +237,51 @@ describe('MasterDataCopyPage preview and copy', () => {
     expect(grid.props.domLayout).toBe('normal');
   });
 
-  it('copies once confirmed, the confirmation saying how many values it replaces', async () => {
-    vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.dryRunBtn' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' })).toBeEnabled());
-    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' }));
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('admin.copy.confirmTitle')).toBeInTheDocument();
-    expect(within(dialog).getByText('admin.copy.replaceWarning:2')).toBeInTheDocument();
-    expect(copyMasterData).toHaveBeenCalledTimes(1);
-    vi.mocked(copyMasterData).mockResolvedValue({ ...PREVIEW, dryRun: false } as never);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'admin.copy.copyDataBtn' }));
-    await waitFor(() => expect(copyMasterData).toHaveBeenLastCalledWith(expect.objectContaining({ dryRun: false })));
-    expect(await screen.findByText(/^admin\.copy\.copyDone:5/, {}, { timeout: 2000 })).toHaveAttribute('role', 'status');
-    // What the copy did, no longer a preview: no second copy from it.
-    expect(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' })).toBeDisabled();
-  });
-
-  it('shows what the copy wrote in place of the preview, until an option changes', async () => {
+  it('copies once confirmed, then shows what it did in the grid until an option changes', async () => {
     const thisYear = new Date().getFullYear();
     vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.dryRunBtn' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' })).toBeEnabled());
+    await screen.findByText(BILAN);
+    fireEvent.click(copyButton());
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('admin.copy.confirmTitle')).toBeInTheDocument();
+    expect(within(dialog).getByText(BILAN)).toBeInTheDocument();
     vi.mocked(copyMasterData).mockResolvedValue({ ...PREVIEW, dryRun: false } as never);
-    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' }));
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'admin.copy.copyDataBtn' }));
-    // The values written, then the lines left aside with their reason.
-    expect(await screen.findByText('admin.copy.copyDone:5 admin.copy.copySkipped:2', {}, { timeout: 2000 })).toHaveAttribute('role', 'status');
-    // The preview described the destination before the copy: it goes, with its numbers and its warning.
-    expect(screen.queryByRole('table')).toBeNull();
-    expect(screen.queryByText('admin.copy.summary.totalRows')).toBeNull();
-    expect(screen.queryByText(/admin\.copy\.(replace|write)Warning/)).toBeNull();
-    expect(screen.queryByText('admin.copy.dryRunHint')).toBeNull();
-    // The copy just read the source's metrics: nothing says there are none.
-    expect(screen.queryByText('admin.copy.nothingToCopy')).toBeNull();
-    expect(screen.queryByText('admin.copy.copyCompleted')).toBeNull();
-    // Another option: the result goes.
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'admin.copy.destinationYear' }));
-    fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: String(thisYear + 1) }));
-    expect(await screen.findByText('admin.copy.dryRunHint')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'admin.copy.copyDataBtn' }));
+    await waitFor(() => expect(copyMasterData).toHaveBeenLastCalledWith(expect.objectContaining({ dryRun: false })));
+    // The values written, then the lines left aside with their reason, beside the pill.
+    expect(await screen.findByText('admin.copy.copyDone:5 admin.copy.copySkipped:2')).toHaveAttribute('role', 'status');
+    expect(screen.queryByText(BILAN)).toBeNull();
+    // The grid shows what the copy did; no second copy from it, no export of a preview gone.
+    const status = grid.props.columnDefs.find((col: any) => col.field === 'reason');
+    expect(status.valueGetter({ data: PREVIEW.results[0] })).toBe('admin.copy.status.copied');
+    expect(status.valueGetter({ data: PREVIEW.results[5] })).toBe('admin.copy.status.noDataForSourceYear');
+    expect(screen.getByRole('button', { name: 'admin.copy.effects.copyDone 3' })).toBeInTheDocument();
+    expect(copyButton()).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'reports.shared.exportTable' })).toBeDisabled();
+    // Another option: the result goes, and a new preview comes.
+    vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
+    await pickYear('admin.copy.destinationYear', thisYear + 1);
+    expect(await screen.findByText(BILAN)).toBeInTheDocument();
     expect(screen.queryByText(/admin\.copy\.copyDone/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'reports.shared.exportTable' })).toBeEnabled();
   });
 
-  it('says there is nothing to copy when a dry run answers no line', async () => {
+  it('sends nothing when the confirmation is cancelled', async () => {
+    vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
+    renderPage();
+    await screen.findByText(BILAN);
+    fireEvent.click(copyButton());
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'common:buttons.cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(copyMasterData).toHaveBeenCalledTimes(1);
+  });
+
+  it('says there is nothing to copy when the preview answers no line', async () => {
     vi.mocked(copyMasterData).mockResolvedValue({ ...PREVIEW, summary: { totalItems: 0, processed: 0, skipped: 0, errors: 0 }, results: [] } as never);
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.dryRunBtn' }));
-    expect(await screen.findByText('admin.copy.nothingToCopy', {}, { timeout: 2000 })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' })).toBeDisabled();
+    expect(await screen.findByText('admin.copy.nothingToCopy')).toBeInTheDocument();
+    expect(copyButton()).toBeDisabled();
   });
 
   it('does not count a value the copy leaves as it is among the values it replaces', async () => {
@@ -242,46 +289,20 @@ describe('MasterDataCopyPage preview and copy', () => {
     const same = { ...PREVIEW, results: PREVIEW.results.map((r) => (r.entityName === 'Beta' && r.metric === 'headcount' ? { ...r, destinationValue: 10 } : r)) };
     vi.mocked(copyMasterData).mockResolvedValue(same as never);
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.dryRunBtn' }));
-    expect(await screen.findByText('admin.copy.replaceWarning:1')).toBeInTheDocument();
-  });
-
-  it('keeps the options as they are while the preview runs: the numbers confirmed are those of the years shown', async () => {
-    const thisYear = new Date().getFullYear();
-    let answer!: (value: unknown) => void;
-    vi.mocked(copyMasterData).mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }) as never);
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.dryRunBtn' }));
-    await waitFor(() => expect(copyMasterData).toHaveBeenCalledTimes(1));
-    expect(copyMasterData).toHaveBeenCalledWith(expect.objectContaining({ sourceYear: thisYear - 1, destinationYear: thisYear }));
-    // The destination changed before the answer: refused, the year stays.
-    const destination = screen.getByRole('combobox', { name: 'admin.copy.destinationYear' });
-    expect(destination).toHaveAttribute('aria-disabled', 'true');
-    fireEvent.mouseDown(destination);
-    const listbox = screen.queryByRole('listbox');
-    if (listbox) fireEvent.click(within(listbox).getByRole('option', { name: String(thisYear + 1) }));
-    for (const name of ['admin.copy.sourceYear', 'admin.copy.dataSources', 'admin.copy.companyMetrics']) {
-      expect(screen.getByRole('combobox', { name })).toHaveAttribute('aria-disabled', 'true');
-    }
-    answer(PREVIEW);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' })).toBeEnabled());
-    expect(destination).toHaveTextContent(String(thisYear));
-    vi.mocked(copyMasterData).mockResolvedValue({ ...PREVIEW, dryRun: false } as never);
-    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' }));
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'admin.copy.copyDataBtn' }));
-    await waitFor(() => expect(copyMasterData).toHaveBeenLastCalledWith(expect.objectContaining({ dryRun: false, destinationYear: thisYear })));
+    expect(await screen.findByText('admin.copy.bilan.writeReplacing:5/1 admin.copy.bilan.notCopied:2 admin.copy.bilan.undo')).toBeInTheDocument();
   });
 
   it('says a copy that writes over nothing, and a refusal of the server beside the pill', async () => {
     const fresh = { ...PREVIEW, results: PREVIEW.results.map((r) => ({ ...r, destinationValue: null })) };
     vi.mocked(copyMasterData).mockResolvedValueOnce(fresh as never);
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.dryRunBtn' }));
-    expect(await screen.findByText('admin.copy.writeWarning:5')).toBeInTheDocument();
+    expect(await screen.findByText('admin.copy.bilan.write:5 admin.copy.bilan.notCopied:2 admin.copy.bilan.undo')).toBeInTheDocument();
+    // One effect among the values written: the filters still name the lines left aside.
+    expect(screen.queryByRole('button', { name: /admin\.copy\.effects\.replace/ })).toBeNull();
     vi.mocked(copyMasterData).mockRejectedValueOnce({ response: { status: 403, data: { code: 'DATA_FROZEN_ACTION', message: 'Copy not allowed', params: {} } } });
-    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.copyDataBtn' }));
+    fireEvent.click(copyButton());
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'admin.copy.copyDataBtn' }));
-    expect(await screen.findByRole('status')).toHaveTextContent(/.+/);
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/.+/));
   });
 });
 
