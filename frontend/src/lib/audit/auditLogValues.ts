@@ -1,9 +1,11 @@
+import type { TFunction } from 'i18next';
 import { DASH } from '../../components/workspace/relations/helpers';
 import { countryNameFor } from '../../i18n/countries';
 import { frenchSpacing } from '../../i18n/formatters';
 import { formatShortDate, formatShortDateTime } from '../../lib/dateFormat';
 import { formatItemRef } from '../../utils/item-ref';
 import { roleLabel } from '../../utils/roleLabel';
+import { moduleRightLabel, RESOURCE_LABELS, rightLevelLabel } from '../../utils/permissionLabels';
 import { EXPORT_EVENT_TABLE, exportResourceKey, IMPORT_EVENT_TABLE, importListKey, type Translate } from './auditLogLabels';
 import { auditIdentity } from './auditIdentity';
 
@@ -568,7 +570,9 @@ export function auditRowLabel(
 ): string {
   if (!row.path) return auditFieldLabel(row.key, t);
   return row.path
-    .map((segment) => {
+    .map((segment, index) => {
+      const right = roleRightSegment(row.path!, index);
+      if (right) return moduleRightLabel(t as unknown as TFunction, right);
       if ('field' in segment) return isIdKey(segment.field) ? t('auditLogs.values.identifier') : auditFieldLabel(segment.field, t);
       if (!isIdKey(segment.item)) return segment.item;
       const record = referencedRecords?.[segment.item.toLowerCase()];
@@ -1244,6 +1248,8 @@ export function formatAuditValue(value: unknown, field: string, context: AuditVa
   const exported = formatExportValue(value, field, context);
   if (exported) return exported;
   if (field === LINKED_RECORDS_FIELD && Array.isArray(value)) return linkedRecordsText(value, context);
+  const level = roleRightLevelText(value, field, context);
+  if (level) return level;
   if (field === 'mode' && isDataAccessSnapshot(context.snapshot)) {
     const mode = dataAccessModeText(value, context);
     if (mode) return mode;
@@ -1299,4 +1305,25 @@ export function formatAuditValue(value: unknown, field: string, context: AuditVa
   }
   if (typeof value === 'object') return jsonValue(value);
   return { text: String(value) };
+}
+
+// The rights of a role (`roles`, `permissions.<right>`): the right and its level as the roles
+// screen and the role's history name them (`utils/permissionLabels.ts`).
+
+function isRoleRight(resource: string): boolean {
+  return Object.prototype.hasOwnProperty.call(RESOURCE_LABELS, resource);
+}
+
+/** The right a segment names: a field right under `permissions`, else null. */
+function roleRightSegment(path: AuditPathSegment[], index: number): string | null {
+  const segment = path[index];
+  const parent = path[index - 1];
+  if (!segment || !('field' in segment) || !parent || !('field' in parent) || parent.field !== 'permissions') return null;
+  return isRoleRight(segment.field) ? segment.field : null;
+}
+
+/** The level of a right of a role, on the roles table only. */
+function roleRightLevelText(value: unknown, field: string, context: AuditValueContext): AuditValue | null {
+  if (context.table !== 'roles' || typeof value !== 'string' || !isRoleRight(field)) return null;
+  return { text: rightLevelLabel(context.t as unknown as TFunction, value) };
 }

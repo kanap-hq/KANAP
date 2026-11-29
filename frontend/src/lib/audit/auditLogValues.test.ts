@@ -1087,3 +1087,32 @@ describe('lists of names, flags and objects keyed by ids', () => {
     }
   });
 });
+
+// A role's rights, as the roles screen and the role's history name them: the right and its level
+// in the reader's language, never the stored code.
+describe('auditLogValues: the rights of a role', () => {
+  const entry = {
+    action: 'update',
+    table_name: 'roles',
+    before_json: { role_name: 'Buyers', role_description: null, permissions: { budget: 'reader' } },
+    after_json: { role_name: 'Buyers', role_description: null, permissions: { budget: 'reader', applications: 'member' } },
+  };
+
+  it.each([
+    ['en', 'Permissions › Applications', 'Member'],
+    ['fr', `${(fr as any).auditLogs.fields.permissions} › ${fr.roles.resources.applications}`, fr.roles.levels.member],
+    ['de', `${(de as any).auditLogs.fields.permissions} › ${de.roles.resources.applications}`, de.roles.levels.member],
+    ['es', `${(es as any).auditLogs.fields.permissions} › ${es.roles.resources.applications}`, es.roles.levels.member],
+  ])('names a right and its level in %s', (language, label, level) => {
+    const tl = i18n.getFixedT(language, 'admin') as unknown as Translate;
+    const row = auditFields(entry).rows.find((item) => auditRowField(item) === 'applications');
+    expect(row, 'the row of the right added').toBeTruthy();
+    expect(auditRowLabel(row!, tl)).toBe(label);
+    expect(formatAuditValue(row!.after, auditRowField(row!), context({ locale: language, t: tl, table: 'roles' })).text).toBe(level);
+    expect(level).not.toBe('member');
+  });
+
+  it('leaves a field of another table named like a right as it is', () => {
+    expect(formatAuditValue('member', 'applications', context({ table: 'portfolio_projects' })).text).toBe('member');
+  });
+});
