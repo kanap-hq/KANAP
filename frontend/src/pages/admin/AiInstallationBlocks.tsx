@@ -20,6 +20,7 @@ import { AGENT_NAME, PRODUCT_NAME } from '../../config/product';
 import { isTransientSaveFailure } from '../../hooks/useAutosave';
 import { useFieldDraft } from '../../hooks/useFieldDraft';
 import { useLocale } from '../../i18n/useLocale';
+import { useRequestedValue } from './useRequestedValue';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 
 /** The query of the installation's AI settings; only the operator of the installation reads them. */
@@ -89,6 +90,7 @@ function LimitField({
   const draft = useFieldDraft(stored);
   const [invalid, setInvalid] = React.useState(false);
   const storedHere = setting.source === 'database' ? setting.value : null;
+  const requested = useRequestedValue(storedHere);
 
   const onChange = (text: string) => {
     draft.setDraft(text);
@@ -96,9 +98,9 @@ function LimitField({
     setInvalid(!parsed.ok);
     const value = parsed.ok ? parsed.value : null;
     // A value out of its bounds is never sent: the stored value stays, the bounds show under the field.
-    autosave.type(field, !parsed.ok || value === storedHere ? null : async () => {
+    autosave.type(field, !parsed.ok || value === requested.held() ? null : async () => {
       try {
-        onSaved(await installationAiApi.update({ [name]: value }));
+        await requested.send(value, async () => onSaved(await installationAiApi.update({ [name]: value })));
       } catch (failure) {
         if (!isTransientSaveFailure(failure)) draft.revert();
         throw failure;

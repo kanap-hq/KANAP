@@ -43,6 +43,7 @@ import { INCLUDED_MODEL_LOCATIONS } from '../../ai/includedModel';
 import { useRegionName } from '../../ai/useRegionName';
 import { isInstallationOperator } from './adminMenu';
 import { AiLimitsSection, INSTALLATION_AI_QUERY_KEY, WebSearchKeyCard, useInstallationAi } from './AiInstallationBlocks';
+import { useRequestedValue } from './useRequestedValue';
 
 type Config = PlatformAiConfigPayload['config'];
 
@@ -166,6 +167,7 @@ function WholeNumberField({
 }) {
   const { t } = useTranslation(['admin', 'common', 'errors']);
   const draft = useFieldDraft(String(stored));
+  const requested = useRequestedValue(stored);
   const [invalid, setInvalid] = React.useState(false);
   const onChange = (text: string) => {
     draft.setDraft(text);
@@ -173,9 +175,9 @@ function WholeNumberField({
     const valid = /^\d+$/.test(trimmed) && Number(trimmed) >= min;
     setInvalid(!valid);
     const value = Number(trimmed);
-    autosave.type(field, !valid || value === stored ? null : async () => {
+    autosave.type(field, !valid || value === requested.held() ? null : async () => {
       try {
-        await save(value);
+        await requested.send(value, () => save(value));
       } catch (failure) {
         if (!isTransientSaveFailure(failure)) draft.revert();
         throw failure;

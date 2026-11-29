@@ -61,6 +61,7 @@ import McpJournalSection from './McpJournalSection';
 import { CopyValue, McpKeyDialog, mcpEndpointUrl } from '../../ai/components/McpKeyDialog';
 import { isInstallationOperator } from './adminMenu';
 import { AiLimitsSection, INSTALLATION_AI_QUERY_KEY, WebSearchKeyCard, useInstallationAi } from './AiInstallationBlocks';
+import { useRequestedValue } from './useRequestedValue';
 
 type Settings = AiSettingsPayload['settings'];
 
@@ -151,15 +152,16 @@ function DaysField({
 }) {
   const { t } = useTranslation(['admin', 'common', 'errors']);
   const draft = useFieldDraft(stored == null ? '' : String(stored));
+  const requested = useRequestedValue(stored);
   const [invalid, setInvalid] = useState(false);
   const onChange = (text: string) => {
     draft.setDraft(text);
     const parsed = parseDays(text);
     setInvalid(!parsed.ok);
     const value = parsed.ok ? parsed.value : null;
-    autosave.type(field, !parsed.ok || value === stored ? null : async () => {
+    autosave.type(field, !parsed.ok || value === requested.held() ? null : async () => {
       try {
-        await save(field, value);
+        await requested.send(value, () => save(field, value));
       } catch (failure) {
         // Refused: the stored value shows again, unless something was typed since.
         if (!isTransientSaveFailure(failure)) draft.revert();
@@ -227,6 +229,13 @@ export default function AdminAiPage() {
   } | null>(null);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [includedError, setIncludedError] = useState<string | null>(null);
+  // The server asked for the included model's confirmation on turning the assistant on: that save
+  // wrote nothing, so the header does not say "Saved". The next change of the page clears it.
+  const [nothingSaved, setNothingSaved] = useState(false);
+  React.useEffect(() => {
+    if (autosave.status !== 'saving' && autosave.status !== 'saved') setNothingSaved(false);
+  }, [autosave.status]);
+  const pageStatus = nothingSaved && autosave.status === 'saved' ? 'idle' : autosave.status;
 
   const settingsQuery = useQuery<AiSettingsPayload>({
     queryKey: SETTINGS_QUERY_KEY,
@@ -280,6 +289,7 @@ export default function AdminAiPage() {
         const included = includedModelError(failure);
         if (field === 'chat_enabled' && included?.code === BUILTIN_PROVIDER_CONFIRMATION_REQUIRED && included.identity) {
           // Nothing was saved: the assistant goes on with the confirmation.
+          setNothingSaved(true);
           setIncludedError(null);
           setIncludedDialog({ identity: included.identity, payload: { chat_enabled: true }, activating: true });
           return;
@@ -389,8 +399,8 @@ export default function AdminAiPage() {
   // validation list and no "provider incomplete" line on top.
   const awaitingIncludedConfirmation = !!includedModel?.used_by_assistant && !includedModel.accepted;
   const installation = operator ? installationQuery.data : undefined;
-  const webSearchAvailable = !!settingsQuery.data?.instance_features.ai_web_search
-    || !!installation?.settings.web_search_api_key.has_value;
+  // The server's own answer: it follows a key saved here only once its answer to that save is sent.
+  const webSearchAvailable = !!settingsQuery.data?.instance_features.ai_web_search;
 
   const turnChat = (checked: boolean) => {
     const identity = identityOf(includedModel);
@@ -411,7 +421,7 @@ export default function AdminAiPage() {
     <>
       <SettingsPage
         title={t('aiAdmin.title', { agent: AGENT_NAME })}
-        status={autosave.status}
+        status={pageStatus}
         readOnly={!canEdit}
         loading={config.features.aiSettings && settingsQuery.isLoading}
         error={loadError}

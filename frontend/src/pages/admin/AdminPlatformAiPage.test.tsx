@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -255,6 +255,28 @@ describe('AdminPlatformAiPage included model identity', () => {
     type('Monthly messages included per organization', '250');
     await waitFor(() => expect(api.put).toHaveBeenCalledWith('/admin/ai/free-message-limit', { monthly_message_limit: 250 }));
     expect(api.patch).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the stored rate again when it is typed back while another rate is on its way', async () => {
+    let release: (() => void) | null = null;
+    (api.patch as any).mockImplementation(async (_url: string, body: Record<string, unknown>) => {
+      if (body.rate_limit_tenant_per_minute === 45) await new Promise<void>((resolve) => { release = resolve; });
+      return { data: { config: { ...config, ...body } } };
+    });
+    await renderLoadedPage();
+    const limits = screen.getByRole('region', { name: 'Limits of the included model' });
+    const field = within(limits).getByRole('textbox', { name: 'Tenant rate limit / minute' });
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: '45' } });
+    fireEvent.blur(field);
+    await waitFor(() => expect(release).not.toBeNull());
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: '30' } });
+    fireEvent.blur(field);
+    await act(async () => { release!(); });
+    await waitFor(() => expect(api.patch).toHaveBeenLastCalledWith('/admin/ai/config', { rate_limit_tenant_per_minute: 30 }));
+    expect(api.patch).toHaveBeenCalledTimes(2);
+    expect(field).toHaveValue('30');
   });
 
   it('greys the rates until the included model is saved', async () => {

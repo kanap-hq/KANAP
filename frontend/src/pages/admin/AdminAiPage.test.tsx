@@ -951,6 +951,141 @@ describe('AdminAiPage autosave', () => {
     authState.globalAdmin = true;
   }
 
+  /** Holds the PATCH requests `match` picks until their gate is opened. */
+  function deferPatch(match: (url: string, body: Record<string, unknown>) => boolean) {
+    const gates: Array<() => void> = [];
+    const original = (api.patch as any).getMockImplementation();
+    (api.patch as any).mockImplementation(async (url: string, body: Record<string, unknown>) => {
+      if (match(url, body)) await new Promise<void>((resolve) => gates.push(resolve));
+      return original(url, body);
+    });
+    return gates;
+  }
+  const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
+
+  it('sends the stored value again when it is typed back while another value is on its way', async () => {
+    const gates = deferPatch((url, body) => url === '/ai/settings' && body.conversation_retention_days === 30);
+    renderPage();
+    const retention = await screen.findByRole('textbox', { name: 'Conversation retention (days)' });
+    expect(retention).toHaveValue('14');
+    fireEvent.focus(retention);
+    fireEvent.change(retention, { target: { value: '30' } });
+    fireEvent.blur(retention);
+    await waitFor(() => expect(gates).toHaveLength(1));
+    fireEvent.focus(retention);
+    fireEvent.change(retention, { target: { value: '14' } });
+    fireEvent.blur(retention);
+    await act(async () => { gates[0](); });
+    await waitFor(() => expect(settingsBodies()).toEqual([{ conversation_retention_days: 30 }, { conversation_retention_days: 14 }]));
+    await waitFor(() => expect(settings.conversation_retention_days).toBe(14));
+    expect(retention).toHaveValue('14');
+  });
+
+  it('sends the stored value typed back with the focus kept until the value on its way is answered', async () => {
+    const gates = deferPatch((url, body) => url === '/ai/settings' && body.conversation_retention_days === 30);
+    renderPage();
+    const retention = await screen.findByRole('textbox', { name: 'Conversation retention (days)' });
+    fireEvent.focus(retention);
+    fireEvent.change(retention, { target: { value: '30' } });
+    fireEvent.blur(retention);
+    await waitFor(() => expect(gates).toHaveLength(1));
+    fireEvent.focus(retention);
+    fireEvent.change(retention, { target: { value: '14' } });
+    await act(async () => { gates[0](); });
+    await wait(50);
+    fireEvent.blur(retention);
+    await waitFor(() => expect(settings.conversation_retention_days).toBe(14));
+    expect(settingsBodies()).toEqual([{ conversation_retention_days: 30 }, { conversation_retention_days: 14 }]);
+    expect(retention).toHaveValue('14');
+  });
+
+  it('sends a limit emptied back to its default while a value is on its way', async () => {
+    asOperatorOnSite();
+    const gates = deferPatch((url, body) => url === '/admin/installation/ai' && body.chat_max_tokens === 2048);
+    renderPage();
+    const limits = await screen.findByRole('region', { name: 'Limits' });
+    const field = within(limits).getByRole('textbox', { name: `Maximum length of a ${AGENT_NAME} answer (tokens)` });
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: '2048' } });
+    fireEvent.blur(field);
+    await waitFor(() => expect(gates).toHaveLength(1));
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: '' } });
+    fireEvent.blur(field);
+    await act(async () => { gates[0](); });
+    const bodies = () => (api.patch as any).mock.calls
+      .filter(([url]: [string]) => url === '/admin/installation/ai')
+      .map(([, body]: [string, Record<string, unknown>]) => body);
+    await waitFor(() => expect(bodies()).toEqual([{ chat_max_tokens: 2048 }, { chat_max_tokens: null }]));
+    await waitFor(() => expect(installation.settings.chat_max_tokens.source).toBe('default'));
+    expect(field).toHaveValue('');
+  });
+
+  it('says nothing is saved while the server asks for the included model confirmation, and comes back to rest on Cancel', async () => {
+    settings = {
+      ...STORED,
+      chat_enabled: false,
+      // The page does not know the included model applies to the assistant: the server says so.
+      builtin_provider: {
+        in_use: true, used_by_assistant: false, name: 'Anthropic', location: 'US', key: 'anthropic||Anthropic|US',
+        accepted: false, accepted_at: null, accepted_by_name: null,
+      },
+    };
+    (api.patch as any).mockRejectedValueOnce(Object.assign(new Error('Request failed'), {
+      response: {
+        status: 400,
+        data: {
+          code: 'BUILTIN_PROVIDER_CONFIRMATION_REQUIRED',
+          message: 'refused',
+          builtin_provider: { name: 'Anthropic', location: 'US', key: 'anthropic||Anthropic|US' },
+        },
+      },
+    }));
+    renderPage();
+    await screen.findByRole('heading', { name: 'Model' });
+    fireEvent.click(screen.getByLabelText('Enable chat'));
+    const dialog = await screen.findByRole('dialog');
+    await wait(50);
+    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
+    expect(screen.queryByText('Not saved')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Enable chat')).not.toBeChecked();
+  });
+
+  it('keeps web search off after the key is saved until the server says it can run', async () => {
+    asOperatorOnSite();
+    let releaseSettings: (() => void) | null = null;
+    const original = (api.get as any).getMockImplementation();
+    (api.patch as any).mockImplementation(async (url: string, body: Record<string, unknown>) => {
+      if (url === '/admin/installation/ai' && body.web_search_api_key) {
+        installation = {
+          ...installation,
+          settings: { ...installation.settings, web_search_api_key: { ...installation.settings.web_search_api_key, has_value: true, source: 'database' } },
+        };
+        // The server's own state follows once its answer is sent.
+        (api.get as any).mockImplementation(async (getUrl: string) => {
+          if (getUrl === '/ai/settings') {
+            await new Promise<void>((resolve) => { releaseSettings = resolve; });
+            webSearchReady = true;
+          }
+          return original(getUrl);
+        });
+        return { data: installation };
+      }
+      throw new Error(`Unexpected PATCH ${url}`);
+    });
+    renderPage();
+    const card = (await screen.findByRole('heading', { name: 'Web search key' })).closest('section') as HTMLElement;
+    fireEvent.change(within(card).getByLabelText('Brave Search API key'), { target: { value: 'fake-key-for-tests' } });
+    fireEvent.click(within(card).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(releaseSettings).not.toBeNull());
+    expect(screen.getByLabelText('Web search')).toBeDisabled();
+    await act(async () => { releaseSettings!(); });
+    await waitFor(() => expect(screen.getByLabelText('Web search')).toBeEnabled());
+  });
+
   it('sends each change alone, never turning the assistant on with another field', async () => {
     renderPage();
     await screen.findByRole('heading', { name: 'Model' });
@@ -1107,6 +1242,8 @@ describe('AdminAiPage autosave', () => {
       ticket_max_image_bytes: { value: 1572864, default: 20971520, source: 'file', locked: true, file_unreadable: false, min: 1048576, max: 52428800 },
       ticket_max_images: { value: 5, default: 5, source: 'default', locked: false, file_unreadable: true, min: 1, max: 10 },
     });
+    // A key set in the file: the server says web search can run.
+    webSearchReady = true;
     renderPage();
     const limits = await screen.findByRole('region', { name: 'Limits' });
     const size = within(limits).getByRole('textbox', { name: 'Maximum size of a ticket image (MB)' });
@@ -1138,6 +1275,8 @@ describe('AdminAiPage autosave', () => {
 
     const settingsLoads = () => (api.get as any).mock.calls.filter(([url]: [string]) => url === '/ai/settings').length;
     const loadsBefore = settingsLoads();
+    // The server's next answers say web search can run.
+    webSearchReady = true;
     fireEvent.click(within(card).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/installation/ai', { web_search_api_key: 'fake-key-for-tests' }));
     await waitFor(() => expect(featuresState.refresh).toHaveBeenCalled());
