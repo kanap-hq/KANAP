@@ -343,9 +343,9 @@ describe('settings page registry', () => {
     }
   });
 
-  it('names every list of the IT landscape lists page among its setting keys', () => {
+  it('names every list of the IT landscape lists page, and its classification group, among its setting keys', () => {
     const entry = SETTINGS_PAGES.find((item) => item.id === LISTS_PAGE_ID)!;
-    const titles = allListIds.map((id) => `it:pages.settings.lists.${id}.title`);
+    const titles = ['it:pages.settings.groups.classification.title', ...allListIds.map((id) => `it:pages.settings.lists.${id}.title`)];
     expect([...entry.settingKeys].sort()).toEqual([...titles].sort());
   });
 
