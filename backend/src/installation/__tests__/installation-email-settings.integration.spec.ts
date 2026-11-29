@@ -36,6 +36,8 @@ import { missingEncryptionSecretWarning } from '../settings-encryption-secret';
 //   booleans (set, replaced), a password cleared by another server reads `smtp_password_set: false`;
 //   never a secret, its cipher text or its length;
 // - a password without an encryption key is refused, a relay without a password is stored;
+// - removing the Resend key or the whole SMTP card: nothing of it kept, e-mail off without a
+//   fallback on the other provider, the switch and the audit entry follow;
 // - the start-up warning when only an SMTP password is stored and the key is missing;
 // - Test (`POST admin/installation/email/test`): the values typed, the values stored, a group the
 //   file sets, the address of the person who asks (`.example`: nothing leaves), EMAIL_OVERRIDE,
@@ -362,6 +364,88 @@ async function testNewPasswordComesWithItsServer(seeded: Seeded) {
   } finally {
     restore();
     await finish(runner, 'rollback');
+  }
+}
+
+/**
+ * What the page removes: the Resend key (Replace, an empty field), then the whole SMTP card (an
+ * emptied server address). Each time the row keeps no secret and no value of what was removed, the
+ * transport is off without falling back on the other provider, Features.EMAIL_ENABLED follows the
+ * refresh, and the audit entry reads the removal (values before, the secret set then not set).
+ * An emptied server address alone clears the stored password: its destination changed.
+ */
+async function testRemoval(seeded: Seeded) {
+  const restore = withEnv({ DEPLOYMENT_MODE: 'single-tenant' });
+  const enabledBefore = Features.EMAIL_ENABLED;
+  const { service, snapshot } = services();
+  const email = new EmailService(undefined, undefined, snapshot);
+  const write = async (body: Record<string, unknown>) => {
+    const runner = await begin(seeded.tenantId);
+    try {
+      await service.update('email', body, { manager: runner.manager, userId: seeded.userId });
+      await finish(runner, 'commit');
+    } catch (error) {
+      await finish(runner, 'rollback');
+      throw error;
+    }
+  };
+  const row = async () => (await dataSource.query(`SELECT * FROM installation_email_settings`))[0];
+  const lastAudit = async () => {
+    const runner = await begin(seeded.tenantId);
+    try {
+      const entry = (await auditEntries(runner, seeded.tenantId)).at(-1);
+      return [entry.before_json, entry.after_json];
+    } finally {
+      await finish(runner, 'rollback');
+    }
+  };
+  const SMTP = {
+    smtp_host: 'relay.example.test', smtp_port: 2525, smtp_secure: true, smtp_user: 'mailer', smtp_password: PASSWORD, smtp_from: 'Kadratis <noreply@example.test>',
+  };
+  try {
+    await dataSource.query(`DELETE FROM installation_email_settings`);
+    await write({ provider: 'resend', ...SMTP, resend_api_key: RESEND_KEY, resend_from_email: 'Kadratis <mail@example.test>' });
+    await service.refresh();
+    assert.deepEqual([Features.EMAIL_ENABLED, email.transportName], [true, 'resend']);
+
+    // The Resend key removed: its sender stays; the complete SMTP server does not take over.
+    await write({ resend_api_key: null });
+    const withoutKey = await row();
+    assert.deepEqual([withoutKey.resend_api_key_encrypted, withoutKey.resend_from_email, withoutKey.provider], [null, 'Kadratis <mail@example.test>', 'resend']);
+    await service.refresh();
+    assert.deepEqual([Features.EMAIL_ENABLED, email.transportName], [false, 'disabled'], 'no fallback on the SMTP server');
+    assert.deepEqual(await lastAudit(), [{ resend_api_key_set: true }, { resend_api_key_set: false }]);
+
+    await write({ provider: 'smtp', resend_api_key: RESEND_KEY });
+    await service.refresh();
+    assert.deepEqual([Features.EMAIL_ENABLED, email.transportName], [true, 'smtp']);
+
+    // An emptied address alone takes the password with it: the user is then left without one.
+    const hostOnly = await refusal(write({ smtp_host: null }));
+    assert.deepEqual([hostOnly.code, hostOnly.setting], ['email_smtp_password_required', 'smtp_password']);
+
+    // The SMTP card emptied: every value and the password go; the provider and Resend stay.
+    await write({ smtp_host: null, smtp_port: null, smtp_secure: null, smtp_user: null, smtp_password: null, smtp_from: null });
+    const emptied = await row();
+    assert.deepEqual(
+      [emptied.provider, emptied.smtp_host, emptied.smtp_port, emptied.smtp_secure, emptied.smtp_user, emptied.smtp_password_encrypted, emptied.smtp_from],
+      ['smtp', null, null, null, null, null, null],
+      'no value and no secret of the card is kept',
+    );
+    assert.ok(emptied.resend_api_key_encrypted, 'the Resend key is not part of the card');
+    await service.refresh();
+    assert.deepEqual([Features.EMAIL_ENABLED, email.transportName], [false, 'disabled'], 'no fallback on Resend');
+    const [before, after] = await lastAudit();
+    assert.deepEqual([before, after], [
+      { smtp_host: 'relay.example.test', smtp_port: 2525, smtp_secure: true, smtp_user: 'mailer', smtp_password_set: true, smtp_from: 'Kadratis <noreply@example.test>' },
+      { smtp_host: null, smtp_port: null, smtp_secure: null, smtp_user: null, smtp_password_set: false, smtp_from: null },
+    ]);
+    const audit = JSON.stringify([before, after]);
+    assert.ok(!audit.includes(PASSWORD) && !/length|_len/.test(audit), 'no secret and no length in the audit');
+  } finally {
+    await dataSource.query(`DELETE FROM installation_email_settings`);
+    Features.EMAIL_ENABLED = enabledBefore;
+    restore();
   }
 }
 
@@ -704,6 +788,7 @@ async function run() {
       ['Test of Resend beside a broken SMTP server', () => testResendTestBesideABrokenSmtpServer(s)],
       ['Test in the cloud', () => testCloudTest(s)],
       ['the sixth test of ten minutes', () => testSixthTestRefusedBeforeSending(s)],
+      ['removing the Resend key and the SMTP server', () => testRemoval(s)],
     ]);
   } finally {
     await dataSource.query(`DELETE FROM installation_email_settings`).catch(() => undefined);
