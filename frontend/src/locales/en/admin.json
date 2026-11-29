@@ -1208,7 +1208,17 @@
       "count": "Count",
       "match_basis": "Match basis",
       "matching": "Matching",
-      "match_sources": "Match sources"
+      "match_sources": "Match sources",
+      "smtp_host": "SMTP server address",
+      "smtp_port": "SMTP port",
+      "smtp_secure": "Implicit TLS",
+      "smtp_user": "SMTP user name",
+      "smtp_password_set": "SMTP password set",
+      "smtp_password_replaced": "SMTP password replaced",
+      "smtp_from": "SMTP sender",
+      "resend_api_key_set": "Resend API key set",
+      "resend_api_key_replaced": "Resend API key replaced",
+      "resend_from_email": "Resend sender"
     },
     "history": {
       "empty": "No history yet",
@@ -1804,6 +1814,7 @@
       "incident_technologies": "Incident technologies",
       "incidents": "Incidents",
       "installation_ai_settings": "Installation AI settings",
+      "installation_email_settings": "Installation email settings",
       "interface_attachments": "Interface attachments",
       "interface_bindings": "Interface bindings",
       "interface_companies": "Interface companies",
@@ -3606,6 +3617,59 @@
       "organization": "Administration",
       "installation": "Installation",
       "platform": "Platform"
+    }
+  },
+  "emailSettings": {
+    "title": "Email",
+    "loadFailed": "The email settings could not be loaded.",
+    "saveFailed": "The email settings could not be saved.",
+    "testFailed": "The test could not run.",
+    "testSent": "Test message sent to your address",
+    "testSentOverride": "Test message sent to the override address of the configuration file (EMAIL_OVERRIDE)",
+    "tooLong": "At most {{max}} characters.",
+    "encryptionHint": "Saving a secret here needs SETTINGS_ENCRYPTION_SECRET in the configuration file, then a restart of {{product}}.",
+    "choice": {
+      "label": "Send through",
+      "smtp": "SMTP server",
+      "resend": "Resend"
+    },
+    "smtp": {
+      "title": "SMTP server",
+      "host": "Server address",
+      "hostHint": "Given by your mail provider or your IT team, for example smtp.office365.com for Microsoft 365.",
+      "hostPlaceholder": "e.g., smtp.example.com",
+      "port": "Port",
+      "portHint": "Given with the server address: usually 587, or 465 with implicit TLS.",
+      "portInvalid": "Enter a whole number from {{min}} to {{max}}.",
+      "secure": "Implicit TLS",
+      "secureHint": "On for port 465. Off for 587 and 25: the connection then switches to TLS when the server offers it.",
+      "user": "User name",
+      "userHint": "The account the server accepts for sending, often a mailbox address. Leave it empty for a relay that needs no sign-in.",
+      "userPlaceholder": "e.g., mailer@example.com",
+      "password": "Password",
+      "passwordHint": "The password or app password of that account, from your mail provider.",
+      "passwordUnreadable": "The saved password cannot be read: the encryption key changed. Enter it again.",
+      "passwordRemoved": "The saved password is removed with the user name.",
+      "passwordRemovedWithServer": "The saved password is removed with the server.",
+      "from": "Sender",
+      "fromHint": "The address the messages come from, as Name <address>. Your mail server must allow it.",
+      "fromPlaceholder": "e.g., {{product}} <no-reply@example.com>",
+      "fileHint": "These values come from the SMTP variables of the configuration file. To set them here, remove these lines from the file and restart {{product}}.",
+      "fileMissingHost": "The server address (SMTP_HOST) is missing from the configuration file: no email is sent.",
+      "fileMissingFrom": "The sender (SMTP_FROM) is missing from the configuration file: no email is sent.",
+      "removeMessage": "Its address, user name, password and sender are deleted. No email is sent until another way of sending is set."
+    },
+    "resend": {
+      "title": "Resend",
+      "key": "API key",
+      "keyHint": "In your Resend account, API Keys page. A key with sending access is enough.",
+      "keyUnreadable": "The saved key cannot be read: the encryption key changed. Enter it again.",
+      "encryptionMissing": "To save a key here, add the encryption key to the configuration file.",
+      "from": "Sender",
+      "fromHint": "An address on a domain verified in your Resend account (Domains page), as Name <address>.",
+      "fileHint": "These values come from the Resend variables of the configuration file. To set them here, remove these lines from the file and restart {{product}}.",
+      "fileMissingKey": "The API key (RESEND_API_KEY) is missing from the configuration file: no email is sent.",
+      "removeMessage": "The saved API key is deleted. No email is sent through Resend until a key is set."
     }
   }
 }

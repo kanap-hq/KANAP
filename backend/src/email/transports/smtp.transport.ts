@@ -43,13 +43,20 @@ function isTransientSmtpError(err: SmtpError): boolean {
     || details.includes('try again later');
 }
 
+/**
+ * The waits of a connection, in milliseconds (nodemailer's own when absent: up to 2 and 10
+ * minutes); `socketCloseTimeout` 0 destroys the socket when the send ends instead of waiting up
+ * to 5 seconds for the server to close its side.
+ */
+export type SmtpTimeouts = { connectionTimeout: number; greetingTimeout: number; socketTimeout: number; socketCloseTimeout?: number };
+
 export class SmtpTransport implements EmailTransport {
   readonly name = 'smtp';
   readonly defaultMinIntervalMs = 2_100;
   private readonly transporter;
   private readonly defaultFrom: string;
 
-  constructor(config: SmtpConfig) {
+  constructor(config: SmtpConfig, timeouts?: SmtpTimeouts) {
     this.defaultFrom = config.from;
     this.transporter = nodemailer.createTransport({
       host: config.host,
@@ -64,10 +71,12 @@ export class SmtpTransport implements EmailTransport {
       // Every attachment is built in memory (logo, inline images): nothing is read from disk or a URL.
       disableFileAccess: true,
       disableUrlAccess: true,
+      ...(timeouts ?? {}),
     });
   }
 
-  async send(options: SendEmailOptions): Promise<void> {
+  /** `signal` aborts the send and closes its connection (nodemailer's SMTP transport supports it). */
+  async send(options: SendEmailOptions, signal?: AbortSignal): Promise<void> {
     await this.transporter.sendMail({
       from: options.from ?? this.defaultFrom,
       to: options.to,
@@ -77,6 +86,7 @@ export class SmtpTransport implements EmailTransport {
       replyTo: options.replyTo,
       headers: options.headers,
       attachments: mapAttachments(options.attachments),
+      ...(signal ? { signal } : {}),
     });
   }
 

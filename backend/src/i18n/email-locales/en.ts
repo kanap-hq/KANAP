@@ -284,6 +284,13 @@ export const en = {
       textAction: 'Open {{organisation}}: {{url}}',
     },
   },
+  // The test message of the installation's Email page (Administration > Installation > Email).
+  installation: {
+    testMessage: {
+      subject: `Test message from ${PRODUCT_NAME}`,
+      sentence: `This message confirms that ${PRODUCT_NAME} can send e-mail from your installation. There is nothing else to do.`,
+    },
+  },
   workspace: {
     reset: {
       subject: 'Your {{organisation}} workspace was reset',

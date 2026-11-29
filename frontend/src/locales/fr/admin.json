@@ -1208,7 +1208,17 @@
       "count": "Nombre",
       "match_basis": "Base de correspondance",
       "matching": "Correspondance",
-      "match_sources": "Sources de correspondance"
+      "match_sources": "Sources de correspondance",
+      "smtp_host": "Adresse du serveur SMTP",
+      "smtp_port": "Port SMTP",
+      "smtp_secure": "TLS implicite",
+      "smtp_user": "Nom d'utilisateur SMTP",
+      "smtp_password_set": "Mot de passe SMTP défini",
+      "smtp_password_replaced": "Mot de passe SMTP remplacé",
+      "smtp_from": "Expéditeur SMTP",
+      "resend_api_key_set": "Clé d'API Resend définie",
+      "resend_api_key_replaced": "Clé d'API Resend remplacée",
+      "resend_from_email": "Expéditeur Resend"
     },
     "history": {
       "empty": "Aucun historique",
@@ -1804,6 +1814,7 @@
       "incident_technologies": "Technologies d'incident",
       "incidents": "Incidents",
       "installation_ai_settings": "Paramètres IA de l'installation",
+      "installation_email_settings": "Paramètres du courriel de l'installation",
       "interface_attachments": "Pièces jointes d'interface",
       "interface_bindings": "Liaisons d'interface",
       "interface_companies": "Sociétés d'interface",
@@ -3606,6 +3617,59 @@
       "organization": "Administration",
       "installation": "Installation",
       "platform": "Plateforme"
+    }
+  },
+  "emailSettings": {
+    "title": "Courriel",
+    "loadFailed": "Les paramètres du courriel n'ont pas pu être chargés.",
+    "saveFailed": "Les paramètres du courriel n'ont pas pu être enregistrés.",
+    "testFailed": "L'essai n'a pas pu avoir lieu.",
+    "testSent": "Message d'essai envoyé à votre adresse",
+    "testSentOverride": "Message d'essai envoyé à l'adresse de remplacement du fichier de configuration (EMAIL_OVERRIDE)",
+    "tooLong": "{{max}} caractères au plus.",
+    "encryptionHint": "Pour enregistrer un secret ici, le fichier de configuration doit contenir SETTINGS_ENCRYPTION_SECRET, puis {{product}} doit redémarrer.",
+    "choice": {
+      "label": "Envoi par",
+      "smtp": "Serveur SMTP",
+      "resend": "Resend"
+    },
+    "smtp": {
+      "title": "Serveur SMTP",
+      "host": "Adresse du serveur",
+      "hostHint": "Donnée par votre fournisseur de messagerie ou votre équipe informatique, par exemple smtp.office365.com pour Microsoft 365.",
+      "hostPlaceholder": "ex. smtp.example.com",
+      "port": "Port",
+      "portHint": "Donné avec l'adresse du serveur : en général 587, ou 465 avec TLS implicite.",
+      "portInvalid": "Saisissez un nombre entier de {{min}} à {{max}}.",
+      "secure": "TLS implicite",
+      "secureHint": "Activé pour le port 465. Désactivé pour 587 et 25 : la connexion passe alors en TLS quand le serveur le propose.",
+      "user": "Nom d'utilisateur",
+      "userHint": "Le compte que le serveur accepte pour l'envoi, souvent une adresse de boîte aux lettres. Laissez vide pour un relais sans identification.",
+      "userPlaceholder": "ex. mailer@example.com",
+      "password": "Mot de passe",
+      "passwordHint": "Le mot de passe ou le mot de passe d'application de ce compte, chez votre fournisseur de messagerie.",
+      "passwordUnreadable": "Le mot de passe enregistré ne peut pas être lu : la clé de chiffrement a changé. Saisissez-le de nouveau.",
+      "passwordRemoved": "Le mot de passe enregistré est retiré avec le nom d'utilisateur.",
+      "passwordRemovedWithServer": "Le mot de passe enregistré est retiré avec le serveur.",
+      "from": "Expéditeur",
+      "fromHint": "L'adresse d'où partent les messages, sous la forme Nom <adresse>. Votre serveur de messagerie doit l'autoriser.",
+      "fromPlaceholder": "ex. {{product}} <no-reply@example.com>",
+      "fileHint": "Ces valeurs viennent des variables SMTP du fichier de configuration. Pour les régler ici, retirez ces lignes du fichier et redémarrez {{product}}.",
+      "fileMissingHost": "L'adresse du serveur (SMTP_HOST) manque dans le fichier de configuration : aucun courriel ne part.",
+      "fileMissingFrom": "L'expéditeur (SMTP_FROM) manque dans le fichier de configuration : aucun courriel ne part.",
+      "removeMessage": "Son adresse, le nom d'utilisateur, le mot de passe et l'expéditeur sont supprimés. Aucun courriel ne part tant qu'aucun autre envoi n'est réglé."
+    },
+    "resend": {
+      "title": "Resend",
+      "key": "Clé d'API",
+      "keyHint": "Dans votre compte Resend, page API Keys. Une clé avec l'accès à l'envoi suffit.",
+      "keyUnreadable": "La clé enregistrée ne peut pas être lue : la clé de chiffrement a changé. Saisissez-la de nouveau.",
+      "encryptionMissing": "Pour enregistrer une clé ici, ajoutez la clé de chiffrement au fichier de configuration.",
+      "from": "Expéditeur",
+      "fromHint": "Une adresse d'un domaine vérifié dans votre compte Resend (page Domains), sous la forme Nom <adresse>.",
+      "fileHint": "Ces valeurs viennent des variables Resend du fichier de configuration. Pour les régler ici, retirez ces lignes du fichier et redémarrez {{product}}.",
+      "fileMissingKey": "La clé d'API (RESEND_API_KEY) manque dans le fichier de configuration : aucun courriel ne part.",
+      "removeMessage": "La clé API enregistrée est supprimée. Aucun courriel ne part par Resend tant qu'aucune clé n'est réglée."
     }
   }
 }

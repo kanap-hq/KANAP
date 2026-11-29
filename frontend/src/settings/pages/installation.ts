@@ -10,6 +10,27 @@ const installationOperator = byMode({ onprem: allOf(administrator, fullDataAcces
 
 export const INSTALLATION_SETTINGS_PAGES: SettingsPageEntry[] = [
   {
+    id: 'ops.email',
+    scope: 'installation',
+    path: '/admin/installation/email',
+    component: 'InstallationEmailPage',
+    labelKey: 'nav:sidebar.admin.email',
+    menuKeys: ['nav:workspaces.admin', 'nav:sidebar.admin.sections.installation'],
+    settingKeys: [
+      'admin:emailSettings.choice.label',
+      'admin:emailSettings.smtp.host',
+      'admin:emailSettings.smtp.port',
+      'admin:emailSettings.smtp.secure',
+      'admin:emailSettings.smtp.user',
+      'admin:emailSettings.smtp.from',
+      'admin:emailSettings.resend.key',
+    ],
+    open: installationOperator,
+    change: installationOperator,
+    availability: { cloud: ['platform'], onprem: ['organization'] },
+    doc: { page: 'email' },
+  },
+  {
     id: 'ops.scheduled-tasks',
     scope: 'installation',
     path: '/admin/installation/scheduled-tasks',
