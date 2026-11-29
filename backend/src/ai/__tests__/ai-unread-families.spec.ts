@@ -200,10 +200,19 @@ function testTheFamiliesOfTheAdministratorsOfUsers() {
   // Without the right: the right is what is missing.
   const reader = unreadFamiliesAskedBy('rôle Budget Member', 'en', 'right')[0];
   assert.equal(reader.where, 'Administration › Roles');
-  assert.match(reader.note, /with the right to administer users, which this person's role does not give/);
-  // Not known (the tool descriptions): both conditions.
+  assert.match(reader.note, /with the right to administer users or to read the organization, with access to all data; this person has neither with access to all data\./);
+  assert.match(unreadFamilyLines('en', 'right').join('\n'), /Administration › Data access\): The tools read it for a person with the right to administer users, which this person's role does not give\./);
+  // Not known (the tool descriptions): both conditions, and both rights of the roles.
   assert.match(unreadFamilyLines('en').join('\n'), /Administration › Data access\): The tools read it for a person with the right to administer users and access to all data only\./);
-  assert.match(AI_UNREAD_FAMILIES_SENTENCE, /roles and their rights \(read for administrators of users with access to all data only\)/);
+  assert.match(unreadFamilyLines('en').join('\n'), /Administration › Roles\): The tools read it for a person with the right to administer users or to read the organization, and access to all data only\./);
+  assert.match(AI_UNREAD_FAMILIES_SENTENCE, /roles and their rights \(read for administrators of users or readers of the organization with access to all data only\)/);
+  assert.match(AI_UNREAD_FAMILIES_SENTENCE, /data access \(which companies or cost centers a person is limited to\) \(read for administrators of users with access to all data only\)/);
+
+  // A reader of the organization with access to all data reads the roles, not the data access.
+  const organizationReader = unreadFamilyLines('en', 'right', { readable: ['roles'] });
+  assert.equal(organizationReader.some((line) => line.startsWith(roles)), false, organizationReader.join('\n'));
+  assert.ok(organizationReader.some((line) => line.startsWith(dataAccess)), organizationReader.join('\n'));
+  assert.deepEqual(unreadFamiliesAskedBy('rôle Budget Member', 'en', 'right', { readable: ['roles'] }), []);
 }
 
 /**
@@ -274,7 +283,8 @@ async function testTheReferenceDataFollowTheirRights() {
   const probed: string[] = [];
   const policy = { canReadEntityType: async (_context: unknown, type: string) => { probed.push(type); return type === 'cost_centers'; } };
   assert.deepEqual(await unreadFamiliesReachOf(policy, {}, {}), { reports: false, readable: ['cost_centers'] });
-  assert.deepEqual(probed, ['chargeback', 'cost_centers', 'working_day_calendars', 'exchange_rates', 'analytics_axes', 'contributors']);
+  // The roles too: a reader of the organization reads them, as Admin › Roles opens to them.
+  assert.deepEqual(probed, ['chargeback', 'cost_centers', 'working_day_calendars', 'exchange_rates', 'analytics_axes', 'roles', 'contributors']);
 }
 
 /**

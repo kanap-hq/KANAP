@@ -53,8 +53,8 @@ describe('adminMenu: the first page /admin opens, by profile of the recette', ()
     ['billing reader alone, on site', context({ singleTenant: true, grants: { billing: 'reader' } }), null],
     ['AI settings administrator', context({ grants: { ai_settings: 'admin' }, aiSettingsAvailable: true }), '/admin/ai-models'],
     ['platform administrator, platform host', context({ platformHost: true, claims: platformAdmin }), '/admin/tenants'],
-    ['organization reader alone, in the cloud', context({ grants: { organization: 'reader' } }), '/admin/audit-logs'],
-    ['organization administrator alone, on site', context({ singleTenant: true, grants: { organization: 'admin' } }), '/admin/audit-logs'],
+    ['organization reader alone, in the cloud', context({ grants: { organization: 'reader' } }), '/admin/roles'],
+    ['organization administrator alone, on site', context({ singleTenant: true, grants: { organization: 'admin' } }), '/admin/roles'],
     ['organization reader with a limited access, in the cloud', context({ grants: { organization: 'reader' }, dataAccessLimited: true }), '/admin/auth'],
     ['organization reader with a limited access, single sign-on off', { ...context({ grants: { organization: 'reader' }, dataAccessLimited: true }), features: { billing: true, sso: false, sampleData: true } }, '/admin/branding'],
   ])('%s', (_profile, ctx, expected) => {
@@ -70,17 +70,20 @@ describe('adminMenu: the first page /admin opens, by profile of the recette', ()
 
 describe('adminMenu: the pages of the Organization right', () => {
   const organizationPages = ['/admin/audit-logs', '/admin/auth', '/admin/branding'];
+  // Admin › Roles opens read-only to a reader of the organization with access to all data.
+  const organizationReaderPages = ['/admin/roles', ...organizationPages];
   const users = ['/admin/users', '/admin/roles', '/admin/data-access'];
   const allSettings = '/admin/all-settings';
 
   for (const [place, singleTenant] of [['in the cloud', false], ['on site', true]] as const) {
     describe(place, () => {
       it.each<[string, Partial<AdminMenuContext> & { grants?: Grants }, string[]]>([
-        ['organization reader alone', { grants: { organization: 'reader' } }, organizationPages],
-        ['organization administrator alone', { grants: { organization: 'admin' } }, organizationPages],
+        ['organization reader alone', { grants: { organization: 'reader' } }, organizationReaderPages],
+        ['organization administrator alone', { grants: { organization: 'admin' } }, organizationReaderPages],
+        ['users reader with the organization reader', { grants: { organization: 'reader', users: 'reader' } }, organizationReaderPages],
         ['users administrator alone: none of the three pages', { grants: { users: 'admin' } }, users],
         ['organization and users administrator', { grants: { organization: 'admin', users: 'admin' } }, [...users, ...organizationPages]],
-        ['organization reader with a limited access: no audit log', { grants: { organization: 'reader' }, dataAccessLimited: true }, ['/admin/auth', '/admin/branding']],
+        ['organization reader with a limited access: no audit log, no roles', { grants: { organization: 'reader' }, dataAccessLimited: true }, ['/admin/auth', '/admin/branding']],
       ])('%s', (_profile, overrides, expected) => {
         expect(paths(context({ singleTenant, ...overrides }))).toEqual([...expected, allSettings]);
       });
@@ -101,7 +104,7 @@ describe('adminMenu: the pages of the Organization right', () => {
 
   it('keeps Authentication behind single sign-on for an organization reader', () => {
     const ctx = context({ grants: { organization: 'reader' } });
-    expect(paths({ ...ctx, features: { ...ctx.features, sso: false } })).toEqual(['/admin/audit-logs', '/admin/branding', allSettings]);
+    expect(paths({ ...ctx, features: { ...ctx.features, sso: false } })).toEqual(['/admin/roles', '/admin/audit-logs', '/admin/branding', allSettings]);
   });
 
   it('shows none of them on the platform host', () => {

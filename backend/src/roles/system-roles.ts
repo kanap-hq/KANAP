@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 
 /**
  * The two system roles, Administrator and Contact. Their names are reserved: a system role cannot be
@@ -173,4 +173,17 @@ export function roleNameReserved(): BadRequestException {
 /** A role name refused because another role of the workspace has it (400). */
 export function roleNameTaken(): BadRequestException {
   return new BadRequestException({ code: 'ROLE_NAME_TAKEN', message: 'A role already has this name.' });
+}
+
+/**
+ * A change refused on a system or built-in role (400): its name, description and rights stay as
+ * shipped, and a system role is not duplicated. A built-in role is duplicated to make one to change.
+ */
+export function roleLocked(message: string): BadRequestException {
+  return new BadRequestException({ code: 'ROLE_LOCKED', message });
+}
+
+/** The role is not in the workspace any more, deleted meanwhile by another administrator (404). */
+export function unknownRole(): NotFoundException {
+  return new NotFoundException({ code: 'ROLE_NOT_FOUND', message: 'This role does not exist.' });
 }

@@ -95,12 +95,13 @@ describe('AdminDefaultRedirect', () => {
     ['admin', false],
     ['reader', true],
     ['admin', true],
-  ] as const)('opens the Audit log to a person who holds Organization at %s level alone (on site: %s)', (level, singleTenant) => {
+  ] as const)('opens Roles, read-only, to a person who holds Organization at %s level alone (on site: %s)', (level, singleTenant) => {
     state.grants = { organization: level };
     state.singleTenant = singleTenant;
-    expect(landing()).toBe('/admin/audit-logs');
+    expect(landing()).toBe('/admin/roles');
   });
 
+  // Neither Roles nor the Audit log: both need access to all data.
   it('opens Authentication to an organization reader whose data access is limited', () => {
     state.grants = { organization: 'reader' };
     state.limited = true;
