@@ -23,7 +23,7 @@ On-premise only. The fields:
 
 - **Server address**: the host name of your mail server or relay.
 - **Port**: usually `587`, or `465` with implicit TLS. Empty means `587`.
-- **Implicit TLS**: on for port `465`. Off for `587` and `25`: the connection then switches to TLS when the server offers it. Left untouched, it follows the port.
+- **Implicit TLS**: on for port `465`. Off for `587` and `25`: the connection then switches to TLS when the server offers it. It follows the port; only a mode contrary to the port is kept.
 - **User name** and **Password**: the account the server accepts for sending. Leave both empty for a relay that trusts the Kadratis server without a sign-in. A password needs a user name; emptying the user name removes the saved password.
 - **Sender**: the address the messages come from, as `Name <address>`. Your mail server must allow it.
 
@@ -42,7 +42,7 @@ The saved key is never shown. **Replace** opens the field for a new one, and **E
 
 **Test** sends one message to your own sign-in address, with the values on the card, typed or saved. Nothing is saved by a test, so you can test a new password before saving it. A test is limited to five per person in ten minutes.
 
-A green line says the message left: check your mailbox. When the test fails, the card says why, for example:
+A green line says the message left: check your mailbox. When the configuration file sets `EMAIL_OVERRIDE`, the message goes to that address instead, and the green line says so. When the test fails, the card says why, for example:
 
 - The server address cannot be found.
 - The server refused the connection or cannot be reached on this port.
