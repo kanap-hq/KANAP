@@ -74,7 +74,8 @@ const DYNAMIC_READERS: Record<string, { names: readonly string[]; builtFrom?: st
   },
   // The installation settings read the variable of each setting their domains declare, and its former names.
   'src/installation/installation-settings.ts': {
-    names: INSTALLATION_DOMAINS.flatMap((domain) => domain.settings.flatMap((setting) => [setting.env, ...(setting.aliases ?? [])])),
+    names: INSTALLATION_DOMAINS.flatMap((domain) => domain.settings.flatMap((setting) => [setting.env, ...(setting.aliases ?? [])]))
+      .filter((name): name is string => typeof name === 'string'),
   },
   'src/installation/settings-encryption-secret.ts': { names: [SETTINGS_ENCRYPTION_SECRET_VARIABLE, SETTINGS_ENCRYPTION_SECRET_FORMER_VARIABLE] },
   'src/common/converter-env.ts': { names: [], why: 'copies the system variables (PATH, HOME, LANG, ...) into the environment of the converter it starts' },
@@ -101,6 +102,7 @@ const NOT_VARIABLES: Record<string, string> = {
   XDG_CACHE_HOME: 'system variable copied into the environment of the document converter',
   XDG_CONFIG_HOME: 'system variable copied into the environment of the document converter',
   AI_WEB_SEARCH_READY: 'switch of Features that the installation settings recompute (installation/installation-settings.ts)',
+  EMAIL_ENABLED: 'switch of Features that the installation settings recompute (installation/installation-settings.ts)',
 };
 
 const VARIABLE_LITERAL = /['"]([A-Z][A-Z0-9]*_[A-Z0-9_]+)['"]/g;
