@@ -2243,7 +2243,7 @@
     },
     "restore": {
       "title": "Restore the default visual identity?",
-      "message": "Both logos and the custom colors are removed. The workspace name stays.",
+      "message": "Both logos and the custom colors are removed, and the header shows the {{product}} logo. The workspace name stays.",
       "confirm": "Restore",
       "done": "Default visual identity restored.",
       "failed": "The default visual identity could not be restored."

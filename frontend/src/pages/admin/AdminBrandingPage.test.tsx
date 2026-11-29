@@ -383,7 +383,7 @@ describe('AdminBrandingPage restore the default visual identity', () => {
     fireEvent.click(pill);
     let dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Restore the default visual identity?')).toBeInTheDocument();
-    expect(within(dialog).getByText('Both logos and the custom colors are removed. The workspace name stays.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Both logos and the custom colors are removed, and the header shows the Kadratis logo. The workspace name stays.')).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(api.post).not.toHaveBeenCalled();

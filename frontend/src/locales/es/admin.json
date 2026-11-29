@@ -2243,7 +2243,7 @@
     },
     "restore": {
       "title": "¿Restablecer la identidad visual por defecto?",
-      "message": "Se eliminan los dos logos y los colores personalizados. El nombre del espacio de trabajo se mantiene.",
+      "message": "Se eliminan los dos logos y los colores personalizados, y el encabezado muestra el logo de {{product}}. El nombre del espacio de trabajo se mantiene.",
       "confirm": "Restablecer",
       "done": "Identidad visual por defecto restablecida.",
       "failed": "No se pudo restablecer la identidad visual por defecto."

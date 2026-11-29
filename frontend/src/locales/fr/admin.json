@@ -2243,7 +2243,7 @@
     },
     "restore": {
       "title": "Rétablir l'identité visuelle par défaut ?",
-      "message": "Les deux logos et les couleurs personnalisées sont retirés. Le nom de l'espace de travail reste.",
+      "message": "Les deux logos et les couleurs personnalisées sont retirés, et l'en-tête affiche le logo {{product}}. Le nom de l'espace de travail reste.",
       "confirm": "Rétablir",
       "done": "Identité visuelle par défaut rétablie.",
       "failed": "L'identité visuelle par défaut n'a pas pu être rétablie."

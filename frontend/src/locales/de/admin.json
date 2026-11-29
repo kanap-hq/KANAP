@@ -2243,7 +2243,7 @@
     },
     "restore": {
       "title": "Standard-Erscheinungsbild wiederherstellen?",
-      "message": "Beide Logos und die eigenen Farben werden entfernt. Der Name des Arbeitsbereichs bleibt.",
+      "message": "Beide Logos und die eigenen Farben werden entfernt, und die Kopfzeile zeigt das {{product}}-Logo. Der Name des Arbeitsbereichs bleibt.",
       "confirm": "Wiederherstellen",
       "done": "Standard-Erscheinungsbild wiederhergestellt.",
       "failed": "Das Standard-Erscheinungsbild konnte nicht wiederhergestellt werden."
