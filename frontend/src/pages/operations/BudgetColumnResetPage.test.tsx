@@ -19,10 +19,13 @@ vi.mock('react-i18next', () => {
 vi.mock('../../api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 // The grid draws the line cell through the page's renderer, and the type column's text; its
-// sizing options are kept for the test that reads them.
-const grid = vi.hoisted(() => ({ props: undefined as any }));
-vi.mock('ag-grid-react', () => ({
-  AgGridReact: (props: { rowData: any[]; columnDefs: any[] }) => { grid.props = props; const { rowData, columnDefs } = props; return (
+// sizing options are kept for the test that reads them. `grid.real` mounts AG Grid itself instead, for a
+// test of what only the real grid does with the lines (their sort).
+const grid = vi.hoisted(() => ({ props: undefined as any, real: false }));
+vi.mock('ag-grid-react', async (importOriginal) => {
+  const { AgGridReact: RealGrid } = await importOriginal<typeof import('ag-grid-react')>();
+  return {
+  AgGridReact: (props: { rowData: any[]; columnDefs: any[] }) => { grid.props = props; if (grid.real) return <RealGrid {...(props as any)} />; const { rowData, columnDefs } = props; return (
     <ul>
       {rowData.map((row) => (
         <li key={row.id} data-testid={`row-${row.id}`}>
@@ -37,7 +40,8 @@ vi.mock('ag-grid-react', () => ({
       ))}
     </ul>
   ); },
-}));
+  };
+});
 // The theme box, with the classes and the styles the page gives it.
 vi.mock('../../components/AgGridBox', () => ({
   default: ({ children, className }: { children?: React.ReactNode; className?: string }) => <div className={className} data-testid="grid-box">{children}</div>,
@@ -168,6 +172,7 @@ describe('BudgetColumnResetPage', () => {
   beforeEach(() => {
     columnsSetting.current = DEFAULT_BUDGET_COLUMNS;
     columnsSetting.failed = false;
+    grid.real = false;
     post.mockReset();
     operation.mockReset();
     post.mockImplementation(async (url: string, body: any) => {
@@ -363,6 +368,45 @@ describe('BudgetColumnResetPage', () => {
     // No amount in the column: one sentence; one effect, so no filter.
     expect(screen.getByText('operations.columnReset.noDataInfo')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /operations\.effects\.all/ })).toBeNull();
+  });
+
+  it('draws the lines of a chosen column in the real grid sorted by amount from their first drawing, and after another year', async () => {
+    grid.real = true;
+    const Y = new Date().getFullYear();
+    const totals = (budget: number) => ({ totals: { budget, revision: 0, follow_up: 0, landing: 0 } });
+    const line = (id: string, name: string, budget: number, next: number) => ({ id, nature: 'opex', item_number: Number(id.slice(2)), product_name: name, versions: { [`y${Y}`]: totals(budget), [`y${Y + 1}`]: totals(next) } });
+    // The server answers in its own order: the smallest amount first this year, the largest next year.
+    const lines = [line('o-1', 'Small', 100, 1000), line('o-2', 'Large', 900, 50), line('o-3', 'Medium', 500, 300)];
+    post.mockImplementation(async (url: string, body: any) => {
+      if (url === '/budget-lines/summary/aggregate') return { data: fakeAggregate(lines as any[], body) };
+      return operation(url, body);
+    });
+    const { container } = renderPage();
+    // What each drawing shows once the amount column is there: the amounts, top to bottom.
+    const drawn = () => {
+      if (!container.querySelector('.ag-header-cell[col-id="currentValue"]')) return null;
+      return [...container.querySelectorAll('.ag-row')]
+        .map((row) => ({ index: Number(row.getAttribute('row-index')), cell: row.querySelector('[col-id="currentValue"]') }))
+        .filter((row): row is { index: number; cell: Element } => !!row.cell && !Number.isNaN(row.index))
+        .sort((a, b) => a.index - b.index)
+        .map((row) => Number((row.cell.textContent ?? '').replace(/[^\d.-]/g, '')));
+    };
+    const drawings: number[][] = [];
+    const observer = new MutationObserver(() => {
+      const amounts = drawn();
+      if (amounts && amounts.length > 0) drawings.push(amounts);
+    });
+    observer.observe(container, { subtree: true, childList: true, attributes: true, characterData: true });
+    await waitFor(() => expect(container.querySelectorAll('.ag-row').length).toBeGreaterThan(0));
+    await chooseColumn('ops:operations.budgetColumns.budget');
+    await waitFor(() => expect(drawn()).toEqual([900, 500, 100]));
+    // Other lines arrive under the same column: they take its sort as they are drawn.
+    fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
+    fireEvent.click(await screen.findByRole('option', { name: String(Y + 1) }));
+    await waitFor(() => expect(drawn()).toEqual([1000, 300, 50]));
+    observer.disconnect();
+    expect(drawings.length).toBeGreaterThan(0);
+    for (const amounts of drawings) expect(amounts).toEqual([...amounts].sort((a, b) => b - a));
   });
 
   it('offers the shown columns only, Forecast when it is shown, and clears it', async () => {
