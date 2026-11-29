@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box } from '@mui/material';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { AgGridReact, type AgGridReactProps } from 'ag-grid-react';
@@ -41,6 +41,9 @@ const NARROW_ROW_HEIGHT = 40;
  * a cell on two. A text breaks only between its words: the columns are wide enough for their longest word
  * (`operationColumnSizes`). Group titles take the look of the column titles, on one line.
  */
+/** The height of the grid's titles, for the layer of the wait. */
+const HEADER_HEIGHT_VAR = '--operation-header-height';
+
 const LIST_SX = {
   '&&': {
     '--ag-cell-horizontal-padding': '10px',
@@ -51,6 +54,8 @@ const LIST_SX = {
     // The word of a calculation sits at the top of the lines and stays in view while the page scrolls down
     // a long grid. The grid's frames clip without being scroll boxes, so the word follows the page's scroll.
     '& .ag-root-wrapper, & .ag-root': { overflow: 'clip' },
+    // The layer of the wait keeps to the lines, under the column titles (their height read as the wait starts).
+    '& .ag-overlay': { top: `var(${HEADER_HEIGHT_VAR}, 0px)`, height: `calc(100% - var(${HEADER_HEIGHT_VAR}, 0px))` },
     '& .ag-overlay-loading-wrapper': { alignItems: 'flex-start' },
     '& .ag-overlay-loading-center': { position: 'sticky', top: '8px', marginTop: '8px' },
   },
@@ -199,9 +204,20 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
       : leaf(col)));
   }, [columns, sizes, pinnedColumn, narrow, gridWidth]);
 
+  // The titles do not change during a wait (the page keeps its image): their height, read as it starts,
+  // places the word of the wait under them.
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    if (!loading || !box) return;
+    const header = box.querySelector('.ag-header');
+    box.style.setProperty(HEADER_HEIGHT_VAR, `${header ? header.getBoundingClientRect().height : 0}px`);
+  }, [loading]);
+
   const rows = rowData?.length ?? 0;
   return (
     <Box
+      ref={boxRef}
       component={AgGridBox}
       sx={{
         ...LIST_SX,

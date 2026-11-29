@@ -19,7 +19,9 @@ vi.mock('ag-grid-react', () => ({
 }));
 // The theme box, with the classes the page gives it.
 vi.mock('../AgGridBox', () => ({
-  default: ({ children, className, ...rest }: { children?: React.ReactNode; className?: string }) => <div className={className} {...rest}>{children}</div>,
+  default: React.forwardRef<HTMLDivElement, { children?: React.ReactNode; className?: string }>(
+    ({ children, className, ...rest }, ref) => <div ref={ref} className={className} {...rest}>{children}</div>,
+  ),
 }));
 
 import sheet from '../../styles/ag-grid-overrides.css?raw';
@@ -203,6 +205,28 @@ describe('OperationGrid', () => {
     view.rerender(draw(false));
     expect(live().textContent).toBe('');
     expect(box).not.toHaveAttribute('aria-busy');
+  });
+
+  it('puts its word of the wait under the column titles, over the lines only', () => {
+    const draw = (loading: boolean) => (
+      <ThemeProvider theme={createAppTheme('light')}>
+        <OperationGrid<Row> columns={COLUMNS} rowData={ROWS} pinnedColumn="name" loading={loading} loadingText="Calculating…" />
+      </ThemeProvider>
+    );
+    const view = render(draw(false));
+    const box = screen.getByTestId('grid').parentElement!;
+    // The grid's titles, two rows of them.
+    const header = document.createElement('div');
+    header.className = 'ag-header';
+    header.getBoundingClientRect = () => ({ height: 64 } as DOMRect);
+    box.appendChild(header);
+    view.rerender(draw(true));
+    expect(box.style.getPropertyValue('--operation-header-height')).toBe('64px');
+    const own = [...box.classList].find((name) => name.startsWith('css-'))!;
+    const css = [...document.querySelectorAll('style')].map((style) => style.textContent).join('\n');
+    // The layer of the wait starts under the titles and keeps to the lines.
+    expect(css).toMatch(new RegExp(`\\.${own}\\.${own} \\.ag-overlay\\{[^}]*top:var\\(--operation-header-height, 0px\\)`));
+    expect(css).toMatch(new RegExp(`\\.${own}\\.${own} \\.ag-overlay\\{[^}]*height:calc\\(100% - var\\(--operation-header-height, 0px\\)\\)`));
   });
 
   it('says it is calculating at the top of the lines in view, however long the grid', () => {
