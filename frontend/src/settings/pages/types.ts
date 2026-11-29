@@ -58,6 +58,12 @@ export type SettingsPageEntry = {
   menuKeys: string[];
   /** i18n keys (`namespace:key`) of the page's main settings, 3 to 8, used in its file. The search reads them. */
   settingKeys: string[];
+  /**
+   * Those of `settingKeys` that are settings of the installation held on this organisation page:
+   * shown on site to the installation operator only (`INSTALLATION_OPERATOR`), set in the cloud on
+   * the platform host. The search reads them for the person who sees them.
+   */
+  installationSettingKeys?: string[];
   /** Who may open the page: the strictest of its route, its menu entry and the page itself. */
   open: AccessRule;
   /** Who may change its settings (equal to `open` when opening means changing). */

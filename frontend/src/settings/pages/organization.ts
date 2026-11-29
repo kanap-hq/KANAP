@@ -201,6 +201,7 @@ export const ORGANIZATION_SETTINGS_PAGES: SettingsPageEntry[] = [
       'admin:aiAdmin.webSearchKey.title',
       'admin:aiAdmin.limits.chatMaxTokens',
     ],
+    installationSettingKeys: ['admin:aiAdmin.webSearchKey.title', 'admin:aiAdmin.limits.chatMaxTokens'],
     open: aiSettingsAdmin,
     change: aiSettingsAdmin,
     availability: { features: ['aiSettings'] },

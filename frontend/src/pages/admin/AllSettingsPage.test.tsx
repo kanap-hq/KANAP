@@ -231,6 +231,31 @@ describe('AllSettingsPage', () => {
     expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['Integrations']);
   });
 
+  it('finds the installation settings of the Kad page only for the person who sees them', () => {
+    const search = () => screen.getByRole('textbox', { name: 'Search settings' });
+    const found = (value: string) => {
+      fireEvent.change(search(), { target: { value } });
+      return screen.queryAllByRole('link').map((link) => link.textContent);
+    };
+    // In the cloud they are set on the platform host: the Kad page of a workspace does not show them.
+    as({ perms: {}, administrator: true });
+    renderPage();
+    expect(found('Maximum length')).toEqual([]);
+    expect(found('Enable chat')).toEqual(['Kad']);
+    cleanup();
+    // On site, the installation operator sees them on the Kad page.
+    as({ perms: {}, administrator: true }, { mode: 'single-tenant' });
+    renderPage();
+    expect(found('Maximum length')).toEqual(['Kad']);
+    expect(found('Web search key')).toEqual(['Kad']);
+    cleanup();
+    // On site, an AI settings administrator who does not run the installation opens the page without them.
+    as({ perms: { ai_settings: 'admin' } }, { mode: 'single-tenant' });
+    renderPage();
+    expect(found('Maximum length')).toEqual([]);
+    expect(found('Enable chat')).toEqual(['Kad']);
+  });
+
   it('searches in the language of the person, without accents', async () => {
     await act(async () => { await i18n.changeLanguage('fr'); });
     as({ perms: {}, administrator: true });

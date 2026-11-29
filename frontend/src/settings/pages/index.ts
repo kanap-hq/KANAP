@@ -1,5 +1,5 @@
-import type { DeploymentMode } from '../accessRule';
-import { INSTALLATION_SETTINGS_PAGES } from './installation';
+import { evaluateAccess, type AccessContext, type DeploymentMode } from '../accessRule';
+import { INSTALLATION_OPERATOR, INSTALLATION_SETTINGS_PAGES } from './installation';
 import { MODULE_SETTINGS_PAGES } from './module';
 import { ORGANIZATION_SETTINGS_PAGES } from './organization';
 import { PERSON_SETTINGS_PAGES } from './person';
@@ -7,6 +7,7 @@ import { PLATFORM_SETTINGS_PAGES } from './platform';
 import type { SettingsFeatureFlag, SettingsHost, SettingsPageEntry, SettingsScope } from './types';
 
 export type * from './types';
+export { INSTALLATION_OPERATOR } from './installation';
 
 /**
  * The registry of the settings pages: one line per page, the four settings without a route of
@@ -43,4 +44,14 @@ export function settingsPageHref(entry: SettingsPageEntry): string {
   if (!entry.tab) return entry.path;
   if (entry.tab.in === 'path') return `${entry.path.replace(/\/$/, '')}/${entry.tab.value}`;
   return `${entry.path}?tab=${encodeURIComponent(entry.tab.value)}`;
+}
+
+/**
+ * The setting keys a search reads for this person: an organisation page's installation settings
+ * (`installationSettingKeys`) only for the person who sees them, the installation operator on site.
+ */
+export function searchableSettingKeys(entry: SettingsPageEntry, context: AccessContext): string[] {
+  const hidden = entry.installationSettingKeys ?? [];
+  if (hidden.length === 0 || (context.mode === 'onprem' && evaluateAccess(INSTALLATION_OPERATOR, context))) return entry.settingKeys;
+  return entry.settingKeys.filter((key) => !hidden.includes(key));
 }

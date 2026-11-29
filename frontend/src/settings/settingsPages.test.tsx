@@ -340,6 +340,16 @@ describe('settings page registry', () => {
     }
   });
 
+  it('names the installation settings of an organisation page among its setting keys', () => {
+    const lines = SETTINGS_PAGES.filter((entry) => entry.installationSettingKeys);
+    expect(lines.map((entry) => entry.id)).toEqual(['org.ai']);
+    for (const entry of lines) {
+      expect(settingsPageScope(entry, 'cloud'), entry.id).toBe('organization');
+      expect(entry.installationSettingKeys!.length, entry.id).toBeGreaterThan(0);
+      expect(entry.settingKeys, entry.id).toEqual(expect.arrayContaining(entry.installationSettingKeys!));
+    }
+  });
+
   it('names the logo choices of the branding page among its setting keys', () => {
     const entry = SETTINGS_PAGES.find((item) => item.id === 'org.branding')!;
     expect(entry.settingKeys).toEqual(expect.arrayContaining(['admin:branding.fields.useWorkspaceName', 'admin:branding.fields.useLightLogoInDark']));
