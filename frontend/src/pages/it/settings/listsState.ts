@@ -78,6 +78,8 @@ export type SettingsState = {
   baseline: ItOpsSettings | null;
   /** Lists whose rows differ from the stored ones. */
   dirty: Partial<Record<ListId, boolean>>;
+  /** By list, the local id of the row shown for each stored row, in the stored order (null: none). */
+  storedIds: Partial<Record<ListId, Array<string | null>>>;
 };
 
 export const initialState: SettingsState = {
@@ -87,6 +89,7 @@ export const initialState: SettingsState = {
   domains: [],
   baseline: null,
   dirty: {},
+  storedIds: {},
 };
 
 export type Action =
@@ -94,6 +97,11 @@ export type Action =
   | { type: 'setList'; id: ListId; items: any[] }
   /** A refused save: the list shows its stored rows again. */
   | { type: 'revertList'; id: ListId }
+  /**
+   * A refused save of `sent` (the rows sent, with their local ids): each cell that still shows what
+   * was sent shows its stored value again, a cell changed since keeps it (see `afterRefusal`).
+   */
+  | { type: 'refused'; id: ListId; sent: any[] }
   /** `sent`: the rows sent, with their local ids, in the order sent. */
   | { type: 'saved'; id: ListId; sent: any[]; saved: ItOpsSettings };
 
@@ -136,13 +144,63 @@ export function sameAsStored(state: SettingsState, id: ListId, rows: any[]): boo
   return JSON.stringify(stripLocalIds(rows)) === JSON.stringify(storedRows(state.baseline, id));
 }
 
+/** The stored rows of a list, each with a new local id, and those ids. */
+function storedWithIds(state: SettingsState, id: ListId): SettingsState {
+  const rows = withLocalIds(storedRows(state.baseline, id), idPrefix[id] ?? id);
+  return { ...withRows(state, id, rows), storedIds: { ...state.storedIds, [id]: rows.map((row) => row.localId) } };
+}
+
+const cell = (value: unknown) => JSON.stringify(value);
+const rowText = (row: any) => JSON.stringify(stripLocalIds([row])[0]);
+
+/**
+ * The rows after a refused save, cell by cell: a cell that still shows what was sent shows its
+ * stored value again; a cell changed since keeps it. A row the refused save added goes, unless it
+ * changed since; a row it removed comes back where it was stored; a row added or removed since
+ * stays so. Rows are matched by their local id.
+ */
+function afterRefusal(state: SettingsState, id: ListId, sent: any[]): any[] {
+  const stored = storedRows(state.baseline, id);
+  const ids = state.storedIds[id] ?? [];
+  const storedOf = new Map<string, any>();
+  ids.forEach((localId, index) => { if (localId) storedOf.set(localId, stored[index]); });
+  const sentOf = new Map(sent.map((row) => [row.localId, row]));
+  const rows: any[] = [];
+  for (const row of listRows(state, id)) {
+    const asSent = sentOf.get(row.localId);
+    const before = storedOf.get(row.localId);
+    if (!asSent) rows.push(row);
+    else if (!before) {
+      if (rowText(row) !== rowText(asSent)) rows.push(row);
+    } else {
+      // The stored row's keys first, in their order: a row with every cell back is the stored one.
+      const next: any = {};
+      for (const key of new Set([...Object.keys(before), ...Object.keys(row)])) {
+        if (key === 'localId') continue;
+        const value = cell(row[key]) === cell(asSent[key]) ? before[key] : row[key];
+        if (value !== undefined) next[key] = value;
+      }
+      rows.push({ ...next, localId: row.localId });
+    }
+  }
+  const shown = new Set(rows.map((row) => row.localId));
+  ids.forEach((localId, index) => {
+    if (localId && !shown.has(localId) && !sentOf.has(localId)) rows.splice(Math.min(index, rows.length), 0, { ...stored[index], localId });
+  });
+  return rows;
+}
+
+function withDirty(state: SettingsState, id: ListId, rows: any[]): SettingsState {
+  const kept = rows.filter((row) => !isBlankRow(id, row));
+  const dirty = rows.length !== kept.length || !sameAsStored(state, id, kept);
+  return { ...withRows(state, id, rows), dirty: { ...state.dirty, [id]: dirty } };
+}
+
 export function reducer(state: SettingsState, action: Action): SettingsState {
   switch (action.type) {
     case 'hydrate': {
       let next: SettingsState = { ...state, baseline: action.payload, dirty: {} };
-      for (const id of allListIds) {
-        next = withRows(next, id, withLocalIds(storedRows(action.payload, id), idPrefix[id] ?? id));
-      }
+      for (const id of allListIds) next = storedWithIds(next, id);
       return next;
     }
     case 'setList': {
@@ -152,8 +210,17 @@ export function reducer(state: SettingsState, action: Action): SettingsState {
     }
     case 'revertList': {
       if (!state.baseline) return state;
-      const rows = withLocalIds(storedRows(state.baseline, action.id), idPrefix[action.id] ?? action.id);
-      return { ...withRows(state, action.id, rows), dirty: { ...state.dirty, [action.id]: false } };
+      const next = storedWithIds(state, action.id);
+      return { ...next, dirty: { ...state.dirty, [action.id]: false } };
+    }
+    case 'refused': {
+      if (!state.baseline) return state;
+      const shown = sendableRows(state, action.id);
+      // Nothing changed since the save was sent: the stored list, as it is stored.
+      if (shown.length === action.sent.length && shown.every((row, index) => row.localId === action.sent[index].localId && rowText(row) === rowText(action.sent[index]))) {
+        return reducer(state, { type: 'revertList', id: action.id });
+      }
+      return withDirty(state, action.id, afterRefusal(state, action.id, action.sent));
     }
     case 'saved': {
       // A row sent is matched to the saved one by its code; a new row by the name it was sent with,
@@ -173,16 +240,20 @@ export function reducer(state: SettingsState, action: Action): SettingsState {
       };
       const sentIndex = new Map(action.sent.map((row, index) => [row.localId, index]));
       const strip = (row: any) => JSON.stringify(stripLocalIds([row])[0]);
+      // The row shown for each saved row: its local id is the stored row's.
+      const shownFor = new Map<any, string>();
       const rows = listRows(state, action.id).map((row) => {
         const index = sentIndex.get(row.localId);
         if (index === undefined) return row;
         const sent = action.sent[index];
         const saved = matchOf(sent, index);
         if (!saved) return row;
+        shownFor.set(saved, row.localId);
         if (strip(row) === strip(sent)) return { ...saved, localId: row.localId };
         return row.code || action.id === 'subnets' ? row : { ...row, code: saved.code };
       });
-      const next = { ...withRows(state, action.id, rows), baseline: action.saved };
+      const storedIds = { ...state.storedIds, [action.id]: savedList.map((row) => shownFor.get(row) ?? null) };
+      const next = { ...withRows(state, action.id, rows), baseline: action.saved, storedIds };
       const kept = rows.filter((row) => !isBlankRow(action.id, row));
       return { ...next, dirty: { ...state.dirty, [action.id]: kept.length !== rows.length || !sameAsStored(next, action.id, kept) } };
     }

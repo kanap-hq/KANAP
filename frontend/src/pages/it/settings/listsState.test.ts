@@ -129,3 +129,75 @@ describe('IT landscape settings lists with columns of their own', () => {
     expect(state.dirty.adminZones).toBeFalsy();
   });
 });
+
+describe('IT landscape settings lists after a refused save', () => {
+  const stored = {
+    ...settings,
+    subnets: [
+      { location_id: 'a', cidr: '10.1.0.0/24', vlan_number: 20, network_zone: 'lan', description: 'Office', deprecated: false },
+      { location_id: 'a', cidr: '10.2.0.0/24', vlan_number: 30, network_zone: 'lan', description: 'Lab', deprecated: false },
+    ],
+  } as unknown as ItOpsSettings;
+  const hydrated = () => reducer(initialState, { type: 'hydrate', payload: stored });
+
+  it('shows the stored list again when nothing changed since the save was sent', () => {
+    let state = hydrated();
+    state = reducer(state, { type: 'setList', id: 'subnets', items: state.subnets.map((row, i) => (i === 0 ? { ...row, cidr: '10.3.0.0/24' } : row)) });
+    const sent = sendableRows(state, 'subnets');
+    state = reducer(state, { type: 'refused', id: 'subnets', sent });
+    expect(strip(state.subnets)).toEqual(stored.subnets);
+    expect(state.dirty.subnets).toBe(false);
+  });
+
+  it('puts back the cells that still show what was sent, and keeps those changed since', () => {
+    let state = hydrated();
+    state = reducer(state, { type: 'setList', id: 'subnets', items: state.subnets.map((row, i) => (i === 0 ? { ...row, cidr: '10.3.0.0/24' } : row)) });
+    const sent = sendableRows(state, 'subnets');
+    state = reducer(state, { type: 'setList', id: 'subnets', items: state.subnets.map((row, i) => (i === 0 ? { ...row, vlan_number: 125 } : row)) });
+    state = reducer(state, { type: 'refused', id: 'subnets', sent });
+    expect(strip(state.subnets)).toEqual([{ ...stored.subnets[0], vlan_number: 125 }, stored.subnets[1]]);
+    expect(state.dirty.subnets).toBe(true);
+  });
+
+  it('drops a row the refused save added, unless changed since, and keeps a row added since', () => {
+    let state = hydrated();
+    const added = [{ localId: 'new-1', location_id: 'a', cidr: '10.4.0.0/24' }, { localId: 'new-2', location_id: 'a', cidr: '10.5.0.0/24' }];
+    state = reducer(state, { type: 'setList', id: 'subnets', items: [...state.subnets, ...added] });
+    const sent = sendableRows(state, 'subnets');
+    const later = { localId: 'new-3', location_id: 'a', cidr: '10.6.0.0/24' };
+    state = reducer(state, { type: 'setList', id: 'subnets', items: [...state.subnets.map((row) => (row.localId === 'new-2' ? { ...row, vlan_number: 50 } : row)), later] });
+    state = reducer(state, { type: 'refused', id: 'subnets', sent });
+    expect(state.subnets.map((row: any) => row.cidr)).toEqual(['10.1.0.0/24', '10.2.0.0/24', '10.5.0.0/24', '10.6.0.0/24']);
+  });
+
+  it('brings back a row the refused save removed, where it was, and leaves out a row removed since', () => {
+    let state = hydrated();
+    const [first, second] = state.subnets;
+    state = reducer(state, { type: 'setList', id: 'subnets', items: [second] });
+    const sent = sendableRows(state, 'subnets');
+    state = reducer(state, { type: 'setList', id: 'subnets', items: [{ ...second, description: 'Lab 2' }, { localId: 'new-1', location_id: 'a', cidr: '10.7.0.0/24' }] });
+    state = reducer(state, { type: 'refused', id: 'subnets', sent });
+    expect(state.subnets.map((row: any) => [row.cidr, row.description])).toEqual([['10.1.0.0/24', 'Office'], ['10.2.0.0/24', 'Lab 2'], ['10.7.0.0/24', undefined]]);
+    expect(state.subnets[0].localId).toBe(first.localId);
+
+    let other = hydrated();
+    other = reducer(other, { type: 'setList', id: 'subnets', items: other.subnets.map((row, i) => (i === 0 ? { ...row, cidr: '10.3.0.0/24' } : row)) });
+    const sentOther = sendableRows(other, 'subnets');
+    other = reducer(other, { type: 'setList', id: 'subnets', items: [other.subnets[0]] });
+    other = reducer(other, { type: 'refused', id: 'subnets', sent: sentOther });
+    expect(strip(other.subnets)).toEqual([stored.subnets[0]]);
+  });
+
+  it('puts back the values stored by the last save, when the list was changed while that save was on its way', () => {
+    let state = hydrated();
+    state = reducer(state, { type: 'setList', id: 'subnets', items: state.subnets.map((row, i) => (i === 0 ? { ...row, description: 'Office 2' } : row)) });
+    const firstSent = sendableRows(state, 'subnets');
+    state = reducer(state, { type: 'setList', id: 'subnets', items: state.subnets.map((row, i) => (i === 1 ? { ...row, description: 'Lab 2' } : row)) });
+    const saved = { ...stored, subnets: [{ ...stored.subnets[0], description: 'Office 2' }, stored.subnets[1]] } as unknown as ItOpsSettings;
+    state = reducer(state, { type: 'saved', id: 'subnets', sent: firstSent, saved });
+    const secondSent = sendableRows(state, 'subnets');
+    state = reducer(state, { type: 'setList', id: 'subnets', items: state.subnets.map((row, i) => (i === 0 ? { ...row, vlan_number: 21 } : row)) });
+    state = reducer(state, { type: 'refused', id: 'subnets', sent: secondSent });
+    expect(strip(state.subnets)).toEqual([{ ...saved.subnets[0], vlan_number: 21 }, saved.subnets[1]]);
+  });
+});

@@ -123,8 +123,16 @@ describe('A save answered while another field of the list is typed', () => {
     expect(vlan.value).toBe('125');
   }, 20000);
 
-  it('keeps a VLAN typed while the CIDR before is refused, and sends it after its pause', async () => {
-    const { section, refuse } = await openSubnets();
+  it('puts the refused CIDR back and keeps the VLAN typed meanwhile, which goes with the stored CIDR', async () => {
+    const { section } = await openSubnets();
+    // The server refuses every save with this CIDR (a CIDR it takes for invalid or taken).
+    patch.mockImplementation(async (_url: string, body: Partial<ItOpsSettings>) => {
+      if ((body.subnets ?? []).some((row) => row.cidr === '10.3.0.0/24')) {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        throw Object.assign(new Error('Bad Request'), { response: { status: 400, data: { message: 'CIDR refused.' } } });
+      }
+      return { data: { ...settings, ...body } };
+    });
     const cidr = within(section).getByDisplayValue('10.1.0.0/24');
     fireEvent.change(cidr, { target: { value: '10.3.0.0/24' } });
     fireEvent.blur(cidr);
@@ -132,12 +140,28 @@ describe('A save answered while another field of the list is typed', () => {
     const vlan = within(section).getByRole('spinbutton', { name: 'VLAN 10.3.0.0/24' }) as HTMLInputElement;
     fireEvent.focus(vlan);
     fireEvent.change(vlan, { target: { value: '125' } });
-    await act(async () => { refuse(Object.assign(new Error('Bad Request'), { response: { status: 400, data: { message: 'Refused.' } } })); });
-    await wait(50);
+    await wait(400);
+    expect(within(section).getByDisplayValue('10.1.0.0/24')).toBeTruthy();
     expect(vlan.value).toBe('125');
+    expect(within(section).getByText('CIDR refused.')).toBeTruthy();
     await wait(800);
     expect(patch).toHaveBeenCalledTimes(2);
-    expect(vlanOf(1)).toBe(125);
+    const second = (patch.mock.calls[1][1] as { subnets: Array<{ cidr: string; vlan_number: unknown }> }).subnets[0];
+    expect([second.cidr, second.vlan_number]).toEqual(['10.1.0.0/24', 125]);
+    expect(vlan.value).toBe('125');
+  }, 20000);
+
+  it('shows the stored subnets again when the CIDR is refused and nothing was typed since', async () => {
+    const { section, refuse } = await openSubnets();
+    const cidr = within(section).getByDisplayValue('10.1.0.0/24');
+    fireEvent.change(cidr, { target: { value: '10.3.0.0/24' } });
+    fireEvent.blur(cidr);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    await act(async () => { refuse(Object.assign(new Error('Bad Request'), { response: { status: 400, data: { message: 'CIDR refused.' } } })); });
+    await wait(800);
+    expect(within(section).getByDisplayValue('10.1.0.0/24')).toBeTruthy();
+    expect(within(section).getByText('CIDR refused.')).toBeTruthy();
+    expect(patch).toHaveBeenCalledTimes(1);
   }, 20000);
 
   it('sends the stored VLAN again when it is typed back while the VLAN before is on its way', async () => {

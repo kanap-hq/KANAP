@@ -234,6 +234,8 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
   }, []);
 
   const { data: locations } = useLocationOptions();
+  // A refusal of a list changed while its save was on its way (`autosave.errorOf` keeps none then).
+  const [laterRefusals, setLaterRefusals] = React.useState<Partial<Record<ListId, unknown>>>({});
 
   // Hydrate from the query on first load, or when nothing is being edited: a refetch must never replace a draft.
   const hasDrafts = Object.values(state.dirty).some(Boolean) || autosave.isBusy();
@@ -258,9 +260,13 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
         void queryClient.invalidateQueries({ predicate: (query) => ['application', 'app-filter', 'interface', 'connection'].some((prefix) => String(query.queryKey[0]).startsWith(prefix)) });
       }
     } catch (error) {
-      // Refused: the stored rows show again, unless the list was changed since it was sent.
-      const unchanged = rowsKeyOf(sendableRows(latestStateRef.current, id)) === rowsKeyOf(rows);
-      if (!isTransientSaveFailure(error) && unchanged) dispatch({ type: 'revertList', id });
+      if (!isTransientSaveFailure(error)) {
+        // Refused: each cell still showing what was sent shows its stored value again. A list
+        // changed since keeps the change, which goes next: the refusal stays under the list until
+        // the list changes again.
+        if (rowsKeyOf(sendableRows(latestStateRef.current, id)) !== rowsKeyOf(rows)) setLaterRefusals((current) => ({ ...current, [id]: error }));
+        dispatch({ type: 'refused', id, sent: rows });
+      }
       throw error;
     }
   }, [dispatch, locale, queryClient, requested]);
@@ -268,6 +274,12 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
   /** A list changed: it waits to be sent (a text) or goes at once (a choice), unless the checks refuse it. */
   const changeList = React.useCallback((id: ListId, items: any[], how: 'type' | 'choose' = 'type') => {
     if (readOnly) return;
+    setLaterRefusals((current) => {
+      if (!(id in current)) return current;
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
     dispatch({ type: 'setList', id, items });
     const current = latestStateRef.current;
     const rows = sendableRows(current, id);
@@ -278,7 +290,7 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
   }, [autosave, dispatch, locale, readOnly, requested, saveOf]);
 
   const refusal = (id: ListId) => {
-    const error = autosave.errorOf(id);
+    const error = autosave.errorOf(id) ?? laterRefusals[id];
     if (!error) return null;
     return <Typography role="alert" sx={{ fontSize: 12, color: 'kanap.danger', mt: 1 }}>{getApiErrorMessage(error, t, t('pages.settings.updateFailed'))}</Typography>;
   };
@@ -310,6 +322,7 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
       dispatch({ type: 'hydrate', payload: next });
       // Every list now shows what is stored: a refusal kept from before the restore no longer applies.
       for (const id of ALL_LISTS) autosave.choose(id, null);
+      setLaterRefusals({});
       void queryClient.invalidateQueries({ queryKey: ['it-ops-catalog-labels'] });
       void queryClient.invalidateQueries({ queryKey: ['application-classification-catalog'] });
       notify({ message: t('pages.settings.restore.done'), tone: 'success' });
