@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import '../../i18n';
 import { useHeldChoices } from './useHeldChoices';
 
@@ -9,24 +9,42 @@ const OPTIONS: Option[] = [{ id: 'a', name: 'Alpha' }, { id: 'b', name: 'Beta' }
 
 describe('useHeldChoices', () => {
   it('holds the identifiers not yet named in one waiting row while the options load', () => {
-    const { result } = renderHook(() => useHeldChoices<Option>(undefined, ['gone', 'a'], make));
-    expect(result.current.selected.map((option) => option.name)).toEqual(['Loading…']);
-    expect(result.current.toIds(result.current.selected)).toEqual(['gone', 'a']);
-    expect(result.current.toIds([])).toEqual([]);
+    const onChange = vi.fn();
+    const { result } = renderHook(() => useHeldChoices<Option>({ options: undefined, value: ['gone', 'a'], make, onChange }));
+    expect(result.current.value.map((option) => option.name)).toEqual(['Loading…']);
+    expect(result.current.loading).toBe(true);
+    result.current.onChange(result.current.value);
+    expect(onChange).toHaveBeenLastCalledWith(['gone', 'a']);
+    result.current.onChange([]);
+    expect(onChange).toHaveBeenLastCalledWith([]);
   });
 
   it('never turns a waiting row kept from before into identifiers once the options are there', () => {
-    const { result, rerender } = renderHook(({ options }) => useHeldChoices<Option>(options, ['gone'], make), {
+    const onChange = vi.fn();
+    const { result, rerender } = renderHook(({ options }) => useHeldChoices<Option>({ options, value: ['gone'], make, onChange }), {
       initialProps: { options: undefined as Option[] | undefined },
     });
-    const waiting = result.current.selected[0];
+    const waiting = result.current.value[0];
+    expect(result.current.getOptionWaiting(waiting)).toBe(true);
     rerender({ options: OPTIONS });
-    expect(result.current.selected.map((option) => option.name)).toEqual(['Value no longer available']);
-    expect(result.current.toIds([...result.current.selected, waiting])).toEqual(['gone']);
+    expect(result.current.value.map((option) => option.name)).toEqual(['Value no longer available']);
+    result.current.onChange([...result.current.value, waiting]);
+    expect(onChange).toHaveBeenLastCalledWith(['gone']);
   });
 
   it('hands over each identifier once', () => {
-    const { result } = renderHook(() => useHeldChoices<Option>(OPTIONS, ['a', 'a', 'b'], make));
-    expect(result.current.toIds(result.current.selected)).toEqual(['a', 'b']);
+    const onChange = vi.fn();
+    const { result } = renderHook(() => useHeldChoices<Option>({ options: OPTIONS, value: ['a', 'a', 'b'], make, onChange }));
+    result.current.onChange(result.current.value);
+    expect(onChange).toHaveBeenLastCalledWith(['a', 'b']);
+  });
+
+  it('stands for the chosen identifiers in one row for a person who may not read the options', () => {
+    const onChange = vi.fn();
+    const { result } = renderHook(() => useHeldChoices<Option>({ options: undefined, value: ['a', 'b'], make, onChange, withheld: '2 chosen' }));
+    expect(result.current.value.map((option) => option.name)).toEqual(['2 chosen']);
+    expect(result.current.loading).toBe(false);
+    result.current.onChange(result.current.value);
+    expect(onChange).toHaveBeenLastCalledWith(['a', 'b']);
   });
 });

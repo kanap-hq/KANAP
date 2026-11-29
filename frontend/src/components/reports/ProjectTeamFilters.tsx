@@ -56,14 +56,14 @@ type FilterProps<TOption> = {
 
 /** Projects, searchable by reference or name. Nothing selected reads as every project. */
 export function ProjectFilter({ options, value, onChange, failed = false }: FilterProps<ReportFilterProject>) {
-  const { t } = useTranslation(['portfolio', 'common']);
+  const { t } = useTranslation('portfolio');
   // The endpoint already lists the open projects first; the order is kept here too, stable, so
   // a closed project never sits among the ones in play.
   const ordered = useMemo(
     () => (options ? [...options].sort((a, b) => closedRank(a.status) - closedRank(b.status)) : undefined),
     [options],
   );
-  const { selected, toIds, isWaiting } = useHeldChoices(ordered, value, (id, name) => ({ id, ref: '', name, status: '' }), failed);
+  const held = useHeldChoices<ReportFilterProject>({ options: ordered, value, make: (id, name) => ({ id, ref: '', name, status: '' }), onChange, failed });
   const label = t('reports.weekly.filters.project');
 
   return (
@@ -71,15 +71,9 @@ export function ProjectFilter({ options, value, onChange, failed = false }: Filt
       <MultiChoiceField<ReportFilterProject>
         size="small"
         windowed
-        options={ordered ?? []}
-        getOptionWaiting={isWaiting}
-        loading={!ordered && !failed}
-        loadError={!ordered && failed ? t('common:messages.loadFailed') : undefined}
-        value={selected}
-        onChange={(next) => onChange(toIds(next))}
+        {...held}
         getOptionLabel={projectOptionLabel}
         getOptionKey={(option) => option.id}
-        isOptionEqualToValue={(option, current) => option.id === current.id}
         renderOption={(option) => (
           <Box component="span" sx={{ color: CLOSED_PROJECT_STATUSES.has(option.status) ? 'kanap.text.tertiary' : 'kanap.text.primary' }}>
             {projectOptionLabel(option)}
@@ -96,23 +90,17 @@ export function ProjectFilter({ options, value, onChange, failed = false }: Filt
 
 /** Teams. Nothing selected reads as every team. */
 export function TeamFilter({ options, value, onChange, failed = false }: FilterProps<ReportFilterTeam>) {
-  const { t } = useTranslation(['portfolio', 'common']);
-  const { selected, toIds, isWaiting } = useHeldChoices(options, value, (id, name) => ({ id, name }), failed);
+  const { t } = useTranslation('portfolio');
+  const held = useHeldChoices<ReportFilterTeam>({ options, value, make: (id, name) => ({ id, name }), onChange, failed });
   const label = t('reports.weekly.filters.team');
 
   return (
     <ReportFilter label={label} fixedWidth>
       <MultiChoiceField<ReportFilterTeam>
         size="small"
-        options={options ?? []}
-        getOptionWaiting={isWaiting}
-        loading={!options && !failed}
-        loadError={!options && failed ? t('common:messages.loadFailed') : undefined}
-        value={selected}
-        onChange={(next) => onChange(toIds(next))}
+        {...held}
         getOptionLabel={(option) => option.name}
         getOptionKey={(option) => option.id}
-        isOptionEqualToValue={(option, current) => option.id === current.id}
         allLabel={t('reports.weekly.filters.allTeams')}
         ariaLabel={label}
         sx={reportFilterSelectSx}

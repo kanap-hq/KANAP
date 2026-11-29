@@ -114,6 +114,26 @@ function checkboxLists(text: string): number[] {
   return lines;
 }
 
+/**
+ * The names a file gives to the props `useHeldChoices` returns, and the names it fails to spread
+ * into a `MultiChoiceField` (or takes apart instead of spreading).
+ */
+function heldChoicesNotSpread(text: string): string[] {
+  // Only the hook of the common field (another page may hold a hook of the same name).
+  if (!/import\s*\{[^}]*\buseHeldChoices\b[^}]*\}\s*from\s*'[^']*\/useHeldChoices'/.test(text)) return [];
+  const missing: string[] = [];
+  if (/const\s*\{[^}]*\}\s*=\s*useHeldChoices\b/.test(text)) missing.push('destructured');
+  const spreads = new Set<string>();
+  const tag = /<MultiChoiceField\b/g;
+  for (let match = tag.exec(text); match; match = tag.exec(text)) {
+    for (const spread of openingTag(text, match.index).matchAll(/\{\s*\.\.\.\s*(\w+)\s*\}/g)) spreads.add(spread[1]);
+  }
+  for (const held of text.matchAll(/const\s+(\w+)\s*=\s*useHeldChoices\b/g)) {
+    if (!spreads.has(held[1])) missing.push(held[1]);
+  }
+  return missing;
+}
+
 describe('multiple-choice fields', () => {
   const fs = nodeProcess.getBuiltinModule('node:fs');
   const root = `${nodeProcess.cwd()}/src`;
@@ -153,6 +173,15 @@ describe('multiple-choice fields', () => {
       .filter(([file]) => file !== FIELD_FILE && !(file in CHECKBOX_LISTS))
       .map(([file, lines]) => `${file}:${lines.join(',')}`);
     expect(others).toEqual([]);
+  });
+
+  it('spreads the props of useHeldChoices into the field, never recomposing them by hand', () => {
+    const recomposed = sourceFiles(root)
+      .filter((file) => !file.endsWith('useHeldChoices.ts'))
+      .map((file) => [file, heldChoicesNotSpread(fs.readFileSync(`${root}/${file}`, 'utf8'))] as const)
+      .filter(([, names]) => names.length > 0)
+      .map(([file, names]) => `${file}: ${names.join(', ')}`);
+    expect(recomposed).toEqual([]);
   });
 
   it('lists a file only while it still holds its list of check boxes', () => {

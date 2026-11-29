@@ -108,6 +108,25 @@ describe('AllocationDefaultPage settings', () => {
   } });
   const busyServer = () => Object.assign(new Error('busy'), { response: { status: 503, data: { code: 'busy' } } });
 
+  it('drops the waiting row of the companies once they arrive in the open list', async () => {
+    let arrive: (value: unknown) => void = () => {};
+    const companies = new Promise((resolve) => { arrive = resolve; });
+    const served = mocked.get.getMockImplementation() as (url: string, config?: unknown) => Promise<unknown>;
+    mocked.get.mockImplementation(async (url: string, config?: unknown) => (url === '/companies' ? companies : served(url, config)));
+    await renderPage();
+    await waitFor(() => expect(combobox('Companies')).toHaveTextContent('Loading…'));
+    fireEvent.mouseDown(combobox('Companies'));
+    const names = () => within(screen.getByRole('listbox')).getAllByRole('option').map((option) => option.textContent);
+    expect(names()).toEqual(['Loading…']);
+    await act(async () => {
+      arrive({ data: { items: [
+        { id: 'paris', name: 'Paris', base_currency: 'EUR', turnover_year: 70 },
+        { id: 'ny', name: 'New York', base_currency: 'USD', turnover_year: 35 },
+      ] } });
+    });
+    await waitFor(() => expect(names()).toEqual(['Paris', 'New York']));
+  });
+
   it('names the company scope apart from the company list', async () => {
     await renderPage();
     await screen.findByText('35 M USD');

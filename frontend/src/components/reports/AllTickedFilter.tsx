@@ -1,5 +1,4 @@
 import React, { useMemo } from 'react';
-import { useTranslation } from 'react-i18next';
 import MultiChoiceField from '../fields/MultiChoiceField';
 import { ReportFilter, reportFilterSelectSx } from './ReportLayout';
 import { useHeldChoices } from '../fields/useHeldChoices';
@@ -43,26 +42,25 @@ export default function AllTickedFilter({
 }) {
   const allIds = useMemo(() => Array.from(new Set((options ?? []).map((option) => option.id))), [options]);
   const shown = all ? allIds : ids;
-  const { t } = useTranslation('common');
-  const { selected, toIds, isWaiting } = useHeldChoices(options, shown, (id, name) => ({ id, name }), failed);
+  const held = useHeldChoices<AllTickedOption>({
+    options,
+    value: shown,
+    make: (id, name) => ({ id, name }),
+    failed,
+    onChange: (next) => {
+      const chosen = Array.from(new Set(next));
+      onChange(chosen.length === 0 || allIds.every((id) => chosen.includes(id)) ? null : chosen);
+    },
+  });
 
   return (
     <ReportFilter label={label} width={width} fixedWidth>
       <MultiChoiceField<AllTickedOption>
         size="small"
-        options={options ?? []}
-        getOptionWaiting={isWaiting}
-        loading={!options && !failed}
-        loadError={!options && failed ? t('messages.loadFailed') : undefined}
+        {...held}
         disabled={disabled}
-        value={selected}
-        onChange={(next) => {
-          const chosen = Array.from(new Set(toIds(next)));
-          onChange(chosen.length === 0 || allIds.every((id) => chosen.includes(id)) ? null : chosen);
-        }}
         getOptionLabel={(option) => option.name ?? ''}
         getOptionKey={(option) => `${option.group ?? ''}\u0000${option.id}`}
-        isOptionEqualToValue={(option, current) => option.id === current.id}
         groupBy={grouped ? (option) => option.group ?? '' : undefined}
         // "All" only while the filter sends nothing: a choice that happens to hold every value
         // offered (a list narrowed by another filter, a link naming them all) reads its names.

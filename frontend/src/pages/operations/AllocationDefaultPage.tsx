@@ -85,7 +85,7 @@ export default function AllocationDefaultPage() {
     staleTime: 30_000,
   });
 
-  const { data: companiesData } = useQuery({
+  const { data: companiesData, isError: companiesFailed } = useQuery({
     queryKey: ['companies', year, 'allocation-default'],
     queryFn: async () => {
       const res = await api.get<{ items: Company[] }>('/companies', {
@@ -192,16 +192,14 @@ export default function AllocationDefaultPage() {
 
   // The chosen companies by name. Who does not read the companies gets no name from the server:
   // the field then says how many are chosen, read-only.
-  const heldCompanies = useHeldChoices<Company>(
-    companiesData,
-    selectedCompanies,
-    (id, name) => ({ id, name } as Company),
-  );
-  const companyValue: Company[] = !canReadCompanies
-    ? (selectedCompanies.length > 0
-      ? [{ id: '\u0000withheld', name: t(`${A}.companiesSelected`, { count: selectedCompanies.length }) } as Company]
-      : [])
-    : heldCompanies.selected;
+  const heldCompanies = useHeldChoices<Company>({
+    options: companiesData,
+    value: selectedCompanies,
+    make: (id, name) => ({ id, name } as Company),
+    onChange: (ids) => applyCompanies(ids),
+    failed: companiesFailed,
+    withheld: canReadCompanies ? undefined : t(`${A}.companiesSelected`, { count: selectedCompanies.length }),
+  });
 
   // Picking companies only updates the local selection; it is saved once the menu closes,
   // so choosing five companies is one save (and one audit entry), not five.
@@ -323,16 +321,12 @@ export default function AllocationDefaultPage() {
         <SettingField label={t(`${A}.companies`)} error={refusalOf('companies')}>
           {({ readOnly: fieldReadOnly, error: fieldError, aria }) => (
             <MultiChoiceField<Company>
-              options={companies}
-              value={companyValue}
-              onChange={(next) => applyCompanies(heldCompanies.toIds(next))}
+              {...heldCompanies}
               onClose={commitCompanies}
               getOptionLabel={(company) => company.name}
               getOptionKey={(company) => company.id}
-              isOptionEqualToValue={(a, b) => a.id === b.id}
               readOnly={fieldReadOnly || !canReadCompanies}
               disabled={isLoading}
-              loading={canReadCompanies && !companiesData}
               placeholder={t(`${A}.companiesPlaceholder`)}
               error={fieldError}
               ariaLabel={t(`${A}.companies`)}
