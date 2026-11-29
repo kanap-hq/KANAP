@@ -18,12 +18,14 @@ vi.mock('../../i18n/useLocale', () => ({ useLocale: () => localeState.value }));
 // The grid draws its header, every cell as the page defines them (value getters, formatters,
 // renderers) and its totals at the foot; its sizing and sorting options are kept for the tests that read them.
 // `grid.real` mounts AG Grid itself instead, for a test of what only the real grid does with the columns.
-const grid = vi.hoisted(() => ({ props: undefined as any, real: false }));
+// Each drawing's options are kept too (`frames`), for a test that no drawing shows what it should not.
+const grid = vi.hoisted(() => ({ props: undefined as any, real: false, frames: [] as any[] }));
 vi.mock('ag-grid-react', async (importOriginal) => {
   const { AgGridReact: RealGrid } = await importOriginal<typeof import('ag-grid-react')>();
   return {
   AgGridReact: (props: { rowData: any[]; columnDefs: any[]; pinnedBottomRowData?: any[] }) => {
     grid.props = props;
+    grid.frames.push(props);
     if (grid.real) return <RealGrid {...(props as any)} />;
     const { rowData } = props;
     // The leaf columns, their groups opened.
@@ -278,6 +280,7 @@ describe('CopyBudgetPage', () => {
     columnsState.failed = false;
     grid.props = undefined;
     grid.real = false;
+    grid.frames = [];
     exportButton.props = undefined;
     alert.mockClear();
     confirm.mockReset();
@@ -1075,6 +1078,63 @@ describe('CopyBudgetPage', () => {
     expect(titles().join(' ')).toContain(`"destinationYear":${Y + 2}`);
   });
 
+
+  it('titles the lines it keeps by their own parts while others are read, and follows the allocations tick at once', async () => {
+    renderPage();
+    await previewed();
+    const groupsOf = (columnDefs: any[]) => columnDefs.filter((col: any) => col.children).map((col: any) => col.headerName.split(' ')[0]);
+    const groups = () => groupsOf(grid.props.columnDefs);
+    expect(groups()).toEqual(['operations.copyBudget.grid.amountsSameColumn', 'operations.copyBudget.grid.allocations']);
+    // Ticked or not, the allocations need no new read of the lines: the grid follows at once.
+    const reads = aggregateUrls().length;
+    fireEvent.click(checkbox('allocations')!);
+    expect(groups()).toEqual(['operations.copyBudget.grid.amountsSameColumn']);
+    expect(aggregateUrls()).toHaveLength(reads);
+    // The same year on both sides ticks the allocations again; the lines of that year are read meanwhile.
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    post.mockImplementation(async (url: string, body: any) => {
+      await gate;
+      if (url === '/budget-lines/summary/aggregate') return { data: fakeAggregate([opexLine, capexLine], body) };
+      return operation(url, body);
+    });
+    grid.frames = [];
+    await pickYear('destinationYear', Y);
+    await waitFor(() => expect(grid.props.loading).toBe(true));
+    // The lines kept are those of two years without their allocations: no allocations group over them.
+    expect(groups()).toEqual(['operations.copyBudget.grid.amountsSameColumn']);
+    await act(async () => { release(); });
+    await waitFor(() => expect(grid.props.loading).toBe(false));
+    expect(grid.frames.map((frame) => groupsOf(frame.columnDefs)).filter((frame) => frame.includes('operations.copyBudget.grid.allocations'))).toEqual([]);
+    expect(groups()).toEqual(['operations.copyBudget.grid.amountsSameColumn']);
+  });
+
+  it('puts no answer of new options over the lines of former ones, when the preview answers first', async () => {
+    renderPage();
+    await previewed();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    // Only the lines wait: the preview of the new year answers at once.
+    post.mockImplementation(async (url: string, body: any) => {
+      if (url === '/budget-lines/summary/aggregate') {
+        await gate;
+        return { data: fakeAggregate([opexLine, capexLine], body) };
+      }
+      return operation(url, body);
+    });
+    await pickYear('destinationYear', Y + 2);
+    await waitFor(() => expect(post.mock.calls.some(([url, body]) => url === COPY_URL && body.destinationYear === Y + 2)).toBe(true));
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+    expect(grid.props.loading).toBe(true);
+    // The former lines show no status nor value after the copy: the answer is about other lines.
+    const row = grid.props.rowData.find((line: any) => line.id === 'o-1');
+    expect(row.answered).toBe(false);
+    expect(gridById().amountsStatus.valueGetter({ data: row })).toBe('');
+    expect(gridById().afterValue.valueGetter({ data: row })).toBeNull();
+    await act(async () => { release(); });
+    await previewed();
+    expect(grid.props.rowData.find((line: any) => line.id === 'o-1').answered).toBe(true);
+  });
 
   it('shows the amounts before and after the copy it just did, once the budget is read again', async () => {
     renderPage();

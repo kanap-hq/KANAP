@@ -245,9 +245,10 @@ export default function CopyBudgetPage() {
   const linesFailed = linesQuery.isError;
   // While other lines are read, the former ones stay on screen under "Calculating…", and only then.
   // The lines keep the options they were read for: the grid's columns name them, and change with the lines.
+  // The allocations need no read of their own: ticked or not, the lines on screen follow at once.
   const chosen = useMemo(
-    () => ({ scope, sourceYear, destinationYear, copyAmounts, sourceColumn, destinationColumn }),
-    [scope, sourceYear, destinationYear, copyAmounts, sourceColumn, destinationColumn],
+    () => ({ scope, sourceYear, destinationYear, copyAmounts, copyAllocations, sourceColumn, destinationColumn }),
+    [scope, sourceYear, destinationYear, copyAmounts, copyAllocations, sourceColumn, destinationColumn],
   );
   const read = useMemo(
     () => (lines ? { lines: readOperationLines(lines, chosen.scope), currencyOf: linesCurrency(lines), options: chosen } : undefined),
@@ -275,7 +276,8 @@ export default function CopyBudgetPage() {
   const paramsKeyRef = useRef(paramsKey);
   paramsKeyRef.current = paramsKey;
   // Only an answer to the options on screen shows: from the first drawing after a change, the former one is gone.
-  const outcome: Outcome | null = answer?.key === paramsKey ? answer : null;
+  // It shows on the lines of these options only (`read`): one that comes first waits for them.
+  const outcome: Outcome | null = answer?.key === paramsKey && read ? answer : null;
   // The parameters of the copy shown in the grid: no preview runs for them until an option changes.
   const doneKeyRef = useRef<string | null>(null);
   useEffect(() => {
@@ -505,8 +507,7 @@ export default function CopyBudgetPage() {
   // keep only what tells them apart.
   const columns = useMemo<OperationColumnDef<Row>[]>(() => {
     // Titled by the options of the lines shown: while others are read, the former lines keep their titles.
-    const { scope, sourceYear, destinationYear, copyAmounts, sourceColumn, destinationColumn } = linesFor;
-    const copyAllocations = allocationsWanted && sourceYear !== destinationYear;
+    const { scope, sourceYear, destinationYear, copyAmounts, copyAllocations, sourceColumn, destinationColumn } = linesFor;
     // The notes after a line's name (`LineNotes`), measured with it.
     const lineNotes = (part: AmountsPart | undefined): string[] => (!outcome || !part || part.skipped ? [] : [
       ...(part.prorated ? [t('operations.copyBudget.prorated')] : []),
@@ -621,7 +622,7 @@ export default function CopyBudgetPage() {
       });
     }
     return defs;
-  }, [linesFor, allocationsWanted, outcome, budgetColumns, locale, theme, t, amountsStatus, allocationsStatus, toneStyle]);
+  }, [linesFor, outcome, budgetColumns, locale, theme, t, amountsStatus, allocationsStatus, toneStyle]);
 
   const checkboxLabelSx = { fontSize: 13 } as const;
   // Ticks and the switch sit in a box as tall as a field, so they line up with the selects of the bar.
