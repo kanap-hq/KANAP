@@ -111,8 +111,10 @@ const GESTURE_SEQUENCES: Gesture[][] = permutations<Gesture>(['emptyUser', 'type
 const PASSWORD_REMOVED_NOTE = 'The saved password is removed with the user name.';
 
 /** The card states of the reference table, as `GET` answers them, and the answer of a removal. */
-type CardState = 'nothing saved' | 'SMTP saved without a user' | 'SMTP with a user and a password' | 'Resend with a key' | 'locked by the file';
-type CardGesture = 'empty the address' | 'empty the sender' | 'empty the port' | 'empty the user name' | 'Replace, then an empty field' | 'change the address';
+type CardState = 'nothing saved' | 'SMTP saved without a user' | 'SMTP with a user and a password' | 'SMTP with an unreadable password'
+  | 'Resend with a key' | 'Resend with an unreadable key' | 'locked by the file' | 'Resend locked by the file';
+type CardGesture = 'empty the address' | 'empty the sender' | 'empty the port' | 'empty the user name' | 'Replace, then an empty field'
+  | 'Replace, type, then erase' | 'change the address';
 type Expected = {
   /** Save after the gesture: on, off, or not shown (a card set in the file). */
   save: 'on' | 'off' | 'absent';
@@ -122,6 +124,10 @@ type Expected = {
   body: Record<string, unknown> | null;
   /** A text the card shows after Save (or after the gesture when nothing is sent). */
   after?: string;
+  /** A field and the value it shows after the gesture (a card set in the file keeps the file's). */
+  shown?: [string, string];
+  /** The body Test sends after the gesture. */
+  test?: Record<string, unknown>;
 };
 const NEVER_TESTED = 'Never tested';
 const SAVED = 'Saved, not tested yet';
@@ -129,7 +135,10 @@ const NEEDS_SENDER = 'An SMTP server needs a sender.';
 const ASKS_PASSWORD = 'The address changed: enter it again.';
 const EMPTY_CARD = { smtp_host: null, smtp_port: null, smtp_secure: null, smtp_user: null, smtp_password: null, smtp_from: null };
 const OFF: Expected = { save: 'off', body: null };
-const FILE: Expected = { save: 'absent', body: null };
+const FILE_SMTP: Expected = { save: 'absent', body: null, shown: ['Server address', 'file.example.test'], test: {} };
+const FILE_RESEND: Expected = { save: 'absent', body: null, shown: ['Sender', 'Kadratis <file@example.test>'], test: {} };
+const ASKS_USER_PASSWORD = 'Enter the password for this user.';
+const UNREADABLE_KEY_REMOVED: Expected = { save: 'on', confirm: true, body: { resend_api_key: null }, after: NEVER_TESTED };
 
 /** The states of the table and, for a removal, the state the server answers. */
 function tableState(name: CardState) {
@@ -148,6 +157,24 @@ function tableState(name: CardState) {
       removed: siteState({ provider: provider('smtp') }),
     };
     case 'SMTP with a user and a password': return { card: 'SMTP server', state: siteState(STORED_SMTP), removed: siteState({ provider: provider('smtp') }) };
+    case 'SMTP with an unreadable password': return {
+      card: 'SMTP server',
+      state: siteState({ ...STORED_SMTP, smtp_password: secret(false, { stored_unreadable: true, source: 'database', max_length: 1024 }) }),
+      removed: siteState({ provider: provider('smtp') }),
+    };
+    case 'Resend with an unreadable key': return {
+      card: 'Resend',
+      state: siteState({ provider: provider('resend'), resend_api_key: secret(false, { stored_unreadable: true, max_length: 512 }), resend_from_email: resendFrom }),
+      removed: siteState({ provider: provider('resend'), resend_from_email: resendFrom }),
+    };
+    case 'Resend locked by the file': {
+      const locked = siteState({
+        provider: value('resend', { source: 'default', locked: true, values: ['smtp', 'resend'] }),
+        resend_api_key: secret(true, { source: 'file', locked: true }),
+        resend_from_email: { value: 'Kadratis <file@example.test>', default: RESEND_DEFAULT, source: 'file', locked: true, file_unreadable: false, max_length: 400 },
+      });
+      return { card: 'Resend', state: locked, removed: locked };
+    }
     case 'Resend with a key': return {
       card: 'Resend',
       state: siteState({ provider: provider('resend'), resend_api_key: secret(true, { max_length: 512 }), resend_from_email: resendFrom }),
@@ -175,31 +202,59 @@ const CARD_TABLE: Array<[CardState, CardGesture, Expected]> = [
   ['nothing saved', 'empty the port', OFF],
   ['nothing saved', 'empty the user name', OFF],
   ['nothing saved', 'Replace, then an empty field', OFF],
+  ['nothing saved', 'Replace, type, then erase', OFF],
   ['nothing saved', 'change the address', { save: 'on', body: null, after: NEEDS_SENDER }],
   ['SMTP saved without a user', 'empty the address', { save: 'on', confirm: true, body: EMPTY_CARD, after: NEVER_TESTED }],
   ['SMTP saved without a user', 'empty the sender', { save: 'on', body: null, after: NEEDS_SENDER }],
   ['SMTP saved without a user', 'empty the port', { save: 'on', body: { provider: 'smtp', smtp_port: null }, after: SAVED }],
   ['SMTP saved without a user', 'empty the user name', OFF],
   ['SMTP saved without a user', 'Replace, then an empty field', OFF],
+  ['SMTP saved without a user', 'Replace, type, then erase', OFF],
   ['SMTP saved without a user', 'change the address', { save: 'on', body: { provider: 'smtp', smtp_host: 'other.example.test' }, after: SAVED }],
   ['SMTP with a user and a password', 'empty the address', { save: 'on', confirm: true, body: EMPTY_CARD, after: NEVER_TESTED }],
   ['SMTP with a user and a password', 'empty the sender', { save: 'on', body: null, after: NEEDS_SENDER }],
   ['SMTP with a user and a password', 'empty the port', { save: 'off', body: null, after: ASKS_PASSWORD }],
   ['SMTP with a user and a password', 'empty the user name', { save: 'on', body: { provider: 'smtp', smtp_user: null, smtp_password: null }, after: SAVED }],
   ['SMTP with a user and a password', 'Replace, then an empty field', OFF],
+  ['SMTP with a user and a password', 'Replace, type, then erase', OFF],
   ['SMTP with a user and a password', 'change the address', { save: 'off', body: null, after: ASKS_PASSWORD }],
+  ['SMTP with an unreadable password', 'empty the address', { save: 'on', confirm: true, body: EMPTY_CARD, after: NEVER_TESTED }],
+  // The password that cannot be read is asked first: the user has none that applies.
+  ['SMTP with an unreadable password', 'empty the sender', { save: 'on', body: null, after: ASKS_USER_PASSWORD }],
+  ['SMTP with an unreadable password', 'empty the port', { save: 'on', body: null, after: ASKS_USER_PASSWORD }],
+  ['SMTP with an unreadable password', 'empty the user name', { save: 'on', body: { provider: 'smtp', smtp_user: null, smtp_password: null }, after: SAVED }],
+  ['SMTP with an unreadable password', 'Replace, then an empty field', OFF],
+  ['SMTP with an unreadable password', 'Replace, type, then erase', OFF],
+  ['SMTP with an unreadable password', 'change the address', { save: 'on', body: null, after: ASKS_USER_PASSWORD }],
   ['Resend with a key', 'empty the address', OFF],
   ['Resend with a key', 'empty the sender', { save: 'on', body: { provider: 'resend', resend_from_email: null }, after: SAVED }],
   ['Resend with a key', 'empty the port', OFF],
   ['Resend with a key', 'empty the user name', OFF],
   ['Resend with a key', 'Replace, then an empty field', { save: 'on', confirm: true, body: { resend_api_key: null }, after: NEVER_TESTED }],
+  ['Resend with a key', 'Replace, type, then erase', { save: 'on', confirm: true, body: { resend_api_key: null }, after: NEVER_TESTED }],
   ['Resend with a key', 'change the address', OFF],
-  ['locked by the file', 'empty the address', FILE],
-  ['locked by the file', 'empty the sender', FILE],
-  ['locked by the file', 'empty the port', FILE],
-  ['locked by the file', 'empty the user name', FILE],
-  ['locked by the file', 'Replace, then an empty field', FILE],
-  ['locked by the file', 'change the address', FILE],
+  // An unreadable key: Save removes it from the start; the gestures of the SMTP card do not apply.
+  ['Resend with an unreadable key', 'empty the address', UNREADABLE_KEY_REMOVED],
+  ['Resend with an unreadable key', 'empty the sender', { ...UNREADABLE_KEY_REMOVED, body: { resend_from_email: null, resend_api_key: null } }],
+  ['Resend with an unreadable key', 'empty the port', UNREADABLE_KEY_REMOVED],
+  ['Resend with an unreadable key', 'empty the user name', UNREADABLE_KEY_REMOVED],
+  ['Resend with an unreadable key', 'Replace, then an empty field', UNREADABLE_KEY_REMOVED],
+  ['Resend with an unreadable key', 'Replace, type, then erase', UNREADABLE_KEY_REMOVED],
+  ['Resend with an unreadable key', 'change the address', UNREADABLE_KEY_REMOVED],
+  ['locked by the file', 'empty the address', FILE_SMTP],
+  ['locked by the file', 'empty the sender', FILE_SMTP],
+  ['locked by the file', 'empty the port', FILE_SMTP],
+  ['locked by the file', 'empty the user name', FILE_SMTP],
+  ['locked by the file', 'Replace, then an empty field', FILE_SMTP],
+  ['locked by the file', 'Replace, type, then erase', FILE_SMTP],
+  ['locked by the file', 'change the address', FILE_SMTP],
+  ['Resend locked by the file', 'empty the address', FILE_RESEND],
+  ['Resend locked by the file', 'empty the sender', FILE_RESEND],
+  ['Resend locked by the file', 'empty the port', FILE_RESEND],
+  ['Resend locked by the file', 'empty the user name', FILE_RESEND],
+  ['Resend locked by the file', 'Replace, then an empty field', FILE_RESEND],
+  ['Resend locked by the file', 'Replace, type, then erase', FILE_RESEND],
+  ['Resend locked by the file', 'change the address', FILE_RESEND],
 ];
 
 /** The field each gesture writes in, and what it writes; null: Replace. */
@@ -209,6 +264,7 @@ const GESTURE_FIELD: Record<CardGesture, [string, string] | null> = {
   'empty the port': ['Port', ''],
   'empty the user name': ['User name', ''],
   'Replace, then an empty field': null,
+  'Replace, type, then erase': null,
   'change the address': ['Server address', 'other.example.test'],
 };
 
@@ -618,6 +674,11 @@ describe('InstallationEmailPage', () => {
     } else {
       const replace = within(region).queryByRole('button', { name: /Replace/ });
       if (replace) fireEvent.click(replace);
+      if (gesture === 'Replace, type, then erase') {
+        const secretLabel = cardName === 'Resend' ? 'API key' : 'Password';
+        typeIn(secretLabel, 'typed-value');
+        typeIn(secretLabel, '');
+      }
     }
     const save = within(region).queryByRole('button', { name: 'Save' }) as HTMLButtonElement | null;
     expect(save === null ? 'absent' : save.disabled ? 'off' : 'on').toBe(expected.save);
@@ -637,6 +698,12 @@ describe('InstallationEmailPage', () => {
       expect(api.patch).not.toHaveBeenCalled();
     }
     if (expected.after) expect(await within(await card(cardName)).findByText(expected.after)).toBeTruthy();
+    if (expected.shown) expect((screen.getByLabelText(expected.shown[0]) as HTMLInputElement).value).toBe(expected.shown[1]);
+    if (expected.test) {
+      fireEvent.click(button(region, 'Test'));
+      await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+      expect((api.post as any).mock.calls[0][1]).toEqual(expected.test);
+    }
   });
 
   it('keeps the TLS mode following the port when the switch goes back to what the port gives', async () => {
