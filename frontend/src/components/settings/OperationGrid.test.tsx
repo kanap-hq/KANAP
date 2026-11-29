@@ -35,7 +35,7 @@ const COLUMNS: OperationColumnDef<Row>[] = [
     headerName: 'Amounts',
     children: [
       { field: 'source', headerName: 'Budget 2026', initialSort: 'desc', valueFormatter: (p) => `${p.value} EUR`, fit: { kind: 'amount' } },
-      { field: 'status', headerName: 'Status', fit: { kind: 'label', share: 'status', strong: true } },
+      { field: 'status', headerName: 'Status', fit: { kind: 'status', strong: true } },
     ],
   },
   { headerName: 'Allocations', children: [{ field: 'method', headerName: 'Allocation 2027', fit: { kind: 'label', share: 'method' } }] },
@@ -80,7 +80,8 @@ describe('OperationGrid', () => {
     expect(byField().name).toMatchObject({ width: 240, minWidth: 200, pinned: null });
     expect(byField().source).toMatchObject({ width: size.source.min, minWidth: size.source.min });
     expect(byField().method).toMatchObject({ width: size.method.min, wrapText: true, autoHeight: true });
-    expect(byField().status).toMatchObject({ wrapText: true, autoHeight: true });
+    // A status holds on one line.
+    expect(byField().status.wrapText).toBeUndefined();
     expect(byField().nature.wrapText).toBeUndefined();
     for (const col of leaves()) {
       expect(col.fit).toBeUndefined();
@@ -106,6 +107,40 @@ describe('OperationGrid', () => {
     expect(byField().name.tooltipValueGetter({ value: 'Datacenter', valueFormatted: null })).toBe('Datacenter');
     expect(byField().source.tooltipValueGetter).toBeUndefined();
     expect(grid.props.columnDefs.filter((col: any) => col.children).map((col: any) => col.headerTooltip)).toEqual(['Amounts', 'Allocations']);
+  });
+
+  it('cuts a title shared by two columns at the same place in both when one of them cannot hold it on one line', () => {
+    const shared: OperationColumnDef<Row>[] = [
+      COLUMNS[0],
+      { headerName: 'Amounts', children: [{ field: 'source', headerName: 'After the copy', fit: { kind: 'amount' } }] },
+      { headerName: 'Allocations', children: [{ field: 'method', headerName: 'After the copy', fit: { kind: 'label', share: 'method' } }] },
+    ];
+    renderGrid(shared, [{ ...ROWS[0], source: 650000000000000000 }, ROWS[1]]);
+    // Without room, the amount holds the title on one line and the method not: both take the same two lines.
+    act(() => grid.props.onGridSizeChanged({ clientWidth: 2000, clientHeight: 0 }));
+    const wide = byField();
+    act(() => grid.props.onGridSizeChanged({ clientWidth: 10, clientHeight: 0 }));
+    expect(byField().source).toMatchObject({ headerName: 'After\nthe copy', headerClass: 'operation-title-cut' });
+    expect(byField().method).toMatchObject({ headerName: 'After\nthe copy', headerClass: 'operation-title-cut' });
+    // With room, both on one line, as written.
+    expect(wide.source).toMatchObject({ headerName: 'After the copy' });
+    expect(wide.method.headerClass).toBeUndefined();
+    const css = [...document.querySelectorAll('style')].map((style) => style.textContent).join('\n');
+    expect(css).toMatch(/\.operation-title-cut \.ag-header-cell-text\{[^}]*white-space:pre-line/);
+  });
+
+  it('draws the arrow of a group title at the height of its figures, and reads the title whole when cut', () => {
+    renderGrid([COLUMNS[0], { headerName: 'Amounts: 2026 → 2027', children: (COLUMNS[2] as { children: OperationColumnDef<Row>[] }).children as any }]);
+    const group = grid.props.columnDefs[1];
+    expect(group.headerTooltip).toBe('Amounts: 2026 → 2027');
+    const Header = group.headerGroupComponent;
+    const setTooltip = vi.fn();
+    const { container } = render(<ThemeProvider theme={createAppTheme('light')}><Header displayName="Amounts: 2026 → 2027" setTooltip={setTooltip} /></ThemeProvider>);
+    const text = container.querySelector('.ag-header-group-text')!;
+    // The years around an arrow drawn as an icon, and the arrow kept for a screen reader.
+    expect(text.textContent).toBe('Amounts: 2026 → 2027');
+    expect(text.querySelector('svg')).not.toBeNull();
+    expect(setTooltip).toHaveBeenCalledWith('Amounts: 2026 → 2027', expect.any(Function));
   });
 
   it('measures each text in the real font of its cell, on a probe inside the grid box', () => {

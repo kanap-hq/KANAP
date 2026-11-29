@@ -134,7 +134,7 @@ Das Ergebnis erscheint neben der Schaltfläche, zum Beispiel „Kopie abgeschlos
 **Alle N Zeilen anzeigen** öffnet unter dem Bereich ein Raster mit allen Zeilen, mit dem Titel **Alle Zeilen**, nach der Vorschau **Vorschau** und nach der Kopie **Ergebnis**. **Zeilen ausblenden** schließt es. Das Raster hat eine Zeile pro Budgetzeile, zunächst nach dem Quellbetrag sortiert, der größte zuerst, und lässt sich nach jeder Spalte sortieren:
 
 - **Zeile**: der Name der Zeile, ein Link, der sie in einem neuen Tab öffnet, damit die Vorschau stehen bleibt. Mit **Anteilig** markierte Zeilen beginnen oder enden im Zieljahr und erhalten nur die Monate ihrer Gültigkeit. Mit **Kalender** markierte Zeilen wechseln den Kalender (siehe unten)
-- **Zeilentyp**: **OPEX** oder **CAPEX**, in der Registerkarte **Alle**
+- **Typ**: **OPEX** oder **CAPEX**, in der Registerkarte **Alle**
 - Für die Beträge: die Quellspalte, die aktuelle Zielspalte und nach der Vorschau die Zielspalte nach der Kopie und der Status der Beträge
 - Für die Zuordnungen, nach der Vorschau: die Quellzuordnung, die aktuelle Zielzuordnung, die Zuordnung nach der Kopie und der Status der Zuordnungen
 
@@ -153,6 +153,8 @@ Jeder Teil hat in jeder Zeile seinen eigenen Status:
 | **Übersprungen: keine Zuordnung in 2026 erfasst** | Die Zeile hat im Quelljahr keine Zuordnung zum Kopieren |
 | **Übersprungen: 2027 hat eine von Hand erfasste Zuordnung** | Das Zieljahr hat eine von Hand erfasste Zuordnung, und **Vorhandene Daten überschreiben** ist aus |
 | **Fehler** | Die Zuordnungsregeln der Zeile lehnen die Kopie ab, mit dem Grund. **Kopieren** bleibt deaktiviert, solange eine Zeile einen Fehler hat |
+
+Das vollständige Raster zeigt jeden Status in einem oder zwei Wörtern, etwa **Nicht gültig** oder **Übersprungen**. Fahren Sie mit der Maus darüber, um den vollständigen Status zu lesen. Die fünf Zeilen und der Export behalten den vollständigen Status.
 
 ### Warnungen und Ablehnungen
 

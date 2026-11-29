@@ -197,6 +197,12 @@ const openGrid = (count: number) => fireEvent.click(screen.getByRole('button', {
 /** The first lines of the panel, before the full grid opens. */
 const panelLines = () => within(screen.getAllByRole('table').find((table) => table.dataset.testid !== 'grid')!);
 const cell = (row: HTMLElement, col: string) => row.querySelector(`[data-col="${col}"]`)?.textContent;
+/** The tooltip of a line's cell in the full grid. */
+const tooltip = (id: string, col: string) => {
+  const data = grid.props.rowData.find((line: any) => line.id === id);
+  const def = gridById()[col];
+  return def.tooltipValueGetter?.({ data, value: def.valueGetter?.({ data }) });
+};
 
 /** The room the full grid has in the content area, as measured in a 1,440 and a 1,024 px window. */
 const GRID_AT_1440 = 1178;
@@ -223,7 +229,7 @@ function expectColumnsFit(gridWidth: number) {
   expect(gridMinWidth()).toBeLessThanOrEqual(gridWidth);
   for (const col of gridColumns()) expect(col).toMatchObject({ wrapHeaderText: true, autoHeaderHeight: true });
 }
-/** These columns wrap their text onto a second line; the others hold on one. */
+/** These columns wrap their text onto a second line; the others (a status among them) hold on one. */
 function expectTextsWrap(ids: string[]) {
   for (const col of gridColumns()) {
     if (ids.includes(col.colId ?? col.field)) expect(col).toMatchObject({ wrapText: true, autoHeight: true });
@@ -365,7 +371,9 @@ describe('CopyBudgetPage', () => {
     openGrid(3);
 
     const ended = await screen.findByTestId('row-o-2');
-    await waitFor(() => expect(cell(ended, 'amountsStatus')).toBe(`operations.copyBudget.status.notValid {"year":${Y + 1}}`));
+    // The year is in the group's title: the grid says the short word, and the whole sentence in a tooltip.
+    await waitFor(() => expect(cell(ended, 'amountsStatus')).toBe('operations.copyBudget.gridStatus.notValid'));
+    expect(tooltip('o-2', 'amountsStatus')).toBe(`operations.copyBudget.status.notValid {"year":${Y + 1}}`);
     const summary = screen.getByText(/^operations\.copyBudget\.summary\.preview /);
     expect(summary.textContent).toContain('operations.copyBudget.summary.preview {"count":3}');
     expect(summary.textContent).toContain(`operations.copyBudget.summary.leftOut {"count":1,"year":${Y + 1}}`);
@@ -492,7 +500,7 @@ describe('CopyBudgetPage', () => {
       'allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus',
     ]);
     expectColumnsFit(GRID_AT_1440);
-    expectTextsWrap(['amountsStatus', 'allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus']);
+    expectTextsWrap(['allocationSource', 'allocationCurrent', 'allocationAfter']);
     // The smallest widths come from the texts: the line's 200 px, an amount's 88 px at least.
     const before = gridById();
     expect(before.name.minWidth).toBe(200);
@@ -508,7 +516,7 @@ describe('CopyBudgetPage', () => {
       'operations.copyBudget.grid.source', 'operations.copyBudget.grid.current', 'operations.copyBudget.grid.after', 'operations.copyBudget.grid.status',
       'operations.copyBudget.grid.source', 'operations.copyBudget.grid.currentAllocation', 'operations.copyBudget.grid.after', 'operations.copyBudget.grid.status',
     ]);
-    // The room beyond them goes to the line, the statuses and the methods; the amounts and the type keep theirs.
+    // The room beyond them goes to the line and the methods; the amounts and the type keep theirs.
     act(() => grid.props.onGridSizeChanged({ clientWidth: 1338, clientHeight: 0 }));
     const wide = gridById();
     expect(gridColumns().reduce((sum, col) => sum + col.width, 0) + 2).toBe(1338);
@@ -535,7 +543,7 @@ describe('CopyBudgetPage', () => {
     await screen.findByTestId('row-o-1');
     expect(gridIds()).toEqual(['name', 'nature', 'sourceValue', 'destinationValue', 'afterValue', 'amountsStatus']);
     expectColumnsFit(GRID_AT_1024);
-    expectTextsWrap(['amountsStatus']);
+    expectTextsWrap([]);
     expect(gridGroups()).toEqual([
       'name', 'nature',
       { group: `operations.copyBudget.grid.amountsSameColumn {"column":"ops:operations.budgetColumns.budget","sourceYear":${Y},"destinationYear":${Y + 1}}`, columns: ['sourceValue', 'destinationValue', 'afterValue', 'amountsStatus'] },
@@ -549,7 +557,7 @@ describe('CopyBudgetPage', () => {
     await screen.findByTestId('row-o-1');
     expect(gridIds()).toEqual(['name', 'nature', 'allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus']);
     expectColumnsFit(GRID_AT_1024);
-    expectTextsWrap(['allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus']);
+    expectTextsWrap(['allocationSource', 'allocationCurrent', 'allocationAfter']);
     // One part, one group.
     expect(gridGroups()).toEqual([
       'name', 'nature',
@@ -602,15 +610,19 @@ describe('CopyBudgetPage', () => {
     // The line's own number, never the CPX number the CAPEX list shows.
     expect(within(servers).getByRole('link', { name: 'Servers' })).toHaveAttribute('href', '/ops/budget/BL-500001');
     expect(cell(servers, 'nature')).toBe('operations.scope.capex');
-    expect(cell(licences, 'amountsStatus')).toBe('operations.copyBudget.status.toCopy');
-    expect(cell(servers, 'amountsStatus')).toBe('operations.copyBudget.status.destinationFilled');
+    // Each status in a word or two on one line, its whole sentence in a tooltip.
+    expect(cell(licences, 'amountsStatus')).toBe('operations.copyBudget.gridStatus.toCopy');
+    expect(cell(servers, 'amountsStatus')).toBe('operations.copyBudget.gridStatus.skipped');
+    expect(tooltip('c-1', 'amountsStatus')).toBe('operations.copyBudget.status.destinationFilled');
     // An automatic allocation counts as empty: the preview says its method is replaced.
     expect(cell(licences, 'allocationSource')).toBe('ops:opex.allocations.headcount');
     expect(cell(licences, 'allocationCurrent')).toBe('ops:opex.allocations.itUsers');
     expect(cell(licences, 'allocationAfter')).toBe('ops:opex.allocations.headcount');
     expect(cell(servers, 'allocationSource')).toBe('ops:opex.allocations.manualByPct');
-    expect(cell(licences, 'allocationsStatus')).toBe('operations.copyBudget.status.replaces {"method":"ops:opex.allocations.itUsers"}');
-    expect(cell(servers, 'allocationsStatus')).toBe(`operations.copyBudget.status.destinationAllocation {"year":${Y + 1}}`);
+    expect(cell(licences, 'allocationsStatus')).toBe('operations.copyBudget.gridStatus.replaces');
+    expect(tooltip('o-1', 'allocationsStatus')).toBe('operations.copyBudget.status.replaces {"method":"ops:opex.allocations.itUsers"}');
+    expect(cell(servers, 'allocationsStatus')).toBe('operations.copyBudget.gridStatus.skipped');
+    expect(tooltip('c-1', 'allocationsStatus')).toBe(`operations.copyBudget.status.destinationAllocation {"year":${Y + 1}}`);
     expect(cell(servers, 'afterValue')).toBe('300');
     expect(screen.getByText(`operations.copyBudget.methodsReplaced {"count":1,"year":${Y + 1}}`)).toBeInTheDocument();
     expect(screen.getByText(`operations.copyBudget.existingAllocations {"count":1,"year":${Y + 1}}`)).toBeInTheDocument();
@@ -630,9 +642,9 @@ describe('CopyBudgetPage', () => {
     // The result stays on screen, line by line, as the copy answered it; its summary is beside the pill.
     expect(await screen.findByRole('heading', { name: 'operations.copyBudget.resultTitle' })).toBeInTheDocument();
     const after = screen.getByTestId('row-o-1');
-    expect(cell(after, 'amountsStatus')).toBe('operations.copyBudget.status.copied');
+    expect(cell(after, 'amountsStatus')).toBe('operations.copyBudget.gridStatus.copied');
     expect(cell(after, 'afterValue')).toBe('1 260');
-    expect(cell(after, 'allocationsStatus')).toBe('operations.copyBudget.status.copied');
+    expect(cell(after, 'allocationsStatus')).toBe('operations.copyBudget.gridStatus.copied');
     expect(result().textContent).toMatch(/^operations\.copyBudget\.summary\.done /);
     expect(result().textContent).not.toContain('bulkEdit.toCheck');
     expect(result().parentElement).toContainElement(button('copy'));

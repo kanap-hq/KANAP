@@ -15,7 +15,7 @@ import {
   Typography,
   useTheme,
 } from '@mui/material';
-import type { CellStyle } from 'ag-grid-community';
+import type { CellStyle, ICellRendererParams } from 'ag-grid-community';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -61,17 +61,26 @@ type Row = CopyRow<AmountsPart, AllocationsPart>;
 type Outcome = { mode: 'preview' | 'done'; response: CopyBudgetResponse };
 
 type Tone = 'copy' | 'skip' | 'error';
-type Status = { text: string; tone: Tone };
+/** A status: its sentence (`text`), and the word or two the full grid shows on one line (`short`). */
+type Status = { text: string; short: string; tone: Tone };
 
 const noteSx = { fontSize: OPERATION_NOTE_FONT_SIZE, color: 'kanap.text.tertiary', flexShrink: 0 } as const;
 
 /**
  * The full grid's columns take their widths from the texts they show (`OperationGrid`): the line, its
- * type and the amounts on one line, a status or a method on two at most.
+ * type, the amounts and the statuses on one line, a method on two at most, the three methods at one width.
  */
 const amountColumn = { type: 'rightAligned', fit: { kind: 'amount' } } as const;
-const statusFit = { kind: 'label', share: 'status', strong: true } as const;
+const statusFit = { kind: 'status', strong: true } as const;
 const methodFit = { kind: 'label', share: 'method' } as const;
+
+/**
+ * The word of a status in the full grid: a skipped line says "Skipped", and the reason, the year, the
+ * method or the error stay in the sentence, in its tooltip. The group's title names the years.
+ */
+const gridStatusKey = (status: CopyStatus) => (status.tone === 'skip' && status.key !== 'notValid' ? 'skipped' : status.key);
+/** A status cell, rendered so the grid offers its tooltip whatever its length. */
+const StatusCell = (params: ICellRendererParams<Row>) => <>{params.value ?? ''}</>;
 
 /** A calendar change the copy needs confirmed: a replacement calendar, or none. */
 export const needsCalendarConfirmation = (issues: CalendarIssue[] | undefined) => !!issues?.some((issue) => issue.kind !== 'disabled');
@@ -232,7 +241,11 @@ export default function CopyBudgetPage() {
     if (status.method !== undefined) options.method = allocationMethodLabel(t, status.method);
     if (status.message !== undefined) options.message = status.message;
     const key = `operations.copyBudget.status.${status.key}`;
-    return { text: Object.keys(options).length > 0 ? t(key, options) : t(key), tone: status.tone };
+    return {
+      text: Object.keys(options).length > 0 ? t(key, options) : t(key),
+      short: t(`operations.copyBudget.gridStatus.${gridStatusKey(status)}`),
+      tone: status.tone,
+    };
   }, [t]);
   const amountsStatus = useCallback((row: Row | undefined): Status | null => (
     outcome && row ? statusText(copyAmountsStatus(row, { done, sourceYear, destinationYear })) : null
@@ -374,6 +387,19 @@ export default function CopyBudgetPage() {
       ...(part.prorated ? [t('operations.copyBudget.prorated')] : []),
       ...(part.calendarIssues.length > 0 ? [t('operations.copyBudget.calendarNote')] : []),
     ]);
+    // A status in its word on one line; its sentence in a tooltip when the word says less.
+    const statusColumn = (colId: string, status: (row: Row | undefined) => Status | null): OperationColumn<Row> => ({
+      colId,
+      headerName: t('operations.copyBudget.grid.status'),
+      fit: statusFit,
+      valueGetter: (p) => status(p.data)?.short ?? '',
+      cellRenderer: StatusCell,
+      tooltipValueGetter: (p) => {
+        const shown = status(p.data);
+        return shown && shown.text !== shown.short ? shown.text : undefined;
+      },
+      cellStyle: (p) => toneStyle(status(p.data)),
+    });
     const defs: OperationColumnDef<Row>[] = [
       {
         field: 'name',
@@ -423,13 +449,7 @@ export default function CopyBudgetPage() {
             // A skipped line keeps its current value: shown muted.
             cellStyle: (p) => (amountsStatus(p.data)?.tone === 'skip' ? { color: theme.palette.kanap.text.tertiary, fontWeight: 400 } : { color: 'inherit', fontWeight: 500 }),
           },
-          {
-            colId: 'amountsStatus',
-            headerName: t('operations.copyBudget.grid.status'),
-            fit: statusFit,
-            valueGetter: (p) => amountsStatus(p.data)?.text ?? '',
-            cellStyle: (p) => toneStyle(amountsStatus(p.data)),
-          },
+          statusColumn('amountsStatus', amountsStatus),
         );
       }
       // The group's title names the columns and the years; one column named once when both are the same.
@@ -464,13 +484,7 @@ export default function CopyBudgetPage() {
             fit: methodFit,
             valueGetter: (p) => method((part) => allocationMethodLabel(t, part.resultMethod))(p.data),
           },
-          {
-            colId: 'allocationsStatus',
-            headerName: t('operations.copyBudget.grid.status'),
-            fit: statusFit,
-            valueGetter: (p) => allocationsStatus(p.data)?.text ?? '',
-            cellStyle: (p) => toneStyle(allocationsStatus(p.data)),
-          },
+          statusColumn('allocationsStatus', allocationsStatus),
         ],
       });
     }

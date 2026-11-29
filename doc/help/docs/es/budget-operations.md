@@ -134,7 +134,7 @@ El resultado aparece junto al botón, por ejemplo «Copia terminada. Importes: 1
 **Ver las N líneas** abre bajo el panel una cuadrícula con todas las líneas, titulada **Todas las líneas**, luego **Vista previa** una vez leída la vista previa, o **Resultado** tras la copia. **Ocultar las líneas** la cierra. La cuadrícula tiene una fila por línea, ordenada primero por el importe de origen, de mayor a menor, y se puede ordenar por cualquier columna:
 
 - **Línea**: el nombre de la línea, un enlace que la abre en una pestaña nueva para que la vista previa siga en su sitio. Las líneas marcadas **Prorrateada** empiezan o terminan durante el año de destino y solo reciben los meses de su vigencia. Las líneas marcadas **Calendario** cambian de calendario (vea más abajo)
-- **Tipo de línea**: **OPEX** o **CAPEX**, en la pestaña **Todo**
+- **Tipo**: **OPEX** o **CAPEX**, en la pestaña **Todo**
 - Para los importes: la columna de origen, la columna de destino actual y, tras la vista previa, la columna de destino tras la copia y el estado de los importes
 - Para las asignaciones, tras la vista previa: la asignación de origen, la asignación de destino actual, la asignación tras la copia y el estado de las asignaciones
 
@@ -153,6 +153,8 @@ Cada parte tiene su propio estado en cada línea:
 | **Omitida: ninguna asignación introducida en 2026** | La línea no tiene ninguna asignación que copiar en el año de origen |
 | **Omitida: 2027 tiene una asignación introducida a mano** | El año de destino tiene una asignación introducida a mano, y **Sobrescribir datos existentes** está desactivado |
 | **Error** | Las reglas de asignación de la línea rechazan la copia, con el motivo. **Copiar** sigue desactivado mientras una línea tenga un error |
+
+La cuadrícula completa muestra cada estado en una o dos palabras, por ejemplo **No válida** u **Omitida**. Pase el cursor sobre él para leer el estado completo. Las cinco líneas y la exportación conservan el estado completo.
 
 ### Advertencias y rechazos
 

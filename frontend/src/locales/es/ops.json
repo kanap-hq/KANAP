@@ -858,6 +858,15 @@
         "destinationAllocation": "Omitida: {{year}} tiene una asignación introducida a mano",
         "error": "Error: {{message}}"
       },
+      "gridStatus": {
+        "toCopy": "Por copiar",
+        "copied": "Copiada",
+        "replaces": "Sustituye",
+        "replaced": "Sustituyó",
+        "notValid": "No válida",
+        "skipped": "Omitida",
+        "error": "Error"
+      },
       "prorated": "Prorrateada",
       "proratedHelp": "Esta línea empieza o termina en {{year}}. Solo se copian los meses dentro de su periodo de validez.",
       "calendarNote": "Calendario",

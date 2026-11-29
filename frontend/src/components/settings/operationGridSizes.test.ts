@@ -4,6 +4,7 @@ import {
   operationColumnWidths,
   operationGridMinWidth,
   operationGridWidth,
+  operationTitleCuts,
   twoLineWidth,
   type OperationColumnDef,
   type OperationMeasurer,
@@ -25,7 +26,7 @@ const name: OperationColumnDef<Row> = {
 const nature: OperationColumnDef<Row> = { field: 'nature', headerName: 'Line type', fit: { kind: 'value' } };
 const source: OperationColumnDef<Row> = { field: 'source', headerName: 'Source', initialSort: 'desc', fit: { kind: 'amount' } };
 const after: OperationColumnDef<Row> = { field: 'after', headerName: 'After the copy', fit: { kind: 'amount', strong: true } };
-const status: OperationColumnDef<Row> = { field: 'status', headerName: 'Status', fit: { kind: 'label', share: 'status', strong: true } };
+const status: OperationColumnDef<Row> = { field: 'status', headerName: 'Status', fit: { kind: 'status', strong: true } };
 const method: OperationColumnDef<Row> = { field: 'method', headerName: 'Source', fit: { kind: 'label', share: 'method' } };
 const COLUMNS: OperationColumnDef<Row>[] = [name, nature, { headerName: 'Amounts', children: [source, after, status] }, { headerName: 'Allocations', children: [method] }];
 
@@ -52,7 +53,7 @@ describe('operationColumnSizes', () => {
   it('keeps on one line the label most rows carry, and every other label on two lines at most', () => {
     const rows = [row({ method: 'Default' }), row({ method: 'Default' }), row({ method: 'Manual by company' })];
     // "Default" on one line (7 characters) beats "Manual by / company" (9) here...
-    expect(sizesOf(rows).method).toMatchObject({ min: 9 * 7 + AROUND, desired: 17 * 7 + AROUND, grows: 'method' });
+    expect(sizesOf(rows).method).toMatchObject({ min: 9 * 7 + AROUND, desired: 17 * 7 + AROUND, grows: 'label', share: 'method' });
     // ...and wins once it is the longer: "Por defecto" on one line, against "Manual / por empresa".
     const spanish = [row({ method: 'Por defecto' }), row({ method: 'Por defecto' }), row({ method: 'Manual por empresa' })];
     expect(sizesOf(spanish).method.min).toBe(11 * 7 + AROUND);
@@ -63,10 +64,18 @@ describe('operationColumnSizes', () => {
     expect(size).toMatchObject({ min: 15 * 7 + AROUND, desired: 15 * 7 + AROUND });
   });
 
-  it('measures a strong label in the strong font', () => {
-    const { status: size } = sizesOf([row({ status: 'To copy' }), row({ status: 'To copy' }), row({ status: 'Not valid in 2027' })]);
-    // "To copy" on one line: 7 characters at 8 px; "Not valid / in 2027": 9.
-    expect(size).toMatchObject({ min: 9 * 8 + AROUND, desired: 17 * 8 + AROUND, grows: 'status' });
+  it('keeps every status on one line, in the strong font, its title and the arrow included, and never widens it', () => {
+    const { status: size } = sizesOf([row({ status: 'To copy' }), row({ status: 'To copy' }), row({ status: 'Not valid' })]);
+    // "Not valid": 9 characters at 8 px, on one line.
+    expect(size).toMatchObject({ min: 9 * 8 + AROUND, desired: 9 * 8 + AROUND, grows: null });
+    const titled = { ...status, headerName: 'Statusinformation' };
+    expect(sizesOf([row({ status: 'To copy' })], [titled]).status.min).toBe(17 * 5 + 24 + AROUND);
+  });
+
+  it('knows the width that holds a title on one line, beside the arrow, and the cut of its two lines', () => {
+    // "After the copy": 14 characters; on two lines, "After" and "the copy" beat "After the" and "copy".
+    expect(sizesOf([row({})]).after).toMatchObject({ title: 'After the copy', titleOneLine: 14 * 5 + 24 + AROUND, titleCut: 'After\nthe copy' });
+    expect(sizesOf([row({})]).source).toMatchObject({ title: 'Source', titleOneLine: 6 * 5 + 24 + AROUND, titleCut: null });
   });
 
   it('keeps an amount on one line in the figures of its cell, its widest value and a safety margin setting its width', () => {
@@ -116,15 +125,28 @@ describe('operationColumnSizes', () => {
 });
 
 describe('operationColumnWidths', () => {
-  const rows = [
-    row({ name: 'x'.repeat(40), source: '220 049,20', after: '220 049,20', status: 'Not valid in 2027', method: 'Manual by company' }),
-    row({}),
-    row({}),
+  // The copy grid: the amounts and their status, then the methods, the last one titled as an amount.
+  const methodOf = (field: 'method' | 'nature', colId: string, headerName: string): OperationColumnDef<Row> => ({
+    field, colId, headerName, fit: { kind: 'label', share: 'method' },
+  });
+  const GRID: OperationColumnDef<Row>[] = [
+    name, nature,
+    { headerName: 'Amounts', children: [source, after, status] },
+    { headerName: 'Allocations', children: [methodOf('method', 'methodSource', 'Before the copy'), methodOf('nature', 'methodAfter', 'After the copy')] },
   ];
-  const sizes = operationColumnSizes(COLUMNS, rows, metrics);
+  const rows = [
+    row({ name: 'x'.repeat(40), source: '220 049,20', after: '220 049,20', status: 'Not valid', method: 'Manual by company', nature: 'Default' }),
+    row({ method: 'Default', nature: 'Default' }),
+    row({ method: 'Default', nature: 'Default' }),
+  ];
+  const sizes = operationColumnSizes(GRID, rows, metrics);
   const min = operationGridMinWidth(sizes);
   const mins = Object.fromEntries(sizes.map((size) => [size.id, size.min]));
   const wants = Object.fromEntries(sizes.map((size) => [size.id, size.desired]));
+  // The room the name takes up to 280 px, and the methods up to the longest method on one line.
+  const toName = 280 - mins.name;
+  const methodsLine = 17 * 7 + AROUND;
+  const toMethods = (methodsLine - mins.methodSource) + (methodsLine - mins.methodAfter);
 
   it('adds the smallest widths and the grid borders', () => {
     expect(min).toBe(sizes.reduce((sum, size) => sum + size.min, 0) + 2);
@@ -135,36 +157,72 @@ describe('operationColumnWidths', () => {
     expect(operationColumnWidths(sizes, min - 10)).toEqual(mins);
   });
 
-  it('gives the room to the name first, up to its widest name', () => {
-    const widths = operationColumnWidths(sizes, min + 50);
-    expect(widths).toEqual({ ...mins, name: mins.name + 50 });
-    expect(operationColumnWidths(sizes, min + wants.name - mins.name).name).toBe(wants.name);
+  it('gives the room to the name first, up to 280 px', () => {
+    expect(operationColumnWidths(sizes, min + 50)).toEqual({ ...mins, name: mins.name + 50 });
+    expect(operationColumnWidths(sizes, min + toName).name).toBe(280);
   });
 
-  it('then to the statuses, then to the methods, each up to its longest label on one line', () => {
-    const nameFull = min + wants.name - mins.name;
-    expect(operationColumnWidths(sizes, nameFull + 10)).toEqual({ ...mins, name: wants.name, status: mins.status + 10 });
-    const statusFull = nameFull + wants.status - mins.status;
-    expect(operationColumnWidths(sizes, statusFull + 10)).toEqual({ ...mins, name: wants.name, status: wants.status, method: mins.method + 10 });
+  it('then to the methods together, at one width, up to the longest method of the list on one line', () => {
+    const widths = operationColumnWidths(sizes, min + toName + 10);
+    expect(widths).toEqual({ ...mins, name: 280, methodSource: mins.methodSource + 5, methodAfter: mins.methodAfter + 5 });
+    // Both reach the longest method, also the column whose own methods are shorter.
+    const full = operationColumnWidths(sizes, min + toName + toMethods);
+    expect(full).toMatchObject({ name: 280, methodSource: methodsLine, methodAfter: methodsLine });
   });
 
-  it('gives the rest to the name; an amount or a type never grows', () => {
-    const all = min + (wants.name - mins.name) + (wants.status - mins.status) + (wants.method - mins.method);
-    const widths = operationColumnWidths(sizes, all + 300);
-    expect(widths).toEqual({ ...wants, name: wants.name + 300 });
-    expect(widths.source).toBe(mins.source);
-    expect(widths.nature).toBe(mins.nature);
+  it('lifts the narrower method to the others first', () => {
+    const wide = methodOf('nature', 'methodAfter', 'After the copy of the lines');
+    const uneven = operationColumnSizes([name, methodOf('method', 'methodSource', 'Before the copy'), wide], rows, metrics);
+    const [, narrow, broad] = uneven;
+    expect(broad.min).toBeGreaterThan(narrow.min);
+    const widths = operationColumnWidths(uneven, operationGridMinWidth(uneven) + toName + (broad.min - narrow.min) + 4);
+    expect(widths).toMatchObject({ name: 280, methodSource: broad.min + 2, methodAfter: broad.min + 2 });
   });
 
-  it('shares the room equally between columns of a kind, and fills the grid to the pixel', () => {
-    const twoStatuses: OperationColumnDef<Row>[] = [name, status, { ...status, field: 'method', colId: 'other' }];
-    const usual = row({ status: 'To copy', method: 'To copy' });
-    const both = operationColumnSizes(twoStatuses, [usual, usual, row({ status: 'Not valid in 2027', method: 'Not valid in 2027' })], metrics);
-    const base = operationGridMinWidth(both);
-    const widths = operationColumnWidths(both, base + 7);
-    expect(widths.status).toBe(widths.other);
-    expect(widths.status - both[1].min).toBe(3);
-    expect(Object.values(widths).reduce((sum, width) => sum + width, 0) + 2).toBe(base + 7);
+  it('then to the name up to its widest name, up to 360 px; a status, an amount or a type does not grow', () => {
+    const widths = operationColumnWidths(sizes, min + toName + toMethods + 10);
+    expect(widths).toMatchObject({ name: 290, status: mins.status, source: mins.source, after: mins.after, nature: mins.nature });
+  });
+
+  it('holds a title shared by two columns on as many lines in both: on one when the room allows', () => {
+    // The amount after the copy holds its title on one line at its smallest width, the method not.
+    expect(mins.after).toBeGreaterThanOrEqual(14 * 5 + 24 + AROUND);
+    expect(mins.methodAfter).toBeLessThan(14 * 5 + 24 + AROUND);
+    const full = operationColumnWidths(sizes, min + toName + toMethods);
+    expect(operationTitleCuts(sizes, full)).toEqual({});
+    // Short of it, both on two lines, cut at the same place.
+    const short = operationColumnWidths(sizes, min + toName + 10);
+    expect(operationTitleCuts(sizes, short)).toEqual({ after: 'After\nthe copy', methodAfter: 'After\nthe copy' });
+  });
+
+  it('widens a column to hold a shared title on one line in both, before the name passes 280 px', () => {
+    // Methods that hold on one line at their smallest width: the method titled as an amount takes what the title needs.
+    const plain = rows.map((one) => ({ ...one, method: 'Default' }));
+    const fit = operationColumnSizes(GRID, plain, metrics);
+    const base = Object.fromEntries(fit.map((size) => [size.id, size.min]));
+    const lift = 14 * 5 + 24 + AROUND - base.methodAfter;
+    const widths = operationColumnWidths(fit, operationGridMinWidth(fit) + (280 - base.name) + lift + 10);
+    expect(widths).toMatchObject({ name: 290, methodAfter: 14 * 5 + 24 + AROUND });
+    expect(operationTitleCuts(fit, widths)).toEqual({});
+  });
+
+  it('holds a title on one line once the name has its widest name, before the rest goes to the name', () => {
+    // A grid without groups: the line and one amount whose title takes two lines at its smallest width.
+    const current: OperationColumnDef<Row> = { field: 'source', headerName: 'Budget 2027, current', fit: { kind: 'amount' } };
+    const reset = operationColumnSizes([name, current], [row({ name: 'Licences', source: '1' })], metrics);
+    const base = operationGridMinWidth(reset);
+    const lift = 20 * 5 + 24 + AROUND - reset[1].min;
+    expect(lift).toBeGreaterThan(0);
+    // The name has its widest name already (200 px): the title takes its line, then the name the rest.
+    expect(operationColumnWidths(reset, base + lift - 1)).toEqual({ name: 200 + lift - 1, source: reset[1].min });
+    expect(operationColumnWidths(reset, base + lift + 30)).toEqual({ name: 230, source: 20 * 5 + 24 + AROUND });
+  });
+
+  it('gives the rest to the name, and fills the grid to the pixel', () => {
+    const widths = operationColumnWidths(sizes, min + 1000 + 3);
+    expect(Object.values(widths).reduce((sum, width) => sum + width, 0) + 2).toBe(min + 1003);
+    expect(widths.name).toBeGreaterThan(wants.name);
+    expect(widths.status).toBe(mins.status);
   });
 });
 

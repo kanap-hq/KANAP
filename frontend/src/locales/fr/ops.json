@@ -858,6 +858,15 @@
         "destinationAllocation": "Ignoré : {{year}} a une ventilation saisie à la main",
         "error": "Erreur : {{message}}"
       },
+      "gridStatus": {
+        "toCopy": "À copier",
+        "copied": "Copié",
+        "replaces": "Remplace",
+        "replaced": "A remplacé",
+        "notValid": "Non valide",
+        "skipped": "Ignoré",
+        "error": "Erreur"
+      },
       "prorated": "Au prorata",
       "proratedHelp": "Cette ligne commence ou se termine en {{year}}. Seuls les mois de sa période de validité sont copiés.",
       "calendarNote": "Calendrier",

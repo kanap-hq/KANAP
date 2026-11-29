@@ -858,6 +858,15 @@
         "destinationAllocation": "Skipped: {{year}} has an allocation entered by hand",
         "error": "Error: {{message}}"
       },
+      "gridStatus": {
+        "toCopy": "To copy",
+        "copied": "Copied",
+        "replaces": "Replaces",
+        "replaced": "Replaced",
+        "notValid": "Not valid",
+        "skipped": "Skipped",
+        "error": "Error"
+      },
       "prorated": "Prorated",
       "proratedHelp": "This line starts or ends during {{year}}. Only the months within its validity are copied.",
       "calendarNote": "Calendar",

@@ -858,6 +858,15 @@
         "destinationAllocation": "Übersprungen: {{year}} hat eine von Hand erfasste Zuordnung",
         "error": "Fehler: {{message}}"
       },
+      "gridStatus": {
+        "toCopy": "Zu kopieren",
+        "copied": "Kopiert",
+        "replaces": "Ersetzt",
+        "replaced": "Hat ersetzt",
+        "notValid": "Nicht gültig",
+        "skipped": "Übersprungen",
+        "error": "Fehler"
+      },
       "prorated": "Anteilig",
       "proratedHelp": "Diese Zeile beginnt oder endet im Jahr {{year}}. Nur die Monate innerhalb ihrer Gültigkeit werden kopiert.",
       "calendarNote": "Kalender",

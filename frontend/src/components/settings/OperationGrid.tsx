@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Box } from '@mui/material';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { AgGridReact, type AgGridReactProps } from 'ag-grid-react';
-import type { ColDef, ColGroupDef, GridSizeChangedEvent, ITooltipParams } from 'ag-grid-community';
+import type { ColDef, ColGroupDef, GridSizeChangedEvent, IHeaderGroupParams, ITooltipParams } from 'ag-grid-community';
 import AgGridBox from '../AgGridBox';
+import { visuallyHiddenSx } from '../design/FieldLabel';
 import { useAgGridLocaleText } from '../grid/useAgGridLocaleText';
 import {
   createOperationTextMetrics,
@@ -13,6 +15,7 @@ import {
   operationColumnWidths,
   operationGridMinWidth,
   operationGridWidth,
+  operationTitleCuts,
   type OperationColumn,
   type OperationColumnDef,
   type OperationTextMetrics,
@@ -22,6 +25,9 @@ export type { OperationColumn, OperationColumnDef, OperationFit } from './operat
 
 /** Headers wrap over two lines rather than widen their column. */
 const DEFAULT_COL_DEF: ColDef = { sortable: true, resizable: true, wrapHeaderText: true, autoHeaderHeight: true };
+
+/** A column title shown on the two lines of its line break (`operationTitleCuts`). */
+const TITLE_CUT_CLASS = 'operation-title-cut';
 
 /** The header in the narrow layout (a group title, then a column title on two lines), and a row on one or two lines. */
 const NARROW_HEADER_HEIGHT = 88;
@@ -40,6 +46,7 @@ const LIST_SX = {
     '& .ag-cell': { lineHeight: '20px', paddingTop: '8px', paddingBottom: '8px' },
     '& .ag-cell-wrap-text, & .ag-header-cell-wrap-text .ag-header-cell-text': { hyphens: 'none', overflowWrap: 'normal', wordBreak: 'normal' },
     '& .ag-header-group-text': { fontSize: '11px', fontWeight: 500, whiteSpace: 'nowrap' },
+    [`& .${TITLE_CUT_CLASS} .ag-header-cell-text`]: { whiteSpace: 'pre-line' },
   },
 } as const;
 
@@ -47,6 +54,39 @@ const LIST_SX = {
 const nameTooltip = (params: ITooltipParams) => String(params.valueFormatted ?? params.value ?? '');
 /** The delay of the application's other tooltips (MUI's, which the theme keeps), not AG Grid's 2 s. */
 const TOOLTIP_DELAY = 100;
+
+/**
+ * The arrow between two years of a group title, as the year tabs draw it: the font has no arrow glyph of
+ * its own, and the browser's fallback one sits small and low. The icon's arrow is as tall as the figures
+ * (0.73 em) and sits on their baseline.
+ */
+const GROUP_ARROW = '→';
+const GROUP_ARROW_SX = { fontSize: '1.1em', verticalAlign: '-0.18em', mx: '0.1em' } as const;
+
+/** A group title, on one line: cut short, it reads whole in a tooltip. */
+function OperationGroupHeader({ displayName, setTooltip }: Pick<IHeaderGroupParams, 'displayName' | 'setTooltip'>) {
+  const text = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    setTooltip?.(displayName, () => !!text.current && text.current.scrollWidth > text.current.clientWidth);
+  }, [displayName, setTooltip]);
+  return (
+    <div className="ag-header-group-cell-label" role="presentation">
+      <span ref={text} className="ag-header-group-text" role="presentation">
+        {displayName.split(GROUP_ARROW).map((part, index) => (
+          <Fragment key={index}>
+            {index > 0 && (
+              <>
+                <ArrowForwardIcon aria-hidden sx={GROUP_ARROW_SX} />
+                <Box component="span" sx={visuallyHiddenSx}>{GROUP_ARROW}</Box>
+              </>
+            )}
+            {part}
+          </Fragment>
+        ))}
+      </span>
+    </div>
+  );
+}
 
 /** The probe, inside the grid box: out of the flow and unseen, a span per font of the grid's texts. */
 const PROBE_STYLE = { position: 'absolute', top: 0, left: 0, visibility: 'hidden', pointerEvents: 'none', whiteSpace: 'nowrap' } as const;
@@ -102,17 +142,24 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, ...
   // attribute left undefined).
   const columnDefs = useMemo(() => {
     const widths = operationColumnWidths(sizes, narrow ? null : gridWidth);
+    const cuts = operationTitleCuts(sizes, widths);
     const smallest = Object.fromEntries(sizes.map((size) => [size.id, size.min]));
     const leaf = ({ fit, ...col }: OperationColumn<Row>): ColDef<Row> => {
       const id = operationColumnId(col);
-      // A status or a method wraps onto its second line; the other texts hold on one.
+      // A method wraps onto its second line; the other texts hold on one.
       const wraps = fit?.kind === 'label' ? { wrapText: true, autoHeight: true } : {};
-      const sized: ColDef<Row> = fit ? { ...col, ...wraps, width: widths[id], minWidth: smallest[id] } : col;
+      // A title shown in two columns takes as many lines in both.
+      const title = cuts[id] ? { headerName: cuts[id], headerClass: TITLE_CUT_CLASS } : {};
+      const sized: ColDef<Row> = fit ? { ...col, ...wraps, ...title, width: widths[id], minWidth: smallest[id] } : col;
       return id === pinnedColumn ? { ...sized, pinned: narrow ? 'left' : null, tooltipValueGetter: nameTooltip } : sized;
     };
-    // A group title holds on one line: cut short, it reads whole in a tooltip.
     return columns.map((col): ColDef<Row> | ColGroupDef<Row> => ('children' in col
-      ? { ...col, headerTooltip: col.headerTooltip ?? col.headerName, children: col.children.map(leaf) }
+      ? {
+        ...col,
+        headerGroupComponent: OperationGroupHeader,
+        headerTooltip: col.headerTooltip ?? col.headerName,
+        children: col.children.map(leaf),
+      }
       : leaf(col)));
   }, [columns, sizes, pinnedColumn, narrow, gridWidth]);
 

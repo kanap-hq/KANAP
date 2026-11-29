@@ -134,7 +134,7 @@ The result shows beside the button, for example "Copy done. Amounts: 120 copied,
 **Show all N lines** opens a grid of every line under the panel, titled **All lines**, then **Preview** once the preview is read, or **Result** after the copy. **Hide the lines** closes it. The grid has one row per line, first sorted by the source amount, largest first, and sorts by any column:
 
 - **Line**: the line's name, a link that opens it in a new tab so the preview stays in place. Lines marked **Prorated** start or end during the destination year and get only the months within their validity. Lines marked **Calendar** change calendar (see below)
-- **Line type**: **OPEX** or **CAPEX**, on the **All** tab
+- **Type**: **OPEX** or **CAPEX**, on the **All** tab
 - For the amounts: the source column, the current destination column, and after the preview the destination column after the copy and the status of the amounts
 - For the allocations, after the preview: the source allocation, the current destination allocation, the allocation after the copy, and the status of the allocations
 
@@ -153,6 +153,8 @@ Each part has its own status on each line:
 | **Skipped: no allocation entered in 2026** | The line has no allocation to copy in the source year |
 | **Skipped: 2027 has an allocation entered by hand** | The destination year has an allocation entered by hand, and **Overwrite existing data** is off |
 | **Error** | The allocation rules of the line refuse the copy, with the reason. **Copy** stays disabled while a line has an error |
+
+The full grid shows each status in a word or two, such as **Not valid** or **Skipped**. Hover over it to read the whole status. The five lines and the export keep the whole status.
 
 ### Warnings and refusals
 

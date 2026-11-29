@@ -134,7 +134,7 @@ Le résultat s'affiche à côté du bouton, par exemple « Copie terminée. Mont
 **Voir les N lignes** ouvre sous le panneau une grille de toutes les lignes, intitulée **Toutes les lignes**, puis **Aperçu** une fois l'aperçu lu, ou **Résultat** après la copie. **Masquer les lignes** la ferme. La grille a une ligne par ligne budgétaire, triée d'abord par montant source, le plus gros en premier, et se trie par n'importe quelle colonne :
 
 - **Ligne** : le nom de la ligne, un lien qui l'ouvre dans un nouvel onglet pour que l'aperçu reste en place. Les lignes marquées **Au prorata** commencent ou finissent pendant l'année de destination et ne reçoivent que les mois de leur validité. Les lignes marquées **Calendrier** changent de calendrier (voir plus bas)
-- **Type de ligne** : **OPEX** ou **CAPEX**, dans l'onglet **Tout**
+- **Type** : **OPEX** ou **CAPEX**, dans l'onglet **Tout**
 - Pour les montants : la colonne source, la colonne de destination actuelle, et après l'aperçu la colonne de destination après la copie et le statut des montants
 - Pour les ventilations, après l'aperçu : la ventilation source, la ventilation de destination actuelle, la ventilation après la copie, et le statut des ventilations
 
@@ -153,6 +153,8 @@ Chaque partie a son propre statut sur chaque ligne :
 | **Ignoré : aucune ventilation saisie en 2026** | La ligne n'a aucune ventilation à copier l'année source |
 | **Ignoré : 2027 a une ventilation saisie à la main** | L'année de destination a une ventilation saisie à la main, et **Écraser les données existantes** est désactivé |
 | **Erreur** | Les règles de ventilation de la ligne refusent la copie, avec la raison. **Copier** reste désactivé tant qu'une ligne est en erreur |
+
+La grille complète écrit chaque statut en un ou deux mots, par exemple **Non valide** ou **Ignoré**. Survolez-le pour lire le statut entier. Les cinq lignes et l'export gardent le statut entier.
 
 ### Avertissements et refus
 
