@@ -295,6 +295,7 @@ async function testFormerlyShippedValues() {
         carriers: [['requests', { category_id: category }], ['projects', { category_id: category }], ['tasks', { category_id: category }],
           ['contributors', { category_id: category }], ['documents', { category_id: category }],
           // What its streams carry, without the category itself.
+          ['requests', { stream_id: spare }], ['projects', { stream_id: spare }],
           ['tasks', { stream_id: spare }], ['documents', { stream_id: spare }], ['contributors', { stream_id: spare }]] },
     ];
 
@@ -448,6 +449,13 @@ async function testListCounts() {
     await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [other]);
     await contributor(runner, other, { team_id: team, employment_type_id: type });
     await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [t]);
+    // The policy would hide the other tenant's row anyway: lifted for the owner in this rolled-back
+    // transaction, so only the counts' own tenant_id predicate keeps it out.
+    await runner.query(`ALTER TABLE portfolio_team_member_configs NO FORCE ROW LEVEL SECURITY`);
+    const [{ seen }] = await runner.query(
+      `SELECT count(*)::int AS seen FROM portfolio_team_member_configs WHERE team_id = $1`, [team],
+    );
+    assert.equal(seen, 3, 'the other tenant\'s contributor is visible to the counts');
 
     const listed = await teams.list(t, { manager: m });
     assert.deepEqual(listed.map((row) => [row.name, row.member_count]), [['Apps', 2]]);
