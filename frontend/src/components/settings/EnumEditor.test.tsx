@@ -242,6 +242,15 @@ describe('EnumEditor', () => {
     expect(screen.queryByRole('button', { name: /^Delete / })).not.toBeInTheDocument();
   });
 
+  it('names the actions column for a screen reader with a text one pixel wide, inside the list', () => {
+    renderEditor();
+    const header = screen.getByRole('columnheader', { name: 'Actions' });
+    const hidden = getComputedStyle(header.firstElementChild as HTMLElement);
+    expect(hidden.position).toBe('absolute');
+    expect(hidden.width).toBe('1px');
+    expect(hidden.height).toBe('1px');
+  });
+
   it('locks every field and hides add, delete and translate for a reader', () => {
     renderEditor({ readOnly: true });
     const fields = [...screen.getAllByRole('textbox'), ...screen.getAllByRole('checkbox')];
