@@ -86,6 +86,21 @@ const AI_ATTACHMENT_ALLOWED_MIME_TYPES = new Set([
 ]);
 
 export const AI_ATTACHMENT_TYPE_MESSAGE = 'Unsupported file type. Allowed: PNG, JPG, JPEG, GIF, WEBP, XLSX, CSV';
+export const INLINE_IMAGE_TYPE_MESSAGE = 'Unsupported image type. Allowed: PNG, JPG, JPEG, GIF, WEBP';
+/** The code of an image refused by its type (`errors:UPLOAD_IMAGE_TYPE`). */
+export const UPLOAD_IMAGE_TYPE = 'UPLOAD_IMAGE_TYPE';
+/** The code of a file with no content (`errors:UPLOAD_EMPTY`). */
+export const UPLOAD_EMPTY = 'UPLOAD_EMPTY';
+
+/** A 400 whose answer keeps Nest's fields (`statusCode`, `error`, `message`) and adds a `code`. */
+export function codedUploadRefusal(message: string, code: string): BadRequestException {
+  return new BadRequestException({ statusCode: 400, error: 'Bad Request', message, code });
+}
+
+/** The refusal of a file with no content: the message as before, with its code. */
+export function emptyUploadRefusal(): BadRequestException {
+  return codedUploadRefusal('Empty upload', UPLOAD_EMPTY);
+}
 
 const ZIP_BASED_EXTENSION_MIME: Record<string, string> = {
   '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -306,7 +321,7 @@ function unsupportedTypeMessage(scope: UploadValidationScope): string {
     return 'Unsupported file type. Allowed: DOCX';
   }
   if (scope === 'inline-image') {
-    return 'Unsupported image type. Allowed: PNG, JPG, JPEG, GIF, WEBP';
+    return INLINE_IMAGE_TYPE_MESSAGE;
   }
   if (scope === 'csv-import') {
     return 'Unsupported file type. Allowed: CSV';
@@ -315,6 +330,14 @@ function unsupportedTypeMessage(scope: UploadValidationScope): string {
     return AI_ATTACHMENT_TYPE_MESSAGE;
   }
   return 'Unsupported file type';
+}
+
+/** The refusal of a file by its type: the scope's message, with a code for an image. */
+function unsupportedTypeRefusal(scope: UploadValidationScope): BadRequestException {
+  const message = unsupportedTypeMessage(scope);
+  return scope === 'inline-image'
+    ? codedUploadRefusal(message, UPLOAD_IMAGE_TYPE)
+    : new BadRequestException(message);
 }
 
 export function isUploadTypeAllowedForScope(
@@ -345,15 +368,15 @@ export function validateUploadedFile(
   const size = Number(input.size || input.buffer.length || 0);
 
   if (!input.buffer || !Buffer.isBuffer(input.buffer) || input.buffer.length === 0) {
-    throw new BadRequestException('Empty upload');
+    throw emptyUploadRefusal();
   }
 
   if (extension && !allowedExtensions.has(extension)) {
-    throw new BadRequestException(unsupportedTypeMessage(scope));
+    throw unsupportedTypeRefusal(scope);
   }
 
   if (clientMime && !GENERIC_MIME_TYPES.has(clientMime) && !allowedMimeTypes.has(clientMime)) {
-    throw new BadRequestException(unsupportedTypeMessage(scope));
+    throw unsupportedTypeRefusal(scope);
   }
 
   const detectedMime = detectMimeFromBuffer(input.buffer, extension);
@@ -370,13 +393,13 @@ export function validateUploadedFile(
   }
 
   if (!canonicalMime) {
-    throw new BadRequestException(unsupportedTypeMessage(scope));
+    throw unsupportedTypeRefusal(scope);
   }
 
   canonicalMime = normalizeMimeType(canonicalMime);
 
   if (!allowedMimeTypes.has(canonicalMime)) {
-    throw new BadRequestException(unsupportedTypeMessage(scope));
+    throw unsupportedTypeRefusal(scope);
   }
 
   if (TEXT_LIKE_EXTENSIONS.has(extension) || TEXT_LIKE_MIME_TYPES.has(canonicalMime)) {

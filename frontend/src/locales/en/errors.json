@@ -406,6 +406,8 @@
   "AI_TABLE_TOO_MANY_ROWS": "This file has more than {{max}} rows.",
   "AI_TABLE_UNREADABLE": "This file could not be read as CSV.",
   "UPLOAD_CONTENT_MISMATCH": "The content of this file does not match its extension. Save it again in its real format.",
+  "UPLOAD_IMAGE_TYPE": "This image type is not accepted. Use PNG, JPG, GIF or WEBP.",
+  "UPLOAD_EMPTY": "This file is empty.",
   "AI_API_KEY_NOT_FOUND": "This key does not exist, or you cannot manage it.",
   "AI_CONVERSATION_NOT_YOURS": "This conversation belongs to someone else.",
   "AI_ATTACHMENT_NOT_YOURS": "This attachment belongs to someone else.",
