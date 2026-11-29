@@ -25,4 +25,21 @@ describe('AuditFieldsTable', () => {
     // One value across the two columns of the change.
     expect(within(rows[0]).getAllByRole('cell')[1]).toHaveAttribute('colspan', '2');
   });
+
+  it('reads a restore as a change: before and after of the fields it changed', () => {
+    const t = i18n.getFixedT('fr', 'admin') as unknown as Translate;
+    const fields = sortAuditFields(auditFields({
+      action: 'restored',
+      table_name: 'tenants',
+      before_json: { primary_color_light: '#0D47A1', primary_color_dark: null, has_logo: true, use_logo_in_dark: true },
+      after_json: { primary_color_light: null, primary_color_dark: null, has_logo: false, use_logo_in_dark: true },
+    }), t, 'fr');
+    render(<AuditFieldsTable fields={fields} t={t} context={{ locale: 'fr', t, table: 'tenants' }} />);
+    const [header, ...rows] = within(screen.getByRole('table')).getAllByRole('row');
+    expect(within(header).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Champ', 'Avant', 'Après']);
+    expect(rows.map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))).toEqual([
+      ['Couleur primaire mode clair', '#0D47A1', '\u2014'],
+      ['Logo du mode clair', 'Oui', 'Non'],
+    ]);
+  });
 });
