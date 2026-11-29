@@ -55,7 +55,7 @@ Wählen Sie direkt Server, Cluster oder Entitäten aus, auf die Sie sich konzent
 2. Wählen Sie Elemente aus (gruppiert nach **Entitäten**, **Cluster**, **Server**)
 3. Verwenden Sie den Filter **Tiefe**, um zu steuern, wie viele Hops angezeigt werden sollen
 
-Wenn viele Elemente ausgewählt sind, wird nur der erste Chip zusammen mit einem Chip **+N weitere** angezeigt. Klicken Sie auf **+N weitere**, um ein Popover zu öffnen, das jedes ausgewählte Element mit einem Entfernen-Symbol daneben auflistet.
+Das Feld zeigt die ausgewählten Elemente als Text. Passen sie nicht hinein, endet es mit **+N**, und beim Überfahren des Felds werden alle angezeigt. Öffnen Sie das Feld und entfernen Sie das Häkchen eines Elements, um es zu entfernen.
 
 ### Tiefe
 

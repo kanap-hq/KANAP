@@ -316,13 +316,19 @@ describe('Asset workspace: assignments and clusters', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Edit members' }));
       return screen.findByRole('dialog');
     }
-    const removeSecond = (dialog: HTMLElement) => fireEvent.click(within(dialog).getAllByTestId('CancelIcon')[1]);
+    // Unticks the second member in the list, then closes the list, back to the dialog.
+    const removeSecond = async (dialog: HTMLElement) => {
+      fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Members' }));
+      fireEvent.click(await screen.findByRole('option', { name: /PAR-SQL-02/ }));
+      fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search members' }), { key: 'Escape' });
+      await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Save' })).toBeInTheDocument());
+    };
     const save = (dialog: HTMLElement) => fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
 
     it('says what a removed member stops hosting, and removes it on "Remove anyway"', async () => {
       wire.assignments = { items: [row('b', 'Sage X3'), row('a', 'CheeseTrack')], groupable: [] };
       const dialog = await openMembers();
-      removeSecond(dialog);
+      await removeSecond(dialog);
       save(dialog);
       expect(await screen.findByText('PAR-SQL-02 will no longer host CheeseTrack and Sage X3.')).toBeTruthy();
       expect(post).not.toHaveBeenCalled();
@@ -338,7 +344,7 @@ describe('Asset workspace: assignments and clusters', () => {
         { ...row('a', 'CheeseTrack'), id: 'via-a', inherited: true, via_clusters: [{ id: 'asset-1', name: 'PAR-SQL-CL01' }] },
       ];
       const dialog = await openMembers();
-      removeSecond(dialog);
+      await removeSecond(dialog);
       save(dialog);
       expect(await screen.findByText('PAR-SQL-02 will no longer host CheeseTrack.')).toBeTruthy();
     });
@@ -346,7 +352,7 @@ describe('Asset workspace: assignments and clusters', () => {
     it('names three applications and counts the others', async () => {
       wire.assignments = { items: [row('a', 'Alpha'), row('b', 'Bravo'), row('c', 'Charlie'), row('d', 'Delta'), row('e', 'Echo')], groupable: [] };
       const dialog = await openMembers();
-      removeSecond(dialog);
+      await removeSecond(dialog);
       save(dialog);
       expect(await screen.findByText('PAR-SQL-02 will no longer host Alpha, Bravo, Charlie, and 2 others.')).toBeTruthy();
     });
@@ -354,7 +360,7 @@ describe('Asset workspace: assignments and clusters', () => {
     it('writes nothing when the question is cancelled', async () => {
       wire.assignments = { items: [row('a', 'CheeseTrack')], groupable: [] };
       const dialog = await openMembers();
-      removeSecond(dialog);
+      await removeSecond(dialog);
       save(dialog);
       const ask = (await screen.findByText('Remove members?')).closest('[role="dialog"]') as HTMLElement;
       fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
@@ -364,7 +370,7 @@ describe('Asset workspace: assignments and clusters', () => {
 
     it('asks nothing when the cluster carries no assignment', async () => {
       const dialog = await openMembers();
-      removeSecond(dialog);
+      await removeSecond(dialog);
       save(dialog);
       await waitFor(() => expect(post).toHaveBeenCalledWith('/assets/asset-1/members', { server_ids: ['sql-1'] }));
       expect(screen.queryByText('Remove members?')).toBeNull();
@@ -373,7 +379,7 @@ describe('Asset workspace: assignments and clusters', () => {
     it('asks once for the removed members and the operating system', async () => {
       wire.assignments = { items: [row('a', 'CheeseTrack')], groupable: [] };
       const dialog = await openMembers('Windows Server 2022');
-      removeSecond(dialog);
+      await removeSecond(dialog);
       save(dialog);
       const ask = (await screen.findByText('Remove members?')).closest('[role="dialog"]') as HTMLElement;
       expect(within(ask).getByText('PAR-SQL-02 will no longer host CheeseTrack.')).toBeTruthy();
@@ -383,11 +389,14 @@ describe('Asset workspace: assignments and clusters', () => {
       expect(post).toHaveBeenCalledWith('/assets/asset-1/members', { server_ids: ['sql-1'], remove_operating_system: true });
     });
 
-    it('flags a member of another environment than the cluster on its chip, and refuses nothing', async () => {
+    it('flags a member of another environment than the cluster on its row, and refuses nothing', async () => {
       const dialog = await openMembers();
-      const flagged = within(dialog).getAllByLabelText('Different environment from the cluster');
-      expect(flagged.length).toBe(1);
-      expect(within(dialog).getByText('PAR-SQL-02').closest('.MuiChip-root')?.contains(flagged[0])).toBe(true);
+      fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Members' }));
+      const second = await screen.findByRole('option', { name: /PAR-SQL-02/ });
+      expect(within(second).getAllByLabelText('Different environment from the cluster')).toHaveLength(1);
+      expect(within(screen.getByRole('option', { name: /PAR-SQL-01/ })).queryByLabelText('Different environment from the cluster')).toBeNull();
+      fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search members' }), { key: 'Escape' });
+      await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Save' })).toBeInTheDocument());
       save(dialog);
       await waitFor(() => expect(post).toHaveBeenCalledWith('/assets/asset-1/members', { server_ids: ['sql-1', 'sql-2'] }));
     });
@@ -395,7 +404,7 @@ describe('Asset workspace: assignments and clusters', () => {
     it('reads the technologies, the vulnerabilities and the inherited assignments again after a removal', async () => {
       const invalidate = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
       const dialog = await openMembers();
-      removeSecond(dialog);
+      await removeSecond(dialog);
       save(dialog);
       await waitFor(() => expect(post).toHaveBeenCalledWith('/assets/asset-1/members', { server_ids: ['sql-1'] }));
 

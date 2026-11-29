@@ -230,21 +230,24 @@ describe('TaskPropertiesDrawer labels', () => {
     const user = userEvent.setup();
     const onPatch = vi.fn();
     renderDrawer({ readOnly: false, onPatch, task: task({ labels: ['alpha'] }) });
-    const input = within(fieldRow('Labels')).getByRole('combobox', { name: 'Labels' });
-    await user.type(input, ' beta{enter}');
+    const field = within(fieldRow('Labels')).getByRole('combobox', { name: 'Labels' });
+    expect(field.textContent).toBe('alpha');
+    fireEvent.mouseDown(field);
+    const search = screen.getByRole('combobox', { name: 'e.g., urgent' });
+    await user.type(search, ' beta');
+    expect(within(screen.getByRole('listbox')).getByRole('option', { name: 'Add “beta”' })).toBeTruthy();
+    await user.keyboard('{Enter}');
     expect(onPatch).toHaveBeenCalledWith({ labels: ['alpha', 'beta'] });
-    const alpha = within(fieldRow('Labels')).getByText('alpha').closest('.MuiChip-root');
-    if (!alpha) throw new Error('missing alpha chip');
-    await user.click(alpha.querySelector('.MuiChip-deleteIcon') as Element);
+    await user.clear(search);
+    await user.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'alpha' }));
     expect(onPatch).toHaveBeenLastCalledWith({ labels: [] });
   });
 
-  it('shows chips only to a reader', () => {
-    renderDrawer({ readOnly: true, task: task({ labels: ['alpha', 'beta'] }) });
+  it('shows the labels as text to a reader', () => {
+    const { container } = renderDrawer({ readOnly: true, task: task({ labels: ['alpha', 'beta'] }) });
     const row = fieldRow('Labels');
-    expect(within(row).getByText('alpha')).toBeTruthy();
-    expect(within(row).getByText('beta')).toBeTruthy();
+    expect(within(row).getByText('alpha, beta')).toBeTruthy();
     expect(within(row).queryByRole('combobox')).toBeNull();
-    expect(within(row).getByText('alpha').closest('.MuiChip-root')?.querySelector('.MuiChip-deleteIcon')).toBeNull();
+    expect(container.querySelector('.MuiChip-root')).toBeNull();
   });
 });

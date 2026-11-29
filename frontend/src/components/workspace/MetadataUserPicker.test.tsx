@@ -181,9 +181,8 @@ describe('person pickers on the user lookup', () => {
     wrap(<ShareDialog open onClose={() => undefined} itemType="opex" itemId="item-1" itemName="Line" />);
     await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
     expect(apiGet).not.toHaveBeenCalled();
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'labels.recipients' }));
     const input = screen.getByPlaceholderText('share.searchUsersOrEmail');
-    act(() => { input.focus(); });
-    fireEvent.mouseDown(input);
     fireEvent.change(input, { target: { value: 'hel' } });
     await waitFor(() => expect(apiGet).toHaveBeenCalledWith('/users/lookup', expect.objectContaining({ params: { q: 'hel', limit: 30 } })));
     expect(await screen.findByRole('option', { name: 'Hélène Dupré' })).toBeInTheDocument();

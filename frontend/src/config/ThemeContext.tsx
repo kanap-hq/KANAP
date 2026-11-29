@@ -321,7 +321,6 @@ function getComponentOverrides(mode: PaletteMode): ThemeOptions['components'] {
           padding: 2,
           '& .MuiSvgIcon-root': { fontSize: 16 },
         }),
-        tag: { margin: 2 },
       },
     },
     MuiOutlinedInput: {

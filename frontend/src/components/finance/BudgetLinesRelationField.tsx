@@ -1,12 +1,13 @@
 import React from 'react';
-import { Autocomplete, Box, Chip, CircularProgress, TextField } from '@mui/material';
+import { Box, Chip } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import api from '../../api';
 import ContractLineMismatchMark, { type ContractLineMismatch } from './ContractLineMismatchMark';
 import { budgetTypeChipSx } from '../../pages/budget/budgetTypeChipSx';
-import { drawerAutocompleteListboxSx, drawerFieldValueSx } from '../../theme/formSx';
+import { drawerFieldValueSx } from '../../theme/formSx';
+import MultiChoiceField from '../fields/MultiChoiceField';
 import { budgetLineLabel } from './budgetLineLabel';
 
 export type BudgetLineNature = 'opex' | 'capex';
@@ -48,13 +49,6 @@ export function sameBudgetLineIds(a: LinkedBudgetLine[], b: LinkedBudgetLine[]):
 }
 
 const labelOf = (line: LinkedBudgetLine) => budgetLineLabel(line) || line.id;
-
-const relationTagSx = {
-  height: 22,
-  borderRadius: '4px',
-  fontSize: 12,
-  '& .MuiChip-label': { px: '7px' },
-} as const;
 
 type Props = {
   value: LinkedBudgetLine[];
@@ -111,65 +105,36 @@ export default function BudgetLinesRelationField({ value, onChange, disabled = f
 
 
   return (
-    <Autocomplete
-      multiple
-      open={open}
+    <MultiChoiceField<LinkedBudgetLine>
       onOpen={() => setOpen(true)}
       onClose={() => setOpen(false)}
       options={options}
       value={value}
       loading={isFetching}
       filterOptions={(items) => items}
-      filterSelectedOptions
-      inputValue={input}
       onInputChange={(_, next, reason) => {
         if (reason === 'input' || reason === 'clear') setInput(next);
-        if (reason === 'reset') setInput('');
       }}
       getOptionLabel={labelOf}
+      getOptionKey={(option) => option.id}
       isOptionEqualToValue={(option, selected) => option.id === selected.id}
-      onChange={(_, next) => onChange(next)}
-      renderOption={(props, option) => {
-        const { key, ...optionProps } = props;
-        return (
-          <li key={key} {...optionProps}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, width: '100%' }}>
-              <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
-                {labelOf(option)}
-                {option.mismatches && option.mismatches.length > 0 ? <ContractLineMismatchMark mismatches={option.mismatches} /> : null}
-              </Box>
-              <Chip size="small" label={t(`ops:budget.${option.nature}`)} sx={budgetTypeChipSx} />
-            </Box>
-          </li>
-        );
-      }}
-      renderTags={(selected, getTagProps) => selected.map((option, index) => (
-        <Chip {...getTagProps({ index })} key={option.id} label={labelOf(option)} sx={relationTagSx} />
-      ))}
-      renderInput={(params) => (
-        <TextField
-          {...params}
-          placeholder={t('common:selects.searchBudgetLines')}
-          variant="standard"
-          inputProps={{ ...params.inputProps, 'aria-label': t('common:selects.budgetLines') }}
-          InputProps={{
-            ...params.InputProps,
-            endAdornment: (
-              <>
-                {isFetching ? <CircularProgress color="inherit" size={16} /> : null}
-                {params.InputProps.endAdornment}
-              </>
-            ),
-          }}
-          sx={drawerFieldValueSx}
-        />
+      onChange={onChange}
+      renderOption={(option) => (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, width: '100%' }}>
+          <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
+            {labelOf(option)}
+            {option.mismatches && option.mismatches.length > 0 ? <ContractLineMismatchMark mismatches={option.mismatches} /> : null}
+          </Box>
+          <Chip size="small" label={t(`ops:budget.${option.nature}`)} sx={budgetTypeChipSx} />
+        </Box>
       )}
+      placeholder={t('common:selects.searchBudgetLines')}
+      searchPlaceholder={t('common:selects.searchBudgetLines')}
+      ariaLabel={t('common:selects.budgetLines')}
       noOptionsText={t('common:selects.noBudgetLinesFound')}
       loadingText={t('common:selects.loading')}
-      ListboxProps={{ sx: drawerAutocompleteListboxSx }}
       disabled={disabled}
-      fullWidth
-      sx={sx}
+      sx={[drawerFieldValueSx, ...(Array.isArray(sx) ? sx : [sx])]}
     />
   );
 }

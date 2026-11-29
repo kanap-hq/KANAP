@@ -162,8 +162,7 @@ describe('Operations tab access methods', () => {
     renderTab(['web', 'citrix', 'vdi']);
     await screen.findByRole('heading', { name: 'workspace.application.technical.sectionTitle' });
     const field = screen.getByRole('combobox');
-    const chips = field.closest('.MuiAutocomplete-root')!.querySelectorAll('.MuiChip-label');
-    expect([...chips].map((chip) => chip.textContent)).toEqual(['citrix', 'Web', 'VDI (common:enumEditor.retiredSuffix)']);
+    expect(field.textContent).toBe('citrix, Web, VDI (common:enumEditor.retiredSuffix)');
     fireEvent.mouseDown(field);
     const listbox = await screen.findByRole('listbox');
     expect(within(listbox).getAllByRole('option').map((option) => option.textContent)).toEqual(['citrix', 'Web', 'VDI (common:enumEditor.retiredSuffix)', 'Mobile']);

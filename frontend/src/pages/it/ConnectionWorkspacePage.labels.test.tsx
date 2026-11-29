@@ -110,7 +110,7 @@ describe('ConnectionWorkspacePage endpoint and protocol names', () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByText('Utilisateurs internes → PAR-DC1')).toBeInTheDocument();
-    expect(screen.getByText('HTTPS, Inconnu')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Protocoles' })).toHaveTextContent('HTTPS, Inconnu');
     expect(document.body.textContent).not.toContain('entity:');
   });
 

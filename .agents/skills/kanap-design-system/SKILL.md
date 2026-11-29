@@ -35,6 +35,7 @@ These rules come from previous KANAP refactors and must be enforced during imple
 - Use sentence case everywhere. Never introduce title case or uppercase UI text.
 - Never use teal for table cell text. Row hover is enough to show clickability.
 - Use `MetadataUserPicker` for single-user pickers in a metadata bar (the header row of a workspace: assignee, owner, lead, requestor). In a properties panel or a form, a single-user field is an outlined `UserSelect` like its sibling fields, so it does not read as plain text. Do not use MUI `Autocomplete` or local picker code for either case.
+- A field that takes several values uses `MultiChoiceField` (or a shared picker built on it): text and "+N" when closed, check boxes with a search when open, never chips.
 - `ShareDialog` user/workspace lists show names only. Do not add an email subtitle line.
 - Before editing a file, read it in the current session so edits apply against the latest file state. When using session-aware `Read` and `Edit` tools, run `Read` before `Edit`.
 - Group independent tool operations as parallel tool calls by default, especially independent reads, searches, and inspections.

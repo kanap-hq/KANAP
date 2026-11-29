@@ -45,6 +45,9 @@
         "readers": "Lecteurs",
         "writers": "Rédacteurs"
       },
+      "notes": {
+        "writer": "Rédacteur"
+      },
       "messages": {
         "failed": "Impossible de mettre à jour la bibliothèque.",
         "restrictedEmpty": "Si vous n'ajoutez aucun lecteur ni rédacteur, seuls le propriétaire et les administrateurs de la connaissance pourront accéder à cette bibliothèque."

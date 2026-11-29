@@ -1,12 +1,11 @@
 import React from 'react';
-import { Autocomplete, Box, CircularProgress, TextField, Chip } from '@mui/material';
+import { Box } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import OptionWithHint from './OptionWithHint';
+import MultiChoiceField from './MultiChoiceField';
 import api from '../../api';
 import { FieldLabel } from '../design';
-import { drawerAutocompleteListboxSx } from '../../theme/formSx';
 import { roleDescription, roleLabel } from '../../utils/roleLabel';
 
 // `/roles` returns the lock flags with the row. They decide whether the stored English name is translated.
@@ -71,62 +70,24 @@ export default function MultiRoleSelect({
     [options, value]
   );
 
-  const handleRoleChange = (_: any, newRoles: Role[]) => {
-    onChange(newRoles.map((r) => r.id));
-  };
-
   const control = (
-    <Autocomplete
-      multiple
+    <MultiChoiceField<Role>
       options={options}
-      getOptionLabel={(o: Role) => roleLabel(o, t)}
+      getOptionLabel={(o) => roleLabel(o, t)}
+      getOptionKey={(o) => o.id}
       value={selectedRoles}
-      onChange={handleRoleChange}
+      onChange={(newRoles) => onChange(newRoles.map((r) => r.id))}
       disabled={disabled}
+      loading={isLoading}
       isOptionEqualToValue={(a, b) => a.id === b.id}
-      getOptionDisabled={(o: Role) => o.grantable === false && !(heldRoleIds ?? []).includes(o.id)}
-      ListboxProps={naked ? { sx: drawerAutocompleteListboxSx } : undefined}
-      renderInput={(params) => (
-        <TextField
-          {...params}
-          required={required}
-          variant="standard"
-          sx={textFieldSx}
-          placeholder={naked && selectedRoles.length === 0 ? t('selects.notSet') : undefined}
-          inputProps={ariaLabel ? { ...params.inputProps, 'aria-label': ariaLabel } : params.inputProps}
-          error={error}
-          helperText={helperText}
-          InputProps={{
-            ...params.InputProps,
-            endAdornment: (
-              <>
-                {isLoading ? <CircularProgress size={16} /> : null}
-                {params.InputProps.endAdornment}
-              </>
-            ),
-          }}
-        />
-      )}
-      renderTags={(tagValue, getTagProps) =>
-        tagValue.map((option, index) => {
-          const { key, ...chipProps } = getTagProps({ index });
-          return (
-            <Chip
-              key={key}
-              label={roleLabel(option, t)}
-              {...chipProps}
-            />
-          );
-        })
-      }
-      renderOption={(props, option) => (
-        <OptionWithHint
-          key={option.id}
-          optionProps={props}
-          label={roleLabel(option, t)}
-          hint={roleDescription(option, t)}
-        />
-      )}
+      getOptionDisabled={(o) => o.grantable === false && !(heldRoleIds ?? []).includes(o.id)}
+      getOptionHint={(o) => roleDescription(o, t)}
+      required={required}
+      sx={textFieldSx}
+      placeholder={naked ? t('selects.notSet') : undefined}
+      ariaLabel={ariaLabel}
+      error={error}
+      helperText={helperText}
     />
   );
 

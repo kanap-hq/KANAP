@@ -489,7 +489,7 @@ describe('ContractWorkspacePage', () => {
 
     const budget = renderAt('/ops/contracts/c-1/budget');
     expect(await screen.findByText('BL-2')).toBeInTheDocument();
-    expect(screen.getByLabelText('common:selects.budgetLines')).toBeDisabled();
+    expect(screen.getByLabelText('common:selects.budgetLines')).toHaveAttribute('aria-disabled', 'true');
     budget.unmount();
 
     renderAt('/ops/contracts/c-1/relations');
