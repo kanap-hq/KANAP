@@ -1257,6 +1257,8 @@
     "description": "Description",
     "translationsHelp": "Laissez un champ vide pour utiliser la traduction automatique quand elle existe, sinon le texte de base.",
     "shownAs": "Affiché : {{value}}",
+    "dragToReorder": "Glisser pour réorganiser",
+    "keepOneOffered": "Gardez au moins une valeur proposée.",
     "graphTiers": {
       "top": "Haut",
       "upper": "Intermédiaire haut",

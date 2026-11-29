@@ -1,5 +1,5 @@
-export { SettingsSection, SettingsControls, SettingsGroup } from './SettingsSection';
-export type { SettingsSectionProps, SettingsControlsProps, SettingsGroupProps } from './SettingsSection';
+export { SettingsSection, SettingsGroup } from './SettingsSection';
+export type { SettingsSectionProps, SettingsGroupProps } from './SettingsSection';
 
 export { SettingsPage, SettingsSaveStatus, useSettingsReadOnly } from './SettingsPage';
 export type { SettingsPageProps } from './SettingsPage';
@@ -41,8 +41,11 @@ export {
   hostingCategoryColumn,
   physicalColumn,
   graphTierColumn,
+  descriptionColumn,
   shownCatalogName,
   renamedCatalogItem,
+  retypedCatalogItem,
+  reorderById,
 } from './EnumEditor';
 export type {
   EnumItem,
@@ -50,5 +53,8 @@ export type {
   EnumEditorChange,
   EnumEditorColumn,
   EnumEditorProps,
+  EnumEditorRowIdentity,
+  EnumEditorRowIssue,
+  CatalogTextField,
   GraphTier,
 } from './EnumEditor';

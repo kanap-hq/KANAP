@@ -5,7 +5,20 @@ import type {
   ItOpsSettings,
   SubnetOption,
 } from '../../../services/itOpsSettings';
-import { stripLocalIds, withLocalIds } from './editorParts';
+
+export const makeLocalId = (prefix: string) =>
+  `${prefix}-${Math.random().toString(36).slice(2, 9)}-${Date.now().toString(36)}`;
+
+/** The rows with a local id each, for the editors; the same array when every row has one. */
+export const withLocalIds = <T extends { localId?: string }>(list: T[], prefix: string): (T & { localId: string })[] => {
+  const allHaveIds = list.every((row) => row.localId);
+  if (allHaveIds) return list as (T & { localId: string })[];
+  return list.map((row) => (row.localId ? row : { ...(row as any), localId: makeLocalId(prefix) }));
+};
+
+/** The rows as the server takes them: without their local ids. */
+export const stripLocalIds = <T extends { localId?: string }>(list: T[]): Omit<T, 'localId'>[] =>
+  list.map(({ localId, ...rest }) => rest as Omit<T, 'localId'>);
 
 /**
  * The lists of the IT landscape settings page, as the page edits them: in the order they are
@@ -33,7 +46,10 @@ export type EnumListId =
   | 'ipAddressTypes'
   | 'accessMethods'
   | 'incidentCategories'
-  | 'technologyFamilies';
+  | 'technologyFamilies'
+  | 'businessCriticalityLevels'
+  | 'cyberCriticalityLevels'
+  | 'recoveryWaves';
 
 export type ListId = EnumListId | 'connectionTypes' | 'subnets' | 'domains';
 
@@ -42,7 +58,11 @@ export const enumListIds: EnumListId[] = [
   'serverProviders', 'serverRoles', 'hostingTypes', 'lifecycleStates', 'interfaceProtocols',
   'interfaceDataCategories', 'interfaceTriggerTypes', 'interfacePatterns', 'interfaceFormats',
   'interfaceAuthModes', 'ipAddressTypes', 'accessMethods', 'incidentCategories', 'technologyFamilies',
+  'businessCriticalityLevels', 'cyberCriticalityLevels', 'recoveryWaves',
 ];
+
+/** The four catalogs of the classification, in their business order. */
+export const classificationListIds = ['businessCriticalityLevels', 'cyberCriticalityLevels', 'dataClasses', 'recoveryWaves'] as const satisfies readonly EnumListId[];
 
 const emptyEnums = enumListIds.reduce((acc, id) => ({ ...acc, [id]: [] }), {} as Record<EnumListId, ItOpsEnumOption[]>);
 
@@ -95,7 +115,7 @@ export function listRows(state: SettingsState, id: ListId): any[] {
 }
 
 /** What a person types in a row (selects and boxes keep their defaults). A new row with none of it is blank. */
-const TYPED_FIELDS = ['label', 'cidr', 'typicalPorts', 'description', 'admin_group', 'dns_suffix', 'forest', 'vlan_number', 'account_count', 'machine_count'];
+const TYPED_FIELDS = ['label', 'cidr', 'typicalPorts', 'description', 'admin_group', 'dns_suffix', 'forest', 'vlan_number', 'account_count', 'machine_count', 'maxMtdMinutes'];
 
 /** A row added and left empty: never sent, and gone once the page is left. */
 export function isBlankRow(id: ListId, row: any): boolean {

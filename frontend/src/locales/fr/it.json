@@ -1028,6 +1028,9 @@
         },
         "incidents": {
           "title": "Incidents"
+        },
+        "classification": {
+          "title": "Classifications et continuité"
         }
       },
       "lists": {
@@ -1035,7 +1038,6 @@
           "title": "Zones d'administration",
           "description": "Les zones de votre modèle d'administration, par exemple le tier 0 pour l'annuaire et ses contrôleurs. Chaque zone indique qui l'administre. Ces informations figurent dans votre politique d'administration ou votre modèle d'accès à privilèges.",
           "orderHint": "La première zone est la plus sensible.",
-          "dragToReorder": "Glisser pour réorganiser",
           "usage": "Technologies / Aperçu, vue de l'administration"
         },
         "accessMethods": {
@@ -1128,6 +1130,26 @@
           "title": "Domaines",
           "description": "Domaines Active Directory ou DNS de vos actifs. La forêt et les relations d'approbation figurent dans la console Domaines et approbations Active Directory ; les nombres de comptes et de machines dans Utilisateurs et ordinateurs Active Directory. Les entrées intégrées ne sont pas modifiables.",
           "usage": "Actifs / Section identité"
+        },
+        "businessCriticalityLevels": {
+          "title": "Criticité business",
+          "description": "Du niveau le plus critique en haut au moins critique en bas. La DMIA documente chaque niveau et déclenche un avertissement quand un RTO la dépasse.",
+          "usage": "Applications, interfaces et connexions / Criticité business"
+        },
+        "cyberCriticalityLevels": {
+          "title": "Criticité cyber",
+          "description": "Du niveau le plus critique en haut au moins critique en bas.",
+          "usage": "Applications / Criticité cyber"
+        },
+        "dataClasses": {
+          "title": "Confidentialité des données",
+          "description": "Du niveau le plus critique en haut au moins critique en bas.",
+          "usage": "Applications / Confidentialité des données"
+        },
+        "recoveryWaves": {
+          "title": "Vagues de reprise",
+          "description": "Dans l'ordre de reprise : la première vague est restaurée en premier.",
+          "usage": "Applications / Vague de reprise"
         }
       },
       "columns": {
@@ -1142,7 +1164,8 @@
         "accountCount": "Nombre de comptes",
         "computerCount": "Nombre d'ordinateurs",
         "trusts": "Approbations",
-        "adminGroup": "Groupe d'administrateurs"
+        "adminGroup": "Groupe d'administrateurs",
+        "maxDowntime": "DMIA (minutes)"
       },
       "placeholders": {
         "connectionName": "ex. : HTTPS",
@@ -1174,18 +1197,17 @@
         "interfaceAuthModeName": "ex. : OAuth2",
         "accessMethodName": "ex. : Web",
         "incidentCategoryName": "ex. : Infrastructure",
-        "select": "Sélectionner…"
+        "select": "Sélectionner…",
+        "businessCriticalityName": "ex. : Critique",
+        "cyberCriticalityName": "ex. : Élevée",
+        "dataClassName": "ex. : Confidentiel",
+        "recoveryWaveName": "ex. : Socle",
+        "noLimit": "Sans limite"
       },
       "hints": {
         "forest": "Domaines et approbations Active Directory.",
         "accountCount": "Utilisateurs et ordinateurs Active Directory, ou un décompte des objets utilisateur du domaine.",
         "computerCount": "Utilisateurs et ordinateurs Active Directory, ou un décompte des objets ordinateur du domaine."
-      },
-      "empty": {
-        "adminZones": "Aucune zone d'administration définie.",
-        "connectionTypes": "Aucun type de connexion défini.",
-        "subnets": "Aucun sous-réseau défini.",
-        "domains": "Aucun domaine défini."
       },
       "trusts": {
         "title": "Approbations de {{name}}",
@@ -1212,6 +1234,17 @@
         "confirm": "Rétablir",
         "done": "Listes par défaut rétablies.",
         "failed": "Les listes par défaut n'ont pas pu être rétablies."
+      },
+      "issues": {
+        "cidrRequired": "Saisissez le CIDR",
+        "cidrInvalid": "Un CIDR IPv4, par exemple 10.0.0.0/24",
+        "cidrTaken": "Ce sous-réseau figure déjà sur ce site",
+        "vlanRange": "Un nombre de 1 à 4094",
+        "vlanTaken": "Le VLAN {{vlan}} est déjà pris sur ce site",
+        "siteRequired": "Choisissez un site",
+        "zoneRequired": "Choisissez une zone réseau",
+        "durationInvalid": "Un nombre entier de minutes, 1 ou plus",
+        "tooManyLevels": "{{max}} niveaux au plus"
       }
     },
     "netbox": {
@@ -3553,14 +3586,6 @@
     "hours": "heures",
     "days": "jours",
     "weeks": "semaines",
-    "classifications_and_continuity": "Classifications et continuité",
-    "edit_catalog": "Modifier les référentiels",
-    "edit_classifications_and_continuity": "Modifier les classifications et la continuité",
-    "recovery_waves": "Vagues de reprise",
-    "add_level": "Ajouter un niveau",
-    "description": "Description",
-    "no_limit": "Sans limite",
-    "the_catalog_could_not_be_saved_reload_settings_and_try_again": "Les référentiels n’ont pas pu être enregistrés. Rechargez les paramètres.",
     "incomplete_inheritance": "Héritage incomplet",
     "data_residency": "Résidence des données",
     "data_residency_help": "Les pays où l'application stocke ses données.",
@@ -3572,19 +3597,7 @@
     "rpo_help": "Objectif de perte de données exprimé en durée. Zéro signifie aucune perte acceptable. Le RPO n’a pas à être inférieur au RTO.",
     "complete_before_review": "Avant la revue, renseignez : {{fields}}.",
     "view_linked_knowledge_documents": "Voir les documents liés dans la base de connaissances",
-    "code": "Code",
-    "name": "Nom",
-    "maximum_tolerable_downtime_minutes": "DMIA (minutes)",
     "no_longer_offered": "Ne plus proposer",
-    "move_up": "Monter",
-    "move_down": "Descendre",
-    "shown_under_the_name_when_choosing_a_level": "Affichée sous le nom au moment du choix",
-    "from_the_most_critical_level_at_the_top_to_the_least_critical_at_the_bottom": "Du niveau le plus critique en haut au moins critique en bas.",
-    "the_maximum_tolerable_downtime_documents_each_level_and_warns_when_an_rto_exceeds_it": "La DMIA documente chaque niveau et déclenche un avertissement quand un RTO la dépasse.",
-    "in_restoration_order_the_first_wave_is_restored_first": "Dans l'ordre de reprise : la première vague est restaurée en premier.",
-    "levels_used_to_classify_applications_business_levels_also_rate_the_operational_criticality_of_interfaces_and_connections": "Niveaux utilisés pour classifier les applications. Les niveaux métier notent aussi la criticité opérationnelle des interfaces et des connexions.",
-    "save": "Enregistrer",
-    "renaming_reordering_or_retiring_a_level_never_changes_the_applications_that_use_it": "Renommer, réordonner ou retirer un niveau ne modifie jamais les applications qui l'utilisent.",
     "clear": "Effacer",
     "choose_business_criticality": "Choisir la criticité métier",
     "why_these_levels_were_chosen_and_what_the_recovery_plan_relies_on": "Pourquoi ces niveaux ont été choisis et sur quoi repose le plan de reprise",
@@ -3602,10 +3615,6 @@
     "classification": "Classification",
     "data_at_the_highest_confidentiality_level_with_the_lowest_cyber_criticality_check_the_cyber_assessment": "Données au niveau de confidentialité le plus élevé avec la criticité cyber la plus faible : vérifiez l'évaluation cyber.",
     "no_recovery_test_in_the_last_twelve_months_for_an_application_at_the_most_critical_level": "Aucun test de reprise depuis douze mois pour une application au niveau le plus critique.",
-    "e_g_critical": "ex. : Critique",
-    "e_g_high": "ex. : Élevée",
-    "e_g_confidential": "ex. : Confidentiel",
-    "e_g_foundation": "ex. : Socle",
     "contains_personal_data_help": "Cochez si l'application stocke ou traite des données sur des personnes identifiables.",
     "duration_positive_minutes": "Saisissez un nombre de minutes supérieur à 0.",
     "duration_positive_hours": "Saisissez un nombre d'heures supérieur à 0.",

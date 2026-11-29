@@ -8,7 +8,7 @@ import { previewCatalogField, type CatalogDefaults, type LocalizableCatalogItem 
 
 export type CatalogTranslationsTarget = {
   item: LocalizableCatalogItem;
-  /** The catalog carries a description (classification levels). */
+  /** The catalog carries a description (administration zones, classification levels). */
   withDescription?: boolean;
   /** Shipped defaults, so the preview shows the automatic translation of an untouched value. */
   defaults?: CatalogDefaults;
@@ -59,10 +59,10 @@ export default function CatalogTranslationsDialog({ target, onClose }: Props) {
           <Stack key={code} spacing={0.75}>
             <Typography sx={{ fontSize: 12, fontWeight: 500, color: 'kanap.text.secondary' }}>{nativeLabel}</Typography>
             <TextField value={draft[code]?.label ?? ''} onChange={(event) => patch(code, 'label', event.target.value)} size="small" fullWidth sx={fieldSx}
-              placeholder={t('enumEditor.shownAs', { value: preview(code, 'label') })} inputProps={{ 'aria-label': `${t('enumEditor.name')} ${nativeLabel}` }} />
+              placeholder={t('enumEditor.shownAs', { value: preview(code, 'label') })} inputProps={{ maxLength: 200, 'aria-label': `${t('enumEditor.name')} ${nativeLabel}` }} />
             {withDescription && (
               <TextField value={draft[code]?.description ?? ''} onChange={(event) => patch(code, 'description', event.target.value)} size="small" fullWidth multiline minRows={2} sx={fieldSx}
-                placeholder={t('enumEditor.shownAs', { value: preview(code, 'description') || '—' })} inputProps={{ 'aria-label': `${t('enumEditor.description')} ${nativeLabel}` }} />
+                placeholder={t('enumEditor.shownAs', { value: preview(code, 'description') || '—' })} inputProps={{ maxLength: 4000, 'aria-label': `${t('enumEditor.description')} ${nativeLabel}` }} />
             )}
           </Stack>
         ))}

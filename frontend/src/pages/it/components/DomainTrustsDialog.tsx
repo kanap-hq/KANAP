@@ -15,28 +15,33 @@ type Props = {
   domains: DomainOption[];
   onClose: () => void;
   onSave: (trusts: DomainTrust[] | undefined) => void;
+  /** The name a domain shows, in the person's language (its stored name by default). */
+  nameOf?: (domain: DomainOption) => string;
 };
 
 /** The trusts of one domain: one row per other domain, with its direction. */
-export default function DomainTrustsDialog({ domain, domains, onClose, onSave }: Props) {
+export default function DomainTrustsDialog({ domain, domains, onClose, onSave, nameOf = (item) => item.label }: Props) {
   const { t } = useTranslation(['it', 'common']);
   const [draft, setDraft] = React.useState<DomainTrust[]>([]);
   React.useEffect(() => { if (domain) setDraft(domain.trusts ?? []); }, [domain]);
 
   const candidates = domains.filter((item) => item.code && !item.system && item.code !== domain?.code);
-  const labelOf = (code: string) => candidates.find((item) => item.code === code)?.label ?? code;
+  const labelOf = (code: string) => {
+    const item = candidates.find((candidate) => candidate.code === code);
+    return item ? nameOf(item) : code;
+  };
   const free = candidates.filter((item) => !draft.some((trust) => trust.domain === item.code));
   // Trusts other domains declare toward this one: shown read only, seen from this domain.
   const seenFromHere: Record<DomainTrustDirection, DomainTrustDirection> = { two_way: 'two_way', outgoing: 'incoming', incoming: 'outgoing' };
   const declaredElsewhere = domains.flatMap((item) => (item.code && item.code !== domain?.code
-    ? (item.trusts ?? []).filter((trust) => trust.domain === domain?.code).map((trust) => ({ label: item.label, direction: seenFromHere[trust.direction] }))
+    ? (item.trusts ?? []).filter((trust) => trust.domain === domain?.code).map((trust) => ({ label: nameOf(item), direction: seenFromHere[trust.direction] }))
     : []));
   const update = (index: number, patch: Partial<DomainTrust>) => setDraft((prev) => prev.map((trust, i) => (i === index ? { ...trust, ...patch } : trust)));
 
   return (
     <KanapDialog
       open={!!domain}
-      title={t('pages.settings.trusts.title', { name: domain?.label ?? '' })}
+      title={t('pages.settings.trusts.title', { name: domain ? nameOf(domain) : '' })}
       subtitle={t('pages.settings.trusts.hint')}
       onClose={onClose}
       onSave={() => { onSave(draft.length ? draft : undefined); onClose(); }}
@@ -76,7 +81,7 @@ export default function DomainTrustsDialog({ domain, domains, onClose, onSave }:
             SelectDisplayProps={{ 'aria-label': t('pages.settings.trusts.add') } as React.HTMLAttributes<HTMLDivElement>}
             renderValue={() => <Typography component="span" sx={(theme) => ({ fontSize: 13, color: theme.palette.kanap.text.tertiary })}>{t('pages.settings.trusts.add')}</Typography>}
           >
-            {free.map((item) => <MenuItem key={item.code} value={item.code}>{item.label}</MenuItem>)}
+            {free.map((item) => <MenuItem key={item.code} value={item.code}>{nameOf(item)}</MenuItem>)}
           </Select>
         )}
         {free.length === 0 && draft.length === 0 && (

@@ -283,3 +283,12 @@ export function connectionTypeCategoryLabel(category: string, locale: string): s
   const label = i18n.getResource(locale, 'it', `catalogDefaults.connectionTypeCategories.${key}`);
   return typeof label === 'string' ? label : category;
 }
+
+/**
+ * The category stored for a typed one: the shipped category whose text `locale` shows is `text`
+ * gives back its shipped (English) text, so it stays translated; any other text is stored as typed.
+ */
+export function connectionTypeCategoryBase(text: string, locale: string): string {
+  const shipped = Object.keys(SHIPPED_CONNECTION_TYPE_CATEGORIES).find((category) => connectionTypeCategoryLabel(category, locale) === text);
+  return shipped ?? text;
+}

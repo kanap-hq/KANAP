@@ -1028,6 +1028,9 @@
         },
         "incidents": {
           "title": "Vorfälle"
+        },
+        "classification": {
+          "title": "Einstufungen und Kontinuität"
         }
       },
       "lists": {
@@ -1035,7 +1038,6 @@
           "title": "Administrationszonen",
           "description": "Die Zonen Ihres Administrationsmodells, zum Beispiel Tier 0 für den Verzeichnisdienst und seine Controller. Jede Zone nennt, wer sie verwaltet. Sie finden diese Angaben in Ihrer Administrationsrichtlinie oder Ihrem Modell für privilegierten Zugriff.",
           "orderHint": "Die erste Zone ist die sensibelste.",
-          "dragToReorder": "Zum Neuanordnen ziehen",
           "usage": "Technologien / Übersicht, Administrationssicht"
         },
         "accessMethods": {
@@ -1128,6 +1130,26 @@
           "title": "Domänen",
           "description": "Active-Directory- oder DNS-Domänen Ihrer Assets. Gesamtstruktur und Vertrauensstellungen finden Sie in „Active Directory-Domänen und -Vertrauensstellungen“, die Anzahl der Konten und Computer in „Active Directory-Benutzer und -Computer“. Integrierte Einträge können nicht geändert werden.",
           "usage": "Assets / Abschnitt Identität"
+        },
+        "businessCriticalityLevels": {
+          "title": "Geschäftskritikalität",
+          "description": "Von der kritischsten Stufe oben bis zur am wenigsten kritischen unten. Die MTD dokumentiert jede Stufe und warnt, wenn ein RTO sie überschreitet.",
+          "usage": "Anwendungen, Schnittstellen und Verbindungen / Geschäftskritikalität"
+        },
+        "cyberCriticalityLevels": {
+          "title": "Cyberkritikalität",
+          "description": "Von der kritischsten Stufe oben bis zur am wenigsten kritischen unten.",
+          "usage": "Anwendungen / Cyberkritikalität"
+        },
+        "dataClasses": {
+          "title": "Datenvertraulichkeit",
+          "description": "Von der kritischsten Stufe oben bis zur am wenigsten kritischen unten.",
+          "usage": "Anwendungen / Datenvertraulichkeit"
+        },
+        "recoveryWaves": {
+          "title": "Wiederanlaufwellen",
+          "description": "In Wiederherstellungsreihenfolge: die erste Welle wird zuerst wiederhergestellt.",
+          "usage": "Anwendungen / Wiederanlaufwelle"
         }
       },
       "columns": {
@@ -1142,7 +1164,8 @@
         "accountCount": "Anzahl der Konten",
         "computerCount": "Anzahl der Computer",
         "trusts": "Vertrauensstellungen",
-        "adminGroup": "Administratorgruppe"
+        "adminGroup": "Administratorgruppe",
+        "maxDowntime": "MTD (Minuten)"
       },
       "placeholders": {
         "connectionName": "z. B. HTTPS",
@@ -1174,18 +1197,17 @@
         "interfaceAuthModeName": "z. B. OAuth2",
         "accessMethodName": "z. B. Web",
         "incidentCategoryName": "z. B. Infrastruktur",
-        "select": "Auswählen…"
+        "select": "Auswählen…",
+        "businessCriticalityName": "z. B. Kritisch",
+        "cyberCriticalityName": "z. B. Hoch",
+        "dataClassName": "z. B. Vertraulich",
+        "recoveryWaveName": "z. B. Grundlage",
+        "noLimit": "Unbegrenzt"
       },
       "hints": {
         "forest": "Active Directory-Domänen und -Vertrauensstellungen.",
         "accountCount": "Active Directory-Benutzer und -Computer, oder eine Zählung der Benutzerobjekte der Domäne.",
         "computerCount": "Active Directory-Benutzer und -Computer, oder eine Zählung der Computerobjekte der Domäne."
-      },
-      "empty": {
-        "adminZones": "Keine Administrationszonen definiert.",
-        "connectionTypes": "Keine Verbindungstypen definiert.",
-        "subnets": "Keine Subnetze definiert.",
-        "domains": "Keine Domänen definiert."
       },
       "trusts": {
         "title": "Vertrauensstellungen von {{name}}",
@@ -1212,6 +1234,17 @@
         "confirm": "Wiederherstellen",
         "done": "Standardlisten wiederhergestellt.",
         "failed": "Die Standardlisten konnten nicht wiederhergestellt werden."
+      },
+      "issues": {
+        "cidrRequired": "Geben Sie den CIDR ein",
+        "cidrInvalid": "Ein IPv4-CIDR, zum Beispiel 10.0.0.0/24",
+        "cidrTaken": "Dieses Subnetz ist an diesem Standort bereits aufgeführt",
+        "vlanRange": "Eine Zahl von 1 bis 4094",
+        "vlanTaken": "VLAN {{vlan}} wird an diesem Standort bereits verwendet",
+        "siteRequired": "Wählen Sie einen Standort",
+        "zoneRequired": "Wählen Sie eine Netzwerkzone",
+        "durationInvalid": "Eine ganze Zahl von Minuten, 1 oder mehr",
+        "tooManyLevels": "Höchstens {{max}} Stufen"
       }
     },
     "netbox": {
@@ -3553,14 +3586,6 @@
     "hours": "Stunden",
     "days": "Tage",
     "weeks": "Wochen",
-    "classifications_and_continuity": "Einstufungen und Kontinuität",
-    "edit_catalog": "Kataloge bearbeiten",
-    "edit_classifications_and_continuity": "Einstufungen und Kontinuität bearbeiten",
-    "recovery_waves": "Wiederanlaufwellen",
-    "add_level": "Stufe hinzufügen",
-    "description": "Beschreibung",
-    "no_limit": "Unbegrenzt",
-    "the_catalog_could_not_be_saved_reload_settings_and_try_again": "Die Kataloge konnten nicht gespeichert werden. Laden Sie die Einstellungen neu.",
     "incomplete_inheritance": "Unvollständige Ableitung",
     "data_residency": "Datenresidenz",
     "data_residency_help": "Die Länder, in denen die Anwendung ihre Daten speichert.",
@@ -3572,19 +3597,7 @@
     "rpo_help": "Datenverlustziel als Zeitspanne. Null bedeutet keinen akzeptablen Datenverlust. Das RPO muss nicht unter dem RTO liegen.",
     "complete_before_review": "Vor der Prüfung ergänzen: {{fields}}.",
     "view_linked_knowledge_documents": "Verknüpfte Dokumente in der Wissensdatenbank anzeigen",
-    "code": "Code",
-    "name": "Name",
-    "maximum_tolerable_downtime_minutes": "MTD (Minuten)",
     "no_longer_offered": "Nicht mehr anbieten",
-    "move_up": "Nach oben",
-    "move_down": "Nach unten",
-    "shown_under_the_name_when_choosing_a_level": "Wird bei der Auswahl unter dem Namen angezeigt",
-    "from_the_most_critical_level_at_the_top_to_the_least_critical_at_the_bottom": "Von der kritischsten Stufe oben bis zur am wenigsten kritischen unten.",
-    "the_maximum_tolerable_downtime_documents_each_level_and_warns_when_an_rto_exceeds_it": "Die MTD dokumentiert jede Stufe und warnt, wenn ein RTO sie überschreitet.",
-    "in_restoration_order_the_first_wave_is_restored_first": "In Wiederherstellungsreihenfolge: die erste Welle wird zuerst wiederhergestellt.",
-    "levels_used_to_classify_applications_business_levels_also_rate_the_operational_criticality_of_interfaces_and_connections": "Stufen zur Klassifizierung von Anwendungen. Die Business-Stufen bewerten auch die operative Kritikalität von Schnittstellen und Verbindungen.",
-    "save": "Speichern",
-    "renaming_reordering_or_retiring_a_level_never_changes_the_applications_that_use_it": "Das Umbenennen, Umsortieren oder Zurückziehen einer Stufe ändert nie die Anwendungen, die sie verwenden.",
     "clear": "Leeren",
     "choose_business_criticality": "Business-Kritikalität wählen",
     "why_these_levels_were_chosen_and_what_the_recovery_plan_relies_on": "Warum diese Stufen gewählt wurden und worauf der Wiederherstellungsplan beruht",
@@ -3602,10 +3615,6 @@
     "classification": "Klassifizierung",
     "data_at_the_highest_confidentiality_level_with_the_lowest_cyber_criticality_check_the_cyber_assessment": "Daten auf der höchsten Vertraulichkeitsstufe mit der niedrigsten Cyber-Kritikalität: prüfen Sie die Cyber-Bewertung.",
     "no_recovery_test_in_the_last_twelve_months_for_an_application_at_the_most_critical_level": "Kein Wiederherstellungstest in den letzten zwölf Monaten für eine Anwendung auf der kritischsten Stufe.",
-    "e_g_critical": "z. B. Kritisch",
-    "e_g_high": "z. B. Hoch",
-    "e_g_confidential": "z. B. Vertraulich",
-    "e_g_foundation": "z. B. Grundlage",
     "contains_personal_data_help": "Aktivieren, wenn die Anwendung Daten über identifizierbare Personen speichert oder verarbeitet.",
     "duration_positive_minutes": "Geben Sie eine Anzahl Minuten größer als 0 ein.",
     "duration_positive_hours": "Geben Sie eine Anzahl Stunden größer als 0 ein.",
