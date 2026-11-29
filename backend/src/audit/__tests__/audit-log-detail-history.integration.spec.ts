@@ -443,6 +443,22 @@ async function testOutsideHistoryIds(tenantId: string, data: HistorySeed, foreig
     withheld(hidden.referenced_records?.[data.asset.toLowerCase()], 'asset');
     withheld(hidden.referenced_records?.[gone], 'location');
 
+    // A record of another workspace answers exactly as a deleted record and an unknown id: deleted
+    // for a reader of the family, its kind for the others.
+    const [removed] = await runner.query(
+      `INSERT INTO assets (tenant_id, name, asset_reference, kind, environment) VALUES ($1, 'Removed', 'AST-3', 'server', 'prod') RETURNING id`, [tenantId],
+    );
+    await runner.query(`DELETE FROM assets WHERE tenant_id = $1 AND id = $2`, [tenantId, removed.id]);
+    const unknown = randomUUID();
+    const three = await matches({ 12: foreignAsset, 13: removed.id, 14: unknown });
+    for (const [permissions, expected] of [[everything, { deleted: true }], [ORGANIZATION_ONLY, { hidden: true, kind: 'asset' }]] as const) {
+      const answered = (await detail(runner, tenantId, three, permissions)).referenced_records ?? {};
+      assert.deepEqual(
+        [foreignAsset, removed.id, unknown].map((id) => answered[id.toLowerCase()]), [expected, expected, expected],
+        'another workspace\'s record, a deleted one and an unknown id answer the same',
+      );
+    }
+
     // The subnets of the IT settings, a list of objects, by their location.
     const subnets = await audit(runner, {
       table: 'tenants', recordId: tenantId, action: 'update',
