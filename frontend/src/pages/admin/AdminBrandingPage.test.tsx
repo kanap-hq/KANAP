@@ -369,3 +369,111 @@ describe('AdminBrandingPage load failure', () => {
     expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
 });
+
+describe('AdminBrandingPage gestures while a save is on its way', () => {
+  // Each PATCH stays on its way until `releaseAll()`, then lands in the order it was sent.
+  let waiting: Array<() => void>;
+  const releaseAll = async () => {
+    await act(async () => {
+      while (waiting.length > 0) waiting.shift()!();
+    });
+  };
+
+  beforeEach(() => {
+    waiting = [];
+    stored = { ...DEFAULTS, has_logo: true, logo_version: 1 };
+    (api.patch as any).mockImplementation((_url: string, body: Record<string, unknown>) => new Promise((resolve) => {
+      waiting.push(() => {
+        stored = { ...stored, ...body } as Stored;
+        resolve({ data: { ok: true, ...stored } });
+      });
+    }));
+  });
+
+  const lastSent = () => (api.patch as any).mock.calls.at(-1)?.[1];
+
+  it('sends the switch back to the stored value when it is clicked twice quickly', async () => {
+    renderPage();
+    const toggle = await screen.findByRole('checkbox', { name: 'Use the light mode logo' });
+    fireEvent.click(toggle);
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    fireEvent.click(toggle);
+    await releaseAll();
+    await wait(300);
+    expect(api.patch).toHaveBeenCalledTimes(2);
+    await releaseAll();
+    expect(lastSent()).toEqual({ use_logo_in_dark: true });
+    expect(stored.use_logo_in_dark).toBe(true);
+    expect(toggle).toBeChecked();
+  });
+
+  it('sends Clear after a swatch still on its way', async () => {
+    renderPage();
+    const field = await screen.findByRole('textbox', { name: 'Light mode primary' });
+    fireEvent.click(screen.getByRole('button', { name: '#0D47A1' }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear the light mode color' }));
+    await releaseAll();
+    await wait(300);
+    expect(api.patch).toHaveBeenCalledTimes(2);
+    await releaseAll();
+    expect(lastSent()).toEqual({ primary_color_light: null });
+    expect(stored.primary_color_light).toBeNull();
+    expect(field).toHaveValue('');
+  });
+
+  it('sends the stored name typed again while the new one is on its way', async () => {
+    renderPage();
+    const field = await screen.findByRole('textbox', { name: 'Workspace name' });
+    fireEvent.change(field, { target: { value: 'Northwind' } });
+    fireEvent.blur(field);
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    fireEvent.change(field, { target: { value: 'Acme' } });
+    fireEvent.blur(field);
+    await releaseAll();
+    await wait(300);
+    expect(api.patch).toHaveBeenCalledTimes(2);
+    await releaseAll();
+    expect(lastSent()).toEqual({ name: 'Acme' });
+    expect(stored.name).toBe('Acme');
+    expect(field).toHaveValue('Acme');
+  });
+});
+
+describe('AdminBrandingPage while the default visual identity is restored', () => {
+  it('keeps the fields and the buttons out of reach until the restore answers', async () => {
+    stored = { ...DEFAULTS, has_logo: true, logo_version: 1, primary_color_light: '#0D47A1' };
+    let answer: (() => void) | null = null;
+    (api.post as any).mockImplementation(() => new Promise((resolve) => {
+      answer = () => {
+        stored = { ...DEFAULTS, name: stored.name, logo_version: stored.logo_version + 1 };
+        resolve({ data: { ok: true } });
+      };
+    }));
+    renderPage();
+    const name = await screen.findByRole('textbox', { name: 'Workspace name' });
+    fireEvent.click(screen.getByRole('button', { name: 'Restore the default visual identity' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Restore' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/admin/branding/reset', {}));
+    expect(name).toHaveAttribute('readonly');
+    expect(screen.getByRole('textbox', { name: 'Light mode primary' })).toHaveAttribute('readonly');
+    expect(screen.getByRole('checkbox', { name: 'Use the light mode logo' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '#0D47A1' })).toBeDisabled();
+    screen.getAllByRole('button', { name: 'Remove logo' }).forEach((button) => expect(button).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Restore the default visual identity' })).toBeDisabled();
+    fireEvent.change(name, { target: { value: 'Typed meanwhile' } });
+    fireEvent.blur(name);
+    await act(async () => { answer!(); });
+    await waitFor(() => expect(name).not.toHaveAttribute('readonly'));
+    expect(name).toHaveValue('Acme');
+    expect(api.patch).not.toHaveBeenCalled();
+  });
+
+  it('is not offered when only the hidden dark mode switch differs from the default', async () => {
+    stored = { ...DEFAULTS, use_logo_in_dark: false };
+    renderPage();
+    await screen.findByRole('textbox', { name: 'Workspace name' });
+    expect(screen.queryByRole('checkbox', { name: 'Use the light mode logo' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Restore the default visual identity' })).toBeNull();
+  });
+});

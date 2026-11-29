@@ -221,13 +221,16 @@ export default function AdminBrandingPage() {
     void Promise.resolve(refreshTenantInfo()).catch(() => undefined);
   };
 
-  // A reader's page sends nothing, whatever reaches its fields.
+  // A reader's page sends nothing, whatever reaches its fields; nor does any page while it restores.
+  // Every gesture is sent, even one back to the stored value: a save still on its way may change
+  // that value, and the server records nothing when nothing changes.
+  const busy = readOnly || restoring;
   const onName = (value: string) => {
-    if (readOnly) return;
+    if (busy) return;
     setDrafts((current) => ({ ...current, name: value }));
     const name = value.trim();
-    // A refused name, or the stored one again: nothing is sent, the stored name stays.
-    autosave.type('name', !validName(value) || name === (settingsRef.current?.name ?? '') ? null : async () => {
+    // A refused name is not sent: the stored name stays.
+    autosave.type('name', !validName(value) ? null : async () => {
       try {
         const res = await api.patch(SETTINGS_URL, { name });
         saved(res.data);
@@ -257,19 +260,18 @@ export default function AdminBrandingPage() {
 
   /** A typed colour waits for the field's exit; a value that is not `#RRGGBB` is not sent. */
   const onColorTyped = (field: ColorField, text: string) => {
-    if (readOnly) return;
+    if (busy) return;
     setDrafts((current) => ({ ...current, [field]: text }));
     const parsed = parseColor(text);
-    const unchanged = parsed.ok && parsed.value === (settingsRef.current?.[field] ?? null);
-    autosave.hold(field, !parsed.ok || unchanged ? null : colorSave(field, parsed.value, text));
+    autosave.hold(field, parsed.ok ? colorSave(field, parsed.value, text) : null);
   };
 
   /** A swatch, Clear or the closed native picker: sent at once. */
   const onColorChosen = (field: ColorField, value: string | null) => {
-    if (readOnly) return;
+    if (busy) return;
     const shown = value ?? '';
     setDrafts((current) => ({ ...current, [field]: shown }));
-    autosave.choose(field, value === (settingsRef.current?.[field] ?? null) ? null : colorSave(field, value, shown));
+    autosave.choose(field, colorSave(field, value, shown));
   };
 
   // The native picker sends once it closes (its `change` event); React's `onChange` follows every
@@ -293,7 +295,7 @@ export default function AdminBrandingPage() {
   }, [pickersShown]);
 
   const onLogoFile = (variant: LogoVariant, file: File | null) => {
-    if (!file || readOnly) return;
+    if (!file || busy) return;
     const field = `logo_${variant}`;
     if (file.size > LOGO_MAX_BYTES) {
       setTooLarge((current) => ({ ...current, [variant]: true }));
@@ -313,7 +315,7 @@ export default function AdminBrandingPage() {
   };
 
   const onLogoRemove = (variant: LogoVariant) => {
-    if (readOnly) return;
+    if (busy) return;
     setTooLarge((current) => ({ ...current, [variant]: false }));
     autosave.choose(`logo_${variant}`, async () => {
       const res = await api.delete('/admin/branding/logo', { params: variant === 'dark' ? { variant } : undefined });
@@ -322,9 +324,9 @@ export default function AdminBrandingPage() {
   };
 
   const onUseLogoInDark = (checked: boolean) => {
-    if (readOnly) return;
+    if (busy) return;
     setUseLogoInDark(checked);
-    autosave.choose('use_logo_in_dark', checked === settingsRef.current?.use_logo_in_dark ? null : async () => {
+    autosave.choose('use_logo_in_dark', async () => {
       try {
         const res = await api.patch(SETTINGS_URL, { use_logo_in_dark: checked });
         saved(res.data);
@@ -399,7 +401,8 @@ export default function AdminBrandingPage() {
     || settings.has_dark_logo
     || !!settings.primary_color_light
     || !!settings.primary_color_dark
-    || !settings.use_logo_in_dark
+    // The switch counts only where it shows: a light logo and no dark one.
+    || (settings.has_logo && !settings.has_dark_logo && !settings.use_logo_in_dark)
   );
 
   const renderLogo = (variant: LogoVariant) => {
@@ -426,7 +429,7 @@ export default function AdminBrandingPage() {
           )}
           {!readOnly && (
             <Stack direction="row" spacing={1}>
-              <Button variant="action" component="label">
+              <Button variant="action" component="label" disabled={restoring}>
                 {t('branding.actions.uploadLogo')}
                 <input
                   hidden
@@ -440,7 +443,7 @@ export default function AdminBrandingPage() {
                   }}
                 />
               </Button>
-              <Button variant="action" onClick={() => onLogoRemove(variant)} disabled={!stored}>
+              <Button variant="action" onClick={() => onLogoRemove(variant)} disabled={!stored || restoring}>
                 {t('branding.actions.removeLogo')}
               </Button>
             </Stack>
@@ -469,7 +472,7 @@ export default function AdminBrandingPage() {
                 onChange={(event) => onColorTyped(field, event.target.value)}
                 onBlur={() => autosave.commit()}
                 error={error}
-                InputProps={{ readOnly: locked }}
+                InputProps={{ readOnly: locked || restoring }}
                 inputProps={{ 'aria-label': label, ...aria }}
               />
               <Box
@@ -501,6 +504,7 @@ export default function AdminBrandingPage() {
                       size="small"
                       aria-label={light ? t('branding.colors.openLightPicker') : t('branding.colors.openDarkPicker')}
                       onClick={() => pickerRef.current?.click()}
+                      disabled={restoring}
                     >
                       <ColorLensIcon fontSize="small" />
                     </IconButton>
@@ -516,6 +520,7 @@ export default function AdminBrandingPage() {
                       component="button"
                       type="button"
                       onClick={() => onColorChosen(field, color)}
+                      disabled={restoring}
                       sx={{
                         width: 20,
                         height: 20,
@@ -534,6 +539,7 @@ export default function AdminBrandingPage() {
                   variant="text"
                   aria-label={light ? t('branding.colors.clearLight') : t('branding.colors.clearDark')}
                   onClick={() => onColorChosen(field, null)}
+                  disabled={restoring}
                 >
                   {t('branding.actions.clear')}
                 </Button>
@@ -570,7 +576,7 @@ export default function AdminBrandingPage() {
             onBlur={() => autosave.commit()}
             placeholder={t('branding.fields.organizationNamePlaceholder')}
             error={error}
-            InputProps={{ readOnly: locked }}
+            InputProps={{ readOnly: locked || restoring }}
             inputProps={{ 'aria-label': t('branding.fields.organizationName'), 'aria-required': true, ...aria }}
           />
         )}
@@ -589,7 +595,7 @@ export default function AdminBrandingPage() {
                     <Switch
                       checked={useLogoInDark}
                       onChange={(event) => onUseLogoInDark(event.target.checked)}
-                      disabled={readOnly}
+                      disabled={readOnly || restoring}
                     />
                   )}
                   label={t('branding.fields.useLightLogoInDark')}
