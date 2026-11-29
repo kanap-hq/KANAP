@@ -307,6 +307,41 @@ describe('InstallationEmailPage', () => {
     expect(screen.getByLabelText('Server address')).toHaveProperty('value', 'relay.example.test');
   });
 
+  /** The sentence an input is described by (its field's error line). */
+  const descriptionOf = (label: string) => (screen.getByLabelText(label).getAttribute('aria-describedby') ?? '')
+    .split(' ').filter(Boolean).map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
+
+  it('reads a refusal of the sender under the sender: another session removed the server meanwhile', async () => {
+    // The page still shows the saved server; the row has no sender any more, so the new address alone is refused.
+    state = siteState({
+      provider: value('smtp', { values: ['smtp', 'resend'] }),
+      smtp_host: value('mail.example.test', { max_length: 253 }),
+      smtp_from: value('Kadratis <noreply@example.test>', { max_length: 400 }),
+    });
+    (api.patch as any).mockRejectedValueOnce(refusal('email_smtp_from_required', 'smtp_from'));
+    renderPage();
+    const smtp = await card('SMTP server');
+    typeIn('Server address', 'other.example.test');
+    fireEvent.click(button(smtp, 'Save'));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/installation/email', { provider: 'smtp', smtp_host: 'other.example.test' }));
+    await waitFor(() => expect(descriptionOf('Sender')).toContain('An SMTP server needs a sender.'));
+    expect(descriptionOf('Server address')).not.toContain('An SMTP server needs a sender.');
+    expect(screen.queryByText('An English sentence of the server.')).toBeNull();
+    expect(screen.getByLabelText('Server address')).toHaveProperty('value', 'other.example.test');
+  });
+
+  it('reads a refusal of the Resend sender under that field, and keeps the entry', async () => {
+    state = siteState({ provider: value('resend', { values: ['smtp', 'resend'] }), resend_api_key: secret(true, { max_length: 512 }) });
+    (api.patch as any).mockRejectedValueOnce(refusal('installation_setting_invalid', 'resend_from_email'));
+    renderPage();
+    const resend = await card('Resend');
+    typeIn('Sender', 'not an address');
+    fireEvent.click(button(resend, 'Save'));
+    await waitFor(() => expect(descriptionOf('Sender')).toContain('This value is not accepted.'));
+    expect(screen.queryByText('An English sentence of the server.')).toBeNull();
+    expect(screen.getByLabelText('Sender')).toHaveProperty('value', 'not an address');
+  });
+
   it('refuses a server without a sender on the screen, under the sender, without a request', async () => {
     state = siteState(STORED_SMTP);
     renderPage();
