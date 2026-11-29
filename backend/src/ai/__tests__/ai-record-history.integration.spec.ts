@@ -378,8 +378,10 @@ async function testStatesInThePersonsWords(seeded: Seeded) {
 
 async function testEmptyPagesAreReadPast(seeded: Seeded) {
   const line = await seed(seeded.data.tenantId, (runner) => storedRow(runner, 'spend_items', seeded.data.capexLine));
+  // A real write the History tab does not show: only a write marker differs (an update whose sides
+  // are equal is not written at all, `audit.service.ts`).
   const invisible = () => seed(seeded.data.tenantId, (runner) => audit(runner, {
-    table: 'spend_items', recordId: seeded.data.capexLine, action: 'update', before: line, after: line, userId: seeded.reader.id,
+    table: 'spend_items', recordId: seeded.data.capexLine, action: 'update', before: line, after: { ...line, operation: 'allocation_copy' }, userId: seeded.reader.id,
   }));
   await invisible();
   const page = await read(seeded.data.tenantId, seeded.reader, { entity_type: 'budget_lines', entity_id: seeded.data.capexLine, limit: 1 });

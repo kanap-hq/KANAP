@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { And, EntityManager, Equal, FindOperator, Raw } from 'typeorm';
-import { AuditSourceOptions } from '../audit/audit.service';
+import { AuditSourceOptions, unchangedAuditEntry } from '../audit/audit.service';
 import { dateHistoryRecords } from '../audit/record-dating';
 
 /**
@@ -250,8 +250,12 @@ export async function remapToConsolidationAccount(
 /** An audit line of an account write, kept to be written with the others of a CSV import. */
 export type AccountAuditRow = { recordId: string; action: 'create' | 'update'; before: unknown; after: unknown };
 
-/** Writes these audit lines on `accounts` in one statement, in the shape `AuditService.log` writes. */
-export async function insertAccountAudits(mg: EntityManager, rows: AccountAuditRow[], actor: AuditActor) {
+/**
+ * Writes these audit lines on `accounts` in one statement, in the shape `AuditService.log` writes,
+ * without an update that changes nothing (`unchangedAuditEntry`), as `writeAuditLog` leaves it out.
+ */
+export async function insertAccountAudits(mg: EntityManager, lines: AccountAuditRow[], actor: AuditActor) {
+  const rows = lines.filter((row) => !unchangedAuditEntry(row));
   if (rows.length === 0) return;
   await mg.query(
     `INSERT INTO audit_log (table_name, record_id, action, before_json, after_json, user_id, source, source_ref, created_at)

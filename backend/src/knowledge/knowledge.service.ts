@@ -689,6 +689,10 @@ type DocumentChangeField =
   | 'library_id'
   | 'folder_id';
 
+/** The lists of a document held in rows of their own, each named by a flag when a save changes it. */
+const DOCUMENT_CHILD_LISTS = ['contributors', 'classifications', 'relations'] as const;
+type DocumentChildrenState = Record<(typeof DOCUMENT_CHILD_LISTS)[number], string>;
+
 const RELATION_TABLE_MAP: Record<
   RelationEntityType,
   { table: string; idColumn: string; targetTable: string; label: string }
@@ -2272,13 +2276,22 @@ export class KnowledgeService {
     return manager.getRepository(DocumentActivity).save(activity);
   }
 
-  /** What the contributors, classifications and links of a document hold, without their ids and times. */
-  private async documentChildrenState(documentId: string, manager: EntityManager): Promise<string> {
-    const tables = [...new Set(['document_contributors', 'document_classifications', ...Object.values(RELATION_TABLE_MAP).map((map) => map.table)])];
-    const states = tables.map((table) => `coalesce((SELECT string_agg(r, ';' ORDER BY r) FROM (
-        SELECT (to_jsonb(t) - 'id' - 'tenant_id' - 'created_at' - 'updated_at')::text AS r FROM ${table} t WHERE t.document_id = $1) x), '')`);
-    const [row] = await manager.query(`SELECT concat_ws('|', ${states.join(', ')}) AS state`, [documentId]);
-    return row.state;
+  /**
+   * What the contributors, classifications and links of a document hold, without their ids and
+   * times: one text per list, to tell which of them a save changed.
+   */
+  private async documentChildrenState(documentId: string, tenantId: string, manager: EntityManager): Promise<DocumentChildrenState> {
+    const relationTables = [...new Set(Object.values(RELATION_TABLE_MAP).map((map) => map.table))];
+    const stateOf = (tables: string[]) => `concat_ws('|', ${tables.map((table) => `coalesce((SELECT string_agg(r, ';' ORDER BY r) FROM (
+        SELECT (to_jsonb(t) - 'id' - 'tenant_id' - 'created_at' - 'updated_at')::text AS r FROM ${table} t
+         WHERE t.tenant_id = $2 AND t.document_id = $1) x), '')`).join(', ')})`;
+    const [row] = await manager.query(
+      `SELECT ${stateOf(['document_contributors'])} AS contributors,
+              ${stateOf(['document_classifications'])} AS classifications,
+              ${stateOf(relationTables)} AS relations`,
+      [documentId, tenantId],
+    );
+    return { contributors: row.contributors, classifications: row.classifications, relations: row.relations };
   }
 
   private async applyDocumentRelations(
@@ -5003,7 +5016,7 @@ export class KnowledgeService {
     // The contributors, classifications and links are rows of their own, which the trigger of the
     // document does not see: their change dates the document, after they are written (migration 1856270000000).
     const childrenBefore = body?.contributors !== undefined || body?.classifications !== undefined || body?.relations !== undefined
-      ? await this.documentChildrenState(existing.id, manager)
+      ? await this.documentChildrenState(existing.id, existing.tenant_id, manager)
       : null;
 
     const saved = await repo.save(existing);
@@ -5028,8 +5041,15 @@ export class KnowledgeService {
     }
 
     await this.applyDocumentRelations(saved.id, body?.relations, manager, userId);
-    if (childrenBefore !== null && childrenBefore !== await this.documentChildrenState(saved.id, manager)) {
-      await touchUpdatedAt(manager, 'documents', saved.id);
+    // A change of these lists alone is named in the document's history row, so that the row records
+    // it (an update row whose sides are equal is not written, `audit.service.ts`).
+    const childrenChanged: Record<string, true> = {};
+    if (childrenBefore !== null) {
+      const childrenAfter = await this.documentChildrenState(saved.id, existing.tenant_id, manager);
+      for (const list of DOCUMENT_CHILD_LISTS) {
+        if (childrenBefore[list] !== childrenAfter[list]) childrenChanged[`${list}_changed`] = true;
+      }
+      if (Object.keys(childrenChanged).length > 0) await touchUpdatedAt(manager, 'documents', saved.id);
     }
 
     await this.syncReferences(saved.id, saved.content_markdown, manager);
@@ -5047,7 +5067,7 @@ export class KnowledgeService {
       );
     }
 
-    await this.auditDocumentChange('update', saved.id, before, saved, userId, manager, opts?.audit);
+    await this.auditDocumentChange('update', saved.id, before, { ...saved, ...childrenChanged }, userId, manager, opts?.audit);
 
     if (body?.content_markdown !== undefined && before.content_markdown !== saved.content_markdown) {
       await this.cleanupOrphanedInlineAttachments(saved.id, before.content_markdown, saved.content_markdown, manager);
@@ -5168,7 +5188,7 @@ export class KnowledgeService {
       .getMany();
   }
 
-  async createType(body: any, opts?: { manager?: EntityManager }) {
+  async createType(body: any, opts?: { manager?: EntityManager; userId?: string | null }) {
     const manager = this.getManager(opts);
     const name = String(body?.name || '').trim();
     if (!name) throw new BadRequestException('name is required');
@@ -5189,14 +5209,20 @@ export class KnowledgeService {
       is_default: false,
       display_order: Number.isFinite(Number(body?.display_order)) ? Number(body.display_order) : 0,
     });
-    return repo.save(entity);
+    const saved = await repo.save(entity);
+    await this.audit.log(
+      { table: 'document_types', recordId: saved.id, action: 'create', before: null, after: saved, userId: opts?.userId ?? null },
+      { manager },
+    );
+    return saved;
   }
 
-  async updateType(id: string, body: any, opts?: { manager?: EntityManager }) {
+  async updateType(id: string, body: any, opts?: { manager?: EntityManager; userId?: string | null }) {
     const manager = this.getManager(opts);
     const repo = manager.getRepository(DocumentType);
     const existing = await repo.findOne({ where: { id } });
     if (!existing) throw new NotFoundException('Document type not found');
+    const before = { ...existing };
 
     if (body?.name !== undefined) {
       const name = String(body.name || '').trim();
@@ -5224,6 +5250,16 @@ export class KnowledgeService {
       if (existing.is_default && body.is_active === false) {
         throw new BadRequestException('The default document type must stay active');
       }
+      // Kadratis uses the built-in types itself: they are always offered. One retired
+      // by an earlier version may be offered again, and a save that leaves it retired still passes.
+      if (existing.is_system && existing.is_active && body.is_active === false) {
+        throw new BadRequestException({
+          statusCode: 400,
+          error: 'Bad Request',
+          code: 'knowledge_built_in_type_offered',
+          message: 'Built-in document types are always offered: Kadratis uses them itself.',
+        });
+      }
       existing.is_active = !!body.is_active;
     }
     if (body?.is_system !== undefined && !!body.is_system !== !!existing.is_system) {
@@ -5235,19 +5271,32 @@ export class KnowledgeService {
     if (body?.display_order !== undefined) {
       existing.display_order = Number.isFinite(Number(body.display_order)) ? Number(body.display_order) : 0;
     }
+    // A save that changes nothing writes nothing: no new date, no audit entry.
+    const fields = ['name', 'description', 'template_content', 'is_active', 'display_order'] as const;
+    if (fields.every((field) => existing[field] === before[field])) return existing;
     existing.updated_at = new Date();
 
-    return repo.save(existing);
+    const saved = await repo.save(existing);
+    await this.audit.log(
+      { table: 'document_types', recordId: saved.id, action: 'update', before, after: saved, userId: opts?.userId ?? null },
+      { manager },
+    );
+    return saved;
   }
 
-  async deleteType(id: string, opts?: { manager?: EntityManager }) {
+  async deleteType(id: string, opts?: { manager?: EntityManager; userId?: string | null }) {
     const manager = this.getManager(opts);
     const type = await manager.getRepository(DocumentType).findOne({ where: { id } as any });
     if (!type) {
       throw new NotFoundException('Document type not found');
     }
     if (type.is_system || type.is_default) {
-      throw new RecordInUseException('BUILT_IN_RECORD', 'document type', type.name, [], 'System document types cannot be deleted. Disable it instead.');
+      throw new BadRequestException({
+        statusCode: 400,
+        error: 'Bad Request',
+        code: 'knowledge_built_in_type_kept',
+        message: 'Built-in document types cannot be deleted.',
+      });
     }
 
     const refs = await manager
@@ -5262,6 +5311,10 @@ export class KnowledgeService {
     }
 
     await manager.getRepository(DocumentType).delete({ id } as any);
+    await this.audit.log(
+      { table: 'document_types', recordId: id, action: 'delete', before: type, after: null, userId: opts?.userId ?? null },
+      { manager },
+    );
     return { ok: true };
   }
 

@@ -215,7 +215,8 @@ export class ConnectionsController {
   /**
    * Before "Cancel": what was written on the connection since its creation. Nothing is written.
    * Protocols have no history of their own: those given with the creation are no change, so they
-   * count once the connection was written since (an update of its own), as they stand.
+   * count once the connection was written since (an update of its own, which names a change of the
+   * protocols alone by its `protocols_changed` flag), as they stand.
    */
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'member')

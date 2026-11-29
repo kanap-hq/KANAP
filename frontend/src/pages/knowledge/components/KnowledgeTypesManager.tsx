@@ -1,27 +1,20 @@
 import React from 'react';
-import {
-  Alert,
-  Box,
-  Button,
-  Checkbox,
-  CircularProgress,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-  TextField,
-  Typography,
-} from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import SaveIcon from '@mui/icons-material/Save';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Box, IconButton, Stack, TextField, Tooltip, Typography, Checkbox } from '@mui/material';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import api from '../../../api';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
-import { KanapDialog, PropertyRow } from '../../../components/design';
-import DeleteIconButton from '../../../components/workspace/DeleteIconButton';
+import { KanapDialog } from '../../../components/design';
+import InfoHint from '../../../components/workspace/InfoHint';
+import CatalogUsageDialog from '../../../components/settings/CatalogUsageDialog';
+import { SettingsSaveStatus } from '../../../components/settings/SettingsPage';
+import { useSettingsAutosave, type SettingsAutosave } from '../../../components/settings/useSettingsAutosave';
+import { autosaveErrorMessage, isTransientSaveFailure } from '../../../hooks/useAutosave';
+import { useFieldDraft } from '../../../hooks/useFieldDraft';
+import { tableCellFieldSx, tableCellTextFieldSx, tealLinkSx } from '../../../theme/formSx';
+import type { CatalogUsage } from '../../../services/itOpsSettings';
+import type { Theme } from '@mui/material/styles';
 
 type DocumentTypeItem = {
   id: string;
@@ -31,271 +24,480 @@ type DocumentTypeItem = {
   is_system: boolean;
   is_default: boolean;
   display_order: number;
+  system_key?: string | null;
 };
 
-export default function KnowledgeTypesManager() {
+type TypeChange = Partial<Pick<DocumentTypeItem, 'name' | 'description' | 'is_active' | 'display_order'>>;
+
+/**
+ * The description Kadratis ships with each built-in type (the default type, then the types of the
+ * documents kept on records, by their key), and the text that shows it in the language of the person.
+ */
+const SHIPPED_DESCRIPTIONS: Record<string, { source: string; key: string }> = {
+  default: { source: 'Default fallback document type', key: 'default' },
+  'application-overview': { source: 'Managed document type for application overview descriptions', key: 'applicationOverview' },
+  integrated_request_purpose: { source: 'Managed document type for request purpose integrated docs', key: 'requestPurpose' },
+  integrated_request_risks_mitigations: { source: 'Managed document type for request risks and mitigations integrated docs', key: 'requestRisksMitigations' },
+  integrated_project_purpose: { source: 'Managed document type for project purpose integrated docs', key: 'projectPurpose' },
+  integrated_interface_specification: { source: 'Managed document type for interface specification integrated docs', key: 'interfaceSpecification' },
+  integrated_incident_review: { source: 'Managed document type for incident review integrated docs', key: 'incidentReview' },
+};
+
+function shippedDescriptionOf(item: DocumentTypeItem | null) {
+  if (!item?.is_system) return null;
+  return SHIPPED_DESCRIPTIONS[item.is_default ? 'default' : item.system_key ?? ''] ?? null;
+}
+
+const TYPES_KEY = ['knowledge-types'];
+/** The key of a row added in the dialog, before and after the server creates it. */
+const NEW_ROW_PREFIX = 'new-';
+
+const headSx = { textAlign: 'left', fontSize: 11, fontWeight: 500, color: 'kanap.text.secondary', px: 1, py: 0.75, whiteSpace: 'nowrap' } as const;
+const cellSx = (theme: Theme) => ({
+  px: 1,
+  py: 0.5,
+  fontSize: 13,
+  color: 'kanap.text.primary',
+  verticalAlign: 'top',
+  borderBottom: `1px solid ${theme.palette.kanap.border.soft}`,
+});
+const textCellSx = { ...tableCellTextFieldSx, width: '100%' } as const;
+const numberCellSx = { ...tableCellFieldSx, width: '100%' } as const;
+const errorLineSx = { fontSize: 12, color: 'kanap.danger', mt: 0.25 } as const;
+const quietSx = { fontSize: 12, color: 'kanap.text.tertiary' } as const;
+/** Name, description, order, stop offering, delete: fixed, so a refusal wraps in its cell. */
+const COLUMN_WIDTHS = ['32%', undefined, 88, 128, 40] as const;
+
+type Props = {
+  open: boolean;
+  onClose: () => void;
+};
+
+/**
+ * Manage types, on the templates library: the document types as a list of values, each field saved
+ * by itself. Closing sends what waits first; the dialog is mounted while it shows, so each opening
+ * starts from the stored types.
+ */
+export default function KnowledgeTypesManager({ open, onClose }: Props) {
+  const [mounted, setMounted] = React.useState(open);
+  if (open && !mounted) setMounted(true);
+  if (!mounted) return null;
+  return <TypesDialog open={open} onClose={onClose} onExited={() => setMounted(false)} />;
+}
+
+function TypesDialog({ open, onClose, onExited }: Props & { onExited: () => void }) {
   const { t } = useTranslation(['knowledge', 'common']);
   const qc = useQueryClient();
-  const [newName, setNewName] = React.useState('');
-  const [newDescription, setNewDescription] = React.useState('');
-  const [draftById, setDraftById] = React.useState<Record<string, DocumentTypeItem>>({});
-  const [deleteTypeCandidate, setDeleteTypeCandidate] = React.useState<DocumentTypeItem | null>(null);
-
+  const autosave = useSettingsAutosave();
   const { data, isLoading, error } = useQuery({
-    queryKey: ['knowledge-types'],
+    queryKey: TYPES_KEY,
     queryFn: async () => (await api.get('/knowledge-types')).data as DocumentTypeItem[],
   });
+  const types = React.useMemo(() => data ?? [], [data]);
 
-  React.useEffect(() => {
-    if (!data) return;
-    setDraftById(Object.fromEntries(data.map((item) => [item.id, { ...item }])));
-  }, [data]);
+  // Rows added in the dialog stay at the bottom, under their own key, once the server created them.
+  const [added, setAdded] = React.useState<string[]>([]);
+  const [createdIds, setCreatedIds] = React.useState<Record<string, string>>({});
+  const createdIdsRef = React.useRef(createdIds);
+  const [focusKey, setFocusKey] = React.useState<string | null>(null);
+  const [inUse, setInUse] = React.useState<{ key: string; name: string; usage: CatalogUsage } | null>(null);
+  const [deleteError, setDeleteError] = React.useState<string | null>(null);
 
-  const invalidateAll = React.useCallback(async () => {
-    await Promise.all([
-      qc.invalidateQueries({ queryKey: ['knowledge-types'] }),
-      qc.invalidateQueries({ queryKey: ['knowledge'] }),
-    ]);
+  // Read when a save runs: a row added a moment ago may have been created by the save before it.
+  const idOf = React.useCallback((key: string): string | null => (
+    createdIdsRef.current[key] ?? (key.startsWith(NEW_ROW_PREFIX) ? null : key)
+  ), []);
+
+  const patchCache = React.useCallback((id: string, change: TypeChange) => {
+    qc.setQueryData<DocumentTypeItem[]>(TYPES_KEY, (rows) => rows?.map((row) => (row.id === id ? { ...row, ...change } : row)));
   }, [qc]);
 
-  const createMutation = useMutation({
-    mutationFn: async () => {
-      await api.post('/knowledge-types', {
-        name: newName.trim(),
-        description: newDescription.trim() || null,
-      });
-    },
-    onSuccess: async () => {
-      setNewName('');
-      setNewDescription('');
-      await invalidateAll();
-    },
-  });
+  // Only the fields sent are taken from the answer: a choice still waiting keeps its value on screen.
+  const send = React.useCallback(async (key: string, change: TypeChange): Promise<void> => {
+    const id = idOf(key);
+    if (id) {
+      const saved = (await api.patch(`/knowledge-types/${id}`, change)).data as DocumentTypeItem;
+      const sent = Object.fromEntries(Object.keys(change).map((field) => [field, saved[field as keyof TypeChange]])) as TypeChange;
+      patchCache(id, sent);
+      return;
+    }
+    const created = (await api.post('/knowledge-types', change)).data as DocumentTypeItem;
+    createdIdsRef.current = { ...createdIdsRef.current, [key]: created.id };
+    setCreatedIds(createdIdsRef.current);
+    qc.setQueryData<DocumentTypeItem[]>(TYPES_KEY, (rows) => [...(rows ?? []), created]);
+  }, [idOf, patchCache, qc]);
 
-  const updateMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const draft = draftById[id];
-      if (!draft) return;
-      await api.patch(`/knowledge-types/${id}`, {
-        name: draft.name,
-        description: draft.description,
-        is_active: draft.is_active,
-        display_order: Number.isFinite(Number(draft.display_order)) ? Number(draft.display_order) : 0,
-      });
-    },
-    onSuccess: async () => {
-      await invalidateAll();
-    },
-  });
+  const chooseActive = React.useCallback((key: string, active: boolean) => {
+    const id = idOf(key);
+    if (!id) return;
+    const stored = qc.getQueryData<DocumentTypeItem[]>(TYPES_KEY)?.find((row) => row.id === id)?.is_active ?? !active;
+    patchCache(id, { is_active: active });
+    autosave.choose(`${key}.active`, async () => {
+      try {
+        await send(key, { is_active: active });
+      } catch (failure) {
+        // Refused: the stored choice shows again. A save the busy server put off keeps the choice.
+        if (!isTransientSaveFailure(failure)) patchCache(id, { is_active: stored });
+        throw failure;
+      }
+    });
+  }, [autosave, idOf, patchCache, qc, send]);
 
-  const deleteMutation = useMutation({
-    mutationFn: async (id: string) => {
+  const createdSet = React.useMemo(() => new Set(Object.values(createdIds)), [createdIds]);
+  const rows = React.useMemo(() => [
+    ...types.filter((item) => !createdSet.has(item.id)).map((item) => ({ key: item.id, item })),
+    ...added.map((key) => ({ key, item: types.find((item) => item.id === createdIds[key]) ?? null })),
+  ], [added, createdIds, createdSet, types]);
+
+  const nameTaken = React.useCallback((name: string, key: string) => {
+    const id = idOf(key);
+    const lower = name.toLowerCase();
+    return types.some((item) => item.id !== id && item.name.toLowerCase() === lower);
+  }, [idOf, types]);
+
+  const addRow = () => {
+    const key = `${NEW_ROW_PREFIX}${Math.random().toString(36).slice(2, 10)}`;
+    setAdded((current) => [...current, key]);
+    setFocusKey(key);
+  };
+
+  const dropAdded = (key: string) => setAdded((current) => current.filter((other) => other !== key));
+
+  const remove = async (key: string, name: string) => {
+    setDeleteError(null);
+    // A name not sent yet is dropped. What waits or is on its way goes first, so the delete never
+    // races a save of the same row (a row being created gets its id).
+    if (!idOf(key)) autosave.type(`${key}.name`, null);
+    await autosave.flush();
+    const id = idOf(key);
+    if (!id) {
+      dropAdded(key);
+      return;
+    }
+    try {
       await api.delete(`/knowledge-types/${id}`);
-    },
-    onSuccess: async () => {
-      await invalidateAll();
-    },
-  });
+      qc.setQueryData<DocumentTypeItem[]>(TYPES_KEY, (current) => current?.filter((row) => row.id !== id));
+      dropAdded(key);
+    } catch (failure) {
+      const usage = documentsUsage(failure);
+      if (usage) setInUse({ key, name, usage });
+      else setDeleteError(getApiErrorMessage(failure, t, t('typesManager.messages.deleteFailed')));
+    }
+  };
 
-  const setDraftField = React.useCallback(
-    function setDraftField<K extends keyof DocumentTypeItem>(id: string, field: K, value: DocumentTypeItem[K]) {
-      setDraftById((prev) => ({
-        ...prev,
-        [id]: {
-          ...(prev[id] || ({} as DocumentTypeItem)),
-          [field]: value,
-        },
-      }));
-    },
-    [],
-  );
+  // Close and Escape send what waits first; a refused save keeps the dialog open, its refusal under its field.
+  const close = async () => {
+    if (!(await autosave.flush())) return;
+    void qc.invalidateQueries({ queryKey: TYPES_KEY });
+    void qc.invalidateQueries({ queryKey: ['knowledge'] });
+    onClose();
+  };
 
-  const isRowChanged = React.useCallback((row: DocumentTypeItem) => {
-    const original = (data || []).find((item) => item.id === row.id);
-    if (!original) return false;
-    return (
-      original.name !== row.name ||
-      (original.description || '') !== (row.description || '') ||
-      !!original.is_active !== !!row.is_active ||
-      Number(original.display_order || 0) !== Number(row.display_order || 0)
-    );
-  }, [data]);
+  const kept = autosave.error ? autosaveErrorMessage(autosave.error, t, t('typesManager.messages.saveFailed')) : null;
 
   return (
-    <Stack spacing={2}>
-      <Alert severity="info">
-        {t('typesManager.messages.introPrefix')} <Box component="span" sx={{ fontWeight: 500 }}>{t('typesManager.messages.documentType')}</Box> {t('typesManager.messages.introSuffix')}
-      </Alert>
-
-      <Box sx={{ border: (theme) => `1px solid ${theme.palette.kanap.border.default}`, borderRadius: '8px', p: 2 }}>
-        <Stack spacing={2}>
-          <Typography variant="subtitle2">{t('typesManager.create.title')}</Typography>
-          <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5}>
-            <PropertyRow label={t('typesManager.fields.name')} required sx={{ minWidth: 220 }}>
-              <TextField
-                variant="standard"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                placeholder={t('typesManager.fields.name')}
-                fullWidth
-              />
-            </PropertyRow>
-            <PropertyRow label={t('typesManager.fields.description')} sx={{ flex: 1 }}>
-              <TextField
-                variant="standard"
-                value={newDescription}
-                onChange={(e) => setNewDescription(e.target.value)}
-                placeholder={t('typesManager.fields.description')}
-                fullWidth
-              />
-            </PropertyRow>
-            <Button
-              variant="contained"
-              startIcon={<AddIcon />}
-              onClick={() => createMutation.mutate()}
-              disabled={!newName.trim() || createMutation.isPending}
-            >
-              {t('common:buttons.create')}
-            </Button>
-          </Stack>
-          {createMutation.isError && (
-            <Alert severity="error">
-              {getApiErrorMessage(createMutation.error, t, t('typesManager.messages.createFailed'))}
-            </Alert>
+    <KanapDialog
+      open={open}
+      title={t('dialogs.manageTypes.title')}
+      onClose={() => void close()}
+      onExited={onExited}
+      onSave={() => undefined}
+      showSave={false}
+      cancelLabel={t('common:buttons.close')}
+      footerLeft={<SettingsSaveStatus status={autosave.status} />}
+      sx={{ maxWidth: 880 }}
+    >
+      {isLoading ? (
+        <Typography sx={{ fontSize: 13, color: 'kanap.text.tertiary' }}>{t('common:status.loading')}</Typography>
+      ) : error ? (
+        <Typography role="alert" sx={{ fontSize: 13, color: 'kanap.danger' }}>
+          {getApiErrorMessage(error, t, t('typesManager.messages.loadFailed'))}
+        </Typography>
+      ) : (
+        <Stack spacing={1}>
+          <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+            <colgroup>
+              {COLUMN_WIDTHS.map((width, index) => <col key={index} style={width === undefined ? undefined : { width }} />)}
+            </colgroup>
+            <thead>
+              <tr>
+                <Box component="th" sx={headSx}>
+                  <Stack direction="row" alignItems="center" spacing={0.5} component="span">
+                    <span>{t('typesManager.columns.name')}</span>
+                    <InfoHint text={t('typesManager.hint')} />
+                  </Stack>
+                </Box>
+                <Box component="th" sx={headSx}>{t('typesManager.columns.description')}</Box>
+                <Box component="th" sx={headSx}>{t('typesManager.columns.order')}</Box>
+                <Box component="th" sx={headSx}>{t('typesManager.columns.stopOffering')}</Box>
+                <Box component="th" sx={headSx} />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ key, item }) => (
+                <TypeRow
+                  key={key}
+                  rowKey={key}
+                  item={item}
+                  autosave={autosave}
+                  send={send}
+                  nameTaken={nameTaken}
+                  focusName={focusKey === key}
+                  onFocused={() => setFocusKey(null)}
+                  onActive={(active) => chooseActive(key, active)}
+                  onDelete={(name) => void remove(key, name)}
+                />
+              ))}
+              {rows.length === 0 && (
+                <tr>
+                  <Box component="td" colSpan={5} sx={(theme) => ({ ...cellSx(theme), color: 'kanap.text.secondary' })}>
+                    {t('typesManager.empty')}
+                  </Box>
+                </tr>
+              )}
+            </tbody>
+          </Box>
+          <Box>
+            <Box component="button" type="button" onClick={addRow} sx={tealLinkSx}>{t('typesManager.add')}</Box>
+          </Box>
+          {(deleteError || kept) && (
+            <Typography role="alert" sx={errorLineSx}>{deleteError ?? kept}</Typography>
           )}
         </Stack>
-      </Box>
-
-      <Box sx={{ border: (theme) => `1px solid ${theme.palette.kanap.border.default}`, borderRadius: '8px', overflow: 'auto' }}>
-        {isLoading && (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
-            <CircularProgress size={28} />
-          </Box>
-        )}
-
-        {!!error && !isLoading && <Alert severity="error" sx={{ m: 2 }}>{getApiErrorMessage(error, t, t('typesManager.messages.loadFailed'))}</Alert>}
-
-        {!isLoading && !error && (
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>{t('typesManager.columns.name')}</TableCell>
-                <TableCell>{t('typesManager.columns.description')}</TableCell>
-                <TableCell width={110}>{t('typesManager.columns.order')}</TableCell>
-                <TableCell width={90}>{t('typesManager.columns.active')}</TableCell>
-                <TableCell width={180}>{t('typesManager.columns.flags')}</TableCell>
-                <TableCell align="right" width={180}>{t('typesManager.columns.actions')}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {(data || []).map((item) => {
-                const draft = draftById[item.id] || item;
-                const changed = isRowChanged(draft);
-                const locked = !!item.is_system;
-                return (
-                  <TableRow key={item.id}>
-                    <TableCell sx={{ minWidth: 220 }}>
-                      <TextField
-                        size="small"
-                        value={draft.name}
-                        onChange={(e) => setDraftField(item.id, 'name', e.target.value)}
-                        fullWidth
-                        disabled={locked}
-                      />
-                    </TableCell>
-                    <TableCell sx={{ minWidth: 260 }}>
-                      <TextField
-                        size="small"
-                        value={draft.description || ''}
-                        onChange={(e) => setDraftField(item.id, 'description', e.target.value)}
-                        fullWidth
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <TextField
-                        size="small"
-                        type="number"
-                        value={draft.display_order ?? 0}
-                        onChange={(e) => setDraftField(item.id, 'display_order', Number(e.target.value || 0))}
-                        inputProps={{ min: 0 }}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <Checkbox
-                        checked={!!draft.is_active}
-                        onChange={(e) => setDraftField(item.id, 'is_active', e.target.checked)}
-                        disabled={!!item.is_default}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
-                        {item.is_default && <Typography variant="body2" color="text.secondary">{t('typesManager.flags.default')}</Typography>}
-                        {item.is_system && <Typography variant="body2" color="text.secondary">{t('typesManager.flags.builtIn')}</Typography>}
-                      </Stack>
-                    </TableCell>
-                    <TableCell align="right">
-                      <Stack direction="row" spacing={1} justifyContent="flex-end">
-                        <Button
-                          size="small"
-                          variant="outlined"
-                          startIcon={<SaveIcon />}
-                          onClick={() => updateMutation.mutate(item.id)}
-                          disabled={!changed || updateMutation.isPending}
-                        >
-                          {t('common:buttons.save')}
-                        </Button>
-                        {!item.is_system && (
-                          <DeleteIconButton
-                            onClick={() => setDeleteTypeCandidate(item)}
-                            disabled={deleteMutation.isPending}
-                          />
-                        )}
-                      </Stack>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-              {!data?.length && (
-                <TableRow>
-                  <TableCell colSpan={6}>
-                    <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
-                      {t('typesManager.empty')}
-                    </Typography>
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        )}
-      </Box>
-
-      {(updateMutation.isError || deleteMutation.isError) && (
-        <Alert severity="error">
-          {getApiErrorMessage(
-            updateMutation.error || deleteMutation.error,
-            t,
-            t('typesManager.messages.updateFailed'),
-          )}
-        </Alert>
       )}
+      {inUse && (
+        // React events bubble through portals: the usage dialog's submit must not reach this dialog's form.
+        <div onSubmit={(event) => event.stopPropagation()}>
+          <CatalogUsageDialog
+            open
+            name={inUse.name}
+            usage={inUse.usage}
+            onRetire={() => {
+              chooseActive(inUse.key, false);
+              setInUse(null);
+            }}
+            onClose={() => setInUse(null)}
+          />
+        </div>
+      )}
+    </KanapDialog>
+  );
+}
 
-      <KanapDialog
-        open={!!deleteTypeCandidate}
-        title={deleteTypeCandidate?.name ? t('common:delete.recordTitle', { name: deleteTypeCandidate.name }) : t('typesManager.dialogs.delete.title')}
-        onClose={() => setDeleteTypeCandidate(null)}
-        onSave={() => {
-          if (!deleteTypeCandidate) return;
-          deleteMutation.mutate(deleteTypeCandidate.id);
-          setDeleteTypeCandidate(null);
-        }}
-        saveLabel={t('common:buttons.delete')}
-        saveDisabled={!deleteTypeCandidate || deleteMutation.isPending}
-        saveLoading={deleteMutation.isPending}
-      >
-        <Typography variant="body2" color="text.secondary">
-          {t('typesManager.confirmations.delete', { name: deleteTypeCandidate?.name || '' })}
-        </Typography>
-      </KanapDialog>
-    </Stack>
+/** The documents that hold a type, from the server's refusal of its delete; null for another refusal. */
+function documentsUsage(failure: unknown): CatalogUsage | null {
+  const data = (failure as { response?: { status?: number; data?: { code?: unknown; usages?: unknown } } } | null)?.response;
+  if (data?.status !== 409 || data.data?.code !== 'RECORD_USED_BY') return null;
+  const usages = Array.isArray(data.data.usages) ? data.data.usages as Array<{ type?: unknown; total?: unknown }> : [];
+  const count = usages.filter((usage) => usage.type === 'documents').reduce((sum, usage) => sum + Number(usage.total ?? 0), 0);
+  return { total: count, usage: [{ record: 'documents', count }] };
+}
+
+type TypeRowProps = {
+  rowKey: string;
+  /** Null for a row added in the dialog that the server has not created yet. */
+  item: DocumentTypeItem | null;
+  autosave: SettingsAutosave;
+  send: (key: string, change: TypeChange) => Promise<void>;
+  nameTaken: (name: string, key: string) => boolean;
+  focusName: boolean;
+  onFocused: () => void;
+  onActive: (active: boolean) => void;
+  onDelete: (name: string) => void;
+};
+
+/** One type: its name, description and order saved as they are typed, Stop offering saved when ticked. */
+function TypeRow({ rowKey, item, autosave, send, nameTaken, focusName, onFocused, onActive, onDelete }: TypeRowProps) {
+  const { t } = useTranslation(['knowledge', 'common']);
+  const storedName = item?.name ?? '';
+  // A built-in type shows its shipped description in the language of the person until the
+  // organisation rewrites it; typing that text back gives the type its shipped description again.
+  const shipped = shippedDescriptionOf(item);
+  const shippedText = shipped ? t(`typesManager.shippedDescriptions.${shipped.key}`) : null;
+  const storedDescription = shipped && item?.description === shipped.source ? shippedText ?? '' : item?.description ?? '';
+  const storedOrder = String(item?.display_order ?? 0);
+  const name = useFieldDraft(storedName);
+  const description = useFieldDraft(storedDescription);
+  const order = useFieldDraft(storedOrder);
+  const nameRef = React.useRef<HTMLInputElement | null>(null);
+  const errorIds = { name: React.useId(), description: React.useId(), order: React.useId(), active: React.useId() };
+
+  // Read when the server answers: the text then in the field.
+  const drafts = React.useRef({ name: name.draft, description: description.draft, order: order.draft });
+  drafts.current = { name: name.draft, description: description.draft, order: order.draft };
+
+  React.useEffect(() => {
+    if (!focusName) return;
+    nameRef.current?.focus();
+    onFocused();
+  }, [focusName, onFocused]);
+
+  const field = (part: string) => `${rowKey}.${part}`;
+  const created = !!item;
+  const builtIn = !!item?.is_system;
+  const label = item?.name ?? '';
+
+  /** A save of one text field: refused, the stored value shows again (unless typed since). */
+  const textSave = (part: 'name' | 'description' | 'order', value: string, change: TypeChange, restore: () => void) => async () => {
+    try {
+      await send(rowKey, change);
+    } catch (failure) {
+      // A row not created yet has no stored value: the name typed stays, with its refusal.
+      if (!isTransientSaveFailure(failure) && created && drafts.current[part] === value) restore();
+      throw failure;
+    }
+  };
+
+  const trimmedName = name.draft.trim();
+  const nameIssue = trimmedName === storedName
+    ? null
+    : !trimmedName ? (created ? t('common:enumEditor.nameRequired') : null)
+      : nameTaken(trimmedName, rowKey) ? t('common:enumEditor.nameExists') : null;
+
+  const onName = (value: string) => {
+    name.setDraft(value);
+    const next = value.trim();
+    const refused = !next || nameTaken(next, rowKey);
+    autosave.type(field('name'), refused || next === storedName
+      ? null
+      : textSave('name', value, { name: next }, () => name.setDraft(storedName)));
+  };
+
+  const onDescription = (value: string) => {
+    description.setDraft(value);
+    const next = value.trim();
+    autosave.type(field('description'), next === storedDescription
+      ? null
+      : textSave('description', value, { description: shipped && next === shippedText ? shipped.source : next || null }, () => description.setDraft(storedDescription)));
+  };
+
+  const onOrder = (value: string) => {
+    order.setDraft(value);
+    const next = Number(value);
+    const valid = value.trim() !== '' && Number.isInteger(next) && next >= 0;
+    autosave.type(field('order'), !valid || String(next) === storedOrder
+      ? null
+      : textSave('order', value, { display_order: next }, () => order.setDraft(storedOrder)));
+  };
+
+  const refusal = (part: string) => {
+    const failure = autosave.errorOf(field(part));
+    return failure ? getApiErrorMessage(failure, t, t('typesManager.messages.saveFailed')) : null;
+  };
+  const nameError = nameIssue ?? refusal('name');
+  const descriptionError = refusal('description');
+  const orderError = refusal('order');
+  const activeError = refusal('active');
+  const aria = (error: string | null, id: string) => (error ? { 'aria-describedby': id, 'aria-invalid': true as const } : {});
+  const errorLine = (error: string | null, id: string) => (error ? <Typography id={id} sx={errorLineSx}>{error}</Typography> : null);
+  const deletable = !builtIn && !item?.is_default;
+  // A built-in type is always offered: no box, except on one an earlier version let the
+  // organisation retire, so it can be offered again.
+  const retirable = !builtIn || !item?.is_active;
+
+  return (
+    <tr>
+      <Box component="td" sx={cellSx}>
+        {builtIn ? (
+          <Stack direction="row" spacing={1} alignItems="baseline" sx={{ py: 0.5 }}>
+            <Typography sx={{ fontSize: 13, color: 'kanap.text.primary' }}>{item?.name}</Typography>
+            <Typography sx={quietSx}>{t('typesManager.flags.builtIn')}</Typography>
+            {item?.is_default && <Typography sx={quietSx}>{t('typesManager.flags.default')}</Typography>}
+          </Stack>
+        ) : (
+          <>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <TextField
+                variant="standard"
+                size="small"
+                value={name.draft}
+                inputRef={nameRef}
+                onChange={(event) => onName(event.target.value)}
+                onFocus={name.onFocus}
+                onBlur={() => {
+                  name.onBlur();
+                  autosave.commit();
+                }}
+                error={!!nameError}
+                inputProps={{
+                  'aria-label': created ? t('typesManager.fieldOf.name', { name: label }) : t('typesManager.fieldOf.newName'),
+                  ...aria(nameError, errorIds.name),
+                }}
+                sx={textCellSx}
+              />
+              {item?.is_default && <Typography sx={quietSx}>{t('typesManager.flags.default')}</Typography>}
+            </Stack>
+            {errorLine(nameError, errorIds.name)}
+          </>
+        )}
+      </Box>
+      <Box component="td" sx={cellSx}>
+        <TextField
+          variant="standard"
+          size="small"
+          value={description.draft}
+          disabled={!created}
+          onChange={(event) => onDescription(event.target.value)}
+          onFocus={description.onFocus}
+          onBlur={() => {
+            description.onBlur();
+            autosave.commit();
+          }}
+          error={!!descriptionError}
+          inputProps={{ 'aria-label': t('typesManager.fieldOf.description', { name: label }), ...aria(descriptionError, errorIds.description) }}
+          sx={textCellSx}
+        />
+        {errorLine(descriptionError, errorIds.description)}
+      </Box>
+      <Box component="td" sx={cellSx}>
+        <TextField
+          variant="standard"
+          size="small"
+          type="number"
+          value={order.draft}
+          disabled={!created}
+          onChange={(event) => onOrder(event.target.value)}
+          onFocus={order.onFocus}
+          onBlur={() => {
+            order.onBlur();
+            // An empty or invalid order is never sent: the stored one shows again.
+            const next = Number(drafts.current.order);
+            if (drafts.current.order.trim() === '' || !Number.isInteger(next) || next < 0) order.setDraft(storedOrder);
+            autosave.commit();
+          }}
+          error={!!orderError}
+          inputProps={{ min: 0, step: 1, 'aria-label': t('typesManager.fieldOf.order', { name: label }), ...aria(orderError, errorIds.order) }}
+          sx={numberCellSx}
+        />
+        {errorLine(orderError, errorIds.order)}
+      </Box>
+      <Box component="td" sx={cellSx}>
+        {retirable && (
+          <Checkbox
+            size="small"
+            checked={!!item && !item.is_active}
+            disabled={!created || !!item?.is_default}
+            onChange={(event) => onActive(!event.target.checked)}
+            inputProps={{ 'aria-label': t('typesManager.fieldOf.stopOffering', { name: label }), ...aria(activeError, errorIds.active) }}
+            sx={{ p: 0.5 }}
+          />
+        )}
+        {errorLine(activeError, errorIds.active)}
+      </Box>
+      <Box component="td" sx={(theme) => ({ ...cellSx(theme), textAlign: 'right' })}>
+        {deletable && (
+          <Tooltip title={t('common:buttons.delete')}>
+            <IconButton
+              size="small"
+              aria-label={t('typesManager.delete', { name: label || t('typesManager.fieldOf.newName') })}
+              onClick={() => onDelete(label)}
+              sx={{ width: 26, height: 26, color: 'kanap.text.secondary' }}
+            >
+              <DeleteOutlineIcon sx={{ fontSize: 17 }} />
+            </IconButton>
+          </Tooltip>
+        )}
+      </Box>
+    </tr>
   );
 }

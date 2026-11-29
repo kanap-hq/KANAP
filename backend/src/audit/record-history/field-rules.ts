@@ -16,6 +16,11 @@ export type HistoryFieldRule = {
    * body says "Content changed" and never its text. Absent, the field never becomes a change.
    */
   changedWord?: string;
+  /**
+   * A flag of the writer (`protocols_changed: true`): rows of their own changed, which the payload
+   * does not hold. Shown in the history; a count of changed fields leaves it to the children.
+   */
+  listChanged?: true;
 };
 
 /** The allow-list of one audit label: a field absent from it is never copied from a payload. */
@@ -23,6 +28,9 @@ export type HistoryFields = Readonly<Record<string, HistoryFieldRule>>;
 
 /** A field the record shows, resolved as a reference of `family` when it names another record. */
 export const shown = (family?: FamilyKey): HistoryFieldRule => (family ? { family } : {});
+
+/** The flag a writer sets when rows of their own changed (`protocols_changed: true`): shown, never a field. */
+export const listChanged = (): HistoryFieldRule => ({ listChanged: true });
 
 /** A field the history never presents, with the reason written for the next reader. */
 export const hidden = (reason: string): HistoryFieldRule => ({ hidden: reason });
