@@ -22,7 +22,11 @@ const HIDDEN_FIELDS_NAMED_BY_THE_DETAIL = [
   'capex_items.analytics_category_id analytics_category',
   'portfolio_project_time_entries.logged_by_id user',
   'task_time_entries.logged_by_id user',
-] as const;
+  // The line a budget line's rows belong to (its versions, contacts, links and attachments, and its
+  // own former keys), under both labels: the detail names the line under the reader's rights.
+  ...['spend', 'capex'].flatMap((nature) => [`${nature}_items`, `${nature}_versions`, `${nature}_item_contacts`, `${nature}_links`, `${nature}_attachments`]
+    .flatMap((label) => ['spend_item_id', 'capex_item_id', ...(label.endsWith('_items') ? ['item_id'] : [])].map((field) => `${label}.${field} budget_line`))),
+];
 
 // The allow-list of the history (review I1): every physical column of `spend_items` is classified,
 // shown or hidden with its reason, so a new column fails this spec until it is classified. The
