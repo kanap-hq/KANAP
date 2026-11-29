@@ -2223,7 +2223,6 @@
       "darkAlt": "Aperçu du logo du mode sombre",
       "previews": {
         "dark": "Aperçu en-tête sombre",
-        "darkHidden": "Aperçu en-tête sombre (logo masqué)",
         "light": "Aperçu en-tête clair"
       },
       "title": "Logo",

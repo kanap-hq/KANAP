@@ -44,6 +44,19 @@ describe('AuthFrame', () => {
     }
   });
 
+  it('shows the product logo of the mode where the workspace has no logo for it', () => {
+    tenant.value = { ...tenant.value, logoUrl: '/api/public/branding/logo?v=1', useLogoInDark: false };
+    theme.resolvedMode = 'dark';
+    try {
+      render(<AuthFrame><div /></AuthFrame>);
+      expect(screen.getByRole('img', { name: PRODUCT_NAME })).toHaveAttribute('src', '/brand/kadratis-logo-inverse.svg');
+      expect(screen.queryByText('Acme Industries')).not.toBeInTheDocument();
+    } finally {
+      theme.resolvedMode = 'light';
+      tenant.value = { ...tenant.value, logoUrl: null };
+    }
+  });
+
   it('names the workspace next to the product symbol when it chose its name, with or without a logo', () => {
     for (const logoUrl of [null, '/api/public/branding/logo?v=1']) {
       tenant.value = { ...tenant.value, logoUrl, useWorkspaceName: true };

@@ -21,13 +21,12 @@ export function headerLogoUrl(source: HeaderLogoSource, mode: 'light' | 'dark'):
 }
 
 /**
- * What the header and the sign-in page show: the workspace's own logo as above, the product's full
- * logo when the workspace has none of its own, or null for the workspace name (chosen in place of
- * any logo, or no own logo for the mode). The platform console keeps its name.
+ * What the header and the sign-in page show: the workspace's own logo for the mode, as above, else
+ * the product's full logo of that mode; null for the workspace name, only when the workspace chose
+ * it in place of any logo. The platform console keeps its name.
  */
 export function headerLogo(source: HeaderLogoSource, mode: 'light' | 'dark'): { url: string; product: boolean } | null {
   if (source.isPlatformHost || source.useWorkspaceName) return null;
-  if (!source.logoUrl && !source.darkLogoUrl) return { url: productLogoUrl(mode), product: true };
   const url = headerLogoUrl(source, mode);
-  return url ? { url, product: false } : null;
+  return url ? { url, product: false } : { url: productLogoUrl(mode), product: true };
 }

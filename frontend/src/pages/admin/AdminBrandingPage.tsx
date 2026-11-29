@@ -31,7 +31,7 @@ import { isTransientSaveFailure } from '../../hooks/useAutosave';
 import { formatDecimal } from '../../i18n/formatters';
 import { useLocale } from '../../i18n/useLocale';
 import { headerLogo } from '../../tenant/headerLogo';
-import { PRODUCT_NAME } from '../../config/product';
+import { PRODUCT_NAME, productLogoUrl } from '../../config/product';
 
 const ORGANIZATION_NAME_MAX = 120;
 /** The server's limit for an image (`ATTACHMENT_MAX_BYTES`): a larger file is refused before it is sent. */
@@ -139,14 +139,13 @@ function draftsOf(settings: BrandingSettings): Drafts {
 
 type HeaderPreviewProps = {
   label: string;
-  /** The workspace name the header shows when there is no logo. */
-  name: string;
   logoAlt: string;
   dark?: boolean;
-  logoUrl: string | null;
+  /** The logo the header shows in the preview's mode: the workspace's, else the product's. */
+  logoUrl: string;
 };
 
-function HeaderPreview({ label, name, logoAlt, dark = false, logoUrl }: HeaderPreviewProps) {
+function HeaderPreview({ label, logoAlt, dark = false, logoUrl }: HeaderPreviewProps) {
   return (
     <Paper
       variant="outlined"
@@ -162,13 +161,7 @@ function HeaderPreview({ label, name, logoAlt, dark = false, logoUrl }: HeaderPr
         {label}
       </Typography>
       <Box sx={{ minHeight: 42, mt: 0.5, display: 'flex', alignItems: 'center' }}>
-        {logoUrl ? (
-          <Box component="img" src={logoUrl} alt={logoAlt} sx={{ maxHeight: 32, maxWidth: 180, objectFit: 'contain' }} />
-        ) : (
-          <Typography variant="h6" noWrap sx={{ color: dark ? '#FFFFFF' : '#111827' }}>
-            {name}
-          </Typography>
-        )}
+        <Box component="img" src={logoUrl} alt={logoAlt} sx={{ maxHeight: 32, maxWidth: 180, objectFit: 'contain' }} />
       </Box>
     </Paper>
   );
@@ -183,7 +176,6 @@ export default function AdminBrandingPage() {
   const notify = useNotify();
   const {
     isPlatformHost,
-    organisationName,
     logoUrl,
     darkLogoUrl,
     refreshTenantInfo,
@@ -422,9 +414,10 @@ export default function AdminBrandingPage() {
   const lowDarkContrast = !!darkContrast && darkContrast.ratio < 4.5;
 
   // Each preview shows the logo the header takes in its mode: the workspace's (dark mode takes its
-  // own, else the light one when the switch allows it), else the product's. Ticking the name greys
-  // them; they keep showing the logos, which stay stored.
-  const previewLogo = (mode: LogoVariant) => headerLogo({ logoUrl, darkLogoUrl, useLogoInDark }, mode);
+  // own, else the light one when the switch allows it), else the product's of that mode. Ticking the
+  // name greys them; they keep showing the logos, which stay stored.
+  const previewLogo = (mode: LogoVariant) => headerLogo({ logoUrl, darkLogoUrl, useLogoInDark }, mode)
+    ?? { url: productLogoUrl(mode), product: true };
   const lightPreview = previewLogo('light');
   const darkPreview = previewLogo('dark');
   const canRestore = !!settings && (
@@ -446,18 +439,16 @@ export default function AdminBrandingPage() {
           <Box sx={{ opacity: useWorkspaceName ? 0.5 : 1 }}>
             {variant === 'dark' ? (
               <HeaderPreview
-                name={organisationName}
-                label={darkPreview ? t('branding.logo.previews.dark') : t('branding.logo.previews.darkHidden')}
-                logoAlt={darkPreview?.product ? PRODUCT_NAME : t('branding.logo.darkAlt')}
+                label={t('branding.logo.previews.dark')}
+                logoAlt={darkPreview.product ? PRODUCT_NAME : t('branding.logo.darkAlt')}
                 dark
-                logoUrl={darkPreview?.url ?? null}
+                logoUrl={darkPreview.url}
               />
             ) : (
               <HeaderPreview
-                name={organisationName}
                 label={t('branding.logo.previews.light')}
-                logoAlt={lightPreview?.product ? PRODUCT_NAME : t('branding.logo.alt')}
-                logoUrl={lightPreview?.url ?? null}
+                logoAlt={lightPreview.product ? PRODUCT_NAME : t('branding.logo.alt')}
+                logoUrl={lightPreview.url}
               />
             )}
           </Box>

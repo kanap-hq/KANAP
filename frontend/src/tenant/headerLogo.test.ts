@@ -28,11 +28,15 @@ describe('headerLogo', () => {
     expect(headerLogo(none, 'dark')).toEqual({ url: '/brand/kadratis-logo-inverse.svg', product: true });
   });
 
-  it('shows the workspace\'s own logo as before, the name where it has none for the mode', () => {
+  it('shows the workspace\'s own logo for the mode, else the product logo of that mode', () => {
     expect(headerLogo({ logoUrl: '/light', darkLogoUrl: '/dark', useLogoInDark: false }, 'dark')).toEqual({ url: '/dark', product: false });
     expect(headerLogo({ logoUrl: '/light', darkLogoUrl: null, useLogoInDark: true }, 'dark')).toEqual({ url: '/light', product: false });
-    expect(headerLogo({ logoUrl: '/light', darkLogoUrl: null, useLogoInDark: false }, 'dark')).toBeNull();
-    expect(headerLogo({ logoUrl: null, darkLogoUrl: '/dark', useLogoInDark: true }, 'light')).toBeNull();
+    expect(headerLogo({ logoUrl: '/light', darkLogoUrl: null, useLogoInDark: false }, 'light')).toEqual({ url: '/light', product: false });
+    // A light logo kept out of dark mode: the product logo there, never the name.
+    expect(headerLogo({ logoUrl: '/light', darkLogoUrl: null, useLogoInDark: false }, 'dark')).toEqual({ url: '/brand/kadratis-logo-inverse.svg', product: true });
+    // A dark logo only: the product logo in light mode.
+    expect(headerLogo({ logoUrl: null, darkLogoUrl: '/dark', useLogoInDark: true }, 'light')).toEqual({ url: '/brand/kadratis-logo-couleur.svg', product: true });
+    expect(headerLogo({ logoUrl: null, darkLogoUrl: '/dark', useLogoInDark: true }, 'dark')).toEqual({ url: '/dark', product: false });
   });
 
   it('shows the name in place of any logo when the workspace chose it', () => {

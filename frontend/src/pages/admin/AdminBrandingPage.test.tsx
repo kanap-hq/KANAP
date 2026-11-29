@@ -319,6 +319,16 @@ describe('AdminBrandingPage workspace name in place of the logo', () => {
     expect(screen.getByText('Dark header preview')).toBeInTheDocument();
   });
 
+  it('shows the product logo in the dark preview when the light logo is kept out of dark mode', async () => {
+    stored = { ...DEFAULTS, has_logo: true, logo_version: 1 };
+    renderPage();
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Use the light mode logo' }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/branding/settings', { use_logo_in_dark: false }));
+    expect(screen.getByRole('img', { name: 'Logo preview' })).toHaveAttribute('src', '/api/public/branding/logo?v=1');
+    expect(screen.getByRole('img', { name: 'Kadratis' })).toHaveAttribute('src', '/brand/kadratis-logo-inverse.svg');
+    expect(screen.getByText('Dark header preview')).toBeInTheDocument();
+  });
+
   it('is off by default, and saves at once when ticked', async () => {
     renderPage();
     await screen.findByRole('textbox', { name: 'Workspace name' });

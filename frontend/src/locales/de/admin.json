@@ -2223,7 +2223,6 @@
       "darkAlt": "Vorschau des Logos für den Dunkelmodus",
       "previews": {
         "dark": "Vorschau dunkle Kopfzeile",
-        "darkHidden": "Vorschau dunkle Kopfzeile (Logo ausgeblendet)",
         "light": "Vorschau helle Kopfzeile"
       },
       "title": "Logo",

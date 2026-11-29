@@ -86,7 +86,12 @@ vi.mock('./onboarding/onboardingApi', async () => {
   };
 });
 
-const tenant = vi.hoisted(() => ({ logoUrl: null as string | null, isPlatformHost: false, useWorkspaceName: false }));
+const tenant = vi.hoisted(() => ({
+  logoUrl: null as string | null,
+  darkLogoUrl: null as string | null,
+  isPlatformHost: false,
+  useWorkspaceName: false,
+}));
 
 vi.mock('../tenant/TenantContext', () => ({
   useTenant: () => ({
@@ -94,6 +99,7 @@ vi.mock('../tenant/TenantContext', () => ({
     tenantName: 'Acme',
     organisationName: 'Acme Industries',
     logoUrl: tenant.logoUrl,
+    darkLogoUrl: tenant.darkLogoUrl,
     useLogoInDark: false,
     useWorkspaceName: tenant.useWorkspaceName,
   }),
@@ -169,6 +175,17 @@ describe('Layout header', () => {
     expect(getComputedStyle(logo).height).toBe('36px');
     expect(getComputedStyle(logo).maxWidth).toBe('120px');
     expect(screen.queryByText('Acme Industries')).not.toBeInTheDocument();
+  });
+
+  it('shows the product logo of the mode when the workspace has a dark mode logo only', () => {
+    tenant.darkLogoUrl = '/dark.png';
+    try {
+      renderShell();
+      expect(screen.getByRole('img', { name: 'Kadratis' })).toHaveAttribute('src', '/brand/kadratis-logo-couleur.svg');
+      expect(screen.queryByText('Acme Industries')).not.toBeInTheDocument();
+    } finally {
+      tenant.darkLogoUrl = null;
+    }
   });
 
   it('names the workspace\'s organisation in place of any logo when it chose its name', () => {

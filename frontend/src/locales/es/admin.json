@@ -2223,7 +2223,6 @@
       "darkAlt": "Vista previa del logo del modo oscuro",
       "previews": {
         "dark": "Vista previa encabezado oscuro",
-        "darkHidden": "Vista previa encabezado oscuro (logo oculto)",
         "light": "Vista previa encabezado claro"
       },
       "title": "Logo",

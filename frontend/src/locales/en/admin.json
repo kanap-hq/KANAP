@@ -2223,7 +2223,6 @@
       "darkAlt": "Dark mode logo preview",
       "previews": {
         "dark": "Dark header preview",
-        "darkHidden": "Dark header preview (logo hidden)",
         "light": "Light header preview"
       },
       "title": "Logo",
