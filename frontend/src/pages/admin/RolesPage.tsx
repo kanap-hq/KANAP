@@ -129,9 +129,11 @@ export default function RolesPage() {
   /**
    * One right chosen: sent at once, alone, with the tasks right as stored (so the server adds no
    * tasks right on its own, and the rights another administrator changed meanwhile stay theirs).
+   * Nothing is chosen before the role's rights are read: the stored tasks right is not known yet.
    * Refused: the stored level shows again, the refusal under the selector. A busy server keeps the choice.
    */
   const chooseLevel = (role: Role, resource: string, level: PermissionLevel) => {
+    if (!qc.getQueryData<Matrix>(['role-perms', role.id])) return;
     const settle = () => setChosen((current) => {
       const mine = { ...(current[role.id] ?? {}) };
       if (!(resource in mine) || mine[resource] !== level) return current;
@@ -140,8 +142,11 @@ export default function RolesPage() {
     });
     setChosen((current) => ({ ...current, [role.id]: { ...(current[role.id] ?? {}), [resource]: level } }));
     autosave.choose(`${role.id}:perm:${resource}`, async () => {
-      const tasks = qc.getQueryData<Matrix>(['role-perms', role.id])?.tasks ?? null;
-      const permissions = resource === 'tasks' ? { tasks: level } : { [resource]: level, tasks };
+      const stored = qc.getQueryData<Matrix>(['role-perms', role.id]);
+      // The tasks right goes only as read from the server, never as a guess.
+      const permissions = resource === 'tasks' || !stored || !('tasks' in stored)
+        ? { [resource]: level }
+        : { [resource]: level, tasks: stored.tasks ?? null };
       try {
         const res = await api.put(`/roles/${role.id}/permissions`, { permissions });
         qc.setQueryData<Matrix>(['role-perms', role.id], (current) => matrixAfterSave(current, res.data as Record<string, PermissionLevel>));
@@ -412,6 +417,9 @@ export default function RolesPage() {
                   </Stack>
                   {permsError ? (
                     <Typography role="alert" sx={{ fontSize: 13, color: 'kanap.danger' }}>{permsError}</Typography>
+                  ) : !perms ? (
+                    // The rights are not read yet: no selector, so no level is shown or chosen before them.
+                    <Typography sx={{ fontSize: 13, color: 'kanap.text.tertiary' }}>{t('common:status.loading')}</Typography>
                   ) : (
                     <>
                       {kept && <Typography role="alert" sx={{ ...refusalSx, mb: 2 }}>{kept}</Typography>}

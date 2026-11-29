@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
@@ -10,6 +10,16 @@ import deAdmin from '../../locales/de/admin.json';
 import esAdmin from '../../locales/es/admin.json';
 import { KanapDialogProvider } from '../../components/design';
 import RolesPage from './RolesPage';
+
+// A query that finds nothing fails at once on its first line: printing this page's whole DOM in
+// the message takes longer than the test's time limit, which then hides the assertion.
+configure({
+  getElementError: (message) => {
+    const error = new Error(String(message ?? '').split('\n')[0]);
+    error.name = 'TestingLibraryElementError';
+    return error;
+  },
+});
 
 const api = vi.hoisted(() => ({ get: vi.fn(), delete: vi.fn(), post: vi.fn(), put: vi.fn() }));
 const roles = vi.hoisted(() => ({ items: [] as Array<Record<string, unknown>> }));
@@ -103,6 +113,10 @@ function frenchBuiltIn(key: string): string | undefined {
   const value = entry?.[path[3] as 'name' | 'description'];
   return typeof value === 'string' ? value : undefined;
 }
+
+// The tests of a saving rule get the time to fail on their assertion: on a page that breaks the
+// rule, the waits that precede it run to their own limit first.
+const RULE_TEST_TIMEOUT = 15_000;
 
 const combobox = (resource: string) => screen.getByRole('combobox', { name: `roles.resources.${resource}` });
 
@@ -262,13 +276,13 @@ describe('RolesPage rights saved when chosen', () => {
     renderPage();
     await within(await screen.findByRole('combobox', { name: 'roles.resources.budget' })).findByText('roles.levels.reader');
     await choose('budget', 'admin');
-    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
-    expect(api.put).toHaveBeenCalledWith('/roles/r1/permissions', { permissions: { budget: 'admin', tasks: 'reader' } });
+    await waitFor(() => expect(api.put).toHaveBeenCalled());
+    expect(api.put.mock.calls, 'one request for one right').toEqual([['/roles/r1/permissions', { permissions: { budget: 'admin', tasks: 'reader' } }]]);
     await waitFor(() => expect(screen.getAllByRole('status').some((node) => node.textContent === 'common:status.saved')).toBe(true));
     expect(within(combobox('budget')).getByText('roles.levels.admin')).toBeTruthy();
     expect(within(combobox('contracts')).getByText('roles.levels.none')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /save/i })).toBeNull();
-  });
+  }, RULE_TEST_TIMEOUT);
 
   it('sends three rights chosen quickly one after the other, in order', async () => {
     const first = deferred<{ data: Record<string, string> }>();
@@ -297,23 +311,64 @@ describe('RolesPage rights saved when chosen', () => {
   });
 
   it('shows a refusal under the selector that caused it, with the stored level again', async () => {
+    const second = deferred<{ data: Record<string, string> }>();
     api.put
       .mockRejectedValueOnce({ response: { status: 403, data: { code: 'administrator_required', message: 'Only an Administrator can do this.' } } })
-      .mockResolvedValueOnce({ data: { budget: 'reader', contracts: 'reader', tasks: 'reader', suppliers: 'reader' } });
+      .mockImplementationOnce(() => second.promise);
     renderPage();
     await within(await screen.findByRole('combobox', { name: 'roles.resources.budget' })).findByText('roles.levels.reader');
     await choose('budget', 'admin');
     await choose('contracts', 'reader');
-    const refusal = await screen.findByText('errors:administrator_required');
-    expect(combobox('budget').getAttribute('aria-describedby')).toBe(refusal.id);
-    expect(combobox('budget').getAttribute('aria-invalid')).toBe('true');
-    expect(within(combobox('budget')).getByText('roles.levels.reader')).toBeTruthy();
-    // The other right went through, without the refusal.
+    // The second request leaves once the first one has answered: the refusal is on the page by then.
     await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2));
-    expect(within(combobox('contracts')).getByText('roles.levels.reader')).toBeTruthy();
+    await act(async () => { second.resolve({ data: { budget: 'reader', contracts: 'reader', tasks: 'reader', suppliers: 'reader' } }); });
+    const refusal = screen.queryByText('errors:administrator_required');
+    expect(refusal, 'the refusal sentence on the page').not.toBeNull();
+    expect(combobox('budget').getAttribute('aria-describedby'), 'the refusal under the budget selector').toBe(refusal?.id);
+    expect(combobox('budget').getAttribute('aria-invalid')).toBe('true');
+    expect(combobox('budget').textContent, 'the stored budget level shown again').toBe('roles.levels.reader');
+    // The other right went through, without the refusal.
+    expect(combobox('contracts').textContent).toBe('roles.levels.reader');
     expect(combobox('contracts').getAttribute('aria-invalid')).toBeNull();
     expect(screen.queryByText(/Only an Administrator/)).toBeNull();
-  });
+  }, RULE_TEST_TIMEOUT);
+
+  it('offers no selector before the rights of the role are read, then sends the stored tasks right', async () => {
+    serve({ r1: { budget: 'reader', tasks: 'member' } });
+    const matrix = deferred<{ data: Record<string, string | null> }>();
+    const served = api.get.getMockImplementation()!;
+    api.get.mockImplementation((url: string) => (url === '/roles/r1/permissions' ? matrix.promise : served(url)));
+    api.put.mockResolvedValue({ data: { budget: 'admin', tasks: 'member' } });
+    renderPage();
+    expect((await screen.findAllByText('Buyers')).length).toBeGreaterThan(0);
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/roles/r1/permissions'));
+    expect(screen.queryAllByRole('combobox'), 'no selector while the rights are read').toEqual([]);
+    expect(screen.getByText('common:status.loading')).toBeTruthy();
+    expect(api.put).not.toHaveBeenCalled();
+    await act(async () => { matrix.resolve({ data: { ...EMPTY_MATRIX, budget: 'reader', tasks: 'member' } }); });
+    await waitFor(() => expect(combobox('budget').textContent).toBe('roles.levels.reader'));
+    await choose('budget', 'admin');
+    await choose('tasks', '');
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2));
+    // Tasks goes at none only when the person chooses it.
+    expect(api.put.mock.calls.map((call) => call[1])).toEqual([
+      { permissions: { budget: 'admin', tasks: 'member' } },
+      { permissions: { tasks: null } },
+    ]);
+  }, RULE_TEST_TIMEOUT);
+
+  it('offers no selector when the rights of the role cannot be read, and says so once', async () => {
+    const served = api.get.getMockImplementation()!;
+    api.get.mockImplementation((url: string) => (url === '/roles/r1/permissions'
+      ? Promise.reject({ response: { status: 500, data: {} } })
+      : served(url)));
+    renderPage();
+    await waitFor(() => expect(screen.queryAllByRole('alert').length).toBe(1));
+    expect(screen.getByText('roles.messages.loadFailed')).toBeTruthy();
+    expect(screen.queryAllByRole('combobox')).toEqual([]);
+    expect(screen.queryByLabelText('roles.fields.roleName')).toBeNull();
+    expect(api.put).not.toHaveBeenCalled();
+  }, RULE_TEST_TIMEOUT);
 
   it('does not offer None on Contacts while Suppliers gives Contributor or more', async () => {
     serve({ r1: { suppliers: 'contributor', contacts: 'reader' } });
