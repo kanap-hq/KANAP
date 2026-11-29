@@ -155,7 +155,7 @@ The assistant and the [Netbox synchronisation](netbox.md#clusters) follow the sa
 
 ### Deleting a cluster or a member { #deleting-a-cluster-or-a-member }
 
-Before you delete an asset, the confirmation says what goes with it: the clusters it leaves, the members that lose their cluster, and the relations with other assets that are removed. Confirm with **Delete anyway**. The [Audit log](admin.md#audit-log) records these losses: on each cluster it leaves and each asset that held a relation to it, and, for its own members and relations, in the entry of its deletion.
+Before you delete an asset, the confirmation says what goes with it: the clusters it leaves, the members that lose their cluster, and the relations with other assets that are removed. Confirm with **Delete anyway**. The [Audit log](audit-log.md) records these losses: on each cluster it leaves and each asset that held a relation to it, and, for its own members and relations, in the entry of its deletion.
 
 ---
 

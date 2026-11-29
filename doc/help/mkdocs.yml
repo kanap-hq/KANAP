@@ -153,7 +153,11 @@ plugins:
             Business Processes: Processus métier
             Analytics dimensions: Dimensions analytiques
             Administration: Administration
-            "Admin & Users": Utilisateurs
+            Users: Utilisateurs
+            Roles: Rôles
+            Audit log: "Journal d'audit"
+            Billing: Facturation
+            Authentication: Authentification
             Data access: "Accès aux données"
             "Record history": "Historique des fiches"
             Branding: Personnalisation
@@ -247,7 +251,11 @@ plugins:
             Business Processes: Geschäftsprozesse
             Analytics dimensions: Analysedimensionen
             Administration: Administration
-            "Admin & Users": Benutzer
+            Users: Benutzer
+            Roles: Rollen
+            Audit log: "Audit-Protokoll"
+            Billing: Abrechnung
+            Authentication: Authentifizierung
             Data access: Datenzugriff
             "Record history": "Verlauf der Datensätze"
             Branding: Branding
@@ -341,7 +349,11 @@ plugins:
             Business Processes: Procesos de negocio
             Analytics dimensions: Dimensiones analíticas
             Administration: Administración
-            "Admin & Users": Usuarios
+            Users: Usuarios
+            Roles: Roles
+            Audit log: "Registro de auditoría"
+            Billing: Facturación
+            Authentication: Autenticación
             Data access: "Acceso a los datos"
             "Record history": "Historial de los registros"
             Branding: Personalización
@@ -462,11 +474,16 @@ nav:
     - Shared context: agents-shared-context.md
 
   - Administration:
-    - Admin & Users: admin.md
+    - Overview: admin.md
+    - Users: users.md
+    - Roles: roles.md
     - Data access: data-access.md
-    - "Record history": record-history.md
+    - Audit log: audit-log.md
+    - Billing: billing.md
+    - Authentication: authentication.md
     - Branding: branding.md
     - Sample data: sample-data.md
+    - "Record history": record-history.md
     - "AI models": ai-models.md
     - Kad Settings: ai-settings.md
     - "Usage & costs": ai-usage.md

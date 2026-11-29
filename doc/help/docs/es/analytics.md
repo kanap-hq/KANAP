@@ -55,7 +55,7 @@ Un espacio de trabajo nuevo empieza con cuatro dimensiones recomendadas y sus va
 - Haga clic en **Añadir**. Un mensaje lista lo que se creó, por ejemplo «3 dimensiones añadidas: Tipo de coste, Dominio TI, Motivo.»
 - El tipo de coste va a la dimensión por defecto cuando esta no tiene ni nombre ni valores. Si no, se crea como una dimensión nueva, con el código `cost_pool`.
 - Cuando otra dimensión ya tiene el nombre, la nueva recibe un número, por ejemplo **Prioridad (2)**.
-- El [registro de auditoría](admin.md#registro-de-auditoria) anota cada dimensión y cada valor creados.
+- El [registro de auditoría](audit-log.md) anota cada dimensión y cada valor creados.
 
 **Los espacios de trabajo creados antes de las dimensiones recomendadas** conservan tres dimensiones que clasifican las líneas CAPEX, usadas para **Solo CAPEX**, obligatorias y activadas: **PP&E type** (`ppe_type`: Hardware, Software), **Investment type** (`investment_type`: Replacement, Capacity, Productivity, Security, Conformity, Business growth, Other) y **Priority** (`priority`: Mandatory, High, Medium, Low). Sus nombres y valores están en inglés. Funcionan como cualquier otra dimensión.
 
@@ -179,7 +179,7 @@ Para cambiar el orden:
 2. Arrastre las dimensiones a su lugar, con el ratón o con el teclado. Las teclas son las mismas que para los valores: consulte [Ordenar los valores](#ordenar-los-valores).
 3. Haga clic en **Guardar**. **Cancelar** deja el orden como estaba.
 
-El nuevo orden aparece de inmediato. El [Registro de auditoría](admin.md#registro-de-auditoria) registra un cambio por cada dimensión movida, con su posición antes y después.
+El nuevo orden aparece de inmediato. El [Registro de auditoría](audit-log.md) registra un cambio por cada dimensión movida, con su posición antes y después.
 
 ### Dimensiones OPEX o CAPEX
 
@@ -233,7 +233,7 @@ El botón **Eliminar** (icono de papelera) del encabezado elimina la dimensión 
 - Una dimensión cuyos valores no usa ninguna línea pregunta primero, por ejemplo «¿Eliminar Recurrencia?» con «También se eliminan sus 2 valores.», y luego **Eliminar**.
 - Una dimensión que usan líneas de presupuesto pregunta primero, con el número de líneas: «Se eliminan sus 3 valores, y se quita de 6 líneas presupuestarias. Estos datos no se pueden recuperar.» Haga clic en **Eliminar de todos modos** para seguir. Las líneas pierden su valor en esta dimensión, y su historial registra el cambio.
 
-La dimensión por defecto no tiene botón **Eliminar**: no se puede eliminar. El [registro de auditoría](admin.md#registro-de-auditoria) anota la dimensión eliminada con sus recuentos de valores y de líneas, cada valor eliminado y cada línea que perdió un valor.
+La dimensión por defecto no tiene botón **Eliminar**: no se puede eliminar. El [registro de auditoría](audit-log.md) anota la dimensión eliminada con sus recuentos de valores y de líneas, cada valor eliminado y cada línea que perdió un valor.
 
 Para conservar los valores en las líneas, desactive la dimensión en su lugar.
 
@@ -284,7 +284,7 @@ Para cambiar el orden:
 2. Arrastre los valores a su lugar con el ratón. Con el teclado, sitúese en un valor, pulse Espacio o Intro para tomarlo, muévalo con las flechas y pulse Espacio o Intro para soltarlo. Escape lo devuelve a su lugar.
 3. Haga clic en **Guardar**. **Cancelar** deja el orden como estaba.
 
-El nuevo orden aparece de inmediato en las listas y los filtros. El [Registro de auditoría](admin.md#registro-de-auditoria) registra el cambio en la dimensión, con el orden antes y después.
+El nuevo orden aparece de inmediato en las listas y los filtros. El [Registro de auditoría](audit-log.md) registra el cambio en la dimensión, con el orden antes y después.
 
 ### Valores OPEX o CAPEX
 

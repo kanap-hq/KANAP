@@ -23,8 +23,8 @@
 #   - infra/, any Dockerfile: backend full (container-images, admin-password-policy and
 #     data-access-role-script specs);
 #   - doc/help/docs/: backend docs (markdown-size, markdown-worker, admin-password-policy,
-#     ai-help-manual and env-registry read the manual) and frontend (the noDashes locale test
-#     reads it), without the builds;
+#     ai-help-manual, ai-help-manual-links and env-registry read the manual) and frontend (the
+#     noDashes locale test reads it), without the builds;
 #   - anything else (doc/, marketing/, scripts/, root files): no suite; the
 #     script checks of `build (onprem)` always run.
 # The images rule is the former `image files` job, plus the API sources the image check starts

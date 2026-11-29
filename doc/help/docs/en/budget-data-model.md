@@ -192,7 +192,7 @@ Every file below exports and imports from the page that manages the object. Impo
 | Suppliers | Yes | Yes | `name` | [Suppliers](suppliers.md) |
 | Analytics values | Yes | Yes | `axis_code` and `name` | [Analytics dimensions](analytics.md) |
 | Working-day calendars | Yes | Yes | `code`, one row per calendar and year | [Working-day calendars](working-day-calendars.md) |
-| Users | Yes | Yes | `email` | [Users CSV](admin.md#users-csv) |
+| Users | Yes | Yes | `email` | [Users CSV](users.md#users-csv) |
 | Contracts | Yes | Yes | `name` and `supplier_name` | [Contracts](contracts.md). The file does not carry the links to budget lines |
 | Allocations | From the chargeback reports | No | | [Reporting](reports.md) |
 | Quantity and price lines, budget column settings, freezes, currencies | No | No | | Set on the screen |
