@@ -44,13 +44,14 @@ export default function AllTickedFilter({
   const allIds = useMemo(() => Array.from(new Set((options ?? []).map((option) => option.id))), [options]);
   const shown = all ? allIds : ids;
   const { t } = useTranslation('common');
-  const { selected, toIds } = useHeldChoices(options, shown, (id, name) => ({ id, name }), failed);
+  const { selected, toIds, isWaiting } = useHeldChoices(options, shown, (id, name) => ({ id, name }), failed);
 
   return (
     <ReportFilter label={label} width={width} fixedWidth>
       <MultiChoiceField<AllTickedOption>
         size="small"
         options={options ?? []}
+        getOptionWaiting={isWaiting}
         loading={!options && !failed}
         loadError={!options && failed ? t('messages.loadFailed') : undefined}
         disabled={disabled}

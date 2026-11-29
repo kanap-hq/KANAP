@@ -63,4 +63,43 @@ describe('DepartmentMultiSelect', () => {
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
     expect(field.textContent).toBe('Finance');
   });
+
+  it('keeps a chosen department the search no longer returns in the open list once unticked', async () => {
+    const OTHER = { id: 'd-7', item_number: 7, name: 'Payroll', company_id: 'c-3' };
+    apiGet.mockImplementation(async (url: string, config?: { params?: { q?: string } }) => {
+      if (url !== '/departments/lookup') throw new Error(`unexpected ${url}`);
+      const q = config?.params?.q ?? '';
+      return { data: { items: q.toUpperCase() === 'DEPT-5' ? [PAYROLL] : [OTHER], has_more: false } };
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    function Harness() {
+      const [value, setValue] = React.useState<string[]>([]);
+      return <DepartmentMultiSelect label="Departments" companyId="c-3" value={value} onChange={setValue} />;
+    }
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider theme={createAppTheme('light')}>
+          <Harness />
+        </ThemeProvider>
+      </QueryClientProvider>,
+    );
+    const field = screen.getByRole('combobox');
+    const search = () => screen.getByRole('combobox', { name: 'selects.multiChoiceSearch' });
+    fireEvent.mouseDown(field);
+    fireEvent.change(search(), { target: { value: 'DEPT-5' } });
+    fireEvent.click(await screen.findByRole('option', { name: /Finance/ }));
+    fireEvent.keyDown(search(), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+
+    // Reopened on an empty search, the server returns another department: the chosen one is no option.
+    fireEvent.mouseDown(field);
+    await screen.findByRole('option', { name: /Payroll/ });
+    const names = () => within(screen.getByRole('listbox')).getAllByRole('option').map((option) => option.textContent);
+    expect(names()[0]).toContain('Finance');
+    fireEvent.click(screen.getByRole('option', { name: /Finance/ }));
+    expect(screen.getByRole('option', { name: /Finance/ })).toHaveAttribute('aria-selected', 'false');
+    expect(names()[0]).toContain('Finance');
+    fireEvent.click(screen.getByRole('option', { name: /Finance/ }));
+    expect(screen.getByRole('option', { name: /Finance/ })).toHaveAttribute('aria-selected', 'true');
+  });
 });

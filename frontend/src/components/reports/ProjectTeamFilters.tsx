@@ -63,7 +63,7 @@ export function ProjectFilter({ options, value, onChange, failed = false }: Filt
     () => (options ? [...options].sort((a, b) => closedRank(a.status) - closedRank(b.status)) : undefined),
     [options],
   );
-  const { selected, toIds } = useHeldChoices(ordered, value, (id, name) => ({ id, ref: '', name, status: '' }), failed);
+  const { selected, toIds, isWaiting } = useHeldChoices(ordered, value, (id, name) => ({ id, ref: '', name, status: '' }), failed);
   const label = t('reports.weekly.filters.project');
 
   return (
@@ -72,6 +72,7 @@ export function ProjectFilter({ options, value, onChange, failed = false }: Filt
         size="small"
         windowed
         options={ordered ?? []}
+        getOptionWaiting={isWaiting}
         loading={!ordered && !failed}
         loadError={!ordered && failed ? t('common:messages.loadFailed') : undefined}
         value={selected}
@@ -96,7 +97,7 @@ export function ProjectFilter({ options, value, onChange, failed = false }: Filt
 /** Teams. Nothing selected reads as every team. */
 export function TeamFilter({ options, value, onChange, failed = false }: FilterProps<ReportFilterTeam>) {
   const { t } = useTranslation(['portfolio', 'common']);
-  const { selected, toIds } = useHeldChoices(options, value, (id, name) => ({ id, name }), failed);
+  const { selected, toIds, isWaiting } = useHeldChoices(options, value, (id, name) => ({ id, name }), failed);
   const label = t('reports.weekly.filters.team');
 
   return (
@@ -104,6 +105,7 @@ export function TeamFilter({ options, value, onChange, failed = false }: FilterP
       <MultiChoiceField<ReportFilterTeam>
         size="small"
         options={options ?? []}
+        getOptionWaiting={isWaiting}
         loading={!options && !failed}
         loadError={!options && failed ? t('common:messages.loadFailed') : undefined}
         value={selected}

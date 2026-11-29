@@ -103,6 +103,11 @@ export type MultiChoiceFieldProps<T> = {
    * ("every currency"). A search hides it unless its label matches.
    */
   getOptionFirst?: (option: T) => boolean;
+  /**
+   * A row that stands for chosen values while their options load (`useHeldChoices`): once it is
+   * no longer chosen, it leaves the open list and the values it stood for take its place.
+   */
+  getOptionWaiting?: (option: T) => boolean;
   /** A description of a row: a delayed tooltip, and the row's accessible description. */
   getOptionHint?: (option: T) => string | null | undefined;
   /** Groups the rows that were not chosen under headers (sorted by group already). */
@@ -335,6 +340,7 @@ export default function MultiChoiceField<T>({
   getOptionNote,
   getOptionImplied,
   getOptionFirst,
+  getOptionWaiting,
   getOptionHint,
   groupBy,
   separatorAfter,
@@ -422,11 +428,11 @@ export default function MultiChoiceField<T>({
 
   // The rows listed first whatever is chosen, then the chosen values (as they are now, so a label
   // that loaded shows), then a value added meanwhile that no option holds, then the other options.
-  // A row kept from the opening that is now neither chosen nor an option (a row that stood for
-  // values while they loaded) leaves the list, which only holds rows that exist: the chosen values
-  // it stood for take its place among the chosen rows.
-  if (open) {
-    const gone = (item: T) => !value.some((chosen) => same(item, chosen)) && !options.some((option) => same(item, option));
+  // A waiting row kept from the opening that is no longer chosen (its values have loaded) leaves
+  // the list, and the chosen values it stood for take its place. Any other row kept from the
+  // opening stays, chosen or not, so nothing moves under the pointer.
+  if (open && getOptionWaiting) {
+    const gone = (item: T) => getOptionWaiting(item) && !value.some((chosen) => same(item, chosen));
     if (pinned.some(gone)) {
       const kept = pinned.filter((item) => !gone(item));
       setPinned([...kept, ...value.filter((chosen) => !kept.some((item) => same(item, chosen)))]);

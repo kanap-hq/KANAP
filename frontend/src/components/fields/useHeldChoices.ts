@@ -17,7 +17,7 @@ export function useHeldChoices<TOption extends { id: string }>(
   value: string[],
   make: (id: string, label: string) => TOption,
   failed = false,
-): { selected: TOption[]; toIds: (next: TOption[]) => string[] } {
+): { selected: TOption[]; toIds: (next: TOption[]) => string[]; isWaiting: (option: TOption) => boolean } {
   const { t } = useTranslation('common');
   const unavailable = t('selects.valueUnavailable');
   const loadingLabel = failed ? t('messages.loadFailed') : t('selects.loading');
@@ -37,10 +37,11 @@ export function useHeldChoices<TOption extends { id: string }>(
     });
     // The waiting row stands for the identifiers not yet named only while the options load: once
     // they are there, a waiting row kept from before stands for nothing. Each identifier once.
+    const isWaiting = (option: TOption) => option.id === LOADING_ID;
     const toIds = (next: TOption[]) => Array.from(new Set(next.flatMap((option) => (
       option.id === LOADING_ID ? (options ? [] : missing) : [option.id]
     ))));
-    return { selected, toIds };
+    return { selected, toIds, isWaiting };
     // `make` builds a plain row: a new function on each render changes nothing.
   }, [options, value, unavailable, loadingLabel]); // eslint-disable-line react-hooks/exhaustive-deps
 }
