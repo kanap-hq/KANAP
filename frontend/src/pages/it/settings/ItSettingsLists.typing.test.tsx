@@ -77,9 +77,10 @@ describe('A save answered while another field of the list is typed', () => {
       if (String(url).startsWith('/locations')) return { data: { items: LOCATIONS } };
       return { data: { total: 0, usage: [] } };
     });
-    const server = { answer: () => undefined as void };
-    patch.mockImplementation((_url: string, body: Partial<ItOpsSettings>) => new Promise((resolve) => {
+    const server = { answer: () => undefined as void, refuse: (_failure: unknown) => undefined as void };
+    patch.mockImplementation((_url: string, body: Partial<ItOpsSettings>) => new Promise((resolve, reject) => {
       server.answer = () => resolve({ data: { ...settings, ...body } });
+      server.refuse = reject;
     }));
     render(
       <ThemeProvider theme={createAppTheme('light')}>
@@ -95,7 +96,7 @@ describe('A save answered while another field of the list is typed', () => {
     const title = await screen.findByRole('button', { name: /^Subnets/ });
     await wait(50);
     fireEvent.click(title);
-    return { section: title.closest('.MuiAccordion-root') as HTMLElement, answer: () => server.answer() };
+    return { section: title.closest('.MuiAccordion-root') as HTMLElement, answer: () => server.answer(), refuse: (failure: unknown) => server.refuse(failure) };
   }
 
   const vlanOf = (call: number) => (patch.mock.calls[call][1] as { subnets: Array<{ vlan_number: unknown }> }).subnets[0].vlan_number;
@@ -120,6 +121,23 @@ describe('A save answered while another field of the list is typed', () => {
     expect(patch).toHaveBeenCalledTimes(2);
     expect(vlanOf(1)).toBe(125);
     expect(vlan.value).toBe('125');
+  }, 20000);
+
+  it('keeps a VLAN typed while the CIDR before is refused, and sends it after its pause', async () => {
+    const { section, refuse } = await openSubnets();
+    const cidr = within(section).getByDisplayValue('10.1.0.0/24');
+    fireEvent.change(cidr, { target: { value: '10.3.0.0/24' } });
+    fireEvent.blur(cidr);
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    const vlan = within(section).getByRole('spinbutton', { name: 'VLAN 10.3.0.0/24' }) as HTMLInputElement;
+    fireEvent.focus(vlan);
+    fireEvent.change(vlan, { target: { value: '125' } });
+    await act(async () => { refuse(Object.assign(new Error('Bad Request'), { response: { status: 400, data: { message: 'Refused.' } } })); });
+    await wait(50);
+    expect(vlan.value).toBe('125');
+    await wait(800);
+    expect(patch).toHaveBeenCalledTimes(2);
+    expect(vlanOf(1)).toBe(125);
   }, 20000);
 
   it('sends the stored VLAN again when it is typed back while the VLAN before is on its way', async () => {

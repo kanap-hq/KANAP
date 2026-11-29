@@ -258,7 +258,9 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
         void queryClient.invalidateQueries({ predicate: (query) => ['application', 'app-filter', 'interface', 'connection'].some((prefix) => String(query.queryKey[0]).startsWith(prefix)) });
       }
     } catch (error) {
-      if (!isTransientSaveFailure(error)) dispatch({ type: 'revertList', id });
+      // Refused: the stored rows show again, unless the list was changed since it was sent.
+      const unchanged = rowsKeyOf(sendableRows(latestStateRef.current, id)) === rowsKeyOf(rows);
+      if (!isTransientSaveFailure(error) && unchanged) dispatch({ type: 'revertList', id });
       throw error;
     }
   }, [dispatch, locale, queryClient, requested]);
