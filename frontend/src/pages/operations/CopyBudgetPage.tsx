@@ -6,8 +6,8 @@ import {
   Checkbox,
   FormControlLabel,
   InputAdornment,
+  Link,
   MenuItem,
-  Paper,
   Stack,
   Switch,
   TextField,
@@ -21,10 +21,13 @@ import type { CellStyle, ColDef } from 'ag-grid-community';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import ReportLayout, { ReportFilter, reportFilterMenuProps, reportFilterSelectSx } from '../../components/reports/ReportLayout';
+import { ReportFilter, reportFilterMenuProps, reportFilterSelectSx } from '../../components/reports/ReportLayout';
+import ReportExportButton from '../../components/reports/ReportExportButton';
 import AgGridBox from '../../components/AgGridBox';
 import { forgetAllAllocations } from '../../components/finance/allocationsCache';
-import { useKanapDialogs } from '../../components/design';
+import { SettingsPage } from '../../components/settings/SettingsPage';
+import { SettingsSection } from '../../components/settings/SettingsSection';
+import { OperationPanel, type OperationPreviewColumn, type OperationPreviewRow, type OperationStat } from '../../components/settings/OperationPanel';
 import { useBudgetColumns } from '../../hooks/useBudgetColumns';
 import { useFreezeState } from '../../hooks/useFreezeState';
 import FormattedNumberField from '../../components/inputs/FormattedNumberField';
@@ -117,8 +120,7 @@ function LineNotes({ part, year }: { part?: AmountsPart; year: number }) {
  * shows both parts line by line, then one copy writes them (`POST /budget-lines/budget-operations/copy`).
  */
 export default function CopyBudgetPage() {
-  const { t } = useTranslation(['ops']);
-  const dialogs = useKanapDialogs();
+  const { t } = useTranslation(['ops', 'common']);
   const theme = useTheme();
   const locale = useLocale();
   // The application language decides the decimal mark, not the browser.
@@ -155,6 +157,10 @@ export default function CopyBudgetPage() {
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   // Lines whose calendar has no days for the destination year: the user confirms the change after the preview.
   const [acceptCalendarChanges, setAcceptCalendarChanges] = useState<boolean>(false);
+  // Beside the Copy pill: a refusal, a result unknown, a failed preview, or a copy whose table is gone.
+  const [runResult, setRunResult] = useState<{ ok: boolean; message: string } | null>(null);
+  // The grid of every line, under the panel: opened from the first lines.
+  const [showAll, setShowAll] = useState(false);
 
   // Allocations belong to a year: offered only between two years, ticked by default there.
   const yearsDiffer = sourceYear !== destinationYear;
@@ -167,7 +173,7 @@ export default function CopyBudgetPage() {
   };
 
   const natures = SCOPE_NATURES[scope];
-  const { data: freezeData, isLoading: freezeLoading } = useFreezeState(destinationYear);
+  const { data: freezeData, isLoading: freezeLoading, isError: freezeFailed } = useFreezeState(destinationYear);
   const freezeKey = budgetColumns.get(destinationColumn).freezeKey;
   const frozenNatures = copyAmounts ? natures.filter((nature) => freezeData?.summary?.scopes[nature][freezeKey]?.frozen) : [];
 
@@ -199,6 +205,7 @@ export default function CopyBudgetPage() {
   useEffect(() => {
     setOutcome(null);
     setAcceptCalendarChanges(false);
+    setRunResult(null);
   }, [paramsKey]);
 
   // The window's lines joined with the copy's answer, by the rule the API's export runs too.
@@ -237,6 +244,8 @@ export default function CopyBudgetPage() {
       amountsToCopy: outcome
         ? answered.filter((row) => row.amounts && !row.amounts.skipped).length
         : rows.filter((row) => row.sourceValue !== 0 && (overwrite || row.destinationValue === 0)).length,
+      // Lines whose destination amounts the copy replaces ("Overwrite existing data").
+      amountsReplaced: answered.filter((row) => row.amounts && !row.amounts.skipped && row.amounts.currentDestinationValue !== 0).length,
       allocationsToCopy: answered.filter((row) => row.allocations?.action === 'copy').length,
       sourceTotal: rows.reduce((sum, row) => sum + row.sourceValue, 0),
       currentTotal: rows.reduce((sum, row) => sum + row.destinationValue, 0),
@@ -268,9 +277,9 @@ export default function CopyBudgetPage() {
   });
 
   /**
-   * The preview's or the copy's summary: lines, then what each part does or did, then the allocation errors.
-   * The copy answers the lines valid in the destination year; `leftOut` counts the table's other lines, so the
-   * count matches the table.
+   * The preview's or the copy's summary: lines, then what each part does or did, then (for the copy) the
+   * allocation errors, which the preview shows as a refusal above it. The copy answers the lines valid in
+   * the destination year; `leftOut` counts the table's other lines, so the count matches the table.
    */
   const summaryText = (response: CopyBudgetResponse, isDone: boolean, leftOut = 0) => {
     const counts = response.summary;
@@ -283,7 +292,7 @@ export default function CopyBudgetPage() {
       leftOut > 0 ? t('operations.copyBudget.summary.leftOut', { count: leftOut, year: destinationYear }) : null,
       part('amounts'),
       part('allocations'),
-      errors > 0 ? t('operations.copyBudget.summary.errors', { count: errors }) : null,
+      isDone && errors > 0 ? t('operations.copyBudget.summary.errors', { count: errors }) : null,
       isDone && counts.toCheck?.rows ? t('common:bulkEdit.toCheck', { count: counts.toCheck.rows }) : null,
     ].filter(Boolean).join(' ');
   };
@@ -293,13 +302,14 @@ export default function CopyBudgetPage() {
     setIsProcessing(true);
     // A new preview asks for the calendar confirmation again.
     setAcceptCalendarChanges(false);
+    setRunResult(null);
     try {
       const response = await copyBudget(operation(true));
       if (paramsKeyRef.current !== runKey) return;
       setOutcome({ mode: 'preview', response });
     } catch (error) {
       console.error('Copy preview failed:', error);
-      await dialogs.alert(getApiErrorMessage(error, t, t('operations.copyBudget.previewFailed')));
+      setRunResult({ ok: false, message: getApiErrorMessage(error, t, t('operations.copyBudget.previewFailed')) });
     } finally {
       setIsProcessing(false);
     }
@@ -314,26 +324,28 @@ export default function CopyBudgetPage() {
   const handleCopy = async () => {
     const runKey = paramsKey;
     setIsProcessing(true);
+    setRunResult(null);
     try {
       const response = await copyBudget(operation(false));
       await refreshBudget();
       setAcceptCalendarChanges(false);
       if (paramsKeyRef.current !== runKey) {
         // The parameters changed meanwhile: the table would show this copy under other headers. Say it is done, without it.
-        await dialogs.alert(summaryText(response, true));
+        setRunResult({ ok: true, message: summaryText(response, true) });
         return;
       }
       setOutcome({ mode: 'done', response });
     } catch (error) {
       console.error('Copy failed:', error);
       if (copyRefusedByServer(error)) {
-        await dialogs.alert(getApiErrorMessage(error, t, t('operations.copyBudget.copyFailed')));
+        // A frozen column or another operation running (409): the server's refusal; the preview stays.
+        setRunResult({ ok: false, message: getApiErrorMessage(error, t, t('operations.copyBudget.copyFailed')) });
         return;
       }
       // Maybe saved: the preview is stale and the budget is read again.
       setOutcome(null);
       await refreshBudget();
-      await dialogs.alert(t('operations.copyBudget.copyUnknown'));
+      setRunResult({ ok: false, message: t('operations.copyBudget.copyUnknown') });
     } finally {
       setIsProcessing(false);
     }
@@ -367,6 +379,8 @@ export default function CopyBudgetPage() {
           field: 'sourceValue',
           headerName: t('operations.copyBudget.sourceHeader', { column: columnName(sourceColumn), year: sourceYear }),
           width: 150,
+          // The first sort lives on the column: a grid `initialState` would drop the name's flex.
+          initialSort: 'desc',
           type: 'rightAligned',
           valueFormatter: (p) => formatOperationAmount(p.value),
         },
@@ -433,9 +447,6 @@ export default function CopyBudgetPage() {
     return defs;
   }, [scope, copyAmounts, copyAllocations, outcome, sourceColumn, destinationColumn, sourceYear, destinationYear, budgetColumns, locale, theme, t, amountsStatus, allocationsStatus, toneStyle]);
 
-  const statSx = { display: 'flex', flexDirection: 'column', gap: '2px' } as const;
-  const statLabelSx = { fontSize: 12, color: 'kanap.text.tertiary' } as const;
-  const statValueSx = { fontSize: 13, fontWeight: 500, color: 'kanap.text.primary', fontVariantNumeric: 'tabular-nums' } as const;
   const checkboxLabelSx = { fontSize: 13 } as const;
   // Ticks and the switch sit in a box as tall as a field, so they line up with the selects of the bar.
   const controlRowSx = { display: 'flex', alignItems: 'center', gap: 2, height: 32 } as const;
@@ -481,74 +492,237 @@ export default function CopyBudgetPage() {
     ? t('operations.copyBudget.frozenNatureError', { year: destinationYear, column: columnName(destinationColumn), nature: t(`operations.scope.${frozenNatures[0]}`) })
     : t('operations.copyBudget.frozenError', { year: destinationYear, column: columnName(destinationColumn) });
 
+  // The column names or the freeze of the destination year not read: a copy could run under names that
+  // are not the tenant's, or into a frozen column. Nothing is offered.
+  const loadFailed = !!budgetColumns.error || (freezeFailed && !freezeData);
+  const loaded = hasPart && !isLoading;
+  const leftOut = stats.totalLines - stats.answeredLines;
+
+  let message: React.ReactNode;
+  if (!hasPart) message = t('operations.copyBudget.chooseParts');
+  else if (isLoading) message = t('operations.copyBudget.loadingData');
+  else if (!outcome) message = t('operations.copyBudget.previewPrompt');
+
+  const panelStats: OperationStat[] | undefined = loaded ? [
+    { label: t('operations.copyBudget.totalLines'), value: stats.totalLines.toLocaleString(locale) },
+    ...(copyAmounts ? [
+      { label: t(done ? 'operations.copyBudget.amountsCopied' : 'operations.copyBudget.amountsToCopy'), value: stats.amountsToCopy.toLocaleString(locale) },
+      { label: t('operations.copyBudget.sourceTotal'), value: formatOperationAmount(stats.sourceTotal) },
+      { label: t('operations.copyBudget.currentTotal'), value: formatOperationAmount(stats.currentTotal) },
+      ...(outcome && !done ? [{ label: t('operations.copyBudget.afterTotal'), value: formatOperationAmount(stats.afterTotal) }] : []),
+    ] : []),
+    ...(copyAllocations && outcome ? [
+      { label: t(done ? 'operations.copyBudget.allocationsCopied' : 'operations.copyBudget.allocationsToCopy'), value: stats.allocationsToCopy.toLocaleString(locale) },
+    ] : []),
+  ] : undefined;
+
+  // The first lines: with the amounts, the largest source amounts by size; the allocations alone, the page's order.
+  const statusCell = (status: Status | null) => (status ? (
+    <Box
+      component="span"
+      sx={{
+        color: status.tone === 'error' ? 'kanap.danger' : status.tone === 'skip' ? 'kanap.text.tertiary' : 'inherit',
+        fontWeight: status.tone === 'skip' ? 400 : 500,
+      }}
+    >
+      {status.text}
+    </Box>
+  ) : '');
+  const previewColumns: OperationPreviewColumn[] = [
+    { key: 'line', label: t('operations.copyBudget.line') },
+    ...(scope === 'all' ? [{ key: 'nature', label: t('operations.scope.label') }] : []),
+    ...(copyAmounts
+      ? [
+        { key: 'source', label: t('operations.copyBudget.sourceHeader', { column: columnName(sourceColumn), year: sourceYear }), align: 'right' as const },
+        ...(outcome ? [
+          { key: 'after', label: t('operations.copyBudget.afterHeader', { column: columnName(destinationColumn), year: destinationYear }), align: 'right' as const },
+          { key: 'status', label: t('operations.copyBudget.amountsStatus') },
+        ] : []),
+      ]
+      : outcome ? [{ key: 'status', label: t('operations.copyBudget.allocationsStatus') }] : []),
+  ];
+  const previewRows: OperationPreviewRow[] = (copyAmounts ? [...rows].sort((a, b) => Math.abs(b.sourceValue) - Math.abs(a.sourceValue)) : rows)
+    .map((row) => ({
+      id: row.id,
+      cells: {
+        line: row.name,
+        nature: row.nature ? t(`operations.scope.${row.nature}`) : '',
+        source: formatOperationAmount(row.sourceValue),
+        after: formatOperationAmount(copyAfterValue(row)),
+        status: statusCell(copyAmounts ? amountsStatus(row) : allocationsStatus(row)),
+      },
+    }));
+  const allLinesLink = loaded && rows.length > 0 ? (
+    <Link component="button" type="button" onClick={() => setShowAll((open) => !open)} aria-expanded={showAll} sx={{ fontSize: 13 }}>
+      {t(showAll ? 'operations.copyBudget.hideAllLines' : 'operations.copyBudget.showAllLines', { count: rows.length })}
+    </Link>
+  ) : undefined;
+
+  // The question asks with the verb and what is copied, then says the effect in numbers.
+  const columnsNamed = {
+    sourceColumn: columnName(sourceColumn), sourceYear, destinationColumn: columnName(destinationColumn), destinationYear,
+  };
+  let confirmTitle = t('operations.copyBudget.confirmTitleAllocations', { sourceYear, destinationYear });
+  if (copyAmounts) {
+    confirmTitle = copyAllocations
+      ? t('operations.copyBudget.confirmTitleWithAllocations', columnsNamed)
+      : t('operations.copyBudget.confirmTitle', columnsNamed);
+  }
+  const confirmMessage = (
+    <Stack spacing={1}>
+      {copyAmounts && <span>{t('operations.copyBudget.confirmAmounts', { count: stats.amountsToCopy })}</span>}
+      {copyAllocations && <span>{t('operations.copyBudget.confirmAllocations', { count: stats.allocationsToCopy })}</span>}
+      {copyAmounts && overwrite && stats.amountsReplaced > 0 && (
+        <span>{t('operations.copyBudget.confirmReplaced', { count: stats.amountsReplaced })}</span>
+      )}
+      <span>{t('operations.copyBudget.confirmUndoWarning')}</span>
+    </Stack>
+  );
+
+  // The copy's summary beside the pill once it ran; otherwise what the last run left there.
+  const result = done && outcome ? { ok: true, message: summaryText(outcome.response, true, leftOut) } : runResult;
+
+  const notices = (
+    <>
+      {frozenNatures.length > 0 && <Alert severity="error">{frozenMessage}</Alert>}
+
+      {outcome && !done && stats.allocationErrors > 0 && (
+        <Alert severity="error">{t('operations.copyBudget.summary.errors', { count: stats.allocationErrors })}</Alert>
+      )}
+
+      {copyAmounts && !overwrite && !done && stats.withAmounts > 0 && (
+        <Alert severity="warning">{t('operations.copyBudget.existingAmounts', { count: stats.withAmounts })}</Alert>
+      )}
+
+      {outcome && !done && !overwrite && stats.allocationsKept > 0 && (
+        <Alert severity="warning">{t('operations.copyBudget.existingAllocations', { count: stats.allocationsKept, year: destinationYear })}</Alert>
+      )}
+
+      {outcome && !done && !overwrite && stats.methodsReplaced > 0 && (
+        <Alert severity="warning">{t('operations.copyBudget.methodsReplaced', { count: stats.methodsReplaced, year: destinationYear })}</Alert>
+      )}
+
+      {outcome && !done && stats.onDefault > 0 && defaultBasisChanged && (
+        <Alert severity="warning">
+          {t('operations.copyBudget.defaultBasisWarning', {
+            count: stats.onDefault,
+            sourceYear,
+            destinationYear,
+            sourceLabel: ruleLabel(sourceRule),
+            destinationLabel: ruleLabel(destinationRule),
+          })}
+        </Alert>
+      )}
+
+      {!done && stats.calendarChanges > 0 && (
+        <Alert severity="warning">
+          <Typography sx={{ fontSize: 13 }}>
+            {t('operations.copyBudget.calendarAlert', { count: stats.calendarChanges, year: destinationYear })}
+          </Typography>
+          <FormControlLabel
+            control={<Checkbox size="small" checked={acceptCalendarChanges} onChange={(e) => setAcceptCalendarChanges(e.target.checked)} />}
+            label={<Typography sx={{ fontSize: 13 }}>{t('operations.copyBudget.acceptCalendarChanges')}</Typography>}
+            sx={{ mt: 0.5 }}
+          />
+        </Alert>
+      )}
+    </>
+  );
+
   return (
-    <ReportLayout
-      title={t('operations.copyBudget.title')}
-      filters={
-        <>
-          <ItemScopeTabs level="admin" allowAll value={scope} onChange={setScope} disabled={isProcessing} />
-          {yearSelect(t('operations.copyBudget.sourceYear'), sourceYear, (year) => pickYears(year, destinationYear))}
-          {yearSelect(t('operations.copyBudget.destinationYear'), destinationYear, (year) => pickYears(sourceYear, year))}
-          <ReportFilter label={t('operations.copyBudget.partsLabel')} width={0}>
-            <Box sx={controlRowSx}>
-              <Tooltip title={t('operations.copyBudget.amountsHelp')} placement="top" describeChild>
-                <FormControlLabel
-                  sx={controlLabelSx}
-                  control={<Checkbox size="small" sx={controlSx} checked={copyAmounts} disabled={isProcessing} onChange={(e) => setCopyAmounts(e.target.checked)} />}
-                  label={<Typography sx={checkboxLabelSx}>{t('operations.copyBudget.amounts')}</Typography>}
-                />
-              </Tooltip>
-              {yearsDiffer && (
-                <Tooltip title={t('operations.copyBudget.allocationsHelp')} placement="top" describeChild>
+    <SettingsPage title={t('operations.copyBudget.title')} error={loadFailed ? t('operations.copyBudget.loadError') : undefined}>
+      <OperationPanel
+        options={
+          <>
+            <ReportFilter label={t('operations.scope.label')} width={0}>
+              <ItemScopeTabs level="admin" allowAll value={scope} onChange={setScope} disabled={isProcessing} />
+            </ReportFilter>
+            {yearSelect(t('operations.copyBudget.sourceYear'), sourceYear, (year) => pickYears(year, destinationYear))}
+            {yearSelect(t('operations.copyBudget.destinationYear'), destinationYear, (year) => pickYears(sourceYear, year))}
+            <ReportFilter label={t('operations.copyBudget.partsLabel')} width={0}>
+              <Box sx={controlRowSx}>
+                <Tooltip title={t('operations.copyBudget.amountsHelp')} placement="top" describeChild>
                   <FormControlLabel
                     sx={controlLabelSx}
-                    control={<Checkbox size="small" sx={controlSx} checked={allocationsWanted} disabled={isProcessing} onChange={(e) => setAllocationsWanted(e.target.checked)} />}
-                    label={<Typography sx={checkboxLabelSx}>{t('operations.copyBudget.allocations')}</Typography>}
+                    control={<Checkbox size="small" sx={controlSx} checked={copyAmounts} disabled={isProcessing} onChange={(e) => setCopyAmounts(e.target.checked)} />}
+                    label={<Typography sx={checkboxLabelSx}>{t('operations.copyBudget.amounts')}</Typography>}
                   />
                 </Tooltip>
-              )}
+                {yearsDiffer && (
+                  <Tooltip title={t('operations.copyBudget.allocationsHelp')} placement="top" describeChild>
+                    <FormControlLabel
+                      sx={controlLabelSx}
+                      control={<Checkbox size="small" sx={controlSx} checked={allocationsWanted} disabled={isProcessing} onChange={(e) => setAllocationsWanted(e.target.checked)} />}
+                      label={<Typography sx={checkboxLabelSx}>{t('operations.copyBudget.allocations')}</Typography>}
+                    />
+                  </Tooltip>
+                )}
+              </Box>
+            </ReportFilter>
+            {copyAmounts && (
+              <>
+                {columnSelect(t('operations.copyBudget.sourceColumn'), sourceColumn, setSourceColumn)}
+                {columnSelect(t('operations.copyBudget.destinationColumn'), destinationColumn, setDestinationColumn)}
+                <ReportFilter label={t('operations.copyBudget.percentageIncrease')} width={96}>
+                  <Tooltip title={t('operations.copyBudget.percentageHelp')} placement="top" describeChild>
+                    <FormattedNumberField
+                      size="small"
+                      decimals={1}
+                      emit="string"
+                      decimalSeparator={separator}
+                      value={percentageInput}
+                      disabled={isProcessing}
+                      placeholder="0"
+                      onChange={(e) => setPercentageInput(String(e.target.value ?? ''))}
+                      onBlur={(e) => {
+                        const parsed = parseFloat(String(e.target.value ?? '').replace(/\s+/g, '').replace(',', '.'));
+                        setPercentageInput(Number.isFinite(parsed) && parsed !== 0 ? String(parsed) : '');
+                      }}
+                      inputProps={{ 'aria-label': t('operations.copyBudget.percentageIncrease') }}
+                      InputProps={{ endAdornment: <InputAdornment position="end"><Typography sx={{ fontSize: 13, color: 'kanap.text.tertiary' }}>%</Typography></InputAdornment> }}
+                      sx={{ ...reportFilterSelectSx, width: 96 }}
+                    />
+                  </Tooltip>
+                </ReportFilter>
+              </>
+            )}
+            <Box sx={controlRowSx}>
+              <Tooltip title={t('operations.copyBudget.overwriteHelp')} placement="top" describeChild>
+                <FormControlLabel
+                  sx={controlLabelSx}
+                  control={<Switch size="small" checked={overwrite} disabled={isProcessing} onChange={(e) => setOverwrite(e.target.checked)} />}
+                  label={<Typography sx={checkboxLabelSx}>{t('operations.copyBudget.overwrite')}</Typography>}
+                />
+              </Tooltip>
             </Box>
-          </ReportFilter>
-          {copyAmounts && (
-            <>
-              {columnSelect(t('operations.copyBudget.sourceColumn'), sourceColumn, setSourceColumn)}
-              {columnSelect(t('operations.copyBudget.destinationColumn'), destinationColumn, setDestinationColumn)}
-              <ReportFilter label={t('operations.copyBudget.percentageIncrease')} width={96}>
-                <Tooltip title={t('operations.copyBudget.percentageHelp')} placement="top" describeChild>
-                  <FormattedNumberField
-                    size="small"
-                    decimals={1}
-                    emit="string"
-                    decimalSeparator={separator}
-                    value={percentageInput}
-                    disabled={isProcessing}
-                    placeholder="0"
-                    onChange={(e) => setPercentageInput(String(e.target.value ?? ''))}
-                    onBlur={(e) => {
-                      const parsed = parseFloat(String(e.target.value ?? '').replace(/\s+/g, '').replace(',', '.'));
-                      setPercentageInput(Number.isFinite(parsed) && parsed !== 0 ? String(parsed) : '');
-                    }}
-                    inputProps={{ 'aria-label': t('operations.copyBudget.percentageIncrease') }}
-                    InputProps={{ endAdornment: <InputAdornment position="end"><Typography sx={{ fontSize: 13, color: 'kanap.text.tertiary' }}>%</Typography></InputAdornment> }}
-                    sx={{ ...reportFilterSelectSx, width: 96 }}
-                  />
-                </Tooltip>
-              </ReportFilter>
-            </>
-          )}
-          <Box sx={controlRowSx}>
-            <Tooltip title={t('operations.copyBudget.overwriteHelp')} placement="top" describeChild>
-              <FormControlLabel
-                sx={controlLabelSx}
-                control={<Switch size="small" checked={overwrite} disabled={isProcessing} onChange={(e) => setOverwrite(e.target.checked)} />}
-                label={<Typography sx={checkboxLabelSx}>{t('operations.copyBudget.overwrite')}</Typography>}
-              />
-            </Tooltip>
-          </Box>
-        </>
-      }
-      actions={
-        <Stack direction="row" spacing={1}>
+          </>
+        }
+        // The preview of these parameters, written by the server (the copy's dry run again): CSV or Excel.
+        // Once the copy has run, the table shows what it did, which a preview no longer describes.
+        exportSlot={(
+          <ReportExportButton
+            url="/budget-lines/budget-operations/copy/export"
+            params={{
+              scope,
+              sourceYear,
+              destinationYear,
+              amounts: String(copyAmounts),
+              allocations: String(copyAllocations),
+              ...(copyAmounts ? { sourceColumn, destinationColumn, percentageIncrease } : {}),
+              overwrite: String(overwrite),
+            }}
+            fileBase={`copy-budget-${scope}-${sourceYear}-${destinationYear}`}
+            disabled={done || isProcessing || !hasPart || rows.length === 0 || (copyAmounts && frozenNatures.length > 0) || !budgetColumns.ready}
+          />
+        )}
+        notices={notices}
+        message={message}
+        stats={panelStats}
+        preview={loaded ? { columns: previewColumns, rows: previewRows, allLines: allLinesLink } : undefined}
+        consequence={outcome && !done
+          ? `${summaryText(outcome.response, false, leftOut)} ${t('operations.copyBudget.confirmUndoWarning')}`
+          : undefined}
+        secondaryActions={(
           <Button
             variant="action"
             onClick={handlePreview}
@@ -556,90 +730,23 @@ export default function CopyBudgetPage() {
           >
             {isProcessing ? t('operations.copyBudget.processing') : t('operations.copyBudget.preview')}
           </Button>
-          <Button
-            variant="action-primary"
-            onClick={handleCopy}
-            disabled={
-              isProcessing || outcome?.mode !== 'preview' || frozenNatures.length > 0 || stats.allocationErrors > 0
-              || (stats.calendarChanges > 0 && !acceptCalendarChanges)
-            }
-          >
-            {isProcessing ? t('operations.copyBudget.processing') : t('operations.copyBudget.copy')}
-          </Button>
-        </Stack>
-      }
-      // The preview of these parameters, written by the server (the copy's dry run again): CSV or Excel.
-      // Once the copy has run, the table shows what it did, which a preview no longer describes.
-      tableExport={{
-        url: '/budget-lines/budget-operations/copy/export',
-        params: {
-          scope,
-          sourceYear,
-          destinationYear,
-          amounts: String(copyAmounts),
-          allocations: String(copyAllocations),
-          ...(copyAmounts ? { sourceColumn, destinationColumn, percentageIncrease } : {}),
-          overwrite: String(overwrite),
-        },
-        fileBase: `copy-budget-${scope}-${sourceYear}-${destinationYear}`,
-        disabled: done || isProcessing || !hasPart || rows.length === 0 || (copyAmounts && frozenNatures.length > 0) || !budgetColumns.ready,
-      }}
-    >
-      <Stack direction="column" spacing={2} alignItems="stretch">
-        {!hasPart && <Alert severity="info">{t('operations.copyBudget.chooseParts')}</Alert>}
-
-        {frozenNatures.length > 0 && <Alert severity="error">{frozenMessage}</Alert>}
-
-        {outcome && (
-          <Alert severity={done ? 'success' : stats.allocationErrors > 0 ? 'error' : 'info'}>
-            {summaryText(outcome.response, done, stats.totalLines - stats.answeredLines)}
-          </Alert>
         )}
+        action={{
+          label: t('operations.copyBudget.copy'),
+          busyLabel: t('operations.copyBudget.processing'),
+          busy: isProcessing,
+          // The copy writes on the whole budget and cannot be undone: danger, as clearing a column.
+          intent: 'danger',
+          disabled: outcome?.mode !== 'preview' || frozenNatures.length > 0 || stats.allocationErrors > 0
+            || (stats.calendarChanges > 0 && !acceptCalendarChanges),
+          confirm: { title: confirmTitle, message: confirmMessage, cancelLabel: t('common:buttons.cancel') },
+          onRun: handleCopy,
+        }}
+        result={result}
+      />
 
-        {copyAmounts && !overwrite && !done && stats.withAmounts > 0 && (
-          <Alert severity="warning">{t('operations.copyBudget.existingAmounts', { count: stats.withAmounts })}</Alert>
-        )}
-
-        {outcome && !done && !overwrite && stats.allocationsKept > 0 && (
-          <Alert severity="warning">{t('operations.copyBudget.existingAllocations', { count: stats.allocationsKept, year: destinationYear })}</Alert>
-        )}
-
-        {outcome && !done && !overwrite && stats.methodsReplaced > 0 && (
-          <Alert severity="warning">{t('operations.copyBudget.methodsReplaced', { count: stats.methodsReplaced, year: destinationYear })}</Alert>
-        )}
-
-        {outcome && !done && stats.onDefault > 0 && defaultBasisChanged && (
-          <Alert severity="warning">
-            {t('operations.copyBudget.defaultBasisWarning', {
-              count: stats.onDefault,
-              sourceYear,
-              destinationYear,
-              sourceLabel: ruleLabel(sourceRule),
-              destinationLabel: ruleLabel(destinationRule),
-            })}
-          </Alert>
-        )}
-
-        {!done && stats.calendarChanges > 0 && (
-          <Alert severity="warning">
-            <Typography sx={{ fontSize: 13 }}>
-              {t('operations.copyBudget.calendarAlert', { count: stats.calendarChanges, year: destinationYear })}
-            </Typography>
-            <FormControlLabel
-              control={<Checkbox size="small" checked={acceptCalendarChanges} onChange={(e) => setAcceptCalendarChanges(e.target.checked)} />}
-              label={<Typography sx={{ fontSize: 13 }}>{t('operations.copyBudget.acceptCalendarChanges')}</Typography>}
-              sx={{ mt: 0.5 }}
-            />
-          </Alert>
-        )}
-
-        <Paper variant="outlined" sx={{ p: 2 }}>
-          <Typography sx={{ mb: 1, fontSize: 16, fontWeight: 500 }}>
-            {t(done ? 'operations.copyBudget.resultTitle' : 'operations.copyBudget.previewTitle')}
-          </Typography>
-          {!outcome && hasPart && (
-            <Typography sx={{ mb: 1, fontSize: 13, color: 'kanap.text.tertiary' }}>{t('operations.copyBudget.previewPrompt')}</Typography>
-          )}
+      {showAll && loaded && (
+        <SettingsSection variant="flat" title={t(done ? 'operations.copyBudget.resultTitle' : 'operations.copyBudget.previewTitle')}>
           <Box component={AgGridBox}>
             <AgGridReact<Row>
               localeText={gridLocaleText}
@@ -647,50 +754,11 @@ export default function CopyBudgetPage() {
               columnDefs={columns}
               getRowId={(p) => p.data.id}
               defaultColDef={{ sortable: true, resizable: true }}
-              initialState={copyAmounts ? { sort: { sortModel: [{ colId: 'sourceValue', sort: 'desc' }] } } : undefined}
               domLayout="autoHeight"
             />
           </Box>
-
-          <Box sx={{ mt: 2, display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', md: 'repeat(3, minmax(0, 1fr))', lg: 'repeat(6, minmax(0, 1fr))' } }}>
-            <Box sx={statSx}>
-              <Typography sx={statLabelSx}>{t('operations.copyBudget.totalLines')}</Typography>
-              <Typography sx={statValueSx}>{stats.totalLines.toLocaleString(locale)}</Typography>
-            </Box>
-            {copyAmounts && (
-              <>
-                <Box sx={statSx}>
-                  <Typography sx={statLabelSx}>{t(done ? 'operations.copyBudget.amountsCopied' : 'operations.copyBudget.amountsToCopy')}</Typography>
-                  <Typography sx={statValueSx}>{stats.amountsToCopy.toLocaleString(locale)}</Typography>
-                </Box>
-                <Box sx={statSx}>
-                  <Typography sx={statLabelSx}>{t('operations.copyBudget.sourceTotal')}</Typography>
-                  <Typography sx={statValueSx}>{formatOperationAmount(stats.sourceTotal)}</Typography>
-                </Box>
-                <Box sx={statSx}>
-                  <Typography sx={statLabelSx}>{t('operations.copyBudget.currentTotal')}</Typography>
-                  <Typography sx={statValueSx}>{formatOperationAmount(stats.currentTotal)}</Typography>
-                </Box>
-                {outcome && !done && (
-                  <Box sx={statSx}>
-                    <Typography sx={statLabelSx}>{t('operations.copyBudget.afterTotal')}</Typography>
-                    <Typography sx={statValueSx}>{formatOperationAmount(stats.afterTotal)}</Typography>
-                  </Box>
-                )}
-              </>
-            )}
-            {copyAllocations && outcome && (
-              <Box sx={statSx}>
-                <Typography sx={statLabelSx}>{t(done ? 'operations.copyBudget.allocationsCopied' : 'operations.copyBudget.allocationsToCopy')}</Typography>
-                <Typography sx={statValueSx}>{stats.allocationsToCopy.toLocaleString(locale)}</Typography>
-              </Box>
-            )}
-          </Box>
-        </Paper>
-      </Stack>
-      {isLoading && (
-        <Typography sx={{ mt: 1, fontSize: 13, color: 'kanap.text.secondary' }}>{t('operations.copyBudget.loadingData')}</Typography>
+        </SettingsSection>
       )}
-    </ReportLayout>
+    </SettingsPage>
   );
 }

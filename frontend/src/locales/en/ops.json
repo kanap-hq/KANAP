@@ -895,7 +895,21 @@
       "loadingData": "Loading data…",
       "previewFailed": "The preview failed.",
       "copyFailed": "The copy failed. Nothing was changed.",
-      "copyUnknown": "The server did not confirm the copy, so its result is unknown: it is either complete or not applied at all. Run the preview again to see the current state before copying again."
+      "copyUnknown": "The server did not confirm the copy, so its result is unknown: it is either complete or not applied at all. Run the preview again to see the current state before copying again.",
+      "loadError": "The budget columns or their freeze could not be loaded.",
+      "showAllLines_one": "Show the line",
+      "showAllLines_other": "Show all {{count}} lines",
+      "hideAllLines": "Hide the lines",
+      "confirmTitle": "Copy the {{sourceColumn}} {{sourceYear}} column to {{destinationColumn}} {{destinationYear}}?",
+      "confirmTitleWithAllocations": "Copy the {{sourceColumn}} {{sourceYear}} column to {{destinationColumn}} {{destinationYear}}, with the allocations?",
+      "confirmTitleAllocations": "Copy the allocations of {{sourceYear}} to {{destinationYear}}?",
+      "confirmAmounts_one": "{{count}} line receives the copied amounts.",
+      "confirmAmounts_other": "{{count}} lines receive the copied amounts.",
+      "confirmAllocations_one": "{{count}} line receives the copied allocation.",
+      "confirmAllocations_other": "{{count}} lines receive the copied allocations.",
+      "confirmReplaced_one": "The amounts already in the destination column are replaced on {{count}} line.",
+      "confirmReplaced_other": "The amounts already in the destination column are replaced on {{count}} lines.",
+      "confirmUndoWarning": "This action cannot be undone."
     },
     "currency": {
       "title": "Currencies",

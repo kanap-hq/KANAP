@@ -895,7 +895,21 @@
       "loadingData": "Chargement des données…",
       "previewFailed": "L'aperçu a échoué.",
       "copyFailed": "La copie a échoué. Rien n'a été modifié.",
-      "copyUnknown": "Le serveur n'a pas confirmé la copie : son résultat est inconnu. Elle est soit entièrement faite, soit pas faite du tout. Relancez l'aperçu pour voir l'état actuel avant de copier à nouveau."
+      "copyUnknown": "Le serveur n'a pas confirmé la copie : son résultat est inconnu. Elle est soit entièrement faite, soit pas faite du tout. Relancez l'aperçu pour voir l'état actuel avant de copier à nouveau.",
+      "loadError": "Les colonnes budgétaires ou leur gel n'ont pas pu être chargés.",
+      "showAllLines_one": "Voir la ligne",
+      "showAllLines_other": "Voir les {{count}} lignes",
+      "hideAllLines": "Masquer les lignes",
+      "confirmTitle": "Copier la colonne {{sourceColumn}} {{sourceYear}} vers {{destinationColumn}} {{destinationYear}} ?",
+      "confirmTitleWithAllocations": "Copier la colonne {{sourceColumn}} {{sourceYear}} vers {{destinationColumn}} {{destinationYear}}, avec les ventilations ?",
+      "confirmTitleAllocations": "Copier les ventilations de {{sourceYear}} vers {{destinationYear}} ?",
+      "confirmAmounts_one": "{{count}} ligne reçoit les montants copiés.",
+      "confirmAmounts_other": "{{count}} lignes reçoivent les montants copiés.",
+      "confirmAllocations_one": "{{count}} ligne reçoit la ventilation copiée.",
+      "confirmAllocations_other": "{{count}} lignes reçoivent les ventilations copiées.",
+      "confirmReplaced_one": "Les montants déjà présents dans la colonne de destination sont remplacés sur {{count}} ligne.",
+      "confirmReplaced_other": "Les montants déjà présents dans la colonne de destination sont remplacés sur {{count}} lignes.",
+      "confirmUndoWarning": "Cette action ne peut pas être annulée."
     },
     "currency": {
       "title": "Devises",

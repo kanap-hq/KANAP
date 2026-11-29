@@ -895,7 +895,21 @@
       "loadingData": "Daten werden geladen…",
       "previewFailed": "Die Vorschau ist fehlgeschlagen.",
       "copyFailed": "Das Kopieren ist fehlgeschlagen. Es wurde nichts geändert.",
-      "copyUnknown": "Der Server hat die Kopie nicht bestätigt, ihr Ergebnis ist daher unbekannt: Sie ist entweder vollständig ausgeführt oder gar nicht. Starten Sie die Vorschau erneut, um den aktuellen Stand zu sehen, bevor Sie erneut kopieren."
+      "copyUnknown": "Der Server hat die Kopie nicht bestätigt, ihr Ergebnis ist daher unbekannt: Sie ist entweder vollständig ausgeführt oder gar nicht. Starten Sie die Vorschau erneut, um den aktuellen Stand zu sehen, bevor Sie erneut kopieren.",
+      "loadError": "Die Budgetspalten oder ihr Einfrieren konnten nicht geladen werden.",
+      "showAllLines_one": "Die Zeile anzeigen",
+      "showAllLines_other": "Alle {{count}} Zeilen anzeigen",
+      "hideAllLines": "Zeilen ausblenden",
+      "confirmTitle": "Die Spalte {{sourceColumn}} {{sourceYear}} nach {{destinationColumn}} {{destinationYear}} kopieren?",
+      "confirmTitleWithAllocations": "Die Spalte {{sourceColumn}} {{sourceYear}} mit den Zuordnungen nach {{destinationColumn}} {{destinationYear}} kopieren?",
+      "confirmTitleAllocations": "Die Zuordnungen von {{sourceYear}} nach {{destinationYear}} kopieren?",
+      "confirmAmounts_one": "{{count}} Zeile erhält die kopierten Beträge.",
+      "confirmAmounts_other": "{{count}} Zeilen erhalten die kopierten Beträge.",
+      "confirmAllocations_one": "{{count}} Zeile erhält die kopierte Zuordnung.",
+      "confirmAllocations_other": "{{count}} Zeilen erhalten die kopierten Zuordnungen.",
+      "confirmReplaced_one": "Die bereits in der Zielspalte vorhandenen Beträge werden in {{count}} Zeile ersetzt.",
+      "confirmReplaced_other": "Die bereits in der Zielspalte vorhandenen Beträge werden in {{count}} Zeilen ersetzt.",
+      "confirmUndoWarning": "Diese Aktion kann nicht rückgängig gemacht werden."
     },
     "currency": {
       "title": "Währungen",
