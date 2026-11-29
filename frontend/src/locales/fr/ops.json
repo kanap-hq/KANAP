@@ -909,7 +909,7 @@
       "confirmAllocations_other": "{{count}} lignes reçoivent les ventilations copiées.",
       "confirmReplaced_one": "Les montants déjà présents dans la colonne de destination sont remplacés sur {{count}} ligne.",
       "confirmReplaced_other": "Les montants déjà présents dans la colonne de destination sont remplacés sur {{count}} lignes.",
-      "confirmUndoWarning": "Cette action ne peut pas être annulée."
+      "confirmUndoWarning": "Cette action est irréversible."
     },
     "currency": {
       "title": "Devises",
