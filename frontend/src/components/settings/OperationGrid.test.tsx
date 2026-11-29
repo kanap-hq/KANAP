@@ -161,6 +161,25 @@ describe('OperationGrid', () => {
     expect(byField().source.minWidth).toBeGreaterThan(measured().size.source.min);
   });
 
+  it('keeps every column at its width while it calculates, whatever texts its lines lose meanwhile', () => {
+    const draw = (rows: Row[], loading: boolean) => (
+      <ThemeProvider theme={createAppTheme('light')}>
+        <OperationGrid<Row> columns={COLUMNS} rowData={rows} pinnedColumn="name" loading={loading} loadingText="Calculating…" />
+      </ThemeProvider>
+    );
+    const view = render(draw(ROWS, false));
+    act(() => grid.props.onGridSizeChanged({ clientWidth: 1100, clientHeight: 0 }));
+    const widths = () => Object.fromEntries(leaves().map((col) => [col.field, [col.width, col.minWidth]]));
+    const before = widths();
+    // Calculating: the statuses and methods are empty until the answer; no column moves.
+    const waiting = ROWS.map((row) => ({ ...row, status: '', method: '' }));
+    view.rerender(draw(waiting, true));
+    expect(widths()).toEqual(before);
+    // The answer: the columns take the widths of its texts.
+    view.rerender(draw(waiting, false));
+    expect(widths().status).not.toEqual(before.status);
+  });
+
   it('says it is calculating at the top of the lines in view, however long the grid', () => {
     renderGrid();
     const box = screen.getByTestId('grid').parentElement!;

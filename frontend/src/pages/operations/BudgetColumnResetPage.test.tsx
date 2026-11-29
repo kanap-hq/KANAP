@@ -142,6 +142,12 @@ const operation = vi.fn();
 /** The title of the grid's amount column. */
 const amountHeader = () => grid.props.columnDefs.find((col: any) => col.field === 'currentValue')?.headerName;
 
+/** The wait is said once, over the grid (its word keeps in view); the summary keeps its place, without it. */
+function expectWaitWord() {
+  expect(grid.props.loading).toBe(true);
+  expect(grid.props.overlayLoadingTemplate).toContain('operations.calculating');
+  expect(screen.queryByText('operations.calculating')).toBeNull();
+}
 async function chooseColumn(name: string) {
   fireEvent.mouseDown(screen.getAllByRole('combobox')[1]);
   fireEvent.click(await screen.findByRole('option', { name }));
@@ -434,6 +440,28 @@ describe('BudgetColumnResetPage', () => {
   });
 
 
+  it('keeps its filters in place, inactive, while another year is read', async () => {
+    const year = `y${new Date().getFullYear()}`;
+    capexRows.current = [100, 0, 300].map((amount, i) => ({
+      id: `c-${i}`, description: `Asset ${i}`, item_number: i + 1, line_number: 500100 + i,
+      versions: { [year]: { totals: { budget: amount, revision: 0, follow_up: 0, landing: 0 } } },
+    }));
+    renderPage();
+    fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
+    await chooseColumn('ops:operations.budgetColumns.budget');
+    expect(await screen.findByRole('button', { name: 'operations.effects.all 3' })).toBeEnabled();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const read = post.getMockImplementation()! as (url: string, body: any) => Promise<any>;
+    post.mockImplementation(async (url: string, body: any) => { await gate; return read(url, body); });
+    fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
+    fireEvent.click(await screen.findByRole('option', { name: String(new Date().getFullYear() + 1) }));
+    expectWaitWord();
+    expect(screen.getByRole('button', { name: 'operations.effects.all 3' })).toBeDisabled();
+    await act(async () => { release(); });
+    await waitFor(() => expect(grid.props.loading).toBe(false));
+  });
+
   it('keeps what it cleared readable in the grid until an option changes, and holds Clear meanwhile', async () => {
     const year = `y${new Date().getFullYear()}`;
     const totals = (budget: number) => ({ [year]: { totals: { budget, revision: 0, follow_up: 0, landing: 0 } } });
@@ -602,7 +630,7 @@ describe('BudgetColumnResetPage', () => {
       await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
       expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeDisabled();
       expect(grid.props.loading).toBe(true);
-      expect(screen.getByText('operations.calculating')).toBeInTheDocument();
+      expectWaitWord();
     } finally {
       onlineManager.setOnline(true);
     }
@@ -627,7 +655,7 @@ describe('BudgetColumnResetPage', () => {
     post.mockImplementation(async (url: string, body: any) => { await gate; return read(url, body); });
     fireEvent.click(screen.getByRole('button', { name: 'common:buttons.retry' }));
     await waitFor(() => expect(screen.queryByText('operations.linesLoadFailed')).toBeNull());
-    expect(screen.getByText('operations.calculating')).toBeInTheDocument();
+    expectWaitWord();
     expect(screen.queryByRole('button', { name: 'common:buttons.retry' })).toBeNull();
     expect(grid.props.loading).toBe(true);
     expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeDisabled();

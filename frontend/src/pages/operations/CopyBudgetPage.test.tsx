@@ -260,6 +260,12 @@ function expectTextsWrap(ids: string[]) {
   }
 }
 
+/** The wait is said once, over the grid (its word keeps in view); the summary keeps its place, without it. */
+function expectWaitWord() {
+  expect(grid.props.loading).toBe(true);
+  expect(grid.props.overlayLoadingTemplate).toContain('operations.calculating');
+  expect(screen.queryByText('operations.calculating')).toBeNull();
+}
 async function pickYear(label: 'sourceYear' | 'destinationYear', year: number) {
   fireEvent.mouseDown(screen.getByRole('combobox', { name: `operations.copyBudget.${label}` }));
   fireEvent.click(await screen.findByRole('option', { name: String(year) }));
@@ -425,7 +431,7 @@ describe('CopyBudgetPage', () => {
     expect(gridIds()).toEqual(ids);
     expect(grid.props.loading).toBe(true);
     expect(grid.props.rowData).toHaveLength(2);
-    expect(screen.getByText('operations.calculating')).toBeInTheDocument();
+    expectWaitWord();
     expect(button('copy')).toBeDisabled();
     // Nothing after the copy yet: the line shows its amounts, the copy's columns stay empty.
     expect(cell(screen.getByTestId('row-c-1'), 'destinationValue')).toBe('300');
@@ -1028,7 +1034,7 @@ describe('CopyBudgetPage', () => {
     // Above -100, the preview runs once the pause is over, and only for the value typed: no refused value is sent.
     typeOver(screen.getByRole('textbox', { name: 'operations.copyBudget.percentageIncrease' }) as HTMLInputElement, '-99,5');
     expect(screen.queryByText('operations.copyBudget.percentageTooLow')).toBeNull();
-    expect(screen.getByText('operations.calculating')).toBeInTheDocument();
+    expectWaitWord();
     await waitFor(() => expect(copyCalls()).toHaveLength(2));
     await previewed();
     expect(copyCalls().map((call: any) => call.amounts.percentageIncrease)).toEqual([0, -99.5]);
@@ -1064,10 +1070,12 @@ describe('CopyBudgetPage', () => {
     // The lines of the former year stay, without their effect, under "Calculating…".
     expect(grid.props.rowData.map((row: any) => row.id).sort()).toEqual(['c-1', 'o-1']);
     expect(grid.props.loading).toBe(true);
-    expect(screen.getByText('operations.calculating')).toBeInTheDocument();
+    expectWaitWord();
     expect(screen.queryByText(BILAN)).toBeNull();
     // The group titles name the years of the lines shown, and change with them.
     expect(titles()).toEqual(before);
+    // The filters keep their place, inactive, until the answer.
+    expect(filter('operations.effects.all 2')).toBeDisabled();
     expect(button('copy')).toBeDisabled();
     // The former lines answer other options: no export of them.
     expect(exportButton.props.disabled).toBe(true);
@@ -1232,7 +1240,7 @@ describe('CopyBudgetPage', () => {
     expect(button('copy')).toBeDisabled();
   });
 
-  it('shows no filter while the lines of other years are read', async () => {
+  it('keeps its filters in place, inactive, while the lines of other years are read', async () => {
     renderPage();
     await previewed();
     expect(screen.getByRole('button', { name: /^operations\.effects\.all/ })).toBeInTheDocument();
@@ -1246,10 +1254,11 @@ describe('CopyBudgetPage', () => {
     await pickYear('destinationYear', Y + 2);
     await waitFor(() => expect(copyCalls()).toHaveLength(2));
     await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
-    // The preview answered; the lines are still read: their counts would mix two windows.
-    expect(screen.queryByRole('button', { name: /^operations\.effects\.all/ })).toBeNull();
+    // The preview answered; the lines are still read: the filters keep their place, inactive, with the
+    // counts they had, until the lines and the answer agree.
+    expect(screen.getByRole('button', { name: /^operations\.effects\.all/ })).toBeDisabled();
     await act(async () => { release(); });
-    expect(await screen.findByRole('button', { name: /^operations\.effects\.all/ })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: /^operations\.effects\.all/ })).toBeEnabled());
   });
 
 
@@ -1262,7 +1271,7 @@ describe('CopyBudgetPage', () => {
       await waitFor(() => expect(copyCalls()).toHaveLength(2));
       await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
       expect(button('copy')).toBeDisabled();
-      expect(screen.getByText('operations.calculating')).toBeInTheDocument();
+      expectWaitWord();
     } finally {
       onlineManager.setOnline(true);
     }
@@ -1283,7 +1292,7 @@ describe('CopyBudgetPage', () => {
     post.mockImplementation(async (url: string, body: any) => { if (url === '/budget-lines/summary/aggregate') await gate; return read(url, body); });
     fireEvent.click(screen.getByRole('button', { name: 'common:buttons.retry' }));
     await waitFor(() => expect(screen.queryByText('operations.linesLoadFailed')).toBeNull());
-    expect(screen.getByText('operations.calculating')).toBeInTheDocument();
+    expectWaitWord();
     expect(button('copy')).toBeDisabled();
     await act(async () => { release(); });
     await previewed();

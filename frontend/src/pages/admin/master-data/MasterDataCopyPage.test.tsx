@@ -117,6 +117,12 @@ describe('MasterDataCopyPage header', () => {
 });
 
 /** Picks a year in one of the year selects. */
+/** The wait is said once, over the grid (its word keeps in view); the summary keeps its place, without it. */
+function expectWaitWord() {
+  expect(grid.props.loading).toBe(true);
+  expect(grid.props.overlayLoadingTemplate).toContain('ops:operations.calculating');
+  expect(screen.queryByText('ops:operations.calculating')).toBeNull();
+}
 async function pickYear(name: string, year: number) {
   fireEvent.mouseDown(screen.getByRole('combobox', { name }));
   fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: String(year) }));
@@ -173,7 +179,7 @@ describe('MasterDataCopyPage preview and copy', () => {
     await waitFor(() => expect(copyMasterData).toHaveBeenCalledTimes(1));
     // While it calculates, the grid says so; the options stay open.
     expect(grid.props.loading).toBe(true);
-    expect(screen.getByText('ops:operations.calculating')).toBeInTheDocument();
+    expectWaitWord();
     await pickYear('admin.copy.destinationYear', thisYear + 1);
     await waitFor(() => expect(copyMasterData).toHaveBeenCalledTimes(2));
     expect(copyMasterData).toHaveBeenLastCalledWith(expect.objectContaining({ dryRun: true, destinationYear: thisYear + 1 }));
@@ -388,6 +394,8 @@ describe('MasterDataCopyPage preview and copy', () => {
     expect(grid.props.loading).toBe(true);
     expect(screen.queryByText(BILAN)).toBeNull();
     expect(copyButton()).toBeDisabled();
+    // The filters keep their place, inactive, until the answer.
+    expect(screen.getByRole('button', { name: 'ops:operations.effects.all 7' })).toBeDisabled();
     // The former lines answer other options: no export of them.
     expect(exportButton()).toBeDisabled();
     await act(async () => { answer(PREVIEW); });

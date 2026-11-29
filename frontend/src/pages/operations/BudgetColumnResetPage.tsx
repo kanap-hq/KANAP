@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 import OperationGrid, { type OperationColumnDef } from '../../components/settings/OperationGrid';
 import { SettingsPage } from '../../components/settings/SettingsPage';
 import { OperationPanel } from '../../components/settings/OperationPanel';
-import OperationEffectFilters, { ALL_EFFECTS, shownEffect } from '../../components/settings/OperationEffectFilters';
+import OperationEffectFilters, { ALL_EFFECTS, shownEffect, useHeldEffects } from '../../components/settings/OperationEffectFilters';
 import { operationLinesRequest, readOperationLines } from '../reports/reportAggregates';
 import { SUMMARY_QUERY_KEY, useBudgetAggregate } from '../reports/useBudgetAggregate';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -177,6 +177,9 @@ export default function BudgetColumnResetPage() {
     count: processedData.filter((row) => effectOf(row) === id).length,
   })), [processedData, done, t]);
   const activeEffect = shownEffect(effect, effects, filtersOffered);
+  // The grid calculates: its former lines stay under the word of the wait, and the filters in place.
+  const gridLoading = isLoading && !linesFailed && !previewFailed;
+  const filters = useHeldEffects(effects, filtersOffered, gridLoading);
   const shownRows = useMemo(
     () => (activeEffect === ALL_EFFECTS ? processedData : processedData.filter((row) => effectOf(row) === activeEffect)),
     [processedData, activeEffect],
@@ -289,7 +292,8 @@ export default function BudgetColumnResetPage() {
     );
   } else if (!column) summary = t('operations.columnReset.chooseColumnFirst');
   // The same word as over the grid: one wait, one word.
-  else if (isLoading) summary = t('operations.calculating');
+  // The wait is said once, over the grid, where its word keeps in view; the summary keeps its place.
+  else if (isLoading) summary = '';
   // Once cleared, the result beside the pill says what the clear did; a frozen column, the banner above.
   else if (done || columnFrozen) summary = '';
   else if (stats.itemsWithData === 0) summary = t('operations.columnReset.noDataInfo', { column: columnLabel, year });
@@ -397,13 +401,14 @@ export default function BudgetColumnResetPage() {
       />
 
       <Stack spacing={1.5} sx={{ mt: 2 }}>
-        {filtersOffered && (
+        {filters && (
           <OperationEffectFilters
             ariaLabel={t('operations.effects.label')}
             allLabel={t('operations.effects.all')}
-            effects={effects}
-            value={effect}
+            effects={filters.effects}
+            value={filters.disabled ? ALL_EFFECTS : effect}
             onChange={setEffect}
+            disabled={filters.disabled}
           />
         )}
         <OperationGrid<ProcessedRow>
@@ -412,7 +417,7 @@ export default function BudgetColumnResetPage() {
           pinnedColumn="product_name"
           pinnedBottomRowData={footer}
           getRowStyle={rowStyle}
-          loading={isLoading && !linesFailed && !previewFailed}
+          loading={gridLoading}
           loadingText={t('operations.calculating')}
         />
       </Stack>

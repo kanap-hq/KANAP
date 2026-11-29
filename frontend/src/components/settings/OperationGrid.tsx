@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Box } from '@mui/material';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { AgGridReact, type AgGridReactProps } from 'ag-grid-react';
@@ -17,6 +17,7 @@ import {
   operationGridWidth,
   operationTitleCuts,
   type OperationColumn,
+  type OperationColumnSize,
   type OperationColumnDef,
   type OperationTextMetrics,
 } from './operationGridSizes';
@@ -152,10 +153,24 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
   // Measured once per list, language and font: never while scrolling. The totals at the grid's foot
   // are measured with the lines.
   const footer = gridProps.pinnedBottomRowData;
-  const sizes = useMemo(
+  const measured = useMemo(
     () => (metrics ? operationColumnSizes(columns, [...(rowData ?? []), ...(footer ?? [])], metrics) : []),
     [columns, rowData, footer, metrics],
   );
+  // While it calculates, a column keeps at least the size it had: its lines lose their statuses and
+  // methods until the answer, and the page would move for nothing.
+  const drawn = useRef<OperationColumnSize[]>([]);
+  const sizes = useMemo(() => {
+    if (!loading) return measured;
+    const before = new Map(drawn.current.map((size) => [size.id, size]));
+    return measured.map((size) => {
+      const was = before.get(size.id);
+      return was
+        ? { ...size, min: Math.max(size.min, was.min), desired: Math.max(size.desired, was.desired), titleOneLine: Math.max(size.titleOneLine, was.titleOneLine) }
+        : size;
+    });
+  }, [measured, loading]);
+  useEffect(() => { drawn.current = sizes; }, [sizes]);
   const minWidth = operationGridMinWidth(sizes);
   const narrow = gridWidth != null && gridWidth < minWidth;
 

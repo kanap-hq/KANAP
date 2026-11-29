@@ -15,7 +15,7 @@ import { ReportFilter, reportFilterMenuProps, reportFilterSelectSx } from '../..
 import ReportExportButton from '../../../components/reports/ReportExportButton';
 import { SettingsPage } from '../../../components/settings/SettingsPage';
 import { OperationPanel } from '../../../components/settings/OperationPanel';
-import OperationEffectFilters, { ALL_EFFECTS, shownEffect } from '../../../components/settings/OperationEffectFilters';
+import OperationEffectFilters, { ALL_EFFECTS, shownEffect, useHeldEffects } from '../../../components/settings/OperationEffectFilters';
 import { previewFailure, type PreviewFailure } from '../../../components/settings/operationPreviewFailure';
 import OperationGrid, { type OperationColumnDef } from '../../../components/settings/OperationGrid';
 import { drawerMenuItemSx } from '../../../theme/formSx';
@@ -330,6 +330,8 @@ export default function MasterDataCopyPage() {
     [counts, done, t],
   );
   const activeEffect = shownEffect(effect, effects, fresh);
+  // While the next answer is calculated, the filters stay in place, inactive.
+  const filters = useHeldEffects(effects, fresh, waiting);
   const shownRows = React.useMemo(
     () => (activeEffect === ALL_EFFECTS ? rows : rows.filter((row) => effectOf(row) === activeEffect)),
     [rows, activeEffect],
@@ -369,7 +371,8 @@ export default function MasterDataCopyPage() {
         )}
       </>
     );
-  } else if (!fresh) summary = t('ops:operations.calculating');
+  // The wait is said once, over the grid, where its word keeps in view; the summary keeps its place.
+  } else if (!fresh) summary = waiting ? '' : t('ops:operations.calculating');
   // Once copied, the result under the summary says what the copy did.
   else if (done) summary = '';
   else if (rows.length === 0) summary = t('admin.copy.nothingToCopy', { year: sourceYear });
@@ -383,13 +386,14 @@ export default function MasterDataCopyPage() {
       // Every line, under the panel and as wide as the content area.
       wide={(
         <Stack spacing={1.5}>
-          {fresh && (
+          {filters && (
             <OperationEffectFilters
               ariaLabel={t('ops:operations.effects.label')}
               allLabel={t('ops:operations.effects.all')}
-              effects={effects}
-              value={effect}
+              effects={filters.effects}
+              value={filters.disabled ? ALL_EFFECTS : effect}
               onChange={setEffect}
+              disabled={filters.disabled}
             />
           )}
           <OperationGrid

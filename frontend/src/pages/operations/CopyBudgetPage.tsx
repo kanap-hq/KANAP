@@ -23,7 +23,7 @@ import ReportExportButton from '../../components/reports/ReportExportButton';
 import { forgetAllAllocations } from '../../components/finance/allocationsCache';
 import { SettingsPage } from '../../components/settings/SettingsPage';
 import { OperationPanel } from '../../components/settings/OperationPanel';
-import OperationEffectFilters, { ALL_EFFECTS, shownEffect } from '../../components/settings/OperationEffectFilters';
+import OperationEffectFilters, { ALL_EFFECTS, shownEffect, useHeldEffects } from '../../components/settings/OperationEffectFilters';
 import { previewFailure, type PreviewFailure } from '../../components/settings/operationPreviewFailure';
 import OperationGrid, { type OperationColumn, type OperationColumnDef } from '../../components/settings/OperationGrid';
 import { OPERATION_NOTE_FONT_SIZE } from '../../components/settings/operationGridSizes';
@@ -366,6 +366,9 @@ export default function CopyBudgetPage() {
   // The filters count the lines of one window and one answer: none while either is read again.
   const filtersShown = !!outcome && !calculating && !isLoading;
   const activeEffect = shownEffect(effect, effects, filtersShown);
+  // The grid calculates: its former lines stay under the word of the wait, and the filters in place.
+  const gridLoading = !linesFailed && !previewError && (isLoading || calculating || percentagePending);
+  const filters = useHeldEffects(effects, filtersShown, gridLoading);
   const shownRows = useMemo(
     () => (activeEffect === ALL_EFFECTS ? rows : rows.filter((row) => effectOf(row, context) === activeEffect)),
     [rows, activeEffect, context],
@@ -723,7 +726,8 @@ export default function CopyBudgetPage() {
         )}
       </>
     );
-  } else if (calculating || percentagePending || isLoading || !outcome) summary = t('operations.calculating');
+  // The wait is said once, over the grid, where its word keeps in view; the summary keeps its place.
+  } else if (calculating || percentagePending || isLoading || !outcome) summary = gridLoading ? '' : t('operations.calculating');
   // Once copied, the result under the summary says what the copy did.
   else if (done) summary = '';
   else if (ready === 0 && counts.error === 0) summary = t('operations.copyBudget.bilan.nothing');
@@ -783,13 +787,14 @@ export default function CopyBudgetPage() {
       // Every line, under the panel and as wide as the content area, from the first load.
       wide={hasPart && !loadFailed && (
         <Stack spacing={1.5}>
-          {filtersShown && (
+          {filters && (
             <OperationEffectFilters
               ariaLabel={t('operations.effects.label')}
               allLabel={t('operations.effects.all')}
-              effects={effects}
-              value={effect}
+              effects={filters.effects}
+              value={filters.disabled ? ALL_EFFECTS : effect}
               onChange={setEffect}
+              disabled={filters.disabled}
             />
           )}
           <OperationGrid<Row>
@@ -799,7 +804,7 @@ export default function CopyBudgetPage() {
             getRowId={(p) => p.data.id}
             pinnedBottomRowData={footer}
             getRowStyle={rowStyle}
-            loading={!linesFailed && !previewError && (isLoading || calculating || percentagePending)}
+            loading={gridLoading}
             loadingText={t('operations.calculating')}
           />
         </Stack>
