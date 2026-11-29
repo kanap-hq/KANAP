@@ -95,7 +95,7 @@ Each freeze and each unfreeze is recorded in the audit log: who, the year, the t
 
 Copy the amounts of a column to another year or column, with an optional percentage, and the allocations of a year to another year. This is the primary tool for seeding next year's budget from the current one.
 
-The **All** / **OPEX** / **CAPEX** tabs at the top choose which lines the copy runs on. **All**, the default, copies the OPEX and CAPEX lines together.
+The **Line type** tabs, **All**, **OPEX** or **CAPEX**, choose which lines the copy runs on. **All**, the default, copies the OPEX and CAPEX lines together.
 
 Needs the Admin level on Budget (`budget:admin`).
 
@@ -121,17 +121,24 @@ Hidden columns are not offered. With nothing ticked under **To copy**, the page 
 
 ### Two steps: Preview, then Copy
 
-1. Click **Preview** to see what the copy does on each line, without changing any data
-2. Review the table, one row per line:
-   - **Line**: the line's name, a link that opens it in a new tab so the preview stays in place. Lines marked **Prorated** start or end during the destination year and get only the months within their validity. Lines marked **Calendar** change calendar (see below)
-   - **Line type**: **OPEX** or **CAPEX**, on the **All** tab
-   - For the amounts: the source column, the current destination column, the destination column after the copy, and the status of the amounts
-   - For the allocations: the source allocation, the current destination allocation, the allocation after the copy, and the status of the allocations
-3. When you are satisfied, click **Copy** to apply
+Once the lines are loaded, the page shows the numbers of the copy: **Total lines**, and with **Amounts** the **Amounts to copy**, the **Source total** and the **Current destination total**. Before the preview, **Amounts to copy** is an estimate from the totals: the preview decides month by month. Under them come the first five lines, then "and N more lines". With **Amounts**, they are the five largest source amounts, a negative amount ranked by its size. With the allocations alone, they are the first five lines of the list. With **Line type** on **All**, a **Line type** column says **OPEX** or **CAPEX**.
 
-**Copy** is enabled only after a preview. Changing any field drops the preview: run it again. After the copy, the table stays on screen under the title **Result**, with what each line did.
+1. Click **Preview** to see what the copy does on each line, without changing any data. Until then, one sentence asks you to run it
+2. The five lines now show the destination column after the copy and the status of the amounts, or, with the allocations alone, the status of the allocations. The numbers add the **Total after the copy** and the **Allocations to copy**. A sentence sums up the preview, for example "136 lines in the preview. 6 lines not valid in 2027 are left out. Amounts: 120 to copy, 10 skipped. Allocations: 124 to copy, 6 skipped. This action cannot be undone." The line count matches the full grid. The lines not valid in the destination year are in it, and the amounts and allocations counts leave them out
+3. When you are satisfied, click **Copy**. A confirmation asks, for example, "Copy the Budget 2026 column to Budget 2027, with the allocations?" It says how many lines receive the copied amounts and the copied allocations, with **Overwrite existing data** on how many lines the amounts already in the destination column are replaced, and that this action cannot be undone. Click **Copy** in the dialog to proceed, or **Cancel** to abort: nothing is sent
 
-**Export table** (download icon) downloads the preview of the fields on screen as a CSV or Excel file, one row per line, with the columns and statuses of the table. After the copy, the export is disabled: the table then shows what the copy did, which a preview no longer describes. Amounts in the file carry their cents.
+**Copy** is enabled only after a preview. Changing any field drops the preview: run it again.
+
+The result shows beside the button, for example "Copy done. Amounts: 120 copied, 10 skipped. Allocations: 124 copied, 6 skipped." When some of the lines it copied show in the **To check** column of the budget lines list, it also says how many, for example "To check: 3". The numbers and the lines then show what the copy did.
+
+**Show all N lines** opens a grid of every line under the panel, titled **Preview**, or **Result** after the copy. **Hide the lines** closes it. The grid has one row per line, first sorted by the source amount, largest first, and sorts by any column:
+
+- **Line**: the line's name, a link that opens it in a new tab so the preview stays in place. Lines marked **Prorated** start or end during the destination year and get only the months within their validity. Lines marked **Calendar** change calendar (see below)
+- **Line type**: **OPEX** or **CAPEX**, on the **All** tab
+- For the amounts: the source column, the current destination column, and after the preview the destination column after the copy and the status of the amounts
+- For the allocations, after the preview: the source allocation, the current destination allocation, the allocation after the copy, and the status of the allocations
+
+**Export table** (download icon, beside the options) downloads the preview of the fields on screen as a CSV or Excel file, one row per line, with the columns and statuses of the grid. The export is recorded in the audit log. After the copy, the export is disabled: the grid then shows what the copy did, which a preview no longer describes. Amounts in the file carry their cents.
 
 Each part has its own status on each line:
 
@@ -147,18 +154,20 @@ Each part has its own status on each line:
 | **Skipped: 2027 has an allocation entered by hand** | The destination year has an allocation entered by hand, and **Overwrite existing data** is off |
 | **Error** | The allocation rules of the line refuse the copy, with the reason. **Copy** stays disabled while a line has an error |
 
-### Summary
+### Warnings and refusals
 
-Above the table, a banner sums up the preview, for example "136 lines in the preview. 6 lines not valid in 2027 are left out. Amounts: 120 to copy, 10 skipped. Allocations: 124 to copy, 6 skipped." The line count matches the table. The lines not valid in the destination year are in it, and the amounts and allocations counts leave them out. After the copy it reads "Copy done." with the same counts. When some of the lines it copied show in the **To check** column of the budget lines list, it also says how many, for example "To check: 3".
-
-Warnings show when they apply:
+Above the numbers, warnings show when they apply:
 
 - Lines whose destination column already has an amount, and will be skipped without **Overwrite existing data**
 - Lines that keep an allocation entered by hand in the destination year, without **Overwrite existing data**
 - Lines whose allocation method changes in the destination year. Without **Overwrite existing data**, the copy keeps only the allocations entered by hand: a line that follows a method, with no split typed by hand, takes the method of the source year
 - Lines left on the default allocation, when the destination year's default differs from the source year's. Copied lines keep following the default of their own year. Configure it in [Default allocation method](#default-allocation-method) if the basis should stay the same
 
-Under the table, the totals show the number of lines, the amounts to copy, the source total, the current destination total and the total after the copy, and the allocations to copy.
+- Lines whose allocation rules refuse the copy. **Copy** stays disabled
+
+The copy can still be refused when it runs: when another budget operation runs at the same time (a copy, a clear, a budget file load, a change of several lines at once, a freeze), or when the destination column was frozen in the meantime. The message beside the button says why, for example "Another budget operation is running. Try again when it has finished." Nothing is changed and the preview stays.
+
+When the server does not confirm the copy in time, the message beside the button says that its result is unknown: the copy is either complete or not applied at all. The preview is dropped. Run it again to see the current state before copying again.
 
 ### How amounts are copied
 
@@ -214,7 +223,7 @@ A disabled calendar is still used. The preview notes it and asks for no confirma
 
 ### Frozen column protection
 
-When the copy includes the amounts and the destination column is frozen, **Preview** and **Copy** are disabled and an error banner tells you to unfreeze first. On the **All** tab, when the column is frozen for one type only, the banner names it, for example "The 2027 Budget column is frozen for CAPEX. Unfreeze it, or copy the other type only." The allocations alone are not affected by freezes.
+When the copy includes the amounts and the destination column is frozen, **Preview** and **Copy** are disabled and a message above the numbers tells you to unfreeze first. On the **All** tab, when the column is frozen for one type only, the message names it, for example "The 2027 Budget column is frozen for CAPEX. Unfreeze it, or copy the other type only." The allocations alone are not affected by freezes.
 
 ---
 
