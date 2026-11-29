@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../config/ThemeContext';
@@ -10,7 +10,14 @@ vi.mock('react-i18next', () => {
   const translation = { t, i18n: { language: 'en', resolvedLanguage: 'en' } };
   return { useTranslation: () => translation };
 });
-vi.mock('ag-grid-react', () => ({ AgGridReact: () => null }));
+// The full grid's options, kept for the test that reads its columns.
+const grid = vi.hoisted(() => ({ props: undefined as any }));
+vi.mock('ag-grid-react', () => ({
+  AgGridReact: (props: unknown) => {
+    grid.props = props;
+    return null;
+  },
+}));
 vi.mock('../../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 vi.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true }) }));
 vi.mock('../../../hooks/useFreezeState', () => ({ useFreezeState: () => ({ data: undefined, isLoading: false }) }));
@@ -137,6 +144,25 @@ describe('MasterDataCopyPage preview and copy', () => {
     expect(within(table).getByRole('button', { name: 'admin.copy.showAllLines:7' })).toBeInTheDocument();
     // Two of the five values written replace one the destination holds.
     expect(screen.getByText('admin.copy.replaceWarning:2')).toBeInTheDocument();
+  });
+
+  it('holds every column of the full grid within a 930 px grid, and keeps the name in view in a narrower one', async () => {
+    vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'admin.copy.dryRunBtn' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'admin.copy.showAllLines:7' }));
+    await waitFor(() => expect(grid.props?.rowData).toHaveLength(7));
+    const columns = (): any[] => grid.props.columnDefs.map((col: any) => ({ ...grid.props.defaultColDef, ...col }));
+    const byField = () => Object.fromEntries(columns().map((col) => [col.field, col]));
+    // The smallest widths of the columns and the grid's two borders, in the grid of a 1,280 px window.
+    expect(columns().reduce((sum, col) => sum + (col.minWidth ?? col.width), 0) + 2).toBeLessThanOrEqual(930);
+    for (const col of columns()) expect(col).toMatchObject({ wrapHeaderText: true, autoHeaderHeight: true });
+    for (const field of ['entityType', 'metric', 'reason']) expect(byField()[field]).toMatchObject({ wrapText: true, autoHeight: true });
+    expect(grid.props.domLayout).toBe('autoHeight');
+
+    act(() => grid.props.onGridSizeChanged({ clientWidth: 700, clientHeight: 0 }));
+    expect(byField().entityName).toMatchObject({ pinned: 'left' });
+    expect(grid.props.domLayout).toBe('normal');
   });
 
   it('copies once confirmed, the confirmation saying how many values it replaces', async () => {

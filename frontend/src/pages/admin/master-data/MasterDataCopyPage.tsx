@@ -2,7 +2,6 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Alert,
-  Box,
   Button,
   Link,
   MenuItem,
@@ -12,16 +11,14 @@ import {
   Typography,
   useTheme,
 } from '@mui/material';
-import { AgGridReact } from 'ag-grid-react';
-import { useAgGridLocaleText } from '../../../components/grid/useAgGridLocaleText';
 import type { ColDef, CellStyle } from 'ag-grid-community';
 import { ReportFilter, reportFilterMenuProps, reportFilterSelectSx } from '../../../components/reports/ReportLayout';
 import ReportExportButton from '../../../components/reports/ReportExportButton';
 import { SettingsPage } from '../../../components/settings/SettingsPage';
 import { SettingsSection } from '../../../components/settings/SettingsSection';
 import { OperationPanel } from '../../../components/settings/OperationPanel';
+import OperationGrid from '../../../components/settings/OperationGrid';
 import { drawerMenuItemSx } from '../../../theme/formSx';
-import AgGridBox from '../../../components/AgGridBox';
 import {
   copyMasterData,
   MasterDataCopyRequest,
@@ -43,6 +40,14 @@ const COMPANY_METRIC_KEYS: { value: MasterDataMetric; labelKey: string }[] = [
 ];
 
 type ScopeOption = 'companies' | 'departments';
+
+/**
+ * The smallest widths of the full grid's columns, on 10 px of cell padding: together they hold in the
+ * 930 px grid of a 1,280 px window. A value stays on one line; the type, the metric and the status wrap.
+ */
+const COLUMN_WIDTH = { type: 108, name: 220, metric: 112, value: 112, status: 120 } as const;
+const valueColumn = { width: COLUMN_WIDTH.value, minWidth: COLUMN_WIDTH.value, type: 'rightAligned' } as const;
+const wrapped = { wrapText: true, autoHeight: true } as const;
 
 type GridRow = MasterDataCopyResultItem;
 
@@ -98,7 +103,6 @@ export default function MasterDataCopyPage() {
   const theme = useTheme();
   const { t } = useTranslation(['master-data', 'common', 'ops']);
   const locale = useLocale();
-  const gridLocaleText = useAgGridLocaleText();
   const years = useYearOptions();
   const { hasLevel } = useAuth();
   const canManageCompanies = hasLevel('companies', 'admin') || hasLevel('budget_ops', 'admin');
@@ -152,7 +156,8 @@ export default function MasterDataCopyPage() {
     {
       field: 'entityType',
       headerName: t('admin.copy.columns.type'),
-      width: 120,
+      width: COLUMN_WIDTH.type,
+      ...wrapped,
       valueFormatter: (params) => (params.value === 'company' ? t('admin.copy.entityTypes.company') : t('admin.copy.entityTypes.department')),
       cellStyle: (params) => params.data?.skipped ? { color: theme.palette.warning.dark } : undefined,
     },
@@ -160,38 +165,36 @@ export default function MasterDataCopyPage() {
       field: 'entityName',
       headerName: t('admin.copy.columns.name'),
       flex: 1,
-      minWidth: 220,
+      minWidth: COLUMN_WIDTH.name,
       valueGetter: (params) => copyEntityLabel(t, params.data),
       cellStyle: (params) => params.data?.skipped ? { color: theme.palette.warning.dark } : undefined,
     },
     {
       field: 'metric',
       headerName: t('admin.copy.columns.metric'),
-      width: 160,
+      width: COLUMN_WIDTH.metric,
+      ...wrapped,
       valueFormatter: (params) => metricLabel(params.value as MasterDataMetric, t),
       cellStyle: (params) => params.data?.skipped ? { color: theme.palette.warning.dark } : undefined,
     },
     {
       field: 'sourceValue',
       headerName: t('admin.copy.columns.sourceValue'),
-      width: 160,
-      type: 'rightAligned',
+      ...valueColumn,
       valueFormatter: (params) => formatValue(params.value ?? null, locale, params.data.metric),
       cellStyle: (params) => params.data?.skipped ? { color: theme.palette.warning.dark } : undefined,
     },
     {
       field: 'destinationValue',
       headerName: t('admin.copy.columns.currentDestination'),
-      width: 180,
-      type: 'rightAligned',
+      ...valueColumn,
       valueFormatter: (params) => formatValue(params.value ?? null, locale, params.data.metric),
       cellStyle: (params) => params.data?.skipped ? { color: theme.palette.warning.dark } : undefined,
     },
     {
       field: 'newValue',
       headerName: t('admin.copy.columns.newValue'),
-      width: 160,
-      type: 'rightAligned',
+      ...valueColumn,
       valueFormatter: (params) => formatValue(params.value ?? null, locale, params.data.metric),
       cellStyle: (params): CellStyle => {
         if (params.data?.skipped) {
@@ -207,8 +210,9 @@ export default function MasterDataCopyPage() {
     {
       field: 'reason',
       headerName: t('admin.copy.columns.status'),
-      flex: 1,
-      minWidth: 200,
+      flex: 0.5,
+      minWidth: COLUMN_WIDTH.status,
+      ...wrapped,
       valueGetter: (params) => (params.data ? t(`admin.copy.status.${masterDataCopyStatus(params.data)}`) : ''),
       cellStyle: (params) => params.data?.skipped ? { color: theme.palette.warning.dark } : { color: theme.palette.success.dark },
     },
@@ -515,16 +519,7 @@ export default function MasterDataCopyPage() {
 
       {showAll && hasPreview && (
         <SettingsSection variant="flat" title={t('admin.copy.allLinesTitle')}>
-          <Box component={AgGridBox}>
-            <AgGridReact
-              localeText={gridLocaleText}
-              rowData={previewData}
-              columnDefs={columns}
-              defaultColDef={{ sortable: true, resizable: true }}
-              domLayout="autoHeight"
-              suppressRowClickSelection
-            />
-          </Box>
+          <OperationGrid<GridRow> rowData={previewData} columns={columns} pinnedColumn="entityName" suppressRowClickSelection />
         </SettingsSection>
       )}
     </SettingsPage>
