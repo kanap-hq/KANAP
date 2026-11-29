@@ -2337,7 +2337,6 @@
       "confirmSave": "Save and ask again"
     },
     "limits": {
-      "atLeast": "Enter a whole number of {{min}} or more.",
       "needsModel": "Available once the included model is saved."
     }
   },

@@ -145,12 +145,12 @@ function missingDisclosure(form: ConfigForm, existing: Config): { name: boolean;
   return { name: payload.disclosure_name === '', location: payload.disclosure_location === '' };
 }
 
-/** A whole number of `min` or more, sent after a pause or when the field is left. */
+/** A whole number within its bounds, sent after a pause or when the field is left. */
 function WholeNumberField({
   field,
   label,
   stored,
-  min,
+  bounds,
   disabled = false,
   hint,
   autosave,
@@ -159,7 +159,7 @@ function WholeNumberField({
   field: string;
   label: string;
   stored: number;
-  min: number;
+  bounds: { min: number; max: number };
   disabled?: boolean;
   hint?: string;
   autosave: SettingsAutosave;
@@ -172,7 +172,7 @@ function WholeNumberField({
   const onChange = (text: string) => {
     draft.setDraft(text);
     const trimmed = text.trim();
-    const valid = /^\d+$/.test(trimmed) && Number(trimmed) >= min;
+    const valid = /^\d+$/.test(trimmed) && Number(trimmed) >= bounds.min && Number(trimmed) <= bounds.max;
     setInvalid(!valid);
     const value = Number(trimmed);
     autosave.type(field, !valid || value === requested.held() ? null : async () => {
@@ -186,7 +186,7 @@ function WholeNumberField({
   };
   const refusal = autosave.errorOf(field);
   const error = invalid
-    ? t('platformAi.limits.atLeast', { min })
+    ? t('aiAdmin.limits.outOfBounds', bounds)
     : refusal ? getApiErrorMessage(refusal, t, t('platformAi.messages.saveFailed')) : null;
   return (
     <SettingField label={label} hint={hint} error={error}>
@@ -479,7 +479,7 @@ export default function AdminPlatformAiPage() {
                 field="rate_limit_tenant_per_minute"
                 label={t('platformAi.fields.tenantRateLimit')}
                 stored={config?.rate_limit_tenant_per_minute ?? 30}
-                min={1}
+                bounds={configQuery.data.limit_bounds.rate_limit_tenant_per_minute}
                 disabled={!config}
                 hint={ratesHint}
                 autosave={autosave}
@@ -490,7 +490,7 @@ export default function AdminPlatformAiPage() {
                 field="rate_limit_user_per_hour"
                 label={t('platformAi.fields.userRateLimit')}
                 stored={config?.rate_limit_user_per_hour ?? 60}
-                min={1}
+                bounds={configQuery.data.limit_bounds.rate_limit_user_per_hour}
                 disabled={!config}
                 hint={ratesHint}
                 autosave={autosave}
@@ -501,7 +501,7 @@ export default function AdminPlatformAiPage() {
                 label={t('platformAi.planLimits.monthlyLimit')}
                 hint={t('platformAi.planLimits.hint')}
                 stored={configQuery.data.free_monthly_message_limit}
-                min={0}
+                bounds={configQuery.data.limit_bounds.monthly_message_limit}
                 autosave={autosave}
                 save={saveMonthlyLimit}
               />

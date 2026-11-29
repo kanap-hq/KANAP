@@ -2337,7 +2337,6 @@
       "confirmSave": "Speichern und erneut anfragen"
     },
     "limits": {
-      "atLeast": "Geben Sie eine ganze Zahl ab {{min}} ein.",
       "needsModel": "Verfügbar, sobald das inklusive Modell gespeichert ist."
     }
   },

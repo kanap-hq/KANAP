@@ -656,5 +656,6 @@
   "prtg_timeout": "The PRTG server did not answer in time.",
   "prtg_rate_limited": "PRTG is refusing more requests for the moment. Try again in a few minutes.",
   "prtg_invalid_response": "The PRTG server returned an answer that could not be read. Check that the address points at PRTG.",
-  "prtg_unreachable": "The PRTG server could not be reached."
+  "prtg_unreachable": "The PRTG server could not be reached.",
+  "AI_LIMIT_OUT_OF_RANGE": "Enter a whole number from {{min}} to {{max}}."
 }

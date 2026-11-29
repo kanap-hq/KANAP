@@ -98,6 +98,12 @@ const saveCard = () => fireEvent.click(within(providerCard()).getByRole('button'
 
 const ASK_AGAIN = 'Every workspace that uses the included model will be asked to confirm again before its next AI request.';
 const MISSING = 'Enter the provider name and the processing location shown to customers before saving.';
+// As `GET /admin/ai/config` answers them (platform-ai-limits.ts).
+const LIMIT_BOUNDS = {
+  rate_limit_tenant_per_minute: { min: 1, max: 1000 },
+  rate_limit_user_per_hour: { min: 1, max: 10000 },
+  monthly_message_limit: { min: 0, max: 1000000 },
+};
 
 describe('AdminPlatformAiPage included model identity', () => {
   beforeEach(() => {
@@ -112,6 +118,7 @@ describe('AdminPlatformAiPage included model identity', () => {
             config,
             available_providers: [{ id: 'anthropic', label: 'Anthropic', description: '', capabilities: {} }],
             free_monthly_message_limit: 100,
+            limit_bounds: LIMIT_BOUNDS,
             usage: [],
           },
         });
@@ -250,7 +257,7 @@ describe('AdminPlatformAiPage included model identity', () => {
     type('Tenant rate limit / minute', '45');
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/ai/config', { rate_limit_tenant_per_minute: 45 }));
     const zero = type('User rate limit / hour', '0');
-    expect(await within(limits).findByText('Enter a whole number of 1 or more.')).toBeInTheDocument();
+    expect(await within(limits).findByText('Enter a whole number from 1 to 10000.')).toBeInTheDocument();
     expect(zero).toHaveAttribute('aria-invalid', 'true');
     type('Monthly messages included per organization', '250');
     await waitFor(() => expect(api.put).toHaveBeenCalledWith('/admin/ai/free-message-limit', { monthly_message_limit: 250 }));
@@ -277,6 +284,29 @@ describe('AdminPlatformAiPage included model identity', () => {
     await waitFor(() => expect(api.patch).toHaveBeenLastCalledWith('/admin/ai/config', { rate_limit_tenant_per_minute: 30 }));
     expect(api.patch).toHaveBeenCalledTimes(2);
     expect(field).toHaveValue('30');
+  });
+
+  it('refuses a limit above its bound under the field without sending it, and writes the server refusal there', async () => {
+    (api.put as any).mockRejectedValue(Object.assign(new Error('Request failed'), {
+      response: { status: 400, data: { code: 'AI_LIMIT_OUT_OF_RANGE', message: 'monthly_message_limit must be a whole number from 0 to 1000000.', params: { min: 0, max: 1000000 } } },
+    }));
+    await renderLoadedPage();
+    const limits = screen.getByRole('region', { name: 'Limits of the included model' });
+    const tenant = within(limits).getByRole('textbox', { name: 'Tenant rate limit / minute' });
+    fireEvent.focus(tenant);
+    fireEvent.change(tenant, { target: { value: '99999999999' } });
+    fireEvent.blur(tenant);
+    expect(await within(limits).findByText('Enter a whole number from 1 to 1000.')).toBeInTheDocument();
+    expect(tenant).toHaveAttribute('aria-invalid', 'true');
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+    expect(api.patch).not.toHaveBeenCalled();
+
+    // A refusal of the server (a page older than the bounds) reads the same under its field.
+    const monthly = within(limits).getByRole('textbox', { name: 'Monthly messages included per organization' });
+    fireEvent.focus(monthly);
+    fireEvent.change(monthly, { target: { value: '500' } });
+    fireEvent.blur(monthly);
+    expect(await within(limits).findByText('Enter a whole number from 0 to 1000000.')).toBeInTheDocument();
   });
 
   it('greys the rates until the included model is saved', async () => {

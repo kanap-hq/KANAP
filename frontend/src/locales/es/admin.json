@@ -2337,7 +2337,6 @@
       "confirmSave": "Guardar y volver a pedir"
     },
     "limits": {
-      "atLeast": "Introduzca un número entero igual o mayor que {{min}}.",
       "needsModel": "Disponible una vez guardado el modelo incluido."
     }
   },
