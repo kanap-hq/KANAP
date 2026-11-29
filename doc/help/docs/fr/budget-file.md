@@ -42,7 +42,7 @@ Exporter une liste sans ligne budgétaire donne la seule ligne d'en-tête. C'est
 
 La fenêtre d'import propose aussi **Télécharger un exemple** : trois lignes d'exemple avec les colonnes principales sur la première feuille, les autres colonnes sur la feuille **Avancé**, et ce que chaque colonne accepte sur la feuille **Notes**. Voir [Fichiers d'exemple](csv-files.md#example-files).
 
-Chaque export est enregistré dans le [journal d'audit](admin.md#journal-daudit), avec ses paramètres, son format et son nombre de lignes.
+Chaque export est enregistré dans le [journal d'audit](audit-log.md), avec ses paramètres, son format et son nombre de lignes.
 
 ## Les colonnes
 
@@ -237,7 +237,7 @@ Une organisation plus grande ajoute le reste des données de référence entre l
 
 1. Le plan comptable et ses comptes
 2. Les sociétés
-3. Les utilisateurs, dans [Utilisateurs](admin.md)
+3. Les utilisateurs, dans [Utilisateurs](users.md)
 4. Les centres de coûts, dans [Centres de coûts](cost-centers.md)
 5. Les fournisseurs, dans [Fournisseurs](suppliers.md)
 6. Les valeurs de dimension, dans [Dimensions analytiques](analytics.md). Les dimensions elles-mêmes sont créées sur cette page

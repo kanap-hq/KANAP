@@ -192,7 +192,7 @@ Jede der folgenden Dateien wird auf der Seite exportiert und importiert, die das
 | Lieferanten | Ja | Ja | `name` | [Lieferanten](suppliers.md) |
 | Analysewerte | Ja | Ja | `axis_code` und `name` | [Analysedimensionen](analytics.md) |
 | Arbeitstagekalender | Ja | Ja | `code`, eine Zeile pro Kalender und Jahr | [Arbeitstagekalender](working-day-calendars.md) |
-| Benutzer | Ja | Ja | `email` | [CSV-Datei der Benutzer](admin.md#csv-datei-der-benutzer) |
+| Benutzer | Ja | Ja | `email` | [CSV-Datei der Benutzer](users.md#csv-datei-der-benutzer) |
 | Verträge | Ja | Ja | `name` und `supplier_name` | [Verträge](contracts.md). Die Datei enthält nicht die Verknüpfungen zu Budgetzeilen |
 | Zuordnungen | Aus den Berichten zur Leistungsverrechnung | Nein | | [Berichte](reports.md) |
 | Zeilen unter Menge und Preis, Einstellungen der Budgetspalten, Einfrierungen, Währungen | Nein | Nein | | In der Oberfläche festgelegt |

@@ -6,7 +6,7 @@ Every master data page has **Export** and **Import** in its toolbar, and documen
 
 **Format.** The export dialog offers **CSV** or **Excel (.xlsx)**. The choice is remembered in your browser and applies to every export dialog and export menu. The file holds the rows the list shows, with its filters and search, unless you ask the dialog for the whole register.
 
-**Built by Kadratis.** Kadratis writes every export file, CSV or Excel, and records it in the [audit log](admin.md#audit-log): who exported what, with which filters, in which format, and how many rows.
+**Built by Kadratis.** Kadratis writes every export file, CSV or Excel, and records it in the [audit log](audit-log.md): who exported what, with which filters, in which format, and how many rows.
 
 **An Excel file** holds one sheet named after the list, with the same columns as the CSV. The header row is bold and stays in place when you scroll, with a filter on each column. Numbers are numbers, amounts are exact to the cent, and dates are dates that Excel and LibreOffice show in the day order of your language. Every other cell is text. A text that starts like a formula stays text.
 
