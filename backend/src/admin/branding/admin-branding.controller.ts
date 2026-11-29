@@ -62,6 +62,7 @@ type AuditedBranding = {
   primary_color_light: string | null;
   primary_color_dark: string | null;
   use_logo_in_dark: boolean;
+  use_workspace_name: boolean;
   has_logo: boolean;
   has_dark_logo: boolean;
 };
@@ -106,6 +107,11 @@ class UpdateBrandingSettingsDto {
   @IsOptional()
   @IsBoolean()
   use_logo_in_dark?: boolean;
+
+  /** Absent: the choice stays. Present: a boolean, never null. */
+  @ValidateIf((_obj, value) => value !== undefined)
+  @IsBoolean()
+  use_workspace_name?: boolean;
 
   /** Absent: the name stays. Present: trimmed, 1 to 120 characters. */
   @ValidateIf((_obj, value) => value !== undefined)
@@ -238,6 +244,9 @@ export class AdminBrandingController {
     if (Object.prototype.hasOwnProperty.call(body, 'use_logo_in_dark')) {
       set.use_logo_in_dark = body.use_logo_in_dark !== false;
     }
+    if (body.use_workspace_name !== undefined) {
+      set.use_workspace_name = body.use_workspace_name === true;
+    }
 
     // Name is its own column. Passing `name` only: a slug in the body is not a
     // field of this DTO, and updateTenant never receives one.
@@ -282,7 +291,7 @@ export class AdminBrandingController {
       tenant.id,
       {
         unset: ['logo_storage_path', 'logo_dark_storage_path'],
-        set: { use_logo_in_dark: true, primary_color_light: null, primary_color_dark: null },
+        set: { use_logo_in_dark: true, use_workspace_name: false, primary_color_light: null, primary_color_dark: null },
         bumpLogoVersion: true,
       },
       { manager },
@@ -338,6 +347,7 @@ export class AdminBrandingController {
       primary_color_light: branding.primary_color_light ?? null,
       primary_color_dark: branding.primary_color_dark ?? null,
       use_logo_in_dark: branding.use_logo_in_dark !== false,
+      use_workspace_name: branding.use_workspace_name === true,
       has_logo: !!branding.logo_storage_path,
       has_dark_logo: !!branding.logo_dark_storage_path,
     };
@@ -349,6 +359,7 @@ export class AdminBrandingController {
       has_dark_logo: !!branding.logo_dark_storage_path,
       logo_version: branding.logo_version,
       use_logo_in_dark: branding.use_logo_in_dark,
+      use_workspace_name: branding.use_workspace_name === true,
     };
   }
 
@@ -376,6 +387,7 @@ export class AdminBrandingController {
       logo_dark_storage_path: typeof source.logo_dark_storage_path === 'string' ? source.logo_dark_storage_path : undefined,
       logo_version: Number.isFinite(logoVersion) && logoVersion >= 0 ? logoVersion : 0,
       use_logo_in_dark: source.use_logo_in_dark !== false,
+      use_workspace_name: source.use_workspace_name === true,
       primary_color_light: this.normalizeHexOrNull(source.primary_color_light),
       primary_color_dark: this.normalizeHexOrNull(source.primary_color_dark),
     };

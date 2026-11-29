@@ -8,10 +8,11 @@ import { buildWeeklyReviewEmail, buildWorkspaceResetEmail } from '../../notifica
 import { organisationName, PRODUCT_NAME, workspaceDisplayName } from '../../config/product';
 
 /**
- * A workspace's e-mails name its organisation (Admin > Branding): the header when the tenant has no
- * logo, the subjects, the button that opens the workspace, and in the cloud the sender name
- * "<Organisation> via <product>" on the configured address. The footer says "Powered by" the
- * product once. Without an organisation name (or with the on-premise default) they name the product.
+ * A workspace's e-mails name its organisation (Admin > Branding): the subjects, the button that
+ * opens the workspace, and in the cloud the sender name "<Organisation> via <product>" on the
+ * configured address. The header shows the workspace's logo, else the product logo; the workspace
+ * name in its place when the workspace chose it. The footer says "Powered by" the product once.
+ * Without an organisation name (or with the on-premise default) they name the product.
  */
 
 process.env.EMAIL_QUEUE_MIN_INTERVAL_MS = '1';
@@ -87,6 +88,9 @@ async function testTenantBrandingLookup() {
   const named = await loadTenantEmailBranding(async () => [{ name: 'Acme', branding: null }], {} as any, TENANT);
   assert.equal(named.organisationName, 'Acme');
   assert.equal(named.hasTenantLogo, false);
+  assert.equal(named.useWorkspaceName, false, 'the logo unless the workspace chose its name');
+  const chosen = await loadTenantEmailBranding(async () => [{ name: 'Acme', branding: { use_workspace_name: true } }], {} as any, TENANT);
+  assert.equal(chosen.useWorkspaceName, true);
   const unnamed = await loadTenantEmailBranding(async () => [{ name: 'My Organization', branding: null }], {} as any, TENANT);
   assert.equal(unnamed.organisationName, null);
   const failed = await loadTenantEmailBranding(async () => { throw new Error('down'); }, {} as any, TENANT);
@@ -101,10 +105,29 @@ async function testPasswordResetNamesTheOrganisation() {
   const [mail] = delivered;
   assert.equal(mail.subject, 'Reset your password on Acme');
   assert.equal(mail.from, `"Acme via ${PRODUCT_NAME}" <no-reply@kadratis.com>`);
-  // No tenant logo: the header names the organisation, and the product logo is not attached.
-  assert.match(mail.html, /<span[^>]*>Acme<\/span>/);
-  assert.equal(mail.attachments?.length ?? 0, 0);
+  // No tenant logo: the header shows the product logo, named for screen readers.
+  assert.match(mail.html, new RegExp(`<img src="cid:[^"]+" alt="${PRODUCT_NAME}"`));
+  assert.doesNotMatch(mail.html, /<span[^>]*>Acme<\/span>/);
+  assert.equal(mail.attachments?.length, 1, 'the product logo is attached');
   assert.equal(occurrences(mail.html, `Powered by ${PRODUCT_NAME}`), 1, '"Powered by" once, in the footer');
+}
+
+async function testWorkspaceNameInPlaceOfTheLogo() {
+  for (const branding of [{ use_workspace_name: true }, { use_workspace_name: true, logo_storage_path: 'tenants/acme/logo.png' }]) {
+    const label = branding.logo_storage_path ? 'with its own logo' : 'without a logo';
+    const { service, delivered } = createEmailService({ name: 'Acme', branding });
+    await service.sendPasswordResetEmail({ to: 'alice@acme.test', resetUrl: 'https://acme.kanap.net/reset-password#token=x', tenantId: TENANT, locale: 'en' });
+    await service.drain(Date.now() + 5_000);
+    const [mail] = delivered;
+    assert.match(mail.html, /<span[^>]*>Acme<\/span>/, `${label}: the header names the workspace`);
+    assert.doesNotMatch(mail.html, /<img src="cid:/, `${label}: no logo`);
+    assert.equal(mail.attachments?.length ?? 0, 0, `${label}: nothing attached`);
+  }
+  // Chosen without an organisation name: the product logo, as the workspace has no name of its own.
+  const { service, delivered } = createEmailService({ name: 'My Organization', branding: { use_workspace_name: true } });
+  await service.sendPasswordResetEmail({ to: 'alice@acme.test', resetUrl: 'https://acme.kanap.net/reset-password#token=x', tenantId: TENANT, locale: 'en' });
+  await service.drain(Date.now() + 5_000);
+  assert.match(delivered[0].html, new RegExp(`<img src="cid:[^"]+" alt="${PRODUCT_NAME}"`));
 }
 
 async function testInvitationWithTenantLogo() {
@@ -182,6 +205,7 @@ async function main() {
   await testTenantBrandingLookup();
   await testPasswordResetNamesTheOrganisation();
   await testInvitationWithTenantLogo();
+  await testWorkspaceNameInPlaceOfTheLogo();
   await testWithoutTenantTheProductStays();
   testNotificationTemplates();
   console.log('workspace-email-identity.spec: ok');

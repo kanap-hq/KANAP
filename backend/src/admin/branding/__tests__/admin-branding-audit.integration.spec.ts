@@ -213,6 +213,21 @@ async function main() {
     res = await call('PATCH', '/admin/branding/settings', { use_logo_in_dark: false });
     await expectEntry('switch', { before: { use_logo_in_dark: true }, after: { use_logo_in_dark: false } });
 
+    // The workspace name in place of the logo: off until chosen, a boolean only.
+    assert.equal((await call('GET', '/admin/branding/settings')).json.use_workspace_name, false, 'off by default');
+    for (const value of ['yes', null, 1]) {
+      const refused = await call('PATCH', '/admin/branding/settings', { use_workspace_name: value });
+      assert.equal(refused.status, 400, `${JSON.stringify(value)}: ${refused.text}`);
+    }
+    await expectEntry('workspace name refused', null);
+    res = await call('PATCH', '/admin/branding/settings', { use_workspace_name: true });
+    assert.equal(res.status, 200, res.text);
+    assert.equal(res.json.use_workspace_name, true, 'the answer says what is stored');
+    await expectEntry('workspace name', { before: { use_workspace_name: false }, after: { use_workspace_name: true } });
+    assert.equal((await call('GET', '/admin/branding/settings')).json.use_workspace_name, true);
+    res = await call('PATCH', '/admin/branding/settings', { use_workspace_name: true });
+    await expectEntry('same workspace name choice', null);
+
     // Each logo added, then replaced by another file.
     res = await upload('', PNG, 'light.png');
     assert.equal(res.status, 201, res.text);
@@ -278,9 +293,10 @@ async function main() {
     assert.equal(res.status, 201, res.text);
     await expectEntry('restore', {
       action: 'restored',
-      before: { has_logo: true, primary_color_light: '#ABCDEF', primary_color_dark: '#123456', use_logo_in_dark: false },
-      after: { has_logo: false, primary_color_light: null, primary_color_dark: null, use_logo_in_dark: true },
+      before: { has_logo: true, primary_color_light: '#ABCDEF', primary_color_dark: '#123456', use_logo_in_dark: false, use_workspace_name: true },
+      after: { has_logo: false, primary_color_light: null, primary_color_dark: null, use_logo_in_dark: true, use_workspace_name: false },
     });
+    assert.equal(res.json.use_workspace_name, false, 'the default identity shows the logo');
     const [stored] = await dataSource.query(`SELECT name FROM tenants WHERE id = $1`, [id]);
     assert.equal(stored.name, 'Acme', 'the name stays');
     res = await call('POST', '/admin/branding/reset', {});

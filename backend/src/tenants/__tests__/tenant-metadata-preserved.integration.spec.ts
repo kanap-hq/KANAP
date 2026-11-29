@@ -322,7 +322,7 @@ async function testBrandingKeyMerge() {
       { buffer: PNG_1X1, originalname: 'logo.png', mimetype: 'image/png', size: PNG_1X1.length } as any,
       req,
     );
-    assert.deepEqual(uploaded, { ok: true, has_logo: true, has_dark_logo: false, logo_version: 1, use_logo_in_dark: true });
+    assert.deepEqual(uploaded, { ok: true, has_logo: true, has_dark_logo: false, logo_version: 1, use_logo_in_dark: true, use_workspace_name: false });
     let stored = await assertConcurrentKept(runner, tenantId, 'upload logo');
     assert.equal(stored.branding.logo_storage_path, `files/${tenantId}/branding/logo.png`);
     assert.equal(stored.branding.logo_version, 1);
@@ -348,7 +348,7 @@ async function testBrandingKeyMerge() {
     }) as typeof tenants.findById;
     await runner.query(`UPDATE tenants SET metadata = '{}'::jsonb, branding = branding || '{"logo_version":7}'::jsonb WHERE id = $1`, [tenantId]);
     const deleted = await controller.deleteLogo(req);
-    assert.deepEqual(deleted, { ok: true, has_logo: false, has_dark_logo: false, logo_version: 8, use_logo_in_dark: false });
+    assert.deepEqual(deleted, { ok: true, has_logo: false, has_dark_logo: false, logo_version: 8, use_logo_in_dark: false, use_workspace_name: false });
     stored = await assertConcurrentKept(runner, tenantId, 'delete logo');
     assert.equal('logo_storage_path' in stored.branding, false);
     assert.deepEqual([stored.branding.primary_color_light, stored.branding.use_logo_in_dark], ['#ABCDEF', false]);
@@ -362,7 +362,7 @@ async function testBrandingKeyMerge() {
     const reset = await controller.reset(req);
     assert.equal(reset.logo_version, 9);
     stored = await assertConcurrentKept(runner, tenantId, 'reset', { branding: false, entra: true });
-    assert.deepEqual(stored.branding, { logo_version: 9, use_logo_in_dark: true, primary_color_light: null, primary_color_dark: null });
+    assert.deepEqual(stored.branding, { logo_version: 9, use_logo_in_dark: true, use_workspace_name: false, primary_color_light: null, primary_color_dark: null });
     assert.deepEqual(objects, [
       `put files/${tenantId}/branding/logo.png`,
       `delete files/${tenantId}/branding/logo.png`,
