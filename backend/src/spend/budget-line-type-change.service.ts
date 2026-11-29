@@ -5,9 +5,9 @@ import { markLinkedEnds, type LinkedEnd, type LinkedTable } from '../common/rela
 import { ItemNumberService } from '../common/item-number.service';
 import { EDIT_CONFLICT_CODE } from '../common/edit-conflicts';
 import { deriveStatusFromDisabledAt, isActiveAt, parseEndOfValidityInput } from '../common/status';
-import { budgetColumnName, readBudgetColumns } from '../budget-columns/budget-columns.util';
+import { readBudgetColumns } from '../budget-columns/budget-columns.util';
+import { frozenColumnParams } from '../freeze/frozen-column';
 import { ANALYTICS_LINK_TABLES, AnalyticsAxisInfo, axisAppliesTo, axisRequiredFor, loadAnalyticsAxes } from '../analytics/analytics-axes.util';
-import { MEASURE_FREEZE_COLUMN } from './amounts-write.util';
 import { lockBudgetLine, lockBudgetVersions } from './budget-locks';
 import {
   auditTableOf,
@@ -72,7 +72,7 @@ import { CapexItemsService, SpendItemsService } from './spend-items.service';
 export type ChangeTypeMode = 'in_place' | 'dated';
 
 /** A frozen (year, column) of a nature where the line holds an amount: it refuses the change. */
-export type ChangeTypeBlocker = { year: number; column: string; column_name: string; nature: BudgetNature };
+export type ChangeTypeBlocker = { year: number; column: string; column_name: string; column_given_name?: string; nature: BudgetNature };
 
 /** A dimension the dialog asks for: required by the new type and empty, or holding a value of the old type only. */
 export type ChangeTypeDimension = {
@@ -305,6 +305,14 @@ export class BudgetLineTypeChangeService {
         code: 'budget_frozen',
         message: `This line has amounts in ${first.column_name} ${first.year}, a frozen ${natureLabel(first.nature)} column. `
           + 'Unfreeze the column first, or change the type from a later year.',
+        // What the interface words the refusal with (`errors:budget_frozen`), the column in the person's language.
+        params: {
+          column: first.column_name,
+          columnKey: first.column,
+          ...(first.column_given_name ? { columnName: first.column_given_name } : {}),
+          year: first.year,
+          nature: natureLabel(first.nature),
+        },
         blockers: plan.blockers,
       });
     }
@@ -362,7 +370,18 @@ export class BudgetLineTypeChangeService {
 
     const columns = await readBudgetColumns(manager, tenantId);
     const blockers = (await findFrozenAmounts(manager, tenantId, line.id, { scopes: BUDGET_NATURES, fromYear: mode === 'dated' ? fromYear : null }))
-      .map((hit) => ({ year: hit.budget_year, column: MEASURE_FREEZE_COLUMN[hit.measure], column_name: budgetColumnName(columns, hit.measure), nature: hit.scope }));
+      .map((hit) => {
+        // `column_name` names it in English (or as the workspace named it); the interface names it in
+        // the person's language from `column` and `column_given_name`.
+        const names = frozenColumnParams(columns, hit.measure);
+        return {
+          year: hit.budget_year,
+          column: names.columnKey,
+          column_name: names.column,
+          ...(names.columnName ? { column_given_name: names.columnName } : {}),
+          nature: hit.scope,
+        };
+      });
 
     const { account, accountCarried, costCenterCarried } = await readAccountAndCostCenter(manager, tenantId, line, target);
 

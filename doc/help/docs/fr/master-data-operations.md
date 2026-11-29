@@ -23,13 +23,18 @@ Utilisez cet outil pour verrouiller ou déverrouiller les métriques des sociét
 ### Comment ça fonctionne
 
 1. Sélectionnez l'**Année** que vous souhaitez gérer (la plage couvre l'année précédente jusqu'à cinq ans à venir)
-2. Cochez les périmètres sur lesquels vous souhaitez agir : **Sociétés**, **Départements**, ou les deux
-3. Cliquez sur **Geler les données** pour verrouiller, ou **Dégeler les données** pour déverrouiller
+2. Sous **Sources de données**, cochez les périmètres sur lesquels vous souhaitez agir : **Sociétés**, **Départements**, ou les deux
+3. Cliquez sur **Geler les données** pour verrouiller. Une confirmation nomme l'année et les périmètres, et indique que leurs indicateurs ne pourront plus être saisis ni modifiés jusqu'au dégel. Confirmez avec **Geler les données**
+4. Cliquez sur **Dégeler les données** pour déverrouiller. Le dégel s'applique tout de suite, sans confirmation
 
-La page affiche une carte de statut pour chaque périmètre :
+**Geler les données** agit sur les périmètres cochés encore modifiables, et **Dégeler les données** sur les périmètres cochés gelés : chaque bouton est désactivé quand aucun des périmètres cochés ne changerait. Un périmètre déjà gelé garde la personne et la date de son premier gel.
 
-- **Gelé** (rouge) : les données sont en lecture seule pour cette année. La carte affiche **Gelé par**, puis le nom de la personne qui a gelé et la date
+Le résultat s'affiche à côté des boutons. Sous les options, la page affiche l'état de chaque périmètre pour l'année :
+
+- **Gelé par**, puis le nom de la personne qui a gelé et la date : les données sont en lecture seule pour cette année. **Gelé** seul quand la personne n'a pas de nom
 - **Modifiable** : les données peuvent encore être modifiées
+
+Chaque gel et chaque dégel est inscrit au journal d'audit. Geler un périmètre déjà gelé n'inscrit rien.
 
 ### Ce que le gel affecte
 
@@ -53,52 +58,51 @@ Si vous êtes administrateur d'un seul périmètre, l'autre périmètre est gris
 
 ## Copier les indicateurs annuels
 
-Copiez les métriques des sociétés et départements d'un exercice fiscal à un autre. Un essai à blanc intégré vous permet de prévisualiser chaque ligne avant de valider, pour que vous sachiez toujours ce qui sera écrasé.
+Copiez les métriques des sociétés et départements d'un exercice fiscal à un autre. Une simulation intégrée vous permet de prévisualiser chaque ligne avant de valider, pour que vous sachiez toujours ce qui sera écrasé.
 
 ### Comment ça fonctionne
 
 1. Sélectionnez une **Année source** (d'où lire les valeurs)
 2. Sélectionnez les **Sources de données** : Sociétés, Départements, ou les deux
 3. Sélectionnez une **Année de destination** (où écrire les valeurs)
-4. Si Sociétés est sélectionné, choisissez quelles **Métriques de société** copier : toute combinaison d'Effectif, Utilisateurs IT et Chiffre d'affaires
-5. Cliquez sur **Essai à blanc** pour générer un aperçu
-6. Examinez le tableau d'aperçu
-7. Cliquez sur **Copier les données** pour appliquer les modifications
+4. Si Sociétés est sélectionné, choisissez les **Indicateurs de la société** à copier : toute combinaison d'Effectif, Utilisateurs IT et Chiffre d'affaires
+5. Cliquez sur **Simulation** pour générer un aperçu
+6. Examinez l'aperçu
+7. Cliquez sur **Copier les données**, puis confirmez. La confirmation indique combien de valeurs existantes de l'année de destination la copie remplace
 
-### Colonnes du tableau d'aperçu
+Les options restent verrouillées pendant la simulation ou la copie.
+
+Le résultat s'affiche à côté des boutons et reste jusqu'au prochain changement d'option ou à la prochaine simulation : le nombre de valeurs écrites dans l'année de destination (**5 valeurs écrites dans 2027.**), puis les lignes ignorées avec leur motif, ou la raison pour laquelle la copie a été refusée. L'aperçu disparaît une fois la copie faite, et **Copier les données** reste désactivé : lancez une nouvelle simulation pour copier à nouveau.
+
+### L'aperçu
+
+La simulation donne trois nombres :
+
+- **Total des lignes** : tout ce que l'opération a évalué
+- **Prêt à copier** : les lignes qui seront écrites
+- **Ignoré** : les lignes écartées, suivies de leurs raisons et du nombre de lignes concernées par chacune
+
+Viennent ensuite les cinq premières lignes, dans l'ordre de la page (par société ou département, puis par indicateur), avec **et N autres lignes** en dessous et un lien qui ouvre le tableau complet sous le panneau. Sous les lignes, une phrase indique combien de valeurs existantes de l'année de destination la copie remplace, ou qu'elle n'en remplace aucune. Une valeur déjà égale à la nouvelle n'est pas comptée comme remplacée.
 
 | Colonne | Ce qu'elle affiche |
 |---|---|
-| **Type** | Société ou Département |
+| **Type** | Société ou Département (dans les lignes de l'aperçu, seulement quand les deux sources sont sélectionnées) |
 | **Nom** | Nom de l'entité |
-| **Métrique** | Effectif, Utilisateurs IT ou Chiffre d'affaires |
-| **Valeur source** | La valeur de l'année source |
+| **Indicateur** | Effectif, Utilisateurs IT ou Chiffre d'affaires |
+| **Valeur source** | La valeur de l'année source (tableau complet seulement) |
 | **Destination actuelle** | La valeur existante dans l'année de destination (le cas échéant) |
-| **Nouvelle valeur** | La valeur qui sera écrite, affichée en gras |
-| **Statut** | « Prêt à copier » ou la raison du saut |
+| **Nouvelle valeur** | La valeur qui sera écrite |
+| **Statut** | « Prêt à copier » ou la raison pour laquelle la ligne est ignorée |
 
-Les lignes sautées apparaissent dans une couleur d'avertissement. Raisons de saut courantes :
-
-- La valeur source est nulle ou vide
-- L'année de destination est gelée pour ce périmètre
-- L'entité n'est pas active pour l'année de destination
-
-### Cartes récapitulatives
-
-Sous la grille, quatre cartes récapitulatives vous donnent un comptage rapide :
-
-- **Total des lignes** : tout ce que l'opération a évalué
-- **Prêtes à copier** : lignes qui seront écrites
-- **Sautées** : lignes exclues (avec raisons visibles dans le tableau)
-- **Erreurs** : lignes qui ont échoué pendant la copie effective
+Une ligne est ignorée quand l'année source ne contient aucun indicateur pour la société ou le département (**Aucune donnée pour l'année source**), ou quand son écriture a échoué pendant la copie (**Échec de la copie des indicateurs**).
 
 ### Protection des données gelées
 
-Vous ne pouvez pas copier de données dans une année gelée. Si l'année de destination est gelée pour les Sociétés ou Départements, une bannière d'erreur apparaît et les boutons d'action sont désactivés. Dégelez d'abord l'année de destination avec **Geler les données de référence**.
+Vous ne pouvez pas copier de données dans une année gelée. Si l'année de destination est gelée pour les Sociétés ou Départements, une bannière d'erreur apparaît et **Simulation** et **Copier les données** sont désactivés. Dégelez d'abord l'année de destination avec **Geler les données de référence**.
 
 ### Export
 
-Le bouton d'export de la barre d'outils télécharge l'aperçu dans un fichier CSV ou Excel : ce que la copie ferait avec les années, les sources et les métriques à l'écran. C'est pratique pour une revue hors ligne ou un partage avec des collègues avant de valider. Une fois la copie faite, le bouton est désactivé : le tableau montre alors ce que la copie a fait, ce que l'aperçu ne décrit plus. Les fichiers que les pages de données de référence importent sont décrits dans [Fichiers CSV et Excel](csv-files.md).
+Le bouton d'export, au bout des options, télécharge l'aperçu dans un fichier CSV ou Excel : ce que la copie ferait avec les années, les sources et les métriques à l'écran. C'est pratique pour une revue hors ligne ou un partage avec des collègues avant de valider. Une fois la copie faite, le bouton est désactivé : le tableau montre alors ce que la copie a fait, ce que l'aperçu ne décrit plus. Les fichiers que les pages de données de référence importent sont décrits dans [Fichiers CSV et Excel](csv-files.md).
 
 ### Autorisations
 
@@ -122,7 +126,7 @@ Votre budget 2025 est approuvé. Verrouillez-le pour que personne ne modifie acc
 1. Ouvrez **Gestion budgétaire > Paramètres > Geler les données de référence**
 2. Sélectionnez l'année **2025**
 3. Cochez **Sociétés** et **Départements**
-4. Cliquez sur **Geler les données**
+4. Cliquez sur **Geler les données**, puis confirmez
 
 Toutes les métriques des sociétés et départements pour 2025 sont maintenant en lecture seule jusqu'à ce que vous les dégeliez.
 
@@ -133,9 +137,9 @@ Vous souhaitez commencer la planification 2026 en utilisant l'effectif et le chi
 1. Ouvrez **Gestion budgétaire > Paramètres > Copier les indicateurs annuels**
 2. Définissez **Année source** sur **2025** et **Année de destination** sur **2026**
 3. Sous **Sources de données**, sélectionnez **Sociétés**
-4. Sous **Métriques de société**, sélectionnez **Effectif** et **Chiffre d'affaires** (désélectionnez Utilisateurs IT si vous n'en avez pas besoin)
-5. Cliquez sur **Essai à blanc** et examinez l'aperçu
-6. Cliquez sur **Copier les données**
+4. Sous **Indicateurs de la société**, sélectionnez **Effectif** et **Chiffre d'affaires** (désélectionnez Utilisateurs IT si vous n'en avez pas besoin)
+5. Cliquez sur **Simulation** et examinez l'aperçu
+6. Cliquez sur **Copier les données**, puis confirmez
 
 Toutes les sociétés portent maintenant l'effectif et le chiffre d'affaires 2025 en 2026. Ajustez les valeurs individuelles selon les besoins.
 
@@ -162,22 +166,22 @@ Non. Le gel ne verrouille que les métriques annuelles (effectif, utilisateurs I
 Non. L'outil de copie affichera une erreur et désactivera les boutons d'action. Dégelez d'abord l'année de destination.
 
 **Que se passe-t-il si la destination a déjà des valeurs ?**
-L'opération de copie les écrase. Exécutez toujours un essai à blanc d'abord pour voir la colonne « Destination actuelle » et comprendre ce qui sera remplacé.
+L'opération de copie les écrase. L'aperçu et la confirmation indiquent combien de valeurs seront remplacées, et la colonne **Destination actuelle** montre chacune d'elles.
 
 **Puis-je annuler une copie ?**
 Non. Les opérations de copie ne sont pas réversibles. Si vous avez besoin d'un filet de sécurité, exportez les données de l'année de destination en CSV ou Excel avant de copier.
 
-**Pourquoi certaines lignes sont-elles sautées ?**
-Les lignes sont sautées lorsque la valeur source est nulle, l'entité est inactive pour l'année de destination, ou la destination est gelée. La colonne Statut dans l'aperçu vous indique la raison applicable.
+**Pourquoi certaines lignes sont-elles ignorées ?**
+Une ligne est ignorée quand l'année source ne contient aucun indicateur pour la société ou le département, ou quand son écriture a échoué pendant la copie. Le nombre **Ignoré** liste les raisons, et la colonne **Statut** indique celle qui s'applique à chaque ligne.
 
 **Puis-je copier uniquement certaines sociétés ou départements ?**
 Non. L'outil copie toutes les entités pour les périmètres et métriques sélectionnés. Pour des mises à jour sélectives, utilisez plutôt l'export et l'import des pages Sociétés ou Départements.
 
 **La copie crée-t-elle de nouvelles sociétés ou départements ?**
-Non. Elle n'écrit des métriques que pour les entités qui existent déjà dans les deux années. Si une société existe dans l'année source mais pas dans la destination, cette ligne est sautée.
+Non. Elle copie les indicateurs des sociétés et des départements qui existent déjà. Une société ou un département qui a des indicateurs dans l'année source et aucun dans l'année de destination les reçoit dans l'année de destination. Les indicateurs d'une société pour une année contiennent toujours un effectif : quand **Effectif** n'est pas sélectionné, la copie écrit quand même l'effectif de l'année source pour une telle société, et l'aperçu montre cette ligne parmi les lignes prêtes à copier. Une société ou un département sans indicateurs dans l'année source est ignoré.
 
 **Qui peut voir le statut de gel ?**
-Toute personne qui peut ouvrir cette page, c'est-à-dire les administrateurs des sociétés, des départements ou du droit Paramètres et opérations du budget. Chaque administrateur gèle ou dégèle son propre périmètre.
+Toute personne qui peut ouvrir cette page, c'est-à-dire les personnes ayant accès au budget qui sont administrateurs des sociétés, des départements ou de Paramètres et opérations du budget. Chaque administrateur gèle ou dégèle son propre périmètre. Le gel des colonnes budgétaires a sa propre page, que les lecteurs de Paramètres et opérations du budget ouvrent en lecture seule. Voir [Geler / dégeler les données](budget-operations.md#geler-degeler-les-donnees).
 
 **Puis-je geler des années futures ?**
 Oui. Le sélecteur d'année couvre une plage de l'année dernière à cinq ans à venir. Geler une année future est utile pour verrouiller des budgets approuvés avant le début de l'exercice.
@@ -186,7 +190,7 @@ Oui. Le sélecteur d'année couvre une plage de l'année dernière à cinq ans �
 
 ## Conseils
 
-- **Toujours faire un essai à blanc d'abord** : examinez le tableau d'aperçu avant de valider pour éviter les écrasements accidentels
+- **Toujours faire une simulation d'abord** : examinez le tableau d'aperçu avant de valider pour éviter les écrasements accidentels
 - **Gelez après approbation** : verrouillez les données dès que les budgets sont signés pour éviter la dérive
 - **Dégelez temporairement** : faites votre correction, puis regelez immédiatement
 - **Copiez tôt** : commencez le prochain cycle de planification en copiant les métriques de l'année en cours vers l'avant, puis ajustez pour les changements attendus

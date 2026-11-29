@@ -69,6 +69,23 @@ const BUDGET_ENUM_CASES: Array<{ field: string; code: string; key: string }> = [
 ];
 
 describe('formatAuditValue', () => {
+  it('names a freeze state\'s scope and column as the freeze pages do', () => {
+    const en = context({ table: 'freeze_states' });
+    const fr = context({ t: tFr, locale: 'fr', table: 'freeze_states' });
+    expect(formatAuditValue('opex', 'scope', en).text).toBe('OPEX');
+    expect(formatAuditValue('companies', 'scope', fr).text).toBe('Sociétés');
+    expect(formatAuditValue('departments', 'scope', en).text).toBe('Departments');
+    expect(formatAuditValue('actual', 'column', en).text).toBe('Actuals');
+    expect(formatAuditValue('landing', 'column', fr).text).toBe('Atterrissage prévu');
+    expect(formatAuditValue(true, 'is_frozen', fr).text).toBe('Oui');
+    expect(formatAuditValue(2027, 'budget_year', en).text).toBe('2027');
+    // Another table's scope stays as stored.
+    expect(formatAuditValue('opex', 'scope', context({ table: 'roles' })).text).toBe('opex');
+    for (const [language, admin] of Object.entries(ADMIN)) {
+      expect(admin.auditLogs.fields.column, `${language} column`).toBeTruthy();
+    }
+  });
+
   it('names an application\'s category, access methods and user count method as its screen does', () => {
     const app = context({ table: 'applications' });
     expect(formatAuditValue('line_of_business', 'category', app).text).toBe('Line of business');

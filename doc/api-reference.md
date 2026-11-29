@@ -1120,8 +1120,10 @@ A tenant classifies its budget lines along analytics dimensions (`analytics_axes
   - `method` is the effective driver (`headcount` | `it_users` | `turnover`) weighing the companies, in both modes
   - `standard_*` describes the global row (`tenant_id IS NULL`, seeded as `headcount`/`auto`); `tenant_*` is `null` when the year runs on the standard
   - `shares` is the computed split of the effective selection (empty in `auto` mode), `preview_error` explains why it cannot be computed
+  - A person who does not read the companies gets no company id or name: `company_ids` holds one empty string per selected company, `shares` is empty, and the `preview_warning` items carry no id or name (`companiesWithheld: true`)
 - PATCH `/allocation-rules/active?year=YYYY` with `{ mode?: 'auto'|'manual_company', method, company_ids?: string[] }` → upserts the calling tenant's override for that year
   - `mode` defaults to `auto` and `company_ids` is then ignored; `manual_company` requires at least one company
+  - For a person who does not read the companies, `manual_company` without `company_ids` keeps the year's selection in place; the answer follows the GET rules above
   - The selection is validated with the same computation the calculators run: a foreign-tenant company, a company disabled for the fiscal year (a company counts as enabled when `disabled_at` is null or on/after January 1st) or a company without a driver value is rejected with 400. A single selected company is accepted without a driver value and takes 100%
 - DELETE `/allocation-rules/active?year=YYYY` → drops the tenant override, the year falls back to the standard method
   - Permissions: any authenticated member of the tenant for GET, `budget_ops:admin` for PATCH and DELETE

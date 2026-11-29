@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import i18n from '../../i18n';
-import { checkSentence } from './budgetFileText';
+import { checkSentence, failureText } from './budgetFileText';
+import { budgetFileFailure } from './budgetFile';
 
 // A new dimension value the analytics rules refuse: the check sends a code and its values, never its
 // English sentence alone, and the dialog and Kad's card say it in the person's language.
@@ -106,5 +107,30 @@ describe('checkSentence of a name that ends with a period', () => {
       'Budget 2026 de 500 000, frente a una mediana de 11 000 en 3 líneas de Acme Ltd.',
       'Budget 2026 de 500 000, frente a una mediana de 11 000 en 3 líneas de Orange.',
     ]);
+  });
+});
+
+// A load refused because a column was frozen after the check: the refusal of the freeze, in the
+// person's language, the column named as the workspace or the product names it.
+describe('failureText of a load refused by a freeze', () => {
+  afterEach(async () => { await i18n.changeLanguage('en'); });
+
+  it('says which column is frozen, in the person\'s language', async () => {
+    const refused = {
+      response: {
+        status: 403,
+        data: {
+          code: 'DATA_FROZEN',
+          variant: 'opex',
+          message: 'OPEX Actuals for 2026 is frozen',
+          params: { scope: 'OPEX', column: 'Actuals', columnKey: 'actual', year: 2026 },
+        },
+      },
+    };
+    await i18n.changeLanguage('fr');
+    const text = failureText(await budgetFileFailure(refused), i18n.t, 'load');
+    expect(text).toMatch(/Réalisé/);
+    expect(text).toMatch(/2026/);
+    expect(text).not.toBe(i18n.t('operations.budgetFile.forbidden', { ns: 'ops' }));
   });
 });

@@ -9,9 +9,10 @@ import i18n from '../../i18n';
 import { createAppTheme } from '../../config/ThemeContext';
 
 vi.mock('../../api', () => ({ default: { get: vi.fn(), patch: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
-const auth = vi.hoisted(() => ({ admin: true }));
-// A budget administration reader has `budget_ops:reader`; the administrator has every level.
-vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: (_resource: string, level: string) => auth.admin || level === 'reader' }) }));
+const auth = vi.hoisted(() => ({ admin: true, companies: true }));
+// A budget administration reader has `budget_ops:reader`; the administrator has every level. Without
+// `companies`, the person reads no company (a custom role).
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: (resource: string, level: string) => (resource === 'companies' && !auth.companies ? false : auth.admin || level === 'reader') }) }));
 
 import api from '../../api';
 import { KanapDialogProvider } from '../../components/design';
@@ -93,6 +94,7 @@ describe('AllocationDefaultPage settings', () => {
     mocked.patch.mockReset();
     mocked.delete.mockReset();
     auth.admin = true;
+    auth.companies = true;
     serve(null);
   });
 
@@ -239,5 +241,90 @@ describe('AllocationDefaultPage settings', () => {
     // The year chooses what the page shows: the reader changes it.
     fireEvent.mouseDown(combobox('Fiscal year'));
     expect(await screen.findByRole('listbox')).toBeInTheDocument();
+  });
+
+  it('draws the fields a reader cannot change in the read-only state, and leaves the year as it is', async () => {
+    auth.admin = false;
+    await renderPage();
+    await screen.findByText('35 M USD');
+    const box = (name: string) => combobox(name).closest('.MuiInputBase-root');
+    for (const name of ['Company scope', 'Companies', 'Default method']) {
+      expect(box(name), name).toHaveClass('Mui-readOnly');
+    }
+    expect(box('Fiscal year')).not.toHaveClass('Mui-readOnly');
+    // The theme draws a read-only field on the drawer background, the year on the page's.
+    expect(getComputedStyle(box('Company scope')!).backgroundColor).not.toBe(getComputedStyle(box('Fiscal year')!).backgroundColor);
+  });
+
+  it('reads no company without the right to read them: the selection says how many, read-only', async () => {
+    auth.companies = false;
+    await renderPage();
+    const companies = await screen.findByRole('combobox', { name: 'Companies' });
+    expect(companies).toHaveTextContent('2 companies selected');
+    expect(mocked.get.mock.calls.map(([url]) => url)).not.toContain('/companies');
+    expect(companies.closest('.MuiInputBase-root')).toHaveClass('Mui-readOnly');
+    fireEvent.mouseDown(companies);
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    // The split would only show dashes in place of the names.
+    expect(screen.queryByText('Computed split')).not.toBeInTheDocument();
+    // The administrator still changes the method.
+    fireEvent.mouseDown(combobox('Default method'));
+    expect(await screen.findByRole('listbox')).toBeInTheDocument();
+  });
+
+  it('counts the selection from the blank items the server sends, and saves the method without it', async () => {
+    auth.companies = false;
+    // The server sends who does not read the companies one blank item per company of the selection.
+    mocked.get.mockImplementation(async (url: string) => {
+      if (url === '/allocation-rules/active') {
+        return { data: {
+          fiscal_year: YEAR, mode: 'manual_company', method: 'turnover', source: 'tenant',
+          standard_mode: 'auto', standard_method: 'headcount', tenant_mode: 'manual_company', tenant_method: 'turnover',
+          company_ids: ['', ''], shares: [], preview_error: null, preview_warning: null,
+        } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    mocked.patch.mockImplementation(async (_url: string, body: unknown) => answer({ company_ids: ['', ''], ...(body as object) }));
+    await renderPage();
+    expect(await screen.findByRole('combobox', { name: 'Companies' })).toHaveTextContent('2 companies selected');
+    fireEvent.mouseDown(combobox('Default method'));
+    fireEvent.click(await screen.findByRole('option', { name: 'Headcount' }));
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(1));
+    // The server keeps the selection in place.
+    expect(mocked.patch.mock.calls[0][1]).toEqual({ mode: 'manual_company', method: 'headcount' });
+  });
+
+  it('counts the companies left out without a rate, without naming them, for a person who does not read the companies', async () => {
+    auth.companies = false;
+    // The server names no company to that person (`companiesWithheld`).
+    serve({
+      code: 'turnover_fx_missing',
+      items: [{ companyId: '', companyName: '', currency: 'USD', year: YEAR }, { companyId: '', companyName: '', currency: 'JPY', year: YEAR }],
+      reportingCurrency: 'EUR',
+      companiesWithheld: true,
+    });
+    await renderPage();
+    expect(await screen.findByText(`2 companies are left out of the allocation: no exchange rate from JPY, USD to EUR for ${YEAR}.`)).toBeInTheDocument();
+    expect(screen.queryByText(/^Company is left out/)).toBeNull();
+  });
+
+  it('offers no new company selection without the right to read the companies', async () => {
+    auth.companies = false;
+    mocked.get.mockImplementation(async (url: string) => {
+      if (url === '/allocation-rules/active') {
+        return { data: {
+          fiscal_year: YEAR, mode: 'auto', method: 'headcount', source: 'standard',
+          standard_mode: 'auto', standard_method: 'headcount', company_ids: null, shares: [],
+          preview_error: null, preview_warning: null,
+        } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    await renderPage();
+    expect(await screen.findByText('Standard method: no override configured for this year.')).toBeInTheDocument();
+    expect(combobox('Company scope')).toHaveTextContent('All enabled companies');
+    fireEvent.mouseDown(combobox('Company scope'));
+    expect(await screen.findByRole('option', { name: 'Selected companies' })).toHaveAttribute('aria-disabled', 'true');
   });
 });

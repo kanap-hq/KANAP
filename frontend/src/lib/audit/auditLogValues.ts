@@ -5,6 +5,7 @@ import { formatShortDate, formatShortDateTime } from '../../lib/dateFormat';
 import { formatItemRef } from '../../utils/item-ref';
 import { roleLabel } from '../../utils/roleLabel';
 import { EXPORT_EVENT_TABLE, exportResourceKey, IMPORT_EVENT_TABLE, importListKey, type Translate } from './auditLogLabels';
+import { auditIdentity } from './auditIdentity';
 
 /**
  * The readable face of an audit entry: the field rows the detail dialog shows, the reference of
@@ -43,6 +44,8 @@ export type AuditFields = {
   /** `change`: one row per changed field, two value columns. `single`: one value column. */
   mode: 'change' | 'single';
   rows: AuditFieldRow[];
+  /** An update of a record with no name to show: the unchanged fields that say which one (`auditIdentity`). */
+  identity?: AuditFieldRow[];
 };
 
 /** The text of a value cell, its full value for a tooltip, and whether it is a secondary label. */
@@ -242,6 +245,21 @@ const PROJECT_ENUM_GROUPS: Record<string, string> = {
 /** A request's status, named from the request's own list (`portfolio:statuses.request`). */
 const REQUEST_ENUM_GROUPS: Record<string, string> = {
   status: 'portfolio:statuses.request',
+};
+
+/** A freeze state's scope and column (`freeze_states`), named as the freeze pages name them. */
+const FREEZE_SCOPE_LABEL_KEYS: Record<string, string> = {
+  opex: 'ops:operations.scope.opex',
+  capex: 'ops:operations.scope.capex',
+  companies: 'master-data:admin.freeze.scopeCompanies',
+  departments: 'master-data:admin.freeze.scopeDepartments',
+};
+const FREEZE_COLUMN_LABEL_KEYS: Record<string, string> = {
+  budget: 'ops:operations.budgetColumns.budget',
+  revision: 'ops:operations.budgetColumns.revision',
+  forecast: 'ops:operations.budgetColumns.forecast',
+  actual: 'ops:operations.budgetColumns.followUp',
+  landing: 'ops:operations.budgetColumns.landing',
 };
 
 /** `spread_profile_name` holds `flat` and `4-4-5`; its keys cannot use the stored code as is. */
@@ -504,6 +522,7 @@ export function auditFields(row: AuditPayloadRow | null | undefined): AuditField
   if (action === 'update') {
     return {
       mode: 'change',
+      ...auditIdentity(table, before, after),
       rows: changedKeys(before, after)
         .filter((key) => !omitted(key, action, table))
         .filter((key) => !isEmptyValue(before[key]) || !isEmptyValue(after[key]))
@@ -569,7 +588,7 @@ export function sortAuditFields(fields: AuditFields, t: Translate, locale: strin
   const collator = new Intl.Collator(locale, { sensitivity: 'base', numeric: true });
   const labelled = fields.rows.map((row) => ({ row, label: auditRowLabel(row, t) }));
   labelled.sort((a, b) => collator.compare(a.label, b.label) || a.row.key.localeCompare(b.row.key));
-  return { mode: fields.mode, rows: labelled.map((entry) => entry.row) };
+  return { ...fields, rows: labelled.map((entry) => entry.row) };
 }
 
 /** The ids of a link entry's row are records: named by reference and name, a missing one as deleted. */
@@ -757,6 +776,10 @@ function enumerationLabel(field: string, code: string, context: AuditValueContex
   if (field === 'spread_profile_name') {
     const key = SPREAD_PROFILE_KEYS[code];
     return key ? screenLabel(context, `auditLogs.values.spreadProfile.${key}`) : null;
+  }
+  if (context.table === 'freeze_states' && (field === 'scope' || field === 'column')) {
+    const key = (field === 'scope' ? FREEZE_SCOPE_LABEL_KEYS : FREEZE_COLUMN_LABEL_KEYS)[code];
+    return key ? screenLabel(context, key) : null;
   }
   if (field === 'mode') {
     const key = MODE_LABEL_KEYS[context.table ?? '']?.[code];
