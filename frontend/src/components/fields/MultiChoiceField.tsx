@@ -717,7 +717,8 @@ export default function MultiChoiceField<T>({
           getOptionDisabled={isDisabled}
           loading={loading}
           loadingText={loadingText ?? t('selects.loading')}
-          noOptionsText={noOptionsText}
+          // On a load error, an empty list reads the error alone.
+          noOptionsText={loadError ?? noOptionsText}
           renderTags={() => null}
           groupBy={listGroupBy ? (row) => {
             if (row instanceof AllRow) return CHOSEN_GROUP;
@@ -851,7 +852,7 @@ export default function MultiChoiceField<T>({
             />
           )}
         />
-        {loadError ? (
+        {loadError && (rows.length > 0 || allRow) ? (
           <Box data-multi-choice-error="" sx={{ px: '14px', pt: '4px', pb: '4px', fontSize: 13, color: 'kanap.text.secondary' }}>
             {loadError}
           </Box>

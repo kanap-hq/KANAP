@@ -1048,7 +1048,8 @@ describe('WeeklyReport filters whose values cannot be read', { timeout: 20000 },
     expect(filterField('category').textContent).toBe('All categories');
 
     fireEvent.mouseDown(filterField('category'));
-    expect(document.querySelector('[data-multi-choice-error]')?.textContent).toBe('Failed to load data');
+    const popover = document.querySelector('.MuiPopover-paper') as HTMLElement;
+    expect(popover.textContent?.replace(i18n.t('common:selects.multiChoiceSearch'), '').trim()).toBe('Failed to load data');
     expect(screen.queryByText('Loading…')).toBeNull();
   });
 });
