@@ -15,10 +15,10 @@ const OPTIONS: Item[] = [{ id: 'a', name: 'Alpha' }, { id: 'b', name: 'Beta' }];
 const ALL = 'All items';
 
 type Reading = 'pending' | 'failed' | 'loaded' | 'loadedEmpty';
-type Value = 'empty' | 'inOptions' | 'outside' | 'twoOutside';
+type Value = 'empty' | 'inOptions' | 'outside' | 'twoOutside' | 'mixed';
 type List = 'closed' | 'openedBefore' | 'openedAfter';
 
-const VALUES: Record<Value, string[]> = { empty: [], inOptions: ['a'], outside: ['x'], twoOutside: ['x', 'y'] };
+const VALUES: Record<Value, string[]> = { empty: [], inOptions: ['a'], outside: ['x'], twoOutside: ['x', 'y'], mixed: ['a', 'x'] };
 const optionsOf = (reading: Reading) => (reading === 'loaded' ? OPTIONS : reading === 'loadedEmpty' ? [] : undefined);
 
 function Probe({ reading, initial, allLabel, onChange }: { reading: Reading; initial: string[]; allLabel?: string; onChange: (ids: string[]) => void }) {
@@ -39,7 +39,7 @@ function Probe({ reading, initial, allLabel, onChange }: { reading: Reading; ini
 
 const STATES: Array<[Reading, Value, List, boolean]> = [];
 for (const reading of ['pending', 'failed', 'loaded', 'loadedEmpty'] as Reading[]) {
-  for (const value of ['empty', 'inOptions', 'outside', 'twoOutside'] as Value[]) {
+  for (const value of ['empty', 'inOptions', 'outside', 'twoOutside', 'mixed'] as Value[]) {
     for (const list of ['closed', 'openedBefore', 'openedAfter'] as List[]) {
       for (const withAll of [true, false]) {
         // Still loading, the list opened "after" the options is the list opened before them.
@@ -95,19 +95,54 @@ describe('a field with held choices, in every state', () => {
       expect(rowsReading(notLoaded)).toBe(reading === 'failed' ? VALUES[value].length : 0);
       expect(rowsReading(gone)).toBe(reading === 'failed' ? 0 : outside);
     }
-    // Tick then untick the first row that can be ticked (or untick then tick it). A list with no
-    // row shows its text without a listbox: nothing to tick there.
-    const firstOpen = () => {
-      const list = screen.queryByRole('listbox');
-      return list ? within(list).queryAllByRole('option').find((option) => option.getAttribute('aria-disabled') !== 'true') : undefined;
+    // Two clicks on the same row: the first unticked value row (a round trip that gives back the
+    // starting value, in its order), else the first ticked one (untick, then tick again). The "All"
+    // row is a reset, no round trip. A list with no row shows its text without a listbox.
+    const rows = () => {
+      const listbox = screen.queryByRole('listbox');
+      return listbox ? within(listbox).queryAllByRole('option') : [];
     };
-    for (let gesture = 0; gesture < 2; gesture += 1) {
-      const row = firstOpen();
-      if (row) fireEvent.click(row);
+    const tickable = rows().map((row, index) => ({ row, index }))
+      .filter(({ row }) => row.getAttribute('aria-disabled') !== 'true' && row.textContent !== ALL);
+    const target = tickable.find(({ row }) => row.getAttribute('aria-selected') === 'false') ?? tickable[0];
+    if (!target) return;
+    const roundTrip = target.row.getAttribute('aria-selected') === 'false';
+    // The waiting row stands for the names not yet read: unticked, it leaves the list and drops them.
+    const waitingRow = target.row.textContent === waiting;
+    for (let gesture = 1; gesture <= (waitingRow ? 1 : 2); gesture += 1) {
+      fireEvent.click(rows()[target.index]);
+      expect(onChange).toHaveBeenCalledTimes(gesture);
     }
     for (const [ids] of onChange.mock.calls as Array<[string[]]>) {
       expect(new Set(ids).size).toBe(ids.length);
       expect(ids.filter((id) => id.startsWith('\u0000'))).toEqual([]);
     }
+    if (waitingRow) {
+      expect(onChange).toHaveBeenLastCalledWith([]);
+      expect(rows().map((row) => row.textContent)).not.toContain(waiting);
+      return;
+    }
+    const back = onChange.mock.calls[1][0] as string[];
+    if (roundTrip) expect(back).toEqual(VALUES[value]);
+    else expect([...back].sort()).toEqual([...VALUES[value]].sort());
+  });
+
+  it.each([true, false])('keeps a chosen option that leaves the options, open, as no longer available, ticked, all row %s', (withAll) => {
+    const onChange = vi.fn();
+    function Leaving({ options }: { options: Item[] }) {
+      const held = useHeldChoices<Item>({ options, value: ['a'], make: (id, name) => ({ id, name }), onChange });
+      return (
+        <ThemeProvider theme={createAppTheme('light')}>
+          <MultiChoiceField<Item> {...held} getOptionLabel={(item) => item.name} getOptionKey={(item) => item.id} allLabel={withAll ? ALL : undefined} ariaLabel="Items" />
+        </ThemeProvider>
+      );
+    }
+    const { rerender } = render(<Leaving options={OPTIONS} />);
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Items', hidden: true }));
+    rerender(<Leaving options={[OPTIONS[1]]} />);
+    const listed = within(screen.getByRole('listbox')).getAllByRole('option')
+      .filter((row) => row.textContent !== ALL).map((row) => [row.textContent, row.getAttribute('aria-selected')]);
+    expect(listed).toEqual([[gone, 'true'], ['Beta', 'false']]);
+    expect(onChange).not.toHaveBeenCalled();
   });
 });
