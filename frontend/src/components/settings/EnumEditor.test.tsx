@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n';
 import { createAppTheme } from '../../config/ThemeContext';
 import { catalogDefaults } from '../../utils/itOpsSettingsLocalization';
-import EnumEditor, { descriptionColumn, nameColumn, physicalColumn, reorderById, retiredColumn, type EnumEditorColumn, type EnumItem } from './EnumEditor';
+import EnumEditor, { descriptionColumn, keepRowInList, nameColumn, physicalColumn, reorderById, retiredColumn, type EnumEditorColumn, type EnumItem } from './EnumEditor';
 import { catalogEditorIssues, catalogListIssues } from './catalogValidation';
 
 const serviceMocks = vi.hoisted(() => ({ fetchCatalogUsage: vi.fn() }));
@@ -256,12 +256,15 @@ describe('EnumEditor', () => {
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-/** jsdom lays nothing out: each table row stands 36px under the previous one, so the keyboard sensor finds it. */
+/**
+ * jsdom lays nothing out: each table row stands 36px under the previous one, so the keyboard sensor
+ * finds it, and a table body holds its rows.
+ */
 function layRowsOut() {
   return vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     const index = this.tagName === 'TR' && this.parentElement ? Array.from(this.parentElement.children).indexOf(this) : -1;
     const top = index < 0 ? 0 : index * 36;
-    const height = index < 0 ? 0 : 36;
+    const height = this.tagName === 'TBODY' ? this.children.length * 36 : index < 0 ? 0 : 36;
     return { x: 0, y: top, top, left: 0, width: 400, height, right: 400, bottom: top + height, toJSON() { return {}; } } as DOMRect;
   });
 }
@@ -327,6 +330,21 @@ describe('EnumEditor additions', () => {
     view.unmount();
     renderEditor({ reorder: true, readOnly: true });
     expect(screen.queryByRole('button', { name: /Drag to reorder/ })).not.toBeInTheDocument();
+  });
+
+  it('keeps a dragged row in its list, upright: a move past the last or the first row stops at it', () => {
+    const transform = { x: 15, y: 0, scaleX: 1, scaleY: 1 };
+    const list = { top: 100, bottom: 300 };
+    // The last row, pulled 200px down, stays where it is; the first one, pushed 50px up, too.
+    expect(keepRowInList({ ...transform, y: 200 }, { top: 260, bottom: 300 }, list)).toEqual({ ...transform, x: 0, y: 0 });
+    expect(keepRowInList({ ...transform, y: -50 }, { top: 100, bottom: 140 }, list)).toEqual({ ...transform, x: 0, y: 0 });
+    // A row in the middle goes as far as the first row, and no further.
+    expect(keepRowInList({ ...transform, y: -200 }, { top: 220, bottom: 260 }, list)).toEqual({ ...transform, x: 0, y: -120 });
+    expect(keepRowInList({ ...transform, y: 200 }, { top: 140, bottom: 180 }, list)).toEqual({ ...transform, x: 0, y: 120 });
+    // Inside the list the row follows the pointer, up and down only.
+    expect(keepRowInList({ ...transform, y: 60 }, { top: 140, bottom: 180 }, list)).toEqual({ ...transform, x: 0, y: 60 });
+    // Not measured yet: the row still never moves sideways.
+    expect(keepRowInList({ ...transform, y: 60 }, null, null)).toEqual({ ...transform, x: 0, y: 60 });
   });
 
   it('moves the dragged row without stretching it', async () => {

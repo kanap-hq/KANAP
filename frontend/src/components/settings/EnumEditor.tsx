@@ -2,7 +2,7 @@ import React from 'react';
 import TranslateIcon from '@mui/icons-material/Translate';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
-import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type Modifier } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
@@ -219,6 +219,21 @@ export function reorderById<T extends { localId?: string }>(items: T[], activeId
   const newIndex = items.findIndex((row) => row.localId === overId);
   if (oldIndex < 0 || newIndex < 0) return items;
   return arrayMove(items, oldIndex, newIndex);
+}
+
+/**
+ * The move of a dragged row, upright and inside its list: the row goes no lower than the last row
+ * and no higher than the first. `row` is where the row stood when measured, `list` where the rows
+ * stand now, both on the screen. Left free, a row pulled under the last one makes the list taller,
+ * and the list then scrolls after it without end.
+ */
+export function keepRowInList<T extends { x: number; y: number }>(transform: T, row: { top: number; bottom: number } | null, list: { top: number; bottom: number } | null): T {
+  const upright = { ...transform, x: 0 };
+  if (!row || !list) return upright;
+  const highest = list.top - row.top;
+  const lowest = list.bottom - row.bottom;
+  if (lowest < highest) return upright;
+  return { ...upright, y: Math.min(Math.max(transform.y, highest), lowest) };
 }
 
 /** A row that a handle on its left moves. */
@@ -538,6 +553,12 @@ export function EnumEditor<T extends EnumItem>({
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
+  // The rows as they stand on the screen now, read at each move: the list may have scrolled since the drag began.
+  const listRef = React.useRef<HTMLTableSectionElement | null>(null);
+  const dragModifiers = React.useMemo<Modifier[]>(
+    () => [({ transform, draggingNodeRect }) => keepRowInList(transform, draggingNodeRect, listRef.current?.getBoundingClientRect() ?? null)],
+    [],
+  );
   const handleDragEnd = React.useCallback((event: DragEndEvent) => {
     const { active, over } = event;
     if (readOnly || !over || active.id === over.id) return;
@@ -696,7 +717,7 @@ export function EnumEditor<T extends EnumItem>({
             )}
           </TableRow>
         </TableHead>
-        <TableBody>
+        <TableBody ref={listRef}>
           {useVirtual && paddingTop > 0 && (
             <TableRow>
               <TableCell colSpan={totalColumns} sx={{ p: 0, height: paddingTop, border: 0 }} />
@@ -734,7 +755,7 @@ export function EnumEditor<T extends EnumItem>({
   return (
     <Box onBlur={onCommit}>
       {showHandle ? (
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+        <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={dragModifiers} onDragEnd={handleDragEnd}>
           <SortableContext items={localItems.map((item) => (item as T & { localId: string }).localId)} strategy={verticalListSortingStrategy}>
             {table}
           </SortableContext>
