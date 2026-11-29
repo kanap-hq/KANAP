@@ -28,6 +28,24 @@ export function isItCatalogList(list: AuditCatalogList): list is ItCatalogList {
 }
 
 /**
+ * The records whose history names IT settings codes, as the audit log detail names them: categories,
+ * access methods and server roles; an asset's type and provider; a location's provider and hosting
+ * type; a technology's hosting type; a connection hop's function and protocols.
+ */
+const CATALOG_TABLES = new Set(['applications', 'incidents', 'assets', 'locations', 'technologies', 'connections']);
+
+/**
+ * The records whose history names a classification level (business criticality, cyber criticality,
+ * recovery wave). An asset has no such column: its impact panel names a related application's level.
+ */
+const CLASSIFICATION_TABLES = new Set(['applications', 'connections', 'interfaces', 'technologies']);
+
+/** The catalogs the History tab of a record of `table` needs (its own page, or a child row in the audit log detail). */
+export function historyCatalogs(table: string): { it: boolean; classification: boolean } {
+  return { it: CATALOG_TABLES.has(table), classification: CLASSIFICATION_TABLES.has(table) };
+}
+
+/**
  * The tenant's label of a catalog code, as the record's screen shows it: the IT settings for a
  * category, a role, a type, a provider, a hosting type, an entity, a hop function or a protocol,
  * the classification catalog for a criticality or a recovery wave. Null when that catalog has no

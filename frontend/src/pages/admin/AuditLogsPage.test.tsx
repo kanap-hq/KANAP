@@ -620,6 +620,38 @@ describe('AuditLogsPage', () => {
     expect(Array.from(document.querySelectorAll('pre'), (node) => node.textContent).join('\n')).toContain(assetId);
   });
 
+  it.each([
+    ['app_asset_assignments', 'applications', 'server_role', 'db', { serverRoles: [{ code: 'db', label: 'Cheese cellar' }] }, 'Database server'],
+    ['connection_legs', 'connections', 'function_code', 'firewall', { pathHopFunctions: [{ code: 'firewall', label: 'Edge filter' }] }, 'Firewall'],
+  ])('names a catalog value of a child row the History tab presents (%s) with the workspace label', async (label, table, field, code, settings, shipped) => {
+    const assetId = '33333333-3333-4333-8333-333333333333';
+    const entry = auditRow({
+      table_name: label,
+      before_json: { ids: [] },
+      after_json: { ids: [assetId] },
+      history: {
+        table,
+        item: {
+          id: 'a-1', at: '2026-10-16T07:19:02Z', action: 'update', actor: { kind: 'user', name: null },
+          subject: { kind: 'record' },
+          changes: [{ field, before: null, after: code }],
+        },
+      },
+    });
+    getMock.mockImplementation(async (url: string) => {
+      if (url === '/it-ops/settings') return { data: { applicationCategories: [], accessMethods: [], serverRoles: [], ...settings } } as never;
+      return { data: entry } as never;
+    });
+    renderPage();
+    act(() => {
+      grid.props?.onCellClicked({ data: entry });
+    });
+    const dialog = await screen.findByRole('dialog');
+    const workspaceLabel = (Object.values(settings)[0] as Array<{ label: string }>)[0].label;
+    await waitFor(() => expect(dialog.textContent).toContain(workspaceLabel), { timeout: 1500 });
+    expect(dialog.textContent).not.toContain(shipped);
+  });
+
   it("reads a budget line's month amounts in a change table, as its History tab words them", async () => {
     const entry = auditRow({
       table_name: 'spend_amounts',

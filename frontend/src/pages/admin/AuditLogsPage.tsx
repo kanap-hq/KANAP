@@ -48,7 +48,7 @@ import {
   type AuditValueContext,
 } from '../../lib/audit/auditLogValues';
 import { AuditFieldsTable, AuditHistoryTable, type AuditHistoryPresentation } from '../../components/history/AuditFieldsTable';
-import { isItCatalogList, useCatalogLabel } from '../../components/history/useCatalogLabel';
+import { historyCatalogs, isItCatalogList, useCatalogLabel } from '../../components/history/useCatalogLabel';
 
 type AuditLogItem = {
   id: string;
@@ -193,13 +193,18 @@ export default function AuditLogsPage() {
   // The people the detail names come with it (`referenced_records`): no lookup a reader of the log
   // may be refused, and no id ever reaches the cells.
   const snapshot = React.useMemo(() => auditSnapshot(detail), [detail]);
-  // The workspace's own labels of its catalog values, read only when a row names such a value.
+  // The workspace's own labels of its catalog values, read only when a row names such a value; for
+  // a child row presented as its record's History tab, the catalogs of that record's history.
   const catalogs = React.useMemo(() => {
+    if (history) {
+      const needed = historyCatalogs(history.table);
+      return { it: open && needed.it, classification: open && needed.classification };
+    }
     const lists = fields.rows
       .map((row) => auditCatalogList(auditRowField(row), detail?.table_name || undefined))
       .filter((list): list is NonNullable<typeof list> => list !== null);
     return { it: open && lists.some(isItCatalogList), classification: open && lists.some((list) => !isItCatalogList(list)) };
-  }, [fields, detail?.table_name, open]);
+  }, [fields, detail?.table_name, open, history]);
   const catalogLabel = useCatalogLabel(catalogs);
   // The linked records of a budget line's link entry come with the detail, never from the list row.
   const linkedRecords = detailQuery.data?.linked_records;
