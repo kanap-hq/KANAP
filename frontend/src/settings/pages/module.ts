@@ -98,18 +98,17 @@ const PORTFOLIO_SETTINGS_TABS: SettingsPageEntry[] = [
     'portfolio:settings.classification.messages.updateStreamFailed',
     'portfolio:settings.classification.messages.updateTaskTypeFailed',
   ], 'Classification'),
-  // The manual has no section on the teams yet.
   portfolioSettingsTab('teams', 'TeamsTab', 'portfolio:settings.tabs.teams', [
     'portfolio:settings.actions.addTeam',
     'portfolio:settings.actions.seedDefaults',
     'portfolio:settings.teams.memberCount',
-    'portfolio:settings.labels.system',
-  ]),
+    'portfolio:settings.teams.dialog.createTitle',
+  ], 'Teams'),
   portfolioSettingsTab('contract-types', 'EmploymentTypesTab', 'portfolio:settings.tabs.employmentTypes', [
     'portfolio:settings.actions.addEmploymentType',
     'portfolio:settings.actions.seedDefaults',
     'portfolio:settings.employmentTypes.usageCount',
-    'portfolio:settings.labels.system',
+    'portfolio:settings.employmentTypes.empty',
   ], 'Contract Types'),
 ];
 

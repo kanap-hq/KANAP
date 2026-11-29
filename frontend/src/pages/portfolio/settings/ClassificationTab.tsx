@@ -2,14 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Stack } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import api from '../../../api';
+import { useDataAccessLimited } from '../../../auth/dataAccess';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import { keepsShippedName } from '../../../utils/taskTypeLocalization';
 import { CategoriesSection } from './CategoriesSection';
-import { CategoryEditDialog } from './CategoryEditDialog';
+import { NameDescriptionDialog } from './NameDescriptionDialog';
 import { useInvalidateSharedLists } from './sharedLists';
-import { SourceEditDialog } from './SourceEditDialog';
 import { SourcesSection } from './SourcesSection';
-import { StreamEditDialog } from './StreamEditDialog';
-import { TaskTypeEditDialog } from './TaskTypeEditDialog';
 import { TaskTypesSection } from './TaskTypesSection';
 import type {
   PortfolioCategory, PortfolioSource, PortfolioStream, PortfolioTaskType, SettingsTabProps,
@@ -20,6 +19,8 @@ import { useSettingsDelete } from './useSettingsDelete';
 export default function ClassificationTab({ canEdit }: SettingsTabProps) {
   const { t } = useTranslation(['portfolio', 'common']);
   const invalidate = useInvalidateSharedLists();
+  // The delete counts the tasks, which a limited data access filters: reserved to people with access to all data.
+  const canDelete = canEdit && !useDataAccessLimited();
   const [sources, setSources] = useState<PortfolioSource[]>([]);
   const [categories, setCategories] = useState<PortfolioCategory[]>([]);
   const [taskTypes, setTaskTypes] = useState<PortfolioTaskType[]>([]);
@@ -53,9 +54,9 @@ export default function ClassificationTab({ canEdit }: SettingsTabProps) {
     loadData();
   }, [loadData]);
 
-  const classificationChanged = useCallback(() => {
-    loadData();
+  const classificationChanged = useCallback(async () => {
     invalidate('classification');
+    await loadData();
   }, [invalidate, loadData]);
 
   const deleteItem = useSettingsDelete({ canEdit, onDeleted: classificationChanged, onError: setError });
@@ -82,7 +83,7 @@ export default function ClassificationTab({ canEdit }: SettingsTabProps) {
     if (!canEdit) return;
     try {
       await api.patch(`/portfolio/classification/sources/${source.id}`, { is_active: !source.is_active });
-      classificationChanged();
+      await classificationChanged();
     } catch (e: any) {
       setError(getApiErrorMessage(e, t, t('settings.classification.messages.updateSourceFailed')));
     }
@@ -111,7 +112,7 @@ export default function ClassificationTab({ canEdit }: SettingsTabProps) {
     if (!canEdit) return;
     try {
       await api.patch(`/portfolio/classification/categories/${category.id}`, { is_active: !category.is_active });
-      classificationChanged();
+      await classificationChanged();
     } catch (e: any) {
       setError(getApiErrorMessage(e, t, t('settings.classification.messages.updateCategoryFailed')));
     }
@@ -141,7 +142,7 @@ export default function ClassificationTab({ canEdit }: SettingsTabProps) {
     if (!canEdit) return;
     try {
       await api.patch(`/portfolio/classification/streams/${stream.id}`, { is_active: !stream.is_active });
-      classificationChanged();
+      await classificationChanged();
     } catch (e: any) {
       setError(getApiErrorMessage(e, t, t('settings.classification.messages.updateStreamFailed')));
     }
@@ -169,7 +170,7 @@ export default function ClassificationTab({ canEdit }: SettingsTabProps) {
     if (!canEdit) return;
     try {
       await api.patch(`/portfolio/classification/task-types/${taskType.id}`, { is_active: !taskType.is_active });
-      classificationChanged();
+      await classificationChanged();
     } catch (e: any) {
       setError(getApiErrorMessage(e, t, t('settings.classification.messages.updateTaskTypeFailed')));
     }
@@ -191,13 +192,13 @@ export default function ClassificationTab({ canEdit }: SettingsTabProps) {
         </Alert>
       )}
 
-      <Stack spacing={3}>
+      <Stack spacing={1.5}>
         <SourcesSection
           sources={sources}
           canEdit={canEdit}
           onEditSource={handleEditSource}
           onCreateSource={handleCreateSource}
-          onDeleteSource={handleDeleteSource}
+          onDeleteSource={canDelete ? handleDeleteSource : undefined}
           onToggleSource={handleToggleSource}
         />
         <CategoriesSection
@@ -205,11 +206,11 @@ export default function ClassificationTab({ canEdit }: SettingsTabProps) {
           canEdit={canEdit}
           onEditCategory={handleEditCategory}
           onCreateCategory={handleCreateCategory}
-          onDeleteCategory={handleDeleteCategory}
+          onDeleteCategory={canDelete ? handleDeleteCategory : undefined}
           onToggleCategory={handleToggleCategory}
           onEditStream={handleEditStream}
           onCreateStream={handleCreateStream}
-          onDeleteStream={handleDeleteStream}
+          onDeleteStream={canDelete ? handleDeleteStream : undefined}
           onToggleStream={handleToggleStream}
         />
         <TaskTypesSection
@@ -217,42 +218,64 @@ export default function ClassificationTab({ canEdit }: SettingsTabProps) {
           canEdit={canEdit}
           onEditTaskType={handleEditTaskType}
           onCreateTaskType={handleCreateTaskType}
-          onDeleteTaskType={handleDeleteTaskType}
+          onDeleteTaskType={canDelete ? handleDeleteTaskType : undefined}
           onToggleTaskType={handleToggleTaskType}
         />
       </Stack>
 
-      {/* Edit/Create Source Dialog */}
-      <SourceEditDialog
+      <NameDescriptionDialog
         open={sourceDialogOpen}
-        source={editingSource}
+        title={editingSource ? t('settings.classification.sourceDialog.editTitle') : t('settings.classification.sourceDialog.createTitle')}
+        initialName={editingSource?.name}
+        initialDescription={editingSource?.description}
+        duplicateMessage={t('settings.classification.messages.duplicateSource')}
+        save={(name, description) => (editingSource
+          ? api.patch(`/portfolio/classification/sources/${editingSource.id}`, { name, description })
+          : api.post('/portfolio/classification/sources', { name, description }))}
         onClose={() => setSourceDialogOpen(false)}
-        onSave={saved(() => setSourceDialogOpen(false))}
+        onSaved={saved(() => setSourceDialogOpen(false))}
       />
 
-      {/* Edit/Create Category Dialog */}
-      <CategoryEditDialog
+      <NameDescriptionDialog
         open={categoryDialogOpen}
-        category={editingCategory}
+        title={editingCategory ? t('settings.classification.categoryDialog.editTitle') : t('settings.classification.categoryDialog.createTitle')}
+        initialName={editingCategory?.name}
+        initialDescription={editingCategory?.description}
+        duplicateMessage={t('settings.classification.messages.duplicateCategory')}
+        save={(name, description) => (editingCategory
+          ? api.patch(`/portfolio/classification/categories/${editingCategory.id}`, { name, description })
+          : api.post('/portfolio/classification/categories', { name, description }))}
         onClose={() => setCategoryDialogOpen(false)}
-        onSave={saved(() => setCategoryDialogOpen(false))}
+        onSaved={saved(() => setCategoryDialogOpen(false))}
       />
 
-      {/* Edit/Create Stream Dialog */}
-      <StreamEditDialog
+      <NameDescriptionDialog
         open={streamDialogOpen}
-        stream={editingStream}
-        categoryId={streamCategoryId}
+        title={editingStream ? t('settings.classification.streamDialog.editTitle') : t('settings.classification.streamDialog.createTitle')}
+        initialName={editingStream?.name}
+        initialDescription={editingStream?.description}
+        duplicateMessage={t('settings.classification.messages.duplicateStream')}
+        save={(name, description) => (editingStream
+          ? api.patch(`/portfolio/classification/streams/${editingStream.id}`, { name, description })
+          : api.post('/portfolio/classification/streams', { category_id: streamCategoryId, name, description }))}
         onClose={() => setStreamDialogOpen(false)}
-        onSave={saved(() => setStreamDialogOpen(false))}
+        onSaved={saved(() => setStreamDialogOpen(false))}
       />
 
-      {/* Edit/Create Task Type Dialog */}
-      <TaskTypeEditDialog
+      <NameDescriptionDialog
         open={taskTypeDialogOpen}
-        taskType={editingTaskType}
+        title={editingTaskType ? t('settings.classification.taskTypeDialog.editTitle') : t('settings.classification.taskTypeDialog.createTitle')}
+        initialName={editingTaskType?.name}
+        initialDescription={editingTaskType?.description}
+        nameHint={(name) => (editingTaskType && keepsShippedName(name, editingTaskType.code)
+          ? t('settings.classification.taskTypeDialog.shippedNameHint')
+          : undefined)}
+        duplicateMessage={t('settings.classification.messages.duplicateTaskType')}
+        save={(name, description) => (editingTaskType
+          ? api.patch(`/portfolio/classification/task-types/${editingTaskType.id}`, { name, description })
+          : api.post('/portfolio/classification/task-types', { name, description }))}
         onClose={() => setTaskTypeDialogOpen(false)}
-        onSave={saved(() => setTaskTypeDialogOpen(false))}
+        onSaved={saved(() => setTaskTypeDialogOpen(false))}
       />
     </>
   );

@@ -1273,7 +1273,9 @@
   },
   "settingsSection": {
     "addItem": "Add an item",
-    "saveChanges": "Save changes"
+    "saveChanges": "Save changes",
+    "collapse": "Collapse",
+    "expand": "Expand"
   },
   "contacts": {
     "title": "Contacts",
@@ -1627,6 +1629,12 @@
       "label": "Incident",
       "description": "Service disruption or security event"
     }
+  },
+  "employmentTypes": {
+    "internal": "Internal",
+    "external": "External",
+    "apprentice": "Apprentice",
+    "other": "Other"
   },
   "tenant": {
     "notFound": {

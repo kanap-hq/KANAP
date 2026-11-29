@@ -1,9 +1,9 @@
-import { Box, Button, Card, CardContent, IconButton, Stack, Switch, Typography } from '@mui/material';
+import { Button, Stack, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
-import DeleteIcon from '@mui/icons-material/Delete';
-import EditIcon from '@mui/icons-material/Edit';
 import { useTranslation } from 'react-i18next';
+import { SettingsSection } from '../../../components/settings';
 import type { PortfolioSource } from './types';
+import { ValueRow } from './ValueRow';
 
 /** The sources of the classification tab. */
 export function SourcesSection({
@@ -18,76 +18,41 @@ export function SourcesSection({
   canEdit: boolean;
   onEditSource: (source: PortfolioSource) => void;
   onCreateSource: () => void;
-  onDeleteSource: (id: string) => void;
-  onToggleSource: (source: PortfolioSource) => void;
+  /** Absent: no delete offered. */
+  onDeleteSource?: (id: string) => void;
+  onToggleSource: (source: PortfolioSource) => void | Promise<unknown>;
 }) {
   const { t } = useTranslation(['portfolio', 'common']);
 
   return (
-    <Box>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
-        <Typography variant="h6">{t('settings.classification.sections.sources')}</Typography>
-        {canEdit && (
-          <Button size="small" startIcon={<AddIcon />} onClick={onCreateSource}>
-            {t('settings.actions.addSource')}
-          </Button>
+    <SettingsSection
+      title={t('settings.classification.sections.sources')}
+      defaultExpanded
+      actions={canEdit ? (
+        <Button variant="action" startIcon={<AddIcon sx={{ fontSize: '14px !important' }} />} onClick={onCreateSource}>
+          {t('settings.actions.addSource')}
+        </Button>
+      ) : undefined}
+    >
+      <Stack spacing={1}>
+        {sources.map((source) => (
+          <ValueRow
+            key={source.id}
+            label={source.name}
+            description={source.description}
+            active={source.is_active}
+            canEdit={canEdit}
+            onToggle={() => onToggleSource(source)}
+            onEdit={() => onEditSource(source)}
+            onDelete={onDeleteSource ? () => onDeleteSource(source.id) : undefined}
+          />
+        ))}
+        {sources.length === 0 && (
+          <Typography className="kanap-empty-state" sx={{ fontSize: 13, color: 'kanap.text.tertiary', m: 0 }}>
+            {t('settings.classification.empty.sources')}
+          </Typography>
         )}
       </Stack>
-      <Card>
-        <CardContent sx={{ p: 2 }}>
-          <Stack spacing={1}>
-            {sources.map((source) => (
-              <Stack
-                key={source.id}
-                direction="row"
-                alignItems="center"
-                spacing={1}
-                sx={{
-                  p: 1,
-                  bgcolor: 'action.hover',
-                  borderRadius: 1,
-                  opacity: source.is_active ? 1 : 0.6,
-                }}
-              >
-                <Switch
-                  checked={source.is_active}
-                  onChange={() => onToggleSource(source)}
-                  size="small"
-                  disabled={!canEdit}
-                />
-                <Typography sx={{ flex: 1 }}>{source.name}</Typography>
-                {source.description && (
-                  <Typography variant="caption" color="text.secondary" sx={{ flex: 2 }}>
-                    {source.description}
-                  </Typography>
-                )}
-                {source.is_system && (
-                  <Typography variant="body2" color="info.main" sx={{ fontSize: '0.8125rem' }}>
-                    {t('settings.labels.system')}
-                  </Typography>
-                )}
-                {canEdit && (
-                  <>
-                    <IconButton size="small" onClick={() => onEditSource(source)}>
-                      <EditIcon fontSize="small" />
-                    </IconButton>
-                    <IconButton
-                      size="small"
-                      color="error"
-                      onClick={() => onDeleteSource(source.id)}
-                    >
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
-                  </>
-                )}
-              </Stack>
-            ))}
-            {sources.length === 0 && (
-              <Typography color="text.secondary">{t('settings.classification.empty.sources')}</Typography>
-            )}
-          </Stack>
-        </CardContent>
-      </Card>
-    </Box>
+    </SettingsSection>
   );
 }

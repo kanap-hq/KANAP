@@ -31,6 +31,7 @@ import {
   skillsMatrixExportQuery,
 } from './services/skills-matrix-export';
 import { UNASSIGNED_GROUP } from './shared/contributorsOrdering';
+import { employmentTypeLabel } from '../it-ops-settings/catalog-shipped-labels.data';
 
 const RANK: Record<PermissionLevel, number> = {
   reader: 1,
@@ -154,12 +155,17 @@ export class TeamMemberConfigController {
     }
     let employmentTypeName: string | null = null;
     if (parsed.employmentTypeId !== 'all') {
-      const rows: Array<{ name: string }> = await ctx.manager!.query(
-        'SELECT name FROM portfolio_employment_types WHERE tenant_id = $1 AND id = $2',
+      // With the names of the other types of the list, in the same statement: the built-in name
+      // is translated unless one of them already holds it.
+      const rows: Array<{ name: string; is_system: boolean; others: string[] | null }> = await ctx.manager!.query(
+        `SELECT et.name, et.is_system,
+                (SELECT array_agg(o.name) FROM portfolio_employment_types o WHERE o.tenant_id = $1 AND o.id <> et.id) AS others
+           FROM portfolio_employment_types et WHERE et.tenant_id = $1 AND et.id = $2`,
         [ctx.tenantId, parsed.employmentTypeId],
       );
       if (rows.length === 0) throw new BadRequestException('employmentTypeId is not a contract type of this workspace.');
-      employmentTypeName = rows[0].name;
+      // A built-in type reads in the file's language, as the screen shows it.
+      employmentTypeName = employmentTypeLabel(rows[0], request.language, rows[0].others ?? []);
     }
     const exp = skillsMatrixExport({ contributors, teams, skills, employmentTypeName }, parsed, request.language);
     res.send(await reportExportBody(res, writeReportExport(exp, request)));

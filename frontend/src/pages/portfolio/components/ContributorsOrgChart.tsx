@@ -15,8 +15,10 @@ import { buildItemPath } from '../../../utils/item-ref';
 import { compactSelectMenuProps, drawerMenuItemSx, drawerSelectSx, inlineControlSx } from '../../../theme/formSx';
 import { buildOrgForest, contributorName, orgReference, type OrgContributor, type OrgNode } from '../orgChart';
 import { exportOrgChartAsPng, type OrgPngLink, type OrgPngNode } from './contributors-org-png';
+import { useCatalogLocale } from '../../../hooks/useLocalizedTaskTypes';
+import { employmentTypeLabel } from '../../../utils/employmentTypeLocalization';
 
-type EmploymentTypeOption = { id: string; name: string; is_active: boolean };
+type EmploymentTypeOption = { id: string; name: string; is_active: boolean; is_system?: boolean };
 
 type Props = {
   contributors: OrgContributor[];
@@ -104,6 +106,18 @@ export default function ContributorsOrgChart({ contributors, employmentTypes, on
     }
     setSearchParams(params, { replace: true });
   }, [searchParams, setSearchParams]);
+
+  // The contract type each person shows, from the list (a built-in type in the user's language).
+  const catalogLocale = useCatalogLocale();
+  const typeLabelById = React.useMemo(
+    () => new Map(employmentTypes.map((type) => [type.id, employmentTypeLabel(type, catalogLocale, employmentTypes)])),
+    [catalogLocale, employmentTypes],
+  );
+  const contractTypeOf = React.useCallback(
+    (contributor: OrgContributor) => (contributor.employment_type_id && typeLabelById.get(contributor.employment_type_id))
+      || contributor.employment_type_name || null,
+    [typeLabelById],
+  );
 
   // A type that is no longer offered but still carried by somebody must stay
   // togglable, otherwise those people could never be filtered out.
@@ -195,7 +209,7 @@ export default function ContributorsOrgChart({ contributors, employmentTypes, on
         nodes: layout.placed.map<OrgPngNode>(({ node, left, top }) => ({
           name: node.name,
           jobTitle: node.contributor.job_title ?? null,
-          contractType: node.contributor.employment_type_name ?? null,
+          contractType: contractTypeOf(node.contributor),
           skillCount: node.contributor.skills?.length ?? 0,
           initials: initialsOf(node.name),
           left,
@@ -214,7 +228,7 @@ export default function ContributorsOrgChart({ contributors, employmentTypes, on
     } catch {
       await dialogs.alert({ message: t('contributors.org.exportFailed'), intent: 'danger' });
     }
-  }, [collapsed, dialogs, i18n.language, layout, t]);
+  }, [collapsed, contractTypeOf, dialogs, i18n.language, layout, t]);
 
   React.useEffect(() => {
     onActionChange?.(layout.placed.length > 0 ? { label: t('contributors.org.exportPng'), run: () => { void exportPng(); } } : null);
@@ -307,7 +321,7 @@ export default function ContributorsOrgChart({ contributors, employmentTypes, on
               key={type.id}
               clickable
               size="small"
-              label={type.name}
+              label={typeLabelById.get(type.id) ?? type.name}
               aria-pressed={active}
               color={active ? 'primary' : 'default'}
               variant={active ? 'filled' : 'outlined'}
@@ -426,6 +440,7 @@ export default function ContributorsOrgChart({ contributors, employmentTypes, on
                   left={left}
                   top={top}
                   collapsed={collapsed.has(node.key)}
+                  contractType={contractTypeOf(node.contributor)}
                   onToggle={() => toggleCollapse(node.key)}
                   onOpen={() => navigate(buildItemPath('contributor', node.reference))}
                 />
@@ -443,11 +458,13 @@ type NodeProps = {
   left: number;
   top: number;
   collapsed: boolean;
+  /** The contract type shown, in the user's language for a built-in type. */
+  contractType: string | null;
   onToggle: () => void;
   onOpen: () => void;
 };
 
-function OrgChartNode({ node, left, top, collapsed, onToggle, onOpen }: NodeProps) {
+function OrgChartNode({ node, left, top, collapsed, contractType, onToggle, onOpen }: NodeProps) {
   const { t } = useTranslation(['portfolio']);
   const { contributor } = node;
   // Collapsing only prunes the layout, so the real reports are still here.
@@ -518,7 +535,7 @@ function OrgChartNode({ node, left, top, collapsed, onToggle, onOpen }: NodeProp
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
           })}>
-            {contributor.employment_type_name || ''}
+            {contractType || ''}
           </Box>
           <Box
             className="kanap-org-muted"

@@ -12,7 +12,8 @@
  * copy, bulk delete); delete of a line or a contract;
  * persons (users, roles, audit log); organisation data (companies, departments, cost centres,
  * accounts and charts of accounts, business processes, dimensions and the values of closed-list
- * dimensions); deletes of suppliers and shared contacts; the supplier, contact,
+ * dimensions); deletes of suppliers and shared contacts; deletes of the portfolio sources,
+ * categories, streams and task types (their count reads the tasks); the supplier, contact,
  * contract and generic task CSV imports (they update existing records by a non-unique key); agent
  * screens; the AI
  * administration sites classified `reserved` in `data-access-paths.inventory.ts`. A delete check
@@ -53,6 +54,7 @@ const OWN_MCP_KEY = 'the person\'s own MCP key';
 const MODEL_CONFIGS_LIST = 'the model configurations (no budget data); their writes are reserved';
 const AI_SETTINGS = 'AI settings screen: reserved to unscoped persons (data-access-paths.inventory.ts)';
 const ROLES_READ = 'a read: open to users administrators whatever their access; an organization reader is refused in the handler when limited (assertRolesReadable)';
+const CLASSIFICATION_WRITE = 'creating, renaming or switching a portfolio classification value, or adding the defaults: deletes nothing; the refusal of a stream move counts every task (record-membership-moves.ts, withFullDataAccess)';
 const AGENT_SCREENS = 'agent screens (control, observations, work items): reserved to unscoped persons (spec §2.7)';
 
 export const DATA_ACCESS_RESERVED_ROUTES: DataAccessReservedEntry[] = [
@@ -280,6 +282,37 @@ export const DATA_ACCESS_RESERVED_ROUTES: DataAccessReservedEntry[] = [
       list: READ, // GET (root)
       listIds: READ, // GET ids
       lookup: LOOKUP, // GET lookup
+    },
+  },
+  {
+    // Portfolio classification: a delete counts the tasks that name the value, and the tasks of
+    // lines and contracts are filtered by the person's access; a limited person's count would miss them.
+    file: 'portfolio/portfolio-classification.controller.ts',
+    controller: 'PortfolioClassificationController',
+    reserved: [
+      'deleteCategory', 'deleteCheckCategories', 'deleteCheckSources', 'deleteCheckStreams', 'deleteCheckTaskTypes',
+      'deleteSource', 'deleteStream', 'deleteTaskType',
+    ],
+    allowed: {
+      createCategory: CLASSIFICATION_WRITE, // POST categories
+      createSource: CLASSIFICATION_WRITE, // POST sources
+      createStream: CLASSIFICATION_WRITE, // POST streams
+      createTaskType: CLASSIFICATION_WRITE, // POST task-types
+      getAll: READ, // GET all
+      getCategoriesWithStreams: READ, // GET categories/with-streams
+      getCategory: READ, // GET categories/:id
+      getSource: READ, // GET sources/:id
+      getStream: READ, // GET streams/:id
+      getTaskType: READ, // GET task-types/:id
+      listCategories: READ, // GET categories
+      listSources: READ, // GET sources
+      listStreams: READ, // GET streams
+      listTaskTypes: READ, // GET task-types
+      seedDefaults: CLASSIFICATION_WRITE, // POST seed-defaults
+      updateCategory: CLASSIFICATION_WRITE, // PATCH categories/:id
+      updateSource: CLASSIFICATION_WRITE, // PATCH sources/:id
+      updateStream: CLASSIFICATION_WRITE, // PATCH streams/:id
+      updateTaskType: CLASSIFICATION_WRITE, // PATCH task-types/:id
     },
   },
   {

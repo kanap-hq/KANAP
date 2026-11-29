@@ -20,12 +20,18 @@ const auth = vi.hoisted(() => ({
   profile: {} as Record<string, unknown>,
   tenantAuth: null as { sso_provider: string; sso_enabled: boolean } | null,
   denied: new Set<string>(),
+  /** When set, the levels held per resource (the others none), in place of `denied`. */
+  levels: null as Record<string, string> | null,
   refreshMe: vi.fn(),
 }));
 
+const LEVEL_RANK: Record<string, number> = { reader: 1, contributor: 2, member: 3, admin: 4 };
+
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
-    hasLevel: (resource: string) => !auth.denied.has(resource),
+    hasLevel: (resource: string, level = 'reader') => (auth.levels
+      ? (LEVEL_RANK[auth.levels[resource]] ?? 0) >= (LEVEL_RANK[level] ?? 1)
+      : !auth.denied.has(resource)),
     profile: auth.profile,
     tenantAuth: auth.tenantAuth,
     refreshMe: auth.refreshMe,
@@ -172,6 +178,7 @@ beforeEach(() => {
   auth.profile = { id: 'user-1', first_name: 'Ada', last_name: 'Lovelace', email: 'ada@example.com' };
   auth.tenantAuth = null;
   auth.denied.clear();
+  auth.levels = null;
   auth.refreshMe.mockClear();
   mockGets();
 });
@@ -350,6 +357,15 @@ describe('ContributorWorkspacePage manager and employment type', () => {
     renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
     expect(await managerField()).toBeTruthy();
     expect(screen.queryByText('portfolio:workspace.contributor.values.fromEntra')).toBeNull();
+  });
+
+  it('reads the default values for a portfolio settings reader, who may not change them', async () => {
+    auth.levels = { portfolio_settings: 'reader' };
+    mockGets();
+    renderAt(`/portfolio/contributors/${CONTRIBUTOR_REF}`);
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/portfolio/classification/all'));
+    expect(api.get).toHaveBeenCalledWith('/portfolio/teams');
+    expect(api.get).toHaveBeenCalledWith('/portfolio/employment-types');
   });
 
   it('saves the employment type', async () => {

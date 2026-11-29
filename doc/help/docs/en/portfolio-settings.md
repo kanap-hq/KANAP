@@ -1,6 +1,6 @@
 # Portfolio Settings
 
-Portfolio Settings let you configure the scoring system, team skills, project phase templates, the classification structure, and the contract types used across all portfolio requests and projects. These settings shape how requests are evaluated, how projects are structured, and how items are categorized.
+Portfolio Settings let you configure the scoring system, team skills, project phase templates, the classification structure, the teams, and the contract types used across all portfolio requests and projects. These settings shape how requests are evaluated, how projects are structured, and how items are categorized.
 
 ## Where to find it
 
@@ -203,9 +203,9 @@ Task types are the list used on portfolio tasks. See [Tasks](tasks.md). A new wo
 
 A task type that tasks still use cannot be deleted. Kadratis says so before you confirm, and counts the tasks that use it. Switch it off.
 
-**System items**:
-- A source, a category or a task type marked **System** can be edited or switched off. It cannot be deleted.
-- A source, a category or a stream that requests or projects still use cannot be deleted. A task type that tasks still use cannot be deleted. Kadratis says so before you confirm, and counts what uses it. Switch it off.
+**Values in use**:
+- A source, a category or a stream that requests, projects, tasks, contributors' default values or classified documents still use cannot be deleted. A category also counts what uses its streams. A task type that tasks still use cannot be deleted. Kadratis says so before you confirm, and counts what uses it. Switch it off.
+- Once nothing uses it, a value is deleted like any other, including the values a workspace started with.
 
 ### Best practices
 
@@ -213,6 +213,23 @@ A task type that tasks still use cannot be deleted. Kadratis says so before you 
 - Use categories for major business areas or strategic themes
 - Use streams for more specific groupings within a category
 - Review unused sources, categories, streams and task types from time to time, and switch off the ones you no longer offer
+
+---
+
+## Teams
+
+Teams group the contributors. Each contributor's team is set on their Properties panel, and the count beside each team gives its members.
+
+**To add a team**:
+1. Open the **Teams** tab
+2. Click **Add team**
+3. Enter a name and an optional description, then click **Save**
+
+**To switch a team off**: Use the switch. A team that is switched off is no longer offered for new assignments.
+
+**To delete a team**: Click the delete icon. A team that still has members or sub-teams cannot be deleted: Kadratis says so before you confirm, with the counts. Move them to another team first.
+
+**Add default values**: If the list is empty, **Add default values** creates six teams: Infrastructure, Business Applications, Engineering Applications, Service Desk, Master Data and Cybersecurity. You can rename or delete them like any other team.
 
 ---
 
@@ -227,6 +244,8 @@ Four types are created with every workspace:
 - **Apprentice**
 - **Other**
 
+Each person sees these four names in their own language while a type keeps its name.
+
 ### Managing Contract Types
 
 **To add a type**:
@@ -238,9 +257,11 @@ Four types are created with every workspace:
 
 **To switch a type off**: Use the toggle. An inactive type disappears from the dropdown for new assignments, but contributors already on it keep it and still show it.
 
-**To delete a type**: Click the delete icon. A built-in type, or a type that contributors use, is refused before you confirm, with the reason. The count beside each type tells you how many contributors are on it. The four built-in types can be renamed but never deleted. To retire a type that contributors use, switch it off.
+**To delete a type**: Click the delete icon. A type that contributors use is refused before you confirm, with the count. The count beside each type tells you how many contributors are on it. To retire a type that contributors use, switch it off.
 
-**Seed defaults**: If the list is ever empty, **Seed defaults** recreates Internal, External, Apprentice and Other.
+**Built-in types**: The four types created with the workspace are marked **Built-in** and have no delete icon. You can rename them or switch them off.
+
+**Add default values**: If the list is ever empty, **Add default values** recreates Internal, External, Apprentice and Other.
 
 Contract types are never imported from Microsoft Entra: they are yours to maintain.
 

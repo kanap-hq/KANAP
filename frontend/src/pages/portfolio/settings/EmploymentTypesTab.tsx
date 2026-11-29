@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Box, Button, Card, CardContent, IconButton, Stack, Switch, Typography } from '@mui/material';
+import { Alert, Button, Card, CardContent, Stack, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
-import DeleteIcon from '@mui/icons-material/Delete';
-import EditIcon from '@mui/icons-material/Edit';
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
 import { useTranslation } from 'react-i18next';
 import api from '../../../api';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
-import { EmploymentTypeEditDialog } from './EmploymentTypeEditDialog';
+import { employmentTypeLabel, keepsShippedEmploymentTypeName } from '../../../utils/employmentTypeLocalization';
+import { useCatalogLocale } from '../../../hooks/useLocalizedTaskTypes';
+import { NameDescriptionDialog } from './NameDescriptionDialog';
 import { useInvalidateSharedLists } from './sharedLists';
 import TabActions from './TabActions';
 import type { EmploymentType, SettingsTabProps } from './types';
 import { useSettingsDelete } from './useSettingsDelete';
+import { ValueRow } from './ValueRow';
 
 /** The contract types tab: the contract types of the contributors. */
 export default function EmploymentTypesTab({ canEdit }: SettingsTabProps) {
@@ -39,12 +40,13 @@ export default function EmploymentTypesTab({ canEdit }: SettingsTabProps) {
     loadData();
   }, [loadData]);
 
-  const employmentTypesChanged = useCallback(() => {
-    loadData();
+  const employmentTypesChanged = useCallback(async () => {
     invalidate('employmentTypes');
+    await loadData();
   }, [invalidate, loadData]);
 
   const deleteItem = useSettingsDelete({ canEdit, onDeleted: employmentTypesChanged, onError: setError });
+  const locale = useCatalogLocale();
 
   const handleEditEmploymentType = useCallback((type: EmploymentType) => {
     setEditingEmploymentType(type);
@@ -58,17 +60,20 @@ export default function EmploymentTypesTab({ canEdit }: SettingsTabProps) {
 
   const handleDeleteEmploymentType = useCallback((id: string) => deleteItem({
     id,
-    name: employmentTypes.find((entry) => entry.id === id)?.name ?? '',
+    name: (() => {
+      const type = employmentTypes.find((entry) => entry.id === id);
+      return type ? employmentTypeLabel(type, locale, employmentTypes) : '';
+    })(),
     base: '/portfolio/employment-types',
     check: true,
     failed: t('settings.employmentTypes.messages.deleteFailed'),
-  }), [deleteItem, employmentTypes, t]);
+  }), [deleteItem, employmentTypes, locale, t]);
 
   const handleToggleEmploymentType = useCallback(async (type: EmploymentType) => {
     if (!canEdit) return;
     try {
       await api.patch(`/portfolio/employment-types/${type.id}`, { is_active: !type.is_active });
-      employmentTypesChanged();
+      await employmentTypesChanged();
     } catch (e: any) {
       setError(getApiErrorMessage(e, t, t('settings.employmentTypes.messages.updateFailed')));
     }
@@ -120,11 +125,20 @@ export default function EmploymentTypesTab({ canEdit }: SettingsTabProps) {
         onToggle={handleToggleEmploymentType}
       />
 
-      <EmploymentTypeEditDialog
+      <NameDescriptionDialog
         open={employmentTypeDialogOpen}
-        employmentType={editingEmploymentType}
+        title={editingEmploymentType ? t('settings.employmentTypes.dialog.editTitle') : t('settings.employmentTypes.dialog.createTitle')}
+        initialName={editingEmploymentType?.name}
+        withDescription={false}
+        nameHint={(name) => (editingEmploymentType && keepsShippedEmploymentTypeName({ name, is_system: editingEmploymentType.is_system })
+          ? t('settings.employmentTypes.dialog.shippedNameHint')
+          : undefined)}
+        duplicateMessage={t('settings.employmentTypes.messages.duplicateName')}
+        save={(name) => (editingEmploymentType
+          ? api.patch(`/portfolio/employment-types/${editingEmploymentType.id}`, { name })
+          : api.post('/portfolio/employment-types', { name }))}
         onClose={() => setEmploymentTypeDialogOpen(false)}
-        onSave={() => {
+        onSaved={() => {
           setEmploymentTypeDialogOpen(false);
           employmentTypesChanged();
         }}
@@ -145,14 +159,15 @@ function EmploymentTypesSection({
   canEdit: boolean;
   onEdit: (type: EmploymentType) => void;
   onDelete: (id: string) => void;
-  onToggle: (type: EmploymentType) => void;
+  onToggle: (type: EmploymentType) => void | Promise<unknown>;
 }) {
   const { t } = useTranslation(['portfolio', 'common']);
+  const locale = useCatalogLocale();
   if (employmentTypes.length === 0) {
     return (
-      <Alert severity="info">
+      <Typography className="kanap-empty-state" sx={{ fontSize: 13, color: 'kanap.text.tertiary', m: 0 }}>
         {t('settings.employmentTypes.empty')}
-      </Alert>
+      </Typography>
     );
   }
 
@@ -163,50 +178,18 @@ function EmploymentTypesSection({
         <CardContent sx={{ p: 2 }}>
           <Stack spacing={1}>
             {employmentTypes.map((type) => (
-              <Stack
+              <ValueRow
                 key={type.id}
-                direction="row"
-                alignItems="center"
-                spacing={1}
-                sx={{
-                  p: 1,
-                  bgcolor: 'action.hover',
-                  borderRadius: 1,
-                  opacity: type.is_active ? 1 : 0.6,
-                }}
-              >
-                <Switch
-                  checked={type.is_active}
-                  onChange={() => onToggle(type)}
-                  size="small"
-                  disabled={!canEdit}
-                />
-                <Box sx={{ flex: 1 }}>
-                  <Typography>{type.name}</Typography>
-                </Box>
-                <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.8125rem' }}>
-                  {t('settings.employmentTypes.usageCount', { count: type.usage_count })}
-                </Typography>
-                {type.is_system && (
-                  <Typography variant="body2" color="info.main" sx={{ fontSize: '0.8125rem' }}>
-                    {t('settings.labels.system')}
-                  </Typography>
-                )}
-                {canEdit && (
-                  <>
-                    <IconButton size="small" onClick={() => onEdit(type)}>
-                      <EditIcon fontSize="small" />
-                    </IconButton>
-                    <IconButton
-                      size="small"
-                      color="error"
-                      onClick={() => onDelete(type.id)}
-                    >
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
-                  </>
-                )}
-              </Stack>
+                label={employmentTypeLabel(type, locale, employmentTypes)}
+                meta={t('settings.employmentTypes.usageCount', { count: type.usage_count })}
+                builtIn={type.is_system}
+                active={type.is_active}
+                canEdit={canEdit}
+                onToggle={() => onToggle(type)}
+                onEdit={() => onEdit(type)}
+                // The server refuses the delete of a built-in type: no Delete.
+                onDelete={type.is_system ? undefined : () => onDelete(type.id)}
+              />
             ))}
           </Stack>
         </CardContent>
