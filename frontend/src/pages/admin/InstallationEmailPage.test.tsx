@@ -408,6 +408,35 @@ describe('InstallationEmailPage', () => {
     expect(within(smtp).getByText('Saved, not tested yet')).toBeTruthy();
   });
 
+  it('opens one removal confirmation for a double click on Save, on both cards', async () => {
+    state = siteState({ ...STORED_SMTP, resend_api_key: secret(true, { max_length: 512 }) });
+    renderPage();
+    const smtp = await card('SMTP server');
+    typeIn('Server address', '');
+    const smtpSave = button(smtp, 'Save');
+    fireEvent.click(smtpSave);
+    fireEvent.click(smtpSave);
+    await screen.findByRole('dialog');
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // Once answered, Save asks again.
+    fireEvent.click(smtpSave);
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    fireEvent.click(screen.getByLabelText('Resend'));
+    const resend = await card('Resend');
+    fireEvent.click(within(resend).getByRole('button', { name: /Replace/ }));
+    const resendSave = button(resend, 'Save');
+    fireEvent.click(resendSave);
+    fireEvent.click(resendSave);
+    await screen.findByRole('dialog');
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(api.patch).not.toHaveBeenCalled();
+  });
+
   it('keeps the saved Resend key when its removal is cancelled, or on Escape in the field', async () => {
     state = siteState({ provider: value('resend', { values: ['smtp', 'resend'] }), resend_api_key: secret(true, { max_length: 512 }) });
     renderPage();

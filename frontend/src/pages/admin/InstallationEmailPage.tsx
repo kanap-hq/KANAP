@@ -95,6 +95,30 @@ function cardTestOf(result: { ok: boolean; code?: string; redirected?: boolean; 
     : { ok: false, tested_at: result.tested_at, cause: testCause(result.code, t) };
 }
 
+/**
+ * The removal confirmation of a card, one at a time: a second click on Save while it is open asks
+ * nothing more. Resolves to whether the removal was confirmed.
+ */
+function useRemovalConfirm() {
+  const dialogs = useKanapDialogs();
+  const { t } = useTranslation(['admin', 'common']);
+  const open = React.useRef(false);
+  return async (name: string, message: string): Promise<boolean> => {
+    if (open.current) return false;
+    open.current = true;
+    try {
+      return await dialogs.confirm({
+        title: t('integrations.removeConnection.title', { name }),
+        message,
+        confirmLabel: t('common:buttons.remove'),
+        intent: 'danger',
+      });
+    } finally {
+      open.current = false;
+    }
+  };
+}
+
 /** Runs a save or a test, and sorts its refusal: under the field it names, else for the card. */
 function useCardErrors() {
   const [errors, setErrors] = React.useState<FieldErrors>({});
@@ -154,7 +178,7 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
   const [replacing, setReplacing] = React.useState(false);
   const [sessionTest, setSessionTest] = React.useState<CardTest | null>(null);
   const card = useCardErrors();
-  const dialogs = useKanapDialogs();
+  const confirmRemoval = useRemovalConfirm();
 
   const edit = <K extends keyof SmtpForm>(field: K, value: SmtpForm[K], key: EmailSettingKey) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -284,13 +308,7 @@ function SmtpCard({ state, site, providerChanged, onSaved }: CardProps) {
   // is refused here, under the field to fill: nothing is sent. An emptied address asks first.
   const save = async () => {
     if (removing) {
-      const confirmed = await dialogs.confirm({
-        title: t('integrations.removeConnection.title', { name: t('emailSettings.smtp.title') }),
-        message: t('emailSettings.smtp.removeMessage'),
-        confirmLabel: t('common:buttons.remove'),
-        intent: 'danger',
-      });
-      if (confirmed) saveMutation.mutate();
+      if (await confirmRemoval(t('emailSettings.smtp.title'), t('emailSettings.smtp.removeMessage'))) saveMutation.mutate();
       return;
     }
     if (passwordMissing) {
@@ -445,7 +463,7 @@ function ResendCard({ state, site, providerChanged, onSaved }: CardProps) {
   const unreadableKey = !locked && key.stored_unreadable && !typed;
   const removing = !locked && !typed && ((replacing && key.has_value && key.source === 'database') || key.stored_unreadable);
   const cardDirty = fromChanged || !!typed || (removing && !unreadableKey);
-  const dialogs = useKanapDialogs();
+  const confirmRemoval = useRemovalConfirm();
 
   const edit = (field: 'from' | 'key', value: string, setting: EmailSettingKey) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -504,13 +522,7 @@ function ResendCard({ state, site, providerChanged, onSaved }: CardProps) {
 
   const save = async () => {
     if (removing) {
-      const confirmed = await dialogs.confirm({
-        title: t('integrations.removeConnection.title', { name: t('emailSettings.resend.title') }),
-        message: t('emailSettings.resend.removeMessage'),
-        confirmLabel: t('common:buttons.remove'),
-        intent: 'danger',
-      });
-      if (!confirmed) return;
+      if (!(await confirmRemoval(t('emailSettings.resend.title'), t('emailSettings.resend.removeMessage')))) return;
     }
     saveMutation.mutate();
   };
