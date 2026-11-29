@@ -10,6 +10,7 @@ import api from '../../../api';
 import { MONO_FONT_FAMILY } from '../../../config/ThemeContext';
 import { getScoreColor } from '../../tasks/theme/taskDetailTokens';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import { criteriaFromApi } from '../settings/types';
 import { displayedRequestPriority } from '../requestPriority';
 
 interface CriterionValue {
@@ -92,7 +93,7 @@ export const RequestScoringEditor = forwardRef<RequestScoringEditorHandle, Props
       const load = async () => {
         try {
           const res = await api.get('/portfolio/criteria');
-          const enabledCriteria = (res.data || []).filter((c: Criterion) => c.enabled);
+          const enabledCriteria = criteriaFromApi<Criterion>(res.data).filter((c) => c.enabled);
           setCriteria(enabledCriteria);
         } catch (e: any) {
           setError(getApiErrorMessage(e, t, t('editors.scoring.messages.loadCriteriaFailed')));

@@ -14,13 +14,14 @@ vi.mock('react-i18next', () => ({
 }));
 vi.mock('../../../api', () => ({ default: { get, post: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
 
+// As the API sends it: `weight` is a numeric column, so a string.
 const CRITERIA = [
   {
     id: 'c-value',
     name: 'Value',
     enabled: true,
     inverted: false,
-    weight: 1,
+    weight: '1.00',
     values: [
       { id: 'v-low', label: 'Low', position: 0, triggers_mandatory_bypass: false },
       { id: 'v-high', label: 'High', position: 1, triggers_mandatory_bypass: false },
@@ -31,7 +32,7 @@ const CRITERIA = [
     name: 'Cost',
     enabled: true,
     inverted: true,
-    weight: 1,
+    weight: '1.00',
     values: [
       { id: 'v-cheap', label: 'Cheap', position: 0, triggers_mandatory_bypass: false },
       { id: 'v-dear', label: 'Dear', position: 1, triggers_mandatory_bypass: false },
@@ -42,7 +43,7 @@ const CRITERIA = [
     name: 'Retired',
     enabled: false,
     inverted: false,
-    weight: 1,
+    weight: '1.00',
     values: [
       { id: 'v-a', label: 'A', position: 0, triggers_mandatory_bypass: false },
       { id: 'v-b', label: 'B', position: 1, triggers_mandatory_bypass: false },
@@ -110,7 +111,7 @@ describe('RequestScoringEditor priority', () => {
             name: 'Regulation',
             enabled: true,
             inverted: false,
-            weight: 1,
+            weight: '1.00',
             values: [
               { id: 'v-no', label: 'No', position: 0, triggers_mandatory_bypass: false },
               { id: 'v-yes', label: 'Required', position: 1, triggers_mandatory_bypass: true },

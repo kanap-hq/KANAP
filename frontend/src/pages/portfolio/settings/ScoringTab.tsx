@@ -31,7 +31,7 @@ import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { CriterionEditDialog } from './CriterionEditDialog';
 import { useInvalidateSharedLists } from './sharedLists';
 import TabActions from './TabActions';
-import type { Criterion, Settings, SettingsTabProps } from './types';
+import { criteriaFromApi, type Criterion, type Settings, type SettingsTabProps } from './types';
 import { useSettingsDelete } from './useSettingsDelete';
 
 /**
@@ -160,7 +160,7 @@ export default function ScoringTab({ canEdit }: SettingsTabProps) {
         api.get('/portfolio/criteria'),
         api.get('/portfolio/settings'),
       ]);
-      setCriteria(criteriaRes.data || []);
+      setCriteria(criteriaFromApi(criteriaRes.data));
       setSettings(settingsRes.data || { mandatory_bypass_enabled: false });
       setLoadError(null);
       setLoaded(true);

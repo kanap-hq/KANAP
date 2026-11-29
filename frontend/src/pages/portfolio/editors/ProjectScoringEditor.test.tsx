@@ -14,12 +14,13 @@ vi.mock('react-i18next', () => ({
 }));
 vi.mock('../../../api', () => ({ default: { get, post: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
 
+// As the API sends it: `weight` is a numeric column, so a string.
 const CRITERIA = [{
   id: 'c-reg',
   name: 'Regulation',
   enabled: true,
   inverted: false,
-  weight: 1,
+  weight: '1.00',
   values: [
     { id: 'v-no', label: 'No', position: 0, triggers_mandatory_bypass: false },
     { id: 'v-yes', label: 'Required', position: 1, triggers_mandatory_bypass: true },

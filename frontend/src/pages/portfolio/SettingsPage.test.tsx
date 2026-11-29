@@ -27,7 +27,7 @@ vi.mock('../../auth/AuthContext', () => ({
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 const DATA: Record<string, unknown> = {
-  '/portfolio/criteria': [{ id: id(1), name: 'Impact', enabled: true, inverted: false, weight: 1, display_order: 0, values: [] }],
+  '/portfolio/criteria': [{ id: id(1), name: 'Impact', enabled: true, inverted: false, weight: '1.00', display_order: 0, values: [] }],
   '/portfolio/settings': { mandatory_bypass_enabled: false },
   '/portfolio/skills': { items: [], grouped: {} },
   '/portfolio/phase-templates': [{ id: id(2), name: 'Standard', is_system: false, sequence: 0, items: [] }],

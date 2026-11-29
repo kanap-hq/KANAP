@@ -30,6 +30,27 @@ function renderPage() {
   );
 }
 
+/** A criterion as the API sends it: `weight` is a numeric column, so it arrives as a string. */
+const storedCriterion = (weight: string) => ({
+  id: 'criterion-1',
+  name: 'Impact',
+  enabled: true,
+  inverted: false,
+  weight,
+  display_order: 0,
+  values: [
+    { id: 'value-1', label: 'Bas', position: 0, triggers_mandatory_bypass: false },
+    { id: 'value-2', label: 'Haut', position: 1, triggers_mandatory_bypass: false },
+  ],
+});
+
+function serveCriteria(weight: string) {
+  const fallback = api.get.getMockImplementation()!;
+  api.get.mockImplementation(async (url: string) => (
+    url === '/portfolio/criteria' ? { data: [storedCriterion(weight)] } : fallback(url)
+  ));
+}
+
 describe('portfolio criterion weight', () => {
   beforeEach(async () => {
     for (const fn of Object.values(api)) fn.mockReset();
@@ -40,7 +61,29 @@ describe('portfolio criterion weight', () => {
       return { data: [] };
     });
     api.post.mockResolvedValue({ data: { id: 'criterion-1' } });
+    api.patch.mockResolvedValue({ data: {} });
     await i18n.changeLanguage('fr');
+  });
+
+  it('opens a stored criterion, renamed only, with its weight sent unchanged as a number', async () => {
+    serveCriteria('10.00');
+    renderPage();
+    const edit = (await screen.findByTestId('EditIcon')).closest('button')!;
+    fireEvent.click(edit);
+    const dialog = await screen.findByRole('dialog', { name: 'Modifier le critère' });
+
+    const weight = within(dialog).getByRole('textbox', { name: 'Pondération' });
+    expect(weight).toHaveValue('10');
+    expect(weight).not.toHaveAttribute('aria-invalid', 'true');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nom' }), { target: { value: 'Impact métier' } });
+    const save = within(dialog).getByRole('button', { name: 'Enregistrer' });
+    expect(save).toBeEnabled();
+    fireEvent.click(save);
+
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/portfolio/criteria/criterion-1', expect.objectContaining({
+      name: 'Impact métier',
+      weight: 10,
+    })));
   });
 
   it('sends 1.5 when French types 1,5 as the criterion weight', async () => {
