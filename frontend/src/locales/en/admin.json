@@ -1170,8 +1170,6 @@
       "weekly_review_day": "Weekly review day",
       "weekly_review_hour": "Weekly review time",
       "weekly_review_last_sent_at": "Last weekly review sent on",
-      "chat_max_tokens": "Maximum length of an answer (tokens)",
-      "ticket_max_image_bytes": "Maximum size of a ticket image (bytes)",
       "csv_payload_length": "Size of the account list (characters)",
       "author_id": "Author",
       "request_id": "Request",

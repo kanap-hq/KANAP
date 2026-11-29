@@ -1170,8 +1170,6 @@
       "weekly_review_day": "Día de la revisión semanal",
       "weekly_review_hour": "Hora de la revisión semanal",
       "weekly_review_last_sent_at": "Última revisión semanal enviada el",
-      "chat_max_tokens": "Longitud máxima de una respuesta (tokens)",
-      "ticket_max_image_bytes": "Tamaño máximo de una imagen de ticket (bytes)",
       "csv_payload_length": "Tamaño de la lista de cuentas (caracteres)",
       "author_id": "Autor",
       "request_id": "Solicitud",

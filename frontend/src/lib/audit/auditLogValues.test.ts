@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { AGENT_NAME } from '../../config/product';
 import i18n from '../../i18n';
 import de from '../../locales/de/admin.json';
 import en from '../../locales/en/admin.json';
@@ -1050,6 +1051,21 @@ describe('budget line link entries', () => {
       linkedRecords: { [tech]: { hidden: true, kind: 'technology' }, [uuid]: { hidden: true, kind: 'budget_line' } },
     }));
     expect(value.text).toBe('a technology\na budget line');
+  });
+});
+
+describe('installation limits in the audit detail', () => {
+  it('labels and scales the limits as the installation screen does', () => {
+    const table = 'installation_ai_settings';
+    expect(auditFieldLabel('chat_max_tokens', t, table)).toBe(t('aiAdmin.limits.chatMaxTokens', { agent: AGENT_NAME }));
+    expect(auditFieldLabel('ticket_max_image_bytes', t, table)).toBe(t('aiAdmin.limits.ticketMaxImageMb'));
+    expect(formatAuditValue(10485760, 'ticket_max_image_bytes', context({ table })).text).toBe('10');
+    expect(formatAuditValue(1572864, 'ticket_max_image_bytes', context({ t: tFr, locale: 'fr', table })).text).toBe('1,5');
+    expect(formatAuditValue(32000, 'chat_max_tokens', context({ table })).text).toBe('32,000');
+  });
+
+  it('names a request in German as the portfolio does', () => {
+    expect(i18n.getFixedT('de', 'admin')('auditLogs.fields.request_id')).toBe('Anfrage');
   });
 });
 

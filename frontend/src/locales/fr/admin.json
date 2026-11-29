@@ -1170,8 +1170,6 @@
       "weekly_review_day": "Jour de la revue hebdomadaire",
       "weekly_review_hour": "Heure de la revue hebdomadaire",
       "weekly_review_last_sent_at": "Dernière revue hebdomadaire envoyée le",
-      "chat_max_tokens": "Longueur maximale d'une réponse (jetons)",
-      "ticket_max_image_bytes": "Taille maximale d'une image d'un ticket (octets)",
       "csv_payload_length": "Taille de la liste des comptes (caractères)",
       "author_id": "Auteur",
       "request_id": "Demande",

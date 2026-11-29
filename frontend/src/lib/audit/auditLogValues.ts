@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 import { DASH } from '../../components/workspace/relations/helpers';
+import { AGENT_NAME } from '../../config/product';
 import { countryNameFor } from '../../i18n/countries';
 import { frenchSpacing } from '../../i18n/formatters';
 import { formatShortDate, formatShortDateTime } from '../../lib/dateFormat';
@@ -697,13 +698,18 @@ export function auditFields(row: AuditPayloadRow | null | undefined): AuditField
 export function auditFieldLabel(key: string, t: Translate, table?: string): string {
   const screen = TABLE_FIELD_LABEL_KEYS[`${table ? auditReadTable(table) : ''}.${key}`];
   const label = screen
-    ? t(screen.key, { defaultValue: screen.fallback })
+    ? t(screen.key, { defaultValue: screen.fallback, ...screen.values })
     : t(`auditLogs.fields.${key}`, { defaultValue: key });
   return typeof label === 'string' && label.trim() ? label : key;
 }
 
 /** The labels of a field on one table (`<table>.<field>`), and their text when the key is missing. */
-const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: string }>> = {
+const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: string; values?: Record<string, string> }>> = {
+  // The installation's AI limits, as their screen labels them (`AiInstallationBlocks`).
+  'installation_ai_settings.chat_max_tokens': {
+    key: 'admin:aiAdmin.limits.chatMaxTokens', fallback: 'Maximum length of an answer (tokens)', values: { agent: AGENT_NAME },
+  },
+  'installation_ai_settings.ticket_max_image_bytes': { key: 'admin:aiAdmin.limits.ticketMaxImageMb', fallback: 'Maximum size of a ticket image (MB)' },
   'accounts.nature': { key: 'auditLogs.fields.accountNature', fallback: 'Used for' },
   // The interface and connection pages both label it `workspace.connection.compliance.dataClass`.
   'interfaces.data_class': { key: 'it:workspace.connection.compliance.dataClass', fallback: 'Data class' },
@@ -1047,6 +1053,9 @@ function tableEnumLabel(keys: string | Readonly<Record<string, string>>, code: s
   const camel = code.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
   return screenLabel(context, `${keys}.${code}`) ?? (camel === code ? null : screenLabel(context, `${keys}.${camel}`));
 }
+
+/** The numbers a screen shows in another unit than stored (`<table>.<field>`): the ticket image size in MB. */
+const SHOWN_SCALES: Readonly<Record<string, number>> = { 'installation_ai_settings.ticket_max_image_bytes': 1024 * 1024 };
 
 /** The fields whose stored integer is a code (the weekly review's day, `<table>.<field>`). */
 const INTEGER_CODE_FIELDS = new Set(['notification_preferences.weekly_review_day']);
@@ -1639,6 +1648,9 @@ export function formatAuditValue(value: unknown, field: string, given: AuditValu
   if (typeof value === 'boolean') return { text: context.t(value ? 'auditLogs.values.yes' : 'auditLogs.values.no') };
   if (typeof value === 'number') {
     if (!Number.isFinite(value)) return { text: String(value) };
+    const scale = SHOWN_SCALES[`${context.table ? auditReadTable(context.table) : ''}.${field}`];
+    // A number its screen shows in another unit: as the screen shows it, whole or with one decimal.
+    if (scale) return { text: new Intl.NumberFormat(context.locale, { maximumFractionDigits: 1, useGrouping: false }).format(value / scale) };
     // A year or an account number is a label, not a quantity: 2026 and 1300, never 2,026 or 1,300.
     return {
       text: isYearField(field) || NUMBER_IDENTIFIER_FIELDS.has(field)
