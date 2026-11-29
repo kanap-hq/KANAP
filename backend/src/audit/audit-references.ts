@@ -10,10 +10,11 @@ import { presentItem, type RecordHistoryItem } from './record-history/presenters
  * The records an audit entry names, for its detail (`GET /audit-logs/:id`): the record of the
  * entry itself when its table is a record family of the history, the record a child row belongs
  * to (its parent), the people it names, the dimensions of a budget line, and the ids of the fields
- * the history rules declare as references of a family (`historyFields(table)[field].family`). They
- * are read as the record history reads them (`resolveReferences`): one query per family, scoped by
- * `tenant_id`, with the reader's module rights (`readableFamilies`), RLS and data access. A record
- * the reader may not name is left out (the detail says "Identifier"); a deleted one says so.
+ * the history rules declare as references of a family (`historyFields(table)[field].family`), and
+ * those of the tables outside the history (`OUTSIDE_HISTORY_FAMILIES`). They are read as the record
+ * history reads them (`resolveReferences`): one query per family, scoped by `tenant_id`, with the
+ * reader's module rights (`readableFamilies`), RLS and data access. A record the reader may not
+ * name reads as its kind, never its name nor "deleted"; a deleted one says so.
  *
  * A child row of a record's history whose payload the detail's field table cannot read (a list,
  * or a set of ids) also comes presented as the record's History tab presents it
@@ -21,7 +22,8 @@ import { presentItem, type RecordHistoryItem } from './record-history/presenters
  */
 export type AuditReferencedRecord =
   | { ref: string | null; name: string | null }
-  | { deleted: true };
+  | { deleted: true }
+  | { hidden: true; kind: string };
 
 type AuditEntryPayload = {
   id?: string;
@@ -121,11 +123,24 @@ export function auditParentCandidates(entry: AuditEntryPayload): AuditRecordKey[
 }
 
 /**
- * The fields of labels the record history does not present that hold a record of a reference
- * family: a classification stream moved to another category.
+ * The fields of labels the record history does not present that hold records of a reference
+ * family: an id, a list of ids, or a map whose values are ids (the Netbox site and cluster matches).
  */
 const OUTSIDE_HISTORY_FAMILIES: Readonly<Record<string, Readonly<Record<string, FamilyKey>>>> = {
   portfolio_streams: { category_id: 'portfolio_category' },
+  // The Netbox matches: a site imports into a location, a cluster's machines join an asset.
+  ai_adapter_configs: { site_map: 'location', cluster_map: 'asset' },
+  allocation_rules: { company_ids: 'company' },
+  portfolio_activities: { author_id: 'user', task_id: 'task', project_id: 'project', request_id: 'request' },
+  portfolio_team_member_configs: {
+    default_source_id: 'portfolio_source',
+    default_category_id: 'portfolio_category',
+    default_stream_id: 'portfolio_stream',
+    default_company_id: 'company',
+  },
+  // The former tasks of a budget line and a contract (old entries): the record is the table's own.
+  spend_tasks: { owner_ids: 'user', related_object_id: 'budget_line' },
+  contract_tasks: { owner_ids: 'user', related_object_id: 'contract' },
 };
 
 /**
@@ -133,16 +148,19 @@ const OUTSIDE_HISTORY_FAMILIES: Readonly<Record<string, Readonly<Record<string, 
  * family (a contributor's team and employment type): each table is read once, by name, scoped by
  * `tenant_id`, for a reader of the family of the record the label belongs to.
  */
-const SETTING_NAMES: Readonly<Record<string, Readonly<Record<string, { table: string; parent: FamilyKey }>>>> = {
+const SETTING_NAMES: Readonly<Record<string, Readonly<Record<string, { table: string; parent: FamilyKey; kind: string }>>>> = {
   portfolio_team_member_configs: {
-    team_id: { table: 'portfolio_teams', parent: 'contributor' },
-    employment_type_id: { table: 'portfolio_employment_types', parent: 'contributor' },
+    team_id: { table: 'portfolio_teams', parent: 'contributor', kind: 'team' },
+    employment_type_id: { table: 'portfolio_employment_types', parent: 'contributor', kind: 'record' },
+  },
+  portfolio_teams: {
+    parent_id: { table: 'portfolio_teams', parent: 'contributor', kind: 'team' },
   },
 };
 
 /** The ids of each setting table the entry names. */
-function settingIds(entry: AuditEntryPayload): Map<string, { parent: FamilyKey; ids: Set<string> }> {
-  const out = new Map<string, { parent: FamilyKey; ids: Set<string> }>();
+function settingIds(entry: AuditEntryPayload): Map<string, { parent: FamilyKey; kind: string; ids: Set<string> }> {
+  const out = new Map<string, { parent: FamilyKey; kind: string; ids: Set<string> }>();
   const fields = SETTING_NAMES[entry.table_name];
   if (!fields) return out;
   for (const side of [entry.before_json, entry.after_json]) {
@@ -150,7 +168,7 @@ function settingIds(entry: AuditEntryPayload): Map<string, { parent: FamilyKey; 
     for (const [field, setting] of Object.entries(fields)) {
       const values = uuidsOf(side[field]);
       if (values.length === 0) continue;
-      const found = out.get(setting.table) ?? { parent: setting.parent, ids: new Set<string>() };
+      const found = out.get(setting.table) ?? { parent: setting.parent, kind: setting.kind, ids: new Set<string>() };
       for (const value of values) found.ids.add(value);
       out.set(setting.table, found);
     }
@@ -177,8 +195,10 @@ export function auditReferenceIds(entry: AuditEntryPayload): Map<FamilyKey, Set<
     for (const [field, value] of Object.entries(side)) {
       const rule = Object.prototype.hasOwnProperty.call(rules, field) ? rules[field] : undefined;
       // A field the History tab hides still shows here: its declared family names it.
-      const family = rule?.family ?? (Object.prototype.hasOwnProperty.call(outside, field) ? outside[field] : undefined);
-      if (family) add(family, uuidsOf(value));
+      const outsideFamily = Object.prototype.hasOwnProperty.call(outside, field) ? outside[field] : undefined;
+      const family = rule?.family ?? outsideFamily;
+      // A map of matches outside the history: its values are the ids.
+      if (family) add(family, uuidsOf(outsideFamily && isObject(value) ? Object.values(value) : value));
       else if (isPersonField(field)) add('user', uuidsOf(value));
     }
     // A budget line's dimensions (`analytics_values`): the dimension by its key, its value by the
@@ -222,11 +242,15 @@ export async function loadAuditReferences(
     const row = families.map((family) => rows.get(family)?.get(id)).find((found) => found !== undefined);
     if (row) records[id] = { ref: row.reference ?? null, name: row.label?.trim() || null };
     // Deleted only when every family that asks for the id was read and holds no such record. A
-    // family the reader does not read, or a record outside their scope, leaves it unnamed.
+    // family the reader does not read, or a record outside their scope, reads as its kind.
     else if (families.every((family) => deleted.get(family)?.has(id))) records[id] = { deleted: true };
+    else records[id] = { hidden: true, kind: families[0] };
   }
   for (const [table, setting] of settings) {
-    if (!readable[setting.parent]) continue;
+    if (!readable[setting.parent]) {
+      for (const id of setting.ids) records[id] = { hidden: true, kind: setting.kind };
+      continue;
+    }
     const wanted = Array.from(setting.ids);
     const found: Array<{ id: string; name: string | null }> = await reader.manager.query(
       `SELECT id::text AS id, name FROM ${table} WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,

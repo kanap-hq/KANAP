@@ -1053,6 +1053,34 @@ describe('budget line link entries', () => {
   });
 });
 
+describe('Netbox matches in the audit detail', () => {
+  const site = '33333333-3333-4333-8333-333333333333';
+  const cluster = '44444444-4444-4444-8444-444444444444';
+  const entry = {
+    action: 'update', table_name: 'ai_adapter_configs',
+    before_json: { site_map: {}, cluster_map: {}, cluster_names: {} },
+    after_json: { site_map: { 'paris-dc': site }, cluster_map: { 12: cluster }, cluster_names: { 12: 'Prod cluster' } },
+  };
+  const lines = (referencedRecords: AuditValueContext['referencedRecords']) => auditFields(entry).rows.map((row) => [
+    auditRowLabel(row, t, referencedRecords, 'ai_adapter_configs'),
+    formatAuditValue(row.after, auditRowField(row), context({ table: 'ai_adapter_configs', referencedRecords })).text,
+  ]);
+
+  it('names a site and a cluster by their records, the cluster by its Netbox name', () => {
+    expect(lines({ [site]: { ref: 'LOC-1', name: 'Paris DC' }, [cluster]: { ref: 'AST-1', name: 'Server One' } })).toEqual([
+      ['Netbox sites › paris-dc', 'LOC-1 Paris DC'],
+      ['Clusters › Prod cluster', 'AST-1 Server One'],
+      ['Netbox cluster › 12', 'Prod cluster'],
+    ]);
+  });
+
+  it('reads a record the reader may not name as its kind, a deleted one as deleted', () => {
+    expect(lines({ [site]: { hidden: true, kind: 'location' }, [cluster]: { deleted: true } }).map(([, value]) => value)).toEqual([
+      'a location', t('auditLogs.values.deletedRecord'), 'Prod cluster',
+    ]);
+  });
+});
+
 describe('lists of names, flags and objects keyed by ids', () => {
   const roleA = { id: '66666666-6666-4666-8666-666666666666', name: 'RP billing reader' };
   const roleB = { id: '77777777-7777-4777-8777-777777777777', name: 'Budget Reader' };

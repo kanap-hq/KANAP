@@ -312,6 +312,13 @@ async function testForeignIdAndOwnData(tenantId: string, data: HistorySeed, entr
     const { presented, statements } = await presentWithStatements(runner, tenantId, foreignSet, ALL_MODULES);
     assert.equal(presented, null, 'no side retained from the ids of another tenant');
     assert.ok(statements.some((sql) => /UNION ALL|WHERE EXISTS/i.test(sql)), 'the payload\'s kinds were looked up');
+    // RLS alone would hide the other workspace's record: each branch of the lookup names its tenant.
+    const lookup = statements.find((sql) => /UNION ALL/i.test(sql));
+    assert.ok(lookup, 'the kinds of the payload are looked up in one statement');
+    assert.equal(
+      (lookup!.match(/\bWHERE tenant_id = \$1\b/g) ?? []).length, lookup!.split(/UNION ALL/i).length,
+      `every branch of the lookup names its tenant: ${lookup}`,
+    );
 
     // The month amounts of a line: its versions are read for a reader of the budget only.
     const versions = (statements: string[]) => statements.some((sql) => /\bFROM\s+spend_versions\b/i.test(sql));
@@ -381,7 +388,11 @@ async function testNamedIdentifiers(tenantId: string, data: HistorySeed) {
     const settingsRead = (statements: string[]) => statements.some((sql) => /\bFROM\s+portfolio_(teams|employment_types)\b/i.test(sql));
     assert.equal(settingsRead((await presentWithStatements(runner, tenantId, member, ORGANIZATION_ONLY)).statements), false, 'no portfolio settings read without the right');
     assert.equal(settingsRead((await presentWithStatements(runner, tenantId, member, everything)).statements), true, 'a reader of the portfolio settings reads them');
-    assert.deepEqual([nameOf(await detail(runner, tenantId, moved, ORGANIZATION_ONLY), category.id)], ['Growth'], 'a category names for every reader');
+    const movedOrganization = await detail(runner, tenantId, moved, ORGANIZATION_ONLY);
+    assert.deepEqual(
+      [nameOf(movedOrganization, otherCategory.id), nameOf(movedOrganization, category.id)], ['Run', 'Growth'],
+      'both categories of a moved stream name for every reader',
+    );
 
     // Every new read names its tenant.
     const { statements } = await presentWithStatements(runner, tenantId, member, everything);
@@ -390,6 +401,87 @@ async function testNamedIdentifiers(tenantId: string, data: HistorySeed) {
   console.log('  hidden fields of a known family, a stream\'s category, a contributor\'s team and type are named under their right: OK');
 }
 
+
+/**
+ * The ids of labels outside the record history: the Netbox matches (a site into a location, a
+ * cluster into an asset), an activity's record, a team's parent, a former task's record. Each is
+ * named by its reference for a reader of its family, reads as its kind for the others, says
+ * "deleted" when the workspace holds no such record, and never names a record of another workspace;
+ * every read names its tenant and takes the ids of a family at once.
+ */
+async function testOutsideHistoryIds(tenantId: string, data: HistorySeed, foreignAsset: string) {
+  await withRunner(tenantId, async (runner) => {
+    const [names] = await runner.query(
+      `SELECT (SELECT name FROM locations WHERE tenant_id = $1 AND id = $2) AS location,
+              (SELECT name FROM assets WHERE tenant_id = $1 AND id = $3) AS asset`,
+      [tenantId, data.location, data.asset],
+    );
+    const gone = randomUUID();
+    const write = (table: string, before: Record<string, unknown>, after: Record<string, unknown>) => audit(runner, {
+      table, recordId: randomUUID(), action: 'update', before, after,
+    });
+    const matches = (clusters: Record<string, string>) => write(
+      'ai_adapter_configs',
+      { role_map: {}, site_map: {}, os_map: {}, cluster_map: {}, cluster_names: {} },
+      {
+        role_map: { 'web-server': 'physical_server' }, site_map: { 'paris-dc': data.location, 'lyon-dc': gone }, os_map: {},
+        cluster_map: clusters, cluster_names: Object.fromEntries(Object.keys(clusters).map((key) => [key, `Cluster ${key}`])),
+      },
+    );
+    const netbox = await matches({ 12: data.asset, 14: foreignAsset });
+    const everything = { ...ALL_MODULES, locations: 'reader', tasks: 'reader', portfolio_settings: 'reader' };
+
+    const read = await detail(runner, tenantId, netbox, everything);
+    assert.deepEqual([nameOf(read, data.location), nameOf(read, data.asset)], [names.location, names.asset], 'a site and a cluster named by their records');
+    assert.deepEqual(read.referenced_records?.[gone], { deleted: true }, 'a site matched to a deleted location');
+    const foreign = read.referenced_records?.[foreignAsset.toLowerCase()];
+    assert.ok(foreign && !('name' in foreign), `a cluster matched to a record of another workspace is not named: ${JSON.stringify(foreign)}`);
+    assert.ok(!JSON.stringify(read).includes('Foreign Server') && !JSON.stringify(read).includes('AST-900'), 'nothing of another workspace');
+
+    const hidden = await detail(runner, tenantId, netbox, ORGANIZATION_ONLY);
+    withheld(hidden.referenced_records?.[data.location.toLowerCase()], 'location');
+    withheld(hidden.referenced_records?.[data.asset.toLowerCase()], 'asset');
+    withheld(hidden.referenced_records?.[gone], 'location');
+
+    // One read per family, whatever the number of ids, each scoped by its tenant.
+    const familyReads = (statements: string[]) => statements.filter((sql) => /\bFROM\s+(locations|assets)\b/i.test(sql));
+    const [second] = await runner.query(
+      `INSERT INTO assets (tenant_id, name, asset_reference, kind, environment) VALUES ($1, 'Server Two', 'AST-2', 'server', 'prod') RETURNING id`, [tenantId],
+    );
+    const reads = async (clusters: Record<string, string>) => familyReads(
+      (await presentWithStatements(runner, tenantId, await matches(clusters), everything)).statements,
+    );
+    const one = await reads({ 12: data.asset });
+    const two = await reads({ 12: data.asset, 13: second.id });
+    assert.ok(one.length > 0, 'the matched records are read');
+    assert.equal(two.length, one.length, 'the ids of a family are read at once');
+    for (const sql of [...two, ...familyReads((await presentWithStatements(runner, tenantId, netbox, everything)).statements)]) {
+      assert.match(sql, /tenant_id/, `a read without its tenant: ${sql}`);
+    }
+
+    // An activity's record, a team's parent, a former task's line.
+    const [parentTeam] = await runner.query(`INSERT INTO portfolio_teams (tenant_id, name) VALUES ($1, 'Platform') RETURNING id`, [tenantId]);
+    const [names2] = await runner.query(
+      `SELECT (SELECT name FROM portfolio_projects WHERE tenant_id = $1 AND id = $2) AS project,
+              (SELECT title FROM tasks WHERE tenant_id = $1 AND id = $3) AS task`,
+      [tenantId, data.project, data.task],
+    );
+    const activity = await write('portfolio_activities', {}, { author_id: data.owner, project_id: data.project, task_id: data.task });
+    const team = await write('portfolio_teams', { parent_id: null }, { parent_id: parentTeam.id });
+    const legacy = await write('spend_tasks', { related_object_id: null }, { related_object_id: data.opexLine, owner_ids: [data.owner] });
+    const activityRead = await detail(runner, tenantId, activity, everything);
+    assert.deepEqual([nameOf(activityRead, data.project), nameOf(activityRead, data.task)], [names2.project, names2.task], 'an activity\'s project and task');
+    assert.ok(nameOf(activityRead, data.owner), 'an activity\'s author');
+    assert.equal(nameOf(await detail(runner, tenantId, team, everything), parentTeam.id), 'Platform', 'a team\'s parent');
+    assert.ok(nameOf(await detail(runner, tenantId, legacy, everything), data.opexLine), 'a former task\'s line');
+    const activityHidden = await detail(runner, tenantId, activity, ORGANIZATION_ONLY);
+    withheld(activityHidden.referenced_records?.[data.project.toLowerCase()], 'project');
+    withheld(activityHidden.referenced_records?.[data.task.toLowerCase()], 'task');
+    withheld((await detail(runner, tenantId, team, ORGANIZATION_ONLY)).referenced_records?.[parentTeam.id.toLowerCase()], 'team');
+    withheld((await detail(runner, tenantId, legacy, ORGANIZATION_ONLY)).referenced_records?.[data.opexLine.toLowerCase()], 'budget_line');
+  });
+  console.log('  the ids of labels outside the history are named under their right, by family, with their tenant: OK');
+}
 
 /**
  * The hidden fields that declare their family (`hidden(reason, family)`): the record's History tab
@@ -447,6 +539,27 @@ async function testLineNature(tenantId: string, data: HistorySeed) {
     assert.ok(lines.some((sql) => /^\s*SELECT 1 FROM spend_items/i.test(sql)), 'the existence of the line is read');
     assert.ok(lines.some((sql) => /WHERE EXISTS/i.test(sql)), 'the lines the set lists are looked up');
     for (const sql of lines) assert.match(sql, /\bnature\b/, `a read of the budget lines without their nature: ${sql}`);
+
+    // The contract's Budget tab, as it writes (the contract, the line as parent, a set of ids), read
+    // through the detail: from the contract, and from a deleted contract whose lines are looked up.
+    const fromContract = await audit(runner, {
+      table: 'contract_spend_items', recordId: data.contractA, parent: { table: 'spend_items', id: data.opexLine },
+      action: 'update', before: { ids: [] }, after: { ids: [data.opexLine] },
+    });
+    const fromGoneContract = await audit(runner, {
+      table: 'contract_spend_items', recordId: randomUUID(), parent: { table: 'spend_items', id: randomUUID() },
+      action: 'update', before: { ids: [] }, after: { ids: [data.opexLine] },
+    });
+    const viaDetail: string[] = [];
+    for (const entryId of [fromContract, fromGoneContract]) {
+      const { manager, statements } = capturing(runner);
+      await new AuditLogsService(runner.manager.getRepository(AuditLog)).getById(entryId, {
+        manager, tenantId, reader: { userId: '00000000-0000-4000-8000-000000000001', isAdmin: false, permissions: { contracts: 'reader' } },
+      });
+      viaDetail.push(...statements.filter((sql) => /\bFROM\s+spend_items\b/i.test(sql)));
+    }
+    assert.ok(viaDetail.length > 0, 'the detail of the contract\'s lines reads the lines');
+    for (const sql of viaDetail) assert.match(sql, /\bnature\b/, `a read of the budget lines without their nature: ${sql}`);
   });
   console.log('  every read of the budget lines names their nature: OK');
 }
@@ -527,6 +640,7 @@ async function run() {
     await testParticipationReader(tenantId, data);
     await testForeignIdAndOwnData(tenantId, data, entries, foreignAsset);
     await testNamedIdentifiers(tenantId, data);
+    await testOutsideHistoryIds(tenantId, data, foreignAsset);
     await testHiddenFieldsOnHistoryTab(tenantId, data);
     await testLineNature(tenantId, data);
     await testSideWithoutModule(tenantId, data);

@@ -94,7 +94,7 @@ export type AuditValueContext = {
 export type AuditLinkedRecord = { ref: string | null; name: string } | { hidden: true; kind: string };
 
 /** A record an entry names: its reference and name, or the word that it was deleted. */
-export type AuditReferencedRecord = { ref: string | null; name: string | null } | { deleted: true };
+export type AuditReferencedRecord = { ref: string | null; name: string | null } | { deleted: true } | { hidden: true; kind: string };
 
 /**
  * The catalog lists an audit value may name with a tenant label: the IT settings
@@ -668,7 +668,7 @@ export function auditFields(row: AuditPayloadRow | null | undefined): AuditField
         .flatMap((key) => (isFlag(key, after[key]) ? [{ key, flag: true as const }] : splits(key, table, before[key], after[key])
           ? changedNestedRows(key, before[key], after[key])
           : [topRow(key, { before: before[key], after: after[key] })]))
-        .map((row) => dataKeyedRow(row, table)),
+        .map((row) => dataKeyedRow(row, table, { ...before, ...after })),
     };
   }
 
@@ -682,7 +682,7 @@ export function auditFields(row: AuditPayloadRow | null | undefined): AuditField
       .flatMap((key) => (isFlag(key, source[key]) ? [{ key, flag: true as const }] : splits(key, table, source[key], undefined)
         ? singleNestedRows(key, source[key])
         : [topRow(key, { value: source[key] })]))
-      .map((row) => dataKeyedRow(row, table)),
+      .map((row) => dataKeyedRow(row, table, source)),
   };
 }
 
@@ -754,10 +754,19 @@ const TABLE_KEYED_FIELDS = new Set(['tenants_admin.purged_tables']);
  */
 const DATA_KEYED_FIELDS = new Set(['role_map', 'site_map', 'os_map', 'cluster_map', 'cluster_names'].map((field) => `ai_adapter_configs.${field}`));
 
-/** A line of a map keyed by data: its value reads as the map's own field. */
-function dataKeyedRow(row: AuditFieldRow, table: string): AuditFieldRow {
-  const first = row.path?.[0];
-  return first && 'field' in first && row.path!.length > 1 && DATA_KEYED_FIELDS.has(`${table}.${first.field}`) ? { ...row, field: first.field } : row;
+/** The map that names the keys of a map keyed by data: the Netbox name of each matched cluster. */
+const DATA_KEY_NAMES: Readonly<Record<string, string>> = { 'ai_adapter_configs.cluster_map': 'cluster_names' };
+
+/**
+ * A line of a map keyed by data: its value reads as the map's own field, and its key by the name
+ * the payload gives it elsewhere (a cluster by its Netbox name), else as stored.
+ */
+function dataKeyedRow(row: AuditFieldRow, table: string, payload: Record<string, unknown>): AuditFieldRow {
+  const [first, key, ...rest] = row.path ?? [];
+  if (!first || !('field' in first) || !key || !DATA_KEYED_FIELDS.has(`${table}.${first.field}`)) return row;
+  const names = payload[DATA_KEY_NAMES[`${table}.${first.field}`] ?? ''];
+  const name = 'field' in key && isPlainObject(names) && typeof names[key.field] === 'string' ? (names[key.field] as string).trim() : '';
+  return { ...row, field: first.field, ...(name ? { path: [first, { item: name }, ...rest] } : {}) };
 }
 
 /** The separator of a nested row's label segments. */
@@ -929,6 +938,10 @@ function referencedText(context: AuditValueContext, id: string): AuditValue | nu
   const record = context.referencedRecords?.[id.toLowerCase()];
   if (!record) return null;
   if ('deleted' in record) return { text: context.t('auditLogs.values.deletedRecord'), secondary: true };
+  // A record the reader may not name: its kind, as the linked records and the history name it.
+  if ('hidden' in record) {
+    return { text: context.t(`auditLogs.history.unnamed.${record.kind}`, { defaultValue: context.t('auditLogs.history.unnamed.record') }), secondary: true };
+  }
   const text = [record.ref, record.name].filter(Boolean).join(' ');
   return text ? { text } : null;
 }
@@ -1034,6 +1047,8 @@ function tableEnumLabel(keys: string | Readonly<Record<string, string>>, code: s
   const camel = code.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
   return screenLabel(context, `${keys}.${code}`) ?? (camel === code ? null : screenLabel(context, `${keys}.${camel}`));
 }
+
+/** The fields whose stored integer is a code (the weekly review's day, `<table>.<field>`). */
 
 /** The screen label of a known enumeration, or null so an unknown code stays as stored. */
 function enumerationLabel(field: string, code: string, context: AuditValueContext): string | null {
