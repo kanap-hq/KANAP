@@ -1,0 +1,214 @@
+// @database-spec
+import 'dotenv/config';
+import 'reflect-metadata';
+import * as assert from 'node:assert/strict';
+import type { EntityManager, QueryRunner } from 'typeorm';
+import dataSource from '../../data-source';
+import { createRaceTenant, dropRaceTenant, seed } from '../../spend/__tests__/race-harness';
+import { AuditLog } from '../audit.entity';
+import { AuditLogsService } from '../audit-logs.service';
+import { loadAuditHistoryItem, loadAuditReferences } from '../audit-references';
+import { readableFamilies, type ReferenceReader } from '../record-history/families';
+import type { RecordHistoryChange, RecordHistoryItem } from '../record-history.service';
+import { audit, seedHistoryData, type HistorySeed } from './record-history.fixtures';
+
+// The audit log detail of a child row whose payload the field table cannot read (a list of month
+// amounts, a set of owners, a set of linked records): `GET /audit-logs/:id` also answers the row as
+// the record's History tab presents it, on the record the detail names as the row's record, with
+// the references named under the reader's rights. A reader without the module of a linked record
+// reads its kind without its name, never "deleted"; every new read names its tenant.
+// @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
+
+const YEAR = 2026;
+
+const ALL_MODULES: Record<string, string> = {
+  organization: 'reader', budget: 'reader', applications: 'reader', infrastructure: 'reader', incidents: 'reader',
+  portfolio_projects: 'reader', contracts: 'reader',
+};
+const ORGANIZATION_ONLY: Record<string, string> = { organization: 'reader' };
+
+type Entries = {
+  amounts: string;
+  owners: string;
+  incidentAssets: string;
+  projectApplications: string;
+  supplier: string;
+};
+
+async function withRunner<T>(tenantId: string, fn: (runner: QueryRunner) => Promise<T>): Promise<T> {
+  const runner = dataSource.createQueryRunner();
+  await runner.connect();
+  await runner.startTransaction();
+  try {
+    await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [tenantId]);
+    return await fn(runner);
+  } finally {
+    if (runner.isTransactionActive) await runner.rollbackTransaction().catch(() => undefined);
+    await runner.release();
+  }
+}
+
+async function writeEntries(runner: QueryRunner, data: HistorySeed): Promise<Entries> {
+  const amounts = await audit(runner, {
+    table: 'spend_amounts', recordId: data.opexVersion, action: 'update',
+    before: [{ period: `${YEAR}-03-01`, planned: 100 }],
+    after: [{ period: `${YEAR}-03-01`, planned: 250 }],
+  });
+  const owners = await audit(runner, {
+    table: 'application_owners', recordId: data.application, action: 'update', before: [], after: [`business:${data.owner}`],
+  });
+  const incidentAssets = await audit(runner, {
+    table: 'incident_assets', recordId: data.incident, action: 'update', before: [], after: [data.asset],
+  });
+  // Written from the project: the record is the project, the payload the set of applications.
+  const projectApplications = await audit(runner, {
+    table: 'application_projects', recordId: data.project, action: 'update', before: { ids: [] }, after: { ids: [data.application] },
+  });
+  const supplier = await audit(runner, {
+    table: 'suppliers', recordId: data.supplier, action: 'update', before: { name: 'Before' }, after: { name: 'After' },
+  });
+  return { amounts, owners, incidentAssets, projectApplications, supplier };
+}
+
+function detail(runner: QueryRunner, tenantId: string, id: string, permissions: Record<string, string>) {
+  return new AuditLogsService(runner.manager.getRepository(AuditLog)).getById(id, {
+    manager: runner.manager,
+    tenantId,
+    reader: { userId: '00000000-0000-4000-8000-000000000001', isAdmin: false, permissions },
+  });
+}
+
+function change(item: RecordHistoryItem | undefined, field: string): RecordHistoryChange {
+  const found = item?.changes.find((candidate) => candidate.field === field);
+  assert.ok(found, `a ${field} change in ${JSON.stringify(item)}`);
+  return found!;
+}
+
+function named(value: unknown, kind: string, label: string) {
+  assert.deepEqual(
+    { kind: (value as any)?.kind, label: (value as any)?.label, hidden: (value as any)?.hidden },
+    { kind, label, hidden: undefined },
+    `${kind} named ${label}: ${JSON.stringify(value)}`,
+  );
+}
+
+function withheld(value: unknown, kind: string) {
+  assert.deepEqual(value, { hidden: true, kind }, `${kind} withheld, never deleted: ${JSON.stringify(value)}`);
+}
+
+async function testPresented(tenantId: string, data: HistorySeed, entries: Entries) {
+  await withRunner(tenantId, async (runner) => {
+    const [names] = await runner.query(
+      `SELECT (SELECT name FROM applications WHERE tenant_id = $1 AND id = $2) AS application,
+              (SELECT name FROM assets WHERE tenant_id = $1 AND id = $3) AS asset,
+              (SELECT concat_ws(' ', first_name, last_name) FROM users WHERE tenant_id = $1 AND id = $4) AS owner`,
+      [tenantId, data.application, data.asset, data.owner],
+    );
+
+    const amounts = await detail(runner, tenantId, entries.amounts, ALL_MODULES);
+    assert.equal(amounts.history?.table, 'spend_items', 'the month amounts read on their budget line');
+    assert.equal(amounts.history?.item.subject.kind, 'amounts');
+    const planned = change(amounts.history?.item, 'planned');
+    assert.deepEqual(
+      { before: planned.before, after: planned.after, year: planned.year, column: planned.column, months: planned.months },
+      { before: '100.00', after: '250.00', year: YEAR, column: 'planned', months: [`${YEAR}-03`] },
+    );
+
+    const owners = await detail(runner, tenantId, entries.owners, ALL_MODULES);
+    assert.equal(owners.history?.table, 'applications');
+    const owner = change(owners.history?.item, 'owner_business');
+    assert.equal(owner.event, 'added');
+    named(owner.after, 'user', names.owner);
+
+    const incidentAssets = await detail(runner, tenantId, entries.incidentAssets, ALL_MODULES);
+    assert.equal(incidentAssets.history?.table, 'incidents');
+    const asset = change(incidentAssets.history?.item, 'asset');
+    assert.equal(asset.event, 'added');
+    named(asset.after, 'asset', names.asset);
+
+    const projectApplications = await detail(runner, tenantId, entries.projectApplications, ALL_MODULES);
+    assert.equal(projectApplications.history?.table, 'portfolio_projects', 'a set written from the project reads on the project');
+    const application = change(projectApplications.history?.item, 'application');
+    assert.equal(application.event, 'added');
+    named(application.after, 'application', names.application);
+
+    const supplier = await detail(runner, tenantId, entries.supplier, ALL_MODULES);
+    assert.equal(supplier.history, undefined, 'a record\'s own object payload keeps the field table');
+  });
+  console.log('  amounts, owners, linked records and a set of ids read as the History tab: OK');
+}
+
+async function testOrganizationReader(tenantId: string, entries: Entries) {
+  await withRunner(tenantId, async (runner) => {
+    const amounts = await detail(runner, tenantId, entries.amounts, ORGANIZATION_ONLY);
+    const planned = change(amounts.history?.item, 'planned');
+    assert.deepEqual({ before: planned.before, after: planned.after, year: planned.year }, { before: '100.00', after: '250.00', year: YEAR });
+
+    const incidentAssets = await detail(runner, tenantId, entries.incidentAssets, ORGANIZATION_ONLY);
+    assert.equal(incidentAssets.history?.table, 'incidents');
+    withheld(change(incidentAssets.history?.item, 'asset').after, 'asset');
+
+    const projectApplications = await detail(runner, tenantId, entries.projectApplications, ORGANIZATION_ONLY);
+    assert.equal(projectApplications.history?.table, 'portfolio_projects', 'the side whose record exists, when none is named');
+    withheld(change(projectApplications.history?.item, 'application').after, 'application');
+  });
+  console.log('  a reader of the organization alone reads the kind, never a name nor "deleted": OK');
+}
+
+/** Every statement the presentation sends names its tenant. */
+async function testTenantPredicate(tenantId: string, entries: Entries) {
+  await withRunner(tenantId, async (runner) => {
+    for (const [id, permissions] of [
+      [entries.amounts, ALL_MODULES], [entries.incidentAssets, ALL_MODULES], [entries.projectApplications, ORGANIZATION_ONLY],
+    ] as const) {
+      const [found] = await runner.query(`SELECT * FROM audit_log WHERE tenant_id = $1 AND id = $2`, [tenantId, id]);
+      const statements: string[] = [];
+      const manager = new Proxy(runner.manager, {
+        get(target, property, receiver) {
+          if (property === 'query') {
+            return (sql: string, params?: unknown[]) => {
+              statements.push(sql);
+              return target.query(sql, params);
+            };
+          }
+          return Reflect.get(target, property, receiver);
+        },
+      }) as EntityManager;
+      const reader: ReferenceReader = {
+        manager, tenantId, userId: '00000000-0000-4000-8000-000000000001', isAdmin: false,
+        viewer: { userId: '00000000-0000-4000-8000-000000000001', isAdmin: false },
+      };
+      const rights = { tenantId, isAdmin: false, permissions };
+      const references = await loadAuditReferences(reader, found, readableFamilies(rights));
+      const presented = await loadAuditHistoryItem(reader, rights, found, references);
+      assert.ok(presented, `entry ${found.table_name} is presented`);
+      const reads = statements.filter((sql) => /\bFROM\b/i.test(sql));
+      assert.ok(reads.length > 0, 'the presentation reads');
+      for (const sql of reads) assert.match(sql, /tenant_id/, `a read without its tenant: ${sql}`);
+    }
+  });
+  console.log('  every read of the presentation names its tenant: OK');
+}
+
+async function run() {
+  await dataSource.initialize();
+  const tenantId = await createRaceTenant('audit-log-detail-history');
+  try {
+    const { data, entries } = await seed(tenantId, async (runner) => {
+      const seeded = await seedHistoryData(runner, tenantId);
+      return { data: seeded, entries: await writeEntries(runner, seeded) };
+    });
+    await testPresented(tenantId, data, entries);
+    await testOrganizationReader(tenantId, entries);
+    await testTenantPredicate(tenantId, entries);
+    console.log('audit-log-detail-history.integration.spec: ok');
+  } finally {
+    await dropRaceTenant(tenantId);
+    await dataSource.destroy();
+  }
+}
+
+run().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

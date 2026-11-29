@@ -11,7 +11,7 @@ import { writeCsvHeader, writeCsvRows } from '../common/csv-sheet/write';
 import { writeListExportStream, type ListExportFile } from '../common/csv/list-export';
 import { AUTH_EVENT_TABLE, EXPORT_EVENT_TABLE } from './security-events';
 import { loadAuditLinkedRecords, type AuditLinkedRecord } from './audit-linked-records';
-import { loadAuditReferences, type AuditReferencedRecord } from './audit-references';
+import { loadAuditHistoryItem, loadAuditReferences, type AuditHistoryPresentation, type AuditReferencedRecord } from './audit-references';
 import { readableFamilies, type FamilyCodeCheckKey, type ReferenceReader } from './record-history/families';
 import type { TenantRequest } from '../common/decorators/tenant.decorator';
 import {
@@ -43,6 +43,11 @@ type AuditListItem = {
   referenced_records?: Record<string, AuditReferencedRecord>;
   /** The detail of a child row: the record it belongs to (a person's roles: the person), under the reader's rights. */
   record_parent?: AuditReferencedRecord;
+  /**
+   * The detail of a child row whose payload the field table cannot read (a list, a set of ids):
+   * the row as the record's History tab presents it, under the reader's rights.
+   */
+  history?: AuditHistoryPresentation;
 };
 
 const AUDIT_FILTER_VALUE_FIELDS = ['table_name', 'action', 'source'] as const;
@@ -819,25 +824,32 @@ export class AuditLogsService {
     const usersById = await this.loadUsersById(found.user_id ? [found.user_id] : [], opts?.manager);
     const item = this.toAuditListItem(found, usersById);
     const linkedRecords = await loadAuditLinkedRecords(manager, tenantId, found);
-    const references = opts?.reader
-      ? await loadAuditReferences(
-        {
-          manager,
-          tenantId,
-          userId: opts.reader.userId,
-          isAdmin: opts.reader.isAdmin === true,
-          viewer: opts.viewer ?? { userId: opts.reader.userId, isAdmin: false },
-          checks: await this.knowledgeChecks(manager, tenantId, opts.reader.userId),
-        },
+    const reader: ReferenceReader | null = opts?.reader
+      ? {
+        manager,
+        tenantId,
+        userId: opts.reader.userId,
+        isAdmin: opts.reader.isAdmin === true,
+        viewer: opts.viewer ?? { userId: opts.reader.userId, isAdmin: false },
+        checks: await this.knowledgeChecks(manager, tenantId, opts.reader.userId),
+      }
+      : null;
+    const references = reader && opts?.reader ? await loadAuditReferences(reader, found, readableFamilies(opts.reader)) : {};
+    // A budget line's links already read as their linked records (`linked_records`).
+    const history = reader && opts?.reader && !linkedRecords
+      ? await loadAuditHistoryItem(
+        reader,
+        { tenantId, isAdmin: opts.reader.isAdmin === true, permissions: opts.reader.permissions },
         found,
-        readableFamilies(opts.reader),
+        references,
       )
-      : {};
+      : null;
     return {
       ...item,
       ...(linkedRecords ? { linked_records: linkedRecords } : {}),
       ...(references.records ? { referenced_records: references.records } : {}),
       ...(references.parent ? { record_parent: references.parent } : {}),
+      ...(history ? { history } : {}),
     };
   }
 }

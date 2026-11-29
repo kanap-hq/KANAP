@@ -1,6 +1,9 @@
-import { RECORD_HISTORY, recordHistoryEntry, type RecordHistoryRecord } from './record-history.inventory';
+import { hasLevel } from '../common/relations/relations-access';
+import { RECORD_HISTORY, recordHistoryChildKind, recordHistoryEntry, type RecordHistoryRecord } from './record-history.inventory';
 import { historyFields } from './record-history/fields';
 import { resolveReferences, type FamilyKey, type ReferenceReader } from './record-history/families';
+import { loadPageContext, type PageContextReader } from './record-history/page-context';
+import { presentItem, type RecordHistoryItem } from './record-history/presenters';
 
 /**
  * The records an audit entry names, for its detail (`GET /audit-logs/:id`): the record of the
@@ -10,12 +13,21 @@ import { resolveReferences, type FamilyKey, type ReferenceReader } from './recor
  * are read as the record history reads them (`resolveReferences`): one query per family, scoped by
  * `tenant_id`, with the reader's module rights (`readableFamilies`), RLS and data access. A record
  * the reader may not name is left out (the detail says "Identifier"); a deleted one says so.
+ *
+ * A child row of a record's history whose payload the detail's field table cannot read (a list,
+ * or a set of ids) also comes presented as the record's History tab presents it
+ * (`loadAuditHistoryItem`).
  */
 export type AuditReferencedRecord =
   | { ref: string | null; name: string | null }
   | { deleted: true };
 
 type AuditEntryPayload = {
+  id?: string;
+  action?: string;
+  user_id?: string | null;
+  source?: string | null;
+  created_at?: Date | string;
   table_name: string;
   record_id: string | null;
   /** The record a child row belongs to, as the write resolved it (`audit-parent-rules.ts`). */
@@ -72,8 +84,8 @@ function ownFamily(table: string): FamilyKey | null {
   return null;
 }
 
-/** One record the entry may belong to: its family and id. */
-type AuditRecordKey = { family: FamilyKey; id: string };
+/** One record the entry may belong to: its family and id, and the history entry that reads it. */
+type AuditRecordKey = { family: FamilyKey; id: string; entry: RecordHistoryRecord };
 
 /**
  * The records a child row may belong to, most certain first: the parent the write resolved
@@ -85,20 +97,22 @@ type AuditRecordKey = { family: FamilyKey; id: string };
 export function auditParentCandidates(entry: AuditEntryPayload): AuditRecordKey[] {
   if (ownFamily(entry.table_name)) return [];
   const out: AuditRecordKey[] = [];
-  const add = (family: FamilyKey, id: unknown) => {
+  const add = (record: RecordHistoryRecord, id: unknown, family: FamilyKey = record.family) => {
     if (!isUuid(id)) return;
     const key = id.toLowerCase();
-    if (!out.some((candidate) => candidate.family === family && candidate.id === key)) out.push({ family, id: key });
+    if (!out.some((candidate) => candidate.family === family && candidate.id === key)) out.push({ family, id: key, entry: record });
   };
   const parent = entry.parent_table ? recordHistoryEntry(entry.parent_table) : undefined;
-  if (parent) add(parent.family, entry.parent_id);
-  if (PERSON_RECORD_TABLES.has(entry.table_name)) add('user', entry.record_id);
+  if (parent) add(parent, entry.parent_id);
+  // A person's roles and data access: the person, named as people are, in the person's history.
+  const users = recordHistoryEntry('users');
+  if (PERSON_RECORD_TABLES.has(entry.table_name) && users) add(users, entry.record_id, 'user');
   for (const record of Object.values(RECORD_HISTORY) as RecordHistoryRecord[]) {
     const read = record.childReads?.[entry.table_name];
-    if (read === 'record') add(record.family, entry.record_id);
+    if (read === 'record') add(record, entry.record_id);
     else if (read) {
       for (const side of [entry.after_json, entry.before_json]) {
-        if (isObject(side)) add(record.family, side[read.payloadKey]);
+        if (isObject(side)) add(record, side[read.payloadKey]);
       }
     }
   }
@@ -143,6 +157,8 @@ export type AuditReferences = {
   records?: Record<string, AuditReferencedRecord>;
   /** The record a child row belongs to: named, deleted, or absent (none, or not readable). */
   parent?: AuditReferencedRecord;
+  /** The candidate the parent was named from, for the presentation of the row. */
+  parentKey?: AuditRecordKey;
 };
 
 export async function loadAuditReferences(
@@ -171,5 +187,85 @@ export async function loadAuditReferences(
   const named = candidates.find((candidate) => { const record = records[candidate.id]; return !!record && 'ref' in record; });
   const gone = candidates.length > 0 && candidates.every((candidate) => { const record = records[candidate.id]; return !!record && 'deleted' in record; });
   const parent = named ? records[named.id] : gone ? { deleted: true as const } : undefined;
-  return { records, ...(parent ? { parent } : {}) };
+  // The candidate whose own family names the record: a link read from either side asks for one id
+  // in two families, and only one of them holds it.
+  const parentKey = candidates.find((candidate) => rows.get(candidate.family)?.has(candidate.id));
+  return { records, ...(parent ? { parent } : {}), ...(parentKey ? { parentKey } : {}) };
+}
+
+/** A child row presented as the History tab of the record it belongs to presents it. */
+export type AuditHistoryPresentation = {
+  /** The record's table (`spend_items`, `applications`...): the history words follow it. */
+  table: string;
+  item: RecordHistoryItem;
+};
+
+/** The payload keys that hold a set of ids (`{ ids }`, `{ role, ids }`, `{ members }`). */
+const ID_SET_KEYS = ['ids', 'members'] as const;
+
+/** A side the field table cannot read: a list or another value that is not an object, or a set of ids. */
+function unreadableSide(value: unknown): boolean {
+  if (value === null || value === undefined) return false;
+  if (!isObject(value)) return true;
+  return ID_SET_KEYS.some((key) => Array.isArray(value[key]));
+}
+
+/** Whether the detail's field table cannot read the entry's payload. */
+export function auditPayloadUnreadable(entry: Pick<AuditEntryPayload, 'before_json' | 'after_json'>): boolean {
+  return unreadableSide(entry.before_json) || unreadableSide(entry.after_json);
+}
+
+/** Whether the record a candidate names exists in the tenant (one row, its id only). */
+async function recordExists(reader: ReferenceReader, candidate: AuditRecordKey): Promise<boolean> {
+  const rows: unknown[] = await reader.manager.query(
+    `SELECT 1 FROM ${candidate.entry.table} WHERE tenant_id = $1 AND id = $2 LIMIT 1`,
+    [reader.tenantId, candidate.id],
+  );
+  return rows.length > 0;
+}
+
+/**
+ * The child row presented as the History tab of its record presents it (`presentItem`, on the page
+ * context of that one row), for a payload the field table cannot read. The record is the one the
+ * detail names as the row's record (`record_parent`); for a reader who may name none, the first
+ * candidate whose record exists, else the first candidate: a link written from either side names
+ * the record of one side only. The references are named under the reader's rights, as the
+ * history names them; a reader who may not open the record reads none of its own data (its
+ * versions, dimensions...). Null for any other entry.
+ */
+export async function loadAuditHistoryItem(
+  reader: ReferenceReader,
+  rights: PageContextReader,
+  entry: AuditEntryPayload,
+  references: Pick<AuditReferences, 'parentKey'>,
+): Promise<AuditHistoryPresentation | null> {
+  if (!auditPayloadUnreadable(entry)) return null;
+  const candidates = auditParentCandidates(entry)
+    .filter((candidate) => recordHistoryChildKind(candidate.entry, entry.table_name) !== null);
+  if (candidates.length === 0) return null;
+  const named = references.parentKey
+    ? candidates.find((candidate) => candidate.family === references.parentKey!.family && candidate.id === references.parentKey!.id)
+    : undefined;
+  let chosen = named;
+  for (const candidate of candidates) {
+    if (chosen) break;
+    if (candidates.length === 1 || await recordExists(reader, candidate)) chosen = candidate;
+  }
+  chosen ??= candidates[0];
+  const createdAt = entry.created_at ?? new Date(0);
+  const row = {
+    id: String(entry.id ?? ''),
+    table_name: entry.table_name,
+    record_id: entry.record_id,
+    action: String(entry.action ?? ''),
+    before_json: entry.before_json,
+    after_json: entry.after_json,
+    user_id: entry.user_id ?? null,
+    source: entry.source ?? null,
+    created_at: createdAt,
+    created_at_text: new Date(createdAt).toISOString(),
+  };
+  const recordReadable = hasLevel(rights, chosen.entry.module, chosen.entry.level);
+  const context = await loadPageContext(rights, chosen.entry, chosen.id, [row], reader, { recordReadable });
+  return { table: chosen.entry.table, item: presentItem(row, chosen.entry, context) };
 }
