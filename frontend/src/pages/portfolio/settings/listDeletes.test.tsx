@@ -139,6 +139,27 @@ describe('portfolio SettingsPage deletes', () => {
     expect(await trashOf('settings.tabs.teams', 'Spare')).toBeInTheDocument();
   });
 
+  it.each([
+    ['settings.tabs.employmentTypes', 'Intern', '/portfolio/employment-types/' + id(9)],
+    ['settings.tabs.teams', 'Spare', '/portfolio/teams/' + id(7)],
+    ['settings.tabs.classification', 'Board', '/portfolio/classification/sources/' + id(1)],
+    ['settings.tabs.classification', 'Growth', '/portfolio/classification/categories/' + id(3)],
+  ])('in %s, the switch of %s sends once and stays inactive until the list is read again', async (tab, name, url) => {
+    let release: () => void = () => undefined;
+    api.patch.mockImplementation(() => new Promise((resolve) => { release = () => resolve({ data: {} }); }));
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: tab }));
+    const toggle = await screen.findByLabelText(`settings.labels.offer {"name":"${name}"}`);
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+    expect(api.patch).toHaveBeenCalledTimes(1);
+    expect(api.patch).toHaveBeenCalledWith(url, { is_active: false });
+    await waitFor(() => expect(toggle).toBeDisabled());
+    release();
+    await waitFor(() => expect(toggle).not.toBeDisabled());
+    expect(api.patch).toHaveBeenCalledTimes(1);
+  });
+
   it('marks no value of the classification and the teams, a formerly shipped one included', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('tab', { name: 'settings.tabs.classification' }));

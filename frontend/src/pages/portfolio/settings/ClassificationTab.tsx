@@ -54,9 +54,9 @@ export default function ClassificationTab({ canEdit }: SettingsTabProps) {
     loadData();
   }, [loadData]);
 
-  const classificationChanged = useCallback(() => {
-    loadData();
+  const classificationChanged = useCallback(async () => {
     invalidate('classification');
+    await loadData();
   }, [invalidate, loadData]);
 
   const deleteItem = useSettingsDelete({ canEdit, onDeleted: classificationChanged, onError: setError });
@@ -83,7 +83,7 @@ export default function ClassificationTab({ canEdit }: SettingsTabProps) {
     if (!canEdit) return;
     try {
       await api.patch(`/portfolio/classification/sources/${source.id}`, { is_active: !source.is_active });
-      classificationChanged();
+      await classificationChanged();
     } catch (e: any) {
       setError(getApiErrorMessage(e, t, t('settings.classification.messages.updateSourceFailed')));
     }
@@ -112,7 +112,7 @@ export default function ClassificationTab({ canEdit }: SettingsTabProps) {
     if (!canEdit) return;
     try {
       await api.patch(`/portfolio/classification/categories/${category.id}`, { is_active: !category.is_active });
-      classificationChanged();
+      await classificationChanged();
     } catch (e: any) {
       setError(getApiErrorMessage(e, t, t('settings.classification.messages.updateCategoryFailed')));
     }
@@ -142,7 +142,7 @@ export default function ClassificationTab({ canEdit }: SettingsTabProps) {
     if (!canEdit) return;
     try {
       await api.patch(`/portfolio/classification/streams/${stream.id}`, { is_active: !stream.is_active });
-      classificationChanged();
+      await classificationChanged();
     } catch (e: any) {
       setError(getApiErrorMessage(e, t, t('settings.classification.messages.updateStreamFailed')));
     }
@@ -170,7 +170,7 @@ export default function ClassificationTab({ canEdit }: SettingsTabProps) {
     if (!canEdit) return;
     try {
       await api.patch(`/portfolio/classification/task-types/${taskType.id}`, { is_active: !taskType.is_active });
-      classificationChanged();
+      await classificationChanged();
     } catch (e: any) {
       setError(getApiErrorMessage(e, t, t('settings.classification.messages.updateTaskTypeFailed')));
     }

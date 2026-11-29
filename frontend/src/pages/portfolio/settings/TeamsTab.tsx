@@ -38,9 +38,9 @@ export default function TeamsTab({ canEdit }: SettingsTabProps) {
     loadData();
   }, [loadData]);
 
-  const teamsChanged = useCallback(() => {
-    loadData();
+  const teamsChanged = useCallback(async () => {
     invalidate('teams');
+    await loadData();
   }, [invalidate, loadData]);
 
   const deleteItem = useSettingsDelete({ canEdit, onDeleted: teamsChanged, onError: setError });
@@ -67,7 +67,7 @@ export default function TeamsTab({ canEdit }: SettingsTabProps) {
     if (!canEdit) return;
     try {
       await api.patch(`/portfolio/teams/${team.id}`, { is_active: !team.is_active });
-      teamsChanged();
+      await teamsChanged();
     } catch (e: any) {
       setError(getApiErrorMessage(e, t, t('settings.teams.messages.updateFailed')));
     }
@@ -150,7 +150,7 @@ function TeamsSection({
   canEdit: boolean;
   onEdit: (team: PortfolioTeam) => void;
   onDelete: (id: string) => void;
-  onToggle: (team: PortfolioTeam) => void;
+  onToggle: (team: PortfolioTeam) => void | Promise<unknown>;
 }) {
   const { t } = useTranslation(['portfolio', 'common']);
   if (teams.length === 0) {

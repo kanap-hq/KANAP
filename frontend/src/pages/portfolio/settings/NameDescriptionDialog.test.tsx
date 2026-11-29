@@ -23,6 +23,8 @@ vi.mock('react-i18next', () => {
     useTranslation: () => ({ t, i18n: { language: 'en', resolvedLanguage: 'en' } }),
   };
 });
+// An unscoped person: the classification deletes are offered.
+vi.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true }) }));
 
 const duplicate = { response: { status: 409, data: { statusCode: 409, code: 'duplicate', message: 'taken' } } };
 const plainRefusal = { response: { status: 400, data: { statusCode: 400, message: 'name cannot be empty' } } };

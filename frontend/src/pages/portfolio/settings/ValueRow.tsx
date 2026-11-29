@@ -3,6 +3,7 @@ import { Box, IconButton, Stack, Switch, Tooltip, Typography } from '@mui/materi
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import { useTranslation } from 'react-i18next';
+import { usePendingSwitch } from './usePendingSwitch';
 
 /**
  * A value of a list of the portfolio settings (source, stream, task type, team, contract type):
@@ -27,11 +28,13 @@ export function ValueRow({
   builtIn?: boolean;
   active: boolean;
   canEdit: boolean;
-  onToggle: () => void;
+  /** May return the save's promise: the switch stays inactive until it settles. */
+  onToggle: () => void | Promise<unknown>;
   onEdit: () => void;
   onDelete?: () => void;
 }) {
   const { t } = useTranslation(['portfolio', 'common']);
+  const [busy, toggle] = usePendingSwitch(onToggle);
   return (
     <Stack
       direction="row"
@@ -41,9 +44,9 @@ export function ValueRow({
     >
       <Switch
         checked={active}
-        onChange={onToggle}
+        onChange={toggle}
         size="small"
-        disabled={!canEdit}
+        disabled={!canEdit || busy}
         inputProps={{ 'aria-label': t('settings.labels.offer', { name: label }) }}
       />
       <Box sx={{ flex: 1, minWidth: 0 }}>

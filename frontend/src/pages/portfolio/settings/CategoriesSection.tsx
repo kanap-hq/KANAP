@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   Box, Button, Card, CardContent, Collapse, IconButton, Stack, Switch, Tooltip, Typography,
 } from '@mui/material';
@@ -10,9 +10,33 @@ import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import { useTranslation } from 'react-i18next';
 import { SettingsSection } from '../../../components/settings';
 import type { PortfolioCategory, PortfolioStream } from './types';
+import { usePendingSwitch } from './usePendingSwitch';
 import { ValueRow } from './ValueRow';
 
 const emptySx = { fontSize: 13, color: 'kanap.text.tertiary', m: 0 } as const;
+
+/** A category's switch: inactive while its save runs (`usePendingSwitch`). */
+function CategorySwitch({ category, canEdit, onToggle }: {
+  category: PortfolioCategory;
+  canEdit: boolean;
+  onToggle: (category: PortfolioCategory) => void | Promise<unknown>;
+}) {
+  const { t } = useTranslation(['portfolio', 'common']);
+  const [busy, toggle] = usePendingSwitch(useCallback(() => onToggle(category), [onToggle, category]));
+  return (
+    <Switch
+      checked={category.is_active}
+      onChange={(e) => {
+        e.stopPropagation();
+        toggle();
+      }}
+      size="small"
+      disabled={!canEdit || busy}
+      onClick={(e) => e.stopPropagation()}
+      inputProps={{ 'aria-label': t('settings.labels.offer', { name: category.name }) }}
+    />
+  );
+}
 
 /** The categories of the classification tab, each with its streams, folding. */
 export function CategoriesSection({
@@ -33,12 +57,12 @@ export function CategoriesSection({
   onCreateCategory: () => void;
   /** Absent: no delete offered. */
   onDeleteCategory?: (id: string) => void;
-  onToggleCategory: (category: PortfolioCategory) => void;
+  onToggleCategory: (category: PortfolioCategory) => void | Promise<unknown>;
   onEditStream: (stream: PortfolioStream) => void;
   onCreateStream: (categoryId: string) => void;
   /** Absent: no delete offered. */
   onDeleteStream?: (id: string) => void;
-  onToggleStream: (stream: PortfolioStream) => void;
+  onToggleStream: (stream: PortfolioStream) => void | Promise<unknown>;
 }) {
   const { t } = useTranslation(['portfolio', 'common']);
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
@@ -80,17 +104,7 @@ export function CategoriesSection({
                   >
                     {isExpanded ? <ExpandLessIcon /> : <ExpandMoreIcon />}
                   </IconButton>
-                  <Switch
-                    checked={category.is_active}
-                    onChange={(e) => {
-                      e.stopPropagation();
-                      onToggleCategory(category);
-                    }}
-                    size="small"
-                    disabled={!canEdit}
-                    onClick={(e) => e.stopPropagation()}
-                    inputProps={{ 'aria-label': t('settings.labels.offer', { name: category.name }) }}
-                  />
+                  <CategorySwitch category={category} canEdit={canEdit} onToggle={onToggleCategory} />
                   <Typography variant="subtitle1" sx={{ flex: 1 }}>
                     {category.name}
                   </Typography>

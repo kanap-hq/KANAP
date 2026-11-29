@@ -40,9 +40,9 @@ export default function EmploymentTypesTab({ canEdit }: SettingsTabProps) {
     loadData();
   }, [loadData]);
 
-  const employmentTypesChanged = useCallback(() => {
-    loadData();
+  const employmentTypesChanged = useCallback(async () => {
     invalidate('employmentTypes');
+    await loadData();
   }, [invalidate, loadData]);
 
   const deleteItem = useSettingsDelete({ canEdit, onDeleted: employmentTypesChanged, onError: setError });
@@ -73,7 +73,7 @@ export default function EmploymentTypesTab({ canEdit }: SettingsTabProps) {
     if (!canEdit) return;
     try {
       await api.patch(`/portfolio/employment-types/${type.id}`, { is_active: !type.is_active });
-      employmentTypesChanged();
+      await employmentTypesChanged();
     } catch (e: any) {
       setError(getApiErrorMessage(e, t, t('settings.employmentTypes.messages.updateFailed')));
     }
@@ -159,7 +159,7 @@ function EmploymentTypesSection({
   canEdit: boolean;
   onEdit: (type: EmploymentType) => void;
   onDelete: (id: string) => void;
-  onToggle: (type: EmploymentType) => void;
+  onToggle: (type: EmploymentType) => void | Promise<unknown>;
 }) {
   const { t } = useTranslation(['portfolio', 'common']);
   const locale = useCatalogLocale();
