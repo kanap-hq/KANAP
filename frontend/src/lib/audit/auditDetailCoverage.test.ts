@@ -5,7 +5,7 @@ import OBJECT_PAYLOADS from './__fixtures__/audit-object-payloads.json';
 import { SETTINGS_AUDIT_PAYLOADS } from './__fixtures__/settingsAuditPayloads';
 import type { Translate } from './auditLogLabels';
 import {
-  auditFieldLabel, auditFields, auditHasNonObjectPayload, auditRowLabel, formatAuditValue, type AuditFieldRow,
+  auditFieldLabel, auditFields, auditHasNonObjectPayload, auditReadTable, auditRecordRef, auditRowLabel, formatAuditValue, type AuditFieldRow,
 } from './auditLogValues';
 
 // Every table the audit log may name reads in the detail: either the record history declares it
@@ -72,7 +72,11 @@ function historyLabels(): Set<string> {
   return names;
 }
 
-type WriterPayload = { writer: string; action: string; before: unknown; after: unknown };
+/**
+ * A writer's payload. `legacy` names the commit that removed a former writer: the log keeps its old
+ * entries, which read by the same rule, and its line is no longer in the sources.
+ */
+type WriterPayload = { writer: string; action: string; before: unknown; after: unknown; legacy?: string };
 
 /** The workspace settings writers of `tenants`, whose payloads `settingsAuditPayloads.ts` already holds. */
 const SETTINGS_WRITERS: Array<[keyof typeof SETTINGS_AUDIT_PAYLOADS, string]> = [
@@ -96,10 +100,7 @@ payloads.tenants = [
 const NO_WRITER = new Set<string>([
   // The AI run records: their rows are the agents' own trace, never an audit entry.
   'ai_action_requests', 'ai_approvals', 'ai_evidence', 'ai_run_steps', 'ai_runs', 'ai_tool_executions',
-  'business_process_categories', 'business_process_category_links', 'capex_version_totals', 'connection_protocols',
-  'connection_servers', 'refresh_tokens',
-  // The former task tables of the budget lines and contracts: tasks write `tasks` now.
-  'contract_tasks', 'spend_tasks',
+  'business_process_category_links', 'capex_version_totals', 'connection_protocols', 'connection_servers', 'refresh_tokens',
   // A budget line's dimensions and the lines of a column's calculation are written within the line
   // (`spend_items`) and the calculation (`spend_round_inputs`) entries, with their CAPEX labels.
   'spend_item_analytics_values', 'capex_item_analytics_values', 'spend_round_input_lines', 'capex_round_input_lines',
@@ -139,6 +140,8 @@ const RAW_VALUE_FIELDS = new Set<string>([
   // Identifiers of other systems: the payment provider's customer, the connected app's client.
   'tenants.stripe_customer_id',
   'ai_api_keys.oauth_client_id',
+  // A task's labels: the free tags its people give it.
+  'tasks.labels',
 ]);
 
 /** Nested values that stay as stored: the codes of the IT settings values in use, as the lists show their codes. */
@@ -175,7 +178,7 @@ function unread(table: string, payload: WriterPayload): string[] {
     }
     if (row.flag) continue;
     const field = row.field ?? row.key;
-    if (RAW_VALUE_FIELDS.has(`${table}.${field}`)) continue;
+    if (RAW_VALUE_FIELDS.has(`${auditReadTable(table)}.${field}`)) continue;
     const first = row.path?.[0];
     if (first && 'field' in first && RAW_VALUE_PATHS.has(`${table}.${first.field}`)) continue;
     for (const value of [row.before, row.after, row.value]) {
@@ -188,6 +191,9 @@ function unread(table: string, payload: WriterPayload): string[] {
   }
   return out;
 }
+
+/** The tables whose writers are gone, and whose old entries the fixture holds. */
+const LEGACY_TABLES = Object.entries(payloads).filter(([, list]) => list.every((payload) => payload.legacy)).map(([table]) => table);
 
 describe('audit log detail coverage', () => {
   it.skipIf(!hasBackend)('reads the record history labels from the backend sources', () => {
@@ -209,6 +215,10 @@ describe('audit log detail coverage', () => {
     // The CAPEX names of `CAPEX_AUDIT_LABELS` are labels of the history, not writers.
     const written = backendAuditTables({ capexLabels: false });
     expect([...NO_WRITER].filter((name) => written.has(name))).toEqual([]);
+    // The former writers of the old entries: a task of a budget line or a contract (now `tasks`),
+    // a business process category (now the process type).
+    expect(LEGACY_TABLES.sort()).toEqual(['business_process_categories', 'contract_tasks', 'spend_tasks']);
+    expect(LEGACY_TABLES.filter((name) => written.has(name))).toEqual([]);
   });
 
   it('reads every writer payload of the fixture in words: labels, never keys; screen names, never codes', () => {
@@ -216,18 +226,28 @@ describe('audit log detail coverage', () => {
     expect([...new Set(problems)]).toEqual([]);
   });
 
+  it('reads an old task of a budget line or a contract as a task', () => {
+    for (const table of ['spend_tasks', 'contract_tasks']) {
+      const entry = { table_name: table, action: 'create', before_json: null, after_json: { item_number: 12, status: 'done', creator_id: null } };
+      expect(auditRecordRef(entry), table).toBe('T-12');
+      expect(formatAuditValue('done', 'status', { locale: 'en', t, table }).text, table).toBe('Done');
+      expect(auditFieldLabel('creator_id', t, table), table).toBe('Requestor');
+    }
+  });
+
   it('names the writer of every payload, and leaves out the writers not established', () => {
     for (const [table, list] of Object.entries(payloads)) {
       expect(list.length, table).toBeGreaterThan(0);
       for (const payload of list) {
         expect(payload.writer, table).toMatch(/^[a-z0-9_/.-]+\.ts:\d+$/);
+        if (payload.legacy !== undefined) expect(payload.legacy, `${table}: the commit that removed its writer`).toMatch(/^[0-9a-f]{9}$/);
         expect(NOT_ESTABLISHED[payload.writer], payload.writer).toBeUndefined();
       }
     }
   });
 
   it.skipIf(!hasBackend)('finds each writer at its line', () => {
-    const writers = [...Object.entries(payloads).flatMap(([table, list]) => list.map((payload) => [table, payload.writer])),
+    const writers = [...Object.entries(payloads).flatMap(([table, list]) => list.filter((payload) => !payload.legacy).map((payload) => [table, payload.writer])),
       ...Object.entries(NOT_ESTABLISHED).map(([writer, table]) => [table, writer])];
     for (const [table, writer] of writers) {
       const [file, line] = writer.split(':');

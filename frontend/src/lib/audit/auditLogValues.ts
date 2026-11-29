@@ -167,6 +167,20 @@ const NOISE_FIELDS = new Set(['search_vector', 'content_plain', 'system_key']);
 /** Numeric identifiers a thousands separator would misread (an account number is not a quantity). */
 const NUMBER_IDENTIFIER_FIELDS = new Set(['account_number', 'consolidation_account_number']);
 
+/**
+ * Tables whose old entries hold the record of another table, and read as that table's entries do: a
+ * former task of a budget line or a contract is a task (its writers log under `tasks` now).
+ */
+const LEGACY_TABLE_READS: Readonly<Record<string, string>> = {
+  spend_tasks: 'tasks',
+  contract_tasks: 'tasks',
+};
+
+/** The table whose labels and values read an entry of `table`: itself, or the table its old entries hold. */
+export function auditReadTable(table: string): string {
+  return Object.prototype.hasOwnProperty.call(LEGACY_TABLE_READS, table) ? LEGACY_TABLE_READS[table] : table;
+}
+
 /** Tables whose record is named by `item_number`, and the reference prefix of each. */
 const RECORD_ITEM_TYPES: Record<string, Parameters<typeof formatItemRef>[0]> = {
   documents: 'document',
@@ -597,7 +611,7 @@ export function auditFields(row: AuditPayloadRow | null | undefined): AuditField
     return { mode: 'change', rows: [{ key: LINKED_RECORDS_FIELD, before: row.before_json ?? [], after: row.after_json ?? [] }] };
   }
   const action = String(row.action || '').toLowerCase();
-  const table = String(row.table_name || '');
+  const table = auditReadTable(String(row.table_name || ''));
   const before = isPlainObject(row.before_json) ? row.before_json : {};
   const after = isPlainObject(row.after_json) ? row.after_json : {};
 
@@ -637,7 +651,7 @@ export function auditFields(row: AuditPayloadRow | null | undefined): AuditField
  * category of the IT screens their own labels.
  */
 export function auditFieldLabel(key: string, t: Translate, table?: string): string {
-  const screen = TABLE_FIELD_LABEL_KEYS[`${table ?? ''}.${key}`];
+  const screen = TABLE_FIELD_LABEL_KEYS[`${table ? auditReadTable(table) : ''}.${key}`];
   const label = screen
     ? t(screen.key, { defaultValue: screen.fallback })
     : t(`auditLogs.fields.${key}`, { defaultValue: key });
@@ -761,7 +775,7 @@ function storedTextRef(value: unknown): string | null {
 /** The business reference of the audited record (T-4, APP-12, AST-31…), when the payload has one. */
 export function auditRecordRef(row: AuditPayloadRow | null | undefined): string | null {
   if (!row) return null;
-  const table = String(row.table_name || '');
+  const table = auditReadTable(String(row.table_name || ''));
   const type = RECORD_ITEM_TYPES[table];
   const textField = RECORD_TEXT_FIELDS[table];
   for (const snapshot of [row.after_json, row.before_json]) {
@@ -1496,7 +1510,8 @@ function formatExportValue(value: unknown, field: string, context: AuditValueCon
  * and the screen label of a known enumeration. An export names its resource, its file format
  * and its parameters. A code with no label stays as stored.
  */
-export function formatAuditValue(value: unknown, field: string, context: AuditValueContext): AuditValue {
+export function formatAuditValue(value: unknown, field: string, given: AuditValueContext): AuditValue {
+  const context = given.table && auditReadTable(given.table) !== given.table ? { ...given, table: auditReadTable(given.table) } : given;
   const level = roleRightLevelText(value, field, context);
   if (level) return level;
   if (value === null || value === undefined) return { text: DASH };
