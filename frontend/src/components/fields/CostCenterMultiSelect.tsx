@@ -100,6 +100,8 @@ export default function CostCenterMultiSelect({ value, onChange, ariaLabel, allL
       {...held}
       getOptionLabel={nodeLabel}
       getOptionKey={(node) => node.id}
+      // A tree: a chosen node stays under its own group.
+      keepOrder
       getOptionImplied={(node) => !chosen.has(node.id) && covered(node.id, chosen)}
       getOptionNote={(node) => (node.code && node.status === 'disabled' ? t('statuses.disabled') : null)}
       getOptionHint={(node) => (node.code && node.depth > 0 ? node.path : null)}

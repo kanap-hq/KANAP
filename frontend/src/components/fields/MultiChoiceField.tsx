@@ -104,6 +104,11 @@ export type MultiChoiceFieldProps<T> = {
    */
   getOptionFirst?: (option: T) => boolean;
   /**
+   * The order of the options carries meaning (a tree): the chosen values keep their place instead
+   * of leading the list.
+   */
+  keepOrder?: boolean;
+  /**
    * A row that stands for chosen values while their options load (`useHeldChoices`): once it is
    * no longer chosen, it leaves the open list and the values it stood for take its place.
    */
@@ -343,6 +348,7 @@ export default function MultiChoiceField<T>({
   getOptionNote,
   getOptionImplied,
   getOptionFirst,
+  keepOrder = false,
   getOptionWaiting,
   getOptionHint,
   groupBy,
@@ -524,7 +530,7 @@ export default function MultiChoiceField<T>({
 
   const handleOpen = () => {
     if (disabled || readOnly || open) return;
-    setPinned([...value, ...options.filter((option) => getOptionImplied?.(option) && !value.some((chosen) => same(option, chosen)))]);
+    setPinned(keepOrder ? [] : [...value, ...options.filter((option) => getOptionImplied?.(option) && !value.some((chosen) => same(option, chosen)))]);
     const width = anchorRef.current?.getBoundingClientRect().width ?? 0;
     setPaperWidth(Math.max(width, 240));
     setOpenings((count) => count + 1);

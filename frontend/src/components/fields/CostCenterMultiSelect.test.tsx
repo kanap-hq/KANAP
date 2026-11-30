@@ -86,6 +86,12 @@ describe('CostCenterMultiSelect', () => {
     expect(shownIds()).toEqual(['it', 'it-100', 'it-200', 'eu', 'eu-par', 'lg']);
   });
 
+  it('keeps each chosen node in its place in the tree, under its own group', () => {
+    const { field } = renderField(['lg', 'it-100']);
+    fireEvent.mouseDown(field());
+    expect(shownIds()).toEqual(['it', 'it-100', 'it-200', 'eu', 'eu-par', 'lg']);
+  });
+
   it('lists the tree with each code, indented by depth, the path as a hint and disabled nodes noted', () => {
     const { field } = renderField();
     fireEvent.mouseDown(field());
