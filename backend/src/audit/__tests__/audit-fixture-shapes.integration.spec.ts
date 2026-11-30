@@ -2,7 +2,6 @@
 import 'dotenv/config';
 import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
-import { backendPath } from '../../common/__tests__/backend-root';
 import { AllocationCalculatorService } from '../../spend/allocation-calculator.service';
 import { SpendBudgetOperationsService } from '../../spend/spend-budget-operations.service';
 import {
@@ -19,21 +18,22 @@ import {
   seedTenant,
   type AuditEntry,
 } from '../../spend/__tests__/round-inputs.fixtures';
+import { seedTypeChangeLine, seedTypeChangeWorld, typeChangeService } from '../../spend/__tests__/budget-line-type-change.fixtures';
+import { AUDIT_PAYLOADS_FIXTURE, caseForm, distinctCases, type FixtureCase, fixtureText, keptIds, readAuditFixture, storedCase } from './audit-fixture-forms';
 
 /**
  * The web app's audit detail coverage test reads the payloads of `audit-object-payloads.json`
  * (`frontend/src/lib/audit/__fixtures__`). For the tables below, the fixture's cases are what the
  * real writers write: this spec runs them through the services the routes call (a column's costed
  * lines written and rewritten, the column copy, clearing and allocation copy of each nature's
- * routes, and the "Copy budget columns" and "Reset a column" of Budget administration, which tag
- * their rows with the run) and compares the form of every entry they write
+ * routes, the "Copy budget columns" and "Reset a column" of Budget administration, which tag
+ * their rows with the run, and a CAPEX line changed to OPEX in place) and compares the form of every entry they write
  * (each key, each type, the lists' elements, whether a rewritten list keeps its ids) with the form
  * of the fixture's cases. A form a writer writes and the fixture lacks, or a form of the fixture no
  * writer writes, fails here. `WRITE_AUDIT_FIXTURE_SHAPES=1` writes the writers' entries into the
  * fixture for these tables (one case per form).
  */
 
-const FIXTURE = backendPath('..', 'frontend', 'src', 'lib', 'audit', '__fixtures__', 'audit-object-payloads.json');
 const YEAR = 2031;
 
 /** Each audit call site, as the fixture names its writer (`<file>:<line of the call>`). A row of a "Copy budget columns" run carries its tag (`budget-copy.ts`). */
@@ -44,6 +44,7 @@ const WRITERS: Array<{ table: string; writer: string; matches: (entry: AuditEntr
   { table: 'spend_items', writer: 'spend/budget-column-operations.ts:935', matches: (entry) => entry.after?.operation === 'budget_column_copy' && !tagged(entry) },
   { table: 'spend_items', writer: 'spend/budget-copy.ts:147', matches: (entry) => entry.after?.operation === 'budget_column_copy' && tagged(entry) },
   { table: 'spend_items', writer: 'spend/budget-column-operations.ts:1145', matches: (entry) => entry.after?.operation === 'budget_column_clear' },
+  { table: 'spend_items', writer: 'spend/budget-line-type-change.service.ts:462', matches: (entry) => entry.after?.operation === 'change_type' },
   // A year's version that a copy creates (the column copy here; the allocation copy writes the same entry).
   { table: 'spend_versions', writer: 'spend/budget-column-operations.ts:322', matches: (entry) => entry.action === 'create' },
   { table: 'spend_versions', writer: 'spend/budget-allocation-operations.ts:350', matches: (entry) => entry.after?.operation === 'allocation_copy' && !tagged(entry) },
@@ -53,35 +54,7 @@ const WRITERS: Array<{ table: string; writer: string; matches: (entry: AuditEntr
 ];
 const HELD_TABLES = [...new Set(WRITERS.map((writer) => writer.table))];
 
-type Case = { writer: string; action: string; before: unknown; after: unknown };
-
-/** The form of a value: its type, an object's keys and their forms, a list's distinct element forms. */
-function form(value: unknown): unknown {
-  if (value === null || value === undefined) return 'null';
-  if (Array.isArray(value)) return { list: [...new Set(value.map((item) => JSON.stringify(form(item))))].sort() };
-  if (typeof value === 'object') {
-    return Object.fromEntries(Object.keys(value as object).sort().map((key) => [key, form((value as Record<string, unknown>)[key])]));
-  }
-  return typeof value;
-}
-
-/** Whether each list of elements with an id that both sides hold keeps any of its ids. */
-function keptIds(before: unknown, after: unknown): Record<string, boolean> {
-  const out: Record<string, boolean> = {};
-  if (!before || !after || typeof before !== 'object' || typeof after !== 'object') return out;
-  for (const [key, list] of Object.entries(before as Record<string, unknown>)) {
-    const next = (after as Record<string, unknown>)[key];
-    if (!Array.isArray(list) || !Array.isArray(next) || list.length === 0 || next.length === 0) continue;
-    const ids = new Set(list.map((item) => (item as { id?: unknown })?.id).filter(Boolean));
-    if (ids.size === 0) continue;
-    out[key] = next.some((item) => ids.has((item as { id?: unknown })?.id));
-  }
-  return out;
-}
-
-function caseForm(item: Case): string {
-  return JSON.stringify({ writer: item.writer, action: item.action, before: form(item.before), after: form(item.after), keptIds: keptIds(item.before, item.after) });
-}
+type Case = FixtureCase;
 
 /** The entries the writers write, as the log stores them (through JSON), each named by its writer. */
 async function writtenCases(): Promise<Map<string, Case[]>> {
@@ -147,6 +120,12 @@ async function writtenCases(): Promise<Map<string, Case[]>> {
     }, userId, { manager: runner.manager });
     assert.equal(run.success, true, `the copy ran: ${JSON.stringify(run).slice(0, 600)}`);
     await service.clearBudgetColumns({ scope: 'all', year: YEAR + 1, column: 'forecast' }, userId, { manager: runner.manager });
+
+    // A CAPEX line changed to OPEX in place, through the service the "Change type" route calls.
+    const world = await seedTypeChangeWorld(runner, tenantId);
+    const capexLine = await seedTypeChangeLine(runner, world, { nature: 'capex', itemNumber: 9301, cpx: 9301, accountId: world.accounts.capex });
+    const [{ row_version: rowVersion }] = await runner.query(`SELECT row_version FROM spend_items WHERE id = $1`, [capexLine.id]);
+    await typeChangeService(runner, audit).change('capex', capexLine.id, { row_version: Number(rowVersion), reason: 'Rented, no longer bought' }, userId, { manager: runner.manager, tenantId });
   });
 
   const out = new Map<string, Case[]>(HELD_TABLES.map((table) => [table, []]));
@@ -154,27 +133,9 @@ async function writtenCases(): Promise<Map<string, Case[]>> {
     if (!out.has(entry.table)) continue;
     const writers = WRITERS.filter((writer) => writer.table === entry.table && writer.matches(entry));
     assert.equal(writers.length, 1, `${entry.table} ${entry.action}: one writer of this spec's list writes it`);
-    const [before, after] = [entry.before ?? null, entry.after ?? null].map((side) => JSON.parse(JSON.stringify(side)));
-    out.get(entry.table)!.push({ writer: writers[0].writer, action: entry.action, before, after });
+    out.get(entry.table)!.push(storedCase(writers[0].writer, entry));
   }
   return out;
-}
-
-/** One case per form, in the order written. */
-function distinct(cases: Case[]): Case[] {
-  const seen = new Set<string>();
-  return cases.filter((item) => {
-    const key = caseForm(item);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
-
-/** The fixture's text, as it is kept: two spaces, non-ASCII characters escaped. */
-function fixtureText(fixture: Record<string, Case[]>): string {
-  const text = JSON.stringify(fixture, null, 2).replace(/[\u007f-￿]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
-  return `${text}\n`;
 }
 
 async function testFixtureCasesHaveTheWritersForms() {
@@ -187,10 +148,10 @@ async function testFixtureCasesHaveTheWritersForms() {
   assert.ok(rewritten, 'a rewrite of the lines');
   assert.deepEqual(keptIds(rewritten.before, rewritten.after), { lines: false }, 'the writer gives the rewritten lines new ids');
 
-  const fixture = JSON.parse(fs.readFileSync(FIXTURE, 'utf8')) as Record<string, Case[]>;
+  const fixture = readAuditFixture();
   if (process.env.WRITE_AUDIT_FIXTURE_SHAPES === '1') {
-    for (const table of HELD_TABLES) fixture[table] = distinct(written.get(table)!);
-    fs.writeFileSync(FIXTURE, fixtureText(fixture));
+    for (const table of HELD_TABLES) fixture[table] = distinctCases(written.get(table)!);
+    fs.writeFileSync(AUDIT_PAYLOADS_FIXTURE, fixtureText(fixture));
   }
   for (const table of HELD_TABLES) {
     const writes = new Set(written.get(table)!.map(caseForm));

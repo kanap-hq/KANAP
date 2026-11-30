@@ -448,6 +448,69 @@
         "web_search_enabled": false
       },
       "writer": "ai/ai-settings.service.ts:474"
+    },
+    {
+      "action": "update",
+      "after": {
+        "builtin_provider": {
+          "accepted": false,
+          "accepted_at": null,
+          "accepted_by_name": null,
+          "in_use": false,
+          "key": "k1",
+          "location": "EU",
+          "name": "Included model",
+          "used_by_assistant": false
+        },
+        "chat_enabled": true,
+        "chat_model_config_id": "22222222-2222-4222-8222-222222222222",
+        "chat_ready": true,
+        "conversation_retention_days": 30,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "glpi_enabled": true,
+        "glpi_url": "https://glpi.example.test",
+        "glpi_user_token_replaced": true,
+        "has_glpi_app_token": false,
+        "has_glpi_user_token": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "mcp_enabled": true,
+        "mcp_key_max_lifetime_days": 90,
+        "provider_secret_writable": true,
+        "provider_validation_codes": [],
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "web_search_enabled": true
+      },
+      "before": {
+        "builtin_provider": {
+          "accepted": false,
+          "accepted_at": null,
+          "accepted_by_name": null,
+          "in_use": false,
+          "key": "k1",
+          "location": "EU",
+          "name": "Included model",
+          "used_by_assistant": false
+        },
+        "chat_enabled": true,
+        "chat_model_config_id": "22222222-2222-4222-8222-222222222222",
+        "chat_ready": true,
+        "conversation_retention_days": 180,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "glpi_enabled": true,
+        "glpi_url": "https://glpi.example.test",
+        "has_glpi_app_token": false,
+        "has_glpi_user_token": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "mcp_enabled": false,
+        "mcp_key_max_lifetime_days": 90,
+        "provider_secret_writable": true,
+        "provider_validation_codes": [],
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "web_search_enabled": false
+      },
+      "writer": "ai/ai-settings.service.ts:474"
     }
   ],
   "allocation_rules": [
@@ -612,91 +675,91 @@
   ],
   "coa_template_accounts": [
     {
+      "writer": "admin/coa-templates/admin-coa-templates.service.ts:432",
       "action": "create",
-      "after": {
-        "account_name": "Fournitures",
-        "account_number": "606100",
-        "consolidation_account_description": null,
-        "consolidation_account_name": "Purchases",
-        "consolidation_account_number": "6000",
-        "description": "Small supplies",
-        "native_name": "Fournitures non stockables",
-        "nature": "opex",
-        "status": "enabled"
-      },
       "before": null,
-      "writer": "admin/coa-templates/admin-coa-templates.service.ts:432"
-    },
-    {
-      "action": "update",
       "after": {
+        "account_number": 606300,
+        "account_name": "Fournitures d'entretien",
+        "native_name": null,
+        "description": null,
+        "consolidation_account_number": 6000,
+        "consolidation_account_name": "Purchases",
+        "consolidation_account_description": null,
+        "status": "enabled",
+        "nature": "opex"
+      }
+    },
+    {
+      "writer": "admin/coa-templates/admin-coa-templates.service.ts:461",
+      "action": "update",
+      "before": {
+        "account_number": 606100,
+        "account_name": "Fournitures",
+        "native_name": "Fournitures non stockables",
+        "description": "Small supplies",
+        "consolidation_account_number": 6000,
+        "consolidation_account_name": "Purchases",
+        "consolidation_account_description": null,
+        "status": "enabled",
+        "nature": "opex"
+      },
+      "after": {
+        "account_number": 606100,
         "account_name": "Petites fournitures",
-        "account_number": "606100",
-        "consolidation_account_description": null,
-        "consolidation_account_name": "Purchases",
-        "consolidation_account_number": "6000",
-        "description": "Small supplies",
         "native_name": "Fournitures non stockables",
-        "nature": "capex",
-        "status": "enabled"
-      },
-      "before": {
-        "account_name": "Fournitures",
-        "account_number": "606100",
-        "consolidation_account_description": null,
-        "consolidation_account_name": "Purchases",
-        "consolidation_account_number": "6000",
         "description": "Small supplies",
-        "native_name": "Fournitures non stockables",
-        "nature": "opex",
-        "status": "enabled"
-      },
-      "writer": "admin/coa-templates/admin-coa-templates.service.ts:461"
+        "consolidation_account_number": 6000,
+        "consolidation_account_name": "Purchases",
+        "consolidation_account_description": null,
+        "status": "enabled",
+        "nature": "opex"
+      }
     },
     {
+      "writer": "admin/coa-templates/admin-coa-templates.service.ts:484",
       "action": "delete",
-      "after": null,
       "before": {
-        "account_name": "Fournitures",
-        "account_number": "606100",
-        "consolidation_account_description": null,
+        "account_number": 606300,
+        "account_name": "Fournitures d'entretien",
+        "native_name": null,
+        "description": null,
+        "consolidation_account_number": 6000,
         "consolidation_account_name": "Purchases",
-        "consolidation_account_number": "6000",
-        "description": "Small supplies",
-        "native_name": "Fournitures non stockables",
-        "nature": "opex",
-        "status": "enabled"
+        "consolidation_account_description": null,
+        "status": "enabled",
+        "nature": "opex"
       },
-      "writer": "admin/coa-templates/admin-coa-templates.service.ts:484"
+      "after": null
     },
     {
+      "writer": "admin/coa-templates/admin-coa-templates.service.ts:522",
       "action": "delete",
-      "after": null,
       "before": [
         {
-          "account_name": "Fournitures",
-          "account_number": "606100",
-          "consolidation_account_description": null,
-          "consolidation_account_name": "Purchases",
-          "consolidation_account_number": "6000",
-          "description": "Small supplies",
+          "account_number": 606100,
+          "account_name": "Petites fournitures",
           "native_name": "Fournitures non stockables",
-          "nature": "opex",
-          "status": "enabled"
+          "description": "Small supplies",
+          "consolidation_account_number": 6000,
+          "consolidation_account_name": "Purchases",
+          "consolidation_account_description": null,
+          "status": "enabled",
+          "nature": "opex"
         },
         {
+          "account_number": 606400,
           "account_name": "Fournitures administratives",
-          "account_number": "606400",
-          "consolidation_account_description": null,
-          "consolidation_account_name": "Purchases",
-          "consolidation_account_number": "6000",
-          "description": "Small supplies",
           "native_name": null,
-          "nature": "opex",
-          "status": "enabled"
+          "description": "Small supplies",
+          "consolidation_account_number": 6000,
+          "consolidation_account_name": "Purchases",
+          "consolidation_account_description": null,
+          "status": "enabled",
+          "nature": "opex"
         }
       ],
-      "writer": "admin/coa-templates/admin-coa-templates.service.ts:522"
+      "after": null
     }
   ],
   "coa_templates": [
@@ -833,6 +896,37 @@
       "before": null,
       "legacy": "86eeb0336",
       "writer": "contracts/contracts.service.ts:1122"
+    },
+    {
+      "action": "create",
+      "after": {
+        "assignee_user_id": "22222222-2222-4222-8222-222222222222",
+        "category_id": null,
+        "company_id": null,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "creator_id": "22222222-2222-4222-8222-222222222222",
+        "description": "<p>Renew the licence</p>",
+        "due_date": "2026-11-30",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "item_number": 12,
+        "labels": [],
+        "owner_ids": [],
+        "phase_id": null,
+        "priority_level": "high",
+        "related_object_id": "11111111-1111-4111-8111-111111111111",
+        "related_object_type": "contract",
+        "source_id": null,
+        "start_date": "2026-11-02",
+        "status": "open",
+        "stream_id": null,
+        "task_type_id": null,
+        "title": "Renew the licence",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "viewer_ids": []
+      },
+      "before": null,
+      "legacy": "86eeb0336",
+      "writer": "contracts/contracts.service.ts:1117"
     }
   ],
   "currency_rate_sets": [
@@ -939,6 +1033,333 @@
         },
         "resource": "audit-logs",
         "rows": 2589,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts:296",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/budget-lines/budget-operations/copy/export",
+        "query": {
+          "allocations": "true",
+          "amounts": "true",
+          "destinationColumn": "budget",
+          "destinationYear": "2027",
+          "format": "xlsx",
+          "language": "fr",
+          "overwrite": "false",
+          "percentageIncrease": "3",
+          "scope": "all",
+          "sourceColumn": "landing",
+          "sourceYear": "2026",
+          "tz": "Europe/Paris"
+        },
+        "resource": "budget-lines/budget-operations/copy",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts:296",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/master-data-operations/copy/export",
+        "query": {
+          "companyMetrics": "headcount,it_users",
+          "destinationYear": "2027",
+          "format": "xlsx",
+          "includeCompanies": "true",
+          "includeDepartments": "false",
+          "language": "fr",
+          "sourceYear": "2026",
+          "tz": "Europe/Paris"
+        },
+        "resource": "master-data-operations/copy",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts:296",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/budget-lines/budget-operations/clear-column/export",
+        "query": {
+          "column": "forecast",
+          "format": "xlsx",
+          "language": "fr",
+          "scope": "all",
+          "tz": "Europe/Paris",
+          "year": "2027"
+        },
+        "resource": "budget-lines/budget-operations/clear-column",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts:296",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/budget-lines/budget-file/export",
+        "query": {
+          "amountYears": "2025,2026",
+          "columns": "budget,actual",
+          "detail": "yearly",
+          "filters": "{\"nature\":{\"filterType\":\"set\",\"values\":[\"opex\"]}}",
+          "format": "csv",
+          "language": "en",
+          "status": "enabled"
+        },
+        "resource": "budget-lines/budget-file",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts:296",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/users/export",
+        "query": {
+          "language": "en",
+          "scope": "template"
+        },
+        "resource": "users",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts:296",
+      "action": "export",
+      "before": null,
+      "after": {
+        "ip": "192.0.2.10",
+        "path": "/knowledge/DOC-4/export",
+        "query": {},
+        "resource": "knowledge",
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts:296",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/budget-lines/budget-file/export",
+        "query": {
+          "format": "xlsx",
+          "language": "fr",
+          "tz": "Europe/Paris"
+        },
+        "resource": "budget-lines/budget-file",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts:296",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/applications/export",
+        "query": {
+          "fields": "id,name,description,category,supplier_name",
+          "filters": "{\"lifecycle\":{\"filterType\":\"set\",\"values\":[\"active\"]}}",
+          "format": "xlsx",
+          "language": "en",
+          "scope": "data",
+          "sort": "name:asc"
+        },
+        "resource": "applications",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts:296",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/budget-lines/budget-file/export",
+        "query": {
+          "amountYears": "2026",
+          "columns": "budget",
+          "detail": "yearly",
+          "format": "xlsx",
+          "language": "fr",
+          "status": "enabled"
+        },
+        "resource": "budget-lines/budget-file",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts:296",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/budget-lines/budget-file/export",
+        "query": {
+          "amountYears": "2026",
+          "columns": "budget",
+          "detail": "yearly",
+          "format": "xlsx",
+          "language": "fr",
+          "q": "Oracle licence",
+          "status": "enabled"
+        },
+        "resource": "budget-lines/budget-file",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts:296",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/spend-items/budget-file/export",
+        "query": {
+          "all": "true",
+          "amountYears": "2026",
+          "columns": "revision",
+          "detail": "yearly",
+          "format": "csv",
+          "language": "en"
+        },
+        "resource": "spend-items/budget-file",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts:296",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/analytics/export",
+        "query": {
+          "axis": "44444444-4444-4444-8444-444444444444",
+          "detail": "lines",
+          "endYear": "2027",
+          "format": "xlsx",
+          "language": "fr",
+          "measure": "amount",
+          "metric": "budget",
+          "scope": "all",
+          "startYear": "2025",
+          "tz": "Europe/Paris"
+        },
+        "resource": "reports/budget/analytics",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts:296",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/applications/export",
+        "query": {
+          "format": "xlsx",
+          "language": "en"
+        },
+        "resource": "applications",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts:296",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/reports/chargeback/global/export",
+        "query": {
+          "format": "xlsx",
+          "language": "fr",
+          "metric": "budget",
+          "scope": "all",
+          "tz": "Europe/Paris",
+          "year": "2026"
+        },
+        "resource": "reports/chargeback/global",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts:296",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/applications/export",
+        "query": {
+          "filters": "{\"lifecycle\":{\"filterType\":\"set\",\"values\":[\"active\"]}}",
+          "format": "xlsx",
+          "language": "en",
+          "scope": "data",
+          "sort": "name:asc"
+        },
+        "resource": "applications",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts:296",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/incidents/export",
+        "query": {
+          "format": "xlsx",
+          "language": "fr",
+          "rows": "list",
+          "scope": "data"
+        },
+        "resource": "incidents",
+        "rows": 12,
         "user_agent": "Mozilla/5.0"
       }
     }
@@ -1067,6 +1488,90 @@
             "comments": true,
             "enabled": true,
             "status_changes": true
+          }
+        }
+      },
+      "writer": "notifications/notification-preferences.service.ts:113"
+    },
+    {
+      "action": "update",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "emails_enabled": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "timezone": "America/New_York",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "user_id": "22222222-2222-4222-8222-222222222222",
+        "weekly_review_day": 4,
+        "weekly_review_enabled": true,
+        "weekly_review_hour": 17,
+        "weekly_review_last_sent_at": "2026-11-09T07:00:00.000Z",
+        "workspace_settings": {
+          "budget": {
+            "comments": false,
+            "enabled": true,
+            "expiration_warnings": true,
+            "status_changes": false
+          },
+          "portfolio": {
+            "comments": false,
+            "enabled": true,
+            "status_changes": true,
+            "team_additions": true,
+            "team_changes_as_lead": false
+          },
+          "tasks": {
+            "as_assignee": true,
+            "as_requestor": false,
+            "as_viewer": false,
+            "comments": true,
+            "enabled": true,
+            "status_changes": true
+          },
+          "technologies": {
+            "enabled": true,
+            "vulnerabilities": false
+          }
+        }
+      },
+      "before": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "emails_enabled": false,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "timezone": "Europe/Paris",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "user_id": "22222222-2222-4222-8222-222222222222",
+        "weekly_review_day": 1,
+        "weekly_review_enabled": false,
+        "weekly_review_hour": 8,
+        "weekly_review_last_sent_at": null,
+        "workspace_settings": {
+          "budget": {
+            "comments": false,
+            "enabled": false,
+            "expiration_warnings": true,
+            "status_changes": false
+          },
+          "portfolio": {
+            "comments": false,
+            "enabled": true,
+            "status_changes": true,
+            "team_additions": true,
+            "team_changes_as_lead": false
+          },
+          "tasks": {
+            "as_assignee": true,
+            "as_requestor": false,
+            "as_viewer": false,
+            "comments": true,
+            "enabled": true,
+            "status_changes": true
+          },
+          "technologies": {
+            "enabled": true,
+            "vulnerabilities": true
           }
         }
       },
@@ -1276,6 +1781,56 @@
             "tenant_id": "11111111-1111-4111-8111-111111111111",
             "triggers_mandatory_bypass": false,
             "updated_at": "2026-11-02T09:30:00.000Z"
+          }
+        ],
+        "weight": "1.00"
+      },
+      "writer": "portfolio/portfolio-criteria.service.ts:523"
+    },
+    {
+      "action": "update",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "display_order": 0,
+        "enabled": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "inverted": true,
+        "name": "Strategic fit",
+        "system_key": null,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "values": [
+          {
+            "created_at": "2026-11-02T09:30:00.000Z",
+            "criterion_id": "33333333-3333-4333-8333-333333333333",
+            "id": "22222222-2222-4222-8222-222222222222",
+            "label": "Very high",
+            "position": 0,
+            "tenant_id": "11111111-1111-4111-8111-111111111111",
+            "triggers_mandatory_bypass": true
+          }
+        ],
+        "weight": "2.00"
+      },
+      "before": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "display_order": 0,
+        "enabled": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "inverted": false,
+        "name": "Strategic fit",
+        "system_key": null,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "values": [
+          {
+            "created_at": "2026-11-02T09:30:00.000Z",
+            "criterion_id": "33333333-3333-4333-8333-333333333333",
+            "id": "22222222-2222-4222-8222-222222222222",
+            "label": "High",
+            "position": 0,
+            "tenant_id": "11111111-1111-4111-8111-111111111111",
+            "triggers_mandatory_bypass": false
           }
         ],
         "weight": "1.00"
@@ -1575,6 +2130,54 @@
         "user_id": "22222222-2222-4222-8222-222222222222"
       },
       "writer": "portfolio/team-member-config.service.ts:514"
+    },
+    {
+      "action": "update",
+      "after": {
+        "areas_of_expertise": [],
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "default_category_id": "22222222-2222-4222-8222-222222222222",
+        "default_company_id": "22222222-2222-4222-8222-222222222222",
+        "default_source_id": "22222222-2222-4222-8222-222222222222",
+        "default_stream_id": "22222222-2222-4222-8222-222222222222",
+        "employment_type_id": "22222222-2222-4222-8222-222222222222",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "item_number": 4,
+        "manager_source": "entra",
+        "manager_user_id": "22222222-2222-4222-8222-222222222222",
+        "notes": "Part time",
+        "project_availability": "5",
+        "skills": [],
+        "team_id": "22222222-2222-4222-8222-222222222222",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "user_id": "22222222-2222-4222-8222-222222222222"
+      },
+      "before": {
+        "areas_of_expertise": [
+          "Finance"
+        ],
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "default_category_id": "22222222-2222-4222-8222-222222222222",
+        "default_company_id": "22222222-2222-4222-8222-222222222222",
+        "default_source_id": "22222222-2222-4222-8222-222222222222",
+        "default_stream_id": "22222222-2222-4222-8222-222222222222",
+        "employment_type_id": "22222222-2222-4222-8222-222222222222",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "item_number": 4,
+        "manager_source": "manual",
+        "manager_user_id": "22222222-2222-4222-8222-222222222222",
+        "notes": "Part time",
+        "project_availability": "3",
+        "skills": [
+          "SQL"
+        ],
+        "team_id": "22222222-2222-4222-8222-222222222222",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "user_id": "22222222-2222-4222-8222-222222222222"
+      },
+      "writer": "portfolio/team-member-config.service.ts:514"
     }
   ],
   "portfolio_teams": [
@@ -1666,6 +2269,37 @@
       "before": null,
       "legacy": "86eeb0336",
       "writer": "spend/spend-tasks.service.ts:26"
+    },
+    {
+      "action": "create",
+      "after": {
+        "assignee_user_id": "22222222-2222-4222-8222-222222222222",
+        "category_id": null,
+        "company_id": null,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "creator_id": "22222222-2222-4222-8222-222222222222",
+        "description": "<p>Renew the licence</p>",
+        "due_date": "2026-11-30",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "item_number": 12,
+        "labels": [],
+        "owner_ids": [],
+        "phase_id": null,
+        "priority_level": "high",
+        "related_object_id": "11111111-1111-4111-8111-111111111111",
+        "related_object_type": "spend_item",
+        "source_id": null,
+        "start_date": "2026-11-02",
+        "status": "open",
+        "stream_id": null,
+        "task_type_id": null,
+        "title": "Renew the licence",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "viewer_ids": []
+      },
+      "before": null,
+      "legacy": "86eeb0336",
+      "writer": "spend/spend-tasks.service.ts:20"
     }
   ],
   "subscriptions": [
@@ -1758,19 +2392,19 @@
       "writer": "billing/stripe-webhook.service.ts:442"
     },
     {
+      "writer": "billing/billing.service.ts:548",
       "action": "update",
-      "after": {
-        "scheduled_change": {
-          "effective_at": "2026-11-09T07:00:00.000Z",
-          "interval": "monthly"
-        },
-        "stripe_subscription_id": "sub_123"
-      },
       "before": {
-        "scheduled_change": null,
-        "stripe_subscription_id": "sub_123"
+        "stripe_subscription_id": "sub_1",
+        "scheduled_change": null
       },
-      "writer": "billing/billing.service.ts:548"
+      "after": {
+        "stripe_subscription_id": "sub_1",
+        "scheduled_change": {
+          "interval": "monthly",
+          "effective_at": "2027-10-14T17:46:40.000Z"
+        }
+      }
     },
     {
       "action": "update",
@@ -1784,6 +2418,21 @@
         "latest_invoice_status": "open"
       },
       "writer": "billing/billing.service.ts:835"
+    },
+    {
+      "writer": "billing/billing.service.ts:718",
+      "action": "update",
+      "before": {
+        "stripe_subscription_id": "sub_1",
+        "scheduled_change": {
+          "interval": "monthly",
+          "effective_at": "2027-10-14T17:46:40.000Z"
+        }
+      },
+      "after": {
+        "stripe_subscription_id": "sub_1",
+        "scheduled_change": null
+      }
     }
   ],
   "tenants": [
@@ -2019,6 +2668,26 @@
         "stripe_customer_id": "cus_123"
       },
       "writer": "admin/tenants/admin-tenants.service.ts:400"
+    },
+    {
+      "action": "update",
+      "after": {
+        "chart_of_accounts": "provisioned",
+        "demo_users_removed": 3,
+        "purged_rows": 596,
+        "purged_tables": {
+          "accounts": 310,
+          "ai_conversations": 6,
+          "applications": 50,
+          "contracts": 18,
+          "spend_items": 133,
+          "suppliers": 42,
+          "tasks": 37
+        },
+        "storage_objects": 2
+      },
+      "before": null,
+      "writer": "admin/tenants/tenant-reset.service.ts:146"
     }
   ],
   "tenants_plan": [
@@ -2117,9 +2786,9 @@
       "action": "create",
       "before": null,
       "after": {
-        "id": "2480cd26-c8d2-4c59-a020-aad2b02c8ba1",
-        "tenant_id": "3ca55c3c-79d1-4217-b8f5-27f7d43b8060",
-        "version_id": "32bf9e41-b460-43d4-88b2-1428e2d7c37c",
+        "id": "c1b8dd8c-a864-4335-ae52-71e99755c4f2",
+        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
+        "version_id": "49a8b583-876b-4e4c-8401-577e0d404b75",
         "measure": "planned",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -2127,18 +2796,18 @@
         "spread_profile_name": null,
         "last_calculation": null,
         "fte": null,
-        "created_at": "2026-11-29T22:53:00.329Z",
-        "updated_at": "2026-11-29T22:53:00.329Z",
-        "updated_by": "caba638a-6108-4dd0-83bb-9fbc77ef21b1"
+        "created_at": "2026-11-29T23:59:13.855Z",
+        "updated_at": "2026-11-29T23:59:13.855Z",
+        "updated_by": "7b3bee4e-6de8-4cac-8b38-6fdbefe16db9"
       }
     },
     {
       "writer": "spend/round-inputs.util.ts:484",
       "action": "update",
       "before": {
-        "id": "2480cd26-c8d2-4c59-a020-aad2b02c8ba1",
-        "tenant_id": "3ca55c3c-79d1-4217-b8f5-27f7d43b8060",
-        "version_id": "32bf9e41-b460-43d4-88b2-1428e2d7c37c",
+        "id": "c1b8dd8c-a864-4335-ae52-71e99755c4f2",
+        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
+        "version_id": "49a8b583-876b-4e4c-8401-577e0d404b75",
         "measure": "planned",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -2146,14 +2815,14 @@
         "spread_profile_name": null,
         "last_calculation": null,
         "fte": null,
-        "created_at": "2026-11-29T22:53:00.329Z",
-        "updated_at": "2026-11-29T22:53:00.329Z",
-        "updated_by": "caba638a-6108-4dd0-83bb-9fbc77ef21b1"
+        "created_at": "2026-11-29T23:59:13.855Z",
+        "updated_at": "2026-11-29T23:59:13.855Z",
+        "updated_by": "7b3bee4e-6de8-4cac-8b38-6fdbefe16db9"
       },
       "after": {
-        "id": "2480cd26-c8d2-4c59-a020-aad2b02c8ba1",
-        "tenant_id": "3ca55c3c-79d1-4217-b8f5-27f7d43b8060",
-        "version_id": "32bf9e41-b460-43d4-88b2-1428e2d7c37c",
+        "id": "c1b8dd8c-a864-4335-ae52-71e99755c4f2",
+        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
+        "version_id": "49a8b583-876b-4e4c-8401-577e0d404b75",
         "measure": "planned",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -2193,18 +2862,18 @@
           ]
         },
         "fte": null,
-        "created_at": "2026-11-29T22:53:00.329Z",
-        "updated_at": "2026-11-29T22:53:00.329Z",
-        "updated_by": "caba638a-6108-4dd0-83bb-9fbc77ef21b1"
+        "created_at": "2026-11-29T23:59:13.855Z",
+        "updated_at": "2026-11-29T23:59:13.855Z",
+        "updated_by": "7b3bee4e-6de8-4cac-8b38-6fdbefe16db9"
       }
     },
     {
       "writer": "spend/round-inputs.util.ts:484",
       "action": "update",
       "before": {
-        "id": "2480cd26-c8d2-4c59-a020-aad2b02c8ba1",
-        "tenant_id": "3ca55c3c-79d1-4217-b8f5-27f7d43b8060",
-        "version_id": "32bf9e41-b460-43d4-88b2-1428e2d7c37c",
+        "id": "c1b8dd8c-a864-4335-ae52-71e99755c4f2",
+        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
+        "version_id": "49a8b583-876b-4e4c-8401-577e0d404b75",
         "measure": "planned",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -2244,15 +2913,15 @@
           ]
         },
         "fte": null,
-        "created_at": "2026-11-29T22:53:00.329Z",
-        "updated_at": "2026-11-29T22:53:00.329Z",
-        "updated_by": "caba638a-6108-4dd0-83bb-9fbc77ef21b1",
+        "created_at": "2026-11-29T23:59:13.855Z",
+        "updated_at": "2026-11-29T23:59:13.855Z",
+        "updated_by": "7b3bee4e-6de8-4cac-8b38-6fdbefe16db9",
         "lines": []
       },
       "after": {
-        "id": "2480cd26-c8d2-4c59-a020-aad2b02c8ba1",
-        "tenant_id": "3ca55c3c-79d1-4217-b8f5-27f7d43b8060",
-        "version_id": "32bf9e41-b460-43d4-88b2-1428e2d7c37c",
+        "id": "c1b8dd8c-a864-4335-ae52-71e99755c4f2",
+        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
+        "version_id": "49a8b583-876b-4e4c-8401-577e0d404b75",
         "measure": "planned",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -2332,7 +3001,7 @@
               ],
               "quantity_unit": "people",
               "days_per_month": null,
-              "working_day_profile_id": "597aabee-21aa-44af-81c7-7046dbe9f748",
+              "working_day_profile_id": "342d2bae-95d3-416a-a97c-4ae1b22abdf6",
               "working_day_profile_code": "FR",
               "working_day_profile_name": "France"
             },
@@ -2444,12 +3113,12 @@
           ]
         },
         "fte": "2.00",
-        "created_at": "2026-11-29T22:53:00.329Z",
-        "updated_at": "2026-11-29T22:53:00.329Z",
-        "updated_by": "caba638a-6108-4dd0-83bb-9fbc77ef21b1",
+        "created_at": "2026-11-29T23:59:13.855Z",
+        "updated_at": "2026-11-29T23:59:13.855Z",
+        "updated_by": "7b3bee4e-6de8-4cac-8b38-6fdbefe16db9",
         "lines": [
           {
-            "id": "901cddff-8407-4777-9ad3-160e92eb02bb",
+            "id": "4858cad3-1d29-4b3a-9015-df7f95e631ea",
             "sort": 1,
             "label": "Dev",
             "quantity_unit": "people",
@@ -2460,12 +3129,12 @@
             "days_per_month": null,
             "period_start": "2031-01-01",
             "period_end": "2031-12-31",
-            "working_day_profile_id": "597aabee-21aa-44af-81c7-7046dbe9f748",
+            "working_day_profile_id": "342d2bae-95d3-416a-a97c-4ae1b22abdf6",
             "working_day_profile_code": "FR",
             "working_day_profile_name": "France"
           },
           {
-            "id": "0da1cda8-0296-4afd-9046-3e00380d13f6",
+            "id": "ac171586-38dc-4af2-8fc7-c942399dd28d",
             "sort": 2,
             "label": "Ops",
             "quantity_unit": "pieces",
@@ -2487,9 +3156,9 @@
       "writer": "spend/round-inputs.util.ts:484",
       "action": "update",
       "before": {
-        "id": "2480cd26-c8d2-4c59-a020-aad2b02c8ba1",
-        "tenant_id": "3ca55c3c-79d1-4217-b8f5-27f7d43b8060",
-        "version_id": "32bf9e41-b460-43d4-88b2-1428e2d7c37c",
+        "id": "c1b8dd8c-a864-4335-ae52-71e99755c4f2",
+        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
+        "version_id": "49a8b583-876b-4e4c-8401-577e0d404b75",
         "measure": "planned",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -2569,7 +3238,7 @@
               ],
               "quantity_unit": "people",
               "days_per_month": null,
-              "working_day_profile_id": "597aabee-21aa-44af-81c7-7046dbe9f748",
+              "working_day_profile_id": "342d2bae-95d3-416a-a97c-4ae1b22abdf6",
               "working_day_profile_code": "FR",
               "working_day_profile_name": "France"
             },
@@ -2681,12 +3350,12 @@
           ]
         },
         "fte": "2.00",
-        "created_at": "2026-11-29T22:53:00.329Z",
-        "updated_at": "2026-11-29T22:53:00.329Z",
-        "updated_by": "caba638a-6108-4dd0-83bb-9fbc77ef21b1",
+        "created_at": "2026-11-29T23:59:13.855Z",
+        "updated_at": "2026-11-29T23:59:13.855Z",
+        "updated_by": "7b3bee4e-6de8-4cac-8b38-6fdbefe16db9",
         "lines": [
           {
-            "id": "901cddff-8407-4777-9ad3-160e92eb02bb",
+            "id": "4858cad3-1d29-4b3a-9015-df7f95e631ea",
             "sort": 1,
             "label": "Dev",
             "quantity_unit": "people",
@@ -2697,12 +3366,12 @@
             "days_per_month": null,
             "period_start": "2031-01-01",
             "period_end": "2031-12-31",
-            "working_day_profile_id": "597aabee-21aa-44af-81c7-7046dbe9f748",
+            "working_day_profile_id": "342d2bae-95d3-416a-a97c-4ae1b22abdf6",
             "working_day_profile_code": "FR",
             "working_day_profile_name": "France"
           },
           {
-            "id": "0da1cda8-0296-4afd-9046-3e00380d13f6",
+            "id": "ac171586-38dc-4af2-8fc7-c942399dd28d",
             "sort": 2,
             "label": "Ops",
             "quantity_unit": "pieces",
@@ -2720,9 +3389,9 @@
         ]
       },
       "after": {
-        "id": "2480cd26-c8d2-4c59-a020-aad2b02c8ba1",
-        "tenant_id": "3ca55c3c-79d1-4217-b8f5-27f7d43b8060",
-        "version_id": "32bf9e41-b460-43d4-88b2-1428e2d7c37c",
+        "id": "c1b8dd8c-a864-4335-ae52-71e99755c4f2",
+        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
+        "version_id": "49a8b583-876b-4e4c-8401-577e0d404b75",
         "measure": "planned",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -2802,7 +3471,7 @@
               ],
               "quantity_unit": "people",
               "days_per_month": null,
-              "working_day_profile_id": "597aabee-21aa-44af-81c7-7046dbe9f748",
+              "working_day_profile_id": "342d2bae-95d3-416a-a97c-4ae1b22abdf6",
               "working_day_profile_code": "FR",
               "working_day_profile_name": "France"
             },
@@ -2914,12 +3583,12 @@
           ]
         },
         "fte": "3.00",
-        "created_at": "2026-11-29T22:53:00.329Z",
-        "updated_at": "2026-11-29T22:53:00.329Z",
-        "updated_by": "caba638a-6108-4dd0-83bb-9fbc77ef21b1",
+        "created_at": "2026-11-29T23:59:13.855Z",
+        "updated_at": "2026-11-29T23:59:13.855Z",
+        "updated_by": "7b3bee4e-6de8-4cac-8b38-6fdbefe16db9",
         "lines": [
           {
-            "id": "073eb3ee-294f-4357-9450-5e20b22ad4df",
+            "id": "90c61a2b-02e0-4c10-826a-19c09a5daf1a",
             "sort": 1,
             "label": "Dev",
             "quantity_unit": "people",
@@ -2930,12 +3599,12 @@
             "days_per_month": null,
             "period_start": "2031-01-01",
             "period_end": "2031-12-31",
-            "working_day_profile_id": "597aabee-21aa-44af-81c7-7046dbe9f748",
+            "working_day_profile_id": "342d2bae-95d3-416a-a97c-4ae1b22abdf6",
             "working_day_profile_code": "FR",
             "working_day_profile_name": "France"
           },
           {
-            "id": "76691286-12e1-429b-a9b0-9c7c9ad7cb3b",
+            "id": "107b9d5c-8643-4b4d-8028-18d5e1280ab2",
             "sort": 2,
             "label": "Ops",
             "quantity_unit": "pieces",
@@ -2958,9 +3627,9 @@
       "action": "create",
       "before": null,
       "after": {
-        "id": "096712a7-bbb5-4926-9d52-8bb4cfe54708",
-        "tenant_id": "3ca55c3c-79d1-4217-b8f5-27f7d43b8060",
-        "version_id": "32bf9e41-b460-43d4-88b2-1428e2d7c37c",
+        "id": "d92a1929-2a2f-4fbc-a4c9-4769c1b3bb88",
+        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
+        "version_id": "49a8b583-876b-4e4c-8401-577e0d404b75",
         "measure": "expected_landing",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -3040,7 +3709,7 @@
               ],
               "quantity_unit": "people",
               "days_per_month": null,
-              "working_day_profile_id": "597aabee-21aa-44af-81c7-7046dbe9f748",
+              "working_day_profile_id": "342d2bae-95d3-416a-a97c-4ae1b22abdf6",
               "working_day_profile_code": "FR",
               "working_day_profile_name": "France"
             },
@@ -3152,12 +3821,12 @@
           ]
         },
         "fte": "3.00",
-        "created_at": "2026-11-29T22:53:00.329Z",
-        "updated_at": "2026-11-29T22:53:00.329Z",
-        "updated_by": "caba638a-6108-4dd0-83bb-9fbc77ef21b1",
+        "created_at": "2026-11-29T23:59:13.855Z",
+        "updated_at": "2026-11-29T23:59:13.855Z",
+        "updated_by": "7b3bee4e-6de8-4cac-8b38-6fdbefe16db9",
         "lines": [
           {
-            "id": "809358e3-2dbb-4717-8a66-bb4532834f2d",
+            "id": "1888f414-a59a-463c-975d-82756cdfee46",
             "sort": 1,
             "label": "Dev",
             "quantity_unit": "people",
@@ -3168,12 +3837,12 @@
             "days_per_month": null,
             "period_start": "2031-01-01",
             "period_end": "2031-12-31",
-            "working_day_profile_id": "597aabee-21aa-44af-81c7-7046dbe9f748",
+            "working_day_profile_id": "342d2bae-95d3-416a-a97c-4ae1b22abdf6",
             "working_day_profile_code": "FR",
             "working_day_profile_name": "France"
           },
           {
-            "id": "2444f70c-169c-4b2d-a488-8c321e947abe",
+            "id": "353a9f7c-8039-4e7c-bee5-76f2aa8f32bf",
             "sort": 2,
             "label": "Ops",
             "quantity_unit": "pieces",
@@ -3196,9 +3865,9 @@
       "action": "create",
       "before": null,
       "after": {
-        "id": "28ee848c-adae-419e-9c26-25f2433f93c7",
-        "tenant_id": "3ca55c3c-79d1-4217-b8f5-27f7d43b8060",
-        "version_id": "f52fcc07-03d0-42c3-a037-a92b8a56cc26",
+        "id": "bd041645-2f4e-4078-812d-cef433b229ad",
+        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
+        "version_id": "bcdf55af-ecc0-463e-a70e-e5eadebc941c",
         "measure": "planned",
         "period_start": "2032-01-01",
         "period_end": "2032-12-31",
@@ -3214,12 +3883,12 @@
           "source_measure": "planned"
         },
         "fte": "3.00",
-        "created_at": "2026-11-29T22:53:00.329Z",
-        "updated_at": "2026-11-29T22:53:00.329Z",
-        "updated_by": "caba638a-6108-4dd0-83bb-9fbc77ef21b1",
+        "created_at": "2026-11-29T23:59:13.855Z",
+        "updated_at": "2026-11-29T23:59:13.855Z",
+        "updated_by": "7b3bee4e-6de8-4cac-8b38-6fdbefe16db9",
         "lines": [
           {
-            "id": "62e4db32-deb6-4df2-9561-0ab9ffd5959e",
+            "id": "74faf081-e373-4557-a4c8-8932f7b532ef",
             "sort": 1,
             "label": "Dev",
             "quantity_unit": "people",
@@ -3230,12 +3899,12 @@
             "days_per_month": null,
             "period_start": "2032-01-01",
             "period_end": "2032-12-31",
-            "working_day_profile_id": "597aabee-21aa-44af-81c7-7046dbe9f748",
+            "working_day_profile_id": "342d2bae-95d3-416a-a97c-4ae1b22abdf6",
             "working_day_profile_code": "FR",
             "working_day_profile_name": "France"
           },
           {
-            "id": "c9ff371a-6f89-4569-b57e-ca1e99515976",
+            "id": "a9f6277a-efeb-40b9-aecc-9b26b4f815ca",
             "sort": 2,
             "label": "Ops",
             "quantity_unit": "pieces",
@@ -3257,9 +3926,9 @@
       "writer": "spend/round-inputs.util.ts:536",
       "action": "delete",
       "before": {
-        "id": "096712a7-bbb5-4926-9d52-8bb4cfe54708",
-        "tenant_id": "3ca55c3c-79d1-4217-b8f5-27f7d43b8060",
-        "version_id": "32bf9e41-b460-43d4-88b2-1428e2d7c37c",
+        "id": "d92a1929-2a2f-4fbc-a4c9-4769c1b3bb88",
+        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
+        "version_id": "49a8b583-876b-4e4c-8401-577e0d404b75",
         "measure": "expected_landing",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -3339,7 +4008,7 @@
               ],
               "quantity_unit": "people",
               "days_per_month": null,
-              "working_day_profile_id": "597aabee-21aa-44af-81c7-7046dbe9f748",
+              "working_day_profile_id": "342d2bae-95d3-416a-a97c-4ae1b22abdf6",
               "working_day_profile_code": "FR",
               "working_day_profile_name": "France"
             },
@@ -3451,12 +4120,12 @@
           ]
         },
         "fte": "3.00",
-        "created_at": "2026-11-29T22:53:00.329Z",
-        "updated_at": "2026-11-29T22:53:00.329Z",
-        "updated_by": "caba638a-6108-4dd0-83bb-9fbc77ef21b1",
+        "created_at": "2026-11-29T23:59:13.855Z",
+        "updated_at": "2026-11-29T23:59:13.855Z",
+        "updated_by": "7b3bee4e-6de8-4cac-8b38-6fdbefe16db9",
         "lines": [
           {
-            "id": "809358e3-2dbb-4717-8a66-bb4532834f2d",
+            "id": "1888f414-a59a-463c-975d-82756cdfee46",
             "sort": 1,
             "label": "Dev",
             "quantity_unit": "people",
@@ -3467,12 +4136,12 @@
             "days_per_month": null,
             "period_start": "2031-01-01",
             "period_end": "2031-12-31",
-            "working_day_profile_id": "597aabee-21aa-44af-81c7-7046dbe9f748",
+            "working_day_profile_id": "342d2bae-95d3-416a-a97c-4ae1b22abdf6",
             "working_day_profile_code": "FR",
             "working_day_profile_name": "France"
           },
           {
-            "id": "2444f70c-169c-4b2d-a488-8c321e947abe",
+            "id": "353a9f7c-8039-4e7c-bee5-76f2aa8f32bf",
             "sort": 2,
             "label": "Ops",
             "quantity_unit": "pieces",
@@ -3495,9 +4164,9 @@
       "writer": "spend/round-inputs.util.ts:536",
       "action": "delete",
       "before": {
-        "id": "292285f3-7dbd-4c03-bd13-4baad47819b8",
-        "tenant_id": "3ca55c3c-79d1-4217-b8f5-27f7d43b8060",
-        "version_id": "f52fcc07-03d0-42c3-a037-a92b8a56cc26",
+        "id": "64d4ab0e-f687-4dba-8ef1-d6548fa2f332",
+        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
+        "version_id": "bcdf55af-ecc0-463e-a70e-e5eadebc941c",
         "measure": "forecast",
         "period_start": "2032-01-01",
         "period_end": "2032-12-31",
@@ -3513,12 +4182,12 @@
           "source_measure": "planned"
         },
         "fte": "3.00",
-        "created_at": "2026-11-29T22:53:00.329Z",
-        "updated_at": "2026-11-29T22:53:00.329Z",
-        "updated_by": "caba638a-6108-4dd0-83bb-9fbc77ef21b1",
+        "created_at": "2026-11-29T23:59:13.855Z",
+        "updated_at": "2026-11-29T23:59:13.855Z",
+        "updated_by": "7b3bee4e-6de8-4cac-8b38-6fdbefe16db9",
         "lines": [
           {
-            "id": "0e4f354c-d288-43ce-a93f-f23fc0aabc98",
+            "id": "57ec1fc6-1fb5-42cc-aea8-fea91d7ea2e2",
             "sort": 1,
             "label": "Dev",
             "quantity_unit": "people",
@@ -3529,12 +4198,12 @@
             "days_per_month": null,
             "period_start": "2032-01-01",
             "period_end": "2032-12-31",
-            "working_day_profile_id": "597aabee-21aa-44af-81c7-7046dbe9f748",
+            "working_day_profile_id": "342d2bae-95d3-416a-a97c-4ae1b22abdf6",
             "working_day_profile_code": "FR",
             "working_day_profile_name": "France"
           },
           {
-            "id": "fb1e03fa-880c-47b8-8ec5-7eae20b6ba19",
+            "id": "aa13991c-6ba6-429a-9a66-8c54b3f814a4",
             "sort": 2,
             "label": "Ops",
             "quantity_unit": "pieces",
@@ -3658,6 +4327,62 @@
             "vendor": "Veeam",
             "product": "Backup & Replication",
             "version": null
+          }
+        ],
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "editor": "Veeam"
+      }
+    },
+    {
+      "writer": "technologies/technologies.service.ts:368",
+      "action": "create",
+      "before": null,
+      "after": {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "name": "SQL Server",
+        "cve_names": [
+          {
+            "vendor": "Microsoft",
+            "product": "SQL Server",
+            "version": "2019"
+          }
+        ],
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "editor": "Veeam"
+      }
+    },
+    {
+      "writer": "technologies/technologies.service.ts:368",
+      "action": "create",
+      "before": null,
+      "after": {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "name": "Internal tool",
+        "cve_names": [],
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "editor": "Veeam"
+      }
+    },
+    {
+      "writer": "technologies/technologies.service.ts:368",
+      "action": "create",
+      "before": null,
+      "after": {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "name": "Database",
+        "cve_names": [
+          {
+            "vendor": "Oracle",
+            "product": "Database",
+            "version": null
+          },
+          {
+            "vendor": "Oracle",
+            "product": "Database",
+            "version": "19c"
           }
         ],
         "created_at": "2026-11-02T09:30:00.000Z",
@@ -3864,6 +4589,71 @@
         "year": 2032,
         "column": "forecast"
       }
+    },
+    {
+      "writer": "spend/budget-line-type-change.service.ts:462",
+      "action": "update",
+      "before": {
+        "id": "2ca652d6-53df-41d0-af08-bb84deede752",
+        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
+        "item_number": 9301,
+        "nature": "capex",
+        "paying_company_id": "0982e273-cf2d-4ec4-9587-610312a97f9b",
+        "product_name": "Line 9301",
+        "description": "Description of 9301",
+        "supplier_id": "c44258d6-6cd0-4c82-bdf3-f8450c288161",
+        "account_id": "a8ab590b-5793-47ab-a1cf-437d6319f36c",
+        "currency": "EUR",
+        "effective_start": "2024-01-01",
+        "status": "enabled",
+        "disabled_at": null,
+        "owner_it_id": "ab79cf3a-6029-4f0b-b2b3-fb74995cfcab",
+        "owner_business_id": null,
+        "project_id": "598813eb-2d6a-4b5a-abdc-07cb9fd62be9",
+        "contract_id": null,
+        "cost_center_id": "7033d5d7-d21e-4317-834f-3cef7c280d14",
+        "run_build": "run",
+        "notes": "Seeded notes",
+        "created_at": "2026-11-29T23:59:13.855Z",
+        "updated_at": "2026-11-29T23:59:13.855Z",
+        "row_version": 1,
+        "analytics_values": {},
+        "analytics_category_id": null
+      },
+      "after": {
+        "id": "2ca652d6-53df-41d0-af08-bb84deede752",
+        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
+        "item_number": 9301,
+        "nature": "opex",
+        "paying_company_id": "0982e273-cf2d-4ec4-9587-610312a97f9b",
+        "product_name": "Line 9301",
+        "description": "Description of 9301",
+        "supplier_id": "c44258d6-6cd0-4c82-bdf3-f8450c288161",
+        "account_id": "a8ab590b-5793-47ab-a1cf-437d6319f36c",
+        "currency": "EUR",
+        "effective_start": "2024-01-01",
+        "status": "enabled",
+        "disabled_at": null,
+        "owner_it_id": "ab79cf3a-6029-4f0b-b2b3-fb74995cfcab",
+        "owner_business_id": null,
+        "project_id": "598813eb-2d6a-4b5a-abdc-07cb9fd62be9",
+        "contract_id": null,
+        "cost_center_id": "7033d5d7-d21e-4317-834f-3cef7c280d14",
+        "run_build": "run",
+        "notes": "Seeded notes",
+        "created_at": "2026-11-29T23:59:13.855Z",
+        "updated_at": "2026-11-29T23:59:13.855Z",
+        "row_version": 2,
+        "analytics_values": {},
+        "analytics_category_id": null,
+        "operation": "change_type",
+        "from_nature": "capex",
+        "to_nature": "opex",
+        "from_year": 2025,
+        "from_reference": "CPX-9301",
+        "to_reference": "OPX-9301",
+        "reason": "Rented, no longer bought"
+      }
     }
   ],
   "spend_versions": [
@@ -3872,9 +4662,9 @@
       "action": "create",
       "before": null,
       "after": {
-        "id": "f52fcc07-03d0-42c3-a037-a92b8a56cc26",
-        "tenant_id": "3ca55c3c-79d1-4217-b8f5-27f7d43b8060",
-        "spend_item_id": "979ea994-1c6f-496f-9568-459cfca88b62",
+        "id": "bcdf55af-ecc0-463e-a70e-e5eadebc941c",
+        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
+        "spend_item_id": "99760f9f-62fc-4ede-b671-463e1d653e88",
         "version_name": "Y2032",
         "input_grain": "monthly",
         "is_approved": false,
@@ -3885,8 +4675,8 @@
         "notes": null,
         "reporting_currency": "EUR",
         "fx_rate_set_id": null,
-        "created_at": "2026-11-29T22:53:00.329Z",
-        "updated_at": "2026-11-29T22:53:00.329Z",
+        "created_at": "2026-11-29T23:59:13.855Z",
+        "updated_at": "2026-11-29T23:59:13.855Z",
         "budget_rev": 1
       }
     },
