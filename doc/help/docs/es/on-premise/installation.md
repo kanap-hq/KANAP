@@ -268,11 +268,11 @@ server {
 
 1. Abra `https://<su-nombre>`
 2. Inicie sesión con `ADMIN_EMAIL` y `ADMIN_PASSWORD` de `.env`
-3. **Cambie la contraseña del administrador** en su perfil si empezó con un valor que no desea conservar. La advertencia `[SECURITY]` del registro de la API desaparece cuando se cambia la contraseña (ver más abajo).
+3. **Cambie la contraseña del administrador** en **Mi cuenta** → **Seguridad** si empezó con un valor que no desea conservar. La advertencia `[SECURITY]` del registro de la API desaparece cuando se cambia la contraseña (ver más abajo).
 4. Añada su logotipo y sus colores en **Administración → Personalización** (opcional)
 5. Invite a más usuarios (si el correo está configurado)
 
-**Sobre la cuenta de administrador.** Kadratis la crea en el primer arranque a partir de `ADMIN_EMAIL` y `ADMIN_PASSWORD`, y solo entonces. Cambiar esas dos líneas más tarde no cambia nada mientras exista un administrador activo: cambie la contraseña en la aplicación. Si no queda ningún administrador activo, el siguiente arranque restablece la cuenta `ADMIN_EMAIL` como administrador habilitado y conserva su contraseña actual. `ADMIN_PASSWORD` debe ser un valor propio de 12 caracteres o más: `openssl rand -base64 18` genera uno. Un valor de ejemplo o uno más corto hace que la API muestre una advertencia `[SECURITY]` en cada arranque hasta que se cambie la contraseña de la cuenta. Consulte [Configuración](configuration.md#obligatorio-credenciales-de-administrador).
+**Sobre la cuenta de administrador.** Kadratis la crea en el primer arranque a partir de `ADMIN_EMAIL` y `ADMIN_PASSWORD`, y solo entonces. Cambiar esas dos líneas más tarde no cambia nada mientras exista un administrador activo: cambie la contraseña en **Mi cuenta** → **Seguridad**. Si no queda ningún administrador activo, el siguiente arranque restablece la cuenta `ADMIN_EMAIL` como administrador habilitado y conserva su contraseña actual. `ADMIN_PASSWORD` debe ser un valor propio de 12 caracteres o más: `openssl rand -base64 18` genera uno. Un valor de ejemplo o uno más corto hace que la API muestre una advertencia `[SECURITY]` en cada arranque hasta que se cambie la contraseña de la cuenta. Consulte [Configuración](configuration.md#obligatorio-credenciales-de-administrador).
 
 ## Opcional: acceso a los datos por ámbito { #optional-data-scoped-access }
 

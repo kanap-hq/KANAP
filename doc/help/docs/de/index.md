@@ -119,6 +119,10 @@ Zehn Minuten je Pfad, mit dem Beispiel Fromage & Co oder mit Ihren eigenen Daten
 - [Aktivität](agents-activity.md): Die Audit-Zeitleiste aller Aktionen, die Agenten ausgeführt haben
 - [Gemeinsamer Kontext](agents-shared-context.md): Wiederverwendbare Hintergrundhinweise für Ihre Agenten
 
+### Mein Konto
+
+- [Mein Konto](my-account.md): Ihr Profil, Ihr Passwort, Ihre Benachrichtigungen, die Darstellung der Anwendung und Ihre verbundenen Anwendungen
+
 ### Administration
 
 - [Administration](admin.md): Überblick über das Menü Administration, seine Seiten und wer sie öffnet

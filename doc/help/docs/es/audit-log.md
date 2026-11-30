@@ -27,6 +27,7 @@ La página de Registro de auditoría conserva el historial de los cambios de dat
 | **Cierre de sesión** | Alguien cierra sesión |
 | **Renovación de sesión rechazada** | No se pudo renovar la sesión, por ejemplo porque caducó |
 | **Restablecimiento de contraseña solicitado** / **Restablecimiento de contraseña completado** | Alguien pide un enlace de restablecimiento y luego define una contraseña nueva con él. Si no se pudo enviar el correo electrónico con el enlace, el **motivo** lo indica |
+| **Contraseña cambiada** / **Cambio de contraseña rechazado** | Alguien cambia su propia contraseña en **Mi cuenta** → **Seguridad**, o el cambio se rechaza por su contraseña actual. Tras cinco rechazos en 15 minutos, el **motivo** indica **Demasiados intentos** y el cambio queda bloqueado durante 15 minutos |
 | **Inicio de sesión con Microsoft** / **Inicio de sesión con Microsoft fallido** | Un inicio de sesión mediante Microsoft Entra ID se completa o falla |
 | **Confirmación de vinculación con Microsoft solicitada** | Un inicio de sesión con Microsoft encontró una cuenta existente con la misma dirección de correo y se le envió un enlace de confirmación. Cuando el correo no pudo enviarse, el **Motivo** lo indica |
 
