@@ -254,7 +254,7 @@ At every start, before the migrations, Kadratis changes the application role to 
 **Bucket requirements:**
 
 - Create the bucket before starting Kadratis (it is not created automatically). A missing `S3_BUCKET` is named in a `[CONFIG]` warning at start. A bucket that does not exist in the store still shows at the first upload or download.
-- Kadratis calls `PutObject`, `GetObject`, `HeadObject`, `DeleteObject` and `ListObjectsV2`, and builds presigned `GET` links, all on that one bucket. The matching permissions are `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` and `s3:ListBucket`.
+- Kadratis calls `PutObject`, `GetObject`, `HeadObject`, `DeleteObject` and `ListObjectsV2`, all on that one bucket. It builds no presigned link. The matching permissions are `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` and `s3:ListBucket`.
 
 **Encryption at rest.** Kadratis asks the store to encrypt every upload (server-side encryption `AES256`). A store that does not support it makes the API write the warning `PutObject fallback used: provider rejected explicit SSE header; upload retried without SSE request header` and keep the file as sent. RustFS accepts the request when `RUSTFS_SSE_S3_MASTER_KEY` is set, which the [installation example](installation-example.md#5-object-storage-rustfs) does. Keep that key with your configuration backup: files encrypted with it cannot be read without it.
 
@@ -521,9 +521,9 @@ With `IMPORT_XLSX=false`, the import buttons read **Import CSV**, the import dia
 | `RATE_LIMIT_TRUST_PROXY` | How Kadratis finds the client address for its sign-in and request limits. `true`: one reverse proxy sits in front of the API and sends `X-Forwarded-For` (the nginx of this guide). `false`: nothing sits in front, the address of the connection is used. `1` to `3`: that many proxies in a row. | Unset on single-tenant means one trusted proxy, with a `[RATE-LIMIT]` warning at each start. Set it explicitly. |
 | `RATE_LIMIT_ENABLED` | App-level rate limiting toggle | `true` |
 | `JWT_ACCESS_TOKEN_TTL` | Access token lifetime: a number followed by `s`, `m`, `h` or `d`. Another format keeps the default (15 minutes), and the API names the value in a `[CONFIG]` warning at start. | `15m` |
-| `JWT_REFRESH_TOKEN_TTL` | Refresh token lifetime, same format. Another format keeps the default (4 hours), and the API names the value in a `[CONFIG]` warning at start. | `4h` |
-| `PASSWORD_RESET_TTL` | Lifetime of a password reset link: a number of seconds or a duration such as `30m` or `2h`. Another value lasts 1 hour, and the API names it in a `[CONFIG]` warning at start. | `1h` |
-| `INVITE_LINK_TTL` | Lifetime of the link to set a password in an invitation e-mail: a number of seconds or a duration such as `72h` or `7d`. Another value lasts 7 days, and the API names it in a `[CONFIG]` warning at start. | `7d` |
+| `JWT_REFRESH_TOKEN_TTL` | Inactivity before sign-out (the refresh token lifetime), same format. It can be set on the [Security](../security.md) page instead; a value here locks it there. Another format, `0` or a negative value is ignored, with a `[CONFIG]` warning at start: the value set on the page or the default (4 hours) applies. | `4h` |
+| `PASSWORD_RESET_TTL` | Lifetime of a password reset link: a number of seconds or a duration such as `30m` or `2h`. It can be set on the [Security](../security.md) page instead; a value here locks it there. Another value, `0` or a negative one is ignored, with a `[CONFIG]` warning at start: the value set on the page or the default (1 hour) applies. | `1h` |
+| `INVITE_LINK_TTL` | Lifetime of the link to set a password in an invitation e-mail: a number of seconds or a duration such as `72h` or `7d`. It can be set on the [Security](../security.md) page instead; a value here locks it there. Another value, `0` or a negative one is ignored, with a `[CONFIG]` warning at start: the value set on the page or the default (7 days) applies. | `7d` |
 | `LOG_LEVEL` | `debug` or `verbose` adds the details of each scheduled job run to the log. Any other value changes nothing. | *unset* |
 | `SKIP_MIGRATIONS` | `true` (or `1`, `yes`, `y`, `on`): neither the start-up script nor the API runs the database migrations. Use it only when the migrations run as a step of their own (see [Running the images yourself](#running-the-images-yourself)). The API still refuses a role with `SUPERUSER` or `BYPASSRLS`, without changing it. | `false` |
 | `INTEGRATED_DOCS_AUTO_ROLLOUT` | Repairs, at start, the documents linked to requests and projects. Off on-premise unless you set it: `if-needed` runs the repair only when the counts differ, `always` at every start. | *off* |
@@ -883,7 +883,7 @@ The API runs the scheduled jobs below. The times below are the defaults, in UTC 
 | `attachment-orphan-cleanup` | Daily 03:00 | Removes the attachment records of inline images that no text uses any more. Moves the documents of a deleted record (an application overview, for example) to the unfiled documents of the Managed Docs library, with an entry in the audit log, so an administrator can review them. |
 | `storage-ghost-cleanup` | Sunday 04:00 | Removes stored files that have no attachment record and are older than 7 days. |
 | `list-context-purge` | Daily 03:30 | Deletes saved list filters nobody used for 90 days. |
-| `auth-event-retention` | Daily 03:40 | Deletes sign-in events older than 365 days from the audit log. |
+| `auth-event-retention` | Daily 03:40 | Deletes sign-in events older than the retention set on the [Security](../security.md) page (365 days by default) from the audit log. |
 | `ai-conversation-retention` | Daily 02:00 | Archives and purges AI conversations according to the retention settings. |
 | `ai-search-index-reindex` | Daily 03:00 | Rebuilds the search index used by the AI features. |
 | `ai-agent-activity-retention-purge` | Daily 03:25 | Deletes agent activity older than each agent's retention. |

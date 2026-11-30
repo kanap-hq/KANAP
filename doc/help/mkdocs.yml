@@ -178,6 +178,7 @@ plugins:
             "Usage & costs": "Utilisation & coûts"
             Integrations: Intégrations
             Email: "Courriel"
+            Security: "Sécurité"
             "Scheduled Tasks": "Tâches planifiées"
             "All settings": "Tous les paramètres"
             "AI Agents": "Agents IA"
@@ -277,6 +278,7 @@ plugins:
             "Usage & costs": "Nutzung & Kosten"
             Integrations: Integrationen
             Email: "E-Mail"
+            Security: "Sicherheit"
             "Scheduled Tasks": "Geplante Aufgaben"
             "All settings": "Alle Einstellungen"
             "AI Agents": "KI-Agenten"
@@ -376,6 +378,7 @@ plugins:
             "Usage & costs": "Uso y costes"
             Integrations: Integraciones
             Email: "Correo electrónico"
+            Security: "Seguridad"
             "Scheduled Tasks": "Tareas programadas"
             "All settings": "Toda la configuración"
             "AI Agents": "Agentes IA"
@@ -492,6 +495,7 @@ nav:
     - "Usage & costs": ai-usage.md
     - Integrations: integrations.md
     - Email: email.md
+    - Security: security.md
     - Scheduled Tasks: scheduled-tasks.md
     - All settings: all-settings.md
 
