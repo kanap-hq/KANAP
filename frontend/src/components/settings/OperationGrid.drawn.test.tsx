@@ -710,6 +710,56 @@ describe('OperationGrid, drawn', () => {
     page.stop();
   });
 
+  // An effect's tabs show other lines of the same image, with no wait: the lines that are not copied are on
+  // two lines, and AG Grid gives each row its height once it has drawn its cells.
+  it('gives the box the height of the lines shown at once, for each passage between the tabs of an effect', async () => {
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get(this: HTMLElement) {
+        if (!this.classList.contains('ag-cell-wrapper')) return 0;
+        return this.textContent?.includes('|') ? 40 : 20;
+      },
+    });
+    const page = layOut(2400, { rowHeights: true });
+    const onDrawn = vi.fn();
+    const copied = rows('Alpha', 'Beta');
+    const left = ['Gamma', 'Delta'].map((name) => ({ id: name, name, status: `Not|copied: ${name}`, method: 'Default' }));
+    const tabs = { all: [...copied, ...left], copied, left };
+    const drawTab = (tab: keyof typeof tabs) => (
+      <ThemeProvider theme={createAppTheme('light')}>
+        <div>
+          <OperationGrid<Row> columns={COLUMNS} rowData={[...tabs[tab]]} pinnedColumn="name" getRowId={(p) => p.data.id} drawKey="image" onDrawn={onDrawn} />
+        </div>
+      </ThemeProvider>
+    );
+    const view = render(drawTab('all'));
+    await waitFor(() => { page.report(); expect(onDrawn).toHaveBeenCalledWith('image'); }, { timeout: 3000 });
+    const final = { all: 0, copied: 0, left: 0 };
+    const lastOf = (values: number[]) => values[values.length - 1];
+    final.all = lastOf((await settle(page)).heights);
+    const passages: Array<{ name: string; heights: number[] }> = [];
+    const order: Array<keyof typeof tabs> = ['copied', 'left', 'all', 'left', 'copied', 'all'];
+    let from: keyof typeof tabs = 'all';
+    for (const tab of order) {
+      const before = page.look().height!;
+      view.rerender(drawTab(tab));
+      const settled = (await settle(page)).heights;
+      const heights = [before, ...settled].filter((height, at, all) => at === 0 || height !== all[at - 1]);
+      final[tab] = lastOf(heights);
+      // Straight from the former tab's height to the new one's: never a step on the way, never below.
+      passages.push({ name: `${from} to ${tab}`, heights });
+      from = tab;
+    }
+    const passed = ['all', ...order];
+    expect(passages).toEqual(order.map((tab, index) => {
+      const former = passed[index] as keyof typeof tabs;
+      return { name: `${former} to ${tab}`, heights: [final[former], final[tab]] };
+    }));
+    // The page heard of the image once.
+    expect(onDrawn).toHaveBeenCalledTimes(1);
+    page.stop();
+  });
+
   it('holds the height the box took at the last signal when the next image comes before the browser reported it', async () => {
     const page = layOut(2400);
     const onDrawn = vi.fn();

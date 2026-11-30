@@ -52,6 +52,9 @@ function scrollBarsAround(from: HTMLElement): number {
   return bars;
 }
 
+/** A token per set of lines given: the same image with other lines shown is drawn again. */
+let linesGiven = 0;
+const nextLines = () => String((linesGiven += 1));
 
 /**
  * The list style, carried with the grid. Doubled (`&&`), it wins over the theme class on the same element
@@ -215,7 +218,8 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
 
   // What the grid shows: the image it last said drawn, in its layout. Until the image given is drawn in the
   // layout chosen for it, the box keeps the frame and the height it had (`holding`).
-  const [shown, setShown] = useState<{ key: string; layout?: string } | null>(null);
+  const [shown, setShown] = useState<{ key: string; layout?: string; lines?: string } | null>(null);
+  const lines = useMemo(() => nextLines(), [rowData, footer]);
   const shownWidest = useRef<number | undefined>(widest);
   // The layout the grid last drew in, for the margin below.
   const shownNarrow = useRef(false);
@@ -247,7 +251,7 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
     : room;
   const narrow = narrowFor(layoutRoom);
   const layout = narrow ? 'normal' : 'autoHeight';
-  const holding = !!drawKey && (imageHeld || shown?.layout !== layout);
+  const holding = !!drawKey && (imageHeld || shown?.layout !== layout || shown?.lines !== lines);
 
   // AG Grid gets plain columns: their widths set from the texts, and the line pinned when the columns do
   // not fit (a pinned column keeps its smallest width; `null` unpins it, as AG Grid keeps a stateful
@@ -289,13 +293,13 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
     onGridReady?.(event);
   }, [onGridReady]);
   const drawTarget = useMemo(
-    () => (drawKey ? { key: drawKey, rowData, columnDefs, pinnedBottomRowData: footer, width: gridWidth, layout } as const : null),
-    [drawKey, rowData, columnDefs, footer, gridWidth, layout],
+    () => (drawKey ? { key: drawKey, rowData, columnDefs, pinnedBottomRowData: footer, width: gridWidth, layout, lines } as const : null),
+    [drawKey, rowData, columnDefs, footer, gridWidth, layout, lines],
   );
   // The page hears of each image once: the same image drawn again in another layout is no new image.
   const announced = useRef<string | null>(null);
-  const handleDrawn = useCallback((key: string, drawnLayout?: string) => {
-    setShown({ key, layout: drawnLayout });
+  const handleDrawn = useCallback((key: string, drawnLayout?: string, drawnLines?: string) => {
+    setShown({ key, layout: drawnLayout, lines: drawnLines });
     if (announced.current === key) return;
     announced.current = key;
     onDrawn?.(key);

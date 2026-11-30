@@ -14,10 +14,15 @@ export type OperationGridTarget = {
    * page narrower or wider) is drawn again, and said drawn again.
    */
   layout?: 'normal' | 'autoHeight';
+  /**
+   * Which of the image's lines the grid shows (an effect's tab, say): the same image with other lines is
+   * drawn again, and said drawn again.
+   */
+  lines?: string;
 };
 
-/** What one drawing is: an image, in its layout. */
-const drawing = (target: OperationGridTarget) => `${target.key}\u0001${target.layout ?? ''}`;
+/** What one drawing is: an image, in its layout, with the lines shown. */
+const drawing = (target: OperationGridTarget) => `${target.key}\u0001${target.layout ?? ''}\u0001${target.lines ?? ''}`;
 
 /** How long after an image was given a wait that has not ended is diagnosed in the console (never in production). */
 export const OPERATION_DRAW_DIAGNOSIS_MS = 5000;
@@ -196,7 +201,7 @@ export function useOperationGridDrawn({ api, root, target, onDrawn }: {
   api: GridApi | null;
   root: HTMLElement | null;
   target: OperationGridTarget | null;
-  onDrawn?: (key: string, layout?: OperationGridTarget['layout']) => void;
+  onDrawn?: (key: string, layout?: OperationGridTarget['layout'], lines?: string) => void;
 }): void {
   const awaited = useRef<OperationGridTarget | null>(null);
   const said = useRef<string | null>(null);
@@ -224,14 +229,14 @@ export function useOperationGridDrawn({ api, root, target, onDrawn }: {
     }
     awaited.current = null;
     said.current = drawing(image);
-    onDrawnRef.current?.(image.key, image.layout);
+    onDrawnRef.current?.(image.key, image.layout, image.lines);
   }, [api, root]);
 
   // After AG Grid's own effect, which hands it the new options (a child's effects run first).
   useEffect(() => {
     awaited.current = target && drawing(target) !== said.current ? target : null;
     look();
-  }, [target?.key, target?.layout, target?.rowData, target?.columnDefs, target?.pinnedBottomRowData, target?.width, look]);
+  }, [target?.key, target?.layout, target?.lines, target?.rowData, target?.columnDefs, target?.pinnedBottomRowData, target?.width, look]);
 
   // Outside production, an image still not drawn some seconds after it was given says once, in the
   // console, what the grid does not show yet. It never says the image drawn in the grid's place.
@@ -248,7 +253,7 @@ export function useOperationGridDrawn({ api, root, target, onDrawn }: {
       console.warn(`OperationGrid: the image ${key} is not drawn ${OPERATION_DRAW_DIAGNOSIS_MS / 1000} s after it was given: ${why}`);
     }, OPERATION_DRAW_DIAGNOSIS_MS);
     return () => clearTimeout(timer);
-  }, [target?.key, target?.layout, target?.rowData, target?.columnDefs, target?.pinnedBottomRowData, target?.width]);
+  }, [target?.key, target?.layout, target?.lines, target?.rowData, target?.columnDefs, target?.pinnedBottomRowData, target?.width]);
 
   useEffect(() => {
     if (!api || !root) return undefined;
