@@ -116,7 +116,8 @@
         "installation": "Installation"
       },
       "dataAccess": "Accès aux données",
-      "email": "Courriel"
+      "email": "Courriel",
+      "security": "Sécurité"
     },
     "platform": {
       "tenants": "Tenants",

@@ -1176,7 +1176,11 @@
       "smtp_from": "Expéditeur SMTP",
       "resend_api_key_set": "Clé d'API Resend définie",
       "resend_api_key_replaced": "Clé d'API Resend remplacée",
-      "resend_from_email": "Expéditeur Resend"
+      "resend_from_email": "Expéditeur Resend",
+      "session_idle_seconds": "Inactivité avant déconnexion (secondes)",
+      "password_reset_link_seconds": "Lien de réinitialisation du mot de passe (secondes)",
+      "invitation_link_seconds": "Lien d'invitation (secondes)",
+      "sign_in_event_retention_days": "Conservation des événements de connexion (jours)"
     },
     "history": {
       "empty": "Aucun historique",
@@ -1773,6 +1777,7 @@
       "incidents": "Incidents",
       "installation_ai_settings": "Paramètres IA de l'installation",
       "installation_email_settings": "Paramètres du courriel de l'installation",
+      "installation_security_settings": "Paramètres de sécurité de l'installation",
       "interface_attachments": "Pièces jointes d'interface",
       "interface_bindings": "Liaisons d'interface",
       "interface_companies": "Sociétés d'interface",
@@ -3578,5 +3583,25 @@
       "fileMissingKey": "La clé d'API (RESEND_API_KEY) manque dans le fichier de configuration : aucun courriel ne part.",
       "removeMessage": "La clé API enregistrée est supprimée. Aucun courriel ne part par Resend tant qu'aucune clé n'est réglée."
     }
+  },
+  "securitySettings": {
+    "title": "Sécurité",
+    "cloudScope": "Ces durées valent pour tous les espaces de travail de la plateforme.",
+    "sessionsSection": "Sessions et liens",
+    "sessionIdle": "Inactivité avant déconnexion",
+    "passwordResetLink": "Lien de réinitialisation du mot de passe",
+    "passwordResetLinkHint": "Sert aussi à confirmer la liaison d'un compte Microsoft.",
+    "invitationLink": "Lien d'invitation",
+    "sessionsNote": "Une nouvelle durée vaut pour les liens envoyés ensuite et pour chaque session à son prochain renouvellement.",
+    "retentionSection": "Conservation",
+    "signInEvents": "Événements de connexion (jours)",
+    "retentionConfirm": {
+      "title": "Raccourcir la conservation ?",
+      "messageCloud": "Les événements de connexion de plus de {{days}} jours seront supprimés cette nuit, dans toutes les organisations de l'installation. Ils ne pourront pas être récupérés.",
+      "messageSite": "Les événements de connexion de plus de {{days}} jours seront supprimés cette nuit, dans l'organisation. Ils ne pourront pas être récupérés.",
+      "confirm": "Raccourcir"
+    },
+    "loadFailed": "Les paramètres de sécurité n'ont pas pu être chargés.",
+    "saveFailed": "Le paramètre n'a pas pu être enregistré."
   }
 }

@@ -1176,7 +1176,11 @@
       "smtp_from": "SMTP-Absender",
       "resend_api_key_set": "Resend-API-Schlüssel gesetzt",
       "resend_api_key_replaced": "Resend-API-Schlüssel ersetzt",
-      "resend_from_email": "Resend-Absender"
+      "resend_from_email": "Resend-Absender",
+      "session_idle_seconds": "Inaktivität bis zur Abmeldung (Sekunden)",
+      "password_reset_link_seconds": "Link zum Zurücksetzen des Passworts (Sekunden)",
+      "invitation_link_seconds": "Einladungslink (Sekunden)",
+      "sign_in_event_retention_days": "Aufbewahrung der Anmeldeereignisse (Tage)"
     },
     "history": {
       "empty": "Noch kein Verlauf",
@@ -1773,6 +1777,7 @@
       "incidents": "Vorfälle",
       "installation_ai_settings": "KI-Einstellungen der Installation",
       "installation_email_settings": "E-Mail-Einstellungen der Installation",
+      "installation_security_settings": "Sicherheitseinstellungen der Installation",
       "interface_attachments": "Schnittstellenanhänge",
       "interface_bindings": "Schnittstellenbindungen",
       "interface_companies": "Unternehmen von Schnittstellen",
@@ -3578,5 +3583,25 @@
       "fileMissingKey": "Der API-Schlüssel (RESEND_API_KEY) fehlt in der Konfigurationsdatei: Es wird keine E-Mail gesendet.",
       "removeMessage": "Der gespeicherte API-Schlüssel wird gelöscht. Über Resend wird keine E-Mail gesendet, bis ein Schlüssel eingerichtet ist."
     }
+  },
+  "securitySettings": {
+    "title": "Sicherheit",
+    "cloudScope": "Diese Dauern gelten für alle Arbeitsbereiche der Plattform.",
+    "sessionsSection": "Sitzungen und Links",
+    "sessionIdle": "Inaktivität bis zur Abmeldung",
+    "passwordResetLink": "Link zum Zurücksetzen des Passworts",
+    "passwordResetLinkHint": "Dient auch zur Bestätigung der Verknüpfung eines Microsoft-Kontos.",
+    "invitationLink": "Einladungslink",
+    "sessionsNote": "Eine neue Dauer gilt für danach gesendete Links und für jede Sitzung bei ihrer nächsten Verlängerung.",
+    "retentionSection": "Aufbewahrung",
+    "signInEvents": "Anmeldeereignisse (Tage)",
+    "retentionConfirm": {
+      "title": "Aufbewahrung verkürzen?",
+      "messageCloud": "Anmeldeereignisse, die älter als {{days}} Tage sind, werden heute Nacht in allen Organisationen der Installation gelöscht. Sie können nicht wiederhergestellt werden.",
+      "messageSite": "Anmeldeereignisse, die älter als {{days}} Tage sind, werden heute Nacht in der Organisation gelöscht. Sie können nicht wiederhergestellt werden.",
+      "confirm": "Verkürzen"
+    },
+    "loadFailed": "Die Sicherheitseinstellungen konnten nicht geladen werden.",
+    "saveFailed": "Die Einstellung konnte nicht gespeichert werden."
   }
 }
