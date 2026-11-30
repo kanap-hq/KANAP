@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState, type ComponentType } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { Box } from '@mui/material';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { AgGridReact, type AgGridReactProps, type CustomCellRendererProps } from 'ag-grid-react';
@@ -16,6 +16,7 @@ import {
   operationColumnSizes,
   operationColumnWidths,
   operationGridMinWidth,
+  operationGridRoom,
   operationGridWidth,
   operationTitleCuts,
   type OperationColumn,
@@ -148,7 +149,7 @@ function useOperationTextMetrics(): [OperationTextMetrics | null, (probe: HTMLDi
   return [metrics, setProbe];
 }
 
-type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'components' | 'defaultColDef' | 'domLayout' | 'onGridSizeChanged' | 'localeText' | 'tooltipShowMode' | 'tooltipShowDelay' | 'loading' | 'overlayLoadingTemplate' | 'animateRows'> & {
+type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'components' | 'containerStyle' | 'defaultColDef' | 'domLayout' | 'onGridSizeChanged' | 'localeText' | 'tooltipShowMode' | 'tooltipShowDelay' | 'loading' | 'overlayLoadingTemplate' | 'animateRows'> & {
   columns: OperationColumnDef<Row>[];
   /**
    * The column that names the line (its `colId` or `field`), out of any group: kept in view when the
@@ -182,8 +183,14 @@ const GRID_COMPONENTS = { agColumnGroupHeader: OperationGroupHeader };
 export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loading, drawKey, onDrawn, ...gridProps }: OperationGridProps<Row>) {
   const localeText = useAgGridLocaleText();
   const [metrics, setProbe] = useOperationTextMetrics();
-  const [gridWidth, setGridWidth] = useState<number | null>(null);
-  const onGridSizeChanged = useCallback((event: Pick<GridSizeChangedEvent, 'clientWidth'>) => setGridWidth(event.clientWidth), []);
+  // The width AG Grid last reported, with the width this grid foresaw for its box at that moment.
+  const [reported, setReported] = useState<{ width: number; foreseen: number | null } | null>(null);
+  const gridWidth = reported?.width ?? null;
+  const foreseenRef = useRef<number | null>(null);
+  const onGridSizeChanged = useCallback(
+    (event: Pick<GridSizeChangedEvent, 'clientWidth'>) => setReported({ width: event.clientWidth, foreseen: foreseenRef.current }),
+    [],
+  );
 
   // Measured once per list, language and font: never while scrolling. The totals at the grid's foot
   // are measured with the lines. The sizes are those of the image given, whether the page waits or not:
@@ -194,13 +201,22 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
     [columns, rowData, footer, metrics],
   );
   const minWidth = operationGridMinWidth(sizes);
-  const narrow = gridWidth != null && gridWidth < minWidth;
+  // The width the grid gets for these columns, from the room its page gives it: the box keeps to the
+  // frame or takes the content area by its columns, so the width AG Grid last reported, measured for the
+  // former columns, would size the next ones and choose their mode wrongly, then again once reported.
+  // Without the browser's resize observer, the width AG Grid reports.
+  const [available, setAvailable] = useState<number | null>(null);
+  // AG Grid's report is the exact width; this grid foresees only how the box's width moves since then.
+  const foreseen = available != null ? operationGridRoom(available, minWidth) : null;
+  foreseenRef.current = foreseen;
+  const room = foreseen == null || reported?.foreseen == null ? (foreseen ?? gridWidth) : reported.width + foreseen - reported.foreseen;
+  const narrow = room != null && room < minWidth;
 
   // AG Grid gets plain columns: their widths set from the texts, and the line pinned when the columns do
   // not fit (a pinned column keeps its smallest width; `null` unpins it, as AG Grid keeps a stateful
   // attribute left undefined).
   const columnDefs = useMemo(() => {
-    const widths = operationColumnWidths(sizes, narrow ? null : gridWidth);
+    const widths = operationColumnWidths(sizes, narrow ? null : room);
     const cuts = operationTitleCuts(sizes, widths);
     const smallest = Object.fromEntries(sizes.map((size) => [size.id, size.min]));
     const leaf = ({ fit, ...col }: OperationColumn<Row>): ColDef<Row> => {
@@ -225,7 +241,7 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
         children: col.children.map(leaf),
       }
       : leaf(col)));
-  }, [columns, sizes, pinnedColumn, narrow, gridWidth, drawKey]);
+  }, [columns, sizes, pinnedColumn, narrow, room, drawKey]);
 
   // Whether the grid shows the image it was given, said once per image.
   const [api, setApi] = useState<GridApi | null>(null);
@@ -239,9 +255,40 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
     () => (drawKey ? { key: drawKey, rowData, columnDefs, pinnedBottomRowData: footer, width: gridWidth } : null),
     [drawKey, rowData, columnDefs, footer, gridWidth],
   );
-  useOperationGridDrawn({ api, root, target: drawTarget, onDrawn });
+  const [shownKey, setShownKey] = useState<string | null>(null);
+  const handleDrawn = useCallback((key: string) => {
+    setShownKey(key);
+    onDrawn?.(key);
+  }, [onDrawn]);
+  useOperationGridDrawn({ api, root, target: drawTarget, onDrawn: handleDrawn });
 
+  // Until the grid has drawn the image it was given, its box keeps the height it had with the image
+  // before (or with no image): AG Grid lays the next one out under the veil, in steps, and the page
+  // around the grid would follow each of them. At the signal the box takes the new image's height at once.
+  const holding = !!drawKey && drawKey !== shownKey;
+  const holdingRef = useRef(holding);
+  holdingRef.current = holding;
+  const heldHeight = useRef<number | null>(null);
+  useEffect(() => {
+    if (!root || typeof ResizeObserver === 'undefined') return undefined;
+    const page = root.parentElement;
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.target === page) setAvailable(Math.round(entry.contentRect.width));
+        else if (entry.target === root && !holdingRef.current) heldHeight.current = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
+      }
+    });
+    if (page) observer.observe(page);
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [root]);
+  const held = holding ? heldHeight.current : null;
+
+  // The narrow grid's own height, on AG Grid's element: under a held box the grid already lays out at the
+  // height it will show, so letting the box go reveals lines already drawn.
   const rows = rowData?.length ?? 0;
+  const narrowHeight = narrow ? `min(70vh, ${NARROW_HEADER_HEIGHT + rows * NARROW_ROW_HEIGHT}px)` : null;
+  const containerStyle = useMemo(() => (narrowHeight ? { height: narrowHeight } : undefined), [narrowHeight]);
   return (
     <Box
       ref={setRoot}
@@ -253,8 +300,9 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
         // page and lengthen it.
         position: 'relative',
         maxWidth: operationGridWidth(minWidth) ?? 'none',
-        ...(narrow ? { height: `min(70vh, ${NARROW_HEADER_HEIGHT + rows * NARROW_ROW_HEIGHT}px)` } : {}),
       }}
+      // A height of the moment, so on the element itself rather than one more class per height.
+      style={held != null ? { height: held, overflow: 'hidden' } : undefined}
       aria-busy={loading ? true : undefined}
     >
       <div ref={setProbe} aria-hidden style={PROBE_STYLE}>
@@ -272,6 +320,7 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
           columnDefs={columnDefs}
           components={GRID_COMPONENTS}
           defaultColDef={DEFAULT_COL_DEF}
+          containerStyle={containerStyle}
           domLayout={narrow ? 'normal' : 'autoHeight'}
           tooltipShowMode="whenTruncated"
           tooltipShowDelay={TOOLTIP_DELAY}

@@ -193,6 +193,14 @@ export function operationGridWidth(minWidth: number): number | undefined {
   return minWidth + NAME_ROOM <= FRAME_WIDTH ? FRAME_WIDTH : undefined;
 }
 
+/**
+ * The width AG Grid reports for the grid (inside its borders) in a page that gives it `available` px:
+ * the grid keeps to the frame or takes the content area by its columns (`operationGridWidth`).
+ */
+export function operationGridRoom(available: number, minWidth: number): number {
+  return Math.min(available, operationGridWidth(minWidth) ?? Number.POSITIVE_INFINITY) - GRID_BORDERS;
+}
+
 /** The columns of each title shown more than once (two groups name their columns alike), by title. */
 function sharedTitles(sizes: ReadonlyArray<OperationColumnSize>): OperationColumnSize[][] {
   const byTitle = new Map<string, OperationColumnSize[]>();

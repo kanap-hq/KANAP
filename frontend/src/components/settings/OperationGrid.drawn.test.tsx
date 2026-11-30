@@ -91,9 +91,67 @@ function observeSizes() {
   return () => act(() => { [...watching].forEach(({ callback, observer }) => callback([], observer)); });
 }
 
+/**
+ * The page's layout as the table of shapes plays it, which jsdom does not do: the width the page gives the
+ * grid, and the box's height (the one held on it, else the narrow grid's own, else its titles, the rows
+ * AG Grid has put in the page and the totals). The observers hear it as they would from the browser.
+ */
+function layOut(available: number) {
+  const watching = new Map<ResizeObserver, { callback: ResizeObserverCallback; targets: Set<Element> }>();
+  class Observer {
+    constructor(callback: ResizeObserverCallback) { watching.set(this as unknown as ResizeObserver, { callback, targets: new Set() }); }
+    observe(target: Element) { watching.get(this as unknown as ResizeObserver)!.targets.add(target); }
+    unobserve(target: Element) { watching.get(this as unknown as ResizeObserver)!.targets.delete(target); }
+    disconnect() { watching.get(this as unknown as ResizeObserver)!.targets.clear(); }
+  }
+  vi.stubGlobal('ResizeObserver', Observer);
+  let room = available;
+  let box: HTMLElement | null = null;
+  // The width AG Grid reads of its frame: the page's, up to the box's widest, inside the frame's borders.
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+    configurable: true,
+    get(this: HTMLElement) {
+      if (!this.classList.contains('ag-root-wrapper')) return 0;
+      const widest = Number.parseFloat(getComputedStyle(this.closest('[aria-busy], .MuiBox-root') ?? box ?? this).maxWidth);
+      return Math.min(room, Number.isFinite(widest) ? widest : room) - 2;
+    },
+  });
+  const height = (element: HTMLElement) => {
+    if (element.style.height) return Number.parseFloat(element.style.height);
+    const grid = element.lastElementChild as HTMLElement | null;
+    const narrow = grid?.style.height.match(/(\d+)px\)$/);
+    if (narrow) return Number(narrow[1]);
+    return 50 + 40 * element.querySelectorAll('.ag-center-cols-container .ag-row, .ag-floating-bottom .ag-row').length;
+  };
+  const entry = (target: Element): ResizeObserverEntry => {
+    const blockSize = target === box ? height(target as HTMLElement) : 0;
+    const inlineSize = target === box?.parentElement ? room : 0;
+    return { target, contentRect: { width: inlineSize, height: blockSize }, borderBoxSize: [{ blockSize, inlineSize }] } as unknown as ResizeObserverEntry;
+  };
+  return {
+    setRoom(width: number) { room = width; },
+    /** The box's height now, and the grid's layout (`autoHeight` when wide). */
+    look() {
+      return { height: box ? height(box) : null, wide: !!document.querySelector('.ag-layout-auto-height') };
+    },
+    /** A layout of the browser: each observer hears of the page and the box it watches. */
+    report() {
+      act(() => {
+        for (const [observer, { callback, targets }] of watching) {
+          const page = [...targets].find((target) => [...targets].some((other) => other.parentElement === target));
+          if (page) box = [...targets].find((target) => target.parentElement === page) as HTMLElement;
+          const entries = [...targets].filter((target) => target === box || target === box?.parentElement).map(entry);
+          callback(entries, observer);
+        }
+      });
+    },
+  };
+}
+
 describe('OperationGrid, drawn', () => {
   afterEach(() => {
     Object.defineProperty(HTMLElement.prototype, 'offsetHeight', OFFSET_HEIGHT);
+    delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
     vi.unstubAllGlobals();
   });
 
@@ -349,6 +407,118 @@ describe('OperationGrid, drawn', () => {
       warn.mockRestore();
     }
   });
+
+  // Each change of shape an operation's options make, both ways, from a wide page and a narrow one: the
+  // allocations group added to the amounts, alone, taken away; the page narrower than the columns, then
+  // wide again; one then two rows of totals, and back; the lines gone, then back.
+  it('keeps the box at the former image\'s height through each wait, then gives it the new one at the signal, and chooses the layout once', async () => {
+    const WIDE = 2400;
+    const NARROW = 150;
+    const ONLY_GROUP: OperationColumnDef<Row>[] = [COLUMNS[0], WITH_GROUP[2]];
+    // Allocations too wide for the frame the amounts keep to: the box takes the page's width.
+    const MANY_GROUP: OperationColumnDef<Row>[] = [...COLUMNS, {
+      headerName: 'Allocations',
+      children: ['Method', 'Company', 'Department', 'Cost centre', 'Share'].map((headerName, index) => ({
+        colId: `allocation-${index}`, field: 'method' as const, headerName, fit: { kind: 'label' as const, share: `allocation-${index}` },
+      })),
+    }];
+    const total = (currency: string): Row => ({ id: `total-${currency}`, name: `Total ${currency}`, status: '', method: '' });
+    type Shape = { name: string; columns: OperationColumnDef<Row>[]; room: number; totals: number; lines: number };
+    const start: Shape = { name: 'amounts', columns: COLUMNS, room: WIDE, totals: 0, lines: 3 };
+    const steps: Shape[] = [
+      { ...start, name: 'amounts and allocations', columns: WITH_GROUP },
+      { ...start, name: 'allocations', columns: ONLY_GROUP },
+      { ...start, name: 'amounts and allocations, again', columns: WITH_GROUP },
+      { ...start, name: 'amounts, again' },
+      { ...start, name: 'amounts and allocations wider than the frame', columns: MANY_GROUP },
+      { ...start, name: 'amounts in the frame again' },
+      { ...start, name: 'narrow', room: NARROW },
+      { ...start, name: 'narrow, allocations added', room: NARROW, columns: WITH_GROUP },
+      { ...start, name: 'narrow, allocations taken away', room: NARROW },
+      { ...start, name: 'wide' },
+      { ...start, name: 'one total', totals: 1 },
+      { ...start, name: 'two totals', totals: 2 },
+      { ...start, name: 'two totals, allocations added', totals: 2, columns: WITH_GROUP },
+      { ...start, name: 'one total, again', totals: 1 },
+      { ...start, name: 'no total' },
+      { ...start, name: 'no line', lines: 0 },
+      { ...start, name: 'lines again' },
+      { ...start, name: 'narrow, no line', room: NARROW, lines: 0 },
+      { ...start, name: 'narrow, lines again', room: NARROW },
+    ];
+    const lines = ['Alpha', 'Beta', 'Gamma'];
+    const page = layOut(start.room);
+    (window as any).zzLog = [];
+    const signals: Array<{ key: string; look: ReturnType<typeof page.look> }> = [];
+    const onDrawn = vi.fn((key: string) => { signals.push({ key, look: page.look() }); });
+    const draw2 = (shape: Shape, key: string, loading: boolean) => (
+      <ThemeProvider theme={createAppTheme('light')}>
+        <div>
+          <OperationGrid<Row>
+            columns={shape.columns}
+            rowData={rows(...lines.slice(0, shape.lines))}
+            pinnedColumn="name"
+            getRowId={(p) => p.data.id}
+            pinnedBottomRowData={['EUR', 'USD'].slice(0, shape.totals).map(total)}
+            loading={loading}
+            drawKey={key}
+            onDrawn={onDrawn}
+          />
+        </div>
+      </ThemeProvider>
+    );
+    const view = render(draw2(start, 'k0', true));
+    await waitFor(() => { page.report(); expect(onDrawn).toHaveBeenCalledWith('k0'); }, { timeout: 3000 });
+    view.rerender(draw2(start, 'k0', false));
+    page.report();
+
+    const table: Array<{ name: string; heights: number[]; layouts: boolean[]; wide: boolean; drawn: boolean }> = [];
+    for (const [index, shape] of steps.entries()) {
+      const key = `k${index + 1}`;
+      const before = page.look();
+      const seen = [before];
+      page.setRoom(shape.room);
+      view.rerender(draw2(shape, key, true));
+      seen.push(page.look());
+      await waitFor(() => {
+        page.report();
+        if (!onDrawn.mock.calls.some(([drawn]) => drawn === key)) seen.push(page.look());
+        expect(onDrawn).toHaveBeenCalledWith(key);
+      }, { timeout: 3000 });
+      seen.push(signals.find((signal) => signal.key === key)!.look);
+      // The page leaves its wait at the signal; the browser lays the page out again, twice.
+      view.rerender(draw2(shape, key, false));
+      page.report();
+      const after = page.look();
+      page.report();
+      seen.push(after, page.look());
+      table.push({
+        name: shape.name,
+        // The heights the box took, in order, each once.
+        heights: seen.map(({ height }) => height!).filter((height, at, all) => at === 0 || height !== all[at - 1]),
+        // The layouts the grid took after the former image's, in order, each once.
+        layouts: seen.slice(1).map(({ wide }) => wide).filter((wide, at, all) => at === 0 || wide !== all[at - 1]),
+        wide: after.wide,
+        drawn: true,
+      });
+    }
+    // The box's height for an image: the narrow grid's own (its titles and lines), else its titles, lines and totals.
+    const boxHeight = (shape: Shape) => (shape.room === NARROW ? 88 + 40 * shape.lines : 50 + 40 * (shape.lines + shape.totals));
+    const once = <T,>(former: T, next: T) => (former === next ? [next] : [former, next]);
+    expect(table).toEqual(steps.map((shape, index) => {
+      const former = index === 0 ? start : steps[index - 1];
+      return {
+        name: shape.name,
+        // From the former image's height straight to the new one's, at the signal.
+        heights: once(boxHeight(former), boxHeight(shape)),
+        // The former layout, then the new one, chosen once: never back and forth.
+        layouts: once(former.room === WIDE, shape.room === WIDE),
+        wide: shape.room === WIDE,
+        drawn: true,
+      };
+    }));
+    console.log('ZZ', JSON.stringify([...new Set((window as any).zzLog.map((x: unknown) => JSON.stringify(x)))]));
+  }, 60000);
 
   it('says nothing once it is gone, even while an image waits', async () => {
     const onDrawn = vi.fn();
