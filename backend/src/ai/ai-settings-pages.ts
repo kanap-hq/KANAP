@@ -338,6 +338,11 @@ function stem(word: string): string {
   return word.length >= 5 ? word.replace(/(?:ies|es|s|y|a|e|o)$/, '') : word;
 }
 
+/** The same word, a plural or singular ending aside: "devises" for "devise", not "plantillas" for "plan". */
+function sameWord(token: string, word: string): boolean {
+  return token.startsWith(stem(word)) && stem(token).length - stem(word).length <= 1;
+}
+
 /** A text of a page in the four languages: its words, and its words in each language. */
 type Field = { kind: 'setting' | 'name' | 'menu'; weight: number; tokens: Set<string>; languages: string[][]; settingIndex?: number };
 
@@ -360,59 +365,66 @@ function fieldMatches(target: Field, word: string): boolean {
 type Match = {
   /** The words of the query the page holds, in the query's order. */
   found: string[];
-  /** 2: the page's name is the words found ("Budget columns"); 1: it holds every one; 0: it does not. */
-  named: number;
-  /** The most query words one field holds: a setting named by every word ranks first. */
-  coverage: number;
-  /** Every word is found in the page's words of one language ("gel du budget" in French), not across languages. */
-  oneLanguage: boolean;
-  /** A field is all query words ("Dark" for "dark mode"), not a longer name that holds them. */
-  exact: boolean;
-  /** The letters the words lack in the closest words they start ("gel": "geler" 2, "Geltungsbereich" 12). */
+  /**
+   * On the words found: 1, a name, menu or setting of the page is these words in the person's
+   * language; 2, in another language; 3, one of them holds every word; 4, the words are spread
+   * over several of them.
+   */
+  quality: number;
+  /** The letters the words lack in the closest words they start, endings aside ("gel": "gele" 1, "Geltungsbereich" 12). */
   slack: number;
   /** Each word counted at the weight of the best field that holds it: setting, then name, then menu. */
   score: number;
   /** The settings that hold the most query words. */
   settings: number[];
+  /** The page's name holds every word found: the page is asked for by its name. */
+  named: boolean;
+  /** The page's name is the words found, in some language ("Colonnes budgétaires"). */
+  nameIsTheWords: boolean;
 };
 
 /** The words of the query the fields hold, and how well; null when they hold none. */
-function matchFields(fields: Field[], words: string[]): Match | null {
+function matchFields(fields: Field[], words: string[], language: AiScreenLanguage | null): Match | null {
   const found = words.filter((word) => fields.some((item) => fieldMatches(item, word)));
   if (found.length === 0) return null;
   const score = found.reduce((total, word) => total + Math.max(...fields.filter((item) => fieldMatches(item, word)).map((item) => item.weight)), 0);
   const held = (item: Field) => found.filter((word) => fieldMatches(item, word)).length;
-  const coverage = Math.max(0, ...fields.map(held));
-  // In one language, every word of the field that names something is one of the words found.
-  // A name made only of words that name nothing ("Settings") is never the words asked.
-  const whole = (item: Field) => item.languages.some((list) => {
-    const named = list.filter((token) => token.length >= 3);
-    return named.length > 0 && named.every((token) => found.some((word) => token.startsWith(stem(word))));
-  });
-  const name = fields.find((item) => item.kind === 'name');
-  const named = !name || held(name) < found.length ? 0 : whole(name) ? 2 : 1;
-  const oneLanguage = AI_SCREEN_LANGUAGES.some((_, code) => found.every((word) => fields.some((item) => item.languages[code]
-    .some((token) => token.startsWith(stem(word))))));
-  const exact = fields.some((item) => held(item) === coverage && whole(item));
+  // In one language, the field's words that name something are the words found, and only them.
+  const equalIn = (item: Field, code: number) => {
+    const named = item.languages[code].filter((token) => token.length >= 3);
+    return named.length > 0 && named.every((token) => found.some((word) => sameWord(token, word)))
+      && found.every((word) => named.some((token) => sameWord(token, word)));
+  };
+  const own = language === null ? -1 : AI_SCREEN_LANGUAGES.indexOf(language);
+  const equalAnywhere = (item: Field) => item.languages.some((_, code) => equalIn(item, code));
+  const quality = fields.some((item) => (own < 0 ? equalAnywhere(item) : equalIn(item, own))) ? 1
+    : fields.some(equalAnywhere) ? 2
+      : fields.some((item) => held(item) === found.length) ? 3 : 4;
   // The settings that hold the most words: "Devise de reporting" for "devise reporting", not every currency setting.
   const settingFields = fields.filter((item) => item.kind === 'setting' && held(item) > 0);
   const most = Math.max(0, ...settingFields.map(held));
   const settings = settingFields.filter((item) => held(item) === most).map((item) => item.settingIndex!);
   const slack = found.reduce((total, word) => total + Math.min(...fields.flatMap((item) => [...item.tokens])
-    .filter((token) => token.startsWith(stem(word))).map((token) => token.length - stem(word).length)), 0);
-  return { found, named, coverage, oneLanguage, exact, slack, score, settings };
+    .filter((token) => token.startsWith(stem(word))).map((token) => Math.max(0, stem(token).length - stem(word).length))), 0);
+  const name = fields.find((item) => item.kind === 'name');
+  return {
+    found, quality, slack, score, settings,
+    named: name !== undefined && held(name) === found.length,
+    nameIsTheWords: name !== undefined && equalAnywhere(name),
+  };
 }
 
 /**
- * Best first: the most words of the query found; then, on them, the page named by every word, the
- * most words in one field, every word in the page's words of one language, a field (name, menu or
- * setting) that is the words, the closest words; at equal quality, `rank` (a page the person opens,
- * then one they do not open, then the setting held by the operator); then the weights.
+ * Best first: the most words of the query found, then the quality of the match on them (see
+ * `Match.quality`: a prefix in another language's name never passes an equal name); at equal
+ * quality, `rank` (a page the person opens, then one they do not open, then the setting held by
+ * the operator); then the page whose own name is the words, then one whose name holds them, the
+ * closest words and the weights.
  */
 function compareMatches(left: Match, right: Match, rank = 0): number {
-  return (right.found.length - left.found.length) || (right.named - left.named) || (right.coverage - left.coverage)
-    || (Number(right.oneLanguage) - Number(left.oneLanguage)) || (Number(right.exact) - Number(left.exact))
-    || (left.slack - right.slack) || rank || (right.score - left.score);
+  return (right.found.length - left.found.length) || (left.quality - right.quality) || rank
+    || (Number(right.nameIsTheWords) - Number(left.nameIsTheWords)) || (Number(right.named) - Number(left.named))
+    || (left.slack - right.slack) || (right.score - left.score);
 }
 
 function better(left: Match | null, right: Match | null): boolean {
@@ -621,9 +633,9 @@ export function findSettings(input: {
           ? field('name', Object.fromEntries(AI_SCREEN_LANGUAGES.map((code) => [code, [...page.menu[code], page.label[code]]])) as Record<AiScreenLanguage, string[]>)
           : field('name', page.label),
         field('menu', page.menu),
-      ], words);
+      ], words, language);
       const hiddenFields = settingFields.filter((item) => hidden(item.settingIndex!));
-      const installation = hiddenFields.length > 0 ? matchFields(hiddenFields, words) : null;
+      const installation = hiddenFields.length > 0 ? matchFields(hiddenFields, words, language) : null;
       const inInstallation = better(installation, visible);
       const match = inInstallation ? installation : visible;
       if (!match) return;
@@ -699,7 +711,7 @@ function pageItem(
   const indexes = page.settings.map((_, index) => index);
   const seesAnything = indexes.some((index) => cardOpen(index) === null) || indexes.some(sees);
   const pageOpens = answer(options.open) === true;
-  const youCanOpen = pageOpens && seesAnything && (match.named > 0 || match.settings.length === 0 || listed.length > 0);
+  const youCanOpen = pageOpens && seesAnything && (match.named || match.settings.length === 0 || listed.length > 0);
   const changeRules = [options.change, ...listed.map((index) => page.settings[index].change ?? options.change)];
   const youCanChange = youCanOpen ? every(changeRules.map(answer)) : false;
   const hiddenRule = hidden.length > 0 ? oneOf(hidden.map((index) => cardOpen(index)!)) : null;
@@ -707,7 +719,7 @@ function pageItem(
   if (!youCanOpen) {
     // The settings found are all on cards the person does not see: their rule (a card's rule asks
     // more than the page's); otherwise the page's, else one of its cards.
-    const onHiddenCards = hiddenRule !== null && listed.length === 0 && match.named === 0;
+    const onHiddenCards = hiddenRule !== null && listed.length === 0 && !match.named;
     const missing = onHiddenCards ? hiddenRule : !pageOpens ? options.open
       : oneOf(indexes.filter((index) => cardOpen(index) !== null).map((index) => cardOpen(index)!));
     rightNeeded = describeSettingsRule(missing, context, language);

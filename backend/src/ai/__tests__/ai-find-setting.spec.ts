@@ -400,7 +400,7 @@ const EVERYDAY_QUESTIONS: Array<[string, 'en' | 'fr' | 'de' | 'es', string | nul
   ['durée de session', 'fr', 'org.ai', ['session']],
   ['durée maximale de session', 'fr', 'org.ai', ['session']],
   ['zona horaria', 'es', 'it.settings-lists', ['horaria']],
-  ['time zone', 'en', 'held', ['zone']],
+  ['time zone', 'en', 'it.settings-lists', ['time']],
   ['AI spending limit', 'en', 'contracts.decision-window', ['spending']],
   ['limite de dépenses IA', 'fr', 'contracts.decision-window', ['dépenses']],
   ['data backup', 'en', 'org.sample-data', ['backup']],
@@ -410,7 +410,7 @@ const EVERYDAY_QUESTIONS: Array<[string, 'en' | 'fr' | 'de' | 'es', string | nul
   ['single sign on', 'en', 'org.auth', ['single']],
   ['theme sombre', 'fr', 'account.appearance', ['theme']],
   ['logo de l\'entreprise', 'fr', 'org.branding', ['entreprise']],
-  // Found in the four languages whatever the person's, the closest words first.
+  // Found in the four languages whatever the person's, a name that is the words first.
   ['gel du budget', 'fr', 'budget.freeze', []],
   ['gel du budget', 'en', 'budget.freeze', []],
   ['budget freeze', 'fr', 'budget.freeze', []],
@@ -420,6 +420,10 @@ const EVERYDAY_QUESTIONS: Array<[string, 'en' | 'fr' | 'de' | 'es', string | nul
   ['Budgetspalten', 'fr', 'budget.columns', []],
   ['sources', 'en', 'portfolio.settings-classification', []],
   ['sources', 'fr', 'portfolio.settings-classification', []],
+  // "Plan" is a setting of the billing page: before a page whose Spanish name starts with it.
+  ['plan', 'en', 'org.billing', []],
+  ['plan', 'fr', 'org.billing', []],
+  ['plan', 'de', 'org.billing', []],
 ];
 
 async function testEverydayQuestions() {

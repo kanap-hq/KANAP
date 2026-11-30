@@ -729,19 +729,24 @@ page: `matched_settings` lists only the settings the person sees (a card's setti
 people its rule lets in), `you_can_change` is true only when they may change each one listed,
 and `more_settings_need` gives the right asked by settings found on a card they do not see,
 without naming them. Asked by its name, such a page opens when the person sees one of its
-cards. `ai-settings-access.spec.ts` checks these on a table of persons. The search needs every word the screen shows (accents and case
-aside, the four languages at once, whatever the person's): a word is on the screen when the
-search finds it in a field of some page. Words the screen never shows are left out when the
-known words are strictly more numerous ("Où se trouvent les devises de reporting ?");
-otherwise every word is required, and a question about something the screen does not have
-("délai de session") finds nothing. Words that name nothing ("settings", "mode", "where",
-the verbs of turning on) are left out on both sides. Best first, on the quality of the
-match: the page whose name is the words, then the page whose name holds them all (the
-pages of a person's account are named with "My account"), the most words in one field,
-every word in the page's words of one language, a field that is the words, the closest
-words ("gel" is closer to "geler" than to "Geltungsbereich"); at equal quality a page the
-person opens, then one they do not, then the setting held by the operator; then the
-weights (a setting name above the page name, above the menu). The
+cards. `ai-settings-access.spec.ts` checks these on a table of persons. A result is a page that holds at least one word of the
+question (accents and case aside, the four languages at once, whatever the person's; a word
+of a field starts with it, a plural ending or a final vowel aside). Each says `words_found`
+and `words_not_found`, the words of the question it holds and those it does not, as written;
+the tool description, the chat prompt and the MCP instructions tell the model that a result
+without the word the question is about is a lead, and that when no result holds every word
+the setting was not found. Nothing comes back only when no word of the question is on any
+settings page. Words that name nothing ("settings", "mode", "where", the verbs of turning on,
+"to be" and "to be found") are left out on both sides. Best first: the most words found, then
+the quality of the match on them (a page, menu or setting name that is the words in the
+person's language, then in another language, then a name that holds them all, then the
+words spread over several fields; a prefix never counts as the same word, so "Plantillas" is
+not "plan"); at equal quality a page the person opens, then one they do not, then the setting
+held by the operator; then the page whose own name is the words, then one whose name holds
+them (the pages of a person's account are named with "My account"), the closest words, and the
+weights (a setting name above the page name, above the menu). Every profile of the chat that
+offers tools offers `find_setting` (the web profile with web search); a question about where a
+setting is set changes the profile of a message only when that profile offers no tool. The
 address is given only when the person may open the page. In the cloud, the installation
 and platform pages, and the installation settings of a workspace page, come back as one
 `held_by: platform_operator` result without any screen name. It is offered on both
