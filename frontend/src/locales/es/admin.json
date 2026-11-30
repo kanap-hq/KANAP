@@ -449,16 +449,16 @@
       "offset": "Primera fila",
       "includeInactive": "Incluir inactivos",
       "include": "Detalles incluidos",
-      "budgetColumn": "Columna del presupuesto",
+      "budgetColumn": "Columna presupuestaria",
       "qTables": "Buscado en",
       "from": "Desde",
       "to": "Hasta",
       "involvedUser": "Persona implicada",
       "involvedTeam": "Equipo implicado",
-      "ownerTeam": "Equipo propietario",
+      "ownerTeam": "Equipo responsable",
       "consolidation": {
         "mapped": "Asignado al plan de consolidación",
-        "outside": "Cuenta de consolidación ausente del plan",
+        "outside": "Cuenta de consolidación que no existe en el plan",
         "unmapped": "Sin cuenta de consolidación"
       },
       "idColumn": "ID"

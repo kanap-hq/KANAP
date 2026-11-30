@@ -457,8 +457,8 @@
       "involvedTeam": "Beteiligtes Team",
       "ownerTeam": "Verantwortliches Team",
       "consolidation": {
-        "mapped": "Dem Konsolidierungsplan zugeordnet",
-        "outside": "Konsolidierungskonto fehlt im Plan",
+        "mapped": "Dem Konsolidierungskontenplan zugeordnet",
+        "outside": "Konsolidierungskonto fehlt im Konsolidierungskontenplan",
         "unmapped": "Ohne Konsolidierungskonto"
       },
       "idColumn": "ID"
