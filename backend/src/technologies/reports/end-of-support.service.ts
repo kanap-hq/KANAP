@@ -117,11 +117,16 @@ export function horizonOf(value: unknown): number {
   return n;
 }
 
-export function typeOf(value: unknown): DeadlineType | null {
-  if (value === undefined || value === null || value === '') return null;
-  const text = String(value);
-  if (!(DEADLINE_TYPES as readonly string[]).includes(text)) throw new BadRequestException(`type must be one of ${DEADLINE_TYPES.join(', ')}.`);
-  return text as DeadlineType;
+/** `type`: one deadline type, or several comma separated; nothing: every type. */
+export function typesOf(value: unknown): DeadlineType[] {
+  if (value === undefined || value === null || value === '') return [];
+  if (typeof value !== 'string') throw new BadRequestException('type must be given once.');
+  const types = value.split(',').map((part) => part.trim());
+  if (types.some((type) => !(DEADLINE_TYPES as readonly string[]).includes(type))) {
+    throw new BadRequestException(`type must be one of ${DEADLINE_TYPES.join(', ')}.`);
+  }
+  if (new Set(types).size !== types.length) throw new BadRequestException('type names a value twice.');
+  return types as DeadlineType[];
 }
 
 @Injectable()
@@ -139,13 +144,13 @@ export class EndOfSupportService {
     return row;
   }
 
-  /** The deadlines within `horizon_months` (6, 12, 24 or 36; 12 by default), optionally of one `type`. */
+  /** The deadlines within `horizon_months` (6, 12, 24 or 36; 12 by default), optionally of the types of `type`. */
   async deadlines(query: { horizon_months?: unknown; type?: unknown }, opts: ReportOpts, applications: ApplicationsReach) {
     const horizon = horizonOf(query.horizon_months);
-    const type = typeOf(query.type);
+    const types = typesOf(query.type);
     const { manager: mg, tenantId } = opts;
     const window = await this.window(mg, horizon);
-    const wants = (t: DeadlineType) => !type || type === t;
+    const wants = (t: DeadlineType) => types.length === 0 || types.includes(t);
 
     const candidates: Candidate[] = [];
     // An operating system is a technology version whose family is `operating_system`. One query
@@ -397,7 +402,7 @@ export class EndOfSupportService {
     }
     if (list !== 'deadlines') throw new BadRequestException('list must be deadlines or gaps.');
     const report = await this.deadlines(query, opts, applications);
-    const type = typeOf(query.type);
+    const types = typesOf(query.type);
     const months = fillLabel(report.horizon_months === 1 ? labels.monthsOne : labels.monthsOther, 'count', String(report.horizon_months));
     const count = (value: number | null): ReportCell => ({ kind: 'number', value: value ?? 0 });
     return {
@@ -406,7 +411,7 @@ export class EndOfSupportService {
       parameters: [
         [labels.view, labels.deadlinesSheet],
         [labels.horizon, months],
-        [labels.typeFilter, type ? labels[`type_${type}`] : labels.allTypes],
+        [labels.typeFilter, types.length > 0 ? types.map((type) => labels[`type_${type}`]).join(', ') : labels.allTypes],
       ],
       tables: [{
         key: 'deadlines',
