@@ -11,6 +11,9 @@ export type OperationGridTarget = {
   width: number | null;
 };
 
+/** How long after an image was given a wait that has not ended is diagnosed in the console (never in production). */
+export const OPERATION_DRAW_DIAGNOSIS_MS = 5000;
+
 /** The attribute each cell's rendering sets to the key of the image it drew (`OperationGrid`). */
 export const OPERATION_DRAW_MARK = 'data-operation-draw';
 
@@ -22,6 +25,11 @@ function rowTopInPage(row: HTMLElement): number | null {
 }
 
 const sameSet = (a: string[], b: string[]) => a.length === b.length && new Set([...a, ...b]).size === new Set(a).size;
+/** Whether `some` are all in `all`. */
+const within = (some: Iterable<string>, all: Iterable<string>) => {
+  const set = new Set(all);
+  return [...some].every((one) => set.has(one));
+};
 
 /** A cell's padding and borders, as AG Grid adds them to its content's height (`CellCtrl.setupAutoHeight`). */
 function cellExtraHeight(cell: HTMLElement): number {
@@ -34,8 +42,9 @@ function cellExtraHeight(cell: HTMLElement): number {
  * Whether AG Grid shows `target`, and has nothing left to do on it:
  * - its options: the very lines, columns and totals of the image, sized for the grid's width as it is now
  *   (a width AG Grid has not reported yet would size the columns again);
- * - its columns in the page: each row and the titles hold the cells of the columns shown, those of the
- *   image, under their titles, and no other;
+ * - its columns in the page: each row and the titles hold the cells of the columns in view, under their
+ *   titles, and no cell or title of a column the image does not show (AG Grid keeps a focused cell or
+ *   title of a shown column out of view: it is no column of another image);
  * - its cells: every cell in the page carries the mark of the image, set by its own rendering, so a row
  *   kept from the former image counts only once its cells are drawn again;
  * - its rows: every line in the page, at its place, each as tall as its tallest cell that sizes it (the
@@ -45,83 +54,125 @@ function cellExtraHeight(cell: HTMLElement): number {
  * until all is done, the rows on screen are not yet those of the image.
  */
 export function operationGridShows(api: GridApi, root: HTMLElement, target: OperationGridTarget): boolean {
-  if (api.isDestroyed()) return false;
-  if (api.getGridOption('rowData') !== target.rowData) return false;
-  if (api.getGridOption('columnDefs') !== target.columnDefs) return false;
-  if ((api.getGridOption('pinnedBottomRowData') ?? null) !== (target.pinnedBottomRowData ?? null)) return false;
-  if (!api.isAnimationFrameQueueEmpty()) return false;
+  return operationGridMismatch(api, root, target) === null;
+}
+
+/** A row of the grid by its `row-index`: a line (`3`), or a row pinned at the top (`t-0`) or bottom (`b-0`). */
+function pinnedRow(api: GridApi, rowIndex: string) {
+  const pinned = /^([tb])-(\d+)$/.exec(rowIndex);
+  if (!pinned) return undefined;
+  const index = Number(pinned[2]);
+  return pinned[1] === 't' ? api.getPinnedTopRow(index) : api.getPinnedBottomRow(index);
+}
+
+/**
+ * What `operationGridShows` finds the grid does not show yet, said with its values (for the diagnosis of
+ * a wait that does not end), or `null` once it shows the image.
+ */
+export function operationGridMismatch(api: GridApi, root: HTMLElement, target: OperationGridTarget): string | null {
+  if (api.isDestroyed()) return 'the grid is gone';
+  if (api.getGridOption('rowData') !== target.rowData) return 'the grid holds other lines';
+  if (api.getGridOption('columnDefs') !== target.columnDefs) return 'the grid holds other columns';
+  if ((api.getGridOption('pinnedBottomRowData') ?? null) !== (target.pinnedBottomRowData ?? null)) return 'the grid holds other totals';
+  if (!api.isAnimationFrameQueueEmpty()) return 'AG Grid still has rows or cells to draw';
   // AG Grid reports its width through the browser's resize observer: without one, it never does.
   const host = root.querySelector<HTMLElement>('.ag-root-wrapper');
-  if (!host) return false;
-  if (typeof ResizeObserver !== 'undefined' && host.clientWidth !== target.width) return false;
+  if (!host) return 'the grid is not in the page';
+  if (typeof ResizeObserver !== 'undefined' && host.clientWidth !== target.width) {
+    return `the columns are sized for a width of ${target.width}, the grid is ${host.clientWidth} wide`;
+  }
   // The columns of the image, and in the page the cells and titles of those in view.
   const leafIds = (defs: unknown): string[] => (defs as Array<{ children?: unknown; colId?: string; field?: string }>)
     .flatMap((def) => (def.children ? leafIds(def.children) : [String(def.colId ?? def.field)]));
   const shownIds = api.getAllDisplayedColumns().map((column) => column.getColId());
-  if (!sameSet(shownIds, leafIds(target.columnDefs))) return false;
+  const imageIds = leafIds(target.columnDefs);
+  if (!sameSet(shownIds, imageIds)) return `the grid shows the columns [${shownIds}], the image has [${imageIds}]`;
   const inView = api.getAllDisplayedVirtualColumns();
   const inViewIds = inView.map((column) => column.getColId());
   const titles = [...root.querySelectorAll<HTMLElement>('.ag-header-cell[col-id]')];
-  if (!sameSet(titles.map((title) => title.getAttribute('col-id')!), inViewIds)) return false;
+  const titleIds = titles.map((title) => title.getAttribute('col-id')!);
+  if (!within(inViewIds, titleIds) || !within(titleIds, shownIds)) {
+    return `the titles in the page are [${titleIds}], the columns in view [${inViewIds}], those shown [${shownIds}]`;
+  }
   for (const column of inView) {
     const title = titles.find((one) => one.getAttribute('col-id') === column.getColId());
     const text = title?.querySelector('.ag-header-cell-text')?.textContent ?? '';
-    if (text !== api.getDisplayNameForColumn(column, 'header')) return false;
+    const name = api.getDisplayNameForColumn(column, 'header');
+    if (text !== name) return `the title of ${column.getColId()} reads ${JSON.stringify(text)}, not ${JSON.stringify(name)}`;
   }
-  const groups = new Set<string>();
-  for (const column of inView) {
+  const groupsOf = (columns: typeof inView) => new Set(columns.flatMap((column) => {
     const group = column.getParent();
-    if (group && !group.isPadding()) groups.add(api.getDisplayNameForColumnGroup(group, 'header'));
-  }
+    return group && !group.isPadding() ? [api.getDisplayNameForColumnGroup(group, 'header')] : [];
+  }));
+  const groupsInView = groupsOf(inView);
+  const groupsShown = groupsOf(api.getAllDisplayedColumns());
   const groupTitles = [...root.querySelectorAll('.ag-header-group-cell .ag-header-group-text')]
     .map((title) => title.textContent ?? '').filter((text) => text !== '');
-  if (!sameSet(groupTitles, [...groups])) return false;
+  if (!within(groupsInView, groupTitles) || !within(groupTitles, groupsShown)) {
+    return `the group titles in the page are ${JSON.stringify(groupTitles)}, the groups in view ${JSON.stringify([...groupsInView])}`;
+  }
+  // The lines (the rendered nodes are those of the body: the pinned rows are apart).
   const displayed = api.getDisplayedRowCount();
   const rendered = api.getRenderedNodes();
   // A grid as tall as its lines draws every one of them; a narrow one, those in view.
-  if (api.getGridOption('domLayout') === 'autoHeight' && rendered.length !== displayed) return false;
+  if (api.getGridOption('domLayout') === 'autoHeight' && rendered.length !== displayed) {
+    return `${rendered.length} lines drawn of ${displayed}`;
+  }
   let next: number | null = null;
   for (let index = 0; index < displayed; index += 1) {
     const node = api.getDisplayedRowAtIndex(index);
-    if (!node || node.rowTop == null || node.rowHeight == null) return false;
-    if (next !== null && node.rowTop !== next) return false;
+    if (!node || node.rowTop == null || node.rowHeight == null) return `line ${index} has no place yet`;
+    if (next !== null && node.rowTop !== next) return `line ${index} starts at ${node.rowTop}, the line above ends at ${next}`;
     next = node.rowTop + node.rowHeight;
   }
   // In the page, the lines of the image and no other: a line of the former image still there would show
   // beside them.
   const body = root.querySelector('.ag-center-cols-container');
-  if (!body || body.querySelectorAll('.ag-row').length !== rendered.length) return false;
+  if (!body) return 'the grid has no body in the page';
+  const bodyRows = body.querySelectorAll('.ag-row').length;
+  if (bodyRows !== rendered.length) return `${bodyRows} line rows in the page, ${rendered.length} drawn`;
   for (const node of rendered) {
-    if (!body.querySelector(`.ag-row[row-index="${node.rowIndex}"]`)) return false;
+    if (!body.querySelector(`.ag-row[row-index="${node.rowIndex}"]`)) return `line ${node.rowIndex} is not in the page`;
   }
-  // Each row (its parts in every container: the pinned name, the centre) against its cells that size it,
-  // the cells of the columns in view, each drawn for the image.
+  // The rows pinned at the top and bottom (the totals): each in the page, and no other.
+  const pinnedExpected = [
+    ...Array.from({ length: api.getPinnedTopRowCount() }, (_, index) => `t-${index}`),
+    ...Array.from({ length: api.getPinnedBottomRowCount() }, (_, index) => `b-${index}`),
+  ];
+  const pinnedInPage = [...new Set([...root.querySelectorAll('.ag-floating-top .ag-row[row-index], .ag-floating-bottom .ag-row[row-index]')]
+    .map((row) => row.getAttribute('row-index')!))];
+  if (!sameSet(pinnedInPage, pinnedExpected)) return `the pinned rows in the page are [${pinnedInPage}], the grid has [${pinnedExpected}]`;
+  // Each row by its own `row-index` (its parts in every container: the pinned name, the centre): at its place,
+  // against its cells that size it, the cells of the columns in view, each drawn for the image.
   const least = api.getSizesForCurrentTheme().rowHeight;
+  const shown = new Set(shownIds);
   const rows = new Map<string, { height: number; needed: number; cells: string[] }>();
   for (const row of root.querySelectorAll<HTMLElement>('.ag-row[row-index]')) {
-    const bottom = !!row.closest('.ag-floating-bottom');
-    const index = Number(row.getAttribute('row-index'));
-    if (!bottom) {
-      const node = api.getDisplayedRowAtIndex(index);
-      if (!node || rowTopInPage(row) !== node.rowTop) return false;
-    }
-    const id = `${bottom ? 'bottom' : 'body'}:${index}`;
-    const entry = rows.get(id) ?? { height: Number.parseFloat(row.style.height), needed: 0, cells: [] };
+    const rowIndex = row.getAttribute('row-index')!;
+    const node = pinnedRow(api, rowIndex) ?? (/^\d+$/.test(rowIndex) ? api.getDisplayedRowAtIndex(Number(rowIndex)) : undefined);
+    if (!node) return `row ${rowIndex} in the page is no row of the grid`;
+    const top = rowTopInPage(row);
+    if (top !== node.rowTop) return `row ${rowIndex} sits at ${top}, its place is ${node.rowTop}`;
+    const entry = rows.get(rowIndex) ?? { height: Number.parseFloat(row.style.height), needed: 0, cells: [] };
+    // One pass over the row's cells: each of a shown column, drawn for the image, and those that size the row.
     for (const cell of row.querySelectorAll<HTMLElement>('.ag-cell[col-id]')) {
-      if (cell.querySelector(`[${OPERATION_DRAW_MARK}]`)?.getAttribute(OPERATION_DRAW_MARK) !== target.key) return false;
-      entry.cells.push(cell.getAttribute('col-id')!);
+      const id = cell.getAttribute('col-id')!;
+      if (!shown.has(id)) return `row ${rowIndex} holds a cell of ${id}, a column the image does not show`;
+      const mark = cell.querySelector(`[${OPERATION_DRAW_MARK}]`)?.getAttribute(OPERATION_DRAW_MARK) ?? null;
+      if (mark !== target.key) return `the cell ${id} of row ${rowIndex} is drawn for ${mark}, not ${target.key}`;
+      entry.cells.push(id);
+      if (cell.classList.contains('ag-cell-auto-height')) {
+        const wrapper = cell.querySelector<HTMLElement>(':scope > .ag-cell-wrapper');
+        if (wrapper) entry.needed = Math.max(entry.needed, wrapper.offsetHeight + cellExtraHeight(cell));
+      }
     }
-    for (const cell of row.querySelectorAll<HTMLElement>('.ag-cell-auto-height')) {
-      const wrapper = cell.querySelector<HTMLElement>(':scope > .ag-cell-wrapper');
-      if (wrapper) entry.needed = Math.max(entry.needed, wrapper.offsetHeight + cellExtraHeight(cell));
-    }
-    rows.set(id, entry);
+    rows.set(rowIndex, entry);
   }
-  for (const { height, needed, cells } of rows.values()) {
-    if (!sameSet(cells, inViewIds)) return false;
-    if (needed > 0 && height !== Math.max(needed, least)) return false;
+  for (const [rowIndex, { height, needed, cells }] of rows) {
+    if (!within(inViewIds, cells)) return `row ${rowIndex} holds the cells [${cells}], the columns in view are [${inViewIds}]`;
+    if (needed > 0 && height !== Math.max(needed, least)) return `row ${rowIndex} is ${height} tall, its cells need ${Math.max(needed, least)}`;
   }
-  return true;
+  return null;
 }
 
 /**
@@ -144,6 +195,9 @@ export function useOperationGridDrawn({ api, root, target, onDrawn }: {
   onDrawnRef.current = onDrawn;
   const observerRef = useRef<MutationObserver | null>(null);
   const frameRef = useRef<number | null>(null);
+  const warned = useRef<string | null>(null);
+  const grid = useRef({ api, root });
+  grid.current = { api, root };
 
   const look = useCallback(() => {
     const image = awaited.current;
@@ -169,6 +223,22 @@ export function useOperationGridDrawn({ api, root, target, onDrawn }: {
     awaited.current = target && target.key !== said.current ? target : null;
     look();
   }, [target?.key, target?.rowData, target?.columnDefs, target?.pinnedBottomRowData, target?.width, look]);
+
+  // Outside production, an image still not drawn some seconds after it was given says once, in the
+  // console, what the grid does not show yet. It never says the image drawn in the grid's place.
+  useEffect(() => {
+    if (import.meta.env.PROD || !target || target.key === said.current) return undefined;
+    const { key } = target;
+    const timer = setTimeout(() => {
+      const image = awaited.current;
+      const { api: shown, root: page } = grid.current;
+      if (!image || image.key !== key || warned.current === key) return;
+      warned.current = key;
+      const why = shown && page ? operationGridMismatch(shown, page, image) : 'the grid is not ready';
+      console.warn(`OperationGrid: the image ${key} is not drawn ${OPERATION_DRAW_DIAGNOSIS_MS / 1000} s after it was given: ${why}`);
+    }, OPERATION_DRAW_DIAGNOSIS_MS);
+    return () => clearTimeout(timer);
+  }, [target?.key, target?.rowData, target?.columnDefs, target?.pinnedBottomRowData, target?.width]);
 
   useEffect(() => {
     if (!api || !root) return undefined;

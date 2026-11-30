@@ -18,7 +18,7 @@ vi.mock('../AgGridBox', () => ({
 
 import type { GridApi } from 'ag-grid-community';
 import OperationGrid from './OperationGrid';
-import { operationGridShows } from './operationGridDrawn';
+import { OPERATION_DRAW_DIAGNOSIS_MS, operationGridShows } from './operationGridDrawn';
 import type { OperationColumnDef } from './operationGridSizes';
 
 type Row = { id: string; name: string; status: string; method?: string };
@@ -196,6 +196,26 @@ describe('OperationGrid, drawn', () => {
     for (const height of heights[0]) expect(height).toBeGreaterThanOrEqual(40);
   });
 
+  // The totals at the grid's foot, one row per currency: two rows pinned at the bottom, with and without a
+  // group of columns.
+  it.each([['without a group', COLUMNS], ['with a group', WITH_GROUP]] as const)('says an image drawn with two rows of totals at its foot, %s', async (_name, columns) => {
+    const onDrawn = vi.fn();
+    const totals: Row[] = [
+      { id: 'total-eur', name: 'Total EUR', status: '', method: '' },
+      { id: 'total-usd', name: 'Total USD', status: '', method: '' },
+    ];
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <OperationGrid<Row> columns={columns} rowData={rows('Alpha', 'Beta')} pinnedColumn="name" getRowId={(p) => p.data.id} pinnedBottomRowData={totals} drawKey="a" onDrawn={onDrawn} />
+      </ThemeProvider>,
+    );
+    await waitFor(() => expect(onDrawn).toHaveBeenCalledWith('a'));
+    // The rows of totals as AG Grid writes them in the page, each with the image's mark in every cell.
+    const foot = [...document.querySelectorAll('.ag-floating-bottom .ag-row')];
+    expect(foot.map((row) => row.getAttribute('row-index'))).toEqual(['b-0', 'b-1']);
+    expect([...new Set(marks())]).toEqual(['a']);
+  });
+
   // React draws a cell's content after AG Grid took the image, at a moment jsdom does not reproduce: the
   // check is read on the real grid's page, with one part of it from another image.
   it('never takes a page whose cells or columns belong to another image for the image', async () => {
@@ -250,6 +270,41 @@ describe('OperationGrid, drawn', () => {
     expect(shows()).toBe(false);
     group.remove();
     expect(shows()).toBe(true);
+    // A focused cell and title AG Grid keeps in the page for a shown column out of view (narrow grid,
+    // scrolled): the image is drawn all the same. One of a column the image does not show is not.
+    const inView = grid.getAllDisplayedVirtualColumns.bind(grid);
+    grid.getAllDisplayedVirtualColumns = () => inView().filter((column) => column.getColId() !== 'status');
+    try {
+      expect(shows()).toBe(true);
+      row.appendChild(stray);
+      expect(shows()).toBe(false);
+      stray.remove();
+    } finally {
+      grid.getAllDisplayedVirtualColumns = inView;
+    }
+    expect(shows()).toBe(true);
+  });
+
+  it('says once in the console, some seconds after, what the grid does not show of an image it cannot draw', async () => {
+    // A browser that never reports the grid's width: the columns wait for it, the image is never drawn.
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const onDrawn = vi.fn();
+      render(draw(rows('Alpha'), 'a', onDrawn));
+      await act(async () => { vi.advanceTimersByTime(OPERATION_DRAW_DIAGNOSIS_MS - 100); });
+      expect(warn).not.toHaveBeenCalled();
+      await act(async () => { vi.advanceTimersByTime(200); });
+      expect(onDrawn).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toMatch(/the image a is not drawn 5 s after it was given: the columns are sized for a width of null, the grid is 0 wide/);
+      await act(async () => { vi.advanceTimersByTime(3 * OPERATION_DRAW_DIAGNOSIS_MS); });
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+      warn.mockRestore();
+    }
   });
 
   it('says nothing once it is gone, even while an image waits', async () => {
