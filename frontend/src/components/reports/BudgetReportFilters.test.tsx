@@ -131,7 +131,7 @@ const ids = (rows: Row[] | undefined) => (rows ?? []).map((row) => row.id);
 const kept = (rows: Row[], filters: ColumnFilters | null) => (filters == null
   ? []
   : fakeAggregate(rows, { query: { filters }, spec: { groupBy: ['id'], measures: [], order: [{ by: 'key', index: 0, dir: 'ASC' }] } }).groups.map((group) => group.keys[0] as string));
-const keptBy = (rows: Row[], picks: Partial<ReportFilterPicks>) => kept(rows, reportFilterModels({ costCenterIds: null, runBuild: null, analytics: [], ...picks }));
+const keptBy = (rows: Row[], picks: Partial<ReportFilterPicks>) => kept(rows, reportFilterModels({ costCenterIds: null, runBuild: [], analytics: [], ...picks }));
 /** The lines the bar's picks keep, in id order. */
 const sorted = (list: string[]) => [...list].sort();
 
@@ -143,39 +143,44 @@ describe('reportFilterModels', () => {
     expect(keptBy(ROWS, { costCenterIds: under('grp') })).toEqual(['a', 'b', 'c']);
     expect(keptBy(ROWS, { costCenterIds: under('sub') })).toEqual(['c']);
     expect(keptBy(ROWS, { costCenterIds: under('cc2') })).toEqual(['b']);
-    expect(reportFilterModels({ costCenterIds: under('sub'), runBuild: null, analytics: [] })).toEqual({
+    expect(reportFilterModels({ costCenterIds: under('sub'), runBuild: [], analytics: [] })).toEqual({
       cost_center_id: { filterType: 'set', values: ['sub', 'cc3'] },
     });
   });
 
-  it('reads run, build and not set, alone or with a node', async () => {
-    expect(keptBy(ROWS, { runBuild: 'run' })).toEqual(['a', 'd']);
-    expect(keptBy(ROWS, { runBuild: 'build' })).toEqual(['b', 'e']);
-    expect(keptBy(ROWS, { runBuild: 'none' })).toEqual(['c', 'f']);
-    expect(keptBy(ROWS, { costCenterIds: under('grp'), runBuild: 'none' })).toEqual(['c']);
-    expect(reportFilterModels({ costCenterIds: null, runBuild: 'none', analytics: [] })).toEqual({ run_build: { filterType: 'set', values: [null] } });
+  it('reads run, build and not set, alone, together or with a node', async () => {
+    expect(keptBy(ROWS, { runBuild: ['run'] })).toEqual(['a', 'd']);
+    expect(keptBy(ROWS, { runBuild: ['build'] })).toEqual(['b', 'e']);
+    expect(keptBy(ROWS, { runBuild: ['none'] })).toEqual(['c', 'f']);
+    expect(keptBy(ROWS, { runBuild: ['run', 'none'] })).toEqual(['a', 'c', 'd', 'f']);
+    expect(keptBy(ROWS, { costCenterIds: under('grp'), runBuild: ['none'] })).toEqual(['c']);
+    expect(reportFilterModels({ costCenterIds: null, runBuild: ['none'], analytics: [] })).toEqual({ run_build: { filterType: 'set', values: [null] } });
+    expect(reportFilterModels({ costCenterIds: null, runBuild: ['build', 'none'], analytics: [] })).toEqual({ run_build: { filterType: 'set', values: ['build', null] } });
   });
 
   it('filters nothing when nothing is picked', async () => {
-    expect(reportFilterModels({ costCenterIds: null, runBuild: null, analytics: [] })).toEqual({});
+    expect(reportFilterModels({ costCenterIds: null, runBuild: [], analytics: [] })).toEqual({});
+    expect(reportFilterModels({ costCenterIds: null, runBuild: [], analytics: [['ax-nat', []]] })).toEqual({});
     expect(keptBy(ROWS, {})).toEqual(ids(ROWS));
   });
 
-  it('keeps the lines holding the picked value, or no value, on each picked dimension', async () => {
-    expect(keptBy(ROWS, { analytics: [['ax-nat', 'n-hw']] })).toEqual(['a', 'e']);
-    expect(keptBy(ROWS, { analytics: [['ax-nat', 'none']] })).toEqual(['b', 'd', 'f']);
-    expect(keptBy(ROWS, { analytics: [['ax-def', 'v-lic'], ['ax-nat', 'none']] })).toEqual(['b']);
-    expect(keptBy(ROWS, { runBuild: 'run', analytics: [['ax-def', 'v-lic']] })).toEqual(['a']);
-    expect(reportFilterModels({ costCenterIds: null, runBuild: null, analytics: [['ax-nat', 'none'], ['ax-def', 'v-lic']] })).toEqual({
+  it('keeps the lines holding a picked value, or no value, on each picked dimension', async () => {
+    expect(keptBy(ROWS, { analytics: [['ax-nat', ['n-hw']]] })).toEqual(['a', 'e']);
+    expect(keptBy(ROWS, { analytics: [['ax-nat', ['none']]] })).toEqual(['b', 'd', 'f']);
+    expect(keptBy(ROWS, { analytics: [['ax-nat', ['n-sw', 'none']]] })).toEqual(['b', 'c', 'd', 'f']);
+    expect(keptBy(ROWS, { analytics: [['ax-def', ['v-lic']], ['ax-nat', ['none']]] })).toEqual(['b']);
+    expect(keptBy(ROWS, { analytics: [['ax-def', ['v-lic', 'v-srv']], ['ax-nat', ['n-sw']]] })).toEqual(['c']);
+    expect(keptBy(ROWS, { runBuild: ['run'], analytics: [['ax-def', ['v-lic']]] })).toEqual(['a']);
+    expect(reportFilterModels({ costCenterIds: null, runBuild: [], analytics: [['ax-nat', ['none']], ['ax-def', ['v-lic', 'v-srv']]] })).toEqual({
       'analytics_id_ax-nat': { filterType: 'set', values: [null] },
-      'analytics_id_ax-def': { filterType: 'set', values: ['v-lic'] },
+      'analytics_id_ax-def': { filterType: 'set', values: ['v-lic', 'v-srv'] },
     });
   });
 });
 
 describe('parseAnalyticsParam', () => {
-  it('reads dimension and value pairs, skips malformed ones and keeps the first pair of a dimension', async () => {
-    expect(Array.from(parseAnalyticsParam('a:v1,b:none,:x,c:,d,a:v2'))).toEqual([['a', 'v1'], ['b', 'none']]);
+  it('reads dimension and value pairs by dimension, skips malformed ones and keeps a repeated pair once', async () => {
+    expect(Array.from(parseAnalyticsParam('a:v1,b:none,:x,c:,d,a:v2,a:v1'))).toEqual([['a', ['v1', 'v2']], ['b', ['none']]]);
     expect(parseAnalyticsParam(null).size).toBe(0);
   });
 });
@@ -217,7 +222,11 @@ async function renderBar(path: string, rows: Row[] = ROWS) {
   return view;
 }
 
-const costCenterInput = () => within(screen.getByTestId('bar')).queryByPlaceholderText('All cost centers') as HTMLInputElement | null;
+const costCenterInput = () => within(screen.getByTestId('bar')).queryByRole('combobox', { name: 'Cost center' });
+/** Closes the open list (Escape in its search field). */
+const closeList = () => fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search' }), { key: 'Escape' });
+const optionNames = () => within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent);
+const costCenterParam = () => new URLSearchParams(seen.search).get('costCenter');
 const runBuildSelect = () => screen.queryByRole('combobox', { name: 'Run or build' });
 const DIMENSION_NAMES = /^(Analytics dimension|Nature|Old split|Activity)$/;
 const dimensionSelects = () => screen.queryAllByRole('combobox', { name: DIMENSION_NAMES }).map((el) => el.getAttribute('aria-label'));
@@ -286,7 +295,28 @@ describe('BudgetReportFilters', () => {
 
   it('reads a group from the address and keeps the lines below it', async () => {
     await renderBar('/report?costCenter=grp');
-    expect(costCenterInput()?.value).toBe('GRP · IT department');
+    expect(costCenterInput()?.textContent).toBe('GRP · IT department');
+    expect(seen.kept).toEqual(['a', 'b', 'c']);
+  });
+
+  it('reads several nodes from the address and keeps the lines below any of them', async () => {
+    await renderBar('/report?costCenter=sub,out');
+    expect(costCenterInput()?.textContent).toBe('SUB · Node sub, OUT · Node out');
+    expect(seen.kept).toEqual(['c', 'd']);
+  });
+
+  it('shows a ticked group with every node below it ticked and inactive', async () => {
+    await renderBar('/report?costCenter=sub');
+    fireEvent.mouseDown(costCenterInput() as HTMLElement);
+    const row = (id: string) => screen.getByTestId(`cost-center-option-${id}`).closest('li') as HTMLElement;
+    expect(row('sub')).toHaveAttribute('aria-selected', 'true');
+    expect(row('sub')).not.toHaveAttribute('aria-disabled', 'true');
+    expect(row('cc3')).toHaveAttribute('aria-selected', 'true');
+    expect(row('cc3')).toHaveAttribute('aria-disabled', 'true');
+    expect(row('cc1')).toHaveAttribute('aria-selected', 'false');
+    // Ticking the group above drops the node below it from the address.
+    fireEvent.click(screen.getByTestId('cost-center-option-grp'));
+    expect(costCenterParam()).toBe('grp');
     expect(seen.kept).toEqual(['a', 'b', 'c']);
   });
 
@@ -298,8 +328,8 @@ describe('BudgetReportFilters', () => {
   });
 
   it('shows no line and says why for a node the tree does not hold, and clears it', async () => {
-    await renderBar('/report?costCenter=gone&scope=capex');
-    expect(costCenterInput()?.value).toBe('');
+    await renderBar('/report?costCenter=sub,gone&scope=capex');
+    expect(costCenterInput()?.textContent).toBe('SUB · Node sub, Value no longer available');
     expect(seen.kept).toEqual([]);
     expect(screen.getByRole('status').textContent).toContain('This cost center no longer exists or could not be loaded.');
 
@@ -331,48 +361,63 @@ describe('BudgetReportFilters', () => {
   it('writes both picks to the address and clears them', async () => {
     await renderBar('/report?scope=capex');
 
-    const input = costCenterInput() as HTMLInputElement;
-    fireEvent.mouseDown(input);
-    fireEvent.change(input, { target: { value: 'sub' } });
+    fireEvent.mouseDown(costCenterInput() as HTMLElement);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search' }), { target: { value: 'cc3' } });
     // A group is a pick in a report; the search keeps its ancestors so the list still reads as a tree.
-    const option = await screen.findByTestId('cost-center-option-sub');
-    fireEvent.click(option);
-    expect(new URLSearchParams(seen.search).get('costCenter')).toBe('sub');
+    const rows = within(screen.getByRole('listbox')).getAllByRole('option');
+    // Each row: its code and name, indented by depth, its path as a hint below the top level.
+    expect(rows.map((row) => row.querySelector('[data-testid^="cost-center-option-"]')?.textContent)).toEqual(['GRP · IT department', 'SUB · Node sub', 'CC3 · Node cc3']);
+    expect(rows.map((row) => row.querySelector('span[hidden]')?.textContent ?? null)).toEqual([null, 'Node sub', 'Node cc3']);
+    fireEvent.click(await screen.findByTestId('cost-center-option-sub'));
+    expect(costCenterParam()).toBe('sub');
     // Filter changes replace the entry: Back leaves the report instead of stepping through picks.
     expect(seen.navigation).toBe('REPLACE');
     expect(new URLSearchParams(seen.search).get('scope')).toBe('capex');
     expect(seen.kept).toEqual(['c']);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search' }), { target: { value: '' } });
+    fireEvent.click(screen.getByTestId('cost-center-option-out'));
+    expect(costCenterParam()).toBe('sub,out');
+    expect(seen.kept).toEqual(['c', 'd']);
+    closeList();
+    expect(costCenterInput()?.textContent).toBe('SUB · Node sub, OUT · Node out');
 
-    const select = runBuildSelect() as HTMLElement;
-    fireEvent.mouseDown(select);
-    const listbox = screen.getByRole('listbox');
-    expect(within(listbox).getAllByRole('option').map((o) => o.textContent)).toEqual(['All', 'Run', 'Build', 'Not set']);
-    fireEvent.click(within(listbox).getByRole('option', { name: 'Not set' }));
+    fireEvent.mouseDown(runBuildSelect() as HTMLElement);
+    expect(optionNames()).toEqual(['All', 'Run', 'Build', 'Not set']);
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Not set' }));
     expect(new URLSearchParams(seen.search).get('runBuild')).toBe('none');
     expect(seen.navigation).toBe('REPLACE');
     expect(seen.kept).toEqual(['c']);
-
-    fireEvent.mouseDown(runBuildSelect() as HTMLElement);
-    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Build' }));
-    expect(new URLSearchParams(seen.search).get('runBuild')).toBe('build');
-    expect(seen.kept).toEqual([]);
-
-    fireEvent.mouseDown(runBuildSelect() as HTMLElement);
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Run' }));
+    expect(new URLSearchParams(seen.search).get('runBuild')).toBe('none,run');
+    expect(seen.kept).toEqual(['c', 'd']);
     fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'All' }));
     expect(new URLSearchParams(seen.search).has('runBuild')).toBe(false);
+    closeList();
+    expect(runBuildSelect()?.textContent).toBe('All');
 
-    const clear = within(screen.getByTestId('bar')).getByTitle('Clear');
-    await act(async () => { fireEvent.click(clear); });
+    fireEvent.mouseDown(costCenterInput() as HTMLElement);
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'All cost centers' }));
     expect(new URLSearchParams(seen.search).has('costCenter')).toBe(false);
     expect(seen.kept).toEqual(ids(ROWS));
   });
 
+  it('reads every kind of spend ticked as all of them, and an address of one value as before', async () => {
+    const view = await renderBar('/report?runBuild=run,build,none');
+    expect(runBuildSelect()?.textContent).toBe('All');
+    expect(seen.kept).toEqual(ids(ROWS));
+    view.unmount();
+
+    await renderBar('/report?runBuild=build');
+    expect(runBuildSelect()?.textContent).toBe('Build');
+    expect(seen.kept).toEqual(['b', 'e']);
+  });
+
   it('lists a disabled node and lets a report pick it', async () => {
     await renderBar('/report');
-    const input = costCenterInput() as HTMLInputElement;
-    fireEvent.mouseDown(input);
+    fireEvent.mouseDown(costCenterInput() as HTMLElement);
     const option = await screen.findByTestId('cost-center-option-cc2');
     expect(option.closest('li')).not.toHaveAttribute('aria-disabled', 'true');
+    expect(option.closest('li')).toHaveTextContent('Disabled');
     fireEvent.click(option);
     expect(new URLSearchParams(seen.search).get('costCenter')).toBe('cc2');
     expect(seen.kept).toEqual(['b']);
@@ -412,8 +457,7 @@ describe('BudgetReportFilters dimensions', () => {
   it('offers the values the lines hold, by name, then no value', async () => {
     await renderBar('/report', ROWS.filter((row) => row.id !== 'e'));
     fireEvent.mouseDown(dimensionSelect('Nature'));
-    const listbox = screen.getByRole('listbox');
-    expect(within(listbox).getAllByRole('option').map((o) => o.textContent)).toEqual(['All', 'Hardware', 'Software', 'No value']);
+    expect(optionNames()).toEqual(['All', 'Hardware', 'Software', 'No value']);
   });
 
   it('offers the values in the dimension order, a value the order does not list last', async () => {
@@ -428,8 +472,7 @@ describe('BudgetReportFilters dimensions', () => {
       params: expect.objectContaining({ axis_id: 'ax-nat', sort: 'sort_order:ASC', includeDisabled: '1' }),
     }));
     fireEvent.mouseDown(dimensionSelect('Nature'));
-    const listbox = screen.getByRole('listbox');
-    expect(within(listbox).getAllByRole('option').map((o) => o.textContent)).toEqual(['All', 'Software', 'Hardware', 'No value']);
+    expect(optionNames()).toEqual(['All', 'Software', 'Hardware', 'No value']);
   });
 
   it('shows a dimension the address names although no line holds a value on it', async () => {
@@ -441,34 +484,47 @@ describe('BudgetReportFilters dimensions', () => {
 
   it('writes each pick to the address, replacing the entry, and clears them', async () => {
     await renderBar('/report?scope=capex');
+    const tick = (name: string) => fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name }));
 
     fireEvent.mouseDown(dimensionSelect('Nature'));
-    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Hardware' }));
+    tick('Hardware');
     expect(analyticsParam()).toBe('ax-nat:n-hw');
     expect(seen.navigation).toBe('REPLACE');
     expect(new URLSearchParams(seen.search).get('scope')).toBe('capex');
     expect(seen.kept).toEqual(['a', 'e']);
+    closeList();
 
     fireEvent.mouseDown(dimensionSelect('Analytics dimension'));
-    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Licences' }));
+    tick('Licences');
     expect(analyticsParam()).toBe('ax-nat:n-hw,ax-def:v-lic');
     expect(seen.kept).toEqual(['a']);
+    closeList();
 
+    // Two values of a dimension: the pair repeats it, and the lines hold either.
     fireEvent.mouseDown(dimensionSelect('Nature'));
-    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'No value' }));
+    tick('No value');
+    expect(analyticsParam()).toBe('ax-nat:n-hw,ax-nat:none,ax-def:v-lic');
+    expect(seen.kept).toEqual(['a', 'b']);
+    tick('Hardware');
     expect(analyticsParam()).toBe('ax-nat:none,ax-def:v-lic');
     expect(seen.kept).toEqual(['b']);
-
-    fireEvent.mouseDown(dimensionSelect('Nature'));
-    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'All' }));
+    tick('All');
     expect(analyticsParam()).toBe('ax-def:v-lic');
     expect(seen.kept).toEqual(['a', 'b']);
+    closeList();
+    expect(dimensionSelect('Nature').textContent).toBe('All');
 
     fireEvent.mouseDown(dimensionSelect('Analytics dimension'));
-    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'All' }));
+    tick('All');
     expect(new URLSearchParams(seen.search).has('analytics')).toBe(false);
     expect(seen.navigation).toBe('REPLACE');
     expect(seen.kept).toEqual(ids(ROWS));
+  });
+
+  it('reads two values of a dimension from the address and shows them', async () => {
+    await renderBar('/report?analytics=ax-nat:n-sw,ax-nat:n-hw');
+    expect(dimensionSelect('Nature').textContent).toBe('Software, Hardware');
+    expect(seen.kept).toEqual(['a', 'c', 'e']);
   });
 
   it('reads the picks from the address and ignores a pair naming an unknown or disabled dimension', async () => {
@@ -541,10 +597,15 @@ describe('BudgetReportFilters dimensions', () => {
   });
 
   it('names a picked value that no line holds from the value itself', async () => {
-    get.mockResolvedValue({ data: { id: 'n-gone', axis_id: 'ax-nat', name: 'Travel' } });
-    await renderBar('/report?analytics=ax-nat:n-gone');
-    expect(seen.kept).toEqual([]);
-    expect(await within(dimensionSelect('Nature')).findByText('Travel')).toBeInTheDocument();
+    get.mockImplementation(async (url: string) => {
+      if (url === '/analytics-categories/n-gone') return { data: { id: 'n-gone', axis_id: 'ax-nat', name: 'Travel' } };
+      if (url === '/analytics-categories/n-deleted') throw Object.assign(new Error('Not found'), { response: { status: 404 } });
+      return { data: {} };
+    });
+    await renderBar('/report?analytics=ax-nat:n-hw,ax-nat:n-gone,ax-nat:n-deleted');
+    expect(seen.kept).toEqual(['a', 'e']);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(dimensionSelect('Nature').textContent).toBe('Hardware, Travel, Value no longer available');
     expect(get).toHaveBeenCalledWith('/analytics-categories/n-gone');
   });
 });

@@ -265,27 +265,29 @@ export type RunBuildPick = 'run' | 'build' | 'none';
 export const NO_ANALYTICS_VALUE = 'none';
 
 export interface ReportFilterPicks {
-  /** The picked node and every node below it, or null for every line. */
+  /** The picked nodes and every node below each of them, or null for every line. */
   costCenterIds: readonly string[] | null;
-  runBuild: RunBuildPick | null;
-  /** Per dimension id, a value id or `none`. */
-  analytics: ReadonlyArray<readonly [string, string]>;
+  /** The kinds of spend kept (any of them); empty for every line. */
+  runBuild: readonly RunBuildPick[];
+  /** Per dimension id, the values kept (any of them): value ids or `none`. Each dimension applies. */
+  analytics: ReadonlyArray<readonly [string, readonly string[]]>;
   /** Only the lines that declare FTE (in some year and column). */
   withFte?: boolean;
 }
 
 /**
  * The bar's picks as column filters, keeping what the browser used to keep:
- * the lines under the node (lines without a cost center drop out), of the
- * kind of spend (`none`: neither run nor build), holding the value on each
- * dimension (`none`: holding none).
+ * the lines under the nodes (lines without a cost center drop out), of one of
+ * the kinds of spend (`none`: neither run nor build), holding one of the values
+ * on each dimension (`none`: holding none).
  */
 export function reportFilterModels(picks: ReportFilterPicks): ColumnFilters {
   const filters: ColumnFilters = {};
   if (picks.costCenterIds) filters.cost_center_id = keepValues([...picks.costCenterIds]);
-  if (picks.runBuild) filters.run_build = keepValues([picks.runBuild === 'none' ? null : picks.runBuild]);
-  for (const [axisId, value] of picks.analytics) {
-    filters[analyticsIdField(axisId)] = keepValues([value === NO_ANALYTICS_VALUE ? null : value]);
+  if (picks.runBuild.length > 0) filters.run_build = keepValues(picks.runBuild.map((pick) => (pick === 'none' ? null : pick)));
+  for (const [axisId, values] of picks.analytics) {
+    if (values.length === 0) continue;
+    filters[analyticsIdField(axisId)] = keepValues(values.map((value) => (value === NO_ANALYTICS_VALUE ? null : value)));
   }
   if (picks.withFte) filters[HAS_FTE_FIELD] = keepValues(['yes']);
   return filters;

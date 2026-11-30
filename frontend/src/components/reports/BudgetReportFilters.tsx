@@ -3,7 +3,9 @@ import { Box, Link as MLink, MenuItem, TextField } from '@mui/material';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import CostCenterSelect from '../fields/CostCenterSelect';
+import CostCenterMultiSelect from '../fields/CostCenterMultiSelect';
+import MultiChoiceField from '../fields/MultiChoiceField';
+import { useHeldChoices } from '../fields/useHeldChoices';
 import { useCostCenterCount, useCostCenterTree, type CostCenterTree } from '../../hooks/useCostCenterTree';
 import { useAnalyticsAxes, type AnalyticsAxes } from '../../hooks/useAnalyticsAxes';
 import { analyticsValueOrderKey, getAnalyticsValue, getAnalyticsValuesInOrder } from '../../services/analytics';
@@ -35,29 +37,42 @@ const RUN_BUILD_FILTERS: readonly RunBuildFilter[] = ['run', 'build', 'none'];
 
 export { NO_ANALYTICS_VALUE };
 
+/** `?costCenter=<id>,…`: the picked nodes, each with every node below it. */
 export const COST_CENTER_PARAM = 'costCenter';
+/** `?runBuild=<run|build|none>,…`: the lines of any of these kinds of spend. */
 export const RUN_BUILD_PARAM = 'runBuild';
 /** `?fte=with`: only the lines that declare FTE (in some year and column); absent: every line. */
 export const FTE_ITEMS_PARAM = 'fte';
 const FTE_ITEMS_WITH = 'with';
-/** `?analytics=<dimension id>:<value id or none>,…`, one pair per narrowed dimension. */
+/**
+ * `?analytics=<dimension id>:<value id or none>,…`, one pair per picked value: a dimension narrowed
+ * to two values comes twice. The lines hold any of a dimension's values, on every dimension named.
+ */
 export const ANALYTICS_PARAM = 'analytics';
-/** The pairs of `?analytics=`, in address order; a malformed pair is skipped, a repeated dimension keeps its first. */
-export function parseAnalyticsParam(raw: string | null | undefined): Map<string, string> {
-  const picks = new Map<string, string>();
+
+/** The values of a comma list, in address order, each once. */
+function listParam(raw: string | null | undefined): string[] {
+  return Array.from(new Set((raw ?? '').split(',').map((part) => part.trim()).filter(Boolean)));
+}
+
+/** The values picked per dimension in `?analytics=`, in address order; a malformed pair is skipped, a repeated pair kept once. */
+export function parseAnalyticsParam(raw: string | null | undefined): Map<string, string[]> {
+  const picks = new Map<string, string[]>();
   for (const part of (raw ?? '').split(',')) {
     const at = part.indexOf(':');
     if (at <= 0) continue;
     const axisId = part.slice(0, at).trim();
     const value = part.slice(at + 1).trim();
-    if (!axisId || !value || picks.has(axisId)) continue;
-    picks.set(axisId, value);
+    if (!axisId || !value) continue;
+    const values = picks.get(axisId) ?? [];
+    if (!values.includes(value)) values.push(value);
+    picks.set(axisId, values);
   }
   return picks;
 }
 
-function formatAnalyticsParam(picks: ReadonlyMap<string, string>): string | null {
-  const parts = Array.from(picks, ([axisId, value]) => `${axisId}:${value}`);
+function formatAnalyticsParam(picks: ReadonlyMap<string, readonly string[]>): string | null {
+  const parts = Array.from(picks).flatMap(([axisId, values]) => values.map((value) => `${axisId}:${value}`));
   return parts.length > 0 ? parts.join(',') : null;
 }
 
@@ -82,23 +97,25 @@ export type BudgetReportFilterState = {
   tree: CostCenterTree;
   /** The tenant has a node: the cost center picker shows (known from a count, without the tree). */
   hasCostCenters: boolean;
-  /** The node in the address, once the tree knows it. */
-  costCenterId: string | null;
+  /** The nodes in the address, in its order (the picker names those the tree does not hold). */
+  costCenterIds: readonly string[];
   /** The address names a node the tree failed to load or does not hold: the report shows no line. */
   costCenterMissing: boolean;
-  runBuild: RunBuildFilter | null;
+  /** The kinds of spend picked; empty: every line. */
+  runBuild: readonly RunBuildFilter[];
   /** Only the lines that declare FTE (`?fte=with`). */
   withFte: boolean;
   analyticsAxes: AnalyticsAxes;
-  /** The applied picks by enabled dimension, in dimension order: a value id or `none`. */
-  analytics: ReadonlyMap<string, string>;
+  /** The applied picks by enabled dimension, in dimension order: value ids or `none`. */
+  analytics: ReadonlyMap<string, readonly string[]>;
   /** The address names dimension values but the dimensions failed to load: the report shows no line. */
   analyticsMissing: boolean;
-  setCostCenterId: (id: string | null) => void;
-  setRunBuild: (value: RunBuildFilter | null) => void;
+  /** The picked nodes; none: every line. */
+  setCostCenterIds: (ids: string[]) => void;
+  setRunBuild: (values: RunBuildFilter[]) => void;
   setWithFte: (value: boolean) => void;
-  /** A value id, `none`, or null to stop narrowing on that dimension. */
-  setAnalyticsValue: (axisId: string, value: string | null) => void;
+  /** Value ids and `none`; none to stop narrowing on that dimension. */
+  setAnalyticsValues: (axisId: string, values: string[]) => void;
   /** Drops every dimension pick from the address. */
   clearAnalytics: () => void;
   /**
@@ -108,9 +125,9 @@ export type BudgetReportFilterState = {
    */
   queryFilters: ColumnFilters | null;
   /**
-   * The picks as the table exports read them (`reports/budget/<report>/export`): the address's node
-   * (the server expands it, and refuses one it does not hold), run or build, `fte=with` and the applied
-   * dimension pairs (those of the address while the dimensions cannot be read).
+   * The picks as the table exports read them (`reports/budget/<report>/export`): the address's nodes
+   * (the server expands them, and refuses one it does not hold), the kinds of spend, `fte=with` and the
+   * applied dimension pairs (those of the address while the dimensions cannot be read).
    */
   exportParams: Record<'costCenter' | 'runBuild' | 'fte' | 'analytics', string | undefined>;
   /** What the pickers offer, from every line of the report's window. */
@@ -118,20 +135,24 @@ export type BudgetReportFilterState = {
 };
 
 const NO_AXIS_VALUES: ReadonlyMap<string, AxisValueOption[]> = new Map();
+const NO_VALUES: readonly string[] = [];
 
 /** A one-line notice in the filter row, and its way out. */
 const filterNoticeSx = { alignSelf: 'center', fontSize: 13, color: 'kanap.text.secondary' } as const;
 const filterNoticeLinkSx = { fontSize: 'inherit', verticalAlign: 'baseline' } as const;
 
 /**
- * Cost center, run/build, items with FTE and analytics values of a budget report, kept in
+ * Cost centers, run/build, items with FTE and analytics values of a budget report, kept in
  * `?costCenter=`, `?runBuild=`, `?fte=with` and `?analytics=` so a link opens the report already
- * narrowed. Items with FTE keeps the lines that declare FTE in any year and column, whatever the
+ * narrowed. Each filter but items with FTE takes several values, comma separated, and keeps the
+ * lines holding any of them; the filters apply together. An address of one value reads as before.
+ * Items with FTE keeps the lines that declare FTE in any year and column, whatever the
  * report sums (amounts or FTE). A group stands for every node below
  * it, disabled ones included: a line keeps a disabled cost center, and its amounts still belong to the
- * group. A pair naming an unknown or disabled dimension, or one that does not apply to the report's
- * line type, is ignored: the bar has no select to show or clear it. Dimensions that failed to load
- * make every pair unreadable: like a missing cost center, the report then shows nothing and says why.
+ * group; several nodes keep the lines of any of them. A pair naming an unknown or disabled dimension,
+ * or one that does not apply to the report's line type, is ignored: the bar has no select to show or
+ * clear it. Dimensions that failed to load make every pair unreadable: like a missing cost center,
+ * the report then shows nothing and says why.
  *
  * `scope` and `years` are the report's: the pickers offer what the lines of its window hold (the
  * lines still active on 1 January of the earliest year it reads), whatever the picks.
@@ -140,29 +161,33 @@ export function useBudgetReportFilters({ scope, years }: { scope: BudgetScope; y
   const { t } = useTranslation('ops');
   const analyticsAxes = useAnalyticsAxes({ scope: scope === 'all' ? null : scope });
   const [params, setParams] = useSearchParams();
-  const rawCostCenter = params.get(COST_CENTER_PARAM) || null;
+  const rawCostCenter = params.get(COST_CENTER_PARAM);
+  const costCenterIds = useMemo(() => listParam(rawCostCenter), [rawCostCenter]);
+  const namesNodes = costCenterIds.length > 0;
   // The tree only for an address that names a node (its subtree and its label); the picker loads
   // it when opened. Otherwise whether to show the picker comes from the count.
-  const tree = useCostCenterTree({ enabled: rawCostCenter != null });
-  const costCenterCount = useCostCenterCount({ enabled: rawCostCenter == null });
+  const tree = useCostCenterTree({ enabled: namesNodes });
+  const costCenterCount = useCostCenterCount({ enabled: !namesNodes });
   // From whichever was asked: a tree cached by an earlier picker may be older than the count.
-  const hasCostCenters = rawCostCenter != null ? tree.hasAny : (costCenterCount.count ?? 0) > 0;
+  const hasCostCenters = namesNodes ? tree.hasAny : (costCenterCount.count ?? 0) > 0;
   const rawRunBuild = params.get(RUN_BUILD_PARAM);
   const rawAnalytics = params.get(ANALYTICS_PARAM);
-  const runBuild = RUN_BUILD_FILTERS.includes(rawRunBuild as RunBuildFilter) ? (rawRunBuild as RunBuildFilter) : null;
+  const runBuild = useMemo(
+    () => listParam(rawRunBuild).filter((value): value is RunBuildFilter => RUN_BUILD_FILTERS.includes(value as RunBuildFilter)),
+    [rawRunBuild],
+  );
   const withFte = params.get(FTE_ITEMS_PARAM) === FTE_ITEMS_WITH;
-  const costCenterId = rawCostCenter && tree.ready && !tree.isError && tree.byId.has(rawCostCenter) ? rawCostCenter : null;
-  const waitingForTree = rawCostCenter != null && !tree.ready;
+  const waitingForTree = namesNodes && !tree.ready;
   // A node deleted since the link was made, or a tree that failed to load: whole-tenant totals under a
   // cost center link would be wrong, so the report shows nothing and says why.
-  const costCenterMissing = rawCostCenter != null && tree.ready && costCenterId == null;
+  const costCenterMissing = namesNodes && tree.ready && (tree.isError || costCenterIds.some((id) => !tree.byId.has(id)));
 
   const requestedAnalytics = useMemo(() => parseAnalyticsParam(rawAnalytics), [rawAnalytics]);
   // The kept pairs as text, so the map (and every total built on it) only changes when a pick does.
   const appliedAnalytics = analyticsAxes.ready
     ? formatAnalyticsParam(new Map(analyticsAxes.enabled
       .filter((axis) => requestedAnalytics.has(axis.id))
-      .map((axis) => [axis.id, requestedAnalytics.get(axis.id) as string]))) ?? ''
+      .map((axis) => [axis.id, requestedAnalytics.get(axis.id) as string[]]))) ?? ''
     : '';
   const analytics = useMemo(() => parseAnalyticsParam(appliedAnalytics), [appliedAnalytics]);
   const waitingForAxes = requestedAnalytics.size > 0 && !analyticsAxes.ready;
@@ -176,14 +201,14 @@ export function useBudgetReportFilters({ scope, years }: { scope: BudgetScope; y
       return next;
     }, { replace: true });
   }, [setParams]);
-  const setCostCenterId = useCallback((id: string | null) => setParam(COST_CENTER_PARAM, id), [setParam]);
-  const setRunBuild = useCallback((value: RunBuildFilter | null) => setParam(RUN_BUILD_PARAM, value), [setParam]);
+  const setCostCenterIds = useCallback((ids: string[]) => setParam(COST_CENTER_PARAM, ids.join(',')), [setParam]);
+  const setRunBuild = useCallback((values: RunBuildFilter[]) => setParam(RUN_BUILD_PARAM, values.join(',')), [setParam]);
   const setWithFte = useCallback((value: boolean) => setParam(FTE_ITEMS_PARAM, value ? FTE_ITEMS_WITH : null), [setParam]);
-  const setAnalyticsValue = useCallback((axisId: string, value: string | null) => {
+  const setAnalyticsValues = useCallback((axisId: string, values: string[]) => {
     setParams((prev) => {
       const next = new URLSearchParams(prev);
       const picks = parseAnalyticsParam(prev.get(ANALYTICS_PARAM));
-      if (value) picks.set(axisId, value);
+      if (values.length > 0) picks.set(axisId, values);
       else picks.delete(axisId);
       const formatted = formatAnalyticsParam(picks);
       if (formatted) next.set(ANALYTICS_PARAM, formatted);
@@ -193,9 +218,12 @@ export function useBudgetReportFilters({ scope, years }: { scope: BudgetScope; y
   }, [setParams]);
   const clearAnalytics = useCallback(() => setParam(ANALYTICS_PARAM, null), [setParam]);
 
+  // Each node with every node below it, each once.
   const descendants = useMemo(
-    () => (costCenterId ? Array.from(tree.descendantIds(costCenterId)) : null),
-    [costCenterId, tree],
+    () => (namesNodes && !costCenterMissing && tree.ready
+      ? Array.from(new Set(costCenterIds.flatMap((id) => Array.from(tree.descendantIds(id)))))
+      : null),
+    [namesNodes, costCenterMissing, costCenterIds, tree],
   );
   const queryFilters = useMemo<ColumnFilters | null>(() => {
     // Until the tree and the dimensions say what the address means, no total is shown rather than a partial one.
@@ -255,35 +283,35 @@ export function useBudgetReportFilters({ scope, years }: { scope: BudgetScope; y
   }, [presence.data, presence.isError, presence.refetch, ftePresence.data, ftePresence.isError, ftePresence.refetch, axisValues, axisIdsKey, unnamed, ranks]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const exportParams = useMemo(() => ({
-    costCenter: rawCostCenter ?? undefined,
-    runBuild: runBuild ?? undefined,
+    costCenter: costCenterIds.join(',') || undefined,
+    runBuild: runBuild.join(',') || undefined,
     fte: withFte ? FTE_ITEMS_WITH : undefined,
     analytics: (analyticsMissing ? rawAnalytics : appliedAnalytics) || undefined,
-  }), [rawCostCenter, runBuild, withFte, analyticsMissing, rawAnalytics, appliedAnalytics]);
+  }), [costCenterIds, runBuild, withFte, analyticsMissing, rawAnalytics, appliedAnalytics]);
 
   return useMemo(
     () => ({
       tree,
       hasCostCenters,
-      costCenterId,
+      costCenterIds,
       costCenterMissing,
       runBuild,
       withFte,
       analyticsAxes,
       analytics,
       analyticsMissing,
-      setCostCenterId,
+      setCostCenterIds,
       setRunBuild,
       setWithFte,
-      setAnalyticsValue,
+      setAnalyticsValues,
       clearAnalytics,
       queryFilters,
       exportParams,
       options,
     }),
     [
-      tree, hasCostCenters, costCenterId, costCenterMissing, runBuild, withFte, analyticsAxes, analytics, analyticsMissing,
-      setCostCenterId, setRunBuild, setWithFte, setAnalyticsValue, clearAnalytics, queryFilters, exportParams, options,
+      tree, hasCostCenters, costCenterIds, costCenterMissing, runBuild, withFte, analyticsAxes, analytics, analyticsMissing,
+      setCostCenterIds, setRunBuild, setWithFte, setAnalyticsValues, clearAnalytics, queryFilters, exportParams, options,
     ],
   );
 }
@@ -298,51 +326,87 @@ type AnalyticsDimensionFilter = {
 };
 
 /**
- * One dimension's select. A value picked in the address that none of the lines holds (a link made on
- * the other item type, a value no longer used) is named from the value itself so the select can show it.
+ * One dimension's choice of values, then "No value" last. A value picked in the address that none of
+ * the lines holds (a link made on the other item type, a value no longer used) is named from the value
+ * itself so the field can show it; one that cannot be read reads "Value no longer available".
  */
 function AnalyticsValueSelect({
   filter,
   value,
   onChange,
+  ready,
+  failed,
 }: {
   filter: AnalyticsDimensionFilter;
-  value: string | null;
-  onChange: (value: string | null) => void;
+  value: readonly string[];
+  onChange: (values: string[]) => void;
+  /** The values the lines hold are known. */
+  ready: boolean;
+  failed: boolean;
 }) {
   const { t } = useTranslation('ops');
-  const unlisted = value && value !== NO_ANALYTICS_VALUE && !filter.options.some((option) => option.id === value) ? value : null;
-  const { data: unlistedName } = useQuery({
-    queryKey: ['analytics-categories', 'report-filter-name', unlisted],
-    queryFn: async () => (await getAnalyticsValue(unlisted as string))?.name ?? null,
-    enabled: Boolean(unlisted),
+  const unlisted = useMemo(
+    () => value.filter((id) => id !== NO_ANALYTICS_VALUE && !filter.options.some((option) => option.id === id)),
+    [value, filter.options],
+  );
+  const named = useQuery({
+    queryKey: ['analytics-categories', 'report-filter-name', ...unlisted],
+    queryFn: async () => Promise.all(unlisted.map(async (id) => {
+      try {
+        const found = await getAnalyticsValue(id);
+        return found ? { id, label: (found.name ?? '').trim() || t('reports.analyticsCategory.unnamed') } : null;
+      } catch {
+        return null;
+      }
+    })),
+    enabled: ready && unlisted.length > 0,
     staleTime: 5 * 60 * 1000,
     retry: false,
   });
-  const options = unlisted
-    ? [...filter.options, { id: unlisted, label: (unlistedName ?? '').trim() || t('reports.analyticsCategory.unnamed') }]
-    : filter.options;
+  const options = useMemo<AnalyticsValueOption[] | undefined>(() => {
+    if (!ready || (unlisted.length > 0 && !named.data)) return undefined;
+    const extra = (named.data ?? []).filter((option): option is AnalyticsValueOption => option != null);
+    return [...filter.options, ...extra, { id: NO_ANALYTICS_VALUE, label: t('reports.filters.analyticsNone') }];
+  }, [ready, unlisted.length, named.data, filter.options, t]);
+  const held = useHeldChoices<AnalyticsValueOption>({ options, value: [...value], make: (id, label) => ({ id, label }), onChange, failed });
 
   return (
-    <ReportFilter label={filter.label} width={200}>
-      <TextField
-        select
+    <ReportFilter label={filter.label} width={200} fixedWidth>
+      <MultiChoiceField<AnalyticsValueOption>
         size="small"
-        value={value ?? ''}
-        onChange={(event) => onChange(String(event.target.value) || null)}
-        SelectProps={{
-          displayEmpty: true,
-          MenuProps: reportFilterMenuProps,
-          inputProps: { 'aria-label': filter.label },
-        }}
+        {...held}
+        getOptionLabel={(option) => option.label}
+        getOptionKey={(option) => option.id}
+        allLabel={t('reports.filters.analyticsAll')}
+        ariaLabel={filter.label}
         sx={reportFilterSelectSx}
-      >
-        <MenuItem value="" sx={drawerMenuItemSx}>{t('reports.filters.analyticsAll')}</MenuItem>
-        {options.map((option) => (
-          <MenuItem key={option.id} value={option.id} sx={drawerMenuItemSx}>{option.label}</MenuItem>
-        ))}
-        <MenuItem value={NO_ANALYTICS_VALUE} sx={drawerMenuItemSx}>{t('reports.filters.analyticsNone')}</MenuItem>
-      </TextField>
+      />
+    </ReportFilter>
+  );
+}
+
+/** The kinds of spend: every one ticked keeps every line. */
+function RunBuildSelect({ value, onChange }: { value: readonly RunBuildFilter[]; onChange: (values: RunBuildFilter[]) => void }) {
+  const { t } = useTranslation('ops');
+  const label = t('reports.filters.runBuild');
+  const labels: Record<RunBuildFilter, string> = {
+    run: t('reports.filters.runBuildRun'),
+    build: t('reports.filters.runBuildBuild'),
+    none: t('reports.filters.runBuildNone'),
+  };
+  return (
+    <ReportFilter label={label} width={160} fixedWidth>
+      <MultiChoiceField<RunBuildFilter>
+        size="small"
+        options={RUN_BUILD_FILTERS}
+        value={value}
+        onChange={onChange}
+        getOptionLabel={(option) => labels[option]}
+        allLabel={t('reports.filters.runBuildAll')}
+        allChosenLabel={t('reports.filters.runBuildAll')}
+        ariaLabel={label}
+        sx={reportFilterSelectSx}
+      />
     </ReportFilter>
   );
 }
@@ -359,7 +423,7 @@ function AnalyticsValueSelect({
 export function BudgetReportFilters({ filters }: { filters: BudgetReportFilterState }) {
   const { t } = useTranslation(['ops', 'common']);
   const showCostCenter = filters.hasCostCenters;
-  const showRunBuild = filters.runBuild != null || filters.options.hasRunBuild;
+  const showRunBuild = filters.runBuild.length > 0 || filters.options.hasRunBuild;
   const showFte = filters.withFte || filters.options.hasFte;
   const { analyticsAxes, analytics, options } = filters;
   const analyticsFilters = useMemo<AnalyticsDimensionFilter[]>(() => {
@@ -376,61 +440,28 @@ export function BudgetReportFilters({ filters }: { filters: BudgetReportFilterSt
     return null;
   }
 
-  const runBuildLabels: Record<RunBuildFilter, string> = {
-    run: t('reports.filters.runBuildRun'),
-    build: t('reports.filters.runBuildBuild'),
-    none: t('reports.filters.runBuildNone'),
-  };
-
   return (
     <>
       {showCostCenter && (
-        <ReportFilter label={t('reports.filters.costCenter')} width={260}>
-          <CostCenterSelect
-            value={filters.costCenterId}
-            onChange={filters.setCostCenterId}
-            selectable="all"
-            label={t('reports.filters.costCenter')}
-            hideLabel
-            placeholder={t('reports.filters.allCostCenters')}
-            // No cost center is the filter's "all" choice: written as the other menus write theirs,
-            // not in the pale placeholder colour, which reads as a disabled field.
-            textFieldSx={{ '& .MuiInputBase-input::placeholder': { color: 'text.primary' } }}
+        <ReportFilter label={t('reports.filters.costCenter')} width={260} fixedWidth>
+          <CostCenterMultiSelect
+            value={filters.costCenterIds as string[]}
+            onChange={filters.setCostCenterIds}
+            ariaLabel={t('reports.filters.costCenter')}
+            allLabel={t('reports.filters.allCostCenters')}
+            sx={reportFilterSelectSx}
           />
         </ReportFilter>
       )}
       {filters.costCenterMissing && (
         <Box role="status" sx={filterNoticeSx}>
           {t('reports.filters.costCenterMissing')}{' '}
-          <MLink component="button" type="button" underline="hover" onClick={() => filters.setCostCenterId(null)} sx={filterNoticeLinkSx}>
+          <MLink component="button" type="button" underline="hover" onClick={() => filters.setCostCenterIds([])} sx={filterNoticeLinkSx}>
             {t('reports.filters.clearCostCenter')}
           </MLink>
         </Box>
       )}
-      {showRunBuild && (
-        <ReportFilter label={t('reports.filters.runBuild')} width={160}>
-          <TextField
-            select
-            size="small"
-            value={filters.runBuild ?? ''}
-            onChange={(event) => {
-              const next = String(event.target.value);
-              filters.setRunBuild(RUN_BUILD_FILTERS.includes(next as RunBuildFilter) ? (next as RunBuildFilter) : null);
-            }}
-            SelectProps={{
-              displayEmpty: true,
-              MenuProps: reportFilterMenuProps,
-              inputProps: { 'aria-label': t('reports.filters.runBuild') },
-            }}
-            sx={reportFilterSelectSx}
-          >
-            <MenuItem value="" sx={drawerMenuItemSx}>{t('reports.filters.runBuildAll')}</MenuItem>
-            {RUN_BUILD_FILTERS.map((value) => (
-              <MenuItem key={value} value={value} sx={drawerMenuItemSx}>{runBuildLabels[value]}</MenuItem>
-            ))}
-          </TextField>
-        </ReportFilter>
-      )}
+      {showRunBuild && <RunBuildSelect value={filters.runBuild} onChange={filters.setRunBuild} />}
       {showFte && (
         <ReportFilter label={t('reports.filters.fteItems')} width={160}>
           <TextField
@@ -470,8 +501,10 @@ export function BudgetReportFilters({ filters }: { filters: BudgetReportFilterSt
         <AnalyticsValueSelect
           key={filter.axisId}
           filter={filter}
-          value={analytics.get(filter.axisId) ?? null}
-          onChange={(value) => filters.setAnalyticsValue(filter.axisId, value)}
+          value={analytics.get(filter.axisId) ?? NO_VALUES}
+          onChange={(values) => filters.setAnalyticsValues(filter.axisId, values)}
+          ready={options.ready}
+          failed={options.isError}
         />
       ))}
     </>
