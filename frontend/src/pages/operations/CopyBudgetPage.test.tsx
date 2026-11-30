@@ -62,36 +62,9 @@ vi.mock('ag-grid-react', async (importOriginal) => {
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true }) }));
 // Each drawing of the panel and the state of its action: a frame with Copy on over options not previewed shows here.
 const panelFrames = vi.hoisted(() => ({ current: [] as Array<boolean | undefined> }));
-// The grid says it drew an image once it gets it, or when the test lets it (`drawn.held`, `drawn.waiting`).
-// `drawn.real` leaves the word to the grid itself (AG Grid's own events), for the tests on the real grid.
-const drawn = vi.hoisted(() => ({ held: false, real: false, waiting: [] as Array<() => void> }));
-vi.mock('../../components/settings/operationGridDrawn', async (importOriginal) => {
-  const mod = await importOriginal<typeof import('../../components/settings/operationGridDrawn')>();
-  const { useEffect } = await import('react');
-  return {
-    ...mod,
-    useOperationGridDrawn: (args: Parameters<typeof mod.useOperationGridDrawn>[0]) => {
-      if (drawn.real) {
-        mod.useOperationGridDrawn(args);
-        return;
-      }
-      const { target, onDrawn } = args;
-      useEffect(() => {
-        if (!target) return;
-        const say = () => onDrawn?.(target.key);
-        if (drawn.held) drawn.waiting.push(say);
-        else say();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-      }, [target?.key]);
-    },
-  };
-});
 // Each test starts on the stand-in grid; those on the real one say so.
 beforeEach(() => {
   grid.real = false;
-  drawn.held = false;
-  drawn.real = false;
-  drawn.waiting = [];
 });
 vi.mock('../../components/settings/OperationPanel', async (importOriginal) => {
   const mod = await importOriginal<typeof import('../../components/settings/OperationPanel')>();
@@ -115,12 +88,6 @@ vi.mock('../../components/AgGridBox', () => ({
   default: React.forwardRef<HTMLDivElement, { children?: React.ReactNode; className?: string }>(
     ({ children, className }, ref) => <div ref={ref} className={className}>{children}</div>,
   ),
-}));
-// The texts here are translation keys: measured, they take no room, and each column keeps the smallest
-// width of its kind (`operationGridSizes.test.ts` measures real texts).
-vi.mock('../../components/settings/operationGridSizes', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../components/settings/operationGridSizes')>()),
-  createOperationTextMetrics: () => ({ measure: () => 0, sortIcon: 0 }),
 }));
 // The server export the page offers, as the export button receives it.
 const exportButton = vi.hoisted(() => ({ props: undefined as any }));
@@ -280,11 +247,6 @@ const tooltip = (id: string, col: string) => {
 /** The style of a line, as the grid would ask it. */
 const rowStyle = (id: string) => grid.props.getRowStyle({ data: grid.props.rowData.find((line: any) => line.id === id), node: {} });
 
-/** The room the full grid has in the content area, as measured in a 1,440 and a 1,024 px window. */
-const GRID_AT_1440 = 1178;
-const GRID_AT_1024 = 752;
-/** The page's 880 px frame: its title, its options and its panel. */
-const pageFrame = () => screen.getByRole('heading', { level: 1 }).parentElement!.parentElement!;
 /** The full grid's columns, each with the grid's defaults. */
 const gridColumns = (): any[] => grid.props.columnDefs
   .flatMap((col: any) => col.children ?? [col])
@@ -295,23 +257,6 @@ const gridGroups = () => grid.props.columnDefs.map((col: any) => (col.children
   : col.colId ?? col.field));
 const gridById = () => Object.fromEntries(gridColumns().map((col) => [col.colId ?? col.field, col]));
 const gridIds = () => gridColumns().map((col) => col.colId ?? col.field);
-/** The smallest width the columns hold together, with the grid's two borders. */
-const gridMinWidth = () => gridColumns().reduce((sum, col) => sum + col.minWidth, 0) + 2;
-/**
- * Every column fits: the smallest widths the columns' texts need and the grid's two borders hold within
- * the grid, and every header may wrap instead of widening its column.
- */
-function expectColumnsFit(gridWidth: number) {
-  expect(gridMinWidth()).toBeLessThanOrEqual(gridWidth);
-  for (const col of gridColumns()) expect(col).toMatchObject({ wrapHeaderText: true, autoHeaderHeight: true });
-}
-/** These columns wrap their text onto a second line; the others (a status among them) hold on one. */
-function expectTextsWrap(ids: string[]) {
-  for (const col of gridColumns()) {
-    if (ids.includes(col.colId ?? col.field)) expect(col).toMatchObject({ wrapText: true, autoHeight: true });
-    else expect(col.wrapText).toBeUndefined();
-  }
-}
 
 /** The wait is written once, in the summary line in place of its sentence (a live line), never over the grid. */
 function expectWaitWord() {
@@ -330,20 +275,6 @@ async function pickYear(label: 'sourceYear' | 'destinationYear', year: number) {
 function typeOver(input: HTMLInputElement, text: string) {
   fireEvent.change(input, { target: { value: text[0] ?? '' } });
   for (const ch of text.slice(1)) fireEvent.change(input, { target: { value: input.value + ch } });
-}
-
-/**
- * Holds the grid's word that it drew the next image while `change` runs and the page answers, then lets
- * it go: until then, the page keeps everything outside the grid as it was.
- */
-async function drawnLate(change: () => void) {
-  drawn.held = true;
-  change();
-  await waitFor(() => expect(drawn.waiting.length).toBeGreaterThan(0));
-  await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
-  expect(lastDrawing(journal.entries).grid?.props.loading).toBe(true);
-  drawn.held = false;
-  await act(async () => { drawn.waiting.splice(0).forEach((say) => say()); });
 }
 
 describe('CopyBudgetPage', () => {
@@ -426,24 +357,19 @@ describe('CopyBudgetPage', () => {
       if (url === '/freeze-states') return { data: freezeSummary(false) };
       return { data: RULE };
     });
-    // A window where every column fits: nothing pinned, as at 1,380 px.
-    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 1300 });
-    try {
-      const { container } = renderPage();
-      await previewed();
-      await waitFor(() => expect(container.querySelectorAll('.ag-header-group-cell-with-group')).toHaveLength(2));
-      expect(container.querySelectorAll('.ag-pinned-left-header .ag-header-cell')).toHaveLength(0);
-      // The rows of titles and of totals scroll with the lines, never on their own: a browser puts a box
-      // that scrolls by itself in the Tab order, and Tab from that box fails in AG Grid's header.
-      for (const box of container.querySelectorAll('.ag-header-viewport, .ag-floating-top-viewport, .ag-floating-bottom-viewport')) {
-        expect(getComputedStyle(box).overflowX).toBe('hidden');
-      }
-      const walk = walkGridHeader(container);
-      expect(walk.errors).toEqual([]);
-      expect(walk.reached).toBeGreaterThan(10);
-    } finally {
-      delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
+    const { container } = renderPage();
+    await previewed();
+    await waitFor(() => expect(container.querySelectorAll('.ag-header-group-cell-with-group')).toHaveLength(2));
+    // The line's name, pinned on the left.
+    expect(container.querySelectorAll('.ag-pinned-left-header .ag-header-cell')).toHaveLength(1);
+    // The rows of titles and of totals scroll with the lines, never on their own: a browser puts a box
+    // that scrolls by itself in the Tab order, and Tab from that box fails in AG Grid's header.
+    for (const box of container.querySelectorAll('.ag-header-viewport, .ag-floating-top-viewport, .ag-floating-bottom-viewport')) {
+      expect(getComputedStyle(box).overflowX).toBe('hidden');
     }
+    const walk = walkGridHeader(container);
+    expect(walk.errors).toEqual([]);
+    expect(walk.reached).toBeGreaterThan(10);
   });
 
   it('calls only the routes its reader may read when it opens', async () => {
@@ -932,33 +858,6 @@ describe('CopyBudgetPage', () => {
     expect(copyCalls()[1]).toMatchObject({ amounts: { acceptCalendarChanges: true } });
   });
 
-  it('holds the calendar question inactive while the page waits, until the grid has drawn the next image', async () => {
-    operation.mockImplementation(async (_url: string, body: any) => {
-      const answer = preview(body.dryRun);
-      answer.results[0].amounts.calendarIssues = [{ line: 'Consultant', lineNumber: 1, calendar: 'Custom', kind: 'missing' }] as never;
-      return { data: answer };
-    });
-    let answer: (value: unknown) => void = () => undefined;
-    renderPage();
-    const accept = () => screen.getByRole('checkbox', { name: 'operations.copyBudget.acceptCalendarChanges' });
-    await waitFor(() => expect(accept()).toBeEnabled());
-    const read = operation.getMockImplementation()!;
-    operation.mockImplementationOnce((url: string, body: any) => new Promise((resolve) => { answer = () => resolve(read(url, body)); }));
-    drawn.held = true;
-    fireEvent.click(screen.getByRole('checkbox', { name: 'operations.copyBudget.overwrite' }));
-    // The preview is read: the question of the image before stays, inactive.
-    await waitFor(() => expect(copyCalls()).toHaveLength(2));
-    expect(accept()).toBeDisabled();
-    // The answer is there, the grid has not drawn it yet: still inactive.
-    await act(async () => { answer(undefined); });
-    await waitFor(() => expect(drawn.waiting.length).toBeGreaterThan(0));
-    expect(grid.props.loading).toBe(true);
-    expect(accept()).toBeDisabled();
-    drawn.held = false;
-    await act(async () => { drawn.waiting.splice(0).forEach((say) => say()); });
-    await waitFor(() => expect(accept()).toBeEnabled());
-  });
-
   it('refuses a preview whose allocation rules refuse lines, says so above the summary and filters them', async () => {
     operation.mockImplementationOnce(async () => {
       const answer = preview();
@@ -994,124 +893,19 @@ describe('CopyBudgetPage', () => {
     expect(getComputedStyle(tabs.parentElement!).height).toBe('32px');
   });
 
-  it('gives the line name the free width of the grid and sorts it first by the source amount on the column', async () => {
+  it('pins the line name and sorts it first by the source amount on the column', async () => {
     renderPage();
     fireEvent.click(checkbox('allocations')!);
     await previewed();
     expect(gridIds()).toEqual(['name', 'nature', 'sourceValue', 'destinationValue', 'afterValue', 'amountsStatus']);
-    act(() => grid.props.onGridSizeChanged({ clientWidth: 880, clientHeight: 0 }));
     const defs = gridById();
-    // The type and the amounts keep the width their texts need; the line takes the room left.
-    for (const id of ['nature', 'sourceValue', 'destinationValue', 'afterValue']) expect(defs[id].width).toBe(defs[id].minWidth);
-    expect(defs.sourceValue.minWidth).toBe(88);
-    expect(gridColumns().reduce((sum, col) => sum + col.width, 0) + 2).toBe(880);
-    expect(defs.name.width).toBeGreaterThan(200);
+    expect(defs.name.pinned).toBe('left');
     // The first sort is the column's own, as a grid `initialState` would not follow the columns' widths.
     expect(defs.sourceValue).toMatchObject({ initialSort: 'desc' });
     expect(grid.props.initialState).toBeUndefined();
     expect(grid.props.autoSizeStrategy).toBeUndefined();
   });
 
-  it('holds every column of the grid within the content area, from the first load to the copy', async () => {
-    renderPage();
-    await previewed();
-    // Both parts, both types: the ten columns of the worst case.
-    expect(gridIds()).toEqual([
-      'name', 'nature', 'sourceValue', 'destinationValue', 'afterValue', 'amountsStatus',
-      'allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus',
-    ]);
-    expectColumnsFit(GRID_AT_1440);
-    expectTextsWrap(['allocationSource', 'allocationCurrent', 'allocationAfter']);
-    // The grid and its filters take the content area's width, outside the page's frame.
-    expect(pageFrame()).toContainElement(button('copy'));
-    expect(pageFrame()).not.toContainElement(screen.getByTestId('grid'));
-    expect(pageFrame()).not.toContainElement(filter('operations.effects.all 2'));
-    // The smallest widths come from the texts: the line's 200 px, an amount's 88 px at least.
-    const before = gridById();
-    expect(before.name.minWidth).toBe(200);
-    for (const id of ['sourceValue', 'destinationValue', 'afterValue']) expect(before[id].minWidth).toBeGreaterThanOrEqual(88);
-    // Two groups; under them the titles drop the words of their group.
-    expect(gridGroups()).toEqual([
-      'name', 'nature',
-      { group: `operations.copyBudget.grid.amountsSameColumn {"column":"${budgetColumn}","sourceYear":${Y},"destinationYear":${Y + 1}}`, columns: ['sourceValue', 'destinationValue', 'afterValue', 'amountsStatus'] },
-      { group: `operations.copyBudget.grid.allocations {"sourceYear":${Y},"destinationYear":${Y + 1}}`, columns: ['allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus'] },
-    ]);
-    expect(gridColumns().map((col) => col.headerName)).toEqual([
-      'operations.copyBudget.line', 'budget.type',
-      'operations.copyBudget.grid.source', 'operations.copyBudget.grid.current', 'operations.copyBudget.grid.after', 'operations.copyBudget.grid.status',
-      'operations.copyBudget.grid.source', 'operations.copyBudget.grid.currentAllocation', 'operations.copyBudget.grid.after', 'operations.copyBudget.grid.status',
-    ]);
-    // The room beyond them goes to the line and the methods; the amounts and the type keep theirs.
-    act(() => grid.props.onGridSizeChanged({ clientWidth: 1338, clientHeight: 0 }));
-    const wide = gridById();
-    expect(gridColumns().reduce((sum, col) => sum + col.width, 0) + 2).toBe(1338);
-    for (const id of ['nature', 'sourceValue', 'destinationValue', 'afterValue']) expect(wide[id].width).toBe(wide[id].minWidth);
-    expect(wide.name.width).toBeGreaterThan(200);
-    for (const id of ['amountsStatus', 'allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus']) {
-      expect(wide[id].width).toBeGreaterThanOrEqual(wide[id].minWidth);
-    }
-    // Two columns: the group names both.
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'operations.copyBudget.sourceColumn' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'ops:operations.budgetColumns.followUp' }));
-    await waitFor(() => expect(grid.props.columnDefs[2].headerName).toBe(
-      `operations.copyBudget.grid.amountsOtherColumn {"sourceColumn":"ops:operations.budgetColumns.followUp","sourceYear":${Y},"destinationColumn":"${budgetColumn}","destinationYear":${Y + 1}}`,
-    ));
-    await previewed();
-    fireEvent.click(button('copy'));
-    await waitFor(() => expect(result().textContent).toMatch(/^operations\.copyBudget\.summary\.done /));
-    expect(gridIds()).toHaveLength(10);
-    expectColumnsFit(GRID_AT_1440);
-  });
-
-  it('holds the columns of one part within the grid of a 1,024 px window, with or without the type', async () => {
-    renderPage();
-    // The amounts alone.
-    fireEvent.click(checkbox('allocations')!);
-    await previewed();
-    expect(gridIds()).toEqual(['name', 'nature', 'sourceValue', 'destinationValue', 'afterValue', 'amountsStatus']);
-    expectColumnsFit(GRID_AT_1024);
-    expectTextsWrap([]);
-    expect(gridGroups()).toEqual([
-      'name', 'nature',
-      { group: `operations.copyBudget.grid.amountsSameColumn {"column":"${budgetColumn}","sourceYear":${Y},"destinationYear":${Y + 1}}`, columns: ['sourceValue', 'destinationValue', 'afterValue', 'amountsStatus'] },
-    ]);
-
-    // The allocations alone.
-    fireEvent.click(checkbox('allocations')!);
-    fireEvent.click(checkbox('amounts')!);
-    await waitFor(() => expect(gridIds()).toEqual(['name', 'nature', 'allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus']));
-    await previewed();
-    expectColumnsFit(GRID_AT_1024);
-    expectTextsWrap(['allocationSource', 'allocationCurrent', 'allocationAfter']);
-    expect(gridGroups()).toEqual([
-      'name', 'nature',
-      { group: `operations.copyBudget.grid.allocations {"sourceYear":${Y},"destinationYear":${Y + 1}}`, columns: ['allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus'] },
-    ]);
-
-    // One type: no type column.
-    fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
-    await waitFor(() => expect(aggregateUrls()).toContain('/capex-items/summary/aggregate'));
-    await screen.findByRole('link', { name: 'Servers' });
-    expect(gridIds()).toEqual(['name', 'allocationSource', 'allocationCurrent', 'allocationAfter', 'allocationsStatus']);
-    expectColumnsFit(GRID_AT_1024);
-  });
-
-  it('keeps the line name on the left and the grid within the screen when its columns do not fit', async () => {
-    renderPage();
-    await previewed();
-    const nameColumn = () => grid.props.columnDefs.find((col: any) => col.field === 'name');
-    expect(grid.props.domLayout).toBe('autoHeight');
-
-    // Ten columns in a grid narrower than their texts need: the name stays in view, and the grid's own scrollbar with it.
-    act(() => grid.props.onGridSizeChanged({ clientWidth: gridMinWidth() - 1, clientHeight: 0 }));
-    expect(nameColumn()).toMatchObject({ pinned: 'left' });
-    expect(grid.props.domLayout).toBe('normal');
-
-    act(() => grid.props.onGridSizeChanged({ clientWidth: GRID_AT_1440, clientHeight: 0 }));
-    expect(nameColumn()).toMatchObject({ pinned: null });
-    expect(nameColumn().width).toBeGreaterThan(200);
-    expect(grid.props.domLayout).toBe('autoHeight');
-  });
   it('shows every line again when the chosen effect has no line left after a copy whose result is unknown', async () => {
     renderPage();
     await previewed();
@@ -1467,65 +1261,6 @@ describe('CopyBudgetPage', () => {
     }
   });
 
-  // The grid itself says when it drew an image (AG Grid's events): no wait is left without an end.
-  describe('on the real grid, the wait ends', () => {
-    beforeEach(() => {
-      grid.real = true;
-      drawn.real = true;
-    });
-    const settled = async () => {
-      await waitFor(() => expect(grid.props.loading).toBe(false), { timeout: 3000 });
-      expect(screen.queryByText('operations.calculating')).toBeNull();
-    };
-
-    it('at the first opening', async () => {
-      renderPage();
-      await waitFor(() => expect(button('copy')).toBeEnabled(), { timeout: 3000 });
-      await settled();
-      expect(grid.props.rowData).toHaveLength(2);
-    });
-
-    it('with no line to show', async () => {
-      post.mockImplementation(async (url: string, body: any) => (url.endsWith('/summary/aggregate')
-        ? { data: fakeAggregate([], body) }
-        : operation(url, body)));
-      operation.mockImplementation(async (_url: string, body: any) => ({ data: { ...preview(body.dryRun), results: [] } }));
-      renderPage();
-      await waitFor(() => expect(copyCalls().length).toBeGreaterThan(0));
-      await settled();
-      expect(grid.props.rowData).toEqual([]);
-    });
-
-    it('after a failed preview', async () => {
-      operation.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' }));
-      renderPage();
-      await screen.findByText(/operations\.copyBudget\.previewFailed/);
-      await settled();
-    });
-
-    it('back to the lines of a year already read', async () => {
-      renderPage();
-      await waitFor(() => expect(button('copy')).toBeEnabled(), { timeout: 3000 });
-      await pickYear('destinationYear', Y + 2);
-      await waitFor(() => expect(copyCalls()).toHaveLength(2));
-      await settled();
-      await pickYear('destinationYear', Y + 1);
-      await waitFor(() => expect(copyCalls()).toHaveLength(3));
-      await settled();
-      expect(button('copy')).toBeEnabled();
-    });
-
-    it('when the page goes during a wait', async () => {
-      const view = renderPage();
-      await waitFor(() => expect(button('copy')).toBeEnabled(), { timeout: 3000 });
-      operation.mockImplementationOnce(() => new Promise(() => undefined));
-      await pickYear('destinationYear', Y + 2);
-      expect(grid.props.loading).toBe(true);
-      view.unmount();
-      await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 150); }); });
-    });
-  });
-
   /**
    * The page waits from the first drawing after a change, whatever the change: every drawing until the
    * answer keeps the filters in place, inactive, with their counts, the grid under its wait with its
@@ -1599,8 +1334,7 @@ describe('CopyBudgetPage', () => {
       for (const drawing of after.slice(0, end)) expect(drawing.grid?.props.loading).toBe(true);
     });
 
-    // Each case again with the grid slow to draw the answer: nothing outside it moves before it has.
-    it.each(CASES.flatMap((entry) => [{ ...entry, late: '' }, { ...entry, late: '(drawn late)' }]))('$option, lines $lines $late', async ({ steps, shown, late }) => {
+    it.each(CASES)('$option, lines $lines', async ({ steps, shown }) => {
       renderPage();
       await answered();
       for (const step of steps.slice(0, -1)) {
@@ -1611,10 +1345,9 @@ describe('CopyBudgetPage', () => {
       const before = lastDrawing(journal.entries);
       if (shown) expect(before.grid!.props.rowData).toHaveLength(shown);
       const start = journal.entries.length;
-      if (late) await drawnLate(change);
-      else change();
+      change();
       await answered();
-      expectStillWhileWaiting(journal.entries, start, before, { drawnLate: !!late });
+      expectStillWhileWaiting(journal.entries, start, before);
     });
 
     // The preview and the lines of another year both late, answering in either order: the image before stays

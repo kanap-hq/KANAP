@@ -12,7 +12,6 @@ import type { RowClassParams, RowStyle } from 'ag-grid-community';
 import { ReportFilter, reportFilterMenuProps, reportFilterSelectSx } from '../../components/reports/ReportLayout';
 import ReportExportButton from '../../components/reports/ReportExportButton';
 import { useTranslation } from 'react-i18next';
-import { operationImageKey } from '../../components/settings/operationGridDrawn';
 import OperationGrid, { type OperationColumnDef } from '../../components/settings/OperationGrid';
 import { SettingsPage } from '../../components/settings/SettingsPage';
 import { OperationPanel } from '../../components/settings/OperationPanel';
@@ -193,16 +192,7 @@ export default function BudgetColumnResetPage() {
   // and the grid shows every line.
   if (pickedEffect && shown && pickedEffect.image !== shown) setPickedEffect(activeEffect === pickedEffect.id ? { image: shown, id: pickedEffect.id } : null);
   // The page waits for the image of the options chosen: computed in the render, from the first drawing after a change.
-  const gridLoading = !failed && !image;
-  // The wait lasts until the grid has drawn the image it was given (`OperationGrid`, `onDrawn`): meanwhile
-  // nothing outside the grid moves to the new image.
-  const drawKey = operationImageKey(shown);
-  const [drawnKey, setDrawnKey] = useState<string | null>(null);
-  const painting = !!drawKey && drawKey !== drawnKey;
-  const settling = gridLoading || painting;
-  // Outside the grid, the image it has drawn: the filters and their counts, the result.
-  const outside = { filtersOffered, effects, effect, result: clearResult };
-  const drawnOutside = useLastDefined(painting ? undefined : outside) ?? outside;
+  const waiting = !failed && !image;
   const shownRows = useMemo(
     () => (activeEffect === ALL_EFFECTS ? processedData : processedData.filter((row) => effectOf(row) === activeEffect)),
     [processedData, activeEffect],
@@ -227,7 +217,7 @@ export default function BudgetColumnResetPage() {
     {
       field: 'product_name',
       headerName: t('operations.columnReset.product'),
-      fit: { kind: 'name', min: 220 },
+      fit: { kind: 'name' },
       // The line's page opens in a new tab: the preview stays.
       cellRenderer: OperationLineCell,
     },
@@ -235,7 +225,7 @@ export default function BudgetColumnResetPage() {
       field: 'nature',
       // One word, as on the list of budget lines: two lines and the sort arrow would take the name's room.
       headerName: t('budget.type'),
-      fit: { kind: 'value' },
+      fit: { kind: 'text' },
       valueFormatter: (p: { value?: string | null }) => (p.value ? t(`operations.scope.${p.value}`) : ''),
       cellStyle: { color: theme.palette.kanap.text.secondary },
     } as OperationColumnDef<ProcessedRow>] : []),
@@ -318,7 +308,7 @@ export default function BudgetColumnResetPage() {
   } else if (!column) summary = t('operations.columnReset.chooseColumnFirst');
   // The same word as over the grid: one wait, one word.
   // The wait is said here, in place of the sentence, and once to a screen reader (the line is live).
-  else if (settling) summary = t('operations.calculating');
+  else if (waiting) summary = t('operations.calculating');
   // Once cleared, the result beside the pill says what the clear did; a frozen column, the banner above.
   else if (clearedNow || columnFrozen) summary = '';
   else if (stats.itemsWithData === 0) summary = t('operations.columnReset.noDataInfo', { column: columnLabel, year });
@@ -387,7 +377,7 @@ export default function BudgetColumnResetPage() {
             url="/budget-lines/budget-operations/clear-column/export"
             params={{ scope, year, column }}
             fileBase={`column-reset-${scope}-${year}-${column}`}
-            disabled={settling || linesFailed || previewFailed || clearedNow || processedData.length === 0}
+            disabled={waiting || linesFailed || previewFailed || clearedNow || processedData.length === 0}
           />
         ) : undefined}
         summary={summary}
@@ -403,7 +393,7 @@ export default function BudgetColumnResetPage() {
           busyLabel: t('operations.columnReset.processing'),
           busy: isProcessing,
           // A column without amounts can still hold spread periods: the server clears them and skips the rest.
-          disabled: !column || settling || linesFailed || previewFailed || done || stats.totalItems === 0 || freezeLoading || columnFrozen,
+          disabled: !column || waiting || linesFailed || previewFailed || done || stats.totalItems === 0 || freezeLoading || columnFrozen,
           confirm: {
             title: t('operations.columnReset.confirmMessage', { column: columnLabel, year }),
             message: (
@@ -423,18 +413,18 @@ export default function BudgetColumnResetPage() {
           onRun: runClear,
         }}
         // A result goes with the option change at once; one that comes shows with the image it goes with.
-        result={clearResult && drawnOutside.result}
+        result={clearResult}
       />
 
       <Stack spacing={1.5} sx={{ mt: 2 }}>
-        {drawnOutside.filtersOffered && (
+        {filtersOffered && (
           <OperationEffectFilters
             ariaLabel={t('operations.effects.label')}
             allLabel={t('operations.effects.all')}
-            effects={drawnOutside.effects}
-            value={drawnOutside.effect}
+            effects={effects}
+            value={effect}
             onChange={(id) => setPickedEffect(shown ? { image: shown, id } : null)}
-            disabled={settling}
+            disabled={waiting}
           />
         )}
         <OperationGrid<ProcessedRow>
@@ -443,9 +433,7 @@ export default function BudgetColumnResetPage() {
           pinnedColumn="product_name"
           pinnedBottomRowData={footer}
           getRowStyle={rowStyle}
-          loading={settling}
-          drawKey={drawKey}
-          onDrawn={setDrawnKey}
+          loading={waiting}
         />
       </Stack>
     </SettingsPage>

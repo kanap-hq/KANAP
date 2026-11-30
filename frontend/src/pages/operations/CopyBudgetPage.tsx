@@ -25,7 +25,6 @@ import { SettingsPage } from '../../components/settings/SettingsPage';
 import { OperationPanel } from '../../components/settings/OperationPanel';
 import OperationEffectFilters, { ALL_EFFECTS, shownEffect } from '../../components/settings/OperationEffectFilters';
 import { previewFailure, type PreviewFailure } from '../../components/settings/operationPreviewFailure';
-import { operationImageKey } from '../../components/settings/operationGridDrawn';
 import OperationGrid, { type OperationColumn, type OperationColumnDef } from '../../components/settings/OperationGrid';
 import { OPERATION_NOTE_FONT_SIZE } from '../../components/settings/operationGridSizes';
 import { useBudgetColumns } from '../../hooks/useBudgetColumns';
@@ -101,8 +100,8 @@ const noteSx = { fontSize: OPERATION_NOTE_FONT_SIZE, color: 'kanap.text.tertiary
  * type, the amounts and the statuses on one line, a method on two at most, the three methods at one width.
  */
 const amountColumn = { type: 'rightAligned', fit: { kind: 'amount' } } as const;
-const statusFit = { kind: 'status', strong: true } as const;
-const methodFit = { kind: 'label', share: 'method' } as const;
+const statusFit = { kind: 'text', strong: true } as const;
+const methodFit = { kind: 'text' } as const;
 
 /** A status cell, rendered so the grid offers its tooltip whatever its length. */
 const StatusCell = (params: ICellRendererParams<Row>) => <>{params.value ?? ''}</>;
@@ -316,13 +315,6 @@ export default function CopyBudgetPage() {
   // next one, else none. Options no copy can answer (refused, frozen) show their own lines, read, without
   // an answer.
   const kept = image && (current || waiting) ? image : undefined;
-  // The wait lasts until the grid has drawn the image it was given (`OperationGrid`, `onDrawn`): meanwhile
-  // nothing outside the grid moves to the new image.
-  const gridShown = hasPart && !loadFailed;
-  const drawKey = operationImageKey(kept);
-  const [drawnKey, setDrawnKey] = useState<string | null>(null);
-  const painting = gridShown && !!drawKey && drawKey !== drawnKey;
-  const settling = waiting || painting;
   const outcome: Outcome | null = kept?.answer ?? null;
   const shownRead = kept?.read ?? (answerable || failed ? undefined : read);
   // The options of the lines on screen: the grid's titles and statuses name them. With none, those chosen.
@@ -477,7 +469,7 @@ export default function CopyBudgetPage() {
   };
 
   // The grid shows the preview of the options on screen, on their lines: Copy and the export follow it.
-  const previewShown = outcome?.mode === 'preview' && current && !settling && !blockedByFreeze && !optionsRefused;
+  const previewShown = outcome?.mode === 'preview' && current && !waiting && !blockedByFreeze && !optionsRefused;
   const canPreview = hasPart && budgetColumns.ready && !loadFailed && !linesFailed && !blockedByFreeze && !optionsRefused && !percentagePending;
 
   // The preview runs once the options are complete, and again on each change; an answer that comes after a change is dropped.
@@ -575,7 +567,7 @@ export default function CopyBudgetPage() {
       {
         field: 'name',
         headerName: t('operations.copyBudget.line'),
-        fit: { kind: 'name', min: 200, notes: (row) => lineNotes(row.amounts) },
+        fit: { kind: 'name', notes: (row) => lineNotes(row.amounts) },
         cellRenderer: (params: any) => (
           <OperationLineCell {...params} notes={outcome && !params.data?.total ? <LineNotes part={params.data?.amounts} year={destinationYear} /> : undefined} />
         ),
@@ -586,7 +578,7 @@ export default function CopyBudgetPage() {
         field: 'nature',
         // One word, as on the list of budget lines: two lines and the sort arrow would take the name's room.
         headerName: t('budget.type'),
-        fit: { kind: 'value' },
+        fit: { kind: 'text' },
         valueFormatter: (p) => (p.value ? t(`operations.scope.${p.value}`) : ''),
         cellStyle: { color: theme.palette.kanap.text.secondary },
       });
@@ -769,7 +761,7 @@ export default function CopyBudgetPage() {
       </>
     );
   // The wait is said here, in place of the sentence, and once to a screen reader (the line is live).
-  } else if (settling) summary = t('operations.calculating');
+  } else if (waiting) summary = t('operations.calculating');
   else if (!outcome) summary = '';
   // Once copied, the result under the summary says what the copy did.
   else if (done) summary = '';
@@ -825,10 +817,6 @@ export default function CopyBudgetPage() {
     </>
   );
 
-  // Outside the grid, the image it has drawn: the filters and their counts, the result, the notices.
-  const outside = { effects, effect, result, notices };
-  const drawnOutside = useLastDefined(painting ? undefined : outside) ?? outside;
-
   return (
     <SettingsPage
       title={t('operations.copyBudget.title')}
@@ -839,10 +827,10 @@ export default function CopyBudgetPage() {
           <OperationEffectFilters
             ariaLabel={t('operations.effects.label')}
             allLabel={t('operations.effects.all')}
-            effects={drawnOutside.effects}
-            value={drawnOutside.effect}
+            effects={effects}
+            value={effect}
             onChange={(id) => setPickedEffect(kept ? { image: kept, id } : null)}
-            disabled={settling}
+            disabled={waiting}
           />
           <OperationGrid<Row>
             rowData={shownRows}
@@ -851,9 +839,7 @@ export default function CopyBudgetPage() {
             getRowId={(p) => p.data.id}
             pinnedBottomRowData={footer}
             getRowStyle={rowStyle}
-            loading={settling}
-            drawKey={drawKey}
-            onDrawn={setDrawnKey}
+            loading={waiting}
           />
         </Stack>
       )}
@@ -945,7 +931,7 @@ export default function CopyBudgetPage() {
             disabled={!previewShown || isProcessing || !hasPart || rows.length === 0 || !budgetColumns.ready}
           />
         )}
-        notices={drawnOutside.notices(settling)}
+        notices={notices(waiting)}
         summary={summary}
         action={{
           label: t('operations.copyBudget.copy'),
@@ -958,7 +944,7 @@ export default function CopyBudgetPage() {
           onRun: handleCopy,
         }}
         // A result goes with the option change at once; one that comes shows with the image it goes with.
-        result={result && drawnOutside.result}
+        result={result}
       />
     </SettingsPage>
   );

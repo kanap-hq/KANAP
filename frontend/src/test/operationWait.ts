@@ -88,22 +88,14 @@ function outside(drawing: OperationDrawing) {
 }
 
 /**
- * The drawings of a wait (`waiting`, before the first one that does not wait, `answer`): the grid under the
- * wait shows `held` (a former image, or no line), then, once the page has given it the next image and
- * until the grid has drawn it, that image (`answer`'s); nothing outside the grid moves meanwhile, its
- * filters inactive, the action and the export off, the summary saying the wait. Returns how many drawings
- * showed the next image under the wait.
+ * The drawings of a wait: the grid under the wait shows `held` (a former image, or no line), and nothing
+ * outside the grid moves meanwhile, its filters inactive, the action and the export off, the summary saying
+ * the wait.
  */
-function expectWait(waiting: OperationDrawing[], answer: OperationDrawing, held: (drawing: OperationDrawing) => void): number {
-  const next = gridImage(answer.grid!.props);
-  let painted = 0;
+function expectWait(waiting: OperationDrawing[], held: (drawing: OperationDrawing) => void): void {
   for (const drawing of waiting) {
     expect(drawing.grid?.props.loading).toBe(true);
-    if (painted === 0 && gridImage(drawing.grid!.props) !== next) held(drawing);
-    else {
-      expect(gridImage(drawing.grid!.props)).toBe(next);
-      painted += 1;
-    }
+    held(drawing);
     expect(outside(drawing)).toEqual(outside(waiting[0]));
     if (drawing.filters) expect(drawing.filters.disabled).toBe(true);
     if (drawing.panel) {
@@ -112,7 +104,6 @@ function expectWait(waiting: OperationDrawing[], answer: OperationDrawing, held:
     }
     if (drawing.export) expect(drawing.export.disabled).toBe(true);
   }
-  return painted;
 }
 
 /**
@@ -134,8 +125,7 @@ function expectAnswer(after: OperationDrawing[], end: number): void {
  * answer: every drawing in between keeps the last complete image drawn before (`before`) whole under the
  * wait (its lines with their values and statuses, every cell as it reads, its totals, its titles, its filters in place, inactive,
  * with their counts, every column at least as wide), with the action and the export off when the journal
- * holds them; then, until the grid has drawn the next image, that image in the grid and nothing outside
- * it moved (`expectWait`; `drawnLate` asks for one drawing of it at least). An answer the page cannot have in its cache comes after one drawing under the wait at least;
+ * holds them (`expectWait`). An answer the page cannot have in its cache comes after one drawing under the wait at least;
  * `fromCache` names the case whose answer is all read already, which may show from the first drawing.
  * Returns how many drawings waited.
  */
@@ -143,7 +133,7 @@ export function expectStillWhileWaiting(
   entries: OperationJournalEntry[],
   start: number,
   before: OperationDrawing,
-  { fromCache = false, drawnLate = false }: { fromCache?: boolean; drawnLate?: boolean } = {},
+  { fromCache = false }: { fromCache?: boolean } = {},
 ): number {
   const widths = gridLeafWidths(before.grid!.props);
   const after = operationDrawings(entries, start);
@@ -153,7 +143,7 @@ export function expectStillWhileWaiting(
   else expect(end).toBeGreaterThan(0);
   expectAnswer(after, end);
   if (end > 0) expect(after[0].filters).toMatchObject({ effects: before.filters!.effects, value: before.filters!.value });
-  const painted = expectWait(after.slice(0, end), after[end], (drawing) => {
+  expectWait(after.slice(0, end), (drawing) => {
     expect(drawing.grid!.props.rowData).toEqual(before.grid!.props.rowData);
     expect(drawing.grid!.props.pinnedBottomRowData).toEqual(before.grid!.props.pinnedBottomRowData);
     // Every cell reads as before, each column through its own getter: none follows what is read meanwhile.
@@ -165,14 +155,13 @@ export function expectStillWhileWaiting(
       if (widths[id] !== undefined) expect(width).toBeGreaterThanOrEqual(widths[id]);
     }
   }
-  if (drawnLate) expect(painted).toBeGreaterThan(0);
   return end;
 }
 
 /**
  * After a failure the page holds nothing: from the first drawing after the change (`start`) until its
  * answer, the grid is empty under the wait (no line, no total, no filter counted), with the action and the
- * export off, then shows the next image until it has drawn it, nothing outside it moved. Returns how many drawings waited.
+ * export off, nothing outside it moved. Returns how many drawings waited.
  */
 export function expectEmptyWhileWaiting(entries: OperationJournalEntry[], start: number): number {
   const after = operationDrawings(entries, start);
@@ -180,7 +169,7 @@ export function expectEmptyWhileWaiting(entries: OperationJournalEntry[], start:
   expect(end).toBeGreaterThan(0);
   expectAnswer(after, end);
   if (end > 0 && after[0].filters) expect(after[0].filters.effects).toEqual([]);
-  expectWait(after.slice(0, end), after[end], (drawing) => {
+  expectWait(after.slice(0, end), (drawing) => {
     expect(drawing.grid!.props.rowData).toEqual([]);
     expect(drawing.grid!.props.pinnedBottomRowData ?? []).toEqual([]);
   });

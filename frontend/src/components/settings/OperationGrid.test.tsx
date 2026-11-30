@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
@@ -9,7 +9,7 @@ vi.mock('react-i18next', () => {
   return { useTranslation: () => translation };
 });
 vi.mock('../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
-// The grid's options, kept for the tests that read its columns.
+// The grid's options, kept for the tests that read them.
 const grid = vi.hoisted(() => ({ props: undefined as any }));
 vi.mock('ag-grid-react', () => ({
   AgGridReact: (props: unknown) => {
@@ -24,38 +24,29 @@ vi.mock('../AgGridBox', () => ({
   ),
 }));
 
-import sheet from '../../styles/ag-grid-overrides.css?raw';
 import OperationGrid from './OperationGrid';
-import { createOperationTextMetrics, operationColumnSizes, operationGridMinWidth, type OperationColumnDef } from './operationGridSizes';
+import { createOperationMeasure, operationColumnSizes, operationGridWidth, type OperationColumnDef } from './operationGridSizes';
 
 type Row = { id: string; name: string; nature: string; source: number; status: string; method: string };
 
 const COLUMNS: OperationColumnDef<Row>[] = [
-  { field: 'name', headerName: 'Line', fit: { kind: 'name', min: 200 } },
-  { field: 'nature', headerName: 'Line type', fit: { kind: 'value' } },
+  { field: 'name', headerName: 'Line', fit: { kind: 'name' } },
+  { field: 'nature', headerName: 'Line type', fit: { kind: 'text' } },
   {
     headerName: 'Amounts',
     children: [
-      { field: 'source', headerName: 'Budget 2026', initialSort: 'desc', valueFormatter: (p) => `${p.value} EUR`, fit: { kind: 'amount' } },
-      { field: 'status', headerName: 'Status', fit: { kind: 'status', strong: true } },
+      { field: 'source', headerName: 'Budget 2026', valueFormatter: (p) => `${p.value} EUR`, fit: { kind: 'amount' } },
+      { field: 'status', headerName: 'Status', fit: { kind: 'text', strong: true } },
     ],
   },
-  { headerName: 'Allocations', children: [{ field: 'method', headerName: 'Allocation 2027', fit: { kind: 'label', share: 'method' } }] },
+  { headerName: 'Allocations', children: [{ field: 'method', headerName: 'After the copy', fit: { kind: 'text' } }] },
 ];
-const ROWS: Row[] = [
-  { id: '1', name: 'Microsoft Enterprise (M365 + Azure)', nature: 'OPEX', source: 650000, status: 'To copy', method: 'Manual by company' },
-  { id: '2', name: 'Datacenter', nature: 'CAPEX', source: 340080, status: 'Not valid in 2027', method: 'Default' },
-];
-/** What the columns need, measured as the rendered grid does, on its probe: without layout or canvas (jsdom), from the characters. */
-const measured = () => {
-  const probe = document.querySelector('[data-font="cell"]')!.parentElement!.parentElement as HTMLElement;
-  const sizes = operationColumnSizes(COLUMNS, ROWS, createOperationTextMetrics(probe));
-  return { min: operationGridMinWidth(sizes), size: Object.fromEntries(sizes.map((size) => [size.id, size])) };
-};
+const row = (id: number): Row => ({ id: String(id), name: `Line ${id}`, nature: 'OPEX', source: 650000, status: 'To copy', method: 'Manual by company' });
+const rows = (count: number) => Array.from({ length: count }, (_, index) => row(index + 1));
 
-const renderGrid = (columns: OperationColumnDef<Row>[] = COLUMNS, rows: Row[] = ROWS) => render(
+const renderGrid = (lines: Row[], extra: Partial<React.ComponentProps<typeof OperationGrid<Row>>> = {}) => render(
   <ThemeProvider theme={createAppTheme('light')}>
-    <OperationGrid<Row> columns={columns} rowData={rows} pinnedColumn="name" />
+    <OperationGrid<Row> columns={COLUMNS} rowData={lines} pinnedColumn="name" {...extra} />
   </ThemeProvider>,
 );
 /** The grid's leaf columns, groups opened. */
@@ -64,235 +55,49 @@ const byField = () => Object.fromEntries(leaves().map((col) => [col.field, col])
 
 let restoreCanvas: () => void = () => {};
 beforeEach(() => {
-  // jsdom has no canvas: the grid falls back to its estimate.
+  // jsdom has no canvas: the grid falls back to its estimate from the characters.
   const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   restoreCanvas = () => getContext.mockRestore();
 });
 afterEach(() => restoreCanvas());
 
 describe('OperationGrid', () => {
-  it('sizes the columns from the texts of every row, inside their groups, and hands AG Grid no option of its own', () => {
-    renderGrid();
-    const { min, size } = measured();
-    // The longest name wants more than its smallest width.
-    expect(size.name.desired).toBeGreaterThan(240);
-    act(() => grid.props.onGridSizeChanged({ clientWidth: min + 40, clientHeight: 0 }));
-    expect(grid.props.columnDefs.map((col: any) => col.headerName)).toEqual(['Line', 'Line type', 'Amounts', 'Allocations']);
-    // The 40 px of room go to the name first: its longest name wants more.
-    expect(byField().name).toMatchObject({ width: 240, minWidth: 200, pinned: null });
-    expect(byField().source).toMatchObject({ width: size.source.min, minWidth: size.source.min });
-    expect(byField().method).toMatchObject({ width: size.method.min, wrapText: true, autoHeight: true });
-    // A status holds on one line.
-    expect(byField().status.wrapText).toBeUndefined();
-    expect(byField().nature.wrapText).toBeUndefined();
-    for (const col of leaves()) {
-      expect(col.fit).toBeUndefined();
-      expect(col.flex).toBeUndefined();
-    }
+  it('draws every cell on one line at the fixed row height, in one layout, the name pinned with its tooltip', () => {
+    renderGrid(rows(3));
+    expect(leaves().some((col) => col.wrapText || col.autoHeight)).toBe(false);
+    expect({ layout: grid.props.domLayout, row: grid.props.rowHeight, wrap: grid.props.defaultColDef.wrapText, autoHeader: grid.props.defaultColDef.autoHeaderHeight })
+      .toEqual({ layout: 'normal', row: 38, wrap: undefined, autoHeader: undefined });
+    expect(byField().name.pinned).toBe('left');
+    expect(byField().name.tooltipValueGetter({ value: 'Line 1' })).toBe('Line 1');
+    expect(leaves().filter((col) => col.pinned)).toHaveLength(1);
+    expect({ mode: grid.props.tooltipShowMode, delay: grid.props.tooltipShowDelay }).toEqual({ mode: 'whenTruncated', delay: 100 });
   });
 
-  it('pins the name when the grid is narrower than the smallest widths the texts need', () => {
-    renderGrid();
-    const { min } = measured();
-    act(() => grid.props.onGridSizeChanged({ clientWidth: min, clientHeight: 0 }));
-    expect(grid.props.domLayout).toBe('autoHeight');
-    act(() => grid.props.onGridSizeChanged({ clientWidth: min - 1, clientHeight: 0 }));
-    expect(grid.props.columnDefs[0]).toMatchObject({ field: 'name', pinned: 'left', width: 200 });
-    expect(grid.props.domLayout).toBe('normal');
+  it('sizes each column from the texts of every row and its totals, and the grid to its columns', () => {
+    const footer = [{ ...row(0), id: 'total', source: 12345678 }];
+    const view = renderGrid(rows(3), { pinnedBottomRowData: footer });
+    const sizes = operationColumnSizes(COLUMNS, [...rows(3), ...footer], createOperationMeasure());
+    expect(leaves().map((col) => [col.field, col.width])).toEqual(sizes.map((size) => [size.id, size.width]));
+    // The total's amount is wider than the lines' amounts: its column holds it.
+    expect(byField().source.width).toBeGreaterThan(operationColumnSizes(COLUMNS, rows(3), createOperationMeasure())[2].width);
+    const box = view.container.querySelector<HTMLElement>('[aria-busy], div')!;
+    expect(getComputedStyle(box).maxWidth).toBe(`${operationGridWidth(sizes)}px`);
   });
 
-  it('shows a cut name or group title whole in a tooltip, only when it is cut, after the delay of the other tooltips', () => {
-    renderGrid();
-    expect(grid.props.tooltipShowMode).toBe('whenTruncated');
-    // MUI's tooltips open after 100 ms (the theme keeps that delay); AG Grid's own would wait 2 s.
-    expect(grid.props.tooltipShowDelay).toBe(100);
-    // The name's cell says its tooltip itself, when the pointer reaches it (\`useOperationNameTooltip\`).
-    expect(byField().name.tooltipValueGetter).toBeUndefined();
-    expect([byField().name.cellRendererParams.lineName, byField().source.cellRendererParams.lineName]).toEqual([true, false]);
-    expect(byField().source.tooltipValueGetter).toBeUndefined();
-    expect(grid.props.columnDefs.filter((col: any) => col.children).map((col: any) => col.headerTooltip)).toEqual(['Amounts', 'Allocations']);
-  });
-
-  it('cuts a title shared by two columns at the same place in both when one of them cannot hold it on one line', () => {
-    const shared: OperationColumnDef<Row>[] = [
-      COLUMNS[0],
-      { headerName: 'Amounts', children: [{ field: 'source', headerName: 'After the copy', fit: { kind: 'amount' } }] },
-      { headerName: 'Allocations', children: [{ field: 'method', headerName: 'After the copy', fit: { kind: 'label', share: 'method' } }] },
-    ];
-    renderGrid(shared, [{ ...ROWS[0], source: 650000000000000000 }, ROWS[1]]);
-    // Without room, the amount holds the title on one line and the method not: both take the same two lines.
-    act(() => grid.props.onGridSizeChanged({ clientWidth: 2000, clientHeight: 0 }));
-    const wide = byField();
-    act(() => grid.props.onGridSizeChanged({ clientWidth: 10, clientHeight: 0 }));
-    expect(byField().source).toMatchObject({ headerName: 'After\nthe copy', headerClass: 'operation-title-cut' });
-    expect(byField().method).toMatchObject({ headerName: 'After\nthe copy', headerClass: 'operation-title-cut' });
-    // With room, both on one line, as written.
-    expect(wide.source).toMatchObject({ headerName: 'After the copy' });
-    expect(wide.method.headerClass).toBeUndefined();
-    const css = [...document.querySelectorAll('style')].map((style) => style.textContent).join('\n');
-    expect(css).toMatch(/\.operation-title-cut \.ag-header-cell-text\{[^}]*white-space:pre-line/);
-  });
-
-  it('draws the arrow of a group title at the height of its figures, and reads the title whole when cut', () => {
-    renderGrid([COLUMNS[0], { headerName: 'Amounts: 2026 → 2027', children: (COLUMNS[2] as { children: OperationColumnDef<Row>[] }).children as any }]);
-    const group = grid.props.columnDefs[1];
-    // AG Grid shows the tooltip itself, when the title's text is cut: the group names no component of its own.
-    expect(group.headerTooltip).toBe('Amounts: 2026 → 2027');
-    expect(group.headerGroupComponent).toBeUndefined();
-    const Header = grid.props.components.agColumnGroupHeader;
-    const setTooltip = vi.fn();
-    const { container } = render(<ThemeProvider theme={createAppTheme('light')}><Header displayName="Amounts: 2026 → 2027" setTooltip={setTooltip} /></ThemeProvider>);
-    const text = container.querySelector('.ag-header-group-text')!;
-    // The years around an arrow drawn as an icon, and the arrow kept for a screen reader.
-    expect(text.textContent).toBe('Amounts: 2026 → 2027');
-    expect(text.querySelector('svg')).not.toBeNull();
-    expect(setTooltip).not.toHaveBeenCalled();
-  });
-
-  it('tells AG Grid it calculates, and sizes its columns for the totals at its foot', () => {
-    const total = { id: 'total', name: 'Total EUR', nature: '', source: 99999999999999, status: '', method: '' };
-    render(
-      <ThemeProvider theme={createAppTheme('light')}>
-        <OperationGrid<Row> columns={COLUMNS} rowData={ROWS} pinnedColumn="name" pinnedBottomRowData={[total]} loading />
-      </ThemeProvider>,
-    );
-    expect(grid.props.loading).toBe(true);
-    expect(grid.props.pinnedBottomRowData).toEqual([total]);
-    const probe = document.querySelector('[data-font="cell"]')!.parentElement!.parentElement as HTMLElement;
-    const withTotal = operationColumnSizes(COLUMNS, [...ROWS, total], createOperationTextMetrics(probe));
-    expect(byField().source.minWidth).toBe(withTotal.find((size) => size.id === 'source')!.min);
-    expect(byField().source.minWidth).toBeGreaterThan(measured().size.source.min);
-  });
-
-  it('sizes its columns for the lines it is given, and moves none of them when the wait ends', () => {
-    const draw = (rows: Row[], loading: boolean) => (
-      <ThemeProvider theme={createAppTheme('light')}>
-        <OperationGrid<Row> columns={COLUMNS} rowData={rows} pinnedColumn="name" loading={loading} />
-      </ThemeProvider>
-    );
-    const view = render(draw(ROWS, false));
-    act(() => grid.props.onGridSizeChanged({ clientWidth: 1100, clientHeight: 0 }));
-    const widths = () => Object.fromEntries(leaves().map((col) => [col.field, [col.width, col.minWidth]]));
-    const before = widths();
-    // Under the wait, the next lines: the columns take the widths of their texts at once.
-    const next = ROWS.map((row) => ({ ...row, status: '', method: '' }));
-    view.rerender(draw(next, true));
-    const given = grid.props.columnDefs;
-    expect(widths().status).not.toEqual(before.status);
-    // The wait ends on them: the grid's columns stay as they are, the very same.
-    view.rerender(draw(next, false));
-    expect(grid.props.columnDefs).toBe(given);
-  });
-
-  it('marks the grid busy while it calculates, and writes no word of its own: the page says it once', () => {
-    const draw = (loading: boolean) => (
-      <ThemeProvider theme={createAppTheme('light')}>
-        <OperationGrid<Row> columns={COLUMNS} rowData={ROWS} pinnedColumn="name" loading={loading} />
-      </ThemeProvider>
-    );
-    const view = render(draw(false));
-    const box = screen.getByTestId('grid').parentElement!;
-    expect(box).not.toHaveAttribute('aria-busy');
-    view.rerender(draw(true));
-    expect(box).toHaveAttribute('aria-busy', 'true');
-    expect(box.querySelector('[aria-live]')).toBeNull();
-    expect(grid.props.overlayLoadingTemplate).toBeUndefined();
-    view.rerender(draw(false));
-    expect(box).not.toHaveAttribute('aria-busy');
-  });
-
-  it('veils its lines and totals while it calculates, never the titles, and draws no layer over the grid', () => {
-    const draw = (loading: boolean) => (
-      <ThemeProvider theme={createAppTheme('light')}>
-        <OperationGrid<Row> columns={COLUMNS} rowData={ROWS} pinnedColumn="name" loading={loading} />
-      </ThemeProvider>
-    );
-    const view = render(draw(false));
-    const box = () => screen.getByTestId('grid').parentElement!;
-    const rules = () => {
-      const own = [...box().classList].filter((name) => name.startsWith('css-'));
-      const css = [...document.querySelectorAll('style')].map((style) => style.textContent).join('\n');
-      return { own, css };
-    };
-    const veil = (own: string) => new RegExp(`\\.${own} \\.ag-body,\\.${own} \\.ag-floating-bottom\\{[^}]*opacity:0\\.5`);
-    expect(rules().own.some((own) => veil(own).test(rules().css))).toBe(false);
-    view.rerender(draw(true));
-    const { own, css } = rules();
-    expect(own.some((name) => veil(name).test(css))).toBe(true);
-    // AG Grid's layer of the wait, over the titles too, is not drawn; its layer of an empty grid stays.
-    expect(own.some((name) => new RegExp(`\\.${name}\\.${name} \\.ag-overlay-loading-wrapper\\{display:none`).test(css))).toBe(true);
-    expect(css).not.toMatch(/ag-overlay-loading-center\{[^}]*sticky/);
-  });
-
-  it('measures each text in the real font of its cell, on a probe inside the grid box', () => {
-    // The probe's spans lay out: each font gives its own width per character.
-    const PER_CHAR: Record<string, number> = { cell: 7, strong: 8, figures: 9, strongFigures: 10, header: 5, note: 6 };
-    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      const font = this.dataset.font;
-      return { width: font ? (this.textContent ?? '').length * PER_CHAR[font] : 0 } as DOMRect;
+  it('takes the height of its rows, title rows and bar, within 70 % of the window', () => {
+    const heights = [3, 12, 500].map((count) => {
+      renderGrid(rows(count));
+      return grid.props.containerStyle.height;
     });
-    try {
-      const strong: OperationColumnDef<Row>[] = [
-        COLUMNS[0],
-        { field: 'source', headerName: 'After', valueFormatter: (p) => `${p.value} EUR`, fit: { kind: 'amount', strong: true } },
-      ];
-      renderGrid(strong);
-      const box = screen.getByTestId('grid').parentElement!;
-      const probe = box.querySelector('[data-font="strongFigures"]')!;
-      // Inside the grid box: the theme's fonts, the bold of the cell, the tabular figures of an amount.
-      expect(probe.closest('.ag-right-aligned-cell')).not.toBeNull();
-      expect((probe as HTMLElement).style.fontWeight).toBe('500');
-      // "650000 EUR": 10 characters at 10 px, then the padding and the safety margin.
-      expect(byField().source.minWidth).toBe(10 * 10 + 22);
-    } finally {
-      rect.mockRestore();
-    }
+    // Two title rows (the groups, then the titles: "After the copy" on two lines), the band of the bar, the borders.
+    const header = 32 + 48 + 10 + 2;
+    expect(heights).toEqual([3, 12, 500].map((count) => `min(70vh, ${header + count * 38}px)`));
+    expect({ head: grid.props.headerHeight, group: grid.props.groupHeaderHeight, bar: grid.props.scrollbarWidth }).toEqual({ head: 48, group: 32, bar: 10 });
   });
 
-  it('measures again once the fonts are loaded', async () => {
-    let loaded: () => void = () => {};
-    const ready = new Promise<void>((resolve) => { loaded = resolve; });
-    Object.defineProperty(document, 'fonts', { configurable: true, value: { status: 'loading', ready } });
-    try {
-      renderGrid();
-      const before = vi.mocked(HTMLCanvasElement.prototype.getContext).mock.calls.length;
-      await act(async () => { loaded(); await ready; });
-      expect(vi.mocked(HTMLCanvasElement.prototype.getContext).mock.calls.length).toBeGreaterThan(before);
-    } finally {
-      delete (document as { fonts?: unknown }).fonts;
-    }
-  });
-
-  it('takes the whole content area for columns wider than the frame, in a positioned box', () => {
-    renderGrid();
-    const { min } = measured();
-    const box = screen.getByTestId('grid').parentElement!;
-    // AG Grid places its screen reader helpers against this box: unpositioned, they sit under the page and lengthen it.
-    expect(getComputedStyle(box).position).toBe('relative');
-    expect(getComputedStyle(box).maxWidth).toBe(min + 90 <= 880 ? '880px' : 'none');
-  });
-
-  it('lines a grid of few columns up with the page frame', () => {
-    renderGrid(COLUMNS.slice(0, 2));
-    expect(getComputedStyle(screen.getByTestId('grid').parentElement!).maxWidth).toBe('880px');
-  });
-
-  it('carries its own list style, and breaks a text only between its words', () => {
-    renderGrid();
-    const box = screen.getByTestId('grid').parentElement!;
-    const own = [...box.classList].find((name) => name.startsWith('css-'))!;
-    const css = [...document.querySelectorAll('style')].map((style) => style.textContent).join('\n');
-    const twice = `.${own}.${own}`;
-    // The cell padding, on two classes: the theme sets it on one, on the same element.
-    expect(css).toMatch(new RegExp(`${twice}\\{[^}]*--ag-cell-horizontal-padding:10px`));
-    // Every cell reads on 20 px lines, 8 px above and below: a cell on one line and a cell on several share their first line.
-    expect(css).toMatch(new RegExp(`${twice} \\.ag-cell\\{[^}]*line-height:20px;[^}]*padding-top:8px;[^}]*padding-bottom:8px`));
-    expect(css).toMatch(new RegExp(`${twice} \\.ag-cell-wrap-text[^{]*\\{[^}]*hyphens:none;[^}]*overflow-wrap:normal;[^}]*word-break:normal`));
-    const ownRules = css.split('}').filter((rule) => rule.includes(twice)).join('}');
-    expect(ownRules).not.toMatch(/hyphens:auto|overflow-wrap:anywhere|overflow-wrap:break-word|word-break:break-/);
-    // A group title holds on one line, cut short with an ellipsis (and read whole in its tooltip).
-    expect(css).toMatch(new RegExp(`${twice} \\.ag-header-group-text\\{[^}]*font-size:11px;[^}]*font-weight:500;[^}]*white-space:nowrap`));
-    // The shared style sheet no longer holds them.
-    expect(sheet).not.toContain('kanap-operation-grid');
+  it('veils its lines while it calculates, and marks itself busy', () => {
+    const view = renderGrid(rows(3), { loading: true });
+    expect(grid.props.loading).toBe(true);
+    expect(view.container.querySelector('[aria-busy="true"]')).not.toBeNull();
   });
 });

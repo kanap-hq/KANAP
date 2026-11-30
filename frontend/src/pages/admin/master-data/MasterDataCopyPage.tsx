@@ -15,8 +15,6 @@ import { SettingsPage } from '../../../components/settings/SettingsPage';
 import { OperationPanel } from '../../../components/settings/OperationPanel';
 import OperationEffectFilters, { ALL_EFFECTS, shownEffect } from '../../../components/settings/OperationEffectFilters';
 import { previewFailure, type PreviewFailure } from '../../../components/settings/operationPreviewFailure';
-import { operationImageKey } from '../../../components/settings/operationGridDrawn';
-import useLastDefined from '../../../hooks/useLastDefined';
 import OperationGrid, { type OperationColumnDef } from '../../../components/settings/OperationGrid';
 import MultiChoiceField from '../../../components/fields/MultiChoiceField';
 import { drawerMenuItemSx } from '../../../theme/formSx';
@@ -265,30 +263,24 @@ export default function MasterDataCopyPage() {
   // The grid shows what the copy did, with the options of the copy, and whole under "Calculating…"
   // until the next answer.
   const done = (fresh || waiting) && outcome?.mode === 'done';
-  // The wait lasts until the grid has drawn the answer it was given (`OperationGrid`, `onDrawn`): meanwhile
-  // nothing outside the grid moves to the new answer.
-  const drawKey = fresh || waiting ? operationImageKey(outcome) : undefined;
-  const [drawnKey, setDrawnKey] = React.useState<string | null>(null);
-  const painting = !!drawKey && drawKey !== drawnKey;
-  const settling = waiting || painting;
   const columns = React.useMemo<OperationColumnDef[]>(() => [
     // The name first, as the line on the budget copy: pinned on the left, it keeps its place.
     {
       field: 'entityName',
       headerName: t('admin.copy.columns.name'),
-      fit: { kind: 'name', min: 220 },
+      fit: { kind: 'name' },
       valueGetter: (params) => copyEntityLabel(t, params.data),
     },
     {
       field: 'entityType',
       headerName: t('admin.copy.columns.type'),
-      fit: { kind: 'value' },
+      fit: { kind: 'text' },
       valueFormatter: (params) => (params.value === 'company' ? t('admin.copy.entityTypes.company') : t('admin.copy.entityTypes.department')),
     },
     {
       field: 'metric',
       headerName: t('admin.copy.columns.metric'),
-      fit: { kind: 'label', share: 'method' },
+      fit: { kind: 'text' },
       valueFormatter: (params) => metricLabel(params.value as MasterDataMetric, t),
     },
     {
@@ -317,7 +309,7 @@ export default function MasterDataCopyPage() {
     {
       field: 'reason',
       headerName: t('admin.copy.columns.status'),
-      fit: { kind: 'label', share: 'status' },
+      fit: { kind: 'text' },
       valueGetter: (params) => {
         if (!params.data) return '';
         return t(`admin.copy.status.${done && !params.data.skipped ? 'copied' : masterDataCopyStatus(params.data)}`);
@@ -375,16 +367,13 @@ export default function MasterDataCopyPage() {
       </>
     );
   // The wait is said here, in place of the sentence, and once to a screen reader (the line is live).
-  } else if (!fresh || painting) summary = t('ops:operations.calculating');
+  } else if (!fresh) summary = t('ops:operations.calculating');
   // Once copied, the result under the summary says what the copy did.
   else if (done) summary = '';
   else if (rows.length === 0) summary = t('admin.copy.nothingToCopy', { year: sourceYear });
   else summary = bilan;
 
-  const disableActions = copying || !canPreview || painting;
-  // Outside the grid, the answer it has drawn: the filters and their counts, the result.
-  const outside = { filtersShown: fresh || waiting, effects, effect, result };
-  const drawnOutside = useLastDefined(painting ? undefined : outside) ?? outside;
+  const disableActions = copying || !canPreview;
 
   return (
     <SettingsPage
@@ -392,14 +381,14 @@ export default function MasterDataCopyPage() {
       // Every line, under the panel and as wide as the content area.
       wide={(
         <Stack spacing={1.5}>
-          {drawnOutside.filtersShown && (
+          {(fresh || waiting) && (
             <OperationEffectFilters
               ariaLabel={t('ops:operations.effects.label')}
               allLabel={t('ops:operations.effects.all')}
-              effects={drawnOutside.effects}
-              value={drawnOutside.effect}
+              effects={effects}
+              value={effect}
               onChange={(id) => setPickedEffect(outcome ? { outcome, id } : null)}
-              disabled={settling}
+              disabled={waiting}
             />
           )}
           <OperationGrid
@@ -408,9 +397,7 @@ export default function MasterDataCopyPage() {
             pinnedColumn="entityName"
             suppressRowClickSelection
             getRowStyle={rowStyle}
-            loading={settling}
-            drawKey={drawKey}
-            onDrawn={setDrawnKey}
+            loading={waiting}
           />
         </Stack>
       )}
@@ -521,7 +508,7 @@ export default function MasterDataCopyPage() {
           onRun: runCopy,
         }}
         // A result goes with the option change at once; one that comes shows with the image it goes with.
-        result={result && drawnOutside.result}
+        result={result}
       />
     </SettingsPage>
   );

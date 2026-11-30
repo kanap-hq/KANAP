@@ -45,36 +45,9 @@ vi.mock('ag-grid-react', async (importOriginal) => {
   ); },
   };
 });
-// The grid says it drew an image once it gets it, or when the test lets it (`drawn.held`, `drawn.waiting`).
-// `drawn.real` leaves the word to the grid itself (AG Grid's own events), for the tests on the real grid.
-const drawn = vi.hoisted(() => ({ held: false, real: false, waiting: [] as Array<() => void> }));
-vi.mock('../../components/settings/operationGridDrawn', async (importOriginal) => {
-  const mod = await importOriginal<typeof import('../../components/settings/operationGridDrawn')>();
-  const { useEffect } = await import('react');
-  return {
-    ...mod,
-    useOperationGridDrawn: (args: Parameters<typeof mod.useOperationGridDrawn>[0]) => {
-      if (drawn.real) {
-        mod.useOperationGridDrawn(args);
-        return;
-      }
-      const { target, onDrawn } = args;
-      useEffect(() => {
-        if (!target) return;
-        const say = () => onDrawn?.(target.key);
-        if (drawn.held) drawn.waiting.push(say);
-        else say();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-      }, [target?.key]);
-    },
-  };
-});
 // Each test starts on the stand-in grid; those on the real one say so.
 beforeEach(() => {
   grid.real = false;
-  drawn.held = false;
-  drawn.real = false;
-  drawn.waiting = [];
 });
 vi.mock('../../components/settings/OperationPanel', async (importOriginal) => {
   const mod = await importOriginal<typeof import('../../components/settings/OperationPanel')>();
@@ -97,12 +70,6 @@ vi.mock('../../components/AgGridBox', () => ({
   default: React.forwardRef<HTMLDivElement, { children?: React.ReactNode; className?: string }>(
     ({ children, className }, ref) => <div ref={ref} className={className} data-testid="grid-box">{children}</div>,
   ),
-}));
-// The texts here are translation keys: measured, they take no room, and each column keeps the smallest
-// width of its kind (`operationGridSizes.test.ts` measures real texts).
-vi.mock('../../components/settings/operationGridSizes', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../components/settings/operationGridSizes')>()),
-  createOperationTextMetrics: () => ({ measure: () => 0, sortIcon: 0 }),
 }));
 // The server export the page offers, as the export button receives it.
 const layout = vi.hoisted(() => ({ tableExport: undefined as any }));
@@ -233,20 +200,6 @@ function renderPage() {
   );
 }
 
-/**
- * Holds the grid's word that it drew the next image while `change` runs and the page answers, then lets
- * it go: until then, the page keeps everything outside the grid as it was.
- */
-async function drawnLate(change: () => void) {
-  drawn.held = true;
-  change();
-  await waitFor(() => expect(drawn.waiting.length).toBeGreaterThan(0));
-  await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
-  expect(lastDrawing(journal.entries).grid?.props.loading).toBe(true);
-  drawn.held = false;
-  await act(async () => { drawn.waiting.splice(0).forEach((say) => say()); });
-}
-
 describe('BudgetColumnResetPage', () => {
   beforeEach(() => {
     columnsSetting.current = DEFAULT_BUDGET_COLUMNS;
@@ -316,17 +269,15 @@ describe('BudgetColumnResetPage', () => {
     expect(screen.getByRole('status').textContent).not.toMatch(/skipped|15/);
   });
 
-  it('gives the line name the free width of the full grid, the type and the amount keeping theirs', async () => {
+  it('pins the line name and sorts the lines first by the amount', async () => {
     renderPage();
     await chooseColumn('ops:operations.budgetColumns.budget');
     await screen.findByTestId('row-o-1');
-    // In the page frame, the type and the amount keep the width their texts need; the name takes the rest.
-    act(() => grid.props.onGridSizeChanged({ clientWidth: 880, clientHeight: 0 }));
     const defs = Object.fromEntries(grid.props.columnDefs.map((col: any) => [col.field, col]));
-    // The type's title is one word, as on the list of budget lines: it leaves the room to the name.
-    expect(defs.nature).toMatchObject({ headerName: 'budget.type', width: defs.nature.minWidth });
-    expect(defs.currentValue).toMatchObject({ width: 88, minWidth: 88, initialSort: 'desc' });
-    expect(defs.product_name).toMatchObject({ minWidth: 220, width: 880 - 2 - defs.nature.width - 88 });
+    // The type's title is one word, as on the list of budget lines.
+    expect(defs.nature).toMatchObject({ headerName: 'budget.type' });
+    expect(defs.currentValue).toMatchObject({ initialSort: 'desc' });
+    expect(defs.product_name).toMatchObject({ pinned: 'left' });
     // The first sort is the amount column's own `initialSort`: a grid `initialState` would not follow the widths.
     expect(grid.props.initialState).toBeUndefined();
     expect(grid.props.autoSizeStrategy).toBeUndefined();
@@ -903,71 +854,6 @@ describe('BudgetColumnResetPage on all lines', () => {
   });
 
 
-  /**
-   * The page waits from the first drawing after a change: filters in place and inactive with their counts,
-   * the grid under its wait with its columns at least as wide, Clear and the export off. One line per option
-   * and way the lines come.
-   */
-  // The grid itself says when it drew an image (AG Grid's events): no wait is left without an end.
-  describe('on the real grid, the wait ends', () => {
-    beforeEach(() => {
-      grid.real = true;
-      drawn.real = true;
-    });
-    const settled = async () => {
-      await waitFor(() => expect(grid.props.loading).toBe(false), { timeout: 3000 });
-      expect(screen.queryByText('operations.calculating')).toBeNull();
-    };
-    const pickYear = async (year: number) => {
-      fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
-      fireEvent.click(await screen.findByRole('option', { name: String(year) }));
-    };
-    const Y = new Date().getFullYear();
-
-    it('at the first opening, then once a column is chosen', async () => {
-      renderPage();
-      await settled();
-      await chooseColumn('ops:operations.budgetColumns.budget');
-      await waitFor(() => expect(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' })).toBeEnabled(), { timeout: 3000 });
-      await settled();
-    });
-
-    it('with no line to show', async () => {
-      post.mockImplementation(async (url: string, body: any) => (url.endsWith('/summary/aggregate') ? { data: fakeAggregate([], body) } : operation(url, body)));
-      renderPage();
-      await chooseColumn('ops:operations.budgetColumns.budget');
-      await settled();
-      expect(grid.props.rowData).toEqual([]);
-    });
-
-    it('after a failed preview', async () => {
-      offset.fail = true;
-      renderPage();
-      await chooseColumn('ops:operations.budgetColumns.budget');
-      await screen.findByText('operations.columnReset.previewFailed');
-      await settled();
-    });
-
-    it('back to the lines of a year already read', async () => {
-      renderPage();
-      await chooseColumn('ops:operations.budgetColumns.budget');
-      await settled();
-      await pickYear(Y + 1);
-      await settled();
-      await pickYear(Y);
-      await settled();
-    });
-
-    it('when the page goes during a wait', async () => {
-      const view = renderPage();
-      await chooseColumn('ops:operations.budgetColumns.budget');
-      await settled();
-      await pickYear(Y + 1);
-      view.unmount();
-      await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 150); }); });
-    });
-  });
-
   describe('waits from the first drawing after a change', () => {
     const Y = new Date().getFullYear();
         const answered = () => waitFor(() => {
@@ -1008,8 +894,7 @@ describe('BudgetColumnResetPage on all lines', () => {
         : operation(url, body)));
     });
 
-    // Each case again with the grid slow to draw the answer: nothing outside it moves before it has.
-    it.each(CASES.flatMap((entry) => [{ ...entry, late: '' }, { ...entry, late: '(drawn late)' }]))('$option, lines $lines $late', async ({ steps, fromCache, late }) => {
+    it.each(CASES)('$option, lines $lines', async ({ steps, fromCache }) => {
       renderPage();
       await chooseColumn('ops:operations.budgetColumns.budget');
       await answered();
@@ -1020,10 +905,9 @@ describe('BudgetColumnResetPage on all lines', () => {
       const change = await steps[steps.length - 1]();
       const before = lastDrawing(journal.entries);
       const start = journal.entries.length;
-      if (late) await drawnLate(change);
-      else change();
+      change();
       await answered();
-      expectStillWhileWaiting(journal.entries, start, before, { fromCache, drawnLate: !!late });
+      expectStillWhileWaiting(journal.entries, start, before, { fromCache });
     });
 
     // A failure lets go of every image held: the next wait shows an empty grid, then the new image.
