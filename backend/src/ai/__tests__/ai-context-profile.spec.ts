@@ -1,4 +1,6 @@
 import * as assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import { backendPath } from '../../common/__tests__/backend-root';
 import {
   budgetLineRefFromUrl,
   filterProviderToolsForProfile,
@@ -559,6 +561,80 @@ function testWhereASettingIsSetIsARead() {
   assert.equal(selectAiContextProfile('Find documents about backups').toolNames[0], 'find_setting', 'first of the knowledge tools');
 }
 
+// Writes asked in one question that opens with "where", in the four languages: with and without a
+// reference, with and without a request to the assistant, a record named without a reference.
+// Each keeps the profile it had before find_setting (taken from the classifier of that version).
+const WRITES_OPENING_WITH_WHERE: Array<[string, string]> = [
+    ['Where is T-4, and can you change its status to done?', 'write_task'],
+    ['Where it says draft, can you change the status of PRJ-3 to active?', 'write_business'],
+    ['Where do I set the owner of PRJ-3 to Alice?', 'write_business'],
+    ['Where is the SAP migration project, can you set it to done?', 'write_task'],
+    ['Where is the SAP migration project, please change its status to done?', 'write_task'],
+    ['Where is the reporting currency, could you change it to USD?', 'write_general'],
+    ['Where is the SAP migration project, and set its status to done?', 'write_task'],
+    ['Où est T-4, et peux-tu changer son statut en terminé ?', 'write_task'],
+    ['Où en est PRJ-3, peux-tu changer son statut en terminé ?', 'write_business'],
+    ['Où modifier la date de fin de PRJ-3 au 30 juin ?', 'write_business'],
+    ['Où est le projet Migration SAP, peux-tu le passer en terminé ?', 'write_task'],
+    ['Où est le projet Migration SAP, pouvez-vous changer son statut en terminé ?', 'write_task'],
+    ['Où se règle la devise de reporting, merci de la changer en USD ?', 'write_general'],
+    ['Où est la devise de reporting, change-la en USD ?', 'write_general'],
+    ['Wo ist T-4 und kannst du den Status auf erledigt ändern?', 'entity_inspection'],
+    ['Wo ist PRJ-3, können Sie den Status auf aktiv ändern?', 'entity_inspection'],
+    ['Wo stelle ich den Verantwortlichen von PRJ-3 ein?', 'entity_inspection'],
+    ['Wo ist das Projekt SAP-Migration, kannst du den Status ändern?', 'read_query'],
+    ['Wo ist die Berichtswährung, bitte auf USD ändern?', 'read_query'],
+    ['¿Dónde está la tarea T-4, puedes cambiar su estado a terminado?', 'entity_inspection'],
+    ['¿Dónde está PRJ-3, puede cambiar su estado a activo?', 'entity_inspection'],
+    ['¿Dónde cambio el responsable de PRJ-3 a Alicia?', 'entity_inspection'],
+    ['¿Dónde está el proyecto Migración SAP, puedes cambiar su estado?', 'read_query'],
+    ['¿Dónde está la moneda, por favor cámbiala a USD?', 'read_query'],
+];
+
+function testWritesOpeningWithWhereKeepTheirProfile() {
+  const wrong = WRITES_OPENING_WITH_WHERE
+    .map(([prompt, expected]) => [prompt, expected, selectAiContextProfile(prompt).name])
+    .filter(([, expected, got]) => expected !== got)
+    .map(([prompt, expected, got]) => `${prompt}: ${got}, expected ${expected}`);
+  assert.deepEqual(wrong, []);
+  // An impersonal "se puede" asks nothing of the assistant: still a setting question.
+  assert.equal(selectAiContextProfile('¿Dónde se puede cambiar la moneda de reporting?').toolNames[0], 'find_setting');
+}
+
+// One prompt per profile: find_setting is offered in every profile that offers the workspace's tools,
+// so that a setting question classed elsewhere still reaches it.
+const ONE_PROMPT_PER_PROFILE: Record<string, string> = {
+  minimal: 'salut',
+  read_query: 'Show me overdue tasks',
+  knowledge: 'Find documents about backups',
+  entity_inspection: 'Wo ist T-4 und kannst du den Status auf erledigt ändern?',
+  write_task: 'Réassigne les tâches de Friedrich EVA à Nicolas Bertrand.',
+  write_document: 'create a document from T-48',
+  write_business: 'Où en est PRJ-3 ? Change son statut en terminé.',
+  write_master_data: 'Rename the supplier Acme to Acme Corp',
+  write_financial: 'Ou bien modifie le budget de BL-12 à 5000',
+  write_relation: 'Link APP-4 to PRJ-3',
+  write_general: 'Where is the reporting currency, could you change it to USD?',
+  web: 'cherche la meteo pour demain sur internet',
+};
+
+function testFindSettingIsOfferedInEveryProfileWithTools() {
+  const source = fs.readFileSync(backendPath('src', 'ai', 'ai-context-profile.ts'), 'utf8');
+  const union = /export type AiContextProfileName =([^;]+);/.exec(source)![1];
+  const names = [...union.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]);
+  assert.deepEqual(Object.keys(ONE_PROMPT_PER_PROFILE).sort(), [...names].sort(), 'one prompt for each profile');
+  const tools = [tool('query_entities'), tool('find_setting'), tool('web_search'), tool('update_task_status')];
+  for (const [name, prompt] of Object.entries(ONE_PROMPT_PER_PROFILE)) {
+    const profile = selectAiContextProfile(prompt);
+    assert.equal(profile.name, name, prompt);
+    const offered = filterProviderToolsForProfile(tools, profile).map((item) => item.name);
+    // The greeting profile offers no tool, the web profile web search alone.
+    if (name === 'minimal') assert.deepEqual(offered, [], name);
+    else if (name === 'web') assert.deepEqual(offered, ['web_search'], name);
+    else assert.ok(offered.includes('find_setting'), `${name} offers find_setting`);
+  }
+}
+
 async function run() {
   for (const url of ['/ops/budget/BL-127', '/ops/opex/OPX-7', '/ops/capex/CPX-2']) {
     assert.equal(selectAiContextProfile(`Update the notes of [line](${url})`).name, 'write_financial');
@@ -589,6 +665,8 @@ async function run() {
   await testShortAnswersToAQuestionKeepTheirProfile();
   await testThanksAndPlainAcknowledgementsStayMinimal();
   testWhereASettingIsSetIsARead();
+  testWritesOpeningWithWhereKeepTheirProfile();
+  testFindSettingIsOfferedInEveryProfileWithTools();
 }
 
 void run();

@@ -486,15 +486,36 @@ function isQuestion(rawText: string, text: string): boolean {
 }
 
 /**
+ * A request made to the assistant inside a question: "can you", "please", "peux-tu", "merci de",
+ * "kannst du", "bitte", "puedes", "por favor", or an imperative after the question ("…, and set
+ * it to done", "change-la", "ändere", "cámbiala"). Accents already removed.
+ */
+const ASKS_THE_ASSISTANT_RE = new RegExp([
+  String.raw`\b(?:can|could|would|will) you\b`, String.raw`\b(?:please|pls|plz)\b`,
+  String.raw`(?:,|\band)\s+(?:then\s+)?(?:set|change|update|make|put|switch|move|mark|modify|rename|assign)\b`,
+  String.raw`\b(?:peux|pourrais|pouvez|pourriez|veux|voudrais|voulez|voudriez)[\s-]+(?:tu|vous)\b`,
+  String.raw`\bmerci de\b`, String.raw`\bs'?il (?:te|vous) plait\b`, String.raw`\b(?:stp|svp)\b`,
+  String.raw`\b[a-z]+-(?:le|la|les|lui|leur|moi)\b`, String.raw`\bmets\b`,
+  String.raw`\b(?:kannst|konntest|wurdest|willst) du\b`, String.raw`\b(?:konnen|konnten|wurden) sie\b`, String.raw`\bbitte\b`,
+  String.raw`\b(?:andere|setze|mach|trage)\b`,
+  String.raw`\bpuedes\b`, String.raw`(?<!\bse )\bpuede\b`, String.raw`\bpodrias?\b`, String.raw`\bpor favor\b`,
+  String.raw`\b(?:cambia|pon|modifica|configura|establece)(?:la|lo|las|los)\b`, String.raw`\bpon\b`,
+].join('|'));
+
+/**
  * A single question about where a setting is set or changed, in the four languages: it starts with
  * "where" ("où" with its accent, read on the raw text: "ou" is "or"; "wo", "dónde"), or names a
  * page or menu to find; a verb of setting or changing follows; and it ends on its question mark,
  * with no other sentence (no write asked after it, as "Où en est PRJ-3 ? Change son statut").
+ * The rule is careful: it does not apply to a question that names a record (a reference) or asks
+ * the assistant for something, which keeps its own profile. A setting question that falls into a
+ * write profile loses nothing (find_setting is offered there); a write read as a question would.
  * The answer is a page (find_setting), never a change.
  */
 function isSettingLocationQuestion(rawText: string, text: string): boolean {
   const raw = rawText.trim().toLowerCase();
   if (!/^[^?.!]*\?$/.test(raw)) return false;
+  if (hasEntityReference(rawText) || ASKS_THE_ASSISTANT_RE.test(text)) return false;
   const start = /^\W*(?:où|where|wo|dónde|donde|en dónde|en donde|(?:dans|sur) quel(?:le)? (?:page|menu|écran|ecran)|(?:on|in) which (?:page|menu|screen)|in welche[mr]? (?:seite|menü|menu)|en qu[ée] (?:página|pagina|menú|menu))(?![\p{L}\d])/u;
   const verb = /\b(?:regl\w*|parametr\w*|configur\w*|modifi\w*|chang\w*|defini\w*|set|sets|setting|settings|einstell\w*|eingestellt|stellt|stelle|ander\w*|konfigur\w*|ajust\w*|cambi\w*|establec\w*)\b/;
   return start.test(raw) && verb.test(text);
