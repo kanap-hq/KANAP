@@ -563,8 +563,13 @@ describe('formatAuditValue', () => {
     const named = read({ companyId: company, teamIds: team });
     expect(named.title).toBeUndefined();
     expect(named.text).not.toContain('Identifier');
-    // A dimension the report groups by is an id: any other text after `axis:` is shown as sent, whole.
     const sentParts = (shown: { parts?: Array<{ text: string; raw?: boolean }> }) => (shown.parts ?? []).filter((part) => part.raw).map((part) => part.text).join('');
+    // Column filters with no column stay among the others, as sent; a column with no name shows its name as sent.
+    expect(read({ filters: '{}' }).text).toBe('Other parameters: filters={}');
+    expect(read({ filters: {} }).text).toBe('Other parameters: filters={}');
+    expect(sentParts(read({ filters: { '': { filterType: 'text', type: 'equals', filter: 'abc' } } }))).toBe('""');
+    expect(read({ filters: { '': { filterType: 'text', type: 'equals', filter: 'abc' } } }).text).toBe('"": = abc');
+    // A dimension the report groups by is an id: any other text after `axis:` is shown as sent, whole.
     for (const code of ['axis:42', 'axis:zz']) expect(sentParts(read({ group: code })), code).toBe(code);
     expect(sentParts(read({ analytics: `42:${value}` }))).toBe('42:');
     // No export route reads `ids`: a forged one reads under the field's stored label, its ids named.

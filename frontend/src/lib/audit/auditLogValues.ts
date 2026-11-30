@@ -2498,10 +2498,17 @@ function formatExportQuery(query: Record<string, unknown>, context: AuditValueCo
   for (const [key, value] of Object.entries(query)) {
     if (key === 'filters') {
       const model = parseObject(value);
-      if (model) {
+      // An object of column filters, one line per column; with no column, it stays among the others, as sent.
+      if (model && Object.keys(model).length > 0) {
         for (const [field, filter] of Object.entries(model)) {
-          lines.push(pairPiece(filterName(field, context), filterPiece(field, filter, context), context.locale));
+          // A column with no name: its name shown as sent, so the filter never reads without its column.
+          const name = field.trim() ? filterName(field, context) : rawValue(compactJson(field), context);
+          lines.push(pairPiece(name, filterPiece(field, filter, context), context.locale));
         }
+        continue;
+      }
+      if (model) {
+        others.push(otherParamPiece(key, value, context));
         continue;
       }
     }
