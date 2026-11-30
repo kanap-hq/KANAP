@@ -1996,5 +1996,21 @@
       "savedNotTested": "Enregistré, pas encore testé",
       "neverTested": "Jamais testé"
     }
+  },
+  "durationField": {
+    "units": {
+      "seconds_one": "seconde",
+      "seconds_other": "secondes",
+      "minutes_one": "minute",
+      "minutes_other": "minutes",
+      "hours_one": "heure",
+      "hours_other": "heures",
+      "days_one": "jour",
+      "days_other": "jours"
+    },
+    "bounds": "De {{min}} à {{max}}.",
+    "wholeNumber": "Un nombre entier.",
+    "unitOf": "Unité de {{label}}",
+    "fileUnreadable": "La valeur du fichier de configuration est illisible et ignorée."
   }
 }

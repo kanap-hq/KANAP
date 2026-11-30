@@ -3,7 +3,7 @@ import * as jwt from 'jsonwebtoken';
 import { getPasswordResetSecret } from './token-secret.util';
 import { PASSWORD_RESET_PURPOSE } from './access-token.util';
 import { ISSUED_TOKEN_ALGORITHM } from './jwt-algorithms';
-import { linkTtlMinutes, parseInviteLinkTtl, parsePasswordResetTtl } from './token-ttl.util';
+import { invitationLinkSeconds, passwordResetLinkSeconds } from '../installation/security-installation-settings';
 
 export type PasswordResetTokenPayload = {
   purpose: typeof PASSWORD_RESET_PURPOSE;
@@ -13,28 +13,19 @@ export type PasswordResetTokenPayload = {
   jti: string;
 };
 
-export function getPasswordResetTtl(): StringValue | number {
-  const ttl = parsePasswordResetTtl(process.env.PASSWORD_RESET_TTL);
-  return typeof ttl === 'number' ? ttl : ttl as StringValue;
+/** Lifetime of a password reset link, in seconds (an installation setting, 1 hour by default). */
+export function getPasswordResetTtl(): number {
+  return passwordResetLinkSeconds();
 }
 
-/** Lifetime of an invitation link (`INVITE_LINK_TTL`, 7 days by default). */
-export function getInviteLinkTtl(): StringValue | number {
-  const ttl = parseInviteLinkTtl(process.env.INVITE_LINK_TTL);
-  return typeof ttl === 'number' ? ttl : ttl as StringValue;
-}
-
-export function getPasswordResetExpirationMinutes() {
-  return linkTtlMinutes(getPasswordResetTtl());
-}
-
-export function getInviteLinkExpirationMinutes() {
-  return linkTtlMinutes(getInviteLinkTtl());
+/** Lifetime of an invitation link, in seconds (an installation setting, 7 days by default). */
+export function getInviteLinkTtl(): number {
+  return invitationLinkSeconds();
 }
 
 /**
- * A link that sets the account's password. A reset link lasts `PASSWORD_RESET_TTL`; an invitation
- * passes `getInviteLinkTtl()`. Both are accepted by the same route, each until its own expiry (the
+ * A link that sets the account's password. A reset link lasts `getPasswordResetTtl()`; an
+ * invitation passes `getInviteLinkTtl()`. Both are accepted by the same route, each until its own expiry (the
  * token's `exp` and the stored `expires_at`, both from this lifetime).
  */
 export function createPasswordResetToken(

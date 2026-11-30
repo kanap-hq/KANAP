@@ -26,7 +26,8 @@ import { RATE_LIMITS } from '../common/rate-limit';
 import { EmailService, isExampleRecipient, maskEmailAddresses } from '../email/email.service';
 import { clientAddress } from '../common/client-address';
 import { Features } from '../config/features';
-import { getPasswordResetExpirationMinutes, getPasswordResetTtl } from './password-reset.util';
+import { getPasswordResetTtl } from './password-reset.util';
+import { linkTtlMinutes } from './token-ttl.util';
 import {
   consumeLinkConfirmation,
   hasRecentLinkConfirmation,
@@ -508,6 +509,8 @@ export class EntraController {
     if (await hasRecentLinkConfirmation(manager, tenantId, account.id)) {
       return { ...pending, token: null, mail: null };
     }
+    // Read once: the link, its stored expiry and the e-mail state the same duration.
+    const lifetime = getPasswordResetTtl();
     const { token, expiresAt } = this.entra.signLinkConfirmation(
       {
         tenantId,
@@ -518,7 +521,7 @@ export class EntraController {
         name: claims?.name,
         username: claims?.preferred_username,
       },
-      getPasswordResetTtl(),
+      lifetime,
     );
     await storeLinkConfirmation(manager, { tenantId, userId: account.id, token, expiresAt });
     const shown = this.entra.verifyLinkConfirmation(token);
@@ -529,7 +532,7 @@ export class EntraController {
       mail: {
         to: account.email,
         confirmUrl: `${base}/login/link-microsoft#${new URLSearchParams({ token }).toString()}`,
-        expiresInMinutes: getPasswordResetExpirationMinutes(),
+        expiresInMinutes: linkTtlMinutes(lifetime),
         microsoftAccount: { name: shown.name ?? null, username: shown.username ?? null },
         requestedAt: new Date(),
         firstName: account.first_name ?? null,

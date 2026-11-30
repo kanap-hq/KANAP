@@ -116,16 +116,16 @@ Cuando modifica un usuario, la ventana tiene dos pestañas: **Identidad**, con l
 
 **Enviar invitación**, **Invitar** y **Guardar e invitar** envían a la persona una invitación por correo, tras una confirmación.
 
-En un espacio de trabajo sin inicio de sesión con Microsoft, la invitación contiene un enlace para definir una contraseña. El enlace es válido durante 7 días; una nueva invitación envía un enlace nuevo.
+En un espacio de trabajo sin inicio de sesión con Microsoft, la invitación contiene un enlace para definir una contraseña. El enlace es válido durante 7 días por defecto; una nueva invitación envía un enlace nuevo.
 
 En un espacio de trabajo donde [Microsoft Entra ID](authentication.md#microsoft-entra-id) está conectado, la confirmación también pregunta cómo iniciará sesión la persona:
 
 | Opción | La invitación |
 |--------|----------------|
 | **Con Microsoft** (predeterminado) | Pide a la persona que abra el espacio de trabajo y elija **Iniciar sesión con Microsoft**. No contiene ningún enlace de contraseña. Su primer inicio de sesión con Microsoft vincula la cuenta a su identidad de Microsoft y la activa. |
-| **Con una contraseña** | Contiene el enlace para definir una contraseña, válido durante 7 días, como en un espacio de trabajo sin inicio de sesión con Microsoft. Para personas ajenas a su directorio, como consultores. |
+| **Con una contraseña** | Contiene el enlace para definir una contraseña, válido durante 7 días por defecto, como en un espacio de trabajo sin inicio de sesión con Microsoft. Para personas ajenas a su directorio, como consultores. |
 
-La cuenta muestra **Invitado** hasta el primer inicio de sesión de la persona. Un enlace de restablecimiento de contraseña, enviado con **Enviar restablecimiento de contraseña** o desde la página de inicio de sesión, sigue siendo válido durante 1 hora.
+La cuenta muestra **Invitado** hasta el primer inicio de sesión de la persona. Un enlace de restablecimiento de contraseña, enviado con **Enviar restablecimiento de contraseña** o desde la página de inicio de sesión, sigue siendo válido durante 1 hora por defecto. La instalación define ambas duraciones en su página [Seguridad](security.md).
 
 Solo un acceso es válido a la vez: una invitación **Con Microsoft** anula los enlaces de contraseña enviados antes a la persona, tanto el enlace de una invitación con contraseña como un enlace de restablecimiento de contraseña. Un enlace anulado se rechaza, igual que un enlace caducado.
 
@@ -165,7 +165,7 @@ Si alguien es eliminado de su directorio, o su cuenta del directorio es desactiv
 
 ## Inicio de sesión inmediato con Microsoft
 
-Cuando el inicio de sesión único está conectado, una persona que inicia sesión con Microsoft por primera vez obtiene automáticamente una cuenta de Kadratis. Si ya existe una cuenta con la misma dirección de correo, Kadratis envía en su lugar un enlace de confirmación a esa dirección. El correo indica la cuenta de Microsoft que lo solicitó, y otro inicio de sesión en los 5 minutos siguientes no envía un enlace nuevo. La cuenta se vincula a la identidad de Microsoft cuando la persona confirma desde ese enlace, en el plazo de 1 hora, y conserva su contraseña. Una cuenta con el estado **Invitado** que aún no tiene contraseña se vincula en su primer inicio de sesión con Microsoft, sin enlace de confirmación, y se activa. Otra cuenta con el estado **Invitado** se activa en su siguiente inicio de sesión con Microsoft. Una cuenta ya vinculada a otra identidad de Microsoft conserva ese vínculo. Sin servicio de correo, una cuenta existente no puede vincularse de esta forma.
+Cuando el inicio de sesión único está conectado, una persona que inicia sesión con Microsoft por primera vez obtiene automáticamente una cuenta de Kadratis. Si ya existe una cuenta con la misma dirección de correo, Kadratis envía en su lugar un enlace de confirmación a esa dirección. El correo indica la cuenta de Microsoft que lo solicitó, y otro inicio de sesión en los 5 minutos siguientes no envía un enlace nuevo. La cuenta se vincula a la identidad de Microsoft cuando la persona confirma desde ese enlace, dentro de la duración de un enlace de restablecimiento de contraseña (1 hora por defecto), y conserva su contraseña. Una cuenta con el estado **Invitado** que aún no tiene contraseña se vincula en su primer inicio de sesión con Microsoft, sin enlace de confirmación, y se activa. Otra cuenta con el estado **Invitado** se activa en su siguiente inicio de sesión con Microsoft. Una cuenta ya vinculada a otra identidad de Microsoft conserva ese vínculo. Sin servicio de correo, una cuenta existente no puede vincularse de esta forma.
 
 Una cuenta nueva empieza con el rol de sistema **Contacto** y sin permisos. La persona ve una página que dice:
 

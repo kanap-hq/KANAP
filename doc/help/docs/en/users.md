@@ -116,16 +116,16 @@ When you edit a user, the window has two tabs: **Identity**, with the fields abo
 
 **Send invite**, **Invite** and **Save and invite** email the person an invitation, after a confirmation.
 
-In a workspace without Microsoft sign-in, the invitation holds a link to set a password. The link is valid for 7 days; a new invitation sends a new link.
+In a workspace without Microsoft sign-in, the invitation holds a link to set a password. The link is valid for 7 days by default; a new invitation sends a new link.
 
 In a workspace where [Microsoft Entra ID](authentication.md#microsoft-entra-id) is connected, the confirmation also asks how the person will sign in:
 
 | Choice | The invitation |
 |--------|----------------|
 | **With Microsoft** (default) | Asks the person to open the workspace and choose **Sign in with Microsoft**. It holds no password link. Their first Microsoft sign-in links the account to their Microsoft identity and enables it. |
-| **With a password** | Holds the link to set a password, valid for 7 days, as in a workspace without Microsoft sign-in. For people outside your directory, such as consultants. |
+| **With a password** | Holds the link to set a password, valid for 7 days by default, as in a workspace without Microsoft sign-in. For people outside your directory, such as consultants. |
 
-The account shows **Invited** until the person's first sign-in. A password reset link, sent by **Send password reset** or from the sign-in page, stays valid for 1 hour.
+The account shows **Invited** until the person's first sign-in. A password reset link, sent by **Send password reset** or from the sign-in page, stays valid for 1 hour by default. The installation sets both durations on its [Security](security.md) page.
 
 One way in is valid at a time: a **With Microsoft** invitation cancels the password links sent to the person earlier, the link of a password invitation and a password reset link alike. A cancelled link is refused, like an expired one.
 
@@ -165,7 +165,7 @@ If someone is removed from your directory, or their directory account is deactiv
 
 ## Just-in-time sign-in with Microsoft
 
-When single sign-on is connected, a person who signs in with Microsoft for the first time gets a Kadratis account automatically. If an account with the same email address already exists, Kadratis e-mails a confirmation link to that address instead. The e-mail names the Microsoft account that asked for it, and another sign-in within 5 minutes sends no new link. The account is linked to the Microsoft identity once the person confirms from that link, within 1 hour, and keeps its password. An **Invited** account that has no password yet is linked at its first Microsoft sign-in without a confirmation link, and enabled. Another **Invited** account is enabled at its next Microsoft sign-in. An account already linked to another Microsoft identity keeps that link. Without an email service, an existing account cannot be linked this way.
+When single sign-on is connected, a person who signs in with Microsoft for the first time gets a Kadratis account automatically. If an account with the same email address already exists, Kadratis e-mails a confirmation link to that address instead. The e-mail names the Microsoft account that asked for it, and another sign-in within 5 minutes sends no new link. The account is linked to the Microsoft identity once the person confirms from that link, within the lifetime of a password reset link (1 hour by default), and keeps its password. An **Invited** account that has no password yet is linked at its first Microsoft sign-in without a confirmation link, and enabled. Another **Invited** account is enabled at its next Microsoft sign-in. An account already linked to another Microsoft identity keeps that link. Without an email service, an existing account cannot be linked this way.
 
 A new account starts with the **Contact** system role and no permissions. The person sees a page saying:
 
