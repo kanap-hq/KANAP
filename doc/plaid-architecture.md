@@ -736,7 +736,8 @@ or more, ends with it, as the end of a compound word: "spalten", "Budgetspalten"
 and `words_not_found`, the words of the question it holds and those it does not, as written;
 the tool description, the chat prompt and the MCP instructions tell the model that the results
 are leads ranked by likelihood, to choose the page whose name and settings answer the question,
-and to say that a setting was not found only when the missing word is that setting itself. Nothing comes back only when no word of the question is on any
+and to say that a setting was not found only when the missing word is that setting itself,
+naming a page as a lead only when it deals with the same subject. Nothing comes back only when no word of the question is on any
 settings page. Words that name nothing ("settings", "mode", "where", the verbs of turning on,
 "to be" and "to be found") are left out on both sides. Best first, on one note: for each word found, its rarity on the settings pages (the square
 of ln(1 + pages / pages that hold it)) times the value of its best field, which is the field's

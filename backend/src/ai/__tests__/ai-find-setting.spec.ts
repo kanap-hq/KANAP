@@ -664,6 +664,9 @@ async function testTheToolForEveryAssistantUser() {
   assert.match(listed.description, /leads ranked by likelihood\. Choose the page whose name and settings answer the question, not necessarily the first\./);
   assert.match(listed.description, /ignore a missing word that only qualifies the question/);
   assert.doesNotMatch(listed.description, /when no result holds every word/);
+  // A lead only on the same subject: never the closest page whatever its subject.
+  assert.match(listed.description, /give a page as a lead only if it deals with the same subject/);
+  assert.doesNotMatch(listed.description, /closest page/);
   for (const surface of ['chat', 'mcp'] as const) {
     const names = (await tools.listAvailableTools(context(surface, {}) as any)).map((tool) => tool.name);
     assert.ok(names.includes('find_setting'), `${surface}: offered to a person who reads nothing`);
