@@ -533,7 +533,15 @@ describe('audit log detail coverage', () => {
           const shown = read(key, value);
           if (shown.value === value || shown.raw.length > 0) problems.push(`${locale} ${key}=${value}: code`);
         }
+        // A value no closed list holds reads as sent, a number included.
+        if (values && !values.includes('42') && !read(key, '42').raw.includes('42')) problems.push(`${locale} ${key}=42: in plain text`);
       }
+    }
+      // The same rule on a column filter of a column with a closed list.
+    for (const locale of ['en', 'fr', 'de', 'es']) {
+      const lt = i18n.getFixedT(locale, 'admin') as unknown as Translate;
+      const statuses = splitParts(formatAuditValue({ filters: JSON.stringify({ status: { filterType: 'set', values: ['active', 'zz_status', '42'] } }) }, 'query', { locale, t: lt, table: 'export', snapshot: { resource: 'applications' } }));
+      if (!statuses.raw.includes('zz_status') || !statuses.raw.includes('42') || statuses.raw.includes('active')) problems.push(`${locale} status filter: ${JSON.stringify(statuses)}`);
     }
     expect(problems).toEqual([]);
   });

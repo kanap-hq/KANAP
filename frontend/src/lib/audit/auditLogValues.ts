@@ -2147,6 +2147,19 @@ function isFreeValue(code: string): boolean {
   return text.replace(UUID_IN_TEXT, '').replace(/[\s,]/g, '') === '' && text !== '';
 }
 
+/**
+ * Whether a parameter or a column has a closed list of values, wherever the list comes from: its
+ * values read in words and any other value as sent, whatever its form (a number included). Only a
+ * value of a parameter or a column without one is free (`isFreeValue`): read as it is.
+ */
+function hasClosedList(key: string, context: AuditValueContext): boolean {
+  if (EXPORT_FLAG_PARAMS.has(key) || EXPORT_VALUE_LABEL_KEYS[key] || EXPORT_COLUMN_PARAMS.has(key) || EXPORT_YEAR_COLUMN_PARAMS.has(key) || EXPORT_TABLE_PARAMS.has(key)) return true;
+  // The file language, the portfolio statuses, the family of a linked record: lists of their own.
+  if (['language', 'lang', 'statuses', 'related_object_type'].includes(key)) return true;
+  const field = enumFieldName(key);
+  return auditEnumeratedField(field, familyContext(context).table) || auditEnumeratedField(field, context.table);
+}
+
 /** Parameters whose values are the person's own text: a search, a time zone. */
 const EXPORT_FREE_TEXT_PARAMS = new Set(['q', 'tz', 'timeZone']);
 
@@ -2327,7 +2340,7 @@ function oneParamToken(key: string, part: string, context: AuditValueContext): E
     const enumerated = enumerationLabel(enumFieldName(key), code, familyContext(context)) ?? enumerationLabel(enumFieldName(key), code, context);
     if (enumerated) return plainPiece(enumerated);
   }
-  return isFreeValue(code) && !EXPORT_VALUE_LABEL_KEYS[key] ? maskUuids(code, context) : rawValue(code, context);
+  return isFreeValue(code) && !hasClosedList(key, context) ? maskUuids(code, context) : rawValue(code, context);
 }
 
 function paramTokens(key: string, value: unknown, context: AuditValueContext): ExportPiece | null {
@@ -2344,10 +2357,11 @@ function paramTokens(key: string, value: unknown, context: AuditValueContext): E
 }
 
 /**
- * One value of a column filter: its label in the list the export holds; a name, a number or a
- * date as it is; a code of a field the app lists, without a label, as sent.
+ * One value of a column filter: its label in the list the export holds; on a column without a
+ * closed list, the name, number, date or text as it is; any other value of a column with one, as
+ * sent (`hasClosedList`, as for the parameters).
  */
-function filterToken(field: string, value: unknown, typed: boolean, context: AuditValueContext): ExportPiece {
+function filterToken(field: string, value: unknown, context: AuditValueContext): ExportPiece {
   if (value === null || value === undefined || String(value).trim() === '') {
     return plainPiece(screenLabel(context, 'common:filters.blank') ?? DASH);
   }
@@ -2355,9 +2369,7 @@ function filterToken(field: string, value: unknown, typed: boolean, context: Aud
   const family = familyContext(context);
   const label = enumerationLabel(field, raw, family) ?? enumerationLabel(field, raw, context);
   if (label) return plainPiece(label);
-  // The text a person typed in a column's filter, or a name picked in its list.
-  if (typed || isFreeValue(raw) || !auditEnumeratedField(field, family.table)) return maskUuids(raw, context);
-  return rawValue(raw, context);
+  return hasClosedList(field, context) ? rawValue(raw, context) : maskUuids(raw, context);
 }
 
 /**
@@ -2425,7 +2437,7 @@ function readFilterModel(field: string, model: Record<string, unknown>, context:
     if (!Array.isArray(model.values) || model.values.length === 0 || !only(['filterType', 'type', 'values', 'mode'])) return null;
     if (model.type !== undefined && model.type !== null && model.type !== 'set') return null;
     if (model.mode !== undefined && model.mode !== null && model.mode !== 'include' && model.mode !== 'exclude') return null;
-    const values = joinPieces(model.values.map((item) => filterToken(field, item, false, context)));
+    const values = joinPieces(model.values.map((item) => filterToken(field, item, context)));
     if (!values) return null;
     // Every value but these ("all but"): the sign of a difference before the list.
     return model.mode === 'exclude' ? joinPieces([plainPiece(FILTER_COMPARISON_SIGNS.notEqual), values], ' ') : values;
@@ -2459,7 +2471,7 @@ function readFilterModel(field: string, model: Record<string, unknown>, context:
   }
   // A text filter: the text the person typed, after its sign or the grid's word for its operator.
   if (typeof from.value !== 'string' && typeof from.value !== 'number') return null;
-  const typed = filterToken(field, from.value, true, context);
+  const typed = filterToken(field, from.value, context);
   if (sign && (type === 'equals' || type === 'notEqual')) return joinPieces([plainPiece(sign), typed], ' ');
   const word = FILTER_TEXT_OPERATORS.includes(type) ? gridWord(context, type) : null;
   return word ? joinPieces([plainPiece(word), typed], ' ') : null;
