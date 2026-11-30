@@ -53,8 +53,23 @@ const unknownFieldSx = {
   color: 'kanap.text.secondary',
 } as const;
 
+/** A value read for its cell; should the reading fail anyway, the value as sent, so the page stays up. */
+function cellValue(value: unknown, field: string, context: AuditValueContext): ReturnType<typeof formatAuditValue> {
+  try {
+    return formatAuditValue(value, field, context);
+  } catch {
+    let text: string;
+    try {
+      text = typeof value === 'string' ? value : JSON.stringify(value) ?? String(value);
+    } catch {
+      text = Object.prototype.toString.call(value);
+    }
+    return { text, parts: [{ text, raw: true }] };
+  }
+}
+
 export function AuditValueCell({ value, field, context, colSpan }: { value: unknown; field: string; context: AuditValueContext; colSpan?: number }) {
-  const display = formatAuditValue(value, field, context);
+  const display = cellValue(value, field, context);
   return (
     <Box
       component="td"

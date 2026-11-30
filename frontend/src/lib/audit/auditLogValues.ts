@@ -17,6 +17,7 @@ import {
 import { auditIdentity } from './auditIdentity';
 import AUDIT_DECIMAL_FIELDS from './audit-decimal-fields.json';
 import AUDIT_REWRITTEN_LISTS from './audit-rewritten-lists.json';
+import { namesInheritedMember, own } from './ownEntry';
 
 /**
  * The readable face of an audit entry: the field rows the detail dialog shows, the reference of
@@ -211,7 +212,7 @@ const LEGACY_TABLE_READS: Readonly<Record<string, string>> = {
 
 /** The table whose labels and values read an entry of `table`: itself, or the table its old entries hold. */
 export function auditReadTable(table: string): string {
-  return Object.prototype.hasOwnProperty.call(LEGACY_TABLE_READS, table) ? LEGACY_TABLE_READS[table] : table;
+  return Object.prototype.hasOwnProperty.call(LEGACY_TABLE_READS, table) ? own(LEGACY_TABLE_READS, table) ?? table : table;
 }
 
 /** Tables whose record is named by `item_number`, and the reference prefix of each. */
@@ -396,7 +397,7 @@ const WEEKLY_REVIEW_DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursda
 function weeklyReviewText(value: unknown, field: string, context: AuditValueContext): AuditValue | null {
   if (context.table !== 'notification_preferences' || typeof value !== 'number' || !Number.isInteger(value)) return null;
   if (field === 'weekly_review_day' && value >= 0 && value < WEEKLY_REVIEW_DAYS.length) {
-    const day = screenLabel(context, `settings:notifications.days.${WEEKLY_REVIEW_DAYS[value]}`);
+    const day = screenLabel(context, `settings:notifications.days.${own(WEEKLY_REVIEW_DAYS, value)}`);
     return day ? { text: day } : null;
   }
   if (field === 'weekly_review_hour' && value >= 0 && value < 24) return { text: `${String(value).padStart(2, '0')}:00` };
@@ -909,10 +910,10 @@ export function auditFields(row: AuditPayloadRow | null | undefined): AuditField
  * category of the IT screens their own labels.
  */
 export function auditFieldLabel(key: string, t: Translate, table?: string): string {
-  const screen = TABLE_FIELD_LABEL_KEYS[`${table ? auditReadTable(table) : ''}.${key}`];
+  const screen = own(TABLE_FIELD_LABEL_KEYS, `${table ? auditReadTable(table) : ''}.${key}`);
   const label = screen
     ? t(screen.key, { defaultValue: screen.fallback, ...screen.values })
-    : t(`auditLogs.fields.${key}`, { defaultValue: key });
+    : namesInheritedMember(key) ? key : t(`auditLogs.fields.${key}`, { defaultValue: key });
   return typeof label === 'string' && label.trim() ? label : key;
 }
 
@@ -1078,7 +1079,7 @@ function dataKeyedRows(
     return [...rows, { ...row, field: first.field }];
   }
   const key = dataKeyOf(row, table, first.field);
-  const namesField = DATA_KEY_NAMES[`${table}.${first.field}`];
+  const namesField = own(DATA_KEY_NAMES, `${table}.${first.field}`);
   const name = key && namesField
     ? payloads.map((payload) => payload[namesField]).map((names) => (isPlainObject(names) && typeof names[key] === 'string' ? names[key].trim() : '')).find(Boolean)
     : '';
@@ -1102,7 +1103,7 @@ export function auditRowLabel(
   referencedRecords?: AuditValueContext['referencedRecords'],
   table?: string,
 ): string {
-  const changedText = row.flag && row.path?.length === 1 && 'field' in row.path[0] ? ID_KEYED_CHANGED_TEXTS[row.path[0].field] : undefined;
+  const changedText = row.flag && row.path?.length === 1 && 'field' in row.path[0] ? own(ID_KEYED_CHANGED_TEXTS, row.path[0].field) : undefined;
   if (changedText) return t(changedText);
   if (!row.path) return auditFieldLabel(row.key, t, table);
   const right = roleRightOfPath(row.path);
@@ -1190,8 +1191,8 @@ function storedTextRef(value: unknown): string | null {
 export function auditRecordRef(row: AuditPayloadRow | null | undefined): string | null {
   if (!row) return null;
   const table = auditReadTable(String(row.table_name || ''));
-  const type = RECORD_ITEM_TYPES[table];
-  const textField = RECORD_TEXT_FIELDS[table];
+  const type = own(RECORD_ITEM_TYPES, table);
+  const textField = own(RECORD_TEXT_FIELDS, table);
   for (const snapshot of [row.after_json, row.before_json]) {
     if (!isPlainObject(snapshot)) continue;
     const itemNumber = snapshot.item_number;
@@ -1240,7 +1241,7 @@ function payloadRecordName(row: AuditPayloadRow): string | null {
       if (email) return email;
     }
     const system = trimmedText(snapshot.provider_key);
-    if (system) return CONNECTED_SYSTEM_NAMES[system.toLowerCase()] ?? system;
+    if (system) return own(CONNECTED_SYSTEM_NAMES, system.toLowerCase()) ?? system;
   }
   return null;
 }
@@ -1317,6 +1318,8 @@ function dateText(value: string, locale: string): string | null {
 }
 
 function screenLabel(context: AuditValueContext, key: string): string | null {
+  // A key built from the data never reaches a member every object inherits (`constructor`, `__proto__`).
+  if (namesInheritedMember(key)) return null;
   const value = context.t(key, { defaultValue: '' });
   if (typeof value !== 'string') return null;
   const text = value.trim();
@@ -1477,7 +1480,7 @@ const SNAPSHOT_LIST_CODES: Readonly<Record<string, string>> = { 'tenants.network
 
 /** The label of a code in the list of the entry's own settings that holds it, or null. */
 function snapshotListLabel(field: string, code: string, context: AuditValueContext): string | null {
-  const name = SNAPSHOT_LIST_CODES[`${context.table ?? ''}.${field}`];
+  const name = own(SNAPSHOT_LIST_CODES, `${context.table ?? ''}.${field}`);
   const list = name && isPlainObject(context.snapshot) ? context.snapshot[name] : undefined;
   if (!Array.isArray(list)) return null;
   const found = list.find((option) => isPlainObject(option) && option.code === code) as Record<string, unknown> | undefined;
@@ -1489,14 +1492,14 @@ function enumerationLabel(field: string, code: string, context: AuditValueContex
   const listed = snapshotListLabel(field, code, context);
   if (listed) return listed;
   if (OPERATION_COLUMN_FIELDS.has(field) && BUDGET_LINE_AUDIT_TABLES.has(context.table ?? '')) {
-    const key = EXPORT_COLUMN_LABEL_KEYS[code];
+    const key = own(EXPORT_COLUMN_LABEL_KEYS, code);
     return key ? screenLabel(context, key) : null;
   }
   // A tenant catalog code: the tenant's own label first, as the screen shows it, then the shipped one.
   const catalog = auditCatalogList(field, context.table);
   const tenantLabel = catalog ? context.catalogLabel?.(catalog, code) : null;
   if (tenantLabel) return tenantLabel;
-  const tableEnum = TABLE_FIELD_ENUM_KEYS[`${context.table ?? ''}.${field}`];
+  const tableEnum = own(TABLE_FIELD_ENUM_KEYS, `${context.table ?? ''}.${field}`);
   if (tableEnum) {
     const label = tableEnumLabel(tableEnum, code, context);
     if (label) return label;
@@ -1532,27 +1535,27 @@ function enumerationLabel(field: string, code: string, context: AuditValueContex
     return screenLabel(context, `it:catalogDefaults.serverProviders.${code}`);
   }
   if (field === 'role' && TEAM_TABLES.has(context.table ?? '')) {
-    const key = TEAM_ROLE_LABEL_KEYS[code];
+    const key = own(TEAM_ROLE_LABEL_KEYS, code);
     return key ? screenLabel(context, key) : null;
   }
   if (field === 'operation') {
-    const key = OPERATION_LABEL_KEYS[code];
+    const key = own(OPERATION_LABEL_KEYS, code);
     return key ? screenLabel(context, key) : null;
   }
   // The origin of a budget write, as the log names its sources; a technology link's, as its provenance.
   if (field === 'source' && BUDGET_WRITE_TABLES.has(context.table ?? '')) return screenLabel(context, `auditLogs.sources.${code}`);
   if (field === 'source') {
-    const key = LINK_SOURCE_LABEL_KEYS[code] ?? `auditLogs.sources.${code}`;
+    const key = own(LINK_SOURCE_LABEL_KEYS, code) ?? `auditLogs.sources.${code}`;
     return screenLabel(context, key);
   }
   if ((field === 'measure' || field === 'source_measure') && ROUND_INPUT_TABLES.has(context.table ?? '')) {
-    const key = EXPORT_COLUMN_LABEL_KEYS[code];
+    const key = own(EXPORT_COLUMN_LABEL_KEYS, code);
     return key ? screenLabel(context, key) : null;
   }
   // The last calculation of a column, in the words of the budget tab's chip (`roundPeriod.ts`).
   if (ROUND_INPUT_TABLES.has(context.table ?? '')) {
-    const key = field === 'kind' ? CALCULATION_KIND_KEYS[code]
-      : field === 'profile' || field === 'distribution' ? (SPREAD_PROFILE_KEYS[code] ? `auditLogs.values.spreadProfile.${SPREAD_PROFILE_KEYS[code]}` : undefined)
+    const key = field === 'kind' ? own(CALCULATION_KIND_KEYS, code)
+      : field === 'profile' || field === 'distribution' ? (own(SPREAD_PROFILE_KEYS, code) ? `auditLogs.values.spreadProfile.${own(SPREAD_PROFILE_KEYS, code)}` : undefined)
         : field === 'source_method' ? `auditLogs.values.roundInputMethod.${code}` : undefined;
     if (key) return screenLabel(context, key);
   }
@@ -1565,22 +1568,22 @@ function enumerationLabel(field: string, code: string, context: AuditValueContex
     return onboardingLabel(field, code, context);
   }
   // A person's language, in its own name, as the profile offers it.
-  if (field === 'locale' && context.table === 'users') return EXPORT_LANGUAGE_NAMES[code.toLowerCase()] ?? null;
+  if (field === 'locale' && context.table === 'users') return own(EXPORT_LANGUAGE_NAMES, code.toLowerCase()) ?? null;
   // An AI provider and a connected system, by their own names.
   if (field === 'provider' && (context.table === 'ai_model_configs' || context.table === 'platform_ai_config')) {
     if (code === 'custom') return screenLabel(context, 'auditLogs.values.providerSource.custom');
-    return AI_PROVIDER_NAMES[code] ?? null;
+    return own(AI_PROVIDER_NAMES, code) ?? null;
   }
   if (context.table === 'ai_adapter_configs' && (field === 'provider_key' || field === 'implementation')) {
-    return CONNECTED_SYSTEM_NAMES[code.split('_')[0].toLowerCase()] ?? null;
+    return own(CONNECTED_SYSTEM_NAMES, code.split('_')[0].toLowerCase()) ?? null;
   }
-  if (field === 'default_payment_method_brand') return CARD_BRAND_NAMES[code.toLowerCase()] ?? null;
+  if (field === 'default_payment_method_brand') return own(CARD_BRAND_NAMES, code.toLowerCase()) ?? null;
   if (field === 'provider_source') {
-    const key = PROVIDER_SOURCE_LABEL_KEYS[code];
+    const key = own(PROVIDER_SOURCE_LABEL_KEYS, code);
     return key ? screenLabel(context, key) : null;
   }
   if (field === 'spread_profile_name') {
-    const key = SPREAD_PROFILE_KEYS[code];
+    const key = own(SPREAD_PROFILE_KEYS, code);
     return key ? screenLabel(context, `auditLogs.values.spreadProfile.${key}`) : null;
   }
   if (context.table === 'freeze_states' && (field === 'scope' || field === 'column')) {
@@ -1588,7 +1591,7 @@ function enumerationLabel(field: string, code: string, context: AuditValueContex
     return key ? screenLabel(context, key) : null;
   }
   if (field === 'mode') {
-    const key = MODE_LABEL_KEYS[context.table ?? '']?.[code];
+    const key = own(own(MODE_LABEL_KEYS, context.table ?? ''), code);
     return key ? screenLabel(context, key) : null;
   }
   // The account "nature" is its "Used for" (OPEX only, CAPEX only), not the line's own nature;
@@ -1615,11 +1618,11 @@ function enumerationLabel(field: string, code: string, context: AuditValueContex
     return screenLabel(context, `it:catalogDefaults.applicationCategories.${code}`);
   }
   // A project's status, origin and time entry effort type, with their stored snake-case codes.
-  if (context.table === 'portfolio_projects' && PROJECT_ENUM_GROUPS[field]) {
-    return screenLabel(context, `${PROJECT_ENUM_GROUPS[field]}.${code}`);
+  if (context.table === 'portfolio_projects' && own(PROJECT_ENUM_GROUPS, field)) {
+    return screenLabel(context, `${own(PROJECT_ENUM_GROUPS, field)}.${code}`);
   }
-  if (context.table === 'portfolio_requests' && REQUEST_ENUM_GROUPS[field]) {
-    return screenLabel(context, `${REQUEST_ENUM_GROUPS[field]}.${code}`);
+  if (context.table === 'portfolio_requests' && own(REQUEST_ENUM_GROUPS, field)) {
+    return screenLabel(context, `${own(REQUEST_ENUM_GROUPS, field)}.${code}`);
   }
   if (field === 'hosting_type') {
     // A technology's former code (`saas`) is a hosting model of the IT screens.
@@ -1644,7 +1647,7 @@ function enumerationLabel(field: string, code: string, context: AuditValueContex
       ? 'common:statuses'
       : field === 'nature' && context.table === 'accounts'
         ? 'auditLogs.values.accountNature'
-        : ENUM_GROUPS[field];
+        : own(ENUM_GROUPS, field);
   if (!group) return null;
   return screenLabel(context, `${group}.${enumerationCode(field, code)}`);
 }
@@ -2145,7 +2148,7 @@ function isFreeValue(code: string): boolean {
  * value of a parameter or a column without one is free (`isFreeValue`): read as it is.
  */
 function hasClosedList(key: string, context: AuditValueContext): boolean {
-  if (EXPORT_FLAG_PARAMS.has(key) || EXPORT_VALUE_LABEL_KEYS[key] || EXPORT_COLUMN_PARAMS.has(key) || EXPORT_YEAR_COLUMN_PARAMS.has(key) || EXPORT_TABLE_PARAMS.has(key)) return true;
+  if (EXPORT_FLAG_PARAMS.has(key) || own(EXPORT_VALUE_LABEL_KEYS, key) || EXPORT_COLUMN_PARAMS.has(key) || EXPORT_YEAR_COLUMN_PARAMS.has(key) || EXPORT_TABLE_PARAMS.has(key)) return true;
   // The file language, the portfolio statuses, the family of a linked record: lists of their own.
   if (['language', 'lang', 'statuses', 'related_object_type'].includes(key)) return true;
   const field = enumFieldName(key);
@@ -2180,7 +2183,7 @@ function storedFieldLabel(field: string, context: AuditValueContext): string | n
 /** A budget column code, else the audit field label of the same name, when one exists. */
 function columnLabel(code: string, context: AuditValueContext): string | null {
   const folded = code.trim().toLowerCase();
-  const mapped = EXPORT_COLUMN_LABEL_KEYS[folded];
+  const mapped = own(EXPORT_COLUMN_LABEL_KEYS, folded);
   if (mapped) {
     const label = screenLabel(context, mapped);
     if (label) return label;
@@ -2229,7 +2232,7 @@ const EXPORT_RESOURCE_COLUMN_KEYS: Readonly<Record<string, Record<string, string
 /** The export's context with the table of the list it holds, when it holds one. */
 function familyContext(context: AuditValueContext): AuditValueContext {
   const resource = isPlainObject(context.snapshot) ? context.snapshot.resource : undefined;
-  const table = typeof resource === 'string' ? EXPORT_RESOURCE_TABLES[resource] : undefined;
+  const table = typeof resource === 'string' ? own(EXPORT_RESOURCE_TABLES, resource) : undefined;
   return table ? { ...context, table } : context;
 }
 
@@ -2237,8 +2240,8 @@ function familyContext(context: AuditValueContext): AuditValueContext {
 function columnName(field: string, context: AuditValueContext): string | null {
   const resource = isPlainObject(context.snapshot) && typeof context.snapshot.resource === 'string' ? context.snapshot.resource : null;
   if (resource) {
-    const own = EXPORT_RESOURCE_COLUMN_KEYS[resource]?.[field];
-    const csv = screenLabel(context, own ?? `common:csv.fields.${EXPORT_RESOURCE_CSV_FIELDS[resource] ?? resource}.${field}`);
+    const named = own(own(EXPORT_RESOURCE_COLUMN_KEYS, resource), field);
+    const csv = screenLabel(context, named ?? `common:csv.fields.${own(EXPORT_RESOURCE_CSV_FIELDS, resource) ?? resource}.${field}`);
     if (csv) return csv;
   }
   const family = familyContext(context);
@@ -2262,10 +2265,10 @@ function filterName(field: string, context: AuditValueContext): ExportPiece {
 /** The label of a parameter the app knows. Null for any other: it goes to "Other parameters". */
 function paramLabel(key: string, context: AuditValueContext): string | null {
   const resource = isPlainObject(context.snapshot) ? context.snapshot.resource : undefined;
-  const own = typeof resource === 'string' ? EXPORT_FAMILY_PARAM_LABEL_KEYS[resource]?.[key] : undefined;
-  const ownLabel = own ? screenLabel(context, own) : null;
+  const familyKey = typeof resource === 'string' ? own(own(EXPORT_FAMILY_PARAM_LABEL_KEYS, resource), key) : undefined;
+  const ownLabel = familyKey ? screenLabel(context, familyKey) : null;
   if (ownLabel) return ownLabel;
-  const mapped = EXPORT_PARAM_LABEL_KEYS[key];
+  const mapped = own(EXPORT_PARAM_LABEL_KEYS, key);
   if (mapped) {
     const label = screenLabel(context, mapped);
     if (label) return label;
@@ -2300,7 +2303,7 @@ function oneParamToken(key: string, part: string, context: AuditValueContext): E
     return column ? plainPiece(`${yearColumn[1]} ${column}`) : joinPieces([plainPiece(yearColumn[1]), rawValue(yearColumn[2], context)], ' ')!;
   }
   if (key === 'language' || key === 'lang') {
-    const name = EXPORT_LANGUAGE_NAMES[code.toLowerCase()];
+    const name = own(EXPORT_LANGUAGE_NAMES, code.toLowerCase());
     if (name) return plainPiece(name);
   }
   if (EXPORT_COLUMN_PARAMS.has(key)) {
@@ -2322,7 +2325,7 @@ function oneParamToken(key: string, part: string, context: AuditValueContext): E
     const direction = screenLabel(context, `auditLogs.values.sortDirection.${sort[2].toLowerCase()}`);
     return joinPieces([column, direction ? plainPiece(direction) : rawValue(sort[2], context)])!;
   }
-  const mapped = EXPORT_VALUE_LABEL_KEYS[key]?.[code] ?? EXPORT_VALUE_LABEL_KEYS[key]?.[code.toLowerCase()];
+  const mapped = own(own(EXPORT_VALUE_LABEL_KEYS, key), code) ?? own(own(EXPORT_VALUE_LABEL_KEYS, key), code.toLowerCase());
   if (mapped) {
     const label = screenLabel(context, mapped);
     if (label) return plainPiece(label);
@@ -2405,7 +2408,7 @@ const GRID_PACKAGE_TEXTS: Readonly<Record<string, Record<string, string>>> = {
 
 /** A word of the grid's filters in the reader's language: the app's own wording first (`grid`), else AG Grid's. */
 function gridWord(context: AuditValueContext, key: string): string | null {
-  return screenLabel(context, `grid:${key}`) ?? GRID_PACKAGE_TEXTS[context.locale.toLowerCase().split('-')[0]]?.[key] ?? null;
+  return screenLabel(context, `grid:${key}`) ?? own(own(GRID_PACKAGE_TEXTS, context.locale.toLowerCase().split('-')[0]), key) ?? null;
 }
 
 /** A text as the grid sends it: not empty, no space around. */
@@ -2442,7 +2445,7 @@ function readFilterModel(field: string, model: Record<string, unknown>, context:
     return exclude ? joinPieces([plainPiece('\u2260'), values], ' ') : values;
   }
   const name = `${String(model.filterType)}:${String(model.type)}`;
-  const form = Object.prototype.hasOwnProperty.call(FILTER_FORMS, name) ? FILTER_FORMS[name] : undefined;
+  const form = Object.prototype.hasOwnProperty.call(FILTER_FORMS, name) ? own(FILTER_FORMS, name) : undefined;
   if (!form || keys !== ['filterType', 'type', ...Object.keys(form.fields)].sort().join(',')) return null;
   const said: ExportPiece[] = [];
   for (const [key, kind] of Object.entries(form.fields)) {
@@ -2561,7 +2564,8 @@ export function formatAuditValue(value: unknown, field: string, given: AuditValu
   const weeklyReview = weeklyReviewText(value, field, context);
   if (weeklyReview) return weeklyReview;
   if (field === LINKED_RECORDS_FIELD && Array.isArray(value)) return linkedRecordsText(value, context);
-  if (COPIED_LINK_KINDS[field] && Array.isArray(value)) return copiedLinksText(value, COPIED_LINK_KINDS[field], context);
+  const copiedKind = own(COPIED_LINK_KINDS, field);
+  if (copiedKind && Array.isArray(value)) return copiedLinksText(value, copiedKind, context);
   if (field === 'mode' && isDataAccessSnapshot(context.snapshot)) {
     const mode = dataAccessModeText(value, context);
     if (mode) return mode;
@@ -2577,7 +2581,7 @@ export function formatAuditValue(value: unknown, field: string, given: AuditValu
   if (typeof value === 'boolean') return { text: context.t(value ? 'auditLogs.values.yes' : 'auditLogs.values.no') };
   if (typeof value === 'number') {
     if (!Number.isFinite(value)) return { text: String(value) };
-    const scale = SHOWN_SCALES[`${context.table ? auditReadTable(context.table) : ''}.${field}`];
+    const scale = own(SHOWN_SCALES, `${context.table ? auditReadTable(context.table) : ''}.${field}`);
     // A number its screen shows in another unit: as the screen shows it, whole or with one decimal.
     if (scale) return { text: new Intl.NumberFormat(context.locale, { maximumFractionDigits: 1, useGrouping: false }).format(value / scale) };
     // A year or an account number is a label, not a quantity: 2026 and 1300, never 2,026 or 1,300.

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import i18n from '../../i18n';
 import type { Translate } from '../../lib/audit/auditLogLabels';
 import { auditFields, sortAuditFields } from '../../lib/audit/auditLogValues';
-import { AuditFieldsTable } from './AuditFieldsTable';
+import { AuditFieldsTable, AuditValueCell } from './AuditFieldsTable';
 
 describe('AuditFieldsTable', () => {
   it('names the freeze an update changed in rows of one value, ahead of the change', () => {
@@ -56,5 +56,11 @@ describe('AuditFieldsTable', () => {
     expect(rows.map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))).toEqual([
       ["Utiliser le nom de l'espace de travail", 'Non', 'Oui'],
     ]);
+  });
+
+  it('shows a value as sent when reading it fails, and keeps the page up', () => {
+    const failing = ((key: string) => { throw new Error(`no label for ${key}`); }) as unknown as Translate;
+    render(<table><tbody><tr><AuditValueCell value={{ q: 'hosting' }} field="query" context={{ locale: 'en', t: failing, table: 'export' }} /></tr></tbody></table>);
+    expect(screen.getByText('{"q":"hosting"}')).toBeTruthy();
   });
 });

@@ -241,6 +241,10 @@ const EXPORT_QUERY_PARAMS = new Set<string>(SERVER_READS.exportQueryParams);
 const EXPORT_VALUES_AS_SENT = new Set(['table']);
 
 /** A value's plain text and the text it shows as sent (`raw` parts), apart. */
+/** Members every object inherits: a query may name them, as a key, a column or a resource. */
+const INHERITED = ['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__'];
+/** Sets an own entry, even `__proto__` (an assignment would change the object's prototype). */
+const ownSet = (target: Record<string, unknown>, key: string, value: unknown) => Object.defineProperty(target, key, { value, enumerable: true, configurable: true, writable: true });
 const GRID_WORDS: Record<string, Record<string, string>> = { en: AG_GRID_LOCALE_EN, fr: AG_GRID_LOCALE_FR, de: AG_GRID_LOCALE_DE, es: AG_GRID_LOCALE_ES };
 function splitParts(display: { text: string; parts?: Array<{ text: string; raw?: boolean }> }): { plain: string; raw: string[] } {
   const parts = display.parts ?? [{ text: display.text }];
@@ -595,9 +599,11 @@ describe('audit log detail coverage', () => {
       for (let index = 0; index < 1 + Math.floor(next() * 6); index += 1) {
         const roll = next();
         if (roll < 0.25) {
-          const key = word();
+          // A word, or a member every object inherits: never a label, never a failure.
+          const key = next() < 0.2 ? pick(INHERITED) : word();
+          if (unknownKeys.includes(key)) continue;
           // Words, numbers, lists, objects and flags no closed list holds, so a known value shown as sent is never this one's.
-          query[key] = pick<unknown>([word(), String(100 + Math.floor(next() * 200)), id(), [word(), word()], { a: word() }, true, [{ b: word() }]]);
+          ownSet(query, key, pick<unknown>([word(), String(100 + Math.floor(next() * 200)), id(), [word(), word()], { a: word() }, true, [{ b: word() }]]));
           unknownKeys.push(key);
           continue;
         }
@@ -619,12 +625,12 @@ describe('audit log detail coverage', () => {
       let filter: Drawn['filter'];
       if (next() < 0.4) {
         const read = next() < 0.6;
-        const column = next() < 0.3 ? word() : 'name';
+        const column = next() < 0.3 ? (next() < 0.3 ? pick(INHERITED) : word()) : 'name';
         const model = read ? pick(READ_FILTERS) : pick(UNREAD_FILTERS);
         query.filters = next() < 0.5 ? JSON.stringify({ [column]: model }) : { [column]: model };
         filter = { column, model, read };
       }
-      queries.push({ query, unknownKeys, emptyKeys, unknownValues, filter, resource: pick([undefined, 'vulnerabilities', 'audit-logs', 'portfolio/projects', 'tasks']) });
+      queries.push({ query, unknownKeys, emptyKeys, unknownValues, filter, resource: pick([undefined, 'vulnerabilities', 'audit-logs', 'portfolio/projects', 'tasks', ...INHERITED]) });
     }
     const problems: string[] = [];
     for (const locale of ['en', 'fr', 'de', 'es']) {
