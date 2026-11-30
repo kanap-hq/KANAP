@@ -1,10 +1,11 @@
 import React, { useMemo } from 'react';
-import { Autocomplete, Checkbox, ListItemText, MenuItem, TextField } from '@mui/material';
+import { Box } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import api from '../../api';
-import { drawerAutocompleteListboxSx, drawerMenuItemSx } from '../../theme/formSx';
-import { ReportFilter, reportFilterMenuProps, reportFilterSelectSx } from './ReportLayout';
+import MultiChoiceField from '../fields/MultiChoiceField';
+import { useHeldChoices } from '../fields/useHeldChoices';
+import { ReportFilter, reportFilterSelectSx } from './ReportLayout';
 
 export type ReportFilterProject = { id: string; ref: string; name: string; status: string };
 export type ReportFilterTeam = { id: string; name: string };
@@ -45,102 +46,65 @@ export const projectOptionLabel = (project: ReportFilterProject): string =>
   project.ref ? `${project.ref} · ${project.name}` : project.name;
 
 type FilterProps<TOption> = {
-  options: TOption[];
+  /** Undefined while the values load. */
+  options: TOption[] | undefined;
   value: string[];
   onChange: (ids: string[]) => void;
+  /** The values could not be read: the field stops waiting and its list says so. */
+  failed?: boolean;
 };
 
 /** Projects, searchable by reference or name. Nothing selected reads as every project. */
-export function ProjectFilter({ options, value, onChange }: FilterProps<ReportFilterProject>) {
+export function ProjectFilter({ options, value, onChange, failed = false }: FilterProps<ReportFilterProject>) {
   const { t } = useTranslation('portfolio');
   // The endpoint already lists the open projects first; the order is kept here too, stable, so
   // a closed project never sits among the ones in play.
   const ordered = useMemo(
-    () => [...options].sort((a, b) => closedRank(a.status) - closedRank(b.status)),
+    () => (options ? [...options].sort((a, b) => closedRank(a.status) - closedRank(b.status)) : undefined),
     [options],
   );
-  const selected = useMemo(() => ordered.filter((option) => value.includes(option.id)), [ordered, value]);
-  const summary =
-    value.length === 0
-      ? t('reports.weekly.filters.allProjects')
-      : value.length === 1 && selected.length === 1
-        ? projectOptionLabel(selected[0])
-        : t('reports.weekly.filters.selectedCount', { count: value.length });
+  const held = useHeldChoices<ReportFilterProject>({ options: ordered, value, make: (id, name) => ({ id, ref: '', name, status: '' }), onChange, failed });
+  const label = t('reports.weekly.filters.project');
 
   return (
-    <ReportFilter label={t('reports.weekly.filters.project')} width={260}>
-      <Autocomplete
-        multiple
+    <ReportFilter label={label} width={260} fixedWidth>
+      <MultiChoiceField<ReportFilterProject>
         size="small"
-        disableCloseOnSelect
-        options={ordered}
-        value={selected}
-        onChange={(_, next) => onChange(next.map((option) => option.id))}
+        windowed
+        {...held}
         getOptionLabel={projectOptionLabel}
-        isOptionEqualToValue={(option, current) => option.id === current.id}
+        getOptionKey={(option) => option.id}
+        renderOption={(option) => (
+          <Box component="span" sx={{ color: CLOSED_PROJECT_STATUSES.has(option.status) ? 'kanap.text.tertiary' : 'kanap.text.primary' }}>
+            {projectOptionLabel(option)}
+          </Box>
+        )}
+        allLabel={t('reports.weekly.filters.allProjects')}
         noOptionsText={t('reports.weekly.filters.noProjectMatch')}
-        ListboxProps={{ sx: drawerAutocompleteListboxSx }}
-        renderOption={(props, option, { selected: isSelected }) => (
-          <li {...props} key={option.id}>
-            <Checkbox size="small" checked={isSelected} sx={{ mr: 1 }} />
-            <ListItemText
-              primary={projectOptionLabel(option)}
-              primaryTypographyProps={{
-                fontSize: 13,
-                color: CLOSED_PROJECT_STATUSES.has(option.status) ? 'kanap.text.tertiary' : 'kanap.text.primary',
-              }}
-            />
-          </li>
-        )}
-        renderTags={() => null}
-        renderInput={(params) => (
-          <TextField
-            {...params}
-            placeholder={summary}
-            inputProps={{ ...params.inputProps, 'aria-label': t('reports.weekly.filters.project') }}
-            sx={{ '& input::placeholder': { color: 'kanap.text.primary', opacity: 1 }, '& input': { fontSize: 13 } }}
-          />
-        )}
-        sx={{ width: '100%' }}
+        ariaLabel={label}
+        sx={reportFilterSelectSx}
       />
     </ReportFilter>
   );
 }
 
-/** Teams, the same select as the source filter. Nothing selected reads as every team. */
-export function TeamFilter({ options, value, onChange }: FilterProps<ReportFilterTeam>) {
+/** Teams. Nothing selected reads as every team. */
+export function TeamFilter({ options, value, onChange, failed = false }: FilterProps<ReportFilterTeam>) {
   const { t } = useTranslation('portfolio');
-  const names = useMemo(() => new Map(options.map((option) => [option.id, option.name])), [options]);
+  const held = useHeldChoices<ReportFilterTeam>({ options, value, make: (id, name) => ({ id, name }), onChange, failed });
+  const label = t('reports.weekly.filters.team');
 
   return (
-    <ReportFilter label={t('reports.weekly.filters.team')}>
-      <TextField
-        select
+    <ReportFilter label={label} fixedWidth>
+      <MultiChoiceField<ReportFilterTeam>
         size="small"
-        value={value}
-        SelectProps={{
-          multiple: true,
-          displayEmpty: true,
-          MenuProps: reportFilterMenuProps,
-          renderValue: () => {
-            if (value.length === 0) return t('reports.weekly.filters.allTeams');
-            if (value.length === 1 && names.has(value[0])) return names.get(value[0]);
-            return t('reports.weekly.filters.selectedCount', { count: value.length });
-          },
-        }}
-        onChange={(event) => {
-          const next = event.target.value as unknown as string[] | string;
-          onChange(Array.isArray(next) ? next : String(next).split(',').filter(Boolean));
-        }}
+        {...held}
+        getOptionLabel={(option) => option.name}
+        getOptionKey={(option) => option.id}
+        allLabel={t('reports.weekly.filters.allTeams')}
+        ariaLabel={label}
         sx={reportFilterSelectSx}
-      >
-        {options.map((option) => (
-          <MenuItem key={option.id} value={option.id} sx={drawerMenuItemSx}>
-            <Checkbox size="small" checked={value.includes(option.id)} />
-            <ListItemText primary={option.name} primaryTypographyProps={{ fontSize: 13 }} />
-          </MenuItem>
-        ))}
-      </TextField>
+      />
     </ReportFilter>
   );
 }

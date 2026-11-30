@@ -136,7 +136,7 @@ Use this report to understand current workload, capacity pressure, and unassigne
 - **People without a contributor profile** who are staffed on a project. They appear at the end of the list with their remaining days and no capacity, so their load stays visible. Create their contributor profile to give them a capacity.
 
 ### Filters
-- **Teams** (multi-select, includes **No team**)
+- **Teams**: starts with every team ticked, **No team** included, and reads **All teams**. Untick a team to leave it out
 - **Status** (default: Waiting List, Planned, In Progress, In Testing, On Hold)
 - **Capacity mode**: Historical (default) or Theoretical
 - **Group by**: Contributors (default) or Teams
@@ -226,15 +226,19 @@ The wording matches the history feed on the item itself. Fields rewritten on eve
 ### Filters
 
 - **Start date** and **End date** (defaults to the last 7 days)
-- **Source** (multi-select)
-- **Category** (multi-select)
-- **Stream** (multi-select; scoped to the selected categories)
-- **Task types** (multi-select; applies to the Tasks section)
-- **Status reached** (multi-select, grouped by requests, projects and tasks)
+- **Type**: requests, projects or tasks. Not shown in the by-person reading
+- **Source**
+- **Category**
+- **Stream** (scoped to the selected categories)
+- **Status reached** (grouped by requests, projects and tasks)
+- **Project** and **Team**
+- **Task types** (applies to the Tasks section)
 
 Filters apply to all nine lists, and to the by-person reading.
 
-**Status reached** keeps the items whose last status change of the period left them in one of the selected statuses. The creation counts as a status change: an item created during the period and never moved afterwards reached the status it was created with. An item whose status did not change during the period matches no status, so it drops out as soon as a status is selected. The status shown in the Status column is the one the item holds today, which can differ: a task closed during the period and reopened since then reached **Done**, and shows **Open**.
+**Type**, **Source**, **Category**, **Stream**, **Status reached** and **Task types** start with every value ticked and read **All types**, **All sources** and so on. Untick values to narrow them. Unticking the last one, or ticking the last one missing, goes back to every value. **Project** and **Team** start with nothing ticked and read **All projects** and **All teams**. Tick values to narrow them.
+
+**Status reached** keeps the items whose last status change of the period left them in one of the selected statuses. The creation counts as a status change: an item created during the period and never moved afterwards reached the status it was created with. An item whose status did not change during the period matches no status, so it drops out as soon as you untick a status. The status shown in the Status column is the one the item holds today, which can differ: a task closed during the period and reopened since then reached **Done**, and shows **Open**.
 
 A status shared by several types, such as Done or On hold, is one choice: ticking it under Tasks also ticks it under Projects.
 

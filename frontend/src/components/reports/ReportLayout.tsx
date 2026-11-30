@@ -22,14 +22,20 @@ import ReportExportButton, { type ReportTableExport } from './ReportExportButton
 export function ReportFilter({
   label,
   width = 220,
+  fixedWidth = false,
   children,
 }: {
   label: string;
   width?: number;
+  /**
+   * The filter keeps `width` whatever its field holds: a multiple-choice field then sums up its
+   * names as "+N" instead of widening the bar.
+   */
+  fixedWidth?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: width }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: width, width: fixedWidth ? width : undefined }}>
       <FieldLabel>{label}</FieldLabel>
       {children}
     </Box>

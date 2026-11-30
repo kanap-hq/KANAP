@@ -1557,8 +1557,6 @@
       "filters": {
         "teams": "Teams",
         "allTeams": "Alle Teams",
-        "teamsSelected_one": "1 Team ausgewählt",
-        "teamsSelected_other": "{{count}} Teams ausgewählt",
         "status": "Status",
         "historical": "Historisch",
         "theoretical": "Theoretisch",
@@ -1645,9 +1643,7 @@
         "taskTypes": "Aufgabentypen",
         "allTaskTypes": "Alle Aufgabentypen",
         "statusReached": "Erreichter Status",
-        "allStatuses": "Alle Status",
-        "selectedCount_one": "{{count}} ausgewählt",
-        "selectedCount_other": "{{count}} ausgewählt"
+        "allStatuses": "Alle Status"
       },
       "actions": {
         "exportCsv": "CSV exportieren",

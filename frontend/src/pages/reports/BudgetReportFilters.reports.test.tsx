@@ -258,7 +258,8 @@ async function optionsOf(name: string, open: 'keyDown' | 'mouseDown') {
   else fireEvent.mouseDown(control);
   const listbox = await screen.findByRole('listbox');
   const options = within(listbox).getAllByRole('option').map((option) => option.textContent);
-  fireEvent.keyDown(open === 'keyDown' ? control : listbox, { key: 'Escape' });
+  // A multiple-choice field opened from the keyboard holds the focus in its search: Escape goes there.
+  fireEvent.keyDown(open === 'keyDown' ? (document.activeElement as HTMLElement) : listbox, { key: 'Escape' });
   return options;
 }
 
@@ -330,8 +331,10 @@ describe('Analytics report dimensions', () => {
     const input = screen.getByRole('combobox', { name: 'reports.filters.excludeCategories' });
     fireEvent.keyDown(input, { key: 'ArrowDown' });
     fireEvent.click(await screen.findByRole('option', { name: option }));
-    fireEvent.keyDown(input, { key: 'Escape' });
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Escape' });
   }
+  const excluded = () => screen.getByRole('combobox', { name: 'reports.filters.excludeCategories' }).textContent;
+  const NOTHING_EXCLUDED = 'reports.filters.excludeCategoriesPlaceholder';
 
   it('labels every filter above its field, none inside it', async () => {
     const { container } = renderReport(<AnalyticsCategoryReport />, '/report');
@@ -589,23 +592,22 @@ describe('Analytics report dimensions', () => {
   it('drops the value exclusions when the dimension or the item type changes', async () => {
     renderReport(<AnalyticsCategoryReport />, '/report');
     await waitFor(() => expect(groups()).toHaveLength(5));
-    const filters = screen.getByTestId('filters');
 
     await exclude('Category e');
     await waitFor(() => expect(groups()).toHaveLength(4));
-    expect(filters.textContent).toContain('reports.filters.categorySelected {"count":1}');
+    expect(excluded()).toBe('Category e');
 
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'reports.filters.dimension' }));
     fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: 'Nature' }));
     await waitFor(() => expect(groups()).toHaveLength(3));
-    expect(filters.textContent).not.toContain('reports.filters.categorySelected');
+    expect(excluded()).toBe(NOTHING_EXCLUDED);
 
     await exclude('Hardware');
     await waitFor(() => expect(groups()).toHaveLength(2));
-    expect(filters.textContent).toContain('reports.filters.categorySelected {"count":1}');
+    expect(excluded()).toBe('Hardware');
 
     fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
-    await waitFor(() => expect(filters.textContent).not.toContain('reports.filters.categorySelected'));
+    await waitFor(() => expect(excluded()).toBe(NOTHING_EXCLUDED));
     await waitFor(() => expect(groups()).toHaveLength(3));
   });
 });

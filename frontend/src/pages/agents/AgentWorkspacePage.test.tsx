@@ -465,8 +465,12 @@ describe('AgentWorkspacePage knowledge libraries', { timeout: 20000 }, () => {
     shownDefinition = withKnowledge({ enabled: true, all_libraries: false, library_ids: [] });
     renderPage('/agents/payroll?tab=settings');
     await screen.findByRole('radio', { name: 'Chosen libraries' }, { timeout: 5000 });
-    fireEvent.mouseDown(screen.getByLabelText('Select libraries'));
-    fireEvent.click(await screen.findByText('Service desk docs', { selector: 'li' }));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Select libraries' }));
+    const listbox = await screen.findByRole('listbox');
+    expect(within(listbox).getAllByRole('option').map((option) => [option.textContent, option.getAttribute('aria-selected')])).toEqual([
+      ['Service desk docs', 'false'],
+    ]);
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Service desk docs' }));
     await waitFor(() => {
       expect(harness.updateAgent).toHaveBeenLastCalledWith('agent-1', {
         knowledge_sources: {
@@ -477,7 +481,8 @@ describe('AgentWorkspacePage knowledge libraries', { timeout: 20000 }, () => {
       });
     }, { timeout: 3000 });
 
-    fireEvent.keyDown(screen.getByText('Service desk docs', { selector: 'li' }), { key: 'Escape' });
+    fireEvent.keyDown(screen.getByRole('combobox', { name: i18n.t('common:selects.multiChoiceSearch') }), { key: 'Escape' });
+    expect(screen.getByRole('combobox', { name: 'Select libraries' })).toHaveTextContent('Service desk docs');
     fireEvent.click(screen.getByRole('radio', { name: 'All libraries' }));
     await waitFor(() => {
       expect(harness.updateAgent).toHaveBeenLastCalledWith('agent-1', {

@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { SettingsPage } from '../../components/settings/SettingsPage';
 import { SettingsSection } from '../../components/settings/SettingsSection';
 import { SettingField } from '../../components/settings/SettingField';
+import MultiChoiceField from '../../components/fields/MultiChoiceField';
+import { useHeldChoices } from '../../components/fields/useHeldChoices';
 import { useSettingsAutosave } from '../../components/settings/useSettingsAutosave';
 import { autosaveErrorMessage, isTransientSaveFailure } from '../../hooks/useAutosave';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
@@ -83,7 +85,7 @@ export default function AllocationDefaultPage() {
     staleTime: 30_000,
   });
 
-  const { data: companiesData } = useQuery({
+  const { data: companiesData, isError: companiesFailed } = useQuery({
     queryKey: ['companies', year, 'allocation-default'],
     queryFn: async () => {
       const res = await api.get<{ items: Company[] }>('/companies', {
@@ -187,6 +189,17 @@ export default function AllocationDefaultPage() {
       save('mode', { mode: 'manual_company', method, companyIds: selectedCompanies });
     }
   };
+
+  // The chosen companies by name. Who does not read the companies gets no name from the server:
+  // the field then says how many are chosen, read-only.
+  const heldCompanies = useHeldChoices<Company>({
+    options: companiesData,
+    value: selectedCompanies,
+    make: (id, name) => ({ id, name } as Company),
+    onChange: (ids) => applyCompanies(ids),
+    failed: companiesFailed,
+    withheld: canReadCompanies ? undefined : t(`${A}.companiesSelected`, { count: selectedCompanies.length }),
+  });
 
   // Picking companies only updates the local selection; it is saved once the menu closes,
   // so choosing five companies is one save (and one audit entry), not five.
@@ -307,35 +320,18 @@ export default function AllocationDefaultPage() {
       {mode === 'manual_company' && (
         <SettingField label={t(`${A}.companies`)} error={refusalOf('companies')}>
           {({ readOnly: fieldReadOnly, error: fieldError, aria }) => (
-            <Select
-              multiple
-              variant="standard"
-              value={selectedCompanies}
-              onChange={(e) => applyCompanies(e.target.value as string[])}
+            <MultiChoiceField<Company>
+              {...heldCompanies}
               onClose={commitCompanies}
+              getOptionLabel={(company) => company.name}
+              getOptionKey={(company) => company.id}
               readOnly={fieldReadOnly || !canReadCompanies}
-              sx={pageSelectSx}
-              MenuProps={compactSelectMenuProps}
               disabled={isLoading}
-              displayEmpty
+              placeholder={t(`${A}.companiesPlaceholder`)}
               error={fieldError}
-              inputProps={{ 'aria-label': t(`${A}.companies`) }}
-              SelectDisplayProps={aria}
-              renderValue={(selected) => {
-                const ids = selected as string[];
-                const single = ids.length === 1 ? companyLabel(ids[0]) : null;
-                if (single) return single;
-                return ids.length === 0
-                  ? <Box component="span" sx={selectPlaceholderSx}>{t(`${A}.companiesPlaceholder`)}</Box>
-                  : t(`${A}.companiesSelected`, { count: ids.length });
-              }}
-            >
-              {companies.map((company) => (
-                <MenuItem key={company.id} value={company.id} sx={drawerMenuItemSx}>
-                  {company.name}
-                </MenuItem>
-              ))}
-            </Select>
+              ariaLabel={t(`${A}.companies`)}
+              describedBy={aria['aria-describedby']}
+            />
           )}
         </SettingField>
       )}

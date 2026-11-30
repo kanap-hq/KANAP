@@ -53,7 +53,7 @@ El predeterminado es **Producción**. Los enlaces mostrados en el panel lateral 
 
 ### Ciclo de vida
 
-Filtro de selección múltiple para el estado del ciclo de vida de la interfaz (Activa, Planificada, Obsoleta, etc.). Por defecto **Activa**.
+Marque los estados del ciclo de vida de las interfaces que quiere mostrar (Activa, Planificada, Obsoleta, etc.). Por defecto **Activa**.
 
 ### Aplicaciones
 

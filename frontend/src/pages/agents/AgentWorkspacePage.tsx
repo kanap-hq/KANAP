@@ -77,6 +77,7 @@ import {
   DEFAULT_MAX_TICKETS,
   DEFAULT_PER_RUN_COST,
   DEFAULT_PER_RUN_TOKENS,
+  compactMultiChoiceSx,
   DEFAULT_REVIEW_COOLDOWN_HOURS,
   entityFromFilters,
   filtersFromScope,
@@ -92,6 +93,7 @@ import {
   type TargetingFilter,
   type TargetingPresetKey,
 } from '../../components/agents/helpdeskTargeting';
+import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import {
   MonitoringTargetingFilterBuilder,
   MonitoringTargetingPresetButtons,
@@ -2562,33 +2564,23 @@ function SettingsTab({ definition, autosaveRegistry, saveQueue }: {
               {knowledgeRefusal('libraryScope')}
               {knowledgeForm.libraryScope === 'some' && (
                 <SettingField label={t('settings.specificLibraries')} error={refusalUnder(knowledgeAutosave, 'knowledge', 'libraryIds')}>
-                  <Select
-                    multiple
-                    variant="standard"
-                    sx={pageSelectSx}
-                    value={knowledgeForm.libraryIds}
-                    displayEmpty
-                    SelectDisplayProps={{ 'aria-label': t('settings.librariesPlaceholder') } as React.HTMLAttributes<HTMLDivElement>}
-                    renderValue={(selected) => {
-                      const ids = selected as string[];
-                      if (ids.length === 0) {
-                        return <Typography component="span" variant="body2" color="text.secondary">{t('settings.librariesPlaceholder')}</Typography>;
-                      }
-                      return ids
-                        .map((id) => {
-                          const library = (librariesQuery.data ?? []).find((lib) => lib.id === id);
-                          return library ? knowledgeLibraryName(t, library) : id;
-                        })
-                        .join(', ');
-                    }}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      updateKnowledge({ libraryIds: typeof value === 'string' ? value.split(',') : (value as unknown as string[]) }, 'libraryIds');
-                    }}
-                    MenuProps={compactSelectMenuProps}
-                  >
-                    {(librariesQuery.data ?? []).map((lib) => <MenuItem key={lib.id} value={lib.id} sx={drawerMenuItemSx}>{knowledgeLibraryName(t, lib)}</MenuItem>)}
-                  </Select>
+                  {({ aria }) => (
+                    <MultiChoiceField<string>
+                      size="small"
+                      options={(librariesQuery.data ?? []).map((lib) => lib.id)}
+                      value={knowledgeForm.libraryIds}
+                      onChange={(next) => updateKnowledge({ libraryIds: next }, 'libraryIds')}
+                      getOptionLabel={(id) => {
+                        const library = (librariesQuery.data ?? []).find((lib) => lib.id === id);
+                        return library ? knowledgeLibraryName(t, library) : id;
+                      }}
+                      loading={librariesQuery.isLoading}
+                      placeholder={t('settings.librariesPlaceholder')}
+                      ariaLabel={t('settings.librariesPlaceholder')}
+                      describedBy={aria['aria-describedby']}
+                      sx={compactMultiChoiceSx}
+                    />
+                  )}
                 </SettingField>
               )}
             </>

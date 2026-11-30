@@ -1,12 +1,14 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { TextField } from '@mui/material';
+import { MenuItem, TextField } from '@mui/material';
 import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
 import i18n from '../../i18n';
 import MultiChoiceField from './MultiChoiceField';
 import { drawerFieldValueSx } from '../../theme/formSx';
+import { reportFilterSelectSx } from '../reports/ReportLayout';
+import { WINDOW_ROW_HEIGHT } from './WindowedListbox';
 
 type Currency = { code: string; name: string };
 
@@ -80,6 +82,34 @@ describe('MultiChoiceField closed', () => {
     expect(field.textContent).toBe('EUR+3');
     fireEvent.mouseOver(within(field).getByText('EUR'));
     expect(await screen.findByRole('tooltip')).toHaveTextContent('EUR, USD, GBP, CHF');
+  });
+
+  // Whatever the closed field reads, a cut text is given whole in a tooltip; a text that fits gets none.
+  const TEXTS: Array<[string, (text: string) => Partial<React.ComponentProps<typeof MultiChoiceField<Currency>>>]> = [
+    ['a failure', (text) => ({ value: [], loadError: text })],
+    ['the all row', (text) => ({ value: [], allLabel: text })],
+    ['every value ticked', (text) => ({ value: CURRENCIES, allChosenLabel: text })],
+    ['a placeholder', (text) => ({ value: [], placeholder: text })],
+  ];
+  it.each(TEXTS.flatMap(([kind, props]) => [
+    [kind, 'Could not read the currencies', props] as const,
+    [kind, 'Short', props] as const,
+  ]))('reads %s "%s" whole in a tooltip only when it is cut', async (_kind, text, props) => {
+    // jsdom has no layout: the text box is 100 px wide and each character 10 px.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const width = this.hasAttribute('data-multi-choice-text') ? 100 : (this.getAttribute('data-text') ?? this.textContent ?? '').length * 10;
+      return { width, height: 16, top: 0, left: 0, right: width, bottom: 16, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    renderField(props(text));
+    const field = screen.getByRole('combobox', { name: 'Allowed currencies' });
+    expect(field.textContent).toBe(text);
+    fireEvent.mouseOver(within(field).getByText(text));
+    if (text.length * 10 > 100) {
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(text);
+    } else {
+      await new Promise((resolve) => { setTimeout(resolve, 150); });
+      expect(screen.queryByRole('tooltip')).toBeNull();
+    }
   });
 
   it('is as high as a single-choice field: its text box takes the line height of its own font', () => {
@@ -297,6 +327,26 @@ describe('MultiChoiceField open', () => {
     expect(optionNames(screen.getByRole('listbox'))).toEqual(['backend']);
   });
 
+  it('ticks and unticks plain string options with the pointer', () => {
+    const onChange = vi.fn();
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <MultiChoiceField<string>
+          options={['planned', 'in_progress', 'done']}
+          value={['planned', 'in_progress']}
+          onChange={onChange}
+          getOptionLabel={(status) => status}
+          ariaLabel="Statuses"
+        />
+      </ThemeProvider>,
+    );
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Statuses' }));
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'planned' }));
+    expect(onChange).toHaveBeenLastCalledWith(['in_progress']);
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'done' }));
+    expect(onChange).toHaveBeenLastCalledWith(['planned', 'in_progress', 'done']);
+  });
+
   it('closes when the person clicks outside', async () => {
     renderField();
     open();
@@ -305,5 +355,323 @@ describe('MultiChoiceField open', () => {
       fireEvent.click(backdrop);
     });
     expect(screen.queryByRole('listbox')).toBeNull();
+  });
+});
+
+describe('MultiChoiceField where nothing chosen means every value', () => {
+  function Controlled({ initial = [] as Currency[], onChange = vi.fn() }: { initial?: Currency[]; onChange?: (value: Currency[]) => void }) {
+    const [value, setValue] = React.useState<Currency[]>(initial);
+    return (
+      <ThemeProvider theme={createAppTheme('light')}>
+        <MultiChoiceField<Currency>
+          options={CURRENCIES}
+          value={value}
+          onChange={(next) => { onChange(next); setValue(next); }}
+          getOptionLabel={(currency) => currency.code}
+          isOptionEqualToValue={(a, b) => a.code === b.code}
+          allLabel="All currencies"
+          ariaLabel="Currencies"
+        />
+      </ThemeProvider>
+    );
+  }
+  const field = () => screen.getByRole('combobox', { name: 'Currencies', hidden: true });
+
+  it('reads the all text when empty, in the normal text colour', () => {
+    render(<Controlled />);
+    expect(field().textContent).toBe('All currencies');
+    const text = within(field()).getByText('All currencies');
+    expect(getComputedStyle(text).color).not.toBe(getComputedStyle(within(renderPlaceholder()).getByText('Pick')).color);
+  });
+
+  it('leads the list with the all row, ticked and inactive while nothing is chosen', () => {
+    const onChange = vi.fn();
+    render(<Controlled onChange={onChange} />);
+    fireEvent.mouseDown(field());
+    const listbox = screen.getByRole('listbox');
+    expect(optionNames(listbox)).toEqual(['All currencies', 'CHF', 'EUR', 'GBP', 'JPY', 'USD']);
+    const all = within(listbox).getByRole('option', { name: 'All currencies' });
+    expect(all).toHaveAttribute('aria-selected', 'true');
+    expect(all).toHaveAttribute('aria-disabled', 'true');
+    expect(listbox.querySelectorAll('[data-multi-choice-separator]')).toHaveLength(1);
+    fireEvent.click(all);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('narrows to a value ticked, back to all when the last one is unticked', () => {
+    const onChange = vi.fn();
+    render(<Controlled onChange={onChange} />);
+    fireEvent.mouseDown(field());
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'GBP' }));
+    expect(onChange.mock.calls[0][0].map((c: Currency) => c.code)).toEqual(['GBP']);
+    const all = within(screen.getByRole('listbox')).getByRole('option', { name: 'All currencies' });
+    expect(all).toHaveAttribute('aria-selected', 'false');
+    expect(all).toHaveAttribute('aria-disabled', 'false');
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'GBP' }));
+    expect(onChange.mock.calls[1][0]).toEqual([]);
+    expect(within(screen.getByRole('listbox')).getByRole('option', { name: 'All currencies' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('clears the value when the all row is ticked', () => {
+    const onChange = vi.fn();
+    render(<Controlled initial={[byCode('EUR'), byCode('USD')]} onChange={onChange} />);
+    expect(field().textContent).toBe('EUR, USD');
+    fireEvent.mouseDown(field());
+    const listbox = screen.getByRole('listbox');
+    expect(optionNames(listbox)).toEqual(['All currencies', 'EUR', 'USD', 'CHF', 'GBP', 'JPY']);
+    expect(listbox.querySelectorAll('[data-multi-choice-separator]')).toHaveLength(2);
+    fireEvent.click(within(listbox).getByRole('option', { name: 'All currencies' }));
+    expect(onChange).toHaveBeenLastCalledWith([]);
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search' }), { key: 'Escape' });
+    expect(field().textContent).toBe('All currencies');
+  });
+
+  it('hides the all row from a search that does not match it', () => {
+    render(<Controlled />);
+    fireEvent.mouseDown(field());
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search' }), { target: { value: 'eu' } });
+    expect(optionNames(screen.getByRole('listbox'))).toEqual(['EUR']);
+  });
+});
+
+function renderPlaceholder() {
+  const { container } = render(
+    <ThemeProvider theme={createAppTheme('light')}>
+      <MultiChoiceField<Currency> options={CURRENCIES} value={[]} onChange={() => undefined} getOptionLabel={(c) => c.code} placeholder="Pick" ariaLabel="Other" />
+    </ThemeProvider>,
+  );
+  return container;
+}
+
+describe('MultiChoiceField where everything ticked means every value', () => {
+  it('reads the all text when every option is chosen, the names otherwise', () => {
+    const { rerender } = renderField({ value: [...CURRENCIES], allChosenLabel: 'All currencies' });
+    expect(screen.getByRole('combobox', { name: 'Allowed currencies' }).textContent).toBe('All currencies');
+    rerender(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <MultiChoiceField<Currency>
+          options={CURRENCIES}
+          value={CURRENCIES.slice(0, 4)}
+          onChange={() => undefined}
+          getOptionLabel={(currency) => currency.code}
+          isOptionEqualToValue={(a, b) => a.code === b.code}
+          allChosenLabel="All currencies"
+          ariaLabel="Allowed currencies"
+        />
+      </ThemeProvider>,
+    );
+    expect(screen.getByRole('combobox', { name: 'Allowed currencies' }).textContent).toBe('CHF, EUR, GBP, JPY');
+  });
+
+  it('reads the names when the value is not exactly the options', () => {
+    const { rerender } = renderField({ value: [...CURRENCIES, byCode('CHF')], allChosenLabel: 'All currencies' });
+    expect(screen.getByRole('combobox', { name: 'Allowed currencies' }).textContent).toBe('CHF, EUR, GBP, JPY, USD, CHF');
+    rerender(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <MultiChoiceField<Currency>
+          options={CURRENCIES.slice(0, 4)}
+          value={[...CURRENCIES]}
+          onChange={() => undefined}
+          getOptionLabel={(currency) => currency.code}
+          isOptionEqualToValue={(a, b) => a.code === b.code}
+          allChosenLabel="All currencies"
+          ariaLabel="Allowed currencies"
+        />
+      </ThemeProvider>,
+    );
+    expect(screen.getByRole('combobox', { name: 'Allowed currencies' }).textContent).toBe('CHF, EUR, GBP, JPY, USD');
+  });
+
+  it('keeps every box ticked in the list, and a tick removes one value', () => {
+    const { onChange } = renderField({ value: [...CURRENCIES], allChosenLabel: 'All currencies' });
+    const listbox = open();
+    expect(within(listbox).getAllByRole('option').every((option) => option.getAttribute('aria-selected') === 'true')).toBe(true);
+    fireEvent.click(within(listbox).getByRole('option', { name: /GBP/ }));
+    expect(onChange.mock.calls[0][0].map((c: Currency) => c.code)).toEqual(['CHF', 'EUR', 'JPY', 'USD']);
+  });
+});
+
+describe('MultiChoiceField windowed', () => {
+  type Line = { id: string; label: string };
+  const LINES: Line[] = Array.from({ length: 2000 }, (_, i) => ({ id: `l-${i}`, label: `Line ${String(i).padStart(4, '0')}` }));
+
+  function renderLines(props: Partial<React.ComponentProps<typeof MultiChoiceField<Line>>> = {}) {
+    const onChange = vi.fn();
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <MultiChoiceField<Line>
+          options={LINES}
+          value={[]}
+          onChange={onChange}
+          getOptionLabel={(line) => line.label}
+          getOptionKey={(line) => line.id}
+          isOptionEqualToValue={(a, b) => a.id === b.id}
+          ariaLabel="Lines"
+          windowed
+          {...props}
+        />
+      </ThemeProvider>,
+    );
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Lines' }));
+    return { onChange, listbox: screen.getByRole('listbox') };
+  }
+
+  it('draws only the rows in view of 2,000 rows, the height of the others kept', () => {
+    const { listbox } = renderLines();
+    const drawn = within(listbox).getAllByRole('option');
+    expect(drawn.length).toBeGreaterThan(10);
+    expect(drawn.length).toBeLessThan(100);
+    expect(drawn[0].textContent).toBe('Line 0000');
+    expect(drawn[0]).toHaveAttribute('title', 'Line 0000');
+    const spacer = listbox.querySelector('li[aria-hidden]') as HTMLElement;
+    expect(spacer.style.height).toBe(`${(LINES.length - drawn.length) * WINDOW_ROW_HEIGHT}px`);
+    Object.defineProperty(listbox, 'scrollTop', { value: 1500 * WINDOW_ROW_HEIGHT, configurable: true });
+    fireEvent.scroll(listbox);
+    const moved = within(listbox).getAllByRole('option').map((option) => option.textContent);
+    expect(moved).toContain('Line 1500');
+    expect(moved).not.toContain('Line 0100');
+    expect(moved[0]).toBe('Line 0000');
+    expect(moved[moved.length - 1]).toBe('Line 1999');
+  });
+
+  it('keeps the highlighted row drawn: arrows past the window, Page down, End, Home', () => {
+    renderLines();
+    const search = screen.getByRole('combobox', { name: 'Search' });
+    const highlighted = () => {
+      const id = search.getAttribute('aria-activedescendant');
+      return id ? document.getElementById(id)?.textContent : null;
+    };
+    for (let i = 0; i < 60; i += 1) fireEvent.keyDown(search, { key: 'ArrowDown' });
+    expect(highlighted()).toBe('Line 0059');
+    fireEvent.keyDown(search, { key: 'PageDown' });
+    expect(highlighted()).toBe('Line 0064');
+    fireEvent.keyDown(search, { key: 'End' });
+    expect(highlighted()).toBe('Line 1999');
+    fireEvent.keyDown(search, { key: 'ArrowUp' });
+    expect(highlighted()).toBe('Line 1998');
+    fireEvent.keyDown(search, { key: 'Home' });
+    expect(highlighted()).toBe('Line 0000');
+    expect(within(screen.getByRole('listbox')).getAllByRole('option').length).toBeLessThan(100);
+  });
+
+  const highlightedIn = (search: HTMLElement) => () => {
+    const id = search.getAttribute('aria-activedescendant');
+    return id ? document.getElementById(id)?.textContent : null;
+  };
+
+  it('reaches the first and the last row with Home and End under an inactive all row', () => {
+    renderLines({ allLabel: 'All lines' });
+    const search = screen.getByRole('combobox', { name: 'Search' });
+    const highlighted = highlightedIn(search);
+    fireEvent.keyDown(search, { key: 'End' });
+    expect(highlighted()).toBe('Line 1999');
+    fireEvent.keyDown(search, { key: 'Home' });
+    expect(highlighted()).toBe('Line 0000');
+    fireEvent.keyDown(search, { key: 'PageDown' });
+    expect(highlighted()).toBe('Line 0005');
+    fireEvent.keyDown(search, { key: 'End' });
+    fireEvent.keyDown(search, { key: 'PageUp' });
+    expect(highlighted()).toBe('Line 1994');
+    fireEvent.keyDown(search, { key: 'Home' });
+    expect(highlighted()).toBe('Line 0000');
+    expect(within(screen.getByRole('listbox')).getAllByRole('option').length).toBeLessThan(100);
+  });
+
+  it('reaches the all row with Home once it can be ticked', () => {
+    const { onChange } = renderLines({ allLabel: 'All lines', value: [LINES[3]] });
+    const search = screen.getByRole('combobox', { name: 'Search' });
+    const highlighted = highlightedIn(search);
+    fireEvent.keyDown(search, { key: 'End' });
+    expect(highlighted()).toBe('Line 1999');
+    fireEvent.keyDown(search, { key: 'Home' });
+    expect(highlighted()).toBe('All lines');
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(onChange).toHaveBeenLastCalledWith([]);
+  });
+
+  it('opens again on the top of the list after End and Escape', () => {
+    renderLines({ allLabel: 'All lines' });
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search' }), { key: 'End' });
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search' }), { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).toBeNull();
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Lines' }));
+    const drawn = within(screen.getByRole('listbox')).getAllByRole('option').map((option) => option.textContent);
+    expect(drawn).toContain('Line 0010');
+    expect(drawn).not.toContain('Line 1990');
+  });
+
+  it('tells a screen reader the size of the list and the place of each drawn row', () => {
+    const { listbox } = renderLines({ allLabel: 'All lines' });
+    const drawn = within(listbox).getAllByRole('option');
+    expect(drawn[0]).toHaveAttribute('aria-setsize', '2001');
+    expect(drawn[0]).toHaveAttribute('aria-posinset', '1');
+    expect(drawn[1]).toHaveAttribute('aria-posinset', '2');
+    expect(drawn[drawn.length - 1]).toHaveAttribute('aria-posinset', '2001');
+  });
+
+  it('scrolls a row reached with the arrows into view below the list padding', () => {
+    const { listbox } = renderLines();
+    let scrolled = 0;
+    Object.defineProperty(listbox, 'scrollTop', { get: () => scrolled, set: (next: number) => { scrolled = next; }, configurable: true });
+    const search = screen.getByRole('combobox', { name: 'Search' });
+    // jsdom measures no height: the list assumes 800 px. Row 30 ends 4 px (the padding) + 31 rows down.
+    for (let i = 0; i < 31; i += 1) fireEvent.keyDown(search, { key: 'ArrowDown' });
+    expect(highlightedIn(search)()).toBe('Line 0030');
+    expect(scrolled).toBe(4 + 31 * WINDOW_ROW_HEIGHT - 800);
+  });
+
+  it('shortens the list with the search, and ticks a row found', () => {
+    const { onChange } = renderLines();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search' }), { target: { value: 'Line 1234' } });
+    const listbox = screen.getByRole('listbox');
+    expect(optionNames(listbox)).toEqual(['Line 1234']);
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Line 1234' }));
+    expect(onChange).toHaveBeenCalledWith([LINES[1234]]);
+  });
+
+  it('counts the separators and the group headers in the height of the rows left out', () => {
+    const { listbox } = renderLines({
+      value: [LINES[0]],
+      allLabel: 'All lines',
+      groupBy: (line) => (Number(line.id.slice(2)) < 1000 ? 'First thousand' : 'Second thousand'),
+    });
+    // All, the chosen line, then the others under two headers; the window ends far before the second header.
+    const drawn = within(listbox).getAllByRole('option').map((option) => option.textContent);
+    expect(drawn.slice(0, 3)).toEqual(['All lines', 'Line 0000', 'Line 0001']);
+    expect(within(listbox).getByText('First thousand')).toBeTruthy();
+    expect(within(listbox).queryByText('Second thousand')).toBeNull();
+    expect(listbox.querySelectorAll('[data-multi-choice-separator]')).toHaveLength(2);
+    const after = Array.from(listbox.querySelectorAll('li[aria-hidden]')).pop() as HTMLElement;
+    // The rows left out between the window and the last row (2,001 listed, All included), and one header.
+    const listed = within(listbox).getAllByRole('option').length;
+    expect(after.style.height).toBe(`${(2001 - listed) * WINDOW_ROW_HEIGHT + 24}px`);
+  });
+});
+
+describe('MultiChoiceField in a filter bar', () => {
+  it('takes the text size and the height of a filter select next to it', () => {
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <MultiChoiceField<Currency>
+          options={CURRENCIES}
+          value={[byCode('EUR')]}
+          onChange={() => undefined}
+          getOptionLabel={(currency) => currency.code}
+          ariaLabel="Currencies"
+          size="small"
+          sx={reportFilterSelectSx}
+        />
+        <TextField select size="small" value="eur" sx={reportFilterSelectSx} SelectProps={{ SelectDisplayProps: { 'aria-label': 'Reporting currency' } as React.HTMLAttributes<HTMLDivElement> }}>
+          <MenuItem value="eur">EUR</MenuItem>
+        </TextField>
+      </ThemeProvider>,
+    );
+    const multi = getComputedStyle(screen.getByRole('combobox', { name: 'Currencies' }));
+    const single = getComputedStyle(screen.getByRole('combobox', { name: 'Reporting currency' }));
+    expect(multi.fontSize).toBe(single.fontSize);
+    // The single select is 1.4375em high at least, more than its line (1.4em): the field is as high.
+    expect(multi.height).toBe(single.minHeight);
+    expect(multi.paddingTop).toBe(single.paddingTop);
+    expect(multi.paddingBottom).toBe(single.paddingBottom);
   });
 });

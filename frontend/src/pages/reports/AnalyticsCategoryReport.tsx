@@ -604,12 +604,11 @@ export default function AnalyticsCategoryReport() {
               <MenuItem value="bar" sx={drawerMenuItemSx}>{t('reports.filters.horizontalBarChart')}</MenuItem>
             </TextField>
           </ReportFilter>
-          <ReportFilter label={t('reports.filters.excludeCategories')} width={280}>
+          <ReportFilter label={t('reports.filters.excludeCategories')} width={280} fixedWidth>
             <ReportExclusionPicker
               inFilter
               label={t('reports.filters.excludeCategories')}
               placeholder={t('reports.filters.excludeCategoriesPlaceholder')}
-              selectedText={(count) => t('reports.filters.categorySelected', { count })}
               noOptionsText={t('reports.filters.noMatchingCategories')}
               options={exclusionOptions}
               loading={categoryOptions.loading}

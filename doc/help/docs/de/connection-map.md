@@ -35,14 +35,14 @@ Ein Cluster bringt seine Mitglieder in Betrieb mit: Jedes ist ein Server-Knoten,
 
 ### Lebenszyklus
 
-Mehrfachauswahl-Filter für den Verbindungs-Lebenszyklus-Status (Aktiv, Geplant, Veraltet usw.). Standardmäßig auf **Aktiv** eingestellt.
+Kreuzen Sie die Lebenszyklus-Status der anzuzeigenden Verbindungen an (Aktiv, Geplant, Veraltet usw.). Standardmäßig auf **Aktiv** eingestellt.
 
 ### Anwendungen und App-Umgebung
 
 Finden Sie Server über die Anwendungen, die auf ihnen laufen:
 
 1. Wählen Sie eine oder mehrere Anwendungen aus dem Dropdown **Anwendungen**
-2. Wählen Sie Umgebungen im Dropdown **App-Umgebung** (es erscheinen nur Umgebungen, in denen die ausgewählten Apps zugewiesene Server haben)
+2. Kreuzen Sie Umgebungen in der Liste **App-Umgebung** an (es erscheinen nur Umgebungen, in denen die ausgewählten Apps zugewiesene Server haben)
 3. Die übereinstimmenden Server werden automatisch zum Filter **Server** hinzugefügt. Eine einem Cluster zugeordnete Anwendung bringt den Cluster und seine Mitglieder mit
 
 Dies ist nützlich, wenn Sie die Infrastrukturverbindungen für eine Anwendung sehen möchten, ohne zu wissen, auf welchen Servern sie läuft.

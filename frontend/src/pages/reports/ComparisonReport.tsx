@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Box, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
 import ReportGrid from '../../components/reports/ReportGrid';
+import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import type { ColDef } from 'ag-grid-community';
 import ReportLayout from '../../components/reports/ReportLayout';
 import ChartCard, { ChartCardHandle } from '../../components/reports/ChartCard';
@@ -116,23 +117,20 @@ export default function ComparisonReport() {
           }}>
             {allowedYears.map((yr) => (<MenuItem key={yr} value={yr}>{yr}</MenuItem>))}
           </TextField>
-          <TextField
-            select
+          <MultiChoiceField
             size="small"
+            fullWidth={false}
+            sx={{ width: 240 }}
             label={t("reports.filters.metrics")}
-            value={metrics}
-            SelectProps={{ multiple: true, renderValue: (sel: any) => (sel as string[]).map((s) => metricLabels[s]).join(', ') }}
-            onChange={(e) => {
-              const value = e.target.value as unknown as string[];
-              const arr = Array.isArray(value) ? value : [value];
-              setMetrics(arr);
-            }}
-            sx={{ minWidth: 240 }}
-          >
-            {budgetColumns.shown.map((column) => (
-              <MenuItem key={column.key} value={column.key}>{column.label}</MenuItem>
-            ))}
-          </TextField>
+            InputLabelProps={{ shrink: true }}
+            options={budgetColumns.shown}
+            value={metrics.map((key) => budgetColumns.get(key))}
+            // Nothing ticked falls back on the default column.
+            onChange={(next) => setMetrics(next.map((column) => column.key))}
+            getOptionLabel={(column) => column.label}
+            getOptionKey={(column) => column.key}
+            isOptionEqualToValue={(a, b) => a.key === b.key}
+          />
         </>
       )}
       tableExport={{

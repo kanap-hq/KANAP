@@ -209,7 +209,8 @@ describe.each([
     renamedColumns({ enabled: { ...ALL_SHOWN, committed: false } });
     renderReport(<Report />);
     expect(combo('reports.filters.metrics').textContent).toBe('A2, Réel');
-    expect(await optionsOf('reports.filters.metrics')).toEqual(['A0', 'A2', 'A3', 'Réel']);
+    // The columns chosen lead the list, then the other shown ones.
+    expect(await optionsOf('reports.filters.metrics')).toEqual(['A2', 'Réel', 'A0', 'A3']);
   });
 
   it('keeps one column when the last one is only the default', async () => {

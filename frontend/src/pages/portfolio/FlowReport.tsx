@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Alert, Box, Checkbox, ListItemText, MenuItem, Stack, TextField, Typography, useTheme } from '@mui/material';
+import { Alert, Box, MenuItem, Stack, TextField, Typography, useTheme } from '@mui/material';
+import AllTickedFilter from '../../components/reports/AllTickedFilter';
 import InfoHint from '../../components/workspace/InfoHint';
 import PrintableChart from '../../components/reports/PrintableChart';
 import { PRINT_CONTENT_WIDTH, useReportPrinting, useReportTheme } from '../../components/reports/reportPrint';
@@ -348,9 +349,9 @@ export default function FlowReport() {
   const [searchParams] = useSearchParams();
   const [projectIds, setProjectIds] = useState<string[]>(() => idsFromParams(searchParams, 'projectIds'));
   const [teamIds, setTeamIds] = useState<string[]>(() => idsFromParams(searchParams, 'teamIds'));
-  const { data: projectTeamValues } = useReportFilterValues();
+  const { data: projectTeamValues, isError: projectTeamFailed } = useReportFilterValues();
 
-  const { data: filterValuesData } = useQuery<FilterValuesResponse>({
+  const { data: filterValuesData, isError: filterValuesFailed } = useQuery<FilterValuesResponse>({
     queryKey: ['portfolio-weekly-report-filter-values'],
     queryFn: async () => (await api.get<FilterValuesResponse>('/portfolio/reports/weekly/filter-values')).data,
   });
@@ -450,21 +451,15 @@ export default function FlowReport() {
    * A multi-select that reads "all" rather than "none": an empty choice, or one that covers
    * every option, is the whole portfolio and sends no parameter at all.
    */
+  /** The ids chosen, or null for every value (none ticked, or every one). */
   const changeSelection = (
-    value: unknown,
-    options: FilterOption[],
+    ids: string[] | null,
     setAll: (all: boolean) => void,
     setIds: (ids: string[]) => void,
   ) => {
-    const values = Array.isArray(value) ? (value as string[]) : [String(value)];
     setPanel(null);
-    if (values.length === 0 || values.length === options.length) {
-      setAll(true);
-      setIds([]);
-      return;
-    }
-    setAll(false);
-    setIds(values);
+    setAll(!ids);
+    setIds(ids ?? []);
   };
 
   const day = useCallback((value: string) => formatShortDate(value, locale), [locale]);
@@ -1267,58 +1262,27 @@ export default function FlowReport() {
               ))}
             </TextField>
           </ReportFilter>
-          <ReportFilter label={t('reports.weekly.filters.source')}>
-            <TextField
-              select
-              size="small"
-              value={sourceAll ? sourceOptions.map((option) => option.id) : sourceIds}
-              SelectProps={{
-                multiple: true,
-                displayEmpty: true,
-                MenuProps: reportFilterMenuProps,
-                renderValue: () =>
-                  sourceAll
-                    ? t('reports.weekly.filters.allSources')
-                    : t('reports.weekly.filters.selectedCount', { count: sourceIds.length }),
-              }}
-              onChange={(event) => changeSelection(event.target.value, sourceOptions, setSourceAll, setSourceIds)}
-              sx={reportFilterSelectSx}
-            >
-              {sourceOptions.map((option) => (
-                <MenuItem key={option.id} value={option.id} sx={drawerMenuItemSx}>
-                  <Checkbox size="small" checked={sourceAll || sourceIds.includes(option.id)} />
-                  <ListItemText primary={option.name} primaryTypographyProps={{ fontSize: 13 }} />
-                </MenuItem>
-              ))}
-            </TextField>
-          </ReportFilter>
-          <ReportFilter label={t('reports.weekly.filters.category')} width={230}>
-            <TextField
-              select
-              size="small"
-              value={categoryAll ? categoryOptions.map((option) => option.id) : categoryIds}
-              SelectProps={{
-                multiple: true,
-                displayEmpty: true,
-                MenuProps: reportFilterMenuProps,
-                renderValue: () =>
-                  categoryAll
-                    ? t('reports.weekly.filters.allCategories')
-                    : t('reports.weekly.filters.selectedCount', { count: categoryIds.length }),
-              }}
-              onChange={(event) => changeSelection(event.target.value, categoryOptions, setCategoryAll, setCategoryIds)}
-              sx={reportFilterSelectSx}
-            >
-              {categoryOptions.map((option) => (
-                <MenuItem key={option.id} value={option.id} sx={drawerMenuItemSx}>
-                  <Checkbox size="small" checked={categoryAll || categoryIds.includes(option.id)} />
-                  <ListItemText primary={option.name} primaryTypographyProps={{ fontSize: 13 }} />
-                </MenuItem>
-              ))}
-            </TextField>
-          </ReportFilter>
-          <ProjectFilter options={projectTeamValues?.projects ?? []} value={projectIds} onChange={setProjectIds} />
-          <TeamFilter options={projectTeamValues?.teams ?? []} value={teamIds} onChange={setTeamIds} />
+          <AllTickedFilter
+            label={t('reports.weekly.filters.source')}
+            options={filterValuesData ? sourceOptions : undefined}
+            failed={filterValuesFailed}
+            all={sourceAll}
+            ids={sourceIds}
+            onChange={(ids) => changeSelection(ids, setSourceAll, setSourceIds)}
+            allLabel={t('reports.weekly.filters.allSources')}
+          />
+          <AllTickedFilter
+            label={t('reports.weekly.filters.category')}
+            width={230}
+            options={filterValuesData ? categoryOptions : undefined}
+            failed={filterValuesFailed}
+            all={categoryAll}
+            ids={categoryIds}
+            onChange={(ids) => changeSelection(ids, setCategoryAll, setCategoryIds)}
+            allLabel={t('reports.weekly.filters.allCategories')}
+          />
+          <ProjectFilter options={projectTeamValues?.projects} failed={projectTeamFailed} value={projectIds} onChange={setProjectIds} />
+          <TeamFilter options={projectTeamValues?.teams} failed={projectTeamFailed} value={teamIds} onChange={setTeamIds} />
         </>
       )}
     >

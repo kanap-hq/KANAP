@@ -43,6 +43,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import AgGridBox from '../../../components/AgGridBox';
 import { KanapDialog, PropertyGroup, PropertyRow, StatusDot } from '../../../components/design';
+import MultiChoiceField from '../../../components/fields/MultiChoiceField';
 import {
   interfacesApi,
   type CreateInterfaceMappingGroupInput,
@@ -487,6 +488,41 @@ function filterEnvironmentScope(value: unknown, options: EnvironmentOption[]) {
   if (!scope) return [];
   const allowed = new Set(options.map((option) => option.value));
   return scope.filter((item) => allowed.has(item));
+}
+
+/**
+ * The environments a rule applies to. None ticked means every environment the interface declares;
+ * an interface that declares none offers nothing to tick.
+ */
+export function RuleEnvironmentsField({
+  options,
+  value,
+  onChange,
+  disabled,
+}: {
+  options: readonly EnvironmentOption[];
+  value: string[];
+  onChange: (value: string[]) => void;
+  disabled: boolean;
+}) {
+  const { t } = useTranslation(['it', 'common']);
+  const values = React.useMemo(() => options.map((option) => option.value), [options]);
+  const none = values.length === 0;
+  return (
+    <MultiChoiceField<string>
+      size="small"
+      options={values}
+      value={value}
+      onChange={onChange}
+      getOptionLabel={(environment) => environmentLabel(t, environment)}
+      allLabel={none ? undefined : t('it:workspace.interface.mapping.allDeclaredEnvironments')}
+      placeholder={none ? t('it:workspace.interface.mapping.noEnvironments') : undefined}
+      ariaLabel={t('it:workspace.interface.mapping.columns.environments')}
+      disabled={disabled || none}
+      fullWidth
+      sx={drawerFieldValueSx}
+    />
+  );
 }
 
 function formatLifecycle(t: TFunction, value: string | null | undefined) {
@@ -2286,45 +2322,16 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
                   </Select>
                 </PropertyRow>
                 <PropertyRow label={t('it:workspace.interface.mapping.columns.environments')}>
-                  <Select
-                    multiple
-                    displayEmpty
+                  <RuleEnvironmentsField
+                    options={environmentOptions}
                     value={filterEnvironmentScope(ruleEditor.form.environment_scope, environmentOptions)}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      const nextValue = Array.isArray(value) ? value.map(String) : String(value).split(',');
-                      setRuleEditor((current) => ({
-                        ...current,
-                        error: null,
-                        form: { ...current.form, environment_scope: nextValue },
-                      }));
-                    }}
-                    renderValue={(selected) => {
-                      const values = selected as string[];
-                      if (environmentOptions.length === 0) {
-                        return <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{t('it:workspace.interface.mapping.noEnvironments')}</Box>;
-                      }
-                      if (values.length === 0) {
-                        return t('it:workspace.interface.mapping.allDeclaredEnvironments');
-                      }
-                      return values.map((value) => environmentLabel(t, value)).join(', ');
-                    }}
-                    variant="standard"
-                    sx={drawerSelectSx}
-                    disabled={!canManage || saving || environmentOptions.length === 0}
-                    fullWidth
-                  >
-                    {environmentOptions.map((option) => (
-                      <MenuItem key={option.value} value={option.value} sx={drawerMenuItemSx}>
-                        <Checkbox
-                          size="small"
-                          checked={ruleEditor.form.environment_scope.includes(option.value)}
-                          sx={{ p: 0, mr: 1 }}
-                        />
-                        {environmentLabel(t, option.value)}
-                      </MenuItem>
-                    ))}
-                  </Select>
+                    onChange={(nextValue) => setRuleEditor((current) => ({
+                      ...current,
+                      error: null,
+                      form: { ...current.form, environment_scope: nextValue },
+                    }))}
+                    disabled={!canManage || saving}
+                  />
                 </PropertyRow>
                 {ruleEditor.form.operation_kind_choice === OTHER_OPERATION_KIND ? (
                   <PropertyRow label={t('it:workspace.interface.mapping.otherOperation')}>

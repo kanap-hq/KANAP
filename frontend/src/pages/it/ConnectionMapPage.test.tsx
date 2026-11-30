@@ -67,6 +67,11 @@ function Where() {
   return <div data-testid="where">{location.pathname}</div>;
 }
 
+function Search() {
+  const location = useLocation();
+  return <div data-testid="search">{location.search}</div>;
+}
+
 function renderPage(entry = '/it/connection-map', map: typeof MAP = MAP, summaries: Record<string, Record<string, unknown>> = {}) {
   get.mockImplementation(async (url: string) => {
     if (url === '/connections/map') return { data: map };
@@ -81,7 +86,7 @@ function renderPage(entry = '/it/connection-map', map: typeof MAP = MAP, summari
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter initialEntries={[entry]}>
           <Routes>
-            <Route path="/it/connection-map" element={<ConnectionMapPage />} />
+            <Route path="/it/connection-map" element={<><ConnectionMapPage /><Search /></>} />
             <Route path="/it/assets/:id/:tab" element={<Where />} />
           </Routes>
         </MemoryRouter>
@@ -262,5 +267,57 @@ describe('map panel open labels', () => {
       expect(locale.pages.interfaceMap).not.toHaveProperty('editApplication');
       expect(locale.pages.interfaceMap).not.toHaveProperty('editInterface');
     }
+  });
+});
+
+describe('ConnectionMapPage lifecycle filter', () => {
+  beforeEach(() => { get.mockReset(); translation.t = (key: string) => key; });
+
+  const field = () => screen.getByRole('combobox', { name: 'common.lifecycle', hidden: true });
+  const mapCalls = () => get.mock.calls.filter(([url]) => url === '/connections/map').map(([, config]) => config.params.lifecycles);
+
+  it('reads the lifecycles of the address as text and asks the map for them', async () => {
+    renderPage('/it/connection-map?lifecycles=active,planned');
+    await screen.findByRole('button', { name: 'node QA-CL-A' });
+    expect(field().textContent).toBe('pages.maps.active, planned');
+    expect(mapCalls()).toEqual(['active,planned']);
+  });
+
+  it('ticks a lifecycle, writes the address, and falls back on active when the last one is unticked', async () => {
+    enums.byField = { lifecycleStatus: [{ code: 'active', label: 'Active' }, { code: 'planned', label: 'Planned' }] } as never;
+    try {
+      renderPage();
+      await screen.findByRole('button', { name: 'node QA-CL-A' });
+      expect(field().textContent).toBe('Active');
+      fireEvent.mouseDown(field());
+      const listbox = screen.getByRole('listbox');
+      expect(within(listbox).getAllByRole('option').map((option) => [option.textContent, option.getAttribute('aria-selected')])).toEqual([
+        ['Active', 'true'],
+        ['Planned', 'false'],
+      ]);
+      fireEvent.click(within(listbox).getByRole('option', { name: 'Planned' }));
+      await waitFor(() => expect(screen.getByTestId('search').textContent).toBe('?lifecycles=active%2Cplanned'));
+      await waitFor(() => expect(mapCalls()).toContain('active,planned'));
+      fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Planned' }));
+      fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Active' }));
+      await waitFor(() => expect(screen.getByTestId('search').textContent).toBe('?lifecycles=active'));
+      expect(within(screen.getByRole('listbox')).getByRole('option', { name: 'Active' })).toHaveAttribute('aria-selected', 'true');
+      fireEvent.keyDown(screen.getByRole('combobox', { name: 'selects.multiChoiceSearch' }), { key: 'Escape' });
+      expect(field().textContent).toBe('Active');
+    } finally {
+      enums.byField = {};
+    }
+  });
+});
+
+describe('ConnectionMapPage application environment filter', () => {
+  beforeEach(() => { get.mockReset(); translation.t = (key: string) => key; });
+
+  it('stays inactive, with its hint, until an application is chosen', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: 'node QA-CL-A' });
+    const field = screen.getByRole('combobox', { name: 'pages.connectionMap.appEnv', hidden: true });
+    expect(field.textContent).toBe('pages.connectionMap.selectEnv');
+    expect(field).toHaveAttribute('aria-disabled', 'true');
   });
 });
