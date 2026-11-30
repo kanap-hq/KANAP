@@ -445,6 +445,9 @@ Every field that takes several values goes through `MultiChoiceField` (`frontend
 - Read-only, the field shows the text alone, with no arrow and no list.
 - The closed field shows the short name; the list row may show more (a reference, a path, a sub-line). A field that takes new values (labels, aliases, addresses) offers an "Add “x”" row once the typed text is acceptable.
 - This is the one picker that holds a search inside an anchored popover: it opens in one click and ticks in the list, so the two-click rule above does not apply to it.
+- Filter bars (reports, planning, maps) use the same field, inside `ReportFilter` with `fixedWidth`: the filter keeps its width whatever it holds. Where nothing ticked means every value, pass `allLabel`: closed it reads that label, open it lists an "All" row first that clears the choice. Where every box ticked means every value, pass `allChosenLabel`: closed it reads that label only while the choice is exactly the options. A value from a link or a saved view that the options do not hold stays chosen and reads "Value no longer available"; while the options load it reads "Loading…", never "All".
+- A list of a few hundred rows or more takes `windowed` (one-line rows only): it draws the rows in view and keeps Home, End and the page keys.
+- `src/components/fields/multiChoiceInventory.test.ts` fails on an `Autocomplete`, a `Select` or a `TextField select` that carries `multiple` outside this field.
 
 ### Status display — two patterns
 

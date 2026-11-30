@@ -179,6 +179,9 @@ beforeEach(() => {
   window.localStorage.clear();
 });
 
+/** A filter of the bar, named by its label. */
+const filterField = (key: string) => screen.getByRole('combobox', { name: i18n.t(`portfolio:reports.weekly.filters.${key}`) });
+
 describe('WeeklyReport', () => {
   it('shows the three sections in the owner order, an empty one on a single line', async () => {
     mockApi(report());
@@ -372,9 +375,17 @@ describe('WeeklyReport', () => {
     expect(call?.[1]?.params?.categoryIds).toBe('cat-run');
     // The filter bar shows the narrowing rather than claiming the whole portfolio, and it
     // survives the first render, when neither the values nor the rows have arrived yet.
-    await waitFor(() => expect(screen.getAllByText('1 selected').length).toBe(2));
+    await waitFor(() => expect(filterField('source').textContent).toBe('Service desk'));
+    expect(filterField('category').textContent).toBe('Run');
     expect(screen.queryByText('All sources')).toBeNull();
     expect(screen.queryByText('All categories')).toBeNull();
+  });
+
+  it('shows a linked source the catalogue no longer holds, and still sends it', async () => {
+    mockApi(report(), { sources: [{ id: 'src-desk', name: 'Service desk' }], categories: [], streams: [], taskTypes: [] });
+    renderReport('/portfolio/reports/weekly?sourceIds=src-gone');
+    await waitFor(() => expect(lastWeeklyParams()?.sourceIds).toBe('src-gone'));
+    await waitFor(() => expect(filterField('source').textContent).toBe('Value no longer available'));
   });
 
   it('spells out what changed on a modified row', async () => {
@@ -485,20 +496,21 @@ describe('WeeklyReport', () => {
 });
 
 describe('WeeklyReport status reached and company', () => {
+  const DONE = i18n.t('portfolio:statuses.request.done', { defaultValue: 'Done' });
   it('opens on the statuses carried by the URL and ignores an unknown one', async () => {
     mockApi(report());
     renderReport('/portfolio/reports/weekly?statuses=done,bogus');
 
     await waitFor(() => expect(lastWeeklyParams()?.statuses).toBe('done'));
-    expect(screen.getByText('1 selected')).toBeTruthy();
+    expect(filterField('statusReached').textContent).toBe(DONE);
   });
 
   it('sends the statuses picked in the menu, grouped by object with their labels', async () => {
     mockApi(report());
     renderReport('/portfolio/reports/weekly?statuses=done');
 
-    await waitFor(() => expect(screen.getByText('1 selected')).toBeTruthy());
-    fireEvent.mouseDown(screen.getByText('1 selected'));
+    await waitFor(() => expect(filterField('statusReached').textContent).toBe(DONE));
+    fireEvent.mouseDown(filterField('statusReached'));
 
     const listbox = await screen.findByRole('listbox');
     // One group per object, in the owner order, with the labels the app uses, never raw values.
@@ -822,9 +834,11 @@ describe('WeeklyReport filter options', () => {
     // The value unticked stays in the list, whatever rows came back.
     mockApi(report(), CATALOGUE);
     fireEvent.keyDown(listbox, { key: 'Escape' });
-    fireEvent.mouseDown(await screen.findByText('1 selected'));
+    await waitFor(() => expect(filterField('source').textContent).toBe('Email'));
+    fireEvent.mouseDown(filterField('source'));
     listbox = await screen.findByRole('listbox');
-    expect(within(listbox).getAllByRole('option').map((node) => node.textContent)).toEqual(['Service desk', 'Email']);
+    // The value chosen leads the list.
+    expect(within(listbox).getAllByRole('option').map((node) => node.textContent)).toEqual(['Email', 'Service desk']);
     fireEvent.click(within(listbox).getByText('Service desk'));
     // Both ticked again: no filter at all.
     await waitFor(() => expect(lastWeeklyParams()?.sourceIds).toBeUndefined());
@@ -965,5 +979,77 @@ describe('WeeklyReport task types', () => {
     } finally {
       await i18n.changeLanguage('en');
     }
+  });
+});
+
+describe('WeeklyReport filters read what they send', { timeout: 20000 }, () => {
+  const VALUES = {
+    sources: [{ id: 'src-desk', name: 'Service desk' }, { id: 'src-mail', name: 'Email' }],
+    categories: [{ id: 'cat-run', name: 'Run' }, { id: 'cat-build', name: 'Build' }],
+    streams: [
+      { id: 'str-ops', name: 'Operations', categoryId: 'cat-run' },
+      { id: 'str-new', name: 'New products', categoryId: 'cat-build' },
+    ],
+    taskTypes: [{ id: 'tt-audit', name: 'Audit' }, { id: 'tt-review', name: 'Review' }],
+  };
+  const search = () => screen.getByRole('combobox', { name: i18n.t('common:selects.multiChoiceSearch') });
+
+  it('names the one stream kept once the categories narrow the list to it, and still sends it', async () => {
+    mockApi(report(), VALUES);
+    renderReport();
+    // The streams are offered once the catalogue is there.
+    await waitFor(() => expect(filterField('stream')).not.toHaveAttribute('aria-disabled'));
+    expect(filterField('stream').textContent).toBe('All streams');
+
+    fireEvent.mouseDown(filterField('stream'));
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'New products' }));
+    fireEvent.keyDown(search(), { key: 'Escape' });
+    fireEvent.mouseDown(filterField('category'));
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Build' }));
+    fireEvent.keyDown(search(), { key: 'Escape' });
+
+    await waitFor(() => expect(lastWeeklyParams()?.categoryIds).toBe('cat-run'));
+    expect(lastWeeklyParams()?.streamIds).toBe('str-ops');
+    expect(filterField('stream').textContent).toBe('Operations');
+  });
+
+  it('names a stream the link sends, when it is the only one its category offers', async () => {
+    mockApi(report(), VALUES);
+    renderReport('/portfolio/reports/weekly?categoryIds=cat-run&streamIds=str-ops');
+    await waitFor(() => expect(lastWeeklyParams()?.streamIds).toBe('str-ops'));
+    await waitFor(() => expect(filterField('stream').textContent).toBe('Operations'));
+  });
+
+  it('names every value of a link that lists them all, since it sends them', async () => {
+    mockApi(report(), VALUES);
+    renderReport('/portfolio/reports/weekly?sourceIds=src-desk,src-mail&categoryIds=cat-run,cat-build&taskTypeIds=tt-audit,tt-review');
+    await waitFor(() => expect(lastWeeklyParams()?.sourceIds).toBe('src-desk,src-mail'));
+    expect(lastWeeklyParams()?.categoryIds).toBe('cat-run,cat-build');
+    expect(lastWeeklyParams()?.taskTypeIds).toBe('tt-audit,tt-review');
+    await waitFor(() => expect(filterField('source').textContent).toBe('Service desk, Email'));
+    expect(filterField('category').textContent).toBe('Run, Build');
+    expect(filterField('taskTypes').textContent).toBe('Audit, Review');
+  });
+});
+
+describe('WeeklyReport filters whose values cannot be read', { timeout: 20000 }, () => {
+  it('leaves the waiting state and says the values could not be read, sending what the link names', async () => {
+    get.mockImplementation((url: string) => {
+      if (url === '/portfolio/reports/weekly/filter-values' || url === '/portfolio/reports/filter-values') {
+        return Promise.reject(new Error('down'));
+      }
+      return Promise.resolve({ data: report() });
+    });
+    renderReport('/portfolio/reports/weekly?sourceIds=src-desk&projectIds=p-1');
+    await waitFor(() => expect(filterField('source').textContent).toBe('Failed to load data'));
+    await waitFor(() => expect(filterField('project').textContent).toBe('Failed to load data'));
+    expect(lastWeeklyParams()?.sourceIds).toBe('src-desk');
+    expect(lastWeeklyParams()?.projectIds).toBe('p-1');
+    expect(filterField('category').textContent).toBe('Failed to load data');
+
+    fireEvent.mouseDown(filterField('category'));
+    const popover = document.querySelector('.MuiPopover-paper') as HTMLElement;
+    expect(popover.textContent?.replace(i18n.t('common:selects.multiChoiceSearch'), '').trim()).toBe('Failed to load data');
+    expect(screen.queryByText('Loading…')).toBeNull();
   });
 });

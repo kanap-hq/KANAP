@@ -83,6 +83,7 @@ How they work:
 - The filters apply before any total. Amounts, shares, charts and totals cover the kept lines only.
 - Filters on several dimensions combine: a line must match each of them.
 - The lists of lines, accounts and values to exclude keep offering every line.
+- Closed, an exclusion field names what it leaves out, and ends with **+N** when the names do not fit. Open, it lists the excluded items first, under a search field.
 - The page address keeps the filters (`?costCenter=`, `?runBuild=`, `?fte=with` and `?analytics=`), so a bookmarked or shared link opens the report already narrowed. A link that names a dimension since disabled or deleted ignores that part.
 - If the link names a cost center that was deleted since, or the cost centers could not be loaded, the report shows no lines and one line of text: "This cost center no longer exists or could not be loaded." Click **Clear filter** to see the report again.
 - If the link carries an analytics filter and the dimensions could not be loaded, the report shows no lines and one line of text: "The analytics filter could not be applied. Clear it or try again." Click **Clear filter** to remove the analytics filters and see the report again.
@@ -238,8 +239,8 @@ Identify your largest budget lines for a given year.
 - **Metric**: Any shown budget column. Starts on the default column
 - **Top count**: How many lines to show (default: 10, minimum: 1)
 - **Chart type**: Pie chart or horizontal bar chart
-- **Exclude lines**: Multi-select autocomplete to exclude specific lines
-- **Exclude accounts**: Multi-select autocomplete to exclude specific accounts
+- **Exclude lines**: Tick the lines to leave out
+- **Exclude accounts**: Tick the accounts to leave out
 - **Cost center**, **Run or build**, **Lines** and the analytics dimension filters: See [Cost center, run or build and analytics filters](#cost-center-run-or-build-and-analytics-filters)
 
 ### What you'll see
@@ -279,8 +280,8 @@ Identify the biggest changes between two budget columns (any combination of year
 - **Destination year** and **Destination metric**: The target column to compare to
 - **Top count**: How many lines to show per direction (default: 10)
 - **Chart type**: Pie chart (single direction only) or horizontal bar chart
-- **Exclude lines**: Multi-select autocomplete to exclude specific lines
-- **Exclude accounts**: Multi-select autocomplete to exclude specific accounts
+- **Exclude lines**: Tick the lines to leave out
+- **Exclude accounts**: Tick the accounts to leave out
 - **Direction**: **Increases**, **Decreases**, or **Both** tabs
 - **Cost center**, **Run or build**, **Lines** and the analytics dimension filters: See [Cost center, run or build and analytics filters](#cost-center-run-or-build-and-analytics-filters)
 
@@ -384,7 +385,7 @@ View budget data grouped by consolidation account, with chart type adapting to t
 - **Start year** and **End year**: Previous, current, or next year
 - **Metric**: Any shown budget column. Starts on the default column
 - **Chart type**: Pie chart or horizontal bar chart (only available when a single year is selected)
-- **Exclude accounts**: Multi-select autocomplete to exclude specific accounts. Offers every account used by the report's lines, by name and number, whether or not you can open the chart of accounts. The list starts with "Unassigned": choosing it leaves out the lines without a consolidation account
+- **Exclude accounts**: Tick the accounts to leave out. Offers every account used by the report's lines, by name and number, whether or not you can open the chart of accounts. The list starts with "Unassigned": ticking it leaves out the lines without a consolidation account
 - **Cost center**, **Run or build**, **Lines** and the analytics dimension filters: See [Cost center, run or build and analytics filters](#cost-center-run-or-build-and-analytics-filters)
 
 ### What you'll see
@@ -418,7 +419,7 @@ View budget data grouped by the values of one analytics dimension. The layout mi
 - **Chart type**: Pie chart or horizontal bar chart. Available for a single year, when **OPEX / CAPEX split** is off
 - **Detail by line**: lists the lines of each value under it
 - **OPEX / CAPEX split**: adds the OPEX and CAPEX shares of each value. Available with the **All** line type only
-- **Exclude values**: Multi-select autocomplete to exclude specific values of the chosen dimension. It offers the values used for the selected line type, plus the values the report's lines hold. The list starts with "Unassigned": choosing it leaves out the lines without a value on the dimension. Switching the line type or the dimension clears it
+- **Exclude values**: Tick the values of the chosen dimension to leave out. It offers the values used for the selected line type, plus the values the report's lines hold. The list starts with "Unassigned": ticking it leaves out the lines without a value on the dimension. Switching the line type or the dimension clears it
 - **Cost center**, **Run or build**, **Lines** and the analytics dimension filters: See [Cost center, run or build and analytics filters](#cost-center-run-or-build-and-analytics-filters)
 
 The chart title and the first column of the table name the chosen dimension, for example "OPEX by Nature". The page address also keeps the two boxes, so a shared link opens with the same detail and split.

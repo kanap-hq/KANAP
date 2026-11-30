@@ -3,9 +3,7 @@ import {
   Autocomplete,
   Box,
   Button,
-  Checkbox,
   IconButton,
-  ListItemText,
   MenuItem,
   Select,
   Stack,
@@ -19,9 +17,10 @@ import { useQuery } from '@tanstack/react-query';
 import { useTheme } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
 import { aiAgentControlApi, type AiAgentControlRefItem } from '../../ai/aiApi';
-import { compactSelectMenuProps, drawerMenuItemSx, drawerSelectSx, drawerFieldValueSx, pageSelectSx } from '../../theme/formSx';
+import { COMPACT_SELECT_MAX_WIDTH, compactSelectMenuProps, drawerMenuItemSx, drawerSelectSx, drawerFieldValueSx, pageSelectSx } from '../../theme/formSx';
 import { getDotColor } from '../../utils/statusColors';
 import { StatusDot } from '../design';
+import MultiChoiceField from '../fields/MultiChoiceField';
 
 export const DEFAULT_MAX_TICKETS = 5;
 export const DEFAULT_MAX_REQUESTS = 10;
@@ -54,6 +53,9 @@ const AVAILABLE_TARGETING_FIELDS: TargetingFilterField[] = [
   'created_at',
   'inactivity_age',
 ];
+
+/** A multiple-choice value of a targeting row: the field's own typography, as wide as a compact select. */
+export const compactMultiChoiceSx = [drawerFieldValueSx, { maxWidth: COMPACT_SELECT_MAX_WIDTH }];
 
 export const actionLinkButtonSx = {
   minWidth: 0,
@@ -531,6 +533,7 @@ export function HelpdeskTargetingFilterBuilder({
   const statusOptions = statusOptionsQuery.data?.options ?? [];
   const priorityOptions = priorityOptionsQuery.data?.options ?? [];
   const typeOptions = typeOptionsQuery.data?.options ?? [];
+  const statusValues = React.useMemo(() => statusOptions.map((option) => option.value), [statusOptions]);
   const optionSets = React.useMemo(() => ({
     statuses: statusOptions,
     priorities: priorityOptions,
@@ -579,25 +582,20 @@ export function HelpdeskTargetingFilterBuilder({
           </Select>
 
           {filter.field === 'status' && (
-            <Select
-              multiple
-              variant="standard"
+            <MultiChoiceField<string>
+              size="small"
+              options={statusValues}
               value={Array.isArray(filter.value) ? filter.value : []}
-              renderValue={(selected) => (selected as string[]).map((value) => optionLabel(statusOptions, value)).join(', ')}
-              onChange={(event) => {
-                const value = event.target.value;
-                updateFilter(filter.id, { value: typeof value === 'string' ? value.split(',') : value as string[] });
+              onChange={(next) => updateFilter(filter.id, { value: next })}
+              getOptionLabel={(value) => optionLabel(statusOptions, value)}
+              renderOption={(value) => {
+                const status = statusOptions.find((option) => option.value === value);
+                return <DotOptionLabel color={status ? statusOptionSemanticColor(status) : 'default'} label={optionLabel(statusOptions, value)} />;
               }}
-              sx={pageSelectSx}
-              MenuProps={compactSelectMenuProps}
-            >
-              {statusOptions.map((status) => (
-                <MenuItem key={status.value} value={status.value} sx={drawerMenuItemSx}>
-                  <Checkbox size="small" checked={Array.isArray(filter.value) && filter.value.includes(status.value)} />
-                  <ListItemText primary={<DotOptionLabel color={statusOptionSemanticColor(status)} label={status.label} />} />
-                </MenuItem>
-              ))}
-            </Select>
+              loading={statusOptionsQuery.isFetching}
+              ariaLabel={t('settings.targetingFields.status')}
+              sx={compactMultiChoiceSx}
+            />
           )}
 
           {filter.field === 'priority' && (

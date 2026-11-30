@@ -53,7 +53,7 @@ La valeur par défaut est **Production**. Les liaisons affichées dans le pannea
 
 ### Cycle de vie
 
-Filtre multi-sélection pour le statut de cycle de vie de l'interface (Actif, Planifié, Obsolète, etc.). Par défaut sur **Actif**.
+Cochez les statuts de cycle de vie des interfaces à afficher (Actif, Planifié, Obsolète, etc.). Par défaut sur **Actif**.
 
 ### Applications
 
