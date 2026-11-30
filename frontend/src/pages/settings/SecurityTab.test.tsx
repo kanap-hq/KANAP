@@ -25,8 +25,15 @@ vi.mock('../../i18n', () => ({ SUPPORTED_LANGUAGES: [{ code: 'en', nativeLabel: 
 const api = vi.hoisted(() => ({ post: vi.fn() }));
 vi.mock('../../api', () => ({ default: api }));
 
-// The answers of the route, as `change-password-http.integration.spec.ts` asserts them.
-const refused = (status: number, code?: string) => ({ response: { status, data: code ? { statusCode: status, code, message: code } : { statusCode: status, message: 'ThrottlerException: Too Many Requests' } } });
+// The answers of the route, as `change-password-http.integration.spec.ts` asserts them, in the
+// shape axios gives a refusal (its own `code` beside the answer).
+const BLOCKED_BODY = { statusCode: 429, message: 'ThrottlerException: Too Many Requests' };
+const refused = (status: number, code?: string) => ({
+  isAxiosError: true,
+  code: 'ERR_BAD_REQUEST',
+  message: `Request failed with status code ${status}`,
+  response: { status, data: code ? { statusCode: status, code, message: code } : BLOCKED_BODY },
+});
 
 function renderTab() {
   return render(
@@ -64,6 +71,30 @@ describe('SecurityTab', () => {
     for (const label of ['Current password', 'New password', 'Confirm new password']) {
       expect(screen.getByLabelText(label)).toHaveAttribute('type', 'password');
     }
+    // A browser's password manager knows which field is which.
+    expect(screen.getByLabelText('Current password')).toHaveAttribute('autocomplete', 'current-password');
+    expect(screen.getByLabelText('New password')).toHaveAttribute('autocomplete', 'new-password');
+    expect(screen.getByLabelText('Confirm new password')).toHaveAttribute('autocomplete', 'new-password');
+    expect(screen.getByLabelText('Current password').closest('form')).not.toBeNull();
+  });
+
+  it('changes the password on Enter in a field, as the button does', async () => {
+    api.post.mockResolvedValue({ data: { ok: true, session_kept: true } });
+    renderTab();
+    fill('Old-pass-1', 'New-pass-1');
+    fireEvent.keyDown(screen.getByLabelText('Confirm new password'), { key: 'Enter' });
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/auth/change-password', { current_password: 'Old-pass-1', new_password: 'New-pass-1' }));
+  });
+
+  it('sends nothing on Enter while a field is empty or the confirmation differs', () => {
+    renderTab();
+    type('Current password', 'Old-pass-1');
+    type('New password', 'New-pass-1');
+    fireEvent.keyDown(screen.getByLabelText('New password'), { key: 'Enter' });
+    type('Confirm new password', 'New-pass-2');
+    fireEvent.keyDown(screen.getByLabelText('Confirm new password'), { key: 'Enter' });
+    expect(screen.getByText('Passwords do not match.')).toBeInTheDocument();
+    expect(api.post).not.toHaveBeenCalled();
   });
 
   it('changes the password, empties the fields and says so', async () => {

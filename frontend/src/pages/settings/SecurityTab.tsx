@@ -1,5 +1,5 @@
 import React from 'react';
-import { Stack, TextField } from '@mui/material';
+import { Box, Stack, TextField } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import api from '../../api';
 import { PASSWORD_MIN_LENGTH } from '../../auth/passwordRules';
@@ -69,6 +69,8 @@ export default function SecurityTab() {
     }
   };
 
+  const ready = !!values.current && !!values.next && !!values.confirm;
+
   const passwordField = (field: Field, label: string, autoComplete: string) => (
     <SettingField label={label} error={errors[field] ?? null}>
       {({ error, aria }) => (
@@ -81,6 +83,12 @@ export default function SecurityTab() {
           autoComplete={autoComplete}
           inputProps={{ 'aria-label': label, ...aria }}
           onChange={(event) => onChange(field, event.target.value)}
+          onKeyDown={(event) => {
+            // Enter submits the form, as the button does; a browser then offers to save the new password.
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            (event.target as HTMLInputElement).form?.requestSubmit();
+          }}
         />
       )}
     </SettingField>
@@ -88,6 +96,15 @@ export default function SecurityTab() {
 
   return (
     <SettingsSection variant="flat" title={t('settings:security.sections.password')}>
+      <Box
+        component="form"
+        noValidate
+        aria-label={t('settings:security.sections.password')}
+        onSubmit={(event: React.FormEvent) => {
+          event.preventDefault();
+          if (ready && !busy) void run();
+        }}
+      >
       <OperationPanel
         options={(
           <Stack spacing={1.5} sx={{ width: '100%' }}>
@@ -100,12 +117,13 @@ export default function SecurityTab() {
         action={{
           label: t('settings:security.change'),
           intent: 'primary',
-          disabled: !values.current || !values.next || !values.confirm,
+          disabled: !ready,
           busy,
           onRun: run,
         }}
         result={result}
       />
+      </Box>
     </SettingsSection>
   );
 }
