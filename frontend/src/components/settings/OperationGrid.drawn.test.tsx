@@ -710,7 +710,7 @@ describe('OperationGrid, drawn', () => {
     // The page's width, scroll bar included, from which the grid is wide: its lines' smallest width and its
     // borders, with the room of a page's scroll bar kept (17 px) and the grid's borders.
     const threshold = () => api!.getColumns()!.reduce((sum, column) => sum + (column.getColDef().minWidth ?? 0), 0) + 2 + 17 + 2;
-    return { page, show, threshold, view };
+    return { page, show, threshold, view, api: () => api };
   }
 
   // A page narrower than the lines need (the line of `linesPage`, measured there): the grid is made in the
@@ -766,6 +766,25 @@ describe('OperationGrid, drawn', () => {
       }
     }
     expect(table).toEqual(table.map(({ width, image }) => ({ width, image, layouts: [width >= wideFrom] })));
+    page.stop();
+  }, 60000);
+
+  // In the wide layout the columns fit the grid by construction: no horizontal bar is shown there, even for
+  // the moment an image waits in the former one's frame. The narrow layout keeps it, on the same grid.
+  it('shows no horizontal scroll bar in the wide layout and keeps it in the narrow one, on the same grid', async () => {
+    const { page, show, threshold, api } = linesPage(() => 0);
+    await waitFor(() => { page.report(); expect(page.look().height).not.toBeNull(); }, { timeout: 3000 });
+    await show(1, 'first');
+    const grid = api();
+    const wideFrom = threshold();
+    const seen: Array<{ wide: boolean; suppressed: unknown; same: boolean }> = [];
+    for (const width of [wideFrom, wideFrom - 1, wideFrom]) {
+      page.setRoom(width);
+      await settle(page);
+      await show(1, `at ${width} ${seen.length}`);
+      seen.push({ wide: page.look().wide, suppressed: api()!.getGridOption('suppressHorizontalScroll'), same: api() === grid });
+    }
+    expect(seen).toEqual([true, false, true].map((wide) => ({ wide, suppressed: wide, same: true })));
     page.stop();
   }, 60000);
 

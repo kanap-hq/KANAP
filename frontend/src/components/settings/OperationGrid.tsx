@@ -166,7 +166,7 @@ function useOperationTextMetrics(): [OperationTextMetrics | null, (probe: HTMLDi
   return [metrics, setProbe];
 }
 
-type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'components' | 'containerStyle' | 'defaultColDef' | 'domLayout' | 'onGridSizeChanged' | 'localeText' | 'tooltipShowMode' | 'tooltipShowDelay' | 'loading' | 'overlayLoadingTemplate' | 'animateRows'> & {
+type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'components' | 'containerStyle' | 'defaultColDef' | 'domLayout' | 'suppressHorizontalScroll' | 'onGridSizeChanged' | 'localeText' | 'tooltipShowMode' | 'tooltipShowDelay' | 'loading' | 'overlayLoadingTemplate' | 'animateRows'> & {
   columns: OperationColumnDef<Row>[];
   /**
    * The column that names the line (its `colId` or `field`), out of any group: kept in view when the
@@ -383,6 +383,9 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
           defaultColDef={DEFAULT_COL_DEF}
           containerStyle={containerStyle}
           domLayout={layout}
+          // The wide layout's columns fit the grid by construction: no horizontal bar there, not even for the
+          // moment an image waits in the former one's frame (it would show, then take the page's height).
+          suppressHorizontalScroll={!narrow}
           tooltipShowMode="whenTruncated"
           tooltipShowDelay={TOOLTIP_DELAY}
           loading={!!loading}
