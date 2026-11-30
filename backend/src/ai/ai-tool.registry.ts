@@ -740,13 +740,13 @@ export class AiToolRegistry {
         {
           name: 'find_setting',
           category: 'discovery',
-          description: `Says where a setting of ${PRODUCT_NAME} is set and what this person may do there. It searches the settings pages (the person's account, the settings of each module, Administration) by the names of their settings, their page name and their menu, in the four languages at once, and returns at most ${FIND_SETTING_MAX_RESULTS} pages, best first: `
+          description: `Says where a setting of ${PRODUCT_NAME} is set and what this person may do there. It searches the settings pages (the person's account, the settings of each module, Administration) by the names of their settings, their page name and their menu, in the four languages at once, and returns the pages that hold at least one word of the question, at most ${FIND_SETTING_MAX_RESULTS}, best first (those that hold every word before those that hold part of them). Each result says \`words_found\` and \`words_not_found\`: the words of the question it holds and those it does not, as written. A result without the word the question is about is a lead, to present as such, not the answer; when no result holds every word, say that this setting was not found and offer the closest lead. Each page gives `
             + '`name`, `menu_path` (in the result\'s language), `matched_settings`, `you_can_open`, `you_can_change` (null when it depends on the record, as a knowledge library), `right_needed` (the right the person lacks, in the words of Admin › Roles) and `doc_url` (the manual page). '
             + '`path`, and `page_url` on MCP, come only with a page the person may open. '
             + 'On a page whose parts ask different rights (Integrations: GLPI and PRTG, Netbox), `matched_settings` lists only the settings this person sees, `you_can_change` is true only when they may change each one listed, '
             + 'and `more_settings_need` gives the right asked by settings found on a part they do not see, which are not named. '
             + 'A `held_by: platform_operator` result is a setting of the installation, set by the operator of the platform outside this workspace; it names no screen. '
-            + 'No result means that no settings page holds these words, not that the setting does not exist: other words, or the user manual (list_help_topics), may find it. Several results are several pages, which may differ. '
+            + 'No result means that no settings page holds any of these words, not that the setting does not exist: other words, or the user manual (list_help_topics), may find it. Several results are several pages, which may differ. '
             + '`truncated` true: more pages hold these words; there is no next page, and more precise words narrow them. '
             + 'The result holds no setting value, and this tool changes nothing.',
           inputSchema: FindSettingInputSchema,

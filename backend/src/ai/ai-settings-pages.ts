@@ -272,8 +272,8 @@ export const FIND_SETTING_MAX_RESULTS = 5;
  * The generic words of a question about a setting, which the screen also shows and which name no
  * setting: the manual's little words, "where", "set", "settings" and their kin, the verbs "can" and
  * "should", the possessives, the verbs of turning on and off, and "mode" ("dark mode" names the dark
- * appearance), in the four languages. A word the screen never shows is left out by the search
- * itself (`requiredWords`).
+ * appearance), in the four languages, and the verbs "to be" and "to be found" of a question ("Où se
+ * trouvent les devises ?"), which would otherwise be said not found.
  */
 export const FIND_SETTING_STOP_WORDS: ReadonlySet<string> = new Set([
   ...HELP_STOP_WORDS,
@@ -307,16 +307,35 @@ function compoundHead(word: string): string {
   return tail ? word.slice(0, word.length - tail.length) : word;
 }
 
-/** The words of a query: three letters or more, without the words that name no setting. */
-export function findSettingWords(query: string): string[] {
-  return Array.from(new Set(tokens(query)
-    .filter((word) => word.length >= 3 && !FIND_SETTING_STOP_WORDS.has(word))
-    .map(compoundHead)));
+/** A word of the query: the form the search looks for, and the word as the person wrote it. */
+export type FindSettingWord = { key: string; said: string };
+
+/**
+ * The words of a query: three letters or more, without the words that name no setting, each with
+ * the word as written ("Dunkelmodus" is searched as "dunkel").
+ */
+export function findSettingQueryWords(query: string): FindSettingWord[] {
+  const words = new Map<string, string>();
+  for (const said of query.split(/[^\p{L}\p{N}]+/u)) {
+    for (const token of tokens(said)) {
+      if (token.length < 3 || FIND_SETTING_STOP_WORDS.has(token)) continue;
+      const key = compoundHead(token);
+      if (!words.has(key)) words.set(key, said);
+    }
+  }
+  return [...words].map(([key, said]) => ({ key, said }));
 }
 
-/** A word matches a word of a text that starts with it, a plural or singular ending aside ("currency", "currencies"). */
+export function findSettingWords(query: string): string[] {
+  return findSettingQueryWords(query).map((word) => word.key);
+}
+
+/**
+ * A word matches a word of a text that starts with it, a plural or singular ending or a final vowel
+ * aside ("currency", "currencies"; "presupuesto", "presupuestaria").
+ */
 function stem(word: string): string {
-  return word.length >= 5 ? word.replace(/(?:ies|es|s|y)$/, '') : word;
+  return word.length >= 5 ? word.replace(/(?:ies|es|s|y|a|e|o)$/, '') : word;
 }
 
 /** A text of a page in the four languages: its words, and its words in each language. */
@@ -331,6 +350,7 @@ function field(kind: Field['kind'], words: SettingsWords | Record<AiScreenLangua
   return { kind, weight: WEIGHTS[kind], tokens: new Set(languages.flat()), languages, settingIndex };
 }
 
+/** The one predicate of the search: a word is in a field when a word of the field starts with it. */
 function fieldMatches(target: Field, word: string): boolean {
   const start = stem(word);
   for (const token of target.tokens) if (token.startsWith(start)) return true;
@@ -338,7 +358,9 @@ function fieldMatches(target: Field, word: string): boolean {
 }
 
 type Match = {
-  /** 2: the page's name is the words ("Budget columns"); 1: it holds every word; 0: it does not. */
+  /** The words of the query the page holds, in the query's order. */
+  found: string[];
+  /** 2: the page's name is the words found ("Budget columns"); 1: it holds every one; 0: it does not. */
   named: number;
   /** The most query words one field holds: a setting named by every word ranks first. */
   coverage: number;
@@ -354,45 +376,43 @@ type Match = {
   settings: number[];
 };
 
-/** Every word in one of the fields, or no match. */
+/** The words of the query the fields hold, and how well; null when they hold none. */
 function matchFields(fields: Field[], words: string[]): Match | null {
-  let score = 0;
-  for (const word of words) {
-    const best = Math.max(0, ...fields.filter((item) => fieldMatches(item, word)).map((item) => item.weight));
-    if (best === 0) return null;
-    score += best;
-  }
-  const held = (item: Field) => words.filter((word) => fieldMatches(item, word)).length;
+  const found = words.filter((word) => fields.some((item) => fieldMatches(item, word)));
+  if (found.length === 0) return null;
+  const score = found.reduce((total, word) => total + Math.max(...fields.filter((item) => fieldMatches(item, word)).map((item) => item.weight)), 0);
+  const held = (item: Field) => found.filter((word) => fieldMatches(item, word)).length;
   const coverage = Math.max(0, ...fields.map(held));
-  // In one language, every word of the field that names something is one of the query's.
+  // In one language, every word of the field that names something is one of the words found.
   // A name made only of words that name nothing ("Settings") is never the words asked.
   const whole = (item: Field) => item.languages.some((list) => {
     const named = list.filter((token) => token.length >= 3);
-    return named.length > 0 && named.every((token) => words.some((word) => token.startsWith(stem(word))));
+    return named.length > 0 && named.every((token) => found.some((word) => token.startsWith(stem(word))));
   });
   const name = fields.find((item) => item.kind === 'name');
-  const named = !name || held(name) < words.length ? 0 : whole(name) ? 2 : 1;
-  const oneLanguage = AI_SCREEN_LANGUAGES.some((_, code) => words.every((word) => fields.some((item) => item.languages[code]
+  const named = !name || held(name) < found.length ? 0 : whole(name) ? 2 : 1;
+  const oneLanguage = AI_SCREEN_LANGUAGES.some((_, code) => found.every((word) => fields.some((item) => item.languages[code]
     .some((token) => token.startsWith(stem(word))))));
   const exact = fields.some((item) => held(item) === coverage && whole(item));
   // The settings that hold the most words: "Devise de reporting" for "devise reporting", not every currency setting.
   const settingFields = fields.filter((item) => item.kind === 'setting' && held(item) > 0);
   const most = Math.max(0, ...settingFields.map(held));
   const settings = settingFields.filter((item) => held(item) === most).map((item) => item.settingIndex!);
-  const slack = words.reduce((total, word) => total + Math.min(...fields.flatMap((item) => [...item.tokens])
+  const slack = found.reduce((total, word) => total + Math.min(...fields.flatMap((item) => [...item.tokens])
     .filter((token) => token.startsWith(stem(word))).map((token) => token.length - stem(word).length)), 0);
-  return { named, coverage, oneLanguage, exact, slack, score, settings };
+  return { found, named, coverage, oneLanguage, exact, slack, score, settings };
 }
 
 /**
- * Best first, on the quality of the match: the page named by every word, the most words in one
- * field, every word in the page's words of one language, a field (name, menu or setting) that is
- * the words, the closest words; at equal quality, `rank` (a page the
- * person opens, then one they do not open, then the setting held by the operator); then the weights.
+ * Best first: the most words of the query found; then, on them, the page named by every word, the
+ * most words in one field, every word in the page's words of one language, a field (name, menu or
+ * setting) that is the words, the closest words; at equal quality, `rank` (a page the person opens,
+ * then one they do not open, then the setting held by the operator); then the weights.
  */
 function compareMatches(left: Match, right: Match, rank = 0): number {
-  return (right.named - left.named) || (right.coverage - left.coverage) || (Number(right.oneLanguage) - Number(left.oneLanguage))
-    || (Number(right.exact) - Number(left.exact)) || (left.slack - right.slack) || rank || (right.score - left.score);
+  return (right.found.length - left.found.length) || (right.named - left.named) || (right.coverage - left.coverage)
+    || (Number(right.oneLanguage) - Number(left.oneLanguage)) || (Number(right.exact) - Number(left.exact))
+    || (left.slack - right.slack) || rank || (right.score - left.score);
 }
 
 function better(left: Match | null, right: Match | null): boolean {
@@ -517,8 +537,11 @@ export function describeSettingsRule(rule: SettingsAccessRule, context: Settings
   return describe(rule);
 }
 
+/** The words of the question a result holds, and those it does not, as the person wrote them. */
+export type FoundWords = { words_found: string[]; words_not_found: string[] };
+
 export type FindSettingItem =
-  | {
+  | ({
     id: string;
     name: string;
     menu_path: string;
@@ -532,8 +555,8 @@ export type FindSettingItem =
     path?: string;
     page_url?: string;
     doc_url: string | null;
-  }
-  | { held_by: 'platform_operator'; matched_words: string[] };
+  } & FoundWords)
+  | ({ held_by: 'platform_operator' } & FoundWords);
 
 export type FindSettingResult = {
   query: string;
@@ -554,39 +577,12 @@ export const FIND_SETTING_OPERATOR_NOTE = 'held_by platform_operator: these word
 /** `rank`: 0 a page the person opens, 1 a page they do not open, 2 the setting held by the operator. */
 type Candidate = { order: number; rank: number; match: Match; item: FindSettingItem };
 
-const vocabularies = new WeakMap<SettingsPagesMirror, Field[]>();
-
-/** The fields of every page, in the four languages: the words the search can find. */
-function vocabulary(mirror: SettingsPagesMirror): Field[] {
-  if (!vocabularies.has(mirror)) {
-    vocabularies.set(mirror, mirror.pages.flatMap((page) => [
-      field('name', page.label), field('menu', page.menu), ...page.settings.map((setting) => field('setting', setting.label)),
-    ]));
-  }
-  return vocabularies.get(mirror)!;
-}
-
 /**
- * The words a search requires. A word is on the screen when the search finds it in a field of some
- * page, in any of the four languages (`fieldMatches`, the predicate of the search itself). The words
- * the screen never shows are left out when the known words are more numerous ("trouvent devises");
- * otherwise ("fuseau horaire de l'organisation", "délai de session") the question names something
- * the screen does not have: every word is required, and nothing is found rather than a page for its
- * one generic word.
- */
-export function requiredWords(query: string, mirror: SettingsPagesMirror): string[] {
-  const asked = findSettingWords(query);
-  const fields = vocabulary(mirror);
-  const found = asked.filter((word) => fields.some((item) => fieldMatches(item, word)));
-  return found.length > asked.length - found.length ? found : asked;
-}
-
-/**
- * The settings pages that hold every word of the query the screen knows, best first (see
- * `compareMatches`); on a tie, a page the person opens, then a page they do not open, then the
- * setting held by the operator; then the registry order. The pages of a person's account are named
- * with their menu ("My account"). A page this installation does not have is left out. A page the workspace
- * does not hold (installation and platform pages in the cloud, and the installation settings of a
+ * The settings pages that hold at least one word of the query, best first (see `compareMatches`),
+ * then in the registry order; each says which words of the question it holds and which it does not,
+ * so that a page without the word the question is about reads as a lead. The pages of a person's
+ * account are named with their menu ("My account"). A page this installation does not have is left
+ * out. A page the workspace does not hold (installation and platform pages in the cloud, and the installation settings of a
  * workspace page) is a single `held_by` result, without its name. The address only for a page the
  * person may open.
  */
@@ -601,7 +597,12 @@ export function findSettings(input: {
 }): FindSettingResult {
   const { language, context, origin } = input;
   const source = input.mirror ?? SETTINGS_PAGES_MIRROR;
-  const words = requiredWords(input.query, source);
+  const asked = findSettingQueryWords(input.query);
+  const words = asked.map((word) => word.key);
+  const foundWords = (match: Match): FoundWords => ({
+    words_found: asked.filter((word) => match.found.includes(word.key)).map((word) => word.said),
+    words_not_found: asked.filter((word) => !match.found.includes(word.key)).map((word) => word.said),
+  });
   const environment: SettingsEnvironment = { mode: context.mode, host: 'organization', features: input.features };
   const operator = source.installation_operator;
   const seesInstallation = context.mode === 'onprem' && evaluateSettingsAccess(operator, context);
@@ -635,7 +636,7 @@ export function findSettings(input: {
       // On site, an installation setting of a workspace page is for the installation operator.
       const open: SettingsAccessRule = inInstallation ? { kind: 'allOf', rules: [page.open, operator] } : page.open;
       const change: SettingsAccessRule = inInstallation ? { kind: 'allOf', rules: [page.change, operator] } : page.change;
-      const item = pageItem(page, match, { open, change, context, language, origin });
+      const item = { ...pageItem(page, match, { open, change, context, language, origin }), ...foundWords(match) };
       candidates.push({ order, rank: 'id' in item && item.you_can_open ? 0 : 1, match, item });
     });
   }
@@ -644,7 +645,7 @@ export function findSettings(input: {
     compareMatches(left.match, right.match, left.rank - right.rank) || (left.order - right.order);
   if (held.length > 0) {
     const best = [...held].map((entry) => ({ ...entry, rank: 2 })).sort(sortKey)[0];
-    candidates.push({ ...best, item: { held_by: 'platform_operator', matched_words: words } });
+    candidates.push({ ...best, item: { held_by: 'platform_operator', ...foundWords(best.match) } });
   }
   const ranked = candidates.sort(sortKey);
   const items = ranked.slice(0, FIND_SETTING_MAX_RESULTS).map((candidate) => candidate.item);
@@ -688,7 +689,7 @@ function pageItem(
   page: SettingsPageMirror,
   match: Match,
   options: { open: SettingsAccessRule; change: SettingsAccessRule; context: SettingsAccessContext; language: AiScreenLanguage | null; origin: string | null },
-): FindSettingItem {
+): Omit<Extract<FindSettingItem, { id: string }>, keyof FoundWords> {
   const { context, language, origin } = options;
   const answer = (rule: SettingsAccessRule) => settingsAccessAnswer(rule, context);
   const cardOpen = (index: number) => page.settings[index].open;

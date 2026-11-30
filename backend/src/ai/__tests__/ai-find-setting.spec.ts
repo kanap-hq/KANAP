@@ -2,7 +2,7 @@ import * as assert from 'node:assert/strict';
 import { ForbiddenException } from '@nestjs/common';
 import { Features } from '../../config/features';
 import { AiToolRegistry } from '../ai-tool.registry';
-import { FIND_SETTING_MAX_RESULTS, SETTINGS_PAGES_MIRROR, findSettingWords, findSettings, requiredWords, type SettingsPageMirror, type SettingsPagesMirror } from '../ai-settings-pages';
+import { FIND_SETTING_MAX_RESULTS, findSettingQueryWords, findSettingWords, findSettings, type SettingsPageMirror, type SettingsPagesMirror } from '../ai-settings-pages';
 
 // find_setting, called as the chat and POST /mcp call a tool (`AiToolRegistry.execute`): where a
 // setting is set, in the person's language, and what this person may do there. The rights, the
@@ -98,6 +98,8 @@ async function testTheReportingCurrencyInFourLanguages() {
         right_needed: null,
         path: '/ops/operations/currency',
         doc_url: 'https://doc.kadratis.com/fr/currencies/',
+        words_found: ['devise', 'reporting'],
+        words_not_found: [],
       }],
       total: 1,
       returned: 1,
@@ -119,6 +121,10 @@ async function testTheReportingCurrencyInFourLanguages() {
     // The words of a question that name no setting are left out.
     assert.deepEqual(findSettingWords('Où se règle la devise de reporting ?'), ['devise', 'reporting']);
     assert.deepEqual(findSettingWords('Where is the reporting currency set?'), ['reporting', 'currency']);
+    // Each word as the person wrote it, and the form searched.
+    assert.deepEqual(findSettingQueryWords('Wo ist der Dunkelmodus, Reporting-Währung?'), [
+      { key: 'dunkel', said: 'Dunkelmodus' }, { key: 'reporting', said: 'Reporting' }, { key: 'wahrung', said: 'Währung' },
+    ]);
   });
 }
 
@@ -159,16 +165,19 @@ async function testTheInstallationIsHeldByTheOperatorInTheCloud() {
   await withMode(false, async () => {
     for (const query of ['courriel', 'TLS implicite', 'clé de recherche web', 'longueur maximale réponse', 'appel découverte']) {
       const result = await find(ADMINISTRATOR, { query });
-      assert.deepEqual(result.items, [{ held_by: 'platform_operator', matched_words: findSettingWords(query) }], query);
+      // The operator's setting holds every word; pages that hold part of them may follow.
+      const said = findSettingQueryWords(query).map((word) => word.said);
+      assert.deepEqual(result.items[0], { held_by: 'platform_operator', words_found: said, words_not_found: [] }, query);
+      assert.ok(result.items.slice(1).every((item: any) => item.words_not_found.length > 0), query);
       assert.match(result.note, /operator of the platform/);
-      const text = JSON.stringify(result);
+      const text = JSON.stringify([result.items[0], result.note]);
       for (const screen of ['Courriel', 'Installation', '/admin/installation', '/admin/ai', 'ops.email', 'org.ai', 'platform.']) {
         assert.equal(text.includes(screen), false, `${query}: ${screen}`);
       }
     }
     // The page's own settings stay on the Kad page of the workspace.
-    const chat = await find(ADMINISTRATOR, { query: 'activer le chat' });
-    assert.deepEqual(chat.items.map((item: any) => [item.id, item.path]), [['org.ai', '/admin/ai']]);
+    const [chat] = (await find(ADMINISTRATOR, { query: 'activer le chat' })).items;
+    assert.deepEqual([chat.id, chat.path, chat.words_not_found], ['org.ai', '/admin/ai', []]);
   });
 }
 
@@ -178,8 +187,8 @@ async function testTheInstallationOnSite() {
     assert.deepEqual(email.map((item: any) => [item.id, item.menu_path, item.you_can_open, item.path]), [
       ['ops.email', 'Administration › Installation › Courriel', true, '/admin/installation/email'],
     ]);
-    const key = (await find(ADMINISTRATOR, { query: 'clé de recherche web' })).items;
-    assert.deepEqual(key.map((item: any) => [item.id, item.you_can_open, item.matched_settings]), [['org.ai', true, ['Clé de recherche web']]]);
+    const [key] = (await find(ADMINISTRATOR, { query: 'clé de recherche web' })).items;
+    assert.deepEqual([key.id, key.you_can_open, key.matched_settings, key.words_not_found], ['org.ai', true, ['Clé de recherche web'], []]);
     // An AI settings administrator who does not run the installation: the page and the right it asks.
     const [aiAdmin] = (await find(AI_ADMIN, { query: 'clé de recherche web' })).items;
     assert.equal(aiAdmin.id, 'org.ai');
@@ -188,15 +197,18 @@ async function testTheInstallationOnSite() {
     assert.equal('path' in aiAdmin, false);
     const [aiEmail] = (await find(AI_ADMIN, { query: 'courriel' })).items;
     assert.deepEqual([aiEmail.id, aiEmail.you_can_open, aiEmail.right_needed], ['ops.email', false, 'the Administrator role']);
-    // Pages this installation does not have: billing, sample data, the platform.
+    // Pages this installation does not have: billing, sample data, the platform. Other pages may
+    // hold part of the words, none holds them all.
     for (const query of ['numéro de TVA', 'données d\'exemple', 'appel découverte']) {
-      assert.deepEqual((await find(ADMINISTRATOR, { query })).items, [], query);
+      const { items } = await find(ADMINISTRATOR, { query });
+      assert.ok(items.every((item: any) => !('held_by' in item) && !/^(?:org\.billing|org\.sample-data|platform\.)/.test(item.id) && item.words_not_found.length > 0), query);
     }
   });
   // Authentication without the Microsoft connection: not offered.
   await withMode(false, async () => {
     (Features as any).ENTRA_SSO = false;
-    assert.deepEqual((await find(ADMINISTRATOR, { query: 'Microsoft Entra' })).items, []);
+    const { items } = await find(ADMINISTRATOR, { query: 'Microsoft Entra' });
+    assert.ok(items.every((item: any) => item.id !== 'org.auth' && item.words_not_found.length > 0), JSON.stringify(items));
   });
 }
 
@@ -299,8 +311,9 @@ async function testTheAdministratorRoleForALimitedPerson() {
 }
 
 // Everyday questions, as a person types them, with the first page an Administrator gets in the
-// cloud: `held` for a setting the operator of the platform holds, null for no page.
-const EVERYDAY_QUESTIONS: Array<[string, 'en' | 'fr' | 'de' | 'es', string | null]> = [
+// cloud: `held` for a setting the operator of the platform holds, null for no page; and, when given,
+// the words of the question that first result does not hold.
+const EVERYDAY_QUESTIONS: Array<[string, 'en' | 'fr' | 'de' | 'es', string | null, string[]?]> = [
   ['Où se règle la devise de reporting ?', 'fr', 'budget.currency'],
   ['Where is the reporting currency set?', 'en', 'budget.currency'],
   ['Wo stellt man die Reporting-Währung ein?', 'de', 'budget.currency'],
@@ -309,7 +322,7 @@ const EVERYDAY_QUESTIONS: Array<[string, 'en' | 'fr' | 'de' | 'es', string | nul
   ['SMTP server', 'en', 'held'],
   ['SMTP-Server', 'de', 'held'],
   ['servidor SMTP', 'es', 'held'],
-  ['Où se règle le fuseau horaire de l\'organisation ?', 'fr', null],
+  ['Où se règle le fuseau horaire de l\'organisation ?', 'fr', 'held', ['fuseau', 'horaire']],
   ['mode sombre', 'fr', 'account.appearance'],
   ['dark mode', 'en', 'account.appearance'],
   ['Dunkelmodus', 'de', 'account.appearance'],
@@ -359,14 +372,14 @@ const EVERYDAY_QUESTIONS: Array<[string, 'en' | 'fr' | 'de' | 'es', string | nul
   ['invite a user', 'en', 'org.users'],
   ['lifecycle states', 'en', 'it.settings-lists'],
   ['scoring criteria', 'en', 'portfolio.settings-criteria'],
-  // "renewal" and "métier" are not on the screen: with one known word, nothing is found.
-  ['contract renewal', 'en', null],
+  // "renewal" and "métier" are not on the screen: the closest page, which says so.
+  ['contract renewal', 'en', 'contracts.decision-window', ['renewal']],
   ['AI model', 'en', 'org.ai-models'],
   ['conversation retention', 'en', 'org.ai'],
   ['taux de change', 'fr', 'budget.currency'],
   ['notifications e-mail', 'fr', 'account.notifications'],
   ['inviter un utilisateur', 'fr', 'org.users'],
-  ['criticité métier', 'fr', null],
+  ['criticité métier', 'fr', 'it.settings-lists', ['métier']],
   ['modèles de phases', 'fr', 'portfolio.settings-phase-templates'],
   ['compétences', 'fr', 'portfolio.settings-skills'],
   ['mon nom', 'fr', 'account.profile'],
@@ -382,50 +395,64 @@ const EVERYDAY_QUESTIONS: Array<[string, 'en' | 'fr' | 'de' | 'es', string | nul
   ['subir el logo', 'es', 'org.branding'],
   ['activar el chat', 'es', 'org.ai'],
   ['mis notificaciones', 'es', 'account.notifications'],
-  // One word on the screen, one not: a strict majority is not reached, nothing is found.
-  ['délai de session', 'fr', null],
-  ['durée de session', 'fr', null],
-  ['zona horaria', 'es', null],
-  ['time zone', 'en', null],
-  ['AI spending limit', 'en', null],
-  ['limite de dépenses IA', 'fr', null],
-  ['data backup', 'en', null],
-  ['sauvegarde des données', 'fr', null],
+  // One word on the screen, one not: the page that holds the word, which says which word it lacks.
+  ['délai de session', 'fr', 'contracts.decision-window', ['session']],
+  ['durée de session', 'fr', 'org.ai', ['session']],
+  ['durée maximale de session', 'fr', 'org.ai', ['session']],
+  ['zona horaria', 'es', 'it.settings-lists', ['horaria']],
+  ['time zone', 'en', 'held', ['zone']],
+  ['AI spending limit', 'en', 'contracts.decision-window', ['spending']],
+  ['limite de dépenses IA', 'fr', 'contracts.decision-window', ['dépenses']],
+  ['data backup', 'en', 'org.sample-data', ['backup']],
+  ['sauvegarde des données', 'fr', 'org.sample-data', ['sauvegarde']],
+  ['sauvegarde des données du budget', 'fr', 'budget.metrics-copy', ['sauvegarde']],
+  ['roles and permissions', 'en', 'org.roles', ['permissions']],
+  ['single sign on', 'en', 'org.auth', ['single']],
+  ['theme sombre', 'fr', 'account.appearance', ['theme']],
+  ['logo de l\'entreprise', 'fr', 'org.branding', ['entreprise']],
   // Found in the four languages whatever the person's, the closest words first.
-  ['gel du budget', 'fr', 'budget.freeze'],
-  ['gel du budget', 'en', 'budget.freeze'],
-  ['budget freeze', 'fr', 'budget.freeze'],
-  ['Budget freeze', 'de', 'budget.freeze'],
-  ['budget freeze', 'es', 'budget.freeze'],
-  ['Budgetspalten', 'fr', 'budget.columns'],
-  ['sources', 'en', 'portfolio.settings-classification'],
-  ['sources', 'fr', 'portfolio.settings-classification'],
+  ['gel du budget', 'fr', 'budget.freeze', []],
+  ['gel du budget', 'en', 'budget.freeze', []],
+  ['budget freeze', 'fr', 'budget.freeze', []],
+  ['Budget freeze', 'de', 'budget.freeze', []],
+  ['budget freeze', 'es', 'budget.freeze', []],
+  ['congelar el presupuesto', 'es', 'budget.freeze', []],
+  ['Budgetspalten', 'fr', 'budget.columns', []],
+  ['sources', 'en', 'portfolio.settings-classification', []],
+  ['sources', 'fr', 'portfolio.settings-classification', []],
 ];
 
 async function testEverydayQuestions() {
   await withMode(false, async () => {
     const wrong: string[] = [];
-    for (const [query, language, expected] of EVERYDAY_QUESTIONS) {
+    const idOf = (item: any) => (item === undefined ? null : 'held_by' in item ? 'held' : item.id);
+    for (const [query, language, expected, notFound] of EVERYDAY_QUESTIONS) {
       const [first] = (await find(ADMINISTRATOR, { query, language })).items;
-      const got = first === undefined ? null : 'held_by' in first ? 'held' : first.id;
+      const got = idOf(first);
       if (got !== expected) wrong.push(`${query}: ${got}, expected ${expected}`);
+      else if (notFound && JSON.stringify(first.words_not_found) !== JSON.stringify(notFound)) wrong.push(`${query}: not found ${first.words_not_found}`);
     }
     assert.deepEqual(wrong, []);
-    // A word the screen never shows does not stop a question whose words the screen shows: the same
-    // first page with it. Unknown words that outnumber the known ones are all required (nothing found).
+    // A word the screen never shows changes no result and no order: it is said not found by each.
     const unknown: string[] = [];
-    let checkedUnknown = 0;
     for (const [query, language, expected] of EVERYDAY_QUESTIONS) {
-      if (expected === null || requiredWords(`${query} zorblax`, SETTINGS_PAGES_MIRROR).includes('zorblax')) continue;
-      checkedUnknown += 1;
-      const [first] = (await find(ADMINISTRATOR, { query: `${query} zorblax`, language })).items;
-      const got = first === undefined ? null : 'held_by' in first ? 'held' : first.id;
-      if (got !== expected) unknown.push(`${query} zorblax: ${got}, expected ${expected}`);
+      if (expected === null) continue;
+      const plain = (await find(ADMINISTRATOR, { query, language })).items;
+      const withWord = (await find(ADMINISTRATOR, { query: `${query} zorblax`, language })).items;
+      if (JSON.stringify(withWord.map(idOf)) !== JSON.stringify(plain.map(idOf))) unknown.push(`${query} zorblax: ${withWord.map(idOf)}`);
+      if (!withWord.every((item: any) => item.words_not_found.at(-1) === 'zorblax')) unknown.push(`${query} zorblax: not said`);
     }
     assert.deepEqual(unknown, []);
-    assert.ok(checkedUnknown > 30, `${checkedUnknown} questions`);
-    assert.deepEqual(requiredWords('Où trouvent les devises de reporting ?', SETTINGS_PAGES_MIRROR), ['devises', 'reporting']);
-    assert.deepEqual(requiredWords('fuseau horaire organisation', SETTINGS_PAGES_MIRROR), ['fuseau', 'horaire', 'organisation']);
+    // A result holds at least one word of the question; those that hold every word come first.
+    for (const [query, language] of EVERYDAY_QUESTIONS) {
+      const { items } = await find(ADMINISTRATOR, { query, language });
+      const counts = items.map((item: any) => item.words_found.length);
+      assert.ok(counts.every((count: number, index: number) => count > 0 && (index === 0 || count <= counts[index - 1])), `${query}: ${counts}`);
+      for (const item of items) assert.equal(item.words_found.length + item.words_not_found.length, findSettingWords(query).length, query);
+    }
+    // The verbs of a question name nothing: "trouvent" is not said missing.
+    const [devises] = (await find(ADMINISTRATOR, { query: 'Où trouvent les devises de reporting ?' })).items;
+    assert.deepEqual([devises.id, devises.words_not_found], ['budget.currency', []]);
     // A person without any settings right: only their own account pages open, as on the screen.
     const nobody: Persona = { permissions: { tasks: 'reader' } };
     for (const query of ['Où se règle la devise de reporting ?', 'GLPI', 'Où puis-je changer la langue ?', 'paramètres de mon compte', 'Kontoeinstellungen']) {

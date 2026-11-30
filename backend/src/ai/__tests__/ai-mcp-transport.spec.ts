@@ -169,7 +169,7 @@ async function testInitializeAdvertisesTools(url: string) {
   // How-to questions are answered from the user manual of the running version.
   assert.match(instructions, /user manual \(list_help_topics, read_help_section\)/);
   // Where a setting is set: the settings page registry first.
-  assert.match(instructions, /Setting locations: find_setting\. How-to: answer from the user manual/);
+  assert.match(instructions, /Settings: find_setting \(words_not_found: only a lead\)\./);
   assert.ok(instructions.length < 1200, `instructions stay short (${instructions.length})`);
 }
 

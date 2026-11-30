@@ -288,7 +288,7 @@ The MCP server is read only. A client can search and read your data but cannot c
 | `get_document` | Reads one knowledge document |
 | `list_help_topics` | Lists the pages and sections of the user manual |
 | `read_help_section` | Reads one page or section of the user manual, with its link |
-| `find_setting` | Finds the settings page where a setting is set, with its menu path, whether the person can open and change it, and the right they need |
+| `find_setting` | Finds the settings pages that hold the words of the question, with their menu path, the words each one does not hold, whether the person can open and change it, and the right they need |
 | `web_search` | Searches the web, when web search is switched on for your organization |
 
 When a client connects, the server tells it which workspace it reads, that it only reads, that it reads with the rights of the person behind the key or the connection, how to search (cost centers, calendars, dimensions and contributors included), where to read the exchange rates, and which data it does not read (the audit log and AI agents). It reads roles and data access settings only for a person who administers users with access to all data. It also tells the client to look up where a setting is set with `find_setting`, and to answer questions on how to use Kadratis from the user manual.
