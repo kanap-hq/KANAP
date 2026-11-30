@@ -181,6 +181,8 @@ The core read tools are:
 - `get_document`
 - `list_help_topics` and `read_help_section` (the user manual, for every person who
   may use the assistant)
+- `find_setting` (where a setting is set, from the settings page registry, for every
+  person who may use the assistant)
 - `web_search`, when the feature and tenant setting are enabled
 
 Structured query and aggregate tools are authoritative for counts, filters, and
@@ -708,6 +710,24 @@ left out. The manual is public: the tools need no right and are offered whenever
 pages were found. The fixed part of the chat prompt (tool usage guidelines) says to
 read the manual before describing a screen, and the MCP `initialize` instructions
 say it to MCP clients (they stay under 1,200 characters, `ai-mcp-transport.spec.ts`).
+
+`find_setting` says where a setting is set and whether the person may open and change
+its page. It reads `ai-settings-pages.mirror.json`, a mirror of the screen's settings page
+registry (`frontend/src/settings/pages`) with the words of the four locale files, written
+by `ai-settings-pages.spec.ts` (`WRITE_AI_SETTINGS_PAGES=1`), which fails when the file
+differs from the registry; the server never reads `frontend/` at run time. A line added
+or changed in the registry, or a word it names, is followed by that command, committed
+with it. The rights are evaluated by a copy of the screen's `evaluateAccess`
+(`ai-settings-pages.ts`), on a context read as the screen reads it: `effectiveAccess`,
+`dataAccessModeOf` in the call's transaction, `Features` for the mode and the flags, the
+AI settings capability; `ai-settings-access.spec.ts` runs both evaluators on every rule
+of the registry and fails on a rule form, a condition kept in code or a flag the server
+does not read. The search needs every word (accents and case aside, the four languages
+at once); a setting name ranks above the page name, which ranks above the menu. The
+address is given only when the person may open the page. In the cloud, the installation
+and platform pages, and the installation settings of a workspace page, come back as one
+`held_by: platform_operator` result without any screen name. It is offered on both
+surfaces and is in the MCP core read group.
 
 ### Budget reports and chargeback
 

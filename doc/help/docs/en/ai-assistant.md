@@ -164,7 +164,9 @@ Images stored in Kadratis, such as attachments, display as usual. An image hoste
 
 Kad uses a small set of internal tools to answer questions: `Search all`, `Search knowledge`, `Get document`, `Get entity context`, and a handful of others. Each tool call shows up as a compact line under the message ("used Search all · 8 results"). You usually do not need to read the tool details, but they are there if you want to see exactly which records the answer was based on.
 
-When you ask how to do something in Kadratis, such as where a setting is or the steps of a task, Kad reads the user manual of your Kadratis version, in your language (`Browse the user manual`, `Read the user manual`). It describes the screens as the manual does and links the section it read on doc.kadratis.com.
+When you ask where a setting is set, Kad first looks it up among the settings pages (`Find a setting`). It gives the page with its menu path in your language, and says whether you can open it and change its settings. When you can open it, it links the page. When you cannot, it names the page and the right you need, without a link. A setting of the installation that the platform operator manages outside your organization is named as such, without a screen. Kad changes no setting: asked to change one, it gives you the page where you can do it.
+
+When you ask how to do something in Kadratis, such as the steps on a settings page or of a task, Kad reads the user manual of your Kadratis version, in your language (`Browse the user manual`, `Read the user manual`). It describes the screens as the manual does and links the section it read on doc.kadratis.com.
 
 `Search all` finds budget lines by the names of their analytics values, and tells Kad which values each line holds. Kad names a budget line by its `BL-12` reference, and its links open the line. A number alone, such as 21, means `BL-21`. The former numbers still work: `OPX-12` or `CPX-3` finds its line.
 
