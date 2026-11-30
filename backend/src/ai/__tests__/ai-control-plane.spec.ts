@@ -3149,7 +3149,9 @@ async function testMcpAuditServiceReturnsSummariesWithoutPayloads() {
   );
 
   assert.equal(captured.params[0], 'tenant-1');
-  assert.equal(captured.params.includes(apiKeyId), true);
+  // The key filter takes one key or several: its ids are bound as one list.
+  assert.equal(captured.params.some((param: unknown) => Array.isArray(param) && param.includes(apiKeyId)), true);
+  assert.match(captured.sql, /run\.ai_api_key_id = ANY\(\$\d+::uuid\[\]\)/);
   assert.match(captured.sql, /tool\.surface = 'mcp'/);
   assert.doesNotMatch(captured.sql, /payload_json/);
   assert.equal(result.items[0].ai_api_key_id, apiKeyId);
@@ -7415,6 +7417,38 @@ async function testPhase136PredicateTargetingDrivesFetchScopeAndPriorityAtLeast(
   });
   assert.equal(deriveServiceDeskTargetingFetchConfig(touchedTargeting).mode, 'agent_involved');
   assert.deepEqual(deriveServiceDeskTargetingFetchConfig(touchedTargeting).statusValues, ['new', 'processing_assigned', 'processing_planned', 'pending']);
+
+  // Several categories or entities (`in`) bound the fetch on all of them; one (`eq`, or an `in` of
+  // one) keeps the single id an older configuration reads.
+  const severalScopes = deriveServiceDeskTargetingFetchConfig(normalizeServiceDeskTargeting({
+    targeting: {
+      predicates: [
+        { field: 'category', operator: 'in', value: ['34', '35'] },
+        { field: 'entity', operator: 'eq', value: '12' },
+      ],
+    },
+  }));
+  assert.deepEqual([severalScopes.categoryIds, severalScopes.categoryId], [['34', '35'], null]);
+  assert.deepEqual([severalScopes.entityIds, severalScopes.entityId], [['12'], '12']);
+  const oneInScope = deriveServiceDeskTargetingFetchConfig(normalizeServiceDeskTargeting({
+    targeting: { predicates: [{ field: 'category', operator: 'in', value: ['34'] }] },
+  }));
+  assert.deepEqual([oneInScope.categoryIds, oneInScope.categoryId, oneInScope.entityIds, oneInScope.entityId], [['34'], '34', [], null]);
+  const severalConfig = queue.resolveScopeIngestionConfig({
+    ...definition,
+    scope_policy_json: {
+      ...(definition.scope_policy_json as Record<string, unknown>),
+      targeting: {
+        schema_version: 1,
+        combinator: 'and',
+        predicates: [
+          { field: 'created_at', operator: 'gte', value: { relative_hours: 48 } },
+          { field: 'category', operator: 'in', value: ['34', '35'] },
+        ],
+      },
+    },
+  } as any);
+  assert.deepEqual([severalConfig.categoryIds, severalConfig.categoryId], [['34', '35'], null], 'the ingestion reads every category');
 
   const mixedLegacyStatusTargeting = normalizeServiceDeskTargeting({
     targeting: {

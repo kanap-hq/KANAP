@@ -87,6 +87,8 @@ export type TargetingFilter = {
   field: TargetingFilterField;
   value: string | string[];
   label?: string;
+  /** The names of the categories or entities chosen, as the catalogue search gave them. */
+  labels?: Record<string, string>;
   amount: string;
   unit: TargetingFilterUnit;
 };
@@ -173,14 +175,23 @@ export function modeFromFilters(filters: TargetingFilter[]): string {
   return 'all_open';
 }
 
+/** The one category chosen, for the configuration's older single field; '' when none or several. */
 export function categoryFromFilters(filters: TargetingFilter[]): string {
-  const filter = filters.find((candidate) => candidate.field === 'category');
-  return typeof filter?.value === 'string' ? filter.value.trim() : '';
+  const values = statusFilterValues(filters.find((candidate) => candidate.field === 'category')?.value ?? []);
+  return values.length === 1 ? values[0] : '';
 }
 
+/** The one entity chosen, for the configuration's older single field; '' when none or several. */
 export function entityFromFilters(filters: TargetingFilter[]): string {
-  const filter = filters.find((candidate) => candidate.field === 'entity');
-  return typeof filter?.value === 'string' ? filter.value.trim() : '';
+  const values = statusFilterValues(filters.find((candidate) => candidate.field === 'entity')?.value ?? []);
+  return values.length === 1 ? values[0] : '';
+}
+
+/** A row of several values: `eq` for one, `in` for several, nothing for none. */
+function choicePredicate(field: 'category' | 'entity' | 'type', value: unknown): TargetingPredicate | null {
+  const values = statusFilterValues(value);
+  if (values.length === 0) return null;
+  return values.length === 1 ? { field, operator: 'eq', value: values[0] } : { field, operator: 'in', value: values };
 }
 
 export function createdHorizonHoursFromFilters(filters: TargetingFilter[], fallback: string): number {
@@ -201,19 +212,9 @@ export function targetingPredicatesFromFilters(filters: TargetingFilter[]): Targ
       if (value) predicates.push({ field: 'priority', operator: 'gte', value });
       continue;
     }
-    if (filter.field === 'category') {
-      const value = typeof filter.value === 'string' ? filter.value.trim() : '';
-      if (value) predicates.push({ field: 'category', operator: 'eq', value });
-      continue;
-    }
-    if (filter.field === 'entity') {
-      const value = typeof filter.value === 'string' ? filter.value.trim() : '';
-      if (value) predicates.push({ field: 'entity', operator: 'eq', value });
-      continue;
-    }
-    if (filter.field === 'type') {
-      const value = typeof filter.value === 'string' ? filter.value.trim() : '';
-      if (value) predicates.push({ field: 'type', operator: 'eq', value });
+    if (filter.field === 'category' || filter.field === 'entity' || filter.field === 'type') {
+      const predicate = choicePredicate(filter.field, filter.value);
+      if (predicate) predicates.push(predicate);
       continue;
     }
     if (filter.field === 'created_at') {
@@ -268,19 +269,13 @@ export function filtersFromScope(scope: Record<string, unknown>, mode: string): 
       filters.push(buildFilter('priority', typeof predicate.value === 'string' ? predicate.value : 'high'));
       continue;
     }
-    if (field === 'type' && operator === 'eq') {
-      const type = typeof predicate.value === 'string' ? predicate.value : '';
-      if (type) filters.push(buildFilter('type', type));
-      continue;
-    }
-    if (field === 'category' && operator === 'eq') {
-      categoryId = typeof predicate.value === 'string' ? predicate.value : '';
-      if (categoryId) filters.push(buildFilter('category', categoryId));
-      continue;
-    }
-    if (field === 'entity' && operator === 'eq') {
-      entityId = typeof predicate.value === 'string' ? predicate.value : '';
-      if (entityId) filters.push(buildFilter('entity', entityId));
+    // One value (`eq`) or several (`in`), read as the list of the row.
+    if ((field === 'type' || field === 'category' || field === 'entity') && (operator === 'eq' || operator === 'in')) {
+      const values = statusFilterValues(predicate.value);
+      if (values.length === 0) continue;
+      filters.push(buildFilter(field, values));
+      if (field === 'category') categoryId = values.length === 1 ? values[0] : '';
+      if (field === 'entity') entityId = values.length === 1 ? values[0] : '';
       continue;
     }
     if (field === 'created_at' && operator === 'gte') {
@@ -414,27 +409,27 @@ function ReferenceCatalogAutocomplete({
   agentId,
   field,
   value,
-  label,
+  labels,
   catalogsEnabled = true,
   onChange,
 }: {
   agentId: string;
   field: 'category' | 'entity';
-  value: string;
-  label?: string;
+  /** The ids chosen: one or several, each with its subtree. */
+  value: string[];
+  labels?: Record<string, string>;
   catalogsEnabled?: boolean;
-  onChange: (next: { value: string; label?: string }) => void;
+  onChange: (next: { value: string[]; labels: Record<string, string> }) => void;
 }) {
   const { t } = useTranslation(['agents']);
-  const [inputValue, setInputValue] = React.useState(label || value);
-  React.useEffect(() => {
-    setInputValue(label || value);
-  }, [label, value]);
+  const [inputValue, setInputValue] = React.useState('');
   // Debounced lookup: each keystroke previously fired its own provider round-trip
   // (a full GLPI session per request), which stacked slow catalog searches into
-  // timeouts on large instances. Only settled text hits the backend.
+  // timeouts on large instances. Only settled text hits the backend. With no text and one id
+  // whose name is not known yet (a saved configuration), the lookup names it.
   const debouncedInput = useDebouncedValue(inputValue);
-  const lookupQuery = debouncedInput.trim() || value.trim();
+  const unnamed = value.length === 1 && !labels?.[value[0]] ? value[0] : '';
+  const lookupQuery = debouncedInput.trim() || unnamed;
   const optionsQuery = useQuery({
     queryKey: ['ai-agent-targeting-options', agentId, field, lookupQuery],
     queryFn: () => aiAgentControlApi.getAgentTargetingOptions(agentId, field, { query: lookupQuery || undefined, limit: TARGETING_CATALOG_OPTIONS_LIMIT }),
@@ -442,12 +437,11 @@ function ReferenceCatalogAutocomplete({
     staleTime: TARGETING_OPTIONS_STALE_TIME_MS,
   });
   const options = optionsQuery.data?.options ?? [];
-  const selected = value
-    ? options.find((option) => option.value === value) ?? { value, label: label || value }
-    : null;
+  const selected = value.map((id) => options.find((option) => option.value === id) ?? { value: id, label: labels?.[id] || id });
   return (
     <Box sx={{ minWidth: 0 }}>
-      <Autocomplete<AiAgentControlRefItem, false, false, false>
+      <Autocomplete<AiAgentControlRefItem, true, false, false>
+        multiple
         size="small"
         options={options}
         value={selected}
@@ -457,9 +451,12 @@ function ReferenceCatalogAutocomplete({
         getOptionLabel={(option) => option.label}
         isOptionEqualToValue={(option, candidate) => option.value === candidate.value}
         noOptionsText={t('settings.targetingBuilder.noOptions')}
-        onInputChange={(_event, next) => setInputValue(next)}
-        onChange={(_event, option) => {
-          onChange(option ? { value: option.value, label: option.label } : { value: '', label: '' });
+        onInputChange={(_event, next, reason) => { if (reason !== 'reset') setInputValue(next); }}
+        onChange={(_event, chosen) => {
+          onChange({
+            value: chosen.map((option) => option.value),
+            labels: Object.fromEntries(chosen.map((option) => [option.value, option.label])),
+          });
         }}
         renderInput={(params) => (
           <TextField
@@ -471,7 +468,7 @@ function ReferenceCatalogAutocomplete({
           />
         )}
       />
-      {value ? (
+      {value.length > 0 ? (
         <Typography sx={{ fontSize: 11, color: 'kanap.text.tertiary', lineHeight: 1.3 }}>
           {field === 'category'
             ? t('settings.targetingBuilder.includesSubcategories')
@@ -615,27 +612,24 @@ export function HelpdeskTargetingFilterBuilder({
           )}
 
           {filter.field === 'type' && (
-            <Select
-              variant="standard"
-              value={typeof filter.value === 'string' ? filter.value : ''}
-              onChange={(event) => updateFilter(filter.id, { value: event.target.value })}
-              sx={pageSelectSx}
-              MenuProps={compactSelectMenuProps}
-            >
-              {typeOptions.map((type) => (
-                <MenuItem key={type.value} value={type.value} sx={drawerMenuItemSx}>
-                  {type.label}
-                </MenuItem>
-              ))}
-            </Select>
+            <MultiChoiceField<string>
+              size="small"
+              options={typeOptions.map((type) => type.value)}
+              value={statusFilterValues(filter.value)}
+              onChange={(next) => updateFilter(filter.id, { value: next })}
+              getOptionLabel={(value) => optionLabel(typeOptions, value)}
+              loading={typeOptionsQuery.isFetching}
+              ariaLabel={t('settings.targetingFields.type')}
+              sx={compactMultiChoiceSx}
+            />
           )}
 
           {filter.field === 'category' && agentId && (
             <ReferenceCatalogAutocomplete
               agentId={agentId}
               field="category"
-              value={typeof filter.value === 'string' ? filter.value : ''}
-              label={filter.label}
+              value={statusFilterValues(filter.value)}
+              labels={filter.labels}
               catalogsEnabled={catalogsEnabled}
               onChange={(next) => updateFilter(filter.id, next)}
             />
@@ -650,8 +644,8 @@ export function HelpdeskTargetingFilterBuilder({
               <ReferenceCatalogAutocomplete
                 agentId={agentId}
                 field="entity"
-                value={typeof filter.value === 'string' ? filter.value : ''}
-                label={filter.label}
+                value={statusFilterValues(filter.value)}
+                labels={filter.labels}
                 catalogsEnabled={catalogsEnabled}
                 onChange={(next) => updateFilter(filter.id, next)}
               />

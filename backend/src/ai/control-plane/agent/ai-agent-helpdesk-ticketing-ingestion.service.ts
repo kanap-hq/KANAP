@@ -23,6 +23,7 @@ import {
   createProviderSubtreeResolver,
   expandServiceDeskTargetingSubtrees,
   normalizeServiceDeskTargeting,
+  scopeRootIds,
   ticketMatchesServiceDeskTargeting,
 } from './service-desk-targeting';
 import { requireTicketingBinding } from './ticketing-binding';
@@ -94,18 +95,21 @@ function inScope(ticket: TicketRecord, config: HelpdeskNewTicketsIngestionConfig
       return false;
     }
   }
-  if (config.entityId) {
+  // One entity or category, or several: the ticket sits in the subtree of any of them.
+  const entityRoots = scopeRootIds(config.entityIds, config.entityId);
+  if (entityRoots) {
     const entityOk = subtrees?.entityIds
       ? subtrees.entityIds.has(ticket.scope?.entityId ?? '')
-      : ticket.scope?.entityId === config.entityId;
+      : entityRoots.includes(ticket.scope?.entityId ?? '');
     if (!entityOk) {
       return false;
     }
   }
-  if (config.categoryId) {
+  const categoryRoots = scopeRootIds(config.categoryIds, config.categoryId);
+  if (categoryRoots) {
     const categoryOk = subtrees?.categoryIds
       ? subtrees.categoryIds.has(ticket.scope?.categoryId ?? '')
-      : ticket.scope?.categoryId === config.categoryId;
+      : categoryRoots.includes(ticket.scope?.categoryId ?? '');
     if (!categoryOk) {
       return false;
     }
@@ -534,8 +538,10 @@ export class AiAgentHelpdeskTicketingIngestionService implements OnModuleInit {
       const subtreeResolver: ReferenceSubtreeResolver = createProviderSubtreeResolver(provider, context, (kind, ids, message) => {
         this.logger.warn(`Recursive ${kind} expansion failed for agent ${definition.agent_key} (${ids.join(',')}): ${message}; falling back to exact-id matching.`);
       });
-      const scopeEntityIds = config.entityId ? await subtreeResolver('entity', [config.entityId]) : null;
-      const scopeCategoryIds = config.categoryId ? await subtreeResolver('category', [config.categoryId]) : null;
+      const entityRoots = scopeRootIds(config.entityIds, config.entityId);
+      const categoryRoots = scopeRootIds(config.categoryIds, config.categoryId);
+      const scopeEntityIds = entityRoots ? await subtreeResolver('entity', entityRoots) : null;
+      const scopeCategoryIds = categoryRoots ? await subtreeResolver('category', categoryRoots) : null;
       const subtreeSets: ScopeSubtreeSets = {
         entityIds: scopeEntityIds && scopeEntityIds.length > 0 ? new Set(scopeEntityIds) : null,
         categoryIds: scopeCategoryIds && scopeCategoryIds.length > 0 ? new Set(scopeCategoryIds) : null,

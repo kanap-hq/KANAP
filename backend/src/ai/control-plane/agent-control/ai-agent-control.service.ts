@@ -56,6 +56,7 @@ import { requireTicketingBinding, resolveTicketingBinding } from '../agent/ticke
 import {
   createProviderSubtreeResolver,
   expandServiceDeskTargetingSubtrees,
+  scopeRootIds,
   normalizeServiceDeskScopePolicy,
   normalizeServiceDeskTargeting,
   TargetingPreviewSummary,
@@ -2045,8 +2046,11 @@ export class AiAgentControlService {
     const ticketingBinding = requireTicketingBinding(definition);
     const provider = await this.providers.ticketing(context, ticketingBinding.providerKey);
     const subtreeResolver = createProviderSubtreeResolver(provider, context);
-    const scopeEntityIds = config.entityId ? await subtreeResolver('entity', [config.entityId]) : null;
-    const scopeCategoryIds = config.categoryId ? await subtreeResolver('category', [config.categoryId]) : null;
+    // One entity or category, or several: the fetch is bounded on the subtrees of all of them.
+    const entityRoots = scopeRootIds(config.entityIds, config.entityId);
+    const categoryRoots = scopeRootIds(config.categoryIds, config.categoryId);
+    const scopeEntityIds = entityRoots ? await subtreeResolver('entity', entityRoots) : null;
+    const scopeCategoryIds = categoryRoots ? await subtreeResolver('category', categoryRoots) : null;
     const expandedTargeting = await expandServiceDeskTargetingSubtrees(targeting, subtreeResolver);
     const tickets: TicketRecord[] = [];
     if (config.mode === 'agent_involved') {

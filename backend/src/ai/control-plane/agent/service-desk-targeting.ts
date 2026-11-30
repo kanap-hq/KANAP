@@ -38,8 +38,12 @@ export type ServiceDeskTargetingFetchConfig = {
   createdAfterRelativeHours: number | null;
   lastChangedBefore: string | null;
   statusValues: string[];
+  /** The one entity or category chosen; null when none or several are. */
   entityId: string | null;
   categoryId: string | null;
+  /** Every entity or category chosen (`eq` one, `in` one or several), each a whole subtree. */
+  entityIds: string[];
+  categoryIds: string[];
 };
 
 export type TargetingPreviewSummary = {
@@ -318,14 +322,13 @@ function absoluteOrRelativeDateIso(value: unknown, now: Date): { iso: string; re
   return ms == null ? null : { iso: new Date(ms).toISOString(), relativeHours: null };
 }
 
-function predicateSingleValue(predicate: ServiceDeskTargetPredicate): string | null {
-  if (predicate.operator === 'eq') {
-    return stringValue(predicate.value);
-  }
-  if (predicate.operator === 'in' && Array.isArray(predicate.value) && predicate.value.length === 1) {
-    return stringValue(predicate.value[0]);
-  }
-  return null;
+/**
+ * The entities or categories a ticket fetch is bounded on: every one chosen (`ids`), or the one id
+ * of a configuration written before several could be; null for none.
+ */
+export function scopeRootIds(ids: readonly string[] | null | undefined, id: string | null | undefined): string[] | null {
+  if (ids && ids.length > 0) return [...ids];
+  return id ? [id] : null;
 }
 
 function predicateStatusValues(predicate: ServiceDeskTargetPredicate): string[] | null {
@@ -389,8 +392,14 @@ export function deriveServiceDeskTargetingFetchConfig(
   let createdAfterRelativeHours: number | null = null;
   let lastChangedBefore: string | null = null;
   let statusValues = comparableValues(OPEN_TICKET_STATUS_VALUES);
-  let entityId: string | null = null;
-  let categoryId: string | null = null;
+  let entityIds: string[] = [];
+  let categoryIds: string[] = [];
+  // The ids of an `eq` or an `in` (one value or several), as stored.
+  const chosenIds = (predicate: ServiceDeskTargetPredicate): string[] => (
+    predicate.operator === 'eq' || predicate.operator === 'in'
+      ? (Array.isArray(predicate.value) ? predicate.value : [predicate.value]).map(stringValue).filter((id): id is string => !!id)
+      : []
+  );
 
   for (const predicate of targeting.predicates) {
     const predicateStatuses = predicateStatusValues(predicate);
@@ -425,11 +434,13 @@ export function deriveServiceDeskTargetingFetchConfig(
       continue;
     }
     if (predicate.field === 'entity') {
-      entityId = predicateSingleValue(predicate) ?? entityId;
+      const ids = chosenIds(predicate);
+      if (ids.length > 0) entityIds = ids;
       continue;
     }
     if (predicate.field === 'category') {
-      categoryId = predicateSingleValue(predicate) ?? categoryId;
+      const ids = chosenIds(predicate);
+      if (ids.length > 0) categoryIds = ids;
     }
   }
 
@@ -439,8 +450,10 @@ export function deriveServiceDeskTargetingFetchConfig(
     createdAfterRelativeHours,
     lastChangedBefore,
     statusValues,
-    entityId,
-    categoryId,
+    entityId: entityIds.length === 1 ? entityIds[0] : null,
+    categoryId: categoryIds.length === 1 ? categoryIds[0] : null,
+    entityIds,
+    categoryIds,
   };
 }
 
