@@ -517,6 +517,33 @@ async function testThanksAndPlainAcknowledgementsStayMinimal() {
   assert.equal(question.name, 'read_query');
 }
 
+/** "Where is a setting set?" is a read: find_setting, never the minimal or a write profile. */
+function testWhereASettingIsSetIsARead() {
+  for (const prompt of [
+    'Où se règle la devise de reporting ?',
+    'Où règle-t-on le serveur SMTP ?',
+    'Où modifier la devise de reporting ?',
+    'Où se règle le fuseau horaire de l\'organisation ?',
+    'Where is the reporting currency set?',
+    'Where do I set the reporting currency?',
+    'Where can I change the reporting currency?',
+    'Wo stellt man die Reporting-Währung ein?',
+    'Wo kann ich die Reporting-Währung ändern?',
+    '¿Dónde se configura la moneda de reporting?',
+    '¿Dónde puedo cambiar la moneda de reporting?',
+  ]) {
+    const profile = selectAiContextProfile(prompt);
+    assert.equal(profile.promptMode, 'read', `${prompt}: ${profile.name}`);
+    assert.equal(profile.toolNames[0], 'find_setting', `${prompt}: find_setting first`);
+  }
+  // A change asked for stays a write; find_setting is still offered, to give the page.
+  const change = selectAiContextProfile('Mets la devise de reporting à USD');
+  assert.equal(change.promptMode, 'write');
+  const offered = filterProviderToolsForProfile([tool('query_entities'), tool('find_setting'), tool('write_financial_plan')], change);
+  assert.ok(offered.some((item) => item.name === 'find_setting'));
+  assert.equal(selectAiContextProfile('Find documents about backups').toolNames[0], 'find_setting', 'first of the knowledge tools');
+}
+
 async function run() {
   for (const url of ['/ops/budget/BL-127', '/ops/opex/OPX-7', '/ops/capex/CPX-2']) {
     assert.equal(selectAiContextProfile(`Update the notes of [line](${url})`).name, 'write_financial');
@@ -546,6 +573,7 @@ async function run() {
   await testAcceptingAWriteOfferGetsTheWriteProfile();
   await testShortAnswersToAQuestionKeepTheirProfile();
   await testThanksAndPlainAcknowledgementsStayMinimal();
+  testWhereASettingIsSetIsARead();
 }
 
 void run();

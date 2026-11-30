@@ -428,6 +428,7 @@
     "toolNames": {
       "aggregate_entities": "Entitäten aggregieren",
       "describe_entity_filters": "Filter beschreiben",
+      "find_setting": "Einstellung suchen",
       "get_document": "Dokument abrufen",
       "get_entity_comments": "Kommentare abrufen",
       "get_entity_context": "Entitätskontext abrufen",

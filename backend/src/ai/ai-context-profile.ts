@@ -246,8 +246,9 @@ const PROFILES: Record<AiContextProfileName, AiContextProfile> = {
     includeWritableFields: false,
     includeWebGuidelines: false,
   }),
-  read_query: buildProfile('read_query', 'read', 'structured read/query request', COMMON_READ_TOOLS),
-  knowledge: buildProfile('knowledge', 'knowledge', 'knowledge/document retrieval request', KNOWLEDGE_TOOLS),
+  // Where a setting is set (find_setting) comes first in the reads and the knowledge requests.
+  read_query: buildProfile('read_query', 'read', 'structured read/query request', ['find_setting', ...COMMON_READ_TOOLS]),
+  knowledge: buildProfile('knowledge', 'knowledge', 'knowledge/document retrieval request', ['find_setting', ...KNOWLEDGE_TOOLS]),
   entity_inspection: buildProfile('entity_inspection', 'entity', 'specific entity inspection request', ENTITY_INSPECTION_TOOLS),
   write_task: buildProfile('write_task', 'write', 'task write-preview request', TASK_WRITE_TOOLS),
   write_document: buildProfile('write_document', 'write', 'document write-preview request', DOCUMENT_WRITE_TOOLS),
@@ -482,6 +483,17 @@ function isQuestion(rawText: string, text: string): boolean {
   return rawText.includes('?') || containsAny(text, [
     /\b(?:qui|quand|when|who|est-il|est-elle|is it)\b/,
   ]);
+}
+
+/**
+ * A question about where a setting is set or changed, in the four languages: it starts with
+ * "where" ("où", "wo", "dónde"), or names a page or menu to find, and a verb of setting or changing
+ * follows. The answer is a page (find_setting), never a change.
+ */
+function isSettingLocationQuestion(text: string): boolean {
+  const start = /^\W*(?:ou|where|wo|donde|en donde|(?:dans|sur) quel(?:le)? (?:page|menu|ecran)|(?:on|in) which (?:page|menu|screen)|in welche[mr]? (?:seite|menu)|en que (?:pagina|menu))\b/;
+  const verb = /\b(?:regl\w*|parametr\w*|configur\w*|modifi\w*|chang\w*|defini\w*|set|sets|setting|settings|einstell\w*|eingestellt|stellt|stelle|ander\w*|konfigur\w*|ajust\w*|cambi\w*|establec\w*)\b/;
+  return start.test(text) && verb.test(text);
 }
 
 /** "Ouvre / déclare / signale un incident", "open / report / log an incident": a creation. */
@@ -1091,6 +1103,10 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
   if (isQuestion(raw, text)
     && /^(?:qui a|who has|who changed|who modified|qui a modifie)\b[\s\S]{0,60}\b(?:change|modifie|updated?|edited?)\b/.test(text)) {
     return { profile: withWebCapability(PROFILES.read_query, needsWeb), explicitIntent: true };
+  }
+  // "Où se règle … ?", "Where is … set?", "Wo stellt man … ein?": where a setting is set, a read.
+  if (isSettingLocationQuestion(text)) {
+    return { profile: PROFILES.read_query, explicitIntent: true };
   }
   // A column on a list, or a new sort, reshapes the answer. "Web links" here is the column,
   // so the word "web" stays a data read.

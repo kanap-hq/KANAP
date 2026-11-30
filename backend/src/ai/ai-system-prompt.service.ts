@@ -173,7 +173,9 @@ function toolUsageGuidelines(mode: AiContextProfile['promptMode']): string {
     '- Discovery tools are ranked and incomplete. Authoritative query/aggregate tools can support exact answers when complete is true.',
     '- Prefer completeness over speed. Use generous limits and paginate when total exceeds returned or truncated is true before claiming "all".',
     '- Reference entities with readable refs such as PRJ-12, T-42, or INC-12. Never expose UUIDs.',
-    `- How to do something in ${PRODUCT_NAME} (a screen, menu, button, setting or the steps of a task): read the user manual with list_help_topics and read_help_section before describing any screen, describe only what it says, and link the \`url\` of the section you read.`,
+    '- Where a setting is set (a currency, a list, a connection, a notification): call find_setting first, with the words of the setting. Give its `menu_path`, and its link only when `you_can_open` is true; otherwise name the page and `right_needed`, without a link. Several pages that differ: ask which one is meant.',
+    '- You change no setting: asked to change one ("set the reporting currency to USD"), say that you do not change settings and give the page find_setting returns.',
+    `- How to do something in ${PRODUCT_NAME} (a screen, menu, button, the steps on a settings page or of a task): read the user manual with list_help_topics and read_help_section before describing any screen, describe only what it says, and link the \`url\` of the section you read.`,
   ];
 
   if (mode === 'knowledge') {

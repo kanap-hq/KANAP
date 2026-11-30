@@ -34,6 +34,7 @@ import { resolveConfiguredAppBaseUrl } from '../common/url';
 import { AI_PAGE_URL_NOTE, withAiPageUrls } from './ai-page-urls';
 import { AI_UNREAD_FAMILIES_SENTENCE, type AiScreenLanguage, readAiScreenLanguage, unreadFamiliesReachOf, unreadFamilyLines } from './ai-unread-families';
 import { AiHelpManualService, HELP_SECTION_MAX_CHARS } from './ai-help-manual.service';
+import { FIND_SETTING_MAX_RESULTS, findSettings, readSettingsAccessSources, settingsAccessContext, settingsFeatureFlags } from './ai-settings-pages';
 import { AiImportMappingService } from './import/ai-import-mapping.service';
 import { AI_IMPORT_KEYS } from './import/ai-import-access';
 import { personWriteLanguage } from './ai-write-texts';
@@ -144,6 +145,13 @@ const ReadHelpSectionInputSchema = z.object({
   section: z.string().trim().min(1).max(300).optional()
     .describe('Optional section title as list_help_topics writes it (Relations, or Parent › Child when a title repeats). Without it, the whole page.'),
   language: z.enum(['en', 'fr', 'de', 'es']).optional().describe(HELP_LANGUAGE_DESCRIPTION),
+});
+
+const FindSettingInputSchema = z.object({
+  query: z.string().trim().min(1).max(200)
+    .describe('The words of the setting or of its page as the screen names them, in English, French, German or Spanish (reporting currency, devise de reporting, Reporting-Währung). Question words such as "where" or "set" are ignored; every other word has to be found.'),
+  language: z.enum(['en', 'fr', 'de', 'es']).optional()
+    .describe('Optional language of the names and menu paths: en, fr, de or es. Defaults to the language of the person\'s interface; without one, English in the chat and the four languages on MCP. Pass the language of the conversation.'),
 });
 
 const DescribeImportTemplateInputSchema = z.object({
@@ -728,6 +736,35 @@ export class AiToolRegistry {
         },
       ],
       [
+        'find_setting',
+        {
+          name: 'find_setting',
+          category: 'discovery',
+          description: `Says where a setting of ${PRODUCT_NAME} is set and what this person may do there. It searches the settings pages (the person's account, the settings of each module, Administration) by the names of their settings, their page name and their menu, in the four languages at once, and returns at most ${FIND_SETTING_MAX_RESULTS} pages, best first: `
+            + '`name`, `menu_path` (in the result\'s language), `matched_settings`, `you_can_open`, `you_can_change` (null when it depends on the record, as a knowledge library), `right_needed` (the right the person lacks, in the words of Admin › Roles) and `doc_url` (the manual page). '
+            + '`path`, and `page_url` on MCP, come only with a page the person may open. '
+            + 'A `held_by: platform_operator` result is a setting of the installation, set by the operator of the platform outside this workspace; it names no screen. '
+            + 'No result means that no settings page holds these words, not that the setting does not exist: other words, or the user manual (list_help_topics), may find it. Several results are several pages, which may differ. '
+            + 'The result holds no setting value, and no tool of the assistant changes a setting.',
+          inputSchema: FindSettingInputSchema,
+          inputSummary: fieldDescriptions(FindSettingInputSchema),
+          surfaces: ['chat', 'mcp'],
+          readOnly: true,
+          execute: async (context, input) => {
+            const language = (input.language as AiScreenLanguage | undefined)
+              ?? await readAiScreenLanguage(context.manager, context.tenantId, context.userId)
+              ?? (context.surface === 'mcp' ? null : 'en');
+            return findSettings({
+              query: input.query,
+              language,
+              context: settingsAccessContext(await readSettingsAccessSources(this.policy, context)),
+              features: settingsFeatureFlags(),
+              origin: await this.mcpOrigin(context),
+            });
+          },
+        },
+      ],
+      [
         'describe_import_template',
         {
           name: 'describe_import_template',
@@ -971,6 +1008,9 @@ export class AiToolRegistry {
       case 'read_help_section':
         // The manual is public: every person who may use the assistant reads it.
         return this.helpManual?.available() === true;
+      case 'find_setting':
+        // Every person who may use the assistant: the answer follows their rights.
+        return true;
       case 'prepare_mutation_plan':
         return avail.writableMutationToolNames.size > 0;
       case 'describe_import_template':
@@ -1149,12 +1189,15 @@ export class AiToolRegistry {
   private async withPageUrls<T>(context: AiExecutionContextWithManager, result: T): Promise<T> {
     return withAiPageUrls(result, {
       readableResources: (resources) => this.policy.readableResources(context, resources, context.manager),
-      origin: async () => {
-        if (context.surface !== 'mcp') return null;
-        const [tenant]: Array<{ slug: string }> = await context.manager.query('SELECT slug FROM tenants WHERE id = $1', [context.tenantId]);
-        return resolveConfiguredAppBaseUrl(tenant?.slug ?? null);
-      },
+      origin: () => this.mcpOrigin(context),
     });
+  }
+
+  /** The workspace address of an MCP call's absolute links, when the server knows it; none in the chat. */
+  private async mcpOrigin(context: AiExecutionContextWithManager): Promise<string | null> {
+    if (context.surface !== 'mcp') return null;
+    const [tenant]: Array<{ slug: string }> = await context.manager.query('SELECT slug FROM tenants WHERE id = $1', [context.tenantId]);
+    return resolveConfiguredAppBaseUrl(tenant?.slug ?? null);
   }
 
   /** The language a manual tool reads: the one asked for, else the person's interface language, else English. */

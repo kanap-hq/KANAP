@@ -627,7 +627,7 @@ async function testListAvailableTools() {
   const tools = await registry.listAvailableTools(createContext());
   assert.deepEqual(
     tools.map((tool) => tool.name),
-    ['search_all', 'describe_entity_filters', 'query_entities', 'aggregate_entities', 'get_filter_values', 'get_application_classification_catalog', 'get_entity_detail', 'get_entity_context', 'get_record_history', 'search_knowledge', 'get_document'],
+    ['search_all', 'describe_entity_filters', 'query_entities', 'aggregate_entities', 'get_filter_values', 'get_application_classification_catalog', 'get_entity_detail', 'get_entity_context', 'get_record_history', 'search_knowledge', 'get_document', 'find_setting'],
   );
   assert.match(
     tools.find((tool) => tool.name === 'describe_entity_filters')?.description || '',
@@ -807,6 +807,7 @@ async function testListRegisteredToolsExposesRuntimeRegistry() {
       'get_document',
       'list_help_topics',
       'read_help_section',
+      'find_setting',
       'describe_import_template',
       'prepare_mutation_plan',
       'update_task_assignees',

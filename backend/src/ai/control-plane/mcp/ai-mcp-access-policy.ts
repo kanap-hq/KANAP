@@ -44,6 +44,7 @@ const MCP_CORE_READ_CAPABILITIES = [
   'get_document',
   'list_help_topics',
   'read_help_section',
+  'find_setting',
   'web_search',
 ] as const;
 
