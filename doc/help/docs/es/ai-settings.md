@@ -303,7 +303,7 @@ El **Registro MCP**, plegado al final de la página, enumera cada llamada a herr
 - **Resultado**: **Completada**, **Rechazada** o **Fallida**, con la causa junto a un rechazo o un fallo (por ejemplo *El servidor es de solo lectura*, *La clave no permite esta herramienta*, *Clave revocada*)
 - **Duración**: un guion cuando se desconoce
 
-Filtre la lista por **Persona**, **Clave o conexión**, **Resultado** y **Periodo** (últimas 24 horas, últimos 7 días, últimos 30 días o todo el periodo). Muestra 25 llamadas por página. Use **Anterior** y **Siguiente** para pasar de una página a otra.
+Filtre la lista por **Persona**, **Clave o conexión** y **Resultado**, cada uno con uno o varios valores marcados, y por **Periodo** (últimas 24 horas, últimos 7 días, últimos 30 días o todo el periodo). Muestra 25 llamadas por página. Use **Anterior** y **Siguiente** para pasar de una página a otra.
 
 Haga clic en una línea para ver los argumentos que envió la llamada, acortados. Para un rechazo o un fallo, la línea muestra su motivo; su causa completa se muestra a la persona que hizo la llamada y a un Administrator. Los valores secretos aparecen como *Oculto*.
 

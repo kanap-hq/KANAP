@@ -303,7 +303,7 @@ Le **Journal MCP**, replié en bas de la page, liste chaque appel d'outil fait p
 - **Résultat** : **Réussi**, **Refusé** ou **Échoué**, avec la cause à côté d'un refus ou d'un échec (par exemple *Le serveur est en lecture seule*, *La clé n'autorise pas cet outil*, *Clé révoquée*)
 - **Durée** : un tiret quand elle est inconnue
 
-Filtrez la liste par **Personne**, **Clé ou connexion**, **Résultat** et **Période** (dernières 24 heures, 7 derniers jours, 30 derniers jours ou toute la période). Elle affiche 25 appels par page. Utilisez **Précédent** et **Suivant** pour passer d'une page à l'autre.
+Filtrez la liste par **Personne**, **Clé ou connexion** et **Résultat**, chacun avec une ou plusieurs valeurs cochées, et par **Période** (dernières 24 heures, 7 derniers jours, 30 derniers jours ou toute la période). Elle affiche 25 appels par page. Utilisez **Précédent** et **Suivant** pour passer d'une page à l'autre.
 
 Cliquez sur une ligne pour voir les arguments envoyés par l'appel, raccourcis. Pour un refus ou un échec, la ligne montre sa raison ; sa cause complète s'affiche pour l'auteur de l'appel et pour un Administrator. Les valeurs secrètes apparaissent comme *Masqué*.
 

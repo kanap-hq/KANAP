@@ -114,6 +114,8 @@ Das Aufgaben-Raster zeigt alle Aufgaben in Ihrer Organisation.
   - **Niedrig**: Blau
   - **Optional**: Grün
 
+**Spaltenfilter**: **Priorität**, **Phase**, **Zuständig** und **Antragsteller** filtern nach ihren Werten, mit einem Kästchen pro Wert. Ein Link oder eine gespeicherte Liste mit einem Textfilter auf einer dieser Spalten öffnet sich ohne ihn, außer einem Filter **Gleich**, der genau einem Wert der Liste entspricht: Er öffnet sich als dieser Wert, angehakt.
+
 **Standardfilter**: Aktive Aufgaben werden standardmäßig angezeigt (`Offen`, `In Bearbeitung`, `Wartend`, `In Test`). Schließen Sie `Erledigt` und `Storniert` in den Status-Filter ein, um geschlossene Aufgaben zu sehen.
 
 **Aktionen**:
@@ -465,8 +467,8 @@ Der Wert erscheint in der Metadatenleiste oben im Arbeitsbereich und als Spalte 
 **Status-Validierung**: Projektaufgaben können nicht als **Erledigt** markiert werden, ohne zuerst Zeit zu protokollieren. Dies stellt eine genaue Verfolgung des Projektaufwands sicher.
 
 **Filterung**: Der Reiter Aufgaben des Projekts enthält Filter für:
-- Status (Alle, Aktiv, bestimmter Status)
-- Phase (Alle Phasen, Projektebene, bestimmte Phase)
+- Status: **Alle Status** oder ein oder mehrere Status. **Aktiv (nicht erledigt)** hakt die vier nicht abgeschlossenen Status auf einmal an
+- Phase: **Alle Phasen** oder einen oder mehrere Werte aus **Projektebene** und den Phasen des Projekts
 
 ---
 

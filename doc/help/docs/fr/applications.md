@@ -126,6 +126,8 @@ Une cellule sans valeur affiche un tiret.
 - Recherche rapide : correspond au nom et à l'éditeur
 - Les filtres de criticité, de criticité cyber, de classe de données et de vague de reprise listent leurs valeurs dans l'ordre du catalogue (la plus critique en premier, les vagues dans l'ordre de restauration).
 - La plupart des colonnes utilisent des filtres par jeu de cases à cocher affichant uniquement les valeurs présentes dans le jeu de résultats actuel. **Tous** coche toutes les valeurs et **Aucun** les décoche toutes. Le filtre flottant affiche `Tous`, `Aucun` ou `N sélectionnés` avec un **x** pour effacer.
+- **Fournisseur**, **Responsables métier**, **Responsables IT** et **Résidence des données** filtrent aussi par leurs valeurs. Une application reste affichée quand l'un de ses responsables ou de ses pays est coché. **Résidence des données** propose une case par pays, et **(Vide)** pour les applications qui n'en indiquent aucun.
+- Un lien ou une liste mémorisée qui porte un filtre de texte sur l'une de ces quatre colonnes s'ouvre sans ce filtre. Un filtre **Égal à** sur **Fournisseur** qui correspond exactement à une valeur de la liste s'ouvre sur cette valeur, cochée.
 - Les applications retirées sont masquées par défaut ; utilisez le filtre **Cycle de vie** pour inclure les applications retirées.
 - **Vulnérabilités à traiter** filtre sur **Avec des vulnérabilités graves**, **Avec des vulnérabilités** ou **Sans**, et trie par les vulnérabilités critiques ou élevées, puis par le total. Les applications désactivées viennent en dernier et n'entrent dans aucune valeur du filtre.
 

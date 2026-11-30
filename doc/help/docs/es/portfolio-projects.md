@@ -213,8 +213,8 @@ La pestaña **Tareas** es la cola de ejecución del proyecto. La insignia de la 
 - las tareas creadas aquí se vinculan al proyecto automáticamente
 - **Añadir tarea** se ofrece a las personas que crean tareas (`tasks:member`) y contribuyen al proyecto (`portfolio_projects:contributor`). Un Colaborador de negocio solo contribuye a los proyectos en los que participa.
 - las tareas también pueden crearse desde una fase del cronograma, lo que las vincula tanto al proyecto como a la fase seleccionada
-- la pestaña admite filtrado por estado y filtrado por fase
-- la vista de tareas predeterminada se centra en el trabajo activo ocultando los elementos hechos y cancelados
+- los filtros **Estado** y **Fase** admiten cada uno uno o varios valores; **Activas (no completadas)**, al principio de la lista de estados, marca de una vez los cuatro estados no terminados
+- la pestaña se abre con todos los estados y todas las fases
 
 Esta pestaña es para gestionar tareas vinculadas al proyecto en contexto, no para reemplazar el espacio de trabajo completo de tareas. Abrir una tarea le lleva a su propio espacio de trabajo, donde continúa el detalle específico de la tarea y el registro de tiempo.
 

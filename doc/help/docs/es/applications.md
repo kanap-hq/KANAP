@@ -126,6 +126,8 @@ Una celda sin valor muestra un guion.
 - Búsqueda rápida: coincide con el nombre y editor
 - Los filtros de criticidad, criticidad cibernética, clase de datos y ola de recuperación listan sus valores en el orden del catálogo (la más crítica primero, las olas en orden de restauración).
 - La mayoría de columnas usan filtros de conjunto de casillas que solo muestran los valores presentes en el conjunto de resultados actual. **Todos** marca todos los valores y **Ninguno** los desmarca todos. El filtro flotante muestra `Todos`, `Ninguno` o `N seleccionados` con una **x** para limpiar.
+- **Proveedor**, **Responsables de negocio**, **Responsables IT** y **Residencia de datos** también filtran por sus valores. Una aplicación se mantiene cuando uno de sus responsables o de sus países está marcado. **Residencia de datos** ofrece una casilla por país, y **(Vacío)** para las aplicaciones que no indican ninguno.
+- Un enlace o una lista recordada que lleva un filtro de texto en una de estas cuatro columnas se abre sin él. Un filtro **Igual a** en **Proveedor** que coincide exactamente con un valor de la lista se abre con ese valor, marcado.
 - Las aplicaciones retiradas están ocultas por defecto; use el filtro de **Ciclo de vida** para incluir Retiradas.
 - **Vulnerabilidades por revisar** filtra por **Con vulnerabilidades graves**, **Con vulnerabilidades** o **Sin**, y ordena por las vulnerabilidades críticas o altas y luego por el total. Las aplicaciones desactivadas van al final y no entran en ningún valor del filtro.
 

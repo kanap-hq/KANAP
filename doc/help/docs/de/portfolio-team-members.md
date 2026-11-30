@@ -42,10 +42,10 @@ Mitwirkende werden als Karten angezeigt, gruppiert nach Team.
 - **Durchschnittlicher Projektaufwand**: Durchschnittliche monatliche Projektzeit aus erfassten Einträgen der letzten 6 Monate, wenn Daten verfügbar sind
 
 **Filterung**:
-- Verwenden Sie das Dropdown **Nach Team filtern**, um nur Mitwirkende eines bestimmten Teams anzuzeigen
-- Wählen Sie **Nicht zugewiesen**, um Mitwirkende zu sehen, die noch keinem Team zugewiesen sind
-- Wählen Sie **Alle Teams**, um alle zu sehen
-- Verwenden Sie daneben das Dropdown **Nach Vertragsart filtern**, um nur internes Personal, nur Externe und so weiter anzuzeigen. Beide Filter wirken zusammen und gelten sowohl für die Liste als auch für die Kompetenzmatrix. Das Organigramm hat stattdessen eigene Bedienelemente, da eine Berichtslinie über Teams hinweg verläuft.
+- Verwenden Sie das Feld **Nach Team filtern**, um nur Mitwirkende der angehakten Teams anzuzeigen
+- Haken Sie **Nicht zugeordnet** an, um Mitwirkende einzuschließen, die noch keinem Team zugeordnet sind
+- Haken Sie **Alle Teams** an, um alle zu sehen
+- Verwenden Sie daneben das Feld **Nach Vertragsart filtern**, um nur internes Personal, nur Externe oder mehrere Vertragsarten zusammen anzuzeigen. Beide Filter wirken zusammen und gelten sowohl für die Liste als auch für die Kompetenzmatrix. Das Organigramm hat stattdessen eigene Bedienelemente, da eine Berichtslinie über Teams hinweg verläuft.
 
 **Teamgruppen**:
 - Jedes Team wird als zusammenklappbare Karte mit einem Mitgliederzahl-Badge angezeigt
@@ -76,12 +76,12 @@ Kataloge sind meist länger als Teams, deshalb stehen die Mitwirkenden standardm
 **Das Raster eingrenzen**:
 - Das Raster beginnt bei den Kompetenzen, die tatsächlich vorhanden sind. **Nicht genutzte Kompetenzen anzeigen** holt den Rest des Katalogs zurück: für die Schulungsplanung statt der Bestandsaufnahme
 - Jede Kompetenzkategorie hat eine Pille über dem Raster. Schalten Sie eine Kategorie aus, um sie zu entfernen
-- Der Team-Filter schränkt die Personen ein, und die Abdeckungszähler folgen: Filtern Sie auf ein Team, und Sie lesen die Abdeckung dieses Teams
+- Der Team-Filter schränkt die Personen ein, und die Abdeckungszähler folgen: Haken Sie ein Team an, und Sie lesen die Abdeckung dieses Teams
 - Sowohl die Kategorie-Pillen als auch der Schalter für nicht genutzte Kompetenzen werden in Ihrem Browser gemerkt
 
 **Auf das Gesehene reagieren**:
 - Klicken Sie auf einen Mitwirkenden, um seinen Reiter **Kompetenzen** zu öffnen, in dem sich die Niveaus ändern lassen
-- **Exportieren** neben **Mitwirkenden hinzufügen** oben auf der Seite lädt das Angezeigte als CSV- oder Excel-Datei herunter, in derselben Ausrichtung, die Niveaus als Zahlen, mit den Abdeckungszahlen in der letzten Zeile. Die Excel-Datei fügt ein Blatt **Parameter** mit den Filtern hinzu. Nützlich für Kompetenzbewertungen und Schulungspläne
+- **Exportieren** neben **Mitwirkenden hinzufügen** oben auf der Seite lädt das Angezeigte als CSV- oder Excel-Datei herunter, in derselben Ausrichtung, die Niveaus als Zahlen, mit den Abdeckungszahlen in der letzten Zeile. Die Excel-Datei fügt ein Blatt **Parameter** hinzu, das jedes angehakte Team und jede angehakte Vertragsart nennt. Nützlich für Kompetenzbewertungen und Schulungspläne
 
 ---
 

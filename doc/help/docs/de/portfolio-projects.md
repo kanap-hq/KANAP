@@ -213,8 +213,8 @@ Der Reiter **Aufgaben** ist die Ausführungswarteschlange des Projekts. Das Reit
 - hier erstellte Aufgaben werden automatisch mit dem Projekt verknüpft
 - **Aufgabe hinzufügen** wird Personen angeboten, die Aufgaben erstellen (`tasks:member`) und zum Projekt beitragen (`portfolio_projects:contributor`). Ein Business Contributor trägt nur zu den Projekten bei, an denen er beteiligt ist.
 - Aufgaben können auch aus einer Zeitleisten-Phase erstellt werden, was sie sowohl mit dem Projekt als auch mit der ausgewählten Phase verknüpft
-- der Reiter unterstützt Statusfilterung und Phasenfilterung
-- die standardmäßige Aufgabenansicht konzentriert sich auf aktive Arbeit, indem erledigte und stornierte Elemente ausgeblendet werden
+- die Filter **Status** und **Phase** nehmen jeweils einen oder mehrere Werte an; **Aktiv (nicht erledigt)** oben in der Statusliste hakt die vier nicht abgeschlossenen Status auf einmal an
+- der Reiter öffnet sich mit allen Status und allen Phasen
 
 Dieser Reiter ist für die Verwaltung von projektbezogenen Aufgaben im Kontext, nicht für den Ersatz des vollständigen Aufgaben-Arbeitsbereichs. Das Öffnen einer Aufgabe führt Sie zu ihrem eigenen Arbeitsbereich, wo aufgabenspezifische Details und Zeiterfassung fortgesetzt werden.
 
