@@ -20,6 +20,8 @@ import { DataSource, EntityManager } from 'typeorm';
 import { withTenant } from '../common/tenant-runner';
 import { PROVISIONING_PURPOSE } from './access-token.util';
 import { getProvisioningSecret } from './token-secret.util';
+import { getPasswordResetTtl } from './password-reset.util';
+import { linkTtlMinutes } from './token-ttl.util';
 import { PROVISIONING_TOKEN_ALGORITHMS } from './jwt-algorithms';
 import { TenantsService } from '../tenants/tenants.service';
 import { UserRole } from '../users/user-role.entity';
@@ -384,16 +386,18 @@ export class AuthController {
     let step = 'link not created';
     try {
       const tenantId = input.tenantId;
+      // Read once: the link and the e-mail state the same duration.
+      const lifetime = getPasswordResetTtl();
       token = tenantId
-        ? await withTenant(this.dataSource, tenantId, (manager) => this.auth.createPasswordResetToken(input.user, manager))
-        : await this.auth.createPasswordResetToken(input.user);
+        ? await withTenant(this.dataSource, tenantId, (manager) => this.auth.createPasswordResetToken(input.user, manager, lifetime))
+        : await this.auth.createPasswordResetToken(input.user, undefined, lifetime);
       resetUrl = `${input.baseUrl.replace(/\/$/, '')}/reset-password#token=${encodeURIComponent(token)}`;
       step = 'e-mail not sent';
       if (isExampleRecipient(input.to)) reason = 'email_not_sent';
       await this.emails.sendPasswordResetEmail({
         to: input.to,
         resetUrl,
-        expiresInMinutes: this.auth.getPasswordResetExpirationMinutes(),
+        expiresInMinutes: linkTtlMinutes(lifetime),
         firstName: input.firstName,
         tenantId,
         locale: input.locale,

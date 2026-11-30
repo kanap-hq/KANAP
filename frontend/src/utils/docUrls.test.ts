@@ -84,6 +84,11 @@ describe('getDocUrl', () => {
     expect(getDocUrl('/admin/installation/scheduled-tasks', 'de')).toBe('https://doc.kadratis.com/de/scheduled-tasks/');
   });
 
+  it('opens the security manual from its page of the Installation section', () => {
+    expect(getDocUrl('/admin/installation/security')).toBe('https://doc.kadratis.com/security/');
+    expect(getDocUrl('/admin/installation/security', 'fr')).toBe('https://doc.kadratis.com/fr/security/');
+  });
+
   it('opens the guide of the trial step a screen was opened from', () => {
     expect(getDocUrl('/ops/budget', undefined, '?step=budget_overview')).toBe('https://doc.kadratis.com/first-steps/budget-example/');
     expect(getDocUrl('/it/locations', 'fr', '?step=own_sites')).toBe('https://doc.kadratis.com/fr/first-steps/landscape-own-data/');

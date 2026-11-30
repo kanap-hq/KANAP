@@ -5,6 +5,8 @@ export { SettingsPage, SettingsSaveStatus, useSettingsReadOnly } from './Setting
 export type { SettingsPageProps } from './SettingsPage';
 export { SettingField } from './SettingField';
 export type { SettingFieldProps, SettingFieldControl } from './SettingField';
+export { DurationField, durationParts, DURATION_NUMBER_WIDTH, DURATION_UNIT_WIDTH } from './DurationField';
+export type { DurationFieldProps, DurationUnit } from './DurationField';
 export { OperationPanel, OPERATION_PREVIEW_LINES } from './OperationPanel';
 export type {
   OperationPanelProps,

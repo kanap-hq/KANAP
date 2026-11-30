@@ -1996,5 +1996,21 @@
       "savedNotTested": "Guardado, aún sin probar",
       "neverTested": "Nunca probado"
     }
+  },
+  "durationField": {
+    "units": {
+      "seconds_one": "segundo",
+      "seconds_other": "segundos",
+      "minutes_one": "minuto",
+      "minutes_other": "minutos",
+      "hours_one": "hora",
+      "hours_other": "horas",
+      "days_one": "día",
+      "days_other": "días"
+    },
+    "bounds": "De {{min}} a {{max}}.",
+    "wholeNumber": "Un número entero.",
+    "unitOf": "Unidad de {{label}}",
+    "fileUnreadable": "El valor del archivo de configuración no se puede leer y se ignora."
   }
 }
