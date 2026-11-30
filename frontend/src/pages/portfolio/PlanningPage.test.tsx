@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
@@ -141,5 +141,40 @@ describe('Planning timeline dates', () => {
 
     gantt.onShowEditor?.({ id: 'prj-1' });
     expect(navigate).toHaveBeenCalledWith('/portfolio/projects/prj-1/summary');
+  });
+});
+
+describe('Planning status filter', () => {
+  beforeEach(async () => {
+    auth.contributor = true;
+    api.get.mockReset();
+    api.get.mockImplementation(async (url: string) => {
+      if (String(url).includes('/planning/timeline')) return { data: timeline };
+      return { data: [] };
+    });
+    await i18n.loadNamespaces(['portfolio', 'errors']);
+    await i18n.changeLanguage('en');
+  });
+
+  const timelineStatuses = () => {
+    const calls = api.get.mock.calls.filter(([url]) => String(url).includes('/planning/timeline'));
+    return new URLSearchParams(String(calls[calls.length - 1][0]).split('?')[1]).getAll('status');
+  };
+  const field = () => screen.getByRole('combobox', { name: i18n.t('portfolio:planning.filters.status'), hidden: true });
+  const label = (status: string) => i18n.t(`portfolio:statuses.project.${status}`);
+
+  it('reads the statuses as text, sends those ticked, and sends none once every one is unticked', async () => {
+    renderPage();
+    await screen.findByTestId('gantt');
+    expect(timelineStatuses()).toEqual(['planned', 'in_progress', 'in_testing']);
+    expect(field().textContent).toBe(['planned', 'in_progress', 'in_testing'].map(label).join(', '));
+
+    fireEvent.mouseDown(field());
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: label('done') }));
+    await waitFor(() => expect(timelineStatuses()).toEqual(['planned', 'in_progress', 'in_testing', 'done']));
+    for (const status of ['planned', 'in_progress', 'in_testing', 'done']) {
+      fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: label(status) }));
+    }
+    await waitFor(() => expect(timelineStatuses()).toEqual([]));
   });
 });

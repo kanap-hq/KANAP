@@ -35,14 +35,14 @@ Un cluster amène ses membres en service : chacun est un nœud serveur, relié a
 
 ### Cycle de vie
 
-Filtre multi-sélection pour le statut de cycle de vie de la connexion (Actif, Planifié, Obsolète, etc.). Par défaut sur **Actif**.
+Cochez les statuts de cycle de vie des connexions à afficher (Actif, Planifié, Obsolète, etc.). Par défaut sur **Actif**.
 
 ### Applications et environnement d'app
 
 Trouvez des serveurs via les applications qui s'y exécutent :
 
 1. Sélectionnez une ou plusieurs applications dans le menu déroulant **Applications**
-2. Choisissez les environnements dans le menu déroulant **Env. d'app** (seuls les environnements où les apps sélectionnées ont des serveurs affectés apparaissent)
+2. Cochez les environnements dans la liste **Env. de l'app** (seuls les environnements où les apps sélectionnées ont des serveurs affectés apparaissent)
 3. Les serveurs correspondants sont automatiquement ajoutés au filtre **Serveurs**. Une application affectée à un cluster apporte le cluster et ses membres
 
 C'est utile lorsque vous voulez voir les connexions d'infrastructure pour une application sans savoir sur quels serveurs elle s'exécute.

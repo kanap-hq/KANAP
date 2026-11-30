@@ -35,14 +35,14 @@ A cluster brings its members in service: each one is a server node, tied to the 
 
 ### Lifecycle
 
-Multi-select filter for connection lifecycle status (Active, Planned, Deprecated, etc.). Defaults to **Active**.
+Tick the lifecycle statuses of the connections to show (Active, Planned, Deprecated, etc.). Defaults to **Active**.
 
 ### Applications and App Env
 
 Find servers via the applications that run on them:
 
 1. Select one or more applications from the **Applications** dropdown
-2. Pick environments in the **App Env** dropdown (only environments where the selected apps have assigned servers appear)
+2. Tick environments in the **App Env** list (only environments where the selected apps have assigned servers appear)
 3. The matching servers are automatically added to the **Servers** filter. An application assigned to a cluster brings the cluster and its members
 
 This is useful when you want to see the infrastructure connections for an application without knowing which servers it runs on.

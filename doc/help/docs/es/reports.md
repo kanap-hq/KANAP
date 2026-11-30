@@ -83,6 +83,7 @@ Cómo funcionan:
 - Los filtros se aplican antes de cualquier total. Los importes, las proporciones, los gráficos y los totales cubren solo las líneas conservadas.
 - Los filtros de varias dimensiones se combinan: una línea debe cumplir cada uno de ellos.
 - Las listas de líneas, cuentas y valores que se pueden excluir siguen ofreciendo todas las líneas.
+- Cerrado, un campo de exclusión nombra lo que deja fuera y termina con **+N** cuando los nombres no caben. Abierto, lista primero los elementos excluidos, bajo un campo de búsqueda.
 - La dirección de la página conserva los filtros (`?costCenter=`, `?runBuild=`, `?fte=with` y `?analytics=`), de modo que un enlace guardado o compartido abre el informe ya filtrado. Un enlace que indica una dimensión desactivada o eliminada desde entonces ignora esa parte.
 - Si el enlace indica un centro de coste que se ha eliminado desde entonces, o si los centros de coste no se pudieron cargar, el informe no muestra ninguna línea y sí una línea de texto: "Este centro de coste ya no existe o no se pudo cargar." Haga clic en **Quitar el filtro** para volver a ver el informe.
 - Si el enlace incluye un filtro analítico y las dimensiones no se pudieron cargar, el informe no muestra ninguna línea y sí una línea de texto: "No se pudo aplicar el filtro analítico. Quítelo o vuelva a intentarlo." Haga clic en **Quitar el filtro** para quitar los filtros analíticos y volver a ver el informe.
@@ -238,8 +239,8 @@ Identifique sus mayores líneas presupuestarias para un año dado.
 - **Métrica**: Cualquier columna presupuestaria visible. Empieza en la columna por defecto
 - **Cantidad top**: Cuántas líneas mostrar (predeterminado: 10, mínimo: 1)
 - **Tipo de gráfico**: Gráfico circular o gráfico de barras horizontales
-- **Excluir líneas**: Autocompletado de selección múltiple para excluir líneas específicas
-- **Excluir cuentas**: Autocompletado de selección múltiple para excluir cuentas específicas
+- **Excluir líneas**: marque las líneas que quiere dejar fuera
+- **Excluir cuentas**: marque las cuentas que quiere dejar fuera
 - **Centro de coste**, **Run o build**, **Líneas** y los filtros de dimensiones analíticas: Consulte [Filtros de centro de coste, de Run o build y de dimensiones analíticas](#filtros-de-centro-de-coste-de-run-o-build-y-de-dimensiones-analiticas)
 
 ### Qué verá
@@ -279,8 +280,8 @@ Identifique los mayores cambios entre dos columnas presupuestarias (cualquier co
 - **Año de destino** y **Métrica de destino**: La columna objetivo de comparación
 - **Cantidad top**: Cuántas líneas mostrar por dirección (predeterminado: 10)
 - **Tipo de gráfico**: Gráfico circular (solo una dirección) o gráfico de barras horizontales
-- **Excluir líneas**: Autocompletado de selección múltiple para excluir líneas específicas
-- **Excluir cuentas**: Autocompletado de selección múltiple para excluir cuentas específicas
+- **Excluir líneas**: marque las líneas que quiere dejar fuera
+- **Excluir cuentas**: marque las cuentas que quiere dejar fuera
 - **Dirección**: pestañas **Aumentos**, **Disminuciones** o **Ambos**
 - **Centro de coste**, **Run o build**, **Líneas** y los filtros de dimensiones analíticas: Consulte [Filtros de centro de coste, de Run o build y de dimensiones analíticas](#filtros-de-centro-de-coste-de-run-o-build-y-de-dimensiones-analiticas)
 
@@ -384,7 +385,7 @@ Vea datos presupuestarios agrupados por cuenta de consolidación, con el tipo de
 - **Año de inicio** y **Año de fin**: Año anterior, actual o siguiente
 - **Métrica**: Cualquier columna presupuestaria visible. Empieza en la columna por defecto
 - **Tipo de gráfico**: Gráfico circular o de barras horizontales (solo disponible cuando se selecciona un solo año)
-- **Excluir cuentas**: Autocompletado de selección múltiple para excluir cuentas específicas. Ofrece todas las cuentas usadas por las líneas del informe, por nombre y número, pueda o no abrir el plan de cuentas. La lista empieza por "Sin asignar": al elegirlo se excluyen las líneas sin cuenta de consolidación
+- **Excluir cuentas**: marque las cuentas que quiere dejar fuera. Ofrece todas las cuentas usadas por las líneas del informe, por nombre y número, pueda o no abrir el plan de cuentas. La lista empieza por "Sin asignar": al marcarlo se excluyen las líneas sin cuenta de consolidación
 - **Centro de coste**, **Run o build**, **Líneas** y los filtros de dimensiones analíticas: Consulte [Filtros de centro de coste, de Run o build y de dimensiones analíticas](#filtros-de-centro-de-coste-de-run-o-build-y-de-dimensiones-analiticas)
 
 ### Qué verá
@@ -418,7 +419,7 @@ Vea datos presupuestarios agrupados por los valores de una dimensión analítica
 - **Tipo de gráfico**: Gráfico circular o de barras horizontales. Disponible para un solo año, cuando **Reparto OPEX / CAPEX** no está marcado
 - **Detalle por línea**: lista las líneas de cada valor debajo de él
 - **Reparto OPEX / CAPEX**: añade las proporciones OPEX y CAPEX de cada valor. Disponible solo con el tipo de línea **Todo**
-- **Excluir valores**: Autocompletado de selección múltiple para excluir valores concretos de la dimensión elegida. Ofrece los valores que se usan para el tipo de línea elegido, además de los que tienen las líneas del informe. La lista empieza por "Sin asignar": al elegirlo se excluyen las líneas sin valor en la dimensión. Cambiar el tipo de línea o la dimensión borra esta selección
+- **Excluir valores**: marque los valores de la dimensión elegida que quiere dejar fuera. Ofrece los valores que se usan para el tipo de línea elegido, además de los que tienen las líneas del informe. La lista empieza por "Sin asignar": al marcarlo se excluyen las líneas sin valor en la dimensión. Cambiar el tipo de línea o la dimensión borra esta selección
 - **Centro de coste**, **Run o build**, **Líneas** y los filtros de dimensiones analíticas: Consulte [Filtros de centro de coste, de Run o build y de dimensiones analíticas](#filtros-de-centro-de-coste-de-run-o-build-y-de-dimensiones-analiticas)
 
 El título del gráfico y la primera columna de la tabla indican la dimensión elegida, por ejemplo "OPEX por Nature". La dirección de la página también conserva las dos casillas, de modo que un enlace compartido se abre con el mismo detalle y el mismo reparto.

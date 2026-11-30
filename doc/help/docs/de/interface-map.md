@@ -53,7 +53,7 @@ Der Standard ist **Production**. Bindungen, die im Seitenpanel angezeigt werden,
 
 ### Lebenszyklus
 
-Mehrfachauswahl-Filter für den Schnittstellen-Lebenszyklus-Status (Aktiv, Geplant, Veraltet usw.). Standardmäßig auf **Aktiv** eingestellt.
+Kreuzen Sie die Lebenszyklus-Status der anzuzeigenden Schnittstellen an (Aktiv, Geplant, Veraltet usw.). Standardmäßig auf **Aktiv** eingestellt.
 
 ### Anwendungen
 
