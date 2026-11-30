@@ -2008,6 +2008,7 @@
       "days_other": "jours"
     },
     "bounds": "De {{min}} à {{max}}.",
+    "wholeNumber": "Un nombre entier.",
     "unitOf": "Unité de {{label}}",
     "fileUnreadable": "La valeur du fichier de configuration est illisible et ignorée."
   }

@@ -2008,6 +2008,7 @@
       "days_other": "days"
     },
     "bounds": "From {{min}} to {{max}}.",
+    "wholeNumber": "A whole number.",
     "unitOf": "Unit of {{label}}",
     "fileUnreadable": "The value in the configuration file cannot be read and is ignored."
   }

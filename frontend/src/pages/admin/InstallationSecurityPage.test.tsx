@@ -175,6 +175,8 @@ describe('InstallationSecurityPage', () => {
     fireEvent.blur(days);
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('Shorten the retention?');
+    // Nothing is under way before the person confirms.
+    expect(screen.getAllByRole('status', { hidden: true }).map((status) => status.textContent)).not.toContain('Saving…');
     expect(dialog).toHaveTextContent('Sign-in events older than 90 days will be deleted tonight, in the organization. They cannot be recovered.');
     fireEvent.keyDown(dialog, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
