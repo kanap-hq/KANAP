@@ -73,6 +73,7 @@ function watch() {
 
 // jsdom's own `offsetHeight`, put back after a test that gives the cells a height.
 const OFFSET_HEIGHT = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!;
+const OFFSET_WIDTH = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')!;
 
 /**
  * The browser's resize observer, which jsdom lacks: AG Grid sizes a row again when its content changes, and
@@ -98,7 +99,12 @@ function observeSizes() {
  * without a height of its own has only its borders). The observers hear it as they would from the
  * browser, and the box's own measure gives it too.
  */
-function layOut(available: number) {
+function layOut(available: number, { bar, rowHeights = false }: {
+  /** The page's scroll bar, by the box's height: it takes its width from the page. */
+  bar?: (boxHeight: number) => number;
+  /** The rows at the heights AG Grid gave them, rather than 40 px each. */
+  rowHeights?: boolean;
+} = {}) {
   const watching = new Map<ResizeObserver, { callback: ResizeObserverCallback; targets: Set<Element> }>();
   class Observer {
     constructor(callback: ResizeObserverCallback) { watching.set(this as unknown as ResizeObserver, { callback, targets: new Set() }); }
@@ -109,15 +115,27 @@ function layOut(available: number) {
   vi.stubGlobal('ResizeObserver', Observer);
   let room = available;
   let box: HTMLElement | null = null;
+  // The page's scroll bar as the last layout left it.
+  let shownBar = 0;
+  const linesHeight = (element: HTMLElement) => {
+    const shownRows = [...element.querySelectorAll<HTMLElement>('.ag-center-cols-container .ag-row, .ag-floating-bottom .ag-row')];
+    return 50 + (rowHeights ? shownRows.reduce((sum, row) => sum + Number.parseFloat(row.style.height || '0'), 0) : 40 * shownRows.length);
+  };
+  // The page's width, scroll bar included, as the browser gives it.
+  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+    configurable: true,
+    get(this: HTMLElement) { return box && this === box.parentElement ? room : 0; },
+  });
   // The grid's box: the one holding the grid's text probes.
   const isBox = (element: Element) => !!element.querySelector(':scope > div[aria-hidden] > div > [data-font]');
   // The width AG Grid reads of its frame: the page's, up to the box's widest, inside the frame's borders.
   Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
     configurable: true,
     get(this: HTMLElement) {
+      if (box && this === box.parentElement) return room - shownBar;
       if (!this.classList.contains('ag-root-wrapper')) return 0;
       const widest = Number.parseFloat(getComputedStyle(this.closest('[aria-busy], .MuiBox-root') ?? box ?? this).maxWidth);
-      return Math.min(room, Number.isFinite(widest) ? widest : room) - 2;
+      return Math.min(room - shownBar, Number.isFinite(widest) ? widest : room) - 2;
     },
   });
   const height = (element: HTMLElement) => {
@@ -126,7 +144,7 @@ function layOut(available: number) {
     const narrow = grid?.style.height.match(/(\d+)px\)$/);
     if (narrow) return Number(narrow[1]);
     if (!element.querySelector('.ag-layout-auto-height')) return 2;
-    return 50 + 40 * element.querySelectorAll('.ag-center-cols-container .ag-row, .ag-floating-bottom .ag-row').length;
+    return linesHeight(element);
   };
   // The states the page went through between React's and AG Grid's passes, which the browser may paint
   // between a commit and AG Grid's own effect: the box's height, the grid's, and its layout, replayed from
@@ -139,7 +157,7 @@ function layOut(available: number) {
     const narrow = gridStyle.match(/(\d+)px\)/);
     if (narrow) return Number(narrow[1]);
     if (!layoutClass.includes('ag-layout-auto-height')) return 2;
-    return 50 + 40 * element.querySelectorAll('.ag-center-cols-container .ag-row, .ag-floating-bottom .ag-row').length;
+    return linesHeight(element);
   };
   const passed = (): number[] => {
     const records = changes.takeRecords();
@@ -163,7 +181,9 @@ function layOut(available: number) {
     );
     // The browser paints between React's commit (the styles of the box and the grid) and AG Grid's own
     // pass (its layout): a state is read where one kind of change gives way to the other, and at the end.
-    const heights = [now()];
+    // The state before the first change is the one the last layout read. The lines counted are those in the
+    // page now: the states read on the way are right where the box is held, the grid narrow, or without height.
+    const heights: number[] = [];
     for (const [at, record] of relevant.entries()) {
       if (at > 0 && record.attributeName !== relevant[at - 1].attributeName) heights.push(now());
       // The value a change left: the one the next change of that attribute found, else the value now.
@@ -183,7 +203,7 @@ function layOut(available: number) {
   });
   const entry = (target: Element): ResizeObserverEntry => {
     const blockSize = target === box ? height(target as HTMLElement) : 0;
-    const inlineSize = target === box?.parentElement ? room : 0;
+    const inlineSize = target === box?.parentElement ? room - shownBar : 0;
     return { target, contentRect: { width: inlineSize, height: blockSize }, borderBoxSize: [{ blockSize, inlineSize }] } as unknown as ResizeObserverEntry;
   };
   return {
@@ -204,6 +224,7 @@ function layOut(available: number) {
       act(() => {
         for (const [observer, { callback, targets }] of watching) {
           box = ([...targets].find(isBox) as HTMLElement | undefined) ?? box;
+          if (box && bar) shownBar = bar(height(box));
           const entries = [...targets].filter((target) => target === box || target === box?.parentElement).map(entry);
           callback(entries, observer);
         }
@@ -215,6 +236,7 @@ function layOut(available: number) {
 describe('OperationGrid, drawn', () => {
   afterEach(() => {
     Object.defineProperty(HTMLElement.prototype, 'offsetHeight', OFFSET_HEIGHT);
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', OFFSET_WIDTH);
     delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
     delete (HTMLElement.prototype as { getBoundingClientRect?: unknown }).getBoundingClientRect;
     vi.unstubAllGlobals();
@@ -638,6 +660,55 @@ describe('OperationGrid, drawn', () => {
       { name: 'window narrower during a wait', heights: [wideHeight, narrowHeight], lowest: Math.min(wideHeight, narrowHeight), layouts: [true, false], heard: 0 },
     ]);
   }, 60000);
+
+  /** Lays the page out until it no longer moves: the box's heights and the grid's layouts on the way, each once. */
+  async function settle(page: ReturnType<typeof layOut>) {
+    const heights: number[] = [];
+    const layouts: boolean[] = [];
+    for (let laidOut = 0; laidOut < 20; laidOut += 1) {
+      page.report();
+      heights.push(...page.passed());
+      const { height, wide } = page.look();
+      heights.push(height!);
+      layouts.push(wide);
+      await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+    }
+    const once = <T,>(values: T[]) => values.filter((value, at, all) => at === 0 || value !== all[at - 1]);
+    return { heights: once(heights), layouts: once(layouts) };
+  }
+
+  // A page as wide as the lines need with no scroll bar, too narrow with one: the page's bar comes with a
+  // tall image and goes with a short one.
+  it('chooses one layout for an image whatever the page\'s scroll bar does when it comes', async () => {
+    const page = layOut(2400, { bar: (boxHeight) => (boxHeight > 300 ? 10 : 0) });
+    let api: GridApi | null = null;
+    const onDrawn = vi.fn();
+    const names = (count: number) => Array.from({ length: count }, (_, index) => `Line ${index + 1}`);
+    const drawLines = (count: number, key: string, loading: boolean) => (
+      <ThemeProvider theme={createAppTheme('light')}>
+        <div>
+          <OperationGrid<Row> columns={COLUMNS} rowData={rows(...names(count))} pinnedColumn="name" getRowId={(p) => p.data.id} loading={loading} drawKey={key} onDrawn={onDrawn} onGridReady={(event) => { api = event.api; }} />
+        </div>
+      </ThemeProvider>
+    );
+    const view = render(drawLines(1, 'short', true));
+    await waitFor(() => { page.report(); expect(onDrawn).toHaveBeenCalledWith('short'); }, { timeout: 3000 });
+    view.rerender(drawLines(1, 'short', false));
+    // The lines' smallest width and the grid's borders: the page gives 5 px more, less the bar's 10 px.
+    const smallest = api!.getColumns()!.reduce((sum, column) => sum + (column.getColDef().minWidth ?? 0), 0) + 2;
+    page.setRoom(smallest + 2 + 5);
+    const steps: Array<{ name: string; layouts: boolean[] }> = [{ name: 'short', layouts: (await settle(page)).layouts }];
+    for (const [name, count] of [['tall', 10], ['short again', 1], ['tall again', 10]] as const) {
+      view.rerender(drawLines(count, name, true));
+      await waitFor(() => { page.report(); expect(onDrawn).toHaveBeenCalledWith(name); }, { timeout: 3000 });
+      view.rerender(drawLines(count, name, false));
+      steps.push({ name, layouts: (await settle(page)).layouts });
+    }
+    // Each image keeps the layout it was drawn in, the page's scroll bar there or not.
+    const [first] = steps[0].layouts;
+    expect(steps).toEqual(steps.map(({ name }) => ({ name, layouts: [first] })));
+    page.stop();
+  });
 
   it('holds the height the box took at the last signal when the next image comes before the browser reported it', async () => {
     const page = layOut(2400);

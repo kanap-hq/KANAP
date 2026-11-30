@@ -38,6 +38,20 @@ const NARROW_HEADER_HEIGHT = 88;
 const NARROW_ROW_HEIGHT = 40;
 /** More than a page's scroll bar is wide: the room a narrow grid needs over its smallest width to go wide again. */
 const SCROLL_BAR_ROOM = 20;
+/** The widest scroll bar a page has (a classic one; an overlay one takes none): its room is kept for it. */
+const PAGE_SCROLL_BAR = 17;
+
+/** The page's vertical scroll bars around an element now, which take their width from it. */
+function scrollBarsAround(from: HTMLElement): number {
+  let bars = 0;
+  for (let element: HTMLElement | null = from; element && element !== document.documentElement; element = element.parentElement) {
+    bars += Math.max(0, element.offsetWidth - element.clientWidth - 2 * element.clientLeft);
+  }
+  const page = document.documentElement;
+  if (page.scrollHeight > page.clientHeight) bars += Math.max(0, window.innerWidth - page.clientWidth);
+  return bars;
+}
+
 
 /**
  * The list style, carried with the grid. Doubled (`&&`), it wins over the theme class on the same element
@@ -212,6 +226,9 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
   // report, when it measured the box as it is, gives the exact width; it moves by what the frame moves.
   // Without the browser's resize observer, the width AG Grid reports.
   const [available, setAvailable] = useState<number | null>(null);
+  // The scroll bars the page has now: the layout is chosen on the room without them, less the room of one,
+  // so the page's scroll bar, which comes or goes with the grid's height, never changes it.
+  const [bars, setBars] = useState(0);
   const boxWidest = (held: boolean) => (held && (shownWidest.current ?? Infinity) > (widest ?? Infinity) ? shownWidest.current : widest);
   const roomFor = (boxed: number | undefined) => (available != null ? operationGridRoom(available, boxed) : null);
   const imageRoom = roomFor(widest);
@@ -225,7 +242,10 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
   const narrowFor = (room: number | null) => room != null && room < minWidth + (shownNarrow.current ? SCROLL_BAR_ROOM : 0);
   const imageHeld = !!drawKey && shown?.key !== drawKey;
   const room = decide(roomFor(boxWidest(imageHeld)));
-  const narrow = narrowFor(room);
+  const layoutRoom = available != null && room != null && imageRoom != null
+    ? operationGridRoom(available + bars - PAGE_SCROLL_BAR, widest) + room - imageRoom
+    : room;
+  const narrow = narrowFor(layoutRoom);
   const layout = narrow ? 'normal' : 'autoHeight';
   const holding = !!drawKey && (imageHeld || shown?.layout !== layout);
 
@@ -305,7 +325,10 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
     const page = root.parentElement;
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        if (entry.target === page) setAvailable(Math.round(entry.contentRect.width));
+        if (entry.target === page) {
+          setAvailable(Math.round(entry.contentRect.width));
+          setBars(scrollBarsAround(page));
+        }
         else if (entry.target === root && !holdingRef.current) heldHeight.current = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
       }
     });
