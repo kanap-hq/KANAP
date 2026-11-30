@@ -20,7 +20,7 @@ export function parseWriterAnchor(writer: string): WriterAnchor | null {
 }
 
 /** What writes to the audit log, as the server's writers call it. */
-export const AUDIT_CALL = /audit\.log|logAudit|writeAuditLogs?|logTenantAction|AuditEntry|logSecurityEvent|this\.audit/;
+export const AUDIT_CALL = /\baudit\.log\s*\(|\blogAudit\s*\(|\bwriteAuditLogs?\s*\(|\blogTenantAction\s*\(|\blogSecurityEvent\s*\(|\bthis\.audit\s*\(|\):\s*AuditEntry\b/;
 
 const LINE_WINDOW = 6;
 
@@ -93,40 +93,81 @@ function tableLiterals(table: string): string[] {
 
 /**
  * Whether a piece of a source names `table`: as a literal, or through a constant it uses, declared
- * in the same source or imported from a relative module of the server, whose value names it.
+ * in the same source or imported from a relative module of the server, whose value names it. A
+ * constant read through a property (`SCOPES[scope].items`) names the table of that property only.
  */
 function namesTable(source: Source, text: string, table: string, load: (file: string) => Source | null): boolean {
   const literals = tableLiterals(table);
   if (literals.some((literal) => text.includes(literal))) return true;
-  const identifiers = new Set(text.match(/\b[A-Za-z_$][\w$]*\b/g) ?? []);
-  const local = constantsOf(source);
-  for (const name of identifiers) {
-    if (literals.some((literal) => local.get(name)?.includes(literal))) return true;
-  }
-  for (const [name, module] of importsOf(source)) {
-    if (!identifiers.has(name)) continue;
-    const imported = load(`${module}.ts`);
-    if (imported && literals.some((literal) => constantsOf(imported).get(name)?.includes(literal))) return true;
+  const imports = importsOf(source);
+  const initializer = (name: string): string | undefined => {
+    const local = constantsOf(source).get(name);
+    if (local !== undefined) return local;
+    const module = imports.get(name);
+    const imported = module ? load(`${module}.ts`) : null;
+    return imported ? constantsOf(imported).get(name) : undefined;
+  };
+  for (const match of text.matchAll(/\b([A-Za-z_$][\w$]*)((?:\[[^\]]*\])?\.([A-Za-z_$][\w$]*))?/g)) {
+    const own = initializer(match[1]);
+    // An alias of a constant (`const t = SCOPES[scope]`) reads as that constant.
+    const alias = own === undefined ? null : /^([A-Za-z_$][\w$]*)(?:\[[^\]]*\])?$/.exec(own.trim());
+    const value = alias ? initializer(alias[1]) ?? own : own;
+    if (value === undefined) continue;
+    const property = match[3];
+    if (property ? literals.some((literal) => new RegExp(`\\b${property}\\s*:\\s*${literal}`).test(value)) : literals.some((literal) => value.includes(literal))) return true;
   }
   return false;
 }
 
-/** The function `name` of a source, with the functions it calls one level down: of the same source, or imported from a relative module. */
-function piecesOf(source: Source, name: string, load: (file: string) => Source | null): Array<{ source: Source; text: string }> | null {
+/** The expressions a piece gives as an entry's table (`table: auditTableOf(scope, SCOPES[scope].items)`), read to the end of the expression. */
+function tableExpressions(text: string): string {
+  const out: string[] = [];
+  for (const match of text.matchAll(/\btable\s*:\s*/g)) {
+    let depth = 0;
+    let end = match.index! + match[0].length;
+    for (; end < text.length; end += 1) {
+      const char = text[end];
+      if ('([{'.includes(char)) depth += 1;
+      else if (')]}'.includes(char)) { if (depth === 0) break; depth -= 1; }
+      else if ((char === ',' || char === '\n' || char === ';') && depth === 0) break;
+    }
+    out.push(text.slice(match.index! + match[0].length, end));
+  }
+  return out.join('\n');
+}
+
+/**
+ * The function `name` of a source, with the functions it calls one level down: a method of its own
+ * class called as `this.<method>(`, or a function of the same file called by its bare name
+ * (`fn(`, never `<object>.fn(`). Nothing else is followed: a call on another object
+ * (`repo.save(`) names another function, whatever its name.
+ */
+function piecesOf(source: Source, name: string): Array<{ name: string; text: string }> | null {
   const functions = functionsOf(source);
   const node = functions.get(name);
   if (!node) return null;
   const own = node.getText(source.tree);
-  const calls = (other: string) => new RegExp(`\\b(?:this\\.)?${other.split('.').pop()!.replace(/\$/g, '\\$')}\\(`).test(own);
-  const pieces = [{ source, text: own }];
-  for (const [other, otherNode] of functions) if (other !== name && calls(other)) pieces.push({ source, text: otherNode.getText(source.tree) });
-  for (const [imported, module] of importsOf(source)) {
-    if (!calls(imported)) continue;
-    const target = load(`${module}.ts`);
-    const targetNode = target && functionsOf(target).get(imported);
-    if (target && targetNode) pieces.push({ source: target, text: targetNode.getText(target.tree) });
+  const owner = name.includes('.') ? name.slice(0, name.lastIndexOf('.')) : null;
+  const escape = (text: string) => text.replace(/[$]/g, '\\$');
+  const pieces = [{ name, text: own }];
+  for (const [other, otherNode] of functions) {
+    if (other === name) continue;
+    const dot = other.lastIndexOf('.');
+    const called = dot >= 0
+      ? owner !== null && other.slice(0, dot) === owner && new RegExp(`\\bthis\\.${escape(other.slice(dot + 1))}\\(`).test(own)
+      : new RegExp(`(?<![.\\w$])${escape(other)}\\(`).test(own);
+    if (called) pieces.push({ name: other, text: otherNode.getText(source.tree) });
   }
   return pieces;
+}
+
+/** The source with the audit calls of the function `name` taken out: what the mutation probe of the spec reads. */
+export function withoutAuditCalls(source: Source, name: string): Source | null {
+  const node = functionsOf(source).get(name);
+  if (!node) return null;
+  const [start, end] = [node.getStart(source.tree), node.getEnd()];
+  const body = source.text.slice(start, end).replace(new RegExp(AUDIT_CALL.source, 'g'), 'removedCall');
+  return sourceOf(source.file, source.text.slice(0, start) + body + source.text.slice(end));
 }
 
 /**
@@ -136,19 +177,32 @@ function piecesOf(source: Source, name: string, load: (file: string) => Source |
  * from a registry, which the caller checks.
  */
 export function writerProblem(writer: string, table: string | null, load: (file: string) => Source | null = readSource): string | null {
+  const found = writingPieces(writer, table, load);
+  return typeof found === 'string' ? found : null;
+}
+
+/**
+ * The functions that write `writer`'s entry of `table` (itself, or the helpers it calls), or why
+ * there are none.
+ */
+export function writingPieces(writer: string, table: string | null, load: (file: string) => Source | null = readSource): string[] | string {
   const anchor = parseWriterAnchor(writer);
   if (!anchor) return `${writer}: not <file>#<function>`;
   const source = load(anchor.file);
   if (!source) return `${writer}: no such file`;
-  let pieces: Array<{ source: Source; text: string }>;
+  let pieces: Array<{ name: string; text: string }>;
   if ('name' in anchor) {
-    const found = piecesOf(source, anchor.name, load);
+    const found = piecesOf(source, anchor.name);
     if (!found) return `${writer}: no function ${anchor.name} in ${anchor.file}`;
     pieces = found;
   } else {
-    pieces = [{ source, text: source.text.split('\n').slice(Math.max(0, anchor.line - 1 - LINE_WINDOW), anchor.line + LINE_WINDOW).join('\n') }];
+    pieces = [{ name: `:${anchor.line}`, text: source.text.split('\n').slice(Math.max(0, anchor.line - 1 - LINE_WINDOW), anchor.line + LINE_WINDOW).join('\n') }];
   }
-  if (!pieces.some((piece) => AUDIT_CALL.test(piece.text))) return `${writer}: writes no audit entry`;
-  if (table !== null && !pieces.some((piece) => namesTable(piece.source, piece.text, table, load))) return `${writer}: writes no entry of ${table}`;
-  return null;
+  const writing = pieces.filter((piece) => AUDIT_CALL.test(piece.text));
+  if (writing.length === 0) return `${writer}: writes no audit entry`;
+  // The audit call and the table sit in the same piece: the one that writes the entry.
+  // The table is the one the entry names (`table: <expression>`), never another one the piece reads.
+  const named = table === null ? writing : writing.filter((piece) => namesTable(source, tableExpressions(piece.text), table, load));
+  if (named.length === 0) return `${writer}: writes no entry of ${table}`;
+  return named.map((piece) => piece.name);
 }

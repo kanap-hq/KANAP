@@ -42,7 +42,7 @@ const WRITERS: Array<{ table: string; writer: string; matches: (entry: AuditEntr
   { table: 'spend_round_inputs', writer: 'spend/round-inputs.util.ts#saveRoundInput', matches: (entry) => entry.action !== 'delete' },
   { table: 'spend_round_inputs', writer: 'spend/round-inputs.util.ts#deleteRoundInput', matches: (entry) => entry.action === 'delete' },
   { table: 'spend_items', writer: 'spend/budget-column-operations.ts#writeColumnCopyRun', matches: (entry) => entry.after?.operation === 'budget_column_copy' && !tagged(entry) },
-  { table: 'spend_items', writer: 'spend/budget-copy.ts#copyBudget', matches: (entry) => entry.after?.operation === 'budget_column_copy' && tagged(entry) },
+  { table: 'spend_items', writer: 'spend/budget-copy.ts#copyAudit', matches: (entry) => entry.after?.operation === 'budget_column_copy' && tagged(entry) },
   { table: 'spend_items', writer: 'spend/budget-column-operations.ts#clearBudgetColumn', matches: (entry) => entry.after?.operation === 'budget_column_clear' },
   { table: 'spend_items', writer: 'spend/budget-line-type-change.service.ts#BudgetLineTypeChangeService.changeInPlace', matches: (entry) => entry.after?.operation === 'change_type' && !entry.after?.successor_id },
   { table: 'spend_items', writer: 'spend/budget-line-type-change.service.ts#BudgetLineTypeChangeService.changeFromYear', matches: (entry) => entry.after?.operation === 'change_type' && !!entry.after?.successor_id },
@@ -50,9 +50,9 @@ const WRITERS: Array<{ table: string; writer: string; matches: (entry: AuditEntr
   // A year's version that a copy creates (the column copy here; the allocation copy writes the same entry).
   { table: 'spend_versions', writer: 'spend/budget-column-operations.ts#createBudgetVersion', matches: (entry) => entry.action === 'create' },
   { table: 'spend_versions', writer: 'spend/budget-allocation-operations.ts#runAllocationCopy', matches: (entry) => entry.after?.operation === 'allocation_copy' && !tagged(entry) },
-  { table: 'spend_versions', writer: 'spend/budget-copy.ts#copyBudget', matches: (entry) => entry.after?.operation === 'allocation_copy' && tagged(entry) },
+  { table: 'spend_versions', writer: 'spend/budget-copy.ts#copyAudit', matches: (entry) => entry.after?.operation === 'allocation_copy' && tagged(entry) },
   { table: 'spend_allocations', writer: 'spend/budget-allocation-operations.ts#runAllocationCopy', matches: (entry) => entry.after?.operation === 'allocation_copy' && !tagged(entry) },
-  { table: 'spend_allocations', writer: 'spend/budget-copy.ts#copyBudget', matches: (entry) => entry.after?.operation === 'allocation_copy' && tagged(entry) },
+  { table: 'spend_allocations', writer: 'spend/budget-copy.ts#copyAudit', matches: (entry) => entry.after?.operation === 'allocation_copy' && tagged(entry) },
 ];
 const HELD_TABLES = [...new Set(WRITERS.map((writer) => writer.table))];
 
