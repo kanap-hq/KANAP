@@ -181,8 +181,16 @@ async function testPasswordResetConsumesTokenAndRevokesSessions() {
   const resetTokenRepoState = {
     saved: [] as any[],
     updates: [] as any[],
+    /** The writes in order: the person's lock (`lockPeople`), then the link consumed. */
+    steps: [] as string[],
   };
   const resetTokenRepo = {
+    manager: {
+      query: async (sql: string, params: any[]) => {
+        if (/FOR UPDATE/.test(sql)) resetTokenRepoState.steps.push(`lock ${params[0].join(',')}`);
+        return [];
+      },
+    },
     create: (value: any) => ({ id: 'reset-token-1', ...value }),
     save: async (value: any) => {
       resetTokenRepoState.saved.push(value);
@@ -196,6 +204,7 @@ async function testPasswordResetConsumesTokenAndRevokesSessions() {
     },
     update: async (where: any, value: any) => {
       resetTokenRepoState.updates.push({ where, value });
+      resetTokenRepoState.steps.push('consume');
       const saved = resetTokenRepoState.saved.find((entry) => entry.id === where.id && entry.used_at === null);
       if (!saved) return { affected: 0 };
       saved.used_at = value.used_at;
@@ -229,6 +238,8 @@ async function testPasswordResetConsumesTokenAndRevokesSessions() {
   await service.resetPasswordWithToken(token, 'NextPassword!2026');
 
   assert.equal(resetTokenRepoState.updates.length, 1);
+  // The person is locked before the link is consumed: the order of a change of password.
+  assert.deepEqual(resetTokenRepoState.steps, ['lock user-1', 'consume']);
   await assert.rejects(() => service.resetPasswordWithToken(token, 'OtherPassword!2026'));
 }
 
@@ -281,6 +292,8 @@ async function testLegacyPasswordResetTokenSignedWithJwtSecretIsRejected() {
   process.env.PASSWORD_RESET_SECRET = '';
   const resetTokenRepoState = { saved: [] as any[], updates: [] as any[] };
   const resetTokenRepo = {
+    // `lockPeople` takes the person's row first; nothing to lock here.
+    manager: { query: async () => [] },
     create: (value: any) => ({ id: 'reset-token-1', ...value }),
     save: async (value: any) => {
       resetTokenRepoState.saved.push(value);

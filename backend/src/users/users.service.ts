@@ -177,26 +177,42 @@ const DIRECTORY_FIELDS = ['first_name', 'last_name', 'job_title', 'business_phon
  */
 const profileText = (value: unknown): unknown => (typeof value === 'string' ? value.trim() || null : value ?? null);
 
+/** The DIRECTORY_FIELDS that `values` holds with another value than `existing` (both as `profileText`). */
+function directoryFieldsChanged(existing: User, values: Record<string, unknown>): string[] {
+  return DIRECTORY_FIELDS.filter((field) =>
+    Object.prototype.hasOwnProperty.call(values, field) && profileText(values[field]) !== profileText(existing[field]));
+}
+
 /**
- * A request changes none of DIRECTORY_FIELDS of an account Microsoft Entra manages: an Entra
- * account in a workspace that signs in with Entra (the condition of the person's record,
- * UserDialog.tsx, and of team-member-config.service.ts), whether the person changes their own
- * profile or a users administrator changes it. `body` holds the values as they will be stored
- * (`profileText`): one sent with its stored value passes. 403 `PROFILE_FIELD_FROM_ENTRA` otherwise.
+ * Whether Microsoft Entra manages the DIRECTORY_FIELDS of `existing`: an Entra account in a
+ * workspace that signs in with Entra (the condition of the person's record, UserDialog.tsx, and of
+ * team-member-config.service.ts).
  */
-async function assertNoDirectoryFieldChange(manager: EntityManager, existing: User, body: Record<string, unknown>): Promise<void> {
-  const changed = DIRECTORY_FIELDS.filter((field) =>
-    Object.prototype.hasOwnProperty.call(body, field) && body[field] !== profileText(existing[field]));
-  if (changed.length === 0 || existing.external_auth_provider !== 'entra') return;
+async function managedByDirectory(manager: EntityManager, existing: User): Promise<boolean> {
+  if (existing.external_auth_provider !== 'entra') return false;
   const rows: Array<{ sso_provider: string | null; sso_enabled: boolean | null }> = await manager.query(
     `SELECT sso_provider, sso_enabled FROM tenants WHERE id = $1`,
     [existing.tenant_id],
   );
-  if (rows[0]?.sso_provider === 'entra' && rows[0]?.sso_enabled === true) {
-    throw new ForbiddenException({
-      code: 'PROFILE_FIELD_FROM_ENTRA',
-      message: 'This field comes from Microsoft Entra and cannot be changed here.',
-    });
+  return rows[0]?.sso_provider === 'entra' && rows[0]?.sso_enabled === true;
+}
+
+/**
+ * The DIRECTORY_FIELDS a request or an import row would change on an account Microsoft Entra
+ * manages (`managedByDirectory`), whoever sends it: the person, a users administrator, a users
+ * import. A field sent with its stored value is no change. Empty for an account it does not manage.
+ */
+async function directoryFieldsRefused(manager: EntityManager, existing: User, values: Record<string, unknown>): Promise<string[]> {
+  const changed = directoryFieldsChanged(existing, values);
+  return changed.length > 0 && await managedByDirectory(manager, existing) ? changed : [];
+}
+
+const PROFILE_FIELD_FROM_ENTRA_MESSAGE = 'This field comes from Microsoft Entra and cannot be changed here.';
+
+/** 403 `PROFILE_FIELD_FROM_ENTRA` when `body` changes a field the directory writes (`directoryFieldsRefused`). */
+async function assertNoDirectoryFieldChange(manager: EntityManager, existing: User, body: Record<string, unknown>): Promise<void> {
+  if ((await directoryFieldsRefused(manager, existing, body)).length > 0) {
+    throw new ForbiddenException({ code: 'PROFILE_FIELD_FROM_ENTRA', message: PROFILE_FIELD_FROM_ENTRA_MESSAGE });
   }
 }
 
@@ -1365,6 +1381,12 @@ export class UsersService {
       // A department belongs to its company: another company drops the stored department the row keeps.
       if (existing && 'company_id' in values && values.company_id !== existing.company_id && !('department_id' in values) && existing.department_id) {
         values.department_id = null;
+      }
+      // The fields the directory writes stay its own, as on PATCH /users/:id: another value refuses the row.
+      if (existing) {
+        for (const field of await directoryFieldsRefused(opts?.manager ?? repo.manager, existing, values as Record<string, unknown>)) {
+          errors.push(rowError(line, field, 'PROFILE_FIELD_FROM_ENTRA', PROFILE_FIELD_FROM_ENTRA_MESSAGE, { value: String((values as Record<string, unknown>)[field] ?? '') }));
+        }
       }
       const item: Normalized = { email, existing, role, values };
       normalized.push(item);

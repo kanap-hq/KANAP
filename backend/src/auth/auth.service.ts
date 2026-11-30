@@ -20,6 +20,7 @@ import { PasswordResetToken } from './password-reset-token.entity';
 import { isDevelopmentEnv, requireJwtSecret } from '../common/env';
 import { AuthRefusedException } from './auth-refused.exception';
 import { passwordFollowsRule } from './password-rules';
+import { lockPeople } from '../roles/role-grant-ceiling';
 import type { AuthEventReason } from '../audit/security-events';
 
 function hashToken(token: string): string {
@@ -398,6 +399,9 @@ export class AuthService {
       throw new BadRequestException('invalid token payload');
     }
     const resetRepo = opts?.manager ? opts.manager.getRepository(PasswordResetToken) : this.passwordResetTokenRepo;
+    // The person first, then their links: the order of every writer of both (a change of one's own
+    // password, an invitation), so a reset and a change at once run one after the other.
+    await lockPeople(opts?.manager ?? this.passwordResetTokenRepo.manager, [payload.sub]);
     const tokenHash = hashToken(token);
     const resetToken = await resetRepo.findOne({
       where: {

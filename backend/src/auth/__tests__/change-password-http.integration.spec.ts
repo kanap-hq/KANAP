@@ -599,6 +599,50 @@ async function main() {
       assert.ok((await hashOf()) === before, 'the password stays');
     });
 
+    // A reset by link while a change of password runs: both take the person, then their links,
+    // so one waits for the other and neither fails. The change starts once the reset has marked
+    // its link, and finds the password the reset set.
+    await section('a reset by link during a change', async () => {
+      const yan = await addPerson(c, 'yan');
+      const link = await resetLink(yan);
+      const realFindById = users.findById.bind(users);
+      let changing: Promise<Awaited<ReturnType<typeof change>>> | null = null;
+      (users as any).findById = async (...args: Parameters<UsersService['findById']>) => {
+        if (!changing) {
+          changing = change(c, tokenOf(yan), { current_password: PASSWORD, new_password: 'Probe-yan-2026' });
+          await new Promise((resolve) => setTimeout(resolve, 300));
+        }
+        return realFindById(...args);
+      };
+      let reset: Awaited<ReturnType<typeof complete>>;
+      try {
+        reset = await complete(link, 'Probe-yan-reset-2026');
+      } finally {
+        (users as any).findById = realFindById;
+      }
+      const changed = await changing!;
+      assert.equal(reset.status, 201, JSON.stringify(reset.body));
+      assert.equal(changed.status, 400, JSON.stringify(changed.body));
+      assert.equal(changed.body.code, 'CURRENT_PASSWORD_INVALID', 'the change read the password the reset set');
+    });
+
+    // The users import: a row that changes a field the directory writes is refused, naming the
+    // field; a row that keeps them applies the rest. A change of status alone passes on the
+    // service the record calls.
+    await section('import and record of a directory account', async () => {
+      const csv = (text: string) => ({ buffer: Buffer.from(text, 'utf8'), originalname: 'users.csv', mimetype: 'text/csv', size: text.length } as any);
+      const importRows = (text: string) => inTenant(a.tenantId, (m) => users.importCsv({ file: csv(text), dryRun: false, userId: a.ada.id }, { manager: m })) as Promise<any>;
+      const nameOf = () => inTenant(a.tenantId, (m) => m.query(`SELECT first_name, status FROM users WHERE tenant_id = $1 AND id = $2`, [a.tenantId, a.lin.id])).then((r) => r[0]);
+      const refused = await importRows(`email,first_name,last_name\n${a.lin.email},Other,Probe\n`);
+      assert.equal(refused.ok, false);
+      assert.ok(refused.errors.some((error: any) => error.code === 'PROFILE_FIELD_FROM_ENTRA' && JSON.stringify(error).includes('first_name')), JSON.stringify(refused.errors));
+      assert.equal((await nameOf()).first_name, 'Lin', 'nothing written');
+      const kept = await importRows(`email,first_name,last_name,status\n${a.lin.email}, Lin ,Probe,disabled\n`);
+      assert.equal(kept.ok, true, JSON.stringify(kept.errors));
+      assert.deepEqual(await nameOf(), { first_name: 'Lin', status: 'disabled' });
+      assert.equal((await byAdmin(a, a.max, { status: 'disabled' })).status, 'disabled', 'a status change without the directory fields');
+    });
+
     if (failures.length) console.error(failures.join('\n'));
     assert.deepEqual(failures, [], 'every section passes');
 
