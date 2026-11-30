@@ -40,7 +40,7 @@ Les mots de passe, les liens de connexion et les jetons ne sont jamais écrits d
 
 ## Durée de conservation
 
-Les événements de connexion et de session sont supprimés après **365 jours**. Les modifications de données, les modifications de rôles et les exports sont conservés sans limite de durée.
+Les événements de connexion et de session sont supprimés après **365 jours** par défaut ; l'installation règle cette conservation sur sa page [Sécurité](security.md). Les modifications de données, les modifications de rôles et les exports sont conservés sans limite de durée.
 
 ## Ce que vous pouvez faire
 

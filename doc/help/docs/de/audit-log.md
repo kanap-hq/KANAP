@@ -40,7 +40,7 @@ Passwörter, Anmelde-Links und Tokens werden nie ins Protokoll geschrieben. Vers
 
 ## Wie lange Einträge aufbewahrt werden
 
-Anmelde- und Sitzungsereignisse werden nach **365 Tagen** gelöscht. Datenänderungen, Rollenänderungen und Exporte werden ohne zeitliche Begrenzung aufbewahrt.
+Anmelde- und Sitzungsereignisse werden standardmäßig nach **365 Tagen** gelöscht; die Installation legt diese Aufbewahrung auf ihrer Seite [Sicherheit](security.md) fest. Datenänderungen, Rollenänderungen und Exporte werden ohne zeitliche Begrenzung aufbewahrt.
 
 ## Was Sie tun können
 

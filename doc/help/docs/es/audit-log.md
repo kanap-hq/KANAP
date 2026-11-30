@@ -40,7 +40,7 @@ Las contraseñas, los enlaces de acceso y los tokens nunca se escriben en el reg
 
 ## Cuánto tiempo se conservan las entradas
 
-Los eventos de acceso y de sesión se eliminan después de **365 días**. Los cambios de datos, los cambios de roles y las exportaciones se conservan sin límite de tiempo.
+Los eventos de acceso y de sesión se eliminan después de **365 días** por defecto; la instalación define esta conservación en su página [Seguridad](security.md). Los cambios de datos, los cambios de roles y las exportaciones se conservan sin límite de tiempo.
 
 ## Qué puede hacer
 
