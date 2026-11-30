@@ -200,6 +200,9 @@ async function testMigration() {
       )
     `);
     await runner.query(`INSERT INTO installation_security_settings (session_idle_seconds, invitation_link_seconds) VALUES (0, 172800)`);
+    // A table whose reset link is not a whole number of minutes: repaired the same way.
+    await runner.query(`ALTER TABLE installation_security_settings ADD COLUMN password_reset_link_seconds integer`);
+    await runner.query(`UPDATE installation_security_settings SET password_reset_link_seconds = 330`);
     await migration.up(runner);
     await migration.up(runner);
     const [row] = await runner.query(
@@ -221,7 +224,8 @@ async function testMigration() {
       for (const value of [setting.min, setting.max]) {
         await runner.query(`UPDATE installation_security_settings SET ${setting.column} = $1`, [value]);
       }
-      for (const value of [setting.min - 1, setting.max + 1]) {
+      // Out of the bounds, and for a duration a value that is not a whole number of minutes.
+      for (const value of [setting.min - 1, setting.max + 1, ...(setting.type === 'duration' ? [setting.min + 30] : [])]) {
         await runner.query('SAVEPOINT refused');
         await assert.rejects(() => runner.query(`UPDATE installation_security_settings SET ${setting.column} = $1`, [value]), Error, `${setting.column} = ${value}`);
         await runner.query('ROLLBACK TO SAVEPOINT refused');

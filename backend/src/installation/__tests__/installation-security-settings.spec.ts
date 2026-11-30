@@ -120,11 +120,17 @@ function testWrites() {
     ['session_idle_seconds', 1800.5, 15 * MINUTE, 30 * DAY],
     ['session_idle_seconds', '4h', 15 * MINUTE, 30 * DAY],
     ['session_idle_seconds', true, 15 * MINUTE, 30 * DAY],
+    // A duration set on the screen is a whole number of minutes: an e-mail states a link's lifetime in minutes.
+    ['password_reset_link_seconds', 330, 5 * MINUTE, 7 * DAY],
+    ['session_idle_seconds', 15 * MINUTE + 1, 15 * MINUTE, 30 * DAY],
+    ['invitation_link_seconds', 2 * DAY + 30, HOUR, 30 * DAY],
   ];
   for (const [key, value, min, max] of cases) {
     const error = refusal(() => write({ [key]: value }));
-    assert.deepEqual([error.code, error.setting, error.details], ['installation_setting_invalid', key, { min, max }], `${key} ${String(value)}`);
+    const step = key === 'sign_in_event_retention_days' ? {} : { step: MINUTE };
+    assert.deepEqual([error.code, error.setting, error.details], ['installation_setting_invalid', key, { min, max, ...step }], `${key} ${String(value)}`);
   }
+  assert.deepEqual([...write({ password_reset_link_seconds: 6 * MINUTE })], [['password_reset_link_seconds', 6 * MINUTE]], 'whole minutes pass');
   const locked = resolveDomain(SECURITY_INSTALLATION_DOMAIN, null, { ...BASE, INVITE_LINK_TTL: '3d' });
   const error = refusal(() => validateWrite(SECURITY_INSTALLATION_DOMAIN, { invitation_link_seconds: 2 * DAY }, locked, { canEncrypt: false, env: { ...BASE, INVITE_LINK_TTL: '3d' } }));
   assert.deepEqual([error.code, error.setting], ['installation_setting_locked', 'invitation_link_seconds']);

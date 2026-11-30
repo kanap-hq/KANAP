@@ -60,7 +60,7 @@ function renderPage() {
 }
 
 const field = (name: string) => screen.findByRole('textbox', { name }) as Promise<HTMLInputElement>;
-const retention = () => field('Sign-in events (days)');
+const retention = () => field('Sign-in events');
 const CLOUD_LINE = 'These durations apply to every workspace of the platform.';
 const NOTE = 'A new duration applies to links sent afterwards and to each session at its next renewal.';
 
@@ -123,6 +123,23 @@ describe('InstallationSecurityPage', () => {
     fireEvent.change(invitation, { target: { value: '' } });
     fireEvent.blur(invitation);
     await waitFor(() => expect(api.patch).toHaveBeenLastCalledWith('/admin/installation/security', { invitation_link_seconds: null }));
+  });
+
+  it('sends whole minutes only: no unit under the minute is offered', async () => {
+    state = stateWith({ password_reset_link_seconds: { value: 2 * 3600, source: 'database' } });
+    renderPage();
+    const reset = await field('Password reset link');
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Unit of Password reset link' }));
+    const options = (await screen.findAllByRole('option')).map((option) => option.textContent);
+    expect(options).toEqual(['minutes', 'hours', 'days']);
+    fireEvent.click(screen.getByRole('option', { name: 'minutes' }));
+    fireEvent.focus(reset);
+    fireEvent.change(reset, { target: { value: '7' } });
+    fireEvent.blur(reset);
+    await waitFor(() => expect(api.patch).toHaveBeenLastCalledWith('/admin/installation/security', { password_reset_link_seconds: 7 * 60 }));
+    for (const [, payload] of vi.mocked(api.patch).mock.calls) {
+      for (const seconds of Object.values(payload as Record<string, number>)) expect(seconds % 60).toBe(0);
+    }
   });
 
   it('refuses an inactivity under 15 minutes on the screen and sends nothing', async () => {

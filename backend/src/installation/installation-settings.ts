@@ -89,6 +89,11 @@ export type DurationSettingDeclaration = DeclarationBase & {
   /** The bounds of a value set on the screen, in seconds; the database value is read within them. */
   min: number;
   max: number;
+  /**
+   * A value set on the screen is a multiple of it, in seconds (60: whole minutes, as the screen
+   * offers them and as an e-mail states a link's lifetime). The file is not held to it.
+   */
+  step?: number;
   file: 'token' | 'link';
   /** In seconds. */
   default: Default<number>;
@@ -518,15 +523,18 @@ function validateValue(
     new InstallationSettingWriteError('installation_setting_invalid', declaration.key, message, details);
   switch (declaration.type) {
     case 'integer':
-    case 'duration':
+    case 'duration': {
+      const step = declaration.type === 'duration' ? declaration.step : undefined;
+      const details = { min: declaration.min, max: declaration.max, ...(step ? { step } : {}) };
       if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < declaration.min || raw > declaration.max) {
         const unit = declaration.type === 'duration' ? ' seconds' : '';
-        throw invalid(`${declaration.key} must be a whole number from ${declaration.min} to ${declaration.max}${unit}.`, {
-          min: declaration.min,
-          max: declaration.max,
-        });
+        throw invalid(`${declaration.key} must be a whole number from ${declaration.min} to ${declaration.max}${unit}.`, details);
+      }
+      if (step && raw % step !== 0) {
+        throw invalid(`${declaration.key} must be a multiple of ${step} seconds.`, details);
       }
       return raw;
+    }
     case 'boolean':
       if (typeof raw !== 'boolean') throw invalid(`${declaration.key} must be true or false.`);
       return raw;

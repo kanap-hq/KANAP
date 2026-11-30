@@ -1,13 +1,16 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-/** The bounds of the security settings, as the screen and the API hold them (security-installation-settings.domain.ts). */
+/**
+ * The bounds of the security settings, as the screen and the API hold them
+ * (security-installation-settings.domain.ts): a duration is a whole number of minutes.
+ */
 const CHECKS: ReadonlyArray<{ name: string; column: string; check: string }> = [
-  // 15 minutes to 30 days.
-  { name: 'installation_security_settings_session_idle_check', column: 'session_idle_seconds', check: 'session_idle_seconds BETWEEN 900 AND 2592000' },
-  // 5 minutes to 7 days.
-  { name: 'installation_security_settings_reset_link_check', column: 'password_reset_link_seconds', check: 'password_reset_link_seconds BETWEEN 300 AND 604800' },
-  // 1 hour to 30 days.
-  { name: 'installation_security_settings_invitation_link_check', column: 'invitation_link_seconds', check: 'invitation_link_seconds BETWEEN 3600 AND 2592000' },
+  // 15 minutes to 30 days, whole minutes.
+  { name: 'installation_security_settings_session_idle_check', column: 'session_idle_seconds', check: 'session_idle_seconds BETWEEN 900 AND 2592000 AND session_idle_seconds % 60 = 0' },
+  // 5 minutes to 7 days, whole minutes.
+  { name: 'installation_security_settings_reset_link_check', column: 'password_reset_link_seconds', check: 'password_reset_link_seconds BETWEEN 300 AND 604800 AND password_reset_link_seconds % 60 = 0' },
+  // 1 hour to 30 days, whole minutes.
+  { name: 'installation_security_settings_invitation_link_check', column: 'invitation_link_seconds', check: 'invitation_link_seconds BETWEEN 3600 AND 2592000 AND invitation_link_seconds % 60 = 0' },
   // 30 to 3,650 days.
   { name: 'installation_security_settings_sign_in_retention_check', column: 'sign_in_event_retention_days', check: 'sign_in_event_retention_days BETWEEN 30 AND 3650' },
 ];
