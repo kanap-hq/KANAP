@@ -677,10 +677,9 @@ describe('OperationGrid, drawn', () => {
     return { heights: once(heights), layouts: once(layouts) };
   }
 
-  // A page as wide as the lines need with no scroll bar, too narrow with one: the page's bar comes with a
-  // tall image and goes with a short one.
-  it('chooses one layout for an image whatever the page\'s scroll bar does when it comes', async () => {
-    const page = layOut(2400, { bar: (boxHeight) => (boxHeight > 300 ? 10 : 0) });
+  /** Lines to draw, and the grid that draws them, at a page that may have a scroll bar. */
+  function linesPage(bar: (boxHeight: number) => number) {
+    const page = layOut(2400, { bar });
     let api: GridApi | null = null;
     const onDrawn = vi.fn();
     const names = (count: number) => Array.from({ length: count }, (_, index) => `Line ${index + 1}`);
@@ -692,23 +691,36 @@ describe('OperationGrid, drawn', () => {
       </ThemeProvider>
     );
     const view = render(drawLines(1, 'short', true));
-    await waitFor(() => { page.report(); expect(onDrawn).toHaveBeenCalledWith('short'); }, { timeout: 3000 });
-    view.rerender(drawLines(1, 'short', false));
-    // The lines' smallest width and the grid's borders: the page gives 5 px more, less the bar's 10 px.
-    const smallest = api!.getColumns()!.reduce((sum, column) => sum + (column.getColDef().minWidth ?? 0), 0) + 2;
-    page.setRoom(smallest + 2 + 5);
-    const steps: Array<{ name: string; layouts: boolean[] }> = [{ name: 'short', layouts: (await settle(page)).layouts }];
-    for (const [name, count] of [['tall', 10], ['short again', 1], ['tall again', 10]] as const) {
-      view.rerender(drawLines(count, name, true));
-      await waitFor(() => { page.report(); expect(onDrawn).toHaveBeenCalledWith(name); }, { timeout: 3000 });
-      view.rerender(drawLines(count, name, false));
-      steps.push({ name, layouts: (await settle(page)).layouts });
+    const show = async (count: number, key: string) => {
+      view.rerender(drawLines(count, key, true));
+      await waitFor(() => { page.report(); expect(onDrawn).toHaveBeenCalledWith(key); }, { timeout: 3000 });
+      view.rerender(drawLines(count, key, false));
+    };
+    // The page's width, scroll bar included, from which the grid is wide: its lines' smallest width and its
+    // borders, with the room of a page's scroll bar kept (17 px) and the grid's borders.
+    const threshold = () => api!.getColumns()!.reduce((sum, column) => sum + (column.getColDef().minWidth ?? 0), 0) + 2 + 17 + 2;
+    return { page, show, threshold, view };
+  }
+
+  // A tall image brings the page's 10 px scroll bar, a short one takes it away: at a page just wide enough,
+  // and a pixel short of it, each image is drawn in the layout the page's width without its bar gives.
+  it('chooses the layout of an image on the page\'s width without its scroll bar, the bar there or not', async () => {
+    const { page, show, threshold } = linesPage((boxHeight) => (boxHeight > 300 ? 10 : 0));
+    await waitFor(() => { page.report(); expect(page.look().height).not.toBeNull(); }, { timeout: 3000 });
+    await show(1, 'first');
+    const wideFrom = threshold();
+    const table: Array<{ width: number; image: string; layouts: boolean[] }> = [];
+    for (const width of [wideFrom, wideFrom - 1]) {
+      page.setRoom(width);
+      await settle(page);
+      for (const [image, count] of [['short', 1], ['tall', 10], ['short again', 1], ['tall again', 10]] as const) {
+        await show(count, `${width} ${image}`);
+        table.push({ width, image, layouts: (await settle(page)).layouts });
+      }
     }
-    // Each image keeps the layout it was drawn in, the page's scroll bar there or not.
-    const [first] = steps[0].layouts;
-    expect(steps).toEqual(steps.map(({ name }) => ({ name, layouts: [first] })));
+    expect(table).toEqual(table.map(({ width, image }) => ({ width, image, layouts: [width >= wideFrom] })));
     page.stop();
-  });
+  }, 60000);
 
   // An effect's tabs show other lines of the same image, with no wait: the lines that are not copied are on
   // two lines, and AG Grid gives each row its height once it has drawn its cells.
