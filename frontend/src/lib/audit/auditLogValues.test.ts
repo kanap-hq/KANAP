@@ -565,7 +565,7 @@ describe('formatAuditValue', () => {
       expect(said('fr', model), JSON.stringify(model)).toBe(french);
     }
     // A number not written in plain decimals, a day the calendar does not have, a time of day: as sent.
-    for (const model of [number('equals', 1e-21), number('equals', 1.5e-20), number('equals', 1e21), date('equals', '2026-02-30 00:00:00'), date('equals', '2026-13-45 00:00:00'), date('equals', '2026-01-31 10:00:00')]) {
+    for (const model of [number('equals', 1e-21), number('equals', 1.5e-20), number('equals', 1e21), number('equals', 12345678901234567890), date('equals', '2026-02-30 00:00:00'), date('equals', '2026-13-45 00:00:00'), date('equals', '2026-01-31 10:00:00')]) {
       expect(said('en', model)).toBe(`Name: ${JSON.stringify(model)}`);
       expect(said('fr', model)).toBe(`Nom : ${JSON.stringify(model)}`);
     }
@@ -591,9 +591,10 @@ describe('formatAuditValue', () => {
     expect(named.title).toBeUndefined();
     expect(named.text).not.toContain('Identifier');
     const sentParts = (shown: { parts?: Array<{ text: string; raw?: boolean }> }) => (shown.parts ?? []).filter((part) => part.raw).map((part) => part.text).join('');
-    // Column filters with no column stay among the others, as sent; a column with no name shows its name as sent.
-    expect(read({ filters: '{}' }).text).toBe('Other parameters: filters={}');
-    expect(read({ filters: {} }).text).toBe('Other parameters: filters={}');
+    // The grid's "no filter" reads as nothing: an object with no column, a column whose model is null.
+    for (const filters of ['{}', {}, { status: null }, '{"status":null,"name":null}']) expect(read({ filters }).text).toBe(read({}).text);
+    expect(read({ filters: { status: null, name: { filterType: 'text', type: 'equals', filter: 'abc' } } }).text).toBe('Name: = abc');
+    // A column with no name shows its name as sent.
     expect(sentParts(read({ filters: { '': { filterType: 'text', type: 'equals', filter: 'abc' } } }))).toBe('""');
     expect(read({ filters: { '': { filterType: 'text', type: 'equals', filter: 'abc' } } }).text).toBe('"": = abc');
     // A dimension the report groups by is an id: any other text after `axis:` is shown as sent, whole.

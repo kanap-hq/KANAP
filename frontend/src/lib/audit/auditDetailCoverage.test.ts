@@ -664,6 +664,7 @@ describe('audit log detail coverage', () => {
         if (unknownKeys.length + emptyKeys.length > 0 && (others.length !== 1 || !lines[lines.length - 1].startsWith(othersLabel))) problems.push(`${locale} ${JSON.stringify(query).slice(0, 80)}: "${othersLabel}" not the one last line`);
         if (unknownKeys.length + emptyKeys.length === 0 && others.length > 0) problems.push(`${locale} ${JSON.stringify(query).slice(0, 80)}: "${othersLabel}" with no parameter to hold`);
         // Every key sent is in the detail: a line of its own (a filter, one per column), or under "Other parameters".
+        // Its two exceptions, the grid's "no filter": `filters` with no column, a column whose model is null (not drawn here).
         const ownLines = display.text === DASH ? 0 : lines.filter((line) => !line.startsWith(othersLabel)).length;
         const keyLines = Object.keys(query).filter((key) => key !== 'filters' && !unknownKeys.includes(key) && !emptyKeys.includes(key)).length + (filter ? 1 : 0);
         if (ownLines !== keyLines) problems.push(`${locale} ${JSON.stringify(query).slice(0, 80)}: ${ownLines} lines for ${keyLines} keys`);
@@ -750,6 +751,11 @@ describe('audit log detail coverage', () => {
       const lt = i18n.getFixedT(locale, 'admin') as unknown as Translate;
       const display = formatAuditValue({ filters: JSON.stringify({ name: model }) }, 'query', { locale, t: lt, table: 'export', snapshot: { resource: 'contracts' } });
       const { raw } = splitParts(display);
+      // A column whose model is null: the grid's "no filter", no line.
+      if (model === null) {
+        if (display.text !== DASH) problems.push(`${locale} null: "${display.text}", expected no line`);
+        return;
+      }
       const form = model && typeof model === 'object' && !Array.isArray(model) ? formOf(model as Record<string, unknown>) : undefined;
       if (!form) {
         if (raw.join('') !== JSON.stringify(model)) problems.push(`${locale} ${JSON.stringify(model)}: not as sent (${display.text})`);

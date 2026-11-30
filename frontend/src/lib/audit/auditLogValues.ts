@@ -2420,7 +2420,8 @@ function isCleanText(value: unknown): value is string {
 function filterField(field: string, kind: FilterFieldKind, value: unknown, context: AuditValueContext): ExportPiece | null {
   if (kind === 'number') {
     // A number written in plain decimals, said in the reader's format only when that keeps every digit.
-    if (typeof value !== 'number' || !/^-?\d+(\.\d+)?$/.test(String(value))) return null;
+    // Beyond the safe integers, the number already lost digits when the screen read it.
+    if (typeof value !== 'number' || Math.abs(value) > Number.MAX_SAFE_INTEGER || !/^-?\d+(\.\d+)?$/.test(String(value))) return null;
     const parts = new Intl.NumberFormat(context.locale, { maximumFractionDigits: 20 }).formatToParts(value);
     const digits = parts.map((part) => (part.type === 'group' ? '' : part.type === 'decimal' ? '.' : part.type === 'minusSign' ? '-' : part.value)).join('');
     return digits === String(value) ? plainPiece(parts.map((part) => part.value).join('')) : null;
@@ -2471,7 +2472,11 @@ function readFilterModel(field: string, model: Record<string, unknown>, context:
   return head ? joinPieces([plainPiece(head), ...said], ' ') : null;
 }
 
-/** One column filter: read in words when it is one of the forms the grid writes, else as sent (compact JSON). */
+/**
+ * One column filter: read in words when it is one of the forms the grid writes, else as sent
+ * (compact JSON). The reader's only two silences are the grid's "no filter": `filters` with no
+ * column, and a column whose model is exactly null (`formatExportQuery` leaves both out).
+ */
 function filterPiece(field: string, filter: unknown, context: AuditValueContext): ExportPiece {
   const read = isPlainObject(filter) ? readFilterModel(field, filter, context) : null;
   return read ?? rawValue(compactJson(filter), context);
@@ -2507,17 +2512,16 @@ function formatExportQuery(query: Record<string, unknown>, context: AuditValueCo
   for (const [key, value] of Object.entries(query)) {
     if (key === 'filters') {
       const model = parseObject(value);
-      // An object of column filters, one line per column; with no column, it stays among the others, as sent.
-      if (model && Object.keys(model).length > 0) {
+      // An object of column filters, one line per column. The reader's only two silences, both the
+      // grid's way of saying "no filter": an object with no column (`{}`), and a column whose model
+      // is exactly null. Any other form of `filters` stays among the other parameters, as sent.
+      if (model) {
         for (const [field, filter] of Object.entries(model)) {
+          if (filter === null) continue;
           // A column with no name: its name shown as sent, so the filter never reads without its column.
           const name = field.trim() ? filterName(field, context) : rawValue(compactJson(field), context);
           lines.push(pairPiece(name, filterPiece(field, filter, context), context.locale));
         }
-        continue;
-      }
-      if (model) {
-        others.push(otherParamPiece(key, value, context));
         continue;
       }
     }
