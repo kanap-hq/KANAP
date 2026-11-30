@@ -7878,6 +7878,50 @@ async function testPollerBoundsTheListingOnEveryCategoryChosen() {
   assert.deepEqual(requestedScopes[0].categoryRootIds, ['access', 'network'], 'the listing is bounded on both categories');
 }
 
+async function testPreviewBoundsTheListingOnEveryCategoryChosen() {
+  const { manager } = createMemoryManager();
+  const context = createContext(manager);
+  const queue = new AiAgentWorkQueueService();
+  const definition = await enableHelpdeskNewTicketsOnly(context, queue, { maxTicketsPerCycle: 3, maxProviderRequestsPerCycle: 3 });
+  const requestedScopes: any[] = [];
+  const provider = {
+    listTicketsForScope: async (_context: unknown, input: any) => {
+      requestedScopes.push(input.scope);
+      return { ok: true, data: { tickets: [] }, evidence: [] };
+    },
+  };
+  const service = new AiAgentControlService(
+    {} as any,
+    {} as any,
+    {} as any,
+    { findEnabledTargets: async () => [] } as any,
+    { ticketing: async () => provider } as any,
+    queue,
+  );
+  const targeting = (mode: string) => ({
+    ...(definition.scope_policy_json as Record<string, unknown>),
+    mode,
+    targeting: {
+      schema_version: 1,
+      combinator: 'and',
+      predicates: [
+        { field: 'entity', operator: 'in', value: ['acme-helpdesk', 'acme-field'] },
+        { field: 'category', operator: 'in', value: ['access', 'network'] },
+        ...(mode === 'new_tickets_only' ? [{ field: 'created_at', operator: 'gte', value: { relative_hours: 24 } }] : []),
+      ],
+    },
+  });
+  // Both reads of the preview: new tickets and every open ticket.
+  await service.previewAgentTargeting(context, definition.id, { scope_policy_json: targeting('new_tickets_only') });
+  await service.previewAgentTargeting(context, definition.id, { scope_policy_json: targeting('all_open') });
+  assert.deepEqual(requestedScopes.map((scope) => scope.mode), ['new_tickets_only', 'all_open']);
+  for (const scope of requestedScopes) {
+    assert.deepEqual([scope.entityId, scope.categoryId], [null, null]);
+    assert.deepEqual(scope.entityRootIds, ['acme-helpdesk', 'acme-field'], 'the preview is bounded on both entities');
+    assert.deepEqual(scope.categoryRootIds, ['access', 'network'], 'the preview is bounded on both categories');
+  }
+}
+
 async function testPhase135TargetingPreviewUsesControlPlaneAgentInvolvedAndRejectsUnbounded() {
   const { manager } = createMemoryManager();
   const context = createContext(manager);
@@ -18805,6 +18849,7 @@ async function run() {
   await testPhase137TargetingOptionsAreProviderScopedAndCached();
   await testPhase136PollerUsesPredicateDerivedScopeInsteadOfLegacyMode();
   await testPollerBoundsTheListingOnEveryCategoryChosen();
+  await testPreviewBoundsTheListingOnEveryCategoryChosen();
   await testPhase135TargetingPreviewUsesControlPlaneAgentInvolvedAndRejectsUnbounded();
   await testPhase135TargetStateSchedulingWakeOnChangeAndSelfWrite();
   await testPendingProposalOccupancyEmptyRunAndReplaceOnWrite();
