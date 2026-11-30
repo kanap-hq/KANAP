@@ -253,7 +253,7 @@ Tool-specific or private notes live in each tool's local files, never here.
 - Browser automation in a hidden tab: CSS transitions do not advance, so colours read stale after a
   theme toggle. Finish them first: `el.getAnimations().forEach(a => a.finish())`.
 - UI changes are also verified in a browser, in light **and** dark mode.
-- Screens are also checked at a fractional display scale (150 % is common): launch Chromium with
+- Screens are also checked at a fractional display scale (150% is common): launch Chromium with
   `--force-device-scale-factor=1.5`. Playwright's `deviceScaleFactor` option does not reproduce it:
   borders stay at 1 px.
 
