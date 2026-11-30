@@ -349,7 +349,7 @@ function sameWord(token: string, word: string): boolean {
  * How close a word of the screen is to a word of the query: 1 the same word (or the whole word of a
  * compound searched by its head: "startseite"), 0.75 the word followed by a letter or two ("gel",
  * "geler"; "limit", "limite"), 0.5 a word that only shares its stem ("lange", "language";
- * "presupuesto", "presupuestaria").
+ * "presupuesto", "presupuestaria") or ends with the word ("spalten", "budgetspalten").
  */
 function closeness(token: string, word: string, whole?: string): number {
   if (sameWord(token, word) || (whole !== undefined && sameWord(token, whole))) return 1;
@@ -378,10 +378,18 @@ function field(kind: Field['kind'], words: SettingsWords | Record<AiScreenLangua
   return { kind, tokens: new Set([...languages.flat(), ...extra.flat()]), languages, optional: extra, settingIndex };
 }
 
-/** The one predicate of the search: a word is in a field when a word of the field starts with it. */
+/**
+ * The one predicate of the search: a word of the screen starts with the word's stem, or, for a word
+ * of five letters or more, ends with the word: the end of a compound word ("spalten",
+ * "Budgetspalten"; "farbe", "Primärfarbe").
+ */
+function tokenMatches(token: string, word: string): boolean {
+  return token.startsWith(stem(word)) || (word.length >= 5 && token.endsWith(word));
+}
+
+/** A word is in a field when one of its words matches it (`tokenMatches`). */
 function fieldMatches(target: Field, word: string): boolean {
-  const start = stem(word);
-  for (const token of target.tokens) if (token.startsWith(start)) return true;
+  for (const token of target.tokens) if (tokenMatches(token, word)) return true;
   return false;
 }
 
@@ -433,17 +441,16 @@ type Match = {
 function matchFields(fields: Field[], words: string[], language: AiScreenLanguage | null, mirror: SettingsPagesMirror, wholes: Map<string, string>): Match | null {
   const found = words.filter((word) => fields.some((item) => fieldMatches(item, word)));
   if (found.length === 0) return null;
-  const starts = (token: string, word: string) => token.startsWith(stem(word));
-  const asked = (token: string) => words.some((word) => starts(token, word));
+  const asked = (token: string) => words.some((word) => tokenMatches(token, word));
   // The value of a word in one language of a field: 0 when that language does not hold it.
   const value = (item: Field, code: number, word: string) => {
     const own = item.languages[code];
     const extra = item.optional[code].filter(asked);
     const all = [...own, ...extra];
-    if (!all.some((token) => starts(token, word))) return 0;
+    if (!all.some((token) => tokenMatches(token, word))) return 0;
     const share = all.filter(asked).length / all.length;
     const together = found.filter((other) => fieldMatches(item, other)).length / found.length;
-    return WEIGHTS[item.kind] * ((1 + share) / 2) * ((1 + together) / 2) * Math.max(...all.filter((token) => starts(token, word)).map((token) => closeness(token, word, wholes.get(word))));
+    return WEIGHTS[item.kind] * ((1 + share) / 2) * ((1 + together) / 2) * Math.max(...all.filter((token) => tokenMatches(token, word)).map((token) => closeness(token, word, wholes.get(word))));
   };
   const best = (word: string, codes: number[]) => Math.max(0, ...fields.flatMap((item) => codes.map((code) => value(item, code, word))));
   const every = AI_SCREEN_LANGUAGES.map((_, code) => code);

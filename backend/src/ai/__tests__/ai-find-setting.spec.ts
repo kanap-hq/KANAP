@@ -2,7 +2,8 @@ import * as assert from 'node:assert/strict';
 import { ForbiddenException } from '@nestjs/common';
 import { Features } from '../../config/features';
 import { AiToolRegistry } from '../ai-tool.registry';
-import { FIND_SETTING_MAX_RESULTS, findSettingQueryWords, findSettingWords, findSettings, type SettingsPageMirror, type SettingsPagesMirror } from '../ai-settings-pages';
+import { normalizeHelpText } from '../ai-help-manual.service';
+import { FIND_SETTING_MAX_RESULTS, SETTINGS_PAGES_MIRROR, findSettingQueryWords, findSettingWords, findSettings, type SettingsPageMirror, type SettingsPagesMirror } from '../ai-settings-pages';
 
 // find_setting, called as the chat and POST /mcp call a tool (`AiToolRegistry.execute`): where a
 // setting is set, in the person's language, and what this person may do there. The rights, the
@@ -113,7 +114,8 @@ async function testTheReportingCurrencyInFourLanguages() {
     ];
     for (const [language, query, menuPath] of cases) {
       const result = await find(ADMINISTRATOR, { query, language });
-      assert.deepEqual(result.items.map((item: any) => [item.id, item.menu_path]), [['budget.currency', menuPath]], language);
+      // First: "Währung" also ends "Aufbewahrung" (the retention of the Kad page), a lead behind it.
+      assert.deepEqual([result.items[0].id, result.items[0].menu_path], ['budget.currency', menuPath], language);
       assert.equal(result.language, language);
     }
     // The four languages are searched at once, whatever the language of the result.
@@ -576,6 +578,40 @@ async function testEverydayQuestions() {
   });
 }
 
+// The end of a compound word typed alone finds the page whose word ends with it, among the first
+// three; a page that holds the word itself stays before a page reached only by the end of a word.
+async function testTheEndOfACompoundWord() {
+  const ENDS: Array<[string, string]> = [
+    ['spalten', 'budget.columns'], ['kennzahlen', 'budget.metrics-copy'], ['zonen', 'it.settings-lists'],
+    ['kriterien', 'portfolio.settings-criteria'], ['werte', 'portfolio.settings-skills'], ['farben', 'org.branding'],
+    ['farbe', 'org.branding'], ['konten', 'held'], ['bereich', 'budget.allocation-default'], ['zugriff', 'org.data-access'],
+    ['daten', 'org.sample-data'], ['quellen', 'budget.metrics-copy'], ['kategorien', 'it.settings-lists'],
+    ['rollen', 'it.settings-lists'], ['zeilen', 'agents.shared-context'], ['phasen', 'held'], ['laden', 'org.users'],
+  ];
+  const words = (page: SettingsPageMirror) => [page.label, ...page.settings.map((setting) => setting.label)]
+    .flatMap((label) => Object.values(label).flat()).concat(Object.values(page.menu).flat())
+    .flatMap((text) => normalizeHelpText(String(text)).split(/[^a-z0-9]+/).filter(Boolean));
+  await withMode(false, async () => {
+    const wrong: string[] = [];
+    const idOf = (item: any) => ('held_by' in item ? 'held' : item.id);
+    for (const [end, expected] of ENDS) {
+      const ids = (await find(ADMINISTRATOR, { query: end, language: 'de' })).items.map(idOf);
+      if (!ids.slice(0, 3).includes(expected)) wrong.push(`${end}: ${ids.slice(0, 3)}, expected ${expected}`);
+    }
+    for (const word of ['sprache', 'forme', 'porte', 'plano', 'wahrung', 'vider', 'table', 'poner', 'terminado']) {
+      const own = SETTINGS_PAGES_MIRROR.pages.filter((page) => words(page).some((token) => token === word || token === `${word}s`)).map((page) => page.id);
+      const byEnd = SETTINGS_PAGES_MIRROR.pages.filter((page) => !own.includes(page.id) && words(page).some((token) => token.endsWith(word) && token !== word)).map((page) => page.id);
+      for (const language of ['en', 'fr', 'de', 'es'] as const) {
+        const ids = (await find(ADMINISTRATOR, { query: word, language })).items.map(idOf);
+        const lastOwn = Math.max(-1, ...own.map((id) => ids.indexOf(id)));
+        const firstByEnd = Math.min(...byEnd.map((id) => ids.indexOf(id)).filter((index) => index >= 0));
+        if (lastOwn > firstByEnd) wrong.push(`${word} (${language}): ${ids}`);
+      }
+    }
+    assert.deepEqual(wrong, []);
+  });
+}
+
 // Within one class of match, whatever the registry order: a page the person opens, then a page
 // they do not open, then the setting held by the operator.
 function testTheOrderWithinAClassOfMatch() {
@@ -650,6 +686,7 @@ async function run() {
   await testTheCardsOfTheIntegrationsPage();
   await testTheAdministratorRoleForALimitedPerson();
   await testEverydayQuestions();
+  await testTheEndOfACompoundWord();
   testTheOrderWithinAClassOfMatch();
   await testMcpLinksAndLanguages();
   await testTheToolForEveryAssistantUser();

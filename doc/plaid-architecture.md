@@ -731,7 +731,8 @@ and `more_settings_need` gives the right asked by settings found on a card they 
 without naming them. Asked by its name, such a page opens when the person sees one of its
 cards. `ai-settings-access.spec.ts` checks these on a table of persons. A result is a page that holds at least one word of the
 question (accents and case aside, the question read composed (NFC), the four languages at once, whatever the person's; a word
-of a field starts with it, a plural ending or a final vowel aside). Each says `words_found`
+of a field starts with it, a plural ending or a final vowel aside, or, for a word of five letters
+or more, ends with it, as the end of a compound word: "spalten", "Budgetspalten"). Each says `words_found`
 and `words_not_found`, the words of the question it holds and those it does not, as written;
 the tool description, the chat prompt and the MCP instructions tell the model that the results
 are leads ranked by likelihood, to choose the page whose name and settings answer the question,
@@ -743,7 +744,7 @@ weight (the page's own name 4, a setting 2, the menu 1; the pages of a person's 
 named with "My account" when the question says it), times (1 + the part of the field's words
 the question holds) / 2, times (1 + the part of the words found that the field holds) / 2,
 times how close the word is (1 the word or its plural, 0.75 the word and one or two more
-letters, 0.5 a word that only shares its stem). At an equal note, a page the person opens,
+letters, 0.5 a word that only shares its stem or ends with the word). At an equal note, a page the person opens,
 then one they do not, then the setting held by the operator; then the words found in the
 person's language. Every profile of the chat that
 offers tools offers `find_setting` (the web profile with web search); the profile of a message
