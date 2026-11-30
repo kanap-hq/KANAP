@@ -722,6 +722,36 @@ describe('OperationGrid, drawn', () => {
     page.stop();
   }, 60000);
 
+  // The page made wider pixel by pixel, then narrower, with its scroll bar coming with the narrow layout
+  // only, then with the wide one only: one threshold both ways, and the layout never turns back.
+  it.each([
+    ['with the narrow layout', (boxHeight: number) => (boxHeight > 470 ? 10 : 0)],
+    ['with the wide layout', (boxHeight: number) => (boxHeight > 300 && boxHeight <= 470 ? 10 : 0)],
+  ] as const)('chooses the layout on the width alone, whichever way the page goes, the scroll bar coming %s', async (_name, bar) => {
+    const { page, show, threshold } = linesPage(bar);
+    await waitFor(() => { page.report(); expect(page.look().height).not.toBeNull(); }, { timeout: 3000 });
+    await show(10, 'tall');
+    const wideFrom = threshold();
+    const widths = Array.from({ length: 13 }, (_, index) => wideFrom - 6 + index);
+    const sweep: Array<{ width: number; layouts: boolean[] }> = [];
+    let former = page.look().wide;
+    for (const width of [...widths, ...[...widths].reverse()]) {
+      page.setRoom(width);
+      const { layouts } = await settle(page);
+      sweep.push({ width, layouts: [former, ...layouts].filter((wide, at, all) => at === 0 || wide !== all[at - 1]) });
+      former = page.look().wide;
+    }
+    const expected: Array<{ width: number; layouts: boolean[] }> = [];
+    let shown = sweep[0].layouts[0];
+    for (const { width } of sweep) {
+      const wide = width >= wideFrom;
+      expected.push({ width, layouts: shown === wide ? [wide] : [shown, wide] });
+      shown = wide;
+    }
+    expect(sweep).toEqual(expected);
+    page.stop();
+  }, 60000);
+
   // An effect's tabs show other lines of the same image, with no wait: the lines that are not copied are on
   // two lines, and AG Grid gives each row its height once it has drawn its cells.
   it('gives the box the height of the lines shown at once, for each passage between the tabs of an effect', async () => {

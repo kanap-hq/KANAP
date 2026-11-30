@@ -36,8 +36,6 @@ const TITLE_CUT_CLASS = 'operation-title-cut';
 /** The header in the narrow layout (a group title, then a column title on two lines), and a row on one or two lines. */
 const NARROW_HEADER_HEIGHT = 88;
 const NARROW_ROW_HEIGHT = 40;
-/** More than a page's scroll bar is wide: the room a narrow grid needs over its smallest width to go wide again. */
-const SCROLL_BAR_ROOM = 20;
 /** The widest scroll bar a page has (a classic one; an overlay one takes none): its room is kept for it. */
 const PAGE_SCROLL_BAR = 17;
 
@@ -221,8 +219,6 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
   const [shown, setShown] = useState<{ key: string; layout?: string; lines?: string } | null>(null);
   const lines = useMemo(() => nextLines(), [rowData, footer]);
   const shownWidest = useRef<number | undefined>(widest);
-  // The layout the grid last drew in, for the margin below.
-  const shownNarrow = useRef(false);
 
   // The width the grid gets for these columns, from the room its page gives it: the box keeps to the frame
   // or takes the content area by its columns, so the width AG Grid last reported, measured for the former
@@ -240,16 +236,13 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
     if (imageRoom == null) return gridWidth;
     return gridWidth != null && boxRoom != null && Math.abs(gridWidth - boxRoom) <= 1 ? gridWidth + imageRoom - boxRoom : imageRoom;
   };
-  // A narrow grid is far shorter than a wide one: the page's scroll bar comes or goes with it, and gives
-  // the grid that much more or less room. The grid goes wide again only with that room to spare, so the
-  // scroll bar never turns it back.
-  const narrowFor = (room: number | null) => room != null && room < minWidth + (shownNarrow.current ? SCROLL_BAR_ROOM : 0);
   const imageHeld = !!drawKey && shown?.key !== drawKey;
   const room = decide(roomFor(boxWidest(imageHeld)));
   const layoutRoom = available != null && room != null && imageRoom != null
     ? operationGridRoom(available + bars - PAGE_SCROLL_BAR, widest) + room - imageRoom
     : room;
-  const narrow = narrowFor(layoutRoom);
+  // One threshold, whatever the way the page came to its width.
+  const narrow = layoutRoom != null && layoutRoom < minWidth;
   const layout = narrow ? 'normal' : 'autoHeight';
   const holding = !!drawKey && (imageHeld || shown?.layout !== layout || shown?.lines !== lines);
 
@@ -317,7 +310,6 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
   useEffect(() => {
     if (holding) return;
     shownWidest.current = widest;
-    shownNarrow.current = narrow;
   });
   // The height the box takes when it is let go, before the browser reports it: the next image may come first.
   useLayoutEffect(() => {
