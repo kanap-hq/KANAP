@@ -1,12 +1,13 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState, type ComponentType } from 'react';
 import { Box } from '@mui/material';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { AgGridReact, type AgGridReactProps, type CustomCellRendererProps } from 'ag-grid-react';
-import type { ColDef, ColGroupDef, GridApi, GridReadyEvent, GridSizeChangedEvent, IHeaderGroupParams, ITooltipParams } from 'ag-grid-community';
+import type { ColDef, ColGroupDef, GridApi, GridReadyEvent, GridSizeChangedEvent, IHeaderGroupParams } from 'ag-grid-community';
 import AgGridBox from '../AgGridBox';
 import { visuallyHiddenSx } from '../design/FieldLabel';
 import { useAgGridLocaleText } from '../grid/useAgGridLocaleText';
 import { OPERATION_DRAW_MARK, useOperationGridDrawn } from './operationGridDrawn';
+import { useOperationNameTooltip } from './operationNameTooltip';
 import {
   createOperationTextMetrics,
   OPERATION_FONT_PROBES,
@@ -62,8 +63,6 @@ const LIST_SX = {
 /** The veil on the lines and their totals while the operation calculates; the titles stay as they are. */
 const WAIT_SX = { '& .ag-body, & .ag-floating-bottom': { opacity: 0.5, pointerEvents: 'none' } } as const;
 
-/** The whole name, for the tooltip of a name cut short. */
-const nameTooltip = (params: ITooltipParams) => String(params.valueFormatted ?? params.value ?? '');
 /** The delay of the application's other tooltips (MUI's, which the theme keeps), not AG Grid's 2 s. */
 const TOOLTIP_DELAY = 100;
 
@@ -104,19 +103,23 @@ function OperationGroupHeader({ displayName }: Pick<IHeaderGroupParams, 'display
   );
 }
 
-/** What a cell is given to draw: its own renderer, if any, and the image it draws. */
-type MarkedCellProps = CustomCellRendererProps & { drawKey?: string; inner?: ComponentType<CustomCellRendererProps> };
+/** What a cell is given to draw: its own renderer, if any, the image it draws, and whether it is the line's name. */
+type MarkedCellProps = CustomCellRendererProps & { drawKey?: string; inner?: ComponentType<CustomCellRendererProps>; lineName?: boolean };
 
 /**
  * A cell as its column draws it (its renderer, else its value as AG Grid writes it), with the mark of the
  * image it was drawn for: the grid says an image drawn only once every cell in the page carries its mark,
  * so a row kept from the former image whose cells are not drawn again yet does not count.
  */
-function MarkedCell({ drawKey, inner: Inner, ...params }: MarkedCellProps) {
+function MarkedCell({ drawKey, inner: Inner, lineName, ...params }: MarkedCellProps) {
   const value = params.valueFormatted ?? params.value;
+  const text = value == null ? '' : String(value);
+  // The line's name drawn as text reads whole in a tooltip when its cell cuts it; a renderer of the
+  // page's own says its tooltip itself (`OperationLineCell`).
+  useOperationNameTooltip(params, text, !!lineName && !Inner);
   return (
     <>
-      {Inner ? <Inner {...params} /> : (value == null ? '' : String(value))}
+      {Inner ? <Inner {...params} /> : text}
       <span hidden {...{ [OPERATION_DRAW_MARK]: drawKey }} />
     </>
   );
@@ -147,7 +150,11 @@ function useOperationTextMetrics(): [OperationTextMetrics | null, (probe: HTMLDi
 
 type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'components' | 'defaultColDef' | 'domLayout' | 'onGridSizeChanged' | 'localeText' | 'tooltipShowMode' | 'tooltipShowDelay' | 'loading' | 'overlayLoadingTemplate' | 'animateRows'> & {
   columns: OperationColumnDef<Row>[];
-  /** The column that names the line (its `colId` or `field`), out of any group: kept in view when the columns do not fit. */
+  /**
+   * The column that names the line (its `colId` or `field`), out of any group: kept in view when the
+   * columns do not fit. A name cut short reads whole in a tooltip; a renderer of its own says it
+   * (`useOperationNameTooltip`).
+   */
   pinnedColumn: string;
   /** The operation is calculating its lines: a veil over them, which stay in place, and the grid busy. */
   loading?: boolean;
@@ -192,23 +199,6 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
   // AG Grid gets plain columns: their widths set from the texts, and the line pinned when the columns do
   // not fit (a pinned column keeps its smallest width; `null` unpins it, as AG Grid keeps a stateful
   // attribute left undefined).
-  // A name in a cell AG Grid draws as text shows whole in a tooltip only when it is cut, as AG Grid's
-  // `whenTruncated` does for such a cell (`CellCtrl.enableTooltipFeature`); every cell now has a renderer
-  // (`MarkedCell`), which AG Grid would always give its tooltip. A name drawn by the page's own renderer
-  // keeps the tooltip AG Grid gives it.
-  const rootRef = useRef<HTMLElement | null>(null);
-  const cutNameTooltip = useCallback((params: ITooltipParams) => {
-    const text = nameTooltip(params);
-    const { node } = params;
-    const column = params.column as { getColId?: () => string } | undefined;
-    if (!rootRef.current || !node || node.rowIndex == null || !column?.getColId) return text;
-    const rowIndex = node.rowPinned === 'bottom' ? `b-${node.rowIndex}` : node.rowPinned === 'top' ? `t-${node.rowIndex}` : String(node.rowIndex);
-    const cell = rootRef.current.querySelector<HTMLElement>(`.ag-row[row-index="${rowIndex}"] .ag-cell[col-id="${column.getColId()}"]`);
-    const value = cell?.querySelector<HTMLElement>('.ag-cell-value') ?? cell;
-    if (!value) return text;
-    return value.scrollWidth > value.clientWidth ? text : undefined;
-  }, []);
-
   const columnDefs = useMemo(() => {
     const widths = operationColumnWidths(sizes, narrow ? null : gridWidth);
     const cuts = operationTitleCuts(sizes, widths);
@@ -223,12 +213,10 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
       const marked: ColDef<Row> = {
         ...col,
         cellRenderer: MarkedCell,
-        cellRendererParams: { ...(col.cellRendererParams as object | undefined), drawKey, inner: col.cellRenderer },
+        cellRendererParams: { ...(col.cellRendererParams as object | undefined), drawKey, inner: col.cellRenderer, lineName: id === pinnedColumn },
       };
       const sized: ColDef<Row> = fit ? { ...marked, ...wraps, ...title, width: widths[id], minWidth: smallest[id] } : marked;
-      return id === pinnedColumn
-        ? { ...sized, pinned: narrow ? 'left' : null, tooltipValueGetter: col.cellRenderer ? nameTooltip : cutNameTooltip }
-        : sized;
+      return id === pinnedColumn ? { ...sized, pinned: narrow ? 'left' : null } : sized;
     };
     return columns.map((col): ColDef<Row> | ColGroupDef<Row> => ('children' in col
       ? {
@@ -237,12 +225,11 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
         children: col.children.map(leaf),
       }
       : leaf(col)));
-  }, [columns, sizes, pinnedColumn, narrow, gridWidth, drawKey, cutNameTooltip]);
+  }, [columns, sizes, pinnedColumn, narrow, gridWidth, drawKey]);
 
   // Whether the grid shows the image it was given, said once per image.
   const [api, setApi] = useState<GridApi | null>(null);
   const [root, setRoot] = useState<HTMLElement | null>(null);
-  rootRef.current = root;
   const { onGridReady } = gridProps;
   const handleGridReady = useCallback((event: GridReadyEvent<Row>) => {
     setApi(event.api as GridApi);

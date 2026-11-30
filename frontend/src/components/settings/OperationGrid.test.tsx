@@ -106,7 +106,9 @@ describe('OperationGrid', () => {
     expect(grid.props.tooltipShowMode).toBe('whenTruncated');
     // MUI's tooltips open after 100 ms (the theme keeps that delay); AG Grid's own would wait 2 s.
     expect(grid.props.tooltipShowDelay).toBe(100);
-    expect(byField().name.tooltipValueGetter({ value: 'Datacenter', valueFormatted: null })).toBe('Datacenter');
+    // The name's cell says its tooltip itself, when the pointer reaches it (\`useOperationNameTooltip\`).
+    expect(byField().name.tooltipValueGetter).toBeUndefined();
+    expect([byField().name.cellRendererParams.lineName, byField().source.cellRendererParams.lineName]).toEqual([true, false]);
     expect(byField().source.tooltipValueGetter).toBeUndefined();
     expect(grid.props.columnDefs.filter((col: any) => col.children).map((col: any) => col.headerTooltip)).toEqual(['Amounts', 'Allocations']);
   });

@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
@@ -285,35 +285,48 @@ describe('OperationGrid, drawn', () => {
     expect(shows()).toBe(true);
   });
 
-  it('shows a name whole in a tooltip only when its cell cuts it, on a line and on a total', async () => {
-    let api: GridApi | null = null;
+  it('shows a name whole in a tooltip from the first drawing, only when its cell cuts it, on a line and on a total', async () => {
     const onDrawn = vi.fn();
     const total: Row = { id: 'total', name: 'Total EUR', status: '', method: '' };
-    render(
+    const image = (names: string[], key: string) => (
       <ThemeProvider theme={createAppTheme('light')}>
-        <OperationGrid<Row> columns={COLUMNS} rowData={rows('Alpha')} pinnedColumn="name" getRowId={(p) => p.data.id} pinnedBottomRowData={[total]} drawKey="a" onDrawn={onDrawn} onGridReady={(event) => { api = event.api as GridApi; }} />
-      </ThemeProvider>,
+        {/* jsdom lays nothing out: AG Grid places its tooltip against the page's box, which has a size. */}
+        <OperationGrid<Row> columns={COLUMNS} rowData={rows(...names)} pinnedColumn="name" getRowId={(p) => p.data.id} pinnedBottomRowData={[total]} drawKey={key} onDrawn={onDrawn} popupParent={document.body} />
+      </ThemeProvider>
     );
+    const view = render(image(['Alpha', 'Beta'], 'a'));
     await waitFor(() => expect(onDrawn).toHaveBeenCalledWith('a'));
-    const grid = api!;
-    const column = grid.getColumn('name')!;
-    const tooltip = (node: any) => (column.getColDef().tooltipValueGetter as any)({ node, column, value: node.data.name, valueFormatted: null });
-    const cut = (rowIndex: string, by: number) => {
-      // The cell's text: its value's box when the cell has one, else the cell itself (as AG Grid reads it).
-      const cell = document.querySelector<HTMLElement>(`.ag-row[row-index="${rowIndex}"] .ag-cell[col-id="name"]`)!;
-      const value = cell.querySelector<HTMLElement>('.ag-cell-value') ?? cell;
-      Object.defineProperty(value, 'scrollWidth', { configurable: true, value: 100 + by });
-      Object.defineProperty(value, 'clientWidth', { configurable: true, value: 100 });
+    const nameCell = (rowIndex: string) => document.querySelector<HTMLElement>(`.ag-row[row-index="${rowIndex}"] .ag-cell[col-id="name"]`)!;
+    // The cell as the browser lays it out: as wide as its name, or narrower (the name cut).
+    const lay = (cell: HTMLElement, cut: boolean) => {
+      Object.defineProperty(cell, 'scrollWidth', { configurable: true, value: cut ? 160 : 100 });
+      Object.defineProperty(cell, 'clientWidth', { configurable: true, value: 100 });
     };
-    const line = grid.getDisplayedRowAtIndex(0)!;
-    const foot = grid.getPinnedBottomRow(0)!;
-    cut('0', 0);
-    cut('b-0', 0);
-    expect([tooltip(line), tooltip(foot)]).toEqual([undefined, undefined]);
-    cut('0', 30);
-    cut('b-0', 30);
-    expect([tooltip(line), tooltip(foot)]).toEqual(['Alpha', 'Total EUR']);
-  });
+    /** The tooltip the grid shows once the pointer has rested on the cell, then the pointer leaves. */
+    const hover = async (cell: HTMLElement) => {
+      fireEvent.mouseEnter(cell);
+      fireEvent.mouseMove(cell);
+      await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 250); }); });
+      const shown = document.querySelector('.ag-tooltip')?.textContent ?? null;
+      fireEvent.mouseLeave(cell);
+      // Gone before the pointer reaches another cell.
+      await waitFor(() => expect(document.querySelector('.ag-tooltip')).toBeNull());
+      return shown;
+    };
+    lay(nameCell('0'), true);
+    lay(nameCell('1'), false);
+    lay(nameCell('b-0'), true);
+    expect(await hover(nameCell('0'))).toBe('Alpha');
+    expect(await hover(nameCell('1'))).toBeNull();
+    expect(await hover(nameCell('b-0'))).toBe('Total EUR');
+    // The next image (its columns given again, the rows kept): the names keep their tooltip.
+    view.rerender(image(['Alpha', 'Beta', 'Gamma'], 'b'));
+    await waitFor(() => expect(onDrawn).toHaveBeenCalledWith('b'));
+    lay(nameCell('0'), true);
+    lay(nameCell('2'), true);
+    expect(await hover(nameCell('0'))).toBe('Alpha');
+    expect(await hover(nameCell('2'))).toBe('Gamma');
+  }, 15000);
 
   it('says once in the console, some seconds after, what the grid does not show of an image it cannot draw', async () => {
     // A browser that never reports the grid's width: the columns wait for it, the image is never drawn.
