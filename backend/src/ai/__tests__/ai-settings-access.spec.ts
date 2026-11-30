@@ -148,11 +148,14 @@ function testTheCardsSayWhatThePersonSees() {
   for (const mode of ['cloud', 'onprem'] as const) {
     for (const isAdministrator of [false, true]) {
       for (const dataAccessLimited of [false, true]) {
+       for (const aiOffered of [true, false]) {
         for (let mask = 0; mask < 2 ** customNames.length; mask += 1) {
-          const custom = Object.fromEntries(customNames.map((name, index) => [name, (mask & (1 << index)) !== 0]));
+          // The AI settings off in the configuration: their conditions cannot be met.
+          const custom = Object.fromEntries(customNames.map((name, index) => [name, (mask & (1 << index)) !== 0 && (aiOffered || !name.startsWith('ai'))]));
+          const offered = { aiSettingsSurface: aiOffered, aiAgentsInstance: aiOffered };
           for (const levels of levelProfiles) {
             const context: SettingsAccessContext = {
-              mode, isAdministrator, isPlatformAdmin: false, dataAccessLimited, custom,
+              mode, isAdministrator, isPlatformAdmin: false, dataAccessLimited, custom, offered,
               // As the screen: the Administrator passes every level, a limited person is refused the reserved ones.
               hasLevel: (resource, level) => isAdministrator
                 || (!(dataAccessLimited && isReservedInLimitedAccess(resource, level)) && (RANK[levels[resource]] ?? 0) >= RANK[level]),
@@ -164,13 +167,13 @@ function testTheCardsSayWhatThePersonSees() {
               const cards = [...new Map(page.settings.filter((setting) => setting.open !== null)
                 .map((setting) => [JSON.stringify(setting.open), setting])).values()];
               for (const language of ['en', 'fr'] as const) {
-                const queries: Array<[string, boolean]> = [
-                  [page.label[language], true],
-                  ...cards.map((setting): [string, boolean] => [setting.label[language], false]),
-                  [cards.slice(0, 2).map((setting) => setting.label[language]).join(' '), false],
-                  [cards.map((setting) => setting.label[language]).join(' '), false],
+                const queries: Array<[string, boolean, SettingsAccessRule | null]> = [
+                  [page.label[language], true, null],
+                  ...cards.map((setting): [string, boolean, SettingsAccessRule | null] => [setting.label[language], false, setting.open]),
+                  [cards.slice(0, 2).map((setting) => setting.label[language]).join(' '), false, null],
+                  [cards.map((setting) => setting.label[language]).join(' '), false, null],
                 ];
-                for (const [query, byName] of queries) {
+                for (const [query, byName, cardOpen] of queries) {
                   const item = findSettings({ query, language, context, features, origin: null }).items
                     .find((found) => 'id' in found && found.id === page.id) as Extract<FindSettingItem, { id: string }> | undefined;
                   const where = `${page.id} "${query}" ${JSON.stringify({ mode, isAdministrator, dataAccessLimited, custom, levels })}`;
@@ -188,6 +191,17 @@ function testTheCardsSayWhatThePersonSees() {
                     const seesCard = page.settings.some((setting) => setting.open !== null && answer(setting.open) === true);
                     assert.equal(item.you_can_open, answer(page.open) === true && seesCard, `(iii) ${where}`);
                   }
+                  // (iv) What the installation does not offer is said only then, to everyone, limited
+                  // access included: a card the AI settings hold, asked alone, is "not offered".
+                  const said = [item.right_needed, item.more_settings_need].filter((text): text is string => !!text);
+                  for (const text of said) {
+                    if (/^not offered/.test(text)) assert.equal(aiOffered, false, `(iv) ${where}: ${text}`);
+                    // Never one choice among others: an offered way is named alone.
+                    assert.doesNotMatch(text, /.not offered/, `(iv) ${where}: ${text}`);
+                  }
+                  if (!aiOffered && cardOpen && JSON.stringify(cardOpen).includes('aiSettingsSurface')) {
+                    assert.deepEqual(said, ['not offered on this installation: its configuration turns the AI settings off'], `(iv) ${where}`);
+                  }
                   if (item.you_can_open) assert.equal(answer(page.open), true, where);
                   assert.equal('path' in item, item.you_can_open, where);
                   checked += 1;
@@ -196,6 +210,7 @@ function testTheCardsSayWhatThePersonSees() {
             }
           }
         }
+       }
       }
     }
   }

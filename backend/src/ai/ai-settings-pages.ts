@@ -443,9 +443,22 @@ function customWords(name: string, language: AiScreenLanguage | null): string {
  * role, which passes every right on the screen, when it meets the rule; else nothing: the rule is
  * reserved to people with access to all data.
  */
+/** The conditions kept in code as every right would meet them: true, except those this installation does not offer. */
+function offeredConditions(context: SettingsAccessContext): Record<string, boolean> {
+  return Object.fromEntries(SETTINGS_CUSTOM_RULES.map((name) => [name, context.offered?.[name] !== false]));
+}
+
+/** No right, role or data access meets the rule here: it needs a condition this installation does not offer. */
+function notOfferedHere(rule: SettingsAccessRule, context: SettingsAccessContext): boolean {
+  const everything: SettingsAccessContext = {
+    ...context, hasLevel: () => true, isAdministrator: true, isPlatformAdmin: true, dataAccessLimited: false, custom: offeredConditions(context),
+  };
+  return !evaluateSettingsAccess(rule, everything);
+}
+
 function limitedAccessAnswer(rule: SettingsAccessRule, context: SettingsAccessContext): 'rule' | 'administrator' | 'reserved' {
   if (!context.dataAccessLimited) return 'rule';
-  const custom = Object.fromEntries(SETTINGS_CUSTOM_RULES.map((name) => [name, true]));
+  const custom = offeredConditions(context);
   const everyRight: SettingsAccessContext = {
     ...context,
     hasLevel: (resource, level) => !isReservedInLimitedAccess(resource, level),
@@ -464,6 +477,8 @@ const NOT_OFFERED_HERE = 'not offered on this installation: its configuration tu
 
 /** The right a rule asks, in the words of Admin › Roles, without the parts the person already meets. */
 export function describeSettingsRule(rule: SettingsAccessRule, context: SettingsAccessContext, language: AiScreenLanguage | null): string {
+  // What this installation does not offer is said first, to everyone: no right would help.
+  if (notOfferedHere(rule, context)) return NOT_OFFERED_HERE;
   const limited = limitedAccessAnswer(rule, context);
   if (limited === 'reserved') return 'reserved to people with access to all data';
   if (limited === 'administrator') return 'the Administrator role';
@@ -474,7 +489,9 @@ export function describeSettingsRule(rule: SettingsAccessRule, context: Settings
       case 'level':
         return rightWords(item.resource, item.level, language);
       case 'anyOf': {
-        const parts = unique(item.rules.map(describe));
+        // The ways this installation offers; the others are left unsaid.
+        const offered = item.rules.filter((part) => !notOfferedHere(part, context));
+        const parts = unique((offered.length > 0 ? offered : item.rules).map(describe));
         return parts.length === 1 ? parts[0] : `one of: ${parts.join('; or ')}`;
       }
       case 'allOf': {

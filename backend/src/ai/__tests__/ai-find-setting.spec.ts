@@ -270,6 +270,20 @@ async function testTheCardsOfTheIntegrationsPage() {
     const kad = (await find(ADMINISTRATOR, { query: 'Netbox', language: 'en' })).items.find((found: any) => found.id === 'org.integrations');
     assert.equal(kad.you_can_open, true);
   });
+  // What the installation does not offer is said first, to everyone, limited access included.
+  for (const singleTenant of [true, false]) {
+    await withMode(singleTenant, async () => {
+      (Features as any).AI_SETTINGS_ENABLED = false;
+      for (const persona of [LIMITED, { ...LIMITED, permissions: { infrastructure: 'admin', ai_settings: 'admin' } }, { ...ADMINISTRATOR, limited: true }]) {
+        for (const query of ['GLPI', 'GLPI Netbox']) {
+          const found = (await find(persona, { query, language: 'en' })).items.find((item: any) => item.id === 'org.integrations');
+          const said = [found.right_needed, found.more_settings_need].filter(Boolean);
+          assert.ok(said.length > 0 && said.every((text: string) => !/Administrator role/.test(text)), `${query}: ${JSON.stringify(said)}`);
+          if (query === 'GLPI') assert.deepEqual(said, ['not offered on this installation: its configuration turns the AI settings off'], query);
+        }
+      }
+    });
+  }
 }
 
 async function testTheAdministratorRoleForALimitedPerson() {

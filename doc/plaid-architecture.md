@@ -745,7 +745,9 @@ weights (a setting name above the page name, above the menu). The
 address is given only when the person may open the page. In the cloud, the installation
 and platform pages, and the installation settings of a workspace page, come back as one
 `held_by: platform_operator` result without any screen name. It is offered on both
-surfaces and is in the MCP core read group. `you_can_change` speaks of rights only: a
+surfaces and is in the MCP core read group. A condition the installation does not offer
+(the AI settings turned off in its configuration) is said as such, to everyone, before any
+right or role. `you_can_change` speaks of rights only: a
 switch the page shows inactive until another value is set (web search, until its key)
 is still said changeable.
 
