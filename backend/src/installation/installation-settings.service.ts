@@ -19,6 +19,9 @@ import { INSTALLATION_SETTINGS_SNAPSHOT, installationSettingsSnapshot, Installat
 
 export { INSTALLATION_SETTINGS_SNAPSHOT };
 export const INSTALLATION_SETTINGS_REFRESH_MS = 30_000;
+/** The first load is tried this many times, a second apart, before the API listens without it. */
+export const INSTALLATION_SETTINGS_START_ATTEMPTS = 3;
+export const INSTALLATION_SETTINGS_START_RETRY_MS = 1_000;
 
 export type InstallationSettingsState = {
   /** Whether a secret can be stored (the encryption key is set). */
@@ -52,14 +55,24 @@ export class InstallationSettingsService implements OnModuleDestroy {
   }
 
   /**
-   * Before the API listens (main.ts): the first load, the file values that cannot be read (one
-   * warning each, when `warn`), then a refresh every 30 seconds. A failed load leaves the
-   * database empty for this process (the file, then the default), with a warning.
+   * Before the API listens (main.ts): the first load, tried three times a second apart, the file
+   * values that cannot be read (one warning each, when `warn`), then a refresh every 30 seconds.
+   * A load that fails every time leaves the database empty for this process until a refresh
+   * succeeds (the file, then the default), with a warning.
    */
   async start(options: { warn: boolean }): Promise<void> {
-    await this.refresh().catch((error) => {
-      this.logger.warn(`Installation settings could not be read, the configuration file and the defaults apply: ${messageOf(error)}`);
-    });
+    for (let attempt = 1; attempt <= INSTALLATION_SETTINGS_START_ATTEMPTS; attempt += 1) {
+      try {
+        await this.refresh();
+        break;
+      } catch (error) {
+        if (attempt === INSTALLATION_SETTINGS_START_ATTEMPTS) {
+          this.logger.warn(`Installation settings could not be read, the configuration file and the defaults apply: ${messageOf(error)}`);
+        } else {
+          await new Promise((resolve) => setTimeout(resolve, INSTALLATION_SETTINGS_START_RETRY_MS));
+        }
+      }
+    }
     if (options.warn) {
       for (const warning of this.fileWarnings()) this.logger.warn(warning);
     }
