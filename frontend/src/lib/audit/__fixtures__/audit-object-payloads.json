@@ -4654,6 +4654,72 @@
         "to_reference": "OPX-9301",
         "reason": "Rented, no longer bought"
       }
+    },
+    {
+      "writer": "spend/budget-line-type-change.service.ts#BudgetLineTypeChangeService.changeFromYear",
+      "action": "update",
+      "before": {
+        "id": "b12a9234-5177-4b8c-9c64-e349877aff9f",
+        "tenant_id": "99d3421c-369c-44e3-a4c6-468f65b49339",
+        "item_number": 9500,
+        "nature": "opex",
+        "paying_company_id": "6cfa59f9-df6a-4bd4-8298-92bd1f6caa4b",
+        "product_name": "Line 9500",
+        "description": "Description of 9500",
+        "supplier_id": "f6cd1fab-754f-48aa-8e0d-1e79031ec8a5",
+        "account_id": "1714dc4b-ab16-460a-abb0-a8a2c38a2e57",
+        "currency": "EUR",
+        "effective_start": "2024-01-01",
+        "status": "enabled",
+        "disabled_at": null,
+        "owner_it_id": "0d2fc107-5191-4f28-bce0-cfa6817aab2a",
+        "owner_business_id": null,
+        "project_id": "0ec5cbc0-0b4b-4047-ace3-1542e93fc196",
+        "contract_id": null,
+        "cost_center_id": "650c5cee-cd16-4180-a5ea-a4e22f6aa360",
+        "run_build": "run",
+        "notes": "Seeded notes",
+        "created_at": "2026-11-30T01:06:59.593Z",
+        "updated_at": "2026-11-30T01:06:59.593Z",
+        "row_version": 1,
+        "analytics_values": {},
+        "analytics_category_id": null
+      },
+      "after": {
+        "id": "b12a9234-5177-4b8c-9c64-e349877aff9f",
+        "tenant_id": "99d3421c-369c-44e3-a4c6-468f65b49339",
+        "item_number": 9500,
+        "nature": "opex",
+        "paying_company_id": "6cfa59f9-df6a-4bd4-8298-92bd1f6caa4b",
+        "product_name": "Line 9500",
+        "description": "Description of 9500",
+        "supplier_id": "f6cd1fab-754f-48aa-8e0d-1e79031ec8a5",
+        "account_id": "1714dc4b-ab16-460a-abb0-a8a2c38a2e57",
+        "currency": "EUR",
+        "effective_start": "2024-01-01",
+        "status": "disabled",
+        "disabled_at": "2025-12-31T12:00:00.000Z",
+        "owner_it_id": "0d2fc107-5191-4f28-bce0-cfa6817aab2a",
+        "owner_business_id": null,
+        "project_id": "0ec5cbc0-0b4b-4047-ace3-1542e93fc196",
+        "contract_id": null,
+        "cost_center_id": "650c5cee-cd16-4180-a5ea-a4e22f6aa360",
+        "run_build": "run",
+        "notes": "Seeded notes",
+        "created_at": "2026-11-30T01:06:59.593Z",
+        "updated_at": "2026-11-30T01:06:59.593Z",
+        "row_version": 2,
+        "analytics_values": {},
+        "analytics_category_id": null,
+        "operation": "change_type",
+        "from_nature": "opex",
+        "to_nature": "capex",
+        "from_year": 2026,
+        "from_reference": "OPX-9500",
+        "to_reference": "CPX-1",
+        "reason": "Capitalised",
+        "successor_id": "58d1cbad-fd25-4cbb-ac78-05467839dda0"
+      }
     }
   ],
   "spend_versions": [
@@ -4749,6 +4815,138 @@
             "amounts",
             "allocations"
           ]
+        }
+      }
+    }
+  ],
+  "capex_items": [
+    {
+      "writer": "spend/budget-line-type-change.service.ts#BudgetLineTypeChangeService.changeFromYear",
+      "action": "update",
+      "before": {
+        "id": "58d1cbad-fd25-4cbb-ac78-05467839dda0",
+        "tenant_id": "99d3421c-369c-44e3-a4c6-468f65b49339",
+        "item_number": 1,
+        "paying_company_id": "6cfa59f9-df6a-4bd4-8298-92bd1f6caa4b",
+        "supplier_id": "f6cd1fab-754f-48aa-8e0d-1e79031ec8a5",
+        "account_id": "b4fa73cc-7b62-4d2d-b04e-9f569955e017",
+        "currency": "EUR",
+        "effective_start": "2026-01-01",
+        "status": "enabled",
+        "disabled_at": null,
+        "owner_it_id": "0d2fc107-5191-4f28-bce0-cfa6817aab2a",
+        "owner_business_id": null,
+        "project_id": "0ec5cbc0-0b4b-4047-ace3-1542e93fc196",
+        "cost_center_id": "650c5cee-cd16-4180-a5ea-a4e22f6aa360",
+        "run_build": "run",
+        "notes": "Seeded notes",
+        "created_at": "2026-11-30T01:06:59.593Z",
+        "updated_at": "2026-11-30T01:06:59.593Z",
+        "row_version": 2,
+        "description": "Line 9500",
+        "analytics_values": {
+          "a00869bf-1c8b-423a-9b7a-77317c652398": "34ea7af0-e5fe-4a85-a39b-ce3c567f94b0"
+        },
+        "analytics_category_id": null
+      },
+      "after": {
+        "id": "58d1cbad-fd25-4cbb-ac78-05467839dda0",
+        "tenant_id": "99d3421c-369c-44e3-a4c6-468f65b49339",
+        "item_number": 1,
+        "paying_company_id": "6cfa59f9-df6a-4bd4-8298-92bd1f6caa4b",
+        "supplier_id": "f6cd1fab-754f-48aa-8e0d-1e79031ec8a5",
+        "account_id": "b4fa73cc-7b62-4d2d-b04e-9f569955e017",
+        "currency": "EUR",
+        "effective_start": "2026-01-01",
+        "status": "enabled",
+        "disabled_at": null,
+        "owner_it_id": "0d2fc107-5191-4f28-bce0-cfa6817aab2a",
+        "owner_business_id": null,
+        "project_id": "0ec5cbc0-0b4b-4047-ace3-1542e93fc196",
+        "cost_center_id": "650c5cee-cd16-4180-a5ea-a4e22f6aa360",
+        "run_build": "run",
+        "notes": "Seeded notes",
+        "created_at": "2026-11-30T01:06:59.593Z",
+        "updated_at": "2026-11-30T01:06:59.593Z",
+        "row_version": 3,
+        "description": "Line 9500",
+        "analytics_values": {
+          "a00869bf-1c8b-423a-9b7a-77317c652398": "34ea7af0-e5fe-4a85-a39b-ce3c567f94b0"
+        },
+        "analytics_category_id": null,
+        "operation": "change_type",
+        "from_nature": "opex",
+        "to_nature": "capex",
+        "from_year": 2026,
+        "from_reference": "OPX-9500",
+        "to_reference": "CPX-1",
+        "reason": "Capitalised",
+        "predecessor_id": "b12a9234-5177-4b8c-9c64-e349877aff9f",
+        "copied": {
+          "contacts": {
+            "count": 1,
+            "items": [
+              {
+                "id": "a25c6e2e-5693-461d-b2f0-9c7dc05c938b",
+                "name": "Con Tact",
+                "role": "commercial"
+              }
+            ]
+          },
+          "applications": {
+            "count": 1,
+            "items": [
+              {
+                "id": "d9086179-7def-488d-b11e-5e1b09706fea",
+                "name": "Type change app"
+              }
+            ]
+          },
+          "assets": {
+            "count": 1,
+            "items": [
+              {
+                "id": "4b526734-3ec4-4d90-a9f7-a6adda2bef01",
+                "name": "Type change asset"
+              }
+            ]
+          },
+          "technologies": {
+            "count": 1,
+            "items": [
+              {
+                "id": "8296e0a6-04dd-48f1-aa81-422afc209d3a",
+                "name": "TEC-990301: Type change technology"
+              }
+            ]
+          },
+          "contracts": {
+            "count": 1,
+            "items": [
+              {
+                "id": "80632cd0-6b2e-4dcc-ad06-8f458c912c59",
+                "name": "Type change contract"
+              }
+            ]
+          },
+          "projects": {
+            "count": 1,
+            "items": [
+              {
+                "id": "0ec5cbc0-0b4b-4047-ace3-1542e93fc196",
+                "name": "PRJ-990301: Type change project"
+              }
+            ]
+          },
+          "requests": {
+            "count": 1,
+            "items": [
+              {
+                "id": "23574c02-ca79-405e-be63-0c1e423ce6a7",
+                "name": "REQ-990301: Type change request"
+              }
+            ]
+          }
         }
       }
     }

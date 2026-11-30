@@ -1255,6 +1255,54 @@ describe('budget line link entries', () => {
   });
 });
 
+describe('what a dated type change copied to the new line', () => {
+  const contact = '44444444-4444-4444-8444-444444444444';
+  const app = '55555555-5555-4555-8555-555555555555';
+  const app2 = '66666666-6666-4666-8666-666666666666';
+  const copied = {
+    contacts: { count: 1, items: [{ id: contact, name: 'Con Tact', role: 'commercial' }] },
+    applications: { count: 2, items: [{ id: app, name: 'CRM' }, { id: app2, name: 'ERP' }] },
+  };
+  const read = (table: string, records: AuditValueContext['referencedRecords'], tr: Translate = t) => {
+    const rows = auditFields({ action: 'update', table_name: table, before_json: { row_version: 1 }, after_json: { row_version: 2, copied } }).rows
+      .filter((row) => row.key.startsWith('copied'));
+    return rows.map((row) => `${auditRowLabel(row, tr, records, table)} | ${formatAuditValue(row.after, row.field ?? row.key, context({ table, t: tr, referencedRecords: records })).text}`);
+  };
+
+  it('names each family and reads its items as the list itself', () => {
+    const named = { [contact]: { ref: null, name: 'Con Tact' }, [app]: { ref: 'APP-1', name: 'CRM' }, [app2]: { deleted: true as const } };
+    expect(read('capex_items', named)).toEqual([
+      'Copied to the new line › Contacts | Con Tact',
+      'Copied to the new line › Applications | CRM\nERP',
+    ]);
+    expect(read('spend_items', named, tFr)).toEqual([
+      'Copié sur la nouvelle ligne › Contacts | Con Tact',
+      'Copié sur la nouvelle ligne › Applications | CRM\nERP',
+    ]);
+  });
+
+  it('counts the records of a family the reader may not read, never names them', () => {
+    const hidden = { [contact]: { hidden: true as const, kind: 'contact' }, [app]: { ref: 'APP-1', name: 'CRM' }, [app2]: { hidden: true as const, kind: 'application' } };
+    expect(read('capex_items', hidden)).toEqual([
+      'Copied to the new line › Contacts | 1 contact',
+      'Copied to the new line › Applications | CRM\n1 application',
+    ]);
+    // Without the API's answer, nothing the entry kept is shown.
+    expect(read('capex_items', undefined)).toEqual([
+      'Copied to the new line › Contacts | 1 contact',
+      'Copied to the new line › Applications | 2 applications',
+    ]);
+    expect(read('capex_items', undefined, tFr)[1]).toBe('Copié sur la nouvelle ligne › Applications | 2 applications');
+  });
+
+  it('words the count in every language', () => {
+    for (const locale of [en, fr, de, es]) {
+      const counts = (locale.auditLogs.values as Record<string, unknown>).copiedCount as Record<string, string>;
+      expect(Object.keys(counts).sort()).toEqual(['application', 'asset', 'contact', 'contract', 'project', 'request', 'technology'].flatMap((kind) => [`${kind}_one`, `${kind}_other`]).sort());
+    }
+  });
+});
+
 describe('lists of ids in the audit detail', () => {
   const ids = ['33333333-3333-4333-8333-333333333333', '44444444-4444-4444-8444-444444444444', '55555555-5555-4555-8555-555555555555', '66666666-6666-4666-8666-666666666666'];
   const referencedRecords = {

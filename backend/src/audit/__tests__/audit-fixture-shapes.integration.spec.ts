@@ -44,7 +44,9 @@ const WRITERS: Array<{ table: string; writer: string; matches: (entry: AuditEntr
   { table: 'spend_items', writer: 'spend/budget-column-operations.ts#writeColumnCopyRun', matches: (entry) => entry.after?.operation === 'budget_column_copy' && !tagged(entry) },
   { table: 'spend_items', writer: 'spend/budget-copy.ts#copyBudget', matches: (entry) => entry.after?.operation === 'budget_column_copy' && tagged(entry) },
   { table: 'spend_items', writer: 'spend/budget-column-operations.ts#clearBudgetColumn', matches: (entry) => entry.after?.operation === 'budget_column_clear' },
-  { table: 'spend_items', writer: 'spend/budget-line-type-change.service.ts#BudgetLineTypeChangeService.changeInPlace', matches: (entry) => entry.after?.operation === 'change_type' },
+  { table: 'spend_items', writer: 'spend/budget-line-type-change.service.ts#BudgetLineTypeChangeService.changeInPlace', matches: (entry) => entry.after?.operation === 'change_type' && !entry.after?.successor_id },
+  { table: 'spend_items', writer: 'spend/budget-line-type-change.service.ts#BudgetLineTypeChangeService.changeFromYear', matches: (entry) => entry.after?.operation === 'change_type' && !!entry.after?.successor_id },
+  { table: 'capex_items', writer: 'spend/budget-line-type-change.service.ts#BudgetLineTypeChangeService.changeFromYear', matches: (entry) => entry.after?.operation === 'change_type' && !!entry.after?.predecessor_id },
   // A year's version that a copy creates (the column copy here; the allocation copy writes the same entry).
   { table: 'spend_versions', writer: 'spend/budget-column-operations.ts#createBudgetVersion', matches: (entry) => entry.action === 'create' },
   { table: 'spend_versions', writer: 'spend/budget-allocation-operations.ts#runAllocationCopy', matches: (entry) => entry.after?.operation === 'allocation_copy' && !tagged(entry) },
@@ -126,6 +128,20 @@ async function writtenCases(): Promise<Map<string, Case[]>> {
     const capexLine = await seedTypeChangeLine(runner, world, { nature: 'capex', itemNumber: 9301, cpx: 9301, accountId: world.accounts.capex });
     const [{ row_version: rowVersion }] = await runner.query(`SELECT row_version FROM spend_items WHERE id = $1`, [capexLine.id]);
     await typeChangeService(runner, audit).change('capex', capexLine.id, { row_version: Number(rowVersion), reason: 'Rented, no longer bought' }, userId, { manager: runner.manager, tenantId });
+    // An OPEX line changed to CAPEX from a year: the old line names its successor, the new line its
+    // predecessor and what was copied to it.
+    const opexLine = await seedTypeChangeLine(runner, world, { nature: 'opex', itemNumber: 9500 });
+    // The new line takes the next number of the workspace: past the lines seeded by number.
+    await runner.query(
+      `INSERT INTO item_sequences (tenant_id, entity_type, next_val) VALUES ($1, 'spend', 9600)
+       ON CONFLICT (tenant_id, entity_type) DO UPDATE SET next_val = 9600`,
+      [tenantId],
+    );
+    const [{ row_version: opexVersion }] = await runner.query(`SELECT row_version FROM spend_items WHERE id = $1`, [opexLine.id]);
+    await typeChangeService(runner, audit).change('opex', opexLine.id, {
+      row_version: Number(opexVersion), from_year: 2026, account_id: world.accounts.capex,
+      analytics_values: { [world.requiredAxis.id]: world.requiredAxis.first }, reason: 'Capitalised',
+    }, userId, { manager: runner.manager, tenantId });
   });
 
   const out = new Map<string, Case[]>(HELD_TABLES.map((table) => [table, []]));
@@ -171,6 +187,9 @@ async function testFormsSeeWhatTheyMustSee() {
   assert.notEqual(caseForm({ ...base, before: lines(['a']), after: null }), caseForm({ ...base, before: { lines: [{ id: 'a', qty: '2' }] }, after: null }));
   // Two lists of the same elements, of different lengths, have one form.
   assert.equal(caseForm({ ...base, before: lines(['a']), after: null }), caseForm({ ...base, before: lines(['a', 'b']), after: null }));
+  // An object keyed by ids has the form of its values, whatever its ids.
+  const values = (id: string) => ({ analytics_values: { [id]: 'x' } });
+  assert.equal(caseForm({ ...base, before: values('11111111-1111-4111-8111-111111111111'), after: null }), caseForm({ ...base, before: values('22222222-2222-4222-8222-222222222222'), after: null }));
   assert.equal(fixtureText({ t: [{ ...base, before: { name: 'Société' }, after: null }] }).includes('Soci\\u00e9t\\u00e9'), true);
 }
 

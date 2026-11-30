@@ -16,11 +16,16 @@ export type FixtureCase = { writer: string; action: string; before: unknown; aft
 type Written = { action?: unknown; before?: unknown; after?: unknown };
 
 /** The form of a value: its type, an object's keys and their forms, a list's distinct element forms. */
+const ID_KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function form(value: unknown): unknown {
   if (value === null || value === undefined) return 'null';
   if (Array.isArray(value)) return { list: [...new Set(value.map((item) => JSON.stringify(form(item))))].sort() };
   if (typeof value === 'object') {
-    return Object.fromEntries(Object.keys(value as object).sort().map((key) => [key, form((value as Record<string, unknown>)[key])]));
+    // An object keyed by ids (a line's dimensions): its form is its values', whatever the ids.
+    const entries = Object.entries(value as Record<string, unknown>);
+    if (entries.length > 0 && entries.every(([key]) => ID_KEY.test(key))) return { byId: [...new Set(entries.map(([, item]) => JSON.stringify(form(item))))].sort() };
+    return Object.fromEntries(entries.map(([key]) => key).sort().map((key) => [key, form((value as Record<string, unknown>)[key])]));
   }
   return typeof value;
 }

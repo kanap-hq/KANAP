@@ -68,6 +68,34 @@ function outsideIds(table: string, field: string, value: unknown): string[] {
   return uuidsOf(isObject(value) ? Object.values(value) : value);
 }
 
+/**
+ * What a dated change of a budget line's type copied to the new line (`copied`, of
+ * `spend/budget-line-type-change.service.ts`): per family key, its count and its items, each with
+ * the id of the record it links. The ids are named under the reader's rights, as any reference.
+ */
+export const COPIED_LINK_FAMILIES: Readonly<Record<string, FamilyKey>> = {
+  contacts: 'contact',
+  applications: 'application',
+  assets: 'asset',
+  technologies: 'technology',
+  contracts: 'contract',
+  projects: 'project',
+  requests: 'request',
+};
+
+/** The budget line labels whose entries carry the copied links and the dimensions, named by the server. */
+const LINE_TABLES = ['spend_items', 'capex_items'] as const;
+
+/** The ids of the copied links of a side, per family. */
+function copiedLinkIds(table: string, side: Record<string, unknown>): Array<[FamilyKey, string[]]> {
+  if (!(LINE_TABLES as readonly string[]).includes(table) || !isObject(side.copied)) return [];
+  return Object.entries(side.copied).flatMap(([key, copied]) => {
+    const family = COPIED_LINK_FAMILIES[key];
+    if (!family || !isObject(copied) || !Array.isArray(copied.items)) return [];
+    return [[family, copied.items.flatMap((item) => (isObject(item) ? uuidsOf(item.id) : []))] as [FamilyKey, string[]]];
+  });
+}
+
 /** The fields whose record's kind sits in another field of the payload: a task's record (`related_object_type`). */
 const POLYMORPHIC_REFERENCES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   tasks: { related_object_id: 'related_object_type' },
@@ -285,6 +313,7 @@ export function auditServerNamedFields(): string[] {
       for (const field of Object.keys(fields)) out.add(`${table}.${field}`);
     }
   }
+  for (const table of LINE_TABLES) for (const field of ['analytics_values', 'copied']) out.add(`${table}.${field}`);
   return [...out].sort();
 }
 
@@ -334,6 +363,7 @@ export function auditReferenceIds(entry: AuditEntryPayload): Map<FamilyKey, Set<
       const polymorphic = kindField ? taskRelatedFamily(side[kindField]) : null;
       if (polymorphic) add(polymorphic, uuidsOf(value));
     }
+    for (const [family, values] of copiedLinkIds(entry.table_name, side)) add(family, values);
     // A budget line's dimensions (`analytics_values`): the dimension by its key, its value by the
     // category, as the line's history names them.
     if (isObject(side.analytics_values)) {

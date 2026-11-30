@@ -745,6 +745,60 @@ const LINK_ID_TABLES = new Set(['application_spend_items', 'application_capex_it
 /** The one row of a link entry. */
 export const LINKED_RECORDS_FIELD = 'linked_records';
 
+/**
+ * What a dated change of a line's type copied to the new line (`copied`: per family, its count and
+ * its items, each with its record's id and name): a row per family, the family's own field
+ * (`copied_contacts`), whose value is the list itself. The kind each family reads as when the reader
+ * may not read it, as the API names its ids (`COPIED_LINK_FAMILIES` of `audit-references.ts`).
+ */
+const COPIED_LINK_TABLES = new Set(['spend_items', 'capex_items']);
+const COPIED_LINK_KINDS: Readonly<Record<string, string>> = {
+  copied_contacts: 'contact',
+  copied_applications: 'application',
+  copied_assets: 'asset',
+  copied_technologies: 'technology',
+  copied_contracts: 'contract',
+  copied_projects: 'project',
+  copied_requests: 'request',
+};
+
+function copiedItems(side: unknown, family: string): unknown[] | undefined {
+  const copied = isPlainObject(side) ? side[family] : undefined;
+  return isPlainObject(copied) && Array.isArray(copied.items) ? copied.items : undefined;
+}
+
+/** The rows of what was copied: a row per family, before and after, or the one side present. */
+function copiedRows(before: unknown, after: unknown, single: boolean): AuditFieldRow[] {
+  const families = new Set([before, after].flatMap((side) => (isPlainObject(side) ? Object.keys(side) : [])));
+  return [...families].flatMap((family): AuditFieldRow[] => {
+    const field = `copied_${family}`;
+    const row: AuditFieldRow = { key: `copied.${family}`, field, path: [{ field: 'copied' }, { field }] };
+    const from = copiedItems(before, family);
+    const to = copiedItems(after, family);
+    if (single) return to === undefined ? [] : [{ ...row, value: to }];
+    return JSON.stringify(from ?? null) === JSON.stringify(to ?? null) ? [] : [{ ...row, before: from, after: to }];
+  });
+}
+
+/**
+ * The records a family's copied links name: their names as the entry kept them, when the API says
+ * the reader may read them (or that they are gone); else how many, by kind ("3 contacts").
+ */
+function copiedLinksText(items: unknown[], kind: string, context: AuditValueContext): AuditValue {
+  const names: string[] = [];
+  let withheld = 0;
+  for (const item of items) {
+    const id = isPlainObject(item) && typeof item.id === 'string' ? item.id.toLowerCase() : null;
+    const record = id ? context.referencedRecords?.[id] : undefined;
+    const name = isPlainObject(item) ? ownName(item) : null;
+    if (!record || 'hidden' in record || !name) withheld += 1;
+    else names.push(name);
+  }
+  if (withheld > 0) names.push(context.t(`auditLogs.values.copiedCount.${kind}`, { count: withheld }));
+  if (names.length === 0) return { text: DASH };
+  return { text: names.join('\n'), title: names.join(', ') };
+}
+
 function isLinkIdsEntry(row: AuditPayloadRow): boolean {
   return LINK_ID_TABLES.has(String(row.table_name || ''))
     && (row.before_json == null || Array.isArray(row.before_json))
@@ -813,7 +867,9 @@ export function auditFields(row: AuditPayloadRow | null | undefined): AuditField
       rows: changedKeys(before, after)
         .filter((key) => !omitted(key, action, table))
         .filter((key) => !isEmptyValue(before[key]) || !isEmptyValue(after[key]))
-        .flatMap((key) => (isFlag(key, after[key]) ? [{ key, flag: true as const }] : splits(key, table, before[key], after[key])
+        .flatMap((key) => (isFlag(key, after[key]) ? [{ key, flag: true as const }]
+          : key === 'copied' && COPIED_LINK_TABLES.has(table) ? copiedRows(before[key], after[key], false)
+          : splits(key, table, before[key], after[key])
           ? changedNestedRows(table, key, before[key], after[key])
           : [topRow(key, { before: before[key], after: after[key] })]))
         .filter((row) => !omittedPath(row, table))
@@ -828,7 +884,9 @@ export function auditFields(row: AuditPayloadRow | null | undefined): AuditField
     mode: 'single',
     rows: Object.keys(source)
       .filter((key) => !omitted(key, action, table))
-      .flatMap((key) => (isFlag(key, source[key]) ? [{ key, flag: true as const }] : splits(key, table, source[key], undefined)
+      .flatMap((key) => (isFlag(key, source[key]) ? [{ key, flag: true as const }]
+        : key === 'copied' && COPIED_LINK_TABLES.has(table) ? copiedRows(undefined, source[key], true)
+        : splits(key, table, source[key], undefined)
         ? singleNestedRows(key, source[key])
         : [topRow(key, { value: source[key] })]))
       .filter((row) => !omittedPath(row, table))
@@ -888,6 +946,12 @@ const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: s
     [`${table}.copy_nature`, { key: 'auditLogs.fields.nature', fallback: 'Nature' }],
     [`${table}.copy_parts`, { key: 'ops:operations.copyBudget.partsLabel', fallback: 'To copy' }],
   ])),
+  // What a dated type change copied to the new line, family by family.
+  ...Object.fromEntries(['spend_items', 'capex_items'].flatMap((table) => [
+    ['contacts', 'contacts', 'Contacts'], ['applications', 'applications', 'Applications'], ['assets', 'assets', 'Assets'],
+    ['technologies', 'technologies', 'Technologies'], ['contracts', 'contracts', 'Contracts'],
+    ['projects', 'portfolio_projects', 'Projects'], ['requests', 'portfolio_requests', 'Requests'],
+  ].map(([family, name, fallback]) => [`${table}.copied_${family}`, { key: `auditLogs.tableNames.${name}`, fallback }]))),
   'tenants.cidr': { key: 'it:pages.settings.columns.cidr', fallback: 'CIDR' },
   'tenants.vlan_number': { key: 'it:pages.settings.columns.vlan', fallback: 'VLAN' },
   'tenants.network_zone': { key: 'it:pages.settings.columns.networkZone', fallback: 'Network zone' },
@@ -2047,6 +2111,7 @@ export function formatAuditValue(value: unknown, field: string, given: AuditValu
   const weeklyReview = weeklyReviewText(value, field, context);
   if (weeklyReview) return weeklyReview;
   if (field === LINKED_RECORDS_FIELD && Array.isArray(value)) return linkedRecordsText(value, context);
+  if (COPIED_LINK_KINDS[field] && Array.isArray(value)) return copiedLinksText(value, COPIED_LINK_KINDS[field], context);
   if (field === 'mode' && isDataAccessSnapshot(context.snapshot)) {
     const mode = dataAccessModeText(value, context);
     if (mode) return mode;

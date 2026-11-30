@@ -15,7 +15,7 @@ import { ProjectOrigins, ProjectSchedulingModes, ProjectStatuses } from '../../p
 import { ALLOCATION_DRIVERS, ALLOCATION_METHODS } from '../../spend/allocation-save';
 import { auditTableOf } from '../../spend/budget-nature';
 import { ROUND_INPUT_CALCULATION_DECIMALS, ROUND_INPUT_REWRITTEN_LISTS } from '../../spend/round-inputs.util';
-import { auditServerNamedFields } from '../audit-references';
+import { COPIED_LINK_FAMILIES, auditReferenceIds, auditServerNamedFields } from '../audit-references';
 import { RECORD_HISTORY, type RecordHistoryRecord } from '../record-history.inventory';
 import { HISTORY_FIELDS } from '../record-history/fields';
 import { ACCOUNT_TYPE_LABELS, ENABLED_STATUS_LABELS, MILESTONE_STATUS_LABELS, PHASE_STATUS_LABELS, RISK_MODE_LABELS, TOPOLOGY_LABELS, USER_STATUS_LABELS } from '../../ai/ai-code-names';
@@ -23,6 +23,7 @@ import { TASK_RELATED_FAMILIES } from '../record-history/records/tasks';
 import { BILLING_FREQUENCY_LABELS, REQUEST_STATUS_LABELS } from '../../ai/import/ai-import-code-labels';
 import { PRIORITY_LEVELS, TASK_STATUSES } from '../../tasks/task.entity';
 import { TENANT_PURGE_TABLES } from '../../admin/tenants/tenant-purge.inventory';
+import { COPIED_LINKS } from '../../spend/budget-line-type-change.service';
 
 /**
  * What the server reads of an audit entry, as the web app's coverage test of the audit log detail
@@ -333,6 +334,15 @@ async function main() {
     assert.deepEqual(checkedValues("CHECK (((kind)::text = ANY ((ARRAY['a'::character varying, 'b'::character varying])::text[])))"), { column: 'kind', values: ['a', 'b'] });
 
     // The fixture's writers are checked function by function in audit-writer-anchors.spec.ts.
+    // The families of what a dated type change copies, as its writer names them: each one named by the server.
+    assert.deepEqual(Object.keys(COPIED_LINK_FAMILIES).sort(), COPIED_LINKS.map((link) => link.key).sort());
+    // Their ids are asked of their families, so that a reader who may not read one sees how many only.
+    const copiedId = '7a7a7a7a-7a7a-4a7a-8a7a-7a7a7a7a7a7a';
+    const copiedIds = auditReferenceIds({
+      table_name: 'capex_items', record_id: null, before_json: null,
+      after_json: { copied: { contacts: { count: 1, items: [{ id: copiedId, name: 'Con Tact' }] }, unknown: { count: 1, items: [{ id: copiedId }] } } },
+    });
+    assert.deepEqual([...copiedIds.entries()].map(([family, values]) => [family, [...values]]), [['contact', [copiedId]]]);
     assert.ok(reads.writtenTables.includes('suppliers') && reads.capexLabels.includes('capex_items'));
     // The scans see the literal names, the link tables, the CAPEX labels and the actions passed as an argument.
     for (const name of ['notification_preferences', 'tenants_plan', 'coa_template_accounts', 'incident_assets']) assert.ok(reads.writtenTables.includes(name), name);

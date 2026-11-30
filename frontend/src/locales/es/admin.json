@@ -2221,6 +2221,22 @@
         "version_in_range": "Versión en el rango afectado",
         "version_not_comparable": "Versión no comparable",
         "version_unknown": "Versión desconocida"
+      },
+      "copiedCount": {
+        "contact_one": "{{count}} contacto",
+        "contact_other": "{{count}} contactos",
+        "application_one": "{{count}} aplicación",
+        "application_other": "{{count}} aplicaciones",
+        "asset_one": "{{count}} activo",
+        "asset_other": "{{count}} activos",
+        "technology_one": "{{count}} tecnología",
+        "technology_other": "{{count}} tecnologías",
+        "contract_one": "{{count}} contrato",
+        "contract_other": "{{count}} contratos",
+        "project_one": "{{count}} proyecto",
+        "project_other": "{{count}} proyectos",
+        "request_one": "{{count}} solicitud",
+        "request_other": "{{count}} solicitudes"
       }
     },
     "dataAccess": {
