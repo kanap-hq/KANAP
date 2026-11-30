@@ -172,16 +172,16 @@ export function skillsMatrixExportQuery(query: Record<string, unknown> | null | 
   };
 
   // `teamId` and `employmentTypeId`: 'all' (or nothing), one value, or several comma separated.
-  const list = (key: string, accepts: (value: string) => boolean, expected: string): string[] => {
-    const value = text(key);
+  // Each parameter read by its name (`text('teamId')`): the audit's scan of the export follows them.
+  const list = (key: string, value: string | undefined, accepts: (value: string) => boolean, expected: string): string[] => {
     if (!value || value === 'all') return [];
     const values = value.split(',').map((part) => part.trim());
     if (values.some((part) => !accepts(part))) throw new BadRequestException(`${key} must be 'all' or ${expected}.`);
     if (new Set(values).size !== values.length) throw new BadRequestException(`${key} names a value twice.`);
     return values;
   };
-  const teamIds = list('teamId', (value) => value === UNASSIGNED_GROUP || UUID.test(value), "'unassigned' and team ids");
-  const employmentTypeIds = list('employmentTypeId', (value) => UUID.test(value), 'contract type ids');
+  const teamIds = list('teamId', text('teamId'), (value) => value === UNASSIGNED_GROUP || UUID.test(value), "'unassigned' and team ids");
+  const employmentTypeIds = list('employmentTypeId', text('employmentTypeId'), (value) => UUID.test(value), 'contract type ids');
   const orientation = (text('orientation') || 'contributors') as SkillsMatrixOrientation;
   if (!SKILLS_MATRIX_ORIENTATIONS.includes(orientation)) {
     throw new BadRequestException(`orientation must be one of ${SKILLS_MATRIX_ORIENTATIONS.join(', ')}.`);
