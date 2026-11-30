@@ -61,6 +61,9 @@ test('the backend alone needs every backend spec and the builds, not the fronten
 
 test('files read across the two trees bring the other suite', (t) => {
   for (const file of ['frontend/src/lib/audit/auditLogLabels.ts', 'frontend/src/components/history/recordHistoryTables.ts',
+    // The audit fixtures the backend writes and checks (`audit-server-reads.spec.ts`, `audit-fixture-shapes.integration.spec.ts`).
+    'frontend/src/lib/audit/__fixtures__/audit-server-reads.json', 'frontend/src/lib/audit/__fixtures__/audit-object-payloads.json',
+    'frontend/src/lib/audit/audit-rewritten-lists.json', 'frontend/src/lib/audit/audit-decimal-fields.json',
     'frontend/src/pages/contracts/contractTerms.ts',
     'frontend/src/pages/reports/reportAggregates.ts', 'frontend/src/pages/reports/reportTables.ts',
     'frontend/src/pages/operations/copyBudgetRows.ts', 'frontend/src/pages/admin/master-data/masterDataCopyRows.ts',

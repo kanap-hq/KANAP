@@ -9,84 +9,31 @@ import frIt from '../../locales/fr/it.json';
 import deIt from '../../locales/de/it.json';
 import esIt from '../../locales/es/it.json';
 import AUDIT_TABLES from './__fixtures__/audit-tables.json';
+import SERVER_READS from './__fixtures__/audit-server-reads.json';
 import { auditTableFilterLabel } from './auditLogLabels';
 
-// Every table the audit log may name has a label in the four languages. The names come from two
-// places: the fixture (every `table_name` the log holds, including the names the backend builds at
-// run time, such as the CAPEX labels of budget rows and the AI run records), and the backend
-// sources, read at run time: each literal `table: '<name>'` of an audit entry (an object that also
-// has an `action`), the CAPEX audit labels of `spend/budget-nature.ts`, the child labels the
-// record history declares (`children` of `audit/record-history/records/*.ts`) and the link tables
-// a writer passes by name (`linkTable: '<name>'`, as the incident relations do). A new audited
-// table without a label fails here. A table name a writer builds at run time from something else
-// (a template string, a variable of another name) is not seen: the fixture holds those.
-// The actions are read the same way: the literal `action` of an audit entry, and the actions the
-// onboarding and trial mail writers pass as an argument (`'onboarding.mode_chosen'`). The frontend
-// image holds no backend file: a checkout without the backend checks the fixture only.
+// Every table the audit log may name has a label in the four languages. The names come from the
+// fixture (every `table_name` the log holds, including the names the backend builds at run time,
+// such as the AI run records) and from what the server spec `audit-server-reads.spec.ts` reads of
+// the backend sources and writes into `audit-server-reads.json`: each literal `table: '<name>'` of
+// an audit entry, the link tables a writer passes by name, the CAPEX audit labels, the record
+// history's labels and children, and the tables a workspace reset empties. The actions come from
+// the same file: the literal `action` of an audit entry, and the actions the onboarding and trial
+// mail writers pass as an argument. A test of the screen reads no file of the server.
 
-type NodeFs = {
-  existsSync(path: URL): boolean;
-  readFileSync(path: URL, encoding: 'utf8'): string;
-  readdirSync(path: URL, options: { recursive: true }): string[];
-};
-
-const fs = (globalThis as unknown as { process: { getBuiltinModule(id: 'node:fs'): NodeFs } }).process.getBuiltinModule('node:fs');
-// Through a variable: Vite rewrites `new URL('…', import.meta.url)` into an asset URL.
-const TEST_FILE = import.meta.url;
-const BACKEND_SRC = new URL('../../../../backend/src/', TEST_FILE);
-const hasBackend = fs.existsSync(new URL('audit/audit.service.ts', BACKEND_SRC));
-
-/** The table names the backend sources write to the audit log as literals. */
-function backendAuditTables(): Set<string> {
-  const names = new Set<string>();
-  const files = fs.readdirSync(BACKEND_SRC, { recursive: true })
-    .filter((file) => file.endsWith('.ts') && !file.endsWith('.spec.ts') && !/(^|\/)(__tests__|migrations)\//.test(file));
-  for (const file of files) {
-    const source = fs.readFileSync(new URL(file, BACKEND_SRC), 'utf8');
-    for (const match of source.matchAll(/\btable:\s*'([a-z_]+)'\s*,[^{}]{0,400}?\baction\s*[:,}]/g)) names.add(match[1]);
-  }
-  for (const file of files) {
-    const source = fs.readFileSync(new URL(file, BACKEND_SRC), 'utf8');
-    for (const match of source.matchAll(/\blinkTable:\s*'([a-z_]+)'/g)) names.add(match[1]);
-    if (!/^audit\/record-history\/records\//.test(file)) continue;
-    for (const block of source.matchAll(/\bchildren:\s*\{([^}]*)\}/g)) {
-      for (const match of block[1].matchAll(/^\s*([a-z_]+):/gm)) names.add(match[1]);
-    }
-  }
-  const nature = fs.readFileSync(new URL('spend/budget-nature.ts', BACKEND_SRC), 'utf8');
-  const capex = nature.slice(nature.indexOf('CAPEX_AUDIT_LABELS'), nature.indexOf('};', nature.indexOf('CAPEX_AUDIT_LABELS')));
-  for (const match of capex.matchAll(/^\s*([a-z_]+):\s*'([a-z_]+)'/gm)) {
-    names.add(match[1]);
-    names.add(match[2]);
-  }
-  return names;
-}
-
-/** The actions the backend sources write to the audit log as literals. */
-function backendAuditActions(): Set<string> {
-  const actions = new Set<string>();
-  const files = fs.readdirSync(BACKEND_SRC, { recursive: true })
-    .filter((file) => file.endsWith('.ts') && !file.endsWith('.spec.ts') && !/(^|\/)(__tests__|migrations)\//.test(file));
-  for (const file of files) {
-    const source = fs.readFileSync(new URL(file, BACKEND_SRC), 'utf8');
-    for (const match of source.matchAll(/\btable:\s*[A-Za-z_.']+\s*,[^{}]{0,400}?\baction:\s*'([a-z_.]+)'/g)) actions.add(match[1]);
-    // A writer that takes the action as an argument (`this.audit(manager, tenantId, userId, 'onboarding.step_done', …)`).
-    for (const match of source.matchAll(/\baudit\([^()]*?'((?:onboarding|trial)\.[a-z_]+)'/g)) actions.add(match[1]);
-  }
-  return actions;
-}
+const SERVER_TABLES = new Set<string>([
+  ...SERVER_READS.writtenTables, ...SERVER_READS.capexLabels, ...SERVER_READS.historyLabels, ...SERVER_READS.purgedTables,
+]);
 
 describe('audit log table names', () => {
-  it.skipIf(!hasBackend)('finds the audited tables in the backend sources', () => {
-    const fromBackend = backendAuditTables();
-    // The scan sees the literal names and the CAPEX labels; a sample proves both are read.
+  it('takes the audited tables from what the server reads of its sources', () => {
     for (const name of ['suppliers', 'notification_preferences', 'tenants_plan', 'coa_template_accounts', 'capex_items', 'spend_items']) {
-      expect(fromBackend.has(name), name).toBe(true);
+      expect(SERVER_TABLES.has(name), name).toBe(true);
     }
   });
 
   it('has a label for every audited table in the four languages', () => {
-    const names = new Set<string>([...AUDIT_TABLES, ...(hasBackend ? backendAuditTables() : [])]);
+    const names = new Set<string>([...AUDIT_TABLES, ...SERVER_TABLES]);
     const locales = { en, fr, de, es } as Record<string, any>;
     for (const name of names) {
       for (const [language, locale] of Object.entries(locales)) {
@@ -98,18 +45,14 @@ describe('audit log table names', () => {
     }
   });
 
-  it.skipIf(!hasBackend)('finds the incident links and the record history children among the audited tables', () => {
-    const fromBackend = backendAuditTables();
+  it('finds the incident links and the record history children among the audited tables', () => {
     for (const name of ['incident_assets', 'incident_applications', 'incident_technologies', 'portfolio_project_phases']) {
-      expect(fromBackend.has(name), name).toBe(true);
+      expect(SERVER_TABLES.has(name), name).toBe(true);
     }
   });
 
-  it.skipIf(!hasBackend)('has a label for every audited action in the four languages', () => {
-    const actions = backendAuditActions();
-    for (const action of ['update', 'onboarding.mode_chosen', 'onboarding.angle_chosen', 'trial.mails_unsubscribed']) {
-      expect(actions.has(action), action).toBe(true);
-    }
+  it('has a label for every audited action in the four languages', () => {
+    const actions = SERVER_READS.writtenActions;
     const locales = { en, fr, de, es } as Record<string, any>;
     for (const action of actions) {
       for (const [language, locale] of Object.entries(locales)) {

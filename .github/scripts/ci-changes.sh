@@ -15,6 +15,8 @@
 #     role names);
 #   - frontend/: frontend, builds, and backend full for the modules the backend specs import
 #     (auditLogLabels, recordHistoryTables, contractTerms, reportAggregates, rolePermissionGroups),
+#     the audit fixtures the audit specs write and check (lib/audit/__fixtures__) and the lists they
+#     write for the screen (lib/audit/audit-*.json),
 #     the lists of HTML tags and of link schemes of a rich text (richTextHtmlElements and
 #     richTextLinkAddress, read by rich-text-html-rule.spec), TenantContext (env-registry.spec
 #     checks it reads VITE_MARKETING_URL), the settings page registry and the levels a limited person
@@ -65,7 +67,7 @@ while IFS= read -r f; do
       need_backend full; frontend=true ;;
     backend/*)
       need_backend full ;;
-    frontend/src/lib/audit/auditLogLabels.* | frontend/src/components/history/recordHistoryTables.* | \
+    frontend/src/lib/audit/auditLogLabels.* | frontend/src/lib/audit/__fixtures__/* | frontend/src/lib/audit/audit-*.json | frontend/src/components/history/recordHistoryTables.* | \
       frontend/src/pages/contracts/contractTerms.* | \
       frontend/src/pages/reports/reportAggregates.* | frontend/src/pages/reports/reportTables.* | frontend/Dockerfile* | \
       frontend/src/pages/operations/copyBudgetRows.* | frontend/src/pages/admin/master-data/masterDataCopyRows.* | frontend/src/pages/admin/rolePermissionGroups.* | \

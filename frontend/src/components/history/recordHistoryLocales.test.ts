@@ -253,7 +253,7 @@ describe('record history locales', () => {
     expect(middlewareEn[0].text).toBe('Middleware added: Hub');
   });
 
-  it('reads the flag of a save that changed rows of their own with its label, never the key', () => {
+  it('reads the flag of a save that changed rows of their own as its label, a sentence, never the key', () => {
     const flags = [
       'protocols_changed', 'servers_changed', 'middleware_applications_changed',
       'contributors_changed', 'classifications_changed', 'relations_changed',
@@ -264,13 +264,13 @@ describe('record history locales', () => {
         const [line] = historyLines(item({ changes: [{ field: flag, after: true }] }), ctx);
         const text = lineText(line, ctx);
         expect(text, `${language} ${flag}`).not.toContain(flag);
-        expect(line.label, `${language} ${flag}`).toBe(LOCALES[language].auditLogs.fields[flag]);
+        expect(line, `${language} ${flag}`).toEqual({ text: LOCALES[language].auditLogs.fields[flag] });
       }
     }
     expect(lineText(historyLines(item({ changes: [{ field: 'protocols_changed', after: true }] }), context('en'))[0], context('en')))
-      .toBe('Protocols changed: Yes');
+      .toBe('Protocols changed');
     expect(lineText(historyLines(item({ changes: [{ field: 'relations_changed', after: true }] }), context('fr'))[0], context('fr')))
-      .toBe('Relations modifiées : Oui');
+      .toBe('Relations modifiées');
   });
 
   it('reads an account and a cost center entry in French and English', () => {

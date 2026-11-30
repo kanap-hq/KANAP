@@ -53,7 +53,7 @@ const CONTACT_FIELDS: HistoryFields = {
   active: shown(),
   // The supplier link row (`supplier_contacts`) already reads as "Supplier added: ..." with its
   // role: the contact's own payload repeats both, so neither becomes a second entry.
-  supplier_id: hidden('the supplier link row carries the supplier'),
+  supplier_id: hidden('the supplier link row carries the supplier', 'supplier'),
   supplier_role: hidden('the supplier link row carries the role'),
   email: hiddenChanged('personal data: the history names the change, never the address', 'emailChanged'),
   phone: hiddenChanged('personal data: the history names the change, never the number', 'phoneChanged'),

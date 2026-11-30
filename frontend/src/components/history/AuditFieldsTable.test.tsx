@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import i18n from '../../i18n';
 import type { Translate } from '../../lib/audit/auditLogLabels';
 import { auditFields, sortAuditFields } from '../../lib/audit/auditLogValues';
-import { AuditFieldsTable } from './AuditFieldsTable';
+import { AuditFieldsTable, AuditValueCell } from './AuditFieldsTable';
 
 describe('AuditFieldsTable', () => {
   it('names the freeze an update changed in rows of one value, ahead of the change', () => {
@@ -55,6 +55,30 @@ describe('AuditFieldsTable', () => {
     const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
     expect(rows.map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))).toEqual([
       ["Utiliser le nom de l'espace de travail", 'Non', 'Oui'],
+    ]);
+  });
+
+  it('shows a value as sent when reading it fails, and keeps the page up', () => {
+    const failing = ((key: string) => { throw new Error(`no label for ${key}`); }) as unknown as Translate;
+    render(<table><tbody><tr><AuditValueCell value={{ q: 'hosting' }} field="query" context={{ locale: 'en', t: failing, table: 'export' }} /></tr></tbody></table>);
+    expect(screen.getByText('{"q":"hosting"}')).toBeTruthy();
+  });
+
+  it('reads a change of the installation security settings in words, the durations as stored', () => {
+    // As the installation settings writer stores it: the changed settings only, a null value for "default".
+    const t = i18n.getFixedT('en', 'admin') as unknown as Translate;
+    const fields = sortAuditFields(auditFields({
+      action: 'update',
+      table_name: 'installation_security_settings',
+      before_json: { session_idle_seconds: null, invitation_link_seconds: 604800, sign_in_event_retention_days: 365 },
+      after_json: { session_idle_seconds: 1800, invitation_link_seconds: null, sign_in_event_retention_days: 90 },
+    }), t, 'en');
+    render(<AuditFieldsTable fields={fields} t={t} context={{ locale: 'en', t, table: 'installation_security_settings' }} />);
+    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+    expect(rows.map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))).toEqual([
+      ['Inactivity before sign-out (seconds)', '—', '1,800'],
+      ['Invitation link (seconds)', '604,800', '—'],
+      ['Sign-in event retention (days)', '365', '90'],
     ]);
   });
 });
