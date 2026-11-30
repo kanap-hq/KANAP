@@ -31,6 +31,7 @@ function createService() {
   const state = {
     findOneArgs: [] as any[],
     saveArgs: [] as any[],
+    updateArgs: [] as any[],
     deleteArgs: [] as any[],
   };
 
@@ -43,6 +44,10 @@ function createService() {
     findOne: async (value: any): Promise<Record<string, unknown> | null> => {
       state.findOneArgs.push(value);
       return null;
+    },
+    update: async (where: any, values: any) => {
+      state.updateArgs.push({ where, values });
+      return { affected: 1 };
     },
     delete: async (value: any) => {
       state.deleteArgs.push(value);
@@ -119,7 +124,15 @@ async function testRefreshAccessTokenRejectsTenantMismatchAndMintsTenantBoundTok
     tenant_id: 'tenant-1',
   });
   assert.equal(payload.tenant_id, 'tenant-1');
-  assert.equal(state.saveArgs.length, 1);
+  // The renewal updates the session it read, in its tenant; it never saves (re-inserts) it.
+  assert.equal(state.saveArgs.length, 0);
+  assert.equal(state.updateArgs.length, 1);
+  assert.deepEqual(state.updateArgs[0].where, { id: 'refresh-record-1', tenant_id: 'tenant-1' });
+  assert.ok(state.updateArgs[0].values.expires_at instanceof Date);
+
+  // A session closed between the read and the update is not renewed.
+  repo.update = async () => ({ affected: 0 });
+  await assert.rejects(() => service.refreshAccessToken(refreshToken, 'tenant-1'), UnauthorizedException);
 }
 
 async function testRevokeTokenDeletesByHashAndTenant() {
@@ -351,7 +364,13 @@ async function testEveryRefusedSignInRunsOnePasswordCheck() {
       role,
     },
   };
-  const users = { findByEmailForSignIn: async (email: string) => accounts[email] ?? null };
+  const users = {
+    findByEmailForSignIn: async (email: string) => accounts[email] ?? null,
+    lockForSignIn: async (user: { id: string }) => {
+      const account = Object.values(accounts).find((candidate) => candidate.id === user.id);
+      return account ? { password_hash: account.password_hash, status: account.status } : null;
+    },
+  };
   const service = new AuthService(users as any, {} as any, {} as any);
   const checks: string[] = [];
   const realCheck = (service as any).verifyPasswordHash;

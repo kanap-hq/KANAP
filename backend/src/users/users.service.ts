@@ -171,18 +171,22 @@ function microsoftSignInNotSetUp(): BadRequestException {
 /** The fields of one's own profile that Microsoft Entra writes (entra-directory-sync.util.ts); the language is not one. */
 const DIRECTORY_FIELDS = ['first_name', 'last_name', 'job_title', 'business_phone', 'mobile_phone'] as const;
 
-const sameProfileText = (a: unknown, b: unknown) =>
-  (typeof a === 'string' ? a.trim() : a ?? '') === (typeof b === 'string' ? b.trim() : b ?? '');
+/**
+ * A text of DIRECTORY_FIELDS as it is compared and stored: the spaces at both ends taken off
+ * (`trim` takes every Unicode space and the byte order mark), and empty as null.
+ */
+const profileText = (value: unknown): unknown => (typeof value === 'string' ? value.trim() || null : value ?? null);
 
 /**
- * A person changing their own profile changes none of DIRECTORY_FIELDS when Microsoft Entra
- * manages them: an Entra account in a workspace that signs in with Entra (the condition of the
- * person's record, team-member-config.service.ts). A field sent with its stored value passes. 403
- * `PROFILE_FIELD_FROM_ENTRA` otherwise.
+ * A request changes none of DIRECTORY_FIELDS of an account Microsoft Entra manages: an Entra
+ * account in a workspace that signs in with Entra (the condition of the person's record,
+ * UserDialog.tsx, and of team-member-config.service.ts), whether the person changes their own
+ * profile or a users administrator changes it. `body` holds the values as they will be stored
+ * (`profileText`): one sent with its stored value passes. 403 `PROFILE_FIELD_FROM_ENTRA` otherwise.
  */
 async function assertNoDirectoryFieldChange(manager: EntityManager, existing: User, body: Record<string, unknown>): Promise<void> {
   const changed = DIRECTORY_FIELDS.filter((field) =>
-    Object.prototype.hasOwnProperty.call(body, field) && !sameProfileText(body[field], existing[field]));
+    Object.prototype.hasOwnProperty.call(body, field) && body[field] !== profileText(existing[field]));
   if (changed.length === 0 || existing.external_auth_provider !== 'entra') return;
   const rows: Array<{ sso_provider: string | null; sso_enabled: boolean | null }> = await manager.query(
     `SELECT sso_provider, sso_enabled FROM tenants WHERE id = $1`,
@@ -801,6 +805,36 @@ export class UsersService {
       .getOne();
   }
 
+  /**
+   * A sign-in only, once its password is checked: the account's hash and status, read under a row
+   * lock held until the end of the caller's transaction, so a change of password, a reset or a
+   * disabling waits for the session the sign-in writes, and one committed before is seen. The lock
+   * is the one the sign-in's update of `last_login_at` takes anyway (a share lock there would
+   * deadlock two sign-ins of the same account).
+   */
+  async lockForSignIn(
+    user: { id: string; tenant_id: string },
+    opts?: { manager?: EntityManager },
+  ): Promise<{ password_hash: string | null; status: string } | null> {
+    const rows: Array<{ password_hash: string | null; status: string }> = await (opts?.manager ?? this.repo.manager).query(
+      `SELECT password_hash, status FROM users WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE`,
+      [user.tenant_id, user.id],
+    );
+    return rows[0] ?? null;
+  }
+
+  /**
+   * Cancels the person's pending password links (a password invitation, a reset link: the table
+   * does not tell them apart). Microsoft link confirmations stay.
+   */
+  async cancelPasswordLinks(user: { id: string; tenant_id: string }, opts?: { manager?: EntityManager }): Promise<void> {
+    await (opts?.manager ?? this.repo.manager).query(
+      `UPDATE password_reset_tokens SET used_at = now()
+        WHERE tenant_id = $1 AND user_id = $2 AND used_at IS NULL AND token_hash NOT LIKE $3`,
+      [user.tenant_id, user.id, `${LINK_CONFIRMATION_HASH_PREFIX}%`],
+    );
+  }
+
   /** Whether the person has a password of their own. The hash itself is never read here. */
   async hasPassword(id: string, opts?: { manager?: EntityManager }): Promise<boolean> {
     const rows: Array<{ has_password: boolean }> = await (opts?.manager ?? this.repo.manager).query(
@@ -987,13 +1021,18 @@ export class UsersService {
     }
 
     const allowedFields = (isInternalUpdate || canManageUsers ? ADMIN_FIELDS : SELF_SERVICE_FIELDS) as readonly UpdateUserField[];
-    if (!isInternalUpdate && !canManageUsers) {
-      await assertNoDirectoryFieldChange(opts?.manager ?? repo.manager, existing, body as Record<string, unknown>);
+    // The texts the directory writes, compared and stored in one form.
+    const input: Record<string, unknown> = { ...body };
+    for (const field of DIRECTORY_FIELDS) {
+      if (Object.prototype.hasOwnProperty.call(input, field)) input[field] = profileText(input[field]);
+    }
+    if (!isInternalUpdate) {
+      await assertNoDirectoryFieldChange(opts?.manager ?? repo.manager, existing, input);
     }
     const safeFields: Partial<User> = {};
     for (const field of allowedFields) {
-      if (!Object.prototype.hasOwnProperty.call(body, field)) continue;
-      const value = body[field];
+      if (!Object.prototype.hasOwnProperty.call(input, field)) continue;
+      const value = input[field];
       if (field === 'locale') {
         if (value === null) {
           safeFields.locale = null;
@@ -1704,14 +1743,8 @@ export class UsersService {
         tenantId: user.tenant_id ?? null,
         locale: user.locale ?? undefined,
       };
-      // One way in at a time: the person's pending password links (an earlier password invitation,
-      // a reset link: the table does not tell them apart) stop working. Microsoft link
-      // confirmations stay.
-      await (opts?.manager ?? repo.manager).query(
-        `UPDATE password_reset_tokens SET used_at = now()
-          WHERE tenant_id = $1 AND user_id = $2 AND used_at IS NULL AND token_hash NOT LIKE $3`,
-        [user.tenant_id, user.id, `${LINK_CONFIRMATION_HASH_PREFIX}%`],
-      );
+      // One way in at a time: the person's pending password links stop working.
+      await this.cancelPasswordLinks(user, { manager: opts?.manager ?? repo.manager });
       sendEmail = () => this.emailService.sendUserMicrosoftInviteEmail(email);
     } else {
       const token = buildPasswordResetToken(

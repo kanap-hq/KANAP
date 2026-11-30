@@ -120,7 +120,12 @@ export class AuthService {
       });
     }
     if (!ok) throw new AuthRefusedException(invalidCredentials(), 'bad_password', user.id);
-    if (user.status !== 'enabled') throw new AuthRefusedException(userDisabled(), 'disabled', user.id);
+    // The account read again under its row lock, held until the caller's transaction ends: a
+    // password changed or reset, or an account disabled, after the check above is seen here, and
+    // one that starts now waits for the session the caller writes, then closes it.
+    const current = await this.users.lockForSignIn(user, { manager });
+    if (!current || current.password_hash !== hash) throw new AuthRefusedException(invalidCredentials(), 'bad_password', user.id);
+    if (current.status !== 'enabled') throw new AuthRefusedException(userDisabled(), 'disabled', user.id);
     if (!user.role) throw new AuthRefusedException(userDisabled(), 'not_allowed', user.id);
     const roleName = (user.role.role_name ?? '').toLowerCase();
     const isSystemRole = !!user.role.is_system;
@@ -227,8 +232,15 @@ export class AuthService {
     const refreshFallbackMs = parseDurationMs(DEFAULT_REFRESH_TOKEN_TTL);
     const refreshExpiresInMs = parseDurationMs(refreshTtl, refreshFallbackMs);
     const refreshExpiresInSec = parseDurationSec(refreshTtl, refreshFallbackMs);
-    storedToken.expires_at = new Date(Date.now() + refreshExpiresInMs);
-    await repo.save(storedToken);
+    // An update of the row read above, never a save: a session closed meanwhile (a password changed
+    // or reset, an account disabled) is not written back, and the renewal is refused.
+    const renewed = await repo.update(
+      { id: storedToken.id, tenant_id: bindTenantId(tenantId) },
+      { expires_at: new Date(Date.now() + refreshExpiresInMs) },
+    );
+    if (!renewed.affected) {
+      throw new AuthRefusedException('Invalid refresh token', 'invalid_token', user.id);
+    }
 
     // Generate new access token
     const secret = requireJwtSecret();
@@ -281,14 +293,16 @@ export class AuthService {
   }
 
   /**
-   * Changes the password of the person signed in, in the request's transaction. Checks, in order:
-   * the account is enabled (401 `USER_DISABLED`); the current password (the same argon2 check and
-   * the same refusal for an account without a password, `CurrentPasswordRefusedException`); the
-   * rule (400 `PASSWORD_TOO_SHORT`); then a new password equal to the current one, compared on the
-   * two values typed (400 `PASSWORD_UNCHANGED`). An account linked to Microsoft that has a password
-   * of its own changes it like any other. Then the hash is set (`UsersService.setOwnPassword`) and
-   * the person's other sessions are closed (`closeOtherSessions`). The API keys and the MCP
-   * connections (`ai_api_keys`) stay.
+   * Changes the password of the person signed in, in the caller's transaction. Checks, in order:
+   * the account is enabled (401 `USER_DISABLED`); the rule (400 `PASSWORD_TOO_SHORT`); a new
+   * password equal to the current one, compared on the two values typed (400 `PASSWORD_UNCHANGED`);
+   * then the current password (the same argon2 check and the same refusal for an account without a
+   * password, `CurrentPasswordRefusedException`). The first two read nothing of the account, so
+   * their answer says nothing of the current password. An account linked to Microsoft that has a
+   * password of its own changes it like any other. Then the hash is set
+   * (`UsersService.setOwnPassword`), the person's pending password links are cancelled, and their
+   * other sessions are closed (`closeOtherSessions`). The API keys and the MCP connections
+   * (`ai_api_keys`) stay.
    */
   async changeOwnPassword(
     input: { userId: string; tenantId: string; currentPassword: string; newPassword: string; refreshToken?: string | null },
@@ -296,17 +310,19 @@ export class AuthService {
   ): Promise<{ email: string; sessionKept: boolean }> {
     const user = await this.users.findByIdForPasswordChange(input.userId, { manager });
     if (!user || user.status !== 'enabled') throw new UnauthorizedException(userDisabled());
-    const hash = typeof user.password_hash === 'string' && user.password_hash ? user.password_hash : null;
-    if (!(await this.passwordMatches(hash, input.currentPassword))) {
-      throw new CurrentPasswordRefusedException(hash ? 'bad_password' : 'no_password');
-    }
     if (!passwordFollowsRule(input.newPassword)) {
       throw new BadRequestException({ code: 'PASSWORD_TOO_SHORT', message: 'The new password is too short.' });
     }
     if (input.newPassword === input.currentPassword) {
       throw new BadRequestException({ code: 'PASSWORD_UNCHANGED', message: 'The new password is the current one.' });
     }
+    const hash = typeof user.password_hash === 'string' && user.password_hash ? user.password_hash : null;
+    if (!(await this.passwordMatches(hash, input.currentPassword))) {
+      throw new CurrentPasswordRefusedException(hash ? 'bad_password' : 'no_password');
+    }
     await this.users.setOwnPassword(user.id, input.newPassword, { manager });
+    // A reset or invitation link sent before the change would set another password.
+    await this.users.cancelPasswordLinks(user, { manager });
     const sessionKept = await this.closeOtherSessions(user.id, input.tenantId, input.refreshToken ?? null, manager);
     return { email: user.email, sessionKept };
   }

@@ -66,7 +66,7 @@ class CompletePasswordResetDto {
   password!: string;
 }
 
-/** The rule and the comparison are checked after the current password (AuthService.changeOwnPassword). */
+/** The rule and the comparison are checked before the current password (AuthService.changeOwnPassword). */
 class ChangePasswordDto {
   @IsString()
   current_password!: string;
@@ -437,7 +437,8 @@ export class AuthController {
    * session of this person, and then every session of the person is closed. Refusals: 400
    * `CURRENT_PASSWORD_INVALID`, `PASSWORD_TOO_SHORT`, `PASSWORD_UNCHANGED`; 429 after five refused
    * current passwords within 15 minutes (password-change-attempt-limit.ts), for 15 minutes, the
-   * sign-in staying open. A change clears the sign-in blocks of the account.
+   * sign-in staying open. A change cancels the person's pending reset and invitation links, and
+   * clears the sign-in blocks of the account.
    */
   @Post('change-password')
   @UseGuards(JwtAuthGuard, UserRateLimitGuard)
@@ -455,7 +456,9 @@ export class AuthController {
     }
     let changed: Awaited<ReturnType<AuthService['changeOwnPassword']>>;
     try {
-      changed = await this.auth.changeOwnPassword(
+      // A transaction of its own, committed here: the counter, the sign-in block and the event
+      // below follow a change that is stored, never one whose commit failed.
+      changed = await this.runInRequestTenant(req, (manager) => this.auth.changeOwnPassword(
         {
           userId,
           tenantId,
@@ -463,10 +466,10 @@ export class AuthController {
           newPassword: body.new_password,
           refreshToken: this.resolveRefreshToken(req) ?? null,
         },
-        req?.queryRunner?.manager,
-      );
+        manager,
+      ));
     } catch (error) {
-      // After the rollback of the request's transaction: the events are written apart from it.
+      // After the rollback of the change's transaction: the events are written apart from it.
       if (error instanceof CurrentPasswordRefusedException) {
         this.recordAuthEvent(req, { action: 'password_change_failed', reason: error.reason, userId });
         if (await this.loginAttempts.passwordChanges.refused(attempt)) {
@@ -480,6 +483,8 @@ export class AuthController {
     await this.loginAttempts.passwordChanges.succeeded(attempt);
     // The sign-in block of the account goes with its old password (login-attempt-limit.ts).
     await this.loginAttempts.passwordReset(tenantId, changed.email);
+    // Not awaited, as every event of this controller: the answer does not depend on the write,
+    // which never rejects (SecurityEventsService.recordAuthEvent).
     this.recordAuthEvent(req, { action: 'password_changed', userId });
     return { ok: true, session_kept: changed.sessionKept };
   }
