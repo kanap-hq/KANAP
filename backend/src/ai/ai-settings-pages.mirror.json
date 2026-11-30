@@ -38,8 +38,8 @@
       },
       "availability": {},
       "doc": {
-        "page": "fast-track/getting-started",
-        "section": "Profile tab"
+        "page": "my-account",
+        "section": "Profile"
       },
       "label": {
         "en": "Profile",
@@ -137,6 +137,103 @@
       ]
     },
     {
+      "id": "account.security",
+      "scope": {
+        "cloud": "person",
+        "onprem": "person"
+      },
+      "module": null,
+      "path": "/settings",
+      "tab": {
+        "value": "security",
+        "in": "path"
+      },
+      "href": "/settings/security",
+      "open": {
+        "kind": "custom",
+        "name": "localPassword"
+      },
+      "change": {
+        "kind": "custom",
+        "name": "localPassword"
+      },
+      "availability": {},
+      "doc": {
+        "page": "my-account",
+        "section": "Security"
+      },
+      "label": {
+        "en": "Security",
+        "fr": "Sécurité",
+        "de": "Sicherheit",
+        "es": "Seguridad"
+      },
+      "menu": {
+        "en": [
+          "My account"
+        ],
+        "fr": [
+          "Mon compte"
+        ],
+        "de": [
+          "Mein Konto"
+        ],
+        "es": [
+          "Mi cuenta"
+        ]
+      },
+      "settings": [
+        {
+          "key": "settings:security.fields.current",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Current password",
+            "fr": "Mot de passe actuel",
+            "de": "Aktuelles Passwort",
+            "es": "Contraseña actual"
+          }
+        },
+        {
+          "key": "settings:security.fields.new",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "New password",
+            "fr": "Nouveau mot de passe",
+            "de": "Neues Passwort",
+            "es": "Nueva contraseña"
+          }
+        },
+        {
+          "key": "settings:security.fields.confirm",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Confirm new password",
+            "fr": "Confirmer le nouveau mot de passe",
+            "de": "Neues Passwort bestätigen",
+            "es": "Confirmar la nueva contraseña"
+          }
+        },
+        {
+          "key": "settings:security.change",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Change password",
+            "fr": "Changer le mot de passe",
+            "de": "Passwort ändern",
+            "es": "Cambiar la contraseña"
+          }
+        }
+      ]
+    },
+    {
       "id": "account.notifications",
       "scope": {
         "cloud": "person",
@@ -157,8 +254,8 @@
       },
       "availability": {},
       "doc": {
-        "page": "fast-track/getting-started",
-        "section": "Notifications tab"
+        "page": "my-account",
+        "section": "Notifications"
       },
       "label": {
         "en": "Notifications",
@@ -264,8 +361,8 @@
       },
       "availability": {},
       "doc": {
-        "page": "fast-track/getting-started",
-        "section": "Appearance tab"
+        "page": "my-account",
+        "section": "Appearance"
       },
       "label": {
         "en": "Appearance",
@@ -424,88 +521,6 @@
             "fr": "Révoquer",
             "de": "Widerrufen",
             "es": "Revocar"
-          }
-        }
-      ]
-    },
-    {
-      "id": "account.about",
-      "scope": {
-        "cloud": "person",
-        "onprem": "person"
-      },
-      "module": null,
-      "path": "/settings",
-      "tab": {
-        "value": "about",
-        "in": "path"
-      },
-      "href": "/settings/about",
-      "open": {
-        "kind": "signedIn"
-      },
-      "change": {
-        "kind": "signedIn"
-      },
-      "availability": {},
-      "doc": {
-        "page": "fast-track/getting-started"
-      },
-      "label": {
-        "en": "About",
-        "fr": "À propos",
-        "de": "Über",
-        "es": "Acerca de"
-      },
-      "menu": {
-        "en": [
-          "My account"
-        ],
-        "fr": [
-          "Mon compte"
-        ],
-        "de": [
-          "Mein Konto"
-        ],
-        "es": [
-          "Mi cuenta"
-        ]
-      },
-      "settings": [
-        {
-          "key": "settings:about.license",
-          "installation": false,
-          "open": null,
-          "change": null,
-          "label": {
-            "en": "Source code under the AGPL-3.0 license",
-            "fr": "Code source sous licence AGPL-3.0",
-            "de": "Quellcode unter der AGPL-3.0-Lizenz",
-            "es": "Código fuente bajo licencia AGPL-3.0"
-          }
-        },
-        {
-          "key": "settings:about.releaseNotes",
-          "installation": false,
-          "open": null,
-          "change": null,
-          "label": {
-            "en": "Release notes",
-            "fr": "Notes de version",
-            "de": "Versionshinweise",
-            "es": "Notas de la versión"
-          }
-        },
-        {
-          "key": "settings:about.docs",
-          "installation": false,
-          "open": null,
-          "change": null,
-          "label": {
-            "en": "Documentation",
-            "fr": "Documentation",
-            "de": "Dokumentation",
-            "es": "Documentación"
           }
         }
       ]
@@ -5390,6 +5405,136 @@
             "fr": "Clé d'API",
             "de": "API-Schlüssel",
             "es": "Clave de API"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ops.security",
+      "scope": {
+        "cloud": "installation",
+        "onprem": "installation"
+      },
+      "module": null,
+      "path": "/admin/installation/security",
+      "tab": null,
+      "href": "/admin/installation/security",
+      "open": {
+        "kind": "byMode",
+        "onprem": {
+          "kind": "allOf",
+          "rules": [
+            {
+              "kind": "administrator"
+            },
+            {
+              "kind": "fullDataAccess"
+            }
+          ]
+        },
+        "cloud": {
+          "kind": "platformAdmin"
+        }
+      },
+      "change": {
+        "kind": "byMode",
+        "onprem": {
+          "kind": "allOf",
+          "rules": [
+            {
+              "kind": "administrator"
+            },
+            {
+              "kind": "fullDataAccess"
+            }
+          ]
+        },
+        "cloud": {
+          "kind": "platformAdmin"
+        }
+      },
+      "availability": {
+        "cloud": [
+          "platform"
+        ],
+        "onprem": [
+          "organization"
+        ]
+      },
+      "doc": {
+        "page": "security"
+      },
+      "label": {
+        "en": "Security",
+        "fr": "Sécurité",
+        "de": "Sicherheit",
+        "es": "Seguridad"
+      },
+      "menu": {
+        "en": [
+          "Administration",
+          "Installation"
+        ],
+        "fr": [
+          "Administration",
+          "Installation"
+        ],
+        "de": [
+          "Administration",
+          "Installation"
+        ],
+        "es": [
+          "Administración",
+          "Instalación"
+        ]
+      },
+      "settings": [
+        {
+          "key": "admin:securitySettings.sessionIdle",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Inactivity before sign-out",
+            "fr": "Inactivité avant déconnexion",
+            "de": "Inaktivität bis zur Abmeldung",
+            "es": "Inactividad antes del cierre de sesión"
+          }
+        },
+        {
+          "key": "admin:securitySettings.passwordResetLink",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Password reset link",
+            "fr": "Lien de réinitialisation du mot de passe",
+            "de": "Link zum Zurücksetzen des Passworts",
+            "es": "Enlace de restablecimiento de contraseña"
+          }
+        },
+        {
+          "key": "admin:securitySettings.invitationLink",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Invitation link",
+            "fr": "Lien d'invitation",
+            "de": "Einladungslink",
+            "es": "Enlace de invitación"
+          }
+        },
+        {
+          "key": "admin:securitySettings.signInEvents",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Sign-in events",
+            "fr": "Événements de connexion",
+            "de": "Anmeldeereignisse",
+            "es": "Eventos de inicio de sesión"
           }
         }
       ]

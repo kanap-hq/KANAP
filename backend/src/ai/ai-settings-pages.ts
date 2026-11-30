@@ -28,7 +28,7 @@ export type SettingsScope = 'person' | 'module' | 'organization' | 'installation
 /** The rule forms the server reads; any other form is "no" (and fails the access spec). */
 export const SETTINGS_RULE_KINDS = ['signedIn', 'level', 'anyOf', 'allOf', 'administrator', 'platformAdmin', 'fullDataAccess', 'custom', 'byMode'] as const;
 /** The conditions kept in code the server reads (`readSettingsAccessContext`). */
-export const SETTINGS_CUSTOM_RULES = ['aiSettingsSurface', 'aiAgentsInstance', 'libraryManage', 'billingAdmin'] as const;
+export const SETTINGS_CUSTOM_RULES = ['aiSettingsSurface', 'aiAgentsInstance', 'libraryManage', 'billingAdmin', 'localPassword'] as const;
 /** The flags of `GET /config/public` a page may need, read here from `Features` (`settingsFeatureFlags`). */
 export const SETTINGS_FEATURE_FLAGS = ['billing', 'sso', 'aiSettings', 'aiMcp', 'sampleData'] as const;
 
@@ -214,6 +214,8 @@ export type SettingsAccessSources = {
   dataAccessLimited: boolean;
   /** `getCapabilities().surfaces.settings.available`. */
   aiSettingsAvailable: boolean;
+  /** The account has a password of its own, as `has_password` of the profile the screen reads. */
+  localPassword: boolean;
 };
 
 /**
@@ -242,6 +244,7 @@ export function settingsAccessContext(sources: SettingsAccessSources): SettingsA
       aiSettingsSurface: aiSettings && sources.aiSettingsAvailable,
       aiAgentsInstance: aiSettings,
       billingAdmin: access.isAdmin || access.permissions.billing === 'admin',
+      localPassword: sources.localPassword,
     },
     offered: { aiSettingsSurface: aiSettings, aiAgentsInstance: aiSettings },
   };
@@ -258,7 +261,13 @@ export async function readSettingsAccessSources(
   const access = await policy.effectiveAccess(context, context.manager);
   const dataAccessLimited = (await dataAccessModeOf({ manager: context.manager, userId: context.userId })) === 'limited';
   const capabilities = await policy.getCapabilities(context, context.manager);
-  return { access, dataAccessLimited, aiSettingsAvailable: capabilities.surfaces.settings.available === true };
+  // As `UsersService.hasPassword`, which gives the profile its `has_password`.
+  const [account]: Array<{ has_password: boolean }> = await context.manager.query(
+    `SELECT (password_hash IS NOT NULL AND password_hash <> '') AS has_password
+       FROM users WHERE tenant_id = app_current_tenant() AND id = $1`,
+    [context.userId],
+  );
+  return { access, dataAccessLimited, aiSettingsAvailable: capabilities.surfaces.settings.available === true, localPassword: account?.has_password === true };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -500,6 +509,9 @@ function rightWords(resource: string, level: SettingsAccessLevel, language: AiSc
   return `the right ${quoted(right)} at the ${quoted(aiPermissionLevelLabel(level, language))} level`;
 }
 
+/** The Security tab of the account: no right gives it, the account signs in without a password of its own. */
+const LOCAL_PASSWORD_WORDS = 'an account with a password of their own: this one signs in through its organization\'s directory';
+
 /** The conditions kept in code, in words. */
 function customWords(name: string, language: AiScreenLanguage | null): string {
   switch (name) {
@@ -512,6 +524,8 @@ function customWords(name: string, language: AiScreenLanguage | null): string {
       return 'the right to manage the library, given on each library (it depends on the library)';
     case 'billingAdmin':
       return `the Administrator role, or ${rightWords('billing', 'admin', language)}`;
+    case 'localPassword':
+      return LOCAL_PASSWORD_WORDS;
     default:
       return 'a condition this assistant cannot read';
   }
@@ -559,7 +573,7 @@ const unique = (parts: string[]) => Array.from(new Set(parts));
 export const SETTINGS_GRANTED_BY = 'an administrator of this workspace';
 
 function grantable(rightNeeded: string | null): boolean {
-  return rightNeeded !== null && rightNeeded !== NOT_OFFERED_HERE && !rightNeeded.includes('platform administrator');
+  return rightNeeded !== null && rightNeeded !== NOT_OFFERED_HERE && rightNeeded !== LOCAL_PASSWORD_WORDS && !rightNeeded.includes('platform administrator');
 }
 
 /** A condition no right meets here: the AI settings, turned off in the installation's configuration. */

@@ -313,6 +313,13 @@ async function contextOf(tenantId: string, person: Person, options: { daMode?: '
   }
 }
 
+async function setPassword(tenantId: string, userId: string, hash: string | null) {
+  await dataSource.transaction(async (manager) => {
+    await manager.query(`SELECT set_config('app.current_tenant', $1, true)`, [tenantId]);
+    await manager.query(`UPDATE users SET password_hash = $2 WHERE id = $1`, [userId, hash]);
+  });
+}
+
 const page = (id: string) => SETTINGS_PAGES_MIRROR.pages.find((item) => item.id === id)!;
 const opens = (id: string, context: SettingsAccessContext) => settingsAccessAnswer(page(id).open, context);
 const changes = (id: string, context: SettingsAccessContext) => settingsAccessAnswer(page(id).change, context);
@@ -358,6 +365,13 @@ async function testTheContextOfSeededPersons(tenantId: string, persons: Persons)
   const nobody = await contextOf(tenantId, persons.nobody);
   assert.equal(nobody.custom.aiSettingsSurface, false);
   assert.equal(opens('org.ai', nobody), false);
+  // The Security tab of the account opens only for an account with a password of its own, as the
+  // screen reads `has_password`: the seeded persons have none.
+  assert.deepEqual([nobody.custom.localPassword, opens('account.security', nobody), changes('account.security', nobody)], [false, false, false]);
+  await setPassword(tenantId, persons.nobody.id, 'seeded-hash');
+  const withPassword = await contextOf(tenantId, persons.nobody);
+  await setPassword(tenantId, persons.nobody.id, null);
+  assert.deepEqual([withPassword.custom.localPassword, opens('account.security', withPassword), changes('account.security', withPassword)], [true, true, true]);
   // A library's own right is not known here: changing a library depends on it.
   assert.equal(changes('knowledge.library', { ...reader, hasLevel: (resource) => resource === 'knowledge' }), null);
   assert.equal(changes('knowledge.library', nobody), false);

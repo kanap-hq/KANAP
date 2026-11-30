@@ -17,6 +17,8 @@ type Persona = {
   aiSettingsAvailable?: boolean;
   locale?: string | null;
   frozen?: boolean;
+  /** false: the account has no password of its own (it signs in through its directory). */
+  localPassword?: boolean;
 };
 
 function registry(persona: Persona) {
@@ -52,6 +54,7 @@ function context(surface: 'chat' | 'mcp', persona: Persona) {
         if (/current_setting\('app\.da_mode'/.test(sql)) return [{ limited: false }];
         if (/data_access_mode = 'limited'/.test(sql)) return [{ limited: persona.limited === true }];
         if (/SELECT slug FROM tenants/.test(sql)) return [{ slug: 'acme' }];
+        if (/password_hash/.test(sql)) return [{ has_password: persona.localPassword !== false }];
         throw new Error(`unexpected query: ${sql}`);
       },
     } as any,
@@ -161,6 +164,15 @@ async function testWhatThePersonMayDo() {
     assert.equal(limited.right_needed, 'reserved to people with access to all data');
     assert.equal(limited.granted_by, 'an administrator of this workspace');
     assert.equal('page_url' in limited, false);
+
+    // The Security tab of the account opens, as on the screen, only for an account with a password of its own.
+    for (const persona of [ADMINISTRATOR, BUDGET_READER]) {
+      const [own] = (await find(persona, { query: 'mot de passe' })).items;
+      assert.deepEqual([own.id, own.you_can_open, own.you_can_change, own.page_url, own.right_needed], ['account.security', true, true, '/settings/security', null]);
+      const [none] = (await find({ ...persona, localPassword: false }, { query: 'mot de passe' })).items;
+      assert.deepEqual([none.id, none.you_can_open, 'page_url' in none, 'granted_by' in none], ['account.security', false, false, false]);
+      assert.match(none.right_needed, /a password of their own/);
+    }
 
     // A library is managed by a right given on each library: it depends on the library.
     const [library] = (await find({ permissions: { knowledge: 'reader' } }, { query: 'bibliothèque', language: 'fr' })).items;
@@ -352,8 +364,8 @@ const EVERYDAY_QUESTIONS: Array<[string, 'en' | 'fr' | 'de' | 'es', string | nul
   ['Where should I set my language?', 'en', 'account.profile', 'first'],
   ['Wo kann ich die Sprache ändern?', 'de', 'account.profile', 'first'],
   ['¿Dónde puedo cambiar el idioma?', 'es', 'account.profile', 'first'],
-  ['mot de passe', 'fr', null],
-  ['password', 'en', null],
+  ['mot de passe', 'fr', 'account.security', 'first'],
+  ['password', 'en', 'account.security', 'first'],
   ['config', 'en', null],
   ['GLPI', 'fr', 'org.integrations', 'first'],
   ['Netbox', 'en', 'it.settings-netbox', 'first'],
