@@ -12,7 +12,7 @@ import {
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { useTheme } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
 import { aiAgentControlApi, type AiAgentControlRefItem } from '../../ai/aiApi';
@@ -424,19 +424,36 @@ function ReferenceCatalogAutocomplete({
   const [inputValue, setInputValue] = React.useState('');
   // Debounced lookup: each keystroke previously fired its own provider round-trip
   // (a full GLPI session per request), which stacked slow catalog searches into
-  // timeouts on large instances. Only settled text hits the backend. With no text and one id
-  // whose name is not known yet (a saved configuration), the lookup names it.
+  // timeouts on large instances. Only settled text hits the backend.
   const debouncedInput = useDebouncedValue(inputValue);
-  const unnamed = value.length === 1 && !labels?.[value[0]] ? value[0] : '';
-  const lookupQuery = debouncedInput.trim() || unnamed;
+  const lookupQuery = debouncedInput.trim();
+  const enabled = !!agentId && catalogsEnabled !== false;
   const optionsQuery = useQuery({
     queryKey: ['ai-agent-targeting-options', agentId, field, lookupQuery],
     queryFn: () => aiAgentControlApi.getAgentTargetingOptions(agentId, field, { query: lookupQuery || undefined, limit: TARGETING_CATALOG_OPTIONS_LIMIT }),
-    enabled: !!agentId && catalogsEnabled !== false,
+    enabled,
     staleTime: TARGETING_OPTIONS_STALE_TIME_MS,
   });
   const options = optionsQuery.data?.options ?? [];
-  const selected = value.map((id) => options.find((option) => option.value === id) ?? { value: id, label: labels?.[id] || id });
+  // Each id chosen whose name is not known (a saved configuration) is looked up by itself, under
+  // the same key as a search for that text; one the tool no longer lists reads as no longer available.
+  const unnamed = value.filter((id) => !labels?.[id] && !options.some((option) => option.value === id));
+  const lookups = useQueries({
+    queries: unnamed.map((id) => ({
+      queryKey: ['ai-agent-targeting-options', agentId, field, id],
+      queryFn: () => aiAgentControlApi.getAgentTargetingOptions(agentId, field, { query: id, limit: TARGETING_CATALOG_OPTIONS_LIMIT }),
+      enabled,
+      staleTime: TARGETING_OPTIONS_STALE_TIME_MS,
+    })),
+  });
+  const nameOf = (id: string): string => {
+    if (labels?.[id]) return labels[id];
+    const lookup = lookups[unnamed.indexOf(id)];
+    const found = lookup?.data?.options.find((option) => option.value === id);
+    if (found) return found.label;
+    return lookup?.isSuccess ? t('common:selects.valueUnavailable') : id;
+  };
+  const selected = value.map((id) => options.find((option) => option.value === id) ?? { value: id, label: nameOf(id) });
   return (
     <Box sx={{ minWidth: 0 }}>
       {/* The catalogue is searched on the server: the field lists what the search answers, the
@@ -454,7 +471,10 @@ function ReferenceCatalogAutocomplete({
         onChange={(chosen) => {
           onChange({
             value: chosen.map((option) => option.value),
-            labels: Object.fromEntries(chosen.map((option) => [option.value, option.label])),
+            // A name not read yet, or no longer known, is not kept as a name.
+            labels: Object.fromEntries(chosen
+              .filter((option) => option.label !== option.value && option.label !== t('common:selects.valueUnavailable'))
+              .map((option) => [option.value, option.label])),
           });
         }}
         placeholder={t(`settings.targetingFields.${field}`)}
