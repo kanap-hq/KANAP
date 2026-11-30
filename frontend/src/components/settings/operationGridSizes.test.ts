@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { operationColumnSizes, operationGridHeight, operationGridWidth, twoLineWidth, type OperationColumnDef, type OperationMeasure } from './operationGridSizes';
+import { operationColumnSizes, operationGridHeight, twoLineWidth, type OperationColumnDef, type OperationMeasure } from './operationGridSizes';
 
 /** Ten pixels a character, thirteen in bold, eight in a title: widths easy to read. */
 const measure: OperationMeasure = (text, font) => text.length * (font === 'strong' || font === 'strongFigures' ? 13 : font === 'header' ? 8 : 10);
@@ -59,10 +59,6 @@ describe('operationColumnSizes', () => {
 });
 
 describe('the grid', () => {
-  it('is as wide as its columns, its borders and the band of a vertical bar', () => {
-    expect(operationGridWidth([{ id: 'a', width: 100, twoLineTitle: false }, { id: 'b', width: 50, twoLineTitle: false }])).toBe(162);
-  });
-
   it('is as tall as its title rows, its rows and the band of its horizontal bar', () => {
     // AG Grid gives its title rows one pixel more than their heights.
     expect(operationGridHeight({ rows: 3, groups: false, twoLineTitles: false })).toBe(36 + 1 + 3 * 38 + 10 + 2);

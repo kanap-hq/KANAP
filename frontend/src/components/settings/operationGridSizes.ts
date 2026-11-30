@@ -125,11 +125,6 @@ export function operationColumnSizes<Row>(columns: ReadonlyArray<OperationColumn
   });
 }
 
-/** The grid's width: its columns, its borders and the band of a vertical scroll bar. */
-export function operationGridWidth(sizes: ReadonlyArray<OperationColumnSize>): number {
-  return sizes.reduce((sum, size) => sum + size.width, 0) + GRID_BORDERS + OPERATION_SCROLL_BAR;
-}
-
 /**
  * The grid's height for its rows (lines and totals), its title rows and the band of its horizontal bar, which
  * is always there (`OperationGrid`). AG Grid gives the title rows one pixel more than their heights.

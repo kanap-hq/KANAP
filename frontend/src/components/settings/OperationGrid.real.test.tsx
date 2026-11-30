@@ -59,6 +59,8 @@ describe('OperationGrid in AG Grid', () => {
       </ThemeProvider>,
     );
     await waitFor(() => expect(container.querySelectorAll('.ag-center-cols-container .ag-row')).toHaveLength(3));
+    // AG Grid sizes the band of the bar once it knows which bars show.
+    await waitFor(() => expect(px(container.querySelector('.ag-body-horizontal-scroll'))).toBe(10));
     // The frame's height as the grid computes it (jsdom drops a `min()` height): a group row, one title row, four rows.
     const frame = operationGridHeight({ rows: 4, groups: true, twoLineTitles: false });
     const parts = {
