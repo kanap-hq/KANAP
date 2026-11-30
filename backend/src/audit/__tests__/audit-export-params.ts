@@ -786,3 +786,35 @@ export const EXPORT_PARAM_VALUES: Readonly<Record<string, readonly string[] | nu
   'closed lists': CLOSED_LISTS,
   'export query references': Object.fromEntries(Object.keys(EXPORT_QUERY_REFERENCES).map((key) => [key, null])),
 });
+
+/**
+ * The column filters the server reads (`common/ag-grid-filtering.ts`, `compileAgFilterCondition`):
+ * the filter types it compares `filterType` with (and its default), and the operators it compares
+ * `type` with or switches on. The web app's coverage test fails when one of them reads as sent.
+ */
+export function gridFilterModels(): { filterTypes: string[]; operators: string[] } {
+  const file = backendPath('src', 'common', 'ag-grid-filtering.ts');
+  const tree = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+  const filterTypes = new Set<string>();
+  const operators = new Set<string>();
+  const literals = (node: ts.Node, into: Set<string>) => {
+    if (ts.isStringLiteral(node)) into.add(node.text);
+    ts.forEachChild(node, (child) => literals(child, into));
+  };
+  const visit = (node: ts.Node) => {
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken && ts.isStringLiteral(node.right)) {
+      const left = node.left.getText(tree);
+      if (/(^|\.)(filterCategory|filterType)$/.test(left)) filterTypes.add(node.right.text);
+      if (/(^|\.)type$/.test(left)) operators.add(node.right.text);
+    }
+    if (ts.isCaseClause(node) && ts.isStringLiteral(node.expression)) operators.add(node.expression.text);
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+      if (node.name.text === 'numericComparableTypes') literals(node.initializer, operators);
+      if (node.name.text === 'filterCategory') literals(node.initializer, filterTypes);
+      if (node.name.text === 'type') literals(node.initializer, operators);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return { filterTypes: [...filterTypes].sort(), operators: [...operators].sort() };
+}

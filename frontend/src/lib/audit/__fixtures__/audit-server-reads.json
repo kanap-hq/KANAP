@@ -8453,6 +8453,32 @@
     "user",
     "user_account"
   ],
+  "gridFilterModels": {
+    "filterTypes": [
+      "date",
+      "number",
+      "set",
+      "text"
+    ],
+    "operators": [
+      "blank",
+      "contains",
+      "empty",
+      "endsWith",
+      "equals",
+      "greaterThan",
+      "greaterThanOrEqual",
+      "inRange",
+      "lessThan",
+      "lessThanOrEqual",
+      "notBlank",
+      "notContains",
+      "notEmpty",
+      "notEqual",
+      "set",
+      "startsWith"
+    ]
+  },
   "writtenTables": [
     "accounts",
     "ai_adapter_configs",

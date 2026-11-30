@@ -17,7 +17,7 @@ import { auditTableOf } from '../../spend/budget-nature';
 import { ROUND_INPUT_CALCULATION_DECIMALS, ROUND_INPUT_REWRITTEN_LISTS } from '../../spend/round-inputs.util';
 import { COPIED_LINK_FAMILIES, EXPORT_QUERY_REFERENCES, auditReferenceIds, auditServerNamedFields } from '../audit-references';
 import { REFERENCE_FAMILIES } from '../record-history/families';
-import { EXPORT_PARAM_VALUES, exportRouteParams, mergeDeclarations } from './audit-export-params';
+import { EXPORT_PARAM_VALUES, exportRouteParams, gridFilterModels, mergeDeclarations } from './audit-export-params';
 import { RECORD_HISTORY, type RecordHistoryRecord } from '../record-history.inventory';
 import { HISTORY_FIELDS } from '../record-history/fields';
 import { ACCOUNT_TYPE_LABELS, ENABLED_STATUS_LABELS, MILESTONE_STATUS_LABELS, PHASE_STATUS_LABELS, RISK_MODE_LABELS, TOPOLOGY_LABELS, USER_STATUS_LABELS } from '../../ai/ai-code-names';
@@ -298,6 +298,8 @@ async function serverReads() {
       // Every parameter an export route reads, with the values of its closed list (null: typed or picked).
       exportParams: Object.fromEntries(Object.keys(EXPORT_PARAM_VALUES).sort().map((key) => [key, EXPORT_PARAM_VALUES[key]])),
       referenceFamilies: Object.keys(REFERENCE_FAMILIES).sort(),
+      // The column filters the server reads: their types and operators.
+      gridFilterModels: gridFilterModels(),
       writtenTables: writtenTables(),
       writtenActions: writtenActions(),
       capexLabels: capexLabels(tables),
@@ -352,6 +354,10 @@ async function main() {
     }
     // A parameter with a closed list keeps it when another source names it as a record, and two lists for one parameter fail.
     assert.deepEqual(EXPORT_PARAM_VALUES.group, ['costCenter', 'item', 'supplier']);
+    // The column filters the server reads, from its code.
+    const grid = gridFilterModels();
+    assert.deepEqual(grid.filterTypes, ['date', 'number', 'set', 'text']);
+    for (const operator of ['contains', 'equals', 'greaterThan', 'inRange', 'notBlank', 'startsWith']) assert.ok(grid.operators.includes(operator), `${operator}: read by the server`);
     assert.deepEqual(mergeDeclarations({ a: { k: ['x'] }, b: { k: null } }), { k: ['x'] });
     assert.deepEqual(mergeDeclarations({ a: { k: null }, b: { k: ['x'] } }), { k: ['x'] });
     assert.throws(() => mergeDeclarations({ a: { k: ['x'] }, b: { k: ['y'] } }), /k: a and b declare different lists/);

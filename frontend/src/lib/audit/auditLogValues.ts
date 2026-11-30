@@ -3,6 +3,7 @@ import { activeMonths, isYmd, lineText, type Frequency, type PriceBasis, type Qu
 import { DASH } from '../../components/workspace/relations/helpers';
 import { AGENT_NAME } from '../../config/product';
 import { countryNameFor } from '../../i18n/countries';
+import { AG_GRID_LOCALE_DE, AG_GRID_LOCALE_EN, AG_GRID_LOCALE_ES, AG_GRID_LOCALE_FR } from '@ag-grid-community/locale';
 import { frenchSpacing } from '../../i18n/formatters';
 import { formatShortDate, formatShortDateTime } from '../../lib/dateFormat';
 import { formatItemRef } from '../../utils/item-ref';
@@ -2359,23 +2360,119 @@ function filterToken(field: string, value: unknown, typed: boolean, context: Aud
   return rawValue(raw, context);
 }
 
-/** One column filter: its values, or the text it matches. Null when it carries nothing readable. */
-function filterPiece(field: string, filter: unknown, context: AuditValueContext): ExportPiece | null {
-  if (isPlainObject(filter)) {
-    if (Array.isArray(filter.values)) {
-      return joinPieces(filter.values.map((item) => filterToken(field, item, false, context)));
-    }
-    if (filter.filter !== undefined && filter.filter !== null && String(filter.filter).trim() !== '') {
-      return filterToken(field, filter.filter, true, context);
-    }
-    if (filter.type === 'blank' || filter.type === 'notBlank') {
-      const key = filter.type === 'blank' ? 'common:filters.blank' : 'common:filters.date.notBlank';
-      return plainPiece(screenLabel(context, key) ?? String(filter.type));
-    }
-    return null;
+/**
+ * The column filters the server reads (`backend/src/common/ag-grid-filtering.ts`), and how the
+ * detail says them: the comparisons by their sign, a range as "from – to", the text operators and
+ * blanks in the grid's own words.
+ */
+export const FILTER_COMPARISON_SIGNS: Readonly<Record<string, string>> = {
+  equals: '=',
+  notEqual: '\u2260',
+  lessThan: '<',
+  lessThanOrEqual: '\u2264',
+  greaterThan: '>',
+  greaterThanOrEqual: '\u2265',
+};
+/** The text operators, said in the grid's words (`grid:<operator>`, else AG Grid's own text in the language). */
+export const FILTER_TEXT_OPERATORS: readonly string[] = ['contains', 'notContains', 'startsWith', 'endsWith'];
+/** The blanks, each with the grid's word that says it. */
+export const FILTER_BLANK_TYPES: Readonly<Record<string, string>> = { blank: 'blank', empty: 'blank', notBlank: 'notBlank', notEmpty: 'notBlank' };
+/** The filter types the server reads (`filterType`; a model without one is a text filter). */
+export const FILTER_TYPES: readonly string[] = ['set', 'text', 'number', 'date'];
+
+const GRID_PACKAGE_TEXTS: Readonly<Record<string, Record<string, string>>> = {
+  en: AG_GRID_LOCALE_EN,
+  fr: AG_GRID_LOCALE_FR,
+  de: AG_GRID_LOCALE_DE,
+  es: AG_GRID_LOCALE_ES,
+};
+
+/** A word of the grid's filters in the reader's language: the app's own wording first (`grid`), else AG Grid's. */
+function gridWord(context: AuditValueContext, key: string): string | null {
+  return screenLabel(context, `grid:${key}`) ?? GRID_PACKAGE_TEXTS[context.locale.toLowerCase().split('-')[0]]?.[key] ?? null;
+}
+
+/** A number of a filter in the reader's format. Null when it is not a number. */
+function filterNumber(value: unknown, context: AuditValueContext): string | null {
+  if (typeof value !== 'number' && typeof value !== 'string') return null;
+  const text = String(value).trim();
+  if (!/^-?\d+(\.\d+)?$/.test(text)) return null;
+  return Number(text).toLocaleString(context.locale, { maximumFractionDigits: 20 });
+}
+
+/** A date of a filter (`2026-01-31`, the grid's `2026-01-31 00:00:00`) in the reader's format. Null when it is not a date. */
+function filterDate(value: unknown, context: AuditValueContext): string | null {
+  if (typeof value !== 'string') return null;
+  const day = /^(\d{4}-\d{2}-\d{2})(?: 00:00:00)?$/.exec(value.trim());
+  return day ? dateText(day[1], context.locale) : null;
+}
+
+/** The one value of a filter among the fields that may hold it (`dateFrom`, `filter`, `value`): undefined when none or several do. */
+function oneOf(model: Record<string, unknown>, fields: readonly string[]): { field: string; value: unknown } | undefined {
+  const given = fields.filter((field) => model[field] !== undefined && model[field] !== null);
+  return given.length === 1 ? { field: given[0], value: model[given[0]] } : undefined;
+}
+
+/**
+ * One column filter read in full, or null when the detail cannot read every field of it: an
+ * unknown type or operator, a field too many, two conditions (the server reads only the first).
+ */
+function readFilterModel(field: string, model: Record<string, unknown>, context: AuditValueContext): ExportPiece | null {
+  const present = Object.keys(model).filter((key) => model[key] !== undefined && model[key] !== null);
+  const only = (allowed: readonly string[]) => present.every((key) => allowed.includes(key));
+  const set = model.filterType === 'set' || (model.filterType === undefined && model.type === 'set');
+  if (set) {
+    if (!Array.isArray(model.values) || model.values.length === 0 || !only(['filterType', 'type', 'values', 'mode'])) return null;
+    if (model.type !== undefined && model.type !== null && model.type !== 'set') return null;
+    if (model.mode !== undefined && model.mode !== null && model.mode !== 'include' && model.mode !== 'exclude') return null;
+    const values = joinPieces(model.values.map((item) => filterToken(field, item, false, context)));
+    if (!values) return null;
+    // Every value but these ("all but"): the sign of a difference before the list.
+    return model.mode === 'exclude' ? joinPieces([plainPiece(FILTER_COMPARISON_SIGNS.notEqual), values], ' ') : values;
   }
+  const category = model.filterType ?? 'text';
+  if (typeof category !== 'string' || !['text', 'number', 'date'].includes(category)) return null;
+  const type = model.type ?? 'contains';
+  if (typeof type !== 'string') return null;
+  const blank = FILTER_BLANK_TYPES[type];
+  if (blank) {
+    if (!only(['filterType', 'type']) || (category === 'text' && type !== 'blank' && type !== 'notBlank')) return null;
+    const word = gridWord(context, blank);
+    return word ? plainPiece(word) : null;
+  }
+  const fromFields = category === 'date' ? ['dateFrom', 'filter', 'value'] : ['filter', 'value'];
+  const toFields = category === 'date' ? ['dateTo', 'filterTo', 'valueTo'] : ['filterTo', 'valueTo'];
+  const from = oneOf(model, fromFields);
+  if (!from) return null;
+  const read = (value: unknown) => (category === 'date' ? filterDate(value, context) : category === 'number' ? filterNumber(value, context) : null);
+  if (type === 'inRange' && category !== 'text') {
+    const to = oneOf(model, toFields);
+    if (!to || !only(['filterType', 'type', from.field, to.field])) return null;
+    const [low, high] = [read(from.value), read(to.value)];
+    return low && high ? plainPiece(`${low} \u2013 ${high}`) : null;
+  }
+  if (!only(['filterType', 'type', from.field])) return null;
+  const sign = FILTER_COMPARISON_SIGNS[type];
+  if (category !== 'text') {
+    const value = read(from.value);
+    return sign && value ? plainPiece(`${sign} ${value}`) : null;
+  }
+  // A text filter: the text the person typed, after its sign or the grid's word for its operator.
+  if (typeof from.value !== 'string' && typeof from.value !== 'number') return null;
+  const typed = filterToken(field, from.value, true, context);
+  if (sign && (type === 'equals' || type === 'notEqual')) return joinPieces([plainPiece(sign), typed], ' ');
+  const word = FILTER_TEXT_OPERATORS.includes(type) ? gridWord(context, type) : null;
+  return word ? joinPieces([plainPiece(word), typed], ' ') : null;
+}
+
+/**
+ * One column filter: what it keeps, read in full, or, when the detail cannot read every field of
+ * it, the filter as sent (compact JSON). Null when it holds nothing (no filter on the column).
+ */
+function filterPiece(field: string, filter: unknown, context: AuditValueContext): ExportPiece | null {
   if (filter === null || filter === undefined || filter === '') return null;
-  return filterToken(field, filter, false, context);
+  const read = isPlainObject(filter) ? readFilterModel(field, filter, context) : null;
+  return read ?? rawValue(typeof filter === 'string' ? filter : compactJson(filter), context);
 }
 
 /** A parameter the app has no label for, as sent (`key=value`): ids still named. */

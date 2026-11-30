@@ -614,6 +614,54 @@ describe('audit log detail coverage', () => {
     expect(problems).toEqual([]);
   });
 
+  it('reads every column filter the server reads in full, and any other filter as sent', () => {
+    // The filter types and operators come from the server's code (`gridFilterModels`, `ag-grid-filtering.ts`).
+    const grid = SERVER_READS.gridFilterModels as { filterTypes: string[]; operators: string[] };
+    const models = (operator: string): Array<Record<string, unknown>> => [
+      ...(operator === 'set' ? [{ filterType: 'set', values: ['Acme'] }, { filterType: 'set', values: ['Acme', null], mode: 'exclude' }] : []),
+      { filterType: 'text', type: operator, ...(['blank', 'notBlank', 'empty', 'notEmpty'].includes(operator) ? {} : { filter: 'abc' }) },
+      { filterType: 'number', type: operator, ...(['blank', 'notBlank', 'empty', 'notEmpty'].includes(operator) ? {} : { filter: 5000, ...(operator === 'inRange' ? { filterTo: 6000 } : {}) }) },
+      { filterType: 'date', type: operator, ...(['blank', 'notBlank', 'empty', 'notEmpty'].includes(operator) ? {} : { dateFrom: '2026-01-31 00:00:00', ...(operator === 'inRange' ? { dateTo: '2026-03-01 00:00:00' } : {}) }) },
+    ];
+    const problems: string[] = [];
+    for (const locale of ['en', 'fr', 'de', 'es']) {
+      const lt = i18n.getFixedT(locale, 'admin') as unknown as Translate;
+      const show = (model: unknown) => {
+        const display = formatAuditValue({ filters: JSON.stringify({ name: model }) }, 'query', { locale, t: lt, table: 'export', snapshot: { resource: 'contracts' } });
+        return { ...splitParts(display), text: display.text.replace(/[\u00a0\u202f]/g, ' ') };
+      };
+      for (const operator of grid.operators) {
+        const read = models(operator).map(show).filter((shown) => shown.raw.length === 0);
+        if (read.length === 0) problems.push(`${locale} ${operator}: read by the server, named by no filter`);
+        // Every field of a filter read in full is read: one field more, and the filter reads as sent.
+        for (const model of models(operator)) {
+          if (show(model).raw.length > 0) continue;
+          const extra = { ...model, zqextra: 1 };
+          if (show(extra).raw.join('') !== JSON.stringify(extra)) problems.push(`${locale} ${operator}: a field too many read in words`);
+        }
+      }
+      for (const type of grid.filterTypes) if (!models(type === 'set' ? 'set' : 'equals').some((model) => model.filterType === type && show(model).raw.length === 0)) problems.push(`${locale} ${type}: no filter of this type read`);
+      // Never half read: the operator kept, a range in full, two conditions or an unknown form as sent.
+      const number = (value: number) => value.toLocaleString(locale);
+      const expectText = (model: unknown, part: string) => { if (!show(model).text.includes(part)) problems.push(`${locale} ${JSON.stringify(model)}: ${show(model).text}`); };
+      expectText({ filterType: 'number', type: 'greaterThan', filter: 5000 }, `> ${number(5000)}`.replace(/[\u00a0\u202f]/g, ' '));
+      expectText({ filterType: 'number', type: 'inRange', filter: 10, filterTo: 20 }, '10 \u2013 20');
+      expectText({ filterType: 'date', type: 'lessThanOrEqual', dateFrom: '2026-01-31 00:00:00', dateTo: null }, '\u2264 ');
+      for (const model of [
+        { filterType: 'number', operator: 'OR', conditions: [{ filterType: 'number', type: 'equals', filter: 1 }, { filterType: 'number', type: 'equals', filter: 2 }] },
+        { filterType: 'number', type: 'between', filter: 1 },
+        { filterType: 'colour', type: 'equals', filter: 'red' },
+        { filterType: 'number', type: 'equals', filter: 1, value: 2 },
+        { filterType: 'text', type: 'contains', filter: { nested: true } },
+        { filterType: 'set', values: ['a'], mode: 'both' },
+      ]) {
+        const shown = show(model);
+        if (shown.raw.join('') !== JSON.stringify(model)) problems.push(`${locale} ${JSON.stringify(model)}: not as sent (${shown.text})`);
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
   it('names the writer of every payload', () => {
     for (const [table, list] of Object.entries(payloads)) {
       expect(list.length, table).toBeGreaterThan(0);
