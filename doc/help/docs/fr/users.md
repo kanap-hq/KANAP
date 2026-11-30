@@ -116,16 +116,16 @@ Quand vous modifiez un utilisateur, la fenêtre a deux onglets : **Identité**, 
 
 **Envoyer une invitation**, **Inviter** et **Enregistrer et inviter** envoient une invitation par e-mail à la personne, après une confirmation.
 
-Dans un espace de travail sans connexion Microsoft, l'invitation contient un lien pour définir un mot de passe. Le lien est valable 7 jours ; une nouvelle invitation envoie un nouveau lien.
+Dans un espace de travail sans connexion Microsoft, l'invitation contient un lien pour définir un mot de passe. Le lien est valable 7 jours par défaut ; une nouvelle invitation envoie un nouveau lien.
 
 Dans un espace de travail où [Microsoft Entra ID](authentication.md#microsoft-entra-id) est connecté, la confirmation demande aussi comment la personne se connectera :
 
 | Choix | L'invitation |
 |--------|----------------|
 | **Avec Microsoft** (par défaut) | Demande à la personne d'ouvrir l'espace de travail et de choisir **Se connecter avec Microsoft**. Elle ne contient aucun lien de mot de passe. Sa première connexion avec Microsoft lie le compte à son identité Microsoft et l'active. |
-| **Avec un mot de passe** | Contient le lien pour définir un mot de passe, valable 7 jours, comme dans un espace de travail sans connexion Microsoft. Pour les personnes extérieures à votre annuaire, comme des consultants. |
+| **Avec un mot de passe** | Contient le lien pour définir un mot de passe, valable 7 jours par défaut, comme dans un espace de travail sans connexion Microsoft. Pour les personnes extérieures à votre annuaire, comme des consultants. |
 
-Le compte affiche **Invité** jusqu'à la première connexion de la personne. Un lien de réinitialisation de mot de passe, envoyé par **Envoyer une réinitialisation de mot de passe** ou depuis la page de connexion, reste valable 1 heure.
+Le compte affiche **Invité** jusqu'à la première connexion de la personne. Un lien de réinitialisation de mot de passe, envoyé par **Envoyer une réinitialisation de mot de passe** ou depuis la page de connexion, reste valable 1 heure par défaut. L'installation règle ces deux durées sur sa page [Sécurité](security.md).
 
 Un seul accès est valable à la fois : une invitation **Avec Microsoft** annule les liens de mot de passe envoyés plus tôt à la personne, aussi bien le lien d'une invitation avec mot de passe qu'un lien de réinitialisation. Un lien annulé est refusé, comme un lien expiré.
 
@@ -165,7 +165,7 @@ Si une personne est supprimée de votre annuaire, ou si son compte d'annuaire es
 
 ## Connexion à la volée avec Microsoft
 
-Lorsque le single sign-on est connecté, une personne qui se connecte avec Microsoft pour la première fois obtient automatiquement un compte Kadratis. Si un compte avec la même adresse e-mail existe déjà, Kadratis envoie à la place un lien de confirmation à cette adresse. L'e-mail nomme le compte Microsoft qui l'a demandé, et une autre connexion dans les 5 minutes n'envoie pas de nouveau lien. Le compte est lié à l'identité Microsoft une fois la confirmation faite depuis ce lien, dans l'heure, et garde son mot de passe. Un compte **Invité** qui n'a pas encore de mot de passe est lié à sa première connexion avec Microsoft, sans lien de confirmation, et activé. Un autre compte **Invité** est activé à sa connexion suivante avec Microsoft. Un compte déjà lié à une autre identité Microsoft garde ce lien. Sans service d'e-mail, un compte existant ne peut pas être lié de cette façon.
+Lorsque le single sign-on est connecté, une personne qui se connecte avec Microsoft pour la première fois obtient automatiquement un compte Kadratis. Si un compte avec la même adresse e-mail existe déjà, Kadratis envoie à la place un lien de confirmation à cette adresse. L'e-mail nomme le compte Microsoft qui l'a demandé, et une autre connexion dans les 5 minutes n'envoie pas de nouveau lien. Le compte est lié à l'identité Microsoft une fois la confirmation faite depuis ce lien, dans la durée de validité d'un lien de réinitialisation de mot de passe (1 heure par défaut), et garde son mot de passe. Un compte **Invité** qui n'a pas encore de mot de passe est lié à sa première connexion avec Microsoft, sans lien de confirmation, et activé. Un autre compte **Invité** est activé à sa connexion suivante avec Microsoft. Un compte déjà lié à une autre identité Microsoft garde ce lien. Sans service d'e-mail, un compte existant ne peut pas être lié de cette façon.
 
 Un nouveau compte démarre avec le rôle système **Contact** et aucune autorisation. La personne voit une page indiquant :
 

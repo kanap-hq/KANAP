@@ -116,7 +116,8 @@
         "installation": "Installation"
       },
       "dataAccess": "Datenzugriff",
-      "email": "E-Mail"
+      "email": "E-Mail",
+      "security": "Sicherheit"
     },
     "platform": {
       "tenants": "Mandanten",

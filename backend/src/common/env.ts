@@ -2,7 +2,7 @@
 import { resolveConfiguredAppBaseUrl } from './url';
 import { parseDeploymentMode } from './deployment-mode';
 import { PRODUCT_NAME } from '../config/product';
-import { inviteLinkTtlWarning, passwordResetTtlWarning, tokenDurationWarning } from '../auth/token-ttl.util';
+import { tokenDurationWarning } from '../auth/token-ttl.util';
 import { apiWorkersConfigWarning } from './cluster/process-role';
 import { settingsEncryptionSecret } from '../installation/settings-encryption-secret';
 
@@ -284,10 +284,9 @@ export function validateStartupEnv(
   }
 
   for (const warning of [
+    // The refresh token and the two links are installation settings: their warnings come from
+    // InstallationSettingsService at start (installation/security-installation-settings.domain.ts).
     tokenDurationWarning('JWT_ACCESS_TOKEN_TTL', env.JWT_ACCESS_TOKEN_TTL),
-    tokenDurationWarning('JWT_REFRESH_TOKEN_TTL', env.JWT_REFRESH_TOKEN_TTL),
-    passwordResetTtlWarning(env.PASSWORD_RESET_TTL),
-    inviteLinkTtlWarning(env.INVITE_LINK_TTL),
     apiWorkersConfigWarning(env.API_WORKERS),
     s3BucketWarning(env),
     entraConfigWarning(env),

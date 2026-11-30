@@ -13,12 +13,12 @@ This document tracks documentation coverage for the Kadratis user manual.
 | IT Landscape | 14 | 14 | 0 |
 | Knowledge | 1 | 1 | 0 |
 | Master Data | 8 | 8 | 0 |
-| Admin & Settings | 20 | 20 | 0 |
+| Admin & Settings | 21 | 21 | 0 |
 | Kad | 1 | 1 | 0 |
 | AI Agents | 5 | 5 | 0 |
 | Reports | 9 | 9 | 0 |
 | Portfolio | 10 | 10 | 0 |
-| **TOTAL** | **72** | **72** | **0** |
+| **TOTAL** | **73** | **73** | **0** |
 
 _Note: Supplemental Fast Track guides are excluded from these route-based counts. All tenant-facing routes have a manual. The classic product (through the 2026-05-10 sweep) is available in en/fr/de/es; the AI Agents section (added 2026-07-05) is also available in en/fr/de/es. The two AI model registry pages (added 2026-08-10) are available in en/fr/de/es._
 
@@ -28,6 +28,7 @@ _Note: Supplemental Fast Track guides are excluded from these route-based counts
 
 | Date | Doc File | Changes |
 |------|----------|---------|
+| 2026-11-30 | `security.md` (new), `users.md`, `audit-log.md`, `on-premise/configuration.md` (en; fr/de/es by the translation pass) | New page **Security** (`/admin/installation/security`, Installation section of the Administration menu): inactivity before sign-out, password reset link and invitation link, with their defaults and bounds; what a change does to open sessions and sent links; the retention of sign-in events and its confirmation; a value of the configuration file locks its field; what stays in the file. `users.md` and `audit-log.md`: the durations are defaults, set on the page. `configuration.md`: the three variables can be set on the page, the `auth-event-retention` task follows the retention, no presigned link is built. Wired mkdocs nav (fr/de/es labels from the menu), `docUrls.ts`, the settings page registry, `doc-update-map.tsv`. |
 | 2026-11-30 | `my-account.md` (new), `admin.md`, `connected-apps.md`, `ai-settings.md`, `audit-log.md`, `vulnerabilities.md`, `on-premise/installation.md`, `installation-ai.md`, `installation-example.md`, `configuration.md`, `operations.md` (en; fr/de/es by the translation pass) | New page **My account** (`/settings`): the **My account** chapter of `admin.md` moves there (`admin.md` keeps a pointer), with the profile saved field by field and the Microsoft directory fields read-only, the new **Security** tab (change one's own password, the other devices signed out within 15 minutes, connected applications and API keys kept, five refused current passwords block the change for 15 minutes), **Appearance**, and **About Kadratis** as the menu window only (the **About** tab is gone). `connected-apps.md`: **Create key**. `audit-log.md`: **Password changed** / **Password change refused**. The on-premise pages change the administrator's password in **My account** → **Security**. Wired mkdocs nav (fr **Mon compte**, de **Mein Konto**, es **Mi cuenta**), `docUrls.ts` (`/settings` → `my-account`), the settings page registry, `doc-update-map.tsv`. |
 | 2026-11-29 | `email.md` (new), `on-premise/configuration.md` (en; fr/de/es by the translation pass) | New page **Email** (`/admin/installation/email`, Installation section of the Administration menu): the choice between SMTP server and Resend on site, the two cards, **Test** to one's own address and its failure causes, a group set in the configuration file shown locked, the encryption key for the password and the key. `configuration.md`: the Resend and SMTP sections point to the page, **Test the email** describes the button. Wired mkdocs nav (fr/de/es labels from the menu), `docUrls.ts`, the settings page registry, `doc-update-map.tsv`. |
 | 2026-11-29 | `ai-settings.md` (en; fr/de/es by the translation pass) | Every field saves by itself (new **Saving** section, the **Save settings** button is gone); a refusal shows under its field; **Provider** renamed **Model**, the status chips replaced by the **Provider ready / Provider incomplete** line and its causes; **Enable chat** opens the confirmation as it is switched on; while the provider is incomplete only switching chat on and choosing an unusable model are refused; **Web search** saves without a test; **Create key** only while MCP is on; the MCP journal folded at the bottom. New section **Web search key and limits** (on-premise operator: the Brave Search key card, the three limits with their ranges, what a search sends to Brave). `doc-update-map.tsv` maps `frontend/src/pages/admin/AiInstallationBlocks.tsx`. |
@@ -262,6 +263,7 @@ _Note: `/knowledge/new`, `/knowledge/:id`, and `/knowledge/:id/:tab` are covered
 | `/admin/integrations` | AdminIntegrationsPage | **DOCUMENTED** | `integrations.md` |
 | `/admin/all-settings` | AllSettingsPage | **DOCUMENTED** | `all-settings.md` |
 | `/admin/installation/email` | InstallationEmailPage | **DOCUMENTED** | `email.md` |
+| `/admin/installation/security` | InstallationSecurityPage | **DOCUMENTED** | `security.md` |
 | `/admin/installation/scheduled-tasks` | ScheduledTasksPage | **DOCUMENTED** | `scheduled-tasks.md` (former address `/admin/scheduled-tasks` redirects) |
 | `/settings` | SettingsPage | **DOCUMENTED** | mapped to `fast-track/getting-started.md` in `docUrls.ts` (personal settings are covered in the Getting Started guide) |
 | `/settings/connected-apps` | ConnectedAppsTab | **DOCUMENTED** | `connected-apps.md` (mapped before the `/settings` rule in `docUrls.ts`) |

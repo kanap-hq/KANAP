@@ -19,6 +19,9 @@ import { INSTALLATION_SETTINGS_SNAPSHOT, installationSettingsSnapshot, Installat
 
 export { INSTALLATION_SETTINGS_SNAPSHOT };
 export const INSTALLATION_SETTINGS_REFRESH_MS = 30_000;
+/** The first load is tried this many times, a second apart, before the API listens without it. */
+export const INSTALLATION_SETTINGS_START_ATTEMPTS = 3;
+export const INSTALLATION_SETTINGS_START_RETRY_MS = 1_000;
 
 export type InstallationSettingsState = {
   /** Whether a secret can be stored (the encryption key is set). */
@@ -52,14 +55,24 @@ export class InstallationSettingsService implements OnModuleDestroy {
   }
 
   /**
-   * Before the API listens (main.ts): the first load, the file values that cannot be read (one
-   * warning each, when `warn`), then a refresh every 30 seconds. A failed load leaves the
-   * database empty for this process (the file, then the default), with a warning.
+   * Before the API listens (main.ts): the first load, tried three times a second apart, the file
+   * values that cannot be read (one warning each, when `warn`), then a refresh every 30 seconds.
+   * A load that fails every time leaves the database empty for this process until a refresh
+   * succeeds (the file, then the default), with a warning.
    */
   async start(options: { warn: boolean }): Promise<void> {
-    await this.refresh().catch((error) => {
-      this.logger.warn(`Installation settings could not be read, the configuration file and the defaults apply: ${messageOf(error)}`);
-    });
+    for (let attempt = 1; attempt <= INSTALLATION_SETTINGS_START_ATTEMPTS; attempt += 1) {
+      try {
+        await this.refresh();
+        break;
+      } catch (error) {
+        if (attempt === INSTALLATION_SETTINGS_START_ATTEMPTS) {
+          this.logger.warn(`Installation settings could not be read, the configuration file and the defaults apply: ${messageOf(error)}`);
+        } else {
+          await new Promise((resolve) => setTimeout(resolve, INSTALLATION_SETTINGS_START_RETRY_MS));
+        }
+      }
+    }
     if (options.warn) {
       for (const warning of this.fileWarnings()) this.logger.warn(warning);
     }
@@ -164,6 +177,18 @@ export class InstallationSettingsService implements OnModuleDestroy {
 
   private stateOf(resolved: ResolvedDomain): InstallationSettingsState {
     return { encryption_available: this.cipher.canEncrypt(), settings: domainState(resolved) };
+  }
+
+  /**
+   * A setting as it applies now, read from the database (in `manager`, else outside any
+   * transaction) and resolved there: the file, else the stored value, else the default. The
+   * snapshot does not move. Rejects when the row cannot be read.
+   */
+  async currentValue(name: string, key: string, manager: EntityManager = this.dataSource.manager): Promise<InstallationSettingValue | null> {
+    const domain = this.domainOf(name);
+    const setting = (await this.resolveIn(domain, manager)).resolved.get(key);
+    if (!setting) throw new NotFoundException('Unknown installation setting.');
+    return setting.value;
   }
 
   /** The state of a domain, read from the database in the request's transaction. */
@@ -275,6 +300,11 @@ function secretReplacedKey(auditKey: string): string {
 }
 
 function expected(declaration: InstallationSettingDeclaration): string {
+  if (declaration.type === 'duration') {
+    return declaration.file === 'token'
+      ? 'a duration of at least 1 second, a whole number followed by s, m, h or d such as 4h, is expected'
+      : 'a duration of at least 1 second, a number of seconds or a duration such as 30m or 2h, is expected';
+  }
   if (declaration.type !== 'integer') return 'a value is expected';
   if (declaration.file) return `a whole number of at least ${declaration.file.min} is expected`;
   return `a whole number from ${declaration.min} to ${declaration.max} is expected`;
