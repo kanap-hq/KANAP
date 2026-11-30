@@ -43,6 +43,53 @@ const CHECKBOX_LISTS: Record<string, string> = {
   'pages/it/workspace/ConnectionPathSection.tsx': 'protocols of a hop',
 };
 
+/** Filter bars that are not a `ReportFilter`: their single-value choices are read too. */
+const FILTER_BAR_FILES = ['pages/admin/McpJournalSection.tsx'];
+
+/**
+ * Single-value choices in a filter bar (inside a `ReportFilter`, or in a file above), counted per
+ * file, with the reason each stays single. A filter that can take several values uses the common
+ * field: it never enters this list, and a count that no longer matches fails.
+ */
+const SINGLE_IN_FILTER_BARS: Record<string, { count: number; reason: string }> = {
+  'components/reports/BudgetReportFilters.tsx': { count: 1, reason: 'lines with or without people: a switch between two states' },
+  'pages/admin/McpJournalSection.tsx': { count: 1, reason: 'the period: one time span' },
+  'pages/admin/master-data/MasterDataCopyPage.tsx': { count: 4, reason: 'a source year and a destination year, then what to copy: one operation' },
+  'pages/admin/master-data/MasterDataFreezePage.tsx': { count: 1, reason: 'the year to freeze: one year per operation' },
+  'pages/it/EndOfSupportReportPage.tsx': { count: 1, reason: 'the horizon: one length of time' },
+  'pages/operations/BudgetColumnResetPage.tsx': { count: 2, reason: 'the year and the column to empty: one operation' },
+  'pages/operations/CopyBudgetPage.tsx': { count: 2, reason: 'the source and destination of a copy: one operation' },
+  'pages/portfolio/ByAssigneeReport.tsx': { count: 1, reason: 'the inactivity window: one length of time' },
+  'pages/portfolio/FlowReport.tsx': { count: 2, reason: 'the period of each chart: one length of time' },
+  'pages/reports/AnalyticsCategoryReport.tsx': { count: 5, reason: 'the dimension, the start and end years, the measure and the chart type: one each' },
+  'pages/reports/CostPerFteReport.tsx': { count: 3, reason: 'what to show and the two columns compared: one each' },
+  'pages/reports/StaffingByMonthReport.tsx': { count: 2, reason: 'the year and the budget column: one each' },
+  'pages/reports/reportGroup.tsx': { count: 2, reason: 'the grouping and its dimension: one axis' },
+  'pages/reports/reportMeasure.tsx': { count: 1, reason: 'the measure: one quantity per chart' },
+};
+
+/** The single-value choices (a Select, or a TextField with `select`, without `multiple`) of a text. */
+function singleChoices(text: string): number {
+  let count = 0;
+  const tag = /<(Select|TextField)\b/g;
+  for (let match = tag.exec(text); match; match = tag.exec(text)) {
+    const opening = openingTag(text, match.index);
+    if (match[1] === 'TextField' && !/(^|\s)select(\s|=|\/|>)/.test(opening)) continue;
+    if (/(^|[\s{,])multiple(\s*[=}\s/>]|$)/.test(opening)) continue;
+    count += 1;
+  }
+  return count;
+}
+
+/** The single-value choices of a file's filter bars. */
+function singleChoicesInFilterBars(file: string, text: string): number {
+  if (FILTER_BAR_FILES.includes(file)) return singleChoices(text.replace(/<PageHeader[\s\S]*?\/>/g, ''));
+  let count = 0;
+  const tag = /<ReportFilter\b/g;
+  for (let match = tag.exec(text); match; match = tag.exec(text)) count += singleChoices(element(text, match.index, 'ReportFilter'));
+  return count;
+}
+
 function sourceFiles(dir: string, prefix = ''): string[] {
   const fs = nodeProcess.getBuiltinModule('node:fs');
   const out: string[] = [];
@@ -213,6 +260,14 @@ describe('multiple-choice fields', () => {
       .filter(([, names]) => names.length > 0)
       .map(([file, names]) => `${file}: ${names.join(', ')}`);
     expect(recomposed).toEqual([]);
+  });
+
+  it('keeps a filter bar single-valued only where the list says why', () => {
+    const found = Object.fromEntries(sourceFiles(root)
+      .map((file) => [file, singleChoicesInFilterBars(file, fs.readFileSync(`${root}/${file}`, 'utf8'))] as const)
+      .filter(([, count]) => count > 0));
+    const listed = Object.fromEntries(Object.entries(SINGLE_IN_FILTER_BARS).map(([file, entry]) => [file, entry.count]));
+    expect(found).toEqual(listed);
   });
 
   it('lists a file only while it still holds its list of check boxes', () => {
