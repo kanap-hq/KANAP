@@ -149,7 +149,7 @@ const ReadHelpSectionInputSchema = z.object({
 
 const FindSettingInputSchema = z.object({
   query: z.string().trim().min(1).max(200)
-    .describe('The words of the setting or of its page as the screen names them, in English, French, German or Spanish (reporting currency, devise de reporting, Reporting-Währung). Question words such as "where" or "set" are ignored; every other word has to be found.'),
+    .describe('The words of the setting or of its page as the screen names them, in English, French, German or Spanish (reporting currency, devise de reporting, Reporting-Währung), rather than the whole question. Question words such as "where", "set" or "can I" are ignored; every other word has to be found.'),
   language: z.enum(['en', 'fr', 'de', 'es']).optional()
     .describe('Optional language of the names and menu paths: en, fr, de or es. Defaults to the language of the person\'s interface; without one, English in the chat and the four languages on MCP. Pass the language of the conversation.'),
 });
@@ -745,7 +745,8 @@ export class AiToolRegistry {
             + '`path`, and `page_url` on MCP, come only with a page the person may open. '
             + 'A `held_by: platform_operator` result is a setting of the installation, set by the operator of the platform outside this workspace; it names no screen. '
             + 'No result means that no settings page holds these words, not that the setting does not exist: other words, or the user manual (list_help_topics), may find it. Several results are several pages, which may differ. '
-            + 'The result holds no setting value, and no tool of the assistant changes a setting.',
+            + '`truncated` true: more pages hold these words; there is no next page, and more precise words narrow them. '
+            + 'The result holds no setting value, and this tool changes nothing.',
           inputSchema: FindSettingInputSchema,
           inputSummary: fieldDescriptions(FindSettingInputSchema),
           surfaces: ['chat', 'mcp'],

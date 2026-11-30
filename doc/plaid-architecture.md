@@ -722,12 +722,19 @@ with it. The rights are evaluated by a copy of the screen's `evaluateAccess`
 `dataAccessModeOf` in the call's transaction, `Features` for the mode and the flags, the
 AI settings capability; `ai-settings-access.spec.ts` runs both evaluators on every rule
 of the registry and fails on a rule form, a condition kept in code or a flag the server
-does not read. The search needs every word (accents and case aside, the four languages
-at once); a setting name ranks above the page name, which ranks above the menu. The
+does not read. A card whose settings ask another right than its page (GLPI and PRTG on
+Integrations, with the AI settings; Netbox, with the infrastructure) carries its own rule
+in the registry (`cards`); the mirror copies it on each of its settings, and the answer
+for those settings reads the card's rule. The search needs every word (accents and case
+aside, the four languages at once): first the page whose name is the words, then the
+page whose name holds them all, then the most words in one setting, a setting that is
+the words, and the weights (a setting name above the page name, above the menu). The
 address is given only when the person may open the page. In the cloud, the installation
 and platform pages, and the installation settings of a workspace page, come back as one
 `held_by: platform_operator` result without any screen name. It is offered on both
-surfaces and is in the MCP core read group.
+surfaces and is in the MCP core read group. `you_can_change` speaks of rights only: a
+switch the page shows inactive until another value is set (web search, until its key)
+is still said changeable.
 
 ### Budget reports and chargeback
 
