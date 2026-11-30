@@ -13,7 +13,7 @@ En el servicio alojado, las duraciones se aplican a todos los espacios de trabaj
 
 ## Sesiones y enlaces
 
-Cada duración es un número entero y una unidad: minutos, horas o días. Un campo vacío usa el valor predeterminado, que se muestra en gris. Cada cambio se guarda mientras escribe, sin reiniciar.
+Cada duración es un número entero y una unidad: minutos, horas o días. Un campo vacío usa el valor predeterminado, que se muestra en gris. Una duración se guarda al salir del campo (el número y su unidad juntos) o al pulsar **Intro**, sin reiniciar. **Escape** descarta un cambio aún no guardado.
 
 | Ajuste | Qué define | Predeterminado | Permitido |
 |--------|------------|----------------|-----------|

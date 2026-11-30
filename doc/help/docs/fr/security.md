@@ -13,7 +13,7 @@ Sur le service hébergé, les durées valent pour tous les espaces de travail de
 
 ## Sessions et liens
 
-Chaque durée est un nombre entier et une unité : minutes, heures ou jours. Un champ vide utilise la valeur par défaut, affichée en gris. Chaque modification est enregistrée pendant la saisie, sans redémarrage.
+Chaque durée est un nombre entier et une unité : minutes, heures ou jours. Un champ vide utilise la valeur par défaut, affichée en gris. Une durée est enregistrée quand vous quittez le champ (le nombre et son unité ensemble) ou appuyez sur **Entrée**, sans redémarrage. **Échap** abandonne une modification pas encore enregistrée.
 
 | Paramètre | Ce qu'il règle | Par défaut | Valeurs admises |
 |-----------|----------------|------------|-----------------|

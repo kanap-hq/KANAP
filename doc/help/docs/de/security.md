@@ -13,7 +13,7 @@ Im gehosteten Dienst gelten die Dauern für alle Arbeitsbereiche der Plattform.
 
 ## Sitzungen und Links
 
-Jede Dauer besteht aus einer ganzen Zahl und einer Einheit: Minuten, Stunden oder Tage. Ein leeres Feld verwendet den Standardwert, der grau angezeigt wird. Jede Änderung wird während der Eingabe gespeichert, ohne Neustart.
+Jede Dauer besteht aus einer ganzen Zahl und einer Einheit: Minuten, Stunden oder Tage. Ein leeres Feld verwendet den Standardwert, der grau angezeigt wird. Eine Dauer wird gespeichert, wenn Sie das Feld verlassen (die Zahl und ihre Einheit zusammen) oder **Eingabe** drücken, ohne Neustart. **Esc** verwirft eine noch nicht gespeicherte Änderung.
 
 | Einstellung | Was sie festlegt | Standard | Zulässig |
 |-------------|------------------|----------|----------|
