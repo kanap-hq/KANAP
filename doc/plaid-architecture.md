@@ -737,14 +737,15 @@ the tool description, the chat prompt and the MCP instructions tell the model th
 without the word the question is about is a lead, and that when no result holds every word
 the setting was not found. Nothing comes back only when no word of the question is on any
 settings page. Words that name nothing ("settings", "mode", "where", the verbs of turning on,
-"to be" and "to be found") are left out on both sides. Best first: the most words found, then
-the quality of the match on them (a page, menu or setting name that is the words in the
-person's language, then in another language, then a name that holds them all, then the
-words spread over several fields; a prefix never counts as the same word, so "Plantillas" is
-not "plan"); at equal quality a page the person opens, then one they do not, then the setting
-held by the operator; then the page whose own name is the words, then one whose name holds
-them (the pages of a person's account are named with "My account"), the closest words, and the
-weights (a setting name above the page name, above the menu). Every profile of the chat that
+"to be" and "to be found") are left out on both sides. Best first, on one note: for each word found, its rarity on the settings pages (the square
+of ln(1 + pages / pages that hold it)) times the value of its best field, which is the field's
+weight (the page's own name 4, a setting 2, the menu 1; the pages of a person's account are
+named with "My account" when the question says it), times (1 + the part of the field's words
+the question holds) / 2, times (1 + the part of the words found that the field holds) / 2,
+times how close the word is (1 the word or its plural, 0.75 the word and one or two more
+letters, 0.5 a word that only shares its stem). At an equal note, a page the person opens,
+then one they do not, then the setting held by the operator; then the words found in the
+person's language. Every profile of the chat that
 offers tools offers `find_setting` (the web profile with web search); a question about where a
 setting is set changes the profile of a message only when that profile offers no tool. The
 address is given only when the person may open the page. In the cloud, the installation
