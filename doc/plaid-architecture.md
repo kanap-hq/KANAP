@@ -724,8 +724,12 @@ AI settings capability; `ai-settings-access.spec.ts` runs both evaluators on eve
 of the registry and fails on a rule form, a condition kept in code or a flag the server
 does not read. A card whose settings ask another right than its page (GLPI and PRTG on
 Integrations, with the AI settings; Netbox, with the infrastructure) carries its own rule
-in the registry (`cards`); the mirror copies it on each of its settings, and the answer
-for those settings reads the card's rule. The search needs every word (accents and case
+in the registry (`cards`); the mirror copies it on each of its settings. One result per
+page: `matched_settings` lists only the settings the person sees (a card's settings for the
+people its rule lets in), `you_can_change` is true only when they may change each one listed,
+and `more_settings_need` gives the right asked by settings found on a card they do not see,
+without naming them. Asked by its name, such a page opens when the person sees one of its
+cards. `ai-settings-access.spec.ts` checks these on a table of persons. The search needs every word (accents and case
 aside, the four languages at once): first the page whose name is the words, then the
 page whose name holds them all, then the most words in one setting, a setting that is
 the words, and the weights (a setting name above the page name, above the menu). The

@@ -16,6 +16,7 @@ import {
   INSTALLATION_OPERATOR,
   SETTINGS_PAGES,
   isSettingsPageAvailable as screenPageAvailable,
+  searchableSettingKeys,
 } from '../../../../frontend/src/settings/pages';
 import { AiPolicyService } from '../ai-policy.service';
 import {
@@ -26,12 +27,14 @@ import {
   SETTINGS_PAGES_MIRROR,
   evaluateSettingsAccess,
   findSettings,
+  isReservedInLimitedAccess,
   isSettingsPageAvailable,
   readSettingsAccessSources,
   settingsAccessAnswer,
   settingsAccessContext,
   settingsFeatureFlags,
   unknownSettingsRuleParts,
+  type FindSettingItem,
   type SettingsAccessContext,
   type SettingsAccessRule,
 } from '../ai-settings-pages';
@@ -118,6 +121,85 @@ function testTheTwoEvaluatorsAgree() {
     }
   }
   assert.ok(table.length > 1000 && compared > 100_000, `${table.length} contexts, ${compared} answers`);
+}
+
+/**
+ * The pages with cards, for every person of a table (each mode, Administrator or not, limited or
+ * not, each condition kept in code, the levels of the resources the cards name), asked by the page's
+ * name, by one card, by two cards and by all of them, in English and French: (i) no setting listed
+ * belongs to a card the person does not see, and the screen's search finds each one listed; (ii)
+ * `you_can_change` true means the person may change the page and each setting listed; (iii) asked
+ * by its name, the page opens when the person sees one of its cards; and an address only for a
+ * page the person opens.
+ */
+function testTheCardsSayWhatThePersonSees() {
+  const pages = SETTINGS_PAGES_MIRROR.pages.filter((page) => page.settings.some((setting) => setting.open !== null));
+  assert.deepEqual(pages.map((page) => page.id), ['org.integrations']);
+  const features = { billing: true, sso: true, aiSettings: true, aiMcp: true, sampleData: true };
+  const rules = pages.flatMap((page) => [page.open, page.change, ...page.settings.flatMap((setting) => [setting.open, setting.change])])
+    .filter((rule): rule is SettingsAccessRule => rule !== null) as AccessRule[];
+  const resources = [...new Set(rules.flatMap(resourcesOf))];
+  // The conditions kept in code these rules name, on and off; the others do not change the answer.
+  const customNames = [...new Set(rules.flatMap(subRules).flatMap((rule) => (rule.kind === 'custom' ? [rule.name] : [])))];
+  const levelProfiles: Array<Record<string, string>> = [{}];
+  for (const resource of resources) for (const level of LEVELS) levelProfiles.push({ [resource]: level });
+  for (const level of LEVELS) levelProfiles.push(Object.fromEntries(resources.map((resource) => [resource, level])));
+  let checked = 0;
+  for (const mode of ['cloud', 'onprem'] as const) {
+    for (const isAdministrator of [false, true]) {
+      for (const dataAccessLimited of [false, true]) {
+        for (let mask = 0; mask < 2 ** customNames.length; mask += 1) {
+          const custom = Object.fromEntries(customNames.map((name, index) => [name, (mask & (1 << index)) !== 0]));
+          for (const levels of levelProfiles) {
+            const context: SettingsAccessContext = {
+              mode, isAdministrator, isPlatformAdmin: false, dataAccessLimited, custom,
+              // As the screen: the Administrator passes every level, a limited person is refused the reserved ones.
+              hasLevel: (resource, level) => isAdministrator
+                || (!(dataAccessLimited && isReservedInLimitedAccess(resource, level)) && (RANK[levels[resource]] ?? 0) >= RANK[level]),
+            };
+            const answer = (rule: SettingsAccessRule) => settingsAccessAnswer(rule, context);
+            for (const page of pages) {
+              const entry = SETTINGS_PAGES.find((item) => item.id === page.id)!;
+              const searchable = new Set(searchableSettingKeys(entry, context as AccessContext));
+              const cards = [...new Map(page.settings.filter((setting) => setting.open !== null)
+                .map((setting) => [JSON.stringify(setting.open), setting])).values()];
+              for (const language of ['en', 'fr'] as const) {
+                const queries: Array<[string, boolean]> = [
+                  [page.label[language], true],
+                  ...cards.map((setting): [string, boolean] => [setting.label[language], false]),
+                  [cards.slice(0, 2).map((setting) => setting.label[language]).join(' '), false],
+                  [cards.map((setting) => setting.label[language]).join(' '), false],
+                ];
+                for (const [query, byName] of queries) {
+                  const item = findSettings({ query, language, context, features, origin: null }).items
+                    .find((found) => 'id' in found && found.id === page.id) as Extract<FindSettingItem, { id: string }> | undefined;
+                  const where = `${page.id} "${query}" ${JSON.stringify({ mode, isAdministrator, dataAccessLimited, custom, levels })}`;
+                  if (!item) continue;
+                  const listed = item.matched_settings.map((name) => page.settings.find((setting) => setting.label[language] === name)!);
+                  for (const setting of listed) {
+                    assert.ok(setting.open === null || answer(setting.open) === true, `(i) ${where}: ${setting.key}`);
+                    assert.ok(searchable.has(setting.key), `(i) the screen's search: ${where}: ${setting.key}`);
+                  }
+                  if (item.you_can_change === true) {
+                    assert.equal(answer(page.change), true, `(ii) ${where}`);
+                    for (const setting of listed) assert.equal(answer(setting.change ?? page.change), true, `(ii) ${where}: ${setting.key}`);
+                  }
+                  if (byName) {
+                    const seesCard = page.settings.some((setting) => setting.open !== null && answer(setting.open) === true);
+                    assert.equal(item.you_can_open, answer(page.open) === true && seesCard, `(iii) ${where}`);
+                  }
+                  if (item.you_can_open) assert.equal(answer(page.open), true, where);
+                  assert.equal('path' in item, item.you_can_open, where);
+                  checked += 1;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  assert.ok(checked > 1000, `${checked} answers`);
 }
 
 function testTheServerReadsEveryFormOfTheRegistry() {
@@ -294,6 +376,7 @@ async function testTheContextOfSeededPersons(tenantId: string, persons: Persons)
 async function run() {
   testTheTwoEvaluatorsAgree();
   testTheServerReadsEveryFormOfTheRegistry();
+  testTheCardsSayWhatThePersonSees();
   testThePagesExistWhereTheScreenShowsThem();
   testTheLimitedLevelsAreTheScreens();
 

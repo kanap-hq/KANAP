@@ -251,6 +251,24 @@ async function testTheCardsOfTheIntegrationsPage() {
     assert.equal(none.right_needed, 'one of: the right "AI settings" at the "Admin" level; or the right "Infrastructure" at the "Admin" level');
     const glpiNone = await integrations({ permissions: { tasks: 'reader' } }, 'GLPI');
     assert.equal(glpiNone.right_needed, 'the right "AI settings" at the "Admin" level');
+    // Asked by name, the page lists only the cards the person sees.
+    const byName = await integrations(INFRASTRUCTURE_ADMIN, 'integrations');
+    assert.deepEqual([byName.you_can_open, byName.you_can_change], [true, true]);
+    assert.ok(byName.matched_settings.every((name: string) => !/GLPI|PRTG/.test(name)), byName.matched_settings.join());
+    // Two cards, one seen: the seen one listed, the other said by its right, without its name.
+    const both = await integrations(INFRASTRUCTURE_ADMIN, 'GLPI Netbox');
+    assert.deepEqual([both.you_can_open, both.you_can_change, both.matched_settings], [true, true, ['Netbox inventory']]);
+    assert.equal(both.more_settings_need, 'the right "AI settings" at the "Admin" level');
+    assert.equal((await integrations(INFRASTRUCTURE_ADMIN, 'Netbox')).more_settings_need, undefined);
+  });
+  // On site, the AI settings turned off in the configuration: no right opens the GLPI card, and the
+  // answer says so instead of naming a right the Administrator already has.
+  await withMode(true, async () => {
+    (Features as any).AI_SETTINGS_ENABLED = false;
+    const item = (await find(ADMINISTRATOR, { query: 'GLPI', language: 'en' })).items.find((found: any) => found.id === 'org.integrations');
+    assert.deepEqual([item.you_can_open, item.right_needed], [false, 'not offered on this installation: its configuration turns the AI settings off']);
+    const kad = (await find(ADMINISTRATOR, { query: 'Netbox', language: 'en' })).items.find((found: any) => found.id === 'org.integrations');
+    assert.equal(kad.you_can_open, true);
   });
 }
 

@@ -54,6 +54,11 @@ export type SettingsAccessContext = {
   isPlatformAdmin: boolean;
   dataAccessLimited: boolean;
   custom: Partial<Record<string, boolean>>;
+  /**
+   * Server side only, for the words of an answer: false for a condition kept in code that no right
+   * meets on this installation (the AI settings turned off in its configuration).
+   */
+  offered?: Partial<Record<string, boolean>>;
 };
 
 export type SettingsWords = Record<AiScreenLanguage, string>;
@@ -238,6 +243,7 @@ export function settingsAccessContext(sources: SettingsAccessSources): SettingsA
       aiAgentsInstance: aiSettings,
       billingAdmin: access.isAdmin || access.permissions.billing === 'admin',
     },
+    offered: { aiSettingsSurface: aiSettings, aiAgentsInstance: aiSettings },
   };
 }
 
@@ -432,6 +438,9 @@ function limitedAccessAnswer(rule: SettingsAccessRule, context: SettingsAccessCo
 
 const unique = (parts: string[]) => Array.from(new Set(parts));
 
+/** A condition no right meets here: the AI settings, turned off in the installation's configuration. */
+const NOT_OFFERED_HERE = 'not offered on this installation: its configuration turns the AI settings off';
+
 /** The right a rule asks, in the words of Admin › Roles, without the parts the person already meets. */
 export function describeSettingsRule(rule: SettingsAccessRule, context: SettingsAccessContext, language: AiScreenLanguage | null): string {
   const limited = limitedAccessAnswer(rule, context);
@@ -449,7 +458,9 @@ export function describeSettingsRule(rule: SettingsAccessRule, context: Settings
       }
       case 'allOf': {
         const missing = item.rules.filter((part) => settingsAccessAnswer(part, context) !== true);
-        return unique((missing.length > 0 ? missing : item.rules).map(describe)).join(', and ');
+        // A condition this installation does not offer: no right helps, it alone is said.
+        const off = missing.filter((part) => part.kind === 'custom' && context.offered?.[part.name] === false);
+        return unique((off.length > 0 ? off : missing.length > 0 ? missing : item.rules).map(describe)).join(', and ');
       }
       case 'administrator':
         return 'the Administrator role';
@@ -458,7 +469,7 @@ export function describeSettingsRule(rule: SettingsAccessRule, context: Settings
       case 'fullDataAccess':
         return 'access to all data';
       case 'custom':
-        return customWords(item.name, language);
+        return context.offered?.[item.name] === false ? NOT_OFFERED_HERE : customWords(item.name, language);
       case 'byMode':
         return describe(context.mode === 'onprem' ? item.onprem : item.cloud);
       default:
@@ -478,6 +489,8 @@ export type FindSettingItem =
     /** null: it depends on the record (a library's own right). */
     you_can_change: boolean | null;
     right_needed: string | null;
+    /** Settings found on a part of the page this person does not see, not named: the right they ask. */
+    more_settings_need?: string;
     path?: string;
     page_url?: string;
     doc_url: string | null;
@@ -550,12 +563,9 @@ export function findSettings(input: {
         held.push({ order, match });
         return;
       }
-      // On site, an installation setting of a workspace page is for the installation operator. The
-      // settings found on cards of their own (GLPI, Netbox) ask the right of one of those cards.
-      const pageOpen = cardRule(page, match, 'open') ?? page.open;
-      const pageChange = cardRule(page, match, 'change') ?? page.change;
-      const open: SettingsAccessRule = inInstallation ? { kind: 'allOf', rules: [pageOpen, operator] } : pageOpen;
-      const change: SettingsAccessRule = inInstallation ? { kind: 'allOf', rules: [pageChange, operator] } : pageChange;
+      // On site, an installation setting of a workspace page is for the installation operator.
+      const open: SettingsAccessRule = inInstallation ? { kind: 'allOf', rules: [page.open, operator] } : page.open;
+      const change: SettingsAccessRule = inInstallation ? { kind: 'allOf', rules: [page.change, operator] } : page.change;
       candidates.push({ order, match, item: pageItem(page, match, { open, change, context, language, origin }) });
     });
   }
@@ -584,39 +594,64 @@ export function findSettings(input: {
   };
 }
 
-/**
- * The rule of the settings found, when each is on a card of its own: one of those cards' rules (a
- * card's rule lets in only people the page lets in). Null, the page's rule, when the page's name
- * holds every word (the page is asked for), when a setting found is the page's, or when no setting
- * holds the words.
- */
-function cardRule(page: SettingsPageMirror, match: Match, side: 'open' | 'change'): SettingsAccessRule | null {
-  if (match.named > 0) return null;
-  const rules = match.settings.map((index) => page.settings[index][side]);
-  if (rules.length === 0 || rules.some((rule) => rule === null)) return null;
-  const distinct = [...new Map(rules.map((rule) => [JSON.stringify(rule), rule as SettingsAccessRule])).values()];
+/** One rule for several: the rule itself, or one of them. */
+function oneOf(rules: SettingsAccessRule[]): SettingsAccessRule {
+  const distinct = [...new Map(rules.map((rule) => [JSON.stringify(rule), rule])).values()];
   return distinct.length === 1 ? distinct[0] : { kind: 'anyOf', rules: distinct };
 }
 
+/** True when every answer is yes, false when one is no, null when one depends on the record. */
+function every(answers: Array<boolean | null>): boolean | null {
+  if (answers.some((answer) => answer === false)) return false;
+  return answers.every((answer) => answer === true) ? true : null;
+}
+
+/**
+ * A page and what the person may do there. A card whose settings ask another right than the page
+ * (`open` on the setting) is seen by the people its rule lets in: its settings are listed only for
+ * them, and the page opens for the question when the person sees one of the settings found, or one
+ * of its cards when the page is asked for by name. `you_can_change` is true only when the person may
+ * change every setting listed. The settings found on a card the person does not see are not named:
+ * `more_settings_need` gives the right they ask.
+ */
 function pageItem(
   page: SettingsPageMirror,
   match: Match,
   options: { open: SettingsAccessRule; change: SettingsAccessRule; context: SettingsAccessContext; language: AiScreenLanguage | null; origin: string | null },
 ): FindSettingItem {
   const { context, language, origin } = options;
-  const youCanOpen = settingsAccessAnswer(options.open, context) === true;
-  const youCanChange = youCanOpen ? settingsAccessAnswer(options.change, context) : false;
-  const rightNeeded = !youCanOpen
-    ? describeSettingsRule(options.open, context, language)
-    : youCanChange !== true ? describeSettingsRule(options.change, context, language) : null;
+  const answer = (rule: SettingsAccessRule) => settingsAccessAnswer(rule, context);
+  const cardOpen = (index: number) => page.settings[index].open;
+  const sees = (index: number) => cardOpen(index) === null || answer(cardOpen(index)!) === true;
+  const listed = match.settings.filter(sees);
+  const hidden = match.settings.filter((index) => !sees(index));
+  const indexes = page.settings.map((_, index) => index);
+  const seesAnything = indexes.some((index) => cardOpen(index) === null) || indexes.some(sees);
+  const pageOpens = answer(options.open) === true;
+  const youCanOpen = pageOpens && seesAnything && (match.named > 0 || match.settings.length === 0 || listed.length > 0);
+  const changeRules = [options.change, ...listed.map((index) => page.settings[index].change ?? options.change)];
+  const youCanChange = youCanOpen ? every(changeRules.map(answer)) : false;
+  const hiddenRule = hidden.length > 0 ? oneOf(hidden.map((index) => cardOpen(index)!)) : null;
+  let rightNeeded: string | null = null;
+  if (!youCanOpen) {
+    // The settings found are all on cards the person does not see: their rule (a card's rule asks
+    // more than the page's); otherwise the page's, else one of its cards.
+    const onHiddenCards = hiddenRule !== null && listed.length === 0 && match.named === 0;
+    const missing = onHiddenCards ? hiddenRule : !pageOpens ? options.open
+      : oneOf(indexes.filter((index) => cardOpen(index) !== null).map((index) => cardOpen(index)!));
+    rightNeeded = describeSettingsRule(missing, context, language);
+  } else if (youCanChange !== true) {
+    rightNeeded = describeSettingsRule(oneOf(changeRules.filter((rule) => answer(rule) !== true)), context, language);
+  }
   return {
     id: page.id,
     name: inLanguage(page.label, language),
     menu_path: menuPath(page, language),
-    matched_settings: match.settings.map((index) => inLanguage(page.settings[index].label, language)),
+    matched_settings: listed.map((index) => inLanguage(page.settings[index].label, language)),
     you_can_open: youCanOpen,
     you_can_change: youCanChange,
     right_needed: rightNeeded,
+    ...(youCanOpen && hiddenRule ? { more_settings_need: describeSettingsRule(hiddenRule, context, language) } : {}),
     ...(youCanOpen ? { path: page.href } : {}),
     ...(youCanOpen && origin ? { page_url: `${origin.replace(/\/$/, '')}${page.href}` } : {}),
     doc_url: page.doc.page === null ? null : helpPageUrl(language ?? 'en', page.doc.page),
