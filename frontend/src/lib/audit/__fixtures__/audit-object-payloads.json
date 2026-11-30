@@ -5567,6 +5567,31 @@
       }
     }
   ],
+  "installation_security_settings": [
+    {
+      "writer": "installation/installation-settings.service.ts#InstallationSettingsService.update",
+      "action": "create",
+      "before": null,
+      "after": {
+        "session_idle_seconds": 1800,
+        "sign_in_event_retention_days": 90
+      }
+    },
+    {
+      "writer": "installation/installation-settings.service.ts#InstallationSettingsService.update",
+      "action": "update",
+      "before": {
+        "session_idle_seconds": 1800,
+        "password_reset_link_seconds": null,
+        "invitation_link_seconds": 604800
+      },
+      "after": {
+        "session_idle_seconds": null,
+        "password_reset_link_seconds": 3600,
+        "invitation_link_seconds": 259200
+      }
+    }
+  ],
   "spend_items": [
     {
       "writer": "spend/budget-column-operations.ts#writeColumnCopyRun",
