@@ -330,12 +330,14 @@ async function main() {
     assert.ok(Number(blocked.retryAfter) > 800 && Number(blocked.retryAfter) <= 900, `Retry-After ${blocked.retryAfter}`);
     assert.equal((await call(app, a, 'login', { body: { email: a.kai.email, password: PASSWORD } })).status, 201, 'the sign-in stays open');
 
-    // The events, in order.
+    // The events. They are written apart from the request, and the last refusal writes two
+    // events at once, so their order is not compared.
     await settled();
+    const sorted = (rows: unknown[][]) => rows.map((row) => JSON.stringify(row)).sort();
     const rows = (await authRows(a.tenantId))
       .filter((row: any) => row.action.startsWith('password_change'))
       .map((row: any) => [row.action, row.user_id, row.source_ref]);
-    assert.deepEqual(rows, [
+    assert.deepEqual(sorted(rows), sorted([
       ['password_change_failed', a.ada.id, 'bad_password'],
       ['password_changed', a.ada.id, null],
       ['password_changed', a.ada.id, null],
@@ -347,7 +349,7 @@ async function main() {
       ['password_change_failed', a.kai.id, 'bad_password'],
       ['password_change_failed', a.kai.id, 'bad_password'],
       ['password_change_failed', a.kai.id, 'too_many_attempts'],
-    ]);
+    ]));
     for (const row of await authRows(a.tenantId)) {
       assert.deepEqual(Object.keys(row.after_json).sort(), ['ip', 'user_agent']);
       assert.equal(row.after_json.ip, CLIENT_ADDRESS);
