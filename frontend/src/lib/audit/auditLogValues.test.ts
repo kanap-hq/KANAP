@@ -594,6 +594,13 @@ describe('formatAuditValue', () => {
     // The grid's "no filter" reads as nothing: an object with no column, a column whose model is null.
     for (const filters of ['{}', {}, { status: null }, '{"status":null,"name":null}']) expect(read({ filters }).text).toBe(read({}).text);
     expect(read({ filters: { status: null, name: { filterType: 'text', type: 'equals', filter: 'abc' } } }).text).toBe('Name: = abc');
+    // A parameter "all" narrowed by a filter on the column of the same name says nothing more: only the filter's line.
+    const statuses = JSON.stringify({ status: { filterType: 'set', values: ['planned', 'in_progress'] } });
+    const projects = (query: Record<string, unknown>) => formatAuditValue(query, 'query', context({ table: 'export', snapshot: { resource: 'portfolio/projects', query } })).text.split('\n');
+    expect(projects({ rows: 'list', status: 'all', filters: statuses }).filter((line) => line.startsWith('Status:'))).toEqual(['Status: Planned, In progress']);
+    expect(projects({ rows: 'list', status: 'all' })).toContain('Status: All');
+    expect(projects({ rows: 'list', status: 'all', filters: '{"status":null}' })).toContain('Status: All');
+    expect(projects({ rows: 'list', status: 'active', filters: statuses }).filter((line) => line.startsWith('Status:')).length).toBe(2);
     // A column with no name shows its name as sent.
     expect(sentParts(read({ filters: { '': { filterType: 'text', type: 'equals', filter: 'abc' } } }))).toBe('""');
     expect(read({ filters: { '': { filterType: 'text', type: 'equals', filter: 'abc' } } }).text).toBe('"": = abc');

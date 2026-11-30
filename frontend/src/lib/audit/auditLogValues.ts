@@ -2474,8 +2474,9 @@ function readFilterModel(field: string, model: Record<string, unknown>, context:
 
 /**
  * One column filter: read in words when it is one of the forms the grid writes, else as sent
- * (compact JSON). The reader's only two silences are the grid's "no filter": `filters` with no
- * column, and a column whose model is exactly null (`formatExportQuery` leaves both out).
+ * (compact JSON). The reader's three silences (`formatExportQuery`): the grid's "no filter",
+ * `filters` with no column and a column whose model is exactly null, and a parameter "all" a
+ * filter on the column of the same name narrows.
  */
 function filterPiece(field: string, filter: unknown, context: AuditValueContext): ExportPiece {
   const read = isPlainObject(filter) ? readFilterModel(field, filter, context) : null;
@@ -2509,10 +2510,14 @@ function spacedParts(parts: AuditTextPart[], locale: string): AuditTextPart[] {
 function formatExportQuery(query: Record<string, unknown>, context: AuditValueContext): AuditValue {
   const lines: ExportPiece[] = [];
   const others: ExportPiece[] = [];
+  const columns = parseObject(query.filters);
   for (const [key, value] of Object.entries(query)) {
+    // The third silence: a parameter "all" narrowed by a filter on the column of the same name says
+    // nothing the filter does not (`status=all` with a filter on `status`).
+    if (value === 'all' && columns && own(columns, key) != null) continue;
     if (key === 'filters') {
       const model = parseObject(value);
-      // An object of column filters, one line per column. The reader's only two silences, both the
+      // An object of column filters, one line per column. Two of the reader's three silences, both the
       // grid's way of saying "no filter": an object with no column (`{}`), and a column whose model
       // is exactly null. Any other form of `filters` stays among the other parameters, as sent.
       if (model) {
