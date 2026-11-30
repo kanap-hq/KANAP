@@ -501,7 +501,7 @@
   "MCP_KEY_NOT_ALLOWED": "Cette clé MCP n'est pas autorisée à faire cela.",
   "ORIGIN_NOT_ALLOWED": "Cette demande vient d'une adresse non acceptée. Ouvrez le site depuis son adresse habituelle.",
   "lookup_search_forbidden": "Votre rôle peut afficher les valeurs choisies, mais pas rechercher dans cette liste.",
-  "PROFILE_FIELD_FROM_ENTRA": "Le poste vient de Microsoft Entra et ne peut pas être modifié ici.",
+  "PROFILE_FIELD_FROM_ENTRA": "Ce champ vient de Microsoft Entra et ne peut pas être modifié ici.",
   "LOCAL_PASSWORD_REQUIRED": "Définissez d'abord un mot de passe d'au moins 8 caractères pour votre propre compte.",
   "SSO_NOT_CONNECTED": "La connexion avec Microsoft n'est pas activée pour cet espace de travail.",
   "DIRECTORY_SYNC_RUNNING": "Une synchronisation est déjà en cours.",
@@ -681,5 +681,8 @@
   "settings_encryption_unavailable": "Pour enregistrer un mot de passe ici, ajoutez la clé de chiffrement au fichier de configuration.",
   "installation_setting_invalid": "Cette valeur n'est pas acceptée.",
   "installation_setting_locked": "Cette valeur est fixée dans le fichier de configuration.",
-  "installation_setting_unknown": "Ce paramètre n'existe pas sur cette installation."
+  "installation_setting_unknown": "Ce paramètre n'existe pas sur cette installation.",
+  "CURRENT_PASSWORD_INVALID": "Le mot de passe actuel n'est pas correct.",
+  "PASSWORD_TOO_SHORT": "Le mot de passe doit comporter au moins 8 caractères.",
+  "PASSWORD_UNCHANGED": "Le nouveau mot de passe doit être différent de l'actuel."
 }

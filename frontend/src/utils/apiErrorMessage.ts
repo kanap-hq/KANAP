@@ -271,6 +271,16 @@ export function getApiErrorMessage(error: unknown, t: TFunction, fallback: strin
     return fallback;
   }
 
+  // A rate limit answers with no code of its own (ThrottlerException, `message` only): the sentence
+  // of the block, before the code below, which would read the name axios gives the failure
+  // (`ERR_BAD_REQUEST`) and show the server's English text.
+  if (status === 429 && !coded) {
+    const translated = t('errors:rate_limited', { defaultValue: fallback });
+    if (typeof translated === 'string' && translated.trim()) {
+      return translated;
+    }
+  }
+
   if (code) {
     const variant = stringifyErrorValue(payload?.variant);
     const usages = Array.isArray(payload?.usages) ? (payload.usages as DeleteFailure['usages']) : null;
@@ -333,14 +343,6 @@ export function getApiErrorMessage(error: unknown, t: TFunction, fallback: strin
       ...(variant ? { context: variant } : {}),
       ...(usages ? { ...usageTotal(usages), usages: refusalUsages(usages, applications, t, language, connections) } : {}),
     });
-    if (typeof translated === 'string' && translated.trim()) {
-      return translated;
-    }
-  }
-
-  // A rate limit answers with no code of its own (ThrottlerException).
-  if (status === 429) {
-    const translated = t('errors:rate_limited', { defaultValue: fallback });
     if (typeof translated === 'string' && translated.trim()) {
       return translated;
     }

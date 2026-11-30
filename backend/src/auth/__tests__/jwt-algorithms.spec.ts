@@ -85,6 +85,8 @@ async function testAccessTokensAreHs256Only() {
 function createResetService() {
   const records = new Map<string, { id: string; token_hash: string; expires_at: Date; used_at: Date | null }>();
   const resetRepo = {
+    // `lockPeople` takes the person's row before the link; nothing to lock here.
+    manager: { query: async () => [] },
     create: (value: any) => ({ id: `reset-${records.size + 1}`, ...value }),
     save: async (value: any) => {
       records.set(value.token_hash, value);

@@ -88,6 +88,8 @@ The columns:
 
 Only `email` is required, and a column the file leaves out is never written. On a person the workspace already holds, an empty cell keeps the stored value, the role and the status included: a row without them changes no one's access. `-` clears the first name, the last name, the company and the department. `-` cannot clear the email, the role or the status: the row is refused. See [Empty cells and `-`](csv-files.md#empty-cells-and-clearing).
 
+When your workspace signs in with Microsoft Entra ID, the directory writes the names of its accounts. A row that gives one of them another first or last name is refused, and the file loads nothing until you correct it. A row that keeps the names applies the rest.
+
 A role the file names and your workspace does not have is created by the load, with a default description. The check lists it and creates nothing, so a file you only check changes no role. A name that appears twice in the file is kept once, the first row winning. A name the page shows for a system or built-in role, in any of its languages, is refused for that row.
 
 The file holds no date and no amount. An import sets no password: a new user signs in after an invitation or a password reset.

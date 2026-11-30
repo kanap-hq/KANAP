@@ -5,7 +5,7 @@
     "notifications": "Notifications",
     "appearance": "Apparence",
     "connectedApps": "Applications connectées",
-    "about": "À propos"
+    "security": "Sécurité"
   },
   "profile": {
     "sections": {
@@ -28,12 +28,27 @@
       "autoDetect": "Détection automatique (navigateur)"
     },
     "messages": {
-      "saveSuccess": "Profil mis à jour avec succès",
       "saveFailed": "Impossible d'enregistrer le profil"
     },
     "actions": {
       "viewContributorProfile": "Voir le profil contributeur"
-    }
+    },
+    "fromDirectory": "Géré par votre annuaire Microsoft"
+  },
+  "security": {
+    "sections": {
+      "password": "Mot de passe"
+    },
+    "fields": {
+      "current": "Mot de passe actuel",
+      "new": "Nouveau mot de passe",
+      "confirm": "Confirmer le nouveau mot de passe"
+    },
+    "change": "Changer le mot de passe",
+    "consequence": "Vos autres appareils seront déconnectés dans les 15 minutes. Les applications connectées et les clés API restent actives.",
+    "changed": "Mot de passe modifié.",
+    "changedAllSessions": "Mot de passe modifié. Cet appareil sera aussi déconnecté dans les 15 minutes.",
+    "failed": "Le mot de passe n'a pas pu être modifié."
   },
   "appearance": {
     "title": "Apparence",

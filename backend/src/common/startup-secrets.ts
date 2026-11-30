@@ -29,7 +29,7 @@ export const JWT_SECRET_WARNING =
   `[SECURITY] JWT_SECRET is shorter than ${JWT_SECRET_MIN_LENGTH} characters. Set a longer random value (for example the output of openssl rand -hex 32) and restart the API: everyone signs in again and pending password reset links stop working. A later version refuses a short JWT_SECRET on a new installation.`;
 
 export const BOOTSTRAP_PASSWORD_WARNING =
-  `[SECURITY] The account of ADMIN_EMAIL still has the password from ADMIN_PASSWORD, which is an example value from the documentation or shorter than ${BOOTSTRAP_PASSWORD_MIN_LENGTH} characters. Change this account's password (Forgot password on the sign-in page, or the Password Reset section of the on-premise operations guide). This line stops once the password is changed.`;
+  `[SECURITY] The account of ADMIN_EMAIL still has the password from ADMIN_PASSWORD, which is an example value from the documentation or shorter than ${BOOTSTRAP_PASSWORD_MIN_LENGTH} characters. Sign in with this account and change its password in My account, Security (or use Forgot password on the sign-in page, or the Password Reset section of the on-premise operations guide). This line stops once the password is changed.`;
 
 /** Warnings about `JWT_SECRET` (measured without its leading and trailing spaces), in any run mode. */
 export function jwtSecretWarnings(env: NodeJS.ProcessEnv = process.env): string[] {

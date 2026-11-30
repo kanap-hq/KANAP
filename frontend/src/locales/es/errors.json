@@ -501,7 +501,7 @@
   "MCP_KEY_NOT_ALLOWED": "Esta clave MCP no está autorizada a hacer esto.",
   "ORIGIN_NOT_ALLOWED": "Esta solicitud procede de una dirección no aceptada. Abra el sitio desde su dirección habitual.",
   "lookup_search_forbidden": "Su rol puede mostrar los valores elegidos, pero no buscar en esta lista.",
-  "PROFILE_FIELD_FROM_ENTRA": "El puesto procede de Microsoft Entra y no se puede cambiar aquí.",
+  "PROFILE_FIELD_FROM_ENTRA": "Este campo procede de Microsoft Entra y no se puede cambiar aquí.",
   "LOCAL_PASSWORD_REQUIRED": "Defina primero una contraseña de al menos 8 caracteres para su propia cuenta.",
   "SSO_NOT_CONNECTED": "El inicio de sesión con Microsoft no está conectado para este espacio de trabajo.",
   "DIRECTORY_SYNC_RUNNING": "Ya hay una sincronización en curso.",
@@ -681,5 +681,8 @@
   "settings_encryption_unavailable": "Para guardar una contraseña aquí, añada la clave de cifrado al archivo de configuración.",
   "installation_setting_invalid": "Este valor no se acepta.",
   "installation_setting_locked": "Este valor está definido en el archivo de configuración.",
-  "installation_setting_unknown": "Este ajuste no existe en esta instalación."
+  "installation_setting_unknown": "Este ajuste no existe en esta instalación.",
+  "CURRENT_PASSWORD_INVALID": "La contraseña actual no es correcta.",
+  "PASSWORD_TOO_SHORT": "La contraseña debe tener al menos 8 caracteres.",
+  "PASSWORD_UNCHANGED": "La nueva contraseña debe ser distinta de la actual."
 }
