@@ -434,8 +434,6 @@
       "sort": "Sortierung",
       "table": "Tabelle",
       "tz": "Zeitzone",
-      "selected_one": "{{count}} Datensatz ausgewählt",
-      "selected_other": "{{count}} Datensätze ausgewählt",
       "capacityMode": "Kapazität",
       "hiddenCategories": "Ausgeblendete Kategorien",
       "entities": "Objekte",

@@ -713,7 +713,6 @@ const CLOSED_LISTS: Declared = {
   type: DEADLINE_TYPES,
   horizon_months: null,
   related_object_type: ['spend_item', 'capex_item', 'contract', 'project', 'incident'],
-  ids: null,
   // The list filters of a page's own query, read in the file of its export route: a line, a cost
   // center, and the column filters of the lists, read as the list's column filter of that field.
   id: null,
@@ -767,8 +766,6 @@ const CLOSED_LISTS: Declared = {
   application_id: null,
   asset_id: null,
   axis_id: null,
-  // The knowledge list's folder choice (`KnowledgePage.tsx`): no export route reads it today.
-  root_folder: ['1'],
   // Set by the server itself on the query it hands its list (`{ ...listQuery, __export: true }`): never stored.
   __export: null,
   __classificationExport: null,

@@ -1851,8 +1851,6 @@ const EXPORT_PARAM_LABEL_KEYS: Record<string, string> = {
   technology: 'it:pages.vulnerabilities.columns.technology',
   asset: 'it:pages.vulnerabilities.columns.servers',
   application: 'it:pages.vulnerabilities.columns.applications',
-  // The knowledge list's folder: the library's root.
-  root_folder: 'knowledge:folderTree.libraryRoot',
 };
 
 /** A parameter one list names differently: the vulnerabilities' state is a review state, the audit log's source its own. */
@@ -2005,7 +2003,7 @@ const EXPORT_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
 };
 
 /** Parameters sent as `true` or `false` (a checkbox of the page): Yes or No. */
-const EXPORT_FLAG_PARAMS = new Set(['all', 'includeDisabled', 'amounts', 'allocations', 'overwrite', 'includeCompanies', 'includeDepartments', 'yearGrouping', 'showUnused', 'estate', 'root_folder', 'active', 'include_inactive']);
+const EXPORT_FLAG_PARAMS = new Set(['all', 'includeDisabled', 'amounts', 'allocations', 'overwrite', 'includeCompanies', 'includeDepartments', 'yearGrouping', 'showUnused', 'estate', 'active', 'include_inactive']);
 
 /** Parameters whose values are budget columns or metrics, named as the budget screens name them. */
 const EXPORT_COLUMN_PARAMS = new Set(['columns', 'metric', 'metrics', 'sourceColumn', 'destinationColumn', 'column', 'companyMetrics', 'sourceMetric', 'destinationMetric', 'budget_column']);
@@ -2489,9 +2487,10 @@ function filterPiece(field: string, filter: unknown, context: AuditValueContext)
 
 /** A parameter the app has no label for, as sent (`key=value`): ids still named. */
 function otherParamPiece(key: string, value: unknown, context: AuditValueContext): ExportPiece {
-  const sent = Array.isArray(value)
+  // A list of plain values as the address sends it (`a,b`); a list holding objects, or an object, as compact JSON.
+  const sent = Array.isArray(value) && value.every((item) => item === null || typeof item !== 'object')
     ? value.map((item) => (item == null ? '' : String(item))).join(',')
-    : isPlainObject(value) ? compactJson(value) : String(value ?? '');
+    : typeof value === 'object' && value !== null ? compactJson(value) : String(value ?? '');
   return joinPieces([rawValue(`${key}=`, context), rawValue(sent, context)], '') ?? rawValue(`${key}=`, context);
 }
 
@@ -2512,12 +2511,6 @@ function formatExportQuery(query: Record<string, unknown>, context: AuditValueCo
   const others: ExportPiece[] = [];
   for (const [key, value] of Object.entries(query)) {
     if (EXPORT_CONTEXT_KEYS.has(key)) continue;
-    // The export of a selection: how many records, never which ones.
-    if (key === 'ids') {
-      const count = (asItemList(value) ?? splitComma(String(value ?? ''))).filter((id) => id.trim() !== '').length;
-      if (count > 0) lines.push(plainPiece(context.t('auditLogs.exportParams.selected', { count })));
-      continue;
-    }
     if (key === 'filters') {
       const model = parseObject(value);
       if (model) {

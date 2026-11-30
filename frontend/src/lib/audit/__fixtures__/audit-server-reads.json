@@ -8231,7 +8231,6 @@
     "hiddenCategories": null,
     "horizon_months": null,
     "id": null,
-    "ids": null,
     "include": null,
     "includeCompanies": [
       "true",
@@ -8318,9 +8317,6 @@
       "contract",
       "project",
       "incident"
-    ],
-    "root_folder": [
-      "1"
     ],
     "rows": [
       "list",

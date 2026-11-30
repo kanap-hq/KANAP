@@ -434,8 +434,6 @@
       "sort": "Orden",
       "table": "Tabla",
       "tz": "Zona horaria",
-      "selected_one": "{{count}} registro seleccionado",
-      "selected_other": "{{count}} registros seleccionados",
       "capacityMode": "Capacidad",
       "hiddenCategories": "Categorías ocultas",
       "entities": "Objetos",

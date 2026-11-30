@@ -434,8 +434,6 @@
       "sort": "Tri",
       "table": "Table",
       "tz": "Fuseau horaire",
-      "selected_one": "{{count}} fiche sélectionnée",
-      "selected_other": "{{count}} fiches sélectionnées",
       "capacityMode": "Capacité",
       "hiddenCategories": "Catégories masquées",
       "entities": "Objets",

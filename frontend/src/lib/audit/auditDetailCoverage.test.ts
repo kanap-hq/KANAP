@@ -526,7 +526,7 @@ describe('audit log detail coverage', () => {
       for (const [key, values] of Object.entries(params)) {
         // A selection reads as a count, a list's column filters field by field; `__export` and the
         // like are set by the server on the query it hands its list, never stored.
-        if (key === 'ids' || key === 'filters' || key.startsWith('__')) continue;
+        if (key === 'filters' || key.startsWith('__')) continue;
         const first = read(key, values?.[0] ?? '2026');
         if (first.label === key || first.raw.some((part) => part.startsWith(`${key}=`))) problems.push(`${locale} ${key}: key`);
         for (const value of values ?? []) {
@@ -550,7 +550,7 @@ describe('audit log detail coverage', () => {
     // Any query: the declared parameters with their values or a value no list holds, parameters
     // no route reads, numbers, dates and ids, drawn from a fixed seed; then the fixture's exports.
     const params = SERVER_READS.exportParams as Record<string, string[] | null>;
-    const declared = Object.keys(params).filter((key) => key !== 'ids' && key !== 'filters' && !key.startsWith('__'));
+    const declared = Object.keys(params).filter((key) => key !== 'filters' && !key.startsWith('__'));
     let seed = 20261130;
     const next = () => {
       seed = (seed * 1103515245 + 12345) % 2147483648;
@@ -593,6 +593,8 @@ describe('audit log detail coverage', () => {
         }
         const key = pick(declared);
         const values = params[key];
+        // A parameter drawn again holds its last value only.
+        delete unknownValues[key];
         if (values && roll < 0.7) query[key] = pick(values);
         else if (values) {
           // A value outside the list: a word or a number, both shown as sent.
@@ -620,6 +622,8 @@ describe('audit log detail coverage', () => {
         const display = formatAuditValue(query, 'query', { locale, t: lt, table: 'export', snapshot: { resource, query }, referencedRecords });
         const { plain, raw } = splitParts(display);
         const sent = raw.join('');
+        // A list of objects, an object: as compact JSON, never as the text of an object.
+        if (sent.includes('[object Object]')) problems.push(`${locale} ${JSON.stringify(query).slice(0, 80)}: [object Object]`);
         const words = (text: string) => new Set(text.split(/[^A-Za-z0-9_]+/));
         for (const key of unknownKeys) {
           if (!sent.includes(`${key}=`)) problems.push(`${locale} ${key}: not shown as sent`);

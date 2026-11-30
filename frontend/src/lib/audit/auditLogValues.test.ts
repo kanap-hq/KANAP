@@ -559,11 +559,8 @@ describe('formatAuditValue', () => {
     const named = read({ companyId: company, teamIds: team });
     expect(named.title).toBeUndefined();
     expect(named.text).not.toContain('Identifier');
-    // A selection reads as how many records, in every language.
-    expect(read({ ids: `${team},${project},${company}` }).text).toBe('3 records selected');
-    expect(read({ ids: team }, { locale: 'fr', t: tFr }).text).toBe('1 fiche sélectionnée');
-    expect(read({ ids: [team, project] }, { locale: 'de', t: i18n.getFixedT('de', 'admin') as unknown as Translate }).text).toBe('2 Datensätze ausgewählt');
-    expect(read({ ids: [team, project] }, { locale: 'es', t: i18n.getFixedT('es', 'admin') as unknown as Translate }).text).toBe('2 registros seleccionados');
+    // No export route reads `ids`: a forged one reads under the field's stored label, its ids named.
+    expect(read({ ids: `${team},${project}` }).text).toBe('Linked records: Infrastructure, PRJ-3 Data centre move');
     // An id the API did not name stays an identifier, the id in the tooltip.
     expect(read({ unknownParam: axis }, { referencedRecords: {} }).title).toBe(axis);
   });
