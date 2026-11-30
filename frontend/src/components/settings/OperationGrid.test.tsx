@@ -84,6 +84,13 @@ describe('OperationGrid', () => {
     expect(getComputedStyle(box).maxWidth).toBe(`${operationGridWidth(sizes)}px`);
   });
 
+  it('puts its filters above it, ending at its last column', () => {
+    const view = renderGrid(rows(3), { filters: <div data-testid="filters" /> });
+    const frame = view.getByTestId('filters').parentElement!;
+    expect(frame.contains(view.getByTestId('grid'))).toBe(true);
+    expect(getComputedStyle(frame).maxWidth).toBe(`${operationGridWidth(operationColumnSizes(COLUMNS, rows(3), createOperationMeasure()))}px`);
+  });
+
   it('takes the height of its rows, title rows and bar, within 70 % of the window', () => {
     const heights = [3, 12, 500].map((count) => {
       renderGrid(rows(count));

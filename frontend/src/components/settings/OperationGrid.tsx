@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
-import { Box } from '@mui/material';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Box, Stack } from '@mui/material';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { AgGridReact, type AgGridReactProps } from 'ag-grid-react';
 import type { ColDef, ColGroupDef, IHeaderGroupParams, ITooltipParams } from 'ag-grid-community';
@@ -115,6 +115,8 @@ type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'compo
   pinnedColumn: string;
   /** The operation is calculating its lines: a veil over them, which stay in place, and the grid busy. */
   loading?: boolean;
+  /** The filters of the lines, above the grid and as wide as it. */
+  filters?: ReactNode;
 };
 
 /**
@@ -124,7 +126,7 @@ type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'compo
  * 70 % of the window, and its lines scroll inside it under their titles and above their totals; a
  * horizontal bar is drawn under them when the columns are wider than the page.
  */
-export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loading, ...gridProps }: OperationGridProps<Row>) {
+export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loading, filters, ...gridProps }: OperationGridProps<Row>) {
   const localeText = useAgGridLocaleText();
   const footer = gridProps.pinnedBottomRowData;
   // The texts are measured in the page's fonts: once they are loaded, measured again.
@@ -159,39 +161,42 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
   const height = operationGridHeight({ rows: (rowData?.length ?? 0) + (footer?.length ?? 0), groups, twoLineTitles });
   const containerStyle = useMemo(() => ({ height: `min(70vh, ${height}px)` }), [height]);
   return (
-    <Box
-      component={AgGridBox}
-      sx={{
-        ...LIST_SX,
-        ...(loading ? WAIT_SX : {}),
-        // AG Grid places its screen reader helpers against this box: unpositioned, they sit under the page.
-        position: 'relative',
-        maxWidth: operationGridWidth(sizes),
-      }}
-      aria-busy={loading ? true : undefined}
-    >
-      <AgGridReact<Row>
-        {...gridProps}
-        rowData={rowData}
-        localeText={localeText}
-        columnDefs={columnDefs}
-        components={GRID_COMPONENTS}
-        defaultColDef={DEFAULT_COL_DEF}
-        containerStyle={containerStyle}
-        domLayout="normal"
-        rowHeight={OPERATION_ROW_HEIGHT}
-        headerHeight={twoLineTitles ? OPERATION_TWO_LINE_HEADER_HEIGHT : OPERATION_HEADER_HEIGHT}
-        groupHeaderHeight={OPERATION_GROUP_HEADER_HEIGHT}
-        // The band of the horizontal bar, whatever the browser says of its own bars (an overlay one is 0 px).
-        scrollbarWidth={OPERATION_SCROLL_BAR}
-        alwaysShowHorizontalScroll
-        alwaysShowVerticalScroll
-        suppressNoRowsOverlay
-        tooltipShowMode="whenTruncated"
-        tooltipShowDelay={TOOLTIP_DELAY}
-        loading={!!loading}
-        animateRows={false}
-      />
-    </Box>
+    // The filters and the grid end at the grid's last column.
+    <Stack spacing={1.5} sx={{ maxWidth: operationGridWidth(sizes) }}>
+      {filters}
+      <Box
+        component={AgGridBox}
+        sx={{
+          ...LIST_SX,
+          ...(loading ? WAIT_SX : {}),
+          // AG Grid places its screen reader helpers against this box: unpositioned, they sit under the page.
+          position: 'relative',
+        }}
+        aria-busy={loading ? true : undefined}
+      >
+        <AgGridReact<Row>
+          {...gridProps}
+          rowData={rowData}
+          localeText={localeText}
+          columnDefs={columnDefs}
+          components={GRID_COMPONENTS}
+          defaultColDef={DEFAULT_COL_DEF}
+          containerStyle={containerStyle}
+          domLayout="normal"
+          rowHeight={OPERATION_ROW_HEIGHT}
+          headerHeight={twoLineTitles ? OPERATION_TWO_LINE_HEADER_HEIGHT : OPERATION_HEADER_HEIGHT}
+          groupHeaderHeight={OPERATION_GROUP_HEADER_HEIGHT}
+          // The band of the horizontal bar, whatever the browser says of its own bars (an overlay one is 0 px).
+          scrollbarWidth={OPERATION_SCROLL_BAR}
+          alwaysShowHorizontalScroll
+          alwaysShowVerticalScroll
+          suppressNoRowsOverlay
+          tooltipShowMode="whenTruncated"
+          tooltipShowDelay={TOOLTIP_DELAY}
+          loading={!!loading}
+          animateRows={false}
+        />
+      </Box>
+    </Stack>
   );
 }

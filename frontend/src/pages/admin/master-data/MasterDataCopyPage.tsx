@@ -4,7 +4,6 @@ import {
   Alert,
   Link,
   MenuItem,
-  Stack,
   TextField,
   useTheme,
 } from '@mui/material';
@@ -380,8 +379,8 @@ export default function MasterDataCopyPage() {
       title={t('admin.copy.title')}
       // Every line, under the panel and as wide as the content area.
       wide={(
-        <Stack spacing={1.5}>
-          {(fresh || waiting) && (
+        <OperationGrid
+          filters={(fresh || waiting) && (
             <OperationEffectFilters
               ariaLabel={t('ops:operations.effects.label')}
               allLabel={t('ops:operations.effects.all')}
@@ -391,15 +390,13 @@ export default function MasterDataCopyPage() {
               disabled={waiting}
             />
           )}
-          <OperationGrid
-            rowData={shownRows}
-            columns={columns}
-            pinnedColumn="entityName"
-            suppressRowClickSelection
-            getRowStyle={rowStyle}
-            loading={waiting}
-          />
-        </Stack>
+          rowData={shownRows}
+          columns={columns}
+          pinnedColumn="entityName"
+          suppressRowClickSelection
+          getRowStyle={rowStyle}
+          loading={waiting}
+        />
       )}
     >
       <OperationPanel

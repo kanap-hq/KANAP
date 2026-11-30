@@ -823,25 +823,25 @@ export default function CopyBudgetPage() {
       error={loadFailed ? t('operations.copyBudget.loadError') : undefined}
       // Every line, under the panel and as wide as the content area, from the first load.
       wide={hasPart && !loadFailed && (
-        <Stack spacing={1.5}>
-          <OperationEffectFilters
-            ariaLabel={t('operations.effects.label')}
-            allLabel={t('operations.effects.all')}
-            effects={effects}
-            value={effect}
-            onChange={(id) => setPickedEffect(kept ? { image: kept, id } : null)}
-            disabled={waiting}
-          />
-          <OperationGrid<Row>
-            rowData={shownRows}
-            columns={columns}
-            pinnedColumn="name"
-            getRowId={(p) => p.data.id}
-            pinnedBottomRowData={footer}
-            getRowStyle={rowStyle}
-            loading={waiting}
-          />
-        </Stack>
+        <OperationGrid<Row>
+          filters={(
+            <OperationEffectFilters
+              ariaLabel={t('operations.effects.label')}
+              allLabel={t('operations.effects.all')}
+              effects={effects}
+              value={effect}
+              onChange={(id) => setPickedEffect(kept ? { image: kept, id } : null)}
+              disabled={waiting}
+            />
+          )}
+          rowData={shownRows}
+          columns={columns}
+          pinnedColumn="name"
+          getRowId={(p) => p.data.id}
+          pinnedBottomRowData={footer}
+          getRowStyle={rowStyle}
+          loading={waiting}
+        />
       )}
     >
       <OperationPanel

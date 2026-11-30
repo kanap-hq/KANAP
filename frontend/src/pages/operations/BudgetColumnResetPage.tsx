@@ -416,18 +416,18 @@ export default function BudgetColumnResetPage() {
         result={clearResult}
       />
 
-      <Stack spacing={1.5} sx={{ mt: 2 }}>
-        {filtersOffered && (
-          <OperationEffectFilters
-            ariaLabel={t('operations.effects.label')}
-            allLabel={t('operations.effects.all')}
-            effects={effects}
-            value={effect}
-            onChange={(id) => setPickedEffect(shown ? { image: shown, id } : null)}
-            disabled={waiting}
-          />
-        )}
+      <Box sx={{ mt: 2 }}>
         <OperationGrid<ProcessedRow>
+          filters={filtersOffered && (
+            <OperationEffectFilters
+              ariaLabel={t('operations.effects.label')}
+              allLabel={t('operations.effects.all')}
+              effects={effects}
+              value={effect}
+              onChange={(id) => setPickedEffect(shown ? { image: shown, id } : null)}
+              disabled={waiting}
+            />
+          )}
           rowData={shownRows}
           columns={columns}
           pinnedColumn="product_name"
@@ -435,7 +435,7 @@ export default function BudgetColumnResetPage() {
           getRowStyle={rowStyle}
           loading={waiting}
         />
-      </Stack>
+      </Box>
     </SettingsPage>
   );
 }
