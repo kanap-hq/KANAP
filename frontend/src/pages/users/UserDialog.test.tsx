@@ -496,6 +496,41 @@ describe('UserDialog rights of the reader', () => {
   });
 });
 
+describe('UserDialog save of the fields the Microsoft directory writes', () => {
+  const DIRECTORY_FIELDS = ['first_name', 'last_name', 'job_title', 'business_phone', 'mobile_phone'];
+  // 59 characters: more than the form holds (50), so the form reads it as empty.
+  const LONG_PHONE = '+33 1 23 45 67 89 extension 1234 switchboard reception desk';
+
+  async function saveStatusChange(account: Record<string, unknown>) {
+    get.mockImplementation(async (url: string) => {
+      if (url === '/users/u-1') return { data: account };
+      if (url === '/users/u-1/roles') return { data: { items: [ROLE] } };
+      if (url === '/roles') return { data: { items: [ROLE] } };
+      return { data: { items: [] } };
+    });
+    renderDialog();
+    await screen.findByRole('textbox', { name: 'userForm.fields.firstName' });
+    fireEvent.click(await screen.findByLabelText('userForm.fields.enabled'));
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    return patch.mock.calls[0][1] as Record<string, unknown>;
+  }
+
+  it('leaves them out for an account of the directory, even a phone the form cannot hold', async () => {
+    auth.tenantAuth = { sso_provider: 'entra', sso_enabled: true };
+    const sent = await saveStatusChange({ ...USER, external_auth_provider: 'entra', business_phone: LONG_PHONE });
+    expect(sent.status).toBe('disabled');
+    for (const field of DIRECTORY_FIELDS) expect(sent, field).not.toHaveProperty(field);
+  });
+
+  it('still sends them for a local account', async () => {
+    const sent = await saveStatusChange({ ...USER });
+    expect(sent.status).toBe('disabled');
+    for (const field of DIRECTORY_FIELDS) expect(sent, field).toHaveProperty(field);
+  });
+});
+
 describe('UserDialog save and invite', () => {
   const email = 'julie.martin@example.com';
   const confirmText = `users.messages.inviteConfirm|{"count":1,"email":"${email}"}`;
