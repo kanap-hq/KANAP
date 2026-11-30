@@ -298,7 +298,7 @@ async function serverReads() {
       // Every parameter an export route reads, with the values of its closed list (null: typed or picked).
       exportParams: Object.fromEntries(Object.keys(EXPORT_PARAM_VALUES).sort().map((key) => [key, EXPORT_PARAM_VALUES[key]])),
       referenceFamilies: Object.keys(REFERENCE_FAMILIES).sort(),
-      // The column filters the server applies as a grid sends them, with their SQL.
+      // A guard on the common filter compiler: the grid's filter forms with their SQL.
       gridFilterForms: gridFilterForms(),
       writtenTables: writtenTables(),
       writtenActions: writtenActions(),

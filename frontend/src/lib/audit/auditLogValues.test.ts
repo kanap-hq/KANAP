@@ -544,6 +544,33 @@ describe('formatAuditValue', () => {
     expect(frenchParameters.title).toBe(`${costCenterId}\n${ctxId}`);
   });
 
+  it('says a filter\'s numbers and dates as they were sent, and shows as sent any it cannot say without a change', () => {
+    const said = (locale: 'en' | 'fr', model: Record<string, unknown>) => formatAuditValue({ filters: JSON.stringify({ name: model }) }, 'query', context({ locale, t: locale === 'fr' ? tFr : t, table: 'export' })).text.replace(/[  ]/g, ' ');
+    const number = (type: string, filter: number, filterTo?: number) => ({ filterType: 'number', type, filter, ...(filterTo === undefined ? {} : { filterTo }) });
+    const date = (type: string, dateFrom: string) => ({ filterType: 'date', type, dateFrom, dateTo: null });
+    // Written by hand, value by value, in two languages.
+    const cases: Array<[Record<string, unknown>, string, string]> = [
+      [number('equals', 0.5), 'Name: = 0.5', 'Nom : = 0,5'],
+      [number('equals', 1234.5), 'Name: = 1,234.5', 'Nom : = 1 234,5'],
+      [number('greaterThan', 0.000001), 'Name: > 0.000001', 'Nom : > 0,000001'],
+      [number('lessThan', -5), 'Name: < -5', 'Nom : < -5'],
+      [number('notEqual', 12.75), 'Name: ≠ 12.75', 'Nom : ≠ 12,75'],
+      [number('inRange', 0.25, 1000000), 'Name: 0.25 – 1,000,000', 'Nom : 0,25 – 1 000 000'],
+      [date('equals', '2024-02-29 00:00:00'), 'Name: = 29 Feb 2024', 'Nom : = 29 févr. 2024'],
+      [date('greaterThan', '2026-01-31 00:00:00'), 'Name: > 31 Jan 2026', 'Nom : > 31 janv. 2026'],
+      [{ filterType: 'date', type: 'inRange', dateFrom: '2025-12-01 00:00:00', dateTo: '2026-03-01 00:00:00' }, 'Name: 1 Dec 2025 – 1 Mar 2026', 'Nom : 1 déc. 2025 – 1 mars 2026'],
+    ];
+    for (const [model, english, french] of cases) {
+      expect(said('en', model), JSON.stringify(model)).toBe(english);
+      expect(said('fr', model), JSON.stringify(model)).toBe(french);
+    }
+    // A number not written in plain decimals, a day the calendar does not have, a time of day: as sent.
+    for (const model of [number('equals', 1e-21), number('equals', 1.5e-20), number('equals', 1e21), date('equals', '2026-02-30 00:00:00'), date('equals', '2026-13-45 00:00:00'), date('equals', '2026-01-31 10:00:00')]) {
+      expect(said('en', model)).toBe(`Name: ${JSON.stringify(model)}`);
+      expect(said('fr', model)).toBe(`Nom : ${JSON.stringify(model)}`);
+    }
+  });
+
   it('names the records and settings an export\'s parameters hold, as the API named them', () => {
     const [axis, value, team, project, hiddenTeam, company] = ['a1', 'b1', 'c1', 'd1', 'e1', 'f1'].map((tag) => `${tag}${tag}${tag}${tag}-0000-4000-8000-000000000000`);
     const referencedRecords = {

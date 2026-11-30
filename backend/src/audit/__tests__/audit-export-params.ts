@@ -786,7 +786,7 @@ export const EXPORT_PARAM_VALUES: Readonly<Record<string, readonly string[] | nu
 });
 
 /**
- * The column filters the server applies as a grid sends them, with the SQL each one compiles to
+ * A guard on the common filter compiler: each grid filter form with the SQL it compiles to
  * (`ag-grid-filtering.ts`): each filter type and each operator its code names, on a column of the
  * matching type, in the grid's own shape (a text, a number, a range, both dates of a date filter,
  * null when unused). An operator a type does not read falls to the server's default, `contains`.

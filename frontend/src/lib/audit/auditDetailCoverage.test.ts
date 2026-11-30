@@ -245,6 +245,11 @@ const EXPORT_VALUES_AS_SENT = new Set(['table']);
 const INHERITED = ['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__'];
 /** Sets an own entry, even `__proto__` (an assignment would change the object's prototype). */
 const ownSet = (target: Record<string, unknown>, key: string, value: unknown) => Object.defineProperty(target, key, { value, enumerable: true, configurable: true, writable: true });
+/** Whether a `YYYY-MM-DD` is a day of the calendar. */
+const calendarDay = (day: string) => {
+  const date = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === day;
+};
 const GRID_WORDS: Record<string, Record<string, string>> = { en: AG_GRID_LOCALE_EN, fr: AG_GRID_LOCALE_FR, de: AG_GRID_LOCALE_DE, es: AG_GRID_LOCALE_ES };
 function splitParts(display: { text: string; parts?: Array<{ text: string; raw?: boolean }> }): { plain: string; raw: string[] } {
   const parts = display.parts ?? [{ text: display.text }];
@@ -690,8 +695,9 @@ describe('audit log detail coverage', () => {
     expect(problems).toEqual([]);
   });
 
-  it('says each column filter the server applies as the grid sends it by what its SQL does, and any other as sent', () => {
-    // The forms the server applies, with their SQL, come from its code (`gridFilterForms`, `ag-grid-filtering.ts`).
+  it('says each column filter in the grid\'s grammar by the operator it names, and any other as sent', () => {
+    // A guard on the common compiler (`gridFilterForms`, `ag-grid-filtering.ts`): each form the grid writes with
+    // the SQL it compiles to. The detail says what was asked; a list with its own reader is not checked here.
     const forms = SERVER_READS.gridFilterForms as Array<{ model: Record<string, unknown>; sql: string; params: Record<string, unknown> }>;
     // What each operator does, written here by hand: the filter types of the grid that offer it, the
     // SQL that does it, and what says it. A form whose SQL does something else is shown as sent.
@@ -720,7 +726,7 @@ describe('audit log detail coverage', () => {
       const meaning = Object.prototype.hasOwnProperty.call(MEANINGS, operatorOf(form.model)) ? MEANINGS[operatorOf(form.model)] : undefined;
       return !!meaning && meaning.types.includes(String(form.model.filterType)) && meaning.sql.test(form.sql) && (meaning.params?.(form) ?? true);
     });
-    // Every operator the grid offers is one the server applies.
+    // Every operator the grid offers compiles as it names.
     for (const [operator, meaning] of Object.entries(MEANINGS)) {
       for (const type of meaning.types) expect(applied.some((form) => form.model.filterType === type && operatorOf(form.model) === operator), `${type} ${operator}`).toBe(true);
     }
@@ -729,9 +735,9 @@ describe('audit log detail coverage', () => {
     const clean = (value: unknown) => typeof value === 'string' && value !== '' && value === value.trim();
     const sameKind = (sent: unknown, form: unknown, key: string) => {
       if (form === null) return sent === null;
-      if (typeof form === 'number') return typeof sent === 'number' && Number.isFinite(sent);
+      if (typeof form === 'number') return typeof sent === 'number' && /^-?\d+(\.\d+)?$/.test(String(sent));
       if (Array.isArray(form)) return Array.isArray(sent) && sent.length > 0 && sent.every(clean);
-      if (key === 'dateFrom' || key === 'dateTo') return typeof sent === 'string' && /^\d{4}-\d{2}-\d{2}( 00:00:00)?$/.test(sent);
+      if (key === 'dateFrom' || key === 'dateTo') return typeof sent === 'string' && /^\d{4}-\d{2}-\d{2}( 00:00:00)?$/.test(sent) && calendarDay(sent.slice(0, 10));
       return typeof form === 'string' && (key === 'mode' || key === 'filterType' || key === 'type' ? sent === form : clean(sent));
     };
     const formOf = (model: Record<string, unknown>) => applied.find((form) => {
@@ -784,7 +790,12 @@ describe('audit log detail coverage', () => {
         case 4: delete model.filterType; break;
         case 5: model.type = pick(operators); break;
         case 6: model.filterType = pick(['text', 'number', 'date', 'set']); break;
-        case 7: if (Array.isArray(model.values)) model.values = pick<unknown[]>([[''], [null], [], ['', 'Acme'], ['Acme', null], [' Acme'], [1]]); else model.filter = pick<unknown>(['Acme', 7]); break;
+        case 7: if (Array.isArray(model.values)) model.values = pick<unknown[]>([[''], [null], [], ['', 'Acme'], ['Acme', null], [' Acme'], [1]]);
+          // Decimals, very small and very large numbers, days the calendar has and has not.
+          else if (typeof model.dateFrom === 'string') model.dateFrom = pick(['2024-02-29 00:00:00', '2026-02-30 00:00:00', '2026-13-45 00:00:00', '2026-01-31 10:00:00', '2026-01-31']);
+          else if (typeof model.filter === 'number') model.filter = pick([0.5, 1234.5, 0.000001, -5, 1e-21, 1.5e-20, 1e21]);
+          else model.filter = pick<unknown>(['Acme', 7]);
+          break;
         default: return base;
       }
       return model;

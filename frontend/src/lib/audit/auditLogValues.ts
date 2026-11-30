@@ -2370,8 +2370,8 @@ function filterToken(field: string, value: string, context: AuditValueContext): 
 type FilterFieldKind = 'text' | 'number' | 'date' | 'null';
 
 /**
- * A column filter the server applies as the grid sends it (`backend/src/common/ag-grid-filtering.ts`):
- * the fields of the model besides `filterType` and `type`, each with its kind, and how the detail
+ * A column filter in the grammar of the grid (the models AG Grid writes and the person saw on
+ * screen): the detail says what was asked, not what a list's own reader did with it. The fields of the model besides `filterType` and `type`, each with its kind, and how the detail
  * says it: a sign before the value, a word of the grid, or a range "from – to".
  */
 type FilterForm = { fields: Readonly<Record<string, FilterFieldKind>>; sign?: string; word?: string; range?: true };
@@ -2439,7 +2439,7 @@ function filterField(field: string, kind: FilterFieldKind, value: unknown, conte
 
 /**
  * One column filter read in words, or null unless its model is exactly one of the forms the
- * server applies as sent (`FILTER_FORMS`, a set of texts): its type said, its operator one of the
+ * grid writes (`FILTER_FORMS`, a set of texts): its type said, its operator one of the
  * type's, no field besides the form's, each value of the form's kind.
  */
 function readFilterModel(field: string, model: Record<string, unknown>, context: AuditValueContext): ExportPiece | null {
@@ -2471,7 +2471,7 @@ function readFilterModel(field: string, model: Record<string, unknown>, context:
   return head ? joinPieces([plainPiece(head), ...said], ' ') : null;
 }
 
-/** One column filter: read in words when it is one of the forms the server applies, else as sent (compact JSON). */
+/** One column filter: read in words when it is one of the forms the grid writes, else as sent (compact JSON). */
 function filterPiece(field: string, filter: unknown, context: AuditValueContext): ExportPiece {
   const read = isPlainObject(filter) ? readFilterModel(field, filter, context) : null;
   return read ?? rawValue(compactJson(filter), context);
