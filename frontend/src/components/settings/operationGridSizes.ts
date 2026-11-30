@@ -194,11 +194,11 @@ export function operationGridWidth(minWidth: number): number | undefined {
 }
 
 /**
- * The width AG Grid reports for the grid (inside its borders) in a page that gives it `available` px:
- * the grid keeps to the frame or takes the content area by its columns (`operationGridWidth`).
+ * The width AG Grid reports for the grid (inside its borders) in a page that gives it `available` px, in a
+ * box no wider than `widest` (`operationGridWidth`, or no limit).
  */
-export function operationGridRoom(available: number, minWidth: number): number {
-  return Math.min(available, operationGridWidth(minWidth) ?? Number.POSITIVE_INFINITY) - GRID_BORDERS;
+export function operationGridRoom(available: number, widest: number | undefined): number {
+  return Math.min(available, widest ?? Number.POSITIVE_INFINITY) - GRID_BORDERS;
 }
 
 /** The columns of each title shown more than once (two groups name their columns alike), by title. */

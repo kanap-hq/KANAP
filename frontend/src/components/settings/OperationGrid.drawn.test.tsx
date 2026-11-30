@@ -93,8 +93,10 @@ function observeSizes() {
 
 /**
  * The page's layout as the table of shapes plays it, which jsdom does not do: the width the page gives the
- * grid, and the box's height (the one held on it, else the narrow grid's own, else its titles, the rows
- * AG Grid has put in the page and the totals). The observers hear it as they would from the browser.
+ * grid, and the box's height (the one held on it, else the narrow grid's own, else, laid out to its
+ * content, its titles, the rows AG Grid has put in the page and the totals; a grid in the normal layout
+ * without a height of its own has only its borders). The observers hear it as they would from the
+ * browser, and the box's own measure gives it too.
  */
 function layOut(available: number) {
   const watching = new Map<ResizeObserver, { callback: ResizeObserverCallback; targets: Set<Element> }>();
@@ -107,6 +109,8 @@ function layOut(available: number) {
   vi.stubGlobal('ResizeObserver', Observer);
   let room = available;
   let box: HTMLElement | null = null;
+  // The grid's box: the one holding the grid's text probes.
+  const isBox = (element: Element) => !!element.querySelector(':scope > div[aria-hidden] > div > [data-font]');
   // The width AG Grid reads of its frame: the page's, up to the box's widest, inside the frame's borders.
   Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
     configurable: true,
@@ -121,8 +125,62 @@ function layOut(available: number) {
     const grid = element.lastElementChild as HTMLElement | null;
     const narrow = grid?.style.height.match(/(\d+)px\)$/);
     if (narrow) return Number(narrow[1]);
+    if (!element.querySelector('.ag-layout-auto-height')) return 2;
     return 50 + 40 * element.querySelectorAll('.ag-center-cols-container .ag-row, .ag-floating-bottom .ag-row').length;
   };
+  // The states the page went through between React's and AG Grid's passes, which the browser may paint
+  // between a commit and AG Grid's own effect: the box's height, the grid's, and its layout, replayed from
+  // the changes of their attributes.
+  const changes = new MutationObserver(() => undefined);
+  changes.observe(document.body, { subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['style', 'class'] });
+  const heightOf = (boxStyle: string, gridStyle: string, layoutClass: string, element: HTMLElement) => {
+    const held = boxStyle.match(/(?:^|;)\s*height:\s*([\d.]+)px/);
+    if (held) return Number(held[1]);
+    const narrow = gridStyle.match(/(\d+)px\)/);
+    if (narrow) return Number(narrow[1]);
+    if (!layoutClass.includes('ag-layout-auto-height')) return 2;
+    return 50 + 40 * element.querySelectorAll('.ag-center-cols-container .ag-row, .ag-floating-bottom .ag-row').length;
+  };
+  const passed = (): number[] => {
+    const records = changes.takeRecords();
+    const element = box;
+    if (!element) return [];
+    const grid = element.lastElementChild as HTMLElement | null;
+    const layoutOf = () => element.querySelector('.ag-root-wrapper-body');
+    // Each attribute as it was before the first change, then each change in order.
+    const value = new Map<Element, string>();
+    const read = (target: Element | null, name: 'style' | 'class') => (target ? target.getAttribute(name) ?? '' : '');
+    const watched = (record: MutationRecord) => (record.target === element && record.attributeName === 'style')
+      || (record.target === grid && record.attributeName === 'style')
+      || (record.target === layoutOf() && record.attributeName === 'class');
+    const relevant = records.filter(watched);
+    for (const record of [...relevant].reverse()) value.set(record.target as Element, record.oldValue ?? '');
+    const now = () => heightOf(
+      value.get(element) ?? read(element, 'style'),
+      value.get(grid as Element) ?? read(grid, 'style'),
+      value.get(layoutOf() as Element) ?? read(layoutOf(), 'class'),
+      element,
+    );
+    // The browser paints between React's commit (the styles of the box and the grid) and AG Grid's own
+    // pass (its layout): a state is read where one kind of change gives way to the other, and at the end.
+    const heights = [now()];
+    for (const [at, record] of relevant.entries()) {
+      if (at > 0 && record.attributeName !== relevant[at - 1].attributeName) heights.push(now());
+      // The value a change left: the one the next change of that attribute found, else the value now.
+      const next = relevant.slice(at + 1).find((later) => later.target === record.target);
+      value.set(record.target as Element, next ? next.oldValue ?? '' : read(record.target as Element, record.attributeName as 'style' | 'class'));
+    }
+    heights.push(now());
+    return heights;
+  };
+  const measure = HTMLElement.prototype.getBoundingClientRect;
+  Object.defineProperty(HTMLElement.prototype, 'getBoundingClientRect', {
+    configurable: true,
+    value(this: HTMLElement) {
+      if (!isBox(this)) return measure.call(this);
+      return { x: 0, y: 0, top: 0, left: 0, width: 0, right: 0, height: height(this), bottom: height(this), toJSON: () => ({}) } as DOMRect;
+    },
+  });
   const entry = (target: Element): ResizeObserverEntry => {
     const blockSize = target === box ? height(target as HTMLElement) : 0;
     const inlineSize = target === box?.parentElement ? room : 0;
@@ -130,16 +188,22 @@ function layOut(available: number) {
   };
   return {
     setRoom(width: number) { room = width; },
+    passed,
+    stop() { changes.disconnect(); },
     /** The box's height now, and the grid's layout (`autoHeight` when wide). */
     look() {
-      return { height: box ? height(box) : null, wide: !!document.querySelector('.ag-layout-auto-height') };
+      const shown = box ?? [...document.querySelectorAll<HTMLElement>('div')].find(isBox) ?? null;
+      return {
+        height: shown ? height(shown) : null,
+        wide: !!document.querySelector('.ag-layout-auto-height'),
+        frame: shown ? getComputedStyle(shown).maxWidth : null,
+      };
     },
     /** A layout of the browser: each observer hears of the page and the box it watches. */
     report() {
       act(() => {
         for (const [observer, { callback, targets }] of watching) {
-          const page = [...targets].find((target) => [...targets].some((other) => other.parentElement === target));
-          if (page) box = [...targets].find((target) => target.parentElement === page) as HTMLElement;
+          box = ([...targets].find(isBox) as HTMLElement | undefined) ?? box;
           const entries = [...targets].filter((target) => target === box || target === box?.parentElement).map(entry);
           callback(entries, observer);
         }
@@ -152,6 +216,7 @@ describe('OperationGrid, drawn', () => {
   afterEach(() => {
     Object.defineProperty(HTMLElement.prototype, 'offsetHeight', OFFSET_HEIGHT);
     delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
+    delete (HTMLElement.prototype as { getBoundingClientRect?: unknown }).getBoundingClientRect;
     vi.unstubAllGlobals();
   });
 
@@ -448,7 +513,6 @@ describe('OperationGrid, drawn', () => {
     ];
     const lines = ['Alpha', 'Beta', 'Gamma'];
     const page = layOut(start.room);
-    (window as any).zzLog = [];
     const signals: Array<{ key: string; look: ReturnType<typeof page.look> }> = [];
     const onDrawn = vi.fn((key: string) => { signals.push({ key, look: page.look() }); });
     const draw2 = (shape: Shape, key: string, loading: boolean) => (
@@ -472,7 +536,7 @@ describe('OperationGrid, drawn', () => {
     view.rerender(draw2(start, 'k0', false));
     page.report();
 
-    const table: Array<{ name: string; heights: number[]; layouts: boolean[]; wide: boolean; drawn: boolean }> = [];
+    const table: Array<{ name: string; heights: number[]; layouts: boolean[]; frames: Array<string | null>; frameAtSignal: string | null; wide: boolean; drawn: boolean }> = [];
     for (const [index, shape] of steps.entries()) {
       const key = `k${index + 1}`;
       const before = page.look();
@@ -485,7 +549,8 @@ describe('OperationGrid, drawn', () => {
         if (!onDrawn.mock.calls.some(([drawn]) => drawn === key)) seen.push(page.look());
         expect(onDrawn).toHaveBeenCalledWith(key);
       }, { timeout: 3000 });
-      seen.push(signals.find((signal) => signal.key === key)!.look);
+      const atSignal = signals.find((signal) => signal.key === key)!.look;
+      seen.push(atSignal);
       // The page leaves its wait at the signal; the browser lays the page out again, twice.
       view.rerender(draw2(shape, key, false));
       page.report();
@@ -498,12 +563,17 @@ describe('OperationGrid, drawn', () => {
         heights: seen.map(({ height }) => height!).filter((height, at, all) => at === 0 || height !== all[at - 1]),
         // The layouts the grid took after the former image's, in order, each once.
         layouts: seen.slice(1).map(({ wide }) => wide).filter((wide, at, all) => at === 0 || wide !== all[at - 1]),
+        // The frames the box kept to, in order, each once, and the one it kept to until the signal.
+        frames: seen.map(({ frame }) => frame).filter((frame, at, all) => at === 0 || frame !== all[at - 1]),
+        frameAtSignal: atSignal.frame,
         wide: after.wide,
         drawn: true,
       });
     }
     // The box's height for an image: the narrow grid's own (its titles and lines), else its titles, lines and totals.
     const boxHeight = (shape: Shape) => (shape.room === NARROW ? 88 + 40 * shape.lines : 50 + 40 * (shape.lines + shape.totals));
+    // The amounts and a few allocations keep to the page's frame; many allocations take the page's width.
+    const frameOf = (shape: Shape) => (shape.columns === MANY_GROUP ? 'none' : '880px');
     const once = <T,>(former: T, next: T) => (former === next ? [next] : [former, next]);
     expect(table).toEqual(steps.map((shape, index) => {
       const former = index === 0 ? start : steps[index - 1];
@@ -513,12 +583,90 @@ describe('OperationGrid, drawn', () => {
         heights: once(boxHeight(former), boxHeight(shape)),
         // The former layout, then the new one, chosen once: never back and forth.
         layouts: once(former.room === WIDE, shape.room === WIDE),
+        // The frame never narrower than the image shown nor the one coming: it widens with the image
+        // given, and narrows at the signal.
+        frames: once(frameOf(former), frameOf(shape)),
+        frameAtSignal: frameOf(former) === 'none' ? 'none' : frameOf(shape),
         wide: shape.room === WIDE,
         drawn: true,
       };
     }));
-    console.log('ZZ', JSON.stringify([...new Set((window as any).zzLog.map((x: unknown) => JSON.stringify(x)))]));
+
+    // The window made wider then narrower (a side panel folded, then unfolded), with no new image, then
+    // narrower during a wait: the grid draws the same image again in the other layout, under its held box.
+    const last = steps[steps.length - 1];
+    const lastKey = `k${steps.length}`;
+    const resize = async (name: string, width: number, loading: boolean) => {
+      const before = page.look();
+      const seen = [before];
+      const heard = onDrawn.mock.calls.length;
+      const heightsPassed: number[] = [];
+      view.rerender(draw2(last, lastKey, loading));
+      page.setRoom(width);
+      page.passed();
+      for (let laidOut = 0; laidOut < 20; laidOut += 1) {
+        page.report();
+        heightsPassed.push(...page.passed());
+        seen.push(page.look());
+        await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+      }
+      view.rerender(draw2(last, lastKey, false));
+      page.report();
+      heightsPassed.push(...page.passed());
+      seen.push(page.look());
+      return {
+        name,
+        heights: seen.map(({ height }) => height!).filter((height, at, all) => at === 0 || height !== all[at - 1]),
+        // Inside the passes too, never below the lower of the two.
+        lowest: Math.min(...heightsPassed),
+        layouts: seen.map(({ wide }) => wide).filter((wide, at, all) => at === 0 || wide !== all[at - 1]),
+        heard: onDrawn.mock.calls.length - heard,
+      };
+    };
+    const wideHeight = boxHeight({ ...last, room: WIDE });
+    const narrowHeight = boxHeight(last);
+    expect([
+      await resize('window wider', WIDE, false),
+      await resize('window narrower', NARROW, false),
+      await resize('window wider during a wait', WIDE, true),
+      await resize('window narrower during a wait', NARROW, true),
+    ]).toEqual([
+      // Straight from one height to the other, never below either; the page hears of no new image.
+      { name: 'window wider', heights: [narrowHeight, wideHeight], lowest: Math.min(wideHeight, narrowHeight), layouts: [false, true], heard: 0 },
+      { name: 'window narrower', heights: [wideHeight, narrowHeight], lowest: Math.min(wideHeight, narrowHeight), layouts: [true, false], heard: 0 },
+      { name: 'window wider during a wait', heights: [narrowHeight, wideHeight], lowest: Math.min(wideHeight, narrowHeight), layouts: [false, true], heard: 0 },
+      { name: 'window narrower during a wait', heights: [wideHeight, narrowHeight], lowest: Math.min(wideHeight, narrowHeight), layouts: [true, false], heard: 0 },
+    ]);
   }, 60000);
+
+  it('holds the height the box took at the last signal when the next image comes before the browser reported it', async () => {
+    const page = layOut(2400);
+    const onDrawn = vi.fn();
+    const drawShown = (names: string[], key: string, loading: boolean) => (
+      <ThemeProvider theme={createAppTheme('light')}>
+        <div>
+          <OperationGrid<Row> columns={COLUMNS} rowData={rows(...names)} pinnedColumn="name" getRowId={(p) => p.data.id} loading={loading} drawKey={key} onDrawn={onDrawn} />
+        </div>
+      </ThemeProvider>
+    );
+    const view = render(drawShown(['Alpha', 'Beta', 'Gamma'], 'a', true));
+    await waitFor(() => { page.report(); expect(onDrawn).toHaveBeenCalledWith('a'); }, { timeout: 3000 });
+    view.rerender(drawShown(['Alpha', 'Beta', 'Gamma'], 'a', false));
+    page.report();
+    expect(page.look().height).toBe(170);
+    // One line: the box goes to 90 px at the signal, and the browser has not reported it yet.
+    view.rerender(drawShown(['Alpha'], 'b', true));
+    await waitFor(() => expect(onDrawn).toHaveBeenCalledWith('b'), { timeout: 3000 });
+    view.rerender(drawShown(['Alpha'], 'b', false));
+    expect(page.look().height).toBe(90);
+    // The next image is held at that height, not at the one before.
+    view.rerender(drawShown(['Alpha', 'Beta'], 'c', true));
+    expect(page.look().height).toBe(90);
+    await waitFor(() => { page.report(); expect(onDrawn).toHaveBeenCalledWith('c'); }, { timeout: 3000 });
+    view.rerender(drawShown(['Alpha', 'Beta'], 'c', false));
+    expect(page.look().height).toBe(130);
+    page.stop();
+  });
 
   it('says nothing once it is gone, even while an image waits', async () => {
     const onDrawn = vi.fn();

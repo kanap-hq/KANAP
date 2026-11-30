@@ -9,7 +9,15 @@ export type OperationGridTarget = {
   pinnedBottomRowData: unknown;
   /** The grid's width the columns were sized for, as AG Grid last reported it (`null`: not yet). */
   width: number | null;
+  /**
+   * The layout the grid draws the image in (AG Grid's `domLayout`). The same image in another layout (the
+   * page narrower or wider) is drawn again, and said drawn again.
+   */
+  layout?: 'normal' | 'autoHeight';
 };
+
+/** What one drawing is: an image, in its layout. */
+const drawing = (target: OperationGridTarget) => `${target.key}\u0001${target.layout ?? ''}`;
 
 /** How long after an image was given a wait that has not ended is diagnosed in the console (never in production). */
 export const OPERATION_DRAW_DIAGNOSIS_MS = 5000;
@@ -74,6 +82,7 @@ export function operationGridMismatch(api: GridApi, root: HTMLElement, target: O
   if (api.getGridOption('rowData') !== target.rowData) return 'the grid holds other lines';
   if (api.getGridOption('columnDefs') !== target.columnDefs) return 'the grid holds other columns';
   if ((api.getGridOption('pinnedBottomRowData') ?? null) !== (target.pinnedBottomRowData ?? null)) return 'the grid holds other totals';
+  if (target.layout && (api.getGridOption('domLayout') ?? 'normal') !== target.layout) return `the grid is not laid out ${target.layout} yet`;
   if (!api.isAnimationFrameQueueEmpty()) return 'AG Grid still has rows or cells to draw';
   // AG Grid reports its width through the browser's resize observer: without one, it never does.
   const host = root.querySelector<HTMLElement>('.ag-root-wrapper');
@@ -187,7 +196,7 @@ export function useOperationGridDrawn({ api, root, target, onDrawn }: {
   api: GridApi | null;
   root: HTMLElement | null;
   target: OperationGridTarget | null;
-  onDrawn?: (key: string) => void;
+  onDrawn?: (key: string, layout?: OperationGridTarget['layout']) => void;
 }): void {
   const awaited = useRef<OperationGridTarget | null>(null);
   const said = useRef<string | null>(null);
@@ -214,31 +223,32 @@ export function useOperationGridDrawn({ api, root, target, onDrawn }: {
       return;
     }
     awaited.current = null;
-    said.current = image.key;
-    onDrawnRef.current?.(image.key);
+    said.current = drawing(image);
+    onDrawnRef.current?.(image.key, image.layout);
   }, [api, root]);
 
   // After AG Grid's own effect, which hands it the new options (a child's effects run first).
   useEffect(() => {
-    awaited.current = target && target.key !== said.current ? target : null;
+    awaited.current = target && drawing(target) !== said.current ? target : null;
     look();
-  }, [target?.key, target?.rowData, target?.columnDefs, target?.pinnedBottomRowData, target?.width, look]);
+  }, [target?.key, target?.layout, target?.rowData, target?.columnDefs, target?.pinnedBottomRowData, target?.width, look]);
 
   // Outside production, an image still not drawn some seconds after it was given says once, in the
   // console, what the grid does not show yet. It never says the image drawn in the grid's place.
   useEffect(() => {
-    if (import.meta.env.PROD || !target || target.key === said.current) return undefined;
+    if (import.meta.env.PROD || !target || drawing(target) === said.current) return undefined;
     const { key } = target;
+    const awaitedDrawing = drawing(target);
     const timer = setTimeout(() => {
       const image = awaited.current;
       const { api: shown, root: page } = grid.current;
-      if (!image || image.key !== key || warned.current === key) return;
-      warned.current = key;
+      if (!image || drawing(image) !== awaitedDrawing || warned.current === awaitedDrawing) return;
+      warned.current = awaitedDrawing;
       const why = shown && page ? operationGridMismatch(shown, page, image) : 'the grid is not ready';
       console.warn(`OperationGrid: the image ${key} is not drawn ${OPERATION_DRAW_DIAGNOSIS_MS / 1000} s after it was given: ${why}`);
     }, OPERATION_DRAW_DIAGNOSIS_MS);
     return () => clearTimeout(timer);
-  }, [target?.key, target?.rowData, target?.columnDefs, target?.pinnedBottomRowData, target?.width]);
+  }, [target?.key, target?.layout, target?.rowData, target?.columnDefs, target?.pinnedBottomRowData, target?.width]);
 
   useEffect(() => {
     if (!api || !root) return undefined;
