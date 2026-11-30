@@ -33,6 +33,8 @@ import { formatDuration } from './components/DurationEditor';
 
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../../i18n/useLocale';
+import { useCountryName } from '../../i18n/countries';
+import { withoutTextModelsOn } from '../../components/setColumnModels';
 import { formatShortDateTime } from '../../lib/dateFormat';
 import { setListFiltersParam, getWithListContext, withClearedDefaults } from '../../lib/listContext';
 import { useUrlFilterModel } from '../../hooks/useListContextSearch';
@@ -168,9 +170,13 @@ function includeFlagsFor(visible: Set<string>): string {
   return flags.join(',');
 }
 
+/** The columns that offered a text filter before they offered their values (`withoutTextModelsOn`). */
+const SET_COLUMNS_ONCE_TEXT = ['supplier_name', 'owners_business', 'owners_it', 'data_residency'] as const;
+
 export default function ApplicationsPage() {
   const { t } = useTranslation(['it', 'common']);
   const locale = useLocale();
+  const countryName = useCountryName();
   const theme = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
@@ -198,10 +204,15 @@ export default function ApplicationsPage() {
   // Read filters from URL to restore state when returning from workspace: inline, or the saved
   // filters its `ctx` stands for (filters too long for a URL), read before the grid mounts.
   const urlFilterState = useUrlFilterModel(location.search, '/applications');
+  // A column that offered a text filter before it offered its values opens without a filter.
+  const restoredFilters = useMemo(
+    () => withoutTextModelsOn(urlFilterState.model, SET_COLUMNS_ONCE_TEXT),
+    [urlFilterState.model],
+  );
   const searchFilters = useMemo(() => applicationFiltersFromSearch(location.search), [location.search]);
   const urlFilters = useMemo(
-    () => (searchFilters ? { ...(urlFilterState.model || {}), ...searchFilters } : urlFilterState.model),
-    [searchFilters, urlFilterState.model],
+    () => (searchFilters ? { ...(restoredFilters || {}), ...searchFilters } : restoredFilters),
+    [searchFilters, restoredFilters],
   );
   const urlAppScope = useMemo(() => {
     const params = new URLSearchParams(location.search);
@@ -832,9 +843,39 @@ export default function ApplicationsPage() {
     { headerName: t('pages.assets.columns.created'), field: 'created_at', width: 160, filter: 'agDateColumnFilter', valueFormatter: (p: any) => formatShortDateTime(p.value as string | null, locale), cellRenderer: ClickToOverview },
 
     // Additional chooser columns (hidden by default)
-    { headerName: t('pages.applications.columns.supplier'), field: 'supplier_name', width: 240, defaultHidden: true, sortable: true, filter: 'agTextColumnFilter', cellRenderer: ClickToOverview },
-    { headerName: t('pages.applications.columns.businessOwners'), field: 'owners_business', width: 220, defaultHidden: true, sortable: false, filter: 'agTextColumnFilter', cellRenderer: OwnersCell },
-    { headerName: t('pages.applications.columns.itOwners'), field: 'owners_it', width: 200, defaultHidden: true, sortable: false, filter: 'agTextColumnFilter', cellRenderer: OwnersCell },
+    {
+      headerName: t('pages.applications.columns.supplier'),
+      field: 'supplier_name',
+      width: 240,
+      defaultHidden: true,
+      sortable: true,
+      filter: CheckboxSetFilter,
+      floatingFilterComponent: CheckboxSetFloatingFilter,
+      filterParams: appFilterParams('supplier_name'),
+      cellRenderer: ClickToOverview,
+    },
+    {
+      headerName: t('pages.applications.columns.businessOwners'),
+      field: 'owners_business',
+      width: 220,
+      defaultHidden: true,
+      sortable: false,
+      filter: CheckboxSetFilter,
+      floatingFilterComponent: CheckboxSetFloatingFilter,
+      filterParams: appFilterParams('owners_business'),
+      cellRenderer: OwnersCell,
+    },
+    {
+      headerName: t('pages.applications.columns.itOwners'),
+      field: 'owners_it',
+      width: 200,
+      defaultHidden: true,
+      sortable: false,
+      filter: CheckboxSetFilter,
+      floatingFilterComponent: CheckboxSetFloatingFilter,
+      filterParams: appFilterParams('owners_it'),
+      cellRenderer: OwnersCell,
+    },
 
     {
       headerName: t('pages.assets.columns.hosting'),
@@ -952,7 +993,18 @@ export default function ApplicationsPage() {
       valueFormatter: (p: any) => formatYesNo(!!p.value),
       cellRenderer: ClickToCompliance,
     },
-    { headerName: t('pages.applications.columns.dataResidency'), field: 'data_residency', width: 200, defaultHidden: true, sortable: false, filter: 'agTextColumnFilter', cellRenderer: ResidencyCell },
+    {
+      headerName: t('pages.applications.columns.dataResidency'),
+      field: 'data_residency',
+      width: 200,
+      defaultHidden: true,
+      sortable: false,
+      // One box per country, named in the screen language; the blank for an application that names none.
+      filter: CheckboxSetFilter,
+      floatingFilterComponent: CheckboxSetFloatingFilter,
+      filterParams: appFilterParams('data_residency', { labelFormatter: (code: string) => `${countryName(code)} (${code})` }),
+      cellRenderer: ResidencyCell,
+    },
   ], [
     ClickToCompliance,
     ClickToOverview,
@@ -970,6 +1022,7 @@ export default function ApplicationsPage() {
     categoryLabel,
     catalogLabel,
     classificationCatalog,
+    countryName,
     criticalityLabel,
     currentYear,
     dataClassLabel,

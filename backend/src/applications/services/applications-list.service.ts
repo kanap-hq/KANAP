@@ -196,7 +196,7 @@ const buildApplicationOwnerNamesSql = (ownerType: 'business' | 'it', alias = 'a'
  * Fields whose filter the compilers below read rather than `compileAgFilterCondition`: they take a set
  * model's `values` as the ticked values, so an exclude model answers 400 there (`assertSetFilterModes`).
  */
-const CUSTOM_SET_FILTER_FIELDS = new Set(['environments', 'hosting_types', 'linked_project_name', 'owners_business', 'owners_it', VULNERABILITIES_LIST_FIELD]);
+const CUSTOM_SET_FILTER_FIELDS = new Set(['environments', 'hosting_types', 'linked_project_name', 'owners_business', 'owners_it', 'data_residency', VULNERABILITIES_LIST_FIELD]);
 
 const compileEnvironmentsSetFilter = (model: any, nextParam: ParamNameFactory): CompiledCondition | null => {
   const normalized = normalizeSetFilterModel(model);
@@ -215,6 +215,32 @@ const compileEnvironmentsSetFilter = (model: any, nextParam: ParamNameFactory): 
     )`,
     params: { [param]: values },
   };
+};
+
+/**
+ * The data residency column's set filter: the applications whose data resides in any country ticked;
+ * the blank value (null) keeps those that name none. A text model keeps the text target (`targets`).
+ */
+const compileDataResidencySetFilter = (model: any, nextParam: ParamNameFactory): CompiledCondition | null => {
+  const normalized = normalizeSetFilterModel(model);
+  if (!normalized) return null;
+  const values = normalized.values.filter((v: any) => v !== null && v !== undefined && v !== '');
+  const blank = normalized.values.some((v: any) => v === null || v === undefined || v === '');
+  const residency = (extra: string) => `EXISTS (
+      SELECT 1 FROM application_data_residency dr
+      WHERE dr.application_id = a.id
+        AND dr.tenant_id = a.tenant_id${extra}
+    )`;
+  const clauses: string[] = [];
+  const params: Record<string, unknown> = {};
+  if (values.length > 0) {
+    const param = nextParam();
+    clauses.push(residency(`\n        AND dr.country_iso IN (:...${param})`));
+    params[param] = values;
+  }
+  if (blank) clauses.push(`NOT ${residency('')}`);
+  if (clauses.length === 0) return { sql: '1=0', params: {} };
+  return { sql: clauses.length === 1 ? clauses[0] : `(${clauses.join(' OR ')})`, params };
 };
 
 /**
@@ -511,6 +537,13 @@ export class ApplicationsListService extends ApplicationsBaseService {
         }
         if (field === 'owners_it') {
           const custom = compileOwnerNameFilter('it', model, nextParam);
+          if (custom) {
+            compiledFilters.push(custom);
+            continue;
+          }
+        }
+        if (field === 'data_residency') {
+          const custom = compileDataResidencySetFilter(model, nextParam);
           if (custom) {
             compiledFilters.push(custom);
             continue;
@@ -1113,6 +1146,17 @@ export class ApplicationsListService extends ApplicationsBaseService {
         continue;
       }
 
+      // One value per country, and the blank (null) when an application names none.
+      if (field === 'data_residency') {
+        const qb = baseQb.clone();
+        qb.leftJoin('application_data_residency', 'dr', 'dr.application_id = a.id AND dr.tenant_id = a.tenant_id');
+        qb.select('DISTINCT dr.country_iso', 'value');
+        qb.orderBy('value', 'ASC');
+        const rows = await qb.getRawMany();
+        results[field] = rows.map((r: any) => r.value);
+        continue;
+      }
+
       if (field === 'owners_business') {
         const qb = baseQb.clone();
         qb.innerJoin('application_owners', 'ao', `ao.application_id = a.id AND ao.tenant_id = a.tenant_id AND ao.owner_type = 'business'`);
@@ -1188,11 +1232,6 @@ export class ApplicationsListService extends ApplicationsBaseService {
           break;
         case 'retired_date':
           expression = `to_char(a.retired_date, 'YYYY-MM-DD')`;
-          break;
-        case 'data_residency':
-          expression = `(SELECT string_agg(DISTINCT dr.country_iso, ',')
-            FROM application_data_residency dr
-            WHERE dr.application_id = a.id AND dr.tenant_id = a.tenant_id)`;
           break;
         default:
           expression = classificationTargets[field]?.expression ?? '';
