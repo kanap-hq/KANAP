@@ -52,6 +52,7 @@ function Page({ initial, save, withOther, ...props }: Harness) {
         }}
         {...props}
       />
+      <span data-testid="status">{autosave.status}</span>
       {withOther && (
         <DurationField
           autosave={autosave}
@@ -464,6 +465,38 @@ describe('DurationField, an entry not sent yet', () => {
     await settle();
     expect(save).toHaveBeenCalledTimes(1);
     expect(save).toHaveBeenCalledWith(5 * HOUR);
+  });
+
+  it('an entry back to the value held waits for nothing, in any unit; a different one still waits', async () => {
+    const save = vi.fn(async (_value: number | null) => undefined);
+    renderPage({ initial: 2 * HOUR, save });
+    const status = () => screen.getByTestId('status').textContent;
+    typeFocused('3');
+    expect([isLeaveGuarded(), status(), reloadWarns()]).toEqual([true, 'pending', true]);
+    await waitFor(() => expect(save).toHaveBeenCalledWith(3 * HOUR));
+    save.mockClear();
+    typeFocused('4');
+    fireEvent.change(number(), { target: { value: '3' } });
+    expect([isLeaveGuarded(), status(), reloadWarns()]).toEqual([false, 'idle', false]);
+    // The same value said in minutes.
+    await chooseUnit('minutes');
+    expect(isLeaveGuarded()).toBe(true);
+    act(() => number().focus());
+    fireEvent.change(number(), { target: { value: '180' } });
+    expect([isLeaveGuarded(), status(), reloadWarns()]).toEqual([false, 'idle', false]);
+    await settle();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('a field at its default emptied back waits for nothing; the default typed in waits, as it is sent', async () => {
+    const save = vi.fn(async (_value: number | null) => undefined);
+    renderPage({ initial: null, save });
+    typeFocused('5');
+    fireEvent.change(number(), { target: { value: '' } });
+    expect([isLeaveGuarded(), reloadWarns()]).toEqual([false, false]);
+    fireEvent.change(number(), { target: { value: '4' } });
+    expect([isLeaveGuarded(), reloadWarns()]).toEqual([true, true]);
+    await waitFor(() => expect(save).toHaveBeenCalledWith(4 * HOUR));
   });
 
   it('a shorter value not left is asked once before it goes with the page', async () => {

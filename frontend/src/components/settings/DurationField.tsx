@@ -238,7 +238,10 @@ export function DurationField({
     confirmedRef.current = null;
     setProblem(null);
     setEntry(next);
-    autosave.hold(field, pendingEntry);
+    // Back to the value the server holds, in any unit ("120 minutes" for 2 hours, emptied back to
+    // the default): nothing would go, so nothing waits for the page, as `sendable` decides.
+    const same = Object.is(parse(next.text, next.unit), requested.held(field, valueRef.current));
+    autosave.hold(field, same ? null : pendingEntry);
   };
 
   const onNumber = (typed: string) => {
