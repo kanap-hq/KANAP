@@ -40,17 +40,21 @@ const LIST_SX = {
     // themselves: a browser puts a box that scrolls by itself in the Tab order, and Tab from that box,
     // which is no title, fails in AG Grid's header navigation.
     '& .ag-header-viewport, & .ag-floating-top-viewport, & .ag-floating-bottom-viewport': { overflowX: 'hidden' },
-    // Both bars keep their bands, always there (`alwaysShow…Scroll`), so the frame's size is exact: AG Grid
-    // lays an overlay bar over the content and, on a Mac, hides it until it scrolls. Where the browser draws
-    // its bars by the theme's `::-webkit-scrollbar` rules, they draw the bars: a drawn bar is never an overlay
-    // one. The theme's `scrollbar-width` takes precedence over those rules, so it goes back to `auto` there.
+    // Both bars keep their bands: AG Grid lays an overlay bar over the content and, on a Mac, hides it until
+    // it scrolls. Where the browser draws its bars by the theme's `::-webkit-scrollbar` rules, they draw every
+    // box AG Grid makes scroll, its bars and its empty bands (under the pinned column, beside the totals):
+    // a drawn bar is never an overlay one, and has no arrow buttons. The theme's `scrollbar-width` takes
+    // precedence over those rules, so it goes back to `auto` there.
     '& .ag-body-horizontal-scroll.ag-scrollbar-invisible, & .ag-body-vertical-scroll.ag-scrollbar-invisible': {
       position: 'static',
       opacity: 1,
       visibility: 'visible',
     },
     '@supports selector(::-webkit-scrollbar)': {
-      '& .ag-body-horizontal-scroll-viewport, & .ag-body-vertical-scroll-viewport': { scrollbarWidth: 'auto', scrollbarColor: 'auto' },
+      '& .ag-body-horizontal-scroll-viewport, & .ag-body-vertical-scroll-viewport, & .ag-horizontal-left-spacer, & .ag-horizontal-right-spacer, & .ag-floating-top, & .ag-floating-bottom': {
+        scrollbarWidth: 'auto',
+        scrollbarColor: 'auto',
+      },
     },
     // AG Grid's layer of the wait would lie over the titles: the wait is a veil on the lines (`WAIT_SX`),
     // its word is written by the page, in the summary above the grid.
