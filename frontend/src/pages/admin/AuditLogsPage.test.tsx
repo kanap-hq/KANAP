@@ -789,6 +789,43 @@ describe('AuditLogsPage', () => {
     return dialog;
   }
 
+  // A change of one's own password, as its writer stores it (`change-password-http.integration.spec.ts`):
+  // a sign-in and session row, the reason of a refusal in `source_ref`, the address and browser in `after_json`.
+  async function openPasswordEvent(action: string, reason: string | null) {
+    const entry = auditRow({
+      id: `auth-${action}-${reason}`,
+      table_name: 'auth',
+      action,
+      source_ref: reason,
+      before_json: null,
+      after_json: { ip: '203.0.113.7', user_agent: 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0' },
+    });
+    getMock.mockResolvedValue({ data: entry } as any);
+    renderPage();
+    act(() => {
+      grid.props?.onCellClicked({ data: entry });
+    });
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog.textContent).toMatch(/Password change/));
+    return dialog;
+  }
+
+  it('reads a change of one\'s own password in words, with nothing before or after', async () => {
+    const dialog = await openPasswordEvent('password_changed', null);
+    const text = dialog.textContent ?? '';
+    expect(text).toContain('Password changed');
+    expect(text).toContain('203.0.113.7');
+    for (const word of ['password_changed', 'Before', 'After', 'Identifier']) expect(text).not.toContain(word);
+  });
+
+  it('reads a refused change of one\'s own password and its reason in words', async () => {
+    const dialog = await openPasswordEvent('password_change_failed', 'bad_password');
+    const text = dialog.textContent ?? '';
+    expect(text).toContain('Password change refused');
+    expect(text).toContain('Wrong password');
+    for (const word of ['password_change_failed', 'bad_password', 'Before', 'After', 'Identifier']) expect(text).not.toContain(word);
+  });
+
   it('names a budget file export and folds the route under the raw data', async () => {
     const entry = exportEntry(
       'budget-lines/budget-file',
