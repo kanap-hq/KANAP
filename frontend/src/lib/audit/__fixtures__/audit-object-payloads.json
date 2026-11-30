@@ -63,33 +63,33 @@
       "writer": "netbox/netbox-config.service.ts#NetboxConfigService.save"
     },
     {
+      "writer": "netbox/netbox-config.service.ts#NetboxConfigService.saveMapping",
       "action": "update",
+      "before": {
+        "role_map": {},
+        "site_map": {},
+        "os_map": {},
+        "cluster_map": {},
+        "cluster_names": {}
+      },
       "after": {
-        "cluster_map": {
-          "12": "22222222-2222-4222-8222-222222222222"
+        "role_map": {
+          "web-server": "physical_server",
+          "hypervisor-vm": "virtual_machine"
         },
-        "cluster_names": {
-          "12": "Production"
+        "site_map": {
+          "paris-dc": "00000000-0000-4000-8000-000000000001"
         },
         "os_map": {
           "ubuntu-24-04": "ubuntu"
         },
-        "role_map": {
-          "hypervisor-vm": "virtual_machine",
-          "web-server": "physical_server"
+        "cluster_map": {
+          "12": "00000000-0000-4000-8000-000000000002"
         },
-        "site_map": {
-          "paris-dc": "22222222-2222-4222-8222-222222222222"
+        "cluster_names": {
+          "12": "Production"
         }
-      },
-      "before": {
-        "cluster_map": {},
-        "cluster_names": {},
-        "os_map": {},
-        "role_map": {},
-        "site_map": {}
-      },
-      "writer": "netbox/netbox-config.service.ts#NetboxConfigService.saveMapping"
+      }
     }
   ],
   "ai_api_keys": [
@@ -1914,135 +1914,109 @@
   ],
   "portfolio_criteria": [
     {
+      "writer": "portfolio/portfolio-criteria.service.ts#PortfolioCriteriaService.create",
       "action": "create",
-      "after": {
-        "created_at": "2026-11-02T09:30:00.000Z",
-        "display_order": 0,
-        "enabled": true,
-        "id": "33333333-3333-4333-8333-333333333333",
-        "inverted": false,
-        "name": "Strategic fit",
-        "system_key": null,
-        "tenant_id": "11111111-1111-4111-8111-111111111111",
-        "updated_at": "2026-11-02T09:30:00.000Z",
-        "values": [
-          {
-            "created_at": "2026-11-02T09:30:00.000Z",
-            "criterion_id": "33333333-3333-4333-8333-333333333333",
-            "id": "22222222-2222-4222-8222-222222222222",
-            "label": "High",
-            "position": 0,
-            "tenant_id": "11111111-1111-4111-8111-111111111111",
-            "triggers_mandatory_bypass": false,
-            "updated_at": "2026-11-02T09:30:00.000Z"
-          }
-        ],
-        "weight": "1.00"
-      },
       "before": null,
-      "writer": "portfolio/portfolio-criteria.service.ts#PortfolioCriteriaService.create"
-    },
-    {
-      "action": "update",
       "after": {
-        "created_at": "2026-11-02T09:30:00.000Z",
-        "display_order": 0,
-        "enabled": true,
-        "id": "33333333-3333-4333-8333-333333333333",
-        "inverted": true,
+        "tenant_id": "00000000-0000-4000-8000-000000000001",
         "name": "Strategic fit",
-        "system_key": null,
-        "tenant_id": "11111111-1111-4111-8111-111111111111",
-        "updated_at": "2026-11-02T09:30:00.000Z",
-        "values": [
-          {
-            "created_at": "2026-11-02T09:30:00.000Z",
-            "criterion_id": "33333333-3333-4333-8333-333333333333",
-            "id": "22222222-2222-4222-8222-222222222222",
-            "label": "Very high",
-            "position": 0,
-            "tenant_id": "11111111-1111-4111-8111-111111111111",
-            "triggers_mandatory_bypass": true,
-            "updated_at": "2026-11-02T09:30:00.000Z"
-          }
-        ],
-        "weight": "2.00"
-      },
-      "before": {
-        "created_at": "2026-11-02T09:30:00.000Z",
-        "display_order": 0,
         "enabled": true,
-        "id": "33333333-3333-4333-8333-333333333333",
         "inverted": false,
-        "name": "Strategic fit",
+        "weight": "1.00",
+        "display_order": 0,
         "system_key": null,
-        "tenant_id": "11111111-1111-4111-8111-111111111111",
-        "updated_at": "2026-11-02T09:30:00.000Z",
+        "id": "00000000-0000-4000-8000-000000000002",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
         "values": [
           {
-            "created_at": "2026-11-02T09:30:00.000Z",
-            "criterion_id": "33333333-3333-4333-8333-333333333333",
-            "id": "22222222-2222-4222-8222-222222222222",
-            "label": "High",
+            "tenant_id": "00000000-0000-4000-8000-000000000001",
+            "criterion_id": "00000000-0000-4000-8000-000000000002",
+            "label": "Low",
             "position": 0,
-            "tenant_id": "11111111-1111-4111-8111-111111111111",
             "triggers_mandatory_bypass": false,
-            "updated_at": "2026-11-02T09:30:00.000Z"
+            "id": "00000000-0000-4000-8000-000000000003",
+            "created_at": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "tenant_id": "00000000-0000-4000-8000-000000000001",
+            "criterion_id": "00000000-0000-4000-8000-000000000002",
+            "label": "High",
+            "position": 1,
+            "triggers_mandatory_bypass": false,
+            "id": "00000000-0000-4000-8000-000000000004",
+            "created_at": "2026-01-01T00:00:00.000Z"
           }
-        ],
-        "weight": "1.00"
-      },
-      "writer": "portfolio/portfolio-criteria.service.ts#PortfolioCriteriaService.update"
+        ]
+      }
     },
     {
+      "writer": "portfolio/portfolio-criteria.service.ts#PortfolioCriteriaService.update",
       "action": "update",
-      "after": {
-        "created_at": "2026-11-02T09:30:00.000Z",
-        "display_order": 0,
-        "enabled": true,
-        "id": "33333333-3333-4333-8333-333333333333",
-        "inverted": true,
-        "name": "Strategic fit",
-        "system_key": null,
-        "tenant_id": "11111111-1111-4111-8111-111111111111",
-        "updated_at": "2026-11-02T09:30:00.000Z",
-        "values": [
-          {
-            "created_at": "2026-11-02T09:30:00.000Z",
-            "criterion_id": "33333333-3333-4333-8333-333333333333",
-            "id": "22222222-2222-4222-8222-222222222222",
-            "label": "Very high",
-            "position": 0,
-            "tenant_id": "11111111-1111-4111-8111-111111111111",
-            "triggers_mandatory_bypass": true
-          }
-        ],
-        "weight": "2.00"
-      },
       "before": {
-        "created_at": "2026-11-02T09:30:00.000Z",
-        "display_order": 0,
-        "enabled": true,
-        "id": "33333333-3333-4333-8333-333333333333",
-        "inverted": false,
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
         "name": "Strategic fit",
         "system_key": null,
-        "tenant_id": "11111111-1111-4111-8111-111111111111",
-        "updated_at": "2026-11-02T09:30:00.000Z",
+        "enabled": true,
+        "inverted": false,
+        "weight": "1.00",
+        "display_order": 0,
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
         "values": [
           {
-            "created_at": "2026-11-02T09:30:00.000Z",
-            "criterion_id": "33333333-3333-4333-8333-333333333333",
-            "id": "22222222-2222-4222-8222-222222222222",
-            "label": "High",
+            "id": "00000000-0000-4000-8000-000000000003",
+            "tenant_id": "00000000-0000-4000-8000-000000000002",
+            "criterion_id": "00000000-0000-4000-8000-000000000001",
+            "label": "Low",
             "position": 0,
-            "tenant_id": "11111111-1111-4111-8111-111111111111",
-            "triggers_mandatory_bypass": false
+            "triggers_mandatory_bypass": false,
+            "created_at": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "tenant_id": "00000000-0000-4000-8000-000000000002",
+            "criterion_id": "00000000-0000-4000-8000-000000000001",
+            "label": "High",
+            "position": 1,
+            "triggers_mandatory_bypass": false,
+            "created_at": "2026-01-01T00:00:00.000Z"
           }
-        ],
-        "weight": "1.00"
+        ]
       },
-      "writer": "portfolio/portfolio-criteria.service.ts#PortfolioCriteriaService.update"
+      "after": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "name": "Strategic fit",
+        "system_key": null,
+        "enabled": true,
+        "inverted": true,
+        "weight": "1.00",
+        "display_order": 0,
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "values": [
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "tenant_id": "00000000-0000-4000-8000-000000000002",
+            "criterion_id": "00000000-0000-4000-8000-000000000001",
+            "label": "Low",
+            "position": 0,
+            "triggers_mandatory_bypass": false,
+            "created_at": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "tenant_id": "00000000-0000-4000-8000-000000000002",
+            "criterion_id": "00000000-0000-4000-8000-000000000001",
+            "label": "High",
+            "position": 1,
+            "triggers_mandatory_bypass": false,
+            "created_at": "2026-01-01T00:00:00.000Z"
+          }
+        ]
+      }
     }
   ],
   "portfolio_employment_types": [
@@ -2064,76 +2038,76 @@
   ],
   "portfolio_phase_templates": [
     {
+      "writer": "portfolio/portfolio-phase-templates.service.ts#PortfolioPhaseTemplatesService.create",
       "action": "create",
+      "before": null,
       "after": {
-        "created_at": "2026-11-02T09:30:00.000Z",
-        "id": "33333333-3333-4333-8333-333333333333",
+        "tenant_id": "00000000-0000-4000-8000-000000000001",
+        "name": "Delivery",
         "is_system": false,
+        "sequence": 0,
+        "id": "00000000-0000-4000-8000-000000000002",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
         "items": [
           {
-            "created_at": "2026-11-02T09:30:00.000Z",
-            "has_milestone": true,
-            "id": "22222222-2222-4222-8222-222222222222",
-            "milestone_name": "Go live",
+            "tenant_id": "00000000-0000-4000-8000-000000000001",
+            "template_id": "00000000-0000-4000-8000-000000000002",
             "name": "Build",
-            "sequence": 1,
-            "template_id": "33333333-3333-4333-8333-333333333333",
-            "tenant_id": "11111111-1111-4111-8111-111111111111"
+            "sequence": 0,
+            "has_milestone": true,
+            "milestone_name": "Go live",
+            "id": "00000000-0000-4000-8000-000000000003",
+            "created_at": "2026-01-01T00:00:00.000Z"
           }
-        ],
-        "name": "Standard project",
-        "sequence": 0,
-        "tenant_id": "11111111-1111-4111-8111-111111111111",
-        "updated_at": "2026-11-02T09:30:00.000Z"
-      },
-      "before": null,
-      "writer": "portfolio/portfolio-phase-templates.service.ts#PortfolioPhaseTemplatesService.create"
+        ]
+      }
     },
     {
+      "writer": "portfolio/portfolio-phase-templates.service.ts#PortfolioPhaseTemplatesService.update",
       "action": "update",
-      "after": {
-        "created_at": "2026-11-02T09:30:00.000Z",
-        "id": "33333333-3333-4333-8333-333333333333",
-        "is_system": false,
-        "items": [
-          {
-            "created_at": "2026-11-02T09:30:00.000Z",
-            "has_milestone": false,
-            "id": "22222222-2222-4222-8222-222222222222",
-            "milestone_name": null,
-            "name": "Build",
-            "sequence": 1,
-            "template_id": "33333333-3333-4333-8333-333333333333",
-            "tenant_id": "11111111-1111-4111-8111-111111111111"
-          }
-        ],
-        "name": "Light project",
-        "sequence": 0,
-        "tenant_id": "11111111-1111-4111-8111-111111111111",
-        "updated_at": "2026-11-02T09:30:00.000Z"
-      },
       "before": {
-        "created_at": "2026-11-02T09:30:00.000Z",
-        "id": "33333333-3333-4333-8333-333333333333",
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "name": "Delivery",
         "is_system": false,
+        "sequence": 0,
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
         "items": [
           {
-            "created_at": "2026-11-02T09:30:00.000Z",
-            "has_milestone": true,
-            "id": "22222222-2222-4222-8222-222222222222",
-            "milestone_name": "Go live",
+            "id": "00000000-0000-4000-8000-000000000003",
+            "tenant_id": "00000000-0000-4000-8000-000000000002",
+            "template_id": "00000000-0000-4000-8000-000000000001",
             "name": "Build",
-            "sequence": 1,
-            "template_id": "33333333-3333-4333-8333-333333333333",
-            "tenant_id": "11111111-1111-4111-8111-111111111111"
+            "sequence": 0,
+            "has_milestone": true,
+            "milestone_name": "Go live",
+            "created_at": "2026-01-01T00:00:00.000Z"
           }
-        ],
-        "name": "Standard project",
-        "sequence": 0,
-        "tenant_id": "11111111-1111-4111-8111-111111111111",
-        "updated_at": "2026-11-02T09:30:00.000Z"
+        ]
       },
-      "writer": "portfolio/portfolio-phase-templates.service.ts#PortfolioPhaseTemplatesService.update"
+      "after": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "name": "Delivery",
+        "is_system": false,
+        "sequence": 0,
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "tenant_id": "00000000-0000-4000-8000-000000000002",
+            "template_id": "00000000-0000-4000-8000-000000000001",
+            "name": "Build",
+            "sequence": 0,
+            "has_milestone": false,
+            "milestone_name": null,
+            "created_at": "2026-01-01T00:00:00.000Z"
+          }
+        ]
+      }
     }
   ],
   "portfolio_settings": [
@@ -2609,7 +2583,7 @@
         "stripe_subscription_id": "sub_1",
         "scheduled_change": {
           "interval": "monthly",
-          "effective_at": "2027-10-14T17:46:40.000Z"
+          "effective_at": "2026-01-01T00:00:00.000Z"
         }
       }
     },
@@ -2633,7 +2607,7 @@
         "stripe_subscription_id": "sub_1",
         "scheduled_change": {
           "interval": "monthly",
-          "effective_at": "2027-10-14T17:46:40.000Z"
+          "effective_at": "2026-01-01T00:00:00.000Z"
         }
       },
       "after": {
@@ -2993,9 +2967,9 @@
       "action": "create",
       "before": null,
       "after": {
-        "id": "c1b8dd8c-a864-4335-ae52-71e99755c4f2",
-        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
-        "version_id": "49a8b583-876b-4e4c-8401-577e0d404b75",
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "version_id": "00000000-0000-4000-8000-000000000003",
         "measure": "planned",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -3003,18 +2977,18 @@
         "spread_profile_name": null,
         "last_calculation": null,
         "fte": null,
-        "created_at": "2026-11-29T23:59:13.855Z",
-        "updated_at": "2026-11-29T23:59:13.855Z",
-        "updated_by": "7b3bee4e-6de8-4cac-8b38-6fdbefe16db9"
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "updated_by": "00000000-0000-4000-8000-000000000004"
       }
     },
     {
       "writer": "spend/round-inputs.util.ts#saveRoundInput",
       "action": "update",
       "before": {
-        "id": "c1b8dd8c-a864-4335-ae52-71e99755c4f2",
-        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
-        "version_id": "49a8b583-876b-4e4c-8401-577e0d404b75",
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "version_id": "00000000-0000-4000-8000-000000000003",
         "measure": "planned",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -3022,14 +2996,14 @@
         "spread_profile_name": null,
         "last_calculation": null,
         "fte": null,
-        "created_at": "2026-11-29T23:59:13.855Z",
-        "updated_at": "2026-11-29T23:59:13.855Z",
-        "updated_by": "7b3bee4e-6de8-4cac-8b38-6fdbefe16db9"
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "updated_by": "00000000-0000-4000-8000-000000000004"
       },
       "after": {
-        "id": "c1b8dd8c-a864-4335-ae52-71e99755c4f2",
-        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
-        "version_id": "49a8b583-876b-4e4c-8401-577e0d404b75",
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "version_id": "00000000-0000-4000-8000-000000000003",
         "measure": "planned",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -3069,18 +3043,18 @@
           ]
         },
         "fte": null,
-        "created_at": "2026-11-29T23:59:13.855Z",
-        "updated_at": "2026-11-29T23:59:13.855Z",
-        "updated_by": "7b3bee4e-6de8-4cac-8b38-6fdbefe16db9"
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "updated_by": "00000000-0000-4000-8000-000000000004"
       }
     },
     {
       "writer": "spend/round-inputs.util.ts#saveRoundInput",
       "action": "update",
       "before": {
-        "id": "c1b8dd8c-a864-4335-ae52-71e99755c4f2",
-        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
-        "version_id": "49a8b583-876b-4e4c-8401-577e0d404b75",
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "version_id": "00000000-0000-4000-8000-000000000003",
         "measure": "planned",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -3120,15 +3094,15 @@
           ]
         },
         "fte": null,
-        "created_at": "2026-11-29T23:59:13.855Z",
-        "updated_at": "2026-11-29T23:59:13.855Z",
-        "updated_by": "7b3bee4e-6de8-4cac-8b38-6fdbefe16db9",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "updated_by": "00000000-0000-4000-8000-000000000004",
         "lines": []
       },
       "after": {
-        "id": "c1b8dd8c-a864-4335-ae52-71e99755c4f2",
-        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
-        "version_id": "49a8b583-876b-4e4c-8401-577e0d404b75",
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "version_id": "00000000-0000-4000-8000-000000000003",
         "measure": "planned",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -3208,7 +3182,7 @@
               ],
               "quantity_unit": "people",
               "days_per_month": null,
-              "working_day_profile_id": "342d2bae-95d3-416a-a97c-4ae1b22abdf6",
+              "working_day_profile_id": "00000000-0000-4000-8000-000000000005",
               "working_day_profile_code": "FR",
               "working_day_profile_name": "France"
             },
@@ -3320,12 +3294,12 @@
           ]
         },
         "fte": "2.00",
-        "created_at": "2026-11-29T23:59:13.855Z",
-        "updated_at": "2026-11-29T23:59:13.855Z",
-        "updated_by": "7b3bee4e-6de8-4cac-8b38-6fdbefe16db9",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "updated_by": "00000000-0000-4000-8000-000000000004",
         "lines": [
           {
-            "id": "4858cad3-1d29-4b3a-9015-df7f95e631ea",
+            "id": "00000000-0000-4000-8000-000000000006",
             "sort": 1,
             "label": "Dev",
             "quantity_unit": "people",
@@ -3336,12 +3310,12 @@
             "days_per_month": null,
             "period_start": "2031-01-01",
             "period_end": "2031-12-31",
-            "working_day_profile_id": "342d2bae-95d3-416a-a97c-4ae1b22abdf6",
+            "working_day_profile_id": "00000000-0000-4000-8000-000000000005",
             "working_day_profile_code": "FR",
             "working_day_profile_name": "France"
           },
           {
-            "id": "ac171586-38dc-4af2-8fc7-c942399dd28d",
+            "id": "00000000-0000-4000-8000-000000000007",
             "sort": 2,
             "label": "Ops",
             "quantity_unit": "pieces",
@@ -3363,9 +3337,9 @@
       "writer": "spend/round-inputs.util.ts#saveRoundInput",
       "action": "update",
       "before": {
-        "id": "c1b8dd8c-a864-4335-ae52-71e99755c4f2",
-        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
-        "version_id": "49a8b583-876b-4e4c-8401-577e0d404b75",
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "version_id": "00000000-0000-4000-8000-000000000003",
         "measure": "planned",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -3445,7 +3419,7 @@
               ],
               "quantity_unit": "people",
               "days_per_month": null,
-              "working_day_profile_id": "342d2bae-95d3-416a-a97c-4ae1b22abdf6",
+              "working_day_profile_id": "00000000-0000-4000-8000-000000000004",
               "working_day_profile_code": "FR",
               "working_day_profile_name": "France"
             },
@@ -3557,12 +3531,12 @@
           ]
         },
         "fte": "2.00",
-        "created_at": "2026-11-29T23:59:13.855Z",
-        "updated_at": "2026-11-29T23:59:13.855Z",
-        "updated_by": "7b3bee4e-6de8-4cac-8b38-6fdbefe16db9",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "updated_by": "00000000-0000-4000-8000-000000000005",
         "lines": [
           {
-            "id": "4858cad3-1d29-4b3a-9015-df7f95e631ea",
+            "id": "00000000-0000-4000-8000-000000000006",
             "sort": 1,
             "label": "Dev",
             "quantity_unit": "people",
@@ -3573,12 +3547,12 @@
             "days_per_month": null,
             "period_start": "2031-01-01",
             "period_end": "2031-12-31",
-            "working_day_profile_id": "342d2bae-95d3-416a-a97c-4ae1b22abdf6",
+            "working_day_profile_id": "00000000-0000-4000-8000-000000000004",
             "working_day_profile_code": "FR",
             "working_day_profile_name": "France"
           },
           {
-            "id": "ac171586-38dc-4af2-8fc7-c942399dd28d",
+            "id": "00000000-0000-4000-8000-000000000007",
             "sort": 2,
             "label": "Ops",
             "quantity_unit": "pieces",
@@ -3596,9 +3570,9 @@
         ]
       },
       "after": {
-        "id": "c1b8dd8c-a864-4335-ae52-71e99755c4f2",
-        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
-        "version_id": "49a8b583-876b-4e4c-8401-577e0d404b75",
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "version_id": "00000000-0000-4000-8000-000000000003",
         "measure": "planned",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -3678,7 +3652,7 @@
               ],
               "quantity_unit": "people",
               "days_per_month": null,
-              "working_day_profile_id": "342d2bae-95d3-416a-a97c-4ae1b22abdf6",
+              "working_day_profile_id": "00000000-0000-4000-8000-000000000004",
               "working_day_profile_code": "FR",
               "working_day_profile_name": "France"
             },
@@ -3790,12 +3764,12 @@
           ]
         },
         "fte": "3.00",
-        "created_at": "2026-11-29T23:59:13.855Z",
-        "updated_at": "2026-11-29T23:59:13.855Z",
-        "updated_by": "7b3bee4e-6de8-4cac-8b38-6fdbefe16db9",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "updated_by": "00000000-0000-4000-8000-000000000005",
         "lines": [
           {
-            "id": "90c61a2b-02e0-4c10-826a-19c09a5daf1a",
+            "id": "00000000-0000-4000-8000-000000000008",
             "sort": 1,
             "label": "Dev",
             "quantity_unit": "people",
@@ -3806,12 +3780,12 @@
             "days_per_month": null,
             "period_start": "2031-01-01",
             "period_end": "2031-12-31",
-            "working_day_profile_id": "342d2bae-95d3-416a-a97c-4ae1b22abdf6",
+            "working_day_profile_id": "00000000-0000-4000-8000-000000000004",
             "working_day_profile_code": "FR",
             "working_day_profile_name": "France"
           },
           {
-            "id": "107b9d5c-8643-4b4d-8028-18d5e1280ab2",
+            "id": "00000000-0000-4000-8000-000000000009",
             "sort": 2,
             "label": "Ops",
             "quantity_unit": "pieces",
@@ -3834,9 +3808,9 @@
       "action": "create",
       "before": null,
       "after": {
-        "id": "d92a1929-2a2f-4fbc-a4c9-4769c1b3bb88",
-        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
-        "version_id": "49a8b583-876b-4e4c-8401-577e0d404b75",
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "version_id": "00000000-0000-4000-8000-000000000003",
         "measure": "expected_landing",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -3916,7 +3890,7 @@
               ],
               "quantity_unit": "people",
               "days_per_month": null,
-              "working_day_profile_id": "342d2bae-95d3-416a-a97c-4ae1b22abdf6",
+              "working_day_profile_id": "00000000-0000-4000-8000-000000000004",
               "working_day_profile_code": "FR",
               "working_day_profile_name": "France"
             },
@@ -4028,12 +4002,12 @@
           ]
         },
         "fte": "3.00",
-        "created_at": "2026-11-29T23:59:13.855Z",
-        "updated_at": "2026-11-29T23:59:13.855Z",
-        "updated_by": "7b3bee4e-6de8-4cac-8b38-6fdbefe16db9",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "updated_by": "00000000-0000-4000-8000-000000000005",
         "lines": [
           {
-            "id": "1888f414-a59a-463c-975d-82756cdfee46",
+            "id": "00000000-0000-4000-8000-000000000006",
             "sort": 1,
             "label": "Dev",
             "quantity_unit": "people",
@@ -4044,12 +4018,12 @@
             "days_per_month": null,
             "period_start": "2031-01-01",
             "period_end": "2031-12-31",
-            "working_day_profile_id": "342d2bae-95d3-416a-a97c-4ae1b22abdf6",
+            "working_day_profile_id": "00000000-0000-4000-8000-000000000004",
             "working_day_profile_code": "FR",
             "working_day_profile_name": "France"
           },
           {
-            "id": "353a9f7c-8039-4e7c-bee5-76f2aa8f32bf",
+            "id": "00000000-0000-4000-8000-000000000007",
             "sort": 2,
             "label": "Ops",
             "quantity_unit": "pieces",
@@ -4072,9 +4046,9 @@
       "action": "create",
       "before": null,
       "after": {
-        "id": "bd041645-2f4e-4078-812d-cef433b229ad",
-        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
-        "version_id": "bcdf55af-ecc0-463e-a70e-e5eadebc941c",
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "version_id": "00000000-0000-4000-8000-000000000003",
         "measure": "planned",
         "period_start": "2032-01-01",
         "period_end": "2032-12-31",
@@ -4090,12 +4064,12 @@
           "source_measure": "planned"
         },
         "fte": "3.00",
-        "created_at": "2026-11-29T23:59:13.855Z",
-        "updated_at": "2026-11-29T23:59:13.855Z",
-        "updated_by": "7b3bee4e-6de8-4cac-8b38-6fdbefe16db9",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "updated_by": "00000000-0000-4000-8000-000000000004",
         "lines": [
           {
-            "id": "74faf081-e373-4557-a4c8-8932f7b532ef",
+            "id": "00000000-0000-4000-8000-000000000005",
             "sort": 1,
             "label": "Dev",
             "quantity_unit": "people",
@@ -4106,12 +4080,12 @@
             "days_per_month": null,
             "period_start": "2032-01-01",
             "period_end": "2032-12-31",
-            "working_day_profile_id": "342d2bae-95d3-416a-a97c-4ae1b22abdf6",
+            "working_day_profile_id": "00000000-0000-4000-8000-000000000006",
             "working_day_profile_code": "FR",
             "working_day_profile_name": "France"
           },
           {
-            "id": "a9f6277a-efeb-40b9-aecc-9b26b4f815ca",
+            "id": "00000000-0000-4000-8000-000000000007",
             "sort": 2,
             "label": "Ops",
             "quantity_unit": "pieces",
@@ -4133,9 +4107,9 @@
       "writer": "spend/round-inputs.util.ts#deleteRoundInput",
       "action": "delete",
       "before": {
-        "id": "d92a1929-2a2f-4fbc-a4c9-4769c1b3bb88",
-        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
-        "version_id": "49a8b583-876b-4e4c-8401-577e0d404b75",
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "version_id": "00000000-0000-4000-8000-000000000003",
         "measure": "expected_landing",
         "period_start": "2031-01-01",
         "period_end": "2031-12-31",
@@ -4215,7 +4189,7 @@
               ],
               "quantity_unit": "people",
               "days_per_month": null,
-              "working_day_profile_id": "342d2bae-95d3-416a-a97c-4ae1b22abdf6",
+              "working_day_profile_id": "00000000-0000-4000-8000-000000000004",
               "working_day_profile_code": "FR",
               "working_day_profile_name": "France"
             },
@@ -4327,12 +4301,12 @@
           ]
         },
         "fte": "3.00",
-        "created_at": "2026-11-29T23:59:13.855Z",
-        "updated_at": "2026-11-29T23:59:13.855Z",
-        "updated_by": "7b3bee4e-6de8-4cac-8b38-6fdbefe16db9",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "updated_by": "00000000-0000-4000-8000-000000000005",
         "lines": [
           {
-            "id": "1888f414-a59a-463c-975d-82756cdfee46",
+            "id": "00000000-0000-4000-8000-000000000006",
             "sort": 1,
             "label": "Dev",
             "quantity_unit": "people",
@@ -4343,12 +4317,12 @@
             "days_per_month": null,
             "period_start": "2031-01-01",
             "period_end": "2031-12-31",
-            "working_day_profile_id": "342d2bae-95d3-416a-a97c-4ae1b22abdf6",
+            "working_day_profile_id": "00000000-0000-4000-8000-000000000004",
             "working_day_profile_code": "FR",
             "working_day_profile_name": "France"
           },
           {
-            "id": "353a9f7c-8039-4e7c-bee5-76f2aa8f32bf",
+            "id": "00000000-0000-4000-8000-000000000007",
             "sort": 2,
             "label": "Ops",
             "quantity_unit": "pieces",
@@ -4371,9 +4345,9 @@
       "writer": "spend/round-inputs.util.ts#deleteRoundInput",
       "action": "delete",
       "before": {
-        "id": "64d4ab0e-f687-4dba-8ef1-d6548fa2f332",
-        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
-        "version_id": "bcdf55af-ecc0-463e-a70e-e5eadebc941c",
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "version_id": "00000000-0000-4000-8000-000000000003",
         "measure": "forecast",
         "period_start": "2032-01-01",
         "period_end": "2032-12-31",
@@ -4389,12 +4363,12 @@
           "source_measure": "planned"
         },
         "fte": "3.00",
-        "created_at": "2026-11-29T23:59:13.855Z",
-        "updated_at": "2026-11-29T23:59:13.855Z",
-        "updated_by": "7b3bee4e-6de8-4cac-8b38-6fdbefe16db9",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "updated_by": "00000000-0000-4000-8000-000000000004",
         "lines": [
           {
-            "id": "57ec1fc6-1fb5-42cc-aea8-fea91d7ea2e2",
+            "id": "00000000-0000-4000-8000-000000000005",
             "sort": 1,
             "label": "Dev",
             "quantity_unit": "people",
@@ -4405,12 +4379,12 @@
             "days_per_month": null,
             "period_start": "2032-01-01",
             "period_end": "2032-12-31",
-            "working_day_profile_id": "342d2bae-95d3-416a-a97c-4ae1b22abdf6",
+            "working_day_profile_id": "00000000-0000-4000-8000-000000000006",
             "working_day_profile_code": "FR",
             "working_day_profile_name": "France"
           },
           {
-            "id": "aa13991c-6ba6-429a-9a66-8c54b3f814a4",
+            "id": "00000000-0000-4000-8000-000000000007",
             "sort": 2,
             "label": "Ops",
             "quantity_unit": "pieces",
@@ -4801,55 +4775,55 @@
       "writer": "spend/budget-line-type-change.service.ts#BudgetLineTypeChangeService.changeInPlace",
       "action": "update",
       "before": {
-        "id": "2ca652d6-53df-41d0-af08-bb84deede752",
-        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
         "item_number": 9301,
         "nature": "capex",
-        "paying_company_id": "0982e273-cf2d-4ec4-9587-610312a97f9b",
+        "paying_company_id": "00000000-0000-4000-8000-000000000003",
         "product_name": "Line 9301",
         "description": "Description of 9301",
-        "supplier_id": "c44258d6-6cd0-4c82-bdf3-f8450c288161",
-        "account_id": "a8ab590b-5793-47ab-a1cf-437d6319f36c",
+        "supplier_id": "00000000-0000-4000-8000-000000000004",
+        "account_id": "00000000-0000-4000-8000-000000000005",
         "currency": "EUR",
         "effective_start": "2024-01-01",
         "status": "enabled",
         "disabled_at": null,
-        "owner_it_id": "ab79cf3a-6029-4f0b-b2b3-fb74995cfcab",
+        "owner_it_id": "00000000-0000-4000-8000-000000000006",
         "owner_business_id": null,
-        "project_id": "598813eb-2d6a-4b5a-abdc-07cb9fd62be9",
+        "project_id": "00000000-0000-4000-8000-000000000007",
         "contract_id": null,
-        "cost_center_id": "7033d5d7-d21e-4317-834f-3cef7c280d14",
+        "cost_center_id": "00000000-0000-4000-8000-000000000008",
         "run_build": "run",
         "notes": "Seeded notes",
-        "created_at": "2026-11-29T23:59:13.855Z",
-        "updated_at": "2026-11-29T23:59:13.855Z",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
         "row_version": 1,
         "analytics_values": {},
         "analytics_category_id": null
       },
       "after": {
-        "id": "2ca652d6-53df-41d0-af08-bb84deede752",
-        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
         "item_number": 9301,
         "nature": "opex",
-        "paying_company_id": "0982e273-cf2d-4ec4-9587-610312a97f9b",
+        "paying_company_id": "00000000-0000-4000-8000-000000000003",
         "product_name": "Line 9301",
         "description": "Description of 9301",
-        "supplier_id": "c44258d6-6cd0-4c82-bdf3-f8450c288161",
-        "account_id": "a8ab590b-5793-47ab-a1cf-437d6319f36c",
+        "supplier_id": "00000000-0000-4000-8000-000000000004",
+        "account_id": "00000000-0000-4000-8000-000000000005",
         "currency": "EUR",
         "effective_start": "2024-01-01",
         "status": "enabled",
         "disabled_at": null,
-        "owner_it_id": "ab79cf3a-6029-4f0b-b2b3-fb74995cfcab",
+        "owner_it_id": "00000000-0000-4000-8000-000000000006",
         "owner_business_id": null,
-        "project_id": "598813eb-2d6a-4b5a-abdc-07cb9fd62be9",
+        "project_id": "00000000-0000-4000-8000-000000000007",
         "contract_id": null,
-        "cost_center_id": "7033d5d7-d21e-4317-834f-3cef7c280d14",
+        "cost_center_id": "00000000-0000-4000-8000-000000000008",
         "run_build": "run",
         "notes": "Seeded notes",
-        "created_at": "2026-11-29T23:59:13.855Z",
-        "updated_at": "2026-11-29T23:59:13.855Z",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
         "row_version": 2,
         "analytics_values": {},
         "analytics_category_id": null,
@@ -4866,55 +4840,55 @@
       "writer": "spend/budget-line-type-change.service.ts#BudgetLineTypeChangeService.changeFromYear",
       "action": "update",
       "before": {
-        "id": "b12a9234-5177-4b8c-9c64-e349877aff9f",
-        "tenant_id": "99d3421c-369c-44e3-a4c6-468f65b49339",
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
         "item_number": 9500,
         "nature": "opex",
-        "paying_company_id": "6cfa59f9-df6a-4bd4-8298-92bd1f6caa4b",
+        "paying_company_id": "00000000-0000-4000-8000-000000000003",
         "product_name": "Line 9500",
         "description": "Description of 9500",
-        "supplier_id": "f6cd1fab-754f-48aa-8e0d-1e79031ec8a5",
-        "account_id": "1714dc4b-ab16-460a-abb0-a8a2c38a2e57",
+        "supplier_id": "00000000-0000-4000-8000-000000000004",
+        "account_id": "00000000-0000-4000-8000-000000000005",
         "currency": "EUR",
         "effective_start": "2024-01-01",
         "status": "enabled",
         "disabled_at": null,
-        "owner_it_id": "0d2fc107-5191-4f28-bce0-cfa6817aab2a",
+        "owner_it_id": "00000000-0000-4000-8000-000000000006",
         "owner_business_id": null,
-        "project_id": "0ec5cbc0-0b4b-4047-ace3-1542e93fc196",
+        "project_id": "00000000-0000-4000-8000-000000000007",
         "contract_id": null,
-        "cost_center_id": "650c5cee-cd16-4180-a5ea-a4e22f6aa360",
+        "cost_center_id": "00000000-0000-4000-8000-000000000008",
         "run_build": "run",
         "notes": "Seeded notes",
-        "created_at": "2026-11-30T01:06:59.593Z",
-        "updated_at": "2026-11-30T01:06:59.593Z",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
         "row_version": 1,
         "analytics_values": {},
         "analytics_category_id": null
       },
       "after": {
-        "id": "b12a9234-5177-4b8c-9c64-e349877aff9f",
-        "tenant_id": "99d3421c-369c-44e3-a4c6-468f65b49339",
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
         "item_number": 9500,
         "nature": "opex",
-        "paying_company_id": "6cfa59f9-df6a-4bd4-8298-92bd1f6caa4b",
+        "paying_company_id": "00000000-0000-4000-8000-000000000003",
         "product_name": "Line 9500",
         "description": "Description of 9500",
-        "supplier_id": "f6cd1fab-754f-48aa-8e0d-1e79031ec8a5",
-        "account_id": "1714dc4b-ab16-460a-abb0-a8a2c38a2e57",
+        "supplier_id": "00000000-0000-4000-8000-000000000004",
+        "account_id": "00000000-0000-4000-8000-000000000005",
         "currency": "EUR",
         "effective_start": "2024-01-01",
         "status": "disabled",
-        "disabled_at": "2025-12-31T12:00:00.000Z",
-        "owner_it_id": "0d2fc107-5191-4f28-bce0-cfa6817aab2a",
+        "disabled_at": "2026-01-01T00:00:00.000Z",
+        "owner_it_id": "00000000-0000-4000-8000-000000000006",
         "owner_business_id": null,
-        "project_id": "0ec5cbc0-0b4b-4047-ace3-1542e93fc196",
+        "project_id": "00000000-0000-4000-8000-000000000007",
         "contract_id": null,
-        "cost_center_id": "650c5cee-cd16-4180-a5ea-a4e22f6aa360",
+        "cost_center_id": "00000000-0000-4000-8000-000000000008",
         "run_build": "run",
         "notes": "Seeded notes",
-        "created_at": "2026-11-30T01:06:59.593Z",
-        "updated_at": "2026-11-30T01:06:59.593Z",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
         "row_version": 2,
         "analytics_values": {},
         "analytics_category_id": null,
@@ -4925,7 +4899,7 @@
         "from_reference": "OPX-9500",
         "to_reference": "CPX-1",
         "reason": "Capitalised",
-        "successor_id": "58d1cbad-fd25-4cbb-ac78-05467839dda0"
+        "successor_id": "00000000-0000-4000-8000-000000000009"
       }
     }
   ],
@@ -4935,9 +4909,9 @@
       "action": "create",
       "before": null,
       "after": {
-        "id": "bcdf55af-ecc0-463e-a70e-e5eadebc941c",
-        "tenant_id": "c09a1eff-4035-49bf-b135-cea7dbcba63c",
-        "spend_item_id": "99760f9f-62fc-4ede-b671-463e1d653e88",
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "spend_item_id": "00000000-0000-4000-8000-000000000003",
         "version_name": "Y2032",
         "input_grain": "monthly",
         "is_approved": false,
@@ -4948,8 +4922,8 @@
         "notes": null,
         "reporting_currency": "EUR",
         "fx_rate_set_id": null,
-        "created_at": "2026-11-29T23:59:13.855Z",
-        "updated_at": "2026-11-29T23:59:13.855Z",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
         "budget_rev": 1
       }
     },
@@ -5031,54 +5005,54 @@
       "writer": "spend/budget-line-type-change.service.ts#BudgetLineTypeChangeService.changeFromYear",
       "action": "update",
       "before": {
-        "id": "58d1cbad-fd25-4cbb-ac78-05467839dda0",
-        "tenant_id": "99d3421c-369c-44e3-a4c6-468f65b49339",
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
         "item_number": 1,
-        "paying_company_id": "6cfa59f9-df6a-4bd4-8298-92bd1f6caa4b",
-        "supplier_id": "f6cd1fab-754f-48aa-8e0d-1e79031ec8a5",
-        "account_id": "b4fa73cc-7b62-4d2d-b04e-9f569955e017",
+        "paying_company_id": "00000000-0000-4000-8000-000000000003",
+        "supplier_id": "00000000-0000-4000-8000-000000000004",
+        "account_id": "00000000-0000-4000-8000-000000000005",
         "currency": "EUR",
         "effective_start": "2026-01-01",
         "status": "enabled",
         "disabled_at": null,
-        "owner_it_id": "0d2fc107-5191-4f28-bce0-cfa6817aab2a",
+        "owner_it_id": "00000000-0000-4000-8000-000000000006",
         "owner_business_id": null,
-        "project_id": "0ec5cbc0-0b4b-4047-ace3-1542e93fc196",
-        "cost_center_id": "650c5cee-cd16-4180-a5ea-a4e22f6aa360",
+        "project_id": "00000000-0000-4000-8000-000000000007",
+        "cost_center_id": "00000000-0000-4000-8000-000000000008",
         "run_build": "run",
         "notes": "Seeded notes",
-        "created_at": "2026-11-30T01:06:59.593Z",
-        "updated_at": "2026-11-30T01:06:59.593Z",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
         "row_version": 2,
         "description": "Line 9500",
         "analytics_values": {
-          "a00869bf-1c8b-423a-9b7a-77317c652398": "34ea7af0-e5fe-4a85-a39b-ce3c567f94b0"
+          "00000000-0000-4000-8000-000000000009": "00000000-0000-4000-8000-000000000010"
         },
         "analytics_category_id": null
       },
       "after": {
-        "id": "58d1cbad-fd25-4cbb-ac78-05467839dda0",
-        "tenant_id": "99d3421c-369c-44e3-a4c6-468f65b49339",
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
         "item_number": 1,
-        "paying_company_id": "6cfa59f9-df6a-4bd4-8298-92bd1f6caa4b",
-        "supplier_id": "f6cd1fab-754f-48aa-8e0d-1e79031ec8a5",
-        "account_id": "b4fa73cc-7b62-4d2d-b04e-9f569955e017",
+        "paying_company_id": "00000000-0000-4000-8000-000000000003",
+        "supplier_id": "00000000-0000-4000-8000-000000000004",
+        "account_id": "00000000-0000-4000-8000-000000000005",
         "currency": "EUR",
         "effective_start": "2026-01-01",
         "status": "enabled",
         "disabled_at": null,
-        "owner_it_id": "0d2fc107-5191-4f28-bce0-cfa6817aab2a",
+        "owner_it_id": "00000000-0000-4000-8000-000000000006",
         "owner_business_id": null,
-        "project_id": "0ec5cbc0-0b4b-4047-ace3-1542e93fc196",
-        "cost_center_id": "650c5cee-cd16-4180-a5ea-a4e22f6aa360",
+        "project_id": "00000000-0000-4000-8000-000000000007",
+        "cost_center_id": "00000000-0000-4000-8000-000000000008",
         "run_build": "run",
         "notes": "Seeded notes",
-        "created_at": "2026-11-30T01:06:59.593Z",
-        "updated_at": "2026-11-30T01:06:59.593Z",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
         "row_version": 3,
         "description": "Line 9500",
         "analytics_values": {
-          "a00869bf-1c8b-423a-9b7a-77317c652398": "34ea7af0-e5fe-4a85-a39b-ce3c567f94b0"
+          "00000000-0000-4000-8000-000000000009": "00000000-0000-4000-8000-000000000010"
         },
         "analytics_category_id": null,
         "operation": "change_type",
@@ -5088,13 +5062,13 @@
         "from_reference": "OPX-9500",
         "to_reference": "CPX-1",
         "reason": "Capitalised",
-        "predecessor_id": "b12a9234-5177-4b8c-9c64-e349877aff9f",
+        "predecessor_id": "00000000-0000-4000-8000-000000000011",
         "copied": {
           "contacts": {
             "count": 1,
             "items": [
               {
-                "id": "a25c6e2e-5693-461d-b2f0-9c7dc05c938b",
+                "id": "00000000-0000-4000-8000-000000000012",
                 "name": "Con Tact",
                 "role": "commercial"
               }
@@ -5104,7 +5078,7 @@
             "count": 1,
             "items": [
               {
-                "id": "d9086179-7def-488d-b11e-5e1b09706fea",
+                "id": "00000000-0000-4000-8000-000000000013",
                 "name": "Type change app"
               }
             ]
@@ -5113,7 +5087,7 @@
             "count": 1,
             "items": [
               {
-                "id": "4b526734-3ec4-4d90-a9f7-a6adda2bef01",
+                "id": "00000000-0000-4000-8000-000000000014",
                 "name": "Type change asset"
               }
             ]
@@ -5122,7 +5096,7 @@
             "count": 1,
             "items": [
               {
-                "id": "8296e0a6-04dd-48f1-aa81-422afc209d3a",
+                "id": "00000000-0000-4000-8000-000000000015",
                 "name": "TEC-990301: Type change technology"
               }
             ]
@@ -5131,7 +5105,7 @@
             "count": 1,
             "items": [
               {
-                "id": "80632cd0-6b2e-4dcc-ad06-8f458c912c59",
+                "id": "00000000-0000-4000-8000-000000000016",
                 "name": "Type change contract"
               }
             ]
@@ -5140,7 +5114,7 @@
             "count": 1,
             "items": [
               {
-                "id": "0ec5cbc0-0b4b-4047-ace3-1542e93fc196",
+                "id": "00000000-0000-4000-8000-000000000007",
                 "name": "PRJ-990301: Type change project"
               }
             ]
@@ -5149,7 +5123,7 @@
             "count": 1,
             "items": [
               {
-                "id": "23574c02-ca79-405e-be63-0c1e423ce6a7",
+                "id": "00000000-0000-4000-8000-000000000017",
                 "name": "REQ-990301: Type change request"
               }
             ]

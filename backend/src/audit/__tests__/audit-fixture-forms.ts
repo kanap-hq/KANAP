@@ -54,10 +54,35 @@ export function storedCase(writer: string, entry: Written): FixtureCase {
   return { writer, action: String(entry.action), before, after };
 }
 
-/** One case per form, in the order written. */
+const UUID_TEXT = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+const DATE_TIME_TEXT = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})/g;
+
+/**
+ * A written case as the fixture keeps it, the same from one run to the next: its ids numbered in
+ * the order they appear (one id keeps one number across both sides, so a kept id stays kept), its
+ * dates and times set to one instant. Its forms do not change.
+ */
+export function normalizedCase(item: FixtureCase): FixtureCase {
+  const numbers = new Map<string, string>();
+  const id = (found: string) => {
+    const key = found.toLowerCase();
+    if (!numbers.has(key)) numbers.set(key, `00000000-0000-4000-8000-${String(numbers.size + 1).padStart(12, '0')}`);
+    return numbers.get(key)!;
+  };
+  const text = (value: string) => value.replace(UUID_TEXT, id).replace(DATE_TIME_TEXT, '2026-01-01T00:00:00.000Z');
+  const walk = (value: unknown): unknown => {
+    if (typeof value === 'string') return text(value);
+    if (Array.isArray(value)) return value.map(walk);
+    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, inner]) => [text(key), walk(inner)]));
+    return value;
+  };
+  return { ...item, before: walk(item.before), after: walk(item.after) };
+}
+
+/** One case per form, in the order written, as the fixture keeps it (`normalizedCase`). */
 export function distinctCases(cases: FixtureCase[]): FixtureCase[] {
   const seen = new Set<string>();
-  return cases.filter((item) => {
+  return cases.map(normalizedCase).filter((item) => {
     const key = caseForm(item);
     if (seen.has(key)) return false;
     seen.add(key);
