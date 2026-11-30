@@ -64,7 +64,8 @@ type Session = { signIn: number; stored: number; refresh: number; refreshStored:
 async function session(name: 'JWT_REFRESH_TOKEN_TTL' | 'JWT_ACCESS_TOKEN_TTL', raw: string | undefined): Promise<Session> {
   return withEnv({ [name]: raw }, async () => {
     const saved: any[] = [];
-    const stored = { id: 'r-1', user_id: 'u-1', tenant_id: 't-1', expires_at: new Date(NOW + 3_600_000), user: { id: 'u-1', email: 'a@example.invalid', status: 'enabled', role: { role_name: 'Administrator' } } };
+    // The service reads the session's expiry on the real clock (`new Date()`), which `Date.now` does not move.
+    const stored = { id: 'r-1', user_id: 'u-1', tenant_id: 't-1', expires_at: new Date(new Date().getTime() + 3_600_000), user: { id: 'u-1', email: 'a@example.invalid', status: 'enabled', role: { role_name: 'Administrator' } } };
     const repo = { create: (row: any) => row, save: async (row: any) => { saved.push({ ...row }); return row; }, findOne: async () => stored, delete: async () => undefined };
     const auth = new AuthService({} as any, repo as any, {} as any);
     const signed = await auth.signTokens({ id: 'u-1', email: 'a@example.invalid', tenant_id: 't-1' });
