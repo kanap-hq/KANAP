@@ -1,14 +1,19 @@
 import { formatItemRef } from '../../utils/item-ref';
 import type { RelatedKind } from './taskWorkspaceOrigin';
 import type { TaskStatus } from './task.constants';
-import { TASK_STATUS_OPTIONS } from './task.constants';
+import { ACTIVE_TASK_STATUSES, TASK_STATUS_OPTIONS } from './task.constants';
 
-export type EntityTaskStatusFilter = 'all' | 'active' | TaskStatus;
-export type EntityTaskPhaseFilter = 'all' | 'project-level' | string;
+/** The tasks of the phase-less part of a project, in the phase filter. */
+export const PROJECT_LEVEL_PHASE = 'project-level';
 
+/**
+ * The filters of a record's tasks tab, in the address as `taskStatus=open,in_progress` and
+ * `taskPhase=<phase id>,project-level`. Nothing ticked: every status, every phase.
+ */
 export type EntityTaskListFilters = {
-  status: EntityTaskStatusFilter;
-  phase: EntityTaskPhaseFilter;
+  statuses: TaskStatus[];
+  /** Phase ids, and `project-level` for the tasks without a phase. */
+  phases: string[];
 };
 
 export type EntityTaskListItem = {
@@ -30,12 +35,11 @@ export type EntityTaskListNav = {
 export const ENTITY_TASK_LIST_QUERY_KEYS = ['taskStatus', 'taskPhase'] as const;
 
 export const DEFAULT_ENTITY_TASK_LIST_FILTERS: EntityTaskListFilters = {
-  status: 'all',
-  phase: 'all',
+  statuses: [],
+  phases: [],
 };
 
 const TASK_STATUS_VALUES = new Set<string>(TASK_STATUS_OPTIONS.map((option) => option.value));
-const STATUS_FILTER_VALUES = new Set<string>(['all', 'active', ...TASK_STATUS_VALUES]);
 
 const ENTITY_TASKS_ENDPOINTS: Record<RelatedKind, (id: string) => string> = {
   project: (id) => `/portfolio/projects/${id}/tasks`,
@@ -53,22 +57,37 @@ export function entityTasksEndpoint(kind: RelatedKind, id: string): string {
   return ENTITY_TASKS_ENDPOINTS[kind](id);
 }
 
-export function sanitizeEntityTaskStatus(value: string | null | undefined): EntityTaskStatusFilter {
-  const trimmed = (value || '').trim();
-  if (STATUS_FILTER_VALUES.has(trimmed)) return trimmed as EntityTaskStatusFilter;
-  return 'all';
+/** The comma separated values of an address parameter, each once; `all` or nothing: none. */
+function listParam(value: string | null | undefined): string[] {
+  const parts = (value || '').split(',').map((part) => part.trim()).filter((part) => part && part !== 'all');
+  return [...new Set(parts)];
 }
 
-export function sanitizeEntityTaskPhase(value: string | null | undefined): EntityTaskPhaseFilter {
-  const trimmed = (value || '').trim();
-  return trimmed || 'all';
+/**
+ * The statuses of `taskStatus`, in the order of the list; `active` (the form of a link made when the
+ * filter took one value) stands for the four active statuses, and an unknown value is dropped.
+ */
+export function sanitizeEntityTaskStatuses(value: string | null | undefined): TaskStatus[] {
+  const named = new Set(listParam(value).flatMap((part) => (part === 'active' ? ACTIVE_TASK_STATUSES : [part])));
+  return TASK_STATUS_OPTIONS.map((option) => option.value).filter((status) => named.has(status) && TASK_STATUS_VALUES.has(status));
+}
+
+export function sanitizeEntityTaskPhases(value: string | null | undefined): string[] {
+  return listParam(value);
 }
 
 export function parseEntityTaskListFilters(search: URLSearchParams): EntityTaskListFilters {
   return {
-    status: sanitizeEntityTaskStatus(search.get('taskStatus')),
-    phase: sanitizeEntityTaskPhase(search.get('taskPhase')),
+    statuses: sanitizeEntityTaskStatuses(search.get('taskStatus')),
+    phases: sanitizeEntityTaskPhases(search.get('taskPhase')),
   };
+}
+
+function writeEntityTaskListFilters(to: URLSearchParams, filters: EntityTaskListFilters): void {
+  if (filters.statuses.length > 0) to.set('taskStatus', filters.statuses.join(','));
+  else to.delete('taskStatus');
+  if (filters.phases.length > 0) to.set('taskPhase', filters.phases.join(','));
+  else to.delete('taskPhase');
 }
 
 export function applyEntityTaskListFilters(
@@ -76,19 +95,12 @@ export function applyEntityTaskListFilters(
   filters: EntityTaskListFilters,
 ): URLSearchParams {
   const next = new URLSearchParams(search);
-  if (!filters.status || filters.status === 'all') next.delete('taskStatus');
-  else next.set('taskStatus', filters.status);
-  if (!filters.phase || filters.phase === 'all') next.delete('taskPhase');
-  else next.set('taskPhase', filters.phase);
+  writeEntityTaskListFilters(next, filters);
   return next;
 }
 
 export function copyEntityTaskListFilters(from: URLSearchParams, to: URLSearchParams): void {
-  const filters = parseEntityTaskListFilters(from);
-  if (filters.status !== 'all') to.set('taskStatus', filters.status);
-  else to.delete('taskStatus');
-  if (filters.phase !== 'all') to.set('taskPhase', filters.phase);
-  else to.delete('taskPhase');
+  writeEntityTaskListFilters(to, parseEntityTaskListFilters(from));
 }
 
 export function entityTaskListFiltersSearch(search: URLSearchParams): string {
@@ -102,18 +114,8 @@ export function filterEntityTasks<T extends EntityTaskListItem>(
   filters: EntityTaskListFilters,
 ): T[] {
   return tasks.filter((task) => {
-    if (filters.status === 'active') {
-      if (task.status === 'done' || task.status === 'cancelled') return false;
-    } else if (filters.status !== 'all' && task.status !== filters.status) {
-      return false;
-    }
-
-    if (filters.phase === 'project-level') {
-      if (task.phase_id != null) return false;
-    } else if (filters.phase !== 'all' && task.phase_id !== filters.phase) {
-      return false;
-    }
-
+    if (filters.statuses.length > 0 && !(filters.statuses as string[]).includes(task.status)) return false;
+    if (filters.phases.length > 0 && !filters.phases.includes(task.phase_id ?? PROJECT_LEVEL_PHASE)) return false;
     return true;
   });
 }

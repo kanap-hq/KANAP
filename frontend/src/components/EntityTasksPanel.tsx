@@ -1,7 +1,7 @@
 import React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  Box, Button, IconButton, MenuItem, Select, Stack, Table, TableBody, TableCell,
+  Box, Button, IconButton, Stack, Table, TableBody, TableCell,
   TableHead, TableRow, Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -14,7 +14,9 @@ import api from '../api';
 import { useAuth } from '../auth/AuthContext';
 import { useLocale } from '../i18n/useLocale';
 import { formatShortDate } from '../lib/dateFormat';
-import { TASK_STATUS_COLORS, TASK_STATUS_LABELS } from '../pages/tasks/task.constants';
+import {
+  ACTIVE_TASK_STATUSES, TASK_STATUS_COLORS, TASK_STATUS_LABELS, TASK_STATUS_OPTIONS, type TaskStatus,
+} from '../pages/tasks/task.constants';
 import { getApiErrorMessage } from '../utils/apiErrorMessage';
 import { getDotColor, PRIORITY_COLORS } from '../utils/statusColors';
 import { StatusDot, useKanapDialogs } from './design';
@@ -23,9 +25,11 @@ import {
   applyEntityTaskListFilters,
   filterEntityTasks,
   parseEntityTaskListFilters,
+  PROJECT_LEVEL_PHASE,
   type EntityTaskListFilters,
 } from '../pages/tasks/entityTaskList';
-import { drawerMenuItemSx, drawerSelectSx, inlineControlSx } from '../theme/formSx';
+import MultiChoiceField from './fields/MultiChoiceField';
+import { useHeldChoices } from './fields/useHeldChoices';
 import { useEntityTasks, type EntityType } from './entityTasks';
 
 export type { EntityType } from './entityTasks';
@@ -42,6 +46,13 @@ type Props = {
 
 const STATUS_LABELS = TASK_STATUS_LABELS as Record<string, string>;
 const STATUS_COLORS = TASK_STATUS_COLORS as Record<string, 'default' | 'warning' | 'info' | 'secondary' | 'success' | 'error'>;
+
+/** A row of the status and phase filters. */
+type FilterOption = { id: string; name: string };
+
+/** The head row of the status filter: it ticks (or unticks) the four active statuses at once. */
+const ACTIVE_ROW_ID = 'active';
+const isActiveRow = (option: FilterOption) => option.id === ACTIVE_ROW_ID;
 
 const PRIORITY_LABELS: Record<string, string> = {
   blocker: 'Blocker',
@@ -103,23 +114,53 @@ export default function EntityTasksPanel({ entityType, entityId, entityAddress, 
 
   const filteredTasks = React.useMemo(
     () => filterEntityTasks(tasks, {
-      status: listFilters.status,
-      phase: isProject ? listFilters.phase : 'all',
+      statuses: listFilters.statuses,
+      phases: isProject ? listFilters.phases : [],
     }),
-    [isProject, listFilters.phase, listFilters.status, tasks],
+    [isProject, listFilters.phases, listFilters.statuses, tasks],
   );
 
-  const hasActiveFilters = listFilters.status !== 'all' || (isProject && listFilters.phase !== 'all');
+  const hasActiveFilters = listFilters.statuses.length > 0 || (isProject && listFilters.phases.length > 0);
 
   const clearFilters = () => {
-    replaceListFilters({ status: 'all', phase: 'all' });
+    replaceListFilters({ statuses: [], phases: [] });
   };
 
-  const filterSelectSx = [
-    drawerSelectSx,
-    inlineControlSx,
-    { width: 'auto', minWidth: 128 },
-  ] as const;
+  const activeRow: FilterOption = { id: ACTIVE_ROW_ID, name: t('portfolio:shared.entityTasksPanel.filters.activeNotDone') };
+  const statusOptions: FilterOption[] = [
+    activeRow,
+    ...TASK_STATUS_OPTIONS.map((option) => ({ id: option.value, name: t(`portfolio:statuses.task.${option.value}`) })),
+  ];
+  const allActiveChosen = ACTIVE_TASK_STATUSES.every((status) => listFilters.statuses.includes(status));
+  // The head row reads ticked while the four active statuses are; it leads the chosen values.
+  const statusValue: FilterOption[] = [
+    ...(allActiveChosen ? [activeRow] : []),
+    ...listFilters.statuses.map((status) => statusOptions.find((option) => option.id === status)!),
+  ];
+  const changeStatuses = (next: FilterOption[]) => {
+    const ticked = next.some(isActiveRow);
+    let statuses = next.filter((option) => !isActiveRow(option)).map((option) => option.id as TaskStatus);
+    if (ticked && !allActiveChosen) statuses = [...statuses, ...ACTIVE_TASK_STATUSES];
+    if (!ticked && allActiveChosen && statuses.length === listFilters.statuses.length) {
+      statuses = statuses.filter((status) => !ACTIVE_TASK_STATUSES.includes(status));
+    }
+    const chosen = new Set(statuses);
+    replaceListFilters({
+      ...listFilters,
+      statuses: TASK_STATUS_OPTIONS.map((option) => option.value).filter((status) => chosen.has(status)),
+    });
+  };
+
+  const phaseOptions = React.useMemo<FilterOption[]>(() => [
+    { id: PROJECT_LEVEL_PHASE, name: t('portfolio:shared.entityTasksPanel.filters.projectLevel') },
+    ...phases.map((phase) => ({ id: phase.id, name: phase.name })),
+  ], [phases, t]);
+  const heldPhases = useHeldChoices<FilterOption>({
+    options: phaseOptions,
+    value: listFilters.phases,
+    make: (id, name) => ({ id, name }),
+    onChange: (ids) => replaceListFilters({ ...listFilters, phases: ids }),
+  });
 
   const title = filteredTasks.length !== tasks.length
     ? t('portfolio:shared.entityTasksPanel.titleFiltered', { count: filteredTasks.length, total: tasks.length })
@@ -143,45 +184,34 @@ export default function EntityTasksPanel({ entityType, entityId, entityAddress, 
         )}
       </Stack>
 
-      <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap sx={{ alignItems: 'center' }}>
-        <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-          <Box sx={(theme) => ({ fontSize: 11, color: theme.palette.kanap.text.tertiary, flexShrink: 0 })}>
-            {t('portfolio:shared.entityTasksPanel.filters.status')}
-          </Box>
-          <Select
-            variant="standard"
-            value={listFilters.status}
-            onChange={(e) => replaceListFilters({ ...listFilters, status: e.target.value as EntityTaskListFilters['status'] })}
-            sx={filterSelectSx}
-          >
-            <MenuItem value="all" sx={drawerMenuItemSx}>{t('portfolio:shared.entityTasksPanel.filters.all')}</MenuItem>
-            <MenuItem value="active" sx={drawerMenuItemSx}>{t('portfolio:shared.entityTasksPanel.filters.activeNotDone')}</MenuItem>
-            <MenuItem value="open" sx={drawerMenuItemSx}>{t('portfolio:statuses.task.open')}</MenuItem>
-            <MenuItem value="in_progress" sx={drawerMenuItemSx}>{t('portfolio:statuses.task.in_progress')}</MenuItem>
-            <MenuItem value="pending" sx={drawerMenuItemSx}>{t('portfolio:statuses.task.pending')}</MenuItem>
-            <MenuItem value="in_testing" sx={drawerMenuItemSx}>{t('portfolio:statuses.task.in_testing')}</MenuItem>
-            <MenuItem value="done" sx={drawerMenuItemSx}>{t('portfolio:statuses.task.done')}</MenuItem>
-            <MenuItem value="cancelled" sx={drawerMenuItemSx}>{t('portfolio:statuses.task.cancelled')}</MenuItem>
-          </Select>
-        </Box>
+      <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap sx={{ alignItems: 'center', pt: 0.5 }}>
+        <MultiChoiceField<FilterOption>
+          size="small"
+          fullWidth={false}
+          sx={{ width: 220 }}
+          label={t('portfolio:shared.entityTasksPanel.filters.status')}
+          InputLabelProps={{ shrink: true }}
+          options={statusOptions}
+          value={statusValue}
+          onChange={changeStatuses}
+          getOptionLabel={(option) => option.name}
+          getOptionKey={(option) => option.id}
+          isOptionEqualToValue={(a, b) => a.id === b.id}
+          getOptionFirst={isActiveRow}
+          allLabel={t('portfolio:shared.entityTasksPanel.filters.allStatuses')}
+        />
         {isProject && phases.length > 0 && (
-          <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-            <Box sx={(theme) => ({ fontSize: 11, color: theme.palette.kanap.text.tertiary, flexShrink: 0 })}>
-              {t('portfolio:shared.entityTasksPanel.filters.phase')}
-            </Box>
-            <Select
-              variant="standard"
-              value={listFilters.phase}
-              onChange={(e) => replaceListFilters({ ...listFilters, phase: e.target.value })}
-              sx={filterSelectSx}
-            >
-              <MenuItem value="all" sx={drawerMenuItemSx}>{t('portfolio:shared.entityTasksPanel.filters.allPhases')}</MenuItem>
-              <MenuItem value="project-level" sx={drawerMenuItemSx}>{t('portfolio:shared.entityTasksPanel.filters.projectLevel')}</MenuItem>
-              {phases.map((p) => (
-                <MenuItem key={p.id} value={p.id} sx={drawerMenuItemSx}>{p.name}</MenuItem>
-              ))}
-            </Select>
-          </Box>
+          <MultiChoiceField<FilterOption>
+            size="small"
+            fullWidth={false}
+            sx={{ width: 220 }}
+            label={t('portfolio:shared.entityTasksPanel.filters.phase')}
+            InputLabelProps={{ shrink: true }}
+            {...heldPhases}
+            getOptionLabel={(option) => option.name}
+            getOptionKey={(option) => option.id}
+            allLabel={t('portfolio:shared.entityTasksPanel.filters.allPhases')}
+          />
         )}
       </Stack>
 

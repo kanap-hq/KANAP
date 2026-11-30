@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -201,5 +201,132 @@ describe('the address of a task opened from its record', () => {
     renderAt('/ops/contracts/contract-uuid/overview', '/ops/contracts/:id/:tab', <EntityTasksPanel entityType="contract" entityId="contract-uuid" />);
     fireEvent.click(await screen.findByText('Relire le contrat'));
     expect(screen.getByTestId('location')).toHaveTextContent('/portfolio/tasks/T-4?contractId=contract-uuid&originTab=overview');
+  });
+});
+
+describe('the status and phase filters of the tasks tab', () => {
+  const PROJECT_TASKS = [
+    { ...TASK, id: 't-open', item_number: 1, title: 'Open task', status: 'open', phase_id: null },
+    { ...TASK, id: 't-progress', item_number: 2, title: 'Task in progress', status: 'in_progress', phase_id: 'phase-1' },
+    { ...TASK, id: 't-done', item_number: 3, title: 'Done task', status: 'done', phase_id: 'phase-1' },
+    { ...TASK, id: 't-cancelled', item_number: 4, title: 'Cancelled task', status: 'cancelled', phase_id: 'phase-2' },
+  ];
+  const PHASES = [{ id: 'phase-1', name: 'Design' }, { id: 'phase-2', name: 'Build' }];
+
+  function SearchProbe() {
+    return <div data-testid="search">{useLocation().search}</div>;
+  }
+
+  function renderProject(path: string) {
+    get.mockResolvedValue({ data: PROJECT_TASKS });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ThemeProvider theme={createAppTheme('light')}>
+          <MemoryRouter initialEntries={[path]}>
+            <SearchProbe />
+            <Routes>
+              <Route path="/portfolio/projects/:id/:tab" element={<EntityTasksPanel entityType="project" entityId="prj-1" phases={PHASES} />} />
+            </Routes>
+          </MemoryRouter>
+        </ThemeProvider>
+      </QueryClientProvider>,
+    );
+  }
+
+  const field = (name: string) => screen.getByRole('combobox', { name, hidden: true });
+  const search = () => new URLSearchParams(screen.getByTestId('search').textContent || '');
+  const shown = () => ['Open task', 'Task in progress', 'Done task', 'Cancelled task'].filter((title) => screen.queryByText(title));
+  const open = (name: string) => {
+    fireEvent.mouseDown(field(name));
+    return screen.getByRole('listbox');
+  };
+  const option = (listbox: HTMLElement, name: string) => within(listbox).getByRole('option', { name });
+  const close = async (listbox: HTMLElement) => {
+    fireEvent.keyDown(listbox, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+  };
+
+  beforeEach(async () => {
+    get.mockReset();
+    auth.tasksMember = false;
+    auth.tasksAdmin = false;
+    await i18n.changeLanguage('en');
+  });
+
+  afterEach(async () => {
+    cleanup();
+    await i18n.changeLanguage('fr');
+  });
+
+  it('reads every status and phase while nothing is ticked, and writes the values ticked comma separated', async () => {
+    renderProject('/portfolio/projects/PRJ-1/tasks');
+    await screen.findByText('Open task');
+    expect(field('Status').textContent).toBe('All statuses');
+    expect(field('Phase').textContent).toBe('All phases');
+
+    let listbox = open('Status');
+    fireEvent.click(option(listbox, 'Open'));
+    fireEvent.click(option(listbox, 'Done'));
+    await waitFor(() => expect(search().get('taskStatus')).toBe('open,done'));
+    await close(listbox);
+    expect(shown()).toEqual(['Open task', 'Done task']);
+    expect(field('Status').textContent).toContain('Open');
+
+    listbox = open('Phase');
+    fireEvent.click(option(listbox, 'Design'));
+    fireEvent.click(option(listbox, 'Project-level'));
+    await waitFor(() => expect(search().get('taskPhase')).toBe('phase-1,project-level'));
+    await close(listbox);
+    expect(shown()).toEqual(['Open task', 'Done task']);
+
+    fireEvent.click(screen.getByTitle('Clear filters'));
+    await waitFor(() => expect(search().toString()).toBe(''));
+    expect(shown()).toEqual(['Open task', 'Task in progress', 'Done task', 'Cancelled task']);
+  });
+
+  it('opens an address of one status, and of one phase, as before', async () => {
+    renderProject('/portfolio/projects/PRJ-1/tasks?taskStatus=done&taskPhase=phase-1');
+    await screen.findByText('Done task');
+    expect(shown()).toEqual(['Done task']);
+    expect(field('Status').textContent).toBe('Done');
+    expect(field('Phase').textContent).toBe('Design');
+  });
+
+  it('opens taskStatus=active on the four active statuses, which the head row ticks and unticks at once', async () => {
+    renderProject('/portfolio/projects/PRJ-1/tasks?taskStatus=active');
+    await screen.findByText('Open task');
+    expect(shown()).toEqual(['Open task', 'Task in progress']);
+
+    let listbox = open('Status');
+    const active = option(listbox, 'Active (not done)');
+    expect(active).toHaveAttribute('aria-selected', 'true');
+    for (const name of ['Open', 'In progress', 'Pending', 'In testing']) expect(option(listbox, name)).toHaveAttribute('aria-selected', 'true');
+    expect(option(listbox, 'Done')).toHaveAttribute('aria-selected', 'false');
+
+    // Unticking one active status leaves the head row unticked.
+    fireEvent.click(option(listbox, 'Pending'));
+    await waitFor(() => expect(search().get('taskStatus')).toBe('open,in_progress,in_testing'));
+    expect(option(listbox, 'Active (not done)')).toHaveAttribute('aria-selected', 'false');
+
+    // The head row ticks the four again, keeping a status ticked besides them.
+    fireEvent.click(option(listbox, 'Done'));
+    fireEvent.click(option(listbox, 'Active (not done)'));
+    await waitFor(() => expect(search().get('taskStatus')).toBe('open,in_progress,pending,in_testing,done'));
+
+    // And unticks them at once.
+    fireEvent.click(option(listbox, 'Active (not done)'));
+    await waitFor(() => expect(search().get('taskStatus')).toBe('done'));
+    await close(listbox);
+    expect(shown()).toEqual(['Done task']);
+    listbox = open('Status');
+    expect(option(listbox, 'Active (not done)')).toHaveAttribute('aria-selected', 'false');
+  });
+
+  it('names a phase the project no longer has', async () => {
+    renderProject('/portfolio/projects/PRJ-1/tasks?taskPhase=phase-gone,phase-2');
+    await screen.findByText('Cancelled task');
+    expect(shown()).toEqual(['Cancelled task']);
+    expect(field('Phase').textContent).toContain('Build');
+    expect(field('Phase').textContent).toContain('Value no longer available');
   });
 });
