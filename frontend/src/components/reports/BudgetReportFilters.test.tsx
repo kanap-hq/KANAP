@@ -341,6 +341,15 @@ describe('BudgetReportFilters', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
+  it('unticks a node the tree does not hold in the field and keeps the others', async () => {
+    await renderBar('/report?costCenter=sub,gone');
+    fireEvent.mouseDown(costCenterInput() as HTMLElement);
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Value no longer available' }));
+    expect(costCenterParam()).toBe('sub');
+    expect(seen.kept).toEqual(['c']);
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
   it('shows no line and says why when the tree failed to load, even with nothing else to show', async () => {
     treeState.nodes = [];
     treeState.isError = true;
