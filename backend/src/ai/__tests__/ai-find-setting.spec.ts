@@ -209,14 +209,121 @@ async function testNoMatchAndSeveralPages() {
     assert.match(none.note, /No settings page holds these words/);
     assert.match(none.note, /list_help_topics/);
 
+    // The landing page of the budget settings is named by its own words, not by the pages it opens.
     const currencies = await find(ADMINISTRATOR, { query: 'devises' });
-    assert.deepEqual(currencies.items.map((item: any) => item.id), ['budget.settings-home', 'budget.currency']);
+    assert.deepEqual(currencies.items.map((item: any) => item.id), ['budget.currency']);
+
+    // The page named by the words first, then the pages whose names hold them.
+    const columns = await find(ADMINISTRATOR, { query: 'colonnes budgétaires' });
+    assert.deepEqual(columns.items.map((item: any) => item.id).slice(0, 3), ['budget.columns', 'budget.column-reset', 'budget.copy-budget']);
 
     const portfolio = await find(ADMINISTRATOR, { query: 'portefeuille' });
     assert.equal(portfolio.returned, FIND_SETTING_MAX_RESULTS);
     assert.ok(portfolio.total > FIND_SETTING_MAX_RESULTS);
     assert.equal(portfolio.truncated, true);
     assert.equal(portfolio.complete, false);
+  });
+}
+
+async function testTheCardsOfTheIntegrationsPage() {
+  await withMode(false, async () => {
+    const INFRASTRUCTURE_ADMIN: Persona = { permissions: { infrastructure: 'admin' } };
+    const integrations = async (persona: Persona, query: string) =>
+      (await find(persona, { query, language: 'en' })).items.find((item: any) => item.id === 'org.integrations');
+    // The infrastructure administrator opens the page for Netbox, not for GLPI or PRTG (shown with the AI settings).
+    const netbox = await integrations(INFRASTRUCTURE_ADMIN, 'Netbox');
+    assert.deepEqual([netbox.you_can_open, netbox.you_can_change, netbox.path], [true, true, '/admin/integrations']);
+    for (const query of ['GLPI', 'PRTG']) {
+      const item = await integrations(INFRASTRUCTURE_ADMIN, query);
+      assert.equal(item.you_can_open, false, query);
+      assert.equal('path' in item, false, query);
+      assert.equal(item.right_needed, 'the right "AI settings" at the "Admin" level', query);
+    }
+    // The AI settings administrator: the other way round.
+    const glpi = await integrations(AI_ADMIN, 'GLPI');
+    assert.deepEqual([glpi.you_can_open, glpi.path], [true, '/admin/integrations']);
+    const hidden = await integrations(AI_ADMIN, 'Netbox');
+    assert.deepEqual([hidden.you_can_open, 'path' in hidden, hidden.right_needed], [false, false, 'the right "Infrastructure" at the "Admin" level']);
+    // The page's name alone: the page's rule, which either right meets.
+    assert.equal((await integrations(INFRASTRUCTURE_ADMIN, 'Integrations')).you_can_open, true);
+    // A person without either right: each right said once.
+    const none = await integrations({ permissions: { tasks: 'reader' }, aiSettingsAvailable: true }, 'Integrations');
+    assert.equal(none.right_needed, 'one of: the right "AI settings" at the "Admin" level; or the right "Infrastructure" at the "Admin" level');
+    const glpiNone = await integrations({ permissions: { tasks: 'reader' } }, 'GLPI');
+    assert.equal(glpiNone.right_needed, 'the right "AI settings" at the "Admin" level');
+  });
+}
+
+async function testTheAdministratorRoleForALimitedPerson() {
+  await withMode(false, async () => {
+    // A limited person is refused the AI settings right, the Administrator role still opens the page.
+    const [kad] = (await find({ ...LIMITED, aiSettingsAvailable: true }, { query: 'activer le chat' })).items;
+    assert.deepEqual([kad.id, kad.you_can_open, kad.right_needed], ['org.ai', false, 'the Administrator role']);
+    const [sample] = (await find(LIMITED, { query: 'données d\'exemple' })).items;
+    assert.deepEqual([sample.id, sample.you_can_open, sample.right_needed], ['org.sample-data', false, 'the Administrator role']);
+    // Nothing opens the reporting currency to them: reserved, as before.
+    assert.equal((await find(LIMITED, { query: 'devise de reporting' })).items[0].right_needed, 'reserved to people with access to all data');
+  });
+}
+
+// Everyday questions, as a person types them, with the first page an Administrator gets in the
+// cloud: `held` for a setting the operator of the platform holds, null for no page.
+const EVERYDAY_QUESTIONS: Array<[string, 'en' | 'fr' | 'de' | 'es', string | null]> = [
+  ['Où se règle la devise de reporting ?', 'fr', 'budget.currency'],
+  ['Where is the reporting currency set?', 'en', 'budget.currency'],
+  ['Wo stellt man die Reporting-Währung ein?', 'de', 'budget.currency'],
+  ['¿Dónde se configura la moneda de reporting?', 'es', 'budget.currency'],
+  ['Où règle-t-on le serveur SMTP ?', 'fr', 'held'],
+  ['SMTP server', 'en', 'held'],
+  ['SMTP-Server', 'de', 'held'],
+  ['servidor SMTP', 'es', 'held'],
+  ['Où se règle le fuseau horaire de l\'organisation ?', 'fr', null],
+  ['mode sombre', 'fr', 'account.appearance'],
+  ['dark mode', 'en', 'account.appearance'],
+  ['Dunkelmodus', 'de', 'account.appearance'],
+  ['modo oscuro', 'es', 'account.appearance'],
+  ['colonnes budgétaires', 'fr', 'budget.columns'],
+  ['Budget columns', 'en', 'budget.columns'],
+  ['Budgetspalten', 'de', 'budget.columns'],
+  ['Columnas presupuestarias', 'es', 'budget.columns'],
+  ['geler les données', 'fr', 'budget.freeze'],
+  ['freeze the data', 'en', 'budget.freeze'],
+  ['Daten einfrieren', 'de', 'budget.freeze'],
+  ['Où puis-je changer la langue ?', 'fr', 'account.profile'],
+  ['Where should I set my language?', 'en', 'account.profile'],
+  ['Wo kann ich die Sprache ändern?', 'de', 'account.profile'],
+  ['¿Dónde puedo cambiar el idioma?', 'es', 'account.profile'],
+  ['mot de passe', 'fr', null],
+  ['password', 'en', null],
+  ['GLPI', 'fr', 'org.integrations'],
+  ['Netbox', 'en', 'it.settings-netbox'],
+  ['devise', 'fr', 'budget.currency'],
+  ['Währung', 'de', 'budget.currency'],
+  ['rôles', 'fr', 'org.roles'],
+  ['Rollen', 'de', 'org.roles'],
+  ['roles', 'es', 'org.roles'],
+];
+
+async function testEverydayQuestions() {
+  await withMode(false, async () => {
+    const wrong: string[] = [];
+    for (const [query, language, expected] of EVERYDAY_QUESTIONS) {
+      const [first] = (await find(ADMINISTRATOR, { query, language })).items;
+      const got = first === undefined ? null : 'held_by' in first ? 'held' : first.id;
+      if (got !== expected) wrong.push(`${query}: ${got}, expected ${expected}`);
+    }
+    assert.deepEqual(wrong, []);
+    // A person without any settings right: only their own account pages open, as on the screen.
+    const nobody: Persona = { permissions: { tasks: 'reader' } };
+    for (const query of ['Où se règle la devise de reporting ?', 'GLPI', 'Où puis-je changer la langue ?']) {
+      const { items } = await find(nobody, { query });
+      assert.ok(items.length > 0, query);
+      for (const item of items) {
+        if ('held_by' in item) continue;
+        assert.equal(item.you_can_open, item.id.startsWith('account.'), `${query}: ${item.id}`);
+        if (!item.you_can_open) assert.deepEqual(['path' in item, 'page_url' in item, typeof item.right_needed], [false, false, 'string'], `${query}: ${item.id}`);
+      }
+    }
   });
 }
 
@@ -268,6 +375,9 @@ async function run() {
   await testTheInstallationIsHeldByTheOperatorInTheCloud();
   await testTheInstallationOnSite();
   await testNoMatchAndSeveralPages();
+  await testTheCardsOfTheIntegrationsPage();
+  await testTheAdministratorRoleForALimitedPerson();
+  await testEverydayQuestions();
   await testMcpLinksAndLanguages();
   await testTheToolForEveryAssistantUser();
   console.log('ai-find-setting: ok');

@@ -28,6 +28,13 @@ export type SettingsAvailability = {
  */
 export type SettingsDoc = { page: string; section?: string } | { page: null; reason: string };
 
+/**
+ * A card of a page whose settings ask another right than the page: the page shows the card only to
+ * the people the rule lets in (the GLPI and PRTG cards of the integrations page, with the AI
+ * settings; its Netbox card, with the infrastructure). The search reads its keys for them only.
+ */
+export type SettingsCard = { settingKeys: string[]; open: AccessRule; change: AccessRule };
+
 /** One settings page of the application. Pure data. */
 export type SettingsPageEntry = {
   /** Stable identifier, `<area>.<page>`. */
@@ -64,6 +71,8 @@ export type SettingsPageEntry = {
    * the platform host. The search reads them for the person who sees them.
    */
   installationSettingKeys?: string[];
+  /** The cards whose settings ask another right than the page, each with its keys (among `settingKeys`). */
+  cards?: SettingsCard[];
   /** Who may open the page: the strictest of its route, its menu entry and the page itself. */
   open: AccessRule;
   /** Who may change its settings (equal to `open` when opening means changing). */

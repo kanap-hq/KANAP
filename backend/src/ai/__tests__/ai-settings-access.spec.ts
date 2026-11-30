@@ -25,10 +25,12 @@ import {
   SETTINGS_FEATURE_FLAGS,
   SETTINGS_PAGES_MIRROR,
   evaluateSettingsAccess,
+  findSettings,
   isSettingsPageAvailable,
   readSettingsAccessSources,
   settingsAccessAnswer,
   settingsAccessContext,
+  settingsFeatureFlags,
   unknownSettingsRuleParts,
   type SettingsAccessContext,
   type SettingsAccessRule,
@@ -59,7 +61,10 @@ function resourcesOf(rule: AccessRule): string[] {
   return subRules(rule).flatMap((item) => (item.kind === 'level' ? [item.resource] : []));
 }
 
-const RULES: AccessRule[] = [...SETTINGS_PAGES.flatMap((entry) => [entry.open, entry.change]), INSTALLATION_OPERATOR];
+const RULES: AccessRule[] = [
+  ...SETTINGS_PAGES.flatMap((entry) => [entry.open, entry.change, ...(entry.cards ?? []).flatMap((card) => [card.open, card.change])]),
+  INSTALLATION_OPERATOR,
+];
 const EVERY_RULE: AccessRule[] = RULES.flatMap(subRules);
 const RESOURCES = [...new Set(RULES.flatMap(resourcesOf))].sort();
 
@@ -118,6 +123,8 @@ function testTheTwoEvaluatorsAgree() {
 function testTheServerReadsEveryFormOfTheRegistry() {
   const mirrorRules = [
     ...SETTINGS_PAGES_MIRROR.pages.flatMap((page) => [page.open, page.change]),
+    ...SETTINGS_PAGES_MIRROR.pages.flatMap((page) => page.settings.flatMap((setting) => [setting.open, setting.change]))
+      .filter((rule): rule is SettingsAccessRule => rule !== null),
     SETTINGS_PAGES_MIRROR.installation_operator,
   ];
   for (const rule of mirrorRules) assert.deepEqual(unknownSettingsRuleParts(rule), [], JSON.stringify(rule));
@@ -192,7 +199,7 @@ function policy(): AiPolicyService {
   return new AiPolicyService(users as any, new PermissionsService({} as any, {} as any), aiSettings as any, {} as any, {} as any, {} as any);
 }
 
-type Persons = Record<'administrator' | 'budgetReader' | 'budgetMember' | 'limited' | 'aiAdmin' | 'nobody', Person>;
+type Persons = Record<'administrator' | 'budgetReader' | 'budgetMember' | 'limited' | 'aiAdmin' | 'infrastructureAdmin' | 'nobody', Person>;
 
 async function contextOf(tenantId: string, person: Person, options: { daMode?: 'limited' } = {}): Promise<SettingsAccessContext> {
   const runner = dataSource.createQueryRunner();
@@ -258,6 +265,21 @@ async function testTheContextOfSeededPersons(tenantId: string, persons: Persons)
   assert.equal(changes('knowledge.library', { ...reader, hasLevel: (resource) => resource === 'knowledge' }), null);
   assert.equal(changes('knowledge.library', nobody), false);
 
+  // The integrations page: each card asks its own right, read on the database for both directions.
+  const integrations = (context: SettingsAccessContext, query: string) => findSettings({
+    query, language: 'en', context, features: settingsFeatureFlags(), origin: null,
+  }).items.find((item) => 'id' in item && item.id === 'org.integrations') as { you_can_open: boolean; path?: string } | undefined;
+  const infrastructure = await contextOf(tenantId, persons.infrastructureAdmin);
+  assert.equal(infrastructure.custom.aiSettingsSurface, false);
+  assert.deepEqual([integrations(infrastructure, 'Netbox')?.you_can_open, integrations(infrastructure, 'Netbox')?.path], [true, '/admin/integrations']);
+  for (const query of ['GLPI', 'PRTG']) {
+    assert.deepEqual([integrations(infrastructure, query)?.you_can_open, integrations(infrastructure, query)?.path], [false, undefined], query);
+    assert.equal(integrations(aiAdmin, query)?.you_can_open, true, query);
+  }
+  assert.deepEqual([integrations(aiAdmin, 'Netbox')?.you_can_open, integrations(aiAdmin, 'Netbox')?.path], [false, undefined]);
+  assert.equal(integrations(administrator, 'GLPI')?.you_can_open, true);
+  assert.equal(integrations(administrator, 'Netbox')?.you_can_open, true);
+
   const previous = Features.AI_SETTINGS_ENABLED;
   (Features as any).AI_SETTINGS_ENABLED = false;
   try {
@@ -286,6 +308,7 @@ async function run() {
       budgetMember: await seedPerson(runner, tenantId, { first: 'Bo', last: 'Member' }, { budget: 'member', budget_ops: 'reader' }),
       limited: await seedPerson(runner, tenantId, { first: 'Lim', last: 'Ited' }, { budget: 'admin', budget_ops: 'admin' }, { mode: 'limited' }),
       aiAdmin: await seedPerson(runner, tenantId, { first: 'Ai', last: 'Admin' }, { ai_settings: 'admin' }),
+      infrastructureAdmin: await seedPerson(runner, tenantId, { first: 'In', last: 'Fra' }, { infrastructure: 'admin' }),
       nobody: await seedPerson(runner, tenantId, { first: 'No', last: 'Body' }, { tasks: 'reader' }),
     }));
     await testTheContextOfSeededPersons(tenantId, persons);

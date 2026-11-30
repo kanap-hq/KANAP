@@ -17,7 +17,8 @@ export const INSTALLATION_SETTINGS_PAGES: SettingsPageEntry[] = [
     labelKey: 'nav:sidebar.admin.email',
     menuKeys: ['nav:workspaces.admin', 'nav:sidebar.admin.sections.installation'],
     settingKeys: [
-      'admin:emailSettings.choice.label',
+      'admin:emailSettings.choice.smtp',
+      'admin:emailSettings.choice.resend',
       'admin:emailSettings.smtp.host',
       'admin:emailSettings.smtp.port',
       'admin:emailSettings.smtp.secure',

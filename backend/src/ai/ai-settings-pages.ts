@@ -79,7 +79,8 @@ export type SettingsPageMirror = {
   /** The menu path before the name. */
   menu: Record<AiScreenLanguage, string[]>;
   /** `installation`: a setting of the installation held on this organisation page (`installationSettingKeys`). */
-  settings: Array<{ key: string; installation: boolean; label: SettingsWords }>;
+  /** `open` and `change`: the rule of the card that holds the setting, or null for the page's. */
+  settings: Array<{ key: string; installation: boolean; open: SettingsAccessRule | null; change: SettingsAccessRule | null; label: SettingsWords }>;
 };
 
 export type SettingsPagesMirror = {
@@ -262,28 +263,45 @@ export async function readSettingsAccessSources(
 export const FIND_SETTING_MAX_RESULTS = 5;
 
 /**
- * The words of a question about a setting that name no setting: the manual's little words, and
- * "where", "set", "settings" and their kin in the four languages.
+ * The words of a question about a setting that name no setting: the manual's little words,
+ * "where", "set", "settings" and their kin, the verbs "can" and "should", the possessives, and
+ * "mode" ("dark mode" names the dark appearance), in the four languages.
  */
 export const FIND_SETTING_STOP_WORDS: ReadonlySet<string> = new Set([
   ...HELP_STOP_WORDS,
   'where', 'which', 'set', 'sets', 'setting', 'settings', 'configure', 'configured', 'configuration', 'change', 'changed',
   'modify', 'define', 'defined', 'find', 'page', 'menu', 'screen', 'option', 'options', 'value', 'can', 'you', 'your',
+  'should', 'could', 'would', 'may', 'might', 'shall', 'must', 'our', 'his', 'her', 'their', 'its', 'mode', 'modes',
   'regle', 'regler', 'reglee', 'reglage', 'reglages', 'parametre', 'parametres', 'parametrer', 'parametrage', 'configurer',
   'modifier', 'changer', 'definir', 'trouve', 'trouver', 'quel', 'quelle', 'quels', 'quelles', 'ecran', 'valeur',
+  'puis', 'peux', 'peut', 'pouvons', 'pouvez', 'peuvent', 'dois', 'doit', 'faut', 'mon', 'mes', 'ton', 'tes', 'son', 'ses',
+  'notre', 'nos', 'votre', 'vos', 'leur', 'leurs',
   'einstellen', 'einstellung', 'einstellungen', 'eingestellt', 'stellt', 'stelle', 'konfigurieren', 'andern', 'finde', 'finden',
-  'welche', 'welcher', 'welches', 'seite', 'wert', 'man', 'ich',
+  'welche', 'welcher', 'welches', 'seite', 'wert', 'man', 'ich', 'kann', 'kannst', 'konnen', 'konnte', 'soll', 'sollte',
+  'muss', 'mein', 'meine', 'meinen', 'meiner', 'unser', 'unsere', 'unseren', 'ihr', 'ihre', 'ihren', 'sein', 'seine', 'modus',
   'configurar', 'configura', 'configuracion', 'ajuste', 'ajustes', 'ajustar', 'cambiar', 'modificar', 'definir', 'donde',
-  'encontrar', 'cual', 'pagina', 'valor',
+  'encontrar', 'cual', 'pagina', 'valor', 'puedo', 'puede', 'puedes', 'podemos', 'pueden', 'debo', 'debe', 'mis', 'tus',
+  'sus', 'nuestro', 'nuestra', 'nuestros', 'nuestras', 'modo',
 ]);
 
 function tokens(text: string): string[] {
   return normalizeHelpText(text).split(/[^a-z0-9]+/).filter(Boolean);
 }
 
+/** The long words that name no setting, which also end German compounds (Dunkelmodus, Spracheinstellung). */
+const COMPOUND_TAILS = [...FIND_SETTING_STOP_WORDS].filter((word) => word.length >= 5).sort((left, right) => right.length - left.length);
+
+/** A compound that ends with a word naming no setting is searched by its head: "dunkelmodus", "dunkel". */
+function compoundHead(word: string): string {
+  const tail = COMPOUND_TAILS.find((item) => word.endsWith(item) && word.length - item.length >= 4);
+  return tail ? word.slice(0, word.length - tail.length) : word;
+}
+
 /** The words of a query: three letters or more, without the words that name no setting. */
 export function findSettingWords(query: string): string[] {
-  return Array.from(new Set(tokens(query).filter((word) => word.length >= 3 && !FIND_SETTING_STOP_WORDS.has(word))));
+  return Array.from(new Set(tokens(query)
+    .filter((word) => word.length >= 3 && !FIND_SETTING_STOP_WORDS.has(word))
+    .map(compoundHead)));
 }
 
 /** A word matches a word of a text that starts with it, a plural or singular ending aside ("currency", "currencies"). */
@@ -291,13 +309,14 @@ function stem(word: string): string {
   return word.length >= 5 ? word.replace(/(?:ies|es|s|y)$/, '') : word;
 }
 
-type Field = { kind: 'setting' | 'name' | 'menu'; weight: number; tokens: Set<string>; settingIndex?: number };
+/** A text of a page in the four languages: its words, and its words in each language. */
+type Field = { kind: 'setting' | 'name' | 'menu'; weight: number; tokens: Set<string>; languages: string[][]; settingIndex?: number };
 
 const WEIGHTS = { setting: 3, name: 2, menu: 1 } as const;
 
 function field(kind: Field['kind'], words: SettingsWords | Record<AiScreenLanguage, string[]>, settingIndex?: number): Field {
-  const all = AI_SCREEN_LANGUAGES.flatMap((language) => [words[language]].flat().flatMap(tokens));
-  return { kind, weight: WEIGHTS[kind], tokens: new Set(all), settingIndex };
+  const languages = AI_SCREEN_LANGUAGES.map((language) => [words[language]].flat().flatMap(tokens));
+  return { kind, weight: WEIGHTS[kind], tokens: new Set(languages.flat()), languages, settingIndex };
 }
 
 function fieldMatches(target: Field, word: string): boolean {
@@ -307,8 +326,12 @@ function fieldMatches(target: Field, word: string): boolean {
 }
 
 type Match = {
+  /** 2: the page's name is the words ("Budget columns"); 1: it holds every word; 0: it does not. */
+  named: number;
   /** The most query words one field holds: a setting named by every word ranks first. */
   coverage: number;
+  /** A field is all query words ("Dark" for "dark mode"), not a longer name that holds them. */
+  exact: boolean;
   /** Each word counted at the weight of the best field that holds it: setting, then name, then menu. */
   score: number;
   /** The settings that hold the most query words. */
@@ -325,17 +348,30 @@ function matchFields(fields: Field[], words: string[]): Match | null {
   }
   const held = (item: Field) => words.filter((word) => fieldMatches(item, word)).length;
   const coverage = Math.max(0, ...fields.map(held));
+  // In one language, every word of the field that names something is one of the query's.
+  const whole = (item: Field) => item.languages.some((list) => list
+    .filter((token) => token.length >= 3 && !FIND_SETTING_STOP_WORDS.has(token))
+    .every((token) => words.some((word) => token.startsWith(stem(word)))));
+  const name = fields.find((item) => item.kind === 'name');
+  const named = !name || held(name) < words.length ? 0 : whole(name) ? 2 : 1;
+  const exact = fields.some((item) => item.kind !== 'menu' && held(item) === coverage && whole(item));
   // The settings that hold the most words: "Devise de reporting" for "devise reporting", not every currency setting.
   const settingFields = fields.filter((item) => item.kind === 'setting' && held(item) > 0);
   const most = Math.max(0, ...settingFields.map(held));
   const settings = settingFields.filter((item) => held(item) === most).map((item) => item.settingIndex!);
-  return { coverage, score, settings };
+  return { named, coverage, exact, score, settings };
+}
+
+/** Best first: the page named by every word, the most words in one field, a field that is the words, then the weights. */
+function compareMatches(left: Match, right: Match): number {
+  return (right.named - left.named) || (right.coverage - left.coverage)
+    || (Number(right.exact) - Number(left.exact)) || (right.score - left.score);
 }
 
 function better(left: Match | null, right: Match | null): boolean {
   if (!left) return false;
   if (!right) return true;
-  return left.coverage !== right.coverage ? left.coverage > right.coverage : left.score > right.score;
+  return compareMatches(left, right) < 0;
 }
 
 /** Words in the result's language, or in the four languages (`en: …; fr: …`) when it is not known. */
@@ -360,8 +396,9 @@ function rightWords(resource: string, level: SettingsAccessLevel, language: AiSc
 /** The conditions kept in code, in words. */
 function customWords(name: string, language: AiScreenLanguage | null): string {
   switch (name) {
+    // The AI settings capability is that right, in a workspace where the AI settings are on.
     case 'aiSettingsSurface':
-      return `${rightWords('ai_settings', 'admin', language)}, with the AI settings available in this workspace`;
+      return rightWords('ai_settings', 'admin', language);
     case 'aiAgentsInstance':
       return 'the AI agents offered by this installation';
     case 'libraryManage':
@@ -373,33 +410,46 @@ function customWords(name: string, language: AiScreenLanguage | null): string {
   }
 }
 
-/** A person whose data access is limited fails the rule whatever their roles: it is reserved to people with access to all data. */
-function reservedToFullDataAccess(rule: SettingsAccessRule, context: SettingsAccessContext): boolean {
-  if (!context.dataAccessLimited) return false;
-  const everyRole: SettingsAccessContext = {
+/**
+ * What a person whose data access is limited can be given for the rule. The rights they may hold
+ * (a limited person is refused the reserved levels): the rule as it is. Otherwise the Administrator
+ * role, which passes every right on the screen, when it meets the rule; else nothing: the rule is
+ * reserved to people with access to all data.
+ */
+function limitedAccessAnswer(rule: SettingsAccessRule, context: SettingsAccessContext): 'rule' | 'administrator' | 'reserved' {
+  if (!context.dataAccessLimited) return 'rule';
+  const custom = Object.fromEntries(SETTINGS_CUSTOM_RULES.map((name) => [name, true]));
+  const everyRight: SettingsAccessContext = {
     ...context,
     hasLevel: (resource, level) => !isReservedInLimitedAccess(resource, level),
     isAdministrator: false,
-    custom: Object.fromEntries(SETTINGS_CUSTOM_RULES.map((name) => [name, true])),
+    custom,
   };
-  return !evaluateSettingsAccess(rule, everyRole);
+  if (evaluateSettingsAccess(rule, everyRight)) return 'rule';
+  const administrator: SettingsAccessContext = { ...context, hasLevel: () => true, isAdministrator: true, custom };
+  return evaluateSettingsAccess(rule, administrator) ? 'administrator' : 'reserved';
 }
+
+const unique = (parts: string[]) => Array.from(new Set(parts));
 
 /** The right a rule asks, in the words of Admin › Roles, without the parts the person already meets. */
 export function describeSettingsRule(rule: SettingsAccessRule, context: SettingsAccessContext, language: AiScreenLanguage | null): string {
-  if (reservedToFullDataAccess(rule, context)) return 'reserved to people with access to all data';
+  const limited = limitedAccessAnswer(rule, context);
+  if (limited === 'reserved') return 'reserved to people with access to all data';
+  if (limited === 'administrator') return 'the Administrator role';
   const describe = (item: SettingsAccessRule): string => {
     switch (item.kind) {
       case 'signedIn':
         return 'any signed-in person';
       case 'level':
         return rightWords(item.resource, item.level, language);
-      case 'anyOf':
-        return item.rules.length === 1 ? describe(item.rules[0]) : `one of: ${item.rules.map(describe).join('; or ')}`;
+      case 'anyOf': {
+        const parts = unique(item.rules.map(describe));
+        return parts.length === 1 ? parts[0] : `one of: ${parts.join('; or ')}`;
+      }
       case 'allOf': {
         const missing = item.rules.filter((part) => settingsAccessAnswer(part, context) !== true);
-        const parts = missing.length > 0 ? missing : item.rules;
-        return parts.map(describe).join(', and ');
+        return unique((missing.length > 0 ? missing : item.rules).map(describe)).join(', and ');
       }
       case 'administrator':
         return 'the Administrator role';
@@ -500,15 +550,18 @@ export function findSettings(input: {
         held.push({ order, match });
         return;
       }
-      // On site, an installation setting of a workspace page is for the installation operator.
-      const open: SettingsAccessRule = inInstallation ? { kind: 'allOf', rules: [page.open, operator] } : page.open;
-      const change: SettingsAccessRule = inInstallation ? { kind: 'allOf', rules: [page.change, operator] } : page.change;
+      // On site, an installation setting of a workspace page is for the installation operator. The
+      // settings found on cards of their own (GLPI, Netbox) ask the right of one of those cards.
+      const pageOpen = cardRule(page, match, 'open') ?? page.open;
+      const pageChange = cardRule(page, match, 'change') ?? page.change;
+      const open: SettingsAccessRule = inInstallation ? { kind: 'allOf', rules: [pageOpen, operator] } : pageOpen;
+      const change: SettingsAccessRule = inInstallation ? { kind: 'allOf', rules: [pageChange, operator] } : pageChange;
       candidates.push({ order, match, item: pageItem(page, match, { open, change, context, language, origin }) });
     });
   }
 
   const sortKey = (left: { order: number; match: Match }, right: { order: number; match: Match }) =>
-    (right.match.coverage - left.match.coverage) || (right.match.score - left.match.score) || (left.order - right.order);
+    compareMatches(left.match, right.match) || (left.order - right.order);
   if (held.length > 0) {
     const best = [...held].sort(sortKey)[0];
     candidates.push({ ...best, item: { held_by: 'platform_operator', matched_words: words } });
@@ -529,6 +582,20 @@ export function findSettings(input: {
     truncated: ranked.length > items.length,
     complete: ranked.length <= items.length,
   };
+}
+
+/**
+ * The rule of the settings found, when each is on a card of its own: one of those cards' rules (a
+ * card's rule lets in only people the page lets in). Null, the page's rule, when the page's name
+ * holds every word (the page is asked for), when a setting found is the page's, or when no setting
+ * holds the words.
+ */
+function cardRule(page: SettingsPageMirror, match: Match, side: 'open' | 'change'): SettingsAccessRule | null {
+  if (match.named > 0) return null;
+  const rules = match.settings.map((index) => page.settings[index][side]);
+  if (rules.length === 0 || rules.some((rule) => rule === null)) return null;
+  const distinct = [...new Map(rules.map((rule) => [JSON.stringify(rule), rule as SettingsAccessRule])).values()];
+  return distinct.length === 1 ? distinct[0] : { kind: 'anyOf', rules: distinct };
 }
 
 function pageItem(

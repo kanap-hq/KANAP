@@ -48,10 +48,13 @@ export function settingsPageHref(entry: SettingsPageEntry): string {
 
 /**
  * The setting keys a search reads for this person: an organisation page's installation settings
- * (`installationSettingKeys`) only for the person who sees them, the installation operator on site.
+ * (`installationSettingKeys`) only for the person who sees them, the installation operator on site;
+ * the settings of a card (`cards`) only for the people its rule lets in.
  */
 export function searchableSettingKeys(entry: SettingsPageEntry, context: AccessContext): string[] {
-  const hidden = entry.installationSettingKeys ?? [];
-  if (hidden.length === 0 || (context.mode === 'onprem' && evaluateAccess(INSTALLATION_OPERATOR, context))) return entry.settingKeys;
-  return entry.settingKeys.filter((key) => !hidden.includes(key));
+  const installation = entry.installationSettingKeys ?? [];
+  const seesInstallation = context.mode === 'onprem' && evaluateAccess(INSTALLATION_OPERATOR, context);
+  const hiddenCards = (entry.cards ?? []).filter((card) => !evaluateAccess(card.open, context));
+  return entry.settingKeys.filter((key) => (seesInstallation || !installation.includes(key))
+    && !hiddenCards.some((card) => card.settingKeys.includes(key)));
 }

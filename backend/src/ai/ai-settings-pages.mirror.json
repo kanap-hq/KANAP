@@ -65,6 +65,8 @@
         {
           "key": "settings:profile.fields.firstName",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "First name",
             "fr": "Prénom",
@@ -75,6 +77,8 @@
         {
           "key": "settings:profile.fields.lastName",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Last name",
             "fr": "Nom",
@@ -85,6 +89,8 @@
         {
           "key": "settings:profile.fields.jobTitle",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Job title",
             "fr": "Poste",
@@ -95,6 +101,8 @@
         {
           "key": "settings:profile.fields.businessPhone",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Business phone",
             "fr": "Téléphone professionnel",
@@ -105,6 +113,8 @@
         {
           "key": "settings:profile.fields.mobilePhone",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Mobile phone",
             "fr": "Téléphone portable",
@@ -115,6 +125,8 @@
         {
           "key": "settings:profile.fields.language",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Language",
             "fr": "Langue",
@@ -172,6 +184,8 @@
         {
           "key": "settings:notifications.emailNotifications",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Email notifications",
             "fr": "Notifications par e-mail",
@@ -182,6 +196,8 @@
         {
           "key": "settings:notifications.tasks.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Task notifications",
             "fr": "Notifications des tâches",
@@ -192,6 +208,8 @@
         {
           "key": "settings:notifications.portfolio.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Portfolio notifications",
             "fr": "Notifications du portefeuille",
@@ -202,6 +220,8 @@
         {
           "key": "settings:notifications.budget.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Budget notifications",
             "fr": "Notifications budgétaires",
@@ -212,6 +232,8 @@
         {
           "key": "settings:notifications.budget.expirationWarnings",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Expiration warnings",
             "fr": "Alertes d'expiration",
@@ -269,6 +291,8 @@
         {
           "key": "settings:appearance.light",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Light",
             "fr": "Clair",
@@ -279,6 +303,8 @@
         {
           "key": "settings:appearance.dark",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Dark",
             "fr": "Sombre",
@@ -289,6 +315,8 @@
         {
           "key": "settings:appearance.system",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "System",
             "fr": "Système",
@@ -353,6 +381,8 @@
         {
           "key": "settings:connectedApps.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Connected applications",
             "fr": "Applications connectées",
@@ -363,6 +393,8 @@
         {
           "key": "settings:connectedApps.apiKeys",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "API keys",
             "fr": "Clés API",
@@ -373,6 +405,8 @@
         {
           "key": "settings:connectedApps.disconnect",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Disconnect",
             "fr": "Déconnecter",
@@ -383,6 +417,8 @@
         {
           "key": "settings:connectedApps.revoke",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Revoke",
             "fr": "Révoquer",
@@ -439,6 +475,8 @@
         {
           "key": "settings:about.license",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Source code under the AGPL-3.0 license",
             "fr": "Code source sous licence AGPL-3.0",
@@ -449,6 +487,8 @@
         {
           "key": "settings:about.releaseNotes",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Release notes",
             "fr": "Notes de version",
@@ -459,6 +499,8 @@
         {
           "key": "settings:about.docs",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Documentation",
             "fr": "Documentation",
@@ -505,6 +547,8 @@
         {
           "key": "common:dashboard.customize.addTile",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Add a tile",
             "fr": "Ajouter une tuile",
@@ -515,6 +559,8 @@
         {
           "key": "common:dashboard.customize.hideTile",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Hide the tile",
             "fr": "Masquer la tuile",
@@ -525,6 +571,8 @@
         {
           "key": "common:dashboard.customize.tileOptions",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Tile options",
             "fr": "Options de la tuile",
@@ -535,6 +583,8 @@
         {
           "key": "common:dashboard.customize.hideSection",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Hide the section",
             "fr": "Masquer la section",
@@ -696,43 +746,39 @@
       },
       "settings": [
         {
-          "key": "ops:operations.cards.currencyTitle",
+          "key": "ops:operations.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
-            "en": "Currencies",
-            "fr": "Devises",
-            "de": "Währungen",
-            "es": "Monedas"
+            "en": "Settings",
+            "fr": "Paramètres",
+            "de": "Einstellungen",
+            "es": "Configuración"
           }
         },
         {
-          "key": "ops:operations.cards.budgetColumnsTitle",
+          "key": "ops:operations.sections.settings",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
-            "en": "Budget columns",
-            "fr": "Colonnes budgétaires",
-            "de": "Budgetspalten",
-            "es": "Columnas presupuestarias"
+            "en": "Settings",
+            "fr": "Paramètres",
+            "de": "Einstellungen",
+            "es": "Configuración"
           }
         },
         {
-          "key": "ops:operations.cards.freezeTitle",
+          "key": "ops:operations.sections.operations",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
-            "en": "Freeze / unfreeze data",
-            "fr": "Geler / dégeler les données",
-            "de": "Daten einfrieren / auftauen",
-            "es": "Congelar / descongelar datos"
-          }
-        },
-        {
-          "key": "ops:operations.cards.copyBudgetTitle",
-          "installation": false,
-          "label": {
-            "en": "Copy budget columns",
-            "fr": "Copier les colonnes budgétaires",
-            "de": "Budgetspalten kopieren",
-            "es": "Copiar columnas presupuestarias"
+            "en": "Operations",
+            "fr": "Opérations",
+            "de": "Vorgänge",
+            "es": "Operaciones"
           }
         }
       ]
@@ -805,6 +851,8 @@
         {
           "key": "ops:operations.currency.reportingCurrency",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Reporting currency",
             "fr": "Devise de reporting",
@@ -815,6 +863,8 @@
         {
           "key": "ops:operations.currency.defaultCurrency",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Default currency",
             "fr": "Devise par défaut",
@@ -825,6 +875,8 @@
         {
           "key": "ops:operations.currency.allowedCurrencies",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Allowed currencies",
             "fr": "Devises autorisées",
@@ -835,6 +887,8 @@
         {
           "key": "ops:operations.currency.fxRatesTitle",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Exchange rates",
             "fr": "Taux de change",
@@ -913,6 +967,8 @@
         {
           "key": "ops:operations.budgetColumnsSettings.name",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Name",
             "fr": "Nom",
@@ -923,6 +979,8 @@
         {
           "key": "ops:operations.budgetColumnsSettings.shown",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Shown",
             "fr": "Affichée",
@@ -933,6 +991,8 @@
         {
           "key": "ops:operations.budgetColumnsSettings.follows",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Follows the spread and the lines",
             "fr": "Suit la répartition et les lignes",
@@ -943,6 +1003,8 @@
         {
           "key": "ops:operations.budgetColumnsSettings.default",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Default",
             "fr": "Par défaut",
@@ -1021,6 +1083,8 @@
         {
           "key": "ops:operations.allocationDefault.method",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Default method",
             "fr": "Méthode par défaut",
@@ -1031,6 +1095,8 @@
         {
           "key": "ops:operations.allocationDefault.mode",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Company scope",
             "fr": "Périmètre des sociétés",
@@ -1041,6 +1107,8 @@
         {
           "key": "ops:operations.allocationDefault.companies",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Companies",
             "fr": "Sociétés",
@@ -1051,6 +1119,8 @@
         {
           "key": "ops:operations.allocationDefault.year",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Fiscal year",
             "fr": "Exercice",
@@ -1129,6 +1199,8 @@
         {
           "key": "ops:operations.freeze.column",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Column",
             "fr": "Colonne",
@@ -1137,8 +1209,22 @@
           }
         },
         {
+          "key": "ops:operations.freeze.unfreezeBoth",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Unfreeze both",
+            "fr": "Dégeler les deux",
+            "de": "Beide auftauen",
+            "es": "Descongelar ambas"
+          }
+        },
+        {
           "key": "ops:operations.freeze.freezeBoth",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Freeze both",
             "fr": "Geler les deux",
@@ -1149,6 +1235,8 @@
         {
           "key": "ops:operations.freeze.frozen",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Frozen",
             "fr": "Gelé",
@@ -1227,6 +1315,8 @@
         {
           "key": "ops:operations.copyBudget.amounts",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Amounts",
             "fr": "Montants",
@@ -1237,6 +1327,8 @@
         {
           "key": "ops:operations.copyBudget.allocations",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Allocations",
             "fr": "Ventilations",
@@ -1247,6 +1339,8 @@
         {
           "key": "ops:operations.copyBudget.destinationColumn",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Destination column",
             "fr": "Colonne de destination",
@@ -1257,6 +1351,8 @@
         {
           "key": "ops:operations.copyBudget.destinationYear",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Destination year",
             "fr": "Année de destination",
@@ -1335,6 +1431,8 @@
         {
           "key": "ops:operations.columnReset.budgetColumn",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Budget column",
             "fr": "Colonne budgétaire",
@@ -1345,6 +1443,8 @@
         {
           "key": "ops:operations.columnReset.year",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Year",
             "fr": "Année",
@@ -1355,6 +1455,8 @@
         {
           "key": "ops:operations.columnReset.clearColumn",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Clear column",
             "fr": "Vider la colonne",
@@ -1493,6 +1595,8 @@
         {
           "key": "master-data:admin.freeze.companiesMetrics",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Companies metrics",
             "fr": "Indicateurs des sociétés",
@@ -1503,6 +1607,8 @@
         {
           "key": "master-data:admin.freeze.departmentsMetrics",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Departments metrics",
             "fr": "Indicateurs des départements",
@@ -1513,6 +1619,8 @@
         {
           "key": "master-data:admin.freeze.scopeCompanies",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Companies",
             "fr": "Sociétés",
@@ -1523,6 +1631,8 @@
         {
           "key": "master-data:admin.freeze.scopeDepartments",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Departments",
             "fr": "Départements",
@@ -1661,6 +1771,8 @@
         {
           "key": "master-data:admin.copy.sourceYear",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Source year",
             "fr": "Année source",
@@ -1671,6 +1783,8 @@
         {
           "key": "master-data:admin.copy.destinationYear",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Destination year",
             "fr": "Année de destination",
@@ -1681,6 +1795,8 @@
         {
           "key": "master-data:admin.copy.companyMetrics",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Company metrics",
             "fr": "Indicateurs de la société",
@@ -1691,6 +1807,8 @@
         {
           "key": "master-data:admin.copy.dataSources",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Data sources",
             "fr": "Sources de données",
@@ -1769,6 +1887,8 @@
         {
           "key": "ops:contracts.renewal.settings.windowLabel",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Decision window before the cancellation deadline (days)",
             "fr": "Délai de décision avant la date limite de résiliation (jours)",
@@ -1777,18 +1897,22 @@
           }
         },
         {
-          "key": "ops:contracts.renewal.settings.windowHint",
+          "key": "ops:contracts.renewal.settings.button",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
-            "en": "A contract awaits a decision this many days before its cancellation deadline, or before its end when it does not renew tacitly. Its owner then gets a task to decide. From 0 to 365 days",
-            "fr": "Un contrat attend une décision ce nombre de jours avant sa date limite de résiliation, ou avant sa fin s'il n'est pas reconduit tacitement. Son responsable reçoit alors une tâche pour décider. De 0 à 365 jours",
-            "de": "Ein Vertrag wartet so viele Tage vor seinem Kündigungstermin auf eine Entscheidung, oder vor seinem Ende, wenn er sich nicht stillschweigend verlängert. Sein Verantwortlicher erhält dann eine Aufgabe, um zu entscheiden. Von 0 bis 365 Tagen",
-            "es": "Un contrato espera una decisión este número de días antes de su fecha límite de rescisión, o antes de su fin si no se renueva tácitamente. Su responsable recibe entonces una tarea para decidir. De 0 a 365 días"
+            "en": "Settings",
+            "fr": "Paramètres",
+            "de": "Einstellungen",
+            "es": "Configuración"
           }
         },
         {
           "key": "ops:contracts.renewal.settings.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Contract settings",
             "fr": "Paramètres des contrats",
@@ -1853,6 +1977,8 @@
         {
           "key": "it:pages.settings.groups.classification.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Classifications and continuity",
             "fr": "Classifications et continuité",
@@ -1863,6 +1989,8 @@
         {
           "key": "it:pages.settings.lists.businessCriticalityLevels.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Business criticality",
             "fr": "Criticité business",
@@ -1873,6 +2001,8 @@
         {
           "key": "it:pages.settings.lists.cyberCriticalityLevels.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Cyber criticality",
             "fr": "Criticité cyber",
@@ -1883,6 +2013,8 @@
         {
           "key": "it:pages.settings.lists.dataClasses.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Data confidentiality",
             "fr": "Confidentialité des données",
@@ -1893,6 +2025,8 @@
         {
           "key": "it:pages.settings.lists.recoveryWaves.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Recovery waves",
             "fr": "Vagues de reprise",
@@ -1903,6 +2037,8 @@
         {
           "key": "it:pages.settings.lists.serverProviders.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Cloud providers",
             "fr": "Fournisseurs cloud",
@@ -1913,6 +2049,8 @@
         {
           "key": "it:pages.settings.lists.hostingTypes.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Hosting types",
             "fr": "Types d'hébergement",
@@ -1923,6 +2061,8 @@
         {
           "key": "it:pages.settings.lists.adminZones.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Administration zones",
             "fr": "Zones d'administration",
@@ -1933,6 +2073,8 @@
         {
           "key": "it:pages.settings.lists.serverKinds.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Asset types",
             "fr": "Types d'actif",
@@ -1943,6 +2085,8 @@
         {
           "key": "it:pages.settings.lists.connectionTypes.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Connection types",
             "fr": "Types de connexion",
@@ -1953,6 +2097,8 @@
         {
           "key": "it:pages.settings.lists.domains.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Domains",
             "fr": "Domaines",
@@ -1963,6 +2109,8 @@
         {
           "key": "it:pages.settings.lists.entities.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Entities",
             "fr": "Entités",
@@ -1973,6 +2121,8 @@
         {
           "key": "it:pages.settings.lists.ipAddressTypes.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "IP address types",
             "fr": "Types d'adresse IP",
@@ -1983,6 +2133,8 @@
         {
           "key": "it:pages.settings.lists.networkSegments.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Network zones",
             "fr": "Zones réseau",
@@ -1993,6 +2145,8 @@
         {
           "key": "it:pages.settings.lists.serverRoles.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Server roles",
             "fr": "Rôles de serveur",
@@ -2003,6 +2157,8 @@
         {
           "key": "it:pages.settings.lists.subnets.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Subnets",
             "fr": "Sous-réseaux",
@@ -2013,6 +2169,8 @@
         {
           "key": "it:pages.settings.lists.technologyFamilies.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Technology families",
             "fr": "Familles de technologies",
@@ -2023,6 +2181,8 @@
         {
           "key": "it:pages.settings.lists.accessMethods.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Access methods",
             "fr": "Méthodes d'accès",
@@ -2033,6 +2193,8 @@
         {
           "key": "it:pages.settings.lists.applicationCategories.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Application categories",
             "fr": "Catégories d'application",
@@ -2043,6 +2205,8 @@
         {
           "key": "it:pages.settings.lists.interfacePatterns.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Integration patterns",
             "fr": "Modèles d'intégration",
@@ -2053,6 +2217,8 @@
         {
           "key": "it:pages.settings.lists.interfaceAuthModes.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Interface authentication modes",
             "fr": "Modes d'authentification d'interface",
@@ -2063,6 +2229,8 @@
         {
           "key": "it:pages.settings.lists.interfaceDataCategories.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Interface data categories",
             "fr": "Catégories de données d'interface",
@@ -2073,6 +2241,8 @@
         {
           "key": "it:pages.settings.lists.interfaceFormats.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Interface data formats",
             "fr": "Formats de données d'interface",
@@ -2083,6 +2253,8 @@
         {
           "key": "it:pages.settings.lists.interfaceProtocols.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Interface protocols",
             "fr": "Protocoles d'interface",
@@ -2093,6 +2265,8 @@
         {
           "key": "it:pages.settings.lists.interfaceTriggerTypes.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Interface trigger types",
             "fr": "Types de déclenchement d'interface",
@@ -2103,6 +2277,8 @@
         {
           "key": "it:pages.settings.lists.lifecycleStates.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Lifecycle statuses",
             "fr": "Statuts du cycle de vie",
@@ -2113,6 +2289,8 @@
         {
           "key": "it:pages.settings.lists.incidentCategories.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Incident categories",
             "fr": "Catégories d'incident",
@@ -2177,6 +2355,8 @@
         {
           "key": "it:pages.netbox.mappings.clusters",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Clusters",
             "fr": "Clusters",
@@ -2187,6 +2367,8 @@
         {
           "key": "it:pages.netbox.mappings.columns.netboxSite",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Netbox site",
             "fr": "Site Netbox",
@@ -2197,6 +2379,8 @@
         {
           "key": "it:pages.netbox.mappings.columns.netboxRole",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Netbox role",
             "fr": "Rôle Netbox",
@@ -2207,6 +2391,8 @@
         {
           "key": "it:pages.netbox.mappings.columns.netboxPlatform",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Netbox platform",
             "fr": "Plateforme Netbox",
@@ -2217,6 +2403,8 @@
         {
           "key": "it:pages.netbox.actions.syncNow",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Synchronise now",
             "fr": "Synchroniser maintenant",
@@ -2282,6 +2470,8 @@
         {
           "key": "portfolio:settings.scoring.mandatoryBypassTitle",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Mandatory requests automatically score 100 points",
             "fr": "Les demandes obligatoires obtiennent automatiquement 100 points",
@@ -2292,6 +2482,8 @@
         {
           "key": "portfolio:settings.scoring.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Evaluation criteria",
             "fr": "Critères d'évaluation",
@@ -2302,6 +2494,8 @@
         {
           "key": "portfolio:settings.actions.addCriterion",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Add criterion",
             "fr": "Ajouter un critère",
@@ -2312,6 +2506,8 @@
         {
           "key": "portfolio:settings.scoring.chips.weight",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Weight",
             "fr": "Pondération",
@@ -2322,6 +2518,8 @@
         {
           "key": "portfolio:settings.scoring.chips.inverted",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Inverted",
             "fr": "Inversé",
@@ -2387,6 +2585,8 @@
         {
           "key": "portfolio:settings.actions.addSkill",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Add skill",
             "fr": "Ajouter une compétence",
@@ -2397,6 +2597,8 @@
         {
           "key": "portfolio:settings.actions.seedDefaults",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Add default values",
             "fr": "Ajouter les valeurs par défaut",
@@ -2405,13 +2607,27 @@
           }
         },
         {
-          "key": "portfolio:settings.skills.empty",
+          "key": "portfolio:settings.skills.dialog.name",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
-            "en": "No skills yet",
-            "fr": "Aucune compétence pour le moment",
-            "de": "Noch keine Kompetenzen",
-            "es": "Aún no hay competencias"
+            "en": "Skill name",
+            "fr": "Nom de la compétence",
+            "de": "Kompetenzname",
+            "es": "Nombre de la competencia"
+          }
+        },
+        {
+          "key": "portfolio:settings.skills.dialog.category",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Category",
+            "fr": "Catégorie",
+            "de": "Kategorie",
+            "es": "Categoría"
           }
         }
       ]
@@ -2472,6 +2688,8 @@
         {
           "key": "portfolio:settings.actions.addTemplate",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Add template",
             "fr": "Ajouter un modèle",
@@ -2482,6 +2700,8 @@
         {
           "key": "portfolio:settings.phaseTemplates.chips.phaseCount",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "phases",
             "fr": "phases",
@@ -2490,13 +2710,27 @@
           }
         },
         {
-          "key": "portfolio:settings.phaseTemplates.empty",
+          "key": "portfolio:settings.phaseTemplates.dialog.templateName",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
-            "en": "No phase templates configured yet. Templates will be automatically seeded when first accessed",
-            "fr": "Aucun modèle de phase configuré pour le moment. Les modèles seront automatiquement initialisés lors du premier accès",
-            "de": "Noch keine Phasenvorlagen konfiguriert. Vorlagen werden beim ersten Zugriff automatisch erstellt",
-            "es": "Aún no hay plantillas de fase configuradas. Las plantillas se crearán automáticamente en el primer acceso"
+            "en": "Template name",
+            "fr": "Nom du modèle",
+            "de": "Vorlagenname",
+            "es": "Nombre de la plantilla"
+          }
+        },
+        {
+          "key": "portfolio:settings.phaseTemplates.dialog.milestone",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Milestone",
+            "fr": "Jalon",
+            "de": "Meilenstein",
+            "es": "Hito"
           }
         }
       ]
@@ -2555,43 +2789,39 @@
       },
       "settings": [
         {
-          "key": "portfolio:settings.classification.messages.updateSourceFailed",
+          "key": "portfolio:settings.classification.sections.sources",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
-            "en": "Failed to update source",
-            "fr": "Échec de la mise à jour de la source",
-            "de": "Quelle konnte nicht aktualisiert werden",
-            "es": "Error al actualizar el origen"
+            "en": "Sources",
+            "fr": "Sources",
+            "de": "Quellen",
+            "es": "Orígenes"
           }
         },
         {
-          "key": "portfolio:settings.classification.messages.updateCategoryFailed",
+          "key": "portfolio:settings.classification.sections.categoriesAndStreams",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
-            "en": "Failed to update category",
-            "fr": "Échec de la mise à jour de la catégorie",
-            "de": "Kategorie konnte nicht aktualisiert werden",
-            "es": "Error al actualizar la categoría"
+            "en": "Categories & streams",
+            "fr": "Catégories et filières",
+            "de": "Kategorien & Streams",
+            "es": "Categorías y líneas"
           }
         },
         {
-          "key": "portfolio:settings.classification.messages.updateStreamFailed",
+          "key": "portfolio:settings.classification.sections.taskTypes",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
-            "en": "Failed to update stream",
-            "fr": "Échec de la mise à jour de la filière",
-            "de": "Stream konnte nicht aktualisiert werden",
-            "es": "Error al actualizar la línea"
-          }
-        },
-        {
-          "key": "portfolio:settings.classification.messages.updateTaskTypeFailed",
-          "installation": false,
-          "label": {
-            "en": "Failed to update task type",
-            "fr": "Échec de la mise à jour du type de tâche",
-            "de": "Aufgabentyp konnte nicht aktualisiert werden",
-            "es": "Error al actualizar el tipo de tarea"
+            "en": "Task types",
+            "fr": "Types de tâche",
+            "de": "Aufgabentypen",
+            "es": "Tipos de tarea"
           }
         }
       ]
@@ -2652,6 +2882,8 @@
         {
           "key": "portfolio:settings.actions.addTeam",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Add team",
             "fr": "Ajouter une équipe",
@@ -2662,6 +2894,8 @@
         {
           "key": "portfolio:settings.actions.seedDefaults",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Add default values",
             "fr": "Ajouter les valeurs par défaut",
@@ -2672,6 +2906,8 @@
         {
           "key": "portfolio:settings.teams.memberCount",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "members",
             "fr": "membres",
@@ -2682,6 +2918,8 @@
         {
           "key": "portfolio:settings.teams.dialog.createTitle",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Create team",
             "fr": "Créer une équipe",
@@ -2747,6 +2985,8 @@
         {
           "key": "portfolio:settings.actions.addEmploymentType",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Add contract type",
             "fr": "Ajouter un type de contrat",
@@ -2757,6 +2997,8 @@
         {
           "key": "portfolio:settings.actions.seedDefaults",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Add default values",
             "fr": "Ajouter les valeurs par défaut",
@@ -2767,6 +3009,8 @@
         {
           "key": "portfolio:settings.employmentTypes.usageCount",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "contributors",
             "fr": "contributeurs",
@@ -2775,13 +3019,15 @@
           }
         },
         {
-          "key": "portfolio:settings.employmentTypes.empty",
+          "key": "portfolio:settings.employmentTypes.dialog.createTitle",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
-            "en": "No contract types yet. Use Add default values for Internal, External, Apprentice and Other, or add your own",
-            "fr": "Aucun type de contrat pour le moment. Utilisez « Ajouter les valeurs par défaut » pour charger Interne, Externe, Apprenti et Autre, ou ajoutez les vôtres",
-            "de": "Noch keine Vertragsarten vorhanden. Verwenden Sie «Standardwerte hinzufügen» für Intern, Extern, Auszubildender und Sonstige, oder legen Sie eigene an",
-            "es": "Aún no hay tipos de contrato. Use «Añadir los valores predeterminados» para cargar Interno, Externo, Aprendiz y Otro, o añada los suyos"
+            "en": "Create contract type",
+            "fr": "Créer un type de contrat",
+            "de": "Vertragsart erstellen",
+            "es": "Crear tipo de contrato"
           }
         }
       ]
@@ -2871,6 +3117,8 @@
         {
           "key": "agents:sharedContext.profiles",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Profiles",
             "fr": "Profils",
@@ -2881,6 +3129,8 @@
         {
           "key": "agents:sharedContext.description",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Description",
             "fr": "Description",
@@ -2891,6 +3141,8 @@
         {
           "key": "agents:settings.sharedContextDialog.name",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Name",
             "fr": "Nom",
@@ -2901,6 +3153,8 @@
         {
           "key": "agents:settings.sharedContextDialog.lines",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Context lines",
             "fr": "Lignes de contexte",
@@ -3014,6 +3268,8 @@
         {
           "key": "agents:settings.objective",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Objective",
             "fr": "Objectif",
@@ -3024,6 +3280,8 @@
         {
           "key": "agents:settings.targeting",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Targeting",
             "fr": "Ciblage",
@@ -3034,6 +3292,8 @@
         {
           "key": "agents:settings.capabilities",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Capabilities",
             "fr": "Capacités",
@@ -3044,6 +3304,8 @@
         {
           "key": "agents:settings.knowledgeSources",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Knowledge and web sources",
             "fr": "Sources de connaissances et web",
@@ -3054,6 +3316,8 @@
         {
           "key": "agents:settings.operatingSettings",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Operating settings",
             "fr": "Paramètres d'exploitation",
@@ -3064,6 +3328,8 @@
         {
           "key": "agents:settings.model",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "AI model",
             "fr": "Modèle IA",
@@ -3122,6 +3388,8 @@
         {
           "key": "knowledge:typesManager.columns.name",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Name",
             "fr": "Nom",
@@ -3132,6 +3400,8 @@
         {
           "key": "knowledge:typesManager.columns.description",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Description",
             "fr": "Description",
@@ -3142,6 +3412,8 @@
         {
           "key": "knowledge:typesManager.columns.order",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Order",
             "fr": "Ordre",
@@ -3152,6 +3424,8 @@
         {
           "key": "knowledge:typesManager.columns.stopOffering",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Stop offering",
             "fr": "Ne plus proposer",
@@ -3162,6 +3436,8 @@
         {
           "key": "knowledge:typesManager.flags.default",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Default",
             "fr": "Par défaut",
@@ -3229,6 +3505,8 @@
         {
           "key": "knowledge:dialogs.editLibrary.fields.libraryName",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Library name",
             "fr": "Nom de la bibliothèque",
@@ -3239,6 +3517,8 @@
         {
           "key": "knowledge:dialogs.editLibrary.fields.owner",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Owner",
             "fr": "Propriétaire",
@@ -3249,6 +3529,8 @@
         {
           "key": "knowledge:libraries.restrictedAccess",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Restricted access",
             "fr": "Accès restreint",
@@ -3306,6 +3588,8 @@
         {
           "key": "admin:users.actions.invite",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Invite",
             "fr": "Inviter",
@@ -3316,6 +3600,8 @@
         {
           "key": "admin:users.actions.importCsv",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Import CSV",
             "fr": "Importer CSV",
@@ -3326,6 +3612,8 @@
         {
           "key": "admin:users.actions.disable",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Disable",
             "fr": "Désactiver",
@@ -3336,6 +3624,8 @@
         {
           "key": "admin:users.columns.accountType",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Account type",
             "fr": "Type de compte",
@@ -3346,6 +3636,8 @@
         {
           "key": "admin:users.columns.dataAccess",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Access",
             "fr": "Accès",
@@ -3421,6 +3713,8 @@
         {
           "key": "admin:roles.fields.roleName",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Role name",
             "fr": "Nom du rôle",
@@ -3431,6 +3725,8 @@
         {
           "key": "admin:roles.fields.description",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Description",
             "fr": "Description",
@@ -3441,6 +3737,8 @@
         {
           "key": "admin:roles.actions.newRole",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "New role",
             "fr": "Nouveau rôle",
@@ -3451,6 +3749,8 @@
         {
           "key": "admin:roles.actions.duplicate",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Duplicate",
             "fr": "Dupliquer",
@@ -3524,6 +3824,8 @@
         {
           "key": "admin:dataAccess.columns.person",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Person",
             "fr": "Personne",
@@ -3534,6 +3836,8 @@
         {
           "key": "admin:dataAccess.columns.nodes",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Nodes",
             "fr": "Nœuds",
@@ -3544,6 +3848,8 @@
         {
           "key": "admin:dataAccess.columns.roles",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Roles",
             "fr": "Rôles",
@@ -3554,6 +3860,8 @@
         {
           "key": "admin:dataAccess.importCsv",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Import CSV",
             "fr": "Importer CSV",
@@ -3627,6 +3935,8 @@
         {
           "key": "admin:auditLogs.columns.user",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "User",
             "fr": "Utilisateur",
@@ -3637,6 +3947,8 @@
         {
           "key": "admin:auditLogs.columns.action",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Action",
             "fr": "Action",
@@ -3647,6 +3959,8 @@
         {
           "key": "admin:auditLogs.columns.table",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Table",
             "fr": "Table",
@@ -3657,6 +3971,8 @@
         {
           "key": "admin:auditLogs.details.before",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Before",
             "fr": "Avant",
@@ -3667,6 +3983,8 @@
         {
           "key": "admin:auditLogs.details.after",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "After",
             "fr": "Après",
@@ -3738,6 +4056,8 @@
         {
           "key": "admin:billing.actions.changePlan",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Change plan",
             "fr": "Changer de plan",
@@ -3748,6 +4068,8 @@
         {
           "key": "admin:billing.actions.managePayment",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Manage payment",
             "fr": "Gérer le paiement",
@@ -3758,6 +4080,8 @@
         {
           "key": "admin:billing.fields.vatNumber",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "VAT number",
             "fr": "Numéro de TVA",
@@ -3768,6 +4092,8 @@
         {
           "key": "admin:billing.invoiceDetails.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Invoicing information",
             "fr": "Informations de facturation",
@@ -3842,6 +4168,8 @@
         {
           "key": "admin:auth.entra.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Microsoft Entra ID",
             "fr": "Microsoft Entra ID",
@@ -3852,6 +4180,8 @@
         {
           "key": "admin:auth.entra.tenantId",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Tenant ID",
             "fr": "ID tenant",
@@ -3862,6 +4192,8 @@
         {
           "key": "admin:auth.actions.connect",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Connect",
             "fr": "Connecter",
@@ -3872,6 +4204,8 @@
         {
           "key": "admin:auth.actions.testSignIn",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Test sign-in",
             "fr": "Tester la connexion",
@@ -3882,6 +4216,8 @@
         {
           "key": "admin:auth.sync.syncNow",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Sync now",
             "fr": "Synchroniser maintenant",
@@ -3939,6 +4275,8 @@
         {
           "key": "admin:branding.colors.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Primary colors",
             "fr": "Couleurs primaires",
@@ -3949,6 +4287,8 @@
         {
           "key": "admin:branding.colors.lightModePrimary",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Light mode primary",
             "fr": "Couleur primaire mode clair",
@@ -3959,6 +4299,8 @@
         {
           "key": "admin:branding.colors.darkModePrimary",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Dark mode primary",
             "fr": "Couleur primaire mode sombre",
@@ -3969,6 +4311,8 @@
         {
           "key": "admin:branding.actions.uploadLogo",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Upload logo",
             "fr": "Téléverser le logo",
@@ -3979,6 +4323,8 @@
         {
           "key": "admin:branding.fields.useWorkspaceName",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Use the workspace name",
             "fr": "Utiliser le nom de l'espace de travail",
@@ -3989,6 +4335,8 @@
         {
           "key": "admin:branding.fields.useLightLogoInDark",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Use the light mode logo",
             "fr": "Utiliser le logo du mode clair",
@@ -4047,6 +4395,8 @@
         {
           "key": "admin:sampleData.actions.load",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Load sample data",
             "fr": "Charger les données d'exemple",
@@ -4057,6 +4407,8 @@
         {
           "key": "admin:sampleData.actions.eraseAndStartOver",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Erase everything and start over",
             "fr": "Tout effacer et repartir de zéro",
@@ -4067,6 +4419,8 @@
         {
           "key": "admin:sampleData.strip.status",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Status",
             "fr": "Statut",
@@ -4150,6 +4504,8 @@
         {
           "key": "admin:aiModels.columns.model",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Model",
             "fr": "Modèle",
@@ -4160,6 +4516,8 @@
         {
           "key": "admin:aiModels.columns.default",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Default",
             "fr": "Par défaut",
@@ -4170,6 +4528,8 @@
         {
           "key": "admin:aiModels.columns.priceInput",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Input price / M tokens",
             "fr": "Prix entrée / M tokens",
@@ -4180,6 +4540,8 @@
         {
           "key": "admin:aiModels.dialog.apiKey",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "API key",
             "fr": "Clé API",
@@ -4263,6 +4625,8 @@
         {
           "key": "admin:aiAdmin.provider.modelSelector.label",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Model used by Kad",
             "fr": "Modèle utilisé par Kad",
@@ -4273,6 +4637,8 @@
         {
           "key": "admin:aiAdmin.features.enableChat",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Enable chat",
             "fr": "Activer le chat",
@@ -4283,6 +4649,8 @@
         {
           "key": "admin:aiAdmin.features.enableMcp",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Enable MCP",
             "fr": "Activer MCP",
@@ -4293,6 +4661,8 @@
         {
           "key": "admin:aiAdmin.features.webSearch",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Web search",
             "fr": "Recherche web",
@@ -4303,6 +4673,8 @@
         {
           "key": "admin:aiAdmin.fields.conversationRetentionDays",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Conversation retention (days)",
             "fr": "Conservation des conversations (jours)",
@@ -4313,6 +4685,8 @@
         {
           "key": "admin:aiAdmin.fields.keyMaxLifetimeDays",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Key max lifetime (days)",
             "fr": "Durée de vie maximale de la clé (jours)",
@@ -4323,6 +4697,8 @@
         {
           "key": "admin:aiAdmin.webSearchKey.title",
           "installation": true,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Web search key",
             "fr": "Clé de recherche web",
@@ -4333,6 +4709,8 @@
         {
           "key": "admin:aiAdmin.limits.chatMaxTokens",
           "installation": true,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Maximum length of a Kad answer (tokens)",
             "fr": "Longueur maximale d'une réponse de Kad (jetons)",
@@ -4416,6 +4794,8 @@
         {
           "key": "admin:aiAdmin.overview.tokenUsage",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Token usage",
             "fr": "Utilisation des tokens",
@@ -4426,6 +4806,8 @@
         {
           "key": "admin:aiAdmin.overview.metrics.activeUsers30d",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Active users (30d)",
             "fr": "Utilisateurs actifs (30j)",
@@ -4436,6 +4818,8 @@
         {
           "key": "admin:aiUsage.costs.byAgent",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Cost by agent",
             "fr": "Coût par agent",
@@ -4446,6 +4830,8 @@
         {
           "key": "admin:aiUsage.costs.agentsMonth",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Agents this month",
             "fr": "Agents ce mois-ci",
@@ -4545,6 +4931,34 @@
         {
           "key": "admin:aiAdmin.glpi.title",
           "installation": false,
+          "open": {
+            "kind": "allOf",
+            "rules": [
+              {
+                "kind": "custom",
+                "name": "aiSettingsSurface"
+              },
+              {
+                "kind": "level",
+                "resource": "ai_settings",
+                "level": "admin"
+              }
+            ]
+          },
+          "change": {
+            "kind": "allOf",
+            "rules": [
+              {
+                "kind": "custom",
+                "name": "aiSettingsSurface"
+              },
+              {
+                "kind": "level",
+                "resource": "ai_settings",
+                "level": "admin"
+              }
+            ]
+          },
           "label": {
             "en": "GLPI integration",
             "fr": "Intégration GLPI",
@@ -4555,6 +4969,34 @@
         {
           "key": "admin:aiAdmin.glpi.fields.url",
           "installation": false,
+          "open": {
+            "kind": "allOf",
+            "rules": [
+              {
+                "kind": "custom",
+                "name": "aiSettingsSurface"
+              },
+              {
+                "kind": "level",
+                "resource": "ai_settings",
+                "level": "admin"
+              }
+            ]
+          },
+          "change": {
+            "kind": "allOf",
+            "rules": [
+              {
+                "kind": "custom",
+                "name": "aiSettingsSurface"
+              },
+              {
+                "kind": "level",
+                "resource": "ai_settings",
+                "level": "admin"
+              }
+            ]
+          },
           "label": {
             "en": "GLPI URL",
             "fr": "URL GLPI",
@@ -4565,6 +5007,34 @@
         {
           "key": "admin:aiAdmin.glpi.fields.appToken",
           "installation": false,
+          "open": {
+            "kind": "allOf",
+            "rules": [
+              {
+                "kind": "custom",
+                "name": "aiSettingsSurface"
+              },
+              {
+                "kind": "level",
+                "resource": "ai_settings",
+                "level": "admin"
+              }
+            ]
+          },
+          "change": {
+            "kind": "allOf",
+            "rules": [
+              {
+                "kind": "custom",
+                "name": "aiSettingsSurface"
+              },
+              {
+                "kind": "level",
+                "resource": "ai_settings",
+                "level": "admin"
+              }
+            ]
+          },
           "label": {
             "en": "App token",
             "fr": "Jeton d'application",
@@ -4575,6 +5045,34 @@
         {
           "key": "admin:aiAdmin.glpi.fields.userToken",
           "installation": false,
+          "open": {
+            "kind": "allOf",
+            "rules": [
+              {
+                "kind": "custom",
+                "name": "aiSettingsSurface"
+              },
+              {
+                "kind": "level",
+                "resource": "ai_settings",
+                "level": "admin"
+              }
+            ]
+          },
+          "change": {
+            "kind": "allOf",
+            "rules": [
+              {
+                "kind": "custom",
+                "name": "aiSettingsSurface"
+              },
+              {
+                "kind": "level",
+                "resource": "ai_settings",
+                "level": "admin"
+              }
+            ]
+          },
           "label": {
             "en": "User token",
             "fr": "Jeton utilisateur",
@@ -4585,6 +5083,34 @@
         {
           "key": "admin:aiAdmin.prtg.title",
           "installation": false,
+          "open": {
+            "kind": "allOf",
+            "rules": [
+              {
+                "kind": "custom",
+                "name": "aiSettingsSurface"
+              },
+              {
+                "kind": "level",
+                "resource": "ai_settings",
+                "level": "admin"
+              }
+            ]
+          },
+          "change": {
+            "kind": "allOf",
+            "rules": [
+              {
+                "kind": "custom",
+                "name": "aiSettingsSurface"
+              },
+              {
+                "kind": "level",
+                "resource": "ai_settings",
+                "level": "admin"
+              }
+            ]
+          },
           "label": {
             "en": "Monitoring: PRTG",
             "fr": "Supervision: PRTG",
@@ -4595,6 +5121,34 @@
         {
           "key": "admin:aiAdmin.prtg.fields.baseUrl",
           "installation": false,
+          "open": {
+            "kind": "allOf",
+            "rules": [
+              {
+                "kind": "custom",
+                "name": "aiSettingsSurface"
+              },
+              {
+                "kind": "level",
+                "resource": "ai_settings",
+                "level": "admin"
+              }
+            ]
+          },
+          "change": {
+            "kind": "allOf",
+            "rules": [
+              {
+                "kind": "custom",
+                "name": "aiSettingsSurface"
+              },
+              {
+                "kind": "level",
+                "resource": "ai_settings",
+                "level": "admin"
+              }
+            ]
+          },
           "label": {
             "en": "Server address",
             "fr": "Adresse du serveur",
@@ -4605,6 +5159,34 @@
         {
           "key": "admin:aiAdmin.prtg.fields.apiKey",
           "installation": false,
+          "open": {
+            "kind": "allOf",
+            "rules": [
+              {
+                "kind": "custom",
+                "name": "aiSettingsSurface"
+              },
+              {
+                "kind": "level",
+                "resource": "ai_settings",
+                "level": "admin"
+              }
+            ]
+          },
+          "change": {
+            "kind": "allOf",
+            "rules": [
+              {
+                "kind": "custom",
+                "name": "aiSettingsSurface"
+              },
+              {
+                "kind": "level",
+                "resource": "ai_settings",
+                "level": "admin"
+              }
+            ]
+          },
           "label": {
             "en": "API key",
             "fr": "Clé API",
@@ -4615,6 +5197,16 @@
         {
           "key": "admin:integrations.netbox.title",
           "installation": false,
+          "open": {
+            "kind": "level",
+            "resource": "infrastructure",
+            "level": "admin"
+          },
+          "change": {
+            "kind": "level",
+            "resource": "infrastructure",
+            "level": "admin"
+          },
           "label": {
             "en": "Netbox inventory",
             "fr": "Inventaire Netbox",
@@ -4705,18 +5297,34 @@
       },
       "settings": [
         {
-          "key": "admin:emailSettings.choice.label",
+          "key": "admin:emailSettings.choice.smtp",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
-            "en": "Send through",
-            "fr": "Envoi par",
-            "de": "Senden über",
-            "es": "Enviar mediante"
+            "en": "SMTP server",
+            "fr": "Serveur SMTP",
+            "de": "SMTP-Server",
+            "es": "Servidor SMTP"
+          }
+        },
+        {
+          "key": "admin:emailSettings.choice.resend",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Resend",
+            "fr": "Resend",
+            "de": "Resend",
+            "es": "Resend"
           }
         },
         {
           "key": "admin:emailSettings.smtp.host",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Server address",
             "fr": "Adresse du serveur",
@@ -4727,6 +5335,8 @@
         {
           "key": "admin:emailSettings.smtp.port",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Port",
             "fr": "Port",
@@ -4737,6 +5347,8 @@
         {
           "key": "admin:emailSettings.smtp.secure",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Implicit TLS",
             "fr": "TLS implicite",
@@ -4747,6 +5359,8 @@
         {
           "key": "admin:emailSettings.smtp.user",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "User name",
             "fr": "Nom d'utilisateur",
@@ -4757,6 +5371,8 @@
         {
           "key": "admin:emailSettings.smtp.from",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Sender",
             "fr": "Expéditeur",
@@ -4767,6 +5383,8 @@
         {
           "key": "admin:emailSettings.resend.key",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "API key",
             "fr": "Clé d'API",
@@ -4859,6 +5477,8 @@
         {
           "key": "admin:scheduledTasks.columns.schedule",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Schedule",
             "fr": "Planification",
@@ -4869,6 +5489,8 @@
         {
           "key": "admin:scheduledTasks.columns.enabled",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Enabled",
             "fr": "Activé",
@@ -4879,6 +5501,8 @@
         {
           "key": "admin:scheduledTasks.columns.lastRun",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Last run",
             "fr": "Dernière exécution",
@@ -4889,6 +5513,8 @@
         {
           "key": "admin:scheduledTasks.actions.runNow",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Run now",
             "fr": "Exécuter maintenant",
@@ -4940,6 +5566,8 @@
         {
           "key": "admin:tenants.columns.status",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Status",
             "fr": "Statut",
@@ -4950,6 +5578,8 @@
         {
           "key": "admin:tenants.actions.freeze",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Freeze",
             "fr": "Geler",
@@ -4960,6 +5590,8 @@
         {
           "key": "admin:tenants.actions.unfreeze",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Unfreeze",
             "fr": "Dégeler",
@@ -4970,6 +5602,8 @@
         {
           "key": "admin:tenants.actions.savePlan",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Save plan",
             "fr": "Enregistrer le plan",
@@ -4980,6 +5614,8 @@
         {
           "key": "admin:tenants.actions.markInternal",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Mark as internal tenant",
             "fr": "Marquer comme tenant interne",
@@ -5031,6 +5667,8 @@
         {
           "key": "admin:trials.call.title",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Discovery call",
             "fr": "Appel découverte",
@@ -5041,6 +5679,8 @@
         {
           "key": "admin:trials.call.date",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Date and time",
             "fr": "Date et heure",
@@ -5051,6 +5691,8 @@
         {
           "key": "admin:trials.call.note",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Note",
             "fr": "Note",
@@ -5061,6 +5703,8 @@
         {
           "key": "admin:trials.call.status",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Status",
             "fr": "État",
@@ -5112,6 +5756,8 @@
         {
           "key": "admin:coaTemplates.columns.code",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Code",
             "fr": "Code",
@@ -5122,6 +5768,8 @@
         {
           "key": "admin:coaTemplates.columns.scope",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Scope",
             "fr": "Portée",
@@ -5132,6 +5780,8 @@
         {
           "key": "admin:coaTemplates.columns.version",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Version",
             "fr": "Version",
@@ -5142,6 +5792,8 @@
         {
           "key": "admin:coaTemplates.columns.loadedByDefault",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Loaded by default",
             "fr": "Chargé par défaut",
@@ -5193,6 +5845,8 @@
         {
           "key": "admin:standardAccounts.columns.accountNumber",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Account number",
             "fr": "Numéro de compte",
@@ -5203,6 +5857,8 @@
         {
           "key": "admin:standardAccounts.columns.nature",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Used for",
             "fr": "Utilisé pour",
@@ -5213,6 +5869,8 @@
         {
           "key": "admin:standardAccounts.columns.consolidationAccountNumber",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Consolidation account number",
             "fr": "Numéro de compte de consolidation",
@@ -5223,6 +5881,8 @@
         {
           "key": "admin:standardAccounts.actions.importCsv",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Import CSV",
             "fr": "Importer CSV",
@@ -5274,6 +5934,8 @@
         {
           "key": "admin:platformAi.cards.provider",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Built-in AI provider",
             "fr": "Fournisseur d'IA intégré",
@@ -5284,6 +5946,8 @@
         {
           "key": "admin:platformAi.fields.apiKey",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "API key",
             "fr": "Clé API",
@@ -5294,6 +5958,8 @@
         {
           "key": "admin:platformAi.fields.disclosureName",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Provider name shown to customers",
             "fr": "Nom du fournisseur affiché aux clients",
@@ -5304,6 +5970,8 @@
         {
           "key": "admin:platformAi.cards.includedLimits",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Limits of the included model",
             "fr": "Limites du modèle inclus",
@@ -5314,6 +5982,8 @@
         {
           "key": "admin:platformAi.planLimits.monthlyLimit",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Monthly messages included per organization",
             "fr": "Messages mensuels inclus par organisation",
@@ -5365,6 +6035,8 @@
         {
           "key": "admin:opsDashboard.cards.requestsPerMinute",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Requests / min",
             "fr": "Requêtes / min",
@@ -5375,6 +6047,8 @@
         {
           "key": "admin:opsDashboard.cards.poolUtilization",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Pool utilization",
             "fr": "Utilisation du pool",
@@ -5385,6 +6059,8 @@
         {
           "key": "admin:opsDashboard.cards.loginFailures",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Login failures",
             "fr": "Échecs de connexion",
@@ -5395,6 +6071,8 @@
         {
           "key": "admin:opsDashboard.cards.eventLoopP99",
           "installation": false,
+          "open": null,
+          "change": null,
           "label": {
             "en": "Event loop P99",
             "fr": "Event Loop P99",

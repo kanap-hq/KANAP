@@ -251,6 +251,23 @@ export const ORGANIZATION_SETTINGS_PAGES: SettingsPageEntry[] = [
     ],
     open: anyOf(aiSettingsAdmin, level('infrastructure', 'admin')),
     change: anyOf(aiSettingsAdmin, level('infrastructure', 'admin')),
+    // GLPI and PRTG are shown with the AI settings, Netbox with the infrastructure (`AdminIntegrationsPage`).
+    cards: [
+      {
+        settingKeys: [
+          'admin:aiAdmin.glpi.title',
+          'admin:aiAdmin.glpi.fields.url',
+          'admin:aiAdmin.glpi.fields.appToken',
+          'admin:aiAdmin.glpi.fields.userToken',
+          'admin:aiAdmin.prtg.title',
+          'admin:aiAdmin.prtg.fields.baseUrl',
+          'admin:aiAdmin.prtg.fields.apiKey',
+        ],
+        open: aiSettingsAdmin,
+        change: aiSettingsAdmin,
+      },
+      { settingKeys: ['admin:integrations.netbox.title'], open: level('infrastructure', 'admin'), change: level('infrastructure', 'admin') },
+    ],
     availability: {},
     doc: { page: 'integrations' },
   },
