@@ -776,19 +776,30 @@ export default function MultiChoiceField<T>({
                   inputProps={{ 'aria-hidden': true, tabIndex: -1 }}
                   sx={{ p: 0, mr: 1, flex: 'none', '& .MuiSvgIcon-root': { fontSize: 18 } }}
                 />
-                <Box
-                  component="span"
-                  sx={windowed
-                    ? { minWidth: 0, flex: '1 1 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
-                    : { minWidth: 0, flex: '1 1 auto' }}
-                >
-                  {text}
-                </Box>
-                {note ? (
-                  <Box component="span" sx={{ flex: 'none', ml: 'auto', pl: '12px', fontSize: 12, color: 'kanap.text.tertiary' }}>
-                    {note}
+                {note && !windowed ? (
+                  // A row with a note: the note on the right of its label when the row holds both, else under
+                  // it. The label takes the rest of its line and breaks a word too long for the list.
+                  <Box component="span" sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '12px', minWidth: 0, flex: '1 1 auto' }}>
+                    <Box component="span" sx={{ minWidth: 0, flex: '1 1 auto', overflowWrap: 'anywhere' }}>{text}</Box>
+                    <Box component="span" sx={{ minWidth: 0, flex: '0 1 auto', fontSize: 12, color: 'kanap.text.tertiary' }}>{note}</Box>
                   </Box>
-                ) : null}
+                ) : (
+                  <>
+                    <Box
+                      component="span"
+                      sx={windowed
+                        ? { minWidth: 0, flex: '1 1 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
+                        : { minWidth: 0, flex: '1 1 auto' }}
+                    >
+                      {text}
+                    </Box>
+                    {note ? (
+                      <Box component="span" sx={{ flex: 'none', ml: 'auto', pl: '12px', fontSize: 12, color: 'kanap.text.tertiary' }}>
+                        {note}
+                      </Box>
+                    ) : null}
+                  </>
+                )}
                 {hint ? <span id={hintId} hidden>{hint}</span> : null}
               </li>
             );

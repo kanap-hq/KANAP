@@ -230,6 +230,23 @@ describe('MultiChoiceField open', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  // jsdom lays nothing out: this reads what the row declares, which keeps the label and its note
+  // apart at any width (the note goes under a label that leaves it no room on its line).
+  it('lets a row with a note wrap its note under its label rather than draw one over the other', () => {
+    renderField({ getOptionNote: (currency) => (currency.code === 'EUR' ? 'Reporting currency' : undefined) });
+    const listbox = open();
+    const note = within(within(listbox).getByRole('option', { name: /EUR/ })).getByText('Reporting currency');
+    const row = getComputedStyle(note.parentElement!);
+    const label = getComputedStyle(note.previousElementSibling!);
+    expect({
+      row: [row.display, row.flexWrap, row.minWidth],
+      label: [label.flexGrow, label.minWidth, label.overflowWrap],
+      note: [getComputedStyle(note).flexShrink, getComputedStyle(note).minWidth],
+    }).toEqual({ row: ['flex', 'wrap', '0px'], label: ['1', '0px', 'anywhere'], note: ['1', '0px'] });
+    // A row without a note keeps its single line.
+    expect(within(within(listbox).getByRole('option', { name: /USD/ })).getByText(/USD/).parentElement).toHaveAttribute('role', 'option');
+  });
+
   it('shows a row held anyway ticked, inactive and first, and never sends it', () => {
     const { onChange } = renderField({
       value: [byCode('USD')],
