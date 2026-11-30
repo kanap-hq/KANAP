@@ -280,6 +280,17 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
   // Whether the grid shows the image it was given, said once per image.
   const [api, setApi] = useState<GridApi | null>(null);
   const [root, setRoot] = useState<HTMLElement | null>(null);
+  // The page's width read once the box is in it, before AG Grid is made: the layout of the first drawing
+  // is the one the page's width gives, not a wide one until the page's observer reports. A page that is
+  // not laid out (no width) waits for that report.
+  const attachRoot = useCallback((element: HTMLElement | null) => {
+    setRoot(element);
+    const page = element?.parentElement;
+    if (!page || typeof ResizeObserver === 'undefined' || page.clientWidth === 0) return;
+    const style = getComputedStyle(page);
+    setAvailable(Math.round(page.clientWidth - (Number.parseFloat(style.paddingLeft) || 0) - (Number.parseFloat(style.paddingRight) || 0)));
+    setBars(scrollBarsAround(page));
+  }, []);
   const { onGridReady } = gridProps;
   const handleGridReady = useCallback((event: GridReadyEvent<Row>) => {
     setApi(event.api as GridApi);
@@ -341,7 +352,7 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
   const containerStyle = useMemo(() => (narrowHeight ? { height: narrowHeight } : undefined), [narrowHeight]);
   return (
     <Box
-      ref={setRoot}
+      ref={attachRoot}
       component={AgGridBox}
       sx={{
         ...LIST_SX,

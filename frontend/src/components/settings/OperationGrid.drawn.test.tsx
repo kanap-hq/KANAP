@@ -124,15 +124,17 @@ function layOut(available: number, { bar, rowHeights = false }: {
   // The page's width, scroll bar included, as the browser gives it.
   Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
     configurable: true,
-    get(this: HTMLElement) { return box && this === box.parentElement ? room : 0; },
+    get(this: HTMLElement) { return isPage(this) ? room : 0; },
   });
   // The grid's box: the one holding the grid's text probes.
   const isBox = (element: Element) => !!element.querySelector(':scope > div[aria-hidden] > div > [data-font]');
+  // The box's page, from the box's first drawing on.
+  const isPage = (element: Element) => [...element.children].some(isBox);
   // The width AG Grid reads of its frame: the page's, up to the box's widest, inside the frame's borders.
   Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
     configurable: true,
     get(this: HTMLElement) {
-      if (box && this === box.parentElement) return room - shownBar;
+      if (isPage(this)) return room - shownBar;
       if (!this.classList.contains('ag-root-wrapper')) return 0;
       const widest = Number.parseFloat(getComputedStyle(this.closest('[aria-busy], .MuiBox-root') ?? box ?? this).maxWidth);
       return Math.min(room - shownBar, Number.isFinite(widest) ? widest : room) - 2;
@@ -710,6 +712,40 @@ describe('OperationGrid, drawn', () => {
     const threshold = () => api!.getColumns()!.reduce((sum, column) => sum + (column.getColDef().minWidth ?? 0), 0) + 2 + 17 + 2;
     return { page, show, threshold, view };
   }
+
+  // A page narrower than the lines need (the line of `linesPage`, measured there): the grid is made in the
+  // narrow layout, never wide first.
+  it('draws its first drawing in the layout the page\'s width gives, before the page\'s observer reports', async () => {
+    const { threshold, page, view } = linesPage(() => 0);
+    await waitFor(() => { page.report(); expect(page.look().height).not.toBeNull(); }, { timeout: 3000 });
+    const narrowWidth = threshold() - 5;
+    view.unmount();
+    page.stop();
+    const fresh = layOut(narrowWidth);
+    const layouts: string[] = [];
+    const classes = new MutationObserver((records) => {
+      for (const record of records) {
+        const target = record.target as HTMLElement;
+        if (target.classList.contains('ag-root-wrapper-body')) layouts.push(target.className.includes('ag-layout-auto-height') ? 'wide' : 'narrow');
+      }
+    });
+    classes.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <div>
+          <OperationGrid<Row> columns={COLUMNS} rowData={rows('Line 1')} pinnedColumn="name" getRowId={(p) => p.data.id} loading drawKey="first" onDrawn={vi.fn()} />
+        </div>
+      </ThemeProvider>,
+    );
+    for (const record of classes.takeRecords()) {
+      const target = record.target as HTMLElement;
+      if (target.classList.contains('ag-root-wrapper-body')) layouts.push(target.className.includes('ag-layout-auto-height') ? 'wide' : 'narrow');
+    }
+    classes.disconnect();
+    // Before any report of the page's observer: narrow, and never wide on the way.
+    expect({ now: fresh.look().wide ? 'wide' : 'narrow', before: layouts.filter((layout) => layout === 'wide') }).toEqual({ now: 'narrow', before: [] });
+    fresh.stop();
+  });
 
   // A tall image brings the page's 10 px scroll bar, a short one takes it away: at a page just wide enough,
   // and a pixel short of it, each image is drawn in the layout the page's width without its bar gives.
