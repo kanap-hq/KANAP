@@ -1640,5 +1640,11 @@ describe('lists written again whole', () => {
         'Costed lines | 2 people × 400 per day, full time, Jan to Dec | (none)',
         'Costed lines | (none) | 3 people × 400 per day, full time, Jan to Dec',
       ]);
+    // Two lines of one description, one of them changed: its unchanged twin pairs first, then the
+    // description is unique among the lines left, and the change reads field by field.
+    expect(lines('spend_round_inputs',
+      { lines: [costed(ids[0], 1, { label: 'Dev', quantity: '2' }), costed(ids[1], 2, { label: 'Dev', quantity: '5' })] },
+      { lines: [costed(ids[2], 1, { label: 'Dev', quantity: '3' }), costed(ids[3], 2, { label: 'Dev', quantity: '5' })] }))
+      .toEqual(['Costed lines › Dev › Quantity | 2 | 3']);
   });
 });

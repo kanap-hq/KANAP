@@ -670,12 +670,16 @@ function rewrittenPlaces(table: string, key: string, before: unknown, after: unk
         const i = fromContent.findIndex((text, index) => fromKeys[index] === null && text === content(item));
         if (i >= 0) fromKeys[i] = toKeys[j] = `[=${++pairs}]`;
       });
-      const count = (list: Record<string, unknown>[], name: string) => list.filter((item) => ownName(item) === name).length;
+      // Among the elements still unpaired only: an identical twin already paired does not count.
+      const free = (list: Record<string, unknown>[], keys: Array<string | null>, name: string) =>
+        list.map((item, index) => index).filter((index) => keys[index] === null && ownName(list[index]) === name);
       to.forEach((item, j) => {
         const name = ownName(item);
-        if (toKeys[j] !== null || !name || count(to, name) !== 1 || count(from, name) !== 1) return;
-        const i = from.findIndex((other) => ownName(other) === name);
-        if (fromKeys[i] === null) fromKeys[i] = toKeys[j] = `[=${++pairs}]`;
+        if (toKeys[j] !== null || !name) return;
+        const toFree = free(to, toKeys, name);
+        const fromFree = free(from, fromKeys, name);
+        if (toFree.length !== 1 || fromFree.length !== 1) return;
+        fromKeys[fromFree[0]] = toKeys[j] = `[=${++pairs}]`;
       });
       out.before.set(key, fromKeys.map((value, index) => value ?? `[-${index + 1}]`));
       out.after.set(key, toKeys.map((value, index) => value ?? `[+${index + 1}]`));
