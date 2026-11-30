@@ -2418,11 +2418,20 @@ function isCleanText(value: unknown): value is string {
 
 /** One field of a filter form, said in the reader's format; null when its value is not of the form's kind. */
 function filterField(field: string, kind: FilterFieldKind, value: unknown, context: AuditValueContext): ExportPiece | null {
-  if (kind === 'number') return typeof value === 'number' && Number.isFinite(value) ? plainPiece(value.toLocaleString(context.locale, { maximumFractionDigits: 20 })) : null;
+  if (kind === 'number') {
+    // A number written in plain decimals, said in the reader's format only when that keeps every digit.
+    if (typeof value !== 'number' || !/^-?\d+(\.\d+)?$/.test(String(value))) return null;
+    const parts = new Intl.NumberFormat(context.locale, { maximumFractionDigits: 20 }).formatToParts(value);
+    const digits = parts.map((part) => (part.type === 'group' ? '' : part.type === 'decimal' ? '.' : part.type === 'minusSign' ? '-' : part.value)).join('');
+    return digits === String(value) ? plainPiece(parts.map((part) => part.value).join('')) : null;
+  }
   if (kind === 'date') {
-    // The grid's date (`2026-01-31 00:00:00`): the server compares by day.
-    const day = typeof value === 'string' ? /^(\d{4}-\d{2}-\d{2})(?: 00:00:00)?$/.exec(value) : null;
-    const said = day ? dateText(day[1], context.locale) : null;
+    // The grid's date (`2026-01-31 00:00:00`), a day of the calendar: the server compares by day.
+    const day = typeof value === 'string' ? /^(\d{4})-(\d{2})-(\d{2})(?: 00:00:00)?$/.exec(value) : null;
+    if (!day) return null;
+    const date = new Date(Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3])));
+    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== `${day[1]}-${day[2]}-${day[3]}`) return null;
+    const said = dateText(`${day[1]}-${day[2]}-${day[3]}`, context.locale);
     return said ? plainPiece(said) : null;
   }
   return isCleanText(value) ? filterToken(field, value, context) : null;
