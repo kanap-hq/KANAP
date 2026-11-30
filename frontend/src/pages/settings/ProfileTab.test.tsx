@@ -136,6 +136,21 @@ describe('ProfileTab', () => {
     expect(api.patch).not.toHaveBeenCalled();
   });
 
+  it('drops a text not sent yet on Escape, and shows the stored value again', async () => {
+    vi.useFakeTimers();
+    renderTab();
+    const last = screen.getByLabelText('Last name');
+    fireEvent.focus(last);
+    fireEvent.change(last, { target: { value: 'Byron' } });
+    fireEvent.keyDown(last, { key: 'Escape' });
+    expect(last).toHaveValue('Lovelace');
+    fireEvent.blur(last);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1500);
+    });
+    expect(api.patch).not.toHaveBeenCalled();
+  });
+
   it('shows a refusal under its field and the stored value again', async () => {
     api.patch.mockRejectedValueOnce({ response: { status: 400, data: { code: 'INVALID_LOCALE', message: 'Invalid locale.' } } });
     renderTab();

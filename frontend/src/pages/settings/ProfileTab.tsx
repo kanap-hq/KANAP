@@ -92,6 +92,12 @@ function ProfileText({ field, label, placeholder, stored, fromDirectory, autosav
             autosave.commit();
           }}
           onChange={(event) => onType(event.target.value)}
+          onKeyDown={(event) => {
+            // Escape drops what was typed and not sent yet: the stored value shows again.
+            if (event.key !== 'Escape' || fromDirectory) return;
+            autosave.type(field, null);
+            revert(draft);
+          }}
         />
       )}
     </SettingField>
