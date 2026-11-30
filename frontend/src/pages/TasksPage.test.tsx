@@ -308,7 +308,10 @@ describe('TasksPage priority, phase, assignee and requestor columns', () => {
     onTestFinished(() => { vi.mocked(api.get).mockImplementation(previous as any); });
     vi.mocked(api.get).mockImplementation(async (url: string, config?: any) => {
       if (url === '/tasks/filter-values') {
-        expect(config?.params).toEqual({ fields: 'priority_level,assignee_name' });
+        expect(config?.params).toEqual({
+          fields: 'priority_level,assignee_name',
+          filters: JSON.stringify({ status: { filterType: 'set', values: ['open'] } }),
+        });
         return { data: { priority_level: ['high', 'low'], assignee_name: ['Ana Martin', null] } } as any;
       }
       return (previous as any)(url, config);
@@ -325,6 +328,31 @@ describe('TasksPage priority, phase, assignee and requestor columns', () => {
     expect(grid.props!.initialState.filter.filterModel).toEqual({
       assignee_name: { filterType: 'set', values: ['Ana Martin'] },
       status: { filterType: 'set', values: ['open'] },
+    });
+    view.unmount();
+  });
+
+  it('reads the values under the other filters of the address, as the list opens them', async () => {
+    const { default: api } = await import('../api');
+    const previous = vi.mocked(api.get).getMockImplementation();
+    onTestFinished(() => { vi.mocked(api.get).mockImplementation(previous as any); });
+    vi.mocked(api.get).mockImplementation(async (url: string, config?: any) => {
+      if (url === '/tasks/filter-values') {
+        // Without a status filter the server leaves done tasks out, and their assignee with them.
+        const doneShown = String(config?.params?.filters ?? '').includes('"done"');
+        return { data: { assignee_name: doneShown ? ['Ana Martin', 'Old Hand'] : ['Ana Martin'] } } as any;
+      }
+      return (previous as any)(url, config);
+    });
+    const filters = {
+      assignee_name: { filterType: 'text', type: 'equals', filter: 'Old Hand' },
+      status: { filterType: 'set', values: ['done'] },
+    };
+    const view = renderTasks(`?filters=${encodeURIComponent(JSON.stringify(filters))}`);
+    await waitFor(() => expect(grid.props?.initialState?.filter?.filterModel).toBeTruthy());
+    expect(grid.props!.initialState.filter.filterModel).toEqual({
+      assignee_name: { filterType: 'set', values: ['Old Hand'] },
+      status: { filterType: 'set', values: ['done'] },
     });
     view.unmount();
   });

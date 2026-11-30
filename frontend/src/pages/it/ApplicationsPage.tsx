@@ -204,9 +204,14 @@ export default function ApplicationsPage() {
   const urlFilterState = useUrlFilterModel(location.search, '/applications');
   // A column that offered a text filter before it offered its values opens on the one value an
   // "equal to" named, or else without a filter.
-  const restoredState = useRestoredSetColumnModels(urlFilterState.model, APPLICATION_SET_COLUMNS_ONCE_TEXT, '/applications/filter-values');
-  const restoredFilters = restoredState.model;
   const searchFilters = useMemo(() => applicationFiltersFromSearch(location.search), [location.search]);
+  const restoredState = useRestoredSetColumnModels(
+    urlFilterState.model,
+    APPLICATION_SET_COLUMNS_ONCE_TEXT,
+    '/applications/filter-values',
+    searchFilters,
+  );
+  const restoredFilters = restoredState.model;
   const urlFilters = useMemo(
     () => (searchFilters ? { ...(restoredFilters || {}), ...searchFilters } : restoredFilters),
     [searchFilters, restoredFilters],

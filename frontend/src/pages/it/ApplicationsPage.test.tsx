@@ -587,6 +587,27 @@ describe('ApplicationsPage default lifecycle filter', () => {
     expect(lastProps().initialState!.filter!.filterModel).toEqual({ supplier_name: { filterType: 'set', values: ['Sage'] } });
   });
 
+  it('reads the values of a supplier link under its other filters, retired applications included', async () => {
+    const lifecycle = { filterType: 'set', values: ['proposed', 'active', 'deprecated', 'retired'] };
+    vi.mocked(api.get).mockImplementation(async (url: string, config?: any) => {
+      if (url === '/it-ops/settings') return { data: { lifecycleStates: LIFECYCLE } } as any;
+      if (url === '/applications/filter-values') {
+        // The column's own filter stays out; without a lifecycle filter the server hides retired ones.
+        expect(config?.params).toEqual({ fields: 'supplier_name', filters: JSON.stringify({ lifecycle }) });
+        return { data: { supplier_name: ['Legacy Soft', 'Sage'] } } as any;
+      }
+      return { data: Object.assign([], { items: [] }) } as any;
+    });
+    // Every application of this supplier is retired: the link shows every lifecycle.
+    const filters = { supplier_name: { filterType: 'text', type: 'equals', filter: 'Legacy Soft' }, lifecycle };
+    renderPage(`?filters=${encodeURIComponent(JSON.stringify(filters))}`);
+    await waitFor(() => expect(lastProps().initialState?.filter?.filterModel).toBeTruthy());
+    expect(lastProps().initialState!.filter!.filterModel).toEqual({
+      supplier_name: { filterType: 'set', values: ['Legacy Soft'] },
+      lifecycle,
+    });
+  });
+
   it('opens a column without the text filter a saved address gave it, and keeps every other filter', async () => {
     const filters = {
       // A supplier the column does not list as such (the case differs): left out.

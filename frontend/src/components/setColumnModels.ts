@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import api from '../api';
+import { getWithListContext } from '../lib/listContext';
 import { useUrlFilterModel } from '../hooks/useListContextSearch';
 
 /**
@@ -72,20 +72,45 @@ export function restoreSetColumnModels<M extends FilterModel>(
 }
 
 /**
+ * The filters the column values are read under: those of `model` the list keeps as they are (every
+ * column but `rule.columns`, and their set models), plus `extraFilters`. The server then applies
+ * the same defaults as on the list (retired or done records hidden unless a filter names them).
+ */
+export function setColumnValuesFilters(
+  model: FilterModel,
+  rule: SetColumnsOnceText,
+  extraFilters?: Record<string, unknown> | null,
+): Record<string, unknown> {
+  const kept: Record<string, unknown> = {};
+  for (const [column, entry] of Object.entries(model ?? {})) {
+    if (!rule.columns.includes(column) || isSetModel(entry)) kept[column] = entry;
+  }
+  return { ...kept, ...(extraFilters ?? {}) };
+}
+
+/**
  * `restoreSetColumnModels` on the filters a page opens with. When one of them is "equal to" a value
- * on a single-value column, the values of those columns are read once from `valuesEndpoint`
- * (`fields=`, no other filter); `ready` stays false until then. Values that cannot be read leave
- * those filters out.
+ * on a single-value column, the values of those columns are read once from `valuesEndpoint`, under
+ * the other filters the list opens with (`setColumnValuesFilters`; `extraFilters`, those the
+ * address adds outside `filters`); `ready` stays false until then. Values that cannot be read
+ * leave those filters out.
  */
 export function useRestoredSetColumnModels<M extends FilterModel>(
   model: M,
   rule: SetColumnsOnceText,
   valuesEndpoint: string,
+  extraFilters?: Record<string, unknown> | null,
 ): { ready: boolean; model: M } {
   const fields = setColumnValuesToCheck(model, rule);
+  const others = fields.length > 0 ? setColumnValuesFilters(model, rule, extraFilters) : {};
+  const othersJson = Object.keys(others).length > 0 ? JSON.stringify(others) : '';
   const values = useQuery({
-    queryKey: ['set-column-restore', valuesEndpoint, fields.join(',')],
-    queryFn: async () => (await api.get<Record<string, unknown[]>>(valuesEndpoint, { params: { fields: fields.join(',') } })).data ?? {},
+    queryKey: ['set-column-restore', valuesEndpoint, fields.join(','), othersJson],
+    queryFn: async () => {
+      const params: Record<string, unknown> = { fields: fields.join(',') };
+      if (othersJson) params.filters = othersJson;
+      return (await getWithListContext<Record<string, unknown[]>>(valuesEndpoint, params)).data ?? {};
+    },
     enabled: fields.length > 0,
     staleTime: 60_000,
     retry: false,
