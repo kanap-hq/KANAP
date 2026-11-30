@@ -178,3 +178,39 @@ describe('AdminTenantsPage internal tenant', () => {
     expect(payload).not.toHaveProperty('trial_end');
   });
 });
+
+describe('AdminTenantsPage status filter', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    current = expiredTrial;
+    (api.get as any).mockImplementation((url: string) => {
+      if (url === '/admin/tenants') return Promise.resolve({ data: { items: [current], total: 1, page: 1, limit: 10 } });
+      throw new Error(`Unexpected GET ${url}`);
+    });
+  });
+
+  const listParams = () => (api.get as any).mock.calls.filter(([url]: [string]) => url === '/admin/tenants').map(([, config]: any) => config.params.status);
+
+  it('asks for several statuses, comma separated in the order of the list, and every status once cleared', async () => {
+    renderPage();
+    const field = await screen.findByRole('combobox', { name: /^Status/ });
+    expect(field.textContent).toBe('All');
+    expect(listParams()).toEqual([undefined]);
+
+    fireEvent.mouseDown(field);
+    const listbox = await screen.findByRole('listbox');
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Deleted' }));
+    await waitFor(() => expect(listParams().at(-1)).toBe('deleted'));
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Frozen' }));
+    await waitFor(() => expect(listParams().at(-1)).toBe('frozen,deleted'));
+    expect(field.textContent).toContain('Frozen');
+
+    // Every status ticked reads as all of them; unticking each, back to no filter.
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Active' }));
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Deleting' }));
+    await waitFor(() => expect(listParams().at(-1)).toBe('active,frozen,deleting,deleted'));
+    expect(field.textContent).toBe('All');
+    fireEvent.click(within(listbox).getByRole('option', { name: 'All' }));
+    await waitFor(() => expect(listParams().at(-1)).toBeUndefined());
+  });
+});
