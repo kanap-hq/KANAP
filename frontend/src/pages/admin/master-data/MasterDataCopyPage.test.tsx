@@ -30,7 +30,9 @@ vi.mock('ag-grid-react', async (importOriginal) => {
   };
 });
 vi.mock('../../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
-vi.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true }) }));
+// The rights of the person: every one, less the resources named here.
+const denied = vi.hoisted(() => new Set<string>());
+vi.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: (resource: string) => !denied.has(resource) }) }));
 // The freeze of the destination year: read, or still being read (`freezeState.loading`).
 const freezeState = vi.hoisted(() => ({ loading: false }));
 vi.mock('../../../hooks/useFreezeState', () => ({ useFreezeState: () => ({ data: undefined, isLoading: freezeState.loading }) }));
@@ -312,6 +314,40 @@ describe('MasterDataCopyPage preview and copy', () => {
     await waitFor(() => expect(copyMasterData).toHaveBeenLastCalledWith(expect.objectContaining({
       dryRun: true, includeCompanies: true, includeDepartments: true, companyMetrics: ['turnover', 'headcount'],
     })));
+  });
+
+  // A person who administers one source only: the other stays in the list, inactive with its reason, and
+  // never goes to the server; the field starts on the source the person administers.
+  it.each([
+    { administers: 'companies', other: 'departments', otherName: 'admin.freeze.scopeDepartments', name: 'admin.freeze.scopeCompanies' },
+    { administers: 'departments', other: 'companies', otherName: 'admin.freeze.scopeCompanies', name: 'admin.freeze.scopeDepartments' },
+  ])('keeps the source a person does not administer inactive and out of the preview ($administers only)', async ({ administers, other, otherName, name }) => {
+    denied.add(other).add('budget_ops');
+    try {
+      vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
+      renderPage();
+      const sent = { includeCompanies: administers === 'companies', includeDepartments: administers === 'departments' };
+      await waitFor(() => expect(copyMasterData).toHaveBeenLastCalledWith(expect.objectContaining({ dryRun: true, ...sent })));
+      const field = screen.getByRole('combobox', { name: 'admin.copy.dataSources' });
+      expect(field.textContent).toBe(name);
+      fireEvent.mouseDown(field);
+      const listbox = within(await screen.findByRole('listbox'));
+      const locked = listbox.getByRole('option', { name: new RegExp(otherName) });
+      expect(locked).toHaveAttribute('aria-disabled', 'true');
+      expect(locked).toHaveAttribute('aria-selected', 'false');
+      expect(locked).toHaveTextContent('admin.copy.noAdminAccess');
+      expect(listbox.getByRole('option', { name: new RegExp(name) })).not.toHaveTextContent('admin.copy.noAdminAccess');
+      const calls = vi.mocked(copyMasterData).mock.calls.length;
+      fireEvent.click(locked);
+      expect(locked).toHaveAttribute('aria-selected', 'false');
+      fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+      expect(field.textContent).toBe(name);
+      expect(vi.mocked(copyMasterData).mock.calls.length).toBe(calls);
+      expect(vi.mocked(copyMasterData).mock.calls.every(([payload]) => payload.includeCompanies === sent.includeCompanies && payload.includeDepartments === sent.includeDepartments)).toBe(true);
+    } finally {
+      denied.clear();
+    }
   });
 
   it('holds every column of the grid within the grid of a 1,280 px window, outside the page frame, and keeps the name in view in a narrower one', async () => {
