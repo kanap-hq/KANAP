@@ -577,7 +577,8 @@ export default function MultiChoiceField<T>({
       if (value.length > 0) onChange([]);
       return;
     }
-    if (option !== undefined && typeof option !== 'string' && isDisabled(option)) return;
+    // An inactive row never changes the value; a text is a row only in a field that takes no new values.
+    if (option !== undefined && (typeof option !== 'string' || !createOption) && isDisabled(option)) return;
     // A typed text reaches here only in a field that takes new values (`createOption`), where it is
     // a value; otherwise a text is one of the options (a field of plain strings).
     onChange(next.filter(isValueRow) as T[]);

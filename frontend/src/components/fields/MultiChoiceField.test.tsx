@@ -364,6 +364,28 @@ describe('MultiChoiceField open', () => {
     expect(onChange).toHaveBeenLastCalledWith(['planned', 'in_progress', 'done']);
   });
 
+  it('never ticks an inactive plain string option, nor unticks a locked one', () => {
+    const onChange = vi.fn();
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <MultiChoiceField<string>
+          options={['planned', 'in_progress', 'done']}
+          value={['planned']}
+          onChange={onChange}
+          getOptionLabel={(status) => status}
+          getOptionDisabled={(status) => status !== 'in_progress'}
+          ariaLabel="Statuses"
+        />
+      </ThemeProvider>,
+    );
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Statuses' }));
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'done' }));
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'planned' }));
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'in_progress' }));
+    expect(onChange).toHaveBeenLastCalledWith(['planned', 'in_progress']);
+  });
+
   it('closes when the person clicks outside', async () => {
     renderField();
     open();
