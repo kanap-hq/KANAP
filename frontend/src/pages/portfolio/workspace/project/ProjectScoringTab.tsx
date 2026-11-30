@@ -1,6 +1,6 @@
 import React from 'react';
 import { Stack } from '@mui/material';
-import ProjectScoringEditor, { type ProjectScoringEditorHandle } from '../../editors/ProjectScoringEditor';
+import ScoringEditor, { type ScoringEditorHandle } from '../../editors/ScoringEditor';
 
 type ProjectScoringTabProps = {
   form: any;
@@ -8,7 +8,7 @@ type ProjectScoringTabProps = {
   onDirtyChange: (dirty: boolean) => void;
   onScoreChange: (score: number | null) => void;
   readOnly: boolean;
-  scoringEditorRef: React.RefObject<ProjectScoringEditorHandle>;
+  scoringEditorRef: React.RefObject<ScoringEditorHandle>;
 };
 
 export default function ProjectScoringTab({
@@ -21,11 +21,11 @@ export default function ProjectScoringTab({
 }: ProjectScoringTabProps) {
   return (
     <Stack spacing={3}>
-      <ProjectScoringEditor
+      <ScoringEditor
         ref={scoringEditorRef}
-        projectId={form?.id}
+        family="projects"
+        recordId={form?.id}
         criteriaValues={form?.criteria_values || {}}
-        priorityScore={form?.priority_score}
         priorityOverride={form?.priority_override || false}
         overrideValue={form?.override_value}
         overrideJustification={form?.override_justification}

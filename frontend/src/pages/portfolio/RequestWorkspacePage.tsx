@@ -16,7 +16,7 @@ import { useAuth } from '../../auth/AuthContext';
 import ConvertToProjectDialog from './components/ConvertToProjectDialog';
 import StatusChangeDialog from './components/StatusChangeDialog';
 import RecommendationDialog from './components/RecommendationDialog';
-import { type RequestScoringEditorHandle } from './editors/RequestScoringEditor';
+import { type ScoringEditorHandle } from './editors/ScoringEditor';
 import DependencySelector from './components/DependencySelector';
 import RelationsSectionTitle from './components/RelationsSectionTitle';
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
@@ -251,7 +251,7 @@ export default function RequestWorkspacePage() {
   const notify = useNotify();
   const [highlightLatestRecommendation, setHighlightLatestRecommendation] = React.useState(false);
   const [pendingStatus, setPendingStatus] = React.useState<string | null>(null);
-  const scoringEditorRef = React.useRef<RequestScoringEditorHandle>(null);
+  const scoringEditorRef = React.useRef<ScoringEditorHandle>(null);
   const purposeEditorRef = React.useRef<IntegratedDocumentEditorHandle>(null);
   const risksEditorRef = React.useRef<IntegratedDocumentEditorHandle>(null);
   const savedScoreRef = React.useRef<number | null>(null);

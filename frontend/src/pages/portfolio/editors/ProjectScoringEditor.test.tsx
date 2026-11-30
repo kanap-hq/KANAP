@@ -1,11 +1,12 @@
-import type { ComponentProps } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createRef, type ComponentProps } from 'react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../config/ThemeContext';
-import ProjectScoringEditor from './ProjectScoringEditor';
+import ScoringEditor, { type ScoringEditorHandle } from './ScoringEditor';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-const get = vi.hoisted(() => vi.fn());
+const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 const language = vi.hoisted(() => ({ current: 'en' }));
 // The key alone, followed by the weight when one is given.
 const stableT = (key: string, options?: { weight?: string }) => (options?.weight != null ? `${key} ${options.weight}` : key);
@@ -14,7 +15,7 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => undefined },
   useTranslation: () => ({ t: stableT, i18n: { language: language.current, resolvedLanguage: language.current } }),
 }));
-vi.mock('../../../api', () => ({ default: { get, post: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
+vi.mock('../../../api', () => ({ default: { get, post, patch: vi.fn(), delete: vi.fn() } }));
 
 // As the API sends it: `weight` is a numeric column, so a string.
 const CRITERIA = [{
@@ -46,23 +47,25 @@ function priorityFigure(): string {
   return label.parentElement?.lastElementChild?.textContent ?? '';
 }
 
-function renderEditor(props: Partial<ComponentProps<typeof ProjectScoringEditor>> = {}) {
+function renderEditor(props: Partial<ComponentProps<typeof ScoringEditor>> = {}) {
   return render(
-    <ThemeProvider theme={createAppTheme('light')}>
-      <ProjectScoringEditor
-        projectId="prj-1"
-        criteriaValues={{}}
-        priorityScore={50}
-        priorityOverride={false}
-        overrideValue={null}
-        overrideJustification={null}
-        {...props}
-      />
-    </ThemeProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <ThemeProvider theme={createAppTheme('light')}>
+        <ScoringEditor
+          family="projects"
+          recordId="prj-1"
+          criteriaValues={{}}
+          priorityOverride={false}
+          overrideValue={null}
+          overrideJustification={null}
+          {...props}
+        />
+      </ThemeProvider>
+    </QueryClientProvider>,
   );
 }
 
-describe('ProjectScoringEditor bypass mark', () => {
+describe('Project priority editor', () => {
   beforeEach(() => {
     get.mockReset();
     language.current = 'en';
@@ -82,7 +85,7 @@ describe('ProjectScoringEditor bypass mark', () => {
 
   it('shows no score until an enabled criterion is answered, then the weighted live score', async () => {
     get.mockImplementation(async (url: string) => (url === '/portfolio/criteria' ? { data: [...CRITERIA, COST] } : { data: {} }));
-    renderEditor({ priorityScore: null });
+    renderEditor();
     expect(await screen.findByText('Cost')).toBeInTheDocument();
     expect(priorityFigure()).toBe('-');
     expect(screen.getByText('editors.scoring.values.weight 2')).toBeInTheDocument();
@@ -93,6 +96,33 @@ describe('ProjectScoringEditor bypass mark', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dear' }));
     // (100 x 1 + 0 x 2) / 3
     await waitFor(() => expect(priorityFigure()).toBe('33'));
+  });
+
+  it('uses the project score route alone when a mandatory answer supersedes the manual override', async () => {
+    const ref = createRef<ScoringEditorHandle>();
+    post.mockResolvedValueOnce({ data: { priority_score: '100.00' } });
+    renderEditor({ ref, priorityOverride: true, overrideValue: 45, mandatoryBypassEnabled: true });
+    fireEvent.click(await screen.findByRole('button', { name: 'Required *' }));
+    expect(priorityFigure()).toBe('100');
+    await act(async () => { expect(await ref.current!.save()).toBe(100); });
+    expect(post.mock.calls).toEqual([
+      ['/portfolio/criteria/projects/prj-1/score', { criteria_values: { 'c-reg': 'v-yes' } }],
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Required *' }));
+    expect(priorityFigure()).toBe('-');
+  });
+
+  it('loads the original request on expansion and compares it with current choices', async () => {
+    const sourceRequestId = '00000000-0000-4000-8000-000000000001';
+    get.mockImplementation(async (url: string) => ({
+      data: url === '/portfolio/criteria' ? CRITERIA : { priority_score: 0, criteria_values: { 'c-reg': 'v-no' } },
+    }));
+    renderEditor({ sourceRequestId, criteriaValues: { 'c-reg': 'v-yes' } });
+    await screen.findByText('Regulation');
+    expect(get).not.toHaveBeenCalledWith(`/portfolio/requests/${sourceRequestId}`);
+    fireEvent.click(screen.getByRole('button', { name: /originalRequestScoring/ }));
+    expect(await screen.findByRole('row', { name: 'Regulation No Required' })).toBeInTheDocument();
+    expect(get).toHaveBeenCalledWith(`/portfolio/requests/${sourceRequestId}`);
   });
 
   it('writes the weight of a criterion with the decimal mark of the language', async () => {
