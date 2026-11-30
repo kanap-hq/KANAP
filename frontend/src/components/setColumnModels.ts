@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import api from '../api';
+import { useUrlFilterModel } from '../hooks/useListContextSearch';
 
 /**
  * The columns of a list that offered a text filter before they offered their values:
@@ -95,4 +97,28 @@ export function useRestoredSetColumnModels<M extends FilterModel>(
     [waiting, model, rule, values.data],
   );
   return { ready: !waiting, model: restored };
+}
+
+/**
+ * The previous / next of a record reads the list's filters from the record's address (inline, or
+ * the saved context `ctx`), as the list does when it opens (`useRestoredSetColumnModels`): the id
+ * list then holds the records "Back to the list" shows. Filters left as they were go as given; the
+ * id list waits while the column values are read.
+ */
+export function useRestoredNavParams<P extends { filters?: string | null; enabled?: boolean }>(
+  params: P,
+  listEndpoint: string,
+  rule: SetColumnsOnceText,
+  valuesEndpoint: string,
+): P {
+  const location = useLocation();
+  const search = params.filters ? `?filters=${encodeURIComponent(params.filters)}` : location.search;
+  const saved = useUrlFilterModel(search, listEndpoint);
+  const restored = useRestoredSetColumnModels(saved.model, rule, valuesEndpoint);
+  const changed = restored.model !== saved.model;
+  return {
+    ...params,
+    filters: changed ? JSON.stringify(restored.model ?? {}) : params.filters,
+    enabled: (params.enabled ?? true) && saved.ready && restored.ready,
+  };
 }
