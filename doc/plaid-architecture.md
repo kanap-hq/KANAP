@@ -730,7 +730,7 @@ people its rule lets in), `you_can_change` is true only when they may change eac
 and `more_settings_need` gives the right asked by settings found on a card they do not see,
 without naming them. Asked by its name, such a page opens when the person sees one of its
 cards. `ai-settings-access.spec.ts` checks these on a table of persons. A result is a page that holds at least one word of the
-question (accents and case aside, the four languages at once, whatever the person's; a word
+question (accents and case aside, the question read composed (NFC), the four languages at once, whatever the person's; a word
 of a field starts with it, a plural ending or a final vowel aside). Each says `words_found`
 and `words_not_found`, the words of the question it holds and those it does not, as written;
 the tool description, the chat prompt and the MCP instructions tell the model that a result

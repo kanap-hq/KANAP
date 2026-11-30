@@ -312,11 +312,12 @@ export type FindSettingWord = { key: string; said: string };
 
 /**
  * The words of a query: three letters or more, without the words that name no setting, each with
- * the word as written ("Dunkelmodus" is searched as "dunkel").
+ * the word as written ("Dunkelmodus" is searched as "dunkel"). The query is read composed (NFC),
+ * so that an accent typed as a combining mark stays in its word.
  */
 export function findSettingQueryWords(query: string): FindSettingWord[] {
   const words = new Map<string, string>();
-  for (const said of query.split(/[^\p{L}\p{N}]+/u)) {
+  for (const said of query.normalize('NFC').split(/[^\p{L}\p{M}\p{N}]+/u)) {
     for (const token of tokens(said)) {
       if (token.length < 3 || FIND_SETTING_STOP_WORDS.has(token)) continue;
       const key = compoundHead(token);

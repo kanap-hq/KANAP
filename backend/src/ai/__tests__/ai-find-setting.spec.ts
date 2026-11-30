@@ -121,6 +121,11 @@ async function testTheReportingCurrencyInFourLanguages() {
     // The words of a question that name no setting are left out.
     assert.deepEqual(findSettingWords('Où se règle la devise de reporting ?'), ['devise', 'reporting']);
     assert.deepEqual(findSettingWords('Where is the reporting currency set?'), ['reporting', 'currency']);
+    // A question typed with combining accents (NFD) reads as the same words, written composed.
+    const decomposed = 'Où se règle la devise de réporting ?'.normalize('NFD');
+    assert.deepEqual(findSettingQueryWords(decomposed), findSettingQueryWords('Où se règle la devise de réporting ?'));
+    assert.deepEqual(findSettingQueryWords(decomposed).map((word) => word.said), ['devise', 'réporting']);
+    assert.equal((await find(ADMINISTRATOR, { query: 'Währung'.normalize('NFD') })).items[0].id, 'budget.currency');
     // Each word as the person wrote it, and the form searched.
     assert.deepEqual(findSettingQueryWords('Wo ist der Dunkelmodus, Reporting-Währung?'), [
       { key: 'dunkel', said: 'Dunkelmodus' }, { key: 'reporting', said: 'Reporting' }, { key: 'wahrung', said: 'Währung' },
