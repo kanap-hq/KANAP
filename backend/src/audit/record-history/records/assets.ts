@@ -118,7 +118,7 @@ const ASSET_RELATION_FIELDS: HistoryFields = {
   notes: shown(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  asset_id: hidden('the source asset, the record itself'),
+  asset_id: hidden('the source asset, the record itself', 'asset'),
   created_at: hidden('timestamp'),
 };
 
@@ -127,7 +127,7 @@ const ASSET_CLUSTER_MEMBER_FIELDS: HistoryFields = {
   asset_id: shown('asset'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  cluster_id: hidden('the cluster, the record itself'),
+  cluster_id: hidden('the cluster, the record itself', 'asset'),
   created_at: hidden('timestamp'),
   updated_at: hidden('timestamp'),
 };
@@ -143,7 +143,7 @@ const ASSET_HARDWARE_FIELDS: HistoryFields = {
   notes: shown(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  asset_id: hidden('the asset, the record itself'),
+  asset_id: hidden('the asset, the record itself', 'asset'),
   created_at: hidden('timestamp'),
   updated_at: hidden('timestamp'),
 };
@@ -157,7 +157,7 @@ const ASSET_SUPPORT_FIELDS: HistoryFields = {
   notes: shown(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  asset_id: hidden('the asset, the record itself'),
+  asset_id: hidden('the asset, the record itself', 'asset'),
   created_at: hidden('timestamp'),
   updated_at: hidden('timestamp'),
 };
@@ -166,7 +166,7 @@ const ASSET_SUPPORT_FIELDS: HistoryFields = {
 const ASSET_SUPPORT_CONTACT_FIELDS: HistoryFields = {
   contact_id: shown('contact'),
   role: shown(),
-  asset_id: hidden('the asset, the record itself'),
+  asset_id: hidden('the asset, the record itself', 'asset'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
   created_at: hidden('timestamp'),
@@ -179,7 +179,7 @@ const ASSET_LINK_FIELDS: HistoryFields = {
   description: shown(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  asset_id: hidden('the asset, the record itself'),
+  asset_id: hidden('the asset, the record itself', 'asset'),
   created_at: hidden('timestamp'),
 };
 
@@ -190,7 +190,7 @@ const ASSET_ATTACHMENT_FIELDS: HistoryFields = {
   size: shown(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  asset_id: hidden('the asset, the record itself'),
+  asset_id: hidden('the asset, the record itself', 'asset'),
   stored_filename: hidden('storage detail'),
   storage_path: hidden('storage detail'),
   uploaded_at: hidden('timestamp'),
@@ -201,7 +201,7 @@ const ASSET_CONTRACT_FIELDS: HistoryFields = {
   contract_id: shown('contract'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  asset_id: hidden('the asset, the record itself'),
+  asset_id: hidden('the asset, the record itself', 'asset'),
   created_at: hidden('timestamp'),
 };
 
@@ -210,7 +210,7 @@ const ASSET_PROJECT_FIELDS: HistoryFields = {
   project_id: shown('project'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  asset_id: hidden('the asset, the record itself'),
+  asset_id: hidden('the asset, the record itself', 'asset'),
   created_at: hidden('timestamp'),
 };
 
@@ -219,7 +219,7 @@ const ASSET_SPEND_ITEM_FIELDS: HistoryFields = {
   spend_item_id: shown('budget_line'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  asset_id: hidden('the asset, the record itself'),
+  asset_id: hidden('the asset, the record itself', 'asset'),
   created_at: hidden('timestamp'),
 };
 

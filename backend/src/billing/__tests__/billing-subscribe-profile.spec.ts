@@ -5,6 +5,7 @@ import { ChangePlanDto, CreateCheckoutSessionDto, RequestInvoiceDto } from '../b
 import { Subscription } from '../subscription.entity';
 import { User } from '../../users/user.entity';
 import { GTC_VERSION } from '../terms';
+import { assertWriterCases } from '../../audit/__tests__/audit-fixture-forms';
 
 /**
  * A tenant subscribes (card checkout or bank transfer) only with complete invoice
@@ -868,6 +869,8 @@ async function testKeepAnnualReleasesTheScheduleAndAudits() {
     sourceRef: 'sub_sched_1',
   }]);
   assert.equal(audits[0].opts?.manager, manager);
+  // The web app's audit detail fixture holds this entry's form (no workspace has kept annual yet).
+  assertWriterCases('subscriptions', 'billing/billing.service.ts#BillingService.releaseScheduledChange', audits.map((a) => a.entry));
 
   // Nothing planned: nothing to release, nothing audited.
   const none = createService({
@@ -917,6 +920,7 @@ async function testSelectingAnnualWhileASwitchIsPlannedKeepsIt() {
  * planned before, which only serves the audit entry, cannot fail the change.
  */
 async function testScheduledSwitchIsAuditedAndReturned() {
+  const written: any[] = [];
   for (const scheduleRetrieveFailures of [0, 1]) {
     const schedule = {
       id: 'sub_sched_1',
@@ -960,7 +964,10 @@ async function testScheduledSwitchIsAuditedAndReturned() {
       sourceRef: 'sub_sched_1',
     }]);
     assert.equal(entries[0].opts?.manager, manager);
+    written.push(...entries.map((a) => a.entry));
   }
+  // The web app's audit detail fixture holds this entry's form (no workspace has planned a switch yet).
+  assertWriterCases('subscriptions', 'billing/billing.service.ts#BillingService.changePlan', written);
 }
 
 /*

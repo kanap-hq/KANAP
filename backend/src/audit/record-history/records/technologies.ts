@@ -116,7 +116,7 @@ const TECHNOLOGY_VERSION_FIELDS: HistoryFields = {
   versions_added: hidden('catalogue creation count, the entry title says it'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  technology_id: hidden('the technology, the record itself'),
+  technology_id: hidden('the technology, the record itself', 'technology'),
   catalog_key: hidden('catalogue entry key, an internal identifier'),
   created_at: hidden('timestamp'),
   updated_at: hidden('timestamp'),
@@ -128,7 +128,7 @@ const TECHNOLOGY_OWNER_FIELDS: HistoryFields = {
   owner_type: shown(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  technology_id: hidden('the technology, the record itself'),
+  technology_id: hidden('the technology, the record itself', 'technology'),
   created_at: hidden('timestamp'),
 };
 
@@ -138,7 +138,7 @@ const TECHNOLOGY_SUPPORT_CONTACT_FIELDS: HistoryFields = {
   role: shown(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  technology_id: hidden('the technology, the record itself'),
+  technology_id: hidden('the technology, the record itself', 'technology'),
   created_at: hidden('timestamp'),
 };
 
@@ -150,7 +150,7 @@ const APPLICATION_TECHNOLOGY_FIELDS: HistoryFields = {
   removed: hidden('link set removals, presented by the application events'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  technology_id: hidden('the technology, the record itself'),
+  technology_id: hidden('the technology, the record itself', 'technology'),
   technology_version_id: hidden('version detail, not a record of its own'),
   source: hidden('link provenance'),
   source_ref: hidden('link provenance'),
@@ -166,7 +166,7 @@ const ASSET_TECHNOLOGY_FIELDS: HistoryFields = {
   notes: shown(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  technology_id: hidden('the technology, the record itself'),
+  technology_id: hidden('the technology, the record itself', 'technology'),
   technology_version_id: hidden('version detail, not a record of its own'),
   source: hidden('link provenance'),
   source_ref: hidden('link provenance'),
@@ -180,7 +180,7 @@ const TECHNOLOGY_CONTRACT_FIELDS: HistoryFields = {
   contract_id: shown('contract'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  technology_id: hidden('the technology, the record itself'),
+  technology_id: hidden('the technology, the record itself', 'technology'),
   created_at: hidden('timestamp'),
 };
 
@@ -189,7 +189,7 @@ const TECHNOLOGY_PROJECT_FIELDS: HistoryFields = {
   project_id: shown('project'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  technology_id: hidden('the technology, the record itself'),
+  technology_id: hidden('the technology, the record itself', 'technology'),
   created_at: hidden('timestamp'),
 };
 
@@ -198,7 +198,7 @@ const TECHNOLOGY_SPEND_ITEM_FIELDS: HistoryFields = {
   spend_item_id: shown('budget_line'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  technology_id: hidden('the technology, the record itself'),
+  technology_id: hidden('the technology, the record itself', 'technology'),
   created_at: hidden('timestamp'),
 };
 
@@ -208,7 +208,7 @@ const TECHNOLOGY_LINK_FIELDS: HistoryFields = {
   description: shown(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  technology_id: hidden('the technology, the record itself'),
+  technology_id: hidden('the technology, the record itself', 'technology'),
   created_at: hidden('timestamp'),
 };
 
@@ -219,7 +219,7 @@ const TECHNOLOGY_ATTACHMENT_FIELDS: HistoryFields = {
   size: shown(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  technology_id: hidden('the technology, the record itself'),
+  technology_id: hidden('the technology, the record itself', 'technology'),
   stored_filename: hidden('storage detail'),
   storage_path: hidden('storage detail'),
   uploaded_at: hidden('timestamp'),
@@ -232,9 +232,9 @@ const TECHNOLOGY_VULNERABILITY_FIELDS: HistoryFields = {
   note: shown(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  technology_id: hidden('the technology, the record itself'),
+  technology_id: hidden('the technology, the record itself', 'technology'),
   technology_version_id: hidden('version detail, not a record of its own'),
-  state_changed_by: hidden('audit detail, the entry author is the person'),
+  state_changed_by: hidden('audit detail, the entry author is the person', 'user'),
   state_changed_at: hidden('audit detail, the entry date is the change date'),
   match_basis: hidden('matching detail'),
   matching: hidden('matching detail'),

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../api';
 import { formatShortDateTime } from '../../lib/dateFormat';
 import { useLocale } from '../../i18n/useLocale';
-import { useCatalogLabel } from './useCatalogLabel';
+import { historyCatalogs, useCatalogLabel } from './useCatalogLabel';
 import {
   historyActionText,
   historyActorText,
@@ -36,15 +36,6 @@ export type RecordHistoryProps = {
 
 const PAGE_SIZE = 50;
 const QUERY_ROOT = 'record-history';
-
-/** The records whose history names IT settings codes (categories, access methods, server roles). */
-const CATALOG_TABLES = new Set(['applications', 'incidents']);
-
-/**
- * The records whose history names a classification level (business criticality, cyber criticality,
- * recovery wave). An asset has no such column: its impact panel names a related application's level.
- */
-const CLASSIFICATION_TABLES = new Set(['applications', 'connections', 'interfaces', 'technologies']);
 
 function HistoryLineView({ line, separator }: { line: HistoryLine; separator: string }) {
   if (line.text) {
@@ -124,7 +115,7 @@ function HistoryEntry({ item, context, separator }: { item: RecordHistoryItem; c
 export default function RecordHistory({ table, recordId }: RecordHistoryProps) {
   const { t } = useTranslation(['admin', 'ops', 'common']);
   const locale = useLocale();
-  const catalogLabel = useCatalogLabel({ it: CATALOG_TABLES.has(table), classification: CLASSIFICATION_TABLES.has(table) });
+  const catalogLabel = useCatalogLabel(historyCatalogs(table));
 
   const history = useInfiniteQuery({
     queryKey: [QUERY_ROOT, table, recordId],

@@ -149,7 +149,7 @@ const APPLICATION_OWNER_FIELDS: HistoryFields = {
   owner_type: shown(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  application_id: hidden('the application, the record itself'),
+  application_id: hidden('the application, the record itself', 'application'),
   created_at: hidden('timestamp'),
 };
 
@@ -158,7 +158,7 @@ const APPLICATION_COMPANY_FIELDS: HistoryFields = {
   company_id: shown('company'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  application_id: hidden('the application, the record itself'),
+  application_id: hidden('the application, the record itself', 'application'),
   created_at: hidden('timestamp'),
 };
 
@@ -167,7 +167,7 @@ const APPLICATION_DEPARTMENT_FIELDS: HistoryFields = {
   department_id: shown('department'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  application_id: hidden('the application, the record itself'),
+  application_id: hidden('the application, the record itself', 'application'),
   created_at: hidden('timestamp'),
 };
 
@@ -177,7 +177,7 @@ const APPLICATION_SUPPORT_CONTACT_FIELDS: HistoryFields = {
   role: shown(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  application_id: hidden('the application, the record itself'),
+  application_id: hidden('the application, the record itself', 'application'),
   created_at: hidden('timestamp'),
   updated_at: hidden('timestamp'),
 };
@@ -187,7 +187,7 @@ const APPLICATION_DATA_RESIDENCY_FIELDS: HistoryFields = {
   country_iso: shown(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  application_id: hidden('the application, the record itself'),
+  application_id: hidden('the application, the record itself', 'application'),
   created_at: hidden('timestamp'),
 };
 
@@ -196,7 +196,7 @@ const APPLICATION_SUITE_FIELDS: HistoryFields = {
   suite_id: shown('application'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  application_id: hidden('the application, the record itself'),
+  application_id: hidden('the application, the record itself', 'application'),
   created_at: hidden('timestamp'),
 };
 
@@ -207,7 +207,7 @@ const APPLICATION_SPEND_ITEM_FIELDS: HistoryFields = {
   hidden_kept: hidden('count of the lines the writer could not read'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  application_id: hidden('the application, the record itself'),
+  application_id: hidden('the application, the record itself', 'application'),
   created_at: hidden('timestamp'),
 };
 
@@ -217,7 +217,7 @@ const APPLICATION_CAPEX_ITEM_FIELDS: HistoryFields = {
   hidden_kept: hidden('count of the lines the writer could not read'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  application_id: hidden('the application, the record itself'),
+  application_id: hidden('the application, the record itself', 'application'),
   created_at: hidden('timestamp'),
 };
 
@@ -226,7 +226,7 @@ const APPLICATION_CONTRACT_FIELDS: HistoryFields = {
   contract_id: shown('contract'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  application_id: hidden('the application, the record itself'),
+  application_id: hidden('the application, the record itself', 'application'),
   created_at: hidden('timestamp'),
 };
 
@@ -235,7 +235,7 @@ const APPLICATION_PROJECT_FIELDS: HistoryFields = {
   project_id: shown('project'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  application_id: hidden('the application, the record itself'),
+  application_id: hidden('the application, the record itself', 'application'),
   created_at: hidden('timestamp'),
 };
 
@@ -253,7 +253,7 @@ const APP_INSTANCE_FIELDS: HistoryFields = {
   notes: shown(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  application_id: hidden('the application, the record itself'),
+  application_id: hidden('the application, the record itself', 'application'),
   created_at: hidden('timestamp'),
   updated_at: hidden('timestamp'),
 };
@@ -278,7 +278,7 @@ const APPLICATION_LINK_FIELDS: HistoryFields = {
   purpose: shown(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  application_id: hidden('the application, the record itself'),
+  application_id: hidden('the application, the record itself', 'application'),
   created_at: hidden('timestamp'),
 };
 
@@ -289,7 +289,7 @@ const APPLICATION_ATTACHMENT_FIELDS: HistoryFields = {
   size: shown(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  application_id: hidden('the application, the record itself'),
+  application_id: hidden('the application, the record itself', 'application'),
   stored_filename: hidden('storage detail'),
   storage_path: hidden('storage detail'),
   uploaded_at: hidden('timestamp'),

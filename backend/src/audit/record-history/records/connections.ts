@@ -57,7 +57,7 @@ const CONNECTION_LEG_FIELDS: HistoryFields = {
   protocol_codes: shown(),
   port_override: shown(),
   notes: shown(),
-  connection_id: hidden('connection link'),
+  connection_id: hidden('connection link', 'connection'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
   created_at: hidden('timestamp'),

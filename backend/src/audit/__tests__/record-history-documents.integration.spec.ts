@@ -671,11 +671,14 @@ async function testAuditLogDetailNamesLibraries(f: Fixture, foreign: { libraryId
 
     const named = await detail(withKnowledge, moved, { organization: 'reader', knowledge: 'reader' });
     assert.deepEqual(named.referenced_records?.[open], { ref: null, name: `Library open-${f.tag}` }, 'a library the reader opens is named');
-    assert.equal(named.referenced_records?.[restricted], undefined, 'a restricted library the reader is not a member of is neither named nor deleted');
+    assert.deepEqual(
+      named.referenced_records?.[restricted], { hidden: true, kind: 'document_library' },
+      'a restricted library the reader is not a member of reads as its kind, neither named nor deleted',
+    );
 
     const noKnowledge = await detail(withKnowledge, moved, { organization: 'reader' });
-    assert.equal(noKnowledge.referenced_records?.[open], undefined, 'no library name without Knowledge');
-    assert.equal(noKnowledge.referenced_records?.[restricted], undefined);
+    assert.deepEqual(noKnowledge.referenced_records?.[open], { hidden: true, kind: 'document_library' }, 'no library name without Knowledge');
+    assert.deepEqual(noKnowledge.referenced_records?.[restricted], { hidden: true, kind: 'document_library' });
 
     const elsewhere = await detail(withKnowledge, foreignLibrary, { organization: 'reader', knowledge: 'reader' });
     const foreignName = elsewhere.referenced_records?.[foreign.libraryId.toLowerCase()];
@@ -685,8 +688,8 @@ async function testAuditLogDetailNamesLibraries(f: Fixture, foreign: { libraryId
     for (const service of [new AuditLogsService(runner.manager.getRepository(AuditLog), unresolved as any), new AuditLogsService(runner.manager.getRepository(AuditLog))]) {
       const fallback = await detail(service, moved, { organization: 'reader', knowledge: 'reader' });
       assert.equal(fallback.id, moved, 'without the Knowledge service the detail still answers');
-      assert.equal(fallback.referenced_records?.[open], undefined, 'and names no library');
-      assert.equal(fallback.referenced_records?.[restricted], undefined);
+      assert.deepEqual(fallback.referenced_records?.[open], { hidden: true, kind: 'document_library' }, 'and names no library');
+      assert.deepEqual(fallback.referenced_records?.[restricted], { hidden: true, kind: 'document_library' });
     }
   });
   console.log('  audit log detail: libraries named through the Knowledge service: OK');

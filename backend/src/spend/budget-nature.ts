@@ -128,7 +128,7 @@ export function lineNumberSql(alias: string, nature: BudgetNature | undefined): 
  * The tables of the single family by their CAPEX name: the label a CAPEX line's rows keep in the
  * audit log (G.9), so the history of a line reads the same names before and after lot Z1.
  */
-const CAPEX_AUDIT_LABELS: Record<string, string> = {
+export const CAPEX_AUDIT_LABELS: Readonly<Record<string, string>> = {
   spend_items: 'capex_items',
   spend_versions: 'capex_versions',
   spend_amounts: 'capex_amounts',

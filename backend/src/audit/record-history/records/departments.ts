@@ -41,7 +41,7 @@ const DEPARTMENT_FIELDS: HistoryFields = {
 const DEPARTMENT_METRIC_FIELDS: HistoryFields = {
   headcount: shown(),
   is_frozen: shown(),
-  department_id: hidden('the entry is already the department'),
+  department_id: hidden('the entry is already the department', 'department'),
   fiscal_year: hidden('the entry title names the year'),
   frozen_at: hidden('the frozen state and its date are shown by the headcount tab'),
   id: hidden('identity'),

@@ -182,7 +182,7 @@ const NOT_FOUND: Record<BudgetNature, string> = { opex: 'Spend item not found', 
  * of the change says it (business references for projects and requests, names only for contacts).
  * Names come only from here.
  */
-const COPIED_LINKS: ReadonlyArray<{ table: string; key: string; owner: string; columns: string[]; target: string; name: string; scope?: string }> = [
+export const COPIED_LINKS: ReadonlyArray<{ table: string; key: string; owner: string; columns: string[]; target: string; name: string; scope?: string }> = [
   {
     table: 'spend_item_contacts', key: 'contacts', owner: 'spend_item_id', columns: ['contact_id', 'role', 'origin'],
     target: 'contacts', name: `NULLIF(btrim(concat_ws(' ', o.first_name, o.last_name)), '')`,

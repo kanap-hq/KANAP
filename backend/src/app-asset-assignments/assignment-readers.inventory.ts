@@ -84,4 +84,8 @@ export const ASSIGNMENT_READERS: Readonly<Record<string, AssignmentReader>> = {
     status: 'direct',
     reason: 'The asset history excludes the assignments from this run (the applications run reads them); the file reads no assignment row.',
   },
+  'src/audit/audit-references.ts': {
+    status: 'direct',
+    reason: 'The audit log detail names the deployment an audit row of an assignment holds (its id in the payload); the file reads no assignment row.',
+  },
 };

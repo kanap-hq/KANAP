@@ -158,8 +158,8 @@ async function testDetailNamesReferences(tenantId: string, data: HistorySeed, re
 
   const limited = await detail(readers.noCompanies, { organization: 'reader', portfolio_requests: 'reader' });
   const limitedNames = limited.referenced_records ?? {};
-  assert.equal(limitedNames[data.companyA.toLowerCase()], undefined, 'a company stays "Identifier" for a reader without companies');
-  assert.equal(limitedNames[data.companyB.toLowerCase()], undefined);
+  assert.deepEqual(limitedNames[data.companyA.toLowerCase()], { hidden: true, kind: 'company' }, 'a company reads as its kind for a reader without companies');
+  assert.deepEqual(limitedNames[data.companyB.toLowerCase()], { hidden: true, kind: 'company' });
   assert.deepEqual(limitedNames[ids.source.toLowerCase()], { ref: null, name: 'Business request' }, 'the sources are open to every reader');
 
   const anonymous = await inTenant(tenantId, (runner) => service.getById(ids.entryId, { manager: runner.manager, tenantId }));
@@ -234,7 +234,7 @@ async function testDetailNamesPeopleAndParents(
   assert.equal((lineNames[data.axis.toLowerCase()] as any)?.name != null, true, 'the dimension, for a reader of the dimensions');
   assert.equal((lineNames[data.categoryA.toLowerCase()] as any)?.name != null, true, 'its value');
   const lineLimited = await detail(ids.line, people.noCompanies, { ...organizationOnly, budget: 'reader' });
-  assert.equal(lineLimited.referenced_records?.[data.axis.toLowerCase()], undefined, 'no dimension name without the dimensions');
+  assert.deepEqual(lineLimited.referenced_records?.[data.axis.toLowerCase()], { hidden: true, kind: 'analytics_axis' }, 'no dimension name without the dimensions');
 
   const phase = await detail(ids.phase, people.all, { ...organizationOnly, portfolio_projects: 'reader' });
   assert.equal((phase.record_parent as any)?.ref?.startsWith('PRJ-'), true, 'a phase names its project');
@@ -274,11 +274,11 @@ async function testDetailLinkReadFromTwoFamilies(tenantId: string, data: History
   assert.equal((named.record_parent as any)?.ref?.startsWith('APP-'), true, 'and its parent');
 
   const projectsOnly = await detail(ids.link, people.all, { organization: 'reader', portfolio_projects: 'reader' });
-  assert.equal(projectsOnly.referenced_records?.[app], undefined, 'an application the reader cannot read is not announced deleted');
+  assert.deepEqual(projectsOnly.referenced_records?.[app], { hidden: true, kind: 'application' }, 'an application the reader cannot read is not announced deleted');
   assert.equal(projectsOnly.record_parent, undefined, 'nor is its parent');
 
   const outOfScope = await detail(ids.link, people.contributor, both);
-  assert.equal(outOfScope.referenced_records?.[app], undefined, 'an application outside the reader\'s scope is not announced deleted');
+  assert.deepEqual(outOfScope.referenced_records?.[app], { hidden: true, kind: 'application' }, 'an application outside the reader\'s scope is not announced deleted');
   assert.equal(outOfScope.record_parent, undefined, 'nor is its parent');
 
   const deleted = await detail(ids.goneLink, people.all, both);
