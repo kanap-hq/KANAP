@@ -729,10 +729,16 @@ page: `matched_settings` lists only the settings the person sees (a card's setti
 people its rule lets in), `you_can_change` is true only when they may change each one listed,
 and `more_settings_need` gives the right asked by settings found on a card they do not see,
 without naming them. Asked by its name, such a page opens when the person sees one of its
-cards. `ai-settings-access.spec.ts` checks these on a table of persons. The search needs every word (accents and case
-aside, the four languages at once): first the page whose name is the words, then the
-page whose name holds them all, then the most words in one setting, a setting that is
-the words, and the weights (a setting name above the page name, above the menu). The
+cards. `ai-settings-access.spec.ts` checks these on a table of persons. The search needs every word the screen shows (accents and case
+aside, the four languages at once); a word it never shows ("are", "sont", "está") is
+left out, unless such words outnumber the known ones, when every word is required and
+a question about something the screen does not have finds nothing. Words that name
+nothing ("settings", "mode", "where", the verbs of turning on) are left out on both
+sides. Best first: the page whose name is the words, then the page whose name holds them
+all (the pages of a person's account are named with "My account"), then the most words
+in one setting; within that class a page the person opens, then one they do not, then
+the setting held by the operator; then a setting that is the words, and the weights (a
+setting name above the page name, above the menu). The
 address is given only when the person may open the page. In the cloud, the installation
 and platform pages, and the installation settings of a workspace page, come back as one
 `held_by: platform_operator` result without any screen name. It is offered on both

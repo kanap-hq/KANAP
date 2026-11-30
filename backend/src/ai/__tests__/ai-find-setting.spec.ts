@@ -2,7 +2,7 @@ import * as assert from 'node:assert/strict';
 import { ForbiddenException } from '@nestjs/common';
 import { Features } from '../../config/features';
 import { AiToolRegistry } from '../ai-tool.registry';
-import { FIND_SETTING_MAX_RESULTS, findSettingWords } from '../ai-settings-pages';
+import { FIND_SETTING_MAX_RESULTS, SETTINGS_PAGES_MIRROR, findSettingWords, findSettings, requiredWords, type SettingsPageMirror, type SettingsPagesMirror } from '../ai-settings-pages';
 
 // find_setting, called as the chat and POST /mcp call a tool (`AiToolRegistry.execute`): where a
 // setting is set, in the person's language, and what this person may do there. The rights, the
@@ -320,6 +320,53 @@ const EVERYDAY_QUESTIONS: Array<[string, 'en' | 'fr' | 'de' | 'es', string | nul
   ['rôles', 'fr', 'org.roles'],
   ['Rollen', 'de', 'org.roles'],
   ['roles', 'es', 'org.roles'],
+  ['Where are the currency settings?', 'en', 'budget.currency'],
+  ['Où sont les paramètres de devise ?', 'fr', 'budget.currency'],
+  ['Où se trouvent les devises ?', 'fr', 'budget.currency'],
+  ['Wo sind die Währungseinstellungen?', 'de', 'budget.currency'],
+  ['¿Dónde está la moneda?', 'es', 'budget.currency'],
+  ['How do I turn on email notifications?', 'en', 'account.notifications'],
+  ['How do I enable dark mode?', 'en', 'account.appearance'],
+  ['Où activer les notifications par e-mail ?', 'fr', 'account.notifications'],
+  ['Wo finde ich die Benachrichtigungen per E-Mail?', 'de', 'account.notifications'],
+  ['¿Dónde están los ajustes de moneda?', 'es', 'budget.currency'],
+  ['account settings', 'en', 'account.profile'],
+  ['Where are my account settings?', 'en', 'account.profile'],
+  ['paramètres de mon compte', 'fr', 'account.profile'],
+  ['Kontoeinstellungen', 'de', 'account.profile'],
+  ['Mein Konto', 'de', 'account.profile'],
+  ['configuración de mi cuenta', 'es', 'account.profile'],
+  ['config', 'en', null],
+  ['default currency', 'en', 'budget.currency'],
+  ['allowed currencies', 'en', 'budget.currency'],
+  ['exchange rates', 'en', 'budget.currency'],
+  ['email notifications', 'en', 'account.notifications'],
+  ['Where do I upload our logo?', 'en', 'org.branding'],
+  ['invite a user', 'en', 'org.users'],
+  ['lifecycle states', 'en', 'it.settings-lists'],
+  ['scoring criteria', 'en', 'portfolio.settings-criteria'],
+  ['contract renewal', 'en', 'contracts.decision-window'],
+  ['AI model', 'en', 'org.ai-models'],
+  ['conversation retention', 'en', 'org.ai'],
+  ['taux de change', 'fr', 'budget.currency'],
+  ['notifications e-mail', 'fr', 'account.notifications'],
+  ['inviter un utilisateur', 'fr', 'org.users'],
+  ['criticité métier', 'fr', 'it.settings-lists'],
+  ['modèles de phases', 'fr', 'portfolio.settings-phase-templates'],
+  ['compétences', 'fr', 'portfolio.settings-skills'],
+  ['mon nom', 'fr', 'account.profile'],
+  ['Benachrichtigungen per E-Mail', 'de', 'account.notifications'],
+  ['Logo hochladen', 'de', 'org.branding'],
+  ['Wechselkurse', 'de', 'budget.currency'],
+  ['Darstellung', 'de', 'account.appearance'],
+  ['Spracheinstellung', 'de', 'account.profile'],
+  ['Benutzereinstellungen', 'de', 'org.users'],
+  ['Startseite', 'de', 'home.personalize'],
+  ['tipos de cambio', 'es', 'budget.currency'],
+  ['notificaciones por correo', 'es', 'account.notifications'],
+  ['subir el logo', 'es', 'org.branding'],
+  ['activar el chat', 'es', 'org.ai'],
+  ['mis notificaciones', 'es', 'account.notifications'],
 ];
 
 async function testEverydayQuestions() {
@@ -331,9 +378,24 @@ async function testEverydayQuestions() {
       if (got !== expected) wrong.push(`${query}: ${got}, expected ${expected}`);
     }
     assert.deepEqual(wrong, []);
+    // A word the screen never shows does not stop a question whose words the screen shows: the same
+    // first page with it. Unknown words that outnumber the known ones are all required (nothing found).
+    const unknown: string[] = [];
+    let checkedUnknown = 0;
+    for (const [query, language, expected] of EVERYDAY_QUESTIONS) {
+      if (expected === null || requiredWords(`${query} zorblax`, SETTINGS_PAGES_MIRROR, language).includes('zorblax')) continue;
+      checkedUnknown += 1;
+      const [first] = (await find(ADMINISTRATOR, { query: `${query} zorblax`, language })).items;
+      const got = first === undefined ? null : 'held_by' in first ? 'held' : first.id;
+      if (got !== expected) unknown.push(`${query} zorblax: ${got}, expected ${expected}`);
+    }
+    assert.deepEqual(unknown, []);
+    assert.ok(checkedUnknown > 50, `${checkedUnknown} questions`);
+    assert.deepEqual(requiredWords('Où sont les devises ?', SETTINGS_PAGES_MIRROR, 'fr'), ['devises']);
+    assert.deepEqual(requiredWords('fuseau horaire organisation', SETTINGS_PAGES_MIRROR, 'fr'), ['fuseau', 'horaire', 'organisation']);
     // A person without any settings right: only their own account pages open, as on the screen.
     const nobody: Persona = { permissions: { tasks: 'reader' } };
-    for (const query of ['Où se règle la devise de reporting ?', 'GLPI', 'Où puis-je changer la langue ?']) {
+    for (const query of ['Où se règle la devise de reporting ?', 'GLPI', 'Où puis-je changer la langue ?', 'paramètres de mon compte', 'Kontoeinstellungen']) {
       const { items } = await find(nobody, { query });
       assert.ok(items.length > 0, query);
       for (const item of items) {
@@ -342,7 +404,38 @@ async function testEverydayQuestions() {
         if (!item.you_can_open) assert.deepEqual(['path' in item, 'page_url' in item, typeof item.right_needed], [false, false, 'string'], `${query}: ${item.id}`);
       }
     }
+    // Their own account first, before a page they do not open or a setting of the operator.
+    for (const query of ['account settings', 'paramètres de mon compte', 'Kontoeinstellungen', 'Mein Konto', 'configuración de mi cuenta']) {
+      assert.equal((await find(nobody, { query })).items[0].id, 'account.profile', query);
+    }
+    // Within a class of match, the pages the person opens come first and the operator's setting last.
+    const order = (items: any[]) => items.map((item) => ('held_by' in item ? 2 : item.you_can_open ? 0 : 1));
+    for (const query of ['account settings', 'clé API', 'utilisateurs']) {
+      const ranks = order((await find(nobody, { query })).items);
+      // Only within one class of match: compared on the items of the first class here.
+      assert.ok(ranks.length > 0, query);
+      assert.notEqual(ranks[0], 2, `${query}: the operator's setting is not first`);
+    }
   });
+}
+
+// Within one class of match, whatever the registry order: a page the person opens, then a page
+// they do not open, then the setting held by the operator.
+function testTheOrderWithinAClassOfMatch() {
+  const words = { en: 'Widget colour', fr: 'Couleur du widget', de: 'Widget-Farbe', es: 'Color del widget' };
+  const page = (id: string, scope: 'organization' | 'platform', open: any): SettingsPageMirror => ({
+    id, scope: { cloud: scope, onprem: scope }, module: null, path: `/${id}`, tab: null, href: `/${id}`, open, change: open,
+    availability: scope === 'platform' ? { cloud: ['platform'], onprem: false } : {}, doc: { page: null, reason: 'test' } as any,
+    label: { en: id, fr: id, de: id, es: id }, menu: { en: [], fr: [], de: [], es: [] },
+    settings: [{ key: 'k', installation: false, open: null, change: null, label: words }],
+  });
+  const mirror: SettingsPagesMirror = {
+    installation_operator: { kind: 'platformAdmin' } as any,
+    pages: [page('held', 'platform', { kind: 'platformAdmin' }), page('closed', 'organization', { kind: 'level', resource: 'budget', level: 'admin' }), page('opened', 'organization', { kind: 'signedIn' })],
+  };
+  const context = { mode: 'cloud' as const, hasLevel: () => false, isAdministrator: false, isPlatformAdmin: false, dataAccessLimited: false, custom: {} };
+  const { items } = findSettings({ query: 'widget colour', language: 'en', context, features: {}, origin: null, mirror });
+  assert.deepEqual(items.map((item: any) => ('held_by' in item ? 'held' : item.id)), ['opened', 'closed', 'held']);
 }
 
 async function testMcpLinksAndLanguages() {
@@ -396,6 +489,7 @@ async function run() {
   await testTheCardsOfTheIntegrationsPage();
   await testTheAdministratorRoleForALimitedPerson();
   await testEverydayQuestions();
+  testTheOrderWithinAClassOfMatch();
   await testMcpLinksAndLanguages();
   await testTheToolForEveryAssistantUser();
   console.log('ai-find-setting: ok');

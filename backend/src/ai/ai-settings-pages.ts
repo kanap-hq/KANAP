@@ -269,15 +269,19 @@ export async function readSettingsAccessSources(
 export const FIND_SETTING_MAX_RESULTS = 5;
 
 /**
- * The words of a question about a setting that name no setting: the manual's little words,
- * "where", "set", "settings" and their kin, the verbs "can" and "should", the possessives, and
- * "mode" ("dark mode" names the dark appearance), in the four languages.
+ * The generic words of a question about a setting, which the screen also shows and which name no
+ * setting: the manual's little words, "where", "set", "settings" and their kin, the verbs "can" and
+ * "should", the possessives, the verbs of turning on and off, and "mode" ("dark mode" names the dark
+ * appearance), in the four languages. A word the screen never shows is left out by the search
+ * itself (`requiredWords`).
  */
 export const FIND_SETTING_STOP_WORDS: ReadonlySet<string> = new Set([
   ...HELP_STOP_WORDS,
   'where', 'which', 'set', 'sets', 'setting', 'settings', 'configure', 'configured', 'configuration', 'change', 'changed',
   'modify', 'define', 'defined', 'find', 'page', 'menu', 'screen', 'option', 'options', 'value', 'can', 'you', 'your',
   'should', 'could', 'would', 'may', 'might', 'shall', 'must', 'our', 'his', 'her', 'their', 'its', 'mode', 'modes',
+  'enable', 'enabled', 'disable', 'disabled', 'activate', 'deactivate', 'turn', 'per',
+  'activer', 'desactiver', 'einschalten', 'ausschalten', 'aktivieren', 'deaktivieren', 'activar', 'desactivar', 'habilitar', 'deshabilitar',
   'regle', 'regler', 'reglee', 'reglage', 'reglages', 'parametre', 'parametres', 'parametrer', 'parametrage', 'configurer',
   'modifier', 'changer', 'definir', 'trouve', 'trouver', 'quel', 'quelle', 'quels', 'quelles', 'ecran', 'valeur',
   'puis', 'peux', 'peut', 'pouvons', 'pouvez', 'peuvent', 'dois', 'doit', 'faut', 'mon', 'mes', 'ton', 'tes', 'son', 'ses',
@@ -321,7 +325,9 @@ type Field = { kind: 'setting' | 'name' | 'menu'; weight: number; tokens: Set<st
 const WEIGHTS = { setting: 3, name: 2, menu: 1 } as const;
 
 function field(kind: Field['kind'], words: SettingsWords | Record<AiScreenLanguage, string[]>, settingIndex?: number): Field {
-  const languages = AI_SCREEN_LANGUAGES.map((language) => [words[language]].flat().flatMap(tokens));
+  // The words that name nothing name nothing on the screen either: "Settings" is never matched.
+  const languages = AI_SCREEN_LANGUAGES.map((language) => [words[language]].flat().flatMap(tokens)
+    .filter((token) => !FIND_SETTING_STOP_WORDS.has(token)));
   return { kind, weight: WEIGHTS[kind], tokens: new Set(languages.flat()), languages, settingIndex };
 }
 
@@ -355,9 +361,11 @@ function matchFields(fields: Field[], words: string[]): Match | null {
   const held = (item: Field) => words.filter((word) => fieldMatches(item, word)).length;
   const coverage = Math.max(0, ...fields.map(held));
   // In one language, every word of the field that names something is one of the query's.
-  const whole = (item: Field) => item.languages.some((list) => list
-    .filter((token) => token.length >= 3 && !FIND_SETTING_STOP_WORDS.has(token))
-    .every((token) => words.some((word) => token.startsWith(stem(word)))));
+  // A name made only of words that name nothing ("Settings") is never the words asked.
+  const whole = (item: Field) => item.languages.some((list) => {
+    const named = list.filter((token) => token.length >= 3);
+    return named.length > 0 && named.every((token) => words.some((word) => token.startsWith(stem(word))));
+  });
   const name = fields.find((item) => item.kind === 'name');
   const named = !name || held(name) < words.length ? 0 : whole(name) ? 2 : 1;
   const exact = fields.some((item) => item.kind !== 'menu' && held(item) === coverage && whole(item));
@@ -368,9 +376,13 @@ function matchFields(fields: Field[], words: string[]): Match | null {
   return { named, coverage, exact, score, settings };
 }
 
-/** Best first: the page named by every word, the most words in one field, a field that is the words, then the weights. */
-function compareMatches(left: Match, right: Match): number {
-  return (right.named - left.named) || (right.coverage - left.coverage)
+/**
+ * Best first: the page named by every word, the most words in one field; within that class, `rank`
+ * (a page the person opens, then one they do not open, then the setting held by the operator);
+ * then a field that is the words, then the weights.
+ */
+function compareMatches(left: Match, right: Match, rank = 0): number {
+  return (right.named - left.named) || (right.coverage - left.coverage) || rank
     || (Number(right.exact) - Number(left.exact)) || (right.score - left.score);
 }
 
@@ -513,12 +525,48 @@ export const FIND_SETTING_NO_MATCH_NOTE = 'No settings page holds these words. T
 export const FIND_SETTING_OPERATOR_NOTE = 'held_by platform_operator: these words name settings of the installation, set by the operator of the platform '
   + 'outside this workspace. Say so without naming a screen.';
 
-type Candidate = { order: number; match: Match; item: FindSettingItem };
+/** `rank`: 0 a page the person opens, 1 a page they do not open, 2 the setting held by the operator. */
+type Candidate = { order: number; rank: number; match: Match; item: FindSettingItem };
+
+const vocabularies = new WeakMap<SettingsPagesMirror, Map<AiScreenLanguage | null, string[]>>();
+
+/** Every word of the mirror's page names, menus and settings, in one language or in the four. */
+function vocabulary(mirror: SettingsPagesMirror, language: AiScreenLanguage | null): string[] {
+  if (!vocabularies.has(mirror)) vocabularies.set(mirror, new Map());
+  const cache = vocabularies.get(mirror)!;
+  if (!cache.has(language)) {
+    const languages = language ? [language] : [...AI_SCREEN_LANGUAGES];
+    const texts = mirror.pages.flatMap((page) => languages.flatMap((code) => [
+      page.label[code], ...page.menu[code], ...page.settings.map((setting) => setting.label[code]),
+    ]));
+    cache.set(language, [...new Set(texts.flatMap(tokens))]);
+  }
+  return cache.get(language)!;
+}
 
 /**
- * The settings pages that hold every word of the query, best first: a setting named by every
- * word, then the words found in setting names, then in the page name, then in the menu; on a tie,
- * the registry order. A page this installation does not have is left out. A page the workspace
+ * The words a search requires: those of the query found in the screen's vocabulary (in the result's
+ * language, or in the four), so that a word the screen never shows ("are", "sont", "está") cannot
+ * stop the search. When the words the screen does not show outnumber those it shows ("fuseau
+ * horaire de l'organisation"), the question names something the screen does not have: every word
+ * is required, and nothing is found rather than a page for its one generic word.
+ */
+export function requiredWords(query: string, mirror: SettingsPagesMirror, language: AiScreenLanguage | null): string[] {
+  const asked = findSettingWords(query);
+  const known = vocabulary(mirror, language);
+  // A word of the screen: the same word, a plural or singular of it, or the start of a longer one
+  // for six letters or more ("notification", "notifications"); "esta" is not "estado".
+  const onScreen = (word: string) => known.some((token) => token === word || stem(token) === stem(word)
+    || (word.length >= 6 && token.startsWith(word)));
+  const found = asked.filter(onScreen);
+  return found.length > 0 && asked.length - found.length <= found.length ? found : asked;
+}
+
+/**
+ * The settings pages that hold every word of the query the screen knows, best first (see
+ * `compareMatches`); on a tie, a page the person opens, then a page they do not open, then the
+ * setting held by the operator; then the registry order. The pages of a person's account are named
+ * with their menu ("My account"). A page this installation does not have is left out. A page the workspace
  * does not hold (installation and platform pages in the cloud, and the installation settings of a
  * workspace page) is a single `held_by` result, without its name. The address only for a page the
  * person may open.
@@ -534,7 +582,7 @@ export function findSettings(input: {
 }): FindSettingResult {
   const { language, context, origin } = input;
   const source = input.mirror ?? SETTINGS_PAGES_MIRROR;
-  const words = findSettingWords(input.query);
+  const words = requiredWords(input.query, source, language);
   const environment: SettingsEnvironment = { mode: context.mode, host: 'organization', features: input.features };
   const operator = source.installation_operator;
   const seesInstallation = context.mode === 'onprem' && evaluateSettingsAccess(operator, context);
@@ -549,7 +597,9 @@ export function findSettings(input: {
       const hidden = (index: number) => page.settings[index].installation && !seesInstallation;
       const visible = matchFields([
         ...settingFields.filter((item) => !hidden(item.settingIndex!)),
-        field('name', page.label),
+        page.scope[context.mode] === 'person'
+          ? field('name', Object.fromEntries(AI_SCREEN_LANGUAGES.map((code) => [code, [...page.menu[code], page.label[code]]])) as Record<AiScreenLanguage, string[]>)
+          : field('name', page.label),
         field('menu', page.menu),
       ], words);
       const hiddenFields = settingFields.filter((item) => hidden(item.settingIndex!));
@@ -566,14 +616,15 @@ export function findSettings(input: {
       // On site, an installation setting of a workspace page is for the installation operator.
       const open: SettingsAccessRule = inInstallation ? { kind: 'allOf', rules: [page.open, operator] } : page.open;
       const change: SettingsAccessRule = inInstallation ? { kind: 'allOf', rules: [page.change, operator] } : page.change;
-      candidates.push({ order, match, item: pageItem(page, match, { open, change, context, language, origin }) });
+      const item = pageItem(page, match, { open, change, context, language, origin });
+      candidates.push({ order, rank: 'id' in item && item.you_can_open ? 0 : 1, match, item });
     });
   }
 
-  const sortKey = (left: { order: number; match: Match }, right: { order: number; match: Match }) =>
-    compareMatches(left.match, right.match) || (left.order - right.order);
+  const sortKey = (left: { order: number; rank: number; match: Match }, right: { order: number; rank: number; match: Match }) =>
+    compareMatches(left.match, right.match, left.rank - right.rank) || (left.order - right.order);
   if (held.length > 0) {
-    const best = [...held].sort(sortKey)[0];
+    const best = [...held].map((entry) => ({ ...entry, rank: 2 })).sort(sortKey)[0];
     candidates.push({ ...best, item: { held_by: 'platform_operator', matched_words: words } });
   }
   const ranked = candidates.sort(sortKey);
