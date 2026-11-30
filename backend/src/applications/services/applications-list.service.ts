@@ -1094,6 +1094,13 @@ export class ApplicationsListService extends ApplicationsBaseService {
               continue;
             }
           }
+          if (filterField === 'data_residency') {
+            const custom = compileDataResidencySetFilter(model, nextParam);
+            if (custom) {
+              compiledFilters.push(custom);
+              continue;
+            }
+          }
           const target = baseTargets[filterField];
           if (!target) continue;
           const cond = compileAgFilterCondition(model, target, nextParam);

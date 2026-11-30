@@ -126,6 +126,20 @@ async function testValues() {
       opts(ctx),
     );
     assert.deepEqual(narrowed.data_residency, ['DE', 'FR']);
+
+    // And the other way: the countries ticked narrow the suppliers and owners offered.
+    const byCountry = await ctx.list.listFilterValues(
+      { include_inactive: true, fields: 'supplier_name,owners_business,owners_it', filters: JSON.stringify({ data_residency: set('US') }) },
+      opts(ctx),
+    );
+    assert.deepEqual(byCountry.supplier_name, ['Cegid'], 'the supplier of the application in the US only');
+    assert.deepEqual(byCountry.owners_business, ['Ben Klein']);
+    assert.deepEqual(byCountry.owners_it, []);
+    const noCountry = await ctx.list.listFilterValues(
+      { include_inactive: true, fields: 'supplier_name', filters: JSON.stringify({ data_residency: set(null) }) },
+      opts(ctx),
+    );
+    assert.deepEqual(noCountry.supplier_name, [null], 'the blank: the applications without a country');
   });
 }
 
