@@ -433,7 +433,9 @@
       "scope": "Périmètre",
       "sort": "Tri",
       "table": "Table",
-      "tz": "Fuseau horaire"
+      "tz": "Fuseau horaire",
+      "selected_one": "{{count}} fiche sélectionnée",
+      "selected_other": "{{count}} fiches sélectionnées"
     },
     "fields": {
       "accepted": "Accepté",

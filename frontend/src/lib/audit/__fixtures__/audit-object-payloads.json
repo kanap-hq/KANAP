@@ -1362,6 +1362,213 @@
         "rows": 12,
         "user_agent": "Mozilla/5.0"
       }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/increases-decreases/export",
+        "query": {
+          "analytics": "000000a1-0000-4000-8000-0000000000a1:000000b1-0000-4000-8000-0000000000b1,000000a2-0000-4000-8000-0000000000a2:none",
+          "costCenter": "000000c1-0000-4000-8000-0000000000c1",
+          "destinationMetric": "budget",
+          "destinationYear": "2027",
+          "direction": "increase",
+          "excludeIds": "000000d1-0000-4000-8000-0000000000d1,000000d2-0000-4000-8000-0000000000d2",
+          "format": "xlsx",
+          "language": "en",
+          "scope": "all",
+          "sourceMetric": "budget",
+          "sourceYear": "2026",
+          "top": "10",
+          "tz": "Europe/Paris"
+        },
+        "resource": "reports/budget/increases-decreases",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/analytics/export",
+        "query": {
+          "axis": "000000a1-0000-4000-8000-0000000000a1",
+          "endYear": "2027",
+          "excludeValues": "000000b1-0000-4000-8000-0000000000b1",
+          "format": "xlsx",
+          "language": "en",
+          "metric": "budget",
+          "startYear": "2026"
+        },
+        "resource": "reports/budget/analytics",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/staffing/export",
+        "query": {
+          "format": "xlsx",
+          "group": "axis:000000a1-0000-4000-8000-0000000000a1",
+          "language": "en",
+          "metric": "budget",
+          "year": "2026"
+        },
+        "resource": "reports/budget/staffing",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/accounts/export",
+        "query": {
+          "coaId": "000000e1-0000-4000-8000-0000000000e1",
+          "format": "csv",
+          "scope": "data"
+        },
+        "resource": "accounts",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/tasks/export",
+        "query": {
+          "format": "csv",
+          "related_object_id": "000000f1-0000-4000-8000-0000000000f1",
+          "related_object_type": "project",
+          "scope": "data"
+        },
+        "resource": "tasks",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/reports/chargeback/company/export",
+        "query": {
+          "companyId": "00000101-0000-4000-8000-000000000101",
+          "format": "xlsx",
+          "language": "en",
+          "metric": "budget",
+          "year": "2026"
+        },
+        "resource": "reports/chargeback/company",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/reports/weekly/export",
+        "query": {
+          "categoryIds": "00000111-0000-4000-8000-000000000111",
+          "endDate": "2026-11-30",
+          "format": "xlsx",
+          "projectIds": "00000112-0000-4000-8000-000000000112,00000113-0000-4000-8000-000000000113",
+          "sourceIds": "00000114-0000-4000-8000-000000000114",
+          "startDate": "2026-11-23",
+          "streamIds": "00000115-0000-4000-8000-000000000115",
+          "taskTypeIds": "00000116-0000-4000-8000-000000000116",
+          "teamIds": "00000117-0000-4000-8000-000000000117",
+          "tz": "Europe/Paris"
+        },
+        "resource": "portfolio/reports/weekly",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/team-member-configs/skills-matrix/export",
+        "query": {
+          "employmentTypeId": "00000121-0000-4000-8000-000000000121",
+          "format": "xlsx",
+          "language": "en",
+          "teamId": "00000117-0000-4000-8000-000000000117"
+        },
+        "resource": "portfolio/team-member-configs/skills-matrix",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/suppliers/export",
+        "query": {
+          "filters": "{\"company_id\": {\"filterType\": \"set\", \"values\": [\"00000101-0000-4000-8000-000000000101\"]}}",
+          "format": "csv",
+          "scope": "data"
+        },
+        "resource": "suppliers",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/contracts/export",
+        "query": {
+          "format": "xlsx",
+          "ids": "00000131-0000-4000-8000-000000000131,00000132-0000-4000-8000-000000000132,00000133-0000-4000-8000-000000000133",
+          "scope": "data"
+        },
+        "resource": "contracts",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
     }
   ],
   "freeze_states": [

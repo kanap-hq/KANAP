@@ -540,6 +540,34 @@ describe('formatAuditValue', () => {
     expect(frenchParameters.title).toBe(costCenterId);
   });
 
+  it('names the records and settings an export\'s parameters hold, as the API named them', () => {
+    const [axis, value, team, project, hiddenTeam, company] = ['a1', 'b1', 'c1', 'd1', 'e1', 'f1'].map((tag) => `${tag}${tag}${tag}${tag}-0000-4000-8000-000000000000`);
+    const referencedRecords = {
+      [axis]: { ref: null, name: 'IT tower' },
+      [value]: { ref: null, name: 'Network' },
+      [team]: { ref: null, name: 'Infrastructure' },
+      [project]: { ref: 'PRJ-3', name: 'Data centre move' },
+      [hiddenTeam]: { hidden: true as const, kind: 'team' },
+      [company]: { ref: null, name: 'Fromage SA' },
+    };
+    const read = (query: Record<string, unknown>, given: Partial<AuditValueContext> = {}) =>
+      formatAuditValue(query, 'query', context({ table: 'export', referencedRecords, ...given }));
+    expect(read({ analytics: `${axis}:${value},${axis}:none`, group: `axis:${axis}` }).text)
+      .toBe('Dimension: IT tower: Network, IT tower: No value\nGroup by: IT tower');
+    expect(read({ teamIds: `${team},${hiddenTeam}`, projectIds: project, filters: JSON.stringify({ company_id: { filterType: 'set', values: [company] } }) }).text)
+      .toBe('Teams: Infrastructure, a team\nProject: PRJ-3 Data centre move\nCompany: Fromage SA');
+    const named = read({ companyId: company, teamIds: team });
+    expect(named.title).toBeUndefined();
+    expect(named.text).not.toContain('Identifier');
+    // A selection reads as how many records, in every language.
+    expect(read({ ids: `${team},${project},${company}` }).text).toBe('3 records selected');
+    expect(read({ ids: team }, { locale: 'fr', t: tFr }).text).toBe('1 fiche sélectionnée');
+    expect(read({ ids: [team, project] }, { locale: 'de', t: i18n.getFixedT('de', 'admin') as unknown as Translate }).text).toBe('2 Datensätze ausgewählt');
+    expect(read({ ids: [team, project] }, { locale: 'es', t: i18n.getFixedT('es', 'admin') as unknown as Translate }).text).toBe('2 registros seleccionados');
+    // An id the API did not name stays an identifier, the id in the tooltip.
+    expect(read({ unknownParam: axis }, { referencedRecords: {} }).title).toBe(axis);
+  });
+
   it('names the list an import filled, in the reader language', () => {
     expect(formatAuditValue('budget_lines', 'list', context({ table: 'import' })).text).toBe('Budget file');
     expect(formatAuditValue('suppliers', 'list', context({ locale: 'fr', t: tFr, table: 'import' })).text).toBe('Fournisseurs');

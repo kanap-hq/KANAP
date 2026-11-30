@@ -15,7 +15,8 @@ import { ProjectOrigins, ProjectSchedulingModes, ProjectStatuses } from '../../p
 import { ALLOCATION_DRIVERS, ALLOCATION_METHODS } from '../../spend/allocation-save';
 import { auditTableOf } from '../../spend/budget-nature';
 import { ROUND_INPUT_CALCULATION_DECIMALS, ROUND_INPUT_REWRITTEN_LISTS } from '../../spend/round-inputs.util';
-import { COPIED_LINK_FAMILIES, auditReferenceIds, auditServerNamedFields } from '../audit-references';
+import { COPIED_LINK_FAMILIES, EXPORT_QUERY_REFERENCES, auditReferenceIds, auditServerNamedFields } from '../audit-references';
+import { REFERENCE_FAMILIES } from '../record-history/families';
 import { RECORD_HISTORY, type RecordHistoryRecord } from '../record-history.inventory';
 import { HISTORY_FIELDS } from '../record-history/fields';
 import { ACCOUNT_TYPE_LABELS, ENABLED_STATUS_LABELS, MILESTONE_STATUS_LABELS, PHASE_STATUS_LABELS, RISK_MODE_LABELS, TOPOLOGY_LABELS, USER_STATUS_LABELS } from '../../ai/ai-code-names';
@@ -291,6 +292,9 @@ async function serverReads() {
       ])),
       historyFieldKinds,
       serverNamedFields: auditServerNamedFields(),
+      // An export's parameters that hold ids, and the families a column filter `<family>_id` names.
+      exportQueryParams: Object.keys(EXPORT_QUERY_REFERENCES).sort(),
+      referenceFamilies: Object.keys(REFERENCE_FAMILIES).sort(),
       writtenTables: writtenTables(),
       writtenActions: writtenActions(),
       capexLabels: capexLabels(tables),
@@ -336,6 +340,15 @@ async function main() {
     // The fixture's writers are checked function by function in audit-writer-anchors.spec.ts.
     // The families of what a dated type change copies, as its writer names them: each one named by the server.
     assert.deepEqual(Object.keys(COPIED_LINK_FAMILIES).sort(), COPIED_LINKS.map((link) => link.key).sort());
+    // The ids an export's parameters hold are asked of their families and settings.
+    const [axisId, valueId, teamId, companyId, projectId] = ['1a', '2b', '3c', '4d', '5e'].map((tag) => `${tag}${tag}${tag}${tag}-0000-4000-8000-000000000000`);
+    const exportIds = auditReferenceIds({
+      table_name: 'export', record_id: null, before_json: null,
+      after_json: { query: { analytics: `${axisId}:${valueId},${axisId}:none`, companyId, teamIds: teamId, related_object_type: 'project', related_object_id: projectId, other: companyId, filters: JSON.stringify({ company_id: { filterType: 'set', values: [companyId] } }) } },
+    });
+    assert.deepEqual(Object.fromEntries([...exportIds.entries()].map(([family, values]) => [family, [...values]])), {
+      analytics_axis: [axisId], analytics_category: [valueId], company: [companyId], project: [projectId],
+    });
     // Their ids are asked of their families, so that a reader who may not read one sees how many only.
     const copiedId = '7a7a7a7a-7a7a-4a7a-8a7a-7a7a7a7a7a7a';
     const copiedIds = auditReferenceIds({

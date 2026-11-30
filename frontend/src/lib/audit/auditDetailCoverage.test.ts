@@ -215,9 +215,6 @@ const IDENTIFIER_FIELDS = new Set<string>([
   // The Microsoft directory the workspace signs in with: an id of Microsoft's, held by no record.
   'tenants.entra_tenant_id',
   'tenants.consented_directory',
-  // The ids an export's page sent (a report's dimension, a company): the parameters keep them as
-  // sent, and the tooltip holds them.
-  'export.query',
 ]);
 
 /**
@@ -228,6 +225,24 @@ const IDENTIFIER_FIELDS = new Set<string>([
  */
 const SERVER_NAMED = new Set([...SERVER_READS.serverNamedFields, ...HISTORY_FAMILY_FIELDS]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The ids of an export's parameters the server names (`EXPORT_QUERY_REFERENCES`, and a column
+ * filter on `<family>_id`): an id in any other parameter reads "Identifier", and fails here.
+ */
+const EXPORT_QUERY_PARAMS = new Set<string>(SERVER_READS.exportQueryParams);
+const REFERENCE_FAMILIES = new Set<string>(SERVER_READS.referenceFamilies);
+const idsInText = (value: unknown): string[] => JSON.stringify(value ?? null).match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) ?? [];
+function exportNamedIds(query: unknown): string[] {
+  if (!isObject(query)) return [];
+  return Object.entries(query).flatMap(([key, value]) => {
+    if (key === 'filters' && typeof value === 'string') {
+      const filters = JSON.parse(value) as Record<string, unknown>;
+      return Object.entries(filters).filter(([field]) => REFERENCE_FAMILIES.has(field.replace(/_id$/, '')) && field.endsWith('_id')).flatMap(([, filter]) => idsInText(filter));
+    }
+    return EXPORT_QUERY_PARAMS.has(key) ? idsInText(value) : [];
+  }).map((id) => id.toLowerCase());
+}
 
 /** Every id a value holds, at any depth: in an object, the fields of an id only (`isNestedIdKey`), as the detail reads them. */
 function uuidsIn(value: unknown, idPlace = true): string[] {
@@ -305,7 +320,8 @@ function unread(table: string, payload: WriterPayload): string[] {
       // The whole value, as the page's cell formats it, its ids named as the API names them.
       const referencedRecords = named
         ? Object.fromEntries(uuidsIn(value).map((id) => [id.toLowerCase(), { ref: 'REF-1', name: 'Named record' }]))
-        : undefined;
+        : table === 'export' && field === 'query' ? Object.fromEntries(exportNamedIds(value).map((id) => [id, { ref: 'REF-1', name: 'Named record' }]))
+          : undefined;
       const text = formatAuditValue(value, field, { locale: 'en', t, table, snapshot, referencedRecords, catalogLabel }).text;
       const parts = text.split(TEXT_PARTS).map((part) => part.trim());
       // An id the detail cannot name reads "Identifier": allowed only where declared.

@@ -96,6 +96,89 @@ function copiedLinkIds(table: string, side: Record<string, unknown>): Array<[Fam
   });
 }
 
+/**
+ * The parameters of an export that hold ids (`after.query` of an `export` entry, as the page sent
+ * them, comma-separated): the family or the setting each one names, the pairs of a dimension and
+ * its value (`analytics=<dimension id>:<value id or none>,…`), the dimension a report groups by
+ * (`group=axis:<dimension id>`), and a task's record in the family of its type. A column filter
+ * (`filters`) on a field `<family>_id` names that family. Any other parameter that holds an id
+ * reads "Identifier": the web app's coverage test fails on it.
+ */
+type ExportParamReference =
+  | { family: FamilyKey }
+  | { setting: SettingName }
+  | { pairs: 'analytics' | 'group' }
+  | { kindParam: string };
+const TEAM_SETTING: SettingName = { table: 'portfolio_teams', parent: 'contributor', kind: 'team' };
+export const EXPORT_QUERY_REFERENCES: Readonly<Record<string, ExportParamReference>> = {
+  axis: { family: 'analytics_axis' },
+  analytics: { pairs: 'analytics' },
+  group: { pairs: 'group' },
+  excludeValues: { family: 'analytics_category' },
+  excludeIds: { family: 'budget_line' },
+  costCenter: { family: 'cost_center' },
+  companyId: { family: 'company' },
+  coaId: { family: 'chart_of_accounts' },
+  projectIds: { family: 'project' },
+  sourceIds: { family: 'portfolio_source' },
+  categoryIds: { family: 'portfolio_category' },
+  streamIds: { family: 'portfolio_stream' },
+  related_object_id: { kindParam: 'related_object_type' },
+  teamIds: { setting: TEAM_SETTING },
+  teamId: { setting: TEAM_SETTING },
+  taskTypeIds: { setting: { table: 'portfolio_task_types', parent: 'task', kind: 'task_type', code: true } },
+  employmentTypeId: { setting: { table: 'portfolio_employment_types', parent: 'contributor', kind: 'record' } },
+};
+
+const EXPORT_TABLE = 'export';
+const UUID_ANYWHERE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+function idsIn(value: unknown): string[] {
+  return (typeof value === 'string' ? value.match(UUID_ANYWHERE) ?? [] : Array.isArray(value) ? value.flatMap(idsIn) : []).map((id) => id.toLowerCase());
+}
+
+function parsedObject(value: unknown): Record<string, unknown> | null {
+  if (isObject(value)) return value;
+  if (typeof value !== 'string' || !value.trim().startsWith('{')) return null;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return isObject(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The ids an export's parameters name, by family and by setting table. */
+function exportQueryIds(entry: AuditEntryPayload): { families: Array<[FamilyKey, string[]]>; settings: Array<[SettingName, string[]]> } {
+  const out = { families: [] as Array<[FamilyKey, string[]]>, settings: [] as Array<[SettingName, string[]]> };
+  const query = entry.table_name === EXPORT_TABLE && isObject(entry.after_json) ? parsedObject(entry.after_json.query) : null;
+  if (!query) return out;
+  for (const [key, value] of Object.entries(query)) {
+    const reference = Object.prototype.hasOwnProperty.call(EXPORT_QUERY_REFERENCES, key) ? EXPORT_QUERY_REFERENCES[key] : undefined;
+    if (key === 'filters') {
+      for (const [field, filter] of Object.entries(parsedObject(value) ?? {})) {
+        const family = field.endsWith('_id') ? field.slice(0, -3) : '';
+        if (Object.prototype.hasOwnProperty.call(REFERENCE_FAMILIES, family)) {
+          out.families.push([family as FamilyKey, idsIn(isObject(filter) ? [filter.filter, ...(Array.isArray(filter.values) ? filter.values : [])] : filter)]);
+        }
+      }
+    } else if (!reference) continue;
+    else if ('family' in reference) out.families.push([reference.family, idsIn(value)]);
+    else if ('setting' in reference) out.settings.push([reference.setting, idsIn(value)]);
+    else if ('kindParam' in reference) {
+      const family = taskRelatedFamily(query[reference.kindParam]);
+      if (family) out.families.push([family, idsIn(value)]);
+    } else if (typeof value === 'string') {
+      for (const part of value.split(',')) {
+        const [first, second] = part.split(':').map((piece) => piece.trim());
+        if (reference.pairs === 'group') out.families.push(['analytics_axis', first === 'axis' ? idsIn(second) : []]);
+        else out.families.push(['analytics_axis', idsIn(first)], ['analytics_category', idsIn(second)]);
+      }
+    }
+  }
+  return out;
+}
+
 /** The fields whose record's kind sits in another field of the payload: a task's record (`related_object_type`). */
 const POLYMORPHIC_REFERENCES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   tasks: { related_object_id: 'related_object_type' },
@@ -320,6 +403,12 @@ export function auditServerNamedFields(): string[] {
 /** The ids of each setting table the entry names. */
 function settingIds(entry: AuditEntryPayload): Map<string, { parent: FamilyKey; kind: string; code?: true; ids: Set<string> }> {
   const out = new Map<string, { parent: FamilyKey; kind: string; code?: true; ids: Set<string> }>();
+  for (const [setting, values] of exportQueryIds(entry).settings) {
+    if (values.length === 0) continue;
+    const found = out.get(setting.table) ?? { parent: setting.parent, kind: setting.kind, ...(setting.code ? { code: true as const } : {}), ids: new Set<string>() };
+    for (const value of values) found.ids.add(value);
+    out.set(setting.table, found);
+  }
   const fields = SETTING_NAMES[entry.table_name];
   if (!fields) return out;
   for (const side of [entry.before_json, entry.after_json]) {
@@ -346,6 +435,7 @@ export function auditReferenceIds(entry: AuditEntryPayload): Map<FamilyKey, Set<
   };
   const own = ownFamily(entry.table_name);
   if (own) add(own, uuidsOf(entry.record_id));
+  for (const [family, values] of exportQueryIds(entry).families) add(family, values);
   for (const candidate of auditParentCandidates(entry)) add(candidate.family, [candidate.id]);
   const rules = historyFields(entry.table_name);
   const outside = OUTSIDE_HISTORY_FAMILIES[entry.table_name] ?? {};

@@ -1554,7 +1554,7 @@ function enumerationLabel(field: string, code: string, context: AuditValueContex
     return screenLabel(context, `portfolio:dialogs.logTime.categories.${code}`);
   }
   // The record a task belongs to, by its type, as the task list names its context.
-  if (field === 'related_object_type' && context.table === 'tasks') return screenLabel(context, `portfolio:context.${code}`);
+  if (field === 'related_object_type' && (context.table === 'tasks' || context.table === EXPORT_EVENT_TABLE)) return screenLabel(context, `portfolio:context.${code}`);
   if (context.table === 'onboarding' && (field === 'angle' || field === 'mode' || field === 'previous')) {
     return onboardingLabel(field, code, context);
   }
@@ -1787,6 +1787,18 @@ const EXPORT_PARAM_LABEL_KEYS: Record<string, string> = {
   top: 'ops:reports.filters.topCount',
   tz: 'auditLogs.exportParams.tz',
   yearGrouping: 'ops:reports.filters.yearGrouping',
+  // The reports' pickers of records and settings, named as their filters name them.
+  excludeValues: 'ops:reports.filters.excludeCategories',
+  group: 'ops:reports.staffing.groupBy',
+  sourceMetric: 'ops:reports.filters.sourceMetric',
+  destinationMetric: 'ops:reports.filters.destinationMetric',
+  direction: 'ops:reports.opexDelta.directionToggle',
+  teamIds: 'portfolio:reports.capacityHeatmap.filters.teams',
+  projectIds: 'portfolio:reports.weekly.filters.project',
+  sourceIds: 'portfolio:reports.weekly.filters.source',
+  categoryIds: 'portfolio:reports.weekly.filters.category',
+  streamIds: 'portfolio:reports.weekly.filters.stream',
+  taskTypeIds: 'portfolio:reports.weekly.filters.taskTypes',
 };
 
 /** Budget-file and report column codes, to the label the budget screens use. */
@@ -1840,13 +1852,19 @@ const EXPORT_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
   fte: {
     with: 'ops:reports.filters.fteItemsWith',
   },
+  // The increases and decreases report's toggle.
+  direction: {
+    increase: 'ops:reports.opexDelta.increases',
+    decrease: 'ops:reports.opexDelta.decreases',
+    both: 'ops:reports.opexDelta.both',
+  },
 };
 
 /** Parameters sent as `true` or `false` (a checkbox of the page): Yes or No. */
 const EXPORT_FLAG_PARAMS = new Set(['all', 'includeDisabled', 'amounts', 'allocations', 'overwrite', 'includeCompanies', 'includeDepartments']);
 
 /** Parameters whose values are budget columns or metrics, named as the budget screens name them. */
-const EXPORT_COLUMN_PARAMS = new Set(['columns', 'metric', 'sourceColumn', 'destinationColumn', 'column', 'companyMetrics']);
+const EXPORT_COLUMN_PARAMS = new Set(['columns', 'metric', 'sourceColumn', 'destinationColumn', 'column', 'companyMetrics', 'sourceMetric', 'destinationMetric']);
 
 /** A file language, in its own name: the code is what the export stored. */
 const EXPORT_LANGUAGE_NAMES: Record<string, string> = {
@@ -1902,16 +1920,37 @@ function asItemList(value: unknown): string[] | null {
   }
 }
 
+/**
+ * A parameter's text, each id in it named as the API named it for this entry (`referenced_records`:
+ * a record by its reference and name, its kind alone for a reader who may not read its family);
+ * an id the API did not name reads "Identifier", the id in the tooltip.
+ */
 function maskUuids(text: string, context: AuditValueContext): ExportPiece {
   const titles: string[] = [];
   const replaced = text.replace(
     /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
     (id) => {
+      const named = referencedText(context, id);
+      if (named) return named.text;
       titles.push(id);
       return context.t('auditLogs.values.identifier');
     },
   );
   return { text: replaced, title: titles.length > 0 ? titles.join('\n') : undefined };
+}
+
+/**
+ * A report's pick of a dimension and its value (`analytics=<dimension id>:<value id or none>`) and
+ * the dimension a report groups by (`group=axis:<dimension id>`), as the report's filters name them.
+ */
+function exportPairToken(key: string, code: string, context: AuditValueContext): ExportPiece | null {
+  const [first, second] = code.split(':').map((part) => part.trim());
+  if (key === 'group') return first === 'axis' && second ? maskUuids(second, context) : null;
+  if (key !== 'analytics' || !first || !second) return null;
+  const axis = maskUuids(first, context);
+  const value = second === 'none' ? { text: screenLabel(context, 'ops:reports.filters.analyticsNone') ?? second } : maskUuids(second, context);
+  const titles = [axis.title, value.title].filter(Boolean);
+  return { text: exportPair(axis.text, value.text, context.locale), title: titles.length > 0 ? titles.join('\n') : undefined };
 }
 
 function joinPieces(pieces: ExportPiece[]): ExportPiece | null {
@@ -1987,6 +2026,8 @@ function oneParamToken(key: string, part: string, context: AuditValueContext): E
     const label = screenLabel(context, mapped);
     if (label) return { text: label };
   }
+  const pair = exportPairToken(key, code, context);
+  if (pair) return pair;
   // A search, a sort and a time zone are the person's text, not a code.
   if (key !== 'q' && key !== 'sort' && key !== 'tz' && key !== 'amountYears') {
     const enumerated = enumerationLabel(enumFieldName(key), code, context);
@@ -2044,6 +2085,12 @@ function formatExportQuery(query: Record<string, unknown>, context: AuditValueCo
   const titles: string[] = [];
   for (const [key, value] of Object.entries(query)) {
     if (EXPORT_CONTEXT_KEYS.has(key)) continue;
+    // The export of a selection: how many records, never which ones.
+    if (key === 'ids') {
+      const count = (asItemList(value) ?? splitComma(String(value ?? ''))).filter((id) => id.trim() !== '').length;
+      if (count > 0) lines.push(context.t('auditLogs.exportParams.selected', { count }));
+      continue;
+    }
     if (key === 'filters') {
       const model = parseObject(value);
       if (model) {

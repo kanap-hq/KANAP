@@ -433,7 +433,9 @@
       "scope": "Scope",
       "sort": "Sort",
       "table": "Table",
-      "tz": "Time zone"
+      "tz": "Time zone",
+      "selected_one": "{{count}} record selected",
+      "selected_other": "{{count}} records selected"
     },
     "fields": {
       "accepted": "Accepted",

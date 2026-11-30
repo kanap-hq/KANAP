@@ -433,7 +433,9 @@
       "scope": "Ámbito",
       "sort": "Orden",
       "table": "Tabla",
-      "tz": "Zona horaria"
+      "tz": "Zona horaria",
+      "selected_one": "{{count}} registro seleccionado",
+      "selected_other": "{{count}} registros seleccionados"
     },
     "fields": {
       "accepted": "Aceptado",

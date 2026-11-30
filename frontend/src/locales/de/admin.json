@@ -433,7 +433,9 @@
       "scope": "Bereich",
       "sort": "Sortierung",
       "table": "Tabelle",
-      "tz": "Zeitzone"
+      "tz": "Zeitzone",
+      "selected_one": "{{count}} Datensatz ausgewählt",
+      "selected_other": "{{count}} Datensätze ausgewählt"
     },
     "fields": {
       "accepted": "Akzeptiert",
