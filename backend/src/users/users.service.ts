@@ -33,9 +33,9 @@ import { Department } from '../departments/department.entity';
 import { EmailService } from '../email/email.service';
 import {
   createPasswordResetToken as buildPasswordResetToken,
-  getInviteLinkExpirationMinutes,
   getInviteLinkTtl,
 } from '../auth/password-reset.util';
+import { linkTtlMinutes } from '../auth/token-ttl.util';
 import { PasswordResetToken } from '../auth/password-reset-token.entity';
 import { LINK_CONFIRMATION_HASH_PREFIX } from '../auth/entra-link-confirmation';
 import { RefreshToken } from '../auth/refresh-token.entity';
@@ -1769,16 +1769,18 @@ export class UsersService {
       await this.cancelPasswordLinks(user, { manager: opts?.manager ?? repo.manager });
       sendEmail = () => this.emailService.sendUserMicrosoftInviteEmail(email);
     } else {
+      // Read once: the link, its stored expiry and the e-mail state the same duration.
+      const lifetime = getInviteLinkTtl();
       const token = buildPasswordResetToken(
         { id: user.id, email: user.email, tenant_id: user.tenant_id },
         crypto.randomBytes(16).toString('hex'),
-        getInviteLinkTtl(),
+        lifetime,
       );
-      await this.storePasswordResetToken(token, user, opts);
+      await this.storePasswordResetToken(token, user, lifetime, opts);
       const email = {
         to: user.email,
         inviteUrl: `${normalizedBase}/accept-invite#token=${encodeURIComponent(token)}`,
-        expiresInMinutes: getInviteLinkExpirationMinutes(),
+        expiresInMinutes: linkTtlMinutes(lifetime),
         firstName: user.first_name ?? null,
         inviterName: await this.inviterName(repo, actorId),
         tenantId: user.tenant_id ?? null,
@@ -1835,11 +1837,11 @@ export class UsersService {
     return name || null;
   }
 
-  private async storePasswordResetToken(token: string, user: User, opts?: { manager?: EntityManager }) {
+  private async storePasswordResetToken(token: string, user: User, lifetime: number, opts?: { manager?: EntityManager }) {
     const decoded = jwt.decode(token) as { exp?: number } | null;
     const expiresAt = decoded?.exp
       ? new Date(decoded.exp * 1000)
-      : new Date(Date.now() + getInviteLinkExpirationMinutes() * 60 * 1000);
+      : new Date(Date.now() + lifetime * 1000);
     const manager = opts?.manager ?? this.passwordResetTokens?.manager;
     if (!manager) {
       throw new BadRequestException('password reset token storage is not configured');

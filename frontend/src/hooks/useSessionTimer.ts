@@ -1,4 +1,5 @@
 import { useEffect, useRef, useCallback } from 'react';
+import { callAt } from '../utils/callAt';
 
 interface UseSessionTimerOptions {
   tokenExpiresAt: number | null;
@@ -17,18 +18,16 @@ export function useSessionTimer({
   onExpired,
   warningBufferMs = 60000, // 1 minute before expiry
 }: UseSessionTimerOptions) {
-  const expiryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const warningTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The access token's lifetime comes from the configuration file and may be longer than a browser
+  // timer holds: `callAt` waits in wakes of at most a day.
+  const cancelExpiryRef = useRef<(() => void) | null>(null);
+  const cancelWarningRef = useRef<(() => void) | null>(null);
 
   const clearTimers = useCallback(() => {
-    if (expiryTimerRef.current) {
-      clearTimeout(expiryTimerRef.current);
-      expiryTimerRef.current = null;
-    }
-    if (warningTimerRef.current) {
-      clearTimeout(warningTimerRef.current);
-      warningTimerRef.current = null;
-    }
+    cancelExpiryRef.current?.();
+    cancelExpiryRef.current = null;
+    cancelWarningRef.current?.();
+    cancelWarningRef.current = null;
   }, []);
 
   useEffect(() => {
@@ -50,15 +49,15 @@ export function useSessionTimer({
 
     // Set up warning timer
     if (timeUntilWarning > 0 && onExpiringSoon) {
-      warningTimerRef.current = setTimeout(() => {
+      cancelWarningRef.current = callAt(tokenExpiresAt - warningBufferMs, () => {
         onExpiringSoon();
-      }, timeUntilWarning);
+      });
     }
 
     // Set up expiry timer
-    expiryTimerRef.current = setTimeout(() => {
+    cancelExpiryRef.current = callAt(tokenExpiresAt, () => {
       onExpired?.();
-    }, timeUntilExpiry);
+    });
 
     return () => {
       clearTimers();

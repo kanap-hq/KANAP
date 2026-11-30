@@ -14,6 +14,9 @@ import { EntraDirectorySyncService } from '../entra-directory-sync.service';
 import { EntraController } from '../entra.controller';
 import { linkConfirmationHash } from '../entra-link-confirmation';
 import { waitForBackgroundWork } from '../../common/background-work';
+import { installationSettingsSnapshot } from '../../installation/installation-settings.snapshot';
+import { SECURITY_INSTALLATION_DOMAIN } from '../../installation/security-installation-settings.domain';
+import * as jwt from 'jsonwebtoken';
 
 // A Microsoft sign-in whose Microsoft account is not linked yet, against the database:
 // - an existing account with the same address is not linked at sign-in: a confirmation link goes
@@ -30,6 +33,8 @@ import { waitForBackgroundWork } from '../../common/background-work';
 //   a confirmation, and enabled; an invited account with a password, an enabled account without
 //   one and a disabled account are not; two sign-ins at once link it once; an account of another
 //   workspace is never found;
+// - the link lasts the lifetime of a password reset link, read once: the token, its stored expiry
+//   and the e-mail state the same duration;
 // - an account linked to another Microsoft account keeps that link;
 // - linking writes only the link: the local password and the two-step secret stay;
 // - without an e-mail service an existing account is not linked this way;
@@ -42,7 +47,7 @@ const DIRECTORY_ID = randomUUID();
 const SLUG = `entra-link-${TENANT_ID.slice(0, 8)}`;
 const browser = { headers: { host: `${SLUG}.lvh.me` }, protocol: 'http' };
 
-type Mail = { to: string; confirmUrl: string; microsoftAccount: { name: string | null; username: string | null }; requestedAt: Date };
+type Mail = { to: string; confirmUrl: string; expiresInMinutes: number; microsoftAccount: { name: string | null; username: string | null }; requestedAt: Date };
 const mails: Mail[] = [];
 const errorLogs: string[] = [];
 const recordMail = { sendEntraLinkConfirmationEmail: async (mail: Mail) => { mails.push(mail); } };
@@ -239,7 +244,7 @@ async function account(userId: string) {
 
 async function linkRows(userId: string) {
   return inTenant((manager) => manager.query(
-    `SELECT token_hash, used_at FROM password_reset_tokens WHERE user_id = $1 ORDER BY created_at, id`,
+    `SELECT token_hash, used_at, expires_at FROM password_reset_tokens WHERE user_id = $1 ORDER BY created_at, id`,
     [userId],
   ));
 }
@@ -290,6 +295,32 @@ async function testExistingAccountIsLinkedOnlyAfterConfirmation() {
   assert.match(await signInWithMicrosoft({ oid, email: person.email }), /\/login\/callback#handoff=/);
   assert.equal(mails.length, 0);
   assert.equal((await account(person.id)).password_hash, 'stored-password-hash');
+}
+
+/** The lifetime of the reset links set for the installation (here 45 minutes), read once by the request. */
+async function testLinkStatesItsDurationOnce() {
+  const person = await seedAccount();
+  mails.length = 0;
+  installationSettingsSnapshot.setRow('security', { password_reset_link_seconds: 45 * 60 });
+  const original = installationSettingsSnapshot.value.bind(installationSettingsSnapshot);
+  let reads = 0;
+  installationSettingsSnapshot.value = (domain, key) => {
+    if (domain === SECURITY_INSTALLATION_DOMAIN && key === 'password_reset_link_seconds') reads += 1;
+    return original(domain, key);
+  };
+  try {
+    await signInWithMicrosoft({ oid: `oid-${randomUUID()}`, email: person.email });
+  } finally {
+    installationSettingsSnapshot.value = original;
+    installationSettingsSnapshot.setRow('security', null);
+  }
+  assert.equal(reads, 1, 'read once');
+  assert.equal(mails.length, 1);
+  assert.equal(mails[0].expiresInMinutes, 45, 'the e-mail states 45 minutes');
+  const decoded = jwt.decode(tokenOf(mails[0])) as { exp: number; iat: number };
+  assert.equal(decoded.exp - decoded.iat, 45 * 60, 'the link lasts 45 minutes');
+  const [row] = await linkRows(person.id);
+  assert.equal(new Date(row.expires_at).getTime(), decoded.exp * 1000, 'the stored expiry is the token\'s');
 }
 
 async function testExpiredOrReplacedLinksAreRefused() {
@@ -589,6 +620,7 @@ async function main() {
     await seedTenant();
     const tests: Array<() => Promise<void>> = [
       testExistingAccountIsLinkedOnlyAfterConfirmation,
+      testLinkStatesItsDurationOnce,
       testExpiredOrReplacedLinksAreRefused,
       testPasswordLinksAndConfirmationsAreIndependent,
       testRecentLinkHoldsOffAnother,

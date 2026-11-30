@@ -81,6 +81,7 @@ function testThrowawayOnly() {
     'src/it-ops-settings/__tests__/it-ops-settings.integration.spec.ts',
     'src/installation/__tests__/installation-settings.integration.spec.ts',
     'src/installation/__tests__/installation-email-settings.integration.spec.ts',
+    'src/installation/__tests__/installation-security-settings.integration.spec.ts',
     'src/common/__tests__/startup-migrations-concurrency.spec.ts',
     'src/common/__tests__/startup-migrations-lock-session.spec.ts',
   ]) {
@@ -109,7 +110,7 @@ function testThrowawayOnly() {
       }
     }
   })(backendPath('src'));
-  assert.equal(guarded.length, 8, guarded.join(', '));
+  assert.equal(guarded.length, 9, guarded.join(', '));
   for (const file of guarded) assert.equal(runner.throwawayOnly(file), true, `guarded and marked: ${file}`);
   assert.deepEqual(marked.sort(), [...guarded].sort(), 'the marked specs are the guarded ones');
 }

@@ -41,7 +41,7 @@ Passwords, sign-in links and tokens are never written to the log. When someone t
 
 ## How long entries are kept
 
-Sign-in and session events are deleted after **365 days**. Data changes, role changes and exports are kept with no time limit.
+Sign-in and session events are deleted after **365 days** by default; the installation sets this retention on its [Security](security.md) page. Data changes, role changes and exports are kept with no time limit.
 
 ## What You Can Do
 

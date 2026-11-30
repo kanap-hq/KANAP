@@ -4,6 +4,7 @@ import { useAuth } from './AuthContext';
 import { useSessionTimer } from '../hooks/useSessionTimer';
 import { useSessionActivity } from '../hooks/useSessionActivity';
 import { getLastActivityAt, getRefreshTtlMs, sessionStorageKeys, touchLastActivity } from './sessionStorage';
+import { callAt } from '../utils/callAt';
 
 interface SessionManagerProps {
   children: React.ReactNode;
@@ -27,7 +28,7 @@ export function SessionManager({ children }: SessionManagerProps) {
   const location = useLocation();
   const isRefreshingRef = useRef(false);
   const isExpiringRef = useRef(false);
-  const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelIdleRef = useRef<(() => void) | null>(null);
   const [lastActivityAt, setLastActivityAt] = useState<number | null>(() => getLastActivityAt());
   const [refreshTtlMs, setRefreshTtlMs] = useState<number | null>(() => getRefreshTtlMs());
   const [idleStateReady, setIdleStateReady] = useState(false);
@@ -147,26 +148,24 @@ export function SessionManager({ children }: SessionManagerProps) {
     return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
+  // The inactivity may last up to 30 days, past what a browser timer holds: `callAt` waits in
+  // wakes of at most a day.
   useEffect(() => {
-    if (idleTimerRef.current) {
-      clearTimeout(idleTimerRef.current);
-      idleTimerRef.current = null;
-    }
+    cancelIdleRef.current?.();
+    cancelIdleRef.current = null;
     if (!token || isPublicPage || !idleStateReady || !refreshTtlMs || !lastActivityAt) return;
 
-    const timeUntilIdle = lastActivityAt + refreshTtlMs - Date.now();
-    if (timeUntilIdle <= 0) {
+    const idleAt = lastActivityAt + refreshTtlMs;
+    if (idleAt <= Date.now()) {
       void handleSessionExpired();
       return;
     }
-    idleTimerRef.current = setTimeout(() => {
+    cancelIdleRef.current = callAt(idleAt, () => {
       void handleSessionExpired();
-    }, timeUntilIdle);
+    });
     return () => {
-      if (idleTimerRef.current) {
-        clearTimeout(idleTimerRef.current);
-        idleTimerRef.current = null;
-      }
+      cancelIdleRef.current?.();
+      cancelIdleRef.current = null;
     };
   }, [token, isPublicPage, idleStateReady, refreshTtlMs, lastActivityAt, handleSessionExpired]);
 

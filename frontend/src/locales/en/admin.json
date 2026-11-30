@@ -1261,7 +1261,11 @@
       "data_access_updated_by": "Data access changed by",
       "product": "Product",
       "copied_links": "Copied to the new line",
-      "from_lines": "Copied with its costed lines"
+      "from_lines": "Copied with its costed lines",
+      "session_idle_seconds": "Inactivity before sign-out (seconds)",
+      "password_reset_link_seconds": "Password reset link (seconds)",
+      "invitation_link_seconds": "Invitation link (seconds)",
+      "sign_in_event_retention_days": "Sign-in event retention (days)"
     },
     "history": {
       "empty": "No history yet",
@@ -1899,6 +1903,7 @@
       "installation_email_settings": "Installation email settings",
       "integrated_document_bindings": "Integrated documents",
       "integrated_document_slot_settings": "Integrated document settings",
+      "installation_security_settings": "Installation security settings",
       "interface_attachments": "Interface attachments",
       "interface_bindings": "Interface bindings",
       "interface_companies": "Interface companies",
@@ -3823,5 +3828,25 @@
       "fileMissingKey": "The API key (RESEND_API_KEY) is missing from the configuration file: no email is sent.",
       "removeMessage": "The saved API key is deleted. No email is sent through Resend until a key is set."
     }
+  },
+  "securitySettings": {
+    "title": "Security",
+    "cloudScope": "These durations apply to every workspace of the platform.",
+    "sessionsSection": "Sessions and links",
+    "sessionIdle": "Inactivity before sign-out",
+    "passwordResetLink": "Password reset link",
+    "passwordResetLinkHint": "Also used to confirm the link of a Microsoft account.",
+    "invitationLink": "Invitation link",
+    "sessionsNote": "A new duration applies to links sent afterwards and to each session at its next renewal.",
+    "retentionSection": "Retention",
+    "signInEvents": "Sign-in events",
+    "retentionConfirm": {
+      "title": "Shorten the retention?",
+      "messageCloud": "Sign-in events older than {{days}} days will be deleted tonight, in every organization of the installation. They cannot be recovered.",
+      "messageSite": "Sign-in events older than {{days}} days will be deleted tonight, in the organization. They cannot be recovered.",
+      "confirm": "Shorten"
+    },
+    "loadFailed": "Could not load the security settings.",
+    "saveFailed": "The setting could not be saved."
   }
 }

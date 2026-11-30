@@ -98,7 +98,7 @@ describe('adminMenu: the pages of the Organization right', () => {
 
   it('shows every page to the Administrator on site, Installation last', () => {
     expect(paths(context({ singleTenant: true, claims: administrator }))).toEqual([
-      ...users, ...organizationPages, '/admin/installation/email', '/admin/installation/scheduled-tasks', allSettings,
+      ...users, ...organizationPages, '/admin/installation/email', '/admin/installation/security', '/admin/installation/scheduled-tasks', allSettings,
     ]);
   });
 
