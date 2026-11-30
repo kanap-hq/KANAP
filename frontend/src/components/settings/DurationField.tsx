@@ -75,7 +75,12 @@ type Entry = { text: string; unit: ShownUnit };
  * together); once the pair is left and saved, the stored value shows in its own form ("72 hours"
  * reads "3 days"). Escape drops an entry whose save has not started, whatever it waits for (the
  * confirmation, another field's save): the stored value shows again and nothing is sent. With
- * `confirm`, the entry is confirmed once, before it is queued: nothing is under way meanwhile.
+ * `confirm`, the entry is confirmed once, before it is queued: nothing is under way meanwhile, and
+ * no other question is asked for that entry while it is open.
+ *
+ * An entry not sent yet is a change the page has not saved, from its first character: the page
+ * warns before a reload, and leaving it (a link, the browser's way back) sends the entry first.
+ * The window losing the focus while the field keeps it is not leaving the field: nothing is sent.
  */
 export function DurationField({
   autosave,
@@ -144,14 +149,15 @@ export function DurationField({
     setProblem(null);
   }, [value]);
 
-  /** The save queued and not started is dropped: it will send nothing. */
+  // A question is open for the current entry: no other one is asked for it.
+  const askingRef = React.useRef(false);
+
+  /** The save queued and not started is dropped: it will send nothing. Nothing waits for the field. */
   const dropQueued = () => {
     const ticket = ticketRef.current;
-    if (ticket && !ticket.started) {
-      ticket.dropped = true;
-      autosave.type(field, null);
-    }
+    if (ticket && !ticket.started) ticket.dropped = true;
     ticketRef.current = null;
+    autosave.type(field, null);
   };
 
   /** Back to the stored value: the entry is dropped, with its queued save. */
@@ -162,12 +168,77 @@ export function DurationField({
     setProblem(null);
   };
 
+  /** The request of a ticket: refused, the stored value shows again. */
+  const request = async (ticket: { seconds: number | null; dropped: boolean; started: boolean }) => {
+    if (ticket.dropped) return SETTINGS_NOTHING_SAVED;
+    ticket.started = true;
+    try {
+      return await requested.send(field, ticket.seconds, () => save(ticket.seconds));
+    } catch (failure) {
+      if (!isTransientSaveFailure(failure) && ticketRef.current === ticket) putBack();
+      throw failure;
+    }
+  };
+
+  /**
+   * The entry on screen as it would be sent: its seconds, or null when nothing is to be sent
+   * (refused on the screen, its save queued or sent already, the value the server holds).
+   */
+  const sendable = (current: Entry): { seconds: number | null } | null => {
+    const seconds = parse(current.text, current.unit);
+    if (seconds === 'bounds' || seconds === 'whole') {
+      setProblem(seconds);
+      return null;
+    }
+    setProblem(null);
+    if (ticketRef.current && Object.is(ticketRef.current.seconds, seconds)) return null;
+    if (Object.is(seconds, requested.held(field, valueRef.current))) return null;
+    return { seconds };
+  };
+
+  /** Asks once for an entry that needs it: false when refused or another question is open. */
+  const confirmed = async (current: Entry, seconds: number | null): Promise<boolean> => {
+    if (!confirm || (confirmedRef.current && Object.is(confirmedRef.current.seconds, seconds))) return true;
+    if (askingRef.current) return false;
+    askingRef.current = true;
+    let accepted: boolean;
+    try {
+      accepted = await confirm(seconds);
+    } finally {
+      askingRef.current = false;
+    }
+    // Changed or dropped while the question was open: that entry is no longer the one on screen.
+    if (entryRef.current !== current) return false;
+    if (!accepted) {
+      putBack();
+      return false;
+    }
+    confirmedRef.current = { seconds };
+    return true;
+  };
+
+  /**
+   * What waits for the page while an entry is being made: it counts as a change not sent (the page
+   * warns before a reload, its links send it first). Run only when the page sends everything.
+   */
+  const pendingEntry = async () => {
+    const current = entryRef.current;
+    const next = current ? sendable(current) : null;
+    if (!current || !next || !(await confirmed(current, next.seconds))) return SETTINGS_NOTHING_SAVED;
+    const ticket = { seconds: next.seconds, dropped: false, started: false };
+    ticketRef.current = ticket;
+    return request(ticket);
+  };
+
   /** A new entry: what was queued for the previous one is dropped, and its confirmation with it. */
   const edit = (next: Entry) => {
-    dropQueued();
+    const ticket = ticketRef.current;
+    if (ticket && !ticket.started) ticket.dropped = true;
+    ticketRef.current = null;
     confirmedRef.current = null;
     setProblem(null);
     setEntry(next);
+    autosave.hold(field, pendingEntry);
   };
 
   const onNumber = (typed: string) => {
@@ -180,38 +251,21 @@ export function DurationField({
   /** Sends the entry (the pair was left, or Enter): refused on the screen, confirmed once, queued once. */
   const submit = async () => {
     const current = entryRef.current;
-    if (!current) return;
-    const seconds = parse(current.text, current.unit);
-    if (seconds === 'bounds' || seconds === 'whole') {
-      setProblem(seconds);
+    if (!current || askingRef.current) return;
+    const next = sendable(current);
+    if (!next) {
+      // Refused, or nothing to send: nothing waits for the field any more (a queued save stays).
+      if (!ticketRef.current) autosave.type(field, null);
       return;
     }
-    setProblem(null);
-    // Queued or sent already: no second save.
-    if (ticketRef.current && Object.is(ticketRef.current.seconds, seconds)) return;
-    if (Object.is(seconds, requested.held(field, valueRef.current))) return;
-    if (confirm && !(confirmedRef.current && Object.is(confirmedRef.current.seconds, seconds))) {
-      const accepted = await confirm(seconds);
-      // Changed or dropped while the question was open: that entry is no longer the one on screen.
-      if (entryRef.current !== current) return;
-      if (!accepted) {
-        putBack();
-        return;
-      }
-      confirmedRef.current = { seconds };
+    if (confirm && !(confirmedRef.current && Object.is(confirmedRef.current.seconds, next.seconds))) {
+      // Nothing is under way while the person reads the question.
+      autosave.type(field, null);
+      if (!(await confirmed(current, next.seconds))) return;
     }
-    const ticket = { seconds, dropped: false, started: false };
+    const ticket = { seconds: next.seconds, dropped: false, started: false };
     ticketRef.current = ticket;
-    autosave.choose(field, async () => {
-      if (ticket.dropped) return SETTINGS_NOTHING_SAVED;
-      ticket.started = true;
-      try {
-        return await requested.send(field, seconds, () => save(seconds));
-      } catch (failure) {
-        if (!isTransientSaveFailure(failure) && ticketRef.current === ticket) putBack();
-        throw failure;
-      }
-    });
+    autosave.choose(field, () => request(ticket));
   };
 
   /** The focus left the pair: the entry goes, and the stored value shows in its own form once saved. */
@@ -225,6 +279,9 @@ export function DurationField({
   const onBlur = (event: React.FocusEvent) => {
     const next = event.relatedTarget as Node | null;
     if (menuOpenRef.current || (next && pairRef.current?.contains(next))) return;
+    // The window lost the focus and the field is still the document's active element: the entry
+    // waits for the person to come back.
+    if (!next && pairRef.current?.contains(document.activeElement)) return;
     void leave();
   };
 

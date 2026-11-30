@@ -7,6 +7,7 @@ import { createAppTheme } from '../../config/ThemeContext';
 import { KanapDialogProvider } from '../design';
 import { DurationField, durationParts, type DurationFieldProps } from './DurationField';
 import { useSettingsAutosave } from './useSettingsAutosave';
+import { confirmLeave, isLeaveGuarded } from '../../hooks/leaveGuard';
 
 // The number and its unit are one field: sent when the focus leaves the pair or on Enter, never at
 // a pause or at a change of unit; Escape drops an entry whose save has not started. What shows comes
@@ -274,8 +275,8 @@ describe('DurationField, the number and its unit as one field', () => {
 
 /**
  * Every state an entry waits in, crossed with every gesture. At the end, once everything has gone,
- * two invariants hold in each case: what shows is the last value sent (the stored one when nothing
- * went), and no entry was sent or confirmed more than once.
+ * three invariants hold in each case: what shows is the last value sent (the stored one when nothing
+ * went), no entry was sent or confirmed more than once, and nothing is left pending for the page.
  */
 describe('DurationField, waits crossed with gestures', () => {
   type Wait = 'typing' | 'queue' | 'confirmed';
@@ -294,6 +295,8 @@ describe('DurationField, waits crossed with gestures', () => {
 
     if (wait !== 'typing') await occupyTheQueue();
     type('5');
+    // Not sent yet: pending for the page until a gesture sends it or drops it.
+    expect(isLeaveGuarded()).toBe(true);
     // Queued behind the other field's save (confirmed first when the field asks).
     if (wait !== 'typing') {
       leave();
@@ -323,6 +326,7 @@ describe('DurationField, waits crossed with gestures', () => {
     await settle();
 
     expect(shown()).toBe(formOf(sent.length ? sent[sent.length - 1]! : initial));
+    expect(isLeaveGuarded()).toBe(false);
     expect(new Set(sent).size).toBe(sent.length);
     expect(sent.length).toBeLessThanOrEqual(1);
     const asked = confirm.mock.calls.map(([value]) => value);
@@ -357,5 +361,138 @@ describe('DurationField, waits crossed with gestures', () => {
     await waitFor(() => expect(shown()).toBe('4 hours'));
     await settle();
     expect(save).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * An entry started and not sent yet is a change the page has not saved: from its first character
+ * until it is sent, refused on the screen or dropped with Escape. One question at most per entry,
+ * whatever the focus does while it is open; the window losing the focus is not leaving the field.
+ */
+describe('DurationField, an entry not sent yet', () => {
+  /** A reload warns when the page has something not saved. */
+  const reloadWarns = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  /** Typed with the real focus in the field, as a person does. */
+  const typeFocused = (text: string) => {
+    act(() => number().focus());
+    fireEvent.change(number(), { target: { value: text } });
+  };
+
+  it('on Enter alone sends once, the focus kept in the field, and the page has nothing pending after', async () => {
+    const save = vi.fn(async (_value: number | null) => undefined);
+    renderPage({ initial: 2 * HOUR, save });
+    typeFocused('72');
+    expect(isLeaveGuarded()).toBe(true);
+    fireEvent.keyDown(number(), { key: 'Enter' });
+    await waitFor(() => expect(save).toHaveBeenCalledWith(72 * HOUR));
+    await settle();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(number());
+    expect(shown()).toBe('72 hours');
+    expect(isLeaveGuarded()).toBe(false);
+    expect(reloadWarns()).toBe(false);
+  });
+
+  it.each([true, false])('on Enter asks once while the question takes the focus (answer %s), and asks nothing more', async (answer) => {
+    const outside = document.body.appendChild(document.createElement('button'));
+    const sent: Array<number | null> = [];
+    const save = vi.fn(async (value: number | null) => { sent.push(value); });
+    // The dialog takes the focus, then the person answers.
+    const confirm = vi.fn(async (_value: number | null) => {
+      outside.focus();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return answer;
+    });
+    try {
+      renderPage({ initial: 4 * HOUR, save, confirm });
+      typeFocused('1');
+      fireEvent.keyDown(number(), { key: 'Enter' });
+      await settle();
+      // Back in the field, then out again: nothing more is asked for that entry.
+      act(() => number().focus());
+      act(() => outside.focus());
+      await settle();
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(sent).toEqual(answer ? [HOUR] : []);
+      expect(shown()).toBe(answer ? '1 hour' : '4 hours');
+      expect(isLeaveGuarded()).toBe(false);
+    } finally {
+      outside.remove();
+    }
+  });
+
+  it('counts as pending from the first character, and Escape or a refusal on the screen ends it', async () => {
+    const save = vi.fn(async (_value: number | null) => undefined);
+    renderPage({ initial: 2 * HOUR, save });
+    typeFocused('5');
+    expect(isLeaveGuarded()).toBe(true);
+    expect(reloadWarns()).toBe(true);
+    await waitFor(() => expect(save).toHaveBeenCalledWith(5 * HOUR));
+    save.mockClear();
+    typeFocused('6');
+    fireEvent.keyDown(number(), { key: 'Escape' });
+    expect(isLeaveGuarded()).toBe(false);
+    expect(reloadWarns()).toBe(false);
+    typeFocused('1.5');
+    expect(isLeaveGuarded()).toBe(true);
+    leave();
+    await settle();
+    expect(isLeaveGuarded()).toBe(false);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('a link of the menu sends the entry not left before the page goes, once', async () => {
+    const save = vi.fn(async (_value: number | null) => undefined);
+    renderPage({ initial: 2 * HOUR, save });
+    typeFocused('5');
+    let allowed = false;
+    await act(async () => { allowed = await confirmLeave(); });
+    expect(allowed).toBe(true);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith(5 * HOUR);
+  });
+
+  it('the way back of the browser (the page goes) sends the entry not left, once', async () => {
+    const save = vi.fn(async (_value: number | null) => undefined);
+    const { unmount } = renderPage({ initial: 2 * HOUR, save });
+    typeFocused('5');
+    unmount();
+    await settle();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith(5 * HOUR);
+  });
+
+  it('a shorter value not left is asked once before it goes with the page', async () => {
+    const save = vi.fn(async (_value: number | null) => undefined);
+    const confirm = vi.fn(async (_value: number | null) => true);
+    renderPage({ initial: 4 * HOUR, save, confirm });
+    typeFocused('1');
+    await act(async () => { await confirmLeave(); });
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith(HOUR);
+  });
+
+  it('sends nothing when the window loses the focus: the entry waits, still pending, and goes once left', async () => {
+    const save = vi.fn(async (_value: number | null) => undefined);
+    renderPage({ initial: 2 * HOUR, save });
+    typeFocused('3');
+    // Another window: the field stays the document's active element.
+    fireEvent.blur(number(), { relatedTarget: null });
+    expect(document.activeElement).toBe(number());
+    await settle();
+    expect(save).not.toHaveBeenCalled();
+    expect(shown()).toBe('3 hours');
+    expect(isLeaveGuarded()).toBe(true);
+    fireEvent.focus(number());
+    fireEvent.change(number(), { target: { value: '30' } });
+    leave();
+    await waitFor(() => expect(save).toHaveBeenCalledWith(30 * HOUR));
+    await settle();
+    expect(save).toHaveBeenCalledTimes(1);
   });
 });
