@@ -279,24 +279,14 @@ export default function McpJournalSection() {
       ? t(`aiAdmin.journal.reasons.${item.reason}`)
       : null;
 
-  const filterChoices = (
-    label: string,
-    field: Omit<React.ComponentProps<typeof MultiChoiceField<FilterOption>>, 'ariaLabel' | 'getOptionLabel' | 'getOptionKey' | 'allLabel' | 'size' | 'sx'>,
-    allChosen?: boolean,
-  ) => (
-    <PropertyRow label={label} sx={{ minWidth: 0 }}>
-      <MultiChoiceField<FilterOption>
-        {...field}
-        size="small"
-        sx={drawerSelectSx}
-        ariaLabel={label}
-        getOptionLabel={(option) => option.name}
-        getOptionKey={(option) => option.id}
-        allLabel={t('aiAdmin.journal.filters.all')}
-        allChosenLabel={allChosen ? t('aiAdmin.journal.filters.all') : undefined}
-      />
-    </PropertyRow>
-  );
+  // What the three fields share; the choice itself is spread into each.
+  const choiceFieldProps = {
+    size: 'small' as const,
+    sx: drawerSelectSx,
+    getOptionLabel: (option: FilterOption) => option.name,
+    getOptionKey: (option: FilterOption) => option.id,
+    allLabel: t('aiAdmin.journal.filters.all'),
+  };
   const resultOptions = RESULTS.map((result) => makeFilterOption(result, t(`aiAdmin.journal.results.${result}`)));
 
   const items = journal.data?.items ?? [];
@@ -313,14 +303,23 @@ export default function McpJournalSection() {
               gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' },
             }}
           >
-            {filterChoices(t('aiAdmin.journal.filters.person'), personChoice)}
-            {filterChoices(t('aiAdmin.journal.filters.key'), keyChoice)}
-            {filterChoices(t('aiAdmin.journal.filters.result'), {
-              options: resultOptions,
-              value: resultOptions.filter((option) => filters.results.includes(option.id)),
-              onChange: (next) => setFilter({ results: RESULTS.filter((result) => next.some((option) => option.id === result)) }),
-              isOptionEqualToValue: (option, other) => option.id === other.id,
-            }, true)}
+            <PropertyRow label={t('aiAdmin.journal.filters.person')} sx={{ minWidth: 0 }}>
+              <MultiChoiceField<FilterOption> {...choiceFieldProps} ariaLabel={t('aiAdmin.journal.filters.person')} {...personChoice} />
+            </PropertyRow>
+            <PropertyRow label={t('aiAdmin.journal.filters.key')} sx={{ minWidth: 0 }}>
+              <MultiChoiceField<FilterOption> {...choiceFieldProps} ariaLabel={t('aiAdmin.journal.filters.key')} {...keyChoice} />
+            </PropertyRow>
+            <PropertyRow label={t('aiAdmin.journal.filters.result')} sx={{ minWidth: 0 }}>
+              <MultiChoiceField<FilterOption>
+                {...choiceFieldProps}
+                ariaLabel={t('aiAdmin.journal.filters.result')}
+                allChosenLabel={t('aiAdmin.journal.filters.all')}
+                options={resultOptions}
+                value={resultOptions.filter((option) => filters.results.includes(option.id))}
+                onChange={(next) => setFilter({ results: RESULTS.filter((result) => next.some((option) => option.id === result)) })}
+                isOptionEqualToValue={(option, other) => option.id === other.id}
+              />
+            </PropertyRow>
             {/* One period at a time: the periods nest, so several would read as the longest. */}
             <PropertyRow label={t('aiAdmin.journal.filters.period')} sx={{ minWidth: 0 }}>
               <Select

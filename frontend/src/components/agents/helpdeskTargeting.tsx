@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Autocomplete,
   Box,
   Button,
   IconButton,
@@ -440,33 +439,27 @@ function ReferenceCatalogAutocomplete({
   const selected = value.map((id) => options.find((option) => option.value === id) ?? { value: id, label: labels?.[id] || id });
   return (
     <Box sx={{ minWidth: 0 }}>
-      <Autocomplete<AiAgentControlRefItem, true, false, false>
-        multiple
+      {/* The catalogue is searched on the server: the field lists what the search answers, the
+          values chosen first. */}
+      <MultiChoiceField<AiAgentControlRefItem>
         size="small"
-        options={options}
+        options={[...selected, ...options.filter((option) => !value.includes(option.value))]}
         value={selected}
-        inputValue={inputValue}
         loading={optionsQuery.isFetching}
         filterOptions={(items) => items}
+        onInputChange={(_event, next) => setInputValue(next)}
         getOptionLabel={(option) => option.label}
+        getOptionKey={(option) => option.value}
         isOptionEqualToValue={(option, candidate) => option.value === candidate.value}
-        noOptionsText={t('settings.targetingBuilder.noOptions')}
-        onInputChange={(_event, next, reason) => { if (reason !== 'reset') setInputValue(next); }}
-        onChange={(_event, chosen) => {
+        onChange={(chosen) => {
           onChange({
             value: chosen.map((option) => option.value),
             labels: Object.fromEntries(chosen.map((option) => [option.value, option.label])),
           });
         }}
-        renderInput={(params) => (
-          <TextField
-            {...params}
-            size="small"
-            variant="standard"
-            placeholder={t(`settings.targetingFields.${field}`)}
-            sx={drawerFieldValueSx}
-          />
-        )}
+        placeholder={t(`settings.targetingFields.${field}`)}
+        ariaLabel={t(`settings.targetingFields.${field}`)}
+        sx={compactMultiChoiceSx}
       />
       {value.length > 0 ? (
         <Typography sx={{ fontSize: 11, color: 'kanap.text.tertiary', lineHeight: 1.3 }}>
