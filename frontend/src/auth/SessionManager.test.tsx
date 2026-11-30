@@ -220,4 +220,72 @@ describe('SessionManager', () => {
 
     expect(navigateMock).toHaveBeenCalledWith('/login?sessionExpired=true', { replace: true });
   });
+
+  /**
+   * The shortest inactivity the installation offers (15 minutes) beside a 15-minute access token:
+   * the server slides the session's expiry at each refresh, and the client refreshes a minute before
+   * the access token ends, so a person at work keeps the session; a person away is signed out once
+   * the inactivity has passed.
+   */
+  describe('with an inactivity as long as the access token (15 minutes)', () => {
+    const FIFTEEN_MINUTES = 15 * 60_000;
+
+    function serverOfSessions() {
+      const server = { expiresAt: Date.now() + FIFTEEN_MINUTES, refreshes: 0, refused: 0 };
+      authState.tokenExpiresAt = Date.now() + FIFTEEN_MINUTES;
+      authState.refreshAccessToken.mockImplementation(async () => {
+        if (Date.now() >= server.expiresAt) {
+          server.refused += 1;
+          return 'ended';
+        }
+        server.expiresAt = Date.now() + FIFTEEN_MINUTES;
+        authState.tokenExpiresAt = Date.now() + FIFTEEN_MINUTES;
+        server.refreshes += 1;
+        return 'refreshed';
+      });
+      localStorage.setItem('refresh_ttl_ms', String(FIFTEEN_MINUTES));
+      localStorage.setItem('last_activity_at', String(Date.now()));
+      return server;
+    }
+
+    const view = () => (
+      <MemoryRouter initialEntries={['/']}>
+        <SessionManager>
+          <div>Child</div>
+        </SessionManager>
+      </MemoryRouter>
+    );
+
+    it('keeps the session of a person at work for two hours', async () => {
+      const server = serverOfSessions();
+      const { rerender } = render(view());
+      for (let minute = 0; minute < 120; minute += 1) {
+        await act(async () => {
+          window.dispatchEvent(new Event('mousemove'));
+          await vi.advanceTimersByTimeAsync(60_000);
+        });
+        // The access token's new expiry reaches the manager, as AuthContext renders it.
+        rerender(view());
+      }
+      expect(server.refused).toBe(0);
+      expect(server.refreshes).toBeGreaterThanOrEqual(8);
+      expect(authState.logout).not.toHaveBeenCalled();
+      expect(navigateMock).not.toHaveBeenCalled();
+    });
+
+    it('signs out a person away once the 15 minutes have passed', async () => {
+      serverOfSessions();
+      render(view());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(14 * 60_000);
+      });
+      expect(authState.logout).not.toHaveBeenCalled();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000 + 1_000);
+      });
+      // The idle deadline and the expiry of the access token both end it (the real sign-out clears the token).
+      expect(authState.logout).toHaveBeenCalled();
+      expect(navigateMock).toHaveBeenCalledWith('/login?sessionExpired=true', { replace: true });
+    });
+  });
 });

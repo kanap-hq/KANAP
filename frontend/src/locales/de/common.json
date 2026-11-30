@@ -1995,5 +1995,20 @@
       "savedNotTested": "Gespeichert, noch nicht getestet",
       "neverTested": "Nie getestet"
     }
+  },
+  "durationField": {
+    "units": {
+      "seconds_one": "Sekunde",
+      "seconds_other": "Sekunden",
+      "minutes_one": "Minute",
+      "minutes_other": "Minuten",
+      "hours_one": "Stunde",
+      "hours_other": "Stunden",
+      "days_one": "Tag",
+      "days_other": "Tage"
+    },
+    "bounds": "Von {{min}} bis {{max}}.",
+    "unitOf": "Einheit von {{label}}",
+    "fileUnreadable": "Der Wert in der Konfigurationsdatei ist nicht lesbar und wird ignoriert."
   }
 }
