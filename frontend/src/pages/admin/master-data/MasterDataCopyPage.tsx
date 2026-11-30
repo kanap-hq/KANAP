@@ -4,10 +4,8 @@ import {
   Alert,
   Link,
   MenuItem,
-  SelectChangeEvent,
   Stack,
   TextField,
-  Typography,
   useTheme,
 } from '@mui/material';
 import type { CellStyle, RowClassParams, RowStyle } from 'ag-grid-community';
@@ -20,6 +18,7 @@ import { previewFailure, type PreviewFailure } from '../../../components/setting
 import { operationImageKey } from '../../../components/settings/operationGridDrawn';
 import useLastDefined from '../../../hooks/useLastDefined';
 import OperationGrid, { type OperationColumnDef } from '../../../components/settings/OperationGrid';
+import MultiChoiceField from '../../../components/fields/MultiChoiceField';
 import { drawerMenuItemSx } from '../../../theme/formSx';
 import {
   copyMasterData,
@@ -40,8 +39,10 @@ const COMPANY_METRIC_KEYS: { value: MasterDataMetric; labelKey: string }[] = [
   { value: 'it_users', labelKey: 'admin.copy.metrics.itUsers' },
   { value: 'turnover', labelKey: 'admin.copy.metrics.turnover' },
 ];
+const COMPANY_METRICS = COMPANY_METRIC_KEYS.map((option) => option.value);
 
 type ScopeOption = 'companies' | 'departments';
+const SCOPE_OPTIONS: ScopeOption[] = ['companies', 'departments'];
 
 /**
  * The grid's columns take their widths from the texts they show (`OperationGrid`): the name, the type
@@ -158,16 +159,6 @@ export default function MasterDataCopyPage() {
     companies: !canManageCompanies,
     departments: !canManageDepartments,
   }), [canManageCompanies, canManageDepartments]);
-
-  const handleScopeChange = (event: SelectChangeEvent<string[]>) => {
-    const values = event.target.value as string[];
-    setSelectedScopes(values.filter((v): v is ScopeOption => v === 'companies' || v === 'departments'));
-  };
-
-  const handleMetricChange = (event: SelectChangeEvent<string[]>) => {
-    const values = (event.target.value as string[]).filter((v) => v === 'headcount' || v === 'it_users' || v === 'turnover');
-    setCompanyMetrics(values as MasterDataMetric[]);
-  };
 
   const buildPayload = React.useCallback((dryRun: boolean): MasterDataCopyRequest => ({
     sourceYear,
@@ -443,34 +434,20 @@ export default function MasterDataCopyPage() {
                 ))}
               </TextField>
             </ReportFilter>
-            <ReportFilter label={t('admin.copy.dataSources')} width={200}>
-              <TextField
-                select
+            <ReportFilter label={t('admin.copy.dataSources')} width={200} fixedWidth>
+              <MultiChoiceField<ScopeOption>
                 size="small"
+                options={SCOPE_OPTIONS}
                 value={selectedScopes}
-                onChange={(event) => handleScopeChange(event as SelectChangeEvent<string[]>)}
-                SelectProps={{
-                  multiple: true,
-                  MenuProps: reportFilterMenuProps,
-                  renderValue: (selected) => (selected as string[]).map((value) => value === 'companies' ? t('admin.freeze.scopeCompanies') : t('admin.freeze.scopeDepartments')).join(', '),
-                }}
+                // Nothing ticked copies nothing: the preview waits for a source.
+                onChange={setSelectedScopes}
+                getOptionLabel={(scope) => (scope === 'companies' ? t('admin.freeze.scopeCompanies') : t('admin.freeze.scopeDepartments'))}
+                getOptionDisabled={(scope) => disabledScopes[scope]}
+                getOptionNote={(scope) => (disabledScopes[scope] ? t('admin.copy.noAdminAccess') : null)}
                 disabled={copying}
-                inputProps={{ 'aria-label': t('admin.copy.dataSources') }}
+                ariaLabel={t('admin.copy.dataSources')}
                 sx={reportFilterSelectSx}
-              >
-                <MenuItem value="companies" disabled={disabledScopes.companies} sx={drawerMenuItemSx}>
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <span>{t('admin.freeze.scopeCompanies')}</span>
-                    {disabledScopes.companies && <Typography component="span" sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{t('admin.copy.noAdminAccess')}</Typography>}
-                  </Stack>
-                </MenuItem>
-                <MenuItem value="departments" disabled={disabledScopes.departments} sx={drawerMenuItemSx}>
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <span>{t('admin.freeze.scopeDepartments')}</span>
-                    {disabledScopes.departments && <Typography component="span" sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{t('admin.copy.noAdminAccess')}</Typography>}
-                  </Stack>
-                </MenuItem>
-              </TextField>
+              />
             </ReportFilter>
             <ReportFilter label={t('admin.copy.destinationYear')} width={120}>
               <TextField
@@ -489,25 +466,18 @@ export default function MasterDataCopyPage() {
               </TextField>
             </ReportFilter>
             {includeCompanies && (
-              <ReportFilter label={t('admin.copy.companyMetrics')} width={220}>
-                <TextField
-                  select
+              <ReportFilter label={t('admin.copy.companyMetrics')} width={220} fixedWidth>
+                <MultiChoiceField<MasterDataMetric>
                   size="small"
+                  options={COMPANY_METRICS}
                   value={companyMetrics}
-                  onChange={(event) => handleMetricChange(event as SelectChangeEvent<string[]>)}
-                  SelectProps={{
-                    multiple: true,
-                    MenuProps: reportFilterMenuProps,
-                    renderValue: (selected) => (selected as MasterDataMetric[]).map((m) => metricLabel(m, t)).join(', '),
-                  }}
+                  // Nothing ticked copies no metric: the preview waits for one.
+                  onChange={setCompanyMetrics}
+                  getOptionLabel={(metric) => metricLabel(metric, t)}
                   disabled={copying}
-                inputProps={{ 'aria-label': t('admin.copy.companyMetrics') }}
+                  ariaLabel={t('admin.copy.companyMetrics')}
                   sx={reportFilterSelectSx}
-                >
-                  {COMPANY_METRIC_KEYS.map((option) => (
-                    <MenuItem key={option.value} value={option.value} sx={drawerMenuItemSx}>{t(option.labelKey)}</MenuItem>
-                  ))}
-                </TextField>
+                />
               </ReportFilter>
             )}
           </>

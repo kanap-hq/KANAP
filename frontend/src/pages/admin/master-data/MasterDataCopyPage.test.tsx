@@ -294,6 +294,26 @@ describe('MasterDataCopyPage preview and copy', () => {
     expect(grid.props.rowData).toEqual([]);
   });
 
+  it('sends the metrics and the data sources ticked, two of each', async () => {
+    vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
+    renderPage();
+    await screen.findByText(BILAN);
+    const tick = async (field: string, names: string[]) => {
+      fireEvent.mouseDown(screen.getByRole('combobox', { name: field }));
+      const listbox = within(await screen.findByRole('listbox'));
+      for (const name of names) fireEvent.click(listbox.getByRole('option', { name }));
+      fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    };
+    // The three metrics untaken, then two taken back.
+    await tick('admin.copy.companyMetrics', ['admin.copy.metrics.headcount', 'admin.copy.metrics.itUsers', 'admin.copy.metrics.turnover', 'admin.copy.metrics.turnover', 'admin.copy.metrics.headcount']);
+    await waitFor(() => expect(copyMasterData).toHaveBeenLastCalledWith(expect.objectContaining({ companyMetrics: ['turnover', 'headcount'] })));
+    await tick('admin.copy.dataSources', ['admin.freeze.scopeDepartments']);
+    await waitFor(() => expect(copyMasterData).toHaveBeenLastCalledWith(expect.objectContaining({
+      dryRun: true, includeCompanies: true, includeDepartments: true, companyMetrics: ['turnover', 'headcount'],
+    })));
+  });
+
   it('holds every column of the grid within the grid of a 1,280 px window, outside the page frame, and keeps the name in view in a narrower one', async () => {
     vi.mocked(copyMasterData).mockResolvedValue(PREVIEW as never);
     renderPage();
