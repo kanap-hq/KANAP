@@ -751,7 +751,9 @@ person's language. Every profile of the chat that
 offers tools offers `find_setting` (the web profile with web search); the profile of a message
 is chosen as before `find_setting` existed. The
 page's address, `page_url` (in the app in the chat, absolute on MCP), comes right after the
-menu path and only when the person may open the page. In the cloud, the installation
+menu path and only when the person may open the page. When the person lacks a right,
+`granted_by` says that an administrator of this workspace gives it (not for what the
+installation does not offer). In the cloud, the installation
 and platform pages, and the installation settings of a workspace page, come back as one
 `held_by: platform_operator` result without any screen name. It is offered on both
 surfaces and is in the MCP core read group. A condition the installation does not offer

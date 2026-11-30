@@ -552,6 +552,16 @@ function limitedAccessAnswer(rule: SettingsAccessRule, context: SettingsAccessCo
 
 const unique = (parts: string[]) => Array.from(new Set(parts));
 
+/**
+ * Who gives a right, a role or the access to all data: an administrator of the workspace. A
+ * platform administrator gives nothing here, and no one gives what the installation does not offer.
+ */
+export const SETTINGS_GRANTED_BY = 'an administrator of this workspace';
+
+function grantable(rightNeeded: string | null): boolean {
+  return rightNeeded !== null && rightNeeded !== NOT_OFFERED_HERE && !rightNeeded.includes('platform administrator');
+}
+
 /** A condition no right meets here: the AI settings, turned off in the installation's configuration. */
 const NOT_OFFERED_HERE = 'not offered on this installation: its configuration turns the AI settings off';
 
@@ -612,6 +622,8 @@ export type FindSettingItem =
     /** null: it depends on the record (a library's own right). */
     you_can_change: boolean | null;
     right_needed: string | null;
+    /** Who gives the right the person lacks, when someone in the workspace can. */
+    granted_by?: typeof SETTINGS_GRANTED_BY;
     /** Settings found on a part of the page this person does not see, not named: the right they ask. */
     more_settings_need?: string;
     doc_url: string | null;
@@ -779,6 +791,7 @@ function pageItem(
     you_can_open: youCanOpen,
     you_can_change: youCanChange,
     right_needed: rightNeeded,
+    ...(grantable(rightNeeded) ? { granted_by: SETTINGS_GRANTED_BY } : {}),
     ...(youCanOpen && hiddenRule ? { more_settings_need: describeSettingsRule(hiddenRule, context, language) } : {}),
     doc_url: page.doc.page === null ? null : helpPageUrl(language ?? 'en', page.doc.page),
   };

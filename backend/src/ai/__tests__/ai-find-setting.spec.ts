@@ -143,6 +143,8 @@ async function testWhatThePersonMayDo() {
     assert.equal(member.you_can_change, false);
     assert.equal(member.page_url, '/ops/operations/currency');
     assert.equal(member.right_needed, 'the right "Paramètres et opérations du budget" at the "Administrateur" level');
+    // Who gives a right: an administrator of the workspace, never the platform.
+    assert.equal(member.granted_by, 'an administrator of this workspace');
 
     // A budget reader: the page and the right, no address.
     const [reader] = (await find(BUDGET_READER, { query: 'devise de reporting' })).items;
@@ -150,12 +152,14 @@ async function testWhatThePersonMayDo() {
     assert.equal(reader.you_can_change, false);
     assert.equal(reader.right_needed, 'the right "Paramètres et opérations du budget" at the "Lecteur" level');
     assert.equal('page_url' in reader, false);
+    assert.equal(reader.granted_by, 'an administrator of this workspace');
     assert.equal(reader.menu_path, 'Gestion budgétaire › Paramètres › Devises');
 
     // A limited person: reserved to people with access to all data, nothing else to try.
     const [limited] = (await find(LIMITED, { query: 'devise de reporting' })).items;
     assert.equal(limited.you_can_open, false);
     assert.equal(limited.right_needed, 'reserved to people with access to all data');
+    assert.equal(limited.granted_by, 'an administrator of this workspace');
     assert.equal('page_url' in limited, false);
 
     // A library is managed by a right given on each library: it depends on the library.
@@ -286,6 +290,8 @@ async function testTheCardsOfTheIntegrationsPage() {
     (Features as any).AI_SETTINGS_ENABLED = false;
     const item = (await find(ADMINISTRATOR, { query: 'GLPI', language: 'en' })).items.find((found: any) => found.id === 'org.integrations');
     assert.deepEqual([item.you_can_open, item.right_needed], [false, 'not offered on this installation: its configuration turns the AI settings off']);
+    // No right helps: no one is named to give it.
+    assert.equal('granted_by' in item, false);
     const kad = (await find(ADMINISTRATOR, { query: 'Netbox', language: 'en' })).items.find((found: any) => found.id === 'org.integrations');
     assert.equal(kad.you_can_open, true);
   });
@@ -669,6 +675,7 @@ async function testTheToolForEveryAssistantUser() {
   // The page's own link is the answer's link; the manual comes in addition.
   assert.match(listed.description, /`page_url` \(the link of the page, only when the person may open it: the answer gives it, `doc_url` comes in addition\)/);
   assert.doesNotMatch(listed.description, /`path`/);
+  assert.match(listed.description, /`granted_by` \(who gives that right\)/);
   for (const surface of ['chat', 'mcp'] as const) {
     const names = (await tools.listAvailableTools(context(surface, {}) as any)).map((tool) => tool.name);
     assert.ok(names.includes('find_setting'), `${surface}: offered to a person who reads nothing`);
