@@ -17,45 +17,19 @@ import {
 // writers pass to the audit (the writer's file and line beside each): every row has a label of its
 // own, never its stored key, and a code reads as its screen names it, never as stored. A new audited
 // table with neither fails here: declare it in the record history, or add its writers' payloads to
-// the fixture. The table names are swept as `auditTableNames.test.ts` sweeps them: its fixture plus
-// the literal names of the backend sources. A writer that passes its table through a variable is
-// not seen: none does today for these tables (the Knowledge relation tables of `RELATION_TABLE_MAP`
-// are not audited on their own; the document's entry holds its relations). A checkout without the
-// backend checks the fixture only.
+// the fixture. The table names are its fixture plus the literal names the server's sources write,
+// which `audit-server-reads.spec.ts` sweeps and writes to `audit-server-reads.json` (with the check
+// that each writer of the fixture writes to the audit in the file it names). A writer that passes its
+// table through a variable is not seen: none does today for these tables (the Knowledge relation
+// tables of `RELATION_TABLE_MAP` are not audited on their own; the document's entry holds its relations).
 
-type NodeFs = {
-  existsSync(path: URL): boolean;
-  readFileSync(path: URL, encoding: 'utf8'): string;
-  readdirSync(path: URL, options: { recursive: true }): string[];
-};
-
-const fs = (globalThis as unknown as { process: { getBuiltinModule(id: 'node:fs'): NodeFs } }).process.getBuiltinModule('node:fs');
-// Through a variable: Vite rewrites `new URL('…', import.meta.url)` into an asset URL.
-const TEST_FILE = import.meta.url;
-const BACKEND_SRC = new URL('../../../../backend/src/', TEST_FILE);
-const hasBackend = fs.existsSync(new URL('audit/audit.service.ts', BACKEND_SRC));
-
-function backendFiles(): string[] {
-  return fs.readdirSync(BACKEND_SRC, { recursive: true })
-    .filter((file) => file.endsWith('.ts') && !file.endsWith('.spec.ts') && !/(^|\/)(__tests__|migrations)\//.test(file));
-}
-
-/** The table names the backend sources write to the audit log as literals (as `auditTableNames.test.ts` reads them). */
+/**
+ * The table names the server's sources write to the audit log, and the budget tables with their
+ * CAPEX labels: read by `audit-server-reads.spec.ts` and written to `audit-server-reads.json`. This
+ * test reads no file of the server.
+ */
 function backendAuditTables({ capexLabels = true } = {}): Set<string> {
-  const names = new Set<string>();
-  for (const file of backendFiles()) {
-    const source = fs.readFileSync(new URL(file, BACKEND_SRC), 'utf8');
-    for (const match of source.matchAll(/\btable:\s*'([a-z_]+)'\s*,[^{}]{0,400}?\baction\s*[:,}]/g)) names.add(match[1]);
-    for (const match of source.matchAll(/\blinkTable:\s*'([a-z_]+)'/g)) names.add(match[1]);
-  }
-  if (!capexLabels) return names;
-  const nature = fs.readFileSync(new URL('spend/budget-nature.ts', BACKEND_SRC), 'utf8');
-  const capex = nature.slice(nature.indexOf('CAPEX_AUDIT_LABELS'), nature.indexOf('};', nature.indexOf('CAPEX_AUDIT_LABELS')));
-  for (const match of capex.matchAll(/^\s*([a-z_]+):\s*'([a-z_]+)'/gm)) {
-    names.add(match[1]);
-    names.add(match[2]);
-  }
-  return names;
+  return new Set<string>([...SERVER_READS.writtenTables, ...(capexLabels ? SERVER_READS.capexLabels : [])]);
 }
 
 /**
@@ -68,11 +42,38 @@ function backendAuditTables({ capexLabels = true } = {}): Set<string> {
 const HISTORY_LABELS = new Set<string>(SERVER_READS.historyLabels);
 const HISTORY_FIELDS = SERVER_READS.historyFields as Record<string, Record<string, string | null>>;
 
-type FieldKind = { kind: string; family?: string; values?: string[] };
+type FieldKind = { kind: string; family?: string; values?: string[]; catalog?: string; labels?: Record<string, string> };
 const HISTORY_KINDS = SERVER_READS.historyFieldKinds as Record<string, Record<string, FieldKind>>;
 
-/** A value of each kind, before and after, as its column stores it (a decimal as a string, a date as text). */
-function kindValues(kind: FieldKind): [unknown, unknown] | null {
+/**
+ * The shipped labels of each IT settings catalog, as the server writes them: the page reads the
+ * workspace's labels of a catalog code (`useCatalogLabel`), which every member may read.
+ */
+const CATALOG_LABELS: Record<string, Record<string, string>> = {};
+for (const fields of Object.values(HISTORY_KINDS)) {
+  for (const kind of Object.values(fields)) {
+    if (kind.catalog && kind.labels) CATALOG_LABELS[kind.catalog] = { ...CATALOG_LABELS[kind.catalog], ...kind.labels };
+  }
+}
+const catalogLabel = (list: string, code: string): string | null => CATALOG_LABELS[list]?.[code] ?? null;
+/** The catalog codes whose shipped label is the code itself (a product name: `rsync`): read as written. */
+const CODES_NAMED_AS_WRITTEN = new Set(Object.values(CATALOG_LABELS).flatMap((labels) => Object.entries(labels))
+  .filter(([code, label]) => code === label).map(([code]) => code));
+
+/**
+ * The values of each kind, before and after, as its column stores it (a decimal as a string, a date
+ * as text): every code of a list of codes, each in one case.
+ */
+function kindValues(kind: FieldKind): Array<[unknown, unknown]> | null {
+  const values = kind.values ?? [];
+  const next = (index: number) => values[(index + 1) % values.length];
+  if (kind.kind === 'code') return values.map((value, index) => [value, next(index)]);
+  if (kind.kind === 'codes') return values.map((value, index) => [[value], [value, next(index)]]);
+  const pair = scalarKindValues(kind);
+  return pair ? [pair] : null;
+}
+
+function scalarKindValues(kind: FieldKind): [unknown, unknown] | null {
   const ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'];
   switch (kind.kind) {
     case 'reference': case 'id': return [ids[0], ids[1]];
@@ -81,7 +82,6 @@ function kindValues(kind: FieldKind): [unknown, unknown] | null {
     case 'date': return ['2026-01-15', '2026-02-15'];
     case 'integer': return [2, 3];
     case 'decimal': return ['12.50', '1250.00'];
-    case 'code': return [kind.values![0], kind.values![kind.values!.length - 1]];
     case 'text': return ['Some text', 'Other text'];
     case '_text': return [['Some text'], ['Some text', 'Other text']];
     default: return null;
@@ -99,7 +99,9 @@ function declaredFieldCases(): { cases: Array<{ table: string; payload: WriterPa
         skipped[kind.kind in skipped ? kind.kind : 'other'] += 1;
         continue;
       }
-      cases.push({ table, payload: { writer: 'declared', action: 'update', before: { [field]: values[0] }, after: { [field]: values[1] } } });
+      for (const [before, after] of values) {
+        cases.push({ table, payload: { writer: 'declared', action: 'update', before: { [field]: before }, after: { [field]: after } } });
+      }
     }
   }
   return { cases, skipped };
@@ -219,6 +221,9 @@ const IDENTIFIER_FIELDS = new Set<string>([
   // The Microsoft directory the workspace signs in with: an id of Microsoft's, held by no record.
   'tenants.entra_tenant_id',
   'tenants.consented_directory',
+  // The ids an export's page sent (a report's dimension, a company): the parameters keep them as
+  // sent, and the tooltip holds them.
+  'export.query',
 ]);
 
 /**
@@ -307,7 +312,7 @@ function unread(table: string, payload: WriterPayload): string[] {
       const referencedRecords = named
         ? Object.fromEntries(uuidsIn(value).map((id) => [id.toLowerCase(), { ref: 'REF-1', name: 'Named record' }]))
         : undefined;
-      const text = formatAuditValue(value, field, { locale: 'en', t, table, snapshot, referencedRecords }).text;
+      const text = formatAuditValue(value, field, { locale: 'en', t, table, snapshot, referencedRecords, catalogLabel }).text;
       const parts = text.split(TEXT_PARTS).map((part) => part.trim());
       // An id the detail cannot name reads "Identifier": allowed only where declared.
       if (text.includes(IDENTIFIER) && !identifierAllowed) out.push(`${table}.${field}: identifier`);
@@ -318,7 +323,7 @@ function unread(table: string, payload: WriterPayload): string[] {
       if (uuidsIn(value).some((id) => text.toLowerCase().includes(id.toLowerCase()))) out.push(`${table}.${field}: uuid`);
       // Every stored string, wherever it sits (an element of a list, a field of an element).
       for (const item of rawValue ? [] : stringsIn(value)) {
-        if (CODE.test(item.trim()) && parts.includes(item.trim())) out.push(`${table}.${field}=${item.trim()}: code`);
+        if (CODE.test(item.trim()) && parts.includes(item.trim()) && !CODES_NAMED_AS_WRITTEN.has(item.trim())) out.push(`${table}.${field}=${item.trim()}: code`);
       }
       // An element read field by field names each field by its label, never by its stored key.
       for (const key of new Set(innerKeys(value))) {
@@ -348,7 +353,7 @@ describe('audit log detail coverage', () => {
     expect(HISTORY_FAMILY_FIELDS.has('spend_items.supplier_id')).toBe(true);
   });
 
-  it.skipIf(!hasBackend)('reads every audited table as the History tab does or as fields', () => {
+  it('reads every audited table as the History tab does or as fields', () => {
     const labels = HISTORY_LABELS;
     const names = new Set<string>([...AUDIT_TABLES, ...backendAuditTables()]);
     const uncovered = [...names].filter((name) => !labels.has(name) && !NO_WRITER.has(name)
@@ -356,7 +361,7 @@ describe('audit log detail coverage', () => {
     expect(uncovered, 'audited tables neither in the record history nor in audit-object-payloads.json').toEqual([]);
   });
 
-  it.skipIf(!hasBackend)('finds no writer of the tables it leaves out', () => {
+  it('finds no writer of the tables it leaves out', () => {
     // The CAPEX names of `CAPEX_AUDIT_LABELS` are labels of the history, not writers.
     const written = backendAuditTables({ capexLabels: false });
     expect([...NO_WRITER].filter((name) => written.has(name))).toEqual([]);
@@ -364,6 +369,12 @@ describe('audit log detail coverage', () => {
     // a business process category (now the process type).
     expect(LEGACY_TABLES.sort()).toEqual(['business_process_categories', 'contract_tasks', 'spend_tasks']);
     expect(LEGACY_TABLES.filter((name) => written.has(name))).toEqual([]);
+  });
+
+  it('names every table a workspace reset empties', () => {
+    const names = (i18n.getResourceBundle('en', 'admin') as { auditLogs: { tableNames: Record<string, string> } }).auditLogs.tableNames;
+    expect(SERVER_READS.purgedTables.length).toBeGreaterThan(100);
+    expect(SERVER_READS.purgedTables.filter((table) => !names[table])).toEqual([]);
   });
 
   it('reads every writer payload of the fixture in words: labels, never keys; screen names, never codes', () => {
@@ -451,7 +462,7 @@ describe('audit log detail coverage', () => {
     expect(auditHasNonObjectPayload(entry)).toBe(false);
     const rows = auditFields(entry).rows;
     expect(rows.map((row) => [auditRowLabel(row, t, undefined, 'coa_template_accounts'), row.value]))
-      .toEqual([['Account removed', '606100 Fournitures'], ['Account removed', '606400 Fournitures administratives']]);
+      .toEqual([['Account removed', '606100 Petites fournitures'], ['Account removed', '606400 Fournitures administratives']]);
   });
 
   it('reads a Netbox match under its section, by the Netbox name, its asset type in words', () => {
@@ -476,18 +487,6 @@ describe('audit log detail coverage', () => {
         expect(payload.writer, table).toMatch(/^[a-z0-9_/.-]+\.ts:\d+$/);
         if (payload.legacy !== undefined) expect(payload.legacy, `${table}: the commit that removed its writer`).toMatch(/^[0-9a-f]{9}$/);
       }
-    }
-  });
-
-  it.skipIf(!hasBackend)('finds each writer at its line', () => {
-    const writers = [...Object.entries(payloads).flatMap(([table, list]) => list.filter((payload) => !payload.legacy).map((payload) => [table, payload.writer])),
-    ];
-    for (const [table, writer] of writers) {
-      const [file, line] = writer.split(':');
-      const lines = fs.readFileSync(new URL(file, BACKEND_SRC), 'utf8').split('\n');
-      // The writer's line is its call to the audit, or the payload it hands to it.
-      const around = lines.slice(Math.max(0, Number(line) - 6), Number(line) + 6).join('\n');
-      expect(/audit\.log|logAudit|writeAuditLogs?|logTenantAction|AuditEntry|logSecurityEvent|this\.audit/.test(around), `${table} ${writer}`).toBe(true);
     }
   });
 

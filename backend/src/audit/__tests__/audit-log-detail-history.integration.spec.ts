@@ -706,7 +706,7 @@ async function testSideWithoutModule(tenantId: string, data: HistorySeed) {
  */
 async function testConversionTaskTypeAndDimension(tenantId: string, data: HistorySeed) {
   await withRunner(tenantId, async (runner) => {
-    const [type] = await runner.query(`INSERT INTO portfolio_task_types (tenant_id, name) VALUES ($1, 'Review') RETURNING id`, [tenantId]);
+    const [type] = await runner.query(`INSERT INTO portfolio_task_types (tenant_id, name, code) VALUES ($1, 'Review', 'review') RETURNING id`, [tenantId]);
     const converted = await audit(runner, {
       table: 'portfolio_requests', recordId: data.request, action: 'update',
       before: { converted_to_project_id: null }, after: { converted_to_project_id: data.project },
@@ -721,7 +721,7 @@ async function testConversionTaskTypeAndDimension(tenantId: string, data: Histor
     const record = async (entryId: string, permissions: Record<string, string>, id: string) =>
       (await detail(runner, tenantId, entryId, permissions)).referenced_records?.[id.toLowerCase()];
     assert.deepEqual(await record(converted, everything, data.project), { ref: 'PRJ-7', name: 'Project Alpha' }, 'the converted project');
-    assert.equal(nameOf({ referenced_records: { [type.id]: await record(typed, everything, type.id) } }, type.id), 'Review', 'the task type');
+    assert.deepEqual(await record(typed, everything, type.id), { ref: null, name: 'Review', code: 'review' }, 'the task type, with its code');
     assert.equal(nameOf({ referenced_records: { [data.axis]: await record(line, everything, data.axis) } }, data.axis), 'Cost pool', 'the dimension');
     withheld(await record(converted, ORGANIZATION_ONLY, data.project), 'project');
     withheld(await record(typed, ORGANIZATION_ONLY, type.id), 'task_type');

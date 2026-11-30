@@ -2050,7 +2050,40 @@
         "kind": "text"
       },
       "role": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "app",
+          "backup",
+          "cloud-service",
+          "db",
+          "domain-controller",
+          "file",
+          "mail",
+          "monitoring",
+          "other",
+          "print",
+          "proxy",
+          "remote-desktop",
+          "virtualization",
+          "web"
+        ],
+        "catalog": "serverRoles",
+        "labels": {
+          "app": "Application server",
+          "backup": "Backup server",
+          "cloud-service": "Cloud service",
+          "db": "Database server",
+          "domain-controller": "Domain controller",
+          "file": "File server",
+          "mail": "Mail / messaging",
+          "monitoring": "Monitoring server",
+          "other": "Other",
+          "print": "Print server",
+          "proxy": "Proxy / gateway",
+          "remote-desktop": "Remote desktop",
+          "virtualization": "Virtualization host",
+          "web": "Web server"
+        }
       },
       "since_date": {
         "kind": "date"
@@ -2077,13 +2110,34 @@
         "kind": "date"
       },
       "environment": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "dev",
+          "pre_prod",
+          "prod",
+          "qa",
+          "sandbox",
+          "test"
+        ]
       },
       "id": {
         "kind": "id"
       },
       "lifecycle": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "active",
+          "deprecated",
+          "proposed",
+          "retired"
+        ],
+        "catalog": "lifecycleStates",
+        "labels": {
+          "active": "Active",
+          "deprecated": "Deprecated",
+          "proposed": "Proposed",
+          "retired": "Retired"
+        }
       },
       "mfa_supported": {
         "kind": "boolean"
@@ -2098,7 +2152,11 @@
         "kind": "boolean"
       },
       "status": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "disabled",
+          "enabled"
+        ]
       },
       "tenant_id": {
         "kind": "id"
@@ -2446,13 +2504,51 @@
         "kind": "payload"
       },
       "access_methods": {
-        "kind": "_text"
+        "kind": "codes",
+        "values": [
+          "hmi",
+          "kiosk",
+          "local",
+          "mobile",
+          "terminal",
+          "vdi",
+          "web"
+        ],
+        "catalog": "accessMethods",
+        "labels": {
+          "hmi": "Proprietary HMI (industrial interface)",
+          "kiosk": "Kiosk",
+          "local": "Locally installed application",
+          "mobile": "Mobile application",
+          "terminal": "Terminal / CLI",
+          "vdi": "VDI / Remote Desktop",
+          "web": "Web"
+        }
       },
       "attachments": {
         "kind": "payload"
       },
       "category": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "analytics",
+          "development",
+          "infrastructure",
+          "integration",
+          "line_of_business",
+          "productivity",
+          "security"
+        ],
+        "catalog": "applicationCategories",
+        "labels": {
+          "analytics": "Analytics",
+          "development": "Development",
+          "infrastructure": "Infrastructure",
+          "integration": "Integration",
+          "line_of_business": "Line-of-business",
+          "productivity": "Productivity",
+          "security": "Security"
+        }
       },
       "classification_justification": {
         "kind": "text"
@@ -2488,13 +2584,52 @@
         "kind": "date"
       },
       "criticality": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "business_critical",
+          "high",
+          "low",
+          "medium"
+        ],
+        "catalog": "businessCriticalityLevels",
+        "labels": {
+          "business_critical": "Critical",
+          "high": "High",
+          "low": "Low",
+          "medium": "Moderate"
+        }
       },
       "cyber_criticality": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "critical",
+          "high",
+          "low",
+          "moderate"
+        ],
+        "catalog": "cyberCriticalityLevels",
+        "labels": {
+          "critical": "Critical",
+          "high": "High",
+          "low": "Low",
+          "moderate": "Moderate"
+        }
       },
       "data_class": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "confidential",
+          "internal",
+          "public",
+          "restricted"
+        ],
+        "catalog": "dataClasses",
+        "labels": {
+          "confidential": "Confidential",
+          "internal": "Internal",
+          "public": "Public",
+          "restricted": "Restricted"
+        }
       },
       "data_residency": {
         "kind": "payload"
@@ -2518,7 +2653,15 @@
         "kind": "date"
       },
       "environment": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "dev",
+          "pre_prod",
+          "prod",
+          "qa",
+          "sandbox",
+          "test"
+        ]
       },
       "etl_enabled": {
         "kind": "boolean"
@@ -2545,7 +2688,20 @@
         "kind": "text"
       },
       "lifecycle": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "active",
+          "deprecated",
+          "proposed",
+          "retired"
+        ],
+        "catalog": "lifecycleStates",
+        "labels": {
+          "active": "Active",
+          "deprecated": "Deprecated",
+          "proposed": "Proposed",
+          "retired": "Retired"
+        }
       },
       "links": {
         "kind": "payload"
@@ -2567,7 +2723,20 @@
         "family": "application"
       },
       "recovery_wave": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "foundation",
+          "normal",
+          "priority",
+          "vital"
+        ],
+        "catalog": "recoveryWaves",
+        "labels": {
+          "foundation": "V0 — Foundation",
+          "normal": "V3 — Normal operation",
+          "priority": "V2 — Priority activities",
+          "vital": "V1 — Vital activities"
+        }
       },
       "reference": {
         "kind": "payload"
@@ -2588,7 +2757,11 @@
         "kind": "boolean"
       },
       "status": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "disabled",
+          "enabled"
+        ]
       },
       "supplier_id": {
         "kind": "reference",
@@ -2604,7 +2777,12 @@
         "kind": "date"
       },
       "users_mode": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "headcount",
+          "it_users",
+          "manual"
+        ]
       },
       "users_override": {
         "kind": "integer"
@@ -2942,7 +3120,18 @@
     },
     "assets": {
       "admin_zone": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "tier_0",
+          "tier_1",
+          "tier_2"
+        ],
+        "catalog": "adminZones",
+        "labels": {
+          "tier_0": "Tier 0 (core of trust)",
+          "tier_1": "Tier 1 (servers and applications)",
+          "tier_2": "Tier 2 (workstations)"
+        }
       },
       "aliases": {
         "kind": "_text"
@@ -2957,13 +3146,30 @@
         "kind": "date"
       },
       "domain": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "n-a",
+          "workgroup"
+        ],
+        "catalog": "domains",
+        "labels": {
+          "n-a": "N/A",
+          "workgroup": "Workgroup"
+        }
       },
       "end_of_life_date": {
         "kind": "date"
       },
       "environment": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "dev",
+          "pre_prod",
+          "prod",
+          "qa",
+          "sandbox",
+          "test"
+        ]
       },
       "external_links": {
         "kind": "payload"
@@ -2987,7 +3193,48 @@
         "kind": "boolean"
       },
       "kind": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "access_point",
+          "appliance",
+          "backup_appliance",
+          "container",
+          "firewall",
+          "industrial_machine",
+          "industrial_robot",
+          "load_balancer",
+          "nas",
+          "other",
+          "physical_server",
+          "rack",
+          "saas",
+          "san",
+          "serverless",
+          "switch",
+          "tape_library",
+          "virtual_machine"
+        ],
+        "catalog": "serverKinds",
+        "labels": {
+          "access_point": "Access Point",
+          "appliance": "Appliance",
+          "backup_appliance": "Backup Appliance",
+          "container": "Container",
+          "firewall": "Firewall",
+          "industrial_machine": "Industrial Machine",
+          "industrial_robot": "Industrial Robot",
+          "load_balancer": "Load Balancer",
+          "nas": "NAS",
+          "other": "Other",
+          "physical_server": "Physical Server",
+          "rack": "Rack",
+          "saas": "SaaS",
+          "san": "SAN",
+          "serverless": "Serverless",
+          "switch": "Switch",
+          "tape_library": "Tape Library",
+          "virtual_machine": "Virtual Machine"
+        }
       },
       "location_id": {
         "kind": "reference",
@@ -3006,7 +3253,20 @@
         "kind": "payload"
       },
       "provider": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "aws",
+          "azure",
+          "gcp",
+          "other"
+        ],
+        "catalog": "serverProviders",
+        "labels": {
+          "aws": "AWS",
+          "azure": "Azure",
+          "gcp": "GCP",
+          "other": "Other"
+        }
       },
       "region": {
         "kind": "text"
@@ -3015,7 +3275,20 @@
         "kind": "payload"
       },
       "status": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "active",
+          "deprecated",
+          "proposed",
+          "retired"
+        ],
+        "catalog": "lifecycleStates",
+        "labels": {
+          "active": "Active",
+          "deprecated": "Deprecated",
+          "proposed": "Proposed",
+          "retired": "Retired"
+        }
       },
       "sub_location_id": {
         "kind": "reference",
@@ -3069,7 +3342,12 @@
         "family": "business_process"
       },
       "process_type": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "core",
+          "management",
+          "support"
+        ]
       },
       "status": {
         "kind": "code",
@@ -3595,10 +3873,24 @@
     },
     "capex_versions": {
       "allocation_driver": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "headcount",
+          "it_users",
+          "turnover"
+        ]
       },
       "allocation_method": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "default",
+          "headcount",
+          "it_users",
+          "manual_company",
+          "manual_department",
+          "manual_pct",
+          "turnover"
+        ]
       },
       "as_of_date": {
         "kind": "date"
@@ -3817,10 +4109,54 @@
         "family": "asset"
       },
       "equipment_entity_code": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "customers",
+          "external_users",
+          "internal_users",
+          "internet",
+          "partner_networks"
+        ],
+        "catalog": "entities",
+        "labels": {
+          "customers": "Customers",
+          "external_users": "External Users",
+          "internal_users": "Internal Users",
+          "internet": "Internet",
+          "partner_networks": "Partner Networks"
+        }
       },
       "function_code": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "api_gateway",
+          "bastion",
+          "cdn_edge",
+          "firewall",
+          "ids_ips",
+          "load_balancer",
+          "nat",
+          "reverse_proxy",
+          "service_mesh",
+          "vip",
+          "vpn_endpoint",
+          "waf"
+        ],
+        "catalog": "pathHopFunctions",
+        "labels": {
+          "api_gateway": "API gateway",
+          "bastion": "Bastion / jump host",
+          "cdn_edge": "CDN edge",
+          "firewall": "Firewall",
+          "ids_ips": "IDS / IPS",
+          "load_balancer": "Load balancer",
+          "nat": "NAT",
+          "reverse_proxy": "Reverse proxy",
+          "service_mesh": "Service mesh proxy",
+          "vip": "Virtual IP",
+          "vpn_endpoint": "VPN endpoint",
+          "waf": "WAF"
+        }
       },
       "id": {
         "kind": "id"
@@ -3835,7 +4171,142 @@
         "kind": "text"
       },
       "protocol_codes": {
-        "kind": "_text"
+        "kind": "codes",
+        "values": [
+          "ad-repl",
+          "amqp",
+          "bacula",
+          "commvault",
+          "dfs",
+          "dfsr",
+          "dhcp",
+          "dns",
+          "drbd",
+          "ftp",
+          "ftps",
+          "gre",
+          "http",
+          "https",
+          "icmp",
+          "imap",
+          "ipmi",
+          "ipsec",
+          "iscsi",
+          "kafka",
+          "kerberos",
+          "ldap",
+          "ldaps",
+          "mongodb",
+          "mqtt",
+          "mssql",
+          "mysql",
+          "ndmp",
+          "nfs",
+          "ntp",
+          "openvpn",
+          "oracle",
+          "other",
+          "pgsql",
+          "pop3",
+          "prometheus",
+          "rabbitmq",
+          "radius",
+          "rdp",
+          "redis",
+          "rest",
+          "rsync",
+          "scp",
+          "sftp",
+          "smb",
+          "smtp",
+          "snmp",
+          "soap",
+          "sql-ag",
+          "ssh",
+          "sslvpn",
+          "syslog",
+          "tacacs",
+          "tcp",
+          "telnet",
+          "tftp",
+          "udp",
+          "unknown",
+          "veeam",
+          "vnc",
+          "winrm",
+          "wireguard",
+          "wmi",
+          "ws",
+          "zabbix"
+        ],
+        "catalog": "connectionTypes",
+        "labels": {
+          "ad-repl": "AD Replication",
+          "amqp": "AMQP",
+          "bacula": "Bacula",
+          "commvault": "Commvault",
+          "dfs": "DFS",
+          "dfsr": "DFS-R",
+          "dhcp": "DHCP",
+          "dns": "DNS",
+          "drbd": "DRBD",
+          "ftp": "FTP",
+          "ftps": "FTPS",
+          "gre": "GRE",
+          "http": "HTTP",
+          "https": "HTTPS",
+          "icmp": "ICMP",
+          "imap": "IMAP",
+          "ipmi": "IPMI",
+          "ipsec": "IPSec",
+          "iscsi": "iSCSI",
+          "kafka": "Kafka",
+          "kerberos": "Kerberos",
+          "ldap": "LDAP",
+          "ldaps": "LDAPS",
+          "mongodb": "MongoDB",
+          "mqtt": "MQTT",
+          "mssql": "SQL Server (TDS)",
+          "mysql": "MySQL",
+          "ndmp": "NDMP",
+          "nfs": "NFS",
+          "ntp": "NTP",
+          "openvpn": "OpenVPN",
+          "oracle": "Oracle Net",
+          "other": "Other",
+          "pgsql": "PostgreSQL",
+          "pop3": "POP3",
+          "prometheus": "Prometheus",
+          "rabbitmq": "RabbitMQ",
+          "radius": "RADIUS",
+          "rdp": "RDP",
+          "redis": "Redis",
+          "rest": "REST API",
+          "rsync": "rsync",
+          "scp": "SCP",
+          "sftp": "SFTP",
+          "smb": "SMB / CIFS",
+          "smtp": "SMTP",
+          "snmp": "SNMP",
+          "soap": "SOAP",
+          "sql-ag": "SQL AlwaysOn",
+          "ssh": "SSH",
+          "sslvpn": "SSL VPN",
+          "syslog": "Syslog",
+          "tacacs": "TACACS+",
+          "tcp": "TCP (custom)",
+          "telnet": "Telnet",
+          "tftp": "TFTP",
+          "udp": "UDP (custom)",
+          "unknown": "Unknown",
+          "veeam": "Veeam",
+          "vnc": "VNC",
+          "winrm": "WinRM",
+          "wireguard": "WireGuard",
+          "wmi": "WMI",
+          "ws": "WebSocket",
+          "zabbix": "Zabbix Agent"
+        }
       },
       "tenant_id": {
         "kind": "id"
@@ -3855,10 +4326,36 @@
         "kind": "date"
       },
       "criticality": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "business_critical",
+          "high",
+          "low",
+          "medium"
+        ],
+        "catalog": "businessCriticalityLevels",
+        "labels": {
+          "business_critical": "Critical",
+          "high": "High",
+          "low": "Low",
+          "medium": "Moderate"
+        }
       },
       "data_class": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "confidential",
+          "internal",
+          "public",
+          "restricted"
+        ],
+        "catalog": "dataClasses",
+        "labels": {
+          "confidential": "Confidential",
+          "internal": "Internal",
+          "public": "Public",
+          "restricted": "Restricted"
+        }
       },
       "description": {
         "kind": "text"
@@ -3868,13 +4365,41 @@
         "family": "asset"
       },
       "destination_entity_code": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "customers",
+          "external_users",
+          "internal_users",
+          "internet",
+          "partner_networks"
+        ],
+        "catalog": "entities",
+        "labels": {
+          "customers": "Customers",
+          "external_users": "External Users",
+          "internal_users": "Internal Users",
+          "internet": "Internet",
+          "partner_networks": "Partner Networks"
+        }
       },
       "id": {
         "kind": "id"
       },
       "lifecycle": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "active",
+          "deprecated",
+          "proposed",
+          "retired"
+        ],
+        "catalog": "lifecycleStates",
+        "labels": {
+          "active": "Active",
+          "deprecated": "Deprecated",
+          "proposed": "Proposed",
+          "retired": "Retired"
+        }
       },
       "name": {
         "kind": "text"
@@ -3883,7 +4408,11 @@
         "kind": "payload"
       },
       "risk_mode": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "derived",
+          "manual"
+        ]
       },
       "servers_changed": {
         "kind": "payload"
@@ -3893,13 +4422,32 @@
         "family": "asset"
       },
       "source_entity_code": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "customers",
+          "external_users",
+          "internal_users",
+          "internet",
+          "partner_networks"
+        ],
+        "catalog": "entities",
+        "labels": {
+          "customers": "Customers",
+          "external_users": "External Users",
+          "internal_users": "Internal Users",
+          "internet": "Internet",
+          "partner_networks": "Partner Networks"
+        }
       },
       "tenant_id": {
         "kind": "id"
       },
       "topology": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "multi_server",
+          "server_to_server"
+        ]
       },
       "updated_at": {
         "kind": "date"
@@ -4001,10 +4549,22 @@
         "kind": "text"
       },
       "requirement": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "audit_security",
+          "data_location",
+          "exit_plan",
+          "gdpr_dpa",
+          "reversibility"
+        ]
       },
       "state": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "absent",
+          "not_applicable",
+          "present"
+        ]
       },
       "tenant_id": {
         "kind": "id"
@@ -4080,7 +4640,12 @@
         "kind": "boolean"
       },
       "billing_frequency": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "annual",
+          "monthly",
+          "quarterly"
+        ]
       },
       "company_id": {
         "kind": "reference",
@@ -4452,7 +5017,24 @@
         "kind": "date"
       },
       "category": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "application",
+          "data",
+          "infrastructure",
+          "other",
+          "security",
+          "supplier"
+        ],
+        "catalog": "incidentCategories",
+        "labels": {
+          "application": "Application",
+          "data": "Data",
+          "infrastructure": "Infrastructure",
+          "other": "Other",
+          "security": "Security",
+          "supplier": "Supplier"
+        }
       },
       "closed_at": {
         "kind": "date"
@@ -4568,7 +5150,22 @@
     },
     "interface_bindings": {
       "authentication_mode": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "api_key",
+          "certificate",
+          "none",
+          "oauth2",
+          "service_account"
+        ],
+        "catalog": "interfaceAuthModes",
+        "labels": {
+          "api_key": "API key",
+          "certificate": "Certificate",
+          "none": "None",
+          "oauth2": "OAuth2",
+          "service_account": "Service account"
+        }
       },
       "created_at": {
         "kind": "date"
@@ -4580,7 +5177,11 @@
         "kind": "text"
       },
       "environment": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "prod",
+          "qa"
+        ]
       },
       "id": {
         "kind": "id"
@@ -4606,7 +5207,20 @@
         "kind": "id"
       },
       "status": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "active",
+          "deprecated",
+          "proposed",
+          "retired"
+        ],
+        "catalog": "lifecycleStates",
+        "labels": {
+          "active": "Active",
+          "deprecated": "Deprecated",
+          "proposed": "Proposed",
+          "retired": "Retired"
+        }
       },
       "target_endpoint": {
         "kind": "text"
@@ -4712,16 +5326,79 @@
         "kind": "date"
       },
       "data_format": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "binary_custom",
+          "csv",
+          "delimited",
+          "edi_edifact",
+          "fixed_width",
+          "json",
+          "other",
+          "pdf",
+          "sap_idoc",
+          "txt_plain",
+          "xlsx",
+          "xml"
+        ],
+        "catalog": "interfaceFormats",
+        "labels": {
+          "binary_custom": "Binary (custom)",
+          "csv": "CSV",
+          "delimited": "Delimited text",
+          "edi_edifact": "EDI EDIFACT",
+          "fixed_width": "Fixed-width text",
+          "json": "JSON",
+          "other": "Other",
+          "pdf": "PDF",
+          "sap_idoc": "SAP IDoc",
+          "txt_plain": "Plain text",
+          "xlsx": "Excel (XLSX)",
+          "xml": "XML"
+        }
       },
       "from_role": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "middleware",
+          "source",
+          "target"
+        ]
       },
       "id": {
         "kind": "id"
       },
       "integration_pattern": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "db_link_view",
+          "etl_batch",
+          "file_transfer_batch",
+          "manual_import_export",
+          "message_queue",
+          "other",
+          "pub_sub_topic",
+          "rest_api_async",
+          "rest_api_sync",
+          "scheduled_job",
+          "soap_webservice",
+          "webhook"
+        ],
+        "catalog": "interfacePatterns",
+        "labels": {
+          "db_link_view": "DB link / direct DB read",
+          "etl_batch": "ETL batch job",
+          "file_transfer_batch": "File transfer (batch)",
+          "manual_import_export": "Manual import / export",
+          "message_queue": "Message queue (point-to-point)",
+          "other": "Other",
+          "pub_sub_topic": "Pub/Sub (topic)",
+          "rest_api_async": "REST API (async / callback)",
+          "rest_api_sync": "REST API (sync)",
+          "scheduled_job": "Scheduled script / job",
+          "soap_webservice": "SOAP web service",
+          "webhook": "Webhook"
+        }
       },
       "interface_id": {
         "kind": "reference",
@@ -4731,7 +5408,13 @@
         "kind": "text"
       },
       "leg_type": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "direct",
+          "extract",
+          "load",
+          "transform"
+        ]
       },
       "order_index": {
         "kind": "integer"
@@ -4740,10 +5423,28 @@
         "kind": "id"
       },
       "to_role": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "middleware",
+          "source",
+          "target"
+        ]
       },
       "trigger_type": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "event_based",
+          "on_demand",
+          "real_time",
+          "scheduled"
+        ],
+        "catalog": "interfaceTriggerTypes",
+        "labels": {
+          "event_based": "Event-based",
+          "on_demand": "On-demand",
+          "real_time": "Real-time",
+          "scheduled": "Scheduled"
+        }
       },
       "updated_at": {
         "kind": "date"
@@ -4966,13 +5667,52 @@
         "kind": "date"
       },
       "criticality": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "business_critical",
+          "high",
+          "low",
+          "medium"
+        ],
+        "catalog": "businessCriticalityLevels",
+        "labels": {
+          "business_critical": "Critical",
+          "high": "High",
+          "low": "Low",
+          "medium": "Moderate"
+        }
       },
       "data_category": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "control",
+          "master_data",
+          "reporting",
+          "transactional"
+        ],
+        "catalog": "interfaceDataCategories",
+        "labels": {
+          "control": "Control",
+          "master_data": "Master Data",
+          "reporting": "Reporting",
+          "transactional": "Transactional"
+        }
       },
       "data_class": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "confidential",
+          "internal",
+          "public",
+          "restricted"
+        ],
+        "catalog": "dataClasses",
+        "labels": {
+          "confidential": "Confidential",
+          "internal": "Internal",
+          "public": "Public",
+          "restricted": "Restricted"
+        }
       },
       "error_handling_summary": {
         "kind": "text"
@@ -4987,7 +5727,11 @@
         "kind": "text"
       },
       "integration_route_type": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "direct",
+          "via_middleware"
+        ]
       },
       "interface_id": {
         "kind": "text"
@@ -4996,7 +5740,20 @@
         "kind": "text"
       },
       "lifecycle": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "active",
+          "deprecated",
+          "proposed",
+          "retired"
+        ],
+        "catalog": "lifecycleStates",
+        "labels": {
+          "active": "Active",
+          "deprecated": "Deprecated",
+          "proposed": "Proposed",
+          "retired": "Retired"
+        }
       },
       "main_use_cases": {
         "kind": "text"
@@ -5174,7 +5931,22 @@
         "kind": "date"
       },
       "hosting_type": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "colocation",
+          "on_prem",
+          "private_cloud",
+          "public_cloud",
+          "saas"
+        ],
+        "catalog": "hostingTypes",
+        "labels": {
+          "colocation": "Colocation",
+          "on_prem": "On-prem",
+          "private_cloud": "Private Cloud",
+          "public_cloud": "Public Cloud",
+          "saas": "SaaS"
+        }
       },
       "id": {
         "kind": "id"
@@ -5190,7 +5962,20 @@
         "family": "company"
       },
       "provider": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "aws",
+          "azure",
+          "gcp",
+          "other"
+        ],
+        "catalog": "serverProviders",
+        "labels": {
+          "aws": "AWS",
+          "azure": "Azure",
+          "gcp": "GCP",
+          "other": "Other"
+        }
       },
       "region": {
         "kind": "text"
@@ -5253,7 +6038,10 @@
         "family": "project"
       },
       "status": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "pending"
+        ]
       },
       "target_date": {
         "kind": "date"
@@ -5289,7 +6077,12 @@
         "kind": "integer"
       },
       "status": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "completed",
+          "in_progress",
+          "pending"
+        ]
       },
       "tenant_id": {
         "kind": "id"
@@ -5432,7 +6225,12 @@
         "kind": "text"
       },
       "origin": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "fast_track",
+          "legacy",
+          "standard"
+        ]
       },
       "override_justification": {
         "kind": "text"
@@ -5456,7 +6254,11 @@
         "kind": "text"
       },
       "scheduling_mode": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "collaborative",
+          "independent"
+        ]
       },
       "source_id": {
         "kind": "reference",
@@ -5467,7 +6269,16 @@
         "family": "request"
       },
       "status": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "cancelled",
+          "done",
+          "in_progress",
+          "in_testing",
+          "on_hold",
+          "planned",
+          "waiting_list"
+        ]
       },
       "stream_id": {
         "kind": "reference",
@@ -5614,7 +6425,14 @@
         "family": "portfolio_source"
       },
       "status": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "approved",
+          "candidate",
+          "converted",
+          "on_hold",
+          "pending_review"
+        ]
       },
       "stream_id": {
         "kind": "reference",
@@ -6172,10 +6990,24 @@
     },
     "spend_versions": {
       "allocation_driver": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "headcount",
+          "it_users",
+          "turnover"
+        ]
       },
       "allocation_method": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "default",
+          "headcount",
+          "it_users",
+          "manual_company",
+          "manual_department",
+          "manual_pct",
+          "turnover"
+        ]
       },
       "as_of_date": {
         "kind": "date"
@@ -6390,7 +7222,11 @@
     },
     "task_time_entries": {
       "category": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "business",
+          "it"
+        ]
       },
       "created_at": {
         "kind": "date"
@@ -6472,13 +7308,25 @@
         "kind": "id"
       },
       "priority_level": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "high",
+          "low",
+          "normal"
+        ]
       },
       "related_object_id": {
         "kind": "id"
       },
       "related_object_type": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "capex_item",
+          "contract",
+          "incident",
+          "project",
+          "spend_item"
+        ]
       },
       "source_id": {
         "kind": "reference",
@@ -6488,7 +7336,12 @@
         "kind": "date"
       },
       "status": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "done",
+          "in_progress",
+          "open"
+        ]
       },
       "stream_id": {
         "kind": "reference",
@@ -6512,7 +7365,18 @@
     },
     "technologies": {
       "admin_zone": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "tier_0",
+          "tier_1",
+          "tier_2"
+        ],
+        "catalog": "adminZones",
+        "labels": {
+          "tier_0": "Tier 0 (core of trust)",
+          "tier_1": "Tier 1 (servers and applications)",
+          "tier_2": "Tier 2 (workstations)"
+        }
       },
       "catalog_key": {
         "kind": "text"
@@ -6548,7 +7412,20 @@
         "kind": "payload"
       },
       "cyber_criticality": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "critical",
+          "high",
+          "low",
+          "moderate"
+        ],
+        "catalog": "cyberCriticalityLevels",
+        "labels": {
+          "critical": "Critical",
+          "high": "High",
+          "low": "Low",
+          "moderate": "Moderate"
+        }
       },
       "description": {
         "kind": "text"
@@ -6563,10 +7440,64 @@
         "kind": "text"
       },
       "family": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "administration",
+          "application_server",
+          "backup",
+          "container",
+          "database",
+          "directory",
+          "hypervisor",
+          "integration",
+          "messaging",
+          "monitoring",
+          "network",
+          "network_security",
+          "operating_system",
+          "other",
+          "runtime",
+          "storage",
+          "web_server"
+        ],
+        "catalog": "technologyFamilies",
+        "labels": {
+          "administration": "Administration",
+          "application_server": "Application server",
+          "backup": "Backup",
+          "container": "Containers",
+          "database": "Database",
+          "directory": "Directory and identity",
+          "hypervisor": "Hypervisor",
+          "integration": "Integration",
+          "messaging": "Messaging",
+          "monitoring": "Monitoring",
+          "network": "Network",
+          "network_security": "Security",
+          "operating_system": "Operating system",
+          "other": "Other",
+          "runtime": "Runtime and framework",
+          "storage": "Storage",
+          "web_server": "Web server"
+        }
       },
       "hosting_type": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "colocation",
+          "on_prem",
+          "private_cloud",
+          "public_cloud",
+          "saas"
+        ],
+        "catalog": "hostingTypes",
+        "labels": {
+          "colocation": "Colocation",
+          "on_prem": "On-prem",
+          "private_cloud": "Private Cloud",
+          "public_cloud": "Public Cloud",
+          "saas": "SaaS"
+        }
       },
       "id": {
         "kind": "id"
@@ -6575,7 +7506,20 @@
         "kind": "integer"
       },
       "lifecycle": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "active",
+          "deprecated",
+          "proposed",
+          "retired"
+        ],
+        "catalog": "lifecycleStates",
+        "labels": {
+          "active": "Active",
+          "deprecated": "Deprecated",
+          "proposed": "Proposed",
+          "retired": "Retired"
+        }
       },
       "mode": {
         "kind": "payload"
@@ -6590,7 +7534,20 @@
         "kind": "text"
       },
       "recovery_wave": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "foundation",
+          "normal",
+          "priority",
+          "vital"
+        ],
+        "catalog": "recoveryWaves",
+        "labels": {
+          "foundation": "V0 — Foundation",
+          "normal": "V3 — Normal operation",
+          "priority": "V2 — Priority activities",
+          "vital": "V1 — Vital activities"
+        }
       },
       "replaced_by_id": {
         "kind": "reference",
@@ -6923,7 +7880,10 @@
         "kind": "text"
       },
       "external_auth_provider": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "entra"
+        ]
       },
       "external_subject": {
         "kind": "text"
@@ -6947,7 +7907,13 @@
         "kind": "text"
       },
       "locale": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "de",
+          "en",
+          "es",
+          "fr"
+        ]
       },
       "mfa_enabled": {
         "kind": "boolean"
@@ -6972,7 +7938,11 @@
         "family": "role"
       },
       "status": {
-        "kind": "text"
+        "kind": "code",
+        "values": [
+          "disabled",
+          "enabled"
+        ]
       },
       "tenant_id": {
         "kind": "id"
@@ -7069,5 +8039,438 @@
     "tasks.task_type_id",
     "technology_vulnerabilities.technology_version_id",
     "tenants.subnets"
+  ],
+  "writtenTables": [
+    "accounts",
+    "ai_adapter_configs",
+    "ai_api_keys",
+    "ai_model_configs",
+    "ai_settings",
+    "allocation_rules",
+    "analytics_axes",
+    "analytics_categories",
+    "app_asset_assignments",
+    "app_instances",
+    "application_attachments",
+    "application_business_processes",
+    "application_companies",
+    "application_data_residency",
+    "application_departments",
+    "application_links",
+    "application_owners",
+    "application_projects",
+    "application_suites",
+    "application_support_contacts",
+    "application_technologies",
+    "applications",
+    "asset_attachments",
+    "asset_capex_items",
+    "asset_cluster_members",
+    "asset_contracts",
+    "asset_hardware_info",
+    "asset_links",
+    "asset_projects",
+    "asset_relations",
+    "asset_spend_items",
+    "asset_support_contacts",
+    "asset_support_info",
+    "asset_technologies",
+    "assets",
+    "business_processes",
+    "chart_of_accounts",
+    "coa_template_accounts",
+    "coa_templates",
+    "companies",
+    "company_metrics",
+    "connection_legs",
+    "connections",
+    "contacts",
+    "contract_attachments",
+    "contract_compliance_items",
+    "contract_contacts",
+    "contract_links",
+    "contract_spend_items",
+    "contracts",
+    "cost_centers",
+    "currency_rate_sets",
+    "department_metrics",
+    "departments",
+    "document_attachments",
+    "document_types",
+    "documents",
+    "freeze_states",
+    "incident_applications",
+    "incident_assets",
+    "incident_attachments",
+    "incident_technologies",
+    "incidents",
+    "interface_attachments",
+    "interface_bindings",
+    "interface_companies",
+    "interface_data_residency",
+    "interface_dependencies",
+    "interface_key_identifiers",
+    "interface_legs",
+    "interface_links",
+    "interface_mapping_groups",
+    "interface_mapping_rules",
+    "interface_mapping_sets",
+    "interface_owners",
+    "interfaces",
+    "location_contacts",
+    "location_links",
+    "location_sub_items",
+    "location_user_contacts",
+    "locations",
+    "notification_preferences",
+    "onboarding",
+    "platform_ai_config",
+    "platform_ai_plan_limits",
+    "portfolio_activities",
+    "portfolio_categories",
+    "portfolio_criteria",
+    "portfolio_employment_types",
+    "portfolio_phase_templates",
+    "portfolio_project_attachments",
+    "portfolio_project_contacts",
+    "portfolio_project_dependencies",
+    "portfolio_project_effort_allocations",
+    "portfolio_project_milestones",
+    "portfolio_project_phases",
+    "portfolio_project_team",
+    "portfolio_project_time_entries",
+    "portfolio_project_urls",
+    "portfolio_projects",
+    "portfolio_request_applications",
+    "portfolio_request_assets",
+    "portfolio_request_attachments",
+    "portfolio_request_business_processes",
+    "portfolio_request_contacts",
+    "portfolio_request_dependencies",
+    "portfolio_request_team",
+    "portfolio_request_urls",
+    "portfolio_requests",
+    "portfolio_settings",
+    "portfolio_skills",
+    "portfolio_sources",
+    "portfolio_streams",
+    "portfolio_task_types",
+    "portfolio_team_member_configs",
+    "portfolio_teams",
+    "roles",
+    "subscriptions",
+    "supplier_contacts",
+    "suppliers",
+    "task_applications",
+    "task_assets",
+    "task_attachments",
+    "task_time_entries",
+    "tasks",
+    "technologies",
+    "technology_attachments",
+    "technology_links",
+    "technology_owners",
+    "technology_support_contacts",
+    "technology_versions",
+    "technology_vulnerabilities",
+    "tenants",
+    "tenants_admin",
+    "tenants_plan",
+    "user_data_access",
+    "user_roles",
+    "users",
+    "working_day_profiles"
+  ],
+  "writtenActions": [
+    "create",
+    "delete",
+    "disable",
+    "onboarding.angle_chosen",
+    "onboarding.completed",
+    "onboarding.mode_chosen",
+    "onboarding.step_done",
+    "trial.discovery_call_clicked",
+    "trial.discovery_call_removed",
+    "trial.discovery_call_updated",
+    "trial.mails_unsubscribed",
+    "update"
+  ],
+  "capexLabels": [
+    "application_capex_items",
+    "application_spend_items",
+    "asset_capex_items",
+    "asset_spend_items",
+    "capex_allocations",
+    "capex_amounts",
+    "capex_attachments",
+    "capex_item_analytics_values",
+    "capex_item_contacts",
+    "capex_items",
+    "capex_links",
+    "capex_round_input_lines",
+    "capex_round_inputs",
+    "capex_versions",
+    "contract_capex_items",
+    "contract_spend_items",
+    "portfolio_project_capex",
+    "portfolio_project_opex",
+    "portfolio_request_capex",
+    "portfolio_request_opex",
+    "spend_allocations",
+    "spend_amounts",
+    "spend_attachments",
+    "spend_item_analytics_values",
+    "spend_item_contacts",
+    "spend_items",
+    "spend_links",
+    "spend_round_input_lines",
+    "spend_round_inputs",
+    "spend_versions"
+  ],
+  "purgedTables": [
+    "accounts",
+    "ai_action_requests",
+    "ai_adapter_configs",
+    "ai_agent_audit_events",
+    "ai_agent_definitions",
+    "ai_agent_target_states",
+    "ai_agent_triggers",
+    "ai_agent_work_items",
+    "ai_api_keys",
+    "ai_approval_policies",
+    "ai_approvals",
+    "ai_automation_job_catalog",
+    "ai_autonomy_ceilings",
+    "ai_autonomy_routines",
+    "ai_builtin_usage",
+    "ai_conversations",
+    "ai_decisions",
+    "ai_emergency_pauses",
+    "ai_evaluations",
+    "ai_evidence",
+    "ai_external_mcp_servers",
+    "ai_external_mcp_tool_snapshots",
+    "ai_live_test_targets",
+    "ai_message_attachments",
+    "ai_messages",
+    "ai_model_configs",
+    "ai_mutation_plan_steps",
+    "ai_mutation_plans",
+    "ai_mutation_previews",
+    "ai_observations",
+    "ai_recommendations",
+    "ai_run_steps",
+    "ai_runs",
+    "ai_settings",
+    "ai_shared_context_profiles",
+    "ai_tool_executions",
+    "allocation_rules",
+    "analytics_axes",
+    "analytics_categories",
+    "app_asset_assignments",
+    "app_instances",
+    "application_attachments",
+    "application_business_processes",
+    "application_capex_items",
+    "application_companies",
+    "application_contracts",
+    "application_data_residency",
+    "application_departments",
+    "application_links",
+    "application_owners",
+    "application_projects",
+    "application_spend_items",
+    "application_suites",
+    "application_support_contacts",
+    "application_technologies",
+    "applications",
+    "asset_attachments",
+    "asset_capex_items",
+    "asset_cluster_members",
+    "asset_contracts",
+    "asset_external_links",
+    "asset_hardware_info",
+    "asset_links",
+    "asset_projects",
+    "asset_relations",
+    "asset_spend_items",
+    "asset_support_contacts",
+    "asset_support_info",
+    "asset_technologies",
+    "assets",
+    "audit_log",
+    "business_processes",
+    "capex_allocations",
+    "capex_amounts",
+    "capex_attachments",
+    "capex_item_analytics_values",
+    "capex_item_contacts",
+    "capex_items",
+    "capex_links",
+    "capex_round_input_lines",
+    "capex_round_inputs",
+    "capex_version_totals",
+    "capex_versions",
+    "chart_of_accounts",
+    "companies",
+    "company_metrics",
+    "connection_legs",
+    "connection_protocols",
+    "connection_servers",
+    "connections",
+    "contacts",
+    "contract_attachments",
+    "contract_capex_items",
+    "contract_compliance_items",
+    "contract_contacts",
+    "contract_links",
+    "contract_spend_items",
+    "contract_tasks",
+    "contracts",
+    "cost_centers",
+    "currency_rate_sets",
+    "department_metrics",
+    "departments",
+    "document_activities",
+    "document_applications",
+    "document_assets",
+    "document_attachments",
+    "document_classifications",
+    "document_connections",
+    "document_contributors",
+    "document_edit_locks",
+    "document_folders",
+    "document_incidents",
+    "document_interfaces",
+    "document_libraries",
+    "document_library_members",
+    "document_locations",
+    "document_projects",
+    "document_references",
+    "document_requests",
+    "document_tasks",
+    "document_types",
+    "document_versions",
+    "document_workflow_participants",
+    "document_workflows",
+    "documents",
+    "freeze_states",
+    "incident_applications",
+    "incident_assets",
+    "incident_attachments",
+    "incident_entries",
+    "incident_technologies",
+    "incidents",
+    "integrated_document_bindings",
+    "integrated_document_slot_settings",
+    "interface_attachments",
+    "interface_bindings",
+    "interface_companies",
+    "interface_connection_links",
+    "interface_data_residency",
+    "interface_dependencies",
+    "interface_key_identifiers",
+    "interface_legs",
+    "interface_links",
+    "interface_mapping_groups",
+    "interface_mapping_rules",
+    "interface_mapping_sets",
+    "interface_middleware_applications",
+    "interface_owners",
+    "interfaces",
+    "item_sequences",
+    "list_contexts",
+    "location_contacts",
+    "location_links",
+    "location_sub_items",
+    "location_user_contacts",
+    "locations",
+    "notification_dedupe",
+    "onboarding_dismissals",
+    "onboarding_steps",
+    "password_reset_tokens",
+    "portfolio_activities",
+    "portfolio_categories",
+    "portfolio_criteria",
+    "portfolio_criterion_values",
+    "portfolio_employment_types",
+    "portfolio_phase_template_items",
+    "portfolio_phase_templates",
+    "portfolio_project_attachments",
+    "portfolio_project_capex",
+    "portfolio_project_contacts",
+    "portfolio_project_dependencies",
+    "portfolio_project_effort_allocations",
+    "portfolio_project_milestones",
+    "portfolio_project_opex",
+    "portfolio_project_phases",
+    "portfolio_project_team",
+    "portfolio_project_time_entries",
+    "portfolio_project_urls",
+    "portfolio_projects",
+    "portfolio_request_applications",
+    "portfolio_request_assets",
+    "portfolio_request_attachments",
+    "portfolio_request_business_processes",
+    "portfolio_request_capex",
+    "portfolio_request_contacts",
+    "portfolio_request_dependencies",
+    "portfolio_request_opex",
+    "portfolio_request_projects",
+    "portfolio_request_team",
+    "portfolio_request_urls",
+    "portfolio_requests",
+    "portfolio_settings",
+    "portfolio_skills",
+    "portfolio_sources",
+    "portfolio_streams",
+    "portfolio_task_types",
+    "portfolio_team_member_configs",
+    "portfolio_teams",
+    "refresh_tokens",
+    "role_permissions",
+    "roles",
+    "search_index",
+    "spend_allocations",
+    "spend_amounts",
+    "spend_attachments",
+    "spend_item_analytics_values",
+    "spend_item_contacts",
+    "spend_items",
+    "spend_links",
+    "spend_round_input_lines",
+    "spend_round_inputs",
+    "spend_tasks",
+    "spend_version_totals",
+    "spend_versions",
+    "subscriptions",
+    "supplier_contacts",
+    "suppliers",
+    "task_applications",
+    "task_assets",
+    "task_attachments",
+    "task_time_entries",
+    "tasks",
+    "technologies",
+    "technology_attachments",
+    "technology_contracts",
+    "technology_links",
+    "technology_owners",
+    "technology_projects",
+    "technology_spend_items",
+    "technology_support_contacts",
+    "technology_versions",
+    "technology_vulnerabilities",
+    "tenant_onboarding",
+    "trial_discovery_calls",
+    "trial_mails",
+    "user_dashboard_config",
+    "user_data_access_nodes",
+    "user_notification_preferences",
+    "user_page_roles",
+    "user_roles",
+    "user_time_monthly_aggregates",
+    "users",
+    "working_day_profiles"
   ]
 }

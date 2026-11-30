@@ -21,6 +21,12 @@ const IT_SETTINGS_LISTS: Record<ItCatalogList, string> = {
   entities: 'entities',
   pathHopFunctions: 'pathHopFunctions',
   connectionTypes: 'connectionTypes',
+  interfaceTriggerTypes: 'interfaceTriggerTypes',
+  interfaceFormats: 'interfaceFormats',
+  interfacePatterns: 'interfacePatterns',
+  interfaceAuthModes: 'interfaceAuthModes',
+  adminZones: 'adminZones',
+  domains: 'domains',
 };
 
 export function isItCatalogList(list: AuditCatalogList): list is ItCatalogList {
@@ -30,9 +36,10 @@ export function isItCatalogList(list: AuditCatalogList): list is ItCatalogList {
 /**
  * The records whose history names IT settings codes, as the audit log detail names them: categories,
  * access methods and server roles; an asset's type and provider; a location's provider and hosting
- * type; a technology's hosting type; a connection hop's function and protocols.
+ * type; a technology's hosting type; a connection hop's function and protocols; an interface leg's
+ * trigger, format and pattern, and a binding's authentication.
  */
-const CATALOG_TABLES = new Set(['applications', 'incidents', 'assets', 'locations', 'technologies', 'connections']);
+const CATALOG_TABLES = new Set(['applications', 'incidents', 'assets', 'locations', 'technologies', 'connections', 'interfaces']);
 
 /**
  * The records whose history names a classification level (business criticality, cyber criticality,

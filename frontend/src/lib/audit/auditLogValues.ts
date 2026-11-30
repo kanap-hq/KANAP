@@ -7,11 +7,15 @@ import { frenchSpacing } from '../../i18n/formatters';
 import { formatShortDate, formatShortDateTime } from '../../lib/dateFormat';
 import { formatItemRef } from '../../utils/item-ref';
 import { roleLabel } from '../../utils/roleLabel';
+import { taskTypeLabel } from '../../utils/taskTypeLocalization';
+import type { CatalogLocale } from '../../services/itOpsSettings';
 import { moduleRightLabel, RESOURCE_LABELS, rightLevelLabel } from '../../utils/permissionLabels';
 import {
   auditTableFilterLabel, EXPORT_EVENT_TABLE, exportResourceKey, IMPORT_EVENT_TABLE, importListKey, providerValidationSentenceCode, type Translate,
 } from './auditLogLabels';
 import { auditIdentity } from './auditIdentity';
+import AUDIT_DECIMAL_FIELDS from './audit-decimal-fields.json';
+import AUDIT_REWRITTEN_LISTS from './audit-rewritten-lists.json';
 
 /**
  * The readable face of an audit entry: the field rows the detail dialog shows, the reference of
@@ -97,7 +101,8 @@ export type AuditValueContext = {
 export type AuditLinkedRecord = { ref: string | null; name: string } | { hidden: true; kind: string };
 
 /** A record an entry names: its reference and name, or the word that it was deleted. */
-export type AuditReferencedRecord = { ref: string | null; name: string | null } | { deleted: true } | { hidden: true; kind: string };
+/** `code`: a setting's code, which names a shipped one in the reader's language (a task type). */
+export type AuditReferencedRecord = { ref: string | null; name: string | null; code?: string } | { deleted: true } | { hidden: true; kind: string };
 
 /**
  * The catalog lists an audit value may name with a tenant label: the IT settings
@@ -114,6 +119,12 @@ export type AuditCatalogList =
   | 'entities'
   | 'pathHopFunctions'
   | 'connectionTypes'
+  | 'interfaceTriggerTypes'
+  | 'interfaceFormats'
+  | 'interfacePatterns'
+  | 'interfaceAuthModes'
+  | 'adminZones'
+  | 'domains'
   | 'businessCriticalityLevels'
   | 'cyberCriticalityLevels'
   | 'recoveryWaves';
@@ -136,6 +147,14 @@ export function auditCatalogList(field: string, table: string | undefined): Audi
   if (field === 'role_map' && table === 'ai_adapter_configs') return 'serverKinds';
   if (field === 'provider' && (table === 'assets' || table === 'locations')) return 'serverProviders';
   if (field === 'hosting_type') return 'hostingTypes';
+  // An interface leg's trigger, format and pattern, a binding's authentication: as the interface screens name them.
+  if (field === 'trigger_type' && table === 'interface_legs') return 'interfaceTriggerTypes';
+  if (field === 'data_format' && table === 'interface_legs') return 'interfaceFormats';
+  if (field === 'integration_pattern' && table === 'interface_legs') return 'interfacePatterns';
+  if (field === 'authentication_mode' && table === 'interface_bindings') return 'interfaceAuthModes';
+  // A server's and a technology's administration zone, a server's domain.
+  if (field === 'admin_zone' && (table === 'assets' || table === 'technologies')) return 'adminZones';
+  if (field === 'domain' && table === 'assets') return 'domains';
   // Business criticality, cyber criticality and the recovery wave: the classification catalog,
   // as the application, connection, interface and technology screens name them.
   if (field === 'criticality') return 'businessCriticalityLevels';
@@ -244,6 +263,9 @@ const ENUM_GROUPS: Record<string, string> = {
   allocation_driver: 'auditLogs.values.allocationDriver',
   method: 'auditLogs.values.roundInputMethod',
   nature: 'auditLogs.values.nature',
+  // The two natures of a line moved between OPEX and CAPEX.
+  from_nature: 'auditLogs.values.nature',
+  to_nature: 'auditLogs.values.nature',
   run_build: 'auditLogs.values.runBuild',
   role: 'auditLogs.values.contactRole',
   // The contact's own field: the same roles as a link's `role`, under the screen's "Contact type".
@@ -318,6 +340,8 @@ const OPERATION_LABEL_KEYS: Record<string, string> = {
   budget_column_copy: 'ops:operations.copyBudget.title',
   allocation_copy: 'ops:operations.copyBudget.title',
   budget_column_clear: 'ops:operations.columnReset.title',
+  // A line moved between OPEX and CAPEX, as its dialog's button names it.
+  change_type: 'ops:shared.changeType.save',
   analytics_dimension_delete: 'auditLogs.values.operation.analytics_dimension_delete',
   analytics_value_delete: 'auditLogs.values.operation.analytics_value_delete',
 };
@@ -553,7 +577,7 @@ function nested(value: unknown): boolean {
  * stable key: the value stays whole (one-line JSON).
  */
 function leavesOf(
-  key: string, path: AuditPathSegment[], field: string, value: unknown, out: Map<string, AuditLeaf>, byPlace: ReadonlySet<string> = new Set(),
+  key: string, path: AuditPathSegment[], field: string, value: unknown, out: Map<string, AuditLeaf>, places: ReadonlyMap<string, string[]> = new Map(),
 ) {
   if (isIdKeyed(value)) {
     // Keyed by ids: a line per id the API names (labelled by its name), else one line, its count.
@@ -568,17 +592,17 @@ function leavesOf(
   }
   if (path.length < MAX_PATH_DEPTH && isPlainObject(value) && Object.keys(value).length > 0) {
     for (const [child, item] of Object.entries(value)) {
-      leavesOf(`${key}.${child}`, [...path, { field: child }], child, item, out, byPlace);
+      leavesOf(`${key}.${child}`, [...path, { field: child }], child, item, out, places);
     }
     return;
   }
   // An element's fields sit two segments below its list: the list splits only if they fit.
   const keyName = path.length + 2 <= MAX_PATH_DEPTH && Array.isArray(value) && nameList(value) === null ? stableItemKey(value) : null;
   if (keyName) {
-    const placed = byPlace.has(key);
+    const placed = places.get(key);
     (value as Record<string, unknown>[]).forEach((item, index) => {
-      // A list its writer rewrote with new ids: its elements match by their place in it.
-      const itemKey = placed ? `${key}[#${index + 1}]` : `${key}[${String(item[keyName])}]`;
+      // A list its writer rewrote with new ids: its elements match as `rewrittenPlaces` paired them.
+      const itemKey = placed ? `${key}${placed[index]}` : `${key}[${String(item[keyName])}]`;
       const name = ownName(item);
       // Without a name, an element keyed by an id is named by the record the id names, else by its position.
       const segment: AuditPathSegment = name ? { item: name }
@@ -588,7 +612,9 @@ function leavesOf(
       // on one side; without a name, the element as its list reads it (a list of one).
       out.set(itemKey, { key: itemKey, path, field, value: name ?? ('position' in segment ? [item] : segment.item) });
       for (const [child, inner] of Object.entries(item)) {
-        leavesOf(`${itemKey}.${child}`, [...path, segment, { field: child }], child, inner, out, byPlace);
+        // What the writer renews at each write (the id, the order) is never a change of the element.
+        if (placed && RENEWED_ITEM_KEYS.has(child)) continue;
+        leavesOf(`${itemKey}.${child}`, [...path, segment, { field: child }], child, inner, out, places);
       }
     });
     return;
@@ -613,33 +639,64 @@ function topRow(key: string, sides: Pick<AuditFieldRow, 'before' | 'after' | 'va
 }
 
 /**
- * The lists keyed by id whose two sides share no id: their writer deleted the rows and inserted
- * them again (a column's costed lines), so the ids say nothing and the elements match by their
- * place. A list that keeps one id on both sides reads by id: an element added or removed is one line.
+ * The lists the server declares its writer writes again whole, with new ids (`<table>.<path>`: a
+ * column's costed lines), from `audit-rewritten-lists.json`, which `audit-server-reads.spec.ts`
+ * writes from the writer's own declaration. Any other list reads by its ids: an element whose id
+ * is on one side only was added or removed, even when every id changed.
  */
-function rewrittenLists(key: string, before: unknown, after: unknown, out = new Set<string>()): Set<string> {
+const REWRITTEN_LISTS: ReadonlySet<string> = new Set(AUDIT_REWRITTEN_LISTS as string[]);
+
+/** The keys a rewritten list's writer renews at each write: an element's id, tenant, dates and order. */
+const RENEWED_ITEM_KEYS = new Set(['id', 'tenant_id', 'created_at', 'updated_at', 'sort']);
+
+/**
+ * How the elements of each declared rewritten list pair, as the suffix of their key on each side.
+ * First the elements identical but for what the writer renews (unchanged: no line); then those of
+ * the same name when that name is unique on each side (read field by field); every other element
+ * was removed or added.
+ */
+function rewrittenPlaces(table: string, key: string, before: unknown, after: unknown, out = { before: new Map<string, string[]>(), after: new Map<string, string[]>() }) {
   if (Array.isArray(before) && Array.isArray(after)) {
-    if (before.length > 0 && after.length > 0 && stableItemKey(before) === 'id' && stableItemKey(after) === 'id') {
-      const ids = new Set(before.map((item) => String((item as Record<string, unknown>).id)));
-      if (!after.some((item) => ids.has(String((item as Record<string, unknown>).id)))) out.add(key);
+    if (REWRITTEN_LISTS.has(`${table}.${key}`) && before.every(isPlainObject) && after.every(isPlainObject)) {
+      const content = (item: Record<string, unknown>) => JSON.stringify(Object.entries(item)
+        .filter(([name]) => !RENEWED_ITEM_KEYS.has(name)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+      const from = before as Record<string, unknown>[];
+      const to = after as Record<string, unknown>[];
+      const fromKeys: Array<string | null> = from.map(() => null);
+      const toKeys: Array<string | null> = to.map(() => null);
+      let pairs = 0;
+      const fromContent = from.map(content);
+      to.forEach((item, j) => {
+        const i = fromContent.findIndex((text, index) => fromKeys[index] === null && text === content(item));
+        if (i >= 0) fromKeys[i] = toKeys[j] = `[=${++pairs}]`;
+      });
+      const count = (list: Record<string, unknown>[], name: string) => list.filter((item) => ownName(item) === name).length;
+      to.forEach((item, j) => {
+        const name = ownName(item);
+        if (toKeys[j] !== null || !name || count(to, name) !== 1 || count(from, name) !== 1) return;
+        const i = from.findIndex((other) => ownName(other) === name);
+        if (fromKeys[i] === null) fromKeys[i] = toKeys[j] = `[=${++pairs}]`;
+      });
+      out.before.set(key, fromKeys.map((value, index) => value ?? `[-${index + 1}]`));
+      out.after.set(key, toKeys.map((value, index) => value ?? `[+${index + 1}]`));
     }
     return out;
   }
   if (isPlainObject(before) && isPlainObject(after)) {
     for (const child of Object.keys(after)) {
-      if (Object.prototype.hasOwnProperty.call(before, child)) rewrittenLists(`${key}.${child}`, before[child], after[child], out);
+      if (Object.prototype.hasOwnProperty.call(before, child)) rewrittenPlaces(table, `${key}.${child}`, before[child], after[child], out);
     }
   }
   return out;
 }
 
 /** The changed lines of a nested field: a leaf of either side whose value differs. */
-function changedNestedRows(key: string, before: unknown, after: unknown): AuditFieldRow[] {
+function changedNestedRows(table: string, key: string, before: unknown, after: unknown): AuditFieldRow[] {
   const beforeLeaves = new Map<string, AuditLeaf>();
   const afterLeaves = new Map<string, AuditLeaf>();
-  const byPlace = rewrittenLists(key, before, after);
-  leavesOf(key, [{ field: key }], key, before, beforeLeaves, byPlace);
-  leavesOf(key, [{ field: key }], key, after, afterLeaves, byPlace);
+  const places = rewrittenPlaces(table, key, before, after);
+  leavesOf(key, [{ field: key }], key, before, beforeLeaves, places.before);
+  leavesOf(key, [{ field: key }], key, after, afterLeaves, places.after);
   const rows: AuditFieldRow[] = [];
   for (const leafKey of new Set([...beforeLeaves.keys(), ...afterLeaves.keys()])) {
     const from = beforeLeaves.get(leafKey);
@@ -753,7 +810,7 @@ export function auditFields(row: AuditPayloadRow | null | undefined): AuditField
         .filter((key) => !omitted(key, action, table))
         .filter((key) => !isEmptyValue(before[key]) || !isEmptyValue(after[key]))
         .flatMap((key) => (isFlag(key, after[key]) ? [{ key, flag: true as const }] : splits(key, table, before[key], after[key])
-          ? changedNestedRows(key, before[key], after[key])
+          ? changedNestedRows(table, key, before[key], after[key])
           : [topRow(key, { before: before[key], after: after[key] })]))
         .filter((row) => !omittedPath(row, table))
         .reduce<AuditFieldRow[]>((rows, row, _, all) => dataKeyedRows(rows, row, all, table, [after, before]), []),
@@ -1151,7 +1208,9 @@ function referencedText(context: AuditValueContext, id: string): AuditValue | nu
   if ('hidden' in record) {
     return { text: context.t(`auditLogs.history.unnamed.${record.kind}`, { defaultValue: context.t('auditLogs.history.unnamed.record') }), secondary: true };
   }
-  const text = [record.ref, record.name].filter(Boolean).join(' ');
+  // A task type that keeps its shipped name reads in the reader's language, as the task screens show it.
+  const name = record.code && record.name ? taskTypeLabel(record.name, record.code, context.locale.slice(0, 2) as CatalogLocale) : record.name;
+  const text = [record.ref, name].filter(Boolean).join(' ');
   return text ? { text } : null;
 }
 
@@ -1218,6 +1277,22 @@ const TABLE_FIELD_ENUM_KEYS: Readonly<Record<string, string | Readonly<Record<st
   'capex_round_inputs.quantity_unit': 'ops:budgetTab.lines.unitNames',
   'capex_round_inputs.price_basis': 'ops:budgetTab.lines.basis',
   'capex_round_inputs.frequency': 'ops:budgetTab.lines.frequency',
+  // The ends of an interface leg, as its Flow tab names them, and the shipped labels of the leg's
+  // and the binding's catalog codes (the workspace's own label first, through the catalog).
+  'interface_legs.from_role': { source: 'it:workspace.interface.flow.source', target: 'it:workspace.interface.flow.target', middleware: 'it:workspace.interface.flow.middleware' },
+  'interface_legs.to_role': { source: 'it:workspace.interface.flow.source', target: 'it:workspace.interface.flow.target', middleware: 'it:workspace.interface.flow.middleware' },
+  'interface_legs.trigger_type': 'it:catalogDefaults.interfaceTriggerTypes',
+  'interface_legs.data_format': 'it:catalogDefaults.interfaceFormats',
+  'interface_legs.integration_pattern': 'it:catalogDefaults.interfacePatterns',
+  'interface_bindings.authentication_mode': 'it:catalogDefaults.interfaceAuthModes',
+  'assets.admin_zone': 'it:catalogDefaults.adminZones',
+  'technologies.admin_zone': 'it:catalogDefaults.adminZones',
+  'assets.domain': 'it:catalogDefaults.domains',
+  // A contract's requirement and its state, as its Requirements section names them.
+  'contract_compliance_items.requirement': 'ops:contracts.compliance.requirements',
+  'contract_compliance_items.state': 'ops:contracts.compliance.states',
+  // A person's account type, as the users list names it.
+  'users.external_auth_provider': { entra: 'users.accountType.entra' },
   'asset_relations.relation_type': { contains: 'it:workspace.asset.relations.contains', depends_on: 'it:workspace.asset.relations.dependsOn' },
   'ai_adapter_configs.default_environment': 'it:enums.environment',
   // The run of "Copy budget columns" that wrote a budget row: its line type, the nature, the parts.
@@ -1506,18 +1581,21 @@ function countryText(field: string, value: string, locale: string): string | nul
 }
 
 /**
- * Fields whose text may look like a decimal number and is not one: a version, a name, a code, a
- * reference, a model.
+ * The fields an entry stores as decimal strings (`<table>.<field>`), as the server declares them
+ * (`audit-decimal-fields.json`, written by `audit-server-reads.spec.ts` from the schema's numeric
+ * columns and the calculation of a round input). Any other text stays as written, even when it
+ * looks like a number (a version `4.10`, a firmware, a reference).
  */
-const NOT_DECIMAL_FIELD = /version|label|name|code|reference|number|model|title|slug|cidr|address|endpoint|url/i;
+const DECIMAL_FIELDS: ReadonlySet<string> = new Set(AUDIT_DECIMAL_FIELDS as string[]);
 
 /**
- * A decimal column as stored (`12740.00`, `1.50`): as the detail's other numbers read, in the
+ * A decimal field as stored (`12740.00`, `1.50`): as the detail's other numbers read, in the
  * reader's language, without trailing zeros (`12,740`, `1.5`).
  */
-function decimalText(field: string, text: string, locale: string): string | null {
+function decimalText(field: string, text: string, context: Pick<AuditValueContext, 'locale' | 'table'>): string | null {
   const match = /^-?\d+\.(\d+)$/.exec(text);
-  if (!match || NOT_DECIMAL_FIELD.test(field)) return null;
+  if (!match || !DECIMAL_FIELDS.has(`${context.table ?? ''}.${field}`)) return null;
+  const locale = context.locale;
   const value = Number(text);
   if (!Number.isFinite(value)) return null;
   return value.toLocaleString(locale, { maximumFractionDigits: Math.min(match[1].length, 20) });
@@ -1537,7 +1615,7 @@ function scalarText(value: unknown, field: string, context: AuditValueContext): 
     return countryText(field, text, context.locale)
       ?? dateText(text, context.locale)
       ?? enumerationLabel(field, text, context)
-      ?? decimalText(field, text, context.locale)
+      ?? decimalText(field, text, context)
       ?? value;
   }
   return String(value);
@@ -1613,11 +1691,14 @@ const EXPORT_PARAM_LABEL_KEYS: Record<string, string> = {
   companyMetrics: 'master-data:admin.copy.companyMetrics',
   amountYears: 'ops:operations.budgetFile.years',
   analytics: 'ops:reports.filters.dimension',
+  axis: 'ops:reports.filters.dimension',
   columns: 'ops:operations.budgetFile.columns',
   costCenter: 'ops:reports.filters.costCenter',
   detail: 'ops:operations.budgetFile.detail',
   excludeAccounts: 'ops:reports.filters.excludeAccounts',
+  endYear: 'ops:reports.filters.endYear',
   excludeIds: 'ops:reports.filters.excludeItems',
+  fields: 'auditLogs.exportParams.fields',
   filters: 'auditLogs.exportParams.filters',
   fte: 'ops:reports.filters.fteItems',
   includeDisabled: 'auditLogs.exportParams.includeDisabled',
@@ -1628,9 +1709,11 @@ const EXPORT_PARAM_LABEL_KEYS: Record<string, string> = {
   runBuild: 'ops:reports.filters.runBuild',
   scope: 'auditLogs.exportParams.scope',
   sort: 'auditLogs.exportParams.sort',
+  startYear: 'ops:reports.filters.startYear',
   table: 'auditLogs.exportParams.table',
   top: 'ops:reports.filters.topCount',
   tz: 'auditLogs.exportParams.tz',
+  yearGrouping: 'ops:reports.filters.yearGrouping',
 };
 
 /** Budget-file and report column codes, to the label the budget screens use. */
@@ -1651,6 +1734,9 @@ const EXPORT_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
   detail: {
     yearly: 'ops:operations.budgetFile.yearly',
     months: 'ops:operations.budgetFile.months',
+    // The analytics report's "Detail by line" box, ticked or not.
+    lines: 'auditLogs.values.yes',
+    values: 'auditLogs.values.no',
   },
   format: {
     csv: 'ops:reports.shared.exportCsv',
@@ -1665,6 +1751,14 @@ const EXPORT_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
     all: 'ops:operations.scope.all',
     opex: 'ops:operations.scope.opex',
     capex: 'ops:operations.scope.capex',
+    // The export dialog's two buttons: the data, or the empty file to fill in.
+    data: 'common:csv.exportData',
+    template: 'common:csv.downloadTemplate',
+  },
+  // The export dialog's choice of rows.
+  rows: {
+    list: 'common:csv.exportScopeList',
+    all: 'common:csv.exportScopeAll',
   },
   runBuild: {
     run: 'ops:reports.filters.runBuildRun',
@@ -1807,6 +1901,8 @@ function oneParamToken(key: string, part: string, context: AuditValueContext): E
     const label = columnLabel(code, context);
     if (label) return { text: label };
   }
+  // The columns a list export holds, named as the list names them.
+  if (key === 'fields') return { text: filterName(code, context) };
   // A sort: its column and its direction (`created_at:DESC`).
   const sort = key === 'sort' ? /^(.+?):(asc|desc)$/i.exec(code) : null;
   if (sort) {
@@ -1990,7 +2086,7 @@ export function formatAuditValue(value: unknown, field: string, given: AuditValu
     }
     const label = enumerationLabel(field, text, context);
     if (label) return { text: label };
-    const decimal = decimalText(field, text, context.locale);
+    const decimal = decimalText(field, text, context);
     if (decimal) return { text: decimal };
     return { text: value };
   }

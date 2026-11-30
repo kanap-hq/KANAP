@@ -22,7 +22,8 @@ import { taskRelatedFamily } from './record-history/records/tasks';
  * (`loadAuditHistoryItem`).
  */
 export type AuditReferencedRecord =
-  | { ref: string | null; name: string | null }
+  /** `code`: the code of a setting the screens name in the reader's language while it keeps its shipped name (a task type). */
+  | { ref: string | null; name: string | null; code?: string }
   | { deleted: true }
   | { hidden: true; kind: string };
 
@@ -252,7 +253,8 @@ const OUTSIDE_HISTORY_FAMILIES: Readonly<Record<string, Readonly<Record<string, 
  * family (a contributor's team and employment type): each table is read once, by name, scoped by
  * `tenant_id`, for a reader of the family of the record the label belongs to.
  */
-const SETTING_NAMES: Readonly<Record<string, Readonly<Record<string, { table: string; parent: FamilyKey; kind: string }>>>> = {
+type SettingName = { table: string; parent: FamilyKey; kind: string; code?: true };
+const SETTING_NAMES: Readonly<Record<string, Readonly<Record<string, SettingName>>>> = {
   portfolio_team_member_configs: {
     team_id: { table: 'portfolio_teams', parent: 'contributor', kind: 'team' },
     employment_type_id: { table: 'portfolio_employment_types', parent: 'contributor', kind: 'record' },
@@ -260,9 +262,10 @@ const SETTING_NAMES: Readonly<Record<string, Readonly<Record<string, { table: st
   portfolio_teams: {
     parent_id: { table: 'portfolio_teams', parent: 'contributor', kind: 'team' },
   },
-  // A task's type, for a reader of tasks, as the task screen names it.
+  // A task's type, for a reader of tasks, as the task screen names it: with its code, which names a
+  // shipped type in the reader's language.
   tasks: {
-    task_type_id: { table: 'portfolio_task_types', parent: 'task', kind: 'task_type' },
+    task_type_id: { table: 'portfolio_task_types', parent: 'task', kind: 'task_type', code: true },
   },
   // The model of the assistant: a model's name, for every reader of the entry, as the AI settings name it.
   ai_settings: {
@@ -286,8 +289,8 @@ export function auditServerNamedFields(): string[] {
 }
 
 /** The ids of each setting table the entry names. */
-function settingIds(entry: AuditEntryPayload): Map<string, { parent: FamilyKey; kind: string; ids: Set<string> }> {
-  const out = new Map<string, { parent: FamilyKey; kind: string; ids: Set<string> }>();
+function settingIds(entry: AuditEntryPayload): Map<string, { parent: FamilyKey; kind: string; code?: true; ids: Set<string> }> {
+  const out = new Map<string, { parent: FamilyKey; kind: string; code?: true; ids: Set<string> }>();
   const fields = SETTING_NAMES[entry.table_name];
   if (!fields) return out;
   for (const side of [entry.before_json, entry.after_json]) {
@@ -295,7 +298,7 @@ function settingIds(entry: AuditEntryPayload): Map<string, { parent: FamilyKey; 
     for (const [field, setting] of Object.entries(fields)) {
       const values = uuidsOf(side[field]);
       if (values.length === 0) continue;
-      const found = out.get(setting.table) ?? { parent: setting.parent, kind: setting.kind, ids: new Set<string>() };
+      const found = out.get(setting.table) ?? { parent: setting.parent, kind: setting.kind, ...(setting.code ? { code: true as const } : {}), ids: new Set<string>() };
       for (const value of values) found.ids.add(value);
       out.set(setting.table, found);
     }
@@ -433,14 +436,14 @@ export async function loadAuditReferences(
       continue;
     }
     const wanted = Array.from(setting.ids);
-    const found: Array<{ id: string; name: string | null }> = await reader.manager.query(
-      `SELECT id::text AS id, name FROM ${table} WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+    const found: Array<{ id: string; name: string | null; code?: string | null }> = await reader.manager.query(
+      `SELECT id::text AS id, name${setting.code ? ', code' : ''} FROM ${table} WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
       [reader.tenantId, wanted],
     );
     const byId = new Map(found.map((row) => [row.id.toLowerCase(), row]));
     for (const id of wanted) {
       const row = byId.get(id);
-      records[id] = row ? { ref: null, name: row.name?.trim() || null } : { deleted: true };
+      records[id] = row ? { ref: null, name: row.name?.trim() || null, ...(row.code ? { code: row.code } : {}) } : { deleted: true };
     }
   }
   // The first candidate that names a record; deleted only when every candidate is.
