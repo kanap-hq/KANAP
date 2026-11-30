@@ -439,8 +439,8 @@
       "capacityMode": "Capacity",
       "hiddenCategories": "Hidden categories",
       "entities": "Objects",
-      "split": "Split by nature",
-      "preset": "Column set",
+      "split": "OPEX / CAPEX split",
+      "preset": "Fields to export",
       "access": "Access",
       "line": "Line"
     },
