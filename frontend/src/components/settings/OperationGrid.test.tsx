@@ -25,7 +25,7 @@ vi.mock('../AgGridBox', () => ({
 }));
 
 import OperationGrid from './OperationGrid';
-import { createOperationMeasure, operationColumnSizes, type OperationColumnDef } from './operationGridSizes';
+import { createOperationMeasure, operationColumnSizes, operationGridWidth, type OperationColumnDef } from './operationGridSizes';
 
 type Row = { id: string; name: string; nature: string; source: number; status: string; method: string };
 
@@ -73,17 +73,15 @@ describe('OperationGrid', () => {
     expect({ mode: grid.props.tooltipShowMode, delay: grid.props.tooltipShowDelay }).toEqual({ mode: 'whenTruncated', delay: 100 });
   });
 
-  it('sizes each column from the texts of every row and its totals, and takes the width of the page', () => {
+  it('sizes each column from the texts of every row and its totals, and the grid to its columns', () => {
     const footer = [{ ...row(0), id: 'total', source: 12345678 }];
     const view = renderGrid(rows(3), { pinnedBottomRowData: footer });
     const sizes = operationColumnSizes(COLUMNS, rows(3), createOperationMeasure(), footer);
     expect(leaves().map((col) => [col.field, col.width])).toEqual(sizes.map((size) => [size.id, size.width]));
     // The total's amount is wider than the lines' amounts: its column holds it.
     expect(byField().source.width).toBeGreaterThan(operationColumnSizes(COLUMNS, rows(3), createOperationMeasure())[2].width);
-    // The frame takes the page's width, as the lists do: the room left lies within it, after the last column.
     const box = view.container.querySelector<HTMLElement>('[aria-busy], div')!;
-    expect(getComputedStyle(box).maxWidth).toBe('none');
-    expect(leaves().some((col) => col.flex)).toBe(false);
+    expect(getComputedStyle(box).maxWidth).toBe(`${operationGridWidth(sizes)}px`);
   });
 
   it('takes the height of its rows, title rows and bar, within 70 % of the window', () => {
@@ -96,8 +94,8 @@ describe('OperationGrid', () => {
     const header = 32 + 48 + 1 + 10 + 2;
     expect(heights).toEqual([3, 12, 500].map((count) => `min(70vh, ${header + count * 38}px)`));
     expect({ head: grid.props.headerHeight, group: grid.props.groupHeaderHeight, bar: grid.props.scrollbarWidth }).toEqual({ head: 48, group: 32, bar: 10 });
-    // The band of the horizontal bar is always there: the frame counts it once.
-    expect([grid.props.alwaysShowHorizontalScroll, grid.props.alwaysShowVerticalScroll]).toEqual([true, undefined]);
+    // The bands of both bars are always there: the frame counts them once.
+    expect([grid.props.alwaysShowHorizontalScroll, grid.props.alwaysShowVerticalScroll]).toEqual([true, true]);
   });
 
   it('draws the arrow of a group title as an icon, keeps it for a screen reader and in the tooltip', () => {

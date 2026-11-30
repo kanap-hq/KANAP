@@ -17,6 +17,7 @@ import {
   operationColumnId,
   operationColumnSizes,
   operationGridHeight,
+  operationGridWidth,
   type OperationColumn,
   type OperationColumnDef,
 } from './operationGridSizes';
@@ -105,7 +106,7 @@ const GRID_COMPONENTS = { agColumnGroupHeader: OperationGroupHeader };
 /** The whole name of a line, as its cell writes it. */
 const nameTooltip = (params: ITooltipParams) => params.valueFormatted ?? params.value;
 
-type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'components' | 'containerStyle' | 'defaultColDef' | 'domLayout' | 'rowHeight' | 'headerHeight' | 'groupHeaderHeight' | 'scrollbarWidth' | 'alwaysShowHorizontalScroll' | 'localeText' | 'tooltipShowMode' | 'tooltipShowDelay' | 'loading' | 'animateRows'> & {
+type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'components' | 'containerStyle' | 'defaultColDef' | 'domLayout' | 'rowHeight' | 'headerHeight' | 'groupHeaderHeight' | 'scrollbarWidth' | 'alwaysShowHorizontalScroll' | 'alwaysShowVerticalScroll' | 'localeText' | 'tooltipShowMode' | 'tooltipShowDelay' | 'loading' | 'animateRows'> & {
   columns: OperationColumnDef<Row>[];
   /**
    * The column that names the line (its `colId` or `field`), out of any group: always pinned on the left.
@@ -119,10 +120,9 @@ type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'compo
 /**
  * The grid of every line under an operation panel, as the lists draw theirs: one line per cell at a fixed
  * row height, the line's name pinned on the left. Each column takes the width of its longest text
- * (`operationColumnSizes`), and the grid the width of the page, as the lists: the room left lies within it,
- * after the last column. Its height is that of its rows, within 70 % of the window, and its lines scroll
- * inside it under their titles and above their totals; a horizontal bar is drawn under them when the
- * columns are wider than the page.
+ * (`operationColumnSizes`), and the grid the width of its columns. Its height is that of its rows, within
+ * 70 % of the window, and its lines scroll inside it under their titles and above their totals; a
+ * horizontal bar is drawn under them when the columns are wider than the page.
  */
 export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loading, ...gridProps }: OperationGridProps<Row>) {
   const localeText = useAgGridLocaleText();
@@ -166,6 +166,7 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
         ...(loading ? WAIT_SX : {}),
         // AG Grid places its screen reader helpers against this box: unpositioned, they sit under the page.
         position: 'relative',
+        maxWidth: operationGridWidth(sizes),
       }}
       aria-busy={loading ? true : undefined}
     >
@@ -184,6 +185,7 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
         // The band of the horizontal bar, whatever the browser says of its own bars (an overlay one is 0 px).
         scrollbarWidth={OPERATION_SCROLL_BAR}
         alwaysShowHorizontalScroll
+        alwaysShowVerticalScroll
         suppressNoRowsOverlay
         tooltipShowMode="whenTruncated"
         tooltipShowDelay={TOOLTIP_DELAY}
