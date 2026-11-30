@@ -14,6 +14,7 @@ import { PermissionGuard } from '../auth/permission.guard';
 import { RequireLevel } from '../auth/require-level.decorator';
 import { Public } from '../auth/public.decorator';
 import { PortfolioProjectsService } from './services';
+import { timelineFilters } from './services/portfolio-projects-list.service';
 import { PortfolioProjectsCsvService } from './portfolio-projects-csv.service';
 import { StorageService } from '../common/storage/storage.service';
 import { resolveToUuid } from '../common/resolve-item-id';
@@ -327,16 +328,17 @@ export class PortfolioProjectsController {
   @Get('planning/timeline')
   async getTimelineData(
     @Query('months') months: string | undefined,
-    @Query('category') category: string | undefined,
-    @Query('status') status: string[] | undefined,
+    // `category=<id>,…`; `status` one value or repeated keys: read and checked by `timelineFilters`.
+    @Query('category') category: unknown,
+    @Query('status') status: unknown,
     @Tenant() ctx: TenantRequest,
   ) {
+    const filters = timelineFilters({ category, status });
     const accessScope = await this.projectAccessScope(ctx, 'reader');
     return this.svc.getTimelineData(
       {
         months: months ? parseInt(months, 10) : undefined,
-        category,
-        status,
+        ...filters,
       },
       { manager: ctx.manager, accessScope },
     );
