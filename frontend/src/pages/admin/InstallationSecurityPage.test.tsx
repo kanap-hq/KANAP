@@ -1,6 +1,6 @@
 import React from 'react';
 import '../../i18n';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -9,6 +9,7 @@ import InstallationSecurityPage from './InstallationSecurityPage';
 import { createAppTheme } from '../../config/ThemeContext';
 import api from '../../api';
 import { KanapDialogProvider } from '../../components/design';
+import { confirmLeave } from '../../hooks/leaveGuard';
 
 // The installation's Security page: three durations and the retention of sign-in events, saved
 // field by field. A value of the configuration file is locked; a shorter retention is confirmed
@@ -52,6 +53,28 @@ function renderPage() {
         <MemoryRouter>
           <KanapDialogProvider>
             <InstallationSecurityPage />
+          </KanapDialogProvider>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </ThemeProvider>,
+  );
+}
+
+/** The app around the page: the dialogs stay when the page goes, as on the browser's way back. */
+let goBack: () => void = () => undefined;
+function AppWithPage() {
+  const [shown, setShown] = React.useState(true);
+  goBack = () => setShown(false);
+  return shown ? <InstallationSecurityPage /> : <p>Users</p>;
+}
+function renderInApp() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  render(
+    <ThemeProvider theme={createAppTheme('light')}>
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <KanapDialogProvider>
+            <AppWithPage />
           </KanapDialogProvider>
         </MemoryRouter>
       </QueryClientProvider>
@@ -189,6 +212,43 @@ describe('InstallationSecurityPage', () => {
     fireEvent.blur(days);
     fireEvent.click(await screen.findByRole('button', { name: 'Shorten' }));
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/installation/security', { sign_in_event_retention_days: 90 }));
+    expect(api.patch).toHaveBeenCalledTimes(1);
+  });
+
+  it('on the way back of the browser, drops a shorter retention not left, unasked, and still sends a longer one', async () => {
+    renderInApp();
+    let days = await retention();
+    act(() => days.focus());
+    fireEvent.change(days, { target: { value: '90' } });
+    act(() => goBack());
+    await screen.findByText('Users');
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 300)); });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(api.patch).not.toHaveBeenCalled();
+
+    cleanup();
+    renderInApp();
+    days = await retention();
+    act(() => days.focus());
+    fireEvent.change(days, { target: { value: '400' } });
+    act(() => goBack());
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/installation/security', { sign_in_event_retention_days: 400 }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('through a link of the app, asks a shorter retention not left on the page itself, before it goes', async () => {
+    renderInApp();
+    const days = await retention();
+    act(() => days.focus());
+    fireEvent.change(days, { target: { value: '90' } });
+    let allowed: boolean | null = null;
+    void confirmLeave().then((value) => { allowed = value; });
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Shorten the retention?');
+    expect(screen.getByRole('textbox', { name: 'Sign-in events', hidden: true })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Shorten' }));
+    await waitFor(() => expect(allowed).toBe(true));
+    expect(api.patch).toHaveBeenCalledWith('/admin/installation/security', { sign_in_event_retention_days: 90 });
     expect(api.patch).toHaveBeenCalledTimes(1);
   });
 
