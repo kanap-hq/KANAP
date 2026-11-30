@@ -2258,7 +2258,7 @@ Cloud only (404 on-premise). Columns, sources and the 24-hour alert: [trial-funn
 - GET `/admin/trials?state=trialing`
   - Requires platform admin claim (`isPlatformAdmin` true) on the platform host
   - Returns `{ items, weeks, attention }`: one item per trial sign-up with its milestones, the sign-ups of the last eight weeks with how many were activated, signed in and converted, and the number of running trials without a sign-in 24 hours after activation
-  - `state`: `awaiting_activation`, `trialing`, `ended`, `converted`, `internal`
+  - `state`: `awaiting_activation`, `trialing`, `ended`, `converted`, `internal`; one value or several comma separated (`state=trialing,ended`); an unknown or repeated value answers 400
 - PUT `/admin/trials/:tenantId/discovery-call`
   - Body: `{ scheduled_at, status?, note? }` (`status` `booked` by default, or `cancelled`); 400 `discovery_call_invalid`, 404 when the workspace has no trial sign-up
 - DELETE `/admin/trials/:tenantId/discovery-call`
@@ -2268,7 +2268,7 @@ Cloud only (404 on-premise). Columns, sources and the 24-hour alert: [trial-funn
 - GET `/admin/tenants?page=1&limit=20&q=slug&status=active`
   - Requires platform admin claim (`isPlatformAdmin` true)
   - Returns `{ items, total, page, limit }` where each item contains summary stats (companies, headcount, departments, suppliers, OPEX, CAPEX, users enabled/total) and plan snapshot `{ plan_name, seat_limit, seats_used, subscription_type, payment_mode, next_payment_at }`
-  - Supports `status` filters: `active`, `frozen`, `deleting`, `deleted`
+  - Supports `status` filters: `active`, `frozen`, `deleting`, `deleted`; one value or several comma separated (`status=active,frozen`); an unknown or repeated value answers 400
 - GET `/admin/tenants/:tenantId`
   - Returns full detail including lifecycle timestamps (`frozen_at`, `deletion_requested_at`, `deletion_confirmed_at`, `deleted_at`), optional deletion reason, plan details, and stats
 - PATCH `/admin/tenants/:tenantId/plan`

@@ -46,7 +46,8 @@ export type FunnelWeek = { week: string; created: number; activated: number; sig
 
 export type TrialFunnel = { items: TrialFunnelRow[]; weeks: FunnelWeek[]; attention: number };
 
-export async function listTrials(params: { state?: TrialState } = {}): Promise<TrialFunnel> {
+/** `state`: one state, or several comma separated (`trialing,ended`); none: every sign-up. */
+export async function listTrials(params: { state?: string } = {}): Promise<TrialFunnel> {
   const res = await api.get<TrialFunnel>('/admin/trials', { params });
   return res.data;
 }
