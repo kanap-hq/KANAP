@@ -92,6 +92,18 @@ describe('CostCenterMultiSelect', () => {
     expect(shownIds()).toEqual(['it', 'it-100', 'it-200', 'eu', 'eu-par', 'lg']);
   });
 
+  it('counts the depth indent and the disabled note in the width of a long, windowed tree', () => {
+    // Past a hundred nodes the list is windowed and sized on its rows' text: the longest row is a
+    // deep disabled node, indented 48px, its note 12px after it.
+    const fillers = Array.from({ length: 100 }, (_, index) => node({ id: `f-${index}`, code: `F${index}`, name: 'Short' }));
+    const deep = node({ id: 'deep', code: 'EU-PAR-01', name: 'Paris data centre operations', parent_id: 'eu-par', depth: 3, status: 'disabled', path: 'IT department › Europe › Paris › Paris data centre operations', path_ids: ['it', 'eu', 'eu-par', 'deep'] });
+    treeState.nodes = [...NODES, deep, ...fillers];
+    const { field } = renderField();
+    fireEvent.mouseDown(field());
+    const css = Array.from(document.querySelectorAll('style')).map((style) => style.textContent).join('');
+    expect(css).toMatch(/width:calc\(max\([^;}]*ch \+ 60px[^;}]*\) \+ 72px\)/);
+  });
+
   it('lists the tree with each code, indented by depth, the path as a hint and disabled nodes noted', () => {
     const { field } = renderField();
     fireEvent.mouseDown(field());

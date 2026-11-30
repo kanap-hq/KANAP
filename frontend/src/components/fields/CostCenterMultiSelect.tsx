@@ -13,6 +13,11 @@ import { useHeldChoices } from './useHeldChoices';
 /** Past this many nodes, the list draws only the rows in view. */
 const WINDOWED_FROM = 100;
 
+/** A node's indent by depth, in pixels: drawn before its row, counted in a windowed list's width. */
+function depthInset(node: CostCenterNode): number {
+  return node.code ? node.depth * 16 : 0;
+}
+
 /** A row for an identifier the tree does not name (loading, gone, not loaded): its text only. */
 function heldNode(id: string, label: string): CostCenterNode {
   return {
@@ -105,12 +110,13 @@ export default function CostCenterMultiSelect({ value, onChange, ariaLabel, allL
       getOptionImplied={(node) => !chosen.has(node.id) && covered(node.id, chosen)}
       getOptionNote={(node) => (node.code && node.status === 'disabled' ? t('statuses.disabled') : null)}
       getOptionHint={(node) => (node.code && node.depth > 0 ? node.path : null)}
+      getOptionInset={depthInset}
       filterOptions={filterOptions}
       renderOption={(node) => (
         <Box
           component="span"
           data-testid={`cost-center-option-${node.id}`}
-          sx={{ display: 'block', pl: node.code ? node.depth * 2 : 0, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+          sx={{ display: 'block', pl: `${depthInset(node)}px`, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
         >
           {node.code ? (
             <>
