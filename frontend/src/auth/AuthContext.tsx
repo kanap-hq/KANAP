@@ -43,6 +43,8 @@ type Profile = {
   role?: string | null;
   roles?: Array<{ id: string; name: string }>;
   external_auth_provider?: string | null;
+  /** The person has a password of their own (the Security tab of My account). */
+  has_password?: boolean;
 };
 
 type Subscription = {

@@ -1,44 +1,129 @@
-import { useCallback, useEffect, useState } from 'react';
+import React from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import {
-  Alert,
-  Box,
-  Button,
-  Card,
-  CardContent,
-  FormControl,
-  InputLabel,
-  Link,
-  MenuItem,
-  Select,
-  SelectChangeEvent,
-  Stack,
-  TextField,
-  Typography,
-  useTheme,
-} from '@mui/material';
+import { Box, Link, MenuItem, Select, TextField, Typography, useTheme } from '@mui/material';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { useTranslation } from 'react-i18next';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
+import {
+  SettingField,
+  SettingsSection,
+  useRequestedValues,
+  useSettingsAutosave,
+  type RequestedValues,
+  type SettingsAutosave,
+} from '../../components/settings';
+import { useFieldDraft } from '../../hooks/useFieldDraft';
+import { isTransientSaveFailure } from '../../hooks/useAutosave';
 import { SUPPORTED_LANGUAGES } from '../../i18n';
 import { selectKeepsFocus } from '../../theme/formSx';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 
+/** The fields Microsoft Entra writes for an account of its directory; the language is not one. */
+type TextFieldName = 'first_name' | 'last_name' | 'job_title' | 'business_phone' | 'mobile_phone';
+
+const pairSx = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+  columnGap: 2,
+  '@media (max-width: 760px)': { gridTemplateColumns: 'minmax(0, 1fr)' },
+} as const;
+
+/** The stored form of a text: trimmed, empty as null. */
+const storedForm = (text: string | null | undefined): string | null => (text ?? '').trim() || null;
+
+type ProfileTextProps = {
+  field: TextFieldName;
+  label: string;
+  placeholder?: string;
+  stored: string | null | undefined;
+  /** Written by the Microsoft directory: read-only, with the icon that says so. */
+  fromDirectory: boolean;
+  autosave: SettingsAutosave;
+  requested: RequestedValues;
+  onSaved: () => Promise<unknown>;
+};
+
+/** A text of the profile: sent after a pause or when the field is left, alone. */
+function ProfileText({ field, label, placeholder, stored, fromDirectory, autosave, requested, onSaved }: ProfileTextProps) {
+  const { t } = useTranslation(['settings', 'common']);
+  const { draft, setDraft, onFocus, onBlur, revert } = useFieldDraft(stored ?? '', (text) => text.trim());
+  const refusal = autosave.errorOf(field);
+
+  const onType = (text: string) => {
+    if (fromDirectory) return;
+    setDraft(text);
+    const value = storedForm(text);
+    // Nothing is sent for the value the server holds or was last asked for.
+    if (value === requested.held(field, storedForm(stored))) {
+      autosave.type(field, null);
+      return;
+    }
+    autosave.type(field, () => requested.send(field, value, async () => {
+      try {
+        await api.patch('/users/me', { [field]: value });
+        await onSaved();
+      } catch (failure) {
+        // Refused: the stored value shows again, unless something else was typed since.
+        if (!isTransientSaveFailure(failure)) revert(text);
+        throw failure;
+      }
+    }));
+  };
+
+  return (
+    <SettingField
+      label={label}
+      hint={fromDirectory ? t('settings:profile.fromDirectory') : undefined}
+      error={refusal ? getApiErrorMessage(refusal, t, t('settings:profile.messages.saveFailed')) : null}
+    >
+      {({ readOnly, error, aria }) => (
+        <TextField
+          variant="standard"
+          fullWidth
+          value={draft}
+          placeholder={fromDirectory ? undefined : placeholder}
+          error={error}
+          InputProps={{ readOnly: readOnly || fromDirectory }}
+          inputProps={{ 'aria-label': label, ...aria }}
+          onFocus={onFocus}
+          onBlur={() => {
+            onBlur();
+            autosave.commit();
+          }}
+          onChange={(event) => onType(event.target.value)}
+          onKeyDown={(event) => {
+            // Escape drops what was typed and not sent yet: the stored value shows again.
+            if (event.key !== 'Escape' || fromDirectory) return;
+            autosave.type(field, null);
+            revert(draft);
+          }}
+        />
+      )}
+    </SettingField>
+  );
+}
+
+/**
+ * The person's own profile, saved field by field (a text after a pause or when it is left, the
+ * language at once), with one save state. For a Microsoft account of a workspace that signs in with
+ * Microsoft, the directory writes the names, the job title and the phones: they are read-only,
+ * even when the directory leaves them empty; the language stays the person's.
+ */
 export default function ProfileTab() {
   const { t } = useTranslation(['common', 'settings']);
-  const { hasLevel, isAuthenticating, profile, refreshMe } = useAuth();
+  const { hasLevel, isAuthenticating, profile, tenantAuth, refreshMe } = useAuth();
   const theme = useTheme();
+  const autosave = useSettingsAutosave();
+  const requested = useRequestedValues();
 
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [jobTitle, setJobTitle] = useState('');
-  const [businessPhone, setBusinessPhone] = useState('');
-  const [mobilePhone, setMobilePhone] = useState('');
-  const [selectedLocale, setSelectedLocale] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [saveSucceeded, setSaveSucceeded] = useState(false);
+  const [locale, setLocale] = React.useState(profile?.locale ?? '');
+  const storedLocale = profile?.locale ?? '';
+  const storedLocaleRef = React.useRef(storedLocale);
+  storedLocaleRef.current = storedLocale;
+  React.useEffect(() => {
+    setLocale(storedLocale);
+  }, [storedLocale]);
 
   const hasAnyPortfolioReader = (
     hasLevel('tasks', 'reader') ||
@@ -49,189 +134,115 @@ export default function ProfileTab() {
     hasLevel('portfolio_settings', 'reader')
   );
 
-  useEffect(() => {
-    if (profile) {
-      setFirstName(profile.first_name || '');
-      setLastName(profile.last_name || '');
-      setJobTitle(profile.job_title || '');
-      setBusinessPhone(profile.business_phone || '');
-      setMobilePhone(profile.mobile_phone || '');
-      setSelectedLocale(profile.locale || '');
-    }
-  }, [profile]);
-
-  const handleSave = useCallback(async () => {
-    if (!profile?.id) return;
-    setSaving(true);
-    setError(null);
-    setSaveSucceeded(false);
-
-    try {
-      await api.patch('/users/me', {
-        first_name: firstName.trim() || null,
-        last_name: lastName.trim() || null,
-        job_title: jobTitle.trim() || null,
-        business_phone: businessPhone.trim() || null,
-        mobile_phone: mobilePhone.trim() || null,
-        locale: selectedLocale || null,
-      });
-      await refreshMe();
-      setSaveSucceeded(true);
-    } catch (e: any) {
-      setError(getApiErrorMessage(e, t, t('settings:profile.messages.saveFailed')));
-    } finally {
-      setSaving(false);
-    }
-  }, [profile?.id, firstName, lastName, jobTitle, businessPhone, mobilePhone, selectedLocale, refreshMe, t]);
-
-  const handleReset = useCallback(() => {
-    if (profile) {
-      setFirstName(profile.first_name || '');
-      setLastName(profile.last_name || '');
-      setJobTitle(profile.job_title || '');
-      setBusinessPhone(profile.business_phone || '');
-      setMobilePhone(profile.mobile_phone || '');
-      setSelectedLocale(profile.locale || '');
-    }
-    setSaveSucceeded(false);
-    setError(null);
-  }, [profile]);
-
-  const handleLocaleChange = useCallback((event: SelectChangeEvent<string>) => {
-    setSelectedLocale(event.target.value);
-  }, []);
-
   if (isAuthenticating || !profile) {
     return <Typography>{t('common:status.loading')}</Typography>;
   }
 
+  // The condition of the person's record: an Entra account, and the workspace signs in with Entra.
+  const fromDirectory = profile.external_auth_provider === 'entra'
+    && tenantAuth?.sso_provider === 'entra'
+    && tenantAuth?.sso_enabled === true;
+  const onSaved = () => refreshMe();
+  const text = (field: TextFieldName, labelKey: string, placeholderKey?: string) => (
+    <ProfileText
+      field={field}
+      label={t(`settings:profile.fields.${labelKey}`)}
+      placeholder={placeholderKey ? t(`settings:profile.placeholders.${placeholderKey}`) : undefined}
+      stored={profile[field]}
+      fromDirectory={fromDirectory}
+      autosave={autosave}
+      requested={requested}
+      onSaved={onSaved}
+    />
+  );
+
+  const onLocale = (value: string) => {
+    setLocale(value);
+    if (value === requested.held('locale', storedLocale)) {
+      autosave.choose('locale', null);
+      return;
+    }
+    autosave.choose('locale', () => requested.send('locale', value, async () => {
+      try {
+        await api.patch('/users/me', { locale: value || null });
+        await refreshMe();
+      } catch (failure) {
+        if (!isTransientSaveFailure(failure)) setLocale(storedLocaleRef.current);
+        throw failure;
+      }
+    }));
+  };
+  const localeRefusal = autosave.errorOf('locale');
+  const languageLabel = t('settings:profile.fields.language');
+
   return (
-    <Stack spacing={3}>
-      {error && (
-        <Alert severity="error" onClose={() => setError(null)}>
-          {error}
-        </Alert>
-      )}
-      {saveSucceeded && (
-        <Alert severity="success" onClose={() => setSaveSucceeded(false)}>
-          {t('settings:profile.messages.saveSuccess')}
-        </Alert>
-      )}
-
-      <Card>
-        <CardContent>
-          <Typography variant="subtitle2" gutterBottom>
-            {t('settings:profile.sections.accountInformation')}
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            {t('common:labels.email')}: {profile.email}
-          </Typography>
-
-          <Stack spacing={2}>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-              <TextField
-                label={t('settings:profile.fields.firstName')}
-                value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
-                fullWidth
-              />
-              <TextField
-                label={t('settings:profile.fields.lastName')}
-                value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
-                fullWidth
-              />
-            </Stack>
-
+    <Box sx={{ maxWidth: 880 }}>
+      <SettingsSection variant="flat" title={t('settings:profile.sections.accountInformation')} status={autosave.status}>
+        <SettingField label={t('common:labels.email')}>
+          {() => (
             <TextField
-              label={t('settings:profile.fields.jobTitle')}
-              value={jobTitle}
-              onChange={(e) => setJobTitle(e.target.value)}
+              variant="standard"
               fullWidth
+              value={profile.email}
+              InputProps={{ readOnly: true }}
+              inputProps={{ 'aria-label': t('common:labels.email') }}
             />
-
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-              <TextField
-                label={t('settings:profile.fields.businessPhone')}
-                value={businessPhone}
-                onChange={(e) => setBusinessPhone(e.target.value)}
-                fullWidth
-                placeholder={t('settings:profile.placeholders.businessPhone')}
-              />
-              <TextField
-                label={t('settings:profile.fields.mobilePhone')}
-                value={mobilePhone}
-                onChange={(e) => setMobilePhone(e.target.value)}
-                fullWidth
-                placeholder={t('settings:profile.placeholders.mobilePhone')}
-              />
-            </Stack>
-
-            <FormControl fullWidth>
-              <InputLabel id="profile-language-label">
-                {t('settings:profile.fields.language')}
-              </InputLabel>
-              <Select
-                labelId="profile-language-label"
-                value={selectedLocale}
-                displayEmpty
-                label={t('settings:profile.fields.language')}
-                onChange={handleLocaleChange}
-                // Close at once (a fading menu covers "Save changes" and takes a quick click), and give the focus
-                // back to the list so Tab goes on to the button.
-                MenuProps={{
-                  ...selectKeepsFocus.MenuProps,
-                  transitionDuration: { enter: theme.transitions.duration.enteringScreen, exit: 0 },
-                }}
-                renderValue={(value) => {
-                  if (!value) {
-                    return t('settings:profile.locale.autoDetect')
-                  }
-                  return SUPPORTED_LANGUAGES.find((language) => language.code === value)?.nativeLabel ?? value
-                }}
-              >
-                <MenuItem value="">
-                  {t('settings:profile.locale.autoDetect')}
+          )}
+        </SettingField>
+        <Box sx={pairSx}>
+          {text('first_name', 'firstName')}
+          {text('last_name', 'lastName')}
+        </Box>
+        {text('job_title', 'jobTitle')}
+        <Box sx={pairSx}>
+          {text('business_phone', 'businessPhone', 'businessPhone')}
+          {text('mobile_phone', 'mobilePhone', 'mobilePhone')}
+        </Box>
+        <SettingField
+          label={languageLabel}
+          error={localeRefusal ? getApiErrorMessage(localeRefusal, t, t('settings:profile.messages.saveFailed')) : null}
+        >
+          {({ error, aria }) => (
+            <Select
+              variant="standard"
+              fullWidth
+              value={locale}
+              displayEmpty
+              error={error}
+              SelectDisplayProps={{ 'aria-label': languageLabel, ...aria } as React.HTMLAttributes<HTMLDivElement>}
+              onChange={(event) => onLocale(String(event.target.value))}
+              // Close at once, and give the focus back to the list so Tab goes on.
+              MenuProps={{
+                ...selectKeepsFocus.MenuProps,
+                transitionDuration: { enter: theme.transitions.duration.enteringScreen, exit: 0 },
+              }}
+              renderValue={(value) => (value
+                ? SUPPORTED_LANGUAGES.find((language) => language.code === value)?.nativeLabel ?? value
+                : t('settings:profile.locale.autoDetect'))}
+            >
+              <MenuItem value="">{t('settings:profile.locale.autoDetect')}</MenuItem>
+              {SUPPORTED_LANGUAGES.map((language) => (
+                <MenuItem key={language.code} value={language.code}>
+                  {language.nativeLabel}
                 </MenuItem>
-                {SUPPORTED_LANGUAGES.map((language) => (
-                  <MenuItem key={language.code} value={language.code}>
-                    {language.nativeLabel}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          </Stack>
-        </CardContent>
-      </Card>
-
-      <Stack direction="row" spacing={1}>
-        <Button variant="contained" onClick={handleSave} disabled={saving}>
-          {saving ? t('common:status.saving') : t('common:buttons.saveChanges')}
-        </Button>
-        <Button variant="outlined" onClick={handleReset} disabled={saving}>
-          {t('common:buttons.reset')}
-        </Button>
-      </Stack>
+              ))}
+            </Select>
+          )}
+        </SettingField>
+      </SettingsSection>
 
       {hasAnyPortfolioReader && (
-        <Card>
-          <CardContent>
-            <Typography variant="subtitle2" gutterBottom>
-              {t('settings:profile.sections.portfolioContributor')}
-            </Typography>
-            <Box>
-              <Link
-                component={RouterLink}
-                to="/portfolio/contributors/me"
-                sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}
-              >
-                {t('settings:profile.actions.viewContributorProfile')}
-                <ArrowForwardIcon fontSize="small" />
-              </Link>
-            </Box>
-          </CardContent>
-        </Card>
+        <SettingsSection variant="flat" title={t('settings:profile.sections.portfolioContributor')}>
+          <Link
+            component={RouterLink}
+            to="/portfolio/contributors/me"
+            sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, fontSize: 13 }}
+          >
+            {t('settings:profile.actions.viewContributorProfile')}
+            <ArrowForwardIcon fontSize="small" />
+          </Link>
+        </SettingsSection>
       )}
-    </Stack>
+    </Box>
   );
 }

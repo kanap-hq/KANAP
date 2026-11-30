@@ -317,6 +317,8 @@
         "mode_chosen": "Primeros pasos: datos elegidos",
         "step_done": "Primeros pasos: paso hecho"
       },
+      "password_change_failed": "Cambio de contraseña rechazado",
+      "password_changed": "Contraseña cambiada",
       "password_reset_completed": "Restablecimiento de contraseña completado",
       "password_reset_requested": "Restablecimiento de contraseña solicitado",
       "refresh_denied": "Renovación de sesión rechazada",
@@ -1736,7 +1738,7 @@
       "sso_failed": "El inicio de sesión con Microsoft falló",
       "sso_not_configured": "Inicio de sesión con Microsoft no configurado",
       "tenant_mismatch": "El directorio de Microsoft no coincide con el espacio de trabajo",
-      "too_many_attempts": "Demasiados intentos de inicio de sesión",
+      "too_many_attempts": "Demasiados intentos",
       "unknown_user": "Ninguna cuenta con esta dirección"
     },
     "shared": {

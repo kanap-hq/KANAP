@@ -26,4 +26,6 @@ Wenn Sie keine verbundene Anwendung und keinen API-Schlüssel haben, zeigt die R
 
 Unter den Verbindungen listet die Registerkarte Ihre eigenen aktiven MCP-API-Schlüssel auf, mit Bezeichnung, Präfix, Erstellungsdatum sowie Datum und Uhrzeit der letzten Verwendung.
 
-Um einen Schlüssel zu stoppen, klicken Sie auf **Widerrufen** und bestätigen Sie. Jeder Client, der den Schlüssel nutzt, verliert den Zugriff sofort, und dies lässt sich nicht rückgängig machen. Ein Administrator erstellt Schlüssel auf der Seite [Kad-Einstellungen](ai-settings.md#mcp-schlussel-und-verbindungen).
+Um einen Schlüssel zu erstellen, klicken Sie oben in der Registerkarte auf **Schlüssel erstellen**, geben Sie ihm eine Bezeichnung und kopieren Sie dann den Schlüssel und den Claude-Code-Befehl: Der Schlüssel wird nur einmal angezeigt. Die Schaltfläche erscheint, solange MCP für Ihren Arbeitsbereich eingeschaltet ist. Die Liste zeigt danach nur das Präfix des Schlüssels.
+
+Um einen Schlüssel zu stoppen, klicken Sie auf **Widerrufen** und bestätigen Sie. Jeder Client, der den Schlüssel nutzt, verliert den Zugriff sofort, und dies lässt sich nicht rückgängig machen. Administratoren sehen und widerrufen Schlüssel auch auf der Seite [Kad-Einstellungen](ai-settings.md#mcp-schlussel-und-verbindungen).

@@ -5,7 +5,7 @@
     "notifications": "Benachrichtigungen",
     "appearance": "Darstellung",
     "connectedApps": "Verbundene Apps",
-    "about": "Über"
+    "security": "Sicherheit"
   },
   "profile": {
     "sections": {
@@ -28,12 +28,27 @@
       "autoDetect": "Automatisch erkennen (Browser)"
     },
     "messages": {
-      "saveSuccess": "Profil erfolgreich aktualisiert",
       "saveFailed": "Profil konnte nicht gespeichert werden"
     },
     "actions": {
       "viewContributorProfile": "Mitwirkendenprofil anzeigen"
-    }
+    },
+    "fromDirectory": "Von Ihrem Microsoft-Verzeichnis verwaltet"
+  },
+  "security": {
+    "sections": {
+      "password": "Passwort"
+    },
+    "fields": {
+      "current": "Aktuelles Passwort",
+      "new": "Neues Passwort",
+      "confirm": "Neues Passwort bestätigen"
+    },
+    "change": "Passwort ändern",
+    "consequence": "Ihre anderen Geräte werden innerhalb von 15 Minuten abgemeldet. Verbundene Anwendungen und API-Schlüssel bleiben aktiv.",
+    "changed": "Passwort geändert.",
+    "changedAllSessions": "Passwort geändert. Auch dieses Gerät wird innerhalb von 15 Minuten abgemeldet.",
+    "failed": "Das Passwort konnte nicht geändert werden."
   },
   "appearance": {
     "title": "Darstellung",

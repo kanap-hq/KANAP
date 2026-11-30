@@ -19,6 +19,28 @@ vi.mock('../../components/design/KanapDialogProvider', () => ({
   useKanapDialogs: () => ({ confirm: mocks.confirm }),
 }));
 
+// The person's right and the workspace's MCP switch, as `GET /ai/capabilities` gives it.
+const access = vi.hoisted(() => ({ mcpReader: true, mcpOn: true, aiMcp: true }));
+
+vi.mock('../../auth/AuthContext', () => ({
+  useAuth: () => ({ hasLevel: (resource: string) => resource === 'ai_mcp' && access.mcpReader }),
+}));
+
+vi.mock('../../config/FeaturesContext', () => ({
+  useFeatures: () => ({ config: { features: { aiMcp: access.aiMcp } } }),
+}));
+
+vi.mock('../../ai/useAiCapabilities', () => ({
+  useAiCapabilities: () => ({ data: { surfaces: { mcp: { tenant_enabled: access.mcpOn } } } }),
+}));
+
+// The dialog of the AI page, used as it is: here only its opening and its `onCreated`.
+vi.mock('../../ai/components/McpKeyDialog', () => ({
+  McpKeyDialog: ({ open, onCreated }: { open: boolean; onCreated: (record: unknown) => void }) => (open ? (
+    <button type="button" onClick={() => onCreated({ id: 'new', key_prefix: 'kp_new' })}>probe-create</button>
+  ) : null),
+}));
+
 vi.mock('../../i18n/useLocale', () => ({
   useLocale: () => 'en',
 }));
@@ -70,6 +92,31 @@ function renderTab() {
 describe('ConnectedAppsTab', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    Object.assign(access, { mcpReader: true, mcpOn: true, aiMcp: true });
+  });
+
+  it('opens the key dialog of the AI page, and lists the key it created', async () => {
+    vi.mocked(aiKeysApi.list).mockResolvedValue([] as any);
+    renderTab();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'admin:aiAdmin.actions.createKey' }));
+    fireEvent.click(screen.getByRole('button', { name: 'probe-create' }));
+    await waitFor(() => expect(aiKeysApi.list).toHaveBeenCalledTimes(2));
+  });
+
+  it('offers no key creation while MCP is off for the workspace, or without the MCP right', async () => {
+    vi.mocked(aiKeysApi.list).mockResolvedValue([] as any);
+    access.mcpOn = false;
+    const { unmount } = renderTab();
+    expect(await screen.findByText('connectedApps.empty', { exact: false })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'admin:aiAdmin.actions.createKey' })).not.toBeInTheDocument();
+    unmount();
+
+    access.mcpOn = true;
+    access.mcpReader = false;
+    renderTab();
+    expect(await screen.findByText('connectedApps.empty', { exact: false })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'admin:aiAdmin.actions.createKey' })).not.toBeInTheDocument();
   });
 
   it('lists the active connections with their return host, and the API keys with a revoke button', async () => {

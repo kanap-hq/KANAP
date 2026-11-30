@@ -27,6 +27,7 @@ La page Journal d'audit conserve l'historique des modifications de données et d
 | **Déconnexion** | Quelqu'un se déconnecte |
 | **Renouvellement de session refusé** | La session n'a pas pu être renouvelée, par exemple parce qu'elle a expiré |
 | **Réinitialisation du mot de passe demandée** / **Réinitialisation du mot de passe terminée** | Quelqu'un demande un lien de réinitialisation, puis définit un nouveau mot de passe avec ce lien. Si l'e-mail contenant le lien n'a pas pu être envoyé, le **motif** le signale |
+| **Mot de passe modifié** / **Changement de mot de passe refusé** | Quelqu'un change son propre mot de passe dans **Mon compte** → **Sécurité**, ou le changement est refusé sur son mot de passe actuel. Après cinq refus en 15 minutes, le **motif** indique **Trop de tentatives** et le changement est bloqué pendant 15 minutes |
 | **Connexion avec Microsoft** / **Échec de connexion avec Microsoft** | Une connexion via Microsoft Entra ID réussit ou échoue |
 | **Confirmation de liaison Microsoft demandée** | Une connexion Microsoft a trouvé un compte existant avec la même adresse e-mail, et un lien de confirmation lui a été envoyé. Quand l'e-mail n'a pas pu être envoyé, la **Raison** l'indique |
 

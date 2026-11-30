@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, LessThan, IsNull } from 'typeorm';
 import { UsersService } from '../users/users.service';
@@ -19,6 +19,9 @@ import { RefreshToken } from './refresh-token.entity';
 import { PasswordResetToken } from './password-reset-token.entity';
 import { isDevelopmentEnv, requireJwtSecret } from '../common/env';
 import { AuthRefusedException } from './auth-refused.exception';
+import { passwordFollowsRule } from './password-rules';
+import { lockPeople } from '../roles/role-grant-ceiling';
+import type { AuthEventReason } from '../audit/security-events';
 
 function hashToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
@@ -52,6 +55,17 @@ const userDisabled = () => ({ code: 'USER_DISABLED', message: 'User disabled' })
  */
 export const FIXED_PASSWORD_HASH =
   '$argon2id$v=19$m=65536,t=3,p=4$V5LNDp12AiVieMN+ulsB0w$GD7GrvNK44bSx+DBIZDW7iWFBj63NFiIFRow90TNJhs';
+
+/**
+ * A change of one's own password refused on its current password: 400 `CURRENT_PASSWORD_INVALID`
+ * for the client, whether the password is wrong or the account has none; `reason` only goes to the
+ * security log.
+ */
+export class CurrentPasswordRefusedException extends BadRequestException {
+  constructor(readonly reason: Extract<AuthEventReason, 'bad_password' | 'no_password'>) {
+    super({ code: 'CURRENT_PASSWORD_INVALID', message: 'The current password is not correct.' });
+  }
+}
 
 function bindTenantId(tenantId: string | null | undefined): string {
   return tenantId ?? '';
@@ -107,7 +121,12 @@ export class AuthService {
       });
     }
     if (!ok) throw new AuthRefusedException(invalidCredentials(), 'bad_password', user.id);
-    if (user.status !== 'enabled') throw new AuthRefusedException(userDisabled(), 'disabled', user.id);
+    // The account read again under its row lock, held until the caller's transaction ends: a
+    // password changed or reset, or an account disabled, after the check above is seen here, and
+    // one that starts now waits for the session the caller writes, then closes it.
+    const current = await this.users.lockForSignIn(user, { manager });
+    if (!current || current.password_hash !== hash) throw new AuthRefusedException(invalidCredentials(), 'bad_password', user.id);
+    if (current.status !== 'enabled') throw new AuthRefusedException(userDisabled(), 'disabled', user.id);
     if (!user.role) throw new AuthRefusedException(userDisabled(), 'not_allowed', user.id);
     const roleName = (user.role.role_name ?? '').toLowerCase();
     const isSystemRole = !!user.role.is_system;
@@ -214,8 +233,15 @@ export class AuthService {
     const refreshFallbackMs = parseDurationMs(DEFAULT_REFRESH_TOKEN_TTL);
     const refreshExpiresInMs = parseDurationMs(refreshTtl, refreshFallbackMs);
     const refreshExpiresInSec = parseDurationSec(refreshTtl, refreshFallbackMs);
-    storedToken.expires_at = new Date(Date.now() + refreshExpiresInMs);
-    await repo.save(storedToken);
+    // An update of the row read above, never a save: a session closed meanwhile (a password changed
+    // or reset, an account disabled) is not written back, and the renewal is refused.
+    const renewed = await repo.update(
+      { id: storedToken.id, tenant_id: bindTenantId(tenantId) },
+      { expires_at: new Date(Date.now() + refreshExpiresInMs) },
+    );
+    if (!renewed.affected) {
+      throw new AuthRefusedException('Invalid refresh token', 'invalid_token', user.id);
+    }
 
     // Generate new access token
     const secret = requireJwtSecret();
@@ -268,6 +294,71 @@ export class AuthService {
   }
 
   /**
+   * Changes the password of the person signed in, in the caller's transaction. Checks, in order:
+   * the account is enabled (401 `USER_DISABLED`); the rule (400 `PASSWORD_TOO_SHORT`); a new
+   * password equal to the current one, compared on the two values typed (400 `PASSWORD_UNCHANGED`);
+   * then the current password (the same argon2 check and the same refusal for an account without a
+   * password, `CurrentPasswordRefusedException`). The first two read nothing of the account, so
+   * their answer says nothing of the current password. An account linked to Microsoft that has a
+   * password of its own changes it like any other. Then the hash is set
+   * (`UsersService.setOwnPassword`), the person's pending password links are cancelled, and their
+   * other sessions are closed (`closeOtherSessions`). The API keys and the MCP connections
+   * (`ai_api_keys`) stay.
+   */
+  async changeOwnPassword(
+    input: { userId: string; tenantId: string; currentPassword: string; newPassword: string; refreshToken?: string | null },
+    manager?: import('typeorm').EntityManager,
+  ): Promise<{ email: string; sessionKept: boolean }> {
+    const user = await this.users.findByIdForPasswordChange(input.userId, { manager });
+    if (!user || user.status !== 'enabled') throw new UnauthorizedException(userDisabled());
+    if (!passwordFollowsRule(input.newPassword)) {
+      throw new BadRequestException({ code: 'PASSWORD_TOO_SHORT', message: 'The new password is too short.' });
+    }
+    if (input.newPassword === input.currentPassword) {
+      throw new BadRequestException({ code: 'PASSWORD_UNCHANGED', message: 'The new password is the current one.' });
+    }
+    const hash = typeof user.password_hash === 'string' && user.password_hash ? user.password_hash : null;
+    if (!(await this.passwordMatches(hash, input.currentPassword))) {
+      throw new CurrentPasswordRefusedException(hash ? 'bad_password' : 'no_password');
+    }
+    await this.users.setOwnPassword(user.id, input.newPassword, { manager });
+    // A reset or invitation link sent before the change would set another password.
+    await this.users.cancelPasswordLinks(user, { manager });
+    const sessionKept = await this.closeOtherSessions(user.id, input.tenantId, input.refreshToken ?? null, manager);
+    return { email: user.email, sessionKept };
+  }
+
+  /**
+   * Closes the person's sessions in the tenant except the one of `refreshToken`, when it is a
+   * session of this person still running; otherwise every session of the person. True when the
+   * session of `refreshToken` was kept. An access token already issued lives until its end
+   * (15 minutes at most).
+   */
+  async closeOtherSessions(
+    userId: string,
+    tenantId: string,
+    refreshToken: string | null,
+    manager?: import('typeorm').EntityManager,
+  ): Promise<boolean> {
+    const query = (sql: string, params: unknown[]) =>
+      manager ? manager.query(sql, params) : this.refreshTokenRepo.manager.query(sql, params);
+    const tenant = bindTenantId(tenantId);
+    const tokenHash = refreshToken ? hashToken(refreshToken) : null;
+    const current: unknown[] = tokenHash
+      ? await query(
+        `SELECT 1 FROM refresh_tokens WHERE tenant_id = $1 AND user_id = $2 AND token_hash = $3 AND expires_at > now()`,
+        [tenant, userId, tokenHash],
+      )
+      : [];
+    if (current.length > 0) {
+      await query(`DELETE FROM refresh_tokens WHERE tenant_id = $1 AND user_id = $2 AND token_hash <> $3`, [tenant, userId, tokenHash]);
+      return true;
+    }
+    await query(`DELETE FROM refresh_tokens WHERE tenant_id = $1 AND user_id = $2`, [tenant, userId]);
+    return false;
+  }
+
+  /**
    * Clean up expired refresh tokens (can be run periodically).
    */
   async cleanupExpiredTokens(manager?: import('typeorm').EntityManager): Promise<number> {
@@ -308,6 +399,9 @@ export class AuthService {
       throw new BadRequestException('invalid token payload');
     }
     const resetRepo = opts?.manager ? opts.manager.getRepository(PasswordResetToken) : this.passwordResetTokenRepo;
+    // The person first, then their links: the order of every writer of both (a change of one's own
+    // password, an invitation), so a reset and a change at once run one after the other.
+    await lockPeople(opts?.manager ?? this.passwordResetTokenRepo.manager, [payload.sub]);
     const tokenHash = hashToken(token);
     const resetToken = await resetRepo.findOne({
       where: {

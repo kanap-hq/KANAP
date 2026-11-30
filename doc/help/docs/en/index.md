@@ -119,6 +119,10 @@ Ten minutes per path, with the Fromage & Co example or with your own data:
 - [Activity](agents-activity.md): The audit timeline of everything agents did
 - [Shared context](agents-shared-context.md): Reusable background guidance for your agents
 
+### My account
+
+- [My account](my-account.md): Your profile, your password, your notifications, the look of the app and your connected applications
+
 ### Administration
 
 - [Administration](admin.md): Overview of the Administration menu, its pages and who opens them

@@ -91,6 +91,8 @@ async function meFor(permissions: Array<[string, string]>) {
         role_id: 'role-1',
         role: { role_name: 'Contributor' },
       }),
+      // `/auth/me` says whether the person has a password of their own.
+      hasPassword: async () => true,
     } as any,
     { listForRoles: async () => new Map(permissions) } as any,
     { getSubscriptionSummary: async () => FULL_SUMMARY } as any,

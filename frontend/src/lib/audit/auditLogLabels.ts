@@ -23,6 +23,8 @@ export const AUDIT_EVENT_ACTIONS = [
   'refresh_denied',
   'password_reset_requested',
   'password_reset_completed',
+  'password_changed',
+  'password_change_failed',
   'sso_login',
   'sso_login_failed',
   'sso_link_requested',

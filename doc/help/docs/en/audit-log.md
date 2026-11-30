@@ -27,6 +27,7 @@ The Audit Log page keeps the history of data changes and of security events in y
 | **Sign-out** | Someone signs out |
 | **Session renewal refused** | The session could not be renewed, for example because it expired |
 | **Password reset requested** / **Password reset completed** | Someone asks for a reset link, then sets a new password with it. When the email with the link could not be sent, the **Reason** says so |
+| **Password changed** / **Password change refused** | Someone changes their own password in **My account** → **Security**, or the change is refused on its current password. After five refusals within 15 minutes, the **Reason** says **Too many attempts** and the change is blocked for 15 minutes |
 | **Sign-in with Microsoft** / **Failed sign-in with Microsoft** | A sign-in through Microsoft Entra ID succeeds or fails |
 | **Microsoft link confirmation requested** | A Microsoft sign-in found an existing account with the same email address and a confirmation link was sent to it. When the email could not be sent, the **Reason** says so |
 

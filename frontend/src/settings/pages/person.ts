@@ -1,4 +1,4 @@
-import { level, signedIn } from '../accessRule';
+import { custom, level, signedIn } from '../accessRule';
 import type { SettingsPageEntry } from './types';
 
 /** The person's own settings: the account menu, and the home page they arrange. Organisation host only. */
@@ -23,7 +23,27 @@ export const PERSON_SETTINGS_PAGES: SettingsPageEntry[] = [
     open: signedIn,
     change: signedIn,
     availability: {},
-    doc: { page: 'fast-track/getting-started', section: 'Profile tab' },
+    doc: { page: 'my-account', section: 'Profile' },
+  },
+  {
+    id: 'account.security',
+    scope: 'person',
+    path: '/settings',
+    tab: { value: 'security', in: 'path' },
+    component: 'SettingsPage',
+    source: 'pages/settings/SecurityTab.tsx',
+    labelKey: 'settings:tabs.security',
+    menuKeys: ['nav:userMenu.myProfile'],
+    settingKeys: [
+      'settings:security.fields.current',
+      'settings:security.fields.new',
+      'settings:security.fields.confirm',
+      'settings:security.change',
+    ],
+    open: custom('localPassword'),
+    change: custom('localPassword'),
+    availability: {},
+    doc: { page: 'my-account', section: 'Security' },
   },
   {
     id: 'account.notifications',
@@ -44,7 +64,7 @@ export const PERSON_SETTINGS_PAGES: SettingsPageEntry[] = [
     open: signedIn,
     change: signedIn,
     availability: {},
-    doc: { page: 'fast-track/getting-started', section: 'Notifications tab' },
+    doc: { page: 'my-account', section: 'Notifications' },
   },
   {
     id: 'account.appearance',
@@ -59,7 +79,7 @@ export const PERSON_SETTINGS_PAGES: SettingsPageEntry[] = [
     open: signedIn,
     change: signedIn,
     availability: {},
-    doc: { page: 'fast-track/getting-started', section: 'Appearance tab' },
+    doc: { page: 'my-account', section: 'Appearance' },
   },
   {
     id: 'account.connected-apps',
@@ -80,21 +100,6 @@ export const PERSON_SETTINGS_PAGES: SettingsPageEntry[] = [
     change: level('ai_mcp', 'reader'),
     availability: { features: ['aiMcp'] },
     doc: { page: 'connected-apps' },
-  },
-  {
-    id: 'account.about',
-    scope: 'person',
-    path: '/settings',
-    tab: { value: 'about', in: 'path' },
-    component: 'SettingsPage',
-    source: 'components/about/AboutContent.tsx',
-    labelKey: 'settings:tabs.about',
-    menuKeys: ['nav:userMenu.myProfile'],
-    settingKeys: ['settings:about.license', 'settings:about.releaseNotes', 'settings:about.docs'],
-    open: signedIn,
-    change: signedIn,
-    availability: {},
-    doc: { page: 'fast-track/getting-started' },
   },
   {
     // No route of its own: a mode of the home page.
