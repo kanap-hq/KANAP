@@ -1,7 +1,7 @@
 import React from 'react';
 import { Alert, Stack } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import RequestScoringEditor, { type RequestScoringEditorHandle } from '../../editors/RequestScoringEditor';
+import ScoringEditor, { type ScoringEditorHandle } from '../../editors/ScoringEditor';
 
 type RequestScoringTabProps = {
   form: any;
@@ -9,7 +9,7 @@ type RequestScoringTabProps = {
   onDirtyChange: (dirty: boolean) => void;
   onScoreChange: (score: number | null) => void;
   readOnly: boolean;
-  scoringEditorRef: React.RefObject<RequestScoringEditorHandle>;
+  scoringEditorRef: React.RefObject<ScoringEditorHandle>;
 };
 
 export default function RequestScoringTab({
@@ -28,11 +28,11 @@ export default function RequestScoringTab({
           {t('workspace.request.scoring.frozen')}
         </Alert>
       )}
-      <RequestScoringEditor
+      <ScoringEditor
         ref={scoringEditorRef}
-        requestId={form?.id}
+        family="requests"
+        recordId={form?.id}
         criteriaValues={form?.criteria_values || {}}
-        priorityScore={form?.priority_score}
         priorityOverride={form?.priority_override || false}
         overrideValue={form?.override_value}
         overrideJustification={form?.override_justification}
