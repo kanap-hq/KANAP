@@ -288,4 +288,58 @@ describe('SessionManager', () => {
       expect(navigateMock).toHaveBeenCalledWith('/login?sessionExpired=true', { replace: true });
     });
   });
+
+  /**
+   * The longest inactivity the installation offers (30 days) is past what a browser timer holds
+   * (2^31 − 1 ms, 24.8 days): a longer delay fires at once and signed everyone out at sign-in.
+   * The wait goes in wakes of at most a day, each reading the clock again.
+   */
+  describe('with an inactivity of 30 days', () => {
+    const DAY = 24 * 60 * 60_000;
+    const view = () => (
+      <MemoryRouter initialEntries={['/']}>
+        <SessionManager>
+          <div>Child</div>
+        </SessionManager>
+      </MemoryRouter>
+    );
+
+    beforeEach(() => {
+      // An access token as long as the file may set it: its timers too are past the limit.
+      authState.tokenExpiresAt = Date.now() + 60 * DAY;
+      localStorage.setItem('refresh_ttl_ms', String(30 * DAY));
+      localStorage.setItem('last_activity_at', String(Date.now()));
+    });
+
+    const advance = (ms: number) => act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+
+    it('keeps the session at sign-in, at 24 days and at 29 days 23 hours, and ends it at 30 days', async () => {
+      render(view());
+      await advance(1_000);
+      expect(authState.logout).not.toHaveBeenCalled();
+      expect(authState.refreshAccessToken).not.toHaveBeenCalled();
+      await advance(24 * DAY - 1_000);
+      expect(authState.logout).not.toHaveBeenCalled();
+      await advance(5 * DAY + 23 * 60 * 60_000);
+      expect(authState.logout).not.toHaveBeenCalled();
+      await advance(60 * 60_000);
+      expect(authState.logout).toHaveBeenCalledTimes(1);
+      expect(navigateMock).toHaveBeenCalledWith('/login?sessionExpired=true', { replace: true });
+    });
+
+    it('moves the end 30 days past an activity on day 20', async () => {
+      render(view());
+      await advance(20 * DAY);
+      await act(async () => {
+        window.dispatchEvent(new Event('mousemove'));
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+      await advance(15 * DAY);
+      expect(authState.logout).not.toHaveBeenCalled();
+      await advance(15 * DAY);
+      expect(authState.logout).toHaveBeenCalledTimes(1);
+    });
+  });
 });
