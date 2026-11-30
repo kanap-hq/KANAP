@@ -7,6 +7,18 @@ import { AiSecretCipherService } from '../../ai/ai-secret-cipher.service';
 import { InstallationSettingsService } from '../../installation/installation-settings.service';
 import { installationSettingsSnapshot } from '../../installation/installation-settings.snapshot';
 import { signInEventRetentionDays } from '../../installation/security-installation-settings';
+
+const SCHEDULER = { register: () => undefined } as any;
+
+/** The service the route calls, on the spec's data source. */
+function settingsService() {
+  return new InstallationSettingsService(dataSource, new AuditService(dataSource.getRepository(AuditLog)), new AiSecretCipherService());
+}
+
+/** No retention set on this database, in the spec's transaction. */
+async function clearSetting(runner: QueryRunner) {
+  await runner.query(`UPDATE installation_security_settings SET sign_in_event_retention_days = NULL`);
+}
 import { assert, inRolledBackTransaction, runSpecs, seedTenant, setTenant } from '../../spend/__tests__/round-inputs.fixtures';
 import { AUTH_EVENT_RETENTION_TASK_NAME, AuthEventRetentionService } from '../auth-event-retention.service';
 
@@ -16,6 +28,8 @@ import { AUTH_EVENT_RETENTION_TASK_NAME, AuthEventRetentionService } from '../au
 // the days set on the Security page), in every tenant, and keeps the younger ones
 // and every other row of the audit log whatever its age (data changes, exports,
 // the entries of the installation settings, the change of the retention itself).
+// The task reads the retention from the database, never from the snapshot, and
+// deletes nothing when that read fails.
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
 
 async function insertRow(runner: QueryRunner, tenantId: string, table: string, label: string, days: number) {
@@ -40,6 +54,7 @@ async function testRetentionDeletesOldSignInEventsOnly() {
   installationSettingsSnapshot.setRow('security', null);
   assert.equal(signInEventRetentionDays(), 365, 'an empty database: 365 days');
   await inRolledBackTransaction(async (runner) => {
+    await clearSetting(runner);
     const a = await seedTenant(runner, 'auth-retention-a');
     const b = await seedTenant(runner, 'auth-retention-b');
     const seeds: Array<[string, string, string, number]> = [
@@ -56,7 +71,7 @@ async function testRetentionDeletesOldSignInEventsOnly() {
     for (const [tenantId, table, label, days] of seeds) await insertRow(runner, tenantId, table, label, days);
 
     const registered: any[] = [];
-    const task = new AuthEventRetentionService(dataSource, { register: (reg: any) => registered.push(reg) } as any);
+    const task = new AuthEventRetentionService(dataSource, { register: (reg: any) => registered.push(reg) } as any, settingsService());
     task.onModuleInit();
     assert.equal(registered.length, 1);
     assert.equal(registered[0].name, AUTH_EVENT_RETENTION_TASK_NAME);
@@ -91,14 +106,11 @@ async function testRetentionFollowsTheSetting() {
     for (const [tenantId, table, label, days] of seeds) await insertRow(runner, tenantId, table, label, days);
 
     await setTenant(runner, a);
-    const service = new InstallationSettingsService(dataSource, new AuditService(dataSource.getRepository(AuditLog)), new AiSecretCipherService());
+    const service = settingsService();
     const state = await service.update('security', { sign_in_event_retention_days: 90 }, { manager: runner.manager, userId: null });
     assert.equal((state.settings.sign_in_event_retention_days as { value: unknown }).value, 90);
-    // This process's snapshot as a refresh would load it once the write commits.
-    installationSettingsSnapshot.setRow('security', { sign_in_event_retention_days: 90 });
-    assert.equal(signInEventRetentionDays(), 90);
 
-    const task = new AuthEventRetentionService(dataSource, { register: () => undefined } as any);
+    const task = new AuthEventRetentionService(dataSource, SCHEDULER, service);
     const summary = await task.run({ manager: runner.manager });
     assert.deepEqual(summary.errors, []);
     await setTenant(runner, a);
@@ -110,10 +122,53 @@ async function testRetentionFollowsTheSetting() {
     assert.deepEqual((await labels(runner, a)).filter(Boolean), ['a-auth-89', 'a-settings-1000']);
     assert.deepEqual((await labels(runner, b)).filter(Boolean), ['b-auth-30']);
   });
+}
+
+/**
+ * The retention lengthened just before the run, while this process's snapshot still holds the
+ * shorter one (a refresh up to 30 seconds old, or a failed first load): the task deletes at the
+ * retention stored, never at the snapshot's.
+ */
+async function testRetentionReadsTheDatabaseNotTheSnapshot() {
+  await inRolledBackTransaction(async (runner) => {
+    const a = await seedTenant(runner, 'auth-retention-fresh-a');
+    for (const [label, days] of [['a-auth-100', 100], ['a-auth-130', 130]] as const) await insertRow(runner, a, 'auth', label, days);
+    const service = settingsService();
+    await service.update('security', { sign_in_event_retention_days: 90 }, { manager: runner.manager, userId: null });
+    installationSettingsSnapshot.setRow('security', { sign_in_event_retention_days: 90 });
+    await service.update('security', { sign_in_event_retention_days: 120 }, { manager: runner.manager, userId: null });
+    assert.equal(signInEventRetentionDays(), 90, 'the snapshot is behind');
+
+    const summary = await new AuthEventRetentionService(dataSource, SCHEDULER, service).run({ manager: runner.manager });
+    assert.deepEqual(summary.errors, []);
+    assert.deepEqual((await labels(runner, a)).filter(Boolean), ['a-auth-100']);
+  });
   installationSettingsSnapshot.setRow('security', null);
+}
+
+/** The retention cannot be read: the run deletes nothing, says why, and the next run tries again. */
+async function testUnreadableRetentionDeletesNothing() {
+  await inRolledBackTransaction(async (runner) => {
+    await clearSetting(runner);
+    const a = await seedTenant(runner, 'auth-retention-unread-a');
+    await insertRow(runner, a, 'auth', 'a-auth-1000', 1000);
+    const failing = { currentValue: async () => { throw new Error('connection lost'); } } as unknown as InstallationSettingsService;
+    const failed = await new AuthEventRetentionService(dataSource, SCHEDULER, failing).run({ manager: runner.manager });
+    assert.equal(failed.purged, 0);
+    assert.equal(failed.tenantsProcessed, 0);
+    assert.equal(failed.errors.length, 1);
+    assert.match(failed.errors[0], /nothing is deleted: connection lost/);
+    assert.deepEqual(await labels(runner, a), ['a-auth-1000']);
+
+    const next = await new AuthEventRetentionService(dataSource, SCHEDULER, settingsService()).run({ manager: runner.manager });
+    assert.deepEqual(next.errors, []);
+    assert.deepEqual(await labels(runner, a), []);
+  });
 }
 
 runSpecs('auth event retention', [
   ['the retention task deletes sign-in events older than 365 days, per tenant, and nothing else', testRetentionDeletesOldSignInEventsOnly],
   ['the retention task follows the retention set for the installation', testRetentionFollowsTheSetting],
+  ['the retention task reads the retention stored, not a snapshot behind it', testRetentionReadsTheDatabaseNotTheSnapshot],
+  ['the retention task deletes nothing when the retention cannot be read', testUnreadableRetentionDeletesNothing],
 ]);

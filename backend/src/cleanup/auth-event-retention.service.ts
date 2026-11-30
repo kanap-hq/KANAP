@@ -2,7 +2,7 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { ScheduledTasksService } from '../admin/scheduled-tasks/scheduled-tasks.service';
 import { AUTH_EVENT_TABLE } from '../audit/security-events';
-import { signInEventRetentionDays } from '../installation/security-installation-settings';
+import { InstallationSettingsService } from '../installation/installation-settings.service';
 import { withSavepoint } from '../common/savepoint.util';
 import { withTenant } from '../common/tenant-runner';
 
@@ -26,8 +26,11 @@ export async function purgeAuthEvents(manager: EntityManager, tenantId: string, 
 
 /**
  * Daily: deletes the sign-in and session events (audit/security-events.ts) older than the
- * retention of the installation (`sign_in_event_retention_days`, 365 days by default), read once
- * per run: the same number of days in every tenant. The rest of the audit log is kept as it is,
+ * retention of the installation (`sign_in_event_retention_days`, 365 days by default), read from
+ * the database once per run, never from the process's snapshot: a snapshot up to 30 seconds old,
+ * or empty after a failed first load, could hold a shorter retention than the one set, and a
+ * deletion cannot be undone. When that read fails, the run deletes nothing and says so; the next
+ * run tries again. The same number of days in every tenant. The rest of the audit log is kept as it is,
  * the entries of the installation settings included. One short transaction per tenant, under its
  * row-level security; same behaviour in both deployment modes. A tick runs in one API process
  * only (ScheduledTasksService).
@@ -39,6 +42,7 @@ export class AuthEventRetentionService implements OnModuleInit {
   constructor(
     private readonly dataSource: DataSource,
     private readonly scheduledTasks: ScheduledTasksService,
+    private readonly settings: InstallationSettingsService,
   ) {}
 
   onModuleInit() {
@@ -51,9 +55,17 @@ export class AuthEventRetentionService implements OnModuleInit {
   }
 
   /** Every tenant. `manager`: the caller's transaction instead (specs), one savepoint per tenant. */
-  async run(opts?: { manager?: EntityManager; days?: number }): Promise<AuthEventRetentionSummary> {
+  async run(opts?: { manager?: EntityManager }): Promise<AuthEventRetentionSummary> {
     const summary: AuthEventRetentionSummary = { tenantsProcessed: 0, purged: 0, errors: [] };
-    const days = opts?.days ?? signInEventRetentionDays();
+    let days: number;
+    try {
+      days = Number(await this.settings.currentValue('security', 'sign_in_event_retention_days', opts?.manager));
+      if (!Number.isInteger(days) || days < 1) throw new Error(`unexpected retention ${days}`);
+    } catch (error: any) {
+      summary.errors.push(`The retention could not be read, nothing is deleted: ${error?.message || String(error)}`);
+      this.logger.warn(`[${AUTH_EVENT_RETENTION_TASK_NAME}] ${summary.errors[0]}`);
+      return summary;
+    }
     const tenants: Array<{ id: string }> = await (opts?.manager ?? this.dataSource).query(
       `SELECT id FROM tenants WHERE deleted_at IS NULL ORDER BY id ASC`,
     );

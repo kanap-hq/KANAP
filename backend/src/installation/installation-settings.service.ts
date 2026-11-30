@@ -166,6 +166,18 @@ export class InstallationSettingsService implements OnModuleDestroy {
     return { encryption_available: this.cipher.canEncrypt(), settings: domainState(resolved) };
   }
 
+  /**
+   * A setting as it applies now, read from the database (in `manager`, else outside any
+   * transaction) and resolved there: the file, else the stored value, else the default. The
+   * snapshot does not move. Rejects when the row cannot be read.
+   */
+  async currentValue(name: string, key: string, manager: EntityManager = this.dataSource.manager): Promise<InstallationSettingValue | null> {
+    const domain = this.domainOf(name);
+    const setting = (await this.resolveIn(domain, manager)).resolved.get(key);
+    if (!setting) throw new NotFoundException('Unknown installation setting.');
+    return setting.value;
+  }
+
   /** The state of a domain, read from the database in the request's transaction. */
   async getState(name: string, manager: EntityManager): Promise<InstallationSettingsState> {
     const domain = this.domainOf(name);
