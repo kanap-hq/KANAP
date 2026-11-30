@@ -442,7 +442,26 @@
       "split": "OPEX / CAPEX split",
       "preset": "Fields to export",
       "access": "Access",
-      "line": "Line"
+      "line": "Line",
+      "others": "Other parameters",
+      "page": "Page",
+      "limit": "Row limit",
+      "offset": "First row",
+      "includeInactive": "Include inactive",
+      "include": "Included details",
+      "budgetColumn": "Budget column",
+      "qTables": "Searched in",
+      "from": "From",
+      "to": "To",
+      "involvedUser": "Person involved",
+      "involvedTeam": "Team involved",
+      "ownerTeam": "Owner team",
+      "consolidation": {
+        "mapped": "Mapped to the consolidation chart",
+        "outside": "Consolidation account missing from the chart",
+        "unmapped": "No consolidation account"
+      },
+      "idColumn": "ID"
     },
     "fields": {
       "accepted": "Accepted",

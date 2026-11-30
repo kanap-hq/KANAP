@@ -231,8 +231,17 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * filter on `<family>_id`): an id in any other parameter reads "Identifier", and fails here.
  */
 const EXPORT_QUERY_PARAMS = new Set<string>(SERVER_READS.exportQueryParams);
-/** Export parameters whose value reads as sent: the table of a report's CSV, its report's own key. */
+/**
+ * Export parameters whose value the detail shows as sent, in the technical style: the table of a
+ * report's CSV, its report's own key. Any other value of the fixture's exports reads in words.
+ */
 const EXPORT_VALUES_AS_SENT = new Set(['table']);
+
+/** A value's plain text and the text it shows as sent (`raw` parts), apart. */
+function splitParts(display: { text: string; parts?: Array<{ text: string; raw?: boolean }> }): { plain: string; raw: string[] } {
+  const parts = display.parts ?? [{ text: display.text }];
+  return { plain: parts.filter((part) => !part.raw).map((part) => part.text).join(''), raw: parts.filter((part) => part.raw).map((part) => part.text) };
+}
 const REFERENCE_FAMILIES = new Set<string>(SERVER_READS.referenceFamilies);
 const idsInText = (value: unknown): string[] => JSON.stringify(value ?? null).match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) ?? [];
 function exportNamedIds(query: unknown): string[] {
@@ -325,8 +334,11 @@ function unread(table: string, payload: WriterPayload): string[] {
         ? Object.fromEntries(uuidsIn(value).map((id) => [id.toLowerCase(), { ref: 'REF-1', name: 'Named record' }]))
         : table === 'export' && field === 'query' ? Object.fromEntries(exportNamedIds(value).map((id) => [id, { ref: 'REF-1', name: 'Named record' }]))
           : undefined;
-      const text = formatAuditValue(value, field, { locale: 'en', t, table, snapshot, referencedRecords, catalogLabel }).text;
-      const parts = text.split(TEXT_PARTS).map((part) => part.trim());
+      const display = formatAuditValue(value, field, { locale: 'en', t, table, snapshot, referencedRecords, catalogLabel });
+      const text = display.text;
+      // What the detail shows as sent sits in the technical style alone; the plain text is checked as words.
+      const split = splitParts(display);
+      const parts = split.plain.split(TEXT_PARTS).map((part) => part.trim());
       // An id the detail cannot name reads "Identifier": allowed only where declared.
       if (text.includes(IDENTIFIER) && !identifierAllowed) out.push(`${table}.${field}: identifier`);
       // An empty object reads as nothing, and a list or an object reads in words, never as JSON.
@@ -337,6 +349,9 @@ function unread(table: string, payload: WriterPayload): string[] {
       // Every stored string, wherever it sits (an element of a list, a field of an element).
       // A report's CSV table (`table`) is sent as its report's own key: it reads as sent.
       const asSent = table === 'export' && field === 'query' && isObject(value) ? new Set(Object.entries(value).filter(([key]) => EXPORT_VALUES_AS_SENT.has(key)).map(([, item]) => String(item))) : new Set<string>();
+      for (const sent of split.raw.join(', ').split(', ').map((item) => item.trim()).filter(Boolean)) {
+        if (!asSent.has(sent)) out.push(`${table}.${field}: ${sent} shown as sent`);
+      }
       for (const item of rawValue ? [] : stringsIn(value).filter((text) => !asSent.has(text))) {
         if (CODE.test(item.trim()) && parts.includes(item.trim()) && !CODES_NAMED_AS_WRITTEN.has(item.trim())) out.push(`${table}.${field}=${item.trim()}: code`);
       }
@@ -503,18 +518,97 @@ describe('audit log detail coverage', () => {
     for (const locale of ['en', 'fr', 'de', 'es']) {
       const context = { locale, t: i18n.getFixedT(locale, 'admin') as unknown as Translate, table: 'export' };
       const read = (key: string, value: string) => {
-        const text = formatAuditValue({ [key]: value }, 'query', context).text.replace(/\u00a0/g, ' ');
+        const { plain, raw } = splitParts(formatAuditValue({ [key]: value }, 'query', context));
+        const text = plain.replace(/\u00a0/g, ' ');
         const at = text.indexOf(':');
-        return { label: text.slice(0, at).trim(), value: text.slice(at + 1).trim() };
+        return { label: text.slice(0, at).trim(), value: text.slice(at + 1).trim(), raw };
       };
       for (const [key, values] of Object.entries(params)) {
-        // A selection reads as a count, a list's column filters field by field.
-        if (key === 'ids' || key === 'filters') continue;
-        if (read(key, values?.[0] ?? '2026').label === key) problems.push(`${locale} ${key}: key`);
+        // A selection reads as a count, a list's column filters field by field; `__export` and the
+        // like are set by the server on the query it hands its list, never stored.
+        if (key === 'ids' || key === 'filters' || key.startsWith('__')) continue;
+        const first = read(key, values?.[0] ?? '2026');
+        if (first.label === key || first.raw.some((part) => part.startsWith(`${key}=`))) problems.push(`${locale} ${key}: key`);
         for (const value of values ?? []) {
-          const shown = read(key, value).value;
-          if (shown === value) problems.push(`${locale} ${key}=${value}: code`);
+          const shown = read(key, value);
+          if (shown.value === value || shown.raw.length > 0) problems.push(`${locale} ${key}=${value}: code`);
         }
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it('shows as sent, in the technical style, exactly what it has no label for, in every language', () => {
+    // Any query: the declared parameters with their values or a value no list holds, parameters
+    // no route reads, numbers, dates and ids, drawn from a fixed seed; then the fixture's exports.
+    const params = SERVER_READS.exportParams as Record<string, string[] | null>;
+    const declared = Object.keys(params).filter((key) => key !== 'ids' && key !== 'filters' && !key.startsWith('__'));
+    let seed = 20261130;
+    const next = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648;
+    };
+    const pick = <T,>(items: readonly T[]): T => items[Math.floor(next() * items.length)];
+    const word = () => `zq${Math.floor(next() * 1e6).toString(36)}`;
+    const id = () => `0a${Math.floor(next() * 1e6).toString(16).padStart(6, '0')}-0000-4000-8000-000000000000`;
+    const queries: Array<{ query: Record<string, unknown>; unknownKeys: string[]; unknownValues: Record<string, string>; resource?: string }> = [];
+    for (let round = 0; round < 300; round += 1) {
+      const query: Record<string, unknown> = {};
+      const unknownKeys: string[] = [];
+      const unknownValues: Record<string, string> = {};
+      for (let index = 0; index < 1 + Math.floor(next() * 6); index += 1) {
+        const roll = next();
+        if (roll < 0.25) {
+          const key = word();
+          // Words and numbers no closed list holds, so a known value shown as sent is never this one's.
+          query[key] = pick([word(), String(100 + Math.floor(next() * 900)), id()]);
+          unknownKeys.push(key);
+          continue;
+        }
+        const key = pick(declared);
+        const values = params[key];
+        if (values && roll < 0.8) query[key] = pick(values);
+        else if (values) {
+          const value = word();
+          query[key] = value;
+          unknownValues[key] = value;
+        } else query[key] = pick([String(Math.floor(next() * 1000)), '2026-03-01', id()]);
+      }
+      queries.push({ query, unknownKeys, unknownValues, resource: pick([undefined, 'vulnerabilities', 'audit-logs', 'portfolio/projects', 'tasks']) });
+    }
+    const problems: string[] = [];
+    for (const locale of ['en', 'fr', 'de', 'es']) {
+      const lt = i18n.getFixedT(locale, 'admin') as unknown as Translate;
+      for (const { query, unknownKeys, unknownValues, resource } of queries) {
+        const referencedRecords = Object.fromEntries(idsInText(query).map((item) => [item.toLowerCase(), { ref: 'REF-1', name: 'Named record' }]));
+        const display = formatAuditValue(query, 'query', { locale, t: lt, table: 'export', snapshot: { resource, query }, referencedRecords });
+        const { plain, raw } = splitParts(display);
+        const sent = raw.join('');
+        const words = (text: string) => new Set(text.split(/[^A-Za-z0-9_]+/));
+        for (const key of unknownKeys) {
+          if (!sent.includes(`${key}=`)) problems.push(`${locale} ${key}: not shown as sent`);
+          if (words(plain).has(key)) problems.push(`${locale} ${key}: in plain text`);
+        }
+        for (const [key, value] of Object.entries(unknownValues)) {
+          if (!raw.includes(value)) problems.push(`${locale} ${key}=${value}: not shown as sent`);
+          if (words(plain).has(value)) problems.push(`${locale} ${key}=${value}: in plain text`);
+        }
+        for (const [key, value] of Object.entries(query)) {
+          if (unknownKeys.includes(key)) continue;
+          if (sent.includes(`${key}=`)) problems.push(`${locale} ${key}: a known parameter shown as sent`);
+          if (!(key in unknownValues) && params[key]?.includes(String(value)) && raw.includes(String(value))) problems.push(`${locale} ${key}=${value}: a known value shown as sent`);
+        }
+        // No stored code in the plain text: every word of a code the query holds sits in the technical style.
+        for (const code of [...unknownKeys, ...Object.values(unknownValues)]) if (plain.includes(code)) problems.push(`${locale} ${code}: in plain text`);
+      }
+      // The fixture's exports, from the real forms: nothing declared falls in the technical style.
+      for (const payload of payloads.export ?? []) {
+        const query = isObject(payload.after) ? payload.after.query : undefined;
+        if (!isObject(query)) continue;
+        const referencedRecords = Object.fromEntries(exportNamedIds(query).map((item) => [item, { ref: 'REF-1', name: 'Named record' }]));
+        const { raw } = splitParts(formatAuditValue(query, 'query', { locale, t: lt, table: 'export', snapshot: payload.after, referencedRecords, catalogLabel }));
+        const asSent = new Set(Object.entries(query).filter(([key]) => EXPORT_VALUES_AS_SENT.has(key)).map(([, item]) => String(item)));
+        for (const part of raw) if (!asSent.has(part)) problems.push(`${locale} fixture ${JSON.stringify(query).slice(0, 80)}: ${part}`);
       }
     }
     expect(problems).toEqual([]);

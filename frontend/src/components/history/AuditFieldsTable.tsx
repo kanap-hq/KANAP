@@ -65,7 +65,10 @@ export function AuditValueCell({ value, field, context, colSpan }: { value: unkn
       }}
       title={display.title}
     >
-      {display.text}
+      {/* A parameter or a value the app has no label for is shown as sent, in the technical style. */}
+      {display.parts
+        ? display.parts.map((part, index) => (part.raw ? <Box component="span" key={index} sx={unknownFieldSx}>{part.text}</Box> : part.text))
+        : display.text}
     </Box>
   );
 }

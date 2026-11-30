@@ -8081,7 +8081,19 @@
     "teamIds"
   ],
   "exportParams": {
+    "__classificationExport": null,
+    "__export": null,
     "access": null,
+    "action": null,
+    "active": [
+      "true",
+      "false"
+    ],
+    "alerts": [
+      "included",
+      "excluded",
+      "all"
+    ],
     "all": [
       "true",
       "false"
@@ -8096,7 +8108,23 @@
       "false"
     ],
     "analytics": null,
+    "application": null,
+    "applicationId": null,
+    "application_id": null,
+    "asset": null,
+    "assetId": null,
+    "asset_id": null,
+    "assigneeUserId": null,
     "axis": null,
+    "axis_id": null,
+    "budget_column": [
+      "planned",
+      "committed",
+      "forecast",
+      "actual",
+      "expected_landing"
+    ],
+    "budget_year": null,
     "capacityMode": [
       "historical",
       "theoretical"
@@ -8122,6 +8150,11 @@
       "headcount",
       "it_users",
       "turnover"
+    ],
+    "consolidationStatus": [
+      "mapped",
+      "outside",
+      "unmapped"
     ],
     "costCenter": null,
     "cost_center_id": null,
@@ -8152,6 +8185,7 @@
       "decrease",
       "both"
     ],
+    "editor": null,
     "employmentTypeId": null,
     "endDate": null,
     "endYear": null,
@@ -8161,19 +8195,33 @@
       "task"
     ],
     "environment": null,
+    "epss": null,
+    "estate": [
+      "1",
+      "0"
+    ],
     "excludeAccounts": null,
     "excludeIds": null,
     "excludeValues": null,
+    "exploited": [
+      "yes",
+      "no"
+    ],
     "fields": null,
     "filters": null,
     "format": [
       "csv",
       "xlsx"
     ],
+    "from": null,
     "fte": [
       "with"
     ],
-    "group": null,
+    "group": [
+      "costCenter",
+      "item",
+      "supplier"
+    ],
     "groupBy": [
       "contributor",
       "team",
@@ -8184,6 +8232,7 @@
     "horizon_months": null,
     "id": null,
     "ids": null,
+    "include": null,
     "includeCompanies": [
       "true",
       "false"
@@ -8192,6 +8241,16 @@
       "true",
       "false"
     ],
+    "includeDisabled": [
+      "true",
+      "false"
+    ],
+    "include_inactive": [
+      "true",
+      "false"
+    ],
+    "involvedTeamId": null,
+    "involvedUserId": null,
     "kind": null,
     "lang": [
       "en",
@@ -8206,6 +8265,7 @@
       "es"
     ],
     "lifecycle": null,
+    "limit": null,
     "line": null,
     "list": [
       "deadlines",
@@ -8230,6 +8290,7 @@
       "landing"
     ],
     "months": null,
+    "offset": null,
     "orientation": [
       "contributors",
       "skills"
@@ -8238,6 +8299,9 @@
       "true",
       "false"
     ],
+    "ownerTeamId": null,
+    "ownerUserId": null,
+    "page": null,
     "pairs": [
       "2026:budget",
       "2027:landing"
@@ -8246,6 +8310,7 @@
     "preset": null,
     "projectIds": null,
     "q": null,
+    "q_tables": null,
     "related_object_id": null,
     "related_object_type": [
       "spend_item",
@@ -8253,6 +8318,9 @@
       "contract",
       "project",
       "incident"
+    ],
+    "root_folder": [
+      "1"
     ],
     "rows": [
       "list",
@@ -8274,11 +8342,13 @@
       "2026:budget",
       "2027:landing"
     ],
+    "severity": null,
     "showUnused": [
       "true",
       "false"
     ],
     "sort": null,
+    "source": null,
     "sourceColumn": [
       "budget",
       "revision",
@@ -8301,6 +8371,7 @@
     ],
     "startDate": null,
     "startYear": null,
+    "state": null,
     "status": null,
     "statuses": [
       "waiting_list",
@@ -8318,10 +8389,13 @@
     ],
     "streamIds": null,
     "table": null,
+    "table_name": null,
     "taskTypeIds": null,
     "teamId": null,
     "teamIds": null,
+    "technology": null,
     "timeZone": null,
+    "to": null,
     "top": null,
     "type": [
       "technology",
@@ -8330,6 +8404,7 @@
       "hardware"
     ],
     "tz": null,
+    "user_id": null,
     "view": [
       "fte",
       "rate"
@@ -8338,7 +8413,8 @@
     "yearGrouping": [
       "true",
       "false"
-    ]
+    ],
+    "years": null
   },
   "referenceFamilies": [
     "account",

@@ -442,7 +442,26 @@
       "split": "OPEX/CAPEX-Aufteilung",
       "preset": "Zu exportierende Felder",
       "access": "Zugriff",
-      "line": "Zeile"
+      "line": "Zeile",
+      "others": "Weitere Parameter",
+      "page": "Seite",
+      "limit": "Zeilenlimit",
+      "offset": "Erste Zeile",
+      "includeInactive": "Inaktive einbeziehen",
+      "include": "Enthaltene Details",
+      "budgetColumn": "Budgetspalte",
+      "qTables": "Gesucht in",
+      "from": "Von",
+      "to": "Bis",
+      "involvedUser": "Beteiligte Person",
+      "involvedTeam": "Beteiligtes Team",
+      "ownerTeam": "Verantwortliches Team",
+      "consolidation": {
+        "mapped": "Dem Konsolidierungsplan zugeordnet",
+        "outside": "Konsolidierungskonto fehlt im Plan",
+        "unmapped": "Ohne Konsolidierungskonto"
+      },
+      "idColumn": "ID"
     },
     "fields": {
       "accepted": "Akzeptiert",

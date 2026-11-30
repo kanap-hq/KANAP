@@ -442,7 +442,26 @@
       "split": "Répartition OPEX / CAPEX",
       "preset": "Champs à exporter",
       "access": "Accès",
-      "line": "Ligne"
+      "line": "Ligne",
+      "others": "Autres paramètres",
+      "page": "Page",
+      "limit": "Nombre maximal de lignes",
+      "offset": "Première ligne",
+      "includeInactive": "Inclure les inactifs",
+      "include": "Détails inclus",
+      "budgetColumn": "Colonne du budget",
+      "qTables": "Recherche dans",
+      "from": "Du",
+      "to": "Au",
+      "involvedUser": "Personne impliquée",
+      "involvedTeam": "Équipe impliquée",
+      "ownerTeam": "Équipe propriétaire",
+      "consolidation": {
+        "mapped": "Rattaché au plan de consolidation",
+        "outside": "Compte de consolidation absent du plan",
+        "unmapped": "Sans compte de consolidation"
+      },
+      "idColumn": "ID"
     },
     "fields": {
       "accepted": "Accepté",

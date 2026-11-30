@@ -17,7 +17,7 @@ import { auditTableOf } from '../../spend/budget-nature';
 import { ROUND_INPUT_CALCULATION_DECIMALS, ROUND_INPUT_REWRITTEN_LISTS } from '../../spend/round-inputs.util';
 import { COPIED_LINK_FAMILIES, EXPORT_QUERY_REFERENCES, auditReferenceIds, auditServerNamedFields } from '../audit-references';
 import { REFERENCE_FAMILIES } from '../record-history/families';
-import { EXPORT_PARAM_VALUES, exportRouteParams } from './audit-export-params';
+import { EXPORT_PARAM_VALUES, exportRouteParams, mergeDeclarations } from './audit-export-params';
 import { RECORD_HISTORY, type RecordHistoryRecord } from '../record-history.inventory';
 import { HISTORY_FIELDS } from '../record-history/fields';
 import { ACCOUNT_TYPE_LABELS, ENABLED_STATUS_LABELS, MILESTONE_STATUS_LABELS, PHASE_STATUS_LABELS, RISK_MODE_LABELS, TOPOLOGY_LABELS, USER_STATUS_LABELS } from '../../ai/ai-code-names';
@@ -344,6 +344,17 @@ async function main() {
     // The parameters the export routes read, from their code: each one declared, with its values.
     const exportRoutes = exportRouteParams();
     assert.deepEqual(exportRoutes.unread, [], 'every report export\'s keys are read from the code');
+    // A route that hands its whole query to a function of another file: what that function reads is read too.
+    assert.deepEqual(exportRoutes.unresolved, [], 'every function a route hands its query to is read');
+    assert.ok(exportRoutes.followed.length >= 60, `the functions the routes hand their query to are followed (${exportRoutes.followed.length})`);
+    for (const key of ['consolidationStatus', 'q_tables', 'involvedUserId', 'ownerUserId', 'alerts', 'exploited', 'estate', 'budget_column', 'limit']) {
+      assert.ok(key in exportRoutes.params, `${key}: read by the function an export route hands its query to`);
+    }
+    // A parameter with a closed list keeps it when another source names it as a record, and two lists for one parameter fail.
+    assert.deepEqual(EXPORT_PARAM_VALUES.group, ['costCenter', 'item', 'supplier']);
+    assert.deepEqual(mergeDeclarations({ a: { k: ['x'] }, b: { k: null } }), { k: ['x'] });
+    assert.deepEqual(mergeDeclarations({ a: { k: null }, b: { k: ['x'] } }), { k: ['x'] });
+    assert.throws(() => mergeDeclarations({ a: { k: ['x'] }, b: { k: ['y'] } }), /k: a and b declare different lists/);
     assert.ok(exportRoutes.routes.length >= 49, `the export routes are found (${exportRoutes.routes.length})`);
     assert.deepEqual(Object.keys(exportRoutes.params).filter((key) => !(key in EXPORT_PARAM_VALUES)), [], 'every parameter an export route reads is declared in EXPORT_PARAM_VALUES');
     for (const key of ['groupBy', 'months', 'orientation', 'selections', 'metrics', 'view', 'pairs', 'group', 'yearGrouping', 'capacityMode', 'statuses', 'showUnused', 'hiddenCategories']) {

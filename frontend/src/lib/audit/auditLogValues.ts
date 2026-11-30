@@ -60,10 +60,15 @@ export type AuditFields = {
 };
 
 /** The text of a value cell, its full value for a tooltip, and whether it is a secondary label. */
+/** A piece of a value's text: `raw` when it is shown as sent, in the technical style (a code the app has no label for). */
+export type AuditTextPart = { text: string; raw?: boolean };
+
 export type AuditValue = {
   text: string;
   title?: string;
   secondary?: boolean;
+  /** The text in pieces, when some of it is shown as sent. */
+  parts?: AuditTextPart[];
 };
 
 export type AuditValueContext = {
@@ -1820,7 +1825,49 @@ const EXPORT_PARAM_LABEL_KEYS: Record<string, string> = {
   access: 'auditLogs.exportParams.access',
   id: 'auditLogs.exportParams.line',
   line: 'auditLogs.exportParams.line',
+  // The lists' own parameters, as the services the export routes hand their query to read them.
+  page: 'auditLogs.exportParams.page',
+  limit: 'auditLogs.exportParams.limit',
+  offset: 'auditLogs.exportParams.offset',
+  years: 'ops:operations.budgetFile.years',
+  include_inactive: 'auditLogs.exportParams.includeInactive',
+  include: 'auditLogs.exportParams.include',
+  consolidationStatus: 'master-data:accounts.sections.consolidation',
+  budget_column: 'auditLogs.exportParams.budgetColumn',
+  q_tables: 'auditLogs.exportParams.qTables',
+  table_name: 'auditLogs.columns.table',
+  action: 'auditLogs.columns.action',
+  from: 'auditLogs.exportParams.from',
+  to: 'auditLogs.exportParams.to',
+  involvedUserId: 'auditLogs.exportParams.involvedUser',
+  involvedTeamId: 'auditLogs.exportParams.involvedTeam',
+  ownerTeamId: 'auditLogs.exportParams.ownerTeam',
+  // The vulnerabilities list's choices and columns, as the page names them.
+  alerts: 'it:pages.vulnerabilities.alerts.label',
+  exploited: 'it:pages.vulnerabilities.shortcut.exploitedOnly',
+  estate: 'it:pages.vulnerabilities.estateFilter.label',
+  epss: 'it:pages.vulnerabilities.columns.epss',
+  technology: 'it:pages.vulnerabilities.columns.technology',
+  asset: 'it:pages.vulnerabilities.columns.servers',
+  application: 'it:pages.vulnerabilities.columns.applications',
+  // The knowledge list's folder: the library's root.
+  root_folder: 'knowledge:folderTree.libraryRoot',
 };
+
+/** A parameter one list names differently: the vulnerabilities' state is a review state, the audit log's source its own. */
+const EXPORT_FAMILY_PARAM_LABEL_KEYS: Readonly<Record<string, Record<string, string>>> = {
+  vulnerabilities: {
+    state: 'it:pages.vulnerabilities.columns.state',
+    severity: 'it:pages.vulnerabilities.columns.severity',
+  },
+  'audit-logs': {
+    source: 'auditLogs.columns.source',
+    user_id: 'auditLogs.columns.user',
+  },
+};
+
+/** Parameters whose values are audited tables, named as the audit log names them. */
+const EXPORT_TABLE_PARAMS = new Set(['q_tables', 'table_name']);
 
 /** Budget-file and report column codes, to the label the budget screens use. */
 const EXPORT_COLUMN_LABEL_KEYS: Record<string, string> = {
@@ -1911,6 +1958,43 @@ const EXPORT_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
     application: 'it:pages.endOfSupport.types.application',
     hardware: 'it:pages.endOfSupport.types.hardware',
   },
+  // A portfolio list's status scope: every status.
+  status: {
+    all: 'common:labels.all',
+  },
+  // A report's CSV table, named as the report names it.
+  table: {
+    detailed: 'ops:reports.globalChargeback.detailedAllocations',
+    teams: 'portfolio:planning.roadmap.occupation.teams',
+  },
+  // A budget report's grouping: the cost center, the line or the supplier.
+  group: {
+    costCenter: 'ops:reports.filters.costCenter',
+    item: 'auditLogs.fields.spend_item_id',
+    supplier: 'auditLogs.fields.supplier_id',
+  },
+  consolidationStatus: {
+    mapped: 'auditLogs.exportParams.consolidation.mapped',
+    outside: 'auditLogs.exportParams.consolidation.outside',
+    unmapped: 'auditLogs.exportParams.consolidation.unmapped',
+  },
+  alerts: {
+    included: 'it:pages.vulnerabilities.alerts.included',
+    excluded: 'it:pages.vulnerabilities.alerts.excluded',
+    all: 'it:pages.vulnerabilities.alerts.all',
+  },
+  exploited: {
+    yes: 'auditLogs.values.yes',
+    no: 'auditLogs.values.no',
+  },
+  state: {
+    to_review: 'it:pages.vulnerabilities.states.to_review',
+    handled: 'it:pages.vulnerabilities.states.handled',
+    not_affected: 'it:pages.vulnerabilities.states.not_affected',
+  },
+  action: Object.fromEntries(['create', 'update', 'delete', 'export', 'import', 'login', 'logout'].map((code) => [code, `auditLogs.actions.${code}`])),
+  // The audit log's sources.
+  source: Object.fromEntries(['ai_chat', 'budget_file', 'import', 'screen', 'system', 'user', 'webhook'].map((code) => [code, `auditLogs.sources.${code}`])),
   // The increases and decreases report's toggle.
   direction: {
     increase: 'ops:reports.opexDelta.increases',
@@ -1920,10 +2004,10 @@ const EXPORT_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
 };
 
 /** Parameters sent as `true` or `false` (a checkbox of the page): Yes or No. */
-const EXPORT_FLAG_PARAMS = new Set(['all', 'includeDisabled', 'amounts', 'allocations', 'overwrite', 'includeCompanies', 'includeDepartments', 'yearGrouping', 'showUnused']);
+const EXPORT_FLAG_PARAMS = new Set(['all', 'includeDisabled', 'amounts', 'allocations', 'overwrite', 'includeCompanies', 'includeDepartments', 'yearGrouping', 'showUnused', 'estate', 'root_folder', 'active', 'include_inactive']);
 
 /** Parameters whose values are budget columns or metrics, named as the budget screens name them. */
-const EXPORT_COLUMN_PARAMS = new Set(['columns', 'metric', 'metrics', 'sourceColumn', 'destinationColumn', 'column', 'companyMetrics', 'sourceMetric', 'destinationMetric']);
+const EXPORT_COLUMN_PARAMS = new Set(['columns', 'metric', 'metrics', 'sourceColumn', 'destinationColumn', 'column', 'companyMetrics', 'sourceMetric', 'destinationMetric', 'budget_column']);
 
 /** Parameters whose values are a year and a budget column (`2026:budget`): the year, then the column as the budget screens name it. */
 const EXPORT_YEAR_COLUMN_PARAMS = new Set(['selections', 'pairs']);
@@ -1941,7 +2025,32 @@ const EXPORT_LANGUAGE_NAMES: Record<string, string> = {
   es: 'Español',
 };
 
-type ExportPiece = { text: string; title?: string };
+/**
+ * A piece of an export's detail: plain text in the reader's language, and the parts shown as sent
+ * (`raw`: a parameter or a value the app has no label for, in the technical style).
+ */
+type ExportPiece = { parts: AuditTextPart[]; title?: string };
+
+function plainPiece(text: string, title?: string): ExportPiece {
+  return { parts: text ? [{ text }] : [], title };
+}
+
+function pieceText(piece: ExportPiece): string {
+  return piece.parts.map((part) => part.text).join('');
+}
+
+/** Pieces one after the other, with a plain separator, their tooltips kept. Null when none carries text. */
+function joinPieces(pieces: ExportPiece[], separator = ', '): ExportPiece | null {
+  const kept = pieces.filter((piece) => pieceText(piece).trim() !== '');
+  if (kept.length === 0) return null;
+  const parts: AuditTextPart[] = [];
+  kept.forEach((piece, index) => {
+    if (index > 0) parts.push({ text: separator });
+    parts.push(...piece.parts);
+  });
+  const titles = kept.flatMap((piece) => (piece.title ? piece.title.split('\n') : []));
+  return { parts, title: titles.length > 0 ? titles.join('\n') : undefined };
+}
 
 function isFrenchLocale(locale: string): boolean {
   return locale.toLowerCase().split('-')[0] === 'fr';
@@ -1949,6 +2058,11 @@ function isFrenchLocale(locale: string): boolean {
 
 function exportPair(name: string, value: string, locale: string): string {
   return isFrenchLocale(locale) ? `${name} : ${value}` : `${name}: ${value}`;
+}
+
+/** "Name: value" with pieces: the name plain or as sent, the value as its pieces say. */
+function pairPiece(name: ExportPiece, value: ExportPiece, locale: string): ExportPiece {
+  return joinPieces([name, value], isFrenchLocale(locale) ? ' : ' : ': ') ?? name;
 }
 
 function splitComma(text: string): string[] {
@@ -1987,24 +2101,53 @@ function asItemList(value: unknown): string[] | null {
   }
 }
 
+const UUID_IN_TEXT = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
 /**
  * A parameter's text, each id in it named as the API named it for this entry (`referenced_records`:
  * a record by its reference and name, its kind alone for a reader who may not read its family);
- * an id the API did not name reads "Identifier", the id in the tooltip.
+ * an id the API did not name reads "Identifier", the id in the tooltip. The text around the ids is
+ * plain, or shown as sent when `raw`.
  */
-function maskUuids(text: string, context: AuditValueContext): ExportPiece {
+function maskUuids(text: string, context: AuditValueContext, raw = false): ExportPiece {
   const titles: string[] = [];
-  const replaced = text.replace(
-    /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
-    (id) => {
-      const named = referencedText(context, id);
-      if (named) return named.text;
-      titles.push(id);
-      return context.t('auditLogs.values.identifier');
-    },
-  );
-  return { text: replaced, title: titles.length > 0 ? titles.join('\n') : undefined };
+  const parts: AuditTextPart[] = [];
+  let last = 0;
+  const around = (chunk: string) => {
+    if (chunk) parts.push(raw ? { text: chunk, raw: true } : { text: chunk });
+  };
+  for (const match of text.matchAll(UUID_IN_TEXT)) {
+    around(text.slice(last, match.index));
+    const named = referencedText(context, match[0]);
+    if (named) parts.push({ text: named.text });
+    else {
+      titles.push(match[0]);
+      parts.push({ text: context.t('auditLogs.values.identifier') });
+    }
+    last = (match.index ?? 0) + match[0].length;
+  }
+  around(text.slice(last));
+  return { parts, title: titles.length > 0 ? titles.join('\n') : undefined };
 }
+
+/** A value shown as sent, in the technical style: a code the app has no label for. */
+function rawValue(code: string, context: AuditValueContext): ExportPiece {
+  return maskUuids(code, context, true);
+}
+
+/**
+ * A value the person typed or picked rather than a code: a number, a year, a date, ids. Read as it
+ * is, in plain text; any other value without a label is shown as sent.
+ */
+function isFreeValue(code: string): boolean {
+  const text = code.trim();
+  if (/^-?\d+(\.\d+)?$/.test(text)) return true;
+  if (/^\d{4}-\d{2}(-\d{2})?([T ][\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/.test(text)) return true;
+  return text.replace(UUID_IN_TEXT, '').replace(/[\s,]/g, '') === '' && text !== '';
+}
+
+/** Parameters whose values are the person's own text: a search, a time zone. */
+const EXPORT_FREE_TEXT_PARAMS = new Set(['q', 'tz', 'timeZone']);
 
 /**
  * A report's pick of a dimension and its value (`analytics=<dimension id>:<value id or none>`) and
@@ -2012,22 +2155,13 @@ function maskUuids(text: string, context: AuditValueContext): ExportPiece {
  */
 function exportPairToken(key: string, code: string, context: AuditValueContext): ExportPiece | null {
   const [first, second] = code.split(':').map((part) => part.trim());
-  if (key === 'group') return first === 'axis' && second ? maskUuids(second, context) : null;
-  if (key !== 'analytics' || !first || !second) return null;
+  if (key === 'group') return first === 'axis' && second && isFreeValue(second) ? maskUuids(second, context) : null;
+  if (key !== 'analytics' || !first || !second || !isFreeValue(first)) return null;
   const axis = maskUuids(first, context);
-  const value = second === 'none' ? { text: screenLabel(context, 'ops:reports.filters.analyticsNone') ?? second } : maskUuids(second, context);
-  const titles = [axis.title, value.title].filter(Boolean);
-  return { text: exportPair(axis.text, value.text, context.locale), title: titles.length > 0 ? titles.join('\n') : undefined };
-}
-
-function joinPieces(pieces: ExportPiece[]): ExportPiece | null {
-  const kept = pieces.filter((piece) => piece.text.trim() !== '');
-  if (kept.length === 0) return null;
-  const titles = kept.flatMap((piece) => (piece.title ? piece.title.split('\n') : []));
-  return {
-    text: kept.map((piece) => piece.text).join(', '),
-    title: titles.length > 0 ? titles.join('\n') : undefined,
-  };
+  const value = second === 'none'
+    ? plainPiece(screenLabel(context, 'ops:reports.filters.analyticsNone') ?? second)
+    : isFreeValue(second) ? maskUuids(second, context) : rawValue(second, context);
+  return pairPiece(axis, value, context.locale);
 }
 
 function storedFieldLabel(field: string, context: AuditValueContext): string | null {
@@ -2045,17 +2179,89 @@ function columnLabel(code: string, context: AuditValueContext): string | null {
   return storedFieldLabel(folded, context) ?? storedFieldLabel(code.trim(), context);
 }
 
-function paramLabel(key: string, context: AuditValueContext): string {
+/**
+ * The audited table of the list an export holds (`resource`): its columns and codes are read as
+ * that list's. A report or an operation has none.
+ */
+const EXPORT_RESOURCE_TABLES: Readonly<Record<string, string>> = {
+  accounts: 'accounts',
+  'chart-of-accounts/accounts': 'accounts',
+  'analytics-categories': 'analytics_categories',
+  applications: 'applications',
+  assets: 'assets',
+  'audit-logs': 'audit_log',
+  'business-processes': 'business_processes',
+  companies: 'companies',
+  contacts: 'contacts',
+  contracts: 'contracts',
+  'contracts/compliance-register': 'contracts',
+  'cost-centers': 'cost_centers',
+  departments: 'departments',
+  incidents: 'incidents',
+  'portfolio/projects': 'portfolio_projects',
+  'portfolio/requests': 'portfolio_requests',
+  suppliers: 'suppliers',
+  tasks: 'tasks',
+  users: 'users',
+  vulnerabilities: 'technology_vulnerabilities',
+};
+
+/** The columns of a list export as the list's CSV names them (`common:csv.fields.<list>.<field>`), and the list's own column labels. */
+const EXPORT_RESOURCE_CSV_FIELDS: Readonly<Record<string, string>> = {
+  'portfolio/projects': 'portfolio_projects',
+  'portfolio/requests': 'portfolio_requests',
+  'technologies/application-links': 'technologies_application-links',
+  'technologies/asset-links': 'technologies_asset-links',
+};
+const EXPORT_RESOURCE_COLUMN_KEYS: Readonly<Record<string, Record<string, string>>> = {
+  contracts: { next_due_date: 'ops:contracts.columns.nextDue' },
+};
+
+/** The export's context with the table of the list it holds, when it holds one. */
+function familyContext(context: AuditValueContext): AuditValueContext {
+  const resource = isPlainObject(context.snapshot) ? context.snapshot.resource : undefined;
+  const table = typeof resource === 'string' ? EXPORT_RESOURCE_TABLES[resource] : undefined;
+  return table ? { ...context, table } : context;
+}
+
+/** The label of a list's column (a filter, a sort, an exported column), from the list's own field labels. Null when the app has none. */
+function columnName(field: string, context: AuditValueContext): string | null {
+  const resource = isPlainObject(context.snapshot) && typeof context.snapshot.resource === 'string' ? context.snapshot.resource : null;
+  if (resource) {
+    const own = EXPORT_RESOURCE_COLUMN_KEYS[resource]?.[field];
+    const csv = screenLabel(context, own ?? `common:csv.fields.${EXPORT_RESOURCE_CSV_FIELDS[resource] ?? resource}.${field}`);
+    if (csv) return csv;
+  }
+  const family = familyContext(context);
+  if (family.table && family.table !== context.table) {
+    const label = auditFieldLabel(field, context.t, family.table);
+    if (label !== field) return label;
+  }
+  const label = storedFieldLabel(field, context) ?? columnLabel(field, context);
+  if (label) return label;
+  // The row's own id, and the name a list shows for a linked record (`supplier_name`, `task_type_name`): the record's label.
+  if (field === 'id') return screenLabel(context, 'auditLogs.exportParams.idColumn');
+  const linked = /^(.+)_name$/.exec(field);
+  return linked ? columnName(`${linked[1]}_id`, context) : null;
+}
+
+function filterName(field: string, context: AuditValueContext): ExportPiece {
+  const label = columnName(field, context);
+  return label ? plainPiece(label) : rawValue(field, context);
+}
+
+/** The label of a parameter the app knows. Null for any other: it goes to "Other parameters". */
+function paramLabel(key: string, context: AuditValueContext): string | null {
+  const resource = isPlainObject(context.snapshot) ? context.snapshot.resource : undefined;
+  const own = typeof resource === 'string' ? EXPORT_FAMILY_PARAM_LABEL_KEYS[resource]?.[key] : undefined;
+  const ownLabel = own ? screenLabel(context, own) : null;
+  if (ownLabel) return ownLabel;
   const mapped = EXPORT_PARAM_LABEL_KEYS[key];
   if (mapped) {
     const label = screenLabel(context, mapped);
     if (label) return label;
   }
-  return storedFieldLabel(key, context) ?? storedFieldLabel(enumFieldName(key), context) ?? key;
-}
-
-function filterName(field: string, context: AuditValueContext): string {
-  return storedFieldLabel(field, context) ?? columnLabel(field, context) ?? field;
+  return storedFieldLabel(key, context) ?? storedFieldLabel(enumFieldName(key), context);
 }
 
 function flagText(code: string, context: AuditValueContext): string | null {
@@ -2064,54 +2270,68 @@ function flagText(code: string, context: AuditValueContext): string | null {
   return null;
 }
 
-/** One parameter token: its screen label when one exists, else the stored text with ids masked. */
+/**
+ * One parameter token: its screen label when one exists; a value the person typed or picked as it
+ * is; any other value shown as sent, in the technical style.
+ */
 function oneParamToken(key: string, part: string, context: AuditValueContext): ExportPiece {
   const code = part.trim();
-  if (!code) return { text: '' };
+  if (!code) return plainPiece('');
   if (EXPORT_FLAG_PARAMS.has(key)) {
     const flag = flagText(code, context);
-    if (flag) return { text: flag };
+    if (flag) return plainPiece(flag);
   }
   if (key === 'statuses') {
     const status = portfolioStatusLabel(code, context);
-    if (status) return { text: status };
+    if (status) return plainPiece(status);
   }
   const yearColumn = EXPORT_YEAR_COLUMN_PARAMS.has(key) ? /^(\d{4}):(.+)$/.exec(code) : null;
-  if (yearColumn) return { text: `${yearColumn[1]} ${columnLabel(yearColumn[2], context) ?? yearColumn[2]}` };
+  if (yearColumn) {
+    const column = columnLabel(yearColumn[2], context);
+    return column ? plainPiece(`${yearColumn[1]} ${column}`) : joinPieces([plainPiece(yearColumn[1]), rawValue(yearColumn[2], context)], ' ')!;
+  }
   if (key === 'language' || key === 'lang') {
     const name = EXPORT_LANGUAGE_NAMES[code.toLowerCase()];
-    if (name) return { text: name };
+    if (name) return plainPiece(name);
   }
   if (EXPORT_COLUMN_PARAMS.has(key)) {
     const label = columnLabel(code, context);
-    if (label) return { text: label };
+    if (label) return plainPiece(label);
+  }
+  // The tables an audit log search or list names, as the audit log names them.
+  if (EXPORT_TABLE_PARAMS.has(key)) {
+    const label = screenLabel(context, `auditLogs.tableNames.${code}`);
+    if (label) return plainPiece(label);
   }
   // The columns a list export holds, named as the list names them.
-  if (key === 'fields') return { text: filterName(code, context) };
-  // A sort: its column and its direction (`created_at:DESC`).
-  const sort = key === 'sort' ? /^(.+?):(asc|desc)$/i.exec(code) : null;
-  if (sort) {
-    const direction = screenLabel(context, `auditLogs.values.sortDirection.${sort[2].toLowerCase()}`) ?? sort[2];
-    return { text: `${filterName(sort[1], context)}, ${direction}` };
+  if (key === 'fields') return filterName(code, context);
+  // A sort: its column and its direction (`created_at:DESC`), or its column alone.
+  if (key === 'sort') {
+    const sort = /^(.+?)(?::(asc|desc))?$/i.exec(code)!;
+    const column = filterName(sort[1], context);
+    if (!sort[2]) return column;
+    const direction = screenLabel(context, `auditLogs.values.sortDirection.${sort[2].toLowerCase()}`);
+    return joinPieces([column, direction ? plainPiece(direction) : rawValue(sort[2], context)])!;
   }
   const mapped = EXPORT_VALUE_LABEL_KEYS[key]?.[code] ?? EXPORT_VALUE_LABEL_KEYS[key]?.[code.toLowerCase()];
   if (mapped) {
     const label = screenLabel(context, mapped);
-    if (label) return { text: label };
+    if (label) return plainPiece(label);
   }
   const pair = exportPairToken(key, code, context);
   if (pair) return pair;
-  // A search, a sort and a time zone are the person's text, not a code.
-  if (key !== 'q' && key !== 'sort' && key !== 'tz' && key !== 'amountYears') {
-    const enumerated = enumerationLabel(enumFieldName(key), code, context);
-    if (enumerated) return { text: enumerated };
+  if (EXPORT_FREE_TEXT_PARAMS.has(key)) return maskUuids(code, context);
+  if (key !== 'amountYears') {
+    // A code of the list the export holds, else of the field's own list.
+    const enumerated = enumerationLabel(enumFieldName(key), code, familyContext(context)) ?? enumerationLabel(enumFieldName(key), code, context);
+    if (enumerated) return plainPiece(enumerated);
   }
-  return maskUuids(code, context);
+  return isFreeValue(code) && !EXPORT_VALUE_LABEL_KEYS[key] ? maskUuids(code, context) : rawValue(code, context);
 }
 
 function paramTokens(key: string, value: unknown, context: AuditValueContext): ExportPiece | null {
   if (typeof value === 'boolean') {
-    return { text: context.t(value ? 'auditLogs.values.yes' : 'auditLogs.values.no') };
+    return plainPiece(context.t(value ? 'auditLogs.values.yes' : 'auditLogs.values.no'));
   }
   if (value === null || value === undefined) return null;
   const items = asItemList(value);
@@ -2119,49 +2339,74 @@ function paramTokens(key: string, value: unknown, context: AuditValueContext): E
   if (typeof value === 'string' || typeof value === 'number') {
     return joinPieces(splitComma(String(value)).map((part) => oneParamToken(key, part, context)));
   }
-  return maskUuids(compactJson(value), context);
+  return rawValue(compactJson(value), context);
 }
 
-function filterToken(field: string, value: unknown, context: AuditValueContext): ExportPiece {
+/**
+ * One value of a column filter: its label in the list the export holds; a name, a number or a
+ * date as it is; a code of a field the app lists, without a label, as sent.
+ */
+function filterToken(field: string, value: unknown, typed: boolean, context: AuditValueContext): ExportPiece {
   if (value === null || value === undefined || String(value).trim() === '') {
-    return { text: screenLabel(context, 'common:filters.blank') ?? DASH };
+    return plainPiece(screenLabel(context, 'common:filters.blank') ?? DASH);
   }
   const raw = String(value).trim();
-  return maskUuids(enumerationLabel(field, raw, context) ?? raw, context);
+  const family = familyContext(context);
+  const label = enumerationLabel(field, raw, family) ?? enumerationLabel(field, raw, context);
+  if (label) return plainPiece(label);
+  // The text a person typed in a column's filter, or a name picked in its list.
+  if (typed || isFreeValue(raw) || !auditEnumeratedField(field, family.table)) return maskUuids(raw, context);
+  return rawValue(raw, context);
 }
 
 /** One column filter: its values, or the text it matches. Null when it carries nothing readable. */
 function filterPiece(field: string, filter: unknown, context: AuditValueContext): ExportPiece | null {
   if (isPlainObject(filter)) {
     if (Array.isArray(filter.values)) {
-      return joinPieces(filter.values.map((item) => filterToken(field, item, context)));
+      return joinPieces(filter.values.map((item) => filterToken(field, item, false, context)));
     }
     if (filter.filter !== undefined && filter.filter !== null && String(filter.filter).trim() !== '') {
-      return filterToken(field, filter.filter, context);
+      return filterToken(field, filter.filter, true, context);
     }
     if (filter.type === 'blank' || filter.type === 'notBlank') {
       const key = filter.type === 'blank' ? 'common:filters.blank' : 'common:filters.date.notBlank';
-      return { text: screenLabel(context, key) ?? String(filter.type) };
+      return plainPiece(screenLabel(context, key) ?? String(filter.type));
     }
     return null;
   }
   if (filter === null || filter === undefined || filter === '') return null;
-  return filterToken(field, filter, context);
+  return filterToken(field, filter, false, context);
+}
+
+/** A parameter the app has no label for, as sent (`key=value`): ids still named. */
+function otherParamPiece(key: string, value: unknown, context: AuditValueContext): ExportPiece {
+  const sent = Array.isArray(value)
+    ? value.map((item) => (item == null ? '' : String(item))).join(',')
+    : isPlainObject(value) ? compactJson(value) : String(value ?? '');
+  return joinPieces([rawValue(`${key}=`, context), rawValue(sent, context)], '') ?? rawValue(`${key}=`, context);
+}
+
+/** French spacing on the plain parts: the parts shown as sent stay as sent. */
+function spacedParts(parts: AuditTextPart[], locale: string): AuditTextPart[] {
+  if (!isFrenchLocale(locale)) return parts;
+  return parts.map((part) => (part.raw ? part : { text: frenchSpacing(part.text) }));
 }
 
 /**
  * An export's parameters as "name: value" lines. Column and filter names use their screen label
- * when one exists. `ctx` and `truncated` stay in the raw JSON.
+ * when one exists. The parameters the app has no label for close the list on one "Other
+ * parameters" line, as sent; a value without a label is shown as sent after its parameter's name.
+ * `ctx` and `truncated` stay in the raw JSON.
  */
 function formatExportQuery(query: Record<string, unknown>, context: AuditValueContext): AuditValue {
-  const lines: string[] = [];
-  const titles: string[] = [];
+  const lines: ExportPiece[] = [];
+  const others: ExportPiece[] = [];
   for (const [key, value] of Object.entries(query)) {
     if (EXPORT_CONTEXT_KEYS.has(key)) continue;
     // The export of a selection: how many records, never which ones.
     if (key === 'ids') {
       const count = (asItemList(value) ?? splitComma(String(value ?? ''))).filter((id) => id.trim() !== '').length;
-      if (count > 0) lines.push(context.t('auditLogs.exportParams.selected', { count }));
+      if (count > 0) lines.push(plainPiece(context.t('auditLogs.exportParams.selected', { count })));
       continue;
     }
     if (key === 'filters') {
@@ -2169,23 +2414,28 @@ function formatExportQuery(query: Record<string, unknown>, context: AuditValueCo
       if (model) {
         for (const [field, filter] of Object.entries(model)) {
           const piece = filterPiece(field, filter, context);
-          if (!piece) continue;
-          lines.push(exportPair(filterName(field, context), piece.text, context.locale));
-          if (piece.title) titles.push(piece.title);
+          if (piece) lines.push(pairPiece(filterName(field, context), piece, context.locale));
         }
         continue;
       }
     }
+    const label = paramLabel(key, context);
+    if (!label) {
+      if (value !== null && value !== undefined && String(value).trim() !== '') others.push(otherParamPiece(key, value, context));
+      continue;
+    }
     const piece = paramTokens(key, value, context);
-    if (!piece) continue;
-    lines.push(exportPair(paramLabel(key, context), piece.text, context.locale));
-    if (piece.title) titles.push(piece.title);
+    if (piece) lines.push(pairPiece(plainPiece(label), piece, context.locale));
   }
-  if (lines.length === 0) return { text: DASH };
-  const text = lines.join('\n');
+  const other = joinPieces(others);
+  if (other) lines.push(pairPiece(plainPiece(context.t('auditLogs.exportParams.others')), other, context.locale));
+  const all = joinPieces(lines, '\n');
+  if (!all) return { text: DASH };
+  const parts = spacedParts(all.parts, context.locale);
   return {
-    text: isFrenchLocale(context.locale) ? frenchSpacing(text) : text,
-    title: titles.length > 0 ? titles.join('\n') : undefined,
+    text: parts.map((part) => part.text).join(''),
+    title: all.title,
+    ...(parts.some((part) => part.raw) ? { parts } : {}),
   };
 }
 
@@ -2203,7 +2453,7 @@ function formatExportValue(value: unknown, field: string, context: AuditValueCon
     return { text: label ?? (text || DASH) };
   }
   if (field === 'format' && (typeof value === 'string' || typeof value === 'number')) {
-    const label = oneParamToken('format', String(value), context).text;
+    const label = pieceText(oneParamToken('format', String(value), context));
     const stored = String(value).trim();
     if (label && label !== stored) return { text: label };
     return null;
