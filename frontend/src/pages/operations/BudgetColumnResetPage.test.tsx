@@ -538,7 +538,7 @@ describe('BudgetColumnResetPage', () => {
     await clickWhenEnabled('operations.columnReset.effects.clear 2');
     expect(grid.props.rowData).toHaveLength(2);
     const before = post.mock.calls.length;
-    fireEvent.click(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' }));
+    await clickWhenEnabled('operations.columnReset.clearColumn');
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('operations.columnReset.clearDone:2'));
     // The lines are read again after the clear.
     await waitFor(() => expect(post.mock.calls.length).toBeGreaterThanOrEqual(before + 2));
@@ -610,7 +610,7 @@ describe('BudgetColumnResetPage', () => {
     await chooseColumn('ops:operations.budgetColumns.budget');
     await screen.findByTestId('row-c-2');
     const before = post.mock.calls.length;
-    fireEvent.click(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' }));
+    await clickWhenEnabled('operations.columnReset.clearColumn');
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('operations.columnReset.clearDone:2'));
     await waitFor(() => expect(post.mock.calls.length).toBeGreaterThanOrEqual(before + 2));
     await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
