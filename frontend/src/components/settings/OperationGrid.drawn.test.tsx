@@ -475,22 +475,29 @@ describe('OperationGrid, drawn', () => {
     expect(await hover(nameCell('2'))).toBe('Gamma');
   }, 15000);
 
-  it('says once in the console, some seconds after, what the grid does not show of an image it cannot draw', async () => {
-    // A browser that never reports the grid's width: the columns wait for it, the image is never drawn.
+  // The wait is a care of the display: it never holds the operation. An image the grid never shows is said
+  // drawn at the delay, once, with the reason in the console; an image given meanwhile takes the place of the
+  // one awaited, and its own delay starts.
+  it('says an image it cannot draw drawn at the delay, once, and says in the console why', async () => {
+    // A browser that never reports the grid's width: the columns wait for it, the grid never shows the image.
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       const onDrawn = vi.fn();
-      render(draw(rows('Alpha'), 'a', onDrawn));
+      const view = render(draw(rows('Alpha'), 'a', onDrawn));
       await act(async () => { vi.advanceTimersByTime(OPERATION_DRAW_DIAGNOSIS_MS - 100); });
-      expect(warn).not.toHaveBeenCalled();
+      // Another image before the delay: it replaces the one awaited, and the delay starts again.
+      view.rerender(draw(rows('Alpha', 'Beta'), 'b', onDrawn));
+      await act(async () => { vi.advanceTimersByTime(OPERATION_DRAW_DIAGNOSIS_MS - 100); });
+      expect({ said: onDrawn.mock.calls, warned: warn.mock.calls.length }).toEqual({ said: [], warned: 0 });
       await act(async () => { vi.advanceTimersByTime(200); });
-      expect(onDrawn).not.toHaveBeenCalled();
+      expect(onDrawn.mock.calls.map(([key]) => key)).toEqual(['b']);
       expect(warn).toHaveBeenCalledTimes(1);
-      expect(warn.mock.calls[0][0]).toMatch(/the image a is not drawn 5 s after it was given: the columns are sized for a width of null, the grid is 0 wide/);
+      // The reason, as the grid is at that moment: its width never reported, or the rows of the new image still queued.
+      expect(warn.mock.calls[0][0]).toMatch(/the image b is not drawn 5 s after it was given, said drawn anyway: (the columns are sized for a width of null, the grid is 0 wide|AG Grid still has rows or cells to draw)$/);
       await act(async () => { vi.advanceTimersByTime(3 * OPERATION_DRAW_DIAGNOSIS_MS); });
-      expect(warn).toHaveBeenCalledTimes(1);
+      expect({ said: onDrawn.mock.calls.length, warned: warn.mock.calls.length }).toEqual({ said: 1, warned: 1 });
     } finally {
       vi.useRealTimers();
       warn.mockRestore();

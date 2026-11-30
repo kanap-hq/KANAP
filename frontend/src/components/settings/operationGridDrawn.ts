@@ -24,7 +24,10 @@ export type OperationGridTarget = {
 /** What one drawing is: an image, in its layout, with the lines shown. */
 const drawing = (target: OperationGridTarget) => `${target.key}\u0001${target.layout ?? ''}\u0001${target.lines ?? ''}`;
 
-/** How long after an image was given a wait that has not ended is diagnosed in the console (never in production). */
+/**
+ * How long after an image was given a wait that has not ended stops: the image is said drawn anyway, and the
+ * console says why (never in production).
+ */
 export const OPERATION_DRAW_DIAGNOSIS_MS = 5000;
 
 /** The attribute each cell's rendering sets to the key of the image it drew (`OperationGrid`). */
@@ -203,8 +206,9 @@ export function operationGridMismatch(api: GridApi, root: HTMLElement, target: O
  * Looked at after each of AG Grid's events (they come after the work that raised them), each change of
  * the grid's page, after each frame in which AG Grid still had rows or cells to draw, and as soon as the
  * image is given: an image whose lines the grid already holds is drawn at once. An image given meanwhile
- * replaces the one awaited, so the lines of a former image never say the new one drawn. Nothing waits on a
- * clock.
+ * replaces the one awaited, so the lines of a former image never say the new one drawn. The wait is a care
+ * of the display and never holds the operation: an image still not shown `OPERATION_DRAW_DIAGNOSIS_MS`
+ * after it was given is said drawn anyway.
  */
 export function useOperationGridDrawn({ api, root, target, onDrawn }: {
   api: GridApi | null;
@@ -218,7 +222,6 @@ export function useOperationGridDrawn({ api, root, target, onDrawn }: {
   onDrawnRef.current = onDrawn;
   const observerRef = useRef<MutationObserver | null>(null);
   const frameRef = useRef<number | null>(null);
-  const warned = useRef<string | null>(null);
   const grid = useRef({ api, root });
   grid.current = { api, root };
 
@@ -247,19 +250,23 @@ export function useOperationGridDrawn({ api, root, target, onDrawn }: {
     look();
   }, [target?.key, target?.layout, target?.lines, target?.rowData, target?.columnDefs, target?.pinnedBottomRowData, target?.width, look]);
 
-  // Outside production, an image still not drawn some seconds after it was given says once, in the
-  // console, what the grid does not show yet. It never says the image drawn in the grid's place.
+  // An image still not drawn some seconds after it was given is said drawn anyway, in every build: the page
+  // lets its frame go and its operation runs. Outside production, the console says what the grid did not
+  // show. An image given meanwhile replaces the one awaited, and its own delay starts.
   useEffect(() => {
-    if (import.meta.env.PROD || !target || drawing(target) === said.current) return undefined;
-    const { key } = target;
+    if (!target || drawing(target) === said.current) return undefined;
     const awaitedDrawing = drawing(target);
     const timer = setTimeout(() => {
       const image = awaited.current;
-      const { api: shown, root: page } = grid.current;
-      if (!image || drawing(image) !== awaitedDrawing || warned.current === awaitedDrawing) return;
-      warned.current = awaitedDrawing;
-      const why = shown && page ? operationGridMismatch(shown, page, image) : 'the grid is not ready';
-      console.warn(`OperationGrid: the image ${key} is not drawn ${OPERATION_DRAW_DIAGNOSIS_MS / 1000} s after it was given: ${why}`);
+      if (!image || drawing(image) !== awaitedDrawing) return;
+      if (!import.meta.env.PROD) {
+        const { api: shown, root: page } = grid.current;
+        const why = shown && page ? operationGridMismatch(shown, page, image) : 'the grid is not ready';
+        console.warn(`OperationGrid: the image ${image.key} is not drawn ${OPERATION_DRAW_DIAGNOSIS_MS / 1000} s after it was given, said drawn anyway: ${why}`);
+      }
+      awaited.current = null;
+      said.current = awaitedDrawing;
+      onDrawnRef.current?.(image.key, image.layout, image.lines);
     }, OPERATION_DRAW_DIAGNOSIS_MS);
     return () => clearTimeout(timer);
   }, [target?.key, target?.layout, target?.lines, target?.rowData, target?.columnDefs, target?.pinnedBottomRowData, target?.width]);
