@@ -533,6 +533,15 @@ function testWhereASettingIsSetIsARead() {
     'Wo kann ich die Reporting-Währung ändern?',
     '¿Dónde se configura la moneda de reporting?',
     '¿Dónde puedo cambiar la moneda de reporting?',
+    'Où dois-je changer la devise ?',
+    'Where should I set the currency?',
+    'Wo ändere ich die Währung?',
+    '¿Dónde cambio la moneda?',
+    'Where can you change the currency?',
+    'Where would you set the reporting currency?',
+    '¿Dónde puedes cambiar la moneda?',
+    'Wo ändere ich bitte die Sprache?',
+    '¿Dónde se puede cambiar la moneda de reporting?',
   ]) {
     const profile = selectAiContextProfile(prompt);
     assert.equal(profile.promptMode, 'read', `${prompt}: ${profile.name}`);
@@ -590,6 +599,67 @@ const WRITES_OPENING_WITH_WHERE: Array<[string, string]> = [
     ['¿Dónde está el proyecto Migración SAP, puedes cambiar su estado?', 'read_query'],
     ['¿Dónde está la moneda, por favor cámbiala a USD?', 'read_query'],
 ];
+
+// The cross product of "where" openings, joining words and write requests, in the four languages:
+// each keeps the profile it had before find_setting, which depends on the request alone (taken from
+// the classifier of that version).
+const WHERE_WRITES: Record<'en' | 'fr' | 'de' | 'es', { openings: string[]; joins: string[]; requests: Array<[string, string, string]> }> = {
+  en: {
+    openings: ['Where is {o}', 'Where do I find {o}', 'Where can I see {o}'],
+    joins: [', ', '; ', ': ', ' and ', ', please ', ', kindly ', ', can you ', ', I need you to ', ', I\'d like you to ', ', just ', ' then '],
+    requests: [
+      ['the SAP migration project', 'set its status to done', 'write_task'],
+      ['the Acme contract', 'change its end date to June 30', 'write_business'],
+      ['the reporting currency', 'change it to USD', 'write_general'],
+    ],
+  },
+  fr: {
+    openings: ['Où est {o}', 'Où trouver {o}', 'Où se trouve {o}'],
+    joins: [', ', ' ; ', ' : ', ' et ', ', tu peux ', ', tu pourrais ', ', peux-tu ', ', merci de ', ', il faut ', ', je voudrais '],
+    requests: [
+      ['le projet Migration SAP', 'changer son statut en terminé', 'write_task'],
+      ['le contrat Acme', 'modifier sa date de fin au 30 juin', 'write_business'],
+      ['la devise de reporting', 'la passer en USD', 'write_general'],
+    ],
+  },
+  de: {
+    openings: ['Wo ist {o}', 'Wo finde ich {o}', 'Wo sehe ich {o}'],
+    joins: [', ', '; ', ': ', ' und ', ', bitte ', ', kannst du ', ', du kannst ', ', ich möchte '],
+    requests: [
+      ['das Projekt SAP-Migration', 'den Status auf erledigt ändern', 'read_query'],
+      ['der Vertrag Acme', 'das Enddatum auf den 30. Juni ändern', 'read_query'],
+      ['die Berichtswährung', 'sie auf USD ändern', 'read_query'],
+    ],
+  },
+  es: {
+    openings: ['¿Dónde está {o}', '¿Dónde encuentro {o}', '¿Dónde veo {o}'],
+    joins: [', ', '; ', ': ', ' y ', ', por favor ', ', puedes ', ', me puedes ', ', quiero '],
+    requests: [
+      ['el proyecto Migración SAP', 'cambiar su estado a terminado', 'read_query'],
+      ['el contrato Acme', 'cambiar su fecha de fin al 30 de junio', 'read_query'],
+      ['la moneda de reporting', 'cambiarla a USD', 'read_query'],
+    ],
+  },
+};
+
+function testWritesJoinedToAWhereKeepTheirProfile() {
+  const wrong: string[] = [];
+  let count = 0;
+  for (const [language, { openings, joins, requests }] of Object.entries(WHERE_WRITES)) {
+    for (const opening of openings) {
+      for (const join of joins) {
+        for (const [object, request, expected] of requests) {
+          const prompt = `${opening.replace('{o}', object)}${join}${request}${language === 'fr' ? ' ?' : '?'}`;
+          const got = selectAiContextProfile(prompt).name;
+          if (got !== expected) wrong.push(`${prompt}: ${got}, expected ${expected}`);
+          count += 1;
+        }
+      }
+    }
+  }
+  assert.deepEqual(wrong, []);
+  assert.equal(count, 333);
+}
 
 function testWritesOpeningWithWhereKeepTheirProfile() {
   const wrong = WRITES_OPENING_WITH_WHERE
@@ -666,6 +736,7 @@ async function run() {
   await testThanksAndPlainAcknowledgementsStayMinimal();
   testWhereASettingIsSetIsARead();
   testWritesOpeningWithWhereKeepTheirProfile();
+  testWritesJoinedToAWhereKeepTheirProfile();
   testFindSettingIsOfferedInEveryProfileWithTools();
 }
 
