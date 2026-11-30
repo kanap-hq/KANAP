@@ -34,7 +34,7 @@ import { formatDuration } from './components/DurationEditor';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../../i18n/useLocale';
 import { useCountryName } from '../../i18n/countries';
-import { withoutTextModelsOn } from '../../components/setColumnModels';
+import { APPLICATION_SET_COLUMNS_ONCE_TEXT, useRestoredSetColumnModels } from '../../components/setColumnModels';
 import { formatShortDateTime } from '../../lib/dateFormat';
 import { setListFiltersParam, getWithListContext, withClearedDefaults } from '../../lib/listContext';
 import { useUrlFilterModel } from '../../hooks/useListContextSearch';
@@ -170,8 +170,6 @@ function includeFlagsFor(visible: Set<string>): string {
   return flags.join(',');
 }
 
-/** The columns that offered a text filter before they offered their values (`withoutTextModelsOn`). */
-const SET_COLUMNS_ONCE_TEXT = ['supplier_name', 'owners_business', 'owners_it', 'data_residency'] as const;
 
 export default function ApplicationsPage() {
   const { t } = useTranslation(['it', 'common']);
@@ -204,11 +202,10 @@ export default function ApplicationsPage() {
   // Read filters from URL to restore state when returning from workspace: inline, or the saved
   // filters its `ctx` stands for (filters too long for a URL), read before the grid mounts.
   const urlFilterState = useUrlFilterModel(location.search, '/applications');
-  // A column that offered a text filter before it offered its values opens without a filter.
-  const restoredFilters = useMemo(
-    () => withoutTextModelsOn(urlFilterState.model, SET_COLUMNS_ONCE_TEXT),
-    [urlFilterState.model],
-  );
+  // A column that offered a text filter before it offered its values opens on the one value an
+  // "equal to" named, or else without a filter.
+  const restoredState = useRestoredSetColumnModels(urlFilterState.model, APPLICATION_SET_COLUMNS_ONCE_TEXT, '/applications/filter-values');
+  const restoredFilters = restoredState.model;
   const searchFilters = useMemo(() => applicationFiltersFromSearch(location.search), [location.search]);
   const urlFilters = useMemo(
     () => (searchFilters ? { ...(restoredFilters || {}), ...searchFilters } : restoredFilters),
@@ -1223,7 +1220,7 @@ export default function ApplicationsPage() {
       )}
       {/* Waits for filters saved as a context (a reload, a link in a new tab). */}
       {/* A filter on the Vulnerabilities column also waits for the column: the grid drops a filter on a column it does not have. */}
-      {urlFilterState.ready && !(searchFilters?.[VULNERABILITIES_FIELD] && featuresLoading) && (
+      {urlFilterState.ready && restoredState.ready && !(searchFilters?.[VULNERABILITIES_FIELD] && featuresLoading) && (
         <BulkSelectionScope value={bulk.scope}>
         <Box sx={bulkSelectionGridSx}>
         <ServerDataGrid<AppRow>

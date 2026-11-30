@@ -572,10 +572,28 @@ describe('ApplicationsPage default lifecycle filter', () => {
     expect(options.find((option: { value: string | null }) => option.value === null).label).toBe('common:filters.blank');
   });
 
+  it('opens the link of a supplier saved before the column offered its values on that supplier', async () => {
+    vi.mocked(api.get).mockImplementation(async (url: string, config?: any) => {
+      if (url === '/it-ops/settings') return { data: { lifecycleStates: LIFECYCLE } } as any;
+      if (url === '/applications/filter-values') {
+        expect(config?.params).toEqual({ fields: 'supplier_name' });
+        return { data: { supplier_name: ['Cegid', 'Sage', null] } } as any;
+      }
+      return { data: Object.assign([], { items: [] }) } as any;
+    });
+    const filters = { supplier_name: { filterType: 'text', type: 'equals', filter: 'Sage' } };
+    renderPage(`?filters=${encodeURIComponent(JSON.stringify(filters))}`);
+    await waitFor(() => expect(lastProps().initialState?.filter?.filterModel).toBeTruthy());
+    expect(lastProps().initialState!.filter!.filterModel).toEqual({ supplier_name: { filterType: 'set', values: ['Sage'] } });
+  });
+
   it('opens a column without the text filter a saved address gave it, and keeps every other filter', async () => {
     const filters = {
-      supplier_name: { filterType: 'text', type: 'equals', filter: 'Sage' },
-      data_residency: { filterType: 'text', type: 'contains', filter: 'FR' },
+      // A supplier the column does not list as such (the case differs): left out.
+      supplier_name: { filterType: 'text', type: 'equals', filter: 'sage' },
+      // Equal to one country, on a column whose cell holds several: left out.
+      data_residency: { filterType: 'text', type: 'equals', filter: 'FR' },
+      owners_business: { filterType: 'text', type: 'contains', filter: 'Ana' },
       owners_it: { filterType: 'set', values: ['Ana Martin'] },
       name: { filterType: 'text', type: 'contains', filter: 'erp' },
       lifecycle: { filterType: 'set', values: ['active'] },

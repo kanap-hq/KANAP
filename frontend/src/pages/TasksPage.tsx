@@ -14,7 +14,7 @@ import { CsvExportDialogV2, CsvImportDialogV2 } from '../components/csv';
 import ForbiddenPage from './ForbiddenPage';
 import api from '../api';
 import CheckboxSetFilter from '../components/CheckboxSetFilter';
-import { withoutTextModelsOn } from '../components/setColumnModels';
+import { TASK_SET_COLUMNS_ONCE_TEXT, useRestoredSetColumnModels } from '../components/setColumnModels';
 import CheckboxSetFloatingFilter from '../components/CheckboxSetFloatingFilter';
 import { useGridScopePreference } from '../hooks/useGridScopePreference';
 import { ACTIVE_TASK_STATUSES, TASK_STATUS_COLORS, TASK_STATUS_LABELS } from './tasks/task.constants';
@@ -96,8 +96,6 @@ const PRIORITY_LABEL_MAP: Record<string, string> = {
   optional: 'Optional',
 };
 
-/** The columns that offered a text filter before they offered their values (`withoutTextModelsOn`). */
-const SET_COLUMNS_ONCE_TEXT = ['priority_level', 'phase_name', 'assignee_name', 'creator_name'] as const;
 
 function TaskTypeCellRenderer(props: any) {
   const typeName = props.valueFormatted || props.value;
@@ -141,7 +139,10 @@ export default function TasksPage() {
   // Read filters from URL to restore state when returning from workspace: inline, or the saved
   // filters its `ctx` stands for (filters too long for a URL), read before the grid mounts.
   const urlFilterState = useUrlFilterModel(location.search, '/tasks');
-  const urlFilters = useMemo(() => withoutTextModelsOn(urlFilterState.model, SET_COLUMNS_ONCE_TEXT), [urlFilterState.model]);
+  // A column that offered a text filter before it offered its values opens on the one value an
+  // "equal to" named, or else without a filter.
+  const restoredState = useRestoredSetColumnModels(urlFilterState.model, TASK_SET_COLUMNS_ONCE_TEXT, '/tasks/filter-values');
+  const urlFilters = restoredState.model;
 
   // Use URL filters if present (backend already excludes done/cancelled by default)
   const defaultFilterModel = useMemo(() => ({
@@ -707,7 +708,7 @@ export default function TasksPage() {
     <>
       <PageHeader title={t('tasks.title')} actions={actions} />
       {/* Waits for filters saved as a context (a reload, a link in a new tab). */}
-      {urlFilterState.ready && (
+      {urlFilterState.ready && restoredState.ready && (
         <ServerDataGrid<TaskRow>
           columns={columns}
           endpoint="/tasks"

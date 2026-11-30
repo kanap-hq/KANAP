@@ -1,9 +1,9 @@
 import React from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createAppTheme } from '../config/ThemeContext';
 import CheckboxSetFilter from '../components/CheckboxSetFilter';
 import TasksPage from './TasksPage';
@@ -297,6 +297,33 @@ describe('TasksPage priority, phase, assignee and requestor columns', () => {
     expect(grid.props!.initialState.filter.filterModel).toEqual({
       priority_level: { filterType: 'set', values: ['high'] },
       title: { filterType: 'text', type: 'contains', filter: 'audit' },
+      status: { filterType: 'set', values: ['open'] },
+    });
+    view.unmount();
+  });
+
+  it('opens an "equal to" of a saved address on that one value when the column lists it as such', async () => {
+    const { default: api } = await import('../api');
+    const previous = vi.mocked(api.get).getMockImplementation();
+    onTestFinished(() => { vi.mocked(api.get).mockImplementation(previous as any); });
+    vi.mocked(api.get).mockImplementation(async (url: string, config?: any) => {
+      if (url === '/tasks/filter-values') {
+        expect(config?.params).toEqual({ fields: 'priority_level,assignee_name' });
+        return { data: { priority_level: ['high', 'low'], assignee_name: ['Ana Martin', null] } } as any;
+      }
+      return (previous as any)(url, config);
+    });
+    const filters = {
+      // The stored value: kept as its value.
+      assignee_name: { filterType: 'text', type: 'equals', filter: 'Ana Martin' },
+      // A translated label, which the server never matched: left out.
+      priority_level: { filterType: 'text', type: 'equals', filter: 'Haute' },
+      status: { filterType: 'set', values: ['open'] },
+    };
+    const view = renderTasks(`?filters=${encodeURIComponent(JSON.stringify(filters))}`);
+    await waitFor(() => expect(grid.props?.initialState?.filter?.filterModel).toBeTruthy());
+    expect(grid.props!.initialState.filter.filterModel).toEqual({
+      assignee_name: { filterType: 'set', values: ['Ana Martin'] },
       status: { filterType: 'set', values: ['open'] },
     });
     view.unmount();
