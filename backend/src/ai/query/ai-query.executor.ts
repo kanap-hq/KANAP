@@ -48,10 +48,8 @@ import {
   AiQueryScope,
 } from '../ai.types';
 import { adaptFilters } from './ai-filter.adapter';
-import {
-  invalidFilterResult,
-  hasEmailOrUuidFilterValue,
-} from './ai-filter-description.util';
+import { invalidFilterResult } from './ai-filter-description.util';
+import { aiTaskReadOptions, normalizeTaskPersonFilters } from './ai-task-read';
 import {
   applyScopeToAiQuery,
   isParticipationScopedAiEntityType,
@@ -755,61 +753,6 @@ export class AiQueryExecutor {
     if (!endOfSupport) logger.warn('EndOfSupportService is not injected: the end-of-support report families are unavailable.');
   }
 
-  private async normalizePersonFilters(
-    context: AiExecutionContextWithManager,
-    entityType: AiQueryEntityType,
-    filters?: Record<string, AiFilterValue>,
-  ): Promise<Record<string, AiFilterValue> | undefined> {
-    if (entityType !== 'tasks' || !filters) return filters;
-
-    const normalized: Record<string, AiFilterValue> = { ...filters };
-    const personFields: Array<{ field: 'assignee' | 'creator'; idColumn: string }> = [
-      { field: 'assignee', idColumn: 'assignee_user_id' },
-      { field: 'creator', idColumn: 'creator_id' },
-    ];
-
-    for (const { field, idColumn } of personFields) {
-      const rawValue = normalized[field];
-      if (!rawValue || !hasEmailOrUuidFilterValue(rawValue)) continue;
-
-      const values = Array.isArray(rawValue)
-        ? rawValue
-        : typeof rawValue === 'string'
-          ? [rawValue]
-          : [];
-      const resolvedValues: Array<string | null> = [];
-
-      for (const value of values) {
-        if (value === null) {
-          resolvedValues.push(null);
-          continue;
-        }
-        if (typeof value !== 'string' || !value.trim()) continue;
-        const trimmed = value.trim();
-        const rows = await context.manager.query(
-          `SELECT COALESCE(NULLIF(TRIM(CONCAT(first_name, ' ', last_name)), ''), email) AS display_name
-           FROM users
-           WHERE tenant_id = $1
-             AND (LOWER(email) = LOWER($2) OR id::text = $2)
-           LIMIT 1`,
-          [context.tenantId, trimmed],
-        );
-        resolvedValues.push(rows[0]?.display_name ?? trimmed);
-      }
-
-      if (resolvedValues.length > 0) {
-        normalized[field] = Array.isArray(rawValue) ? resolvedValues : resolvedValues[0] ?? rawValue;
-      }
-
-      const aliasValue = normalized[idColumn];
-      if (aliasValue && !normalized[field]) {
-        normalized[field] = aliasValue;
-      }
-    }
-
-    return normalized;
-  }
-
   private async buildBaseQuery(
     context: AiExecutionContextWithManager,
     entityType: AiQueryEntityType,
@@ -823,7 +766,7 @@ export class AiQueryExecutor {
     },
     sort: AiResolvedSort,
   ): Promise<{ query: Record<string, any>; filtersApplied: string[]; filtersIgnored: string[]; adapted: AiAdaptedFilters }> {
-    const normalizedFilters = await this.normalizePersonFilters(context, entityType, input.filters);
+    const normalizedFilters = await normalizeTaskPersonFilters(context, entityType, input.filters);
     const adapted = adaptFilters(registry, normalizedFilters);
     const page = Math.min(Math.max(Number(input.page) || 1, 1), 100);
     const limit = aiQueryLimit(entityType, input.limit);
@@ -874,16 +817,6 @@ export class AiQueryExecutor {
       filtersApplied: adapted.applied,
       filtersIgnored: adapted.ignored,
       adapted,
-    };
-  }
-
-  private serializeFiltersForTasks(query: Record<string, any>): Record<string, any> {
-    if (!query.filters || typeof query.filters !== 'object') {
-      return query;
-    }
-    return {
-      ...query,
-      filters: JSON.stringify(query.filters),
     };
   }
 
@@ -2472,14 +2405,7 @@ export class AiQueryExecutor {
     const accessScope = await resolveAiParticipationAccessScope(context, input.entity_type);
 
     if (input.entity_type === 'tasks') {
-      const result = await this.tasks.listAllTasks(this.serializeFiltersForTasks(scoped.query), {
-        manager: context.manager,
-        tenantId: context.tenantId,
-        accessScope,
-        viewer: await resolveAiIncidentViewer(context),
-        linkedReads: await this.linkedReads(context),
-        linkedScopes: await this.taskLinkedScopes(context),
-      });
+      const result = await this.tasks.listAllTasks(scoped.query, await aiTaskReadOptions(context, accessScope));
       const resultPage = result.page ?? page;
       const resultLimit = result.limit ?? limit;
       const returned = Array.isArray(result.items) ? result.items.length : 0;
@@ -3765,15 +3691,6 @@ export class AiQueryExecutor {
     };
   }
 
-  /** A Business Contributor's linked projects, requests and applications, inside their participation. */
-  private async taskLinkedScopes(context: AiExecutionContextWithManager): Promise<TaskLinkedScopes> {
-    return {
-      projects: await resolveAiParticipationAccessScope(context, 'projects'),
-      requests: await resolveAiParticipationAccessScope(context, 'requests'),
-      applications: await resolveAiParticipationAccessScope(context, 'applications'),
-    };
-  }
-
   /**
    * The records of a linked list the caller reads: a Business Contributor's applications or projects
    * are those of their participation, as on the Relations tab; everyone else's list is unchanged.
@@ -3887,15 +3804,8 @@ export class AiQueryExecutor {
     const accessScope = await resolveAiParticipationAccessScope(context, entityType);
 
     if (entityType === 'tasks') {
-      const linkedReads = await this.linkedReads(context);
-      const linkedScopes = await this.taskLinkedScopes(context);
-      const row = await this.tasks.getOne(entityId, {
-        manager: context.manager,
-        accessScope,
-        viewer: await resolveAiIncidentViewer(context),
-        linkedReads,
-        linkedScopes,
-      });
+      const options = await aiTaskReadOptions(context, accessScope);
+      const row = await this.tasks.getOne(entityId, options);
       if (!row) throw new NotFoundException('Task not found.');
       const task: any = withoutHiddenLine(row);
       // A request the person does not read: the task reads as converted (`converted_request_hidden`
@@ -3907,7 +3817,7 @@ export class AiQueryExecutor {
       // The stored `spend_item` / `capex_item` never reaches the model: both natures are one
       // `budget_line` family on the AI surface.
       if (task.related_object_type) task.related_object_type = taskRelatedFamily(task.related_object_type);
-      return { ...this.toDetailResult(this.mapTask(row), task), ...taskLinkedReadNotes(linkedReads, linkedScopes, row) };
+      return { ...this.toDetailResult(this.mapTask(row), task), ...taskLinkedReadNotes(options.linkedReads, options.linkedScopes, row) };
     }
 
     if (entityType === 'projects') {
@@ -4734,14 +4644,7 @@ export class AiQueryExecutor {
     const accessScope = await resolveAiParticipationAccessScope(context, input.entity_type);
     let raw: Record<string, Array<string | boolean | null>> = {};
     if (input.entity_type === 'tasks') {
-      raw = await this.tasks.listFilterValues(query, {
-        manager: context.manager,
-        tenantId: context.tenantId,
-        accessScope,
-        viewer: await resolveAiIncidentViewer(context),
-        linkedReads: await this.linkedReads(context),
-        linkedScopes: await this.taskLinkedScopes(context),
-      }) as any;
+      raw = await this.tasks.listFilterValues(query, await aiTaskReadOptions(context, accessScope));
     } else if (input.entity_type === 'projects') {
       raw = await this.projects.listFilterValues(query, {
         manager: context.manager,
