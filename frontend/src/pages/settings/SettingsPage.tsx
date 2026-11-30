@@ -1,7 +1,7 @@
-import { Box, Tab, Tabs } from '@mui/material';
+import { Tab, Tabs } from '@mui/material';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import PageHeader from '../../components/PageHeader';
+import { SettingsPage as SettingsFrame } from '../../components/settings';
 import { useAuth } from '../../auth/AuthContext';
 import { useFeatures } from '../../config/FeaturesContext';
 import ProfileTab from './ProfileTab';
@@ -45,22 +45,22 @@ export default function SettingsPage() {
   };
 
   return (
-    <>
-      <PageHeader title={t('pageTitle')} />
-
-      <Box sx={{ p: 3, maxWidth: 900 }}>
-        <Tabs value={tabSlugs.indexOf(activeSlug)} onChange={handleTabChange} sx={{ mb: 3 }}>
+    // The frame of every settings page: the title aligned with the tabs and the content.
+    <SettingsFrame
+      title={t('pageTitle')}
+      tabs={(
+        <Tabs value={tabSlugs.indexOf(activeSlug)} onChange={handleTabChange} aria-label={t('pageTitle')}>
           {tabSlugs.map((slug) => (
             <Tab key={slug} label={t(tabLabelKeys[slug])} />
           ))}
         </Tabs>
-
-        {activeSlug === 'profile' && <ProfileTab />}
-        {activeSlug === 'security' && <SecurityTab />}
-        {activeSlug === 'notifications' && <NotificationsTab />}
-        {activeSlug === 'appearance' && <AppearanceTab />}
-        {activeSlug === 'connected-apps' && <ConnectedAppsTab />}
-      </Box>
-    </>
+      )}
+    >
+      {activeSlug === 'profile' && <ProfileTab />}
+      {activeSlug === 'security' && <SecurityTab />}
+      {activeSlug === 'notifications' && <NotificationsTab />}
+      {activeSlug === 'appearance' && <AppearanceTab />}
+      {activeSlug === 'connected-apps' && <ConnectedAppsTab />}
+    </SettingsFrame>
   );
 }

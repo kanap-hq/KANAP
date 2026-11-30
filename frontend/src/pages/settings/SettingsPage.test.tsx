@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SettingsPage from './SettingsPage';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('../../components/PageHeader', () => ({ default: ({ title }: { title: string }) => <h1>{title}</h1> }));
+// The settings frame reaches the i18n module, which initialises i18next: the mock above replaces react-i18next, so it must not load.
+vi.mock('../../i18n', () => ({ SUPPORTED_LANGUAGES: [{ code: 'en', nativeLabel: 'English' }] }));
 vi.mock('./ProfileTab', () => ({ default: () => <div>profile-tab</div> }));
 vi.mock('./SecurityTab', () => ({ default: () => <div>security-tab</div> }));
 vi.mock('./NotificationsTab', () => ({ default: () => <div>notifications-tab</div> }));
