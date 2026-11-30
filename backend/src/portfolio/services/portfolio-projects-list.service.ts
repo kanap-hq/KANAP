@@ -186,6 +186,41 @@ const buildProjectContributorNamesSql = (alias: string): string => `COALESCE((
   ) contributor
 ), '')`;
 
+function applyProjectQuickSearch(
+  qb: SelectQueryBuilder<PortfolioProject>,
+  q: string | undefined,
+  nextParam: () => string,
+): void {
+  if (!q) return;
+  const conditions = buildQuickSearchConditions(q, [
+    'p.name',
+    'p.status',
+    'p.origin',
+    `(SELECT t.name FROM portfolio_sources t WHERE t.id = p.source_id AND t.tenant_id = p.tenant_id)`,
+    `(SELECT cat.name FROM portfolio_categories cat WHERE cat.id = p.category_id AND cat.tenant_id = p.tenant_id)`,
+    `(SELECT s.name FROM portfolio_streams s WHERE s.id = p.stream_id AND s.tenant_id = p.tenant_id)`,
+    `(SELECT c.name FROM companies c WHERE c.id = p.company_id AND c.tenant_id = p.tenant_id)`,
+    `(SELECT d.name FROM departments d WHERE d.id = p.department_id AND d.tenant_id = p.tenant_id)`,
+    buildUserDisplayNameSql('p.business_lead_id', 'p.tenant_id'),
+    buildUserDisplayNameSql('p.it_lead_id', 'p.tenant_id'),
+    buildProjectContributorNamesSql('p'),
+  ], nextParam);
+
+  const itemNumber = parseItemNumber(q.match(/^(?:PRJ-)?(\d+)$/i)?.[1]);
+  if (itemNumber != null) {
+    const param = nextParam();
+    conditions.push({ sql: `p.item_number = :${param}`, params: { [param]: itemNumber } });
+  }
+
+  if (conditions.length === 0) return;
+  qb.andWhere(new Brackets((sub) => {
+    conditions.forEach((condition, index) => {
+      if (index === 0) sub.where(condition.sql, condition.params);
+      else sub.orWhere(condition.sql, condition.params);
+    });
+  }));
+}
+
 const applyExplicitTenantConstraint = (
   qb: SelectQueryBuilder<PortfolioProject>,
   tenantId?: string,
@@ -321,32 +356,6 @@ export class PortfolioProjectsListService extends PortfolioProjectsBaseService {
       }
     }
 
-    // Quick search across all visible grid columns
-    const quickSearchExpressions = [
-      'p.name',
-      'p.status',
-      'p.origin',
-      `(SELECT t.name FROM portfolio_sources t WHERE t.id = p.source_id)`,
-      `(SELECT cat.name FROM portfolio_categories cat WHERE cat.id = p.category_id)`,
-      `(SELECT s.name FROM portfolio_streams s WHERE s.id = p.stream_id)`,
-      `(SELECT c.name FROM companies c WHERE c.id = p.company_id)`,
-      `(SELECT d.name FROM departments d WHERE d.id = p.department_id)`,
-      buildUserDisplayNameSql('p.business_lead_id', 'p.tenant_id'),
-      buildUserDisplayNameSql('p.it_lead_id', 'p.tenant_id'),
-      buildProjectContributorNamesSql('p'),
-    ];
-    const quickSearch = q ? buildQuickSearchConditions(q, quickSearchExpressions, nextParam) : [];
-
-    // Add exact item_number match for ref patterns (PRJ-123 or plain number)
-    if (q) {
-      const refMatch = q.match(/^(?:PRJ-)?(\d+)$/i);
-      const itemNumber = refMatch ? parseItemNumber(refMatch[1]) : null;
-      if (itemNumber != null) {
-        const param = nextParam();
-        quickSearch.push({ sql: `p.item_number = :${param}`, params: { [param]: itemNumber } });
-      }
-    }
-
     // Build query
     const qb = repo.createQueryBuilder('p');
     if (tenantId) {
@@ -360,15 +369,7 @@ export class PortfolioProjectsListService extends PortfolioProjectsBaseService {
       qb.andWhere(new Brackets((sub) => sub.where(c.sql, c.params)));
     });
 
-    // Apply quick search (OR across searched fields)
-    if (quickSearch.length > 0) {
-      qb.andWhere(new Brackets((sub) => {
-        quickSearch.forEach((c, i) => {
-          if (i === 0) sub.where(c.sql, c.params);
-          else sub.orWhere(c.sql, c.params);
-        });
-      }));
-    }
+    applyProjectQuickSearch(qb, q, nextParam);
 
     // Default status filter: exclude 'done' unless explicitly filtering
     if (!hasStatusFilter && query?.status !== 'all') {
@@ -589,17 +590,6 @@ export class PortfolioProjectsListService extends PortfolioProjectsBaseService {
       }
     }
 
-    // Quick search across all visible grid columns
-    const quickSearchExpressions = [
-      'p.name',
-      'p.status',
-      'p.origin',
-      buildUserDisplayNameSql('p.business_lead_id', 'p.tenant_id'),
-      buildUserDisplayNameSql('p.it_lead_id', 'p.tenant_id'),
-      buildProjectContributorNamesSql('p'),
-    ];
-    const quickSearch = q ? buildQuickSearchConditions(q, quickSearchExpressions, nextParam) : [];
-
     // Build query
     const qb = repo.createQueryBuilder('p').select('p.id').addSelect('p.item_number', 'item_number');
     if (tenantId) {
@@ -613,15 +603,7 @@ export class PortfolioProjectsListService extends PortfolioProjectsBaseService {
       qb.andWhere(new Brackets((sub) => sub.where(c.sql, c.params)));
     });
 
-    // Apply quick search (OR across searched fields)
-    if (quickSearch.length > 0) {
-      qb.andWhere(new Brackets((sub) => {
-        quickSearch.forEach((c, i) => {
-          if (i === 0) sub.where(c.sql, c.params);
-          else sub.orWhere(c.sql, c.params);
-        });
-      }));
-    }
+    applyProjectQuickSearch(qb, q, nextParam);
 
     // Default status filter: exclude 'done' unless explicitly filtering
     if (!hasStatusFilter && query?.status !== 'all') {
@@ -686,20 +668,6 @@ export class PortfolioProjectsListService extends PortfolioProjectsBaseService {
       it_lead_name: buildUserDisplayNameSql('p.it_lead_id', 'p.tenant_id'),
     };
 
-    const quickSearchExpressions = [
-      'p.name',
-      'p.status',
-      'p.origin',
-      `(SELECT t.name FROM portfolio_sources t WHERE t.id = p.source_id)`,
-      `(SELECT cat.name FROM portfolio_categories cat WHERE cat.id = p.category_id)`,
-      `(SELECT s.name FROM portfolio_streams s WHERE s.id = p.stream_id)`,
-      `(SELECT c.name FROM companies c WHERE c.id = p.company_id)`,
-      `(SELECT d.name FROM departments d WHERE d.id = p.department_id)`,
-      buildUserDisplayNameSql('p.business_lead_id', 'p.tenant_id'),
-      buildUserDisplayNameSql('p.it_lead_id', 'p.tenant_id'),
-      buildProjectContributorNamesSql('p'),
-    ];
-
     for (const field of fields) {
       const filtersForField = fm ? { ...fm } : {};
       if (filtersForField && Object.prototype.hasOwnProperty.call(filtersForField, field)) {
@@ -737,8 +705,6 @@ export class PortfolioProjectsListService extends PortfolioProjectsBaseService {
         }
       }
 
-      const quickSearch = q ? buildQuickSearchConditions(q, quickSearchExpressions, nextParam) : [];
-
       const qb = repo.createQueryBuilder('p');
       if (tenantId) {
         qb.andWhere('p.tenant_id = :tenantId', { tenantId });
@@ -749,14 +715,7 @@ export class PortfolioProjectsListService extends PortfolioProjectsBaseService {
         qb.andWhere(new Brackets((sub) => sub.where(c.sql, c.params)));
       });
 
-      if (quickSearch.length > 0) {
-        qb.andWhere(new Brackets((sub) => {
-          quickSearch.forEach((c, i) => {
-            if (i === 0) sub.where(c.sql, c.params);
-            else sub.orWhere(c.sql, c.params);
-          });
-        }));
-      }
+      applyProjectQuickSearch(qb, q, nextParam);
 
       if (!hasStatusFilter && query?.status !== 'all' && field !== 'status') {
         qb.andWhere(`p.status <> :excludedStatus`, { excludedStatus: 'done' });
