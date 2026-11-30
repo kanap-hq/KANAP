@@ -730,15 +730,18 @@ people its rule lets in), `you_can_change` is true only when they may change eac
 and `more_settings_need` gives the right asked by settings found on a card they do not see,
 without naming them. Asked by its name, such a page opens when the person sees one of its
 cards. `ai-settings-access.spec.ts` checks these on a table of persons. The search needs every word the screen shows (accents and case
-aside, the four languages at once); a word it never shows ("are", "sont", "está") is
-left out, unless such words outnumber the known ones, when every word is required and
-a question about something the screen does not have finds nothing. Words that name
-nothing ("settings", "mode", "where", the verbs of turning on) are left out on both
-sides. Best first: the page whose name is the words, then the page whose name holds them
-all (the pages of a person's account are named with "My account"), then the most words
-in one setting; within that class a page the person opens, then one they do not, then
-the setting held by the operator; then a setting that is the words, and the weights (a
-setting name above the page name, above the menu). The
+aside, the four languages at once, whatever the person's): a word is on the screen when the
+search finds it in a field of some page. Words the screen never shows are left out when the
+known words are strictly more numerous ("Où se trouvent les devises de reporting ?");
+otherwise every word is required, and a question about something the screen does not have
+("délai de session") finds nothing. Words that name nothing ("settings", "mode", "where",
+the verbs of turning on) are left out on both sides. Best first, on the quality of the
+match: the page whose name is the words, then the page whose name holds them all (the
+pages of a person's account are named with "My account"), the most words in one field,
+every word in the page's words of one language, a field that is the words, the closest
+words ("gel" is closer to "geler" than to "Geltungsbereich"); at equal quality a page the
+person opens, then one they do not, then the setting held by the operator; then the
+weights (a setting name above the page name, above the menu). The
 address is given only when the person may open the page. In the cloud, the installation
 and platform pages, and the installation settings of a workspace page, come back as one
 `held_by: platform_operator` result without any screen name. It is offered on both

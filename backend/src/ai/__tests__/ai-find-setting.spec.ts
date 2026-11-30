@@ -345,13 +345,14 @@ const EVERYDAY_QUESTIONS: Array<[string, 'en' | 'fr' | 'de' | 'es', string | nul
   ['invite a user', 'en', 'org.users'],
   ['lifecycle states', 'en', 'it.settings-lists'],
   ['scoring criteria', 'en', 'portfolio.settings-criteria'],
-  ['contract renewal', 'en', 'contracts.decision-window'],
+  // "renewal" and "métier" are not on the screen: with one known word, nothing is found.
+  ['contract renewal', 'en', null],
   ['AI model', 'en', 'org.ai-models'],
   ['conversation retention', 'en', 'org.ai'],
   ['taux de change', 'fr', 'budget.currency'],
   ['notifications e-mail', 'fr', 'account.notifications'],
   ['inviter un utilisateur', 'fr', 'org.users'],
-  ['criticité métier', 'fr', 'it.settings-lists'],
+  ['criticité métier', 'fr', null],
   ['modèles de phases', 'fr', 'portfolio.settings-phase-templates'],
   ['compétences', 'fr', 'portfolio.settings-skills'],
   ['mon nom', 'fr', 'account.profile'],
@@ -367,6 +368,24 @@ const EVERYDAY_QUESTIONS: Array<[string, 'en' | 'fr' | 'de' | 'es', string | nul
   ['subir el logo', 'es', 'org.branding'],
   ['activar el chat', 'es', 'org.ai'],
   ['mis notificaciones', 'es', 'account.notifications'],
+  // One word on the screen, one not: a strict majority is not reached, nothing is found.
+  ['délai de session', 'fr', null],
+  ['durée de session', 'fr', null],
+  ['zona horaria', 'es', null],
+  ['time zone', 'en', null],
+  ['AI spending limit', 'en', null],
+  ['limite de dépenses IA', 'fr', null],
+  ['data backup', 'en', null],
+  ['sauvegarde des données', 'fr', null],
+  // Found in the four languages whatever the person's, the closest words first.
+  ['gel du budget', 'fr', 'budget.freeze'],
+  ['gel du budget', 'en', 'budget.freeze'],
+  ['budget freeze', 'fr', 'budget.freeze'],
+  ['Budget freeze', 'de', 'budget.freeze'],
+  ['budget freeze', 'es', 'budget.freeze'],
+  ['Budgetspalten', 'fr', 'budget.columns'],
+  ['sources', 'en', 'portfolio.settings-classification'],
+  ['sources', 'fr', 'portfolio.settings-classification'],
 ];
 
 async function testEverydayQuestions() {
@@ -383,16 +402,16 @@ async function testEverydayQuestions() {
     const unknown: string[] = [];
     let checkedUnknown = 0;
     for (const [query, language, expected] of EVERYDAY_QUESTIONS) {
-      if (expected === null || requiredWords(`${query} zorblax`, SETTINGS_PAGES_MIRROR, language).includes('zorblax')) continue;
+      if (expected === null || requiredWords(`${query} zorblax`, SETTINGS_PAGES_MIRROR).includes('zorblax')) continue;
       checkedUnknown += 1;
       const [first] = (await find(ADMINISTRATOR, { query: `${query} zorblax`, language })).items;
       const got = first === undefined ? null : 'held_by' in first ? 'held' : first.id;
       if (got !== expected) unknown.push(`${query} zorblax: ${got}, expected ${expected}`);
     }
     assert.deepEqual(unknown, []);
-    assert.ok(checkedUnknown > 50, `${checkedUnknown} questions`);
-    assert.deepEqual(requiredWords('Où sont les devises ?', SETTINGS_PAGES_MIRROR, 'fr'), ['devises']);
-    assert.deepEqual(requiredWords('fuseau horaire organisation', SETTINGS_PAGES_MIRROR, 'fr'), ['fuseau', 'horaire', 'organisation']);
+    assert.ok(checkedUnknown > 30, `${checkedUnknown} questions`);
+    assert.deepEqual(requiredWords('Où trouvent les devises de reporting ?', SETTINGS_PAGES_MIRROR), ['devises', 'reporting']);
+    assert.deepEqual(requiredWords('fuseau horaire organisation', SETTINGS_PAGES_MIRROR), ['fuseau', 'horaire', 'organisation']);
     // A person without any settings right: only their own account pages open, as on the screen.
     const nobody: Persona = { permissions: { tasks: 'reader' } };
     for (const query of ['Où se règle la devise de reporting ?', 'GLPI', 'Où puis-je changer la langue ?', 'paramètres de mon compte', 'Kontoeinstellungen']) {
@@ -402,6 +421,13 @@ async function testEverydayQuestions() {
         if ('held_by' in item) continue;
         assert.equal(item.you_can_open, item.id.startsWith('account.'), `${query}: ${item.id}`);
         if (!item.you_can_open) assert.deepEqual(['path' in item, 'page_url' in item, typeof item.right_needed], [false, false, 'string'], `${query}: ${item.id}`);
+      }
+    }
+    // The quality of the match before what the person opens: "Sources" before a page that holds "source code".
+    for (const persona of [nobody, BUDGET_READER]) {
+      for (const language of ['en', 'fr'] as const) {
+        const [first] = (await find(persona, { query: 'sources', language })).items;
+        assert.deepEqual([first.id, first.you_can_open], ['portfolio.settings-classification', false], language);
       }
     }
     // Their own account first, before a page they do not open or a setting of the operator.
