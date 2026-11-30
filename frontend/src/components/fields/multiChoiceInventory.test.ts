@@ -101,22 +101,25 @@ const SINGLE_IN_FILTER_BARS: Record<string, { count: number; reason: string }> =
   'pages/portfolio/components/ContributorsOrgChart.tsx': { count: 2, reason: 'the root of the chart and its depth: one each' },
   'pages/portfolio/components/ContributorsSkillsMatrix.tsx': { count: 1, reason: 'the orientation of the matrix: one of two' },
   'pages/portfolio/components/RoadmapGenerator.tsx': { count: 6, reason: 'a scheduling cell of the grid, the three settings of a generation, and the contributor or team whose load is drawn: one each' },
-  'pages/reports/BudgetColumnsCompareReport.tsx': { count: 2, reason: 'the year and the budget column compared: one each' },
-  'pages/reports/CompanyChargebackReport.tsx': { count: 2, reason: 'the year and the measure: one each' },
-  'pages/reports/ComparisonReport.tsx': { count: 2, reason: 'the measure and the end year: one each' },
-  'pages/reports/ConsolidationReport.tsx': { count: 4, reason: 'the measure, the end year, the budget column and the chart type: one each' },
+  'pages/reports/BudgetColumnsCompareReport.tsx': { count: 3, reason: 'the measure, the year and the budget column compared: one each' },
+  'pages/reports/CompanyChargebackReport.tsx': { count: 3, reason: 'the company charged (a chargeback is one company\'s by nature), the year and the budget column: one each' },
+  'pages/reports/ComparisonReport.tsx': { count: 3, reason: 'the measure, the start year and the end year: one each' },
+  'pages/reports/ConsolidationReport.tsx': { count: 5, reason: 'the measure, the start and end years, the budget column and the chart type: one each' },
   'pages/reports/GlobalChargebackReport.tsx': { count: 2, reason: 'the year and the measure: one each' },
-  'pages/reports/OpexDeltaReport.tsx': { count: 5, reason: 'the measure, the two columns and the destination year compared, and the chart type: one each' },
-  'pages/reports/TopOpexReport.tsx': { count: 3, reason: 'the measure, the year and the chart type: one each' },
+  'pages/reports/OpexDeltaReport.tsx': { count: 6, reason: 'the measure, the source year and column, the destination year and column, and the chart type: one each' },
+  'pages/reports/TopOpexReport.tsx': { count: 4, reason: 'the measure, the year, the budget column and the chart type: one each' },
 };
 
-/** The single-value choices (a Select, or a TextField with `select`, without `multiple`) of a text. */
+/** The single-value choices (without `multiple`) of a text. */
 function singleChoices(text: string): number {
   let count = 0;
-  const tag = /<(Select|TextField)\b/g;
+  // A Select, a TextField with `select`, an Autocomplete, or a field of the repository whose name
+  // ends in Select (CompanySelect...), a multiple one (`...MultiSelect`) aside.
+  const tag = /<(Select|TextField|Autocomplete|[A-Z][A-Za-z]*Select)\b/g;
   for (let match = tag.exec(text); match; match = tag.exec(text)) {
     const opening = openingTag(text, match.index);
     if (match[1] === 'TextField' && !/(^|\s)select(\s|=|\/|>)/.test(opening)) continue;
+    if (/Multi[A-Za-z]*Select$/.test(match[1])) continue;
     if (/(^|[\s{,])multiple(\s*[=}\s/>]|$)/.test(opening)) continue;
     count += 1;
   }
