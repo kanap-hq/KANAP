@@ -2,9 +2,7 @@ import React from 'react';
 import {
   Box,
   Button,
-  Checkbox,
   IconButton,
-  ListItemText,
   MenuItem,
   Select,
   Stack,
@@ -24,7 +22,7 @@ import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import { getDotColor } from '../../utils/statusColors';
 import { StatusDot } from '../design';
 import MultiChoiceField from '../fields/MultiChoiceField';
-import { actionLinkButtonSx } from './helpdeskTargeting';
+import { actionLinkButtonSx, compactMultiChoiceSx } from './helpdeskTargeting';
 
 // ---------------------------------------------------------------------------
 // Monitoring flavor of the 13.6 targeting filter builder (plan 37 §4.2 / WS-A5).
@@ -473,34 +471,16 @@ export function MonitoringTargetingFilterBuilder({
           </Select>
 
           {filter.field === 'status' && (
-            <Select
-              multiple
-              variant="standard"
+            <MultiChoiceField<string>
+              size="small"
+              options={MONITORING_ALERT_STATUS_VALUES}
               value={Array.isArray(filter.value) ? filter.value : []}
-              renderValue={(selected) => (selected as string[])
-                .map((value) => t(`settings.monitoringStatuses.${value}`, { defaultValue: value }))
-                .join(', ')}
-              onChange={(event) => {
-                const value = event.target.value;
-                updateFilter(filter.id, { value: typeof value === 'string' ? value.split(',') : value as string[] });
-              }}
-              sx={pageSelectSx}
-              MenuProps={compactSelectMenuProps}
-            >
-              {MONITORING_ALERT_STATUS_VALUES.map((status) => (
-                <MenuItem key={status} value={status} sx={drawerMenuItemSx}>
-                  <Checkbox size="small" checked={Array.isArray(filter.value) && filter.value.includes(status)} />
-                  <ListItemText
-                    primary={(
-                      <DotOptionLabel
-                        color={monitoringStatusSemanticColor(status)}
-                        label={t(`settings.monitoringStatuses.${status}`)}
-                      />
-                    )}
-                  />
-                </MenuItem>
-              ))}
-            </Select>
+              onChange={(next) => updateFilter(filter.id, { value: next })}
+              getOptionLabel={(value) => t(`settings.monitoringStatuses.${value}`, { defaultValue: value })}
+              renderOption={(value) => <DotOptionLabel color={monitoringStatusSemanticColor(value)} label={t(`settings.monitoringStatuses.${value}`, { defaultValue: value })} />}
+              ariaLabel={t('settings.monitoringTargetingFields.status')}
+              sx={compactMultiChoiceSx}
+            />
           )}
 
           {filter.field === 'severity_floor' && (
@@ -523,34 +503,16 @@ export function MonitoringTargetingFilterBuilder({
           )}
 
           {filter.field === 'severity_values' && (
-            <Select
-              multiple
-              variant="standard"
+            <MultiChoiceField<string>
+              size="small"
+              options={MONITORING_SEVERITY_VALUES}
               value={Array.isArray(filter.value) ? filter.value : []}
-              renderValue={(selected) => (selected as string[])
-                .map((value) => t(`settings.monitoringSeverities.${value}`, { defaultValue: value }))
-                .join(', ')}
-              onChange={(event) => {
-                const value = event.target.value;
-                updateFilter(filter.id, { value: typeof value === 'string' ? value.split(',') : value as string[] });
-              }}
-              sx={pageSelectSx}
-              MenuProps={compactSelectMenuProps}
-            >
-              {MONITORING_SEVERITY_VALUES.map((severity) => (
-                <MenuItem key={severity} value={severity} sx={drawerMenuItemSx}>
-                  <Checkbox size="small" checked={Array.isArray(filter.value) && filter.value.includes(severity)} />
-                  <ListItemText
-                    primary={(
-                      <DotOptionLabel
-                        color={monitoringSeveritySemanticColor(severity)}
-                        label={t(`settings.monitoringSeverities.${severity}`)}
-                      />
-                    )}
-                  />
-                </MenuItem>
-              ))}
-            </Select>
+              onChange={(next) => updateFilter(filter.id, { value: next })}
+              getOptionLabel={(value) => t(`settings.monitoringSeverities.${value}`, { defaultValue: value })}
+              renderOption={(value) => <DotOptionLabel color={monitoringSeveritySemanticColor(value)} label={t(`settings.monitoringSeverities.${value}`, { defaultValue: value })} />}
+              ariaLabel={t('settings.monitoringTargetingFields.severity_values')}
+              sx={compactMultiChoiceSx}
+            />
           )}
 
           {filter.field === 'ack_state' && (

@@ -1125,6 +1125,7 @@
     "notSet": "Non défini",
     "moreResults": "Tapez pour affiner : d'autres résultats existent",
     "valueUnavailable": "Valeur plus disponible",
+    "valueNotLoaded": "Nom non chargé",
     "budgetLines": "Lignes budgétaires",
     "searchBudgetLines": "Rechercher des lignes budgétaires",
     "noBudgetLinesFound": "Aucune ligne budgétaire trouvée",

@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -273,5 +273,23 @@ describe('InterfaceMapPage connection map link', () => {
     expect(params.get('depth')).toBe('1');
     expect(params.get('rootIds')).toBe('srv-a,srv-b');
     expect(get).toHaveBeenCalledWith('/interfaces/if-1/connection-links', { params: { environment: 'dev' } });
+  });
+});
+
+describe('InterfaceMapPage lifecycle filter', () => {
+  const field = () => screen.getByRole('combobox', { name: 'common.lifecycle', hidden: true });
+  const mapCalls = () => get.mock.calls.filter(([url]) => url === '/interfaces/map').map(([, config]) => config.params.lifecycles);
+
+  it('reads the lifecycles of the address, asks the map for them, and falls back on active', async () => {
+    get.mockReset();
+    renderPage('/it/interface-map?lifecycles=active,planned');
+    await waitFor(() => expect(mapCalls()).toContain('active,planned'));
+    expect(field().textContent).toBe('pages.maps.active, planned');
+    fireEvent.mouseDown(field());
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'planned' }));
+    await waitFor(() => expect(mapCalls()[mapCalls().length - 1]).toBe('active'));
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'pages.maps.active' }));
+    expect(within(screen.getByRole('listbox')).getByRole('option', { name: 'pages.maps.active' })).toHaveAttribute('aria-selected', 'true');
+    expect(mapCalls()[mapCalls().length - 1]).toBe('active');
   });
 });

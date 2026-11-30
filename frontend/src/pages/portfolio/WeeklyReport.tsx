@@ -3,15 +3,10 @@ import {
   Alert,
   Box,
   Button,
-  Checkbox,
   CircularProgress,
   Collapse,
-  ListItemText,
   Link as MLink,
-  ListSubheader,
-  MenuItem,
   Stack,
-  TextField,
   Tooltip,
   Typography,
   useTheme,
@@ -22,12 +17,9 @@ import type { ColDef, ICellRendererParams, ValueGetterParams } from 'ag-grid-com
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
-import ReportLayout, {
-  ReportFilter,
-  reportFilterMenuProps,
-  reportFilterSelectSx,
-} from '../../components/reports/ReportLayout';
+import ReportLayout from '../../components/reports/ReportLayout';
 import DateEUField from '../../components/fields/DateEUField';
+import AllTickedFilter from '../../components/reports/AllTickedFilter';
 import {
   idsFromParams,
   idsParam,
@@ -35,7 +27,7 @@ import {
   TeamFilter,
   useReportFilterValues,
 } from '../../components/reports/ProjectTeamFilters';
-import { drawerDatePickerSx, drawerMenuItemSx } from '../../theme/formSx';
+import { drawerDatePickerSx } from '../../theme/formSx';
 import api from '../../api';
 import { Trans, useTranslation } from 'react-i18next';
 import { useLocale } from '../../i18n/useLocale';
@@ -260,16 +252,6 @@ const SECTION_SX = {
   borderRadius: '8px',
   bgcolor: 'kanap.bg.primary',
   p: 2,
-} as const;
-
-/** Object heading inside the status menu: a section label, not a choice. */
-const STATUS_GROUP_SX = {
-  fontSize: 12,
-  fontWeight: 500,
-  lineHeight: '28px',
-  color: 'kanap.text.tertiary',
-  // Not sticky, so it can stay transparent and take the menu's own surface in both themes.
-  bgcolor: 'transparent',
 } as const;
 
 const SECTION_TITLE_SX = {
@@ -640,7 +622,7 @@ export default function WeeklyReport() {
   // nothing is remembered. Empty means every value.
   const [projectIds, setProjectIds] = useState<string[]>(() => idsFromParams(searchParams, 'projectIds'));
   const [teamIds, setTeamIds] = useState<string[]>(() => idsFromParams(searchParams, 'teamIds'));
-  const { data: projectTeamValues } = useReportFilterValues();
+  const { data: projectTeamValues, isError: projectTeamFailed } = useReportFilterValues();
 
   /** Status reached options, one group per object, in each object's own order. */
   const statusGroups = useMemo(
@@ -698,7 +680,7 @@ export default function WeeklyReport() {
 
   const isValidPeriod = Boolean(startDate && endDate && startDate <= endDate);
 
-  const { data: filterValuesData } = useQuery<FilterValuesResponse>({
+  const { data: filterValuesData, isError: filterValuesFailed } = useQuery<FilterValuesResponse>({
     queryKey: ['portfolio-weekly-report-filter-values'],
     queryFn: async () => {
       const res = await api.get('/portfolio/reports/weekly/filter-values');
@@ -810,6 +792,16 @@ export default function WeeklyReport() {
   const taskTypeOptions = useMemo(
     () => taskTypeBaseOptions.map((option) => ({ ...option, name: typeLabel(option.name, option.code) })),
     [taskTypeBaseOptions, typeLabel],
+  );
+
+  const entityOptions = useMemo(
+    () => ENTITY_SECTIONS.map((item) => ({ id: item.entity, name: t(`reports.weekly.sections.${item.section}`) })),
+    [t],
+  );
+  /** Status reached: one row per status of each object, under the object's name. */
+  const statusOptions = useMemo(
+    () => statusGroups.flatMap((group) => group.options.map((option) => ({ id: option.value, name: option.label, group: group.label }))),
+    [statusGroups],
   );
 
   const streamOptions = useMemo(() => {
@@ -1361,225 +1353,68 @@ export default function WeeklyReport() {
             textFieldSx={drawerDatePickerSx}
           />
           {!byPersonView && (
-            <ReportFilter label={t('reports.weekly.filters.type')} width={180}>
-              <TextField
-                select
-                size="small"
-                value={entities.length === 0 ? ALL_ENTITIES : entities}
-                SelectProps={{
-                  multiple: true,
-                  displayEmpty: true,
-                  MenuProps: reportFilterMenuProps,
-                  renderValue: () => {
-                    if (entities.length === 0) return t('reports.weekly.filters.allTypes');
-                    return entities
-                      .map((entity) => t(`reports.weekly.sections.${ENTITY_SECTIONS.find((item) => item.entity === entity)!.section}`))
-                      .join(', ');
-                  },
-                }}
-                onChange={(e) => {
-                  const next = e.target.value as unknown as string[];
-                  const values = Array.isArray(next) ? next : [next];
-                  // None or all three ticked is the same report: every object.
-                  setEntities(values.length === ALL_ENTITIES.length ? [] : ALL_ENTITIES.filter((entity) => values.includes(entity)));
-                }}
-                sx={reportFilterSelectSx}
-              >
-                {ENTITY_SECTIONS.map((item) => (
-                  <MenuItem key={item.entity} value={item.entity} sx={drawerMenuItemSx}>
-                    <Checkbox size="small" checked={entities.length === 0 || entities.includes(item.entity)} />
-                    <ListItemText
-                      primary={t(`reports.weekly.sections.${item.section}`)}
-                      primaryTypographyProps={{ fontSize: 13 }}
-                    />
-                  </MenuItem>
-                ))}
-              </TextField>
-            </ReportFilter>
+            <AllTickedFilter
+              label={t('reports.weekly.filters.type')}
+              width={180}
+              options={entityOptions}
+              all={entities.length === 0}
+              ids={entities}
+              // None or all three ticked is the same report: every object.
+              onChange={(ids) => setEntities(ids ? ALL_ENTITIES.filter((entity) => ids.includes(entity)) : [])}
+              allLabel={t('reports.weekly.filters.allTypes')}
+            />
           )}
-          <ReportFilter label={t('reports.weekly.filters.source')}>
-            <TextField
-              select
-              size="small"
-              value={sourceAll ? sourceOptions.map((option) => option.id) : sourceIds}
-              SelectProps={{
-                multiple: true,
-                displayEmpty: true,
-                MenuProps: reportFilterMenuProps,
-                renderValue: () => {
-                  if (sourceAll) return t('reports.weekly.filters.allSources');
-                  return t('reports.weekly.filters.selectedCount', { count: sourceIds.length });
-                },
-              }}
-              onChange={(e) => {
-                const next = e.target.value as unknown as string[];
-                const values = Array.isArray(next) ? next : [next];
-                if (values.length === 0 || values.length === sourceOptions.length) {
-                  setSourceAll(true);
-                  setSourceIds([]);
-                  return;
-                }
-                setSourceAll(false);
-                setSourceIds(values);
-              }}
-              sx={reportFilterSelectSx}
-            >
-              {sourceOptions.map((option) => (
-                <MenuItem key={option.id} value={option.id} sx={drawerMenuItemSx}>
-                  <Checkbox size="small" checked={sourceAll || sourceIds.includes(option.id)} />
-                  <ListItemText primary={option.name} primaryTypographyProps={{ fontSize: 13 }} />
-                </MenuItem>
-              ))}
-            </TextField>
-          </ReportFilter>
-          <ReportFilter label={t('reports.weekly.filters.category')} width={230}>
-            <TextField
-              select
-              size="small"
-              value={categoryAll ? categoryOptions.map((option) => option.id) : categoryIds}
-              SelectProps={{
-                multiple: true,
-                displayEmpty: true,
-                MenuProps: reportFilterMenuProps,
-                renderValue: () => {
-                  if (categoryAll) return t('reports.weekly.filters.allCategories');
-                  return t('reports.weekly.filters.selectedCount', { count: categoryIds.length });
-                },
-              }}
-              onChange={(e) => {
-                const next = e.target.value as unknown as string[];
-                const values = Array.isArray(next) ? next : [next];
-                if (values.length === 0 || values.length === categoryOptions.length) {
-                  setCategoryAll(true);
-                  setCategoryIds([]);
-                  return;
-                }
-                setCategoryAll(false);
-                setCategoryIds(values);
-              }}
-              sx={reportFilterSelectSx}
-            >
-              {categoryOptions.map((option) => (
-                <MenuItem key={option.id} value={option.id} sx={drawerMenuItemSx}>
-                  <Checkbox size="small" checked={categoryAll || categoryIds.includes(option.id)} />
-                  <ListItemText primary={option.name} primaryTypographyProps={{ fontSize: 13 }} />
-                </MenuItem>
-              ))}
-            </TextField>
-          </ReportFilter>
-          <ReportFilter label={t('reports.weekly.filters.stream')}>
-            <TextField
-              select
-              size="small"
-              value={streamAll ? streamOptions.map((option) => option.id) : streamIds}
-              disabled={streamOptions.length === 0}
-              SelectProps={{
-                multiple: true,
-                displayEmpty: true,
-                MenuProps: reportFilterMenuProps,
-                renderValue: () => {
-                  if (streamAll) return t('reports.weekly.filters.allStreams');
-                  return t('reports.weekly.filters.selectedCount', { count: streamIds.length });
-                },
-              }}
-              onChange={(e) => {
-                const next = e.target.value as unknown as string[];
-                const values = Array.isArray(next) ? next : [next];
-                if (values.length === 0 || values.length === streamOptions.length) {
-                  setStreamAll(true);
-                  setStreamIds([]);
-                  return;
-                }
-                setStreamAll(false);
-                setStreamIds(values);
-              }}
-              sx={reportFilterSelectSx}
-            >
-              {streamOptions.map((option) => (
-                <MenuItem key={option.id} value={option.id} sx={drawerMenuItemSx}>
-                  <Checkbox size="small" checked={streamAll || streamIds.includes(option.id)} />
-                  <ListItemText primary={option.name} primaryTypographyProps={{ fontSize: 13 }} />
-                </MenuItem>
-              ))}
-            </TextField>
-          </ReportFilter>
-          <ReportFilter label={t('reports.weekly.filters.statusReached')} width={200}>
-            <TextField
-              select
-              size="small"
-              value={statusAll ? allStatusValues : statuses}
-              SelectProps={{
-                multiple: true,
-                displayEmpty: true,
-                MenuProps: reportFilterMenuProps,
-                renderValue: () => {
-                  if (statusAll) return t('reports.weekly.filters.allStatuses');
-                  return t('reports.weekly.filters.selectedCount', { count: statuses.length });
-                },
-              }}
-              onChange={(e) => {
-                const next = e.target.value as unknown as string[];
-                const values = Array.from(new Set(Array.isArray(next) ? next : [next]));
-                if (values.length === 0 || values.length === allStatusValues.length) {
-                  setStatusAll(true);
-                  setStatuses([]);
-                  return;
-                }
-                setStatusAll(false);
-                setStatuses(values);
-              }}
-              sx={reportFilterSelectSx}
-            >
-              {statusGroups.flatMap((group) => [
-                <ListSubheader key={`group-${group.key}`} disableSticky sx={STATUS_GROUP_SX}>
-                  {group.label}
-                </ListSubheader>,
-                ...group.options.map((option) => (
-                  <MenuItem key={`${group.key}-${option.value}`} value={option.value} sx={drawerMenuItemSx}>
-                    <Checkbox size="small" checked={statusAll || statuses.includes(option.value)} />
-                    <ListItemText primary={option.label} primaryTypographyProps={{ fontSize: 13 }} />
-                  </MenuItem>
-                )),
-              ])}
-            </TextField>
-          </ReportFilter>
-          <ProjectFilter options={projectTeamValues?.projects ?? []} value={projectIds} onChange={setProjectIds} />
-          <TeamFilter options={projectTeamValues?.teams ?? []} value={teamIds} onChange={setTeamIds} />
-          <ReportFilter label={t('reports.weekly.filters.taskTypes')} width={240}>
-            <TextField
-              select
-              size="small"
-              value={taskTypeAll ? taskTypeOptions.map((option) => option.id) : taskTypeIds}
-              SelectProps={{
-                multiple: true,
-                displayEmpty: true,
-                MenuProps: reportFilterMenuProps,
-                renderValue: () => {
-                  if (taskTypeAll) return t('reports.weekly.filters.allTaskTypes');
-                  return t('reports.weekly.filters.selectedCount', { count: taskTypeIds.length });
-                },
-              }}
-              onChange={(e) => {
-                const next = e.target.value as unknown as string[];
-                const values = Array.isArray(next) ? next : [next];
-                if (values.length === 0 || values.length === taskTypeOptions.length) {
-                  setTaskTypeAll(true);
-                  setTaskTypeIds([]);
-                  return;
-                }
-                setTaskTypeAll(false);
-                setTaskTypeIds(values);
-              }}
-              sx={reportFilterSelectSx}
-            >
-              {taskTypeOptions.map((option) => (
-                <MenuItem key={option.id} value={option.id} sx={drawerMenuItemSx}>
-                  <Checkbox size="small" checked={taskTypeAll || taskTypeIds.includes(option.id)} />
-                  <ListItemText primary={option.name} primaryTypographyProps={{ fontSize: 13 }} />
-                </MenuItem>
-              ))}
-            </TextField>
-          </ReportFilter>
+          <AllTickedFilter
+            label={t('reports.weekly.filters.source')}
+            options={filterValuesData ? sourceOptions : undefined}
+            failed={filterValuesFailed}
+            all={sourceAll}
+            ids={sourceIds}
+            onChange={(ids) => { setSourceAll(!ids); setSourceIds(ids ?? []); }}
+            allLabel={t('reports.weekly.filters.allSources')}
+          />
+          <AllTickedFilter
+            label={t('reports.weekly.filters.category')}
+            width={230}
+            options={filterValuesData ? categoryOptions : undefined}
+            failed={filterValuesFailed}
+            all={categoryAll}
+            ids={categoryIds}
+            onChange={(ids) => { setCategoryAll(!ids); setCategoryIds(ids ?? []); }}
+            allLabel={t('reports.weekly.filters.allCategories')}
+          />
+          <AllTickedFilter
+            label={t('reports.weekly.filters.stream')}
+            options={filterValuesData ? streamOptions : undefined}
+            failed={filterValuesFailed}
+            disabled={streamOptions.length === 0}
+            all={streamAll}
+            ids={streamIds}
+            onChange={(ids) => { setStreamAll(!ids); setStreamIds(ids ?? []); }}
+            allLabel={t('reports.weekly.filters.allStreams')}
+          />
+          <AllTickedFilter
+            label={t('reports.weekly.filters.statusReached')}
+            width={200}
+            grouped
+            options={statusOptions}
+            all={statusAll}
+            ids={statuses}
+            onChange={(ids) => { setStatusAll(!ids); setStatuses(ids ?? []); }}
+            allLabel={t('reports.weekly.filters.allStatuses')}
+          />
+          <ProjectFilter options={projectTeamValues?.projects} failed={projectTeamFailed} value={projectIds} onChange={setProjectIds} />
+          <TeamFilter options={projectTeamValues?.teams} failed={projectTeamFailed} value={teamIds} onChange={setTeamIds} />
+          <AllTickedFilter
+            label={t('reports.weekly.filters.taskTypes')}
+            width={240}
+            options={filterValuesData ? taskTypeOptions : undefined}
+            failed={filterValuesFailed}
+            all={taskTypeAll}
+            ids={taskTypeIds}
+            onChange={(ids) => { setTaskTypeAll(!ids); setTaskTypeIds(ids ?? []); }}
+            allLabel={t('reports.weekly.filters.allTaskTypes')}
+          />
         </>
       )}
       actions={(

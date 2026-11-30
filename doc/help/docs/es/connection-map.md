@@ -35,14 +35,14 @@ Un clúster trae sus miembros en servicio: cada uno es un nodo de servidor, unid
 
 ### Ciclo de vida
 
-Filtro de selección múltiple para el estado del ciclo de vida de la conexión (Activa, Planificada, Obsoleta, etc.). Por defecto **Activa**.
+Marque los estados del ciclo de vida de las conexiones que quiere mostrar (Activa, Planificada, Obsoleta, etc.). Por defecto **Activa**.
 
 ### Aplicaciones y Entorno App
 
 Encuentre servidores a través de las aplicaciones que se ejecutan en ellos:
 
 1. Seleccione una o más aplicaciones del desplegable **Aplicaciones**
-2. Elija entornos en el desplegable **Entorno App** (solo aparecen los entornos donde las apps seleccionadas tienen servidores asignados)
+2. Marque entornos en la lista **Entorno de la app** (solo aparecen los entornos donde las apps seleccionadas tienen servidores asignados)
 3. Los servidores coincidentes se añaden automáticamente al filtro **Servidores**. Una aplicación asignada a un clúster aporta el clúster y sus miembros
 
 Esto es útil cuando desea ver las conexiones de infraestructura de una aplicación sin saber en qué servidores se ejecuta.

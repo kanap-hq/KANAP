@@ -4,15 +4,10 @@ import {
   Alert,
   Box,
   Button,
-  Checkbox,
   CircularProgress,
-  FormControl,
   FormControlLabel,
   IconButton,
-  InputLabel,
-  ListItemText,
   MenuItem,
-  Select,
   Stack,
   Switch,
   TextField,
@@ -546,37 +541,28 @@ export default function InterfaceMapPage() {
           </MenuItem>
         ))}
       </TextField>
-      <FormControl size="small" sx={{ minWidth: 220 }}>
-        <InputLabel id="interface-map-lifecycle-label">{t('common.lifecycle')}</InputLabel>
-        <Select
-          labelId="interface-map-lifecycle-label"
-          multiple
-          label={t('common.lifecycle')}
-          value={lifecycleSelectValue}
-          renderValue={(selected) => (selected as string[])
-            .map((value) => {
-              const option = lifecycleOptions.find((opt) => opt.value === value);
-              return option?.label || labelFor('lifecycleStatus', value) || value;
-            })
-            .join(', ')}
-          onChange={(e) => {
-            const value = typeof e.target.value === 'string' ? e.target.value.split(',') : (e.target.value as string[]);
-            const normalized = value.length > 0 ? value : ['active'];
-            setLifecycles(normalized);
-            const next = new URLSearchParams(searchParams);
-            next.set('environment', environment);
-            next.set('lifecycles', normalized.join(','));
-            setSearchParams(next, { replace: true });
-          }}
-        >
-          {lifecycleOptions.map((option) => (
-            <MenuItem key={option.value} value={option.value}>
-              <Checkbox size="small" checked={lifecycleSelectValue.includes(option.value)} />
-              <ListItemText primary={option.label} />
-            </MenuItem>
-          ))}
-        </Select>
-      </FormControl>
+      <MultiChoiceField
+        size="small"
+        fullWidth={false}
+        sx={{ width: 220 }}
+        options={lifecycleOptions}
+        getOptionLabel={(option) => option.label}
+        getOptionKey={(option) => option.value}
+        isOptionEqualToValue={(a, b) => a.value === b.value}
+        value={lifecycleSelectValue.map((value) => lifecycleOptions.find((option) => option.value === value)
+          ?? { value, label: labelFor('lifecycleStatus', value) || value })}
+        onChange={(chosen) => {
+          // Nothing ticked falls back on the active interfaces.
+          const normalized = chosen.length > 0 ? chosen.map((option) => option.value) : ['active'];
+          setLifecycles(normalized);
+          const next = new URLSearchParams(searchParams);
+          next.set('environment', environment);
+          next.set('lifecycles', normalized.join(','));
+          setSearchParams(next, { replace: true });
+        }}
+        label={t('common.lifecycle')}
+        InputLabelProps={{ shrink: true }}
+      />
       <MultiChoiceField
         size="small"
         fullWidth={false}

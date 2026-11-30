@@ -1125,6 +1125,7 @@
     "notSet": "Sin definir",
     "moreResults": "Escriba para acotar: hay más resultados",
     "valueUnavailable": "Valor ya no disponible",
+    "valueNotLoaded": "Nombre no cargado",
     "budgetLines": "Líneas presupuestarias",
     "searchBudgetLines": "Buscar líneas presupuestarias",
     "noBudgetLinesFound": "No se encontraron líneas presupuestarias",

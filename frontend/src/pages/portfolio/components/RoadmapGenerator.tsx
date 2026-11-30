@@ -22,7 +22,6 @@ import {
   MenuItem,
   Paper,
   Select,
-  SelectChangeEvent,
   Slider,
   Stack,
   Tab,
@@ -46,6 +45,7 @@ import ImageIcon from '@mui/icons-material/Image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link as RouterLink } from 'react-router-dom';
 import api from '../../../api';
+import MultiChoiceField from '../../../components/fields/MultiChoiceField';
 import { buildItemPath, itemAddress } from '../../../utils/item-ref';
 import { useAuth } from '../../../auth/AuthContext';
 import { KanapDialog, StatusDot } from '../../../components/design';
@@ -2047,12 +2047,6 @@ export default function RoadmapGenerator({ onApplied }: Props) {
     }
   };
 
-  const handleStatusChange = (event: SelectChangeEvent<string[]>) => {
-    const value = event.target.value;
-    const next = typeof value === 'string' ? value.split(',') : value;
-    setStatuses(next);
-  };
-
   const handleExportGanttPng = async () => {
     try {
       await exportRoadmapGanttAsPng(
@@ -2136,31 +2130,23 @@ export default function RoadmapGenerator({ onApplied }: Props) {
               sx={{ minWidth: 180 }}
             />
 
-            <FormControl size="small" sx={{ minWidth: 220 }}>
-              <InputLabel>{t('planning.roadmap.fields.statuses')}</InputLabel>
-              <Select
-                multiple
-                value={statuses}
-                label={t('planning.roadmap.fields.statuses')}
-                onChange={handleStatusChange}
-                renderValue={(selected) => (
-                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-                    {selected.map((status) => (
-                      <Box key={status} component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
-                        <StatusDot color={getDotColor(PROJECT_STATUS_COLORS[status] ?? 'default', mode)} />
-                        <Typography variant="body2" sx={{ color: getDotColor(PROJECT_STATUS_COLORS[status] ?? 'default', mode), fontWeight: 500, fontSize: '0.8125rem' }}>{t(`statuses.project.${status}`, { defaultValue: status })}</Typography>
-                      </Box>
-                    ))}
-                  </Box>
-                )}
-              >
-                {STATUS_OPTIONS.map((option) => (
-                  <MenuItem key={option} value={option}>
-                    {t(`statuses.project.${option}`, { defaultValue: option })}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
+            <MultiChoiceField<string>
+              size="small"
+              fullWidth={false}
+              sx={{ width: 220 }}
+              label={t('planning.roadmap.fields.statuses')}
+              InputLabelProps={{ shrink: true }}
+              options={STATUS_OPTIONS}
+              value={statuses}
+              onChange={setStatuses}
+              getOptionLabel={(status) => t(`statuses.project.${status}`, { defaultValue: status })}
+              renderOption={(status) => (
+                <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
+                  <StatusDot color={getDotColor(PROJECT_STATUS_COLORS[status] ?? 'default', mode)} />
+                  {t(`statuses.project.${status}`, { defaultValue: status })}
+                </Box>
+              )}
+            />
 
             <FormControl size="small" sx={{ minWidth: 180 }}>
               <InputLabel>{t('planning.roadmap.fields.capacityMode')}</InputLabel>

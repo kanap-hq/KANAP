@@ -24,6 +24,7 @@ import TodayIcon from '@mui/icons-material/Today';
 import PageHeader from '../../components/PageHeader';
 import LightModeIsland from '../../components/LightModeIsland';
 import api from '../../api';
+import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import { useAuth } from '../../auth/AuthContext';
 import { PortfolioGantt } from './components/PortfolioGantt';
 import RoadmapGenerator from './components/RoadmapGenerator';
@@ -148,11 +149,6 @@ export default function PlanningPage() {
     setCategory(e.target.value);
   };
 
-  const handleStatusChange = (e: SelectChangeEvent<string[]>) => {
-    const value = e.target.value;
-    setStatus(typeof value === 'string' ? value.split(',') : value);
-  };
-
   return (
     <Box>
       <PageHeader title={t('planning.title')} />
@@ -230,31 +226,19 @@ export default function PlanningPage() {
               </Select>
             </FormControl>
 
-            <FormControl size="small" sx={{ minWidth: 200 }}>
-              <InputLabel>{t('planning.filters.status')}</InputLabel>
-              <Select
-                multiple
-                value={status}
-                label={t('planning.filters.status')}
-                onChange={handleStatusChange}
-                renderValue={(selected) => (
-                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-                    {selected.map((value) => {
-                      const opt = statusOptions.find(o => o.value === value);
-                      return (
-                        <Box component="span" key={value} sx={{ color: 'text.secondary', fontSize: '0.8125rem' }}>
-                          {opt?.label || value}
-                        </Box>
-                      );
-                    })}
-                  </Box>
-                )}
-              >
-                {statusOptions.map(opt => (
-                  <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
-                ))}
-              </Select>
-            </FormControl>
+            <MultiChoiceField
+              size="small"
+              fullWidth={false}
+              sx={{ width: 200 }}
+              label={t('planning.filters.status')}
+              InputLabelProps={{ shrink: true }}
+              options={statusOptions}
+              value={status.map((value) => statusOptions.find((option) => option.value === value) ?? { value, label: value })}
+              onChange={(next) => setStatus(next.map((option) => option.value))}
+              getOptionLabel={(option) => option.label}
+              getOptionKey={(option) => option.value}
+              isOptionEqualToValue={(a, b) => a.value === b.value}
+            />
 
             <FormControlLabel
               control={
