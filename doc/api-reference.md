@@ -1657,6 +1657,7 @@ Response: `{ success: true }` (202-style fire-and-forget; email failures are sil
 - DELETE `/tasks/bulk` — bulk delete `{ ids: string[] }` → `{ deleted: string[], failed: { id, name, reason }[] }` **[Requires: tasks:admin]**
 
 ## Portfolio Requests
+- GET `/portfolio/requests`, `/portfolio/requests/ids` and `/portfolio/requests/filter-values` share the same quick search (`q`) **[Requires: portfolio_requests:reader]**. It matches text in the name, status, source, category, stream, company, department, requestor, leads and contributors. A `REQ-n` reference or a bare number can also match the exact record number. The list and IDs exclude converted requests by default. Use `status=all` or a status column filter to include them.
 - POST `/portfolio/requests/:id/convert` — create a project from an approved request **[Requires: portfolio_projects:member]**
   - The request must be Approved. A request that is already Converted is refused (`400`, `This request has already been converted to a project.`) and no project is created. Any other status is refused (`400`). `actual_start` and `actual_end` in the body are refused (`400`), as on project creation.
 - GET `/portfolio/requests/:id?include=activities` — load request (include activity feed via `include=activities`) **[Requires: portfolio_requests:reader]**
@@ -1684,7 +1685,7 @@ Response: `{ success: true }` (202-style fire-and-forget; email failures are sil
 - DELETE `/portfolio/requests/:id/dependencies/:targetType/:targetId` — remove dependency (logs `dependency: [label, null]`) **[Requires: portfolio_requests:member]**
 - GET `/portfolio/requests/filter-values?fields=fieldA,fieldB&q&filters` — distinct filter values for closed-choice columns **[Requires: portfolio_requests:reader]**
   - Response: `{ fieldA: Array<string | null>, fieldB: Array<string | null> }`
-  - Caller should remove the column's own filter so values stay discoverable.
+  - Each column's values follow the search and the other column filters. The status column can offer `converted` by default.
 
 ## Portfolio Team Members
 - GET `/portfolio/team-members/time-stats` — bulk time stats for contributor list **[Requires: portfolio_settings:reader]**
@@ -1777,6 +1778,7 @@ Response: `{ success: true }` (202-style fire-and-forget; email failures are sil
   - CSV: one table, picked by `table` (required, `400` otherwise). XLSX: both tables (the `table` one first) and a Parameters sheet. Any other query key is a `400`. Recorded as an export (the path ends with `/export`).
 
 ## Portfolio Projects
+- GET `/portfolio/projects`, `/portfolio/projects/ids` and `/portfolio/projects/filter-values` share the same quick search (`q`) **[Requires: portfolio_projects:reader]**. It matches text in the name, status, origin, source, category, stream, company, department, leads and contributors. A `PRJ-n` reference or a bare number can also match the exact record number. The list and IDs exclude completed projects by default. Use `status=all` or a status column filter to include them.
 - GET `/portfolio/projects/:id?include=activities` — load project (include activity feed via `include=activities`) **[Requires: portfolio_projects:reader]**
   - `can_contribute`: whether the reader may contribute to the project (tasks, time entries, managed documents), with the check those writes make. A Business Contributor who reads every project through another role contributes only to the projects they take part in.
   - Activity rows are ordered newest-first and tenant-scoped in SQL (`a.tenant_id = app_current_tenant()`).
@@ -1811,7 +1813,7 @@ Response: `{ success: true }` (202-style fire-and-forget; email failures are sil
 - POST `/portfolio/criteria/reorder` — reorder evaluation criteria; body `{ criterion_ids: string[] }` reassigns `display_order` in the given order **[Requires: portfolio_settings:admin]**
 - GET `/portfolio/projects/filter-values?fields=fieldA,fieldB&q&filters` — distinct filter values for closed-choice columns **[Requires: portfolio_projects:reader]**
   - Response: `{ fieldA: Array<string | null>, fieldB: Array<string | null> }`
-  - Caller should remove the column's own filter so values stay discoverable.
+  - Each column's values follow the search and the other column filters. The status column can offer `done` by default.
 - GET `/portfolio/projects/planning/timeline?months=3&category=<uuid>&status=planned&status=in_progress` — planning timeline feed for Gantt **[Requires: portfolio_projects:reader]**
   - Query parameters:
     - `months` (optional, number): lookback horizon for including historical items; defaults to `3`

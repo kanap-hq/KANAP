@@ -6,7 +6,6 @@ topic: release
 author: Friedrich
 authorRole: Gründer, CIO
 draft: false
-translationKey: kanap-26-10-1
 ---
 
 Bisher entwickelte sich Kadratis Änderung für Änderung weiter. Der gehostete Dienst lief immer mit dem neuesten Code, und selbst hostende Teams folgten dem Hauptzweig. Ab heute erscheint Kadratis in veröffentlichten Versionen. 26.10.1 ist die erste.

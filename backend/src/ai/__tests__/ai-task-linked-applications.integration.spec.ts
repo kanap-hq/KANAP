@@ -3,6 +3,8 @@ import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
+import type { AiQueryScope } from '../ai.types';
+import type { AiFilterValue } from '../query/ai-filter.types';
 
 // The assistant's read of a task (get_entity_detail, Plaid and MCP; get_entity_context) names the
 // applications the person reads, and says when that read is partial or impossible:
@@ -11,6 +13,7 @@ import { DataSource, QueryRunner } from 'typeorm';
 //   is outside it), and `fields_partial` says the list holds only those;
 // - a person who does not read applications: null, and `fields_withheld` gives the reason, so that
 //   the answer never reads "no application linked".
+// The same fixture checks the pages and counts for each reader, person filter and scope.
 
 process.env.STRIPE_SECRET_KEY = '';
 process.env.JWT_SECRET ||= 'test-jwt-secret-of-at-least-32-characters';
@@ -21,6 +24,18 @@ process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
 
 async function insertId(runner: QueryRunner, sql: string, params: unknown[]): Promise<string> {
   return (await runner.query(`${sql} RETURNING id`, params))[0].id;
+}
+
+async function seedTenant(runner: QueryRunner): Promise<string> {
+  const tenantId = randomUUID();
+  const slug = `ai-task-apps-${tenantId.slice(0, 8)}`;
+  await runner.query(
+    `INSERT INTO tenants (id, slug, name, status, metadata, branding, created_at, updated_at)
+     VALUES ($1, $2, $3, 'active', '{}'::jsonb, '{"logo_version":0,"use_logo_in_dark":true}'::jsonb, now(), now())`,
+    [tenantId, slug, slug],
+  );
+  await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [tenantId]);
+  return tenantId;
 }
 
 async function run() {
@@ -40,14 +55,9 @@ async function run() {
   await runner.connect();
   await runner.startTransaction();
   try {
-    const tenantId = randomUUID();
-    const slug = `ai-task-apps-${tenantId.slice(0, 8)}`;
-    await runner.query(
-      `INSERT INTO tenants (id, slug, name, status, metadata, branding, created_at, updated_at)
-       VALUES ($1, $2, $3, 'active', '{}'::jsonb, '{"logo_version":0,"use_logo_in_dark":true}'::jsonb, now(), now())`,
-      [tenantId, slug, slug],
-    );
-    await runner.query(`SELECT set_config('app.current_tenant', $1, true)`, [tenantId]);
+    const otherTenant = await seedTenant(runner);
+    await runner.query(`INSERT INTO tasks (tenant_id, item_number, title) VALUES ($1, 1, 'Other tenant task')`, [otherTenant]);
+    const tenantId = await seedTenant(runner);
     const role = async (name: string, permissions: Record<string, string>) => {
       const id = await insertId(runner, `INSERT INTO roles (tenant_id, role_name) VALUES ($1, $2)`, [tenantId, name]);
       for (const [resource, level] of Object.entries(permissions)) {
@@ -146,6 +156,79 @@ async function run() {
     const refusedGroup = await aggregate(readerId).then(() => null, (error: any) => error?.getResponse?.() ?? error);
     assert.equal(refusedGroup?.code, 'AI_FIELD_WITHHELD', 'no reader of applications: grouping by application refused with the reason');
     console.log('  a person who does not read applications: withheld, with the reason: OK');
+
+    // T-1 and T-2 are assigned to the contributor. They also created T-1 and T-3,
+    // can read T-4 as a viewer, and have no participation in T-5.
+    await runner.query(`UPDATE tasks SET creator_id = $2 WHERE tenant_id = $1 AND id = $3`, [tenantId, bcId, task]);
+    await runner.query(
+      `INSERT INTO tasks (tenant_id, item_number, title, status, assignee_user_id, creator_id, viewer_ids) VALUES
+       ($1, 3, 'Requested task', 'done', $2, $3, '[]'),
+       ($1, 4, 'Watched task', 'open', $4, $2, jsonb_build_array($3::text)),
+       ($1, 5, 'Independent task', 'open', $4, $2, '[]')`,
+      [tenantId, readerId, bcId, adminId]);
+    const team = await insertId(runner, `INSERT INTO portfolio_teams (tenant_id, name) VALUES ($1, 'Operations')`, [tenantId]);
+    await runner.query(
+      `INSERT INTO portfolio_team_member_configs (tenant_id, team_id, item_number, user_id)
+       VALUES ($1, $2, 1, $3), ($1, $2, 2, $4)`, [tenantId, team, bcId, adminId]);
+
+    type Selection = { scope?: AiQueryScope; filters?: Record<string, AiFilterValue>; q?: string };
+    const count = (userId: string, selection: Selection) => aggregates.execute(ctx(userId), {
+      entity_type: 'tasks', group_by: 'status', function: 'count', ...selection,
+    });
+    const parity = async (userId: string, selection: Selection, expected: string[]) => {
+      const counted = await count(userId, selection);
+      assert.equal(counted.complete, true);
+      assert.equal(counted.total, expected.length);
+      const done = expected.includes('T-3') ? 1 : 0;
+      const groups = Object.fromEntries(counted.groups.map((group: { key: string; count: number }) => [group.key, group.count]));
+      assert.deepEqual(groups, {
+        ...(done ? { done } : {}),
+        ...(expected.length > done ? { open: expected.length - done } : {}),
+      });
+      const refs: string[] = [];
+      for (let page = 1; page <= Math.max(1, Math.ceil(expected.length / 2)); page++) {
+        const listed = await list(userId, { ...selection, sort: { field: 'label', direction: 'asc' }, page, limit: 2 });
+        assert.equal(listed.total, counted.total);
+        assert.deepEqual(listed.scope, counted.scope);
+        assert.equal(listed.truncated, page * 2 < expected.length);
+        assert.equal(listed.returned, Math.min(2, expected.length - refs.length));
+        refs.push(...listed.items.map((item: { ref: string }) => item.ref));
+      }
+      assert.deepEqual(refs.sort(), expected);
+      return counted;
+    };
+    await parity(adminId, {}, ['T-1', 'T-2', 'T-3', 'T-4', 'T-5']);
+    await parity(bcId, {}, ['T-1', 'T-2', 'T-3', 'T-4']);
+    assert.deepEqual((await parity(bcId, { scope: 'me' }, ['T-1', 'T-2', 'T-3'])).scope,
+      { requested: 'me', resolved: true });
+    assert.deepEqual((await parity(bcId, { scope: 'my_team' }, ['T-1', 'T-2', 'T-4'])).scope,
+      { requested: 'my_team', resolved: true, team_name: 'Operations' });
+    const bcEmail = `bc-${tenantId.slice(0, 8)}@example.test`;
+    for (const person of ['bc Reader', bcEmail.toUpperCase(), bcId]) {
+      await parity(adminId, { filters: { assignee: person } }, ['T-1', 'T-2']);
+      await parity(adminId, { filters: { creator: person } }, ['T-1', 'T-3']);
+    }
+    await parity(bcId, { scope: 'my_team', filters: { creator: [bcId, null] } }, ['T-1', 'T-2']);
+    await parity(adminId, { q: '  Requested  ', filters: { creator: [readerId, bcEmail] } }, ['T-3']);
+    await parity(adminId, { filters: { application: 'Secret app' } }, ['T-1', 'T-2']);
+    await parity(bcId, { filters: { application: 'Seen app' } }, ['T-1']);
+    await parity(bcId, { filters: { application: 'Secret app' } }, []);
+
+    const noTeam = { scope: 'my_team' as const };
+    for (const result of [await list(readerId, noTeam), await count(readerId, noTeam)]) {
+      assert.deepEqual(result.scope, { requested: 'my_team', resolved: false, team_name: null });
+      assert.equal(result.complete, false);
+      assert.equal(result.total, 0);
+      assert.equal(result.returned, 0);
+    }
+    const alias = { filters: { assignee_user_id: bcId } };
+    for (const result of [await list(adminId, alias), await count(adminId, alias)]) {
+      assert.equal(result.status, 'invalid_filter');
+      assert.deepEqual(result.filters_ignored, ['assignee_user_id']);
+      assert.equal(result.suggested_repairs[0].field, 'assignee');
+      assert.equal(result.complete, false);
+    }
+    console.log('  task pages and status counts agree for people, scopes, linked reads and filter refusals: OK');
   } finally {
     await runner.rollbackTransaction();
     await runner.release();

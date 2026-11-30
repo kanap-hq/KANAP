@@ -13,7 +13,7 @@ import { useAuth } from '../../auth/AuthContext';
 import DependencySelector from './components/DependencySelector';
 import RelationsSectionTitle from './components/RelationsSectionTitle';
 import StatusChangeDialog from './components/StatusChangeDialog';
-import { type ProjectScoringEditorHandle } from './editors/ProjectScoringEditor';
+import { type ScoringEditorHandle } from './editors/ScoringEditor';
 import { type EffortAllocationData } from './components/EffortAllocationTable';
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
 import { buildInlineImageUrl, resolveInlineImageTenantSlug } from '../../utils/inlineImageUrls';
@@ -283,7 +283,7 @@ export default function ProjectWorkspacePage() {
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const [statusDialogOpen, setStatusDialogOpen] = React.useState(false);
   const [pendingStatus, setPendingStatus] = React.useState<string | null>(null);
-  const scoringEditorRef = React.useRef<ProjectScoringEditorHandle>(null);
+  const scoringEditorRef = React.useRef<ScoringEditorHandle>(null);
   const scoringAutosaveTimerRef = React.useRef<number | null>(null);
   const scoringAutosaveInFlightRef = React.useRef(false);
   const [scoringDirty, setScoringDirty] = React.useState(false);
