@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState, type ComponentType } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { Box } from '@mui/material';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { AgGridReact, type AgGridReactProps, type CustomCellRendererProps } from 'ag-grid-react';
@@ -192,6 +192,23 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
   // AG Grid gets plain columns: their widths set from the texts, and the line pinned when the columns do
   // not fit (a pinned column keeps its smallest width; `null` unpins it, as AG Grid keeps a stateful
   // attribute left undefined).
+  // A name in a cell AG Grid draws as text shows whole in a tooltip only when it is cut, as AG Grid's
+  // `whenTruncated` does for such a cell (`CellCtrl.enableTooltipFeature`); every cell now has a renderer
+  // (`MarkedCell`), which AG Grid would always give its tooltip. A name drawn by the page's own renderer
+  // keeps the tooltip AG Grid gives it.
+  const rootRef = useRef<HTMLElement | null>(null);
+  const cutNameTooltip = useCallback((params: ITooltipParams) => {
+    const text = nameTooltip(params);
+    const { node } = params;
+    const column = params.column as { getColId?: () => string } | undefined;
+    if (!rootRef.current || !node || node.rowIndex == null || !column?.getColId) return text;
+    const rowIndex = node.rowPinned === 'bottom' ? `b-${node.rowIndex}` : node.rowPinned === 'top' ? `t-${node.rowIndex}` : String(node.rowIndex);
+    const cell = rootRef.current.querySelector<HTMLElement>(`.ag-row[row-index="${rowIndex}"] .ag-cell[col-id="${column.getColId()}"]`);
+    const value = cell?.querySelector<HTMLElement>('.ag-cell-value') ?? cell;
+    if (!value) return text;
+    return value.scrollWidth > value.clientWidth ? text : undefined;
+  }, []);
+
   const columnDefs = useMemo(() => {
     const widths = operationColumnWidths(sizes, narrow ? null : gridWidth);
     const cuts = operationTitleCuts(sizes, widths);
@@ -209,7 +226,9 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
         cellRendererParams: { ...(col.cellRendererParams as object | undefined), drawKey, inner: col.cellRenderer },
       };
       const sized: ColDef<Row> = fit ? { ...marked, ...wraps, ...title, width: widths[id], minWidth: smallest[id] } : marked;
-      return id === pinnedColumn ? { ...sized, pinned: narrow ? 'left' : null, tooltipValueGetter: nameTooltip } : sized;
+      return id === pinnedColumn
+        ? { ...sized, pinned: narrow ? 'left' : null, tooltipValueGetter: col.cellRenderer ? nameTooltip : cutNameTooltip }
+        : sized;
     };
     return columns.map((col): ColDef<Row> | ColGroupDef<Row> => ('children' in col
       ? {
@@ -218,11 +237,12 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
         children: col.children.map(leaf),
       }
       : leaf(col)));
-  }, [columns, sizes, pinnedColumn, narrow, gridWidth, drawKey]);
+  }, [columns, sizes, pinnedColumn, narrow, gridWidth, drawKey, cutNameTooltip]);
 
   // Whether the grid shows the image it was given, said once per image.
   const [api, setApi] = useState<GridApi | null>(null);
   const [root, setRoot] = useState<HTMLElement | null>(null);
+  rootRef.current = root;
   const { onGridReady } = gridProps;
   const handleGridReady = useCallback((event: GridReadyEvent<Row>) => {
     setApi(event.api as GridApi);

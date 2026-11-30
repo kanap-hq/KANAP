@@ -285,6 +285,36 @@ describe('OperationGrid, drawn', () => {
     expect(shows()).toBe(true);
   });
 
+  it('shows a name whole in a tooltip only when its cell cuts it, on a line and on a total', async () => {
+    let api: GridApi | null = null;
+    const onDrawn = vi.fn();
+    const total: Row = { id: 'total', name: 'Total EUR', status: '', method: '' };
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <OperationGrid<Row> columns={COLUMNS} rowData={rows('Alpha')} pinnedColumn="name" getRowId={(p) => p.data.id} pinnedBottomRowData={[total]} drawKey="a" onDrawn={onDrawn} onGridReady={(event) => { api = event.api as GridApi; }} />
+      </ThemeProvider>,
+    );
+    await waitFor(() => expect(onDrawn).toHaveBeenCalledWith('a'));
+    const grid = api!;
+    const column = grid.getColumn('name')!;
+    const tooltip = (node: any) => (column.getColDef().tooltipValueGetter as any)({ node, column, value: node.data.name, valueFormatted: null });
+    const cut = (rowIndex: string, by: number) => {
+      // The cell's text: its value's box when the cell has one, else the cell itself (as AG Grid reads it).
+      const cell = document.querySelector<HTMLElement>(`.ag-row[row-index="${rowIndex}"] .ag-cell[col-id="name"]`)!;
+      const value = cell.querySelector<HTMLElement>('.ag-cell-value') ?? cell;
+      Object.defineProperty(value, 'scrollWidth', { configurable: true, value: 100 + by });
+      Object.defineProperty(value, 'clientWidth', { configurable: true, value: 100 });
+    };
+    const line = grid.getDisplayedRowAtIndex(0)!;
+    const foot = grid.getPinnedBottomRow(0)!;
+    cut('0', 0);
+    cut('b-0', 0);
+    expect([tooltip(line), tooltip(foot)]).toEqual([undefined, undefined]);
+    cut('0', 30);
+    cut('b-0', 30);
+    expect([tooltip(line), tooltip(foot)]).toEqual(['Alpha', 'Total EUR']);
+  });
+
   it('says once in the console, some seconds after, what the grid does not show of an image it cannot draw', async () => {
     // A browser that never reports the grid's width: the columns wait for it, the image is never drawn.
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
