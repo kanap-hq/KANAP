@@ -435,7 +435,14 @@
       "table": "Table",
       "tz": "Fuseau horaire",
       "selected_one": "{{count}} fiche sélectionnée",
-      "selected_other": "{{count}} fiches sélectionnées"
+      "selected_other": "{{count}} fiches sélectionnées",
+      "capacityMode": "Capacité",
+      "hiddenCategories": "Catégories masquées",
+      "entities": "Objets",
+      "split": "Séparer par nature",
+      "preset": "Jeu de colonnes",
+      "access": "Accès",
+      "line": "Ligne"
     },
     "fields": {
       "accepted": "Accepté",

@@ -1799,6 +1799,27 @@ const EXPORT_PARAM_LABEL_KEYS: Record<string, string> = {
   categoryIds: 'portfolio:reports.weekly.filters.category',
   streamIds: 'portfolio:reports.weekly.filters.stream',
   taskTypeIds: 'portfolio:reports.weekly.filters.taskTypes',
+  // The portfolio and IT reports, named as their pages name their choices.
+  capacityMode: 'auditLogs.exportParams.capacityMode',
+  groupBy: 'ops:reports.staffing.groupBy',
+  statuses: 'portfolio:reports.capacityHeatmap.filters.status',
+  months: 'portfolio:reports.timeLogged.horizon',
+  orientation: 'portfolio:contributors.matrix.orientation.label',
+  showUnused: 'portfolio:contributors.matrix.showUnused',
+  hiddenCategories: 'auditLogs.exportParams.hiddenCategories',
+  horizon_months: 'it:pages.endOfSupport.filters.horizon',
+  entities: 'auditLogs.exportParams.entities',
+  view: 'ops:reports.costPerFte.show',
+  split: 'auditLogs.exportParams.split',
+  metrics: 'ops:reports.filters.metrics',
+  selections: 'ops:reports.costPerFte.columns',
+  pairs: 'ops:reports.costPerFte.columns',
+  lang: 'settings:profile.fields.language',
+  timeZone: 'auditLogs.exportParams.tz',
+  preset: 'auditLogs.exportParams.preset',
+  access: 'auditLogs.exportParams.access',
+  id: 'auditLogs.exportParams.line',
+  line: 'auditLogs.exportParams.line',
 };
 
 /** Budget-file and report column codes, to the label the budget screens use. */
@@ -1848,9 +1869,47 @@ const EXPORT_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
   runBuild: {
     run: 'ops:reports.filters.runBuildRun',
     build: 'ops:reports.filters.runBuildBuild',
+    none: 'ops:reports.filters.runBuildNone',
   },
   fte: {
     with: 'ops:reports.filters.fteItemsWith',
+  },
+  capacityMode: {
+    historical: 'portfolio:reports.capacityHeatmap.values.historical',
+    theoretical: 'portfolio:reports.capacityHeatmap.values.theoretical',
+  },
+  groupBy: {
+    contributor: 'portfolio:reports.capacityHeatmap.filters.contributors',
+    team: 'portfolio:reports.capacityHeatmap.filters.teamsGroup',
+    person: 'portfolio:reports.capacityHeatmap.filters.contributors',
+    type: 'portfolio:reports.weekly.filters.type',
+  },
+  orientation: {
+    contributors: 'portfolio:contributors.matrix.orientation.contributors',
+    skills: 'portfolio:contributors.matrix.orientation.skills',
+  },
+  entities: {
+    request: 'auditLogs.tableNames.portfolio_requests',
+    project: 'auditLogs.tableNames.portfolio_projects',
+    task: 'auditLogs.tableNames.tasks',
+  },
+  view: {
+    fte: 'ops:reports.costPerFte.costPerFte',
+    rate: 'ops:reports.costPerFte.dailyRate',
+  },
+  split: {
+    none: 'auditLogs.values.no',
+    nature: 'auditLogs.values.yes',
+  },
+  list: {
+    deadlines: 'it:pages.endOfSupport.tabs.deadlines',
+    gaps: 'it:pages.endOfSupport.tabs.gaps',
+  },
+  type: {
+    technology: 'it:pages.endOfSupport.types.technology',
+    operating_system: 'it:pages.endOfSupport.types.operating_system',
+    application: 'it:pages.endOfSupport.types.application',
+    hardware: 'it:pages.endOfSupport.types.hardware',
   },
   // The increases and decreases report's toggle.
   direction: {
@@ -1861,10 +1920,18 @@ const EXPORT_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
 };
 
 /** Parameters sent as `true` or `false` (a checkbox of the page): Yes or No. */
-const EXPORT_FLAG_PARAMS = new Set(['all', 'includeDisabled', 'amounts', 'allocations', 'overwrite', 'includeCompanies', 'includeDepartments']);
+const EXPORT_FLAG_PARAMS = new Set(['all', 'includeDisabled', 'amounts', 'allocations', 'overwrite', 'includeCompanies', 'includeDepartments', 'yearGrouping', 'showUnused']);
 
 /** Parameters whose values are budget columns or metrics, named as the budget screens name them. */
-const EXPORT_COLUMN_PARAMS = new Set(['columns', 'metric', 'sourceColumn', 'destinationColumn', 'column', 'companyMetrics', 'sourceMetric', 'destinationMetric']);
+const EXPORT_COLUMN_PARAMS = new Set(['columns', 'metric', 'metrics', 'sourceColumn', 'destinationColumn', 'column', 'companyMetrics', 'sourceMetric', 'destinationMetric']);
+
+/** Parameters whose values are a year and a budget column (`2026:budget`): the year, then the column as the budget screens name it. */
+const EXPORT_YEAR_COLUMN_PARAMS = new Set(['selections', 'pairs']);
+
+/** The portfolio statuses a report filters on: a project's, else a request's, as the portfolio screens name them. */
+function portfolioStatusLabel(code: string, context: AuditValueContext): string | null {
+  return screenLabel(context, `portfolio:statuses.project.${code}`) ?? screenLabel(context, `portfolio:statuses.request.${code}`);
+}
 
 /** A file language, in its own name: the code is what the export stored. */
 const EXPORT_LANGUAGE_NAMES: Record<string, string> = {
@@ -2005,7 +2072,13 @@ function oneParamToken(key: string, part: string, context: AuditValueContext): E
     const flag = flagText(code, context);
     if (flag) return { text: flag };
   }
-  if (key === 'language') {
+  if (key === 'statuses') {
+    const status = portfolioStatusLabel(code, context);
+    if (status) return { text: status };
+  }
+  const yearColumn = EXPORT_YEAR_COLUMN_PARAMS.has(key) ? /^(\d{4}):(.+)$/.exec(code) : null;
+  if (yearColumn) return { text: `${yearColumn[1]} ${columnLabel(yearColumn[2], context) ?? yearColumn[2]}` };
+  if (key === 'language' || key === 'lang') {
     const name = EXPORT_LANGUAGE_NAMES[code.toLowerCase()];
     if (name) return { text: name };
   }

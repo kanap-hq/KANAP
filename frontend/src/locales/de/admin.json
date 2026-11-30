@@ -435,7 +435,14 @@
       "table": "Tabelle",
       "tz": "Zeitzone",
       "selected_one": "{{count}} Datensatz ausgewählt",
-      "selected_other": "{{count}} Datensätze ausgewählt"
+      "selected_other": "{{count}} Datensätze ausgewählt",
+      "capacityMode": "Kapazität",
+      "hiddenCategories": "Ausgeblendete Kategorien",
+      "entities": "Objekte",
+      "split": "Nach Art trennen",
+      "preset": "Spaltensatz",
+      "access": "Zugriff",
+      "line": "Zeile"
     },
     "fields": {
       "accepted": "Akzeptiert",

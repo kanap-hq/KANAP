@@ -435,7 +435,14 @@
       "table": "Table",
       "tz": "Time zone",
       "selected_one": "{{count}} record selected",
-      "selected_other": "{{count}} records selected"
+      "selected_other": "{{count}} records selected",
+      "capacityMode": "Capacity",
+      "hiddenCategories": "Hidden categories",
+      "entities": "Objects",
+      "split": "Split by nature",
+      "preset": "Column set",
+      "access": "Access",
+      "line": "Line"
     },
     "fields": {
       "accepted": "Accepted",

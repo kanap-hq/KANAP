@@ -435,7 +435,14 @@
       "table": "Tabla",
       "tz": "Zona horaria",
       "selected_one": "{{count}} registro seleccionado",
-      "selected_other": "{{count}} registros seleccionados"
+      "selected_other": "{{count}} registros seleccionados",
+      "capacityMode": "Capacidad",
+      "hiddenCategories": "Categorías ocultas",
+      "entities": "Objetos",
+      "split": "Separar por naturaleza",
+      "preset": "Conjunto de columnas",
+      "access": "Acceso",
+      "line": "Línea"
     },
     "fields": {
       "accepted": "Aceptado",

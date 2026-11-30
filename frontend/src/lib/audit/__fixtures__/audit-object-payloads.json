@@ -1569,6 +1569,903 @@
         "rows": 3,
         "user_agent": "Mozilla/5.0"
       }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/ai/conversations/previews/import-file/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "tz": "Europe/Paris"
+        },
+        "resource": "ai/conversations/previews/import-file",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/applications/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "rows": "list",
+          "scope": "data"
+        },
+        "resource": "applications",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/assets/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "rows": "list",
+          "scope": "data"
+        },
+        "resource": "assets",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/assets/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "scope": "data",
+          "sort": "name:asc"
+        },
+        "resource": "assets",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/assets/export",
+        "query": {
+          "scope": "data"
+        },
+        "resource": "assets",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/audit-logs/export",
+        "query": {
+          "format": "csv",
+          "language": "en"
+        },
+        "resource": "audit-logs",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/audit-logs/export",
+        "query": {
+          "sort": "name:asc"
+        },
+        "resource": "audit-logs",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/budget-lines/budget-file/export",
+        "query": {
+          "detail": "yearly",
+          "format": "csv",
+          "language": "en"
+        },
+        "resource": "budget-lines/budget-file",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/budget-lines/budget-operations/clear-column/export",
+        "query": {
+          "column": "budget",
+          "format": "csv",
+          "language": "en",
+          "scope": "data",
+          "year": "2026"
+        },
+        "resource": "budget-lines/budget-operations/clear-column",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/companies/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "rows": "list"
+        },
+        "resource": "companies",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/contracts/compliance-register/export",
+        "query": {
+          "format": "csv",
+          "language": "en"
+        },
+        "resource": "contracts/compliance-register",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/contracts/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "rows": "list"
+        },
+        "resource": "contracts",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/projects/export",
+        "query": {
+          "filters": "{\"lifecycle\": {\"filterType\": \"set\", \"values\": [\"active\"]}}",
+          "format": "csv",
+          "language": "en",
+          "rows": "list",
+          "scope": "data",
+          "sort": "name:asc"
+        },
+        "resource": "portfolio/projects",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/projects/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "rows": "list"
+        },
+        "resource": "portfolio/projects",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/projects/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "rows": "list",
+          "scope": "data"
+        },
+        "resource": "portfolio/projects",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/reports/capacity-heatmap/export",
+        "query": {
+          "capacityMode": "historical",
+          "format": "csv",
+          "groupBy": "contributor",
+          "language": "en",
+          "statuses": "waiting_list",
+          "tz": "Europe/Paris"
+        },
+        "resource": "portfolio/reports/capacity-heatmap",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/reports/capacity-heatmap/export",
+        "query": {
+          "format": "csv",
+          "groupBy": "contributor",
+          "language": "en"
+        },
+        "resource": "portfolio/reports/capacity-heatmap",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/reports/roadmap/occupation/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "table": "lines"
+        },
+        "resource": "portfolio/reports/roadmap/occupation",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/reports/time-logged/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "months": "6"
+        },
+        "resource": "portfolio/reports/time-logged",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/reports/time-logged/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "months": "6",
+          "tz": "Europe/Paris"
+        },
+        "resource": "portfolio/reports/time-logged",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/requests/export",
+        "query": {
+          "filters": "{\"lifecycle\": {\"filterType\": \"set\", \"values\": [\"active\"]}}",
+          "format": "csv",
+          "language": "en",
+          "rows": "list",
+          "scope": "data",
+          "sort": "name:asc"
+        },
+        "resource": "portfolio/requests",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/requests/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "rows": "list",
+          "scope": "data"
+        },
+        "resource": "portfolio/requests",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/team-members/skills-matrix/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "orientation": "contributors"
+        },
+        "resource": "portfolio/team-members/skills-matrix",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/columns-compare/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "selections": "2026:budget",
+          "yearGrouping": "true"
+        },
+        "resource": "reports/budget/columns-compare",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/comparison/export",
+        "query": {
+          "endYear": "2027",
+          "format": "csv",
+          "language": "en",
+          "metrics": "budget",
+          "scope": "data",
+          "startYear": "2025"
+        },
+        "resource": "reports/budget/comparison",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/consolidation/export",
+        "query": {
+          "endYear": "2027",
+          "format": "csv",
+          "language": "en",
+          "metric": "budget",
+          "scope": "data",
+          "startYear": "2025"
+        },
+        "resource": "reports/budget/consolidation",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/consolidation/export",
+        "query": {
+          "endYear": "2027",
+          "format": "csv",
+          "language": "en",
+          "metric": "budget",
+          "scope": "data",
+          "startYear": "2025",
+          "tz": "Europe/Paris"
+        },
+        "resource": "reports/budget/consolidation",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/cost-per-fte/export",
+        "query": {
+          "format": "csv",
+          "group": "00000201-0000-4000-8000-000000000201",
+          "language": "en",
+          "pairs": "2026:budget",
+          "scope": "data",
+          "view": "fte"
+        },
+        "resource": "reports/budget/cost-per-fte",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/increases-decreases/export",
+        "query": {
+          "analytics": "00000202-0000-4000-8000-000000000202",
+          "destinationMetric": "budget",
+          "destinationYear": "2027",
+          "direction": "increase",
+          "format": "csv",
+          "language": "en",
+          "measure": "amount",
+          "scope": "data",
+          "sourceMetric": "budget",
+          "sourceYear": "2026",
+          "top": "10",
+          "tz": "Europe/Paris"
+        },
+        "resource": "reports/budget/increases-decreases",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/increases-decreases/export",
+        "query": {
+          "destinationMetric": "budget",
+          "destinationYear": "2027",
+          "direction": "increase",
+          "format": "csv",
+          "language": "en",
+          "measure": "amount",
+          "scope": "data",
+          "sourceMetric": "budget",
+          "sourceYear": "2026",
+          "top": "10",
+          "tz": "Europe/Paris"
+        },
+        "resource": "reports/budget/increases-decreases",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/staffing/export",
+        "query": {
+          "format": "csv",
+          "group": "00000203-0000-4000-8000-000000000203",
+          "language": "en",
+          "metric": "budget",
+          "scope": "data",
+          "year": "2026"
+        },
+        "resource": "reports/budget/staffing",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/top-lines/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "metric": "budget",
+          "scope": "data",
+          "top": "10",
+          "year": "2026"
+        },
+        "resource": "reports/budget/top-lines",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/chargeback/company/export",
+        "query": {
+          "companyId": "00000204-0000-4000-8000-000000000204",
+          "format": "csv",
+          "language": "en",
+          "metric": "budget",
+          "scope": "data",
+          "tz": "Europe/Paris",
+          "year": "2026"
+        },
+        "resource": "reports/chargeback/company",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/chargeback/global/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "metric": "budget",
+          "scope": "data",
+          "table": "lines",
+          "year": "2026"
+        },
+        "resource": "reports/chargeback/global",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/chargeback/global/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "metric": "budget",
+          "scope": "data",
+          "year": "2026"
+        },
+        "resource": "reports/chargeback/global",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/chargeback/global/export",
+        "query": {
+          "format": "csv",
+          "metric": "budget",
+          "scope": "data",
+          "year": "2026"
+        },
+        "resource": "reports/chargeback/global",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/spend-items/budget-file/export",
+        "query": {
+          "format": "csv",
+          "language": "en"
+        },
+        "resource": "spend-items/budget-file",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/suppliers/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "rows": "list"
+        },
+        "resource": "suppliers",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/suppliers/export",
+        "query": {
+          "language": "en",
+          "scope": "data"
+        },
+        "resource": "suppliers",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/tasks/export",
+        "query": {
+          "filters": "{\"lifecycle\": {\"filterType\": \"set\", \"values\": [\"active\"]}}",
+          "format": "csv",
+          "language": "en",
+          "rows": "list",
+          "scope": "data",
+          "sort": "name:asc"
+        },
+        "resource": "tasks",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/tasks/export",
+        "query": {
+          "filters": "{\"lifecycle\": {\"filterType\": \"set\", \"values\": [\"active\"]}}",
+          "language": "en",
+          "rows": "list",
+          "scope": "data",
+          "sort": "name:asc"
+        },
+        "resource": "tasks",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/tasks/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "rows": "list",
+          "scope": "data"
+        },
+        "resource": "tasks",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/technologies/reports/end-of-support/export",
+        "query": {
+          "format": "csv",
+          "horizon_months": "12",
+          "language": "en",
+          "list": "deadlines",
+          "tz": "Europe/Paris"
+        },
+        "resource": "technologies/reports/end-of-support",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/technologies/reports/end-of-support/export",
+        "query": {
+          "format": "csv",
+          "language": "en"
+        },
+        "resource": "technologies/reports/end-of-support",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/vulnerabilities/export",
+        "query": {
+          "format": "csv",
+          "language": "en"
+        },
+        "resource": "vulnerabilities",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/contracts/export",
+        "query": {
+          "filters": {
+            "company_id": {
+              "filterType": "set",
+              "values": [
+                "00000301-0000-4000-8000-000000000301"
+              ]
+            }
+          },
+          "format": "csv",
+          "scope": "data"
+        },
+        "resource": "contracts",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
     }
   ],
   "freeze_states": [

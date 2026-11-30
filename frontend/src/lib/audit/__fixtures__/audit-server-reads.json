@@ -8080,6 +8080,266 @@
     "teamId",
     "teamIds"
   ],
+  "exportParams": {
+    "access": null,
+    "all": [
+      "true",
+      "false"
+    ],
+    "allocations": [
+      "true",
+      "false"
+    ],
+    "amountYears": null,
+    "amounts": [
+      "true",
+      "false"
+    ],
+    "analytics": null,
+    "axis": null,
+    "capacityMode": [
+      "historical",
+      "theoretical"
+    ],
+    "categoryIds": null,
+    "coaId": null,
+    "column": [
+      "budget",
+      "revision",
+      "forecast",
+      "follow_up",
+      "landing"
+    ],
+    "columns": [
+      "budget",
+      "revision",
+      "forecast",
+      "follow_up",
+      "landing"
+    ],
+    "companyId": null,
+    "companyMetrics": [
+      "headcount",
+      "it_users",
+      "turnover"
+    ],
+    "costCenter": null,
+    "cost_center_id": null,
+    "criticality": null,
+    "destinationColumn": [
+      "budget",
+      "revision",
+      "forecast",
+      "follow_up",
+      "landing"
+    ],
+    "destinationMetric": [
+      "budget",
+      "revision",
+      "forecast",
+      "follow_up",
+      "landing"
+    ],
+    "destinationYear": null,
+    "detail": [
+      "yearly",
+      "months",
+      "lines",
+      "values"
+    ],
+    "direction": [
+      "increase",
+      "decrease",
+      "both"
+    ],
+    "employmentTypeId": null,
+    "endDate": null,
+    "endYear": null,
+    "entities": [
+      "request",
+      "project",
+      "task"
+    ],
+    "environment": null,
+    "excludeAccounts": null,
+    "excludeIds": null,
+    "excludeValues": null,
+    "fields": null,
+    "filters": null,
+    "format": [
+      "csv",
+      "xlsx"
+    ],
+    "fte": [
+      "with"
+    ],
+    "group": null,
+    "groupBy": [
+      "contributor",
+      "team",
+      "person",
+      "type"
+    ],
+    "hiddenCategories": null,
+    "horizon_months": null,
+    "id": null,
+    "ids": null,
+    "includeCompanies": [
+      "true",
+      "false"
+    ],
+    "includeDepartments": [
+      "true",
+      "false"
+    ],
+    "kind": null,
+    "lang": [
+      "en",
+      "fr",
+      "de",
+      "es"
+    ],
+    "language": [
+      "en",
+      "fr",
+      "de",
+      "es"
+    ],
+    "lifecycle": null,
+    "line": null,
+    "list": [
+      "deadlines",
+      "gaps"
+    ],
+    "measure": [
+      "amount",
+      "fte"
+    ],
+    "metric": [
+      "budget",
+      "revision",
+      "forecast",
+      "follow_up",
+      "landing"
+    ],
+    "metrics": [
+      "budget",
+      "revision",
+      "forecast",
+      "follow_up",
+      "landing"
+    ],
+    "months": null,
+    "orientation": [
+      "contributors",
+      "skills"
+    ],
+    "overwrite": [
+      "true",
+      "false"
+    ],
+    "pairs": [
+      "2026:budget",
+      "2027:landing"
+    ],
+    "percentageIncrease": null,
+    "preset": null,
+    "projectIds": null,
+    "q": null,
+    "related_object_id": null,
+    "related_object_type": [
+      "spend_item",
+      "capex_item",
+      "contract",
+      "project",
+      "incident"
+    ],
+    "rows": [
+      "list",
+      "all"
+    ],
+    "runBuild": [
+      "run",
+      "build",
+      "none"
+    ],
+    "scope": [
+      "data",
+      "template",
+      "all",
+      "opex",
+      "capex"
+    ],
+    "selections": [
+      "2026:budget",
+      "2027:landing"
+    ],
+    "showUnused": [
+      "true",
+      "false"
+    ],
+    "sort": null,
+    "sourceColumn": [
+      "budget",
+      "revision",
+      "forecast",
+      "follow_up",
+      "landing"
+    ],
+    "sourceIds": null,
+    "sourceMetric": [
+      "budget",
+      "revision",
+      "forecast",
+      "follow_up",
+      "landing"
+    ],
+    "sourceYear": null,
+    "split": [
+      "none",
+      "nature"
+    ],
+    "startDate": null,
+    "startYear": null,
+    "status": null,
+    "statuses": [
+      "waiting_list",
+      "planned",
+      "in_progress",
+      "in_testing",
+      "on_hold",
+      "done",
+      "cancelled",
+      "pending_review",
+      "candidate",
+      "approved",
+      "rejected",
+      "converted"
+    ],
+    "streamIds": null,
+    "table": null,
+    "taskTypeIds": null,
+    "teamId": null,
+    "teamIds": null,
+    "timeZone": null,
+    "top": null,
+    "type": [
+      "technology",
+      "operating_system",
+      "application",
+      "hardware"
+    ],
+    "tz": null,
+    "view": [
+      "fte",
+      "rate"
+    ],
+    "year": null,
+    "yearGrouping": [
+      "true",
+      "false"
+    ]
+  },
   "referenceFamilies": [
     "account",
     "analytics_axis",

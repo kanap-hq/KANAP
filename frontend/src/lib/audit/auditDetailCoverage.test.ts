@@ -231,13 +231,16 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * filter on `<family>_id`): an id in any other parameter reads "Identifier", and fails here.
  */
 const EXPORT_QUERY_PARAMS = new Set<string>(SERVER_READS.exportQueryParams);
+/** Export parameters whose value reads as sent: the table of a report's CSV, its report's own key. */
+const EXPORT_VALUES_AS_SENT = new Set(['table']);
 const REFERENCE_FAMILIES = new Set<string>(SERVER_READS.referenceFamilies);
 const idsInText = (value: unknown): string[] => JSON.stringify(value ?? null).match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) ?? [];
 function exportNamedIds(query: unknown): string[] {
   if (!isObject(query)) return [];
   return Object.entries(query).flatMap(([key, value]) => {
-    if (key === 'filters' && typeof value === 'string') {
-      const filters = JSON.parse(value) as Record<string, unknown>;
+    if (key === 'filters' && (typeof value === 'string' || isObject(value))) {
+      // As the server reads it: a JSON text or an object.
+      const filters = (typeof value === 'string' ? JSON.parse(value) : value) as Record<string, unknown>;
       return Object.entries(filters).filter(([field]) => REFERENCE_FAMILIES.has(field.replace(/_id$/, '')) && field.endsWith('_id')).flatMap(([, filter]) => idsInText(filter));
     }
     return EXPORT_QUERY_PARAMS.has(key) ? idsInText(value) : [];
@@ -332,7 +335,9 @@ function unread(table: string, payload: WriterPayload): string[] {
       // objects); free text that reads as an id (a description) stays as written.
       if (uuidsIn(value).some((id) => text.toLowerCase().includes(id.toLowerCase()))) out.push(`${table}.${field}: uuid`);
       // Every stored string, wherever it sits (an element of a list, a field of an element).
-      for (const item of rawValue ? [] : stringsIn(value)) {
+      // A report's CSV table (`table`) is sent as its report's own key: it reads as sent.
+      const asSent = table === 'export' && field === 'query' && isObject(value) ? new Set(Object.entries(value).filter(([key]) => EXPORT_VALUES_AS_SENT.has(key)).map(([, item]) => String(item))) : new Set<string>();
+      for (const item of rawValue ? [] : stringsIn(value).filter((text) => !asSent.has(text))) {
         if (CODE.test(item.trim()) && parts.includes(item.trim()) && !CODES_NAMED_AS_WRITTEN.has(item.trim())) out.push(`${table}.${field}=${item.trim()}: code`);
       }
       // An element read field by field names each field by its label, never by its stored key.
@@ -488,6 +493,31 @@ describe('audit log detail coverage', () => {
       [`Netbox roles${AUDIT_PATH_SEPARATOR}web-server`, 'Physical server'],
       [`Netbox roles${AUDIT_PATH_SEPARATOR}status`, 'Virtual machine'],
     ]));
+  });
+
+  it('names every parameter an export route reads, and each value of its closed list, in every language', () => {
+    // The parameters and their values come from the server's export routes (`audit-export-params.ts`).
+    const params = SERVER_READS.exportParams as Record<string, string[] | null>;
+    expect(Object.keys(params).length).toBeGreaterThan(80);
+    const problems: string[] = [];
+    for (const locale of ['en', 'fr', 'de', 'es']) {
+      const context = { locale, t: i18n.getFixedT(locale, 'admin') as unknown as Translate, table: 'export' };
+      const read = (key: string, value: string) => {
+        const text = formatAuditValue({ [key]: value }, 'query', context).text.replace(/\u00a0/g, ' ');
+        const at = text.indexOf(':');
+        return { label: text.slice(0, at).trim(), value: text.slice(at + 1).trim() };
+      };
+      for (const [key, values] of Object.entries(params)) {
+        // A selection reads as a count, a list's column filters field by field.
+        if (key === 'ids' || key === 'filters') continue;
+        if (read(key, values?.[0] ?? '2026').label === key) problems.push(`${locale} ${key}: key`);
+        for (const value of values ?? []) {
+          const shown = read(key, value).value;
+          if (shown === value) problems.push(`${locale} ${key}=${value}: code`);
+        }
+      }
+    }
+    expect(problems).toEqual([]);
   });
 
   it('names the writer of every payload', () => {

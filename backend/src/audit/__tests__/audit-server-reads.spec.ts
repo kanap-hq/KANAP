@@ -17,6 +17,7 @@ import { auditTableOf } from '../../spend/budget-nature';
 import { ROUND_INPUT_CALCULATION_DECIMALS, ROUND_INPUT_REWRITTEN_LISTS } from '../../spend/round-inputs.util';
 import { COPIED_LINK_FAMILIES, EXPORT_QUERY_REFERENCES, auditReferenceIds, auditServerNamedFields } from '../audit-references';
 import { REFERENCE_FAMILIES } from '../record-history/families';
+import { EXPORT_PARAM_VALUES, exportRouteParams } from './audit-export-params';
 import { RECORD_HISTORY, type RecordHistoryRecord } from '../record-history.inventory';
 import { HISTORY_FIELDS } from '../record-history/fields';
 import { ACCOUNT_TYPE_LABELS, ENABLED_STATUS_LABELS, MILESTONE_STATUS_LABELS, PHASE_STATUS_LABELS, RISK_MODE_LABELS, TOPOLOGY_LABELS, USER_STATUS_LABELS } from '../../ai/ai-code-names';
@@ -294,6 +295,8 @@ async function serverReads() {
       serverNamedFields: auditServerNamedFields(),
       // An export's parameters that hold ids, and the families a column filter `<family>_id` names.
       exportQueryParams: Object.keys(EXPORT_QUERY_REFERENCES).sort(),
+      // Every parameter an export route reads, with the values of its closed list (null: typed or picked).
+      exportParams: Object.fromEntries(Object.keys(EXPORT_PARAM_VALUES).sort().map((key) => [key, EXPORT_PARAM_VALUES[key]])),
       referenceFamilies: Object.keys(REFERENCE_FAMILIES).sort(),
       writtenTables: writtenTables(),
       writtenActions: writtenActions(),
@@ -338,6 +341,14 @@ async function main() {
     assert.deepEqual(checkedValues("CHECK (((kind)::text = ANY ((ARRAY['a'::character varying, 'b'::character varying])::text[])))"), { column: 'kind', values: ['a', 'b'] });
 
     // The fixture's writers are checked function by function in audit-writer-anchors.spec.ts.
+    // The parameters the export routes read, from their code: each one declared, with its values.
+    const exportRoutes = exportRouteParams();
+    assert.deepEqual(exportRoutes.unread, [], 'every report export\'s keys are read from the code');
+    assert.ok(exportRoutes.routes.length >= 49, `the export routes are found (${exportRoutes.routes.length})`);
+    assert.deepEqual(Object.keys(exportRoutes.params).filter((key) => !(key in EXPORT_PARAM_VALUES)), [], 'every parameter an export route reads is declared in EXPORT_PARAM_VALUES');
+    for (const key of ['groupBy', 'months', 'orientation', 'selections', 'metrics', 'view', 'pairs', 'group', 'yearGrouping', 'capacityMode', 'statuses', 'showUnused', 'hiddenCategories']) {
+      assert.ok(key in exportRoutes.params, `${key}: read by an export route`);
+    }
     // The families of what a dated type change copies, as its writer names them: each one named by the server.
     assert.deepEqual(Object.keys(COPIED_LINK_FAMILIES).sort(), COPIED_LINKS.map((link) => link.key).sort());
     // The ids an export's parameters hold are asked of their families and settings.
