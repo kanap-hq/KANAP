@@ -17,8 +17,9 @@ export type DeploymentMode = 'cloud' | 'onprem';
  * - `libraryManage`: the person manages the library open on the knowledge page (`can_manage`, a
  *   right on the record).
  * - `billingAdmin`: the person manages billing (`claims.isBillingAdmin`).
+ * - `localPassword`: the person has a password of their own (`profile.has_password`).
  */
-export type CustomRuleName = 'aiSettingsSurface' | 'aiAgentsInstance' | 'libraryManage' | 'billingAdmin';
+export type CustomRuleName = 'aiSettingsSurface' | 'aiAgentsInstance' | 'libraryManage' | 'billingAdmin' | 'localPassword';
 
 export type AccessRule =
   /** Any signed-in person. */

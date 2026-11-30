@@ -634,7 +634,7 @@ docker compose -f infra/compose.onprem.yml logs api | grep 'PutObject fallback' 
 
 1. Öffnen Sie `https://<your name>` in einem Browser (bestätigen Sie die Zertifikatswarnung, wenn Sie ein selbstsigniertes Zertifikat verwenden; der Arbeitsplatz muss den Namen auflösen).
 2. Melden Sie sich mit `ADMIN_EMAIL` und dem Administratorpasswort an. Um das Passwort zu sehen, führen Sie auf dem Server `grep '^ADMIN_PASSWORD=' /opt/kanap/.env | cut -d= -f2-` aus. Es erscheint auf dem Bildschirm, führen Sie den Befehl also aus, wenn niemand sonst Ihren Bildschirm sehen kann.
-3. Ändern Sie das Passwort direkt nach dieser ersten Anmeldung in Ihrem Profil. Kadratis liest den Wert aus `.env` nur beim ersten Start.
+3. Ändern Sie das Passwort direkt nach dieser ersten Anmeldung unter **Mein Konto** → **Sicherheit**. Kadratis liest den Wert aus `.env` nur beim ersten Start.
 4. Fügen Sie unter **Administration → Branding** Ihr Logo und Ihre Farben hinzu (optional).
 5. Laden Sie weitere Benutzer ein (wenn E-Mail konfiguriert ist).
 

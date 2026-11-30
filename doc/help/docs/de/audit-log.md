@@ -27,6 +27,7 @@ Die Seite Audit-Protokoll bewahrt die Historie der Datenänderungen und der Sich
 | **Abmeldung** | sich jemand abmeldet |
 | **Sitzungsverlängerung abgelehnt** | die Sitzung nicht verlängert werden konnte, zum Beispiel weil sie abgelaufen ist |
 | **Zurücksetzen des Passworts angefordert** / **Passwort zurückgesetzt** | jemand einen Link zum Zurücksetzen anfordert und danach mit diesem Link ein neues Passwort festlegt. Konnte die E-Mail mit dem Link nicht gesendet werden, nennt der **Grund** dies |
+| **Passwort geändert** / **Passwortänderung abgelehnt** | jemand sein eigenes Passwort unter **Mein Konto** → **Sicherheit** ändert, oder die Änderung wegen des aktuellen Passworts abgelehnt wird. Nach fünf Ablehnungen innerhalb von 15 Minuten nennt der **Grund** **Zu viele Versuche**, und die Änderung ist 15 Minuten lang gesperrt |
 | **Anmeldung mit Microsoft** / **Fehlgeschlagene Anmeldung mit Microsoft** | eine Anmeldung über Microsoft Entra ID gelingt oder fehlschlägt |
 | **Bestätigung der Microsoft-Verknüpfung angefordert** | eine Microsoft-Anmeldung hat ein bestehendes Konto mit derselben E-Mail-Adresse gefunden, und ihm wurde ein Bestätigungslink gesendet. Konnte die E-Mail nicht gesendet werden, sagt der **Grund** es |
 

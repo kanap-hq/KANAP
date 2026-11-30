@@ -105,7 +105,10 @@ users.md	frontend/src/pages/users/UserDialog.tsx
 audit-log.md	frontend/src/pages/admin/AuditLogsPage.tsx
 billing.md	frontend/src/pages/admin/BillingCenter.tsx
 authentication.md	frontend/src/pages/admin/AdminAuthPage.tsx
-admin.md	frontend/src/pages/settings/NotificationsTab.tsx
+my-account.md	frontend/src/pages/settings/NotificationsTab.tsx
+my-account.md	frontend/src/pages/settings/ProfileTab.tsx
+my-account.md	frontend/src/pages/settings/SecurityTab.tsx
+my-account.md	frontend/src/pages/settings/SettingsPage.tsx
 admin.md	frontend/src/pages/admin/adminMenu.ts
 record-history.md	frontend/src/components/history/**/*.tsx
 record-history.md	frontend/src/components/history/**/*.ts

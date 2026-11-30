@@ -1,23 +1,23 @@
-import { Box, Tab, Tabs } from '@mui/material';
+import { Tab, Tabs } from '@mui/material';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import PageHeader from '../../components/PageHeader';
+import { SettingsPage as SettingsFrame } from '../../components/settings';
 import { useAuth } from '../../auth/AuthContext';
 import { useFeatures } from '../../config/FeaturesContext';
 import ProfileTab from './ProfileTab';
+import SecurityTab from './SecurityTab';
 import NotificationsTab from './NotificationsTab';
 import AppearanceTab from './AppearanceTab';
 import ConnectedAppsTab from './ConnectedAppsTab';
-import AboutTab from './AboutTab';
 
-type TabSlug = 'profile' | 'notifications' | 'appearance' | 'connected-apps' | 'about';
+type TabSlug = 'profile' | 'security' | 'notifications' | 'appearance' | 'connected-apps';
 
 const tabLabelKeys: Record<TabSlug, string> = {
   profile: 'tabs.profile',
+  security: 'tabs.security',
   notifications: 'tabs.notifications',
   appearance: 'tabs.appearance',
   'connected-apps': 'tabs.connectedApps',
-  about: 'tabs.about',
 };
 
 export default function SettingsPage() {
@@ -25,16 +25,19 @@ export default function SettingsPage() {
   const navigate = useNavigate();
   const { t } = useTranslation('settings');
   const { config } = useFeatures();
-  const { hasLevel } = useAuth();
+  const { hasLevel, profile } = useAuth();
+  // The password of one's own account: shown when the person has one, an account linked to Microsoft included.
+  const showSecurity = profile?.has_password === true;
   // Connected applications use the MCP server: shown when the instance offers it and the user may use it.
   const showConnectedApps = config.features.aiMcp && hasLevel('ai_mcp', 'reader');
   const tabSlugs: TabSlug[] = [
     'profile',
+    ...(showSecurity ? (['security'] as const) : []),
     'notifications',
     'appearance',
     ...(showConnectedApps ? (['connected-apps'] as const) : []),
-    'about',
   ];
+  // An address of a tab the person does not have (or no longer exists) shows the profile.
   const activeSlug: TabSlug = tabSlugs.includes(tab as TabSlug) ? (tab as TabSlug) : 'profile';
 
   const handleTabChange = (_: unknown, index: number) => {
@@ -42,22 +45,22 @@ export default function SettingsPage() {
   };
 
   return (
-    <>
-      <PageHeader title={t('pageTitle')} />
-
-      <Box sx={{ p: 3, maxWidth: 900 }}>
-        <Tabs value={tabSlugs.indexOf(activeSlug)} onChange={handleTabChange} sx={{ mb: 3 }}>
+    // The frame of every settings page: the title aligned with the tabs and the content.
+    <SettingsFrame
+      title={t('pageTitle')}
+      tabs={(
+        <Tabs value={tabSlugs.indexOf(activeSlug)} onChange={handleTabChange} aria-label={t('pageTitle')}>
           {tabSlugs.map((slug) => (
             <Tab key={slug} label={t(tabLabelKeys[slug])} />
           ))}
         </Tabs>
-
-        {activeSlug === 'profile' && <ProfileTab />}
-        {activeSlug === 'notifications' && <NotificationsTab />}
-        {activeSlug === 'appearance' && <AppearanceTab />}
-        {activeSlug === 'connected-apps' && <ConnectedAppsTab />}
-        {activeSlug === 'about' && <AboutTab />}
-      </Box>
-    </>
+      )}
+    >
+      {activeSlug === 'profile' && <ProfileTab />}
+      {activeSlug === 'security' && <SecurityTab />}
+      {activeSlug === 'notifications' && <NotificationsTab />}
+      {activeSlug === 'appearance' && <AppearanceTab />}
+      {activeSlug === 'connected-apps' && <ConnectedAppsTab />}
+    </SettingsFrame>
   );
 }

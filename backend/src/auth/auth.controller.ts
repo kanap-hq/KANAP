@@ -25,13 +25,15 @@ import { linkTtlMinutes } from './token-ttl.util';
 import { PROVISIONING_TOKEN_ALGORITHMS } from './jwt-algorithms';
 import { TenantsService } from '../tenants/tenants.service';
 import { UserRole } from '../users/user-role.entity';
-import { RateLimitGuard, TenantRateLimitGuard } from '../common/rate-limit.guard';
+import { RateLimitGuard, TenantRateLimitGuard, UserRateLimitGuard } from '../common/rate-limit.guard';
 import { RATE_LIMITS } from '../common/rate-limit';
 import { SecurityEventsService } from '../audit/security-events.service';
 import { AuthEvent, AuthEventReason } from '../audit/security-events';
 import { NeverRejects } from '../common/never-rejects';
 import { authRefusalOf } from './auth-refused.exception';
 import { LoginAttemptLimit } from './login-attempt-limit';
+import { PASSWORD_MIN_LENGTH } from './password-rules';
+import { CurrentPasswordRefusedException } from './auth.service';
 import { RefreshSessionRateLimitGuard } from './refresh-session-limit';
 import { Response } from 'express';
 import { dataAccessAvailability } from '../data-access/data-access-availability';
@@ -62,8 +64,17 @@ class CompletePasswordResetDto {
   token!: string;
 
   @IsString()
-  @MinLength(8)
+  @MinLength(PASSWORD_MIN_LENGTH)
   password!: string;
+}
+
+/** The rule and the comparison are checked before the current password (AuthService.changeOwnPassword). */
+class ChangePasswordDto {
+  @IsString()
+  current_password!: string;
+
+  @IsString()
+  new_password!: string;
 }
 
 class RefreshTokenDto {
@@ -254,6 +265,8 @@ export class AuthController {
       role: user.role?.role_name ?? null, // Primary role name (backwards compat)
       roles, // All assigned roles
       external_auth_provider: user.external_auth_provider ?? null,
+      // Whether the person has a password of their own (the Security tab); never the hash.
+      has_password: await this.users.hasPassword(user.id, { manager }),
     };
     // Data-scoped access (spec §6.7): availability, mode, nodes and covered modules.
     const dataAccess = await readDataAccessProfile(
@@ -420,6 +433,64 @@ export class AuthController {
     await this.loginAttempts.passwordReset(req?.tenant?.id, user.email);
     this.recordAuthEvent(req, { action: 'password_reset_completed', userId: user.id });
     return { ok: true };
+  }
+
+  /**
+   * The person signed in changes their own password, whether e-mail is set up or not. Answers
+   * `{ ok: true, session_kept }`: `session_kept` is false when the request carried no running
+   * session of this person, and then every session of the person is closed. Refusals: 400
+   * `CURRENT_PASSWORD_INVALID`, `PASSWORD_TOO_SHORT`, `PASSWORD_UNCHANGED`; 429 after five refused
+   * current passwords within 15 minutes (password-change-attempt-limit.ts), for 15 minutes, the
+   * sign-in staying open. A change cancels the person's pending reset and invitation links, and
+   * clears the sign-in blocks of the account.
+   */
+  @Post('change-password')
+  @UseGuards(JwtAuthGuard, UserRateLimitGuard)
+  @Throttle({ default: RATE_LIMITS.authPasswordChange })
+  async changePassword(@Body() body: ChangePasswordDto, @Req() req: any, @Res({ passthrough: true }) res: Response) {
+    // Same origin rule as CORS, before the cookie is read (common/cors-policy.ts).
+    assertRequestOriginAllowed(req);
+    const userId = req?.user?.sub as string | undefined;
+    const tenantId = req?.tenant?.id as string | undefined;
+    if (!userId || !tenantId) throw new BadRequestException({ code: 'INVALID_TOKEN', message: 'Invalid token' });
+    const attempt = await this.loginAttempts.passwordChanges.begin(tenantId, userId);
+    if (attempt.blocked) {
+      res.setHeader('Retry-After', String(attempt.retryAfterSeconds));
+      throw new ThrottlerException();
+    }
+    let changed: Awaited<ReturnType<AuthService['changeOwnPassword']>>;
+    try {
+      // A transaction of its own, committed here: the counter, the sign-in block and the event
+      // below follow a change that is stored, never one whose commit failed.
+      changed = await this.runInRequestTenant(req, (manager) => this.auth.changeOwnPassword(
+        {
+          userId,
+          tenantId,
+          currentPassword: body.current_password,
+          newPassword: body.new_password,
+          refreshToken: this.resolveRefreshToken(req) ?? null,
+        },
+        manager,
+      ));
+    } catch (error) {
+      // After the rollback of the change's transaction: the events are written apart from it.
+      if (error instanceof CurrentPasswordRefusedException) {
+        this.recordAuthEvent(req, { action: 'password_change_failed', reason: error.reason, userId });
+        if (await this.loginAttempts.passwordChanges.refused(attempt)) {
+          this.recordAuthEvent(req, { action: 'password_change_failed', reason: 'too_many_attempts', userId });
+        }
+      } else {
+        await this.loginAttempts.passwordChanges.withdraw(attempt);
+      }
+      throw error;
+    }
+    await this.loginAttempts.passwordChanges.succeeded(attempt);
+    // The sign-in block of the account goes with its old password (login-attempt-limit.ts).
+    await this.loginAttempts.passwordReset(tenantId, changed.email);
+    // Not awaited, as every event of this controller: the answer does not depend on the write,
+    // which never rejects (SecurityEventsService.recordAuthEvent).
+    this.recordAuthEvent(req, { action: 'password_changed', userId });
+    return { ok: true, session_kept: changed.sessionKept };
   }
 
   @Post('refresh')

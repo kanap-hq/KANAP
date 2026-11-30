@@ -168,6 +168,54 @@ function microsoftSignInNotSetUp(): BadRequestException {
   });
 }
 
+/** The fields of one's own profile that Microsoft Entra writes (entra-directory-sync.util.ts); the language is not one. */
+const DIRECTORY_FIELDS = ['first_name', 'last_name', 'job_title', 'business_phone', 'mobile_phone'] as const;
+
+/**
+ * A text of DIRECTORY_FIELDS as it is compared and stored: the spaces at both ends taken off
+ * (`trim` takes every Unicode space and the byte order mark), and empty as null.
+ */
+const profileText = (value: unknown): unknown => (typeof value === 'string' ? value.trim() || null : value ?? null);
+
+/** The DIRECTORY_FIELDS that `values` holds with another value than `existing` (both as `profileText`). */
+function directoryFieldsChanged(existing: User, values: Record<string, unknown>): string[] {
+  return DIRECTORY_FIELDS.filter((field) =>
+    Object.prototype.hasOwnProperty.call(values, field) && profileText(values[field]) !== profileText(existing[field]));
+}
+
+/**
+ * Whether Microsoft Entra manages the DIRECTORY_FIELDS of `existing`: an Entra account in a
+ * workspace that signs in with Entra (the condition of the person's record, UserDialog.tsx, and of
+ * team-member-config.service.ts).
+ */
+async function managedByDirectory(manager: EntityManager, existing: User): Promise<boolean> {
+  if (existing.external_auth_provider !== 'entra') return false;
+  const rows: Array<{ sso_provider: string | null; sso_enabled: boolean | null }> = await manager.query(
+    `SELECT sso_provider, sso_enabled FROM tenants WHERE id = $1`,
+    [existing.tenant_id],
+  );
+  return rows[0]?.sso_provider === 'entra' && rows[0]?.sso_enabled === true;
+}
+
+/**
+ * The DIRECTORY_FIELDS a request or an import row would change on an account Microsoft Entra
+ * manages (`managedByDirectory`), whoever sends it: the person, a users administrator, a users
+ * import. A field sent with its stored value is no change. Empty for an account it does not manage.
+ */
+async function directoryFieldsRefused(manager: EntityManager, existing: User, values: Record<string, unknown>): Promise<string[]> {
+  const changed = directoryFieldsChanged(existing, values);
+  return changed.length > 0 && await managedByDirectory(manager, existing) ? changed : [];
+}
+
+const PROFILE_FIELD_FROM_ENTRA_MESSAGE = 'This field comes from Microsoft Entra and cannot be changed here.';
+
+/** 403 `PROFILE_FIELD_FROM_ENTRA` when `body` changes a field the directory writes (`directoryFieldsRefused`). */
+async function assertNoDirectoryFieldChange(manager: EntityManager, existing: User, body: Record<string, unknown>): Promise<void> {
+  if ((await directoryFieldsRefused(manager, existing, body)).length > 0) {
+    throw new ForbiddenException({ code: 'PROFILE_FIELD_FROM_ENTRA', message: PROFILE_FIELD_FROM_ENTRA_MESSAGE });
+  }
+}
+
 /** A user as written to the audit log: a copy without its password hash or MFA secret. */
 export function userAuditSnapshot(user: Partial<User>): Record<string, unknown> {
   const snapshot: Record<string, unknown> = { ...user };
@@ -758,6 +806,86 @@ export class UsersService {
       .getOne();
   }
 
+  /**
+   * A change of one's own password only: the person, with the password hash no other read selects,
+   * read after their row is locked (see lockPeople), so two changes at once run one after the other.
+   */
+  async findByIdForPasswordChange(id: string, opts?: { manager?: EntityManager }) {
+    const repo = this.getRepo(opts?.manager);
+    await lockPeople(opts?.manager ?? repo.manager, [id]);
+    return repo
+      .createQueryBuilder('u')
+      .addSelect('u.password_hash')
+      .where('u.tenant_id = app_current_tenant()')
+      .andWhere('u.id = :id', { id })
+      .getOne();
+  }
+
+  /**
+   * A sign-in only, once its password is checked: the account's hash and status, read under a row
+   * lock held until the end of the caller's transaction, so a change of password, a reset or a
+   * disabling waits for the session the sign-in writes, and one committed before is seen. The lock
+   * is the one the sign-in's update of `last_login_at` takes anyway (a share lock there would
+   * deadlock two sign-ins of the same account).
+   */
+  async lockForSignIn(
+    user: { id: string; tenant_id: string },
+    opts?: { manager?: EntityManager },
+  ): Promise<{ password_hash: string | null; status: string } | null> {
+    const rows: Array<{ password_hash: string | null; status: string }> = await (opts?.manager ?? this.repo.manager).query(
+      `SELECT password_hash, status FROM users WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE`,
+      [user.tenant_id, user.id],
+    );
+    return rows[0] ?? null;
+  }
+
+  /**
+   * Cancels the person's pending password links (a password invitation, a reset link: the table
+   * does not tell them apart). Microsoft link confirmations stay.
+   */
+  async cancelPasswordLinks(user: { id: string; tenant_id: string }, opts?: { manager?: EntityManager }): Promise<void> {
+    await (opts?.manager ?? this.repo.manager).query(
+      `UPDATE password_reset_tokens SET used_at = now()
+        WHERE tenant_id = $1 AND user_id = $2 AND used_at IS NULL AND token_hash NOT LIKE $3`,
+      [user.tenant_id, user.id, `${LINK_CONFIRMATION_HASH_PREFIX}%`],
+    );
+  }
+
+  /** Whether the person has a password of their own. The hash itself is never read here. */
+  async hasPassword(id: string, opts?: { manager?: EntityManager }): Promise<boolean> {
+    const rows: Array<{ has_password: boolean }> = await (opts?.manager ?? this.repo.manager).query(
+      `SELECT (password_hash IS NOT NULL AND password_hash <> '') AS has_password
+         FROM users WHERE tenant_id = app_current_tenant() AND id = $1`,
+      [id],
+    );
+    return rows[0]?.has_password === true;
+  }
+
+  /**
+   * Sets the person's own password (`POST /auth/change-password`, once its checks passed): the
+   * argon2id hash, and the history entry written by the person with `password_changed`, never the
+   * hash. The caller has locked the row (`findByIdForPasswordChange`).
+   */
+  async setOwnPassword(id: string, password: string, opts?: { manager?: EntityManager }): Promise<void> {
+    const repo = this.getRepo(opts?.manager);
+    const existing = await repo.findOne({ where: { id } });
+    if (!existing) throw new NotFoundException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+    const saved = await repo.save({ ...existing, password_hash: await argon2.hash(password, { type: argon2.argon2id }) } as User);
+    if (this.audit) {
+      await this.audit.log(
+        {
+          table: 'users',
+          recordId: saved.id,
+          action: 'update',
+          before: userAuditSnapshot(existing),
+          after: { ...userAuditSnapshot(saved), password_changed: true },
+          userId: id,
+        },
+        { manager: opts?.manager ?? repo.manager },
+      );
+    }
+  }
+
   /** Every role name of a user, primary first, as the users list's admin columns read them. */
   async rolesOf(
     user: { id: string; role_id: string | null; role?: { role_name?: string | null } | null },
@@ -909,10 +1037,18 @@ export class UsersService {
     }
 
     const allowedFields = (isInternalUpdate || canManageUsers ? ADMIN_FIELDS : SELF_SERVICE_FIELDS) as readonly UpdateUserField[];
+    // The texts the directory writes, compared and stored in one form.
+    const input: Record<string, unknown> = { ...body };
+    for (const field of DIRECTORY_FIELDS) {
+      if (Object.prototype.hasOwnProperty.call(input, field)) input[field] = profileText(input[field]);
+    }
+    if (!isInternalUpdate) {
+      await assertNoDirectoryFieldChange(opts?.manager ?? repo.manager, existing, input);
+    }
     const safeFields: Partial<User> = {};
     for (const field of allowedFields) {
-      if (!Object.prototype.hasOwnProperty.call(body, field)) continue;
-      const value = body[field];
+      if (!Object.prototype.hasOwnProperty.call(input, field)) continue;
+      const value = input[field];
       if (field === 'locale') {
         if (value === null) {
           safeFields.locale = null;
@@ -1245,6 +1381,12 @@ export class UsersService {
       // A department belongs to its company: another company drops the stored department the row keeps.
       if (existing && 'company_id' in values && values.company_id !== existing.company_id && !('department_id' in values) && existing.department_id) {
         values.department_id = null;
+      }
+      // The fields the directory writes stay its own, as on PATCH /users/:id: another value refuses the row.
+      if (existing) {
+        for (const field of await directoryFieldsRefused(opts?.manager ?? repo.manager, existing, values as Record<string, unknown>)) {
+          errors.push(rowError(line, field, 'PROFILE_FIELD_FROM_ENTRA', PROFILE_FIELD_FROM_ENTRA_MESSAGE, { value: String((values as Record<string, unknown>)[field] ?? '') }));
+        }
       }
       const item: Normalized = { email, existing, role, values };
       normalized.push(item);
@@ -1623,14 +1765,8 @@ export class UsersService {
         tenantId: user.tenant_id ?? null,
         locale: user.locale ?? undefined,
       };
-      // One way in at a time: the person's pending password links (an earlier password invitation,
-      // a reset link: the table does not tell them apart) stop working. Microsoft link
-      // confirmations stay.
-      await (opts?.manager ?? repo.manager).query(
-        `UPDATE password_reset_tokens SET used_at = now()
-          WHERE tenant_id = $1 AND user_id = $2 AND used_at IS NULL AND token_hash NOT LIKE $3`,
-        [user.tenant_id, user.id, `${LINK_CONFIRMATION_HASH_PREFIX}%`],
-      );
+      // One way in at a time: the person's pending password links stop working.
+      await this.cancelPasswordLinks(user, { manager: opts?.manager ?? repo.manager });
       sendEmail = () => this.emailService.sendUserMicrosoftInviteEmail(email);
     } else {
       // Read once: the link, its stored expiry and the e-mail state the same duration.

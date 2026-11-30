@@ -26,4 +26,6 @@ Quand vous n'avez aucune application connectée et aucune clé API, l'onglet aff
 
 Sous les connexions, l'onglet liste vos propres clés API MCP actives, avec leur libellé, leur préfixe, leur date de création, et la date et l'heure de leur dernière utilisation.
 
-Pour arrêter une clé, cliquez sur **Révoquer** et confirmez. Tous les clients qui utilisent la clé perdent l'accès immédiatement, et cette action est irréversible. Un administrateur crée les clés sur la page [Paramètres Kad](ai-settings.md#cles-et-connexions-mcp).
+Pour créer une clé, cliquez sur **Créer une clé** en haut de l'onglet, donnez-lui un libellé, puis copiez la clé et la commande Claude Code : la clé n'est affichée qu'une fois. Le bouton s'affiche tant que MCP est activé pour votre espace de travail. La liste n'affiche ensuite que le préfixe de la clé.
+
+Pour arrêter une clé, cliquez sur **Révoquer** et confirmez. Tous les clients qui utilisent la clé perdent l'accès immédiatement, et cette action est irréversible. Les administrateurs voient et révoquent aussi les clés sur la page [Paramètres Kad](ai-settings.md#cles-et-connexions-mcp).

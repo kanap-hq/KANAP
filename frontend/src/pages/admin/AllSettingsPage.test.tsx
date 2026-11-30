@@ -12,10 +12,12 @@ type Person = {
   administrator?: boolean;
   platformAdmin?: boolean;
   limited?: boolean;
+  /** The person signs in with a password of their own (the Security page of My account). */
+  hasPassword?: boolean;
 };
 
 const state = vi.hoisted(() => ({
-  person: { perms: {} } as { perms: Record<string, string>; administrator?: boolean; platformAdmin?: boolean; limited?: boolean },
+  person: { perms: {} } as { perms: Record<string, string>; administrator?: boolean; platformAdmin?: boolean; limited?: boolean; hasPassword?: boolean },
   mode: 'multi-tenant' as 'multi-tenant' | 'single-tenant',
   platformHost: false,
   aiAvailable: true,
@@ -27,6 +29,7 @@ const RESERVED_WRITES = new Set(['companies', 'departments', 'cost_centers', 'ac
 
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
+    profile: { has_password: state.person.hasPassword === true },
     claims: {
       isGlobalAdmin: !!state.person.administrator,
       isPlatformAdmin: !!state.person.platformAdmin,
@@ -93,12 +96,12 @@ describe('AllSettingsPage', () => {
   afterEach(() => cleanup());
 
   it('lists everything an Administrator opens in the cloud, without installation or platform pages', () => {
-    as({ perms: {}, administrator: true });
+    as({ perms: {}, administrator: true, hasPassword: true });
     renderPage();
     // The title of an Administration page, without the grey mention beside it.
     expect(screen.getByRole('heading', { name: 'All settings' }).parentElement).toHaveTextContent(/^All settings$/);
     expect(groupNames()).toEqual(['My account', 'AI agents', 'Portfolio', 'IT landscape', 'Knowledge', 'Budget management', 'Administration']);
-    expect(linksOf('My account')).toEqual(['Profile', 'Notifications', 'Appearance', 'Connected apps', 'About', 'Customize the home page']);
+    expect(linksOf('My account')).toEqual(['Profile', 'Security', 'Notifications', 'Appearance', 'Connected apps', 'Customize the home page']);
     expect(linksOf('Administration')).toEqual([
       'Users', 'Roles', 'Data access', 'Audit log', 'Billing', 'Authentication', 'Branding', 'Sample data',
       'AI models', 'Kad', 'Usage & costs', 'Integrations',
@@ -133,6 +136,8 @@ describe('AllSettingsPage', () => {
       'Copy budget columns', 'Clear a budget column', 'Freeze master data', 'Copy yearly metrics',
     ]);
     expect(linksOf('My account')).not.toContain('Connected apps');
+    // Without a password of their own, the person has no Security page.
+    expect(linksOf('My account')).not.toContain('Security');
   });
 
   it('shows a reader of budget administration the budget settings pages and the budget freeze, which open read only, and no operation', () => {

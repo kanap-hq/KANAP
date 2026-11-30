@@ -5,6 +5,7 @@ import { clientAddress } from '../common/client-address';
 import { apiProcessCount } from '../common/cluster/process-role';
 import { isRateLimitEnabled, RATE_LIMITS } from '../common/rate-limit';
 import { DatabaseHitCounter, HitCounter, HitRule, MemoryHitCounter } from '../common/rate-limit-store';
+import { PasswordChangeAttemptLimit } from './password-change-attempt-limit';
 
 /**
  * Password sign-in attempts per account and client address (`RATE_LIMITS.authLoginFailures`):
@@ -68,7 +69,12 @@ export type LoginAttempt = {
 };
 
 export class LoginAttemptLimit {
-  constructor(private readonly counter: HitCounter) {}
+  /** The current passwords refused by a change of one's own password: other keys, another rule, the same counter. */
+  readonly passwordChanges: PasswordChangeAttemptLimit;
+
+  constructor(private readonly counter: HitCounter) {
+    this.passwordChanges = new PasswordChangeAttemptLimit(counter);
+  }
 
   /** The counter of this process: in memory with one API process, in the database with several. */
   static forProcess(dataSource: DataSource): LoginAttemptLimit {

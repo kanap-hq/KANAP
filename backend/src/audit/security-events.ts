@@ -50,6 +50,10 @@ export const AUTH_EVENT_ACTIONS = [
   'refresh_denied',
   'password_reset_requested',
   'password_reset_completed',
+  /** The person changed their own password while signed in (`POST /auth/change-password`). */
+  'password_changed',
+  /** A change of one's own password refused on its current password (`bad_password`, `no_password`), or blocked (`too_many_attempts`). */
+  'password_change_failed',
   'sso_login',
   'sso_login_failed',
   /**
@@ -94,7 +98,11 @@ export const AUTH_EVENT_REASONS = [
   'sso_failed',
   /** A sign-in through the provisioning token exchange. */
   'provisioning',
-  /** Password sign-in refused before the password check: too many attempts for the account from this address. */
+  /**
+   * Password sign-in refused before the password check: too many attempts for the account from this
+   * address. A change of one's own password: too many current passwords refused, written once when
+   * the block starts.
+   */
   'too_many_attempts',
 ] as const;
 export type AuthEventReason = (typeof AUTH_EVENT_REASONS)[number];

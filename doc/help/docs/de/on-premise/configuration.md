@@ -52,7 +52,7 @@ Um Kadratis das Erscheinungsbild Ihrer Organisation zu geben, legen Sie unter **
 
 **Das Administratorkonto wird einmal angelegt.** Kadratis liest `ADMIN_EMAIL` und `ADMIN_PASSWORD` beim ersten Start und legt das Konto an. Danach gilt:
 
-- Eine Änderung einer der beiden Variablen bewirkt nichts, solange ein aktiver Administrator existiert. Ändern Sie das Passwort in der Anwendung (Profilseite oder **Passwort vergessen** auf der Anmeldeseite).
+- Eine Änderung einer der beiden Variablen bewirkt nichts, solange ein aktiver Administrator existiert. Ändern Sie das Passwort unter **Mein Konto** → **Sicherheit** oder mit **Passwort vergessen** auf der Anmeldeseite, wenn der E-Mail-Versand eingerichtet ist.
 - Bleibt kein aktiver Administrator übrig (alle deaktiviert oder keiner hat die Rolle Administrator), stellt der nächste Start das Konto `ADMIN_EMAIL` als aktivierten Administrator wieder her. Sein bestehendes Passwort bleibt unverändert. Existiert das Konto nicht, wird es mit `ADMIN_PASSWORD` angelegt.
 - Ist `ADMIN_EMAIL` oder `ADMIN_PASSWORD` leer, wird kein Konto angelegt, und das Protokoll erwähnt es nicht.
 

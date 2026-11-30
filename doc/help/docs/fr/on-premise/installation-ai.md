@@ -115,7 +115,7 @@ L'agent demande une confirmation avant d'exécuter des commandes sur votre serve
 1. **Lisez le rapport.** Vérifiez les lignes de démarrage : un avertissement `[SECURITY]`, `[CONFIG]` ou `[CORS]`, ou une ligne `[ENV] APP_ENV is not set`, signale un paramètre à revoir (voir [Configuration](configuration.md#ce-que-le-journal-de-lapi-affiche-au-demarrage)).
 2. **Relisez votre fichier `.env`** dans `/opt/kanap/.env`. Il est lisible par son seul propriétaire et contient tous les secrets.
 3. **Configurez l'e-mail** si ce n'est pas déjà fait : voir [Configuration](configuration.md) pour SMTP ou Resend, puis [testez-le](configuration.md#tester-lenvoi-des-e-mails). L'e-mail permet la réinitialisation de mot de passe, les invitations et les notifications.
-4. **Connectez-vous** à `https://votre-adresse` avec `ADMIN_EMAIL` et le `ADMIN_PASSWORD` de `.env` : `grep '^ADMIN_PASSWORD=' /opt/kanap/.env` l'affiche. Changez-le dans votre profil si vous voulez un mot de passe connu de vous seul.
+4. **Connectez-vous** à `https://votre-adresse` avec `ADMIN_EMAIL` et le `ADMIN_PASSWORD` de `.env` : `grep '^ADMIN_PASSWORD=' /opt/kanap/.env` l'affiche. Changez-le dans **Mon compte** → **Sécurité** si vous voulez un mot de passe connu de vous seul.
 5. **Ajoutez votre logo et vos couleurs** dans **Administration → Personnalisation** (facultatif).
 6. **Mettez en place les sauvegardes** et lisez le guide [Opérations](operations.md) pour les mises à jour et la supervision.
 7. **Conservez la clé de chiffrement.** `/etc/default/rustfs` contient la clé qui chiffre les fichiers stockés. Conservez-la avec la sauvegarde de votre configuration.

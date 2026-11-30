@@ -181,6 +181,7 @@ plugins:
             Security: "Sécurité"
             "Scheduled Tasks": "Tâches planifiées"
             "All settings": "Tous les paramètres"
+            "My account": "Mon compte"
             "AI Agents": "Agents IA"
             "Agent workspace": "Espace de l'agent"
             Approvals: Approbations
@@ -281,6 +282,7 @@ plugins:
             Security: "Sicherheit"
             "Scheduled Tasks": "Geplante Aufgaben"
             "All settings": "Alle Einstellungen"
+            "My account": "Mein Konto"
             "AI Agents": "KI-Agenten"
             "Agent workspace": "Agent-Arbeitsbereich"
             Approvals: Freigaben
@@ -381,6 +383,7 @@ plugins:
             Security: "Seguridad"
             "Scheduled Tasks": "Tareas programadas"
             "All settings": "Toda la configuración"
+            "My account": "Mi cuenta"
             "AI Agents": "Agentes IA"
             "Agent workspace": "Espacio del agente"
             Approvals: Aprobaciones
@@ -478,6 +481,8 @@ nav:
     - Approvals: agents-approvals.md
     - Activity: agents-activity.md
     - Shared context: agents-shared-context.md
+
+  - My account: my-account.md
 
   - Administration:
     - Overview: admin.md

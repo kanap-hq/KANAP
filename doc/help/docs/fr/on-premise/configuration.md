@@ -52,7 +52,7 @@ Pour donner à Kadratis l'apparence de votre organisation, définissez son nom, 
 
 **Le compte administrateur est créé une seule fois.** Kadratis lit `ADMIN_EMAIL` et `ADMIN_PASSWORD` au premier démarrage et crée le compte. Ensuite :
 
-- Modifier l'une ou l'autre variable ne change rien tant qu'un administrateur actif existe. Changez le mot de passe dans l'application (page de profil, ou **Mot de passe oublié** sur la page de connexion).
+- Modifier l'une ou l'autre variable ne change rien tant qu'un administrateur actif existe. Changez le mot de passe dans **Mon compte** → **Sécurité**, ou avec **Mot de passe oublié** sur la page de connexion quand l'envoi d'e-mails est configuré.
 - S'il ne reste aucun administrateur actif (tous désactivés, ou aucun ne détient le rôle Administrateur), le démarrage suivant rétablit le compte `ADMIN_EMAIL` comme administrateur activé. Son mot de passe existant reste tel quel. Si le compte n'existe pas, il est créé avec `ADMIN_PASSWORD`.
 - Si `ADMIN_EMAIL` ou `ADMIN_PASSWORD` est vide, aucun compte n'est créé et le journal n'en dit rien.
 

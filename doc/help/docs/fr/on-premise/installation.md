@@ -268,11 +268,11 @@ server {
 
 1. Ouvrez `https://<votre-nom>`
 2. Connectez-vous avec `ADMIN_EMAIL` et `ADMIN_PASSWORD` du fichier `.env`
-3. **Changez le mot de passe administrateur** dans votre profil si vous avez démarré avec une valeur que vous ne voulez pas garder. L'avertissement `[SECURITY]` du journal de l'API cesse une fois le mot de passe changé (voir ci-dessous).
+3. **Changez le mot de passe administrateur** dans **Mon compte** → **Sécurité** si vous avez démarré avec une valeur que vous ne voulez pas garder. L'avertissement `[SECURITY]` du journal de l'API cesse une fois le mot de passe changé (voir ci-dessous).
 4. Ajoutez votre logo et vos couleurs dans **Administration → Personnalisation** (facultatif)
 5. Invitez d'autres utilisateurs (si l'e-mail est configuré)
 
-**À propos du compte administrateur.** Kadratis le crée au premier démarrage à partir de `ADMIN_EMAIL` et `ADMIN_PASSWORD`, et uniquement à ce moment-là. Modifier ces deux lignes par la suite ne change rien tant qu'un administrateur actif existe : changez le mot de passe dans l'application. S'il ne reste aucun administrateur actif, le démarrage suivant rétablit le compte `ADMIN_EMAIL` comme administrateur activé et conserve son mot de passe existant. `ADMIN_PASSWORD` doit être une valeur qui vous est propre, de 12 caractères ou plus : `openssl rand -base64 18` en génère une. Une valeur d'exemple ou une valeur plus courte fait afficher à l'API un avertissement `[SECURITY]` à chaque démarrage, jusqu'à ce que le mot de passe du compte soit changé. Voir [Configuration](configuration.md#requis-identifiants-administrateur).
+**À propos du compte administrateur.** Kadratis le crée au premier démarrage à partir de `ADMIN_EMAIL` et `ADMIN_PASSWORD`, et uniquement à ce moment-là. Modifier ces deux lignes par la suite ne change rien tant qu'un administrateur actif existe : changez le mot de passe dans **Mon compte** → **Sécurité**. S'il ne reste aucun administrateur actif, le démarrage suivant rétablit le compte `ADMIN_EMAIL` comme administrateur activé et conserve son mot de passe existant. `ADMIN_PASSWORD` doit être une valeur qui vous est propre, de 12 caractères ou plus : `openssl rand -base64 18` en génère une. Une valeur d'exemple ou une valeur plus courte fait afficher à l'API un avertissement `[SECURITY]` à chaque démarrage, jusqu'à ce que le mot de passe du compte soit changé. Voir [Configuration](configuration.md#requis-identifiants-administrateur).
 
 ## Facultatif : accès aux données par périmètre { #optional-data-scoped-access }
 
