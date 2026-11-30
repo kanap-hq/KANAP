@@ -132,19 +132,19 @@ export default function EntityTasksPanel({ entityType, entityId, entityAddress, 
     ...TASK_STATUS_OPTIONS.map((option) => ({ id: option.value, name: t(`portfolio:statuses.task.${option.value}`) })),
   ];
   const allActiveChosen = ACTIVE_TASK_STATUSES.every((status) => listFilters.statuses.includes(status));
-  // The head row reads ticked while the four active statuses are; it leads the chosen values.
+  // While the four active statuses are ticked, the head row stands for them: it is the value the
+  // closed field reads, and the four show ticked through it (implied), as a group does its members.
+  const isActiveStatus = (id: string) => (ACTIVE_TASK_STATUSES as string[]).includes(id);
   const statusValue: FilterOption[] = [
     ...(allActiveChosen ? [activeRow] : []),
-    ...listFilters.statuses.map((status) => statusOptions.find((option) => option.id === status)!),
+    ...listFilters.statuses
+      .filter((status) => !allActiveChosen || !isActiveStatus(status))
+      .map((status) => statusOptions.find((option) => option.id === status)!),
   ];
   const changeStatuses = (next: FilterOption[]) => {
-    const ticked = next.some(isActiveRow);
-    let statuses = next.filter((option) => !isActiveRow(option)).map((option) => option.id as TaskStatus);
-    if (ticked && !allActiveChosen) statuses = [...statuses, ...ACTIVE_TASK_STATUSES];
-    if (!ticked && allActiveChosen && statuses.length === listFilters.statuses.length) {
-      statuses = statuses.filter((status) => !ACTIVE_TASK_STATUSES.includes(status));
-    }
-    const chosen = new Set(statuses);
+    const statuses = next.filter((option) => !isActiveRow(option)).map((option) => option.id as TaskStatus);
+    // The head row ticked: the four active statuses, with any other ticked; unticked: they leave.
+    const chosen = new Set(next.some(isActiveRow) ? [...statuses, ...ACTIVE_TASK_STATUSES] : statuses);
     replaceListFilters({
       ...listFilters,
       statuses: TASK_STATUS_OPTIONS.map((option) => option.value).filter((status) => chosen.has(status)),
@@ -198,6 +198,7 @@ export default function EntityTasksPanel({ entityType, entityId, entityAddress, 
           getOptionKey={(option) => option.id}
           isOptionEqualToValue={(a, b) => a.id === b.id}
           getOptionFirst={isActiveRow}
+          getOptionImplied={(option) => allActiveChosen && isActiveStatus(option.id)}
           allLabel={t('portfolio:shared.entityTasksPanel.filters.allStatuses')}
         />
         {isProject && phases.length > 0 && (

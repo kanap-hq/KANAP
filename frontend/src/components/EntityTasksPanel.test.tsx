@@ -296,30 +296,36 @@ describe('the status and phase filters of the tasks tab', () => {
     renderProject('/portfolio/projects/PRJ-1/tasks?taskStatus=active');
     await screen.findByText('Open task');
     expect(shown()).toEqual(['Open task', 'Task in progress']);
+    // The closed field says it once: the head row, not the four statuses after it.
+    expect(field('Status').textContent).toBe('Active (not done)');
 
     let listbox = open('Status');
-    const active = option(listbox, 'Active (not done)');
-    expect(active).toHaveAttribute('aria-selected', 'true');
-    for (const name of ['Open', 'In progress', 'Pending', 'In testing']) expect(option(listbox, name)).toHaveAttribute('aria-selected', 'true');
+    expect(option(listbox, 'Active (not done)')).toHaveAttribute('aria-selected', 'true');
+    // The four read ticked through the head row, and change with it.
+    for (const name of ['Open', 'In progress', 'Pending', 'In testing']) {
+      expect(option(listbox, name)).toHaveAttribute('aria-selected', 'true');
+      expect(option(listbox, name)).toHaveAttribute('aria-disabled', 'true');
+    }
     expect(option(listbox, 'Done')).toHaveAttribute('aria-selected', 'false');
 
-    // Unticking one active status leaves the head row unticked.
-    fireEvent.click(option(listbox, 'Pending'));
-    await waitFor(() => expect(search().get('taskStatus')).toBe('open,in_progress,in_testing'));
-    expect(option(listbox, 'Active (not done)')).toHaveAttribute('aria-selected', 'false');
-
-    // The head row ticks the four again, keeping a status ticked besides them.
+    // A status besides them is ticked as usual.
     fireEvent.click(option(listbox, 'Done'));
-    fireEvent.click(option(listbox, 'Active (not done)'));
     await waitFor(() => expect(search().get('taskStatus')).toBe('open,in_progress,pending,in_testing,done'));
+    await close(listbox);
+    expect(field('Status').textContent).toBe('Active (not done), Done');
 
-    // And unticks them at once.
+    // Unticking the head row unticks the four at once.
+    listbox = open('Status');
     fireEvent.click(option(listbox, 'Active (not done)'));
     await waitFor(() => expect(search().get('taskStatus')).toBe('done'));
-    await close(listbox);
     expect(shown()).toEqual(['Done task']);
-    listbox = open('Status');
     expect(option(listbox, 'Active (not done)')).toHaveAttribute('aria-selected', 'false');
+
+    // The four ticked one by one read as the head row again.
+    for (const name of ['Open', 'In progress', 'Pending', 'In testing']) fireEvent.click(option(listbox, name));
+    await waitFor(() => expect(search().get('taskStatus')).toBe('open,in_progress,pending,in_testing,done'));
+    await close(listbox);
+    expect(field('Status').textContent).toBe('Active (not done), Done');
   });
 
   it('names a phase the project no longer has', async () => {
