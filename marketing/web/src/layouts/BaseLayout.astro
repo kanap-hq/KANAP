@@ -172,7 +172,7 @@ const xDefault = alternateOverride
               }
             }
             if (target && target !== 'en') {
-              location.replace('/' + target + '/' + location.search + location.hash);
+              location.replace('/' + target + location.search + location.hash);
             }
           } catch (e) {}
         })();

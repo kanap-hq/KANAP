@@ -5,7 +5,7 @@ const stripTrailingSlash = (url) => (new URL(url).pathname === '/' ? url : url.r
 
 export default defineConfig({
   site: 'https://kadratis.com',
-  trailingSlash: 'ignore',
+  trailingSlash: 'never',
   // Keep HTML-aware whitespace collapsing (one space kept between inline
   // elements). Astro 7 otherwise defaults to JSX rules ('jsx'), which drops
   // the spaces between links, icons and words across the site.

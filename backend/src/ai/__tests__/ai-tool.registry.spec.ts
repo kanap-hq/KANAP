@@ -2341,7 +2341,7 @@ async function testQueryExecutorNormalizesTaskAssigneeEmailFilter() {
   });
 
   assert.equal(calls.length, 1);
-  const filters = JSON.parse((calls[0] as any).filters);
+  const filters = (calls[0] as any).filters;
   assert.deepEqual(filters.assignee_name, {
     filterType: 'set',
     values: ['Franck BONGAY'],
@@ -2447,7 +2447,7 @@ async function testAggregateExecutorNormalizesTaskAssigneeEmailFilter() {
   const executor = createAggregateExecutor({
     tasks: {
       listIds: async (query: any) => {
-        const filters = JSON.parse(query.filters);
+        const filters = query.filters;
         assert.deepEqual(filters.assignee_name, {
           filterType: 'set',
           values: ['Franck BONGAY'],

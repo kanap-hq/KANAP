@@ -85,19 +85,15 @@ import { PortfolioRequestsService } from '../../portfolio/portfolio-requests.ser
 import { PortfolioProjectsService } from '../../portfolio/services';
 import { BudgetLinesService } from '../../spend/budget-lines.service';
 import { TasksService } from '../../spend/tasks.service';
-import { loadLinkedReads } from '../../common/relations/linked-reads';
 import { SuppliersService } from '../../suppliers/suppliers.service';
 import { UsersService } from '../../users/users.service';
 import { AiExecutionContextWithManager, AiQueryEntityType, AiQueryScope } from '../ai.types';
 import { adaptFilters } from './ai-filter.adapter';
-import {
-  invalidFilterResult,
-  hasEmailOrUuidFilterValue,
-} from './ai-filter-description.util';
+import { invalidFilterResult } from './ai-filter-description.util';
+import { aiTaskReadOptions, normalizeTaskPersonFilters } from './ai-task-read';
 import {
   applyScopeToAiQuery,
   resolveAiDocumentIncidentViewer,
-  resolveAiIncidentViewer,
   resolveAiParticipationAccessScope,
   ResolvedAiScope,
 } from './ai-query-scope.util';
@@ -733,51 +729,6 @@ export class AiAggregateExecutor {
     if (!policy) new Logger(AiAggregateExecutor.name).warn('AiPolicyService is not injected: technology aggregates see no application.');
   }
 
-  private async normalizePersonFilters(
-    context: AiExecutionContextWithManager,
-    entityType: AiQueryEntityType,
-    filters?: Record<string, AiFilterValue>,
-  ): Promise<Record<string, AiFilterValue> | undefined> {
-    if (entityType !== 'tasks' || !filters) return filters;
-
-    const normalized: Record<string, AiFilterValue> = { ...filters };
-    for (const field of ['assignee', 'creator'] as const) {
-      const rawValue = normalized[field];
-      if (!rawValue || !hasEmailOrUuidFilterValue(rawValue)) continue;
-      const values = Array.isArray(rawValue)
-        ? rawValue
-        : typeof rawValue === 'string'
-          ? [rawValue]
-          : [];
-      const resolvedValues: Array<string | null> = [];
-      for (const value of values) {
-        if (value === null) {
-          resolvedValues.push(null);
-          continue;
-        }
-        if (typeof value !== 'string' || !value.trim()) continue;
-        const rows = await context.manager.query(
-          `SELECT COALESCE(NULLIF(TRIM(CONCAT(first_name, ' ', last_name)), ''), email) AS display_name
-           FROM users
-           WHERE tenant_id = $1
-             AND (LOWER(email) = LOWER($2) OR id::text = $2)
-           LIMIT 1`,
-          [context.tenantId, value.trim()],
-        );
-        resolvedValues.push(rows[0]?.display_name ?? value.trim());
-      }
-      if (resolvedValues.length > 0) {
-        normalized[field] = Array.isArray(rawValue) ? resolvedValues : resolvedValues[0] ?? rawValue;
-      }
-    }
-
-    return normalized;
-  }
-
-  private serializeFiltersForTasks(filters: Record<string, any>): string | undefined {
-    return Object.keys(filters).length > 0 ? JSON.stringify(filters) : undefined;
-  }
-
   private async listIdsForEntity(
     context: AiExecutionContextWithManager,
     entityType: SupportedAggregateEntityType,
@@ -793,26 +744,14 @@ export class AiAggregateExecutor {
         {
           q,
           limit: AGGREGATE_ID_COLLECTION_LIMIT,
-          filters: this.serializeFiltersForTasks(adaptedFilters),
+          filters: adaptedFilters,
         },
         scope,
       );
       if (scoped.scope && scoped.scope.resolved === false) {
         return { ids: [], total: 0, scope: scoped.scope };
       }
-      const result = await this.tasks.listIds(scoped.query, {
-        manager: context.manager,
-        tenantId: context.tenantId,
-        accessScope,
-        viewer: await resolveAiIncidentViewer(context),
-        // Name filters match only the linked records the caller sees, as in the list.
-        linkedReads: await loadLinkedReads(context.manager, context.userId, context.tenantId),
-        linkedScopes: {
-          projects: await resolveAiParticipationAccessScope(context, 'projects'),
-          requests: await resolveAiParticipationAccessScope(context, 'requests'),
-          applications: await resolveAiParticipationAccessScope(context, 'applications'),
-        },
-      });
+      const result = await this.tasks.listIds(scoped.query, await aiTaskReadOptions(context, accessScope));
       const ids = result.ids || [];
       return {
         ids,
@@ -2076,7 +2015,7 @@ export class AiAggregateExecutor {
     const ownMetric = ratio ?? delta ?? monthly;
     const ownFunction = ratio ? 'ratio' : delta ? 'delta' : monthly ? 'by_month' : null;
     const metric = ownMetric || budget.metrics ? null : this.resolveMetric(registry, input.metric?.trim(), fn);
-    const normalizedFilters = await this.normalizePersonFilters(context, input.entity_type, input.filters);
+    const normalizedFilters = await normalizeTaskPersonFilters(context, input.entity_type, input.filters);
     const adapted = adaptFilters(registry, normalizedFilters);
     if (adapted.ignored.length > 0) {
       const refusal = invalidFilterResult(registry, adapted);

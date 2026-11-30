@@ -98,6 +98,8 @@ async function testStructuredReadGuidancePrefersQueryLayerTools() {
   assert.equal(prompt.match(/never recomputed/g)?.length, 1, 'said once');
   assert.match(prompt, /Prefer completeness over speed/i);
   assert.match(prompt, /`q` on query_entities and aggregate_entities is literal text quick-search only/i);
+  assert.match(prompt, /For a portfolio search within projects or requests, use query_entities.*`q`.*PRJ-12 or REQ-7/);
+  assert.match(prompt, /number of results or a breakdown of the results refers to those same matches\. Use aggregate_entities with the same entity_type, q, filters and scope/);
   assert.match(prompt, /Treat `filters_ignored` and `sort_ignored` from query_entities or aggregate_entities, and `fields_ignored` from get_filter_values, as blocking validation failures/i);
   assert.match(prompt, /do one silent repair attempt before answering/i);
   assert.match(prompt, /Never base counts, ownership claims, assignee claims, or analytical conclusions on a structured result that contains ignored filters or ignored fields/i);

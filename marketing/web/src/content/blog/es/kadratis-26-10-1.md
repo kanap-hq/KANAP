@@ -6,7 +6,6 @@ topic: release
 author: Friedrich
 authorRole: Fundador, CIO
 draft: false
-translationKey: kanap-26-10-1
 ---
 
 Hasta ahora, Kadratis avanzaba cambio a cambio. El servicio alojado ejecutaba siempre el código más reciente, y los equipos que lo alojan ellos mismos seguían la rama principal. Desde hoy, Kadratis se publica en versiones. La 26.10.1 es la primera.
