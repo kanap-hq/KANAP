@@ -208,6 +208,15 @@ function expectWaitWord() {
   const words = screen.getAllByText('operations.calculating');
   expect(words.map((el) => el.getAttribute('aria-live'))).toEqual(['polite']);
 }
+/**
+ * Clicks a button the page's wait disables, once it is enabled: under load the page may still wait when
+ * the button appears, and a click on a disabled button is lost.
+ */
+async function clickWhenEnabled(name: string) {
+  await waitFor(() => expect(screen.getByRole('button', { name })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name }));
+}
+
 async function chooseColumn(name: string) {
   fireEvent.mouseDown(screen.getAllByRole('combobox')[1]);
   fireEvent.click(await screen.findByRole('option', { name }));
@@ -277,7 +286,7 @@ describe('BudgetColumnResetPage', () => {
     renderPage();
     fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
     await chooseColumn('ops:operations.budgetColumns.budget');
-    fireEvent.click(await screen.findByRole('button', { name: 'operations.columnReset.clearColumn' }));
+    await clickWhenEnabled('operations.columnReset.clearColumn');
 
     await waitFor(() => expect(operation).toHaveBeenCalledTimes(1));
     expect(confirm).toHaveBeenCalledWith(expect.objectContaining({
@@ -302,7 +311,7 @@ describe('BudgetColumnResetPage', () => {
     renderPage();
     fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
     await chooseColumn('ops:operations.budgetColumns.revision');
-    fireEvent.click(await screen.findByRole('button', { name: 'operations.columnReset.clearColumn' }));
+    await clickWhenEnabled('operations.columnReset.clearColumn');
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('operations.columnReset.clearDoneNoAmount'));
     expect(screen.getByRole('status').textContent).not.toMatch(/skipped|15/);
   });
@@ -340,7 +349,7 @@ describe('BudgetColumnResetPage', () => {
     renderPage();
     fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
     await chooseColumn('ops:operations.budgetColumns.budget');
-    fireEvent.click(await screen.findByRole('button', { name: 'operations.columnReset.clearColumn' }));
+    await clickWhenEnabled('operations.columnReset.clearColumn');
     // The result region is there from the start: wait for the refusal to be written in it.
     await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/operation_running|Another budget operation/));
   });
@@ -404,7 +413,7 @@ describe('BudgetColumnResetPage', () => {
     renderPage();
     fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
     await chooseColumn('ops:operations.budgetColumns.budget');
-    fireEvent.click(await screen.findByRole('button', { name: 'operations.columnReset.clearColumn' }));
+    await clickWhenEnabled('operations.columnReset.clearColumn');
     await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
     expect(operation).not.toHaveBeenCalled();
   });
@@ -526,7 +535,7 @@ describe('BudgetColumnResetPage', () => {
     renderPage();
     fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
     await chooseColumn('ops:operations.budgetColumns.budget');
-    fireEvent.click(await screen.findByRole('button', { name: 'operations.columnReset.effects.clear 2' }));
+    await clickWhenEnabled('operations.columnReset.effects.clear 2');
     expect(grid.props.rowData).toHaveLength(2);
     const before = post.mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' }));
@@ -633,7 +642,7 @@ describe('BudgetColumnResetPage', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'operations.scope.capex' }));
     await chooseColumn('ops:operations.budgetColumns.budget');
     await screen.findByTestId('row-c-1');
-    fireEvent.click(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' }));
+    await clickWhenEnabled('operations.columnReset.clearColumn');
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('operations.columnReset.clearDone:2'));
     const pick = async (name: string) => {
       fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
@@ -815,7 +824,7 @@ describe('BudgetColumnResetPage on all lines', () => {
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['operations.scope.all', 'operations.scope.opex', 'operations.scope.capex']);
     expect(screen.getByRole('tab', { name: 'operations.scope.all' })).toHaveAttribute('aria-selected', 'true');
     await chooseColumn('ops:operations.budgetColumns.budget');
-    fireEvent.click(await screen.findByRole('button', { name: 'operations.columnReset.clearColumn' }));
+    await clickWhenEnabled('operations.columnReset.clearColumn');
     await waitFor(() => expect(operation).toHaveBeenCalledTimes(1));
     expect(operation.mock.calls[0]).toEqual(['/budget-lines/budget-operations/clear-column', { scope: 'all', year: new Date().getFullYear(), column: 'budget' }]);
   });
@@ -839,7 +848,7 @@ describe('BudgetColumnResetPage on all lines', () => {
       expect.objectContaining({ id: 'total-EUR', currentValue: 1204.8 }),
       expect.objectContaining({ id: 'total-USD', currentValue: 9000 }),
     ]));
-    fireEvent.click(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' }));
+    await clickWhenEnabled('operations.columnReset.clearColumn');
     await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
     const shown = render(<>{confirm.mock.calls[0][0].message}</>);
     expect(shown.getByText('operations.columnReset.confirmAffected:2 1 204.80 EUR and 9 000 USD')).toBeInTheDocument();
@@ -887,7 +896,7 @@ describe('BudgetColumnResetPage on all lines', () => {
       expect.objectContaining({ id: 'total-EUR', currentValue: 5000 }),
       expect.objectContaining({ id: 'total-USD', currentValue: 570 }),
     ]);
-    fireEvent.click(screen.getByRole('button', { name: 'operations.columnReset.clearColumn' }));
+    await clickWhenEnabled('operations.columnReset.clearColumn');
     await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
     const shown = render(<>{confirm.mock.calls[0][0].message}</>);
     expect(shown.getByText(/^operations\.columnReset\.confirmAffected:2 /).textContent).toMatch(/EUR.*570\sUSD/);
