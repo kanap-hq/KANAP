@@ -46,8 +46,6 @@ import { TENANT_PURGE_TABLES } from '../../admin/tenants/tenant-purge.inventory'
 const FILE = backendPath('..', 'frontend', 'src', 'lib', 'audit', '__fixtures__', 'audit-server-reads.json');
 const REWRITTEN_FILE = backendPath('..', 'frontend', 'src', 'lib', 'audit', 'audit-rewritten-lists.json');
 const DECIMALS_FILE = backendPath('..', 'frontend', 'src', 'lib', 'audit', 'audit-decimal-fields.json');
-const PAYLOADS_FILE = backendPath('..', 'frontend', 'src', 'lib', 'audit', '__fixtures__', 'audit-object-payloads.json');
-const AUDIT_CALL = /audit\.log|logAudit|writeAuditLogs?|logTenantAction|AuditEntry|logSecurityEvent|this\.audit/;
 
 /** The sources of the server, specs, tests and migrations aside (paths relative to `src/`). */
 function sourceFiles(): string[] {
@@ -334,15 +332,7 @@ async function main() {
     assert.deepEqual(checkedValues("CHECK ((status = ANY (ARRAY['open'::text, 'done'::text])))"), { column: 'status', values: ['open', 'done'] });
     assert.deepEqual(checkedValues("CHECK (((kind)::text = ANY ((ARRAY['a'::character varying, 'b'::character varying])::text[])))"), { column: 'kind', values: ['a', 'b'] });
 
-    // The fixture's writers write to the audit log in the file they name (its line is only a label).
-    const payloads = JSON.parse(fs.readFileSync(PAYLOADS_FILE, 'utf8')) as Record<string, Array<{ writer: string; legacy?: string }>>;
-    for (const [table, list] of Object.entries(payloads)) {
-      for (const payload of list.filter((item) => !item.legacy)) {
-        const file = payload.writer.split(':')[0];
-        const path = backendPath('src', file);
-        assert.ok(fs.existsSync(path) && AUDIT_CALL.test(fs.readFileSync(path, 'utf8')), `${table}: ${payload.writer} writes no audit entry`);
-      }
-    }
+    // The fixture's writers are checked function by function in audit-writer-anchors.spec.ts.
     assert.ok(reads.writtenTables.includes('suppliers') && reads.capexLabels.includes('capex_items'));
     // The scans see the literal names, the link tables, the CAPEX labels and the actions passed as an argument.
     for (const name of ['notification_preferences', 'tenants_plan', 'coa_template_accounts', 'incident_assets']) assert.ok(reads.writtenTables.includes(name), name);

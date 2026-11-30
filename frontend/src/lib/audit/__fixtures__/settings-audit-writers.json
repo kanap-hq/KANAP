@@ -1,0 +1,7 @@
+{
+  "budgetColumns": "budget-columns/budget-columns.service.ts#BudgetColumnsService.update",
+  "currencies": "currency/currency-settings.service.ts#CurrencySettingsService.updateSettings",
+  "contracts": "contracts/contract-settings.service.ts#ContractSettingsService.update",
+  "itLists": "it-ops-settings/it-ops-settings.service.ts#ItOpsSettingsService.persistSettings",
+  "billing": "billing/billing.service.ts#BillingService.updateBillingProfile"
+}

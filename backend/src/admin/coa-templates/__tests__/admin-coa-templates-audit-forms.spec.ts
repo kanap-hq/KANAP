@@ -28,11 +28,11 @@ async function main() {
   await svc.bulkDeleteAccounts('t1', ['606100', '606400'], 'u1');
 
   const by = (action: string, list: boolean) => entries.filter((entry) => entry.table === 'coa_template_accounts' && entry.action === action && Array.isArray(entry.before) === list);
-  const writer = (line: number) => `admin/coa-templates/admin-coa-templates.service.ts:${line}`;
-  assertWriterCases('coa_template_accounts', writer(432), by('create', false));
-  assertWriterCases('coa_template_accounts', writer(461), by('update', false));
-  assertWriterCases('coa_template_accounts', writer(484), by('delete', false));
-  assertWriterCases('coa_template_accounts', writer(522), by('delete', true));
+  const writer = (method: string) => `admin/coa-templates/admin-coa-templates.service.ts#AdminCoaTemplatesService.${method}`;
+  assertWriterCases('coa_template_accounts', writer('createAccount'), by('create', false));
+  assertWriterCases('coa_template_accounts', writer('updateAccount'), by('update', false));
+  assertWriterCases('coa_template_accounts', writer('deleteAccount'), by('delete', false));
+  assertWriterCases('coa_template_accounts', writer('bulkDeleteAccounts'), by('delete', true));
   console.log('admin-coa-templates-audit-forms.spec.ts OK');
 }
 

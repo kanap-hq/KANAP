@@ -3,6 +3,7 @@ import i18n from '../../i18n';
 import AUDIT_TABLES from './__fixtures__/audit-tables.json';
 import OBJECT_PAYLOADS from './__fixtures__/audit-object-payloads.json';
 import SERVER_READS from './__fixtures__/audit-server-reads.json';
+import SETTINGS_WRITERS from './__fixtures__/settings-audit-writers.json';
 import { SETTINGS_AUDIT_PAYLOADS } from './__fixtures__/settingsAuditPayloads';
 import type { Translate } from './auditLogLabels';
 import {
@@ -14,12 +15,12 @@ import {
 // `audit/record-history/records/*.ts`), and the detail presents a payload it cannot read as fields
 // the way the record's History tab does, or its writers store one object per entry, which the field
 // table reads in words. The fixture holds, for each table of the second kind, the payloads its
-// writers pass to the audit (the writer's file and line beside each): every row has a label of its
+// writers pass to the audit (beside each, the writer: its file and the function that writes it): every row has a label of its
 // own, never its stored key, and a code reads as its screen names it, never as stored. A new audited
 // table with neither fails here: declare it in the record history, or add its writers' payloads to
 // the fixture. The table names are its fixture plus the literal names the server's sources write,
-// which `audit-server-reads.spec.ts` sweeps and writes to `audit-server-reads.json` (with the check
-// that each writer of the fixture writes to the audit in the file it names). A writer that passes its
+// which `audit-server-reads.spec.ts` sweeps and writes to `audit-server-reads.json` (`audit-writer-anchors.spec.ts`
+// checks that each writer of the fixture is a function of its file that writes an entry of its table). A writer that passes its
 // table through a variable is not seen: none does today for these tables (the Knowledge relation
 // tables of `RELATION_TABLE_MAP` are not audited on their own; the document's entry holds its relations).
 
@@ -122,18 +123,11 @@ function isObject(value: unknown): value is Record<string, unknown> {
 type WriterPayload = { writer: string; action: string; before: unknown; after: unknown; legacy?: string };
 
 /** The workspace settings writers of `tenants`, whose payloads `settingsAuditPayloads.ts` already holds. */
-const SETTINGS_WRITERS: Array<[keyof typeof SETTINGS_AUDIT_PAYLOADS, string]> = [
-  ['budgetColumns', 'budget-columns/budget-columns.service.ts:47'],
-  ['currencies', 'currency/currency-settings.service.ts:204'],
-  ['contracts', 'contracts/contract-settings.service.ts:98'],
-  ['itLists', 'it-ops-settings/it-ops-settings.service.ts:1397'],
-  ['billing', 'billing/billing.service.ts:338'],
-];
 
 const payloads: Record<string, WriterPayload[]> = { ...(OBJECT_PAYLOADS as unknown as Record<string, WriterPayload[]>) };
 payloads.tenants = [
   ...(payloads.tenants ?? []),
-  ...SETTINGS_WRITERS.map(([name, writer]) => ({ writer, action: 'update', before: null, after: SETTINGS_AUDIT_PAYLOADS[name] })),
+  ...(Object.entries(SETTINGS_WRITERS) as Array<[keyof typeof SETTINGS_AUDIT_PAYLOADS, string]>).map(([name, writer]) => ({ writer, action: 'update', before: null, after: SETTINGS_AUDIT_PAYLOADS[name] })),
 ];
 
 /**
@@ -484,8 +478,12 @@ describe('audit log detail coverage', () => {
     for (const [table, list] of Object.entries(payloads)) {
       expect(list.length, table).toBeGreaterThan(0);
       for (const payload of list) {
-        expect(payload.writer, table).toMatch(/^[a-z0-9_/.-]+\.ts:\d+$/);
-        if (payload.legacy !== undefined) expect(payload.legacy, `${table}: the commit that removed its writer`).toMatch(/^[0-9a-f]{9}$/);
+        // A writer of the sources is its file and function (`audit-writer-anchors.spec.ts` checks it); a former one keeps the line it had.
+        if (payload.legacy === undefined) expect(payload.writer, table).toMatch(/^[a-z0-9_/.-]+\.ts#[\w.$]+$/);
+        else {
+          expect(payload.writer, table).toMatch(/^[a-z0-9_/.-]+\.ts:\d+$/);
+          expect(payload.legacy, `${table}: the commit that removed its writer`).toMatch(/^[0-9a-f]{9}$/);
+        }
       }
     }
   });

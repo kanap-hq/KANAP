@@ -31,7 +31,7 @@
         "server_timezone": "Europe/Paris",
         "updated_at": "2026-11-02T09:30:00.000Z"
       },
-      "writer": "ai/control-plane/providers/ai-monitoring-integrations.service.ts:362"
+      "writer": "ai/control-plane/providers/ai-monitoring-integrations.service.ts#AiMonitoringIntegrationsService.savePrtgIntegration"
     },
     {
       "action": "update",
@@ -60,7 +60,7 @@
         "provider_key": "netbox",
         "request_timeout_seconds": 30
       },
-      "writer": "netbox/netbox-config.service.ts:433"
+      "writer": "netbox/netbox-config.service.ts#NetboxConfigService.save"
     },
     {
       "action": "update",
@@ -89,7 +89,7 @@
         "role_map": {},
         "site_map": {}
       },
-      "writer": "netbox/netbox-config.service.ts:577"
+      "writer": "netbox/netbox-config.service.ts#NetboxConfigService.saveMapping"
     }
   ],
   "ai_api_keys": [
@@ -123,7 +123,7 @@
         "user_id": "22222222-2222-4222-8222-222222222222"
       },
       "before": null,
-      "writer": "ai/ai-api-keys.service.ts:209"
+      "writer": "ai/ai-api-keys.service.ts#AiApiKeysService.createKey"
     },
     {
       "action": "update",
@@ -181,7 +181,7 @@
         "tenant_id": "11111111-1111-4111-8111-111111111111",
         "user_id": "22222222-2222-4222-8222-222222222222"
       },
-      "writer": "ai/ai-api-keys.service.ts:269"
+      "writer": "ai/ai-api-keys.service.ts#AiApiKeysService.revokeKey"
     },
     {
       "action": "update",
@@ -190,7 +190,7 @@
         "reason": "invalid_key_format"
       },
       "before": null,
-      "writer": "ai/ai-api-keys.service.ts:301"
+      "writer": "ai/ai-api-keys.service.ts#AiApiKeysService.authenticatePresentedKey"
     },
     {
       "action": "update",
@@ -200,7 +200,7 @@
         "reason": "invalid_key"
       },
       "before": null,
-      "writer": "ai/ai-api-keys.service.ts:322"
+      "writer": "ai/ai-api-keys.service.ts#AiApiKeysService.authenticatePresentedKey"
     },
     {
       "action": "update",
@@ -258,7 +258,7 @@
         "tenant_id": "11111111-1111-4111-8111-111111111111",
         "user_id": "22222222-2222-4222-8222-222222222222"
       },
-      "writer": "ai/ai-api-keys.service.ts:372"
+      "writer": "ai/ai-api-keys.service.ts#AiApiKeysService.authenticatePresentedKey"
     },
     {
       "action": "update",
@@ -267,7 +267,7 @@
         "reason": "revoked"
       },
       "before": null,
-      "writer": "ai/auth/mcp-api-key-auth.guard.ts:171"
+      "writer": "ai/auth/mcp-api-key-auth.guard.ts#McpApiKeyAuthGuard.recordRefusedKeyAudit"
     },
     {
       "action": "update",
@@ -276,7 +276,7 @@
         "reason": "expired"
       },
       "before": null,
-      "writer": "ai/auth/mcp-api-key-auth.guard.ts:171"
+      "writer": "ai/auth/mcp-api-key-auth.guard.ts#McpApiKeyAuthGuard.recordRefusedKeyAudit"
     },
     {
       "action": "update",
@@ -285,7 +285,7 @@
         "reason": "owner_not_allowed"
       },
       "before": null,
-      "writer": "ai/auth/mcp-api-key-auth.guard.ts:171"
+      "writer": "ai/auth/mcp-api-key-auth.guard.ts#McpApiKeyAuthGuard.recordRefusedKeyAudit"
     },
     {
       "action": "create",
@@ -318,7 +318,7 @@
         "user_id": "22222222-2222-4222-8222-222222222222"
       },
       "before": null,
-      "writer": "ai/oauth/mcp-oauth.service.ts:456"
+      "writer": "ai/oauth/mcp-oauth.service.ts#McpOAuthService.createGrant"
     },
     {
       "action": "update",
@@ -327,7 +327,7 @@
         "oauth": "refreshed"
       },
       "before": null,
-      "writer": "ai/oauth/mcp-oauth.service.ts:544"
+      "writer": "ai/oauth/mcp-oauth.service.ts#McpOAuthService.refresh"
     }
   ],
   "ai_model_configs": [
@@ -382,7 +382,7 @@
         },
         "validation_errors": []
       },
-      "writer": "ai/ai-model-config.service.ts:562"
+      "writer": "ai/ai-model-config.service.ts#AiModelConfigService.logAudit"
     }
   ],
   "ai_settings": [
@@ -447,7 +447,7 @@
         "updated_at": "2026-11-02T09:30:00.000Z",
         "web_search_enabled": false
       },
-      "writer": "ai/ai-settings.service.ts:474"
+      "writer": "ai/ai-settings.service.ts#AiSettingsService.update"
     },
     {
       "action": "update",
@@ -510,7 +510,7 @@
         "updated_at": "2026-11-02T09:30:00.000Z",
         "web_search_enabled": false
       },
-      "writer": "ai/ai-settings.service.ts:474"
+      "writer": "ai/ai-settings.service.ts#AiSettingsService.update"
     }
   ],
   "allocation_rules": [
@@ -532,7 +532,7 @@
         "mode": "auto",
         "status": "active"
       },
-      "writer": "spend/allocation-rules.service.ts:248"
+      "writer": "spend/allocation-rules.service.ts#AllocationRulesService.setTenantMethod"
     }
   ],
   "auth": [
@@ -543,7 +543,7 @@
         "user_agent": "Mozilla/5.0"
       },
       "before": null,
-      "writer": "audit/security-events.ts:137"
+      "writer": "audit/security-events.ts#authEventEntry"
     }
   ],
   "business_process_categories": [
@@ -622,7 +622,7 @@
         "updated_at": "2026-11-02T09:30:00.000Z"
       },
       "before": null,
-      "writer": "accounts/chart-of-accounts.service.ts:195"
+      "writer": "accounts/chart-of-accounts.service.ts#ChartOfAccountsService.create"
     },
     {
       "action": "update",
@@ -652,7 +652,7 @@
         "tenant_id": "11111111-1111-4111-8111-111111111111",
         "updated_at": "2026-11-02T09:30:00.000Z"
       },
-      "writer": "accounts/chart-of-accounts.service.ts:260"
+      "writer": "accounts/chart-of-accounts.service.ts#ChartOfAccountsService.update"
     },
     {
       "action": "delete",
@@ -670,12 +670,12 @@
         "tenant_id": "11111111-1111-4111-8111-111111111111",
         "updated_at": "2026-11-02T09:30:00.000Z"
       },
-      "writer": "accounts/chart-of-accounts.service.ts:316"
+      "writer": "accounts/chart-of-accounts.service.ts#ChartOfAccountsService.delete"
     }
   ],
   "coa_template_accounts": [
     {
-      "writer": "admin/coa-templates/admin-coa-templates.service.ts:432",
+      "writer": "admin/coa-templates/admin-coa-templates.service.ts#AdminCoaTemplatesService.createAccount",
       "action": "create",
       "before": null,
       "after": {
@@ -691,7 +691,7 @@
       }
     },
     {
-      "writer": "admin/coa-templates/admin-coa-templates.service.ts:461",
+      "writer": "admin/coa-templates/admin-coa-templates.service.ts#AdminCoaTemplatesService.updateAccount",
       "action": "update",
       "before": {
         "account_number": 606100,
@@ -717,7 +717,7 @@
       }
     },
     {
-      "writer": "admin/coa-templates/admin-coa-templates.service.ts:484",
+      "writer": "admin/coa-templates/admin-coa-templates.service.ts#AdminCoaTemplatesService.deleteAccount",
       "action": "delete",
       "before": {
         "account_number": 606300,
@@ -733,7 +733,7 @@
       "after": null
     },
     {
-      "writer": "admin/coa-templates/admin-coa-templates.service.ts:522",
+      "writer": "admin/coa-templates/admin-coa-templates.service.ts#AdminCoaTemplatesService.bulkDeleteAccounts",
       "action": "delete",
       "before": [
         {
@@ -778,7 +778,7 @@
         "version": "2026"
       },
       "before": null,
-      "writer": "admin/coa-templates/admin-coa-templates.service.ts:220"
+      "writer": "admin/coa-templates/admin-coa-templates.service.ts#AdminCoaTemplatesService.create"
     },
     {
       "action": "update",
@@ -806,7 +806,7 @@
         "updated_at": "2026-11-02T09:30:00.000Z",
         "version": "2026"
       },
-      "writer": "admin/coa-templates/admin-coa-templates.service.ts:267"
+      "writer": "admin/coa-templates/admin-coa-templates.service.ts#AdminCoaTemplatesService.update"
     },
     {
       "action": "delete",
@@ -823,7 +823,7 @@
         "updated_at": "2026-11-02T09:30:00.000Z",
         "version": "2026"
       },
-      "writer": "admin/coa-templates/admin-coa-templates.service.ts:291"
+      "writer": "admin/coa-templates/admin-coa-templates.service.ts#AdminCoaTemplatesService.delete"
     }
   ],
   "contract_tasks": [
@@ -944,7 +944,7 @@
         "rate": 1.08,
         "source": "world-bank-annual"
       },
-      "writer": "currency/manual-rates.service.ts:276"
+      "writer": "currency/manual-rates.service.ts#ManualRatesService.setManualRate"
     }
   ],
   "document_types": [
@@ -965,7 +965,7 @@
         "updated_at": "2026-11-02T09:30:00.000Z"
       },
       "before": null,
-      "writer": "knowledge/knowledge.service.ts:5214"
+      "writer": "knowledge/knowledge.service.ts#KnowledgeService.createType"
     },
     {
       "action": "update",
@@ -997,7 +997,7 @@
         "tenant_id": "11111111-1111-4111-8111-111111111111",
         "updated_at": "2026-11-02T09:30:00.000Z"
       },
-      "writer": "knowledge/knowledge.service.ts:5281"
+      "writer": "knowledge/knowledge.service.ts#KnowledgeService.updateType"
     }
   ],
   "export": [
@@ -1016,10 +1016,10 @@
         "user_agent": "Mozilla/5.0"
       },
       "before": null,
-      "writer": "audit/security-events.ts:296"
+      "writer": "audit/security-events.ts#exportEventEntry"
     },
     {
-      "writer": "audit/security-events.ts:296",
+      "writer": "audit/security-events.ts#exportEventEntry",
       "action": "export",
       "before": null,
       "after": {
@@ -1037,7 +1037,7 @@
       }
     },
     {
-      "writer": "audit/security-events.ts:296",
+      "writer": "audit/security-events.ts#exportEventEntry",
       "action": "export",
       "before": null,
       "after": {
@@ -1064,7 +1064,7 @@
       }
     },
     {
-      "writer": "audit/security-events.ts:296",
+      "writer": "audit/security-events.ts#exportEventEntry",
       "action": "export",
       "before": null,
       "after": {
@@ -1087,7 +1087,7 @@
       }
     },
     {
-      "writer": "audit/security-events.ts:296",
+      "writer": "audit/security-events.ts#exportEventEntry",
       "action": "export",
       "before": null,
       "after": {
@@ -1108,7 +1108,7 @@
       }
     },
     {
-      "writer": "audit/security-events.ts:296",
+      "writer": "audit/security-events.ts#exportEventEntry",
       "action": "export",
       "before": null,
       "after": {
@@ -1130,7 +1130,7 @@
       }
     },
     {
-      "writer": "audit/security-events.ts:296",
+      "writer": "audit/security-events.ts#exportEventEntry",
       "action": "export",
       "before": null,
       "after": {
@@ -1147,7 +1147,7 @@
       }
     },
     {
-      "writer": "audit/security-events.ts:296",
+      "writer": "audit/security-events.ts#exportEventEntry",
       "action": "export",
       "before": null,
       "after": {
@@ -1159,7 +1159,7 @@
       }
     },
     {
-      "writer": "audit/security-events.ts:296",
+      "writer": "audit/security-events.ts#exportEventEntry",
       "action": "export",
       "before": null,
       "after": {
@@ -1177,7 +1177,7 @@
       }
     },
     {
-      "writer": "audit/security-events.ts:296",
+      "writer": "audit/security-events.ts#exportEventEntry",
       "action": "export",
       "before": null,
       "after": {
@@ -1198,7 +1198,7 @@
       }
     },
     {
-      "writer": "audit/security-events.ts:296",
+      "writer": "audit/security-events.ts#exportEventEntry",
       "action": "export",
       "before": null,
       "after": {
@@ -1219,7 +1219,7 @@
       }
     },
     {
-      "writer": "audit/security-events.ts:296",
+      "writer": "audit/security-events.ts#exportEventEntry",
       "action": "export",
       "before": null,
       "after": {
@@ -1241,7 +1241,7 @@
       }
     },
     {
-      "writer": "audit/security-events.ts:296",
+      "writer": "audit/security-events.ts#exportEventEntry",
       "action": "export",
       "before": null,
       "after": {
@@ -1262,7 +1262,7 @@
       }
     },
     {
-      "writer": "audit/security-events.ts:296",
+      "writer": "audit/security-events.ts#exportEventEntry",
       "action": "export",
       "before": null,
       "after": {
@@ -1287,7 +1287,7 @@
       }
     },
     {
-      "writer": "audit/security-events.ts:296",
+      "writer": "audit/security-events.ts#exportEventEntry",
       "action": "export",
       "before": null,
       "after": {
@@ -1304,7 +1304,7 @@
       }
     },
     {
-      "writer": "audit/security-events.ts:296",
+      "writer": "audit/security-events.ts#exportEventEntry",
       "action": "export",
       "before": null,
       "after": {
@@ -1325,7 +1325,7 @@
       }
     },
     {
-      "writer": "audit/security-events.ts:296",
+      "writer": "audit/security-events.ts#exportEventEntry",
       "action": "export",
       "before": null,
       "after": {
@@ -1345,7 +1345,7 @@
       }
     },
     {
-      "writer": "audit/security-events.ts:296",
+      "writer": "audit/security-events.ts#exportEventEntry",
       "action": "export",
       "before": null,
       "after": {
@@ -1379,7 +1379,7 @@
         "is_frozen": false,
         "scope": "opex"
       },
-      "writer": "freeze/freeze.service.ts:248"
+      "writer": "freeze/freeze.service.ts#FreezeService.freeze"
     }
   ],
   "import": [
@@ -1394,7 +1394,7 @@
         "updated": 1
       },
       "before": null,
-      "writer": "audit/security-events.ts:380"
+      "writer": "audit/security-events.ts#importEventEntry"
     }
   ],
   "installation_ai_settings": [
@@ -1413,7 +1413,7 @@
         "ticket_max_images": 5,
         "web_search_key_set": false
       },
-      "writer": "installation/installation-settings.service.ts:240"
+      "writer": "installation/installation-settings.service.ts#InstallationSettingsService.update"
     }
   ],
   "notification_preferences": [
@@ -1491,7 +1491,7 @@
           }
         }
       },
-      "writer": "notifications/notification-preferences.service.ts:113"
+      "writer": "notifications/notification-preferences.service.ts#NotificationPreferencesService.updateForUser"
     },
     {
       "action": "update",
@@ -1575,7 +1575,7 @@
           }
         }
       },
-      "writer": "notifications/notification-preferences.service.ts:113"
+      "writer": "notifications/notification-preferences.service.ts#NotificationPreferencesService.updateForUser"
     }
   ],
   "onboarding": [
@@ -1586,7 +1586,7 @@
         "previous": "budget"
       },
       "before": null,
-      "writer": "onboarding/onboarding.service.ts:246"
+      "writer": "onboarding/onboarding.service.ts#OnboardingService.setChoice"
     },
     {
       "action": "onboarding.mode_chosen",
@@ -1595,7 +1595,7 @@
         "previous": "example"
       },
       "before": null,
-      "writer": "onboarding/onboarding.service.ts:249"
+      "writer": "onboarding/onboarding.service.ts#OnboardingService.setChoice"
     },
     {
       "action": "onboarding.step_done",
@@ -1606,7 +1606,7 @@
         "step_key": "budget_overview"
       },
       "before": null,
-      "writer": "onboarding/onboarding.service.ts:501"
+      "writer": "onboarding/onboarding.service.ts#OnboardingService.recordDone"
     },
     {
       "action": "onboarding.completed",
@@ -1615,7 +1615,7 @@
         "mode": "own_data"
       },
       "before": null,
-      "writer": "onboarding/onboarding.service.ts:527"
+      "writer": "onboarding/onboarding.service.ts#OnboardingService.recordDone"
     }
   ],
   "platform_ai_config": [
@@ -1650,7 +1650,7 @@
         "updated_at": "2026-11-02T09:30:00.000Z",
         "updated_by": "22222222-2222-4222-8222-222222222222"
       },
-      "writer": "ai/platform/platform-ai-config.service.ts:374"
+      "writer": "ai/platform/platform-ai-config.service.ts#PlatformAiConfigService.updateConfig"
     }
   ],
   "platform_ai_plan_limits": [
@@ -1662,7 +1662,7 @@
       "before": {
         "monthly_message_limit": 100
       },
-      "writer": "ai/platform/platform-ai-config.service.ts:412"
+      "writer": "ai/platform/platform-ai-config.service.ts#PlatformAiConfigService.updateFreeMessageLimit"
     }
   ],
   "portfolio_activities": [
@@ -1684,7 +1684,7 @@
         "updated_at": null
       },
       "before": null,
-      "writer": "tasks/task-activities.service.ts:135"
+      "writer": "tasks/task-activities.service.ts#TaskActivitiesService.logActivityAuditIfNeeded"
     }
   ],
   "portfolio_categories": [
@@ -1702,7 +1702,7 @@
         "updated_at": "2026-11-02T09:30:00.000Z"
       },
       "before": null,
-      "writer": "portfolio/portfolio-classification.service.ts:353"
+      "writer": "portfolio/portfolio-classification.service.ts#PortfolioClassificationService.createCategory"
     }
   ],
   "portfolio_criteria": [
@@ -1733,7 +1733,7 @@
         "weight": "1.00"
       },
       "before": null,
-      "writer": "portfolio/portfolio-criteria.service.ts:362"
+      "writer": "portfolio/portfolio-criteria.service.ts#PortfolioCriteriaService.create"
     },
     {
       "action": "update",
@@ -1785,7 +1785,7 @@
         ],
         "weight": "1.00"
       },
-      "writer": "portfolio/portfolio-criteria.service.ts:523"
+      "writer": "portfolio/portfolio-criteria.service.ts#PortfolioCriteriaService.update"
     },
     {
       "action": "update",
@@ -1835,7 +1835,7 @@
         ],
         "weight": "1.00"
       },
-      "writer": "portfolio/portfolio-criteria.service.ts:523"
+      "writer": "portfolio/portfolio-criteria.service.ts#PortfolioCriteriaService.update"
     }
   ],
   "portfolio_employment_types": [
@@ -1852,7 +1852,7 @@
         "updated_at": "2026-11-02T09:30:00.000Z"
       },
       "before": null,
-      "writer": "portfolio/portfolio-employment-types.service.ts:93"
+      "writer": "portfolio/portfolio-employment-types.service.ts#PortfolioEmploymentTypesService.create"
     }
   ],
   "portfolio_phase_templates": [
@@ -1880,7 +1880,7 @@
         "updated_at": "2026-11-02T09:30:00.000Z"
       },
       "before": null,
-      "writer": "portfolio/portfolio-phase-templates.service.ts:142"
+      "writer": "portfolio/portfolio-phase-templates.service.ts#PortfolioPhaseTemplatesService.create"
     },
     {
       "action": "update",
@@ -1926,7 +1926,7 @@
         "tenant_id": "11111111-1111-4111-8111-111111111111",
         "updated_at": "2026-11-02T09:30:00.000Z"
       },
-      "writer": "portfolio/portfolio-phase-templates.service.ts:237"
+      "writer": "portfolio/portfolio-phase-templates.service.ts#PortfolioPhaseTemplatesService.update"
     }
   ],
   "portfolio_settings": [
@@ -1946,7 +1946,7 @@
         "tenant_id": "11111111-1111-4111-8111-111111111111",
         "updated_at": "2026-11-02T09:30:00.000Z"
       },
-      "writer": "portfolio/portfolio-settings.service.ts:50"
+      "writer": "portfolio/portfolio-settings.service.ts#PortfolioSettingsService.update"
     }
   ],
   "portfolio_skills": [
@@ -1963,7 +1963,7 @@
         "updated_at": "2026-11-02T09:30:00.000Z"
       },
       "before": null,
-      "writer": "portfolio/portfolio-skills.service.ts:82"
+      "writer": "portfolio/portfolio-skills.service.ts#PortfolioSkillsService.create"
     }
   ],
   "portfolio_sources": [
@@ -1981,7 +1981,7 @@
         "updated_at": "2026-11-02T09:30:00.000Z"
       },
       "before": null,
-      "writer": "portfolio/portfolio-classification.service.ts:165"
+      "writer": "portfolio/portfolio-classification.service.ts#PortfolioClassificationService.createSource"
     }
   ],
   "portfolio_streams": [
@@ -2000,7 +2000,7 @@
         "updated_at": "2026-11-02T09:30:00.000Z"
       },
       "before": null,
-      "writer": "portfolio/portfolio-classification.service.ts:487"
+      "writer": "portfolio/portfolio-classification.service.ts#PortfolioClassificationService.createStream"
     },
     {
       "action": "update",
@@ -2026,7 +2026,7 @@
         "tenant_id": "11111111-1111-4111-8111-111111111111",
         "updated_at": "2026-11-02T09:30:00.000Z"
       },
-      "writer": "portfolio/portfolio-classification.service.ts:536"
+      "writer": "portfolio/portfolio-classification.service.ts#PortfolioClassificationService.updateStream"
     }
   ],
   "portfolio_task_types": [
@@ -2045,7 +2045,7 @@
         "updated_at": "2026-11-02T09:30:00.000Z"
       },
       "before": null,
-      "writer": "portfolio/portfolio-classification.service.ts:618"
+      "writer": "portfolio/portfolio-classification.service.ts#PortfolioClassificationService.createTaskType"
     }
   ],
   "portfolio_team_member_configs": [
@@ -2076,7 +2076,7 @@
         "user_id": "22222222-2222-4222-8222-222222222222"
       },
       "before": null,
-      "writer": "portfolio/team-member-config.service.ts:413"
+      "writer": "portfolio/team-member-config.service.ts#TeamMemberConfigService.create"
     },
     {
       "action": "update",
@@ -2129,7 +2129,7 @@
         "updated_at": "2026-11-02T09:30:00.000Z",
         "user_id": "22222222-2222-4222-8222-222222222222"
       },
-      "writer": "portfolio/team-member-config.service.ts:514"
+      "writer": "portfolio/team-member-config.service.ts#TeamMemberConfigService.update"
     },
     {
       "action": "update",
@@ -2177,7 +2177,7 @@
         "updated_at": "2026-11-02T09:30:00.000Z",
         "user_id": "22222222-2222-4222-8222-222222222222"
       },
-      "writer": "portfolio/team-member-config.service.ts:514"
+      "writer": "portfolio/team-member-config.service.ts#TeamMemberConfigService.update"
     }
   ],
   "portfolio_teams": [
@@ -2196,7 +2196,7 @@
         "updated_at": "2026-11-02T09:30:00.000Z"
       },
       "before": null,
-      "writer": "portfolio/portfolio-teams.service.ts:109"
+      "writer": "portfolio/portfolio-teams.service.ts#PortfolioTeamsService.create"
     }
   ],
   "spend_tasks": [
@@ -2389,10 +2389,10 @@
         "trial_end": null,
         "updated_at": "2026-11-02T09:30:00.000Z"
       },
-      "writer": "billing/stripe-webhook.service.ts:442"
+      "writer": "billing/stripe-webhook.service.ts#StripeWebhookService.applyEventToTenant"
     },
     {
-      "writer": "billing/billing.service.ts:548",
+      "writer": "billing/billing.service.ts#BillingService.changePlan",
       "action": "update",
       "before": {
         "stripe_subscription_id": "sub_1",
@@ -2417,10 +2417,10 @@
         "latest_invoice_id": "in_123",
         "latest_invoice_status": "open"
       },
-      "writer": "billing/billing.service.ts:835"
+      "writer": "billing/billing.service.ts#BillingService.chargeOpenInvoice"
     },
     {
-      "writer": "billing/billing.service.ts:718",
+      "writer": "billing/billing.service.ts#BillingService.releaseScheduledChange",
       "action": "update",
       "before": {
         "stripe_subscription_id": "sub_1",
@@ -2449,7 +2449,7 @@
         "sso_enabled": true,
         "sso_provider": "entra"
       },
-      "writer": "auth/entra-disconnect.service.ts:134"
+      "writer": "auth/entra-disconnect.service.ts#EntraDisconnectService.disconnect"
     },
     {
       "action": "update",
@@ -2459,7 +2459,7 @@
         "error": null
       },
       "before": null,
-      "writer": "auth/entra.controller.ts:446"
+      "writer": "auth/entra.controller.ts#EntraController.handleConsentCallback"
     },
     {
       "action": "update",
@@ -2472,7 +2472,7 @@
         }
       },
       "before": null,
-      "writer": "billing/billing.service.ts:1174"
+      "writer": "billing/billing.service.ts#BillingService.acceptTerms"
     },
     {
       "action": "update",
@@ -2486,7 +2486,7 @@
         "primary_color_light": null,
         "use_workspace_name": false
       },
-      "writer": "admin/branding/admin-branding.controller.ts:340"
+      "writer": "admin/branding/admin-branding.controller.ts#AdminBrandingController.writeAudit"
     },
     {
       "action": "update",
@@ -2499,7 +2499,7 @@
         "has_logo": false,
         "logo_version": 0
       },
-      "writer": "admin/branding/admin-branding.controller.ts:340"
+      "writer": "admin/branding/admin-branding.controller.ts#AdminBrandingController.writeAudit"
     },
     {
       "action": "restored",
@@ -2514,7 +2514,7 @@
         "logo_version": 2,
         "use_logo_in_dark": true
       },
-      "writer": "admin/branding/admin-branding.controller.ts:340"
+      "writer": "admin/branding/admin-branding.controller.ts#AdminBrandingController.writeAudit"
     },
     {
       "action": "update",
@@ -2524,7 +2524,7 @@
         "sso_provider": "entra"
       },
       "before": null,
-      "writer": "auth/entra.controller.ts:689"
+      "writer": "auth/entra.controller.ts#EntraController.handleSetupCallback"
     }
   ],
   "tenants_admin": [
@@ -2576,7 +2576,7 @@
         "status": "active",
         "stripe_customer_id": "cus_123"
       },
-      "writer": "admin/tenants/admin-tenants.service.ts:117"
+      "writer": "admin/tenants/admin-tenants.service.ts#AdminTenantsService.freezeTenant"
     },
     {
       "action": "update",
@@ -2591,7 +2591,7 @@
         "storage_objects": 2
       },
       "before": null,
-      "writer": "admin/tenants/tenant-reset.service.ts:146"
+      "writer": "admin/tenants/tenant-reset.service.ts#TenantResetService.resetWithManager"
     },
     {
       "action": "update",
@@ -2603,7 +2603,7 @@
         "storage_objects": 0
       },
       "before": null,
-      "writer": "admin/tenants/tenant-reset.service.ts:146"
+      "writer": "admin/tenants/tenant-reset.service.ts#TenantResetService.resetWithManager"
     },
     {
       "action": "update",
@@ -2617,7 +2617,7 @@
         "storage_objects": 0
       },
       "before": null,
-      "writer": "admin/tenants/tenant-reset.service.ts:146"
+      "writer": "admin/tenants/tenant-reset.service.ts#TenantResetService.resetWithManager"
     },
     {
       "action": "update",
@@ -2667,7 +2667,7 @@
         "status": "active",
         "stripe_customer_id": "cus_123"
       },
-      "writer": "admin/tenants/admin-tenants.service.ts:400"
+      "writer": "admin/tenants/admin-tenants.service.ts#AdminTenantsService.logTenantAction"
     },
     {
       "action": "update",
@@ -2687,7 +2687,7 @@
         "storage_objects": 2
       },
       "before": null,
-      "writer": "admin/tenants/tenant-reset.service.ts:146"
+      "writer": "admin/tenants/tenant-reset.service.ts#TenantResetService.resetWithManager"
     }
   ],
   "tenants_plan": [
@@ -2777,12 +2777,12 @@
         "subscription_type": "annual",
         "trial_end": null
       },
-      "writer": "admin/tenants/admin-tenants.service.ts:293"
+      "writer": "admin/tenants/admin-tenants.service.ts#AdminTenantsService.applyInternalPlan"
     }
   ],
   "spend_round_inputs": [
     {
-      "writer": "spend/round-inputs.util.ts:484",
+      "writer": "spend/round-inputs.util.ts#saveRoundInput",
       "action": "create",
       "before": null,
       "after": {
@@ -2802,7 +2802,7 @@
       }
     },
     {
-      "writer": "spend/round-inputs.util.ts:484",
+      "writer": "spend/round-inputs.util.ts#saveRoundInput",
       "action": "update",
       "before": {
         "id": "c1b8dd8c-a864-4335-ae52-71e99755c4f2",
@@ -2868,7 +2868,7 @@
       }
     },
     {
-      "writer": "spend/round-inputs.util.ts:484",
+      "writer": "spend/round-inputs.util.ts#saveRoundInput",
       "action": "update",
       "before": {
         "id": "c1b8dd8c-a864-4335-ae52-71e99755c4f2",
@@ -3153,7 +3153,7 @@
       }
     },
     {
-      "writer": "spend/round-inputs.util.ts:484",
+      "writer": "spend/round-inputs.util.ts#saveRoundInput",
       "action": "update",
       "before": {
         "id": "c1b8dd8c-a864-4335-ae52-71e99755c4f2",
@@ -3623,7 +3623,7 @@
       }
     },
     {
-      "writer": "spend/round-inputs.util.ts:484",
+      "writer": "spend/round-inputs.util.ts#saveRoundInput",
       "action": "create",
       "before": null,
       "after": {
@@ -3861,7 +3861,7 @@
       }
     },
     {
-      "writer": "spend/round-inputs.util.ts:484",
+      "writer": "spend/round-inputs.util.ts#saveRoundInput",
       "action": "create",
       "before": null,
       "after": {
@@ -3923,7 +3923,7 @@
       }
     },
     {
-      "writer": "spend/round-inputs.util.ts:536",
+      "writer": "spend/round-inputs.util.ts#deleteRoundInput",
       "action": "delete",
       "before": {
         "id": "d92a1929-2a2f-4fbc-a4c9-4769c1b3bb88",
@@ -4161,7 +4161,7 @@
       "after": null
     },
     {
-      "writer": "spend/round-inputs.util.ts:536",
+      "writer": "spend/round-inputs.util.ts#deleteRoundInput",
       "action": "delete",
       "before": {
         "id": "64d4ab0e-f687-4dba-8ef1-d6548fa2f332",
@@ -4225,7 +4225,7 @@
   ],
   "contracts": [
     {
-      "writer": "contracts/contract-renewal.service.ts:690",
+      "writer": "contracts/contract-renewal.service.ts#ContractRenewalService.logTaskRow",
       "action": "update",
       "before": {
         "renewal_task": null
@@ -4242,7 +4242,7 @@
   ],
   "tasks": [
     {
-      "writer": "tasks/tasks-unified.service.ts:883",
+      "writer": "tasks/tasks-unified.service.ts#TasksUnifiedService.createForTarget",
       "action": "create",
       "before": null,
       "after": {
@@ -4267,7 +4267,7 @@
   ],
   "app_asset_assignments": [
     {
-      "writer": "app-asset-assignments/app-asset-assignments.service.ts:476",
+      "writer": "app-asset-assignments/app-asset-assignments.service.ts#AppAssetAssignmentsService.create",
       "action": "create",
       "before": null,
       "after": {
@@ -4284,7 +4284,7 @@
   ],
   "asset_technologies": [
     {
-      "writer": "technologies/operating-system.service.ts:386",
+      "writer": "technologies/operating-system.service.ts#OperatingSystemService.setOperatingSystem",
       "action": "create",
       "before": null,
       "after": {
@@ -4298,7 +4298,7 @@
   ],
   "asset_relations": [
     {
-      "writer": "assets/services/assets-relations.service.ts:186",
+      "writer": "assets/services/assets-relations.service.ts#AssetsRelationsService.bulkReplaceRelations",
       "action": "update",
       "before": {
         "relations": []
@@ -4315,7 +4315,7 @@
   ],
   "technologies": [
     {
-      "writer": "technologies/technologies.service.ts:368",
+      "writer": "technologies/technologies.service.ts#TechnologiesService.create",
       "action": "create",
       "before": null,
       "after": {
@@ -4334,7 +4334,7 @@
       }
     },
     {
-      "writer": "technologies/technologies.service.ts:368",
+      "writer": "technologies/technologies.service.ts#TechnologiesService.create",
       "action": "create",
       "before": null,
       "after": {
@@ -4353,7 +4353,7 @@
       }
     },
     {
-      "writer": "technologies/technologies.service.ts:368",
+      "writer": "technologies/technologies.service.ts#TechnologiesService.create",
       "action": "create",
       "before": null,
       "after": {
@@ -4366,7 +4366,7 @@
       }
     },
     {
-      "writer": "technologies/technologies.service.ts:368",
+      "writer": "technologies/technologies.service.ts#TechnologiesService.create",
       "action": "create",
       "before": null,
       "after": {
@@ -4392,7 +4392,7 @@
   ],
   "portfolio_requests": [
     {
-      "writer": "portfolio/portfolio-requests.service.ts:1236",
+      "writer": "portfolio/portfolio-requests.service.ts#PortfolioRequestsService.create",
       "action": "create",
       "before": null,
       "after": {
@@ -4408,7 +4408,7 @@
   ],
   "roles": [
     {
-      "writer": "roles/roles.controller.ts:93",
+      "writer": "roles/roles.controller.ts#RolesController.logRoleChange",
       "action": "delete",
       "before": {
         "role_name": "Old role",
@@ -4420,7 +4420,7 @@
   ],
   "installation_email_settings": [
     {
-      "writer": "installation/installation-settings.service.ts:240",
+      "writer": "installation/installation-settings.service.ts#InstallationSettingsService.update",
       "action": "create",
       "before": null,
       "after": {
@@ -4434,7 +4434,7 @@
       }
     },
     {
-      "writer": "installation/installation-settings.service.ts:240",
+      "writer": "installation/installation-settings.service.ts#InstallationSettingsService.update",
       "action": "update",
       "before": {
         "smtp_port": 587,
@@ -4449,7 +4449,7 @@
       }
     },
     {
-      "writer": "installation/installation-settings.service.ts:240",
+      "writer": "installation/installation-settings.service.ts#InstallationSettingsService.update",
       "action": "update",
       "before": {
         "resend_api_key_set": false,
@@ -4463,7 +4463,7 @@
       }
     },
     {
-      "writer": "installation/installation-settings.service.ts:240",
+      "writer": "installation/installation-settings.service.ts#InstallationSettingsService.update",
       "action": "update",
       "before": {
         "resend_api_key_set": true
@@ -4474,7 +4474,7 @@
       }
     },
     {
-      "writer": "installation/installation-settings.service.ts:240",
+      "writer": "installation/installation-settings.service.ts#InstallationSettingsService.update",
       "action": "update",
       "before": {
         "smtp_host": "smtp.example.com",
@@ -4492,7 +4492,7 @@
   ],
   "spend_items": [
     {
-      "writer": "spend/budget-column-operations.ts:935",
+      "writer": "spend/budget-column-operations.ts#writeColumnCopyRun",
       "action": "update",
       "before": {
         "landing": 0
@@ -4509,7 +4509,7 @@
       }
     },
     {
-      "writer": "spend/budget-column-operations.ts:935",
+      "writer": "spend/budget-column-operations.ts#writeColumnCopyRun",
       "action": "update",
       "before": {
         "budget": 0
@@ -4533,7 +4533,7 @@
       }
     },
     {
-      "writer": "spend/budget-column-operations.ts:1145",
+      "writer": "spend/budget-column-operations.ts#clearBudgetColumn",
       "action": "update",
       "before": {
         "landing": 316800
@@ -4546,7 +4546,7 @@
       }
     },
     {
-      "writer": "spend/budget-copy.ts:147",
+      "writer": "spend/budget-copy.ts#copyBudget",
       "action": "update",
       "before": {
         "forecast": 0
@@ -4578,7 +4578,7 @@
       }
     },
     {
-      "writer": "spend/budget-column-operations.ts:1145",
+      "writer": "spend/budget-column-operations.ts#clearBudgetColumn",
       "action": "update",
       "before": {
         "forecast": 277200
@@ -4591,7 +4591,7 @@
       }
     },
     {
-      "writer": "spend/budget-line-type-change.service.ts:462",
+      "writer": "spend/budget-line-type-change.service.ts#BudgetLineTypeChangeService.changeInPlace",
       "action": "update",
       "before": {
         "id": "2ca652d6-53df-41d0-af08-bb84deede752",
@@ -4658,7 +4658,7 @@
   ],
   "spend_versions": [
     {
-      "writer": "spend/budget-column-operations.ts:322",
+      "writer": "spend/budget-column-operations.ts#createBudgetVersion",
       "action": "create",
       "before": null,
       "after": {
@@ -4681,7 +4681,7 @@
       }
     },
     {
-      "writer": "spend/budget-allocation-operations.ts:350",
+      "writer": "spend/budget-allocation-operations.ts#runAllocationCopy",
       "action": "update",
       "before": {
         "allocation_method": "default"
@@ -4694,7 +4694,7 @@
       }
     },
     {
-      "writer": "spend/budget-copy.ts:147",
+      "writer": "spend/budget-copy.ts#copyBudget",
       "action": "update",
       "before": {
         "allocation_method": "default"
@@ -4717,7 +4717,7 @@
   ],
   "spend_allocations": [
     {
-      "writer": "spend/budget-allocation-operations.ts:386",
+      "writer": "spend/budget-allocation-operations.ts#runAllocationCopy",
       "action": "update",
       "before": {
         "count": 0
@@ -4731,7 +4731,7 @@
       }
     },
     {
-      "writer": "spend/budget-copy.ts:147",
+      "writer": "spend/budget-copy.ts#copyBudget",
       "action": "update",
       "before": {
         "count": 0

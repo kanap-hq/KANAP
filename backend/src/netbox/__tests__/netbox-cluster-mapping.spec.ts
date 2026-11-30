@@ -288,7 +288,7 @@ async function main() {
       cluster_map: { 12: CLUSTER_A },
       cluster_names: { 12: 'Production' },
     });
-    assertWriterCases('ai_adapter_configs', 'netbox/netbox-config.service.ts:577', rows.map((row) => ({ action: row.action, before: row.before_json, after: row.after_json })));
+    assertWriterCases('ai_adapter_configs', 'netbox/netbox-config.service.ts#NetboxConfigService.saveMapping', rows.map((row) => ({ action: row.action, before: row.before_json, after: row.after_json })));
   }
 
   console.log('netbox-cluster-mapping.spec.ts OK');

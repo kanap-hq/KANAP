@@ -870,7 +870,7 @@ async function testKeepAnnualReleasesTheScheduleAndAudits() {
   }]);
   assert.equal(audits[0].opts?.manager, manager);
   // The web app's audit detail fixture holds this entry's form (no workspace has kept annual yet).
-  assertWriterCases('subscriptions', 'billing/billing.service.ts:718', audits.map((a) => a.entry));
+  assertWriterCases('subscriptions', 'billing/billing.service.ts#BillingService.releaseScheduledChange', audits.map((a) => a.entry));
 
   // Nothing planned: nothing to release, nothing audited.
   const none = createService({
@@ -967,7 +967,7 @@ async function testScheduledSwitchIsAuditedAndReturned() {
     written.push(...entries.map((a) => a.entry));
   }
   // The web app's audit detail fixture holds this entry's form (no workspace has planned a switch yet).
-  assertWriterCases('subscriptions', 'billing/billing.service.ts:548', written);
+  assertWriterCases('subscriptions', 'billing/billing.service.ts#BillingService.changePlan', written);
 }
 
 /*
