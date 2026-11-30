@@ -2,7 +2,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import { backendPath } from '../../common/__tests__/backend-root';
 import { INSTALLATION_DOMAINS } from '../../installation/installation-domains';
-import { parseWriterAnchor, sourceOf, withoutAuditCalls, writerProblem, writingPieces } from './audit-writer-anchors';
+import { builderWriteSites, isEntryBuilder, parseWriterAnchor, serverFiles, sourceOf, withoutAuditCalls, writerProblem, writingPieces } from './audit-writer-anchors';
 
 /**
  * Each writer the web app's audit detail fixtures name (`audit-object-payloads.json`, and the
@@ -34,6 +34,18 @@ const WRITES_THROUGH_A_HELPER: Readonly<Record<string, string>> = {
     'NetboxConfigService.removeConnection: a save without a server removes the connection, which writes its own entry',
   'technologies/operating-system.service.ts#OperatingSystemService.setOperatingSystem':
     'OperatingSystemService.markLink, OperatingSystemService.deleteLink: the operating system is a link of the asset, marked or removed with its entries',
+  'billing/stripe-webhook.service.ts#StripeWebhookService.applyEventToTenant':
+    'StripeWebhookService.applyPaymentIntentFailure: a failed payment event marks the subscription past due, which writes its own entry',
+};
+
+/**
+ * The entry builders the fixtures name (`): AuditEntry`, written by their caller), with the
+ * functions that write what they build: without those writes, a builder is no writer.
+ */
+const BUILDER_WRITE_SITES: Readonly<Record<string, readonly string[]>> = {
+  'audit/security-events.ts#authEventEntry': ['audit/security-events.service.ts#SecurityEventsService.recordAuthEvent'],
+  'audit/security-events.ts#exportEventEntry': ['audit/export-events.interceptor.ts#ExportEventsInterceptor.intercept'],
+  'audit/security-events.ts#importEventEntry': ['audit/security-events.ts#writeImportEvent'],
 };
 
 /**
@@ -65,17 +77,31 @@ function testFixtureWritersWriteTheirTables() {
     if (problem) problems.add(`${table}: ${problem}`);
   }
   assert.deepEqual([...problems], []);
-  // The mutation probe: each writer without its audit calls is no writer any more.
+  // The mutation probe: each writer without its audit calls is no writer any more; an entry
+  // builder, without the writes of what it builds.
+  const read = (file: string) => (fs.existsSync(backendPath('src', file)) ? sourceOf(file, fs.readFileSync(backendPath('src', file), 'utf8')) : null);
   const stillWriting = new Map<string, string>();
-  for (const { table, writer } of cases) {
+  const builders: Record<string, string[]> = {};
+  for (const { table, writer } of [...new Map(cases.map((item) => [`${item.writer} ${item.table}`, item])).values()]) {
     const anchor = parseWriterAnchor(writer);
     if (!anchor || !('name' in anchor)) continue;
-    const own = sourceOf(anchor.file, fs.readFileSync(backendPath('src', anchor.file), 'utf8'));
-    const mutated = withoutAuditCalls(own, anchor.name);
-    const load = (file: string) => (file === anchor.file ? mutated : (fs.existsSync(backendPath('src', file)) ? sourceOf(file, fs.readFileSync(backendPath('src', file), 'utf8')) : null));
-    const kept = writingPieces(writer, REGISTRY_TABLES[writer] || PASS_THROUGH[writer] ? null : table, load);
+    const own = read(anchor.file)!;
+    const targets = [{ file: anchor.file, name: anchor.name }];
+    if (isEntryBuilder(own, anchor.name)) {
+      const sites = builderWriteSites(anchor.file, anchor.name);
+      builders[writer] = sites.map((site) => `${site.file}#${site.name}`).sort();
+      targets.push(...sites);
+    }
+    const mutated = new Map<string, ReturnType<typeof sourceOf>>();
+    for (const target of targets) {
+      const base = mutated.get(target.file) ?? read(target.file)!;
+      mutated.set(target.file, withoutAuditCalls(base, target.name) ?? base);
+    }
+    const load = (file: string) => mutated.get(file) ?? read(file);
+    const kept = writingPieces(writer, REGISTRY_TABLES[writer] || PASS_THROUGH[writer] ? null : table, load, serverFiles());
     if (typeof kept !== 'string') stillWriting.set(writer, kept.join(', '));
   }
+  assert.deepEqual(builders, BUILDER_WRITE_SITES, 'each entry builder of the fixtures is written by the functions declared for it');
   // Each one only through the helper declared for it, the helper being another function.
   assert.deepEqual(Object.fromEntries([...stillWriting].sort()), Object.fromEntries(Object.entries(WRITES_THROUGH_A_HELPER).map(([writer, why]) => [writer, why.split(':')[0]]).sort()),
     'a writer stays a writer without its audit calls only through the helper declared for it');
@@ -119,6 +145,20 @@ function testAnchorsSeeWhatTheyMustSee() {
   assert.match(writerProblem('x/writer.ts#Writer.split', 'onboarding', load) ?? '', /no entry of onboarding/, 'the audit call and the table sit in the same piece');
   assert.equal(writerProblem('x/writer.ts:4', 'suppliers', load), null, 'a line anchor reads six lines around it');
   assert.match(writerProblem('x/other.ts#A.b', 'suppliers', load) ?? '', /no such file/);
+  // An entry builder is a writer where what it builds is written, and only there.
+  const built: Record<string, string> = {
+    'y/entries.ts': `export function builtEntry(): AuditEntry { return { table: 'onboarding', action: 'create' }; }\nexport function unusedEntry(): AuditEntry { return { table: 'onboarding', action: 'create' }; }\n`,
+    'y/use.ts': `import { builtEntry, unusedEntry } from './entries';\nexport async function store(m) { const entry = builtEntry(); await writeAuditLog(m, entry); }\nexport function look() { return unusedEntry(); }\n`,
+  };
+  const loadBuilt = (file: string) => (built[file] ? sourceOf(file, built[file]) : null);
+  assert.equal(writerProblem('y/entries.ts#builtEntry', 'onboarding', loadBuilt, Object.keys(built)), null, 'a builder whose entry is written');
+  assert.match(writerProblem('y/entries.ts#unusedEntry', 'onboarding', loadBuilt, Object.keys(built)) ?? '', /writes no audit entry/, 'a builder nobody writes');
+  assert.deepEqual(builderWriteSites('y/entries.ts', 'builtEntry', loadBuilt, Object.keys(built)), [{ file: 'y/use.ts', name: 'store' }]);
+  // The probe keeps a call where the audit call was, so the source still parses.
+  const probed = withoutAuditCalls(sourceOf('x/writer.ts', files['x/writer.ts']), 'Writer.save')!;
+  assert.match(probed.text, /this\.audit\.removedCall\(\{ table: 'suppliers'/);
+  // A source that already has a parse error is probed all the same: only the errors the probe adds fail.
+  assert.doesNotThrow(() => withoutAuditCalls(sourceOf('z.ts', `async function f() { await this.audit.log(1); }\nconst broken = ;`), 'f'));
 }
 
 async function main() {

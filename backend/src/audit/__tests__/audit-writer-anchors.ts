@@ -20,7 +20,16 @@ export function parseWriterAnchor(writer: string): WriterAnchor | null {
 }
 
 /** What writes to the audit log, as the server's writers call it. */
-export const AUDIT_CALL = /\baudit\.log\s*\(|\blogAudit\s*\(|\bwriteAuditLogs?\s*\(|\blogTenantAction\s*\(|\blogSecurityEvent\s*\(|\bthis\.audit\s*\(|\):\s*AuditEntry\b/;
+export const AUDIT_CALL = /\baudit\.log\s*\(|\blogAudit\s*\(|\bwriteAuditLogs?\s*\(|\blogTenantAction\s*\(|\blogSecurityEvent\s*\(|\bthis\.audit\s*\(/;
+
+/**
+ * A function that builds an entry (`): AuditEntry`) for its caller to write. It counts as a writer
+ * only where the server writes what it builds (`builderWriteSites`).
+ */
+const ENTRY_BUILDER = /\):\s*AuditEntry\b/;
+
+/** The functions that write the entries they are given. */
+const WRITE_CALLS = new Set(['writeAuditLog', 'writeAuditLogs']);
 
 const LINE_WINDOW = 6;
 
@@ -83,6 +92,62 @@ export function sourceOf(file: string, text: string): Source {
 function readSource(file: string): Source | null {
   const full = backendPath('src', file);
   return fs.existsSync(full) ? sourceOf(file, fs.readFileSync(full, 'utf8')) : null;
+}
+
+let serverFileList: string[] | null = null;
+
+/** The server's source files, under `backend/src/`, specs and test helpers left out. */
+export function serverFiles(): string[] {
+  serverFileList ??= (fs.readdirSync(backendPath('src'), { recursive: true }) as string[])
+    .map((file) => file.split(path.sep).join('/'))
+    .filter((file) => file.endsWith('.ts') && !file.includes('__tests__') && !file.endsWith('.spec.ts'));
+  return serverFileList;
+}
+
+/** The name of the function a node sits in, the nearest named one. */
+function enclosingName(node: ts.Node): string | null {
+  for (let at: ts.Node | undefined = node.parent; at; at = at.parent) {
+    const name = nodeName(at);
+    if (name) return name;
+  }
+  return null;
+}
+
+/**
+ * The functions that write the entries the builder `name` of `file` builds: a call of
+ * `writeAuditLog(s)` given the builder's call, or a variable the same function set from it
+ * (`const entry = exportEventEntry(...); writeAuditLog(manager, entry)`). The builder is the one of
+ * that file: called in its own file, or imported from it.
+ */
+export function builderWriteSites(file: string, name: string, load: (file: string) => Source | null = readSource, files: readonly string[] = serverFiles()): Array<{ file: string; name: string }> {
+  const module = file.replace(/\.ts$/, '');
+  const sites = new Map<string, { file: string; name: string }>();
+  const called = new RegExp(`(?<![.\\w$])${name.replace(/[$]/g, '\\$')}\\s*\\(`);
+  for (const candidate of files) {
+    const source = load(candidate);
+    if (!source || !source.text.includes(name) || ![...WRITE_CALLS].some((call) => source.text.includes(call))) continue;
+    const imported = importsOf(source).get(name);
+    if (candidate !== file && !(imported && path.posix.normalize(imported) === module)) continue;
+    const visit = (node: ts.Node) => {
+      if (ts.isCallExpression(node) && WRITE_CALLS.has(node.expression.getText(source.tree))) {
+        // The named function around the call (a callback inside it sees its variables).
+        const scope = (() => {
+          for (let at: ts.Node | undefined = node.parent; at; at = at.parent) if (nodeName(at)) return at.getText(source.tree);
+          return source.text;
+        })();
+        const writes = node.arguments.some((argument) => {
+          const text = argument.getText(source.tree);
+          if (called.test(text)) return true;
+          return [...text.matchAll(/\b([A-Za-z_$][\w$]*)\b/g)].some((match) => new RegExp(`\\b(?:const|let)\\s+${match[1].replace(/[$]/g, '\\$')}\\s*=\\s*(?:await\\s+)?${name.replace(/[$]/g, '\\$')}\\s*\\(`).test(scope));
+        });
+        const at = enclosingName(node);
+        if (writes && at) sites.set(`${candidate}#${at}`, { file: candidate, name: at });
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source.tree);
+  }
+  return [...sites.values()];
 }
 
 /** The literal names of a table: its own, and the table a CAPEX label stands for. */
@@ -161,13 +226,30 @@ function piecesOf(source: Source, name: string): Array<{ name: string; text: str
   return pieces;
 }
 
-/** The source with the audit calls of the function `name` taken out: what the mutation probe of the spec reads. */
+/** Whether the function `name` of a source builds an entry for its caller to write, and writes none itself. */
+export function isEntryBuilder(source: Source, name: string): boolean {
+  const node = functionsOf(source).get(name);
+  const text = node?.getText(source.tree) ?? '';
+  return ENTRY_BUILDER.test(text) && !AUDIT_CALL.test(text);
+}
+
+function parseErrors(source: Source): number {
+  return ((source.tree as unknown as { parseDiagnostics?: unknown[] }).parseDiagnostics ?? []).length;
+}
+
+/**
+ * The source with the audit calls of the function `name` taken out, each call kept as a call of
+ * another function (`this.audit.log(` becomes `this.audit.removedCall(`): what the mutation probe of
+ * the spec reads. A probe that breaks the parse of the source throws.
+ */
 export function withoutAuditCalls(source: Source, name: string): Source | null {
   const node = functionsOf(source).get(name);
   if (!node) return null;
   const [start, end] = [node.getStart(source.tree), node.getEnd()];
-  const body = source.text.slice(start, end).replace(new RegExp(AUDIT_CALL.source, 'g'), 'removedCall');
-  return sourceOf(source.file, source.text.slice(0, start) + body + source.text.slice(end));
+  const body = source.text.slice(start, end).replace(new RegExp(AUDIT_CALL.source, 'g'), (call) => call.replace(/[A-Za-z_$][\w$]*(\s*\()$/, 'removedCall$1'));
+  const mutated = sourceOf(source.file, source.text.slice(0, start) + body + source.text.slice(end));
+  if (parseErrors(mutated) > parseErrors(source)) throw new Error(`${source.file}#${name}: the probe breaks the parse of the source`);
+  return mutated;
 }
 
 /**
@@ -176,8 +258,8 @@ export function withoutAuditCalls(source: Source, name: string): Source | null {
  * run of another module). A `table` of null checks the audit call only: the writer takes its table
  * from a registry, which the caller checks.
  */
-export function writerProblem(writer: string, table: string | null, load: (file: string) => Source | null = readSource): string | null {
-  const found = writingPieces(writer, table, load);
+export function writerProblem(writer: string, table: string | null, load: (file: string) => Source | null = readSource, files?: readonly string[]): string | null {
+  const found = writingPieces(writer, table, load, files);
   return typeof found === 'string' ? found : null;
 }
 
@@ -185,7 +267,7 @@ export function writerProblem(writer: string, table: string | null, load: (file:
  * The functions that write `writer`'s entry of `table` (itself, or the helpers it calls), or why
  * there are none.
  */
-export function writingPieces(writer: string, table: string | null, load: (file: string) => Source | null = readSource): string[] | string {
+export function writingPieces(writer: string, table: string | null, load: (file: string) => Source | null = readSource, files?: readonly string[]): string[] | string {
   const anchor = parseWriterAnchor(writer);
   if (!anchor) return `${writer}: not <file>#<function>`;
   const source = load(anchor.file);
@@ -198,7 +280,9 @@ export function writingPieces(writer: string, table: string | null, load: (file:
   } else {
     pieces = [{ name: `:${anchor.line}`, text: source.text.split('\n').slice(Math.max(0, anchor.line - 1 - LINE_WINDOW), anchor.line + LINE_WINDOW).join('\n') }];
   }
-  const writing = pieces.filter((piece) => AUDIT_CALL.test(piece.text));
+  // An entry builder writes only where the server writes what it builds.
+  const writing = pieces.filter((piece) => AUDIT_CALL.test(piece.text)
+    || (ENTRY_BUILDER.test(piece.text) && builderWriteSites(anchor.file, piece.name, load, files ?? (load === readSource ? serverFiles() : [anchor.file])).length > 0));
   if (writing.length === 0) return `${writer}: writes no audit entry`;
   // The audit call and the table sit in the same piece: the one that writes the entry.
   // The table is the one the entry names (`table: <expression>`), never another one the piece reads.
