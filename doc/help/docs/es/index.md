@@ -119,6 +119,10 @@ Diez minutos por recorrido, con el ejemplo Fromage & Co o con sus propios datos:
 - [Actividad](agents-activity.md): La cronología de auditoría de todo lo que hicieron los agentes
 - [Contexto compartido](agents-shared-context.md): Guía de fondo reutilizable para sus agentes
 
+### Mi cuenta
+
+- [Mi cuenta](my-account.md): Su perfil, su contraseña, sus notificaciones, la apariencia de la aplicación y sus aplicaciones conectadas
+
 ### Administración
 
 - [Administración](admin.md): Visión general del menú Administración, de sus páginas y de quién las abre

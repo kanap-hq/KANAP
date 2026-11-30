@@ -26,4 +26,6 @@ Cuando no tiene ninguna aplicación conectada ni ninguna clave API, la pestaña 
 
 Debajo de las conexiones, la pestaña enumera sus propias claves API MCP activas, con su etiqueta, prefijo, fecha de creación, y la fecha y la hora de su último uso.
 
-Para detener una clave, haga clic en **Revocar** y confirme. Todos los clientes que usan la clave pierden el acceso de inmediato, y esto no se puede deshacer. Un administrador crea las claves en la página [Configuración de Kad](ai-settings.md#claves-y-conexiones-mcp).
+Para crear una clave, haga clic en **Crear clave** en la parte superior de la pestaña, asígnele una etiqueta y copie la clave y el comando de Claude Code: la clave solo se muestra una vez. El botón aparece mientras MCP está activado para su espacio de trabajo. Después, la lista solo muestra el prefijo de la clave.
+
+Para detener una clave, haga clic en **Revocar** y confirme. Todos los clientes que usan la clave pierden el acceso de inmediato, y esto no se puede deshacer. Los administradores también ven y revocan las claves en la página [Configuración de Kad](ai-settings.md#claves-y-conexiones-mcp).

@@ -160,7 +160,7 @@ La colonne **Type** indique **Clé API** ou **Connexion**. Une ligne de connexio
 
 ### Créer une clé
 
-Les clés se créent sur cette page, par les personnes qui peuvent l'ouvrir et ont aussi l'accès MCP (`ai_mcp:reader`, ou Administrateur) : **Créer une clé** n'apparaît que pour elles, et seulement tant que **Activer MCP** est actif. Quand MCP est désactivé, une ligne de la section indique qu'aucune clé ne peut être créée ; les clés existantes restent listées et peuvent toujours être révoquées. Une clé lit avec les accès de la personne qui l'a créée : une clé créée par un administrateur lit tout ce qu'un administrateur voit. Traitez-la comme le mot de passe de cette personne, et préférez une connexion quand chaque utilisateur peut se connecter.
+Les clés se créent sur cette page, par les personnes qui peuvent l'ouvrir et ont aussi l'accès MCP (`ai_mcp:reader`, ou Administrateur) : **Créer une clé** n'apparaît que pour elles, et seulement tant que **Activer MCP** est actif. Quand MCP est désactivé, une ligne de la section indique qu'aucune clé ne peut être créée ; les clés existantes restent listées et peuvent toujours être révoquées. Une clé lit avec les accès de la personne qui l'a créée : une clé créée par un administrateur lit tout ce qu'un administrateur voit. Traitez-la comme le mot de passe de cette personne, et préférez une connexion quand chaque utilisateur peut se connecter. Une personne qui a l'accès MCP crée aussi ses propres clés dans **Mon compte** → [Applications connectées](connected-apps.md#cles-api).
 
 1. Cliquez sur **Créer une clé**.
 2. Saisissez un **Libellé** descriptif (par exemple « Cursor sur mon portable »). **Créer** reste désactivé tant qu'aucun libellé n'est saisi.

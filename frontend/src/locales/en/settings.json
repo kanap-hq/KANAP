@@ -5,7 +5,7 @@
     "notifications": "Notifications",
     "appearance": "Appearance",
     "connectedApps": "Connected apps",
-    "about": "About"
+    "security": "Security"
   },
   "profile": {
     "sections": {
@@ -28,12 +28,27 @@
       "autoDetect": "Auto-detect (browser)"
     },
     "messages": {
-      "saveSuccess": "Profile updated successfully",
       "saveFailed": "Failed to save profile"
     },
     "actions": {
       "viewContributorProfile": "View contributor profile"
-    }
+    },
+    "fromDirectory": "Managed by your Microsoft directory"
+  },
+  "security": {
+    "sections": {
+      "password": "Password"
+    },
+    "fields": {
+      "current": "Current password",
+      "new": "New password",
+      "confirm": "Confirm new password"
+    },
+    "change": "Change password",
+    "consequence": "Your other devices will be signed out within 15 minutes. Connected applications and API keys stay active.",
+    "changed": "Password changed.",
+    "changedAllSessions": "Password changed. This device will also be signed out within 15 minutes.",
+    "failed": "The password could not be changed."
   },
   "appearance": {
     "title": "Appearance",

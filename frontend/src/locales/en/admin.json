@@ -317,6 +317,8 @@
         "mode_chosen": "Getting started: data chosen",
         "step_done": "Getting started: step done"
       },
+      "password_change_failed": "Password change refused",
+      "password_changed": "Password changed",
       "password_reset_completed": "Password reset completed",
       "password_reset_requested": "Password reset requested",
       "refresh_denied": "Session renewal refused",
@@ -1651,7 +1653,7 @@
       "sso_failed": "Sign-in with Microsoft failed",
       "sso_not_configured": "Sign-in with Microsoft not set up",
       "tenant_mismatch": "Microsoft directory does not match the workspace",
-      "too_many_attempts": "Too many sign-in attempts",
+      "too_many_attempts": "Too many attempts",
       "unknown_user": "No account with this address"
     },
     "shared": {

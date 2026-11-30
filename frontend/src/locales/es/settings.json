@@ -5,7 +5,7 @@
     "notifications": "Notificaciones",
     "appearance": "Apariencia",
     "connectedApps": "Aplicaciones conectadas",
-    "about": "Acerca de"
+    "security": "Seguridad"
   },
   "profile": {
     "sections": {
@@ -28,12 +28,27 @@
       "autoDetect": "Detección automática (navegador)"
     },
     "messages": {
-      "saveSuccess": "Perfil actualizado correctamente",
       "saveFailed": "No se pudo guardar el perfil"
     },
     "actions": {
       "viewContributorProfile": "Ver perfil de colaborador"
-    }
+    },
+    "fromDirectory": "Gestionado por su directorio de Microsoft"
+  },
+  "security": {
+    "sections": {
+      "password": "Contraseña"
+    },
+    "fields": {
+      "current": "Contraseña actual",
+      "new": "Nueva contraseña",
+      "confirm": "Confirmar la nueva contraseña"
+    },
+    "change": "Cambiar la contraseña",
+    "consequence": "Sus otros dispositivos se desconectarán en un plazo de 15 minutos. Las aplicaciones conectadas y las claves API siguen activas.",
+    "changed": "Contraseña cambiada.",
+    "changedAllSessions": "Contraseña cambiada. Este dispositivo también se desconectará en un plazo de 15 minutos.",
+    "failed": "No se pudo cambiar la contraseña."
   },
   "appearance": {
     "title": "Apariencia",

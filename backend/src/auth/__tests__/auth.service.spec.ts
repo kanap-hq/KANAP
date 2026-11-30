@@ -31,6 +31,7 @@ function createService() {
   const state = {
     findOneArgs: [] as any[],
     saveArgs: [] as any[],
+    updateArgs: [] as any[],
     deleteArgs: [] as any[],
   };
 
@@ -43,6 +44,10 @@ function createService() {
     findOne: async (value: any): Promise<Record<string, unknown> | null> => {
       state.findOneArgs.push(value);
       return null;
+    },
+    update: async (where: any, values: any) => {
+      state.updateArgs.push({ where, values });
+      return { affected: 1 };
     },
     delete: async (value: any) => {
       state.deleteArgs.push(value);
@@ -119,7 +124,15 @@ async function testRefreshAccessTokenRejectsTenantMismatchAndMintsTenantBoundTok
     tenant_id: 'tenant-1',
   });
   assert.equal(payload.tenant_id, 'tenant-1');
-  assert.equal(state.saveArgs.length, 1);
+  // The renewal updates the session it read, in its tenant; it never saves (re-inserts) it.
+  assert.equal(state.saveArgs.length, 0);
+  assert.equal(state.updateArgs.length, 1);
+  assert.deepEqual(state.updateArgs[0].where, { id: 'refresh-record-1', tenant_id: 'tenant-1' });
+  assert.ok(state.updateArgs[0].values.expires_at instanceof Date);
+
+  // A session closed between the read and the update is not renewed.
+  repo.update = async () => ({ affected: 0 });
+  await assert.rejects(() => service.refreshAccessToken(refreshToken, 'tenant-1'), UnauthorizedException);
 }
 
 async function testRevokeTokenDeletesByHashAndTenant() {
@@ -168,8 +181,16 @@ async function testPasswordResetConsumesTokenAndRevokesSessions() {
   const resetTokenRepoState = {
     saved: [] as any[],
     updates: [] as any[],
+    /** The writes in order: the person's lock (`lockPeople`), then the link consumed. */
+    steps: [] as string[],
   };
   const resetTokenRepo = {
+    manager: {
+      query: async (sql: string, params: any[]) => {
+        if (/FOR UPDATE/.test(sql)) resetTokenRepoState.steps.push(`lock ${params[0].join(',')}`);
+        return [];
+      },
+    },
     create: (value: any) => ({ id: 'reset-token-1', ...value }),
     save: async (value: any) => {
       resetTokenRepoState.saved.push(value);
@@ -183,6 +204,7 @@ async function testPasswordResetConsumesTokenAndRevokesSessions() {
     },
     update: async (where: any, value: any) => {
       resetTokenRepoState.updates.push({ where, value });
+      resetTokenRepoState.steps.push('consume');
       const saved = resetTokenRepoState.saved.find((entry) => entry.id === where.id && entry.used_at === null);
       if (!saved) return { affected: 0 };
       saved.used_at = value.used_at;
@@ -216,6 +238,8 @@ async function testPasswordResetConsumesTokenAndRevokesSessions() {
   await service.resetPasswordWithToken(token, 'NextPassword!2026');
 
   assert.equal(resetTokenRepoState.updates.length, 1);
+  // The person is locked before the link is consumed: the order of a change of password.
+  assert.deepEqual(resetTokenRepoState.steps, ['lock user-1', 'consume']);
   await assert.rejects(() => service.resetPasswordWithToken(token, 'OtherPassword!2026'));
 }
 
@@ -268,6 +292,8 @@ async function testLegacyPasswordResetTokenSignedWithJwtSecretIsRejected() {
   process.env.PASSWORD_RESET_SECRET = '';
   const resetTokenRepoState = { saved: [] as any[], updates: [] as any[] };
   const resetTokenRepo = {
+    // `lockPeople` takes the person's row first; nothing to lock here.
+    manager: { query: async () => [] },
     create: (value: any) => ({ id: 'reset-token-1', ...value }),
     save: async (value: any) => {
       resetTokenRepoState.saved.push(value);
@@ -351,7 +377,13 @@ async function testEveryRefusedSignInRunsOnePasswordCheck() {
       role,
     },
   };
-  const users = { findByEmailForSignIn: async (email: string) => accounts[email] ?? null };
+  const users = {
+    findByEmailForSignIn: async (email: string) => accounts[email] ?? null,
+    lockForSignIn: async (user: { id: string }) => {
+      const account = Object.values(accounts).find((candidate) => candidate.id === user.id);
+      return account ? { password_hash: account.password_hash, status: account.status } : null;
+    },
+  };
   const service = new AuthService(users as any, {} as any, {} as any);
   const checks: string[] = [];
   const realCheck = (service as any).verifyPasswordHash;

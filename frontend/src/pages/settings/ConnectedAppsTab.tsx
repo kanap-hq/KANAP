@@ -1,8 +1,13 @@
+import React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Box, Button, CircularProgress, Link, Stack, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { aiKeysApi } from '../../ai/aiApi';
 import type { AiApiKeyRecord } from '../../ai/aiTypes';
+import { McpKeyDialog } from '../../ai/components/McpKeyDialog';
+import { useAiCapabilities } from '../../ai/useAiCapabilities';
+import { useAuth } from '../../auth/AuthContext';
+import { useFeatures } from '../../config/FeaturesContext';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import { useKanapDialogs } from '../../components/design/KanapDialogProvider';
 import { useLocale } from '../../i18n/useLocale';
@@ -33,13 +38,21 @@ const metaSx = { fontSize: 12, color: 'kanap.text.tertiary' } as const;
  * The applications this user connected to KANAP's MCP server (claude.ai, Claude Desktop, Claude
  * Code), each with a disconnect button; then the user's own API keys, each with a revoke button.
  * The one place a user without the administration rights sees and cuts these accesses. The empty
- * line shows only when there is neither a connection nor a key.
+ * line shows only when there is neither a connection nor a key. "Create key" opens the dialog of
+ * the AI page, under the same condition: the MCP right, and MCP on for the workspace.
  */
 export default function ConnectedAppsTab() {
-  const { t } = useTranslation(['settings', 'common']);
+  const { t } = useTranslation(['settings', 'common', 'admin']);
   const locale = useLocale();
   const dialogs = useKanapDialogs();
   const queryClient = useQueryClient();
+  const { config } = useFeatures();
+  const { hasLevel } = useAuth();
+  const capabilities = useAiCapabilities();
+  const [creating, setCreating] = React.useState(false);
+  const canCreateKey = config.features.aiMcp
+    && hasLevel('ai_mcp', 'reader')
+    && capabilities.data?.surfaces.mcp.tenant_enabled === true;
 
   const keysQuery = useQuery<AiApiKeyRecord[]>({
     queryKey: CONNECTED_APPS_QUERY_KEY,
@@ -91,9 +104,16 @@ export default function ConnectedAppsTab() {
   return (
     <Stack spacing={3}>
       <Box>
-        <Typography variant="subtitle1" sx={{ fontWeight: 500, mb: 0.5 }}>
-          {t('connectedApps.title')}
-        </Typography>
+        <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2} sx={{ mb: 0.5 }}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 500 }}>
+            {t('connectedApps.title')}
+          </Typography>
+          {canCreateKey ? (
+            <Button variant="action" onClick={() => setCreating(true)}>
+              {t('admin:aiAdmin.actions.createKey')}
+            </Button>
+          ) : null}
+        </Stack>
         {connections.length === 0 && apiKeys.length === 0 ? (
           <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>
             {t('connectedApps.empty')}{' '}
@@ -176,6 +196,13 @@ export default function ConnectedAppsTab() {
           ))}
         </Box>
       ) : null}
+      <McpKeyDialog
+        open={creating}
+        onClose={() => setCreating(false)}
+        onCreated={() => {
+          void queryClient.invalidateQueries({ queryKey: CONNECTED_APPS_QUERY_KEY });
+        }}
+      />
     </Stack>
   );
 }

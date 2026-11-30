@@ -72,6 +72,10 @@ describe('getDocUrl', () => {
 
   it('opens the all settings manual from its page', () => {
     expect(getDocUrl('/admin/all-settings')).toBe('https://doc.kadratis.com/all-settings/');
+    // My account: every tab opens its page, connected applications their own.
+    expect(getDocUrl('/settings')).toBe('https://doc.kadratis.com/my-account/');
+    expect(getDocUrl('/settings/security', 'fr')).toBe('https://doc.kadratis.com/fr/my-account/');
+    expect(getDocUrl('/settings/connected-apps')).toBe('https://doc.kadratis.com/connected-apps/');
     expect(getDocUrl('/admin/all-settings', 'de')).toBe('https://doc.kadratis.com/de/all-settings/');
   });
 
