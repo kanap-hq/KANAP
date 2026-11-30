@@ -18,6 +18,10 @@ import { ROUND_INPUT_CALCULATION_DECIMALS, ROUND_INPUT_REWRITTEN_LISTS } from '.
 import { auditServerNamedFields } from '../audit-references';
 import { RECORD_HISTORY, type RecordHistoryRecord } from '../record-history.inventory';
 import { HISTORY_FIELDS } from '../record-history/fields';
+import { ACCOUNT_TYPE_LABELS, ENABLED_STATUS_LABELS, MILESTONE_STATUS_LABELS, PHASE_STATUS_LABELS, RISK_MODE_LABELS, TOPOLOGY_LABELS, USER_STATUS_LABELS } from '../../ai/ai-code-names';
+import { TASK_RELATED_FAMILIES } from '../record-history/records/tasks';
+import { BILLING_FREQUENCY_LABELS, REQUEST_STATUS_LABELS } from '../../ai/import/ai-import-code-labels';
+import { PRIORITY_LEVELS, TASK_STATUSES } from '../../tasks/task.entity';
 import { TENANT_PURGE_TABLES } from '../../admin/tenants/tenant-purge.inventory';
 
 /**
@@ -141,6 +145,21 @@ const DECLARED_CODES: Readonly<Record<string, readonly string[]>> = {
   'portfolio_projects.origin': ProjectOrigins,
   'portfolio_projects.scheduling_mode': ProjectSchedulingModes,
   'portfolio_projects.status': ProjectStatuses,
+  // The lists the import and the assistant name in four languages, and the entity's own lists.
+  'contracts.billing_frequency': Object.keys(BILLING_FREQUENCY_LABELS.en),
+  'portfolio_project_milestones.status': Object.keys(MILESTONE_STATUS_LABELS.en),
+  'portfolio_project_phases.status': Object.keys(PHASE_STATUS_LABELS.en),
+  'portfolio_requests.status': Object.keys(REQUEST_STATUS_LABELS.en),
+  'tasks.priority_level': Object.keys(PRIORITY_LEVELS),
+  'tasks.status': TASK_STATUSES,
+  'tasks.related_object_type': Object.keys(TASK_RELATED_FAMILIES),
+  'connections.topology': Object.keys(TOPOLOGY_LABELS.en),
+  'connections.risk_mode': Object.keys(RISK_MODE_LABELS.en),
+  'users.status': Object.keys(USER_STATUS_LABELS.en),
+  'users.external_auth_provider': Object.keys(ACCOUNT_TYPE_LABELS.en),
+  'applications.status': Object.keys(ENABLED_STATUS_LABELS.en),
+  'app_instances.status': Object.keys(ENABLED_STATUS_LABELS.en),
+  'interface_bindings.environment': EnvironmentTypes,
 };
 
 /**
@@ -149,25 +168,11 @@ const DECLARED_CODES: Readonly<Record<string, readonly string[]>> = {
  * a screen names. A value the detail cannot name fails the web app's coverage test.
  */
 const SURVEYED_CODES: Readonly<Record<string, readonly string[]>> = {
-  'applications.status': ['disabled', 'enabled'],
-  'app_instances.status': ['disabled', 'enabled'],
-  'users.status': ['disabled', 'enabled'],
   'users.locale': ['de', 'en', 'es', 'fr'],
-  'users.external_auth_provider': ['entra'],
-  'connections.risk_mode': ['derived', 'manual'],
-  'connections.topology': ['multi_server', 'server_to_server'],
-  'contracts.billing_frequency': ['annual', 'monthly', 'quarterly'],
-  'interface_bindings.environment': ['prod', 'qa'],
   'interface_legs.from_role': ['middleware', 'source', 'target'],
   'interface_legs.to_role': ['middleware', 'source', 'target'],
   'interface_legs.leg_type': ['direct', 'extract', 'load', 'transform'],
-  'portfolio_project_milestones.status': ['pending'],
-  'portfolio_project_phases.status': ['completed', 'in_progress', 'pending'],
-  'portfolio_requests.status': ['approved', 'candidate', 'converted', 'on_hold', 'pending_review'],
   'task_time_entries.category': ['business', 'it'],
-  'tasks.priority_level': ['high', 'low', 'normal'],
-  'tasks.related_object_type': ['capex_item', 'contract', 'incident', 'project', 'spend_item'],
-  'tasks.status': ['done', 'in_progress', 'open'],
 };
 
 /**

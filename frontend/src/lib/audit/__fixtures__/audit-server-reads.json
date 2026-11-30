@@ -4644,6 +4644,7 @@
         "values": [
           "annual",
           "monthly",
+          "other",
           "quarterly"
         ]
       },
@@ -5179,8 +5180,12 @@
       "environment": {
         "kind": "code",
         "values": [
+          "dev",
+          "pre_prod",
           "prod",
-          "qa"
+          "qa",
+          "sandbox",
+          "test"
         ]
       },
       "id": {
@@ -6040,6 +6045,8 @@
       "status": {
         "kind": "code",
         "values": [
+          "achieved",
+          "missed",
           "pending"
         ]
       },
@@ -6431,7 +6438,8 @@
           "candidate",
           "converted",
           "on_hold",
-          "pending_review"
+          "pending_review",
+          "rejected"
         ]
       },
       "stream_id": {
@@ -7310,9 +7318,11 @@
       "priority_level": {
         "kind": "code",
         "values": [
+          "blocker",
           "high",
           "low",
-          "normal"
+          "normal",
+          "optional"
         ]
       },
       "related_object_id": {
@@ -7338,9 +7348,12 @@
       "status": {
         "kind": "code",
         "values": [
+          "cancelled",
           "done",
           "in_progress",
-          "open"
+          "in_testing",
+          "open",
+          "pending"
         ]
       },
       "stream_id": {
@@ -7882,7 +7895,8 @@
       "external_auth_provider": {
         "kind": "code",
         "values": [
-          "entra"
+          "entra",
+          "local"
         ]
       },
       "external_subject": {
@@ -7940,8 +7954,11 @@
       "status": {
         "kind": "code",
         "values": [
+          "contact",
           "disabled",
-          "enabled"
+          "enabled",
+          "invited",
+          "pending_access"
         ]
       },
       "tenant_id": {

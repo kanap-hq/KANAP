@@ -1289,6 +1289,9 @@ const TABLE_FIELD_ENUM_KEYS: Readonly<Record<string, string | Readonly<Record<st
   'interface_legs.data_format': 'it:catalogDefaults.interfaceFormats',
   'interface_legs.integration_pattern': 'it:catalogDefaults.interfacePatterns',
   'interface_bindings.authentication_mode': 'it:catalogDefaults.interfaceAuthModes',
+  // A project's phases and milestones, named as the project's timeline names them.
+  'portfolio_project_phases.status': 'portfolio:statuses.phase',
+  'portfolio_project_milestones.status': 'portfolio:statuses.milestone',
   'assets.admin_zone': 'it:catalogDefaults.adminZones',
   'technologies.admin_zone': 'it:catalogDefaults.adminZones',
   'assets.domain': 'it:catalogDefaults.domains',
@@ -1296,7 +1299,9 @@ const TABLE_FIELD_ENUM_KEYS: Readonly<Record<string, string | Readonly<Record<st
   'contract_compliance_items.requirement': 'ops:contracts.compliance.requirements',
   'contract_compliance_items.state': 'ops:contracts.compliance.states',
   // A person's account type, as the users list names it.
-  'users.external_auth_provider': { entra: 'users.accountType.entra' },
+  // A person's account type and status, as the users grid names them.
+  'users.external_auth_provider': 'users.accountType',
+  'users.status': 'users.status',
   'asset_relations.relation_type': { contains: 'it:workspace.asset.relations.contains', depends_on: 'it:workspace.asset.relations.dependsOn' },
   'ai_adapter_configs.default_environment': 'it:enums.environment',
   // The run of "Copy budget columns" that wrote a budget row: its line type, the nature, the parts.
