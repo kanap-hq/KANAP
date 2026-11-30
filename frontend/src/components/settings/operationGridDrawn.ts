@@ -37,6 +37,15 @@ function rowTopInPage(row: HTMLElement): number | null {
   return row.style.top ? Number.parseFloat(row.style.top) : null;
 }
 
+/**
+ * Whether a length read in the page (a row's style, an element's height) is the length AG Grid holds. The
+ * page keeps six significant digits of a length it was given (AG Grid's 95.33333400000001 px reads 95.3333,
+ * and 12345.666667 reads 12345.7), and on a screen at a fractional scale a 1 px border is 0.666667 px: the
+ * two never meet exactly. Less than half a pixel apart, they draw on the same pixel: nothing on screen
+ * differs. A row out of place or of the wrong height is a pixel or more away.
+ */
+export const samePlace = (a: number | null, b: number | null) => a != null && b != null && Math.abs(a - b) < 0.5;
+
 const sameSet = (a: string[], b: string[]) => a.length === b.length && new Set([...a, ...b]).size === new Set(a).size;
 /** Whether `some` are all in `all`. */
 const within = (some: Iterable<string>, all: Iterable<string>) => {
@@ -136,7 +145,7 @@ export function operationGridMismatch(api: GridApi, root: HTMLElement, target: O
   for (let index = 0; index < displayed; index += 1) {
     const node = api.getDisplayedRowAtIndex(index);
     if (!node || node.rowTop == null || node.rowHeight == null) return `line ${index} has no place yet`;
-    if (next !== null && node.rowTop !== next) return `line ${index} starts at ${node.rowTop}, the line above ends at ${next}`;
+    if (next !== null && !samePlace(node.rowTop, next)) return `line ${index} starts at ${node.rowTop}, the line above ends at ${next}`;
     next = node.rowTop + node.rowHeight;
   }
   // In the page, the lines of the image and no other: a line of the former image still there would show
@@ -166,7 +175,7 @@ export function operationGridMismatch(api: GridApi, root: HTMLElement, target: O
     const node = pinnedRow(api, rowIndex) ?? (/^\d+$/.test(rowIndex) ? api.getDisplayedRowAtIndex(Number(rowIndex)) : undefined);
     if (!node) return `row ${rowIndex} in the page is no row of the grid`;
     const top = rowTopInPage(row);
-    if (top !== node.rowTop) return `row ${rowIndex} sits at ${top}, its place is ${node.rowTop}`;
+    if (!samePlace(top, node.rowTop)) return `row ${rowIndex} sits at ${top}, its place is ${node.rowTop}`;
     const entry = rows.get(rowIndex) ?? { height: Number.parseFloat(row.style.height), needed: 0, cells: [] };
     // One pass over the row's cells: each of a shown column, drawn for the image, and those that size the row.
     for (const cell of row.querySelectorAll<HTMLElement>('.ag-cell[col-id]')) {
@@ -184,7 +193,7 @@ export function operationGridMismatch(api: GridApi, root: HTMLElement, target: O
   }
   for (const [rowIndex, { height, needed, cells }] of rows) {
     if (!within(inViewIds, cells)) return `row ${rowIndex} holds the cells [${cells}], the columns in view are [${inViewIds}]`;
-    if (needed > 0 && height !== Math.max(needed, least)) return `row ${rowIndex} is ${height} tall, its cells need ${Math.max(needed, least)}`;
+    if (needed > 0 && !samePlace(height, Math.max(needed, least))) return `row ${rowIndex} is ${height} tall, its cells need ${Math.max(needed, least)}`;
   }
   return null;
 }
