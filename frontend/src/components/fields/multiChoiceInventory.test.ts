@@ -44,7 +44,32 @@ const CHECKBOX_LISTS: Record<string, string> = {
 };
 
 /** Filter bars that are not a `ReportFilter`: their single-value choices are read too. */
-const FILTER_BAR_FILES = ['pages/admin/McpJournalSection.tsx'];
+const FILTER_BAR_FILES = [
+  'components/EntityTasksPanel.tsx',
+  'components/agents/helpdeskTargeting.tsx',
+  'components/agents/monitoringTargeting.tsx',
+  'pages/admin/AdminTenantsPage.tsx',
+  'pages/admin/AdminTrialsPage.tsx',
+  'pages/admin/McpJournalSection.tsx',
+  'pages/agents/AgentsOverviewPage.tsx',
+  'pages/it/ConnectionMapPage.tsx',
+  'pages/it/InterfaceMapPage.tsx',
+  'pages/it/VulnerabilitiesPage.tsx',
+  'pages/it/workspace/InterfaceMappingTab.tsx',
+  'pages/portfolio/CapacityHeatmapReport.tsx',
+  'pages/portfolio/ContributorsPage.tsx',
+  'pages/portfolio/PlanningPage.tsx',
+  'pages/portfolio/components/ContributorsOrgChart.tsx',
+  'pages/portfolio/components/ContributorsSkillsMatrix.tsx',
+  'pages/portfolio/components/RoadmapGenerator.tsx',
+  'pages/reports/BudgetColumnsCompareReport.tsx',
+  'pages/reports/CompanyChargebackReport.tsx',
+  'pages/reports/ComparisonReport.tsx',
+  'pages/reports/ConsolidationReport.tsx',
+  'pages/reports/GlobalChargebackReport.tsx',
+  'pages/reports/OpexDeltaReport.tsx',
+  'pages/reports/TopOpexReport.tsx',
+];
 
 /**
  * Single-value choices in a filter bar (inside a `ReportFilter`, or in a file above), counted per
@@ -66,6 +91,23 @@ const SINGLE_IN_FILTER_BARS: Record<string, { count: number; reason: string }> =
   'pages/reports/StaffingByMonthReport.tsx': { count: 2, reason: 'the year and the budget column: one each' },
   'pages/reports/reportGroup.tsx': { count: 2, reason: 'the grouping and its dimension: one axis' },
   'pages/reports/reportMeasure.tsx': { count: 1, reason: 'the measure: one quantity per chart' },
+  'components/agents/helpdeskTargeting.tsx': { count: 3, reason: 'the field of a criterion row, a priority floor and a time unit: one each' },
+  'components/agents/monitoringTargeting.tsx': { count: 3, reason: 'the field of a criterion row, a severity floor and an acknowledgement state: one each' },
+  'pages/it/ConnectionMapPage.tsx': { count: 1, reason: 'the depth of the map: one number' },
+  'pages/it/InterfaceMapPage.tsx': { count: 2, reason: 'the environment drawn and the depth: the map draws one of each' },
+  'pages/it/VulnerabilitiesPage.tsx': { count: 3, reason: 'the state of a version (a field of its row, not a filter), the alerts and the publication window: one each' },
+  'pages/it/workspace/InterfaceMappingTab.tsx': { count: 1, reason: 'the group whose rules are shown: one group edited at a time' },
+  'pages/portfolio/PlanningPage.tsx': { count: 1, reason: 'the number of months shown: one span' },
+  'pages/portfolio/components/ContributorsOrgChart.tsx': { count: 2, reason: 'the root of the chart and its depth: one each' },
+  'pages/portfolio/components/ContributorsSkillsMatrix.tsx': { count: 1, reason: 'the orientation of the matrix: one of two' },
+  'pages/portfolio/components/RoadmapGenerator.tsx': { count: 6, reason: 'a scheduling cell of the grid, the three settings of a generation, and the contributor or team whose load is drawn: one each' },
+  'pages/reports/BudgetColumnsCompareReport.tsx': { count: 2, reason: 'the year and the budget column compared: one each' },
+  'pages/reports/CompanyChargebackReport.tsx': { count: 2, reason: 'the year and the measure: one each' },
+  'pages/reports/ComparisonReport.tsx': { count: 2, reason: 'the measure and the end year: one each' },
+  'pages/reports/ConsolidationReport.tsx': { count: 4, reason: 'the measure, the end year, the budget column and the chart type: one each' },
+  'pages/reports/GlobalChargebackReport.tsx': { count: 2, reason: 'the year and the measure: one each' },
+  'pages/reports/OpexDeltaReport.tsx': { count: 5, reason: 'the measure, the two columns and the destination year compared, and the chart type: one each' },
+  'pages/reports/TopOpexReport.tsx': { count: 3, reason: 'the measure, the year and the chart type: one each' },
 };
 
 /** The single-value choices (a Select, or a TextField with `select`, without `multiple`) of a text. */
@@ -81,9 +123,21 @@ function singleChoices(text: string): number {
   return count;
 }
 
+/** A text without its dialogs and drawers (the forms a page opens), which are no filter bar. */
+function withoutDialogs(text: string): string {
+  let rest = text;
+  for (const name of ['Dialog', 'Drawer', 'KanapDialog', 'KanapDrawer']) {
+    const tag = new RegExp(`<${name}\\b`);
+    for (let match = tag.exec(rest); match; match = tag.exec(rest)) {
+      rest = rest.slice(0, match.index) + rest.slice(match.index + element(rest, match.index, name).length);
+    }
+  }
+  return rest;
+}
+
 /** The single-value choices of a file's filter bars. */
 function singleChoicesInFilterBars(file: string, text: string): number {
-  if (FILTER_BAR_FILES.includes(file)) return singleChoices(text.replace(/<PageHeader[\s\S]*?\/>/g, ''));
+  if (FILTER_BAR_FILES.includes(file)) return singleChoices(withoutDialogs(text.replace(/<PageHeader[\s\S]*?\/>/g, '')));
   let count = 0;
   const tag = /<ReportFilter\b/g;
   for (let match = tag.exec(text); match; match = tag.exec(text)) count += singleChoices(element(text, match.index, 'ReportFilter'));
