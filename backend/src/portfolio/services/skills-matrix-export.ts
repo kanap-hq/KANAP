@@ -152,10 +152,10 @@ export const SKILLS_MATRIX_EXPORT_LABELS: Record<CsvLanguage, SkillsMatrixExport
 };
 
 export interface SkillsMatrixExportQuery {
-  /** 'all', 'unassigned' or a team id. */
-  teamId: string;
-  /** 'all' or a contract type id. */
-  employmentTypeId: string;
+  /** The groups of the team filter: team ids and 'unassigned'; none: every team. */
+  teamIds: string[];
+  /** The contract type ids of the filter; none: every contract type. */
+  employmentTypeIds: string[];
   orientation: SkillsMatrixOrientation;
   showUnused: boolean;
   hiddenCategories: string[];
@@ -171,14 +171,17 @@ export function skillsMatrixExportQuery(query: Record<string, unknown> | null | 
     return value.trim();
   };
 
-  const teamId = text('teamId') || 'all';
-  if (teamId !== 'all' && teamId !== UNASSIGNED_GROUP && !UUID.test(teamId)) {
-    throw new BadRequestException("teamId must be 'all', 'unassigned' or a team id.");
-  }
-  const employmentTypeId = text('employmentTypeId') || 'all';
-  if (employmentTypeId !== 'all' && !UUID.test(employmentTypeId)) {
-    throw new BadRequestException("employmentTypeId must be 'all' or a contract type id.");
-  }
+  // `teamId` and `employmentTypeId`: 'all' (or nothing), one value, or several comma separated.
+  const list = (key: string, accepts: (value: string) => boolean, expected: string): string[] => {
+    const value = text(key);
+    if (!value || value === 'all') return [];
+    const values = value.split(',').map((part) => part.trim());
+    if (values.some((part) => !accepts(part))) throw new BadRequestException(`${key} must be 'all' or ${expected}.`);
+    if (new Set(values).size !== values.length) throw new BadRequestException(`${key} names a value twice.`);
+    return values;
+  };
+  const teamIds = list('teamId', (value) => value === UNASSIGNED_GROUP || UUID.test(value), "'unassigned' and team ids");
+  const employmentTypeIds = list('employmentTypeId', (value) => UUID.test(value), 'contract type ids');
   const orientation = (text('orientation') || 'contributors') as SkillsMatrixOrientation;
   if (!SKILLS_MATRIX_ORIENTATIONS.includes(orientation)) {
     throw new BadRequestException(`orientation must be one of ${SKILLS_MATRIX_ORIENTATIONS.join(', ')}.`);
@@ -202,7 +205,7 @@ export function skillsMatrixExportQuery(query: Record<string, unknown> | null | 
     hiddenCategories = parsed as string[];
   }
 
-  return { teamId, employmentTypeId, orientation, showUnused: showUnusedText === 'true', hiddenCategories };
+  return { teamIds, employmentTypeIds, orientation, showUnused: showUnusedText === 'true', hiddenCategories };
 }
 
 export type SkillsMatrixExportContributor = SkillsMatrixContributor & { employment_type_id?: string | null };
@@ -211,8 +214,8 @@ export interface SkillsMatrixExportData {
   contributors: SkillsMatrixExportContributor[];
   teams: SkillsMatrixTeam[];
   skills: SkillsMatrixSkill[];
-  /** The name of the contract type of the filter, when it names one. */
-  employmentTypeName: string | null;
+  /** The names of the contract types of the filter, in its order. */
+  employmentTypeNames: string[];
 }
 
 export function skillsMatrixExport(
@@ -222,10 +225,10 @@ export function skillsMatrixExport(
 ): ReportExport {
   const labels = SKILLS_MATRIX_EXPORT_LABELS[language];
   const matrix = buildSkillsMatrix({
-    contributors: filterContributorsByEmploymentType(data.contributors, parsed.employmentTypeId),
+    contributors: filterContributorsByEmploymentType(data.contributors, parsed.employmentTypeIds),
     teams: data.teams,
     skills: data.skills,
-    teamId: parsed.teamId,
+    teamIds: parsed.teamIds,
     showUnused: parsed.showUnused,
     hiddenCategories: parsed.hiddenCategories,
     words: { unassigned: labels.unassigned, unknownTeam: labels.unknownTeam },
@@ -272,14 +275,14 @@ export function skillsMatrixExport(
     null,
   ]];
 
-  const teamValue = parsed.teamId === 'all'
+  const teamValue = parsed.teamIds.length === 0
     ? labels.allTeams
-    : parsed.teamId === UNASSIGNED_GROUP
+    : parsed.teamIds.map((teamId) => (teamId === UNASSIGNED_GROUP
       ? labels.unassigned
-      : data.teams.find((team) => team.id === parsed.teamId)?.name || labels.unknownTeam;
-  const employmentValue = parsed.employmentTypeId === 'all'
+      : data.teams.find((team) => team.id === teamId)?.name || labels.unknownTeam)).join(', ');
+  const employmentValue = parsed.employmentTypeIds.length === 0
     ? labels.allEmploymentTypes
-    : data.employmentTypeName ?? parsed.employmentTypeId;
+    : data.employmentTypeNames.join(', ');
 
   return {
     fileBase: 'skills-matrix',

@@ -135,8 +135,8 @@ export class TeamMemberConfigController {
 
   /**
    * The skills matrix as the screen draws it, from the same three reads (the contributors, the teams,
-   * the skills) and the same code (`shared/skillsMatrix.ts`): `teamId`, `employmentTypeId`,
-   * `orientation`, `showUnused`, `hiddenCategories` (a JSON list), plus `format`, `language` and `tz`.
+   * the skills) and the same code (`shared/skillsMatrix.ts`): `teamId`, `employmentTypeId` (each 'all',
+   * one id or several comma separated), `orientation`, `showUnused`, `hiddenCategories` (a JSON list), plus `format`, `language` and `tz`.
    * The guard of the contributors list. Recorded as an export.
    */
   @UseGuards(PermissionGuard)
@@ -150,24 +150,28 @@ export class TeamMemberConfigController {
     const { items: contributors } = await this.svc.list(ctx.tenantId, opts);
     const teams = await this.teamsSvc.list(ctx.tenantId, opts);
     const { items: skills } = await this.skillsSvc.list(ctx.tenantId, opts);
-    if (parsed.teamId !== 'all' && parsed.teamId !== UNASSIGNED_GROUP && !teams.some((team) => team.id === parsed.teamId)) {
+    if (parsed.teamIds.some((teamId) => teamId !== UNASSIGNED_GROUP && !teams.some((team) => team.id === teamId))) {
       throw new BadRequestException('teamId is not a team of this workspace.');
     }
-    let employmentTypeName: string | null = null;
-    if (parsed.employmentTypeId !== 'all') {
+    let employmentTypeNames: string[] = [];
+    if (parsed.employmentTypeIds.length > 0) {
       // With the names of the other types of the list, in the same statement: the built-in name
       // is translated unless one of them already holds it.
-      const rows: Array<{ name: string; is_system: boolean; others: string[] | null }> = await ctx.manager!.query(
-        `SELECT et.name, et.is_system,
+      const rows: Array<{ id: string; name: string; is_system: boolean; others: string[] | null }> = await ctx.manager!.query(
+        `SELECT et.id, et.name, et.is_system,
                 (SELECT array_agg(o.name) FROM portfolio_employment_types o WHERE o.tenant_id = $1 AND o.id <> et.id) AS others
-           FROM portfolio_employment_types et WHERE et.tenant_id = $1 AND et.id = $2`,
-        [ctx.tenantId, parsed.employmentTypeId],
+           FROM portfolio_employment_types et WHERE et.tenant_id = $1 AND et.id = ANY($2::uuid[])`,
+        [ctx.tenantId, parsed.employmentTypeIds],
       );
-      if (rows.length === 0) throw new BadRequestException('employmentTypeId is not a contract type of this workspace.');
+      const byId = new Map(rows.map((row) => [String(row.id).toLowerCase(), row]));
       // A built-in type reads in the file's language, as the screen shows it.
-      employmentTypeName = employmentTypeLabel(rows[0], request.language, rows[0].others ?? []);
+      employmentTypeNames = parsed.employmentTypeIds.map((id) => {
+        const row = byId.get(id.toLowerCase());
+        if (!row) throw new BadRequestException('employmentTypeId is not a contract type of this workspace.');
+        return employmentTypeLabel(row, request.language, row.others ?? []);
+      });
     }
-    const exp = skillsMatrixExport({ contributors, teams, skills, employmentTypeName }, parsed, request.language);
+    const exp = skillsMatrixExport({ contributors, teams, skills, employmentTypeNames }, parsed, request.language);
     res.send(await reportExportBody(res, writeReportExport(exp, request)));
   }
 

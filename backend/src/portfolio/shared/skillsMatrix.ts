@@ -89,8 +89,8 @@ export interface SkillsMatrixInput<C extends SkillsMatrixContributor> {
   contributors: C[];
   teams: SkillsMatrixTeam[];
   skills: SkillsMatrixSkill[];
-  /** The team filter of the page: 'all', a team id, or 'unassigned'. */
-  teamId: string;
+  /** The team filter of the page: the groups ticked (team ids, or 'unassigned'); none: every team. */
+  teamIds: readonly string[];
   showUnused: boolean;
   /** Category names switched off. */
   hiddenCategories: readonly string[];
@@ -120,7 +120,7 @@ export function contributorLabel(contributor: SkillsMatrixContributor): string {
 }
 
 export function buildSkillsMatrix<C extends SkillsMatrixContributor>(input: SkillsMatrixInput<C>): SkillsMatrix<C> {
-  const { contributors, teams, skills, teamId, showUnused, hiddenCategories, words, compare } = input;
+  const { contributors, teams, skills, teamIds, showUnused, hiddenCategories, words, compare } = input;
 
   const teamName = (groupId: string) => (
     groupId === UNASSIGNED_GROUP
@@ -130,7 +130,7 @@ export function buildSkillsMatrix<C extends SkillsMatrixContributor>(input: Skil
 
   // Contributors follow the list view exactly: teams alphabetically, unassigned last.
   const grouped = groupContributorsByTeam(contributors, teams);
-  const groupIds = teamId === 'all' ? Object.keys(grouped) : [teamId].filter((id) => grouped[id]);
+  const groupIds = teamIds.length === 0 ? Object.keys(grouped) : teamIds.filter((id) => grouped[id]);
   const contributorGroups = sortGroupIds(groupIds, teamName, compare)
     .map((groupId) => ({ groupId, rows: grouped[groupId] || [] }))
     .filter(({ rows }) => rows.length > 0);

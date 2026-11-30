@@ -31,10 +31,15 @@ export function groupContributorsByTeam<T extends ContributorGroupable>(
   return groups;
 }
 
-/** The contract type filter of the page: 'all', or the id of one contract type. */
-export function filterContributorsByEmploymentType<T extends ContributorFilterable>(contributors: T[], employmentTypeId: string): T[] {
-  if (employmentTypeId === 'all') return contributors;
-  return contributors.filter((contributor) => contributor.employment_type_id === employmentTypeId);
+/** The contract type filter of the page: the contract type ids ticked; none: every contributor. */
+export function filterContributorsByEmploymentType<T extends ContributorFilterable>(
+  contributors: T[],
+  employmentTypeIds: readonly string[],
+): T[] {
+  if (employmentTypeIds.length === 0) return contributors;
+  return contributors.filter((contributor) => (
+    !!contributor.employment_type_id && employmentTypeIds.includes(contributor.employment_type_id)
+  ));
 }
 
 /** `compare` orders the team names: a collator of the language (`new Intl.Collator(language).compare`). */
