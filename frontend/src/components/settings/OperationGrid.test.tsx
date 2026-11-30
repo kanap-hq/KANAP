@@ -162,7 +162,7 @@ describe('OperationGrid', () => {
     expect(byField().source.minWidth).toBeGreaterThan(measured().size.source.min);
   });
 
-  it('keeps every column at its width while it calculates, whatever texts its lines lose meanwhile', () => {
+  it('sizes its columns for the lines it is given, and moves none of them when the wait ends', () => {
     const draw = (rows: Row[], loading: boolean) => (
       <ThemeProvider theme={createAppTheme('light')}>
         <OperationGrid<Row> columns={COLUMNS} rowData={rows} pinnedColumn="name" loading={loading} />
@@ -172,13 +172,14 @@ describe('OperationGrid', () => {
     act(() => grid.props.onGridSizeChanged({ clientWidth: 1100, clientHeight: 0 }));
     const widths = () => Object.fromEntries(leaves().map((col) => [col.field, [col.width, col.minWidth]]));
     const before = widths();
-    // Calculating: the statuses and methods are empty until the answer; no column moves.
-    const waiting = ROWS.map((row) => ({ ...row, status: '', method: '' }));
-    view.rerender(draw(waiting, true));
-    expect(widths()).toEqual(before);
-    // The answer: the columns take the widths of its texts.
-    view.rerender(draw(waiting, false));
+    // Under the wait, the next lines: the columns take the widths of their texts at once.
+    const next = ROWS.map((row) => ({ ...row, status: '', method: '' }));
+    view.rerender(draw(next, true));
+    const given = grid.props.columnDefs;
     expect(widths().status).not.toEqual(before.status);
+    // The wait ends on them: the grid's columns stay as they are, the very same.
+    view.rerender(draw(next, false));
+    expect(grid.props.columnDefs).toBe(given);
   });
 
   it('marks the grid busy while it calculates, and writes no word of its own: the page says it once', () => {

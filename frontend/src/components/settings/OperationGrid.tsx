@@ -1,12 +1,12 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState, type ComponentType } from 'react';
 import { Box } from '@mui/material';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
-import { AgGridReact, type AgGridReactProps } from 'ag-grid-react';
+import { AgGridReact, type AgGridReactProps, type CustomCellRendererProps } from 'ag-grid-react';
 import type { ColDef, ColGroupDef, GridApi, GridReadyEvent, GridSizeChangedEvent, IHeaderGroupParams, ITooltipParams } from 'ag-grid-community';
 import AgGridBox from '../AgGridBox';
 import { visuallyHiddenSx } from '../design/FieldLabel';
 import { useAgGridLocaleText } from '../grid/useAgGridLocaleText';
-import { useOperationGridDrawn } from './operationGridDrawn';
+import { OPERATION_DRAW_MARK, useOperationGridDrawn } from './operationGridDrawn';
 import {
   createOperationTextMetrics,
   OPERATION_FONT_PROBES,
@@ -104,6 +104,24 @@ function OperationGroupHeader({ displayName }: Pick<IHeaderGroupParams, 'display
   );
 }
 
+/** What a cell is given to draw: its own renderer, if any, and the image it draws. */
+type MarkedCellProps = CustomCellRendererProps & { drawKey?: string; inner?: ComponentType<CustomCellRendererProps> };
+
+/**
+ * A cell as its column draws it (its renderer, else its value as AG Grid writes it), with the mark of the
+ * image it was drawn for: the grid says an image drawn only once every cell in the page carries its mark,
+ * so a row kept from the former image whose cells are not drawn again yet does not count.
+ */
+function MarkedCell({ drawKey, inner: Inner, ...params }: MarkedCellProps) {
+  const value = params.valueFormatted ?? params.value;
+  return (
+    <>
+      {Inner ? <Inner {...params} /> : (value == null ? '' : String(value))}
+      <span hidden {...{ [OPERATION_DRAW_MARK]: drawKey }} />
+    </>
+  );
+}
+
 /** The probe, inside the grid box: out of the flow and unseen, a span per font of the grid's texts. */
 const PROBE_STYLE = { position: 'absolute', top: 0, left: 0, visibility: 'hidden', pointerEvents: 'none', whiteSpace: 'nowrap' } as const;
 const PROBE_CELL_STYLE = { position: 'static', display: 'block', height: 'auto', padding: 0 } as const;
@@ -161,26 +179,13 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
   const onGridSizeChanged = useCallback((event: Pick<GridSizeChangedEvent, 'clientWidth'>) => setGridWidth(event.clientWidth), []);
 
   // Measured once per list, language and font: never while scrolling. The totals at the grid's foot
-  // are measured with the lines.
+  // are measured with the lines. The sizes are those of the image given, whether the page waits or not:
+  // under a wait the page keeps its former image, and the end of the wait moves no column.
   const footer = gridProps.pinnedBottomRowData;
-  const measured = useMemo(
+  const sizes = useMemo<OperationColumnSize[]>(
     () => (metrics ? operationColumnSizes(columns, [...(rowData ?? []), ...(footer ?? [])], metrics) : []),
     [columns, rowData, footer, metrics],
   );
-  // While it calculates, a column keeps at least the size it had: its lines lose their statuses and
-  // methods until the answer, and the page would move for nothing.
-  const drawn = useRef<OperationColumnSize[]>([]);
-  const sizes = useMemo(() => {
-    if (!loading) return measured;
-    const before = new Map(drawn.current.map((size) => [size.id, size]));
-    return measured.map((size) => {
-      const was = before.get(size.id);
-      return was
-        ? { ...size, min: Math.max(size.min, was.min), desired: Math.max(size.desired, was.desired), titleOneLine: Math.max(size.titleOneLine, was.titleOneLine) }
-        : size;
-    });
-  }, [measured, loading]);
-  useEffect(() => { drawn.current = sizes; }, [sizes]);
   const minWidth = operationGridMinWidth(sizes);
   const narrow = gridWidth != null && gridWidth < minWidth;
 
@@ -197,7 +202,13 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
       const wraps = fit?.kind === 'label' ? { wrapText: true, autoHeight: true } : {};
       // A title shown in two columns takes as many lines in both.
       const title = cuts[id] ? { headerName: cuts[id], headerClass: TITLE_CUT_CLASS } : {};
-      const sized: ColDef<Row> = fit ? { ...col, ...wraps, ...title, width: widths[id], minWidth: smallest[id] } : col;
+      // Every cell drawn with the mark of the image (`MarkedCell`).
+      const marked: ColDef<Row> = {
+        ...col,
+        cellRenderer: MarkedCell,
+        cellRendererParams: { ...(col.cellRendererParams as object | undefined), drawKey, inner: col.cellRenderer },
+      };
+      const sized: ColDef<Row> = fit ? { ...marked, ...wraps, ...title, width: widths[id], minWidth: smallest[id] } : marked;
       return id === pinnedColumn ? { ...sized, pinned: narrow ? 'left' : null, tooltipValueGetter: nameTooltip } : sized;
     };
     return columns.map((col): ColDef<Row> | ColGroupDef<Row> => ('children' in col
@@ -207,7 +218,7 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
         children: col.children.map(leaf),
       }
       : leaf(col)));
-  }, [columns, sizes, pinnedColumn, narrow, gridWidth]);
+  }, [columns, sizes, pinnedColumn, narrow, gridWidth, drawKey]);
 
   // Whether the grid shows the image it was given, said once per image.
   const [api, setApi] = useState<GridApi | null>(null);
@@ -218,8 +229,8 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
     onGridReady?.(event);
   }, [onGridReady]);
   const drawTarget = useMemo(
-    () => (drawKey ? { key: drawKey, rowData, columnDefs, pinnedBottomRowData: footer } : null),
-    [drawKey, rowData, columnDefs, footer],
+    () => (drawKey ? { key: drawKey, rowData, columnDefs, pinnedBottomRowData: footer, width: gridWidth } : null),
+    [drawKey, rowData, columnDefs, footer, gridWidth],
   );
   useOperationGridDrawn({ api, root, target: drawTarget, onDrawn });
 

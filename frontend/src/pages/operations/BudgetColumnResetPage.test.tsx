@@ -34,8 +34,9 @@ vi.mock('ag-grid-react', async (importOriginal) => {
           {columnDefs.map((col, i) => {
             const Renderer = col.cellRenderer;
             const value = row[col.field];
+            // As AG Grid hands a renderer its value, formatted, and the column's own parameters, in the cell.
             return Renderer
-              ? <Renderer key={i} value={value} data={row} colDef={col} />
+              ? <span key={i} data-col={col.field}><Renderer {...col.cellRendererParams} value={value} valueFormatted={col.valueFormatter ? col.valueFormatter({ value }) : undefined} data={row} colDef={col} /></span>
               : <span key={i} data-col={col.field}>{String(col.valueFormatter ? col.valueFormatter({ value }) : value ?? '')}</span>;
           })}
         </li>

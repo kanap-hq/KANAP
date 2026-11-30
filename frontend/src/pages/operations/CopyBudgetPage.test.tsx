@@ -42,7 +42,8 @@ vi.mock('ag-grid-react', async (importOriginal) => {
           const Renderer = col.cellRenderer;
           return (
             <td key={i} data-col={col.colId ?? col.field}>
-              {Renderer ? <Renderer value={value} data={row} colDef={col} node={node} /> : String(shown ?? '')}
+              {/* As AG Grid hands a renderer its value, formatted, and the column's own parameters. */}
+              {Renderer ? <Renderer {...col.cellRendererParams} value={value} valueFormatted={col.valueFormatter ? shown : undefined} data={row} colDef={col} node={node} /> : String(shown ?? '')}
             </td>
           );
         })}

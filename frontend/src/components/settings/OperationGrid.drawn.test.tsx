@@ -16,35 +16,85 @@ vi.mock('../AgGridBox', () => ({
   ),
 }));
 
+import type { GridApi } from 'ag-grid-community';
 import OperationGrid from './OperationGrid';
+import { operationGridShows } from './operationGridDrawn';
 import type { OperationColumnDef } from './operationGridSizes';
 
-type Row = { id: string; name: string; status: string };
+type Row = { id: string; name: string; status: string; method?: string };
 const COLUMNS: OperationColumnDef<Row>[] = [
   { field: 'name', headerName: 'Line', fit: { kind: 'name', min: 200 } },
   // A label wraps onto its second line: AG Grid sizes its row from its height.
   { field: 'status', headerName: 'Status', fit: { kind: 'label', share: 'status' } },
 ];
-const rows = (...names: string[]): Row[] => names.map((name) => ({ id: name, name, status: `Status of ${name}` }));
+// A second part of the image: a group the page adds or takes away with an option.
+const WITH_GROUP: OperationColumnDef<Row>[] = [
+  ...COLUMNS,
+  { headerName: 'Allocations', children: [{ field: 'method', headerName: 'Method', fit: { kind: 'label', share: 'method' } }] },
+];
+const rows = (...names: string[]): Row[] => names.map((name) => ({ id: name, name, status: `Status of ${name}`, method: 'Default' }));
 
 /** The names in the grid's rows, as the page shows them. */
 const shownNames = (container: HTMLElement) => [...container.querySelectorAll('.ag-center-cols-container .ag-row [col-id="name"]')]
   .map((cell) => cell.textContent);
 
-function draw(rowData: Row[], drawKey: string | undefined, onDrawn: (key: string) => void) {
+function draw(rowData: Row[], drawKey: string | undefined, onDrawn: (key: string) => void, columns = COLUMNS) {
   return (
     <ThemeProvider theme={createAppTheme('light')}>
-      <OperationGrid<Row> columns={COLUMNS} rowData={rowData} pinnedColumn="name" getRowId={(p) => p.data.id} drawKey={drawKey} onDrawn={onDrawn} />
+      <OperationGrid<Row> columns={columns} rowData={rowData} pinnedColumn="name" getRowId={(p) => p.data.id} drawKey={drawKey} onDrawn={onDrawn} />
     </ThemeProvider>
   );
+}
+
+/** The mark of the image each cell in the page was drawn for. */
+const marks = () => [...document.querySelectorAll('.ag-cell[col-id]')]
+  .map((cell) => cell.querySelector('[data-operation-draw]')?.getAttribute('data-operation-draw') ?? null);
+/** The columns of each row in the page, and of the titles. */
+const rowColumns = () => [...document.querySelectorAll('.ag-center-cols-container .ag-row')]
+  .map((row) => [...row.querySelectorAll('.ag-cell[col-id]')].map((cell) => cell.getAttribute('col-id')));
+const titleColumns = () => [...document.querySelectorAll('.ag-header-cell[col-id]')].map((title) => title.getAttribute('col-id'));
+const groupTitles = () => [...document.querySelectorAll('.ag-header-group-text')].map((title) => title.textContent).filter(Boolean);
+
+/** What the page shows each time the grid says an image drawn. */
+function watch() {
+  const seen: Array<{ key: string; marks: Array<string | null>; rows: Array<Array<string | null>>; titles: Array<string | null>; groups: Array<string | null>; heights: number[] }> = [];
+  const onDrawn = vi.fn((key: string) => {
+    seen.push({
+      key,
+      marks: marks(),
+      rows: rowColumns(),
+      titles: titleColumns(),
+      groups: groupTitles(),
+      heights: [...document.querySelectorAll<HTMLElement>('.ag-center-cols-container .ag-row')].map((row) => Number.parseFloat(row.style.height)),
+    });
+  });
+  return { seen, onDrawn };
 }
 
 // jsdom's own `offsetHeight`, put back after a test that gives the cells a height.
 const OFFSET_HEIGHT = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!;
 
+/**
+ * The browser's resize observer, which jsdom lacks: AG Grid sizes a row again when its content changes, and
+ * reads its own width, on its reports. `report()` makes them, as the browser does after each layout.
+ */
+function observeSizes() {
+  const watching = new Set<{ callback: ResizeObserverCallback; observer: ResizeObserver }>();
+  class Observer {
+    entry: { callback: ResizeObserverCallback; observer: ResizeObserver };
+    constructor(callback: ResizeObserverCallback) { this.entry = { callback, observer: this as unknown as ResizeObserver }; }
+    observe() { watching.add(this.entry); }
+    unobserve() { watching.delete(this.entry); }
+    disconnect() { watching.delete(this.entry); }
+  }
+  vi.stubGlobal('ResizeObserver', Observer);
+  return () => act(() => { [...watching].forEach(({ callback, observer }) => callback([], observer)); });
+}
+
 describe('OperationGrid, drawn', () => {
   afterEach(() => {
     Object.defineProperty(HTMLElement.prototype, 'offsetHeight', OFFSET_HEIGHT);
+    vi.unstubAllGlobals();
   });
 
   it('says an image drawn once its lines are in the grid, and only then', async () => {
@@ -62,13 +112,60 @@ describe('OperationGrid, drawn', () => {
     await waitFor(() => expect(onDrawn).toHaveBeenCalledWith('empty'));
   });
 
-  it('says a new key drawn at once when the grid already holds its lines', async () => {
-    const onDrawn = vi.fn();
+  it('says a new key drawn on the lines the grid already holds once their cells are drawn for it', async () => {
+    const { seen, onDrawn } = watch();
     const same = rows('Alpha');
     const view = render(draw(same, 'a', onDrawn));
     await waitFor(() => expect(onDrawn).toHaveBeenCalledWith('a'));
     view.rerender(draw(same, 'b', onDrawn));
     await waitFor(() => expect(onDrawn).toHaveBeenCalledWith('b'));
+    // Never while a cell still carries the mark of the former image.
+    expect(seen.map(({ key, marks: shown }) => [key, [...new Set(shown)]])).toEqual([['a', ['a']], ['b', ['b']]]);
+  });
+
+  it('says an image drawn once the columns in the page are its own: a group added, then taken away', async () => {
+    const { seen, onDrawn } = watch();
+    const lines = rows('Alpha', 'Beta');
+    const view = render(draw(lines, 'a', onDrawn));
+    await waitFor(() => expect(onDrawn).toHaveBeenCalledWith('a'));
+    view.rerender(draw(lines, 'b', onDrawn, WITH_GROUP));
+    await waitFor(() => expect(onDrawn).toHaveBeenCalledWith('b'));
+    view.rerender(draw(lines, 'c', onDrawn, COLUMNS));
+    await waitFor(() => expect(onDrawn).toHaveBeenCalledWith('c'));
+    const without = ['name', 'status'];
+    const withGroup = ['name', 'status', 'method'];
+    expect(seen.map(({ key, rows: cells, titles, groups, marks: shown }) => ({ key, cells, titles, groups, marks: [...new Set(shown)] }))).toEqual([
+      { key: 'a', cells: [without, without], titles: without, groups: [], marks: ['a'] },
+      { key: 'b', cells: [withGroup, withGroup], titles: withGroup, groups: ['Allocations'], marks: ['b'] },
+      { key: 'c', cells: [without, without], titles: without, groups: [], marks: ['c'] },
+    ]);
+  });
+
+  it('says an image drawn on lines it keeps once each row has the height of its new content', async () => {
+    // A cell's content is 20 px tall a line: a status with a `|` takes two.
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get(this: HTMLElement) {
+        if (!this.classList.contains('ag-cell-wrapper')) return 0;
+        return this.textContent?.includes('|') ? 40 : 20;
+      },
+    });
+    const report = observeSizes();
+    const { seen, onDrawn } = watch();
+    const one = rows('Alpha', 'Beta');
+    const view = render(draw(one, 'a', onDrawn));
+    await waitFor(() => { report(); expect(onDrawn).toHaveBeenCalledWith('a'); }, { timeout: 2000 });
+    // The same lines (the same ids, kept by AG Grid), the statuses now on two lines.
+    const two = one.map((row) => ({ ...row, status: `Two|lines of ${row.name}` }));
+    view.rerender(draw(two, 'b', onDrawn));
+    await waitFor(() => { report(); expect(onDrawn).toHaveBeenCalledWith('b'); }, { timeout: 2000 });
+    const [first, second] = seen;
+    expect(first.key).toBe('a');
+    expect(second.key).toBe('b');
+    expect([...new Set(second.marks)]).toEqual(['b']);
+    // Each row as tall as its two lines (and the cell's padding), never the height of the former one.
+    for (const height of second.heights) expect(height).toBeGreaterThanOrEqual(40);
+    for (const [index, height] of second.heights.entries()) expect(height).toBeGreaterThan(first.heights[index]);
   });
 
   it('never says a new image drawn on the lines of the former one', async () => {
@@ -97,6 +194,62 @@ describe('OperationGrid, drawn', () => {
     expect(heights).toHaveLength(1);
     expect(heights[0]).toHaveLength(2);
     for (const height of heights[0]) expect(height).toBeGreaterThanOrEqual(40);
+  });
+
+  // React draws a cell's content after AG Grid took the image, at a moment jsdom does not reproduce: the
+  // check is read on the real grid's page, with one part of it from another image.
+  it('never takes a page whose cells or columns belong to another image for the image', async () => {
+    let api: GridApi | null = null;
+    const onDrawn = vi.fn();
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <OperationGrid<Row> columns={COLUMNS} rowData={rows('Alpha', 'Beta')} pinnedColumn="name" getRowId={(p) => p.data.id} drawKey="a" onDrawn={onDrawn} onGridReady={(event) => { api = event.api as GridApi; }} />
+      </ThemeProvider>,
+    );
+    await waitFor(() => expect(onDrawn).toHaveBeenCalledWith('a'));
+    const grid = api!;
+    const target = {
+      key: 'a',
+      rowData: grid.getGridOption('rowData'),
+      columnDefs: grid.getGridOption('columnDefs'),
+      pinnedBottomRowData: grid.getGridOption('pinnedBottomRowData'),
+      width: null,
+    };
+    const shows = () => operationGridShows(grid, document.body, target);
+    expect(shows()).toBe(true);
+    // A cell still drawn for another image.
+    const mark = document.querySelector('.ag-cell[col-id="status"] [data-operation-draw]')!;
+    mark.setAttribute('data-operation-draw', 'z');
+    expect(shows()).toBe(false);
+    mark.setAttribute('data-operation-draw', 'a');
+    expect(shows()).toBe(true);
+    // A row holding the cell of a column the image does not have.
+    const row = document.querySelector('.ag-center-cols-container .ag-row')!;
+    const stray = row.querySelector('.ag-cell[col-id="status"]')!.cloneNode(true) as HTMLElement;
+    stray.setAttribute('col-id', 'method');
+    row.appendChild(stray);
+    expect(shows()).toBe(false);
+    stray.remove();
+    // A row missing one of the image's cells.
+    const cell = row.querySelector('.ag-cell[col-id="status"]')!;
+    cell.remove();
+    expect(shows()).toBe(false);
+    row.appendChild(cell);
+    expect(shows()).toBe(true);
+    // A title of another column, a group title of another image.
+    const header = document.querySelector('.ag-header-cell[col-id="status"]')!;
+    const strayTitle = header.cloneNode(true) as HTMLElement;
+    strayTitle.setAttribute('col-id', 'method');
+    header.parentElement!.appendChild(strayTitle);
+    expect(shows()).toBe(false);
+    strayTitle.remove();
+    const group = document.createElement('div');
+    group.className = 'ag-header-group-cell';
+    group.innerHTML = '<span class="ag-header-group-text">Allocations</span>';
+    header.parentElement!.appendChild(group);
+    expect(shows()).toBe(false);
+    group.remove();
+    expect(shows()).toBe(true);
   });
 
   it('says nothing once it is gone, even while an image waits', async () => {
