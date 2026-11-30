@@ -110,68 +110,7 @@ Every settings page you can open, on one screen: your account, the settings of e
 
 ## My account
 
-The My account page lets you manage your personal profile and notification preferences. Open it with **My account** in the user menu (top-right avatar), or navigate to `/settings`.
-
-The page has these tabs, each with its own URL:
-- `/settings/profile` (default): Profile tab
-- `/settings/notifications`: Notifications tab
-- `/settings/appearance`: Appearance tab
-- `/settings/connected-apps`: Connected apps tab, shown when the MCP API is offered (see [Connected apps](connected-apps.md))
-- `/settings/about`: About tab
-
-### Profile
-
-Edit your personal information:
-- **First Name** / **Last Name**
-- **Job Title**
-- **Business Phone** / **Mobile Phone**
-
-If your organization uses Microsoft Entra ID (SSO), some fields may be synced from Entra and cannot be edited in Kadratis.
-
-When your account has neither a first nor a last name, a small window asks for them after you sign in. **Later** hides it in this browser. You can change both here at any time.
-
-### Notifications
-
-Control which email notifications you receive.
-
-**Master toggle**: Turn all email notifications on or off with the **Email Notifications** switch at the top.
-
-**Module categories** (each with its own enable/disable toggle):
-
-| Module | Notification categories |
-|-----------|------------------------|
-| **Portfolio** | Status changes, when added to a team, team changes on items you lead, comments |
-| **Tasks** | Assignment (as assignee, requestor, or viewer), status changes, comments |
-| **Budget** | Expiration warnings, status changes, comments |
-| **Technologies** | Critical or high vulnerabilities found on technologies you own for IT. Shown when vulnerabilities are followed |
-
-**Expiration warnings** email the owners of a contract, an OPEX line or a CAPEX line 30, 14, 7 and 1 day(s) before its dates: a contract's next cancellation deadline, a contract's end when it will not renew (the end of its term, or its end of validity when that comes first), an OPEX or CAPEX line's end of validity. A contract that renews tacitly is not warned about the end of each term. Only owners who switched on Budget notifications and **Expiration warnings** receive them. The check runs every day at 08:00 UTC. Each reminder is sent once per day to each recipient, even if the check runs again that day, for example after a restart.
-
-**Technology notifications** email the IT owners of a technology about its new critical or high vulnerabilities, after the check that finds them. See [Vulnerabilities](vulnerabilities.md#email-notifications) for what is announced.
-
-**Weekly Review Email**: Receive a periodic summary of your activity and upcoming items. Configure:
-- **Day of the week** (e.g., Monday)
-- **Time** (hour in your timezone)
-- **Timezone**
-
-Use the **Preview email** button to send yourself a test email and verify the format. A week with nothing to report sends no email, and the preview says so.
-
-All changes are saved automatically as you toggle switches or change selections.
-
-### About Kadratis
-
-Open **About Kadratis** from the user menu, below **Logout**. The menu entry also shows the version. The **About** tab of this page shows the same content:
-
-- The version and the deployment (cloud or on-premise)
-- On the cloud service, during a trial, the days left, with a **Choose a plan** link for billing administrators
-- During a trial, the path chosen at the first opening, with **Change**, and **Show the first steps** when the first steps tile is hidden. See [My Dashboard](my-dashboard.md#trial-first-steps)
-- Links to the release notes of this version, the documentation, kadratis.com and the source code (AGPL-3.0 license)
-- On-premise, a link to the upgrade guide
-
-**Support** lists where to get help:
-
-- On the cloud service, email support is included. The support address opens an email that already holds the version, the workspace, the deployment and your browser. **Copy the details for support** copies the same details, to paste into a message.
-- On-premise, if you have a support contract, write to the same address, with the same prefilled email and copy button. Otherwise, ask your question in GitHub Discussions or report a problem in GitHub Issues. A last link leads to the support offer.
+Your own settings (profile, password, notifications, appearance, connected applications) are on the **My account** page of the user menu. See [My account](my-account.md).
 
 ---
 

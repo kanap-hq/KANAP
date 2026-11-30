@@ -59,6 +59,7 @@ const ROUTE_EXCLUSIONS: Record<string, string> = {
  */
 const ROUTE_WIDER_THAN_OPEN: Record<string, string> = {
   'account.connected-apps': 'The route opens the account page to everyone; without the right the page shows its first tab.',
+  'account.security': 'The route opens the account page to everyone; without a password of their own the page shows its first tab.',
   'org.sample-data': 'The route asks the users Admin level; the menu entry and the page ask the Administrator role.',
   'platform.tenants': 'The route lets any Administrator in; the page asks the platform administrator.',
   'platform.trials': 'The route lets any Administrator in; the page asks the platform administrator.',
@@ -83,6 +84,7 @@ const CUSTOM_RULES: Record<string, string> = {
   aiAgentsInstance: 'The AI capabilities say whether the instance offers the agents.',
   libraryManage: 'A right on each library record (`can_manage`).',
   billingAdmin: 'A claim of the person (`isBillingAdmin`), outside the module rights.',
+  localPassword: 'The profile of the person says whether they have a password of their own (`has_password`).',
 };
 
 // --- Helpers ----------------------------------------------------------------------------------

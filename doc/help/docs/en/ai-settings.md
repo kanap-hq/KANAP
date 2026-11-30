@@ -160,7 +160,7 @@ The **Type** column says **API key** or **Connection**. A connection row shows t
 
 ### Creating a key
 
-Keys are created on this page by people who can open it and also have MCP access (`ai_mcp:reader`, or Administrator): **Create key** appears for them only, and only while **Enable MCP** is on. When MCP is off, a line in the section says that no key can be created; existing keys stay listed and can still be revoked. A key reads with the access of the person who created it: a key created by an administrator reads everything an administrator sees. Treat it like that person's password, and prefer a connection when each user can sign in.
+Keys are created on this page by people who can open it and also have MCP access (`ai_mcp:reader`, or Administrator): **Create key** appears for them only, and only while **Enable MCP** is on. When MCP is off, a line in the section says that no key can be created; existing keys stay listed and can still be revoked. A key reads with the access of the person who created it: a key created by an administrator reads everything an administrator sees. Treat it like that person's password, and prefer a connection when each user can sign in. A person with MCP access also creates their own keys in **My account** → [Connected apps](connected-apps.md#api-keys).
 
 1. Click **Create key**.
 2. Enter a descriptive **Label** (for example, "Cursor on my laptop"). **Create** stays disabled until a label is entered.

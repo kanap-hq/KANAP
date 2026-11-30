@@ -115,7 +115,7 @@ Der Agent bittet um Bestätigung, bevor er Befehle auf Ihrem Server ausführt. A
 1. **Lesen Sie den Bericht.** Prüfen Sie die Startzeilen: Eine Warnung `[SECURITY]`, `[CONFIG]` oder `[CORS]` oder eine Zeile `[ENV] APP_ENV is not set` bedeutet, dass eine Einstellung Aufmerksamkeit braucht (siehe [Konfiguration](configuration.md#was-das-api-protokoll-beim-start-zeigt)).
 2. **Prüfen Sie Ihre `.env`-Datei** unter `/opt/kanap/.env`. Nur ihr Eigentümer kann sie lesen, und sie enthält alle Geheimnisse.
 3. **Konfigurieren Sie E-Mail**, falls noch nicht geschehen: Die Einrichtung von SMTP oder Resend steht in der [Konfiguration](configuration.md), danach [testen Sie den Versand](configuration.md#e-mail-testen). E-Mail ermöglicht Passwortzurücksetzung, Einladungen und Benachrichtigungen.
-4. **Melden Sie sich an** unter `https://your-address`, mit `ADMIN_EMAIL` und dem `ADMIN_PASSWORD` aus `.env`: `grep '^ADMIN_PASSWORD=' /opt/kanap/.env` zeigt es an. Ändern Sie es in Ihrem Profil, wenn nur Sie es kennen sollen.
+4. **Melden Sie sich an** unter `https://your-address`, mit `ADMIN_EMAIL` und dem `ADMIN_PASSWORD` aus `.env`: `grep '^ADMIN_PASSWORD=' /opt/kanap/.env` zeigt es an. Ändern Sie es unter **Mein Konto** → **Sicherheit**, wenn nur Sie es kennen sollen.
 5. **Fügen Sie Ihr Logo und Ihre Farben hinzu** unter **Administration → Branding** (optional).
 6. **Richten Sie die Sicherungen ein** und lesen Sie den Leitfaden [Betrieb](operations.md) zu Upgrades und Monitoring.
 7. **Bewahren Sie den Verschlüsselungsschlüssel auf.** `/etc/default/rustfs` enthält den Schlüssel, der die gespeicherten Dateien verschlüsselt. Bewahren Sie ihn mit der Sicherung Ihrer Konfiguration auf.

@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../api';
 import AuthFrame from '../components/AuthFrame';
+import { PASSWORD_MIN_LENGTH } from '../auth/passwordRules';
 import { getApiErrorMessage } from '../utils/apiErrorMessage';
 
 export default function ResetPasswordPage() {
@@ -59,7 +60,7 @@ export default function ResetPasswordPage() {
       setError(t('auth:reset.invalidLink'));
       return;
     }
-    if (password.length < 8) {
+    if (password.length < PASSWORD_MIN_LENGTH) {
       setError(t('validation:minLengthPassword'));
       return;
     }

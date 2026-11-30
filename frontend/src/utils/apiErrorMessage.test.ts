@@ -272,7 +272,7 @@ describe('getApiErrorMessage', () => {
       ['DOCUMENT_RECIPIENT_NOT_ALLOWED', undefined, { en: 'One of the recipients cannot open this document, so nothing was shared.' }],
       ['FEATURE_DISABLED', undefined, { en: 'This feature is turned off in this deployment.' }],
       ['lookup_search_forbidden', undefined, { en: 'Your role can show the chosen values but cannot search this list.' }],
-      ['PROFILE_FIELD_FROM_ENTRA', undefined, { en: 'The job title comes from Microsoft Entra and cannot be changed here.' }],
+      ['PROFILE_FIELD_FROM_ENTRA', undefined, { en: 'This field comes from Microsoft Entra and cannot be changed here.' }],
     ];
     for (const [code, params, expected] of cases) {
       for (const language of ['en', 'fr', 'de', 'es']) {
@@ -975,5 +975,38 @@ describe('a rich text refused for the address of a link', () => {
     // A value the catalog does not know keeps the list: the person needs the values allowed.
     const unknown = { response: { status: 400, data: { code: 'catalog_value_unknown', message: 'server words', params: { value: 'Telnet', allowed: 'https (HTTPS)' } } } };
     expect(getApiErrorMessage(unknown, t, 'fallback')).toBe('Unknown value: Telnet. Use one of: https (HTTPS).');
+  });
+});
+
+describe('a rate limit', () => {
+  /** A refusal as axios gives it: its own name of the failure (`code`), and the answer. */
+  const axiosRefusal = (status: number, data: unknown) => ({
+    isAxiosError: true,
+    name: 'AxiosError',
+    code: 'ERR_BAD_REQUEST',
+    message: `Request failed with status code ${status}`,
+    response: { status, data },
+  });
+  // Both limiters throw `ThrottlerException`: the counter of a route (`POST /auth/change-password`,
+  // the body `change-password-http.integration.spec.ts` asserts) and the general one of Nest.
+  const BODIES = {
+    'the counter of a route': { statusCode: 429, message: 'ThrottlerException: Too Many Requests' },
+    'the general limiter, with its HTTP reason': { statusCode: 429, message: 'ThrottlerException: Too Many Requests', error: 'Too Many Requests' },
+  };
+  const LOCALES = { en: enErrors, fr: frErrors, de: deErrors, es: esErrors } as const;
+
+  for (const [name, body] of Object.entries(BODIES)) {
+    it(`says to wait in the language of the screen, never the server's text: ${name}`, () => {
+      for (const [language, errors] of Object.entries(LOCALES)) {
+        const message = getApiErrorMessage(axiosRefusal(429, body), i18n.getFixedT(language), 'fallback');
+        expect(message, language).toBe(errors.rate_limited);
+        expect(message, language).not.toContain('Throttler');
+      }
+    });
+  }
+
+  it('keeps the sentence of a coded refusal answered with 429', () => {
+    const coded = axiosRefusal(429, { statusCode: 429, code: 'RESET_LINK_LIMIT', message: 'Too many links.' });
+    expect(getApiErrorMessage(coded, t, 'fallback')).not.toBe(enErrors.rate_limited);
   });
 });

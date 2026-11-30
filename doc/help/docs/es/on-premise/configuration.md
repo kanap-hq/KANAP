@@ -52,7 +52,7 @@ Para dar a Kadratis la imagen de su organización, defina su nombre, su logotipo
 
 **La cuenta de administrador se crea una sola vez.** Kadratis lee `ADMIN_EMAIL` y `ADMIN_PASSWORD` en el primer arranque y crea la cuenta. Después:
 
-- Cambiar cualquiera de las dos variables no cambia nada mientras exista un administrador activo. Cambie la contraseña en la aplicación (página del perfil, o **Contraseña olvidada** en la página de inicio de sesión).
+- Cambiar cualquiera de las dos variables no cambia nada mientras exista un administrador activo. Cambie la contraseña en **Mi cuenta** → **Seguridad**, o con **Contraseña olvidada** en la página de inicio de sesión cuando el envío de correo está configurado.
 - Si no queda ningún administrador activo (todos desactivados, o ninguno tiene el rol Administrador), el siguiente arranque restablece la cuenta `ADMIN_EMAIL` como administrador habilitado. Su contraseña actual se mantiene. Si la cuenta no existe, se crea con `ADMIN_PASSWORD`.
 - Si `ADMIN_EMAIL` o `ADMIN_PASSWORD` está vacío, no se crea ninguna cuenta y el registro no dice nada al respecto.
 

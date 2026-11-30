@@ -88,6 +88,8 @@ Die Spalten:
 
 Nur `email` ist Pflicht, und eine Spalte, die die Datei weglässt, wird nie geschrieben. Bei einer Person, die der Arbeitsbereich bereits führt, behält eine leere Zelle den gespeicherten Wert, auch die Rolle und den Status: Eine Zeile ohne sie ändert niemandes Zugriff. `-` leert den Vornamen, den Nachnamen, das Unternehmen und die Abteilung. `-` kann die E-Mail-Adresse, die Rolle und den Status nicht leeren: Die Zeile wird abgelehnt. Siehe [Leere Zellen und `-`](csv-files.md#empty-cells-and-clearing).
 
+Wenn sich Ihr Arbeitsbereich mit Microsoft Entra ID anmeldet, schreibt das Verzeichnis die Namen seiner Konten. Eine Zeile, die einem dieser Konten einen anderen Vor- oder Nachnamen gibt, wird abgelehnt, und die Datei lädt nichts, bis Sie sie korrigieren. Eine Zeile, die die Namen beibehält, übernimmt den Rest.
+
 Eine Rolle, die die Datei nennt und die Ihr Arbeitsbereich nicht hat, wird beim Laden angelegt, mit einer Standardbeschreibung. Die Prüfung listet sie auf und legt nichts an: Eine Datei, die Sie nur prüfen, ändert keine Rolle. Ein Name, der zweimal in der Datei steht, wird einmal behalten, die erste Zeile gewinnt. Ein Name, den die Seite für eine System- oder integrierte Rolle anzeigt, in einer ihrer Sprachen, wird für diese Zeile abgelehnt.
 
 Die Datei enthält kein Datum und keinen Betrag. Ein Import setzt kein Passwort: Ein neuer Benutzer meldet sich nach einer Einladung oder einer Passwort-Zurücksetzung an.

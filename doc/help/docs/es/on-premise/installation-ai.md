@@ -115,7 +115,7 @@ El agente pide confirmación antes de ejecutar comandos en su servidor. Cuando t
 1. **Lea el informe.** Revise las líneas de arranque: una advertencia `[SECURITY]`, `[CONFIG]` o `[CORS]`, o una línea `[ENV] APP_ENV is not set`, indica que un parámetro requiere atención (consulte [Configuración](configuration.md#que-muestra-el-registro-de-la-api-al-arrancar)).
 2. **Revise su archivo `.env`** en `/opt/kanap/.env`. Solo su propietario puede leerlo y contiene todos los secretos.
 3. **Configure el correo** si aún no lo ha hecho: consulte [Configuración](configuration.md) para SMTP o Resend, y después [pruébelo](configuration.md#probar-el-correo). El correo permite el restablecimiento de contraseña, las invitaciones y las notificaciones.
-4. **Inicie sesión** en `https://su-direccion` con `ADMIN_EMAIL` y el `ADMIN_PASSWORD` de `.env`: `grep '^ADMIN_PASSWORD=' /opt/kanap/.env` lo muestra. Cámbiela en su perfil si quiere una que solo usted conozca.
+4. **Inicie sesión** en `https://su-direccion` con `ADMIN_EMAIL` y el `ADMIN_PASSWORD` de `.env`: `grep '^ADMIN_PASSWORD=' /opt/kanap/.env` lo muestra. Cámbiela en **Mi cuenta** → **Seguridad** si quiere una que solo usted conozca.
 5. **Añada su logotipo y sus colores** en **Administración → Personalización** (opcional).
 6. **Configure las copias de seguridad** y lea la guía de [Operaciones](operations.md) para las actualizaciones y la monitorización.
 7. **Conserve la clave de cifrado.** `/etc/default/rustfs` contiene la clave que cifra los archivos almacenados. Guárdela con la copia de seguridad de la configuración.

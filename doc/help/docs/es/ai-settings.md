@@ -160,7 +160,7 @@ La columna **Tipo** indica **Clave API** o **Conexión**. Una fila de conexión 
 
 ### Crear una clave
 
-Las claves las crean en esta página las personas que pueden abrirla y además tienen acceso MCP (`ai_mcp:reader`, o Administrador): **Crear clave** solo aparece para ellas, y solo mientras **Habilitar MCP** está activado. Cuando MCP está desactivado, una línea de la sección indica que no se puede crear ninguna clave; las claves existentes siguen en la lista y se pueden seguir revocando. Una clave lee con el acceso de la persona que la creó: una clave creada por un administrador lee todo lo que ve un administrador. Trátela como la contraseña de esa persona, y prefiera una conexión cuando cada usuario pueda iniciar sesión.
+Las claves las crean en esta página las personas que pueden abrirla y además tienen acceso MCP (`ai_mcp:reader`, o Administrador): **Crear clave** solo aparece para ellas, y solo mientras **Habilitar MCP** está activado. Cuando MCP está desactivado, una línea de la sección indica que no se puede crear ninguna clave; las claves existentes siguen en la lista y se pueden seguir revocando. Una clave lee con el acceso de la persona que la creó: una clave creada por un administrador lee todo lo que ve un administrador. Trátela como la contraseña de esa persona, y prefiera una conexión cuando cada usuario pueda iniciar sesión. Una persona con acceso MCP también crea sus propias claves en **Mi cuenta** → [Aplicaciones conectadas](connected-apps.md#claves-api).
 
 1. Haga clic en **Crear clave**.
 2. Introduzca una **Etiqueta** descriptiva (por ejemplo, «Cursor en mi portátil»). **Crear** permanece desactivado hasta que se introduce una etiqueta.

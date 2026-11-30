@@ -21,6 +21,9 @@ const optStr = (schema = z.string()) =>
     return result.success ? result.data : null;
   }, z.string().nullable());
 
+/** The fields Microsoft Entra writes for an account of its directory (read-only in the form). */
+const DIRECTORY_FIELDS = ['first_name', 'last_name', 'job_title', 'business_phone', 'mobile_phone'] as const;
+
 export function createUserFormSchema(t: TFunction) {
   const emailSchema = z
     .string()
@@ -144,10 +147,13 @@ const UserForm = forwardRef<UserFormHandle, {
   const submit = useMemo(
     () => (intent: UserFormIntent) => new Promise<boolean>((resolve) => {
       void handleSubmit(async (values) => {
-        const payload = normalizeEmptyToNull({
+        const payload: Record<string, unknown> = normalizeEmptyToNull({
           ...values,
           status: values.status ? 'enabled' : 'disabled',
         });
+        // The directory writes these fields: they are never sent, so a value the form cannot hold
+        // (a phone longer than its limit) does not read as a change.
+        if (managedByEntra) for (const field of DIRECTORY_FIELDS) delete payload[field];
         let ok = false;
         try {
           ok = (await onSubmit(payload as UserInput, intent)) !== false;
@@ -157,7 +163,7 @@ const UserForm = forwardRef<UserFormHandle, {
         }
       }, () => resolve(false))();
     }),
-    [handleSubmit, onSubmit, reset],
+    [handleSubmit, managedByEntra, onSubmit, reset],
   );
   useImperativeHandle(ref, () => ({ submit }), [submit]);
 

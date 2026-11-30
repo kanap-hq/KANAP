@@ -268,11 +268,11 @@ server {
 
 1. Öffnen Sie `https://<your-name>`
 2. Melden Sie sich mit `ADMIN_EMAIL` und `ADMIN_PASSWORD` aus `.env` an
-3. **Ändern Sie das Admin-Passwort** in Ihrem Profil, wenn Sie mit einem Wert gestartet sind, den Sie nicht behalten möchten. Die `[SECURITY]`-Warnung im API-Protokoll verschwindet, sobald das Passwort geändert ist (siehe unten).
+3. **Ändern Sie das Admin-Passwort** unter **Mein Konto** → **Sicherheit**, wenn Sie mit einem Wert gestartet sind, den Sie nicht behalten möchten. Die `[SECURITY]`-Warnung im API-Protokoll verschwindet, sobald das Passwort geändert ist (siehe unten).
 4. Fügen Sie unter **Administration → Branding** Ihr Logo und Ihre Farben hinzu (optional)
 5. Laden Sie weitere Benutzer ein (wenn E-Mail konfiguriert ist)
 
-**Zum Administratorkonto.** Kadratis legt es beim ersten Start aus `ADMIN_EMAIL` und `ADMIN_PASSWORD` an, und nur dann. Spätere Änderungen an diesen beiden Zeilen bewirken nichts, solange ein aktiver Administrator existiert: Ändern Sie das Passwort in der Anwendung. Bleibt kein aktiver Administrator übrig, stellt der nächste Start das Konto `ADMIN_EMAIL` als aktivierten Administrator wieder her und behält sein bestehendes Passwort. `ADMIN_PASSWORD` muss ein eigener Wert mit mindestens 12 Zeichen sein: `openssl rand -base64 18` erzeugt einen. Ein Beispielwert oder ein kürzerer Wert lässt die API bei jedem Start eine `[SECURITY]`-Warnung ausgeben, bis das Passwort des Kontos geändert ist. Siehe [Konfiguration](configuration.md#erforderlich-admin-zugangsdaten).
+**Zum Administratorkonto.** Kadratis legt es beim ersten Start aus `ADMIN_EMAIL` und `ADMIN_PASSWORD` an, und nur dann. Spätere Änderungen an diesen beiden Zeilen bewirken nichts, solange ein aktiver Administrator existiert: Ändern Sie das Passwort unter **Mein Konto** → **Sicherheit**. Bleibt kein aktiver Administrator übrig, stellt der nächste Start das Konto `ADMIN_EMAIL` als aktivierten Administrator wieder her und behält sein bestehendes Passwort. `ADMIN_PASSWORD` muss ein eigener Wert mit mindestens 12 Zeichen sein: `openssl rand -base64 18` erzeugt einen. Ein Beispielwert oder ein kürzerer Wert lässt die API bei jedem Start eine `[SECURITY]`-Warnung ausgeben, bis das Passwort des Kontos geändert ist. Siehe [Konfiguration](configuration.md#erforderlich-admin-zugangsdaten).
 
 ## Optional: Datenzugriff nach Bereich { #optional-data-scoped-access }
 
