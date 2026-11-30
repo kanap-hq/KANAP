@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   Alert,
@@ -23,9 +23,10 @@ import {
   aiKeysApi,
   type McpJournalItem,
   type McpJournalPage,
-  type McpJournalQuery,
 } from '../../ai/aiApi';
 import { PropertyRow, StatusDot } from '../../components/design';
+import MultiChoiceField from '../../components/fields/MultiChoiceField';
+import { useHeldChoices } from '../../components/fields/useHeldChoices';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import { useLocale } from '../../i18n/useLocale';
 import { formatShortDateTime } from '../../lib/dateFormat';
@@ -49,8 +50,11 @@ const KNOWN_REASONS = new Set([
   'key_revoked', 'key_expired', 'owner_not_allowed', 'not_found', 'error',
 ]);
 
-type Filters = { person: string; key: string; result: string; period: Period };
-const DEFAULT_FILTERS: Filters = { person: '', key: '', result: '', period: 'week' };
+/** People, keys or connections and results: several each, none meaning all; one period. */
+type Filters = { people: string[]; keys: string[]; results: string[]; period: Period };
+const DEFAULT_FILTERS: Filters = { people: [], keys: [], results: [], period: 'week' };
+type FilterOption = { id: string; name: string };
+const makeFilterOption = (id: string, name: string): FilterOption => ({ id, name });
 
 const headSx = { fontSize: 11, fontWeight: 500, color: 'kanap.text.secondary', whiteSpace: 'nowrap' } as const;
 const cellSx = { fontSize: 13, px: 1, whiteSpace: 'nowrap' } as const;
@@ -199,27 +203,59 @@ export default function McpJournalSection() {
   const from = filters.period === 'all' ? null : new Date(periodStart - PERIOD_MS[filters.period]).toISOString();
 
   const journal = useQuery<McpJournalPage>({
-    queryKey: ['admin-mcp-journal', filters.person, filters.key, filters.result, from, offset],
+    queryKey: ['admin-mcp-journal', filters.people, filters.keys, filters.results, from, offset],
     queryFn: () => aiKeysApi.adminMcpJournal({
       limit: MCP_JOURNAL_PAGE_SIZE,
       offset,
-      user_id: filters.person || null,
-      api_key_id: filters.key || null,
-      result: (filters.result || null) as McpJournalQuery['result'],
+      user_id: filters.people.join(',') || null,
+      api_key_id: filters.keys.join(',') || null,
+      result: filters.results.join(',') || null,
       from,
     }),
     placeholderData: keepPreviousData,
   });
 
   const facets = journal.data?.facets;
-  const people = facets?.people ?? [];
-  const keys = facets?.keys ?? [];
 
-  const setFilter = (name: keyof Filters, value: string) => {
-    setFilters((prev) => ({ ...prev, [name]: value }));
-    if (name === 'period') setPeriodStart(Date.now());
+  const setFilter = (patch: Partial<Filters>) => {
+    setFilters((prev) => ({ ...prev, ...patch }));
+    if (patch.period) setPeriodStart(Date.now());
     setOffset(0);
   };
+
+  // The people and the keys or connections come with the journal's first page: until then, and
+  // for one no longer listed, a chosen value keeps its row.
+  const personOptions = useMemo(
+    () => facets?.people.map((person) => makeFilterOption(person.id, person.name ?? t('aiAdmin.journal.formerUser'))),
+    [facets, t],
+  );
+  const keyOptions = useMemo(
+    () => facets?.keys.map((key) => {
+      const name = mcpCredentialName({
+        kind: key.credential_kind,
+        label: key.label,
+        clientName: key.oauth_client_name,
+        host: key.oauth_redirect_host,
+      });
+      return makeFilterOption(key.id, key.revoked ? t('aiAdmin.journal.revokedOption', { name }) : name);
+    }),
+    [facets, t],
+  );
+  const facetsFailed = journal.isError && !facets;
+  const personChoice = useHeldChoices<FilterOption>({
+    options: personOptions,
+    value: filters.people,
+    make: makeFilterOption,
+    onChange: (people) => setFilter({ people }),
+    failed: facetsFailed,
+  });
+  const keyChoice = useHeldChoices<FilterOption>({
+    options: keyOptions,
+    value: filters.keys,
+    make: makeFilterOption,
+    onChange: (keys) => setFilter({ keys }),
+    failed: facetsFailed,
+  });
 
   // Every MCP call is made with a key or a connection: a line without one outlived it (the key, or
   // its owner, was deleted). The person stays when the line still knows them.
@@ -243,28 +279,25 @@ export default function McpJournalSection() {
       ? t(`aiAdmin.journal.reasons.${item.reason}`)
       : null;
 
-  const filterSelect = (
-    name: keyof Filters,
+  const filterChoices = (
     label: string,
-    options: Array<{ value: string; label: string }>,
-    allLabel: string | null,
+    field: Omit<React.ComponentProps<typeof MultiChoiceField<FilterOption>>, 'ariaLabel' | 'getOptionLabel' | 'getOptionKey' | 'allLabel' | 'size' | 'sx'>,
+    allChosen?: boolean,
   ) => (
     <PropertyRow label={label} sx={{ minWidth: 0 }}>
-      <Select
-        variant="standard"
-        value={filters[name]}
-        onChange={(event) => setFilter(name, String(event.target.value))}
-        displayEmpty
+      <MultiChoiceField<FilterOption>
+        {...field}
+        size="small"
         sx={drawerSelectSx}
-        SelectDisplayProps={{ 'aria-label': label } as React.HTMLAttributes<HTMLDivElement>}
-      >
-        {allLabel != null ? <MenuItem value="" sx={drawerMenuItemSx}>{allLabel}</MenuItem> : null}
-        {options.map((option) => (
-          <MenuItem key={option.value} value={option.value} sx={drawerMenuItemSx}>{option.label}</MenuItem>
-        ))}
-      </Select>
+        ariaLabel={label}
+        getOptionLabel={(option) => option.name}
+        getOptionKey={(option) => option.id}
+        allLabel={t('aiAdmin.journal.filters.all')}
+        allChosenLabel={allChosen ? t('aiAdmin.journal.filters.all') : undefined}
+      />
     </PropertyRow>
   );
+  const resultOptions = RESULTS.map((result) => makeFilterOption(result, t(`aiAdmin.journal.results.${result}`)));
 
   const items = journal.data?.items ?? [];
   const pageStart = offset + 1;
@@ -280,38 +313,28 @@ export default function McpJournalSection() {
               gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' },
             }}
           >
-            {filterSelect(
-              'person',
-              t('aiAdmin.journal.filters.person'),
-              people.map((person) => ({ value: person.id, label: person.name ?? t('aiAdmin.journal.formerUser') })),
-              t('aiAdmin.journal.filters.all'),
-            )}
-            {filterSelect(
-              'key',
-              t('aiAdmin.journal.filters.key'),
-              keys.map((key) => {
-                const name = mcpCredentialName({
-                  kind: key.credential_kind,
-                  label: key.label,
-                  clientName: key.oauth_client_name,
-                  host: key.oauth_redirect_host,
-                });
-                return { value: key.id, label: key.revoked ? t('aiAdmin.journal.revokedOption', { name }) : name };
-              }),
-              t('aiAdmin.journal.filters.all'),
-            )}
-            {filterSelect(
-              'result',
-              t('aiAdmin.journal.filters.result'),
-              RESULTS.map((result) => ({ value: result, label: t(`aiAdmin.journal.results.${result}`) })),
-              t('aiAdmin.journal.filters.all'),
-            )}
-            {filterSelect(
-              'period',
-              t('aiAdmin.journal.filters.period'),
-              PERIODS.map((period) => ({ value: period, label: t(`aiAdmin.journal.periods.${period}`) })),
-              null,
-            )}
+            {filterChoices(t('aiAdmin.journal.filters.person'), personChoice)}
+            {filterChoices(t('aiAdmin.journal.filters.key'), keyChoice)}
+            {filterChoices(t('aiAdmin.journal.filters.result'), {
+              options: resultOptions,
+              value: resultOptions.filter((option) => filters.results.includes(option.id)),
+              onChange: (next) => setFilter({ results: RESULTS.filter((result) => next.some((option) => option.id === result)) }),
+              isOptionEqualToValue: (option, other) => option.id === other.id,
+            }, true)}
+            {/* One period at a time: the periods nest, so several would read as the longest. */}
+            <PropertyRow label={t('aiAdmin.journal.filters.period')} sx={{ minWidth: 0 }}>
+              <Select
+                variant="standard"
+                value={filters.period}
+                onChange={(event) => setFilter({ period: event.target.value as Period })}
+                sx={drawerSelectSx}
+                SelectDisplayProps={{ 'aria-label': t('aiAdmin.journal.filters.period') } as React.HTMLAttributes<HTMLDivElement>}
+              >
+                {PERIODS.map((period) => (
+                  <MenuItem key={period} value={period} sx={drawerMenuItemSx}>{t(`aiAdmin.journal.periods.${period}`)}</MenuItem>
+                ))}
+              </Select>
+            </PropertyRow>
           </Box>
 
           {journal.isLoading ? (

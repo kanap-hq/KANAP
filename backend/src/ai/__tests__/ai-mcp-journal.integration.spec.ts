@@ -11,6 +11,7 @@ import { AuditService } from '../../audit/audit.service';
 import { createBodyParsers } from '../../common/body-parsers';
 import { User } from '../../users/user.entity';
 import { AiApiKey } from '../ai-api-key.entity';
+import { AiApiKeysController } from '../ai-api-keys.controller';
 import { AiApiKeysService } from '../ai-api-keys.service';
 import { AiMcpController } from '../ai-mcp.controller';
 import { McpApiKeyAuthGuard } from '../auth/mcp-api-key-auth.guard';
@@ -174,6 +175,7 @@ async function withServer(seeds: Seed[], fn: (url: string) => Promise<void>): Pr
       assertPostAccess: async () => undefined,
       listToolJsonSchemas: async () => [{ name: 'search_all', description: 'Search KANAP.', parameters: { type: 'object' } }],
       assertCanExecute: async () => ({}),
+      assertCanReadAudit: async () => ({ rateLimitPerMinute: null }),
       explainRefusal: (apiKey: any, name: string) => exposureForRefusals.explainRefusal(apiKey, name),
     } as any,
     audit,
@@ -194,6 +196,16 @@ async function withServer(seeds: Seed[], fn: (url: string) => Promise<void>): Pr
       const ctx = { switchToHttp: () => ({ getRequest: () => req, getResponse: () => res }) } as any;
       await guard.canActivate(ctx);
       await controller.handlePost(req, res);
+    } catch (error) {
+      next(error);
+    }
+  });
+  // The journal of the calling key or connection (`GET /ai/mcp/audit`).
+  app.get('/ai/mcp/audit', async (req: any, res, next) => {
+    try {
+      const ctx = { switchToHttp: () => ({ getRequest: () => req, getResponse: () => res }) } as any;
+      await guard.canActivate(ctx);
+      res.json(await controller.listAudit(req, req.query));
     } catch (error) {
       next(error);
     }
@@ -381,7 +393,7 @@ async function testTenantsReadOnlyTheirOwnLines(a: Seed, b: Seed) {
   assert.equal(own[0].tools, 4);
 }
 
-async function testRefusedOAuthConnectionsAreJournaled(c: Seed, b: Seed) {
+async function testRefusedOAuthConnectionsAreJournaled(c: Seed, b: Seed): Promise<{ live: string; expired: string; owned: string }> {
   const live = await createGrant(c, new Date(Date.now() + 86_400_000));
   const expired = await createGrant(c, new Date(Date.now() - 60_000));
   const owned = await createGrant(c, new Date(Date.now() + 86_400_000));
@@ -457,6 +469,50 @@ async function testRefusedOAuthConnectionsAreJournaled(c: Seed, b: Seed) {
   // Nothing at tenant B's.
   assert.equal(await journalLines(b), linesOfB);
   assert.equal((await failedAuthentications(b)).length, auditOfB);
+  return { live, expired, owned };
+}
+
+// The journal's filters through both routes: the administrators' (`GET /ai/admin/mcp-audit`) takes
+// people, keys or connections and results as one value or several comma separated; the key's own
+// (`GET /ai/mcp/audit`) takes results the same way and reads only the calling key's lines.
+async function testFiltersTakeSeveralValues(c: Seed, grants: { live: string; expired: string; owned: string }) {
+  // A call accepted then failed, on the connection that still works.
+  await executor.run(c.tenantId, (manager) => audit.recordCall({ tenantId: c.tenantId, manager }, {
+    toolName: 'search_all', reason: 'error', message: 'The search failed.', userId: c.userId, apiKeyId: grants.owned,
+  }));
+  const adminRoute = new AiApiKeysController(executor, { assertSettingsAccess: async () => undefined } as any, apiKeys, audit);
+  const admin = async (query: Record<string, unknown>) =>
+    (await adminRoute.adminMcpAudit(query, { tenant: { id: c.tenantId }, user: { sub: c.userId } })).items;
+  const reasons = (items: any[]) => items.map((item) => item.reason).sort();
+
+  assert.deepEqual(reasons(await admin({ result: 'failed' })), ['error']);
+  assert.equal((await admin({ result: 'refused' })).length, 3);
+  assert.equal((await admin({ result: 'failed,refused' })).length, 4, 'several results, failed among them');
+  assert.deepEqual(reasons(await admin({ result: 'completed,failed' })), ['error']);
+  assert.deepEqual(reasons(await admin({ api_key_id: `${grants.owned},${grants.expired}` })), ['error', 'key_expired', 'owner_not_allowed']);
+  assert.deepEqual(reasons(await admin({ api_key_id: grants.live })), ['key_revoked'], 'one key as before');
+  assert.equal((await admin({ user_id: `${c.userId},${randomUUID()}` })).length, 4, 'several people');
+  assert.equal((await admin({ user_id: randomUUID() })).length, 0);
+  for (const bad of [{ result: 'refused,refused' }, { result: 'other' }, { api_key_id: [grants.live, grants.owned] }, { user_id: 'someone' }, { user_id: `${c.userId},${c.userId.toUpperCase()}` }]) {
+    const error = await admin(bad).then(() => null, (refused) => refused);
+    assert.equal(error?.getStatus?.(), 400, `${JSON.stringify(bad)} is refused`);
+  }
+
+  await withServer([c], async (url) => {
+    const token = accessToken(url, { sub: c.userId, tenantId: c.tenantId, grant: grants.owned });
+    const own = async (query: string) => {
+      const response = await fetch(`${url}/audit?${query}`, { headers: { authorization: `Bearer ${token}`, 'x-test-tenant': c.tenantId } });
+      return { status: response.status, body: await response.json() as any };
+    };
+    const both = await own('result=failed,refused');
+    assert.equal(both.status, 200, JSON.stringify(both.body));
+    assert.deepEqual(reasons(both.body.items), ['error', 'owner_not_allowed'], 'the calling connection\'s lines only');
+    assert.deepEqual(reasons((await own('result=refused')).body.items), ['owner_not_allowed']);
+    const other = await own(`api_key_id=${grants.expired}&result=refused,failed`);
+    assert.ok(other.body.items.every((item: any) => item.ai_api_key_id === grants.owned), 'another key named in the address is not read');
+    assert.equal((await own('result=refused,refused')).status, 400);
+    assert.equal((await own('result=refused&result=failed')).status, 400);
+  });
 }
 
 async function cleanup(seeds: Seed[]) {
@@ -487,7 +543,8 @@ async function run() {
     await testRefusalsAndRevokedKeyAreJournaled(a);
     await testListPagesAndFilters(a);
     await testTenantsReadOnlyTheirOwnLines(a, b);
-    await testRefusedOAuthConnectionsAreJournaled(c, b);
+    const grants = await testRefusedOAuthConnectionsAreJournaled(c, b);
+    await testFiltersTakeSeveralValues(c, grants);
   } finally {
     await cleanup(seeds);
     await dataSource.destroy();

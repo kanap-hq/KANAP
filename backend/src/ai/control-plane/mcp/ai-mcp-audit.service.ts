@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { validate as isUuid } from 'uuid';
+import { queryValues } from '../../../common/query-values';
 import { AiPolicyService } from '../../ai-policy.service';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { redirectHost } from '../../oauth/mcp-oauth.util';
@@ -68,13 +69,17 @@ export type AiMcpCallRecord = {
 };
 
 export type AiMcpAuditFilters = {
-  apiKeyId?: string | null;
-  userId?: string | null;
+  /**
+   * `apiKeyId`, `userId` and `result`: one value, or several comma separated, as the query string
+   * gives them (a key given twice arrives as a list and is refused).
+   */
+  apiKeyId?: unknown;
+  userId?: unknown;
   runId?: string | null;
   toolExecutionId?: string | null;
   capabilityName?: string | null;
   status?: string | null;
-  result?: string | null;
+  result?: unknown;
   from?: string | null;
   to?: string | null;
   limit?: number | null;
@@ -269,16 +274,22 @@ export class AiMcpAuditService {
       clauses.push(sql(`$${params.length}`));
     };
 
-    if (normalized.apiKeyId) add((p) => `run.ai_api_key_id = ${p}`, normalized.apiKeyId);
-    if (normalized.userId) add((p) => `run.user_id = ${p}`, normalized.userId);
+    if (normalized.apiKeyIds.length > 0) add((p) => `run.ai_api_key_id = ANY(${p}::uuid[])`, normalized.apiKeyIds);
+    if (normalized.userIds.length > 0) add((p) => `run.user_id = ANY(${p}::uuid[])`, normalized.userIds);
     if (normalized.runId) add((p) => `run.id = ${p}`, normalized.runId);
     if (normalized.toolExecutionId) add((p) => `tool.id = ${p}`, normalized.toolExecutionId);
     if (normalized.capabilityName) add((p) => `tool.capability_name = ${p}`, normalized.capabilityName);
     if (normalized.status) add((p) => `tool.status = ${p}`, normalized.status);
-    if (normalized.result === 'failed') {
-      clauses.push("tool.status NOT IN ('completed', 'refused', 'running')");
-    } else if (normalized.result) {
-      add((p) => `tool.status = ${p}`, normalized.result);
+    // `failed` covers every status but completed, refused and running; the others read as stored.
+    const exactResults = normalized.results.filter((result) => result !== 'failed');
+    if (normalized.results.length > 0) {
+      const branches: string[] = [];
+      if (normalized.results.includes('failed')) branches.push("tool.status NOT IN ('completed', 'refused', 'running')");
+      if (exactResults.length > 0) {
+        params.push(exactResults);
+        branches.push(`tool.status = ANY($${params.length}::text[])`);
+      }
+      clauses.push(`(${branches.join(' OR ')})`);
     }
     if (normalized.from) add((p) => `tool.created_at >= ${p}`, normalized.from);
     if (normalized.to) add((p) => `tool.created_at < ${p}`, normalized.to);
@@ -438,18 +449,14 @@ export class AiMcpAuditService {
     if (!Number.isInteger(offset) || offset < 0 || offset > MAX_OFFSET) {
       throw new BadRequestException(`offset must be an integer from 0 to ${MAX_OFFSET}.`);
     }
-    const result = this.optionalToken(filters.result, 'result');
-    if (result && !(MCP_AUDIT_RESULTS as readonly string[]).includes(result)) {
-      throw new BadRequestException(`result must be one of ${MCP_AUDIT_RESULTS.join(', ')}.`);
-    }
     return {
-      apiKeyId: this.optionalUuid(filters.apiKeyId, 'api_key_id'),
-      userId: this.optionalUuid(filters.userId, 'user_id'),
+      apiKeyIds: queryValues(filters.apiKeyId, 'api_key_id', 'uuid'),
+      userIds: queryValues(filters.userId, 'user_id', 'uuid'),
       runId: this.optionalUuid(filters.runId, 'run_id'),
       toolExecutionId: this.optionalUuid(filters.toolExecutionId, 'tool_execution_id'),
       capabilityName: this.optionalToken(filters.capabilityName, 'capability_name'),
       status: this.optionalToken(filters.status, 'status'),
-      result,
+      results: queryValues(filters.result, 'result', MCP_AUDIT_RESULTS),
       from: this.optionalDate(filters.from, 'from'),
       to: this.optionalDate(filters.to, 'to'),
       limit,
