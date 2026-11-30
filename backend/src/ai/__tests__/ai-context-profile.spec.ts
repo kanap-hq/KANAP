@@ -536,6 +536,21 @@ function testWhereASettingIsSetIsARead() {
     assert.equal(profile.promptMode, 'read', `${prompt}: ${profile.name}`);
     assert.equal(profile.toolNames[0], 'find_setting', `${prompt}: find_setting first`);
   }
+  // "Ou" (or), a "where" clause, a question followed by a write: the profile they had before find_setting.
+  for (const [prompt, expected] of [
+    ['Ou alors modifie la date de fin de PRJ-3 au 30 juin', 'write_business'],
+    ['Ou plutôt, change le statut de T-4 en terminé', 'write_task'],
+    ['Ou bien modifie le budget de BL-12 à 5000', 'write_financial'],
+    ['Où en est PRJ-3 ? Change son statut en terminé.', 'write_business'],
+    ['Où en est la tâche T-4 ? Modifie sa priorité en haute.', 'write_task'],
+    ['Where the status is draft, change it to active for the tasks of PRJ-3', 'write_task'],
+    ['Where do I set the owner of PRJ-3 to Alice? Just do it.', 'write_business'],
+    ['Wo der Status offen ist, ändere ihn auf erledigt für die Aufgaben von PRJ-3', 'entity_inspection'],
+    ['Donde el estado sea borrador, cámbialo a activo en las tareas de PRJ-3', 'entity_inspection'],
+    ['Where it says Alice, change the owner of PRJ-3 to Bob', 'write_business'],
+  ] as const) {
+    assert.equal(selectAiContextProfile(prompt).name, expected, prompt);
+  }
   // A change asked for stays a write; find_setting is still offered, to give the page.
   const change = selectAiContextProfile('Mets la devise de reporting à USD');
   assert.equal(change.promptMode, 'write');

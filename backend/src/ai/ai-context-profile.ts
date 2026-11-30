@@ -486,14 +486,18 @@ function isQuestion(rawText: string, text: string): boolean {
 }
 
 /**
- * A question about where a setting is set or changed, in the four languages: it starts with
- * "where" ("où", "wo", "dónde"), or names a page or menu to find, and a verb of setting or changing
- * follows. The answer is a page (find_setting), never a change.
+ * A single question about where a setting is set or changed, in the four languages: it starts with
+ * "where" ("où" with its accent, read on the raw text: "ou" is "or"; "wo", "dónde"), or names a
+ * page or menu to find; a verb of setting or changing follows; and it ends on its question mark,
+ * with no other sentence (no write asked after it, as "Où en est PRJ-3 ? Change son statut").
+ * The answer is a page (find_setting), never a change.
  */
-function isSettingLocationQuestion(text: string): boolean {
-  const start = /^\W*(?:ou|where|wo|donde|en donde|(?:dans|sur) quel(?:le)? (?:page|menu|ecran)|(?:on|in) which (?:page|menu|screen)|in welche[mr]? (?:seite|menu)|en que (?:pagina|menu))\b/;
+function isSettingLocationQuestion(rawText: string, text: string): boolean {
+  const raw = rawText.trim().toLowerCase();
+  if (!/^[^?.!]*\?$/.test(raw)) return false;
+  const start = /^\W*(?:où|where|wo|dónde|donde|en dónde|en donde|(?:dans|sur) quel(?:le)? (?:page|menu|écran|ecran)|(?:on|in) which (?:page|menu|screen)|in welche[mr]? (?:seite|menü|menu)|en qu[ée] (?:página|pagina|menú|menu))(?![\p{L}\d])/u;
   const verb = /\b(?:regl\w*|parametr\w*|configur\w*|modifi\w*|chang\w*|defini\w*|set|sets|setting|settings|einstell\w*|eingestellt|stellt|stelle|ander\w*|konfigur\w*|ajust\w*|cambi\w*|establec\w*)\b/;
-  return start.test(text) && verb.test(text);
+  return start.test(raw) && verb.test(text);
 }
 
 /** "Ouvre / déclare / signale un incident", "open / report / log an incident": a creation. */
@@ -1105,7 +1109,7 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
     return { profile: withWebCapability(PROFILES.read_query, needsWeb), explicitIntent: true };
   }
   // "Où se règle … ?", "Where is … set?", "Wo stellt man … ein?": where a setting is set, a read.
-  if (isSettingLocationQuestion(text)) {
+  if (isSettingLocationQuestion(raw, text)) {
     return { profile: PROFILES.read_query, explicitIntent: true };
   }
   // A column on a list, or a new sort, reshapes the answer. "Web links" here is the column,
