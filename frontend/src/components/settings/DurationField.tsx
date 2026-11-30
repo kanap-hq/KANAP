@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { isTransientSaveFailure } from '../../hooks/useAutosave';
 import { useLocale } from '../../i18n/useLocale';
 import { SettingField } from './SettingField';
-import type { SettingsAutosave } from './useSettingsAutosave';
+import { SETTINGS_NOTHING_SAVED, type SettingsAutosave } from './useSettingsAutosave';
 import { useRequestedValues } from './useRequestedValues';
 
 /** The units a duration is typed in. Seconds only show a value of the file that no unit holds whole. */
@@ -54,29 +54,28 @@ export interface DurationFieldProps {
   /** Sends a value (seconds, or null: back to the default). Rejects as the page's save does. */
   save: (value: number | null) => Promise<unknown>;
   /**
-   * Asked before a value is sent (a shorter retention): false keeps the stored value, nothing is
-   * sent. Resolves to whether to send.
+   * Asked once per entry before it is sent (a shorter retention), when the field is left: false
+   * keeps the stored value, nothing is sent. Resolves to whether to send.
    */
   confirm?: (value: number | null) => Promise<boolean>;
-  /**
-   * Sent only when the field is left (`hold`), never at a pause of typing: a value that asks a
-   * confirmation is confirmed once.
-   */
-  hold?: boolean;
 }
+
+type Entry = { text: string; unit: ShownUnit };
 
 /**
  * A duration of a settings page (settings-pages.md §4): a whole number and its unit, on
  * `SettingField`. The value is in seconds, in and out, shown in the largest unit that holds it
  * whole. Empty, the default shows in grey with its unit; emptying the field goes back to the default
- * (null). The number is sent at a pause of typing, the unit when chosen (both when the field is left
- * with `hold`). A value outside the bounds is refused under the field and never sent.
+ * (null).
  *
- * The number and the unit on screen always come from one source: the stored value, or the entry
- * being made (text and unit together). The stored value shows again, in its own form ("72 hours"
- * saved reads "3 days"), once the field is left. Escape drops an entry not sent yet: the stored value
- * shows again and nothing is sent; once sent, Escape does nothing. With `confirm`, nothing is under
- * way before the person confirms: the field asks when it is left, then sends.
+ * The number and its unit are one field. It is sent when the focus leaves the pair, or on Enter in
+ * the number; moving between the number and the unit, or opening the list of units (drawn outside
+ * the field), sends nothing. A pair outside the bounds is refused under the field and never sent.
+ * What shows comes from one source: the stored value, or the entry being made (text and unit
+ * together); once the pair is left and saved, the stored value shows in its own form ("72 hours"
+ * reads "3 days"). Escape drops an entry whose save has not started, whatever it waits for (the
+ * confirmation, another field's save): the stored value shows again and nothing is sent. With
+ * `confirm`, the entry is confirmed once, before it is queued: nothing is under way meanwhile.
  */
 export function DurationField({
   autosave,
@@ -93,7 +92,6 @@ export function DurationField({
   error,
   save,
   confirm,
-  hold = false,
 }: DurationFieldProps) {
   const { t } = useTranslation(['common']);
   const locale = useLocale();
@@ -103,13 +101,17 @@ export function DurationField({
   const storedText = stored ? String(stored.amount) : '';
   const storedUnit: ShownUnit = stored?.unit ?? shownDefault.unit;
   // The entry being made, text and unit together; null: the stored value shows.
-  const [entry, setEntry] = React.useState<{ text: string; unit: ShownUnit } | null>(null);
+  const [entry, setEntry] = React.useState<Entry | null>(null);
   const entryRef = React.useRef(entry);
   entryRef.current = entry;
+  const pairRef = React.useRef<HTMLDivElement | null>(null);
+  // The focus is in the pair (the number, the unit, or the list of units while it is open).
   const focusedRef = React.useRef(false);
-  // A save of the entry waits in the page's autosave and has not started; one has started.
-  const waitingRef = React.useRef(false);
-  const startedRef = React.useRef(false);
+  const menuOpenRef = React.useRef(false);
+  // The save of the current entry: queued (its seconds and whether it was dropped), or started.
+  const ticketRef = React.useRef<{ seconds: number | null; dropped: boolean; started: boolean } | null>(null);
+  // The seconds the person confirmed for the current entry: not asked again until it changes.
+  const confirmedRef = React.useRef<{ seconds: number | null } | null>(null);
   const [problem, setProblem] = React.useState<'bounds' | 'whole' | null>(null);
   const valueRef = React.useRef(value);
   valueRef.current = value;
@@ -133,100 +135,108 @@ export function DurationField({
     const seconds = Number(trimmed) * UNIT_SECONDS[inUnit];
     return seconds < min || seconds > max ? 'bounds' : seconds;
   };
-  const secondsOf = (current: { text: string; unit: ShownUnit } | null) => (current ? parse(current.text, current.unit) : valueRef.current);
 
-  // The stored value changed (an answer, someone else's change): it shows, unless an entry is
-  // being made in the field; left, the field shows it in its own form.
+  // The stored value changed (an answer, someone else's change): it shows, unless the pair has the
+  // focus; left, the pair shows it in its own form.
   React.useEffect(() => {
     if (focusedRef.current) return;
     setEntry(null);
     setProblem(null);
   }, [value]);
 
-  /** Back to the stored value: the entry is dropped. */
+  /** The save queued and not started is dropped: it will send nothing. */
+  const dropQueued = () => {
+    const ticket = ticketRef.current;
+    if (ticket && !ticket.started) {
+      ticket.dropped = true;
+      autosave.type(field, null);
+    }
+    ticketRef.current = null;
+  };
+
+  /** Back to the stored value: the entry is dropped, with its queued save. */
   const putBack = () => {
+    dropQueued();
+    confirmedRef.current = null;
     setEntry(null);
     setProblem(null);
   };
 
-  const send = (seconds: number | null) => async () => {
-    waitingRef.current = false;
-    startedRef.current = true;
-    try {
-      return await requested.send(field, seconds, () => save(seconds));
-    } catch (failure) {
-      if (!isTransientSaveFailure(failure)) putBack();
-      throw failure;
-    }
-  };
-
-  /** The save of an entry, or null: refused on the screen, or the value the server holds. */
-  const saveOf = (next: { text: string; unit: ShownUnit }) => {
-    const seconds = parse(next.text, next.unit);
-    setProblem(seconds === 'bounds' || seconds === 'whole' ? seconds : null);
-    if (seconds === 'bounds' || seconds === 'whole' || seconds === requested.held(field, value)) return { seconds: undefined, save: null };
-    return { seconds, save: send(seconds) };
-  };
-
-  const schedule = (next: { text: string; unit: ShownUnit }, how: 'type' | 'choose') => {
-    const { save: pending } = saveOf(next);
-    // A field that asks first, or that waits for its exit, is sent when left (`leave`).
-    if (hold || confirm) return;
-    waitingRef.current = !!pending;
-    if (how === 'type') autosave.type(field, pending);
-    else autosave.choose(field, pending);
+  /** A new entry: what was queued for the previous one is dropped, and its confirmation with it. */
+  const edit = (next: Entry) => {
+    dropQueued();
+    confirmedRef.current = null;
+    setProblem(null);
+    setEntry(next);
   };
 
   const onNumber = (typed: string) => {
     // A value of the file in seconds is typed over in the smallest unit offered.
-    const inUnit = unit === 'seconds' ? units[0] : unit;
-    const next = { text: typed, unit: inUnit };
-    startedRef.current = false;
-    setEntry(next);
-    schedule(next, 'type');
+    edit({ text: typed, unit: unit === 'seconds' ? units[0] : unit });
   };
 
-  const onUnit = (next: DurationUnit) => {
-    const changed = { text, unit: next as ShownUnit };
-    startedRef.current = false;
-    setEntry(changed);
-    if (hold || confirm) {
-      saveOf(changed);
+  const onUnit = (next: DurationUnit) => edit({ text, unit: next });
+
+  /** Sends the entry (the pair was left, or Enter): refused on the screen, confirmed once, queued once. */
+  const submit = async () => {
+    const current = entryRef.current;
+    if (!current) return;
+    const seconds = parse(current.text, current.unit);
+    if (seconds === 'bounds' || seconds === 'whole') {
+      setProblem(seconds);
       return;
     }
-    schedule(changed, 'choose');
+    setProblem(null);
+    // Queued or sent already: no second save.
+    if (ticketRef.current && Object.is(ticketRef.current.seconds, seconds)) return;
+    if (Object.is(seconds, requested.held(field, valueRef.current))) return;
+    if (confirm && !(confirmedRef.current && Object.is(confirmedRef.current.seconds, seconds))) {
+      const accepted = await confirm(seconds);
+      // Changed or dropped while the question was open: that entry is no longer the one on screen.
+      if (entryRef.current !== current) return;
+      if (!accepted) {
+        putBack();
+        return;
+      }
+      confirmedRef.current = { seconds };
+    }
+    const ticket = { seconds, dropped: false, started: false };
+    ticketRef.current = ticket;
+    autosave.choose(field, async () => {
+      if (ticket.dropped) return SETTINGS_NOTHING_SAVED;
+      ticket.started = true;
+      try {
+        return await requested.send(field, seconds, () => save(seconds));
+      } catch (failure) {
+        if (!isTransientSaveFailure(failure) && ticketRef.current === ticket) putBack();
+        throw failure;
+      }
+    });
   };
 
-  /** The field is left: a held or confirmed entry goes now, and the stored value shows in its own form. */
+  /** The focus left the pair: the entry goes, and the stored value shows in its own form once saved. */
   const leave = async () => {
     focusedRef.current = false;
     const current = entryRef.current;
-    if (hold || confirm) {
-      if (current) {
-        const { seconds, save: pending } = saveOf(current);
-        if (pending) {
-          if (confirm && !(await confirm(seconds ?? null))) {
-            putBack();
-            return;
-          }
-          autosave.choose(field, pending);
-          return;
-        }
-      }
-    } else {
-      autosave.commit();
-    }
-    // Saved already, or nothing to send: the stored value shows in its own form.
-    if (!current || secondsOf(current) === valueRef.current) setEntry(null);
+    await submit();
+    if (current && entryRef.current === current && Object.is(parse(current.text, current.unit), valueRef.current)) setEntry(null);
   };
 
-  /** Escape drops an entry not sent yet; once its save has started, it does nothing. */
+  const onBlur = (event: React.FocusEvent) => {
+    const next = event.relatedTarget as Node | null;
+    if (menuOpenRef.current || (next && pairRef.current?.contains(next))) return;
+    void leave();
+  };
+
   const onKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key !== 'Escape' || locked || !entryRef.current || startedRef.current) return;
-    if (waitingRef.current) {
-      waitingRef.current = false;
-      autosave.type(field, null);
+    if (locked) return;
+    if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
+      event.preventDefault();
+      void submit();
+      return;
     }
+    // Escape drops an entry whose save has not started; once started, it does nothing.
+    if (event.key !== 'Escape' || !entryRef.current || ticketRef.current?.started) return;
     putBack();
   };
 
@@ -244,18 +254,22 @@ export function DurationField({
     <SettingField label={label} hint={hint} error={shownError} locked={locked}>
       {({ readOnly, aria }) => (
         <>
-          <Stack direction="row" alignItems="center" spacing={1} onKeyDown={onKeyDown}>
+          <Stack
+            ref={pairRef}
+            direction="row"
+            alignItems="center"
+            spacing={1}
+            onKeyDown={onKeyDown}
+            onFocus={() => {
+              focusedRef.current = true;
+            }}
+            onBlur={onBlur}
+          >
             <TextField
               variant="standard"
               value={text}
               placeholder={number(shownDefault.amount)}
               onChange={(event) => onNumber(event.target.value)}
-              onFocus={() => {
-                focusedRef.current = true;
-              }}
-              onBlur={() => {
-                void leave();
-              }}
               error={!!shownError}
               InputProps={{ readOnly }}
               inputProps={{ 'aria-label': label, inputMode: 'numeric', ...aria }}
@@ -271,9 +285,13 @@ export function DurationField({
                 value={unit}
                 readOnly={readOnly}
                 onChange={(event) => onUnit(event.target.value as DurationUnit)}
+                onOpen={() => {
+                  menuOpenRef.current = true;
+                  focusedRef.current = true;
+                }}
+                // The list gives the focus back to the unit when it closes: still in the pair.
                 onClose={() => {
-                  if (hold || confirm) void leave();
-                  else autosave.commit();
+                  menuOpenRef.current = false;
                 }}
                 SelectDisplayProps={{ 'aria-label': unitLabel } as React.HTMLAttributes<HTMLDivElement>}
                 sx={{ width: DURATION_UNIT_WIDTH, fontSize: 13, color: empty ? 'kanap.text.tertiary' : 'kanap.text.primary' }}

@@ -8,6 +8,10 @@ import { KanapDialogProvider } from '../design';
 import { DurationField, durationParts, type DurationFieldProps } from './DurationField';
 import { useSettingsAutosave } from './useSettingsAutosave';
 
+// The number and its unit are one field: sent when the focus leaves the pair or on Enter, never at
+// a pause or at a change of unit; Escape drops an entry whose save has not started. What shows comes
+// from one source, and once the pair is left and saved it is the stored value in its own form.
+
 const MINUTE = 60;
 const HOUR = 3600;
 const DAY = 86_400;
@@ -15,78 +19,106 @@ const UNITS = ['minutes', 'hours', 'days'] as const;
 
 type Props = Partial<Omit<DurationFieldProps, 'autosave' | 'field'>>;
 
-function Harness(props: Props) {
+type Harness = {
+  initial: number | null;
+  /** The save of the field under test, before the stored value follows. */
+  save?: (value: number | null) => Promise<unknown>;
+  /** A second field of the page, whose save stays on its way until `finishOther` is called. */
+  withOther?: boolean;
+} & Props;
+
+let finishOther: () => void = () => undefined;
+
+/** A page whose stored values follow what the server answers, as the query's cache does. */
+function Page({ initial, save, withOther, ...props }: Harness) {
   const autosave = useSettingsAutosave();
+  const [stored, setStored] = React.useState<number | null>(initial);
+  const [other, setOther] = React.useState<number | null>(HOUR);
   return (
-    <DurationField
-      autosave={autosave}
-      field="session"
-      label="Inactivity before sign-out"
-      value={null}
-      defaultValue={4 * HOUR}
-      min={15 * MINUTE}
-      max={30 * DAY}
-      units={UNITS}
-      save={async () => undefined}
-      {...props}
-    />
+    <>
+      <DurationField
+        autosave={autosave}
+        field="session"
+        label="Inactivity before sign-out"
+        value={stored}
+        defaultValue={4 * HOUR}
+        min={15 * MINUTE}
+        max={30 * DAY}
+        units={UNITS}
+        save={async (next) => {
+          await save?.(next);
+          setStored(next);
+        }}
+        {...props}
+      />
+      {withOther && (
+        <DurationField
+          autosave={autosave}
+          field="other"
+          label="Invitation link"
+          value={other}
+          defaultValue={DAY}
+          min={HOUR}
+          max={30 * DAY}
+          units={UNITS}
+          save={(next) => new Promise<void>((resolve) => {
+            finishOther = () => {
+              setOther(next);
+              resolve();
+            };
+          })}
+        />
+      )}
+    </>
   );
 }
 
-function renderField(props: Props = {}) {
-  const view = (next: Props) => (
+function renderPage(harness: Harness) {
+  const view = (next: Harness) => (
     <ThemeProvider theme={createAppTheme('light')}>
       <KanapDialogProvider>
-        <Harness {...next} />
+        <Page {...next} />
       </KanapDialogProvider>
     </ThemeProvider>
   );
-  const result = render(view(props));
-  return { ...result, rerender: (next: Props) => result.rerender(view(next)) };
+  const result = render(view(harness));
+  return { ...result, rerender: (next: Harness) => result.rerender(view(next)) };
 }
 
-const number = () => screen.getByRole('textbox', { name: 'Inactivity before sign-out' }) as HTMLInputElement;
-const unitList = () => screen.getByRole('combobox', { name: 'Unit of Inactivity before sign-out' });
+const number = (name = 'Inactivity before sign-out') => screen.getByRole('textbox', { name }) as HTMLInputElement;
+const unitList = (name = 'Inactivity before sign-out') => screen.getByRole('combobox', { name: `Unit of ${name}` });
+const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 900)); });
+/** The focus leaves the pair for the page. */
+const leave = (element: Element = number()) => fireEvent.blur(element, { relatedTarget: document.body });
+const type = (text: string) => {
+  fireEvent.focus(number());
+  fireEvent.change(number(), { target: { value: text } });
+};
 
-async function chooseUnit(label: string) {
-  fireEvent.mouseDown(unitList());
-  fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: label }));
+/** Chooses a unit with the mouse: the list opens outside the field, which does not count as leaving. */
+async function chooseUnit(label: string, name?: string) {
+  const input = number(name);
+  fireEvent.mouseDown(unitList(name));
+  const listbox = await screen.findByRole('listbox');
+  leave(input);
+  fireEvent.click(within(listbox).getByRole('option', { name: label }));
+  fireEvent.focus(unitList(name));
 }
 
-/** A page whose stored value follows what the server answers, as the query's cache does. */
-function StoredHarness({ initial, save, ...props }: Props & { initial: number | null }) {
-  const autosave = useSettingsAutosave();
-  const [stored, setStored] = React.useState<number | null>(initial);
-  return (
-    <DurationField
-      autosave={autosave}
-      field="session"
-      label="Inactivity before sign-out"
-      value={stored}
-      defaultValue={4 * HOUR}
-      min={15 * MINUTE}
-      max={30 * DAY}
-      units={UNITS}
-      save={async (next) => {
-        await save?.(next);
-        setStored(next);
-      }}
-      {...props}
-    />
-  );
-}
+/** The value shown, as "<number> <unit>". */
+const shown = () => `${number().value} ${unitList().textContent}`;
+const formOf = (seconds: number) => {
+  const parts = durationParts(seconds, UNITS);
+  return `${parts.amount} ${parts.unit === 'seconds' ? 'seconds' : (parts.amount === 1 ? parts.unit.slice(0, -1) : parts.unit)}`;
+};
 
-function renderStored(initial: number | null, props: Props = {}) {
-  return render(
-    <ThemeProvider theme={createAppTheme('light')}>
-      <KanapDialogProvider>
-        <StoredHarness initial={initial} {...props} />
-      </KanapDialogProvider>
-    </ThemeProvider>,
-  );
+/** Puts the other field's save on its way: what the field under test queues waits behind it. */
+async function occupyTheQueue() {
+  fireEvent.focus(number('Invitation link'));
+  fireEvent.change(number('Invitation link'), { target: { value: '2' } });
+  leave(number('Invitation link'));
+  await settle();
 }
-
-const pause = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 900)); });
 
 describe('DurationField', () => {
   it('shows a value in the largest unit that holds it whole', () => {
@@ -94,56 +126,25 @@ describe('DurationField', () => {
     expect(durationParts(90 * MINUTE, UNITS)).toEqual({ amount: 90, unit: 'minutes' });
     expect(durationParts(2 * HOUR, UNITS)).toEqual({ amount: 2, unit: 'hours' });
     expect(durationParts(90, UNITS)).toEqual({ amount: 90, unit: 'seconds' });
-    const { rerender } = renderField({ value: 7 * DAY });
-    expect(number().value).toBe('7');
-    expect(unitList().textContent).toBe('days');
-    rerender({ value: 90 * MINUTE });
-    expect(number().value).toBe('90');
-    expect(unitList().textContent).toBe('minutes');
+    const { rerender } = renderPage({ initial: 7 * DAY });
+    expect(shown()).toBe('7 days');
+    rerender({ initial: 7 * DAY, value: 90 * MINUTE });
+    expect(shown()).toBe('90 minutes');
   });
 
   it('shows the default in grey with its unit while empty, and empties back to the default', async () => {
     const save = vi.fn(async (_value: number | null) => undefined);
-    const { rerender } = renderField({ save });
+    renderPage({ initial: 2 * HOUR, save });
+    type('');
+    leave();
+    await waitFor(() => expect(save).toHaveBeenCalledWith(null));
     expect(number().value).toBe('');
     expect(number().placeholder).toBe('4');
     expect(unitList().textContent).toBe('hours');
-    rerender({ save, value: 2 * HOUR });
-    fireEvent.focus(number());
-    fireEvent.change(number(), { target: { value: '' } });
-    fireEvent.blur(number());
-    await waitFor(() => expect(save).toHaveBeenCalledWith(null));
-  });
-
-  it('sends the number typed in its unit, in seconds, and the unit when chosen', async () => {
-    const save = vi.fn(async (_value: number | null) => undefined);
-    renderField({ save, value: 2 * HOUR });
-    fireEvent.focus(number());
-    fireEvent.change(number(), { target: { value: '3' } });
-    fireEvent.blur(number());
-    await waitFor(() => expect(save).toHaveBeenLastCalledWith(3 * HOUR));
-    await chooseUnit('days');
-    await waitFor(() => expect(save).toHaveBeenLastCalledWith(3 * DAY));
-    expect(save).toHaveBeenCalledTimes(2);
-  });
-
-  it('refuses a value outside its bounds under the field and sends nothing', async () => {
-    const save = vi.fn(async (_value: number | null) => undefined);
-    renderField({ save, value: HOUR });
-    fireEvent.focus(number());
-    await chooseUnit('minute'); // the list agrees with the number shown (1)
-    fireEvent.change(number(), { target: { value: '10' } });
-    fireEvent.blur(number());
-    expect(await screen.findByText('From 15 minutes to 30 days.')).toBeInTheDocument();
-    expect(number()).toHaveAttribute('aria-invalid', 'true');
-    fireEvent.change(number(), { target: { value: '1.5' } });
-    fireEvent.blur(number());
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
-    expect(save).not.toHaveBeenCalled();
   });
 
   it('shows a value of the file locked, in seconds when no unit holds it whole', () => {
-    renderField({ value: 90, locked: true });
+    renderPage({ initial: 90, locked: true });
     expect(number().value).toBe('90');
     expect(number()).toHaveAttribute('readonly');
     expect(screen.getByText('seconds')).toBeInTheDocument();
@@ -152,155 +153,209 @@ describe('DurationField', () => {
   });
 
   it('says a value of the file that cannot be read is ignored', () => {
-    renderField({ fileUnreadable: true });
+    renderPage({ initial: null, fileUnreadable: true });
     expect(screen.getByText('The value in the configuration file cannot be read and is ignored.')).toBeInTheDocument();
   });
 
   it('shows a single unit as text, and the refusal of the server under the field', () => {
-    renderField({ units: ['days'], value: 365 * DAY, defaultValue: 365 * DAY, min: 30 * DAY, max: 3650 * DAY, error: 'Not allowed.' });
+    renderPage({ initial: 365 * DAY, units: ['days'], defaultValue: 365 * DAY, min: 30 * DAY, max: 3650 * DAY, error: 'Not allowed.' });
     expect(number().value).toBe('365');
     expect(screen.getByText('days')).toBeInTheDocument();
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.getByText('Not allowed.')).toBeInTheDocument();
   });
 
-  it('with hold, sends only when the field is left, after its confirmation; refused, the stored value comes back', async () => {
+  it('sends nothing at a pause of typing, only when the pair is left', async () => {
     const save = vi.fn(async (_value: number | null) => undefined);
-    const confirm = vi.fn(async (_value: number | null) => false);
-    const props: Props = { units: ['days'], value: 365 * DAY, defaultValue: 365 * DAY, min: 30 * DAY, max: 3650 * DAY, hold: true, save, confirm };
-    renderField(props);
-    fireEvent.focus(number());
-    fireEvent.change(number(), { target: { value: '90' } });
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 900)); });
-    expect(confirm).not.toHaveBeenCalled();
+    renderPage({ initial: 2 * HOUR, save });
+    type('3');
+    await settle();
     expect(save).not.toHaveBeenCalled();
-    fireEvent.blur(number());
-    await waitFor(() => expect(confirm).toHaveBeenCalledWith(90 * DAY));
-    await waitFor(() => expect(number().value).toBe('365'));
-    expect(save).not.toHaveBeenCalled();
-
-    confirm.mockResolvedValue(true);
-    fireEvent.focus(number());
-    fireEvent.change(number(), { target: { value: '90' } });
-    fireEvent.blur(number());
-    await waitFor(() => expect(save).toHaveBeenCalledWith(90 * DAY));
-    expect(confirm).toHaveBeenCalledTimes(2);
+    leave();
+    await waitFor(() => expect(save).toHaveBeenCalledWith(3 * HOUR));
   });
-});
 
-describe('DurationField, number and unit from one source', () => {
-  // Typed in the unit on screen, saved, then read again without a reload: the form a reload shows.
-  it.each([
-    ['72 hours', 2 * HOUR, '72', '3', 'days'],
-    ['48 hours', 2 * HOUR, '48', '2', 'days'],
-    ['90 minutes', 30 * MINUTE, '90', '90', 'minutes'],
-    ['24 hours', 2 * HOUR, '24', '1', 'day'],
-    ['60 minutes', 30 * MINUTE, '60', '1', 'hour'],
-    ['7 days', 2 * DAY, '7', '7', 'days'],
-  ])('%s reads as the saved value once left', async (_name, initial, typed, amount, unitText) => {
+  it('says a number with decimals is not whole, keeps the bounds sentence for the rest, and sends none', async () => {
     const save = vi.fn(async (_value: number | null) => undefined);
-    renderStored(initial, { save });
-    fireEvent.focus(number());
-    fireEvent.change(number(), { target: { value: typed } });
-    fireEvent.blur(number());
-    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(number().value).toBe(amount));
-    expect(unitList().textContent).toBe(unitText);
-  });
-
-  it('keeps the entry whole while the field has the focus, then shows the saved form', async () => {
-    const save = vi.fn(async (_value: number | null) => undefined);
-    renderStored(2 * HOUR, { save });
-    fireEvent.focus(number());
-    fireEvent.change(number(), { target: { value: '72' } });
-    await pause();
-    expect(save).toHaveBeenCalledWith(72 * HOUR);
-    expect(number().value).toBe('72');
-    expect(unitList().textContent).toBe('hours');
-    fireEvent.blur(number());
-    await waitFor(() => expect(number().value).toBe('3'));
-    expect(unitList().textContent).toBe('days');
-  });
-});
-
-describe('DurationField, Escape', () => {
-  it('drops an entry typed and not sent yet: the stored value shows, nothing is sent', async () => {
-    const save = vi.fn(async (_value: number | null) => undefined);
-    renderStored(2 * HOUR, { save });
-    fireEvent.focus(number());
-    fireEvent.change(number(), { target: { value: '5' } });
-    fireEvent.keyDown(number(), { key: 'Escape' });
-    expect(number().value).toBe('2');
-    expect(unitList().textContent).toBe('hours');
-    await pause();
-    fireEvent.blur(number());
-    await pause();
-    expect(save).not.toHaveBeenCalled();
-  });
-
-  it('does nothing once the entry was sent', async () => {
-    const save = vi.fn(async (_value: number | null) => undefined);
-    renderStored(2 * HOUR, { save });
-    fireEvent.focus(number());
-    fireEvent.change(number(), { target: { value: '5' } });
-    await pause();
-    expect(save).toHaveBeenCalledWith(5 * HOUR);
-    fireEvent.keyDown(number(), { key: 'Escape' });
-    expect(number().value).toBe('5');
-    fireEvent.blur(number());
-    await waitFor(() => expect(number().value).toBe('5'));
-    expect(save).toHaveBeenCalledTimes(1);
-  });
-
-  it('undoes a change of unit not sent yet', async () => {
-    let finish!: () => void;
-    const save = vi.fn((_value: number | null) => new Promise<void>((resolve) => { finish = resolve; }));
-    renderStored(30 * MINUTE, { save });
-    fireEvent.focus(number());
-    fireEvent.change(number(), { target: { value: '45' } });
-    fireEvent.blur(number());
-    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
-    // A save is on its way: the unit chosen now waits behind it.
-    await chooseUnit('hours');
-    fireEvent.keyDown(unitList(), { key: 'Escape' });
-    await act(async () => { finish(); });
-    await pause();
-    expect(save).toHaveBeenCalledTimes(1);
-    expect(number().value).toBe('45');
-    expect(unitList().textContent).toBe('minutes');
-  });
-});
-
-describe('DurationField, refusals on the screen', () => {
-  it('says a number with decimals is not whole, and keeps the bounds sentence for the rest', async () => {
-    const save = vi.fn(async (_value: number | null) => undefined);
-    renderStored(2 * HOUR, { save });
-    fireEvent.focus(number());
+    renderPage({ initial: 2 * HOUR, save });
     for (const typed of ['1,5', '1.5']) {
-      fireEvent.change(number(), { target: { value: typed } });
+      type(typed);
+      leave();
       expect(await screen.findByText('A whole number.')).toBeInTheDocument();
     }
     for (const typed of ['abc', '-3', '0']) {
-      fireEvent.change(number(), { target: { value: typed } });
+      type(typed);
+      leave();
       expect(await screen.findByText('From 15 minutes to 30 days.')).toBeInTheDocument();
     }
-    await pause();
+    await settle();
     expect(save).not.toHaveBeenCalled();
   });
+});
 
-  it('refuses a change of unit that leaves the bounds, under the field and without sending', async () => {
+describe('DurationField, the number and its unit as one field', () => {
+  it('sends 4 hours changed to days then to 1 once, as 1 day: nobody wanted 4 days', async () => {
     const save = vi.fn(async (_value: number | null) => undefined);
-    renderStored(45 * MINUTE, { save });
+    renderPage({ initial: 4 * HOUR, save });
+    fireEvent.focus(number());
     await chooseUnit('days');
-    expect(await screen.findByText('From 15 minutes to 30 days.')).toBeInTheDocument();
-    await pause();
+    await settle();
     expect(save).not.toHaveBeenCalled();
+    fireEvent.focus(number());
+    fireEvent.change(number(), { target: { value: '1' } });
+    leave();
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(save).toHaveBeenCalledWith(DAY);
+    await waitFor(() => expect(shown()).toBe('1 day'));
   });
 
-  it('changes the unit of a number already there as a new entry: 30 minutes becomes 30 days', async () => {
+  it('sends nothing when 7 days is said again as 168 hours', async () => {
     const save = vi.fn(async (_value: number | null) => undefined);
-    renderStored(30 * MINUTE, { save });
+    renderPage({ initial: 7 * DAY, save });
+    fireEvent.focus(number());
+    await chooseUnit('hours');
+    fireEvent.focus(number());
+    fireEvent.change(number(), { target: { value: '168' } });
+    leave();
+    await settle();
+    expect(save).not.toHaveBeenCalled();
+    expect(shown()).toBe('7 days');
+  });
+
+  it('with the mouse: a unit chosen alone goes once the person clicks elsewhere', async () => {
+    const save = vi.fn(async (_value: number | null) => undefined);
+    renderPage({ initial: 30 * MINUTE, save });
     await chooseUnit('days');
+    await settle();
+    expect(save).not.toHaveBeenCalled();
+    leave(unitList());
     await waitFor(() => expect(save).toHaveBeenCalledWith(30 * DAY));
+  });
+
+  it('refuses a pair that leaves the bounds when left, under the field, without sending', async () => {
+    const save = vi.fn(async (_value: number | null) => undefined);
+    renderPage({ initial: 45 * MINUTE, save });
+    await chooseUnit('days');
+    leave(unitList());
+    expect(await screen.findByText('From 15 minutes to 30 days.')).toBeInTheDocument();
+    await settle();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  // Typed in the unit on screen, saved, then read again without a reload: the form a reload shows.
+  it.each([
+    ['72 hours', 2 * HOUR, '72', '3 days'],
+    ['48 hours', 2 * HOUR, '48', '2 days'],
+    ['90 minutes', 30 * MINUTE, '90', '90 minutes'],
+    ['24 hours', 2 * HOUR, '24', '1 day'],
+    ['60 minutes', 30 * MINUTE, '60', '1 hour'],
+    ['7 days', 2 * DAY, '7', '7 days'],
+  ])('%s reads as the saved value once left', async (_name, initial, typed, form) => {
+    const save = vi.fn(async (_value: number | null) => undefined);
+    renderPage({ initial, save });
+    type(typed);
+    leave();
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(shown()).toBe(form));
+  });
+
+  it('on Enter sends while the field keeps the entry whole, then shows the saved form once left', async () => {
+    const save = vi.fn(async (_value: number | null) => undefined);
+    renderPage({ initial: 2 * HOUR, save });
+    type('72');
+    fireEvent.keyDown(number(), { key: 'Enter' });
+    await waitFor(() => expect(save).toHaveBeenCalledWith(72 * HOUR));
+    expect(shown()).toBe('72 hours');
+    leave();
+    await waitFor(() => expect(shown()).toBe('3 days'));
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * Every state an entry waits in, crossed with every gesture. At the end, once everything has gone,
+ * two invariants hold in each case: what shows is the last value sent (the stored one when nothing
+ * went), and no entry was sent or confirmed more than once.
+ */
+describe('DurationField, waits crossed with gestures', () => {
+  type Wait = 'typing' | 'queue' | 'confirmed';
+  type Gesture = 'Escape' | 'leave' | 'come back and leave' | 'change the unit' | 'Enter';
+  const WAITS: Wait[] = ['typing', 'queue', 'confirmed'];
+  const GESTURES: Gesture[] = ['Escape', 'leave', 'come back and leave', 'change the unit', 'Enter'];
+  const cases = WAITS.flatMap((wait) => GESTURES.map((gesture) => [wait, gesture] as const));
+
+  it.each(cases)('waiting for %s, then %s', async (wait, gesture) => {
+    finishOther = () => undefined;
+    const initial = 2 * HOUR;
+    const sent: Array<number | null> = [];
+    const save = vi.fn(async (value: number | null) => { sent.push(value); });
+    const confirm = vi.fn(async (_value: number | null) => true);
+    renderPage({ initial, save, withOther: true, ...(wait === 'confirmed' ? { confirm } : {}) });
+
+    if (wait !== 'typing') await occupyTheQueue();
+    type('5');
+    // Queued behind the other field's save (confirmed first when the field asks).
+    if (wait !== 'typing') {
+      leave();
+      await settle();
+      expect(save).not.toHaveBeenCalled();
+    }
+
+    if (gesture === 'Escape') {
+      fireEvent.keyDown(number(), { key: 'Escape' });
+    } else if (gesture === 'leave') {
+      leave();
+    } else if (gesture === 'come back and leave') {
+      fireEvent.focus(number());
+      leave();
+    } else if (gesture === 'change the unit') {
+      await chooseUnit('days');
+      leave(unitList());
+    } else {
+      fireEvent.focus(number());
+      fireEvent.keyDown(number(), { key: 'Enter' });
+      leave();
+    }
+    await settle();
+    await act(async () => { finishOther(); });
+    await settle();
+    leave();
+    await settle();
+
+    expect(shown()).toBe(formOf(sent.length ? sent[sent.length - 1]! : initial));
+    expect(new Set(sent).size).toBe(sent.length);
+    expect(sent.length).toBeLessThanOrEqual(1);
+    const asked = confirm.mock.calls.map(([value]) => value);
+    expect(new Set(asked).size).toBe(asked.length);
+    if (gesture === 'Escape') expect(sent).toEqual([]);
+    else expect(sent).toEqual([gesture === 'change the unit' ? 5 * DAY : 5 * HOUR]);
+  });
+
+  it('asks a shorter retention once when the person comes back before it went (another save on its way)', async () => {
+    const save = vi.fn(async (_value: number | null) => undefined);
+    const confirm = vi.fn(async (_value: number | null) => true);
+    renderPage({ initial: 4 * HOUR, save, confirm, withOther: true });
+    await occupyTheQueue();
+    type('1');
+    leave();
+    await settle();
+    fireEvent.focus(number());
+    leave();
+    await settle();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    await act(async () => { finishOther(); });
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+  });
+
+  it('a confirmation refused or cancelled keeps the stored value and sends nothing', async () => {
+    const save = vi.fn(async (_value: number | null) => undefined);
+    const confirm = vi.fn(async (_value: number | null) => false);
+    renderPage({ initial: 4 * HOUR, save, confirm });
+    type('1');
+    leave();
+    await waitFor(() => expect(confirm).toHaveBeenCalledWith(HOUR));
+    await waitFor(() => expect(shown()).toBe('4 hours'));
+    await settle();
+    expect(save).not.toHaveBeenCalled();
   });
 });

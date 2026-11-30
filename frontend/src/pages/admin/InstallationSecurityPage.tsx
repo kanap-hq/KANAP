@@ -134,7 +134,6 @@ export default function InstallationSecurityPage() {
               error={refusal('sign_in_event_retention_days')}
               save={(seconds) => save('sign_in_event_retention_days')(seconds === null ? null : seconds / DAY)}
               confirm={confirmRetention}
-              hold
             />
           </SettingsSection>
         </>

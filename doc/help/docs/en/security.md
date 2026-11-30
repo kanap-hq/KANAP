@@ -13,7 +13,7 @@ On the hosted service, the durations apply to every workspace of the platform.
 
 ## Sessions and links
 
-Each duration is a whole number and a unit: minutes, hours or days. An empty field uses the default, shown in grey. Each change is saved as you type, with no restart.
+Each duration is a whole number and a unit: minutes, hours or days. An empty field uses the default, shown in grey. A duration is saved when you leave the field (the number and its unit together) or press **Enter**, with no restart. **Escape** drops a change not saved yet.
 
 | Setting | What it sets | Default | Allowed |
 |---------|--------------|---------|---------|
