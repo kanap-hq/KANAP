@@ -624,6 +624,10 @@ async function testTheToolForEveryAssistantUser() {
   const tools = registry({});
   const listed = tools.listRegisteredTools().find((tool) => tool.name === 'find_setting')!;
   assert.deepEqual([listed.category, listed.readOnly, listed.surfaces], ['discovery', true, ['chat', 'mcp']]);
+  // The results are leads: the model chooses the page, and a missing accessory word does not matter.
+  assert.match(listed.description, /leads ranked by likelihood\. Choose the page whose name and settings answer the question, not necessarily the first\./);
+  assert.match(listed.description, /ignore a missing word that only qualifies the question/);
+  assert.doesNotMatch(listed.description, /when no result holds every word/);
   for (const surface of ['chat', 'mcp'] as const) {
     const names = (await tools.listAvailableTools(context(surface, {}) as any)).map((tool) => tool.name);
     assert.ok(names.includes('find_setting'), `${surface}: offered to a person who reads nothing`);

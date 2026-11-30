@@ -53,7 +53,7 @@ export const MCP_SERVER_INSTRUCTIONS = [
   'To find a record, start with search_all (names, codes, references like APP-4 or MEM-4; cost centers, calendars, dimensions, contributors included). Call describe_entity_filters (fields) and get_filter_values (exact values) before query_entities or aggregate_entities. get_entity_detail and get_entity_context read one record.',
   'This server does not read the audit log or AI agents, and it reads roles and data access settings only for a person who administers users with access to all data: an empty answer about them is not "none". Exchange rates: query_entities on exchange_rates.',
   'Budget lines are one family, budget_lines: a question naming no nature covers OPEX and CAPEX. aggregate_entities lists their budget keys and computes FTE, cost per FTE and day rate per group (metric y_budget_cost_per_fte) directly.',
-  'Settings: find_setting (words_not_found: only a lead). How-to: user manual (list_help_topics, read_help_section), its url.',
+  'Settings: find_setting (ranked leads, words_not_found). How-to: user manual (list_help_topics, read_help_section), its url.',
 ].join('\n');
 
 /** The instructions of `initialize`, opened by the workspace the key or connection reads. */

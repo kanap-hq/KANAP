@@ -733,9 +733,9 @@ cards. `ai-settings-access.spec.ts` checks these on a table of persons. A result
 question (accents and case aside, the question read composed (NFC), the four languages at once, whatever the person's; a word
 of a field starts with it, a plural ending or a final vowel aside). Each says `words_found`
 and `words_not_found`, the words of the question it holds and those it does not, as written;
-the tool description, the chat prompt and the MCP instructions tell the model that a result
-without the word the question is about is a lead, and that when no result holds every word
-the setting was not found. Nothing comes back only when no word of the question is on any
+the tool description, the chat prompt and the MCP instructions tell the model that the results
+are leads ranked by likelihood, to choose the page whose name and settings answer the question,
+and to say that a setting was not found only when the missing word is that setting itself. Nothing comes back only when no word of the question is on any
 settings page. Words that name nothing ("settings", "mode", "where", the verbs of turning on,
 "to be" and "to be found") are left out on both sides. Best first, on one note: for each word found, its rarity on the settings pages (the square
 of ln(1 + pages / pages that hold it)) times the value of its best field, which is the field's

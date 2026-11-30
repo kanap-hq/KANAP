@@ -68,6 +68,10 @@ async function testStructuredReadGuidancePrefersQueryLayerTools() {
   });
 
   assert.match(prompt, /\bquery_entities\b/);
+  // find_setting gives leads: the model chooses the page, and says "not found" only for the setting asked.
+  assert.match(prompt, /leads ranked by likelihood: choose the page whose name and settings answer the question, not necessarily the first/);
+  assert.match(prompt, /When a word of `words_not_found` is the setting asked for itself, say that this setting was not found/);
+  assert.doesNotMatch(prompt, /when no result holds every word/);
   assert.match(prompt, /\baggregate_entities\b/);
   assert.match(prompt, /\bget_filter_values\b/);
   assert.match(prompt, /\bget_entity_comments\b/);
