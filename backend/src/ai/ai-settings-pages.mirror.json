@@ -1,0 +1,5408 @@
+{
+  "installation_operator": {
+    "kind": "byMode",
+    "onprem": {
+      "kind": "allOf",
+      "rules": [
+        {
+          "kind": "administrator"
+        },
+        {
+          "kind": "fullDataAccess"
+        }
+      ]
+    },
+    "cloud": {
+      "kind": "platformAdmin"
+    }
+  },
+  "pages": [
+    {
+      "id": "account.profile",
+      "scope": {
+        "cloud": "person",
+        "onprem": "person"
+      },
+      "module": null,
+      "path": "/settings",
+      "tab": {
+        "value": "profile",
+        "in": "path"
+      },
+      "href": "/settings/profile",
+      "open": {
+        "kind": "signedIn"
+      },
+      "change": {
+        "kind": "signedIn"
+      },
+      "availability": {},
+      "doc": {
+        "page": "fast-track/getting-started",
+        "section": "Profile tab"
+      },
+      "label": {
+        "en": "Profile",
+        "fr": "Profil",
+        "de": "Profil",
+        "es": "Perfil"
+      },
+      "menu": {
+        "en": [
+          "My account"
+        ],
+        "fr": [
+          "Mon compte"
+        ],
+        "de": [
+          "Mein Konto"
+        ],
+        "es": [
+          "Mi cuenta"
+        ]
+      },
+      "settings": [
+        {
+          "key": "settings:profile.fields.firstName",
+          "installation": false,
+          "label": {
+            "en": "First name",
+            "fr": "Prénom",
+            "de": "Vorname",
+            "es": "Nombre"
+          }
+        },
+        {
+          "key": "settings:profile.fields.lastName",
+          "installation": false,
+          "label": {
+            "en": "Last name",
+            "fr": "Nom",
+            "de": "Nachname",
+            "es": "Apellido"
+          }
+        },
+        {
+          "key": "settings:profile.fields.jobTitle",
+          "installation": false,
+          "label": {
+            "en": "Job title",
+            "fr": "Poste",
+            "de": "Position",
+            "es": "Cargo"
+          }
+        },
+        {
+          "key": "settings:profile.fields.businessPhone",
+          "installation": false,
+          "label": {
+            "en": "Business phone",
+            "fr": "Téléphone professionnel",
+            "de": "Geschäftstelefon",
+            "es": "Teléfono profesional"
+          }
+        },
+        {
+          "key": "settings:profile.fields.mobilePhone",
+          "installation": false,
+          "label": {
+            "en": "Mobile phone",
+            "fr": "Téléphone portable",
+            "de": "Mobiltelefon",
+            "es": "Teléfono móvil"
+          }
+        },
+        {
+          "key": "settings:profile.fields.language",
+          "installation": false,
+          "label": {
+            "en": "Language",
+            "fr": "Langue",
+            "de": "Sprache",
+            "es": "Idioma"
+          }
+        }
+      ]
+    },
+    {
+      "id": "account.notifications",
+      "scope": {
+        "cloud": "person",
+        "onprem": "person"
+      },
+      "module": null,
+      "path": "/settings",
+      "tab": {
+        "value": "notifications",
+        "in": "path"
+      },
+      "href": "/settings/notifications",
+      "open": {
+        "kind": "signedIn"
+      },
+      "change": {
+        "kind": "signedIn"
+      },
+      "availability": {},
+      "doc": {
+        "page": "fast-track/getting-started",
+        "section": "Notifications tab"
+      },
+      "label": {
+        "en": "Notifications",
+        "fr": "Notifications",
+        "de": "Benachrichtigungen",
+        "es": "Notificaciones"
+      },
+      "menu": {
+        "en": [
+          "My account"
+        ],
+        "fr": [
+          "Mon compte"
+        ],
+        "de": [
+          "Mein Konto"
+        ],
+        "es": [
+          "Mi cuenta"
+        ]
+      },
+      "settings": [
+        {
+          "key": "settings:notifications.emailNotifications",
+          "installation": false,
+          "label": {
+            "en": "Email notifications",
+            "fr": "Notifications par e-mail",
+            "de": "E-Mail-Benachrichtigungen",
+            "es": "Notificaciones por correo electrónico"
+          }
+        },
+        {
+          "key": "settings:notifications.tasks.title",
+          "installation": false,
+          "label": {
+            "en": "Task notifications",
+            "fr": "Notifications des tâches",
+            "de": "Aufgaben-Benachrichtigungen",
+            "es": "Notificaciones de tareas"
+          }
+        },
+        {
+          "key": "settings:notifications.portfolio.title",
+          "installation": false,
+          "label": {
+            "en": "Portfolio notifications",
+            "fr": "Notifications du portefeuille",
+            "de": "Portfolio-Benachrichtigungen",
+            "es": "Notificaciones del portafolio"
+          }
+        },
+        {
+          "key": "settings:notifications.budget.title",
+          "installation": false,
+          "label": {
+            "en": "Budget notifications",
+            "fr": "Notifications budgétaires",
+            "de": "Budget-Benachrichtigungen",
+            "es": "Notificaciones presupuestarias"
+          }
+        },
+        {
+          "key": "settings:notifications.budget.expirationWarnings",
+          "installation": false,
+          "label": {
+            "en": "Expiration warnings",
+            "fr": "Alertes d'expiration",
+            "de": "Ablaufwarnungen",
+            "es": "Alertas de vencimiento"
+          }
+        }
+      ]
+    },
+    {
+      "id": "account.appearance",
+      "scope": {
+        "cloud": "person",
+        "onprem": "person"
+      },
+      "module": null,
+      "path": "/settings",
+      "tab": {
+        "value": "appearance",
+        "in": "path"
+      },
+      "href": "/settings/appearance",
+      "open": {
+        "kind": "signedIn"
+      },
+      "change": {
+        "kind": "signedIn"
+      },
+      "availability": {},
+      "doc": {
+        "page": "fast-track/getting-started",
+        "section": "Appearance tab"
+      },
+      "label": {
+        "en": "Appearance",
+        "fr": "Apparence",
+        "de": "Darstellung",
+        "es": "Apariencia"
+      },
+      "menu": {
+        "en": [
+          "My account"
+        ],
+        "fr": [
+          "Mon compte"
+        ],
+        "de": [
+          "Mein Konto"
+        ],
+        "es": [
+          "Mi cuenta"
+        ]
+      },
+      "settings": [
+        {
+          "key": "settings:appearance.light",
+          "installation": false,
+          "label": {
+            "en": "Light",
+            "fr": "Clair",
+            "de": "Hell",
+            "es": "Claro"
+          }
+        },
+        {
+          "key": "settings:appearance.dark",
+          "installation": false,
+          "label": {
+            "en": "Dark",
+            "fr": "Sombre",
+            "de": "Dunkel",
+            "es": "Oscuro"
+          }
+        },
+        {
+          "key": "settings:appearance.system",
+          "installation": false,
+          "label": {
+            "en": "System",
+            "fr": "Système",
+            "de": "System",
+            "es": "Sistema"
+          }
+        }
+      ]
+    },
+    {
+      "id": "account.connected-apps",
+      "scope": {
+        "cloud": "person",
+        "onprem": "person"
+      },
+      "module": null,
+      "path": "/settings",
+      "tab": {
+        "value": "connected-apps",
+        "in": "path"
+      },
+      "href": "/settings/connected-apps",
+      "open": {
+        "kind": "level",
+        "resource": "ai_mcp",
+        "level": "reader"
+      },
+      "change": {
+        "kind": "level",
+        "resource": "ai_mcp",
+        "level": "reader"
+      },
+      "availability": {
+        "features": [
+          "aiMcp"
+        ]
+      },
+      "doc": {
+        "page": "connected-apps"
+      },
+      "label": {
+        "en": "Connected apps",
+        "fr": "Applications connectées",
+        "de": "Verbundene Apps",
+        "es": "Aplicaciones conectadas"
+      },
+      "menu": {
+        "en": [
+          "My account"
+        ],
+        "fr": [
+          "Mon compte"
+        ],
+        "de": [
+          "Mein Konto"
+        ],
+        "es": [
+          "Mi cuenta"
+        ]
+      },
+      "settings": [
+        {
+          "key": "settings:connectedApps.title",
+          "installation": false,
+          "label": {
+            "en": "Connected applications",
+            "fr": "Applications connectées",
+            "de": "Verbundene Anwendungen",
+            "es": "Aplicaciones conectadas"
+          }
+        },
+        {
+          "key": "settings:connectedApps.apiKeys",
+          "installation": false,
+          "label": {
+            "en": "API keys",
+            "fr": "Clés API",
+            "de": "API-Schlüssel",
+            "es": "Claves API"
+          }
+        },
+        {
+          "key": "settings:connectedApps.disconnect",
+          "installation": false,
+          "label": {
+            "en": "Disconnect",
+            "fr": "Déconnecter",
+            "de": "Trennen",
+            "es": "Desconectar"
+          }
+        },
+        {
+          "key": "settings:connectedApps.revoke",
+          "installation": false,
+          "label": {
+            "en": "Revoke",
+            "fr": "Révoquer",
+            "de": "Widerrufen",
+            "es": "Revocar"
+          }
+        }
+      ]
+    },
+    {
+      "id": "account.about",
+      "scope": {
+        "cloud": "person",
+        "onprem": "person"
+      },
+      "module": null,
+      "path": "/settings",
+      "tab": {
+        "value": "about",
+        "in": "path"
+      },
+      "href": "/settings/about",
+      "open": {
+        "kind": "signedIn"
+      },
+      "change": {
+        "kind": "signedIn"
+      },
+      "availability": {},
+      "doc": {
+        "page": "fast-track/getting-started"
+      },
+      "label": {
+        "en": "About",
+        "fr": "À propos",
+        "de": "Über",
+        "es": "Acerca de"
+      },
+      "menu": {
+        "en": [
+          "My account"
+        ],
+        "fr": [
+          "Mon compte"
+        ],
+        "de": [
+          "Mein Konto"
+        ],
+        "es": [
+          "Mi cuenta"
+        ]
+      },
+      "settings": [
+        {
+          "key": "settings:about.license",
+          "installation": false,
+          "label": {
+            "en": "Source code under the AGPL-3.0 license",
+            "fr": "Code source sous licence AGPL-3.0",
+            "de": "Quellcode unter der AGPL-3.0-Lizenz",
+            "es": "Código fuente bajo licencia AGPL-3.0"
+          }
+        },
+        {
+          "key": "settings:about.releaseNotes",
+          "installation": false,
+          "label": {
+            "en": "Release notes",
+            "fr": "Notes de version",
+            "de": "Versionshinweise",
+            "es": "Notas de la versión"
+          }
+        },
+        {
+          "key": "settings:about.docs",
+          "installation": false,
+          "label": {
+            "en": "Documentation",
+            "fr": "Documentation",
+            "de": "Dokumentation",
+            "es": "Documentación"
+          }
+        }
+      ]
+    },
+    {
+      "id": "home.personalize",
+      "scope": {
+        "cloud": "person",
+        "onprem": "person"
+      },
+      "module": null,
+      "path": "/",
+      "tab": null,
+      "href": "/",
+      "open": {
+        "kind": "signedIn"
+      },
+      "change": {
+        "kind": "signedIn"
+      },
+      "availability": {},
+      "doc": {
+        "page": "my-dashboard",
+        "section": "Dashboard tiles"
+      },
+      "label": {
+        "en": "Customize the home page",
+        "fr": "Personnaliser l'accueil",
+        "de": "Startseite anpassen",
+        "es": "Personalizar la página de inicio"
+      },
+      "menu": {
+        "en": [],
+        "fr": [],
+        "de": [],
+        "es": []
+      },
+      "settings": [
+        {
+          "key": "common:dashboard.customize.addTile",
+          "installation": false,
+          "label": {
+            "en": "Add a tile",
+            "fr": "Ajouter une tuile",
+            "de": "Kachel hinzufügen",
+            "es": "Añadir un mosaico"
+          }
+        },
+        {
+          "key": "common:dashboard.customize.hideTile",
+          "installation": false,
+          "label": {
+            "en": "Hide the tile",
+            "fr": "Masquer la tuile",
+            "de": "Kachel ausblenden",
+            "es": "Ocultar el mosaico"
+          }
+        },
+        {
+          "key": "common:dashboard.customize.tileOptions",
+          "installation": false,
+          "label": {
+            "en": "Tile options",
+            "fr": "Options de la tuile",
+            "de": "Kacheloptionen",
+            "es": "Opciones del mosaico"
+          }
+        },
+        {
+          "key": "common:dashboard.customize.hideSection",
+          "installation": false,
+          "label": {
+            "en": "Hide the section",
+            "fr": "Masquer la section",
+            "de": "Abschnitt ausblenden",
+            "es": "Ocultar la sección"
+          }
+        }
+      ]
+    },
+    {
+      "id": "budget.settings-home",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "budget",
+      "path": "/ops/operations",
+      "tab": null,
+      "href": "/ops/operations",
+      "open": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "fullDataAccess"
+          },
+          {
+            "kind": "anyOf",
+            "rules": [
+              {
+                "kind": "level",
+                "resource": "budget_ops",
+                "level": "reader"
+              },
+              {
+                "kind": "level",
+                "resource": "budget",
+                "level": "admin"
+              },
+              {
+                "kind": "allOf",
+                "rules": [
+                  {
+                    "kind": "anyOf",
+                    "rules": [
+                      {
+                        "kind": "level",
+                        "resource": "budget",
+                        "level": "reader"
+                      },
+                      {
+                        "kind": "level",
+                        "resource": "budget_ops",
+                        "level": "reader"
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "anyOf",
+                    "rules": [
+                      {
+                        "kind": "level",
+                        "resource": "companies",
+                        "level": "admin"
+                      },
+                      {
+                        "kind": "level",
+                        "resource": "departments",
+                        "level": "admin"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "change": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "fullDataAccess"
+          },
+          {
+            "kind": "anyOf",
+            "rules": [
+              {
+                "kind": "level",
+                "resource": "budget_ops",
+                "level": "admin"
+              },
+              {
+                "kind": "level",
+                "resource": "budget",
+                "level": "admin"
+              },
+              {
+                "kind": "allOf",
+                "rules": [
+                  {
+                    "kind": "anyOf",
+                    "rules": [
+                      {
+                        "kind": "level",
+                        "resource": "budget",
+                        "level": "reader"
+                      },
+                      {
+                        "kind": "level",
+                        "resource": "budget_ops",
+                        "level": "reader"
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "anyOf",
+                    "rules": [
+                      {
+                        "kind": "level",
+                        "resource": "companies",
+                        "level": "admin"
+                      },
+                      {
+                        "kind": "level",
+                        "resource": "departments",
+                        "level": "admin"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "availability": {},
+      "doc": {
+        "page": "budget-operations"
+      },
+      "label": {
+        "en": "Settings",
+        "fr": "Paramètres",
+        "de": "Einstellungen",
+        "es": "Configuración"
+      },
+      "menu": {
+        "en": [
+          "Budget management"
+        ],
+        "fr": [
+          "Gestion budgétaire"
+        ],
+        "de": [
+          "Budgetverwaltung"
+        ],
+        "es": [
+          "Gestión presupuestaria"
+        ]
+      },
+      "settings": [
+        {
+          "key": "ops:operations.cards.currencyTitle",
+          "installation": false,
+          "label": {
+            "en": "Currencies",
+            "fr": "Devises",
+            "de": "Währungen",
+            "es": "Monedas"
+          }
+        },
+        {
+          "key": "ops:operations.cards.budgetColumnsTitle",
+          "installation": false,
+          "label": {
+            "en": "Budget columns",
+            "fr": "Colonnes budgétaires",
+            "de": "Budgetspalten",
+            "es": "Columnas presupuestarias"
+          }
+        },
+        {
+          "key": "ops:operations.cards.freezeTitle",
+          "installation": false,
+          "label": {
+            "en": "Freeze / unfreeze data",
+            "fr": "Geler / dégeler les données",
+            "de": "Daten einfrieren / auftauen",
+            "es": "Congelar / descongelar datos"
+          }
+        },
+        {
+          "key": "ops:operations.cards.copyBudgetTitle",
+          "installation": false,
+          "label": {
+            "en": "Copy budget columns",
+            "fr": "Copier les colonnes budgétaires",
+            "de": "Budgetspalten kopieren",
+            "es": "Copiar columnas presupuestarias"
+          }
+        }
+      ]
+    },
+    {
+      "id": "budget.currency",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "budget",
+      "path": "/ops/operations/currency",
+      "tab": null,
+      "href": "/ops/operations/currency",
+      "open": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "fullDataAccess"
+          },
+          {
+            "kind": "level",
+            "resource": "budget_ops",
+            "level": "reader"
+          }
+        ]
+      },
+      "change": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "fullDataAccess"
+          },
+          {
+            "kind": "level",
+            "resource": "budget_ops",
+            "level": "admin"
+          }
+        ]
+      },
+      "availability": {},
+      "doc": {
+        "page": "currencies"
+      },
+      "label": {
+        "en": "Currencies",
+        "fr": "Devises",
+        "de": "Währungen",
+        "es": "Monedas"
+      },
+      "menu": {
+        "en": [
+          "Budget management",
+          "Settings"
+        ],
+        "fr": [
+          "Gestion budgétaire",
+          "Paramètres"
+        ],
+        "de": [
+          "Budgetverwaltung",
+          "Einstellungen"
+        ],
+        "es": [
+          "Gestión presupuestaria",
+          "Configuración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "ops:operations.currency.reportingCurrency",
+          "installation": false,
+          "label": {
+            "en": "Reporting currency",
+            "fr": "Devise de reporting",
+            "de": "Reporting-Währung",
+            "es": "Moneda de reporting"
+          }
+        },
+        {
+          "key": "ops:operations.currency.defaultCurrency",
+          "installation": false,
+          "label": {
+            "en": "Default currency",
+            "fr": "Devise par défaut",
+            "de": "Standardwährung",
+            "es": "Moneda predeterminada"
+          }
+        },
+        {
+          "key": "ops:operations.currency.allowedCurrencies",
+          "installation": false,
+          "label": {
+            "en": "Allowed currencies",
+            "fr": "Devises autorisées",
+            "de": "Erlaubte Währungen",
+            "es": "Monedas permitidas"
+          }
+        },
+        {
+          "key": "ops:operations.currency.fxRatesTitle",
+          "installation": false,
+          "label": {
+            "en": "Exchange rates",
+            "fr": "Taux de change",
+            "de": "Wechselkurse",
+            "es": "Tipos de cambio"
+          }
+        }
+      ]
+    },
+    {
+      "id": "budget.columns",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "budget",
+      "path": "/ops/operations/columns",
+      "tab": null,
+      "href": "/ops/operations/columns",
+      "open": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "fullDataAccess"
+          },
+          {
+            "kind": "level",
+            "resource": "budget_ops",
+            "level": "reader"
+          }
+        ]
+      },
+      "change": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "fullDataAccess"
+          },
+          {
+            "kind": "level",
+            "resource": "budget_ops",
+            "level": "admin"
+          }
+        ]
+      },
+      "availability": {},
+      "doc": {
+        "page": "budget-operations",
+        "section": "Budget columns"
+      },
+      "label": {
+        "en": "Budget columns",
+        "fr": "Colonnes budgétaires",
+        "de": "Budgetspalten",
+        "es": "Columnas presupuestarias"
+      },
+      "menu": {
+        "en": [
+          "Budget management",
+          "Settings"
+        ],
+        "fr": [
+          "Gestion budgétaire",
+          "Paramètres"
+        ],
+        "de": [
+          "Budgetverwaltung",
+          "Einstellungen"
+        ],
+        "es": [
+          "Gestión presupuestaria",
+          "Configuración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "ops:operations.budgetColumnsSettings.name",
+          "installation": false,
+          "label": {
+            "en": "Name",
+            "fr": "Nom",
+            "de": "Name",
+            "es": "Nombre"
+          }
+        },
+        {
+          "key": "ops:operations.budgetColumnsSettings.shown",
+          "installation": false,
+          "label": {
+            "en": "Shown",
+            "fr": "Affichée",
+            "de": "Angezeigt",
+            "es": "Visible"
+          }
+        },
+        {
+          "key": "ops:operations.budgetColumnsSettings.follows",
+          "installation": false,
+          "label": {
+            "en": "Follows the spread and the lines",
+            "fr": "Suit la répartition et les lignes",
+            "de": "Folgt Verteilung und Zeilen",
+            "es": "Sigue el reparto y las líneas"
+          }
+        },
+        {
+          "key": "ops:operations.budgetColumnsSettings.default",
+          "installation": false,
+          "label": {
+            "en": "Default",
+            "fr": "Par défaut",
+            "de": "Standard",
+            "es": "Por defecto"
+          }
+        }
+      ]
+    },
+    {
+      "id": "budget.allocation-default",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "budget",
+      "path": "/ops/operations/allocation-default",
+      "tab": null,
+      "href": "/ops/operations/allocation-default",
+      "open": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "fullDataAccess"
+          },
+          {
+            "kind": "level",
+            "resource": "budget_ops",
+            "level": "reader"
+          }
+        ]
+      },
+      "change": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "fullDataAccess"
+          },
+          {
+            "kind": "level",
+            "resource": "budget_ops",
+            "level": "admin"
+          }
+        ]
+      },
+      "availability": {},
+      "doc": {
+        "page": "budget-operations",
+        "section": "Default Allocation Method"
+      },
+      "label": {
+        "en": "Default allocation method",
+        "fr": "Méthode de ventilation par défaut",
+        "de": "Standard-Zuordnungsmethode",
+        "es": "Método de asignación por defecto"
+      },
+      "menu": {
+        "en": [
+          "Budget management",
+          "Settings"
+        ],
+        "fr": [
+          "Gestion budgétaire",
+          "Paramètres"
+        ],
+        "de": [
+          "Budgetverwaltung",
+          "Einstellungen"
+        ],
+        "es": [
+          "Gestión presupuestaria",
+          "Configuración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "ops:operations.allocationDefault.method",
+          "installation": false,
+          "label": {
+            "en": "Default method",
+            "fr": "Méthode par défaut",
+            "de": "Standardmethode",
+            "es": "Método por defecto"
+          }
+        },
+        {
+          "key": "ops:operations.allocationDefault.mode",
+          "installation": false,
+          "label": {
+            "en": "Company scope",
+            "fr": "Périmètre des sociétés",
+            "de": "Geltungsbereich der Unternehmen",
+            "es": "Ámbito de las sociedades"
+          }
+        },
+        {
+          "key": "ops:operations.allocationDefault.companies",
+          "installation": false,
+          "label": {
+            "en": "Companies",
+            "fr": "Sociétés",
+            "de": "Unternehmen",
+            "es": "Sociedades"
+          }
+        },
+        {
+          "key": "ops:operations.allocationDefault.year",
+          "installation": false,
+          "label": {
+            "en": "Fiscal year",
+            "fr": "Exercice",
+            "de": "Geschäftsjahr",
+            "es": "Ejercicio"
+          }
+        }
+      ]
+    },
+    {
+      "id": "budget.freeze",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "budget",
+      "path": "/ops/operations/freeze",
+      "tab": null,
+      "href": "/ops/operations/freeze",
+      "open": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "fullDataAccess"
+          },
+          {
+            "kind": "level",
+            "resource": "budget_ops",
+            "level": "reader"
+          }
+        ]
+      },
+      "change": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "fullDataAccess"
+          },
+          {
+            "kind": "level",
+            "resource": "budget_ops",
+            "level": "admin"
+          }
+        ]
+      },
+      "availability": {},
+      "doc": {
+        "page": "budget-operations",
+        "section": "Freeze / Unfreeze Data"
+      },
+      "label": {
+        "en": "Freeze / unfreeze data",
+        "fr": "Geler / dégeler les données",
+        "de": "Daten einfrieren / auftauen",
+        "es": "Congelar / descongelar datos"
+      },
+      "menu": {
+        "en": [
+          "Budget management",
+          "Settings"
+        ],
+        "fr": [
+          "Gestion budgétaire",
+          "Paramètres"
+        ],
+        "de": [
+          "Budgetverwaltung",
+          "Einstellungen"
+        ],
+        "es": [
+          "Gestión presupuestaria",
+          "Configuración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "ops:operations.freeze.column",
+          "installation": false,
+          "label": {
+            "en": "Column",
+            "fr": "Colonne",
+            "de": "Spalte",
+            "es": "Columna"
+          }
+        },
+        {
+          "key": "ops:operations.freeze.freezeBoth",
+          "installation": false,
+          "label": {
+            "en": "Freeze both",
+            "fr": "Geler les deux",
+            "de": "Beide einfrieren",
+            "es": "Congelar ambas"
+          }
+        },
+        {
+          "key": "ops:operations.freeze.frozen",
+          "installation": false,
+          "label": {
+            "en": "Frozen",
+            "fr": "Gelé",
+            "de": "Eingefroren",
+            "es": "Congelado"
+          }
+        }
+      ]
+    },
+    {
+      "id": "budget.copy-budget",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "budget",
+      "path": "/ops/operations/copy-budget",
+      "tab": null,
+      "href": "/ops/operations/copy-budget",
+      "open": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "fullDataAccess"
+          },
+          {
+            "kind": "level",
+            "resource": "budget",
+            "level": "admin"
+          }
+        ]
+      },
+      "change": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "fullDataAccess"
+          },
+          {
+            "kind": "level",
+            "resource": "budget",
+            "level": "admin"
+          }
+        ]
+      },
+      "availability": {},
+      "doc": {
+        "page": "budget-operations",
+        "section": "Copy Budget Columns"
+      },
+      "label": {
+        "en": "Copy budget columns",
+        "fr": "Copier les colonnes budgétaires",
+        "de": "Budgetspalten kopieren",
+        "es": "Copiar columnas presupuestarias"
+      },
+      "menu": {
+        "en": [
+          "Budget management",
+          "Settings"
+        ],
+        "fr": [
+          "Gestion budgétaire",
+          "Paramètres"
+        ],
+        "de": [
+          "Budgetverwaltung",
+          "Einstellungen"
+        ],
+        "es": [
+          "Gestión presupuestaria",
+          "Configuración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "ops:operations.copyBudget.amounts",
+          "installation": false,
+          "label": {
+            "en": "Amounts",
+            "fr": "Montants",
+            "de": "Beträge",
+            "es": "Importes"
+          }
+        },
+        {
+          "key": "ops:operations.copyBudget.allocations",
+          "installation": false,
+          "label": {
+            "en": "Allocations",
+            "fr": "Ventilations",
+            "de": "Zuordnungen",
+            "es": "Asignaciones"
+          }
+        },
+        {
+          "key": "ops:operations.copyBudget.destinationColumn",
+          "installation": false,
+          "label": {
+            "en": "Destination column",
+            "fr": "Colonne de destination",
+            "de": "Zielspalte",
+            "es": "Columna de destino"
+          }
+        },
+        {
+          "key": "ops:operations.copyBudget.destinationYear",
+          "installation": false,
+          "label": {
+            "en": "Destination year",
+            "fr": "Année de destination",
+            "de": "Zieljahr",
+            "es": "Año de destino"
+          }
+        }
+      ]
+    },
+    {
+      "id": "budget.column-reset",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "budget",
+      "path": "/ops/operations/column-reset",
+      "tab": null,
+      "href": "/ops/operations/column-reset",
+      "open": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "fullDataAccess"
+          },
+          {
+            "kind": "level",
+            "resource": "budget",
+            "level": "admin"
+          }
+        ]
+      },
+      "change": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "fullDataAccess"
+          },
+          {
+            "kind": "level",
+            "resource": "budget",
+            "level": "admin"
+          }
+        ]
+      },
+      "availability": {},
+      "doc": {
+        "page": "budget-operations",
+        "section": "Clear a budget column"
+      },
+      "label": {
+        "en": "Clear a budget column",
+        "fr": "Vider une colonne budgétaire",
+        "de": "Budgetspalte leeren",
+        "es": "Vaciar una columna presupuestaria"
+      },
+      "menu": {
+        "en": [
+          "Budget management",
+          "Settings"
+        ],
+        "fr": [
+          "Gestion budgétaire",
+          "Paramètres"
+        ],
+        "de": [
+          "Budgetverwaltung",
+          "Einstellungen"
+        ],
+        "es": [
+          "Gestión presupuestaria",
+          "Configuración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "ops:operations.columnReset.budgetColumn",
+          "installation": false,
+          "label": {
+            "en": "Budget column",
+            "fr": "Colonne budgétaire",
+            "de": "Budgetspalte",
+            "es": "Columna presupuestaria"
+          }
+        },
+        {
+          "key": "ops:operations.columnReset.year",
+          "installation": false,
+          "label": {
+            "en": "Year",
+            "fr": "Année",
+            "de": "Jahr",
+            "es": "Año"
+          }
+        },
+        {
+          "key": "ops:operations.columnReset.clearColumn",
+          "installation": false,
+          "label": {
+            "en": "Clear column",
+            "fr": "Vider la colonne",
+            "de": "Spalte leeren",
+            "es": "Vaciar la columna"
+          }
+        }
+      ]
+    },
+    {
+      "id": "budget.master-data-freeze",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "budget",
+      "path": "/ops/operations/master-data-freeze",
+      "tab": null,
+      "href": "/ops/operations/master-data-freeze",
+      "open": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "fullDataAccess"
+          },
+          {
+            "kind": "anyOf",
+            "rules": [
+              {
+                "kind": "level",
+                "resource": "budget",
+                "level": "reader"
+              },
+              {
+                "kind": "level",
+                "resource": "budget_ops",
+                "level": "reader"
+              }
+            ]
+          },
+          {
+            "kind": "anyOf",
+            "rules": [
+              {
+                "kind": "level",
+                "resource": "budget_ops",
+                "level": "admin"
+              },
+              {
+                "kind": "level",
+                "resource": "companies",
+                "level": "admin"
+              },
+              {
+                "kind": "level",
+                "resource": "departments",
+                "level": "admin"
+              }
+            ]
+          }
+        ]
+      },
+      "change": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "fullDataAccess"
+          },
+          {
+            "kind": "anyOf",
+            "rules": [
+              {
+                "kind": "level",
+                "resource": "budget",
+                "level": "reader"
+              },
+              {
+                "kind": "level",
+                "resource": "budget_ops",
+                "level": "reader"
+              }
+            ]
+          },
+          {
+            "kind": "anyOf",
+            "rules": [
+              {
+                "kind": "level",
+                "resource": "budget_ops",
+                "level": "admin"
+              },
+              {
+                "kind": "level",
+                "resource": "companies",
+                "level": "admin"
+              },
+              {
+                "kind": "level",
+                "resource": "departments",
+                "level": "admin"
+              }
+            ]
+          }
+        ]
+      },
+      "availability": {},
+      "doc": {
+        "page": "master-data-operations",
+        "section": "Freeze master data"
+      },
+      "label": {
+        "en": "Freeze master data",
+        "fr": "Geler les données de référence",
+        "de": "Stammdaten einfrieren",
+        "es": "Congelar datos maestros"
+      },
+      "menu": {
+        "en": [
+          "Budget management",
+          "Settings"
+        ],
+        "fr": [
+          "Gestion budgétaire",
+          "Paramètres"
+        ],
+        "de": [
+          "Budgetverwaltung",
+          "Einstellungen"
+        ],
+        "es": [
+          "Gestión presupuestaria",
+          "Configuración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "master-data:admin.freeze.companiesMetrics",
+          "installation": false,
+          "label": {
+            "en": "Companies metrics",
+            "fr": "Indicateurs des sociétés",
+            "de": "Unternehmenskennzahlen",
+            "es": "Indicadores de empresas"
+          }
+        },
+        {
+          "key": "master-data:admin.freeze.departmentsMetrics",
+          "installation": false,
+          "label": {
+            "en": "Departments metrics",
+            "fr": "Indicateurs des départements",
+            "de": "Abteilungskennzahlen",
+            "es": "Indicadores de departamentos"
+          }
+        },
+        {
+          "key": "master-data:admin.freeze.scopeCompanies",
+          "installation": false,
+          "label": {
+            "en": "Companies",
+            "fr": "Sociétés",
+            "de": "Unternehmen",
+            "es": "Empresas"
+          }
+        },
+        {
+          "key": "master-data:admin.freeze.scopeDepartments",
+          "installation": false,
+          "label": {
+            "en": "Departments",
+            "fr": "Départements",
+            "de": "Abteilungen",
+            "es": "Departamentos"
+          }
+        }
+      ]
+    },
+    {
+      "id": "budget.metrics-copy",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "budget",
+      "path": "/ops/operations/metrics-copy",
+      "tab": null,
+      "href": "/ops/operations/metrics-copy",
+      "open": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "fullDataAccess"
+          },
+          {
+            "kind": "anyOf",
+            "rules": [
+              {
+                "kind": "level",
+                "resource": "budget",
+                "level": "reader"
+              },
+              {
+                "kind": "level",
+                "resource": "budget_ops",
+                "level": "reader"
+              }
+            ]
+          },
+          {
+            "kind": "anyOf",
+            "rules": [
+              {
+                "kind": "level",
+                "resource": "budget_ops",
+                "level": "admin"
+              },
+              {
+                "kind": "level",
+                "resource": "companies",
+                "level": "admin"
+              },
+              {
+                "kind": "level",
+                "resource": "departments",
+                "level": "admin"
+              }
+            ]
+          }
+        ]
+      },
+      "change": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "fullDataAccess"
+          },
+          {
+            "kind": "anyOf",
+            "rules": [
+              {
+                "kind": "level",
+                "resource": "budget",
+                "level": "reader"
+              },
+              {
+                "kind": "level",
+                "resource": "budget_ops",
+                "level": "reader"
+              }
+            ]
+          },
+          {
+            "kind": "anyOf",
+            "rules": [
+              {
+                "kind": "level",
+                "resource": "budget_ops",
+                "level": "admin"
+              },
+              {
+                "kind": "level",
+                "resource": "companies",
+                "level": "admin"
+              },
+              {
+                "kind": "level",
+                "resource": "departments",
+                "level": "admin"
+              }
+            ]
+          }
+        ]
+      },
+      "availability": {},
+      "doc": {
+        "page": "master-data-operations",
+        "section": "Copy yearly metrics"
+      },
+      "label": {
+        "en": "Copy yearly metrics",
+        "fr": "Copier les indicateurs annuels",
+        "de": "Jahreskennzahlen kopieren",
+        "es": "Copiar indicadores anuales"
+      },
+      "menu": {
+        "en": [
+          "Budget management",
+          "Settings"
+        ],
+        "fr": [
+          "Gestion budgétaire",
+          "Paramètres"
+        ],
+        "de": [
+          "Budgetverwaltung",
+          "Einstellungen"
+        ],
+        "es": [
+          "Gestión presupuestaria",
+          "Configuración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "master-data:admin.copy.sourceYear",
+          "installation": false,
+          "label": {
+            "en": "Source year",
+            "fr": "Année source",
+            "de": "Quelljahr",
+            "es": "Año de origen"
+          }
+        },
+        {
+          "key": "master-data:admin.copy.destinationYear",
+          "installation": false,
+          "label": {
+            "en": "Destination year",
+            "fr": "Année de destination",
+            "de": "Zieljahr",
+            "es": "Año de destino"
+          }
+        },
+        {
+          "key": "master-data:admin.copy.companyMetrics",
+          "installation": false,
+          "label": {
+            "en": "Company metrics",
+            "fr": "Indicateurs de la société",
+            "de": "Unternehmenskennzahlen",
+            "es": "Indicadores de la empresa"
+          }
+        },
+        {
+          "key": "master-data:admin.copy.dataSources",
+          "installation": false,
+          "label": {
+            "en": "Data sources",
+            "fr": "Sources de données",
+            "de": "Datenquellen",
+            "es": "Fuentes de datos"
+          }
+        }
+      ]
+    },
+    {
+      "id": "contracts.decision-window",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "budget",
+      "path": "/ops/contracts",
+      "tab": null,
+      "href": "/ops/contracts",
+      "open": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "fullDataAccess"
+          },
+          {
+            "kind": "level",
+            "resource": "contracts",
+            "level": "admin"
+          }
+        ]
+      },
+      "change": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "fullDataAccess"
+          },
+          {
+            "kind": "level",
+            "resource": "contracts",
+            "level": "admin"
+          }
+        ]
+      },
+      "availability": {},
+      "doc": {
+        "page": "contracts",
+        "section": "Decision window"
+      },
+      "label": {
+        "en": "Contract settings",
+        "fr": "Paramètres des contrats",
+        "de": "Vertragseinstellungen",
+        "es": "Configuración de contratos"
+      },
+      "menu": {
+        "en": [
+          "Budget management",
+          "Contracts"
+        ],
+        "fr": [
+          "Gestion budgétaire",
+          "Contrats"
+        ],
+        "de": [
+          "Budgetverwaltung",
+          "Verträge"
+        ],
+        "es": [
+          "Gestión presupuestaria",
+          "Contratos"
+        ]
+      },
+      "settings": [
+        {
+          "key": "ops:contracts.renewal.settings.windowLabel",
+          "installation": false,
+          "label": {
+            "en": "Decision window before the cancellation deadline (days)",
+            "fr": "Délai de décision avant la date limite de résiliation (jours)",
+            "de": "Entscheidungszeitraum vor dem Kündigungstermin (Tage)",
+            "es": "Plazo de decisión antes de la fecha límite de rescisión (días)"
+          }
+        },
+        {
+          "key": "ops:contracts.renewal.settings.windowHint",
+          "installation": false,
+          "label": {
+            "en": "A contract awaits a decision this many days before its cancellation deadline, or before its end when it does not renew tacitly. Its owner then gets a task to decide. From 0 to 365 days",
+            "fr": "Un contrat attend une décision ce nombre de jours avant sa date limite de résiliation, ou avant sa fin s'il n'est pas reconduit tacitement. Son responsable reçoit alors une tâche pour décider. De 0 à 365 jours",
+            "de": "Ein Vertrag wartet so viele Tage vor seinem Kündigungstermin auf eine Entscheidung, oder vor seinem Ende, wenn er sich nicht stillschweigend verlängert. Sein Verantwortlicher erhält dann eine Aufgabe, um zu entscheiden. Von 0 bis 365 Tagen",
+            "es": "Un contrato espera una decisión este número de días antes de su fecha límite de rescisión, o antes de su fin si no se renueva tácitamente. Su responsable recibe entonces una tarea para decidir. De 0 a 365 días"
+          }
+        },
+        {
+          "key": "ops:contracts.renewal.settings.title",
+          "installation": false,
+          "label": {
+            "en": "Contract settings",
+            "fr": "Paramètres des contrats",
+            "de": "Vertragseinstellungen",
+            "es": "Configuración de contratos"
+          }
+        }
+      ]
+    },
+    {
+      "id": "it.settings-lists",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "it",
+      "path": "/it/settings",
+      "tab": {
+        "value": "lists",
+        "in": "path"
+      },
+      "href": "/it/settings/lists",
+      "open": {
+        "kind": "level",
+        "resource": "settings",
+        "level": "reader"
+      },
+      "change": {
+        "kind": "level",
+        "resource": "settings",
+        "level": "admin"
+      },
+      "availability": {},
+      "doc": {
+        "page": "it-ops-settings"
+      },
+      "label": {
+        "en": "IT landscape settings",
+        "fr": "Paramètres de la cartographie SI",
+        "de": "IT-Landschaft Einstellungen",
+        "es": "Configuración del panorama IT"
+      },
+      "menu": {
+        "en": [
+          "IT landscape",
+          "Settings"
+        ],
+        "fr": [
+          "Cartographie SI",
+          "Paramètres"
+        ],
+        "de": [
+          "IT-Landschaft",
+          "Einstellungen"
+        ],
+        "es": [
+          "Panorama IT",
+          "Configuración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "it:pages.settings.groups.classification.title",
+          "installation": false,
+          "label": {
+            "en": "Classifications and continuity",
+            "fr": "Classifications et continuité",
+            "de": "Einstufungen und Kontinuität",
+            "es": "Clasificaciones y continuidad"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.businessCriticalityLevels.title",
+          "installation": false,
+          "label": {
+            "en": "Business criticality",
+            "fr": "Criticité business",
+            "de": "Geschäftskritikalität",
+            "es": "Criticidad de negocio"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.cyberCriticalityLevels.title",
+          "installation": false,
+          "label": {
+            "en": "Cyber criticality",
+            "fr": "Criticité cyber",
+            "de": "Cyberkritikalität",
+            "es": "Criticidad cibernética"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.dataClasses.title",
+          "installation": false,
+          "label": {
+            "en": "Data confidentiality",
+            "fr": "Confidentialité des données",
+            "de": "Datenvertraulichkeit",
+            "es": "Confidencialidad de los datos"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.recoveryWaves.title",
+          "installation": false,
+          "label": {
+            "en": "Recovery waves",
+            "fr": "Vagues de reprise",
+            "de": "Wiederanlaufwellen",
+            "es": "Olas de recuperación"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.serverProviders.title",
+          "installation": false,
+          "label": {
+            "en": "Cloud providers",
+            "fr": "Fournisseurs cloud",
+            "de": "Cloud-Anbieter",
+            "es": "Proveedores cloud"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.hostingTypes.title",
+          "installation": false,
+          "label": {
+            "en": "Hosting types",
+            "fr": "Types d'hébergement",
+            "de": "Hosting-Typen",
+            "es": "Tipos de alojamiento"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.adminZones.title",
+          "installation": false,
+          "label": {
+            "en": "Administration zones",
+            "fr": "Zones d'administration",
+            "de": "Administrationszonen",
+            "es": "Zonas de administración"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.serverKinds.title",
+          "installation": false,
+          "label": {
+            "en": "Asset types",
+            "fr": "Types d'actif",
+            "de": "Asset-Typen",
+            "es": "Tipos de activo"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.connectionTypes.title",
+          "installation": false,
+          "label": {
+            "en": "Connection types",
+            "fr": "Types de connexion",
+            "de": "Verbindungstypen",
+            "es": "Tipos de conexión"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.domains.title",
+          "installation": false,
+          "label": {
+            "en": "Domains",
+            "fr": "Domaines",
+            "de": "Domänen",
+            "es": "Dominios"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.entities.title",
+          "installation": false,
+          "label": {
+            "en": "Entities",
+            "fr": "Entités",
+            "de": "Entitäten",
+            "es": "Entidades"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.ipAddressTypes.title",
+          "installation": false,
+          "label": {
+            "en": "IP address types",
+            "fr": "Types d'adresse IP",
+            "de": "IP-Adresstypen",
+            "es": "Tipos de dirección IP"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.networkSegments.title",
+          "installation": false,
+          "label": {
+            "en": "Network zones",
+            "fr": "Zones réseau",
+            "de": "Netzwerkzonen",
+            "es": "Zonas de red"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.serverRoles.title",
+          "installation": false,
+          "label": {
+            "en": "Server roles",
+            "fr": "Rôles de serveur",
+            "de": "Serverrollen",
+            "es": "Roles de servidor"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.subnets.title",
+          "installation": false,
+          "label": {
+            "en": "Subnets",
+            "fr": "Sous-réseaux",
+            "de": "Subnetze",
+            "es": "Subredes"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.technologyFamilies.title",
+          "installation": false,
+          "label": {
+            "en": "Technology families",
+            "fr": "Familles de technologies",
+            "de": "Technologiefamilien",
+            "es": "Familias de tecnologías"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.accessMethods.title",
+          "installation": false,
+          "label": {
+            "en": "Access methods",
+            "fr": "Méthodes d'accès",
+            "de": "Zugriffsmethoden",
+            "es": "Métodos de acceso"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.applicationCategories.title",
+          "installation": false,
+          "label": {
+            "en": "Application categories",
+            "fr": "Catégories d'application",
+            "de": "Anwendungskategorien",
+            "es": "Categorías de aplicación"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.interfacePatterns.title",
+          "installation": false,
+          "label": {
+            "en": "Integration patterns",
+            "fr": "Modèles d'intégration",
+            "de": "Integrationsmuster",
+            "es": "Patrones de integración"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.interfaceAuthModes.title",
+          "installation": false,
+          "label": {
+            "en": "Interface authentication modes",
+            "fr": "Modes d'authentification d'interface",
+            "de": "Authentifizierungsmodi für Schnittstellen",
+            "es": "Modos de autenticación de interfaz"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.interfaceDataCategories.title",
+          "installation": false,
+          "label": {
+            "en": "Interface data categories",
+            "fr": "Catégories de données d'interface",
+            "de": "Datenkategorien für Schnittstellen",
+            "es": "Categorías de datos de interfaz"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.interfaceFormats.title",
+          "installation": false,
+          "label": {
+            "en": "Interface data formats",
+            "fr": "Formats de données d'interface",
+            "de": "Datenformate für Schnittstellen",
+            "es": "Formatos de datos de interfaz"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.interfaceProtocols.title",
+          "installation": false,
+          "label": {
+            "en": "Interface protocols",
+            "fr": "Protocoles d'interface",
+            "de": "Schnittstellenprotokolle",
+            "es": "Protocolos de interfaz"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.interfaceTriggerTypes.title",
+          "installation": false,
+          "label": {
+            "en": "Interface trigger types",
+            "fr": "Types de déclenchement d'interface",
+            "de": "Auslösertypen für Schnittstellen",
+            "es": "Tipos de disparador de interfaz"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.lifecycleStates.title",
+          "installation": false,
+          "label": {
+            "en": "Lifecycle statuses",
+            "fr": "Statuts du cycle de vie",
+            "de": "Lebenszyklus-Status",
+            "es": "Estados del ciclo de vida"
+          }
+        },
+        {
+          "key": "it:pages.settings.lists.incidentCategories.title",
+          "installation": false,
+          "label": {
+            "en": "Incident categories",
+            "fr": "Catégories d'incident",
+            "de": "Vorfallkategorien",
+            "es": "Categorías de incidente"
+          }
+        }
+      ]
+    },
+    {
+      "id": "it.settings-netbox",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "it",
+      "path": "/it/settings",
+      "tab": {
+        "value": "netbox",
+        "in": "path"
+      },
+      "href": "/it/settings/netbox",
+      "open": {
+        "kind": "level",
+        "resource": "infrastructure",
+        "level": "admin"
+      },
+      "change": {
+        "kind": "level",
+        "resource": "infrastructure",
+        "level": "admin"
+      },
+      "availability": {},
+      "doc": {
+        "page": "netbox"
+      },
+      "label": {
+        "en": "Netbox",
+        "fr": "Netbox",
+        "de": "Netbox",
+        "es": "Netbox"
+      },
+      "menu": {
+        "en": [
+          "IT landscape",
+          "Settings"
+        ],
+        "fr": [
+          "Cartographie SI",
+          "Paramètres"
+        ],
+        "de": [
+          "IT-Landschaft",
+          "Einstellungen"
+        ],
+        "es": [
+          "Panorama IT",
+          "Configuración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "it:pages.netbox.mappings.clusters",
+          "installation": false,
+          "label": {
+            "en": "Clusters",
+            "fr": "Clusters",
+            "de": "Cluster",
+            "es": "Clústeres"
+          }
+        },
+        {
+          "key": "it:pages.netbox.mappings.columns.netboxSite",
+          "installation": false,
+          "label": {
+            "en": "Netbox site",
+            "fr": "Site Netbox",
+            "de": "Netbox-Standort",
+            "es": "Sitio de Netbox"
+          }
+        },
+        {
+          "key": "it:pages.netbox.mappings.columns.netboxRole",
+          "installation": false,
+          "label": {
+            "en": "Netbox role",
+            "fr": "Rôle Netbox",
+            "de": "Netbox-Rolle",
+            "es": "Rol de Netbox"
+          }
+        },
+        {
+          "key": "it:pages.netbox.mappings.columns.netboxPlatform",
+          "installation": false,
+          "label": {
+            "en": "Netbox platform",
+            "fr": "Plateforme Netbox",
+            "de": "Netbox-Plattform",
+            "es": "Plataforma de Netbox"
+          }
+        },
+        {
+          "key": "it:pages.netbox.actions.syncNow",
+          "installation": false,
+          "label": {
+            "en": "Synchronise now",
+            "fr": "Synchroniser maintenant",
+            "de": "Jetzt synchronisieren",
+            "es": "Sincronizar ahora"
+          }
+        }
+      ]
+    },
+    {
+      "id": "portfolio.settings-criteria",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "portfolio",
+      "path": "/portfolio/settings",
+      "tab": {
+        "value": "criteria",
+        "in": "path"
+      },
+      "href": "/portfolio/settings/criteria",
+      "open": {
+        "kind": "level",
+        "resource": "portfolio_settings",
+        "level": "reader"
+      },
+      "change": {
+        "kind": "level",
+        "resource": "portfolio_settings",
+        "level": "admin"
+      },
+      "availability": {},
+      "doc": {
+        "page": "portfolio-settings",
+        "section": "Scoring Criteria"
+      },
+      "label": {
+        "en": "Scoring criteria",
+        "fr": "Critères d'évaluation",
+        "de": "Bewertungskriterien",
+        "es": "Criterios de evaluación"
+      },
+      "menu": {
+        "en": [
+          "Portfolio",
+          "Settings"
+        ],
+        "fr": [
+          "Portefeuille",
+          "Paramètres"
+        ],
+        "de": [
+          "Portfolio",
+          "Einstellungen"
+        ],
+        "es": [
+          "Portafolio",
+          "Configuración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "portfolio:settings.scoring.mandatoryBypassTitle",
+          "installation": false,
+          "label": {
+            "en": "Mandatory requests automatically score 100 points",
+            "fr": "Les demandes obligatoires obtiennent automatiquement 100 points",
+            "de": "Obligatorische Anfragen erhalten automatisch 100 Punkte",
+            "es": "Las solicitudes obligatorias obtienen automáticamente 100 puntos"
+          }
+        },
+        {
+          "key": "portfolio:settings.scoring.title",
+          "installation": false,
+          "label": {
+            "en": "Evaluation criteria",
+            "fr": "Critères d'évaluation",
+            "de": "Bewertungskriterien",
+            "es": "Criterios de evaluación"
+          }
+        },
+        {
+          "key": "portfolio:settings.actions.addCriterion",
+          "installation": false,
+          "label": {
+            "en": "Add criterion",
+            "fr": "Ajouter un critère",
+            "de": "Kriterium hinzufügen",
+            "es": "Añadir criterio"
+          }
+        },
+        {
+          "key": "portfolio:settings.scoring.chips.weight",
+          "installation": false,
+          "label": {
+            "en": "Weight",
+            "fr": "Pondération",
+            "de": "Gewichtung",
+            "es": "Peso"
+          }
+        },
+        {
+          "key": "portfolio:settings.scoring.chips.inverted",
+          "installation": false,
+          "label": {
+            "en": "Inverted",
+            "fr": "Inversé",
+            "de": "Invertiert",
+            "es": "Invertido"
+          }
+        }
+      ]
+    },
+    {
+      "id": "portfolio.settings-skills",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "portfolio",
+      "path": "/portfolio/settings",
+      "tab": {
+        "value": "skills",
+        "in": "path"
+      },
+      "href": "/portfolio/settings/skills",
+      "open": {
+        "kind": "level",
+        "resource": "portfolio_settings",
+        "level": "reader"
+      },
+      "change": {
+        "kind": "level",
+        "resource": "portfolio_settings",
+        "level": "admin"
+      },
+      "availability": {},
+      "doc": {
+        "page": "portfolio-settings",
+        "section": "Skills"
+      },
+      "label": {
+        "en": "Skills",
+        "fr": "Compétences",
+        "de": "Kompetenzen",
+        "es": "Competencias"
+      },
+      "menu": {
+        "en": [
+          "Portfolio",
+          "Settings"
+        ],
+        "fr": [
+          "Portefeuille",
+          "Paramètres"
+        ],
+        "de": [
+          "Portfolio",
+          "Einstellungen"
+        ],
+        "es": [
+          "Portafolio",
+          "Configuración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "portfolio:settings.actions.addSkill",
+          "installation": false,
+          "label": {
+            "en": "Add skill",
+            "fr": "Ajouter une compétence",
+            "de": "Kompetenz hinzufügen",
+            "es": "Añadir competencia"
+          }
+        },
+        {
+          "key": "portfolio:settings.actions.seedDefaults",
+          "installation": false,
+          "label": {
+            "en": "Add default values",
+            "fr": "Ajouter les valeurs par défaut",
+            "de": "Standardwerte hinzufügen",
+            "es": "Añadir los valores predeterminados"
+          }
+        },
+        {
+          "key": "portfolio:settings.skills.empty",
+          "installation": false,
+          "label": {
+            "en": "No skills yet",
+            "fr": "Aucune compétence pour le moment",
+            "de": "Noch keine Kompetenzen",
+            "es": "Aún no hay competencias"
+          }
+        }
+      ]
+    },
+    {
+      "id": "portfolio.settings-phase-templates",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "portfolio",
+      "path": "/portfolio/settings",
+      "tab": {
+        "value": "phase-templates",
+        "in": "path"
+      },
+      "href": "/portfolio/settings/phase-templates",
+      "open": {
+        "kind": "level",
+        "resource": "portfolio_settings",
+        "level": "reader"
+      },
+      "change": {
+        "kind": "level",
+        "resource": "portfolio_settings",
+        "level": "admin"
+      },
+      "availability": {},
+      "doc": {
+        "page": "portfolio-settings",
+        "section": "Phase Templates"
+      },
+      "label": {
+        "en": "Phase templates",
+        "fr": "Modèles de phase",
+        "de": "Phasenvorlagen",
+        "es": "Plantillas de fase"
+      },
+      "menu": {
+        "en": [
+          "Portfolio",
+          "Settings"
+        ],
+        "fr": [
+          "Portefeuille",
+          "Paramètres"
+        ],
+        "de": [
+          "Portfolio",
+          "Einstellungen"
+        ],
+        "es": [
+          "Portafolio",
+          "Configuración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "portfolio:settings.actions.addTemplate",
+          "installation": false,
+          "label": {
+            "en": "Add template",
+            "fr": "Ajouter un modèle",
+            "de": "Vorlage hinzufügen",
+            "es": "Añadir plantilla"
+          }
+        },
+        {
+          "key": "portfolio:settings.phaseTemplates.chips.phaseCount",
+          "installation": false,
+          "label": {
+            "en": "phases",
+            "fr": "phases",
+            "de": "Phasen",
+            "es": "fases"
+          }
+        },
+        {
+          "key": "portfolio:settings.phaseTemplates.empty",
+          "installation": false,
+          "label": {
+            "en": "No phase templates configured yet. Templates will be automatically seeded when first accessed",
+            "fr": "Aucun modèle de phase configuré pour le moment. Les modèles seront automatiquement initialisés lors du premier accès",
+            "de": "Noch keine Phasenvorlagen konfiguriert. Vorlagen werden beim ersten Zugriff automatisch erstellt",
+            "es": "Aún no hay plantillas de fase configuradas. Las plantillas se crearán automáticamente en el primer acceso"
+          }
+        }
+      ]
+    },
+    {
+      "id": "portfolio.settings-classification",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "portfolio",
+      "path": "/portfolio/settings",
+      "tab": {
+        "value": "classification",
+        "in": "path"
+      },
+      "href": "/portfolio/settings/classification",
+      "open": {
+        "kind": "level",
+        "resource": "portfolio_settings",
+        "level": "reader"
+      },
+      "change": {
+        "kind": "level",
+        "resource": "portfolio_settings",
+        "level": "admin"
+      },
+      "availability": {},
+      "doc": {
+        "page": "portfolio-settings",
+        "section": "Classification"
+      },
+      "label": {
+        "en": "Classification",
+        "fr": "Classification",
+        "de": "Klassifizierung",
+        "es": "Clasificación"
+      },
+      "menu": {
+        "en": [
+          "Portfolio",
+          "Settings"
+        ],
+        "fr": [
+          "Portefeuille",
+          "Paramètres"
+        ],
+        "de": [
+          "Portfolio",
+          "Einstellungen"
+        ],
+        "es": [
+          "Portafolio",
+          "Configuración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "portfolio:settings.classification.messages.updateSourceFailed",
+          "installation": false,
+          "label": {
+            "en": "Failed to update source",
+            "fr": "Échec de la mise à jour de la source",
+            "de": "Quelle konnte nicht aktualisiert werden",
+            "es": "Error al actualizar el origen"
+          }
+        },
+        {
+          "key": "portfolio:settings.classification.messages.updateCategoryFailed",
+          "installation": false,
+          "label": {
+            "en": "Failed to update category",
+            "fr": "Échec de la mise à jour de la catégorie",
+            "de": "Kategorie konnte nicht aktualisiert werden",
+            "es": "Error al actualizar la categoría"
+          }
+        },
+        {
+          "key": "portfolio:settings.classification.messages.updateStreamFailed",
+          "installation": false,
+          "label": {
+            "en": "Failed to update stream",
+            "fr": "Échec de la mise à jour de la filière",
+            "de": "Stream konnte nicht aktualisiert werden",
+            "es": "Error al actualizar la línea"
+          }
+        },
+        {
+          "key": "portfolio:settings.classification.messages.updateTaskTypeFailed",
+          "installation": false,
+          "label": {
+            "en": "Failed to update task type",
+            "fr": "Échec de la mise à jour du type de tâche",
+            "de": "Aufgabentyp konnte nicht aktualisiert werden",
+            "es": "Error al actualizar el tipo de tarea"
+          }
+        }
+      ]
+    },
+    {
+      "id": "portfolio.settings-teams",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "portfolio",
+      "path": "/portfolio/settings",
+      "tab": {
+        "value": "teams",
+        "in": "path"
+      },
+      "href": "/portfolio/settings/teams",
+      "open": {
+        "kind": "level",
+        "resource": "portfolio_settings",
+        "level": "reader"
+      },
+      "change": {
+        "kind": "level",
+        "resource": "portfolio_settings",
+        "level": "admin"
+      },
+      "availability": {},
+      "doc": {
+        "page": "portfolio-settings",
+        "section": "Teams"
+      },
+      "label": {
+        "en": "Teams",
+        "fr": "Équipes",
+        "de": "Teams",
+        "es": "Equipos"
+      },
+      "menu": {
+        "en": [
+          "Portfolio",
+          "Settings"
+        ],
+        "fr": [
+          "Portefeuille",
+          "Paramètres"
+        ],
+        "de": [
+          "Portfolio",
+          "Einstellungen"
+        ],
+        "es": [
+          "Portafolio",
+          "Configuración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "portfolio:settings.actions.addTeam",
+          "installation": false,
+          "label": {
+            "en": "Add team",
+            "fr": "Ajouter une équipe",
+            "de": "Team hinzufügen",
+            "es": "Añadir equipo"
+          }
+        },
+        {
+          "key": "portfolio:settings.actions.seedDefaults",
+          "installation": false,
+          "label": {
+            "en": "Add default values",
+            "fr": "Ajouter les valeurs par défaut",
+            "de": "Standardwerte hinzufügen",
+            "es": "Añadir los valores predeterminados"
+          }
+        },
+        {
+          "key": "portfolio:settings.teams.memberCount",
+          "installation": false,
+          "label": {
+            "en": "members",
+            "fr": "membres",
+            "de": "Mitglieder",
+            "es": "miembros"
+          }
+        },
+        {
+          "key": "portfolio:settings.teams.dialog.createTitle",
+          "installation": false,
+          "label": {
+            "en": "Create team",
+            "fr": "Créer une équipe",
+            "de": "Team erstellen",
+            "es": "Crear equipo"
+          }
+        }
+      ]
+    },
+    {
+      "id": "portfolio.settings-contract-types",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "portfolio",
+      "path": "/portfolio/settings",
+      "tab": {
+        "value": "contract-types",
+        "in": "path"
+      },
+      "href": "/portfolio/settings/contract-types",
+      "open": {
+        "kind": "level",
+        "resource": "portfolio_settings",
+        "level": "reader"
+      },
+      "change": {
+        "kind": "level",
+        "resource": "portfolio_settings",
+        "level": "admin"
+      },
+      "availability": {},
+      "doc": {
+        "page": "portfolio-settings",
+        "section": "Contract Types"
+      },
+      "label": {
+        "en": "Contract types",
+        "fr": "Types de contrat",
+        "de": "Vertragsarten",
+        "es": "Tipos de contrato"
+      },
+      "menu": {
+        "en": [
+          "Portfolio",
+          "Settings"
+        ],
+        "fr": [
+          "Portefeuille",
+          "Paramètres"
+        ],
+        "de": [
+          "Portfolio",
+          "Einstellungen"
+        ],
+        "es": [
+          "Portafolio",
+          "Configuración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "portfolio:settings.actions.addEmploymentType",
+          "installation": false,
+          "label": {
+            "en": "Add contract type",
+            "fr": "Ajouter un type de contrat",
+            "de": "Vertragsart hinzufügen",
+            "es": "Añadir tipo de contrato"
+          }
+        },
+        {
+          "key": "portfolio:settings.actions.seedDefaults",
+          "installation": false,
+          "label": {
+            "en": "Add default values",
+            "fr": "Ajouter les valeurs par défaut",
+            "de": "Standardwerte hinzufügen",
+            "es": "Añadir los valores predeterminados"
+          }
+        },
+        {
+          "key": "portfolio:settings.employmentTypes.usageCount",
+          "installation": false,
+          "label": {
+            "en": "contributors",
+            "fr": "contributeurs",
+            "de": "Mitwirkende",
+            "es": "colaboradores"
+          }
+        },
+        {
+          "key": "portfolio:settings.employmentTypes.empty",
+          "installation": false,
+          "label": {
+            "en": "No contract types yet. Use Add default values for Internal, External, Apprentice and Other, or add your own",
+            "fr": "Aucun type de contrat pour le moment. Utilisez « Ajouter les valeurs par défaut » pour charger Interne, Externe, Apprenti et Autre, ou ajoutez les vôtres",
+            "de": "Noch keine Vertragsarten vorhanden. Verwenden Sie «Standardwerte hinzufügen» für Intern, Extern, Auszubildender und Sonstige, oder legen Sie eigene an",
+            "es": "Aún no hay tipos de contrato. Use «Añadir los valores predeterminados» para cargar Interno, Externo, Aprendiz y Otro, o añada los suyos"
+          }
+        }
+      ]
+    },
+    {
+      "id": "agents.shared-context",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "agents",
+      "path": "/agents/shared-context",
+      "tab": null,
+      "href": "/agents/shared-context",
+      "open": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "custom",
+            "name": "aiAgentsInstance"
+          },
+          {
+            "kind": "level",
+            "resource": "ai_agents",
+            "level": "reader"
+          }
+        ]
+      },
+      "change": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "custom",
+            "name": "aiAgentsInstance"
+          },
+          {
+            "kind": "level",
+            "resource": "ai_agents",
+            "level": "reader"
+          },
+          {
+            "kind": "anyOf",
+            "rules": [
+              {
+                "kind": "level",
+                "resource": "ai_agents",
+                "level": "admin"
+              },
+              {
+                "kind": "level",
+                "resource": "ai_settings",
+                "level": "admin"
+              }
+            ]
+          }
+        ]
+      },
+      "availability": {
+        "features": [
+          "aiSettings"
+        ]
+      },
+      "doc": {
+        "page": "agents-shared-context"
+      },
+      "label": {
+        "en": "Shared context",
+        "fr": "Contexte partagé",
+        "de": "Gemeinsamer Kontext",
+        "es": "Contexto compartido"
+      },
+      "menu": {
+        "en": [
+          "AI agents"
+        ],
+        "fr": [
+          "Agents IA"
+        ],
+        "de": [
+          "KI-Agenten"
+        ],
+        "es": [
+          "Agentes IA"
+        ]
+      },
+      "settings": [
+        {
+          "key": "agents:sharedContext.profiles",
+          "installation": false,
+          "label": {
+            "en": "Profiles",
+            "fr": "Profils",
+            "de": "Profile",
+            "es": "Perfiles"
+          }
+        },
+        {
+          "key": "agents:sharedContext.description",
+          "installation": false,
+          "label": {
+            "en": "Description",
+            "fr": "Description",
+            "de": "Beschreibung",
+            "es": "Descripción"
+          }
+        },
+        {
+          "key": "agents:settings.sharedContextDialog.name",
+          "installation": false,
+          "label": {
+            "en": "Name",
+            "fr": "Nom",
+            "de": "Name",
+            "es": "Nombre"
+          }
+        },
+        {
+          "key": "agents:settings.sharedContextDialog.lines",
+          "installation": false,
+          "label": {
+            "en": "Context lines",
+            "fr": "Lignes de contexte",
+            "de": "Kontextzeilen",
+            "es": "Líneas de contexto"
+          }
+        }
+      ]
+    },
+    {
+      "id": "agents.agent-settings",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "agents",
+      "path": "/agents",
+      "tab": null,
+      "href": "/agents",
+      "open": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "custom",
+            "name": "aiAgentsInstance"
+          },
+          {
+            "kind": "level",
+            "resource": "ai_agents",
+            "level": "reader"
+          },
+          {
+            "kind": "anyOf",
+            "rules": [
+              {
+                "kind": "level",
+                "resource": "ai_agents",
+                "level": "admin"
+              },
+              {
+                "kind": "level",
+                "resource": "ai_settings",
+                "level": "admin"
+              }
+            ]
+          }
+        ]
+      },
+      "change": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "custom",
+            "name": "aiAgentsInstance"
+          },
+          {
+            "kind": "level",
+            "resource": "ai_agents",
+            "level": "reader"
+          },
+          {
+            "kind": "anyOf",
+            "rules": [
+              {
+                "kind": "level",
+                "resource": "ai_agents",
+                "level": "admin"
+              },
+              {
+                "kind": "level",
+                "resource": "ai_settings",
+                "level": "admin"
+              }
+            ]
+          }
+        ]
+      },
+      "availability": {
+        "features": [
+          "aiSettings"
+        ]
+      },
+      "doc": {
+        "page": "agents-overview"
+      },
+      "label": {
+        "en": "Settings",
+        "fr": "Paramètres",
+        "de": "Einstellungen",
+        "es": "Configuración"
+      },
+      "menu": {
+        "en": [
+          "AI agents",
+          "Overview"
+        ],
+        "fr": [
+          "Agents IA",
+          "Vue d'ensemble"
+        ],
+        "de": [
+          "KI-Agenten",
+          "Übersicht"
+        ],
+        "es": [
+          "Agentes IA",
+          "Vista general"
+        ]
+      },
+      "settings": [
+        {
+          "key": "agents:settings.objective",
+          "installation": false,
+          "label": {
+            "en": "Objective",
+            "fr": "Objectif",
+            "de": "Ziel",
+            "es": "Objetivo"
+          }
+        },
+        {
+          "key": "agents:settings.targeting",
+          "installation": false,
+          "label": {
+            "en": "Targeting",
+            "fr": "Ciblage",
+            "de": "Zielauswahl",
+            "es": "Segmentación"
+          }
+        },
+        {
+          "key": "agents:settings.capabilities",
+          "installation": false,
+          "label": {
+            "en": "Capabilities",
+            "fr": "Capacités",
+            "de": "Fähigkeiten",
+            "es": "Capacidades"
+          }
+        },
+        {
+          "key": "agents:settings.knowledgeSources",
+          "installation": false,
+          "label": {
+            "en": "Knowledge and web sources",
+            "fr": "Sources de connaissances et web",
+            "de": "Wissens- und Webquellen",
+            "es": "Fuentes de conocimiento y web"
+          }
+        },
+        {
+          "key": "agents:settings.operatingSettings",
+          "installation": false,
+          "label": {
+            "en": "Operating settings",
+            "fr": "Paramètres d'exploitation",
+            "de": "Betriebseinstellungen",
+            "es": "Configuración operativa"
+          }
+        },
+        {
+          "key": "agents:settings.model",
+          "installation": false,
+          "label": {
+            "en": "AI model",
+            "fr": "Modèle IA",
+            "de": "KI-Modell",
+            "es": "Modelo IA"
+          }
+        }
+      ]
+    },
+    {
+      "id": "knowledge.types",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "knowledge",
+      "path": "/knowledge",
+      "tab": null,
+      "href": "/knowledge",
+      "open": {
+        "kind": "level",
+        "resource": "knowledge",
+        "level": "admin"
+      },
+      "change": {
+        "kind": "level",
+        "resource": "knowledge",
+        "level": "admin"
+      },
+      "availability": {},
+      "doc": {
+        "page": "knowledge",
+        "section": "Templates and document types"
+      },
+      "label": {
+        "en": "Manage types",
+        "fr": "Gérer les types",
+        "de": "Typen verwalten",
+        "es": "Gestionar tipos"
+      },
+      "menu": {
+        "en": [
+          "Knowledge"
+        ],
+        "fr": [
+          "Base de connaissances"
+        ],
+        "de": [
+          "Wissensdatenbank"
+        ],
+        "es": [
+          "Base de conocimiento"
+        ]
+      },
+      "settings": [
+        {
+          "key": "knowledge:typesManager.columns.name",
+          "installation": false,
+          "label": {
+            "en": "Name",
+            "fr": "Nom",
+            "de": "Name",
+            "es": "Nombre"
+          }
+        },
+        {
+          "key": "knowledge:typesManager.columns.description",
+          "installation": false,
+          "label": {
+            "en": "Description",
+            "fr": "Description",
+            "de": "Beschreibung",
+            "es": "Descripción"
+          }
+        },
+        {
+          "key": "knowledge:typesManager.columns.order",
+          "installation": false,
+          "label": {
+            "en": "Order",
+            "fr": "Ordre",
+            "de": "Reihenfolge",
+            "es": "Orden"
+          }
+        },
+        {
+          "key": "knowledge:typesManager.columns.stopOffering",
+          "installation": false,
+          "label": {
+            "en": "Stop offering",
+            "fr": "Ne plus proposer",
+            "de": "Nicht mehr anbieten",
+            "es": "Dejar de proponer"
+          }
+        },
+        {
+          "key": "knowledge:typesManager.flags.default",
+          "installation": false,
+          "label": {
+            "en": "Default",
+            "fr": "Par défaut",
+            "de": "Standard",
+            "es": "Predeterminado"
+          }
+        }
+      ]
+    },
+    {
+      "id": "knowledge.library",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "knowledge",
+      "path": "/knowledge",
+      "tab": null,
+      "href": "/knowledge",
+      "open": {
+        "kind": "level",
+        "resource": "knowledge",
+        "level": "reader"
+      },
+      "change": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "level",
+            "resource": "knowledge",
+            "level": "reader"
+          },
+          {
+            "kind": "custom",
+            "name": "libraryManage"
+          }
+        ]
+      },
+      "availability": {},
+      "doc": {
+        "page": "knowledge",
+        "section": "Libraries"
+      },
+      "label": {
+        "en": "Manage library",
+        "fr": "Gérer la bibliothèque",
+        "de": "Bibliothek verwalten",
+        "es": "Gestionar biblioteca"
+      },
+      "menu": {
+        "en": [
+          "Knowledge"
+        ],
+        "fr": [
+          "Base de connaissances"
+        ],
+        "de": [
+          "Wissensdatenbank"
+        ],
+        "es": [
+          "Base de conocimiento"
+        ]
+      },
+      "settings": [
+        {
+          "key": "knowledge:dialogs.editLibrary.fields.libraryName",
+          "installation": false,
+          "label": {
+            "en": "Library name",
+            "fr": "Nom de la bibliothèque",
+            "de": "Name der Bibliothek",
+            "es": "Nombre de la biblioteca"
+          }
+        },
+        {
+          "key": "knowledge:dialogs.editLibrary.fields.owner",
+          "installation": false,
+          "label": {
+            "en": "Owner",
+            "fr": "Propriétaire",
+            "de": "Eigentümer",
+            "es": "Propietario"
+          }
+        },
+        {
+          "key": "knowledge:libraries.restrictedAccess",
+          "installation": false,
+          "label": {
+            "en": "Restricted access",
+            "fr": "Accès restreint",
+            "de": "Eingeschränkter Zugriff",
+            "es": "Acceso restringido"
+          }
+        }
+      ]
+    },
+    {
+      "id": "org.users",
+      "scope": {
+        "cloud": "organization",
+        "onprem": "organization"
+      },
+      "module": null,
+      "path": "/admin/users",
+      "tab": null,
+      "href": "/admin/users",
+      "open": {
+        "kind": "level",
+        "resource": "users",
+        "level": "admin"
+      },
+      "change": {
+        "kind": "level",
+        "resource": "users",
+        "level": "admin"
+      },
+      "availability": {},
+      "doc": {
+        "page": "users"
+      },
+      "label": {
+        "en": "Users",
+        "fr": "Utilisateurs",
+        "de": "Benutzer",
+        "es": "Usuarios"
+      },
+      "menu": {
+        "en": [
+          "Administration"
+        ],
+        "fr": [
+          "Administration"
+        ],
+        "de": [
+          "Administration"
+        ],
+        "es": [
+          "Administración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "admin:users.actions.invite",
+          "installation": false,
+          "label": {
+            "en": "Invite",
+            "fr": "Inviter",
+            "de": "Einladen",
+            "es": "Invitar"
+          }
+        },
+        {
+          "key": "admin:users.actions.importCsv",
+          "installation": false,
+          "label": {
+            "en": "Import CSV",
+            "fr": "Importer CSV",
+            "de": "CSV importieren",
+            "es": "Importar CSV"
+          }
+        },
+        {
+          "key": "admin:users.actions.disable",
+          "installation": false,
+          "label": {
+            "en": "Disable",
+            "fr": "Désactiver",
+            "de": "Deaktivieren",
+            "es": "Desactivar"
+          }
+        },
+        {
+          "key": "admin:users.columns.accountType",
+          "installation": false,
+          "label": {
+            "en": "Account type",
+            "fr": "Type de compte",
+            "de": "Kontotyp",
+            "es": "Tipo de cuenta"
+          }
+        },
+        {
+          "key": "admin:users.columns.dataAccess",
+          "installation": false,
+          "label": {
+            "en": "Access",
+            "fr": "Accès",
+            "de": "Zugriff",
+            "es": "Acceso"
+          }
+        }
+      ]
+    },
+    {
+      "id": "org.roles",
+      "scope": {
+        "cloud": "organization",
+        "onprem": "organization"
+      },
+      "module": null,
+      "path": "/admin/roles",
+      "tab": null,
+      "href": "/admin/roles",
+      "open": {
+        "kind": "anyOf",
+        "rules": [
+          {
+            "kind": "level",
+            "resource": "users",
+            "level": "admin"
+          },
+          {
+            "kind": "allOf",
+            "rules": [
+              {
+                "kind": "level",
+                "resource": "organization",
+                "level": "reader"
+              },
+              {
+                "kind": "fullDataAccess"
+              }
+            ]
+          }
+        ]
+      },
+      "change": {
+        "kind": "level",
+        "resource": "users",
+        "level": "admin"
+      },
+      "availability": {},
+      "doc": {
+        "page": "roles"
+      },
+      "label": {
+        "en": "Roles",
+        "fr": "Rôles",
+        "de": "Rollen",
+        "es": "Roles"
+      },
+      "menu": {
+        "en": [
+          "Administration"
+        ],
+        "fr": [
+          "Administration"
+        ],
+        "de": [
+          "Administration"
+        ],
+        "es": [
+          "Administración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "admin:roles.fields.roleName",
+          "installation": false,
+          "label": {
+            "en": "Role name",
+            "fr": "Nom du rôle",
+            "de": "Rollenname",
+            "es": "Nombre del rol"
+          }
+        },
+        {
+          "key": "admin:roles.fields.description",
+          "installation": false,
+          "label": {
+            "en": "Description",
+            "fr": "Description",
+            "de": "Beschreibung",
+            "es": "Descripción"
+          }
+        },
+        {
+          "key": "admin:roles.actions.newRole",
+          "installation": false,
+          "label": {
+            "en": "New role",
+            "fr": "Nouveau rôle",
+            "de": "Neue Rolle",
+            "es": "Nuevo rol"
+          }
+        },
+        {
+          "key": "admin:roles.actions.duplicate",
+          "installation": false,
+          "label": {
+            "en": "Duplicate",
+            "fr": "Dupliquer",
+            "de": "Duplizieren",
+            "es": "Duplicar"
+          }
+        }
+      ]
+    },
+    {
+      "id": "org.data-access",
+      "scope": {
+        "cloud": "organization",
+        "onprem": "organization"
+      },
+      "module": null,
+      "path": "/admin/data-access",
+      "tab": null,
+      "href": "/admin/data-access",
+      "open": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "level",
+            "resource": "users",
+            "level": "admin"
+          },
+          {
+            "kind": "fullDataAccess"
+          }
+        ]
+      },
+      "change": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "level",
+            "resource": "users",
+            "level": "admin"
+          },
+          {
+            "kind": "fullDataAccess"
+          }
+        ]
+      },
+      "availability": {},
+      "doc": {
+        "page": "data-access"
+      },
+      "label": {
+        "en": "Data access",
+        "fr": "Accès aux données",
+        "de": "Datenzugriff",
+        "es": "Acceso a los datos"
+      },
+      "menu": {
+        "en": [
+          "Administration"
+        ],
+        "fr": [
+          "Administration"
+        ],
+        "de": [
+          "Administration"
+        ],
+        "es": [
+          "Administración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "admin:dataAccess.columns.person",
+          "installation": false,
+          "label": {
+            "en": "Person",
+            "fr": "Personne",
+            "de": "Person",
+            "es": "Persona"
+          }
+        },
+        {
+          "key": "admin:dataAccess.columns.nodes",
+          "installation": false,
+          "label": {
+            "en": "Nodes",
+            "fr": "Nœuds",
+            "de": "Knoten",
+            "es": "Nodos"
+          }
+        },
+        {
+          "key": "admin:dataAccess.columns.roles",
+          "installation": false,
+          "label": {
+            "en": "Roles",
+            "fr": "Rôles",
+            "de": "Rollen",
+            "es": "Roles"
+          }
+        },
+        {
+          "key": "admin:dataAccess.importCsv",
+          "installation": false,
+          "label": {
+            "en": "Import CSV",
+            "fr": "Importer CSV",
+            "de": "CSV importieren",
+            "es": "Importar CSV"
+          }
+        }
+      ]
+    },
+    {
+      "id": "org.audit-logs",
+      "scope": {
+        "cloud": "organization",
+        "onprem": "organization"
+      },
+      "module": null,
+      "path": "/admin/audit-logs",
+      "tab": null,
+      "href": "/admin/audit-logs",
+      "open": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "level",
+            "resource": "organization",
+            "level": "reader"
+          },
+          {
+            "kind": "fullDataAccess"
+          }
+        ]
+      },
+      "change": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "level",
+            "resource": "organization",
+            "level": "reader"
+          },
+          {
+            "kind": "fullDataAccess"
+          }
+        ]
+      },
+      "availability": {},
+      "doc": {
+        "page": "audit-log"
+      },
+      "label": {
+        "en": "Audit log",
+        "fr": "Journal d'audit",
+        "de": "Audit-Protokoll",
+        "es": "Registro de auditoría"
+      },
+      "menu": {
+        "en": [
+          "Administration"
+        ],
+        "fr": [
+          "Administration"
+        ],
+        "de": [
+          "Administration"
+        ],
+        "es": [
+          "Administración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "admin:auditLogs.columns.user",
+          "installation": false,
+          "label": {
+            "en": "User",
+            "fr": "Utilisateur",
+            "de": "Benutzer",
+            "es": "Usuario"
+          }
+        },
+        {
+          "key": "admin:auditLogs.columns.action",
+          "installation": false,
+          "label": {
+            "en": "Action",
+            "fr": "Action",
+            "de": "Aktion",
+            "es": "Acción"
+          }
+        },
+        {
+          "key": "admin:auditLogs.columns.table",
+          "installation": false,
+          "label": {
+            "en": "Table",
+            "fr": "Table",
+            "de": "Tabelle",
+            "es": "Tabla"
+          }
+        },
+        {
+          "key": "admin:auditLogs.details.before",
+          "installation": false,
+          "label": {
+            "en": "Before",
+            "fr": "Avant",
+            "de": "Vorher",
+            "es": "Antes"
+          }
+        },
+        {
+          "key": "admin:auditLogs.details.after",
+          "installation": false,
+          "label": {
+            "en": "After",
+            "fr": "Après",
+            "de": "Nachher",
+            "es": "Después"
+          }
+        }
+      ]
+    },
+    {
+      "id": "org.billing",
+      "scope": {
+        "cloud": "organization",
+        "onprem": "organization"
+      },
+      "module": null,
+      "path": "/admin/billing",
+      "tab": null,
+      "href": "/admin/billing",
+      "open": {
+        "kind": "level",
+        "resource": "billing",
+        "level": "reader"
+      },
+      "change": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "level",
+            "resource": "billing",
+            "level": "reader"
+          },
+          {
+            "kind": "custom",
+            "name": "billingAdmin"
+          }
+        ]
+      },
+      "availability": {
+        "onprem": false,
+        "features": [
+          "billing"
+        ]
+      },
+      "doc": {
+        "page": "billing"
+      },
+      "label": {
+        "en": "Billing",
+        "fr": "Facturation",
+        "de": "Abrechnung",
+        "es": "Facturación"
+      },
+      "menu": {
+        "en": [
+          "Administration"
+        ],
+        "fr": [
+          "Administration"
+        ],
+        "de": [
+          "Administration"
+        ],
+        "es": [
+          "Administración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "admin:billing.actions.changePlan",
+          "installation": false,
+          "label": {
+            "en": "Change plan",
+            "fr": "Changer de plan",
+            "de": "Plan ändern",
+            "es": "Cambiar plan"
+          }
+        },
+        {
+          "key": "admin:billing.actions.managePayment",
+          "installation": false,
+          "label": {
+            "en": "Manage payment",
+            "fr": "Gérer le paiement",
+            "de": "Zahlung verwalten",
+            "es": "Gestionar el pago"
+          }
+        },
+        {
+          "key": "admin:billing.fields.vatNumber",
+          "installation": false,
+          "label": {
+            "en": "VAT number",
+            "fr": "Numéro de TVA",
+            "de": "USt-IdNr",
+            "es": "Número de IVA"
+          }
+        },
+        {
+          "key": "admin:billing.invoiceDetails.title",
+          "installation": false,
+          "label": {
+            "en": "Invoicing information",
+            "fr": "Informations de facturation",
+            "de": "Rechnungsinformationen",
+            "es": "Información de facturación"
+          }
+        }
+      ]
+    },
+    {
+      "id": "org.auth",
+      "scope": {
+        "cloud": "organization",
+        "onprem": "organization"
+      },
+      "module": null,
+      "path": "/admin/auth",
+      "tab": null,
+      "href": "/admin/auth",
+      "open": {
+        "kind": "level",
+        "resource": "organization",
+        "level": "reader"
+      },
+      "change": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "level",
+            "resource": "organization",
+            "level": "admin"
+          },
+          {
+            "kind": "level",
+            "resource": "users",
+            "level": "admin"
+          },
+          {
+            "kind": "fullDataAccess"
+          }
+        ]
+      },
+      "availability": {
+        "features": [
+          "sso"
+        ]
+      },
+      "doc": {
+        "page": "authentication"
+      },
+      "label": {
+        "en": "Authentication",
+        "fr": "Authentification",
+        "de": "Authentifizierung",
+        "es": "Autenticación"
+      },
+      "menu": {
+        "en": [
+          "Administration"
+        ],
+        "fr": [
+          "Administration"
+        ],
+        "de": [
+          "Administration"
+        ],
+        "es": [
+          "Administración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "admin:auth.entra.title",
+          "installation": false,
+          "label": {
+            "en": "Microsoft Entra ID",
+            "fr": "Microsoft Entra ID",
+            "de": "Microsoft Entra ID",
+            "es": "Microsoft Entra ID"
+          }
+        },
+        {
+          "key": "admin:auth.entra.tenantId",
+          "installation": false,
+          "label": {
+            "en": "Tenant ID",
+            "fr": "ID tenant",
+            "de": "Mandant-ID",
+            "es": "ID del espacio de trabajo"
+          }
+        },
+        {
+          "key": "admin:auth.actions.connect",
+          "installation": false,
+          "label": {
+            "en": "Connect",
+            "fr": "Connecter",
+            "de": "Verbinden",
+            "es": "Conectar"
+          }
+        },
+        {
+          "key": "admin:auth.actions.testSignIn",
+          "installation": false,
+          "label": {
+            "en": "Test sign-in",
+            "fr": "Tester la connexion",
+            "de": "Anmeldung testen",
+            "es": "Probar inicio de sesión"
+          }
+        },
+        {
+          "key": "admin:auth.sync.syncNow",
+          "installation": false,
+          "label": {
+            "en": "Sync now",
+            "fr": "Synchroniser maintenant",
+            "de": "Jetzt synchronisieren",
+            "es": "Sincronizar ahora"
+          }
+        }
+      ]
+    },
+    {
+      "id": "org.branding",
+      "scope": {
+        "cloud": "organization",
+        "onprem": "organization"
+      },
+      "module": null,
+      "path": "/admin/branding",
+      "tab": null,
+      "href": "/admin/branding",
+      "open": {
+        "kind": "level",
+        "resource": "organization",
+        "level": "reader"
+      },
+      "change": {
+        "kind": "level",
+        "resource": "organization",
+        "level": "admin"
+      },
+      "availability": {},
+      "doc": {
+        "page": "branding"
+      },
+      "label": {
+        "en": "Branding",
+        "fr": "Personnalisation",
+        "de": "Branding",
+        "es": "Personalización"
+      },
+      "menu": {
+        "en": [
+          "Administration"
+        ],
+        "fr": [
+          "Administration"
+        ],
+        "de": [
+          "Administration"
+        ],
+        "es": [
+          "Administración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "admin:branding.colors.title",
+          "installation": false,
+          "label": {
+            "en": "Primary colors",
+            "fr": "Couleurs primaires",
+            "de": "Primärfarben",
+            "es": "Colores primarios"
+          }
+        },
+        {
+          "key": "admin:branding.colors.lightModePrimary",
+          "installation": false,
+          "label": {
+            "en": "Light mode primary",
+            "fr": "Couleur primaire mode clair",
+            "de": "Primärfarbe Hellmodus",
+            "es": "Color primario modo claro"
+          }
+        },
+        {
+          "key": "admin:branding.colors.darkModePrimary",
+          "installation": false,
+          "label": {
+            "en": "Dark mode primary",
+            "fr": "Couleur primaire mode sombre",
+            "de": "Primärfarbe Dunkelmodus",
+            "es": "Color primario modo oscuro"
+          }
+        },
+        {
+          "key": "admin:branding.actions.uploadLogo",
+          "installation": false,
+          "label": {
+            "en": "Upload logo",
+            "fr": "Téléverser le logo",
+            "de": "Logo hochladen",
+            "es": "Subir logo"
+          }
+        },
+        {
+          "key": "admin:branding.fields.useWorkspaceName",
+          "installation": false,
+          "label": {
+            "en": "Use the workspace name",
+            "fr": "Utiliser le nom de l'espace de travail",
+            "de": "Namen des Arbeitsbereichs verwenden",
+            "es": "Usar el nombre del espacio de trabajo"
+          }
+        },
+        {
+          "key": "admin:branding.fields.useLightLogoInDark",
+          "installation": false,
+          "label": {
+            "en": "Use the light mode logo",
+            "fr": "Utiliser le logo du mode clair",
+            "de": "Logo des Hellmodus verwenden",
+            "es": "Usar el logo del modo claro"
+          }
+        }
+      ]
+    },
+    {
+      "id": "org.sample-data",
+      "scope": {
+        "cloud": "organization",
+        "onprem": "organization"
+      },
+      "module": null,
+      "path": "/admin/sample-data",
+      "tab": null,
+      "href": "/admin/sample-data",
+      "open": {
+        "kind": "administrator"
+      },
+      "change": {
+        "kind": "administrator"
+      },
+      "availability": {
+        "onprem": false,
+        "features": [
+          "sampleData"
+        ]
+      },
+      "doc": {
+        "page": "sample-data"
+      },
+      "label": {
+        "en": "Sample data",
+        "fr": "Données d'exemple",
+        "de": "Beispieldaten",
+        "es": "Datos de ejemplo"
+      },
+      "menu": {
+        "en": [
+          "Administration"
+        ],
+        "fr": [
+          "Administration"
+        ],
+        "de": [
+          "Administration"
+        ],
+        "es": [
+          "Administración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "admin:sampleData.actions.load",
+          "installation": false,
+          "label": {
+            "en": "Load sample data",
+            "fr": "Charger les données d'exemple",
+            "de": "Beispieldaten laden",
+            "es": "Cargar datos de ejemplo"
+          }
+        },
+        {
+          "key": "admin:sampleData.actions.eraseAndStartOver",
+          "installation": false,
+          "label": {
+            "en": "Erase everything and start over",
+            "fr": "Tout effacer et repartir de zéro",
+            "de": "Alles löschen und neu beginnen",
+            "es": "Borrar todo y empezar de cero"
+          }
+        },
+        {
+          "key": "admin:sampleData.strip.status",
+          "installation": false,
+          "label": {
+            "en": "Status",
+            "fr": "Statut",
+            "de": "Status",
+            "es": "Estado"
+          }
+        }
+      ]
+    },
+    {
+      "id": "org.ai-models",
+      "scope": {
+        "cloud": "organization",
+        "onprem": "organization"
+      },
+      "module": null,
+      "path": "/admin/ai-models",
+      "tab": null,
+      "href": "/admin/ai-models",
+      "open": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "custom",
+            "name": "aiSettingsSurface"
+          },
+          {
+            "kind": "level",
+            "resource": "ai_settings",
+            "level": "admin"
+          }
+        ]
+      },
+      "change": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "custom",
+            "name": "aiSettingsSurface"
+          },
+          {
+            "kind": "level",
+            "resource": "ai_settings",
+            "level": "admin"
+          }
+        ]
+      },
+      "availability": {
+        "features": [
+          "aiSettings"
+        ]
+      },
+      "doc": {
+        "page": "ai-models"
+      },
+      "label": {
+        "en": "AI models",
+        "fr": "Modèles IA",
+        "de": "KI-Modelle",
+        "es": "Modelos IA"
+      },
+      "menu": {
+        "en": [
+          "Administration",
+          "Artificial intelligence"
+        ],
+        "fr": [
+          "Administration",
+          "Intelligence artificielle"
+        ],
+        "de": [
+          "Administration",
+          "Künstliche Intelligenz"
+        ],
+        "es": [
+          "Administración",
+          "Inteligencia artificial"
+        ]
+      },
+      "settings": [
+        {
+          "key": "admin:aiModels.columns.model",
+          "installation": false,
+          "label": {
+            "en": "Model",
+            "fr": "Modèle",
+            "de": "Modell",
+            "es": "Modelo"
+          }
+        },
+        {
+          "key": "admin:aiModels.columns.default",
+          "installation": false,
+          "label": {
+            "en": "Default",
+            "fr": "Par défaut",
+            "de": "Standard",
+            "es": "Predeterminado"
+          }
+        },
+        {
+          "key": "admin:aiModels.columns.priceInput",
+          "installation": false,
+          "label": {
+            "en": "Input price / M tokens",
+            "fr": "Prix entrée / M tokens",
+            "de": "Eingabepreis / M Tokens",
+            "es": "Precio entrada / M tokens"
+          }
+        },
+        {
+          "key": "admin:aiModels.dialog.apiKey",
+          "installation": false,
+          "label": {
+            "en": "API key",
+            "fr": "Clé API",
+            "de": "API-Schlüssel",
+            "es": "Clave API"
+          }
+        }
+      ]
+    },
+    {
+      "id": "org.ai",
+      "scope": {
+        "cloud": "organization",
+        "onprem": "organization"
+      },
+      "module": null,
+      "path": "/admin/ai",
+      "tab": null,
+      "href": "/admin/ai",
+      "open": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "custom",
+            "name": "aiSettingsSurface"
+          },
+          {
+            "kind": "level",
+            "resource": "ai_settings",
+            "level": "admin"
+          }
+        ]
+      },
+      "change": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "custom",
+            "name": "aiSettingsSurface"
+          },
+          {
+            "kind": "level",
+            "resource": "ai_settings",
+            "level": "admin"
+          }
+        ]
+      },
+      "availability": {
+        "features": [
+          "aiSettings"
+        ]
+      },
+      "doc": {
+        "page": "ai-settings"
+      },
+      "label": {
+        "en": "Kad",
+        "fr": "Kad",
+        "de": "Kad",
+        "es": "Kad"
+      },
+      "menu": {
+        "en": [
+          "Administration",
+          "Artificial intelligence"
+        ],
+        "fr": [
+          "Administration",
+          "Intelligence artificielle"
+        ],
+        "de": [
+          "Administration",
+          "Künstliche Intelligenz"
+        ],
+        "es": [
+          "Administración",
+          "Inteligencia artificial"
+        ]
+      },
+      "settings": [
+        {
+          "key": "admin:aiAdmin.provider.modelSelector.label",
+          "installation": false,
+          "label": {
+            "en": "Model used by Kad",
+            "fr": "Modèle utilisé par Kad",
+            "de": "Von Kad verwendetes Modell",
+            "es": "Modelo utilizado por Kad"
+          }
+        },
+        {
+          "key": "admin:aiAdmin.features.enableChat",
+          "installation": false,
+          "label": {
+            "en": "Enable chat",
+            "fr": "Activer le chat",
+            "de": "Chat aktivieren",
+            "es": "Habilitar chat"
+          }
+        },
+        {
+          "key": "admin:aiAdmin.features.enableMcp",
+          "installation": false,
+          "label": {
+            "en": "Enable MCP",
+            "fr": "Activer MCP",
+            "de": "MCP aktivieren",
+            "es": "Habilitar MCP"
+          }
+        },
+        {
+          "key": "admin:aiAdmin.features.webSearch",
+          "installation": false,
+          "label": {
+            "en": "Web search",
+            "fr": "Recherche web",
+            "de": "Websuche",
+            "es": "Búsqueda web"
+          }
+        },
+        {
+          "key": "admin:aiAdmin.fields.conversationRetentionDays",
+          "installation": false,
+          "label": {
+            "en": "Conversation retention (days)",
+            "fr": "Conservation des conversations (jours)",
+            "de": "Aufbewahrung von Gesprächen (Tage)",
+            "es": "Retención de conversaciones (días)"
+          }
+        },
+        {
+          "key": "admin:aiAdmin.fields.keyMaxLifetimeDays",
+          "installation": false,
+          "label": {
+            "en": "Key max lifetime (days)",
+            "fr": "Durée de vie maximale de la clé (jours)",
+            "de": "Max. Lebensdauer des Schlüssels (Tage)",
+            "es": "Vida útil máxima de la clave (días)"
+          }
+        },
+        {
+          "key": "admin:aiAdmin.webSearchKey.title",
+          "installation": true,
+          "label": {
+            "en": "Web search key",
+            "fr": "Clé de recherche web",
+            "de": "Schlüssel für die Websuche",
+            "es": "Clave de búsqueda web"
+          }
+        },
+        {
+          "key": "admin:aiAdmin.limits.chatMaxTokens",
+          "installation": true,
+          "label": {
+            "en": "Maximum length of a Kad answer (tokens)",
+            "fr": "Longueur maximale d'une réponse de Kad (jetons)",
+            "de": "Maximale Länge einer Antwort von Kad (Token)",
+            "es": "Longitud máxima de una respuesta de Kad (tokens)"
+          }
+        }
+      ]
+    },
+    {
+      "id": "org.ai-usage",
+      "scope": {
+        "cloud": "organization",
+        "onprem": "organization"
+      },
+      "module": null,
+      "path": "/admin/ai-usage",
+      "tab": null,
+      "href": "/admin/ai-usage",
+      "open": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "custom",
+            "name": "aiSettingsSurface"
+          },
+          {
+            "kind": "level",
+            "resource": "ai_settings",
+            "level": "admin"
+          }
+        ]
+      },
+      "change": {
+        "kind": "allOf",
+        "rules": [
+          {
+            "kind": "custom",
+            "name": "aiSettingsSurface"
+          },
+          {
+            "kind": "level",
+            "resource": "ai_settings",
+            "level": "admin"
+          }
+        ]
+      },
+      "availability": {
+        "features": [
+          "aiSettings"
+        ]
+      },
+      "doc": {
+        "page": "ai-usage"
+      },
+      "label": {
+        "en": "Usage & costs",
+        "fr": "Utilisation & coûts",
+        "de": "Nutzung & Kosten",
+        "es": "Uso y costes"
+      },
+      "menu": {
+        "en": [
+          "Administration",
+          "Artificial intelligence"
+        ],
+        "fr": [
+          "Administration",
+          "Intelligence artificielle"
+        ],
+        "de": [
+          "Administration",
+          "Künstliche Intelligenz"
+        ],
+        "es": [
+          "Administración",
+          "Inteligencia artificial"
+        ]
+      },
+      "settings": [
+        {
+          "key": "admin:aiAdmin.overview.tokenUsage",
+          "installation": false,
+          "label": {
+            "en": "Token usage",
+            "fr": "Utilisation des tokens",
+            "de": "Token-Verbrauch",
+            "es": "Uso de tokens"
+          }
+        },
+        {
+          "key": "admin:aiAdmin.overview.metrics.activeUsers30d",
+          "installation": false,
+          "label": {
+            "en": "Active users (30d)",
+            "fr": "Utilisateurs actifs (30j)",
+            "de": "Aktive Benutzer (30T)",
+            "es": "Usuarios activos (30d)"
+          }
+        },
+        {
+          "key": "admin:aiUsage.costs.byAgent",
+          "installation": false,
+          "label": {
+            "en": "Cost by agent",
+            "fr": "Coût par agent",
+            "de": "Kosten pro Agent",
+            "es": "Coste por agente"
+          }
+        },
+        {
+          "key": "admin:aiUsage.costs.agentsMonth",
+          "installation": false,
+          "label": {
+            "en": "Agents this month",
+            "fr": "Agents ce mois-ci",
+            "de": "Agenten in diesem Monat",
+            "es": "Agentes este mes"
+          }
+        }
+      ]
+    },
+    {
+      "id": "org.integrations",
+      "scope": {
+        "cloud": "organization",
+        "onprem": "organization"
+      },
+      "module": null,
+      "path": "/admin/integrations",
+      "tab": null,
+      "href": "/admin/integrations",
+      "open": {
+        "kind": "anyOf",
+        "rules": [
+          {
+            "kind": "allOf",
+            "rules": [
+              {
+                "kind": "custom",
+                "name": "aiSettingsSurface"
+              },
+              {
+                "kind": "level",
+                "resource": "ai_settings",
+                "level": "admin"
+              }
+            ]
+          },
+          {
+            "kind": "level",
+            "resource": "infrastructure",
+            "level": "admin"
+          }
+        ]
+      },
+      "change": {
+        "kind": "anyOf",
+        "rules": [
+          {
+            "kind": "allOf",
+            "rules": [
+              {
+                "kind": "custom",
+                "name": "aiSettingsSurface"
+              },
+              {
+                "kind": "level",
+                "resource": "ai_settings",
+                "level": "admin"
+              }
+            ]
+          },
+          {
+            "kind": "level",
+            "resource": "infrastructure",
+            "level": "admin"
+          }
+        ]
+      },
+      "availability": {},
+      "doc": {
+        "page": "integrations"
+      },
+      "label": {
+        "en": "Integrations",
+        "fr": "Intégrations",
+        "de": "Integrationen",
+        "es": "Integraciones"
+      },
+      "menu": {
+        "en": [
+          "Administration",
+          "Integrations"
+        ],
+        "fr": [
+          "Administration",
+          "Intégrations"
+        ],
+        "de": [
+          "Administration",
+          "Integrationen"
+        ],
+        "es": [
+          "Administración",
+          "Integraciones"
+        ]
+      },
+      "settings": [
+        {
+          "key": "admin:aiAdmin.glpi.title",
+          "installation": false,
+          "label": {
+            "en": "GLPI integration",
+            "fr": "Intégration GLPI",
+            "de": "GLPI-Integration",
+            "es": "Integración GLPI"
+          }
+        },
+        {
+          "key": "admin:aiAdmin.glpi.fields.url",
+          "installation": false,
+          "label": {
+            "en": "GLPI URL",
+            "fr": "URL GLPI",
+            "de": "GLPI-URL",
+            "es": "URL de GLPI"
+          }
+        },
+        {
+          "key": "admin:aiAdmin.glpi.fields.appToken",
+          "installation": false,
+          "label": {
+            "en": "App token",
+            "fr": "Jeton d'application",
+            "de": "App-Token",
+            "es": "Token de aplicación"
+          }
+        },
+        {
+          "key": "admin:aiAdmin.glpi.fields.userToken",
+          "installation": false,
+          "label": {
+            "en": "User token",
+            "fr": "Jeton utilisateur",
+            "de": "Benutzer-Token",
+            "es": "Token de usuario"
+          }
+        },
+        {
+          "key": "admin:aiAdmin.prtg.title",
+          "installation": false,
+          "label": {
+            "en": "Monitoring: PRTG",
+            "fr": "Supervision: PRTG",
+            "de": "Monitoring (PRTG)",
+            "es": "Monitorización: PRTG"
+          }
+        },
+        {
+          "key": "admin:aiAdmin.prtg.fields.baseUrl",
+          "installation": false,
+          "label": {
+            "en": "Server address",
+            "fr": "Adresse du serveur",
+            "de": "Serveradresse",
+            "es": "Dirección del servidor"
+          }
+        },
+        {
+          "key": "admin:aiAdmin.prtg.fields.apiKey",
+          "installation": false,
+          "label": {
+            "en": "API key",
+            "fr": "Clé API",
+            "de": "API-Schlüssel",
+            "es": "Clave API"
+          }
+        },
+        {
+          "key": "admin:integrations.netbox.title",
+          "installation": false,
+          "label": {
+            "en": "Netbox inventory",
+            "fr": "Inventaire Netbox",
+            "de": "Netbox-Inventar",
+            "es": "Inventario de Netbox"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ops.email",
+      "scope": {
+        "cloud": "installation",
+        "onprem": "installation"
+      },
+      "module": null,
+      "path": "/admin/installation/email",
+      "tab": null,
+      "href": "/admin/installation/email",
+      "open": {
+        "kind": "byMode",
+        "onprem": {
+          "kind": "allOf",
+          "rules": [
+            {
+              "kind": "administrator"
+            },
+            {
+              "kind": "fullDataAccess"
+            }
+          ]
+        },
+        "cloud": {
+          "kind": "platformAdmin"
+        }
+      },
+      "change": {
+        "kind": "byMode",
+        "onprem": {
+          "kind": "allOf",
+          "rules": [
+            {
+              "kind": "administrator"
+            },
+            {
+              "kind": "fullDataAccess"
+            }
+          ]
+        },
+        "cloud": {
+          "kind": "platformAdmin"
+        }
+      },
+      "availability": {
+        "cloud": [
+          "platform"
+        ],
+        "onprem": [
+          "organization"
+        ]
+      },
+      "doc": {
+        "page": "email"
+      },
+      "label": {
+        "en": "Email",
+        "fr": "Courriel",
+        "de": "E-Mail",
+        "es": "Correo electrónico"
+      },
+      "menu": {
+        "en": [
+          "Administration",
+          "Installation"
+        ],
+        "fr": [
+          "Administration",
+          "Installation"
+        ],
+        "de": [
+          "Administration",
+          "Installation"
+        ],
+        "es": [
+          "Administración",
+          "Instalación"
+        ]
+      },
+      "settings": [
+        {
+          "key": "admin:emailSettings.choice.label",
+          "installation": false,
+          "label": {
+            "en": "Send through",
+            "fr": "Envoi par",
+            "de": "Senden über",
+            "es": "Enviar mediante"
+          }
+        },
+        {
+          "key": "admin:emailSettings.smtp.host",
+          "installation": false,
+          "label": {
+            "en": "Server address",
+            "fr": "Adresse du serveur",
+            "de": "Serveradresse",
+            "es": "Dirección del servidor"
+          }
+        },
+        {
+          "key": "admin:emailSettings.smtp.port",
+          "installation": false,
+          "label": {
+            "en": "Port",
+            "fr": "Port",
+            "de": "Port",
+            "es": "Puerto"
+          }
+        },
+        {
+          "key": "admin:emailSettings.smtp.secure",
+          "installation": false,
+          "label": {
+            "en": "Implicit TLS",
+            "fr": "TLS implicite",
+            "de": "Implizites TLS",
+            "es": "TLS implícito"
+          }
+        },
+        {
+          "key": "admin:emailSettings.smtp.user",
+          "installation": false,
+          "label": {
+            "en": "User name",
+            "fr": "Nom d'utilisateur",
+            "de": "Benutzername",
+            "es": "Nombre de usuario"
+          }
+        },
+        {
+          "key": "admin:emailSettings.smtp.from",
+          "installation": false,
+          "label": {
+            "en": "Sender",
+            "fr": "Expéditeur",
+            "de": "Absender",
+            "es": "Remitente"
+          }
+        },
+        {
+          "key": "admin:emailSettings.resend.key",
+          "installation": false,
+          "label": {
+            "en": "API key",
+            "fr": "Clé d'API",
+            "de": "API-Schlüssel",
+            "es": "Clave de API"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ops.scheduled-tasks",
+      "scope": {
+        "cloud": "installation",
+        "onprem": "installation"
+      },
+      "module": null,
+      "path": "/admin/installation/scheduled-tasks",
+      "tab": null,
+      "href": "/admin/installation/scheduled-tasks",
+      "open": {
+        "kind": "byMode",
+        "onprem": {
+          "kind": "allOf",
+          "rules": [
+            {
+              "kind": "administrator"
+            },
+            {
+              "kind": "fullDataAccess"
+            }
+          ]
+        },
+        "cloud": {
+          "kind": "platformAdmin"
+        }
+      },
+      "change": {
+        "kind": "byMode",
+        "onprem": {
+          "kind": "allOf",
+          "rules": [
+            {
+              "kind": "administrator"
+            },
+            {
+              "kind": "fullDataAccess"
+            }
+          ]
+        },
+        "cloud": {
+          "kind": "platformAdmin"
+        }
+      },
+      "availability": {
+        "cloud": [
+          "platform"
+        ],
+        "onprem": [
+          "organization"
+        ]
+      },
+      "doc": {
+        "page": "scheduled-tasks"
+      },
+      "label": {
+        "en": "Scheduled tasks",
+        "fr": "Tâches planifiées",
+        "de": "Geplante Aufgaben",
+        "es": "Tareas programadas"
+      },
+      "menu": {
+        "en": [
+          "Administration",
+          "Installation"
+        ],
+        "fr": [
+          "Administration",
+          "Installation"
+        ],
+        "de": [
+          "Administration",
+          "Installation"
+        ],
+        "es": [
+          "Administración",
+          "Instalación"
+        ]
+      },
+      "settings": [
+        {
+          "key": "admin:scheduledTasks.columns.schedule",
+          "installation": false,
+          "label": {
+            "en": "Schedule",
+            "fr": "Planification",
+            "de": "Zeitplan",
+            "es": "Programación"
+          }
+        },
+        {
+          "key": "admin:scheduledTasks.columns.enabled",
+          "installation": false,
+          "label": {
+            "en": "Enabled",
+            "fr": "Activé",
+            "de": "Aktiviert",
+            "es": "Habilitada"
+          }
+        },
+        {
+          "key": "admin:scheduledTasks.columns.lastRun",
+          "installation": false,
+          "label": {
+            "en": "Last run",
+            "fr": "Dernière exécution",
+            "de": "Letzte Ausführung",
+            "es": "Última ejecución"
+          }
+        },
+        {
+          "key": "admin:scheduledTasks.actions.runNow",
+          "installation": false,
+          "label": {
+            "en": "Run now",
+            "fr": "Exécuter maintenant",
+            "de": "Jetzt ausführen",
+            "es": "Ejecutar ahora"
+          }
+        }
+      ]
+    },
+    {
+      "id": "platform.tenants",
+      "scope": {
+        "cloud": "platform",
+        "onprem": "platform"
+      },
+      "module": null,
+      "path": "/admin/tenants",
+      "tab": null,
+      "href": "/admin/tenants",
+      "open": {
+        "kind": "platformAdmin"
+      },
+      "change": {
+        "kind": "platformAdmin"
+      },
+      "availability": {
+        "cloud": [
+          "platform"
+        ],
+        "onprem": false
+      },
+      "doc": {
+        "page": null,
+        "reason": "Platform host screen, kept out of the public user manual."
+      },
+      "label": {
+        "en": "Tenants",
+        "fr": "Tenants",
+        "de": "Mandanten",
+        "es": "Espacios de trabajo"
+      },
+      "menu": {
+        "en": [],
+        "fr": [],
+        "de": [],
+        "es": []
+      },
+      "settings": [
+        {
+          "key": "admin:tenants.columns.status",
+          "installation": false,
+          "label": {
+            "en": "Status",
+            "fr": "Statut",
+            "de": "Status",
+            "es": "Estado"
+          }
+        },
+        {
+          "key": "admin:tenants.actions.freeze",
+          "installation": false,
+          "label": {
+            "en": "Freeze",
+            "fr": "Geler",
+            "de": "Einfrieren",
+            "es": "Congelar"
+          }
+        },
+        {
+          "key": "admin:tenants.actions.unfreeze",
+          "installation": false,
+          "label": {
+            "en": "Unfreeze",
+            "fr": "Dégeler",
+            "de": "Auftauen",
+            "es": "Descongelar"
+          }
+        },
+        {
+          "key": "admin:tenants.actions.savePlan",
+          "installation": false,
+          "label": {
+            "en": "Save plan",
+            "fr": "Enregistrer le plan",
+            "de": "Plan speichern",
+            "es": "Guardar plan"
+          }
+        },
+        {
+          "key": "admin:tenants.actions.markInternal",
+          "installation": false,
+          "label": {
+            "en": "Mark as internal tenant",
+            "fr": "Marquer comme tenant interne",
+            "de": "Als internen Mandanten markieren",
+            "es": "Marcar como espacio de trabajo interno"
+          }
+        }
+      ]
+    },
+    {
+      "id": "platform.trials",
+      "scope": {
+        "cloud": "platform",
+        "onprem": "platform"
+      },
+      "module": null,
+      "path": "/admin/trials",
+      "tab": null,
+      "href": "/admin/trials",
+      "open": {
+        "kind": "platformAdmin"
+      },
+      "change": {
+        "kind": "platformAdmin"
+      },
+      "availability": {
+        "cloud": [
+          "platform"
+        ],
+        "onprem": false
+      },
+      "doc": {
+        "page": null,
+        "reason": "Platform host screen, kept out of the public user manual."
+      },
+      "label": {
+        "en": "Trials",
+        "fr": "Essais",
+        "de": "Testphasen",
+        "es": "Pruebas"
+      },
+      "menu": {
+        "en": [],
+        "fr": [],
+        "de": [],
+        "es": []
+      },
+      "settings": [
+        {
+          "key": "admin:trials.call.title",
+          "installation": false,
+          "label": {
+            "en": "Discovery call",
+            "fr": "Appel découverte",
+            "de": "Kennenlerngespräch",
+            "es": "Llamada de descubrimiento"
+          }
+        },
+        {
+          "key": "admin:trials.call.date",
+          "installation": false,
+          "label": {
+            "en": "Date and time",
+            "fr": "Date et heure",
+            "de": "Datum und Uhrzeit",
+            "es": "Fecha y hora"
+          }
+        },
+        {
+          "key": "admin:trials.call.note",
+          "installation": false,
+          "label": {
+            "en": "Note",
+            "fr": "Note",
+            "de": "Notiz",
+            "es": "Nota"
+          }
+        },
+        {
+          "key": "admin:trials.call.status",
+          "installation": false,
+          "label": {
+            "en": "Status",
+            "fr": "État",
+            "de": "Status",
+            "es": "Estado"
+          }
+        }
+      ]
+    },
+    {
+      "id": "platform.coa-templates",
+      "scope": {
+        "cloud": "platform",
+        "onprem": "platform"
+      },
+      "module": null,
+      "path": "/admin/coa-templates",
+      "tab": null,
+      "href": "/admin/coa-templates",
+      "open": {
+        "kind": "platformAdmin"
+      },
+      "change": {
+        "kind": "platformAdmin"
+      },
+      "availability": {
+        "cloud": [
+          "platform"
+        ],
+        "onprem": false
+      },
+      "doc": {
+        "page": null,
+        "reason": "Platform host screen, kept out of the public user manual."
+      },
+      "label": {
+        "en": "CoA templates",
+        "fr": "Modèles CoA",
+        "de": "CoA-Vorlagen",
+        "es": "Plantillas CoA"
+      },
+      "menu": {
+        "en": [],
+        "fr": [],
+        "de": [],
+        "es": []
+      },
+      "settings": [
+        {
+          "key": "admin:coaTemplates.columns.code",
+          "installation": false,
+          "label": {
+            "en": "Code",
+            "fr": "Code",
+            "de": "Code",
+            "es": "Código"
+          }
+        },
+        {
+          "key": "admin:coaTemplates.columns.scope",
+          "installation": false,
+          "label": {
+            "en": "Scope",
+            "fr": "Portée",
+            "de": "Geltungsbereich",
+            "es": "Alcance"
+          }
+        },
+        {
+          "key": "admin:coaTemplates.columns.version",
+          "installation": false,
+          "label": {
+            "en": "Version",
+            "fr": "Version",
+            "de": "Version",
+            "es": "Versión"
+          }
+        },
+        {
+          "key": "admin:coaTemplates.columns.loadedByDefault",
+          "installation": false,
+          "label": {
+            "en": "Loaded by default",
+            "fr": "Chargé par défaut",
+            "de": "Standardmäßig geladen",
+            "es": "Cargada por defecto"
+          }
+        }
+      ]
+    },
+    {
+      "id": "platform.standard-accounts",
+      "scope": {
+        "cloud": "platform",
+        "onprem": "platform"
+      },
+      "module": null,
+      "path": "/admin/standard-accounts",
+      "tab": null,
+      "href": "/admin/standard-accounts",
+      "open": {
+        "kind": "platformAdmin"
+      },
+      "change": {
+        "kind": "platformAdmin"
+      },
+      "availability": {
+        "cloud": [
+          "platform"
+        ],
+        "onprem": false
+      },
+      "doc": {
+        "page": null,
+        "reason": "Platform host screen, kept out of the public user manual."
+      },
+      "label": {
+        "en": "Standard accounts",
+        "fr": "Comptes standards",
+        "de": "Standardkonten",
+        "es": "Cuentas estándar"
+      },
+      "menu": {
+        "en": [],
+        "fr": [],
+        "de": [],
+        "es": []
+      },
+      "settings": [
+        {
+          "key": "admin:standardAccounts.columns.accountNumber",
+          "installation": false,
+          "label": {
+            "en": "Account number",
+            "fr": "Numéro de compte",
+            "de": "Kontonummer",
+            "es": "Número de cuenta"
+          }
+        },
+        {
+          "key": "admin:standardAccounts.columns.nature",
+          "installation": false,
+          "label": {
+            "en": "Used for",
+            "fr": "Utilisé pour",
+            "de": "Verwendet für",
+            "es": "Usada para"
+          }
+        },
+        {
+          "key": "admin:standardAccounts.columns.consolidationAccountNumber",
+          "installation": false,
+          "label": {
+            "en": "Consolidation account number",
+            "fr": "Numéro de compte de consolidation",
+            "de": "Konsolidierungskontonummer",
+            "es": "Número de cuenta de consolidación"
+          }
+        },
+        {
+          "key": "admin:standardAccounts.actions.importCsv",
+          "installation": false,
+          "label": {
+            "en": "Import CSV",
+            "fr": "Importer CSV",
+            "de": "CSV importieren",
+            "es": "Importar CSV"
+          }
+        }
+      ]
+    },
+    {
+      "id": "platform.platform-ai",
+      "scope": {
+        "cloud": "platform",
+        "onprem": "platform"
+      },
+      "module": null,
+      "path": "/admin/platform-ai",
+      "tab": null,
+      "href": "/admin/platform-ai",
+      "open": {
+        "kind": "platformAdmin"
+      },
+      "change": {
+        "kind": "platformAdmin"
+      },
+      "availability": {
+        "cloud": [
+          "platform"
+        ],
+        "onprem": false
+      },
+      "doc": {
+        "page": null,
+        "reason": "Platform host screen, kept out of the public user manual."
+      },
+      "label": {
+        "en": "Platform AI",
+        "fr": "IA de la plateforme",
+        "de": "Plattform-KI",
+        "es": "IA de la plataforma"
+      },
+      "menu": {
+        "en": [],
+        "fr": [],
+        "de": [],
+        "es": []
+      },
+      "settings": [
+        {
+          "key": "admin:platformAi.cards.provider",
+          "installation": false,
+          "label": {
+            "en": "Built-in AI provider",
+            "fr": "Fournisseur d'IA intégré",
+            "de": "Integrierter KI-Anbieter",
+            "es": "Proveedor de IA integrado"
+          }
+        },
+        {
+          "key": "admin:platformAi.fields.apiKey",
+          "installation": false,
+          "label": {
+            "en": "API key",
+            "fr": "Clé API",
+            "de": "API-Schlüssel",
+            "es": "Clave API"
+          }
+        },
+        {
+          "key": "admin:platformAi.fields.disclosureName",
+          "installation": false,
+          "label": {
+            "en": "Provider name shown to customers",
+            "fr": "Nom du fournisseur affiché aux clients",
+            "de": "Für Kunden angezeigter Anbietername",
+            "es": "Nombre del proveedor que ven los clientes"
+          }
+        },
+        {
+          "key": "admin:platformAi.cards.includedLimits",
+          "installation": false,
+          "label": {
+            "en": "Limits of the included model",
+            "fr": "Limites du modèle inclus",
+            "de": "Grenzwerte des inklusiven Modells",
+            "es": "Límites del modelo incluido"
+          }
+        },
+        {
+          "key": "admin:platformAi.planLimits.monthlyLimit",
+          "installation": false,
+          "label": {
+            "en": "Monthly messages included per organization",
+            "fr": "Messages mensuels inclus par organisation",
+            "de": "Monatlich enthaltene Nachrichten pro Organisation",
+            "es": "Mensajes mensuales incluidos por organización"
+          }
+        }
+      ]
+    },
+    {
+      "id": "platform.ops-dashboard",
+      "scope": {
+        "cloud": "platform",
+        "onprem": "platform"
+      },
+      "module": null,
+      "path": "/admin/ops-dashboard",
+      "tab": null,
+      "href": "/admin/ops-dashboard",
+      "open": {
+        "kind": "platformAdmin"
+      },
+      "change": {
+        "kind": "platformAdmin"
+      },
+      "availability": {
+        "cloud": [
+          "platform"
+        ],
+        "onprem": false
+      },
+      "doc": {
+        "page": null,
+        "reason": "Platform host screen, kept out of the public user manual."
+      },
+      "label": {
+        "en": "Ops dashboard",
+        "fr": "Tableau de bord Ops",
+        "de": "Ops-Dashboard",
+        "es": "Panel de control Ops"
+      },
+      "menu": {
+        "en": [],
+        "fr": [],
+        "de": [],
+        "es": []
+      },
+      "settings": [
+        {
+          "key": "admin:opsDashboard.cards.requestsPerMinute",
+          "installation": false,
+          "label": {
+            "en": "Requests / min",
+            "fr": "Requêtes / min",
+            "de": "Anfragen / Min",
+            "es": "Solicitudes / min"
+          }
+        },
+        {
+          "key": "admin:opsDashboard.cards.poolUtilization",
+          "installation": false,
+          "label": {
+            "en": "Pool utilization",
+            "fr": "Utilisation du pool",
+            "de": "Pool-Auslastung",
+            "es": "Utilización del pool"
+          }
+        },
+        {
+          "key": "admin:opsDashboard.cards.loginFailures",
+          "installation": false,
+          "label": {
+            "en": "Login failures",
+            "fr": "Échecs de connexion",
+            "de": "Anmeldefehler",
+            "es": "Fallos de inicio de sesión"
+          }
+        },
+        {
+          "key": "admin:opsDashboard.cards.eventLoopP99",
+          "installation": false,
+          "label": {
+            "en": "Event loop P99",
+            "fr": "Event Loop P99",
+            "de": "Event Loop P99",
+            "es": "Event Loop P99"
+          }
+        }
+      ]
+    }
+  ]
+}
