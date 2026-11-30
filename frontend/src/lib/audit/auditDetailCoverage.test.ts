@@ -559,7 +559,25 @@ describe('audit log detail coverage', () => {
     const pick = <T,>(items: readonly T[]): T => items[Math.floor(next() * items.length)];
     const word = () => `zq${Math.floor(next() * 1e6).toString(36)}`;
     const id = () => `0a${Math.floor(next() * 1e6).toString(16).padStart(6, '0')}-0000-4000-8000-000000000000`;
-    const queries: Array<{ query: Record<string, unknown>; unknownKeys: string[]; unknownValues: Record<string, string>; resource?: string }> = [];
+    // Column filters: forms the server reads, and forms the detail cannot read in full.
+    const READ_FILTERS: Array<Record<string, unknown>> = [
+      { filterType: 'number', type: 'greaterThan', filter: 5000 },
+      { filterType: 'number', type: 'inRange', filter: 10, filterTo: 20 },
+      { filterType: 'date', type: 'inRange', dateFrom: '2026-01-31 00:00:00', dateTo: '2026-03-01 00:00:00' },
+      { filterType: 'date', type: 'lessThan', dateFrom: '2026-01-31 00:00:00', dateTo: null },
+      { filterType: 'text', type: 'startsWith', filter: 'abc' },
+      { type: 'notBlank' },
+      { filterType: 'set', values: ['Acme', null] },
+    ];
+    const UNREAD_FILTERS: Array<Record<string, unknown>> = [
+      { filterType: 'number', operator: 'AND', conditions: [{ filterType: 'number', type: 'greaterThan', filter: 1 }, { filterType: 'number', type: 'lessThan', filter: 9 }] },
+      { filterType: 'number', type: 'between', filter: 1 },
+      { filterType: 'colour', type: 'equals', filter: 'red' },
+      { filterType: 'text', type: 'contains', filter: 'abc', zqextra: true },
+      { filterType: 'date', type: 'equals', dateFrom: 'yesterday' },
+    ];
+    type Drawn = { query: Record<string, unknown>; unknownKeys: string[]; unknownValues: Record<string, string>; resource?: string; filter?: { column: string; model: Record<string, unknown>; read: boolean } };
+    const queries: Drawn[] = [];
     for (let round = 0; round < 300; round += 1) {
       const query: Record<string, unknown> = {};
       const unknownKeys: string[] = [];
@@ -568,26 +586,36 @@ describe('audit log detail coverage', () => {
         const roll = next();
         if (roll < 0.25) {
           const key = word();
-          // Words and numbers no closed list holds, so a known value shown as sent is never this one's.
-          query[key] = pick([word(), String(100 + Math.floor(next() * 900)), id()]);
+          // Words, numbers, lists, objects and flags no closed list holds, so a known value shown as sent is never this one's.
+          query[key] = pick<unknown>([word(), String(100 + Math.floor(next() * 200)), id(), [word(), word()], { a: word() }, true, [{ b: word() }]]);
           unknownKeys.push(key);
           continue;
         }
         const key = pick(declared);
         const values = params[key];
-        if (values && roll < 0.8) query[key] = pick(values);
+        if (values && roll < 0.7) query[key] = pick(values);
         else if (values) {
-          const value = word();
+          // A value outside the list: a word or a number, both shown as sent.
+          const value = next() < 0.5 ? word() : String(300 + Math.floor(next() * 600));
           query[key] = value;
           unknownValues[key] = value;
-        } else query[key] = pick([String(Math.floor(next() * 1000)), '2026-03-01', id()]);
+        } else query[key] = pick<unknown>([String(1000 + Math.floor(next() * 1000)), '2026-03-01', id(), true, '']);
       }
-      queries.push({ query, unknownKeys, unknownValues, resource: pick([undefined, 'vulnerabilities', 'audit-logs', 'portfolio/projects', 'tasks']) });
+      let filter: Drawn['filter'];
+      if (next() < 0.4) {
+        const read = next() < 0.6;
+        const column = next() < 0.3 ? word() : 'name';
+        const model = read ? pick(READ_FILTERS) : pick(UNREAD_FILTERS);
+        query.filters = next() < 0.5 ? JSON.stringify({ [column]: model }) : { [column]: model };
+        filter = { column, model, read };
+      }
+      queries.push({ query, unknownKeys, unknownValues, filter, resource: pick([undefined, 'vulnerabilities', 'audit-logs', 'portfolio/projects', 'tasks']) });
     }
     const problems: string[] = [];
     for (const locale of ['en', 'fr', 'de', 'es']) {
       const lt = i18n.getFixedT(locale, 'admin') as unknown as Translate;
-      for (const { query, unknownKeys, unknownValues, resource } of queries) {
+      const othersLabel = lt('auditLogs.exportParams.others');
+      for (const { query, unknownKeys, unknownValues, resource, filter } of queries) {
         const referencedRecords = Object.fromEntries(idsInText(query).map((item) => [item.toLowerCase(), { ref: 'REF-1', name: 'Named record' }]));
         const display = formatAuditValue(query, 'query', { locale, t: lt, table: 'export', snapshot: { resource, query }, referencedRecords });
         const { plain, raw } = splitParts(display);
@@ -601,10 +629,22 @@ describe('audit log detail coverage', () => {
           if (!raw.includes(value)) problems.push(`${locale} ${key}=${value}: not shown as sent`);
           if (words(plain).has(value)) problems.push(`${locale} ${key}=${value}: in plain text`);
         }
+        // "Other parameters": one line, the last, in the reader's language, when a parameter has no label.
+        const lines = display.text.split('\n');
+        const others = lines.filter((line) => line.startsWith(othersLabel));
+        if (unknownKeys.length > 0 && (others.length !== 1 || !lines[lines.length - 1].startsWith(othersLabel))) problems.push(`${locale} ${JSON.stringify(query).slice(0, 80)}: "${othersLabel}" not the one last line`);
+        if (unknownKeys.length === 0 && others.length > 0) problems.push(`${locale} ${JSON.stringify(query).slice(0, 80)}: "${othersLabel}" with no parameter to hold`);
+        // A column filter: its column named or shown as sent, the filter read in full or shown as sent.
+        if (filter) {
+          if (filter.column !== 'name' && (!raw.includes(filter.column) || words(plain).has(filter.column))) problems.push(`${locale} filter column ${filter.column}: not shown as sent`);
+          if (filter.column === 'name' && !plain.includes(lt('auditLogs.fields.name'))) problems.push(`${locale} filter column name: not named`);
+          if (!filter.read && !sent.includes(JSON.stringify(filter.model))) problems.push(`${locale} ${JSON.stringify(filter.model)}: not shown as sent`);
+          if (filter.read && sent.includes(JSON.stringify(filter.model))) problems.push(`${locale} ${JSON.stringify(filter.model)}: read by the server, shown as sent`);
+        }
         for (const [key, value] of Object.entries(query)) {
-          if (unknownKeys.includes(key)) continue;
+          if (unknownKeys.includes(key) || key === 'filters') continue;
           if (sent.includes(`${key}=`)) problems.push(`${locale} ${key}: a known parameter shown as sent`);
-          if (!(key in unknownValues) && params[key]?.includes(String(value)) && raw.includes(String(value))) problems.push(`${locale} ${key}=${value}: a known value shown as sent`);
+          if (!(key in unknownValues) && params[key]?.includes(String(value)) && raw.includes(String(value)) && !unknownKeys.some((other) => String(query[other]) === String(value))) problems.push(`${locale} ${key}=${value}: a known value shown as sent`);
         }
         // No stored code in the plain text: every word of a code the query holds sits in the technical style.
         for (const code of [...unknownKeys, ...Object.values(unknownValues)]) if (plain.includes(code)) problems.push(`${locale} ${code}: in plain text`);
