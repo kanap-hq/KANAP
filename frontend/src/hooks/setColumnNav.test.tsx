@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../api';
 import { useApplicationNav } from './useApplicationNav';
 import { useTaskNav } from './useTaskNav';
+import { APPLICATION_SET_COLUMNS_ONCE_TEXT, setColumnValuesFilters } from '../components/setColumnModels';
+import { applicationFiltersFromSearch } from '../pages/it/ApplicationsPage';
 
 vi.mock('../api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 
@@ -47,6 +49,26 @@ describe('record navigation filters', () => {
     expect(JSON.parse(idsFilters('/applications/ids'))).toEqual({
       supplier_name: { filterType: 'set', values: ['Sage'] },
       name: { filterType: 'text', type: 'contains', filter: 'erp' },
+    });
+  });
+
+  it('reads the values of a record opened from a criticality link as the list read them', async () => {
+    // The list opened from the home page: `?criticality=` adds its filter to an old "equal to".
+    const supplier = { filterType: 'text', type: 'equals', filter: 'Sage' };
+    const listValuesFilters = setColumnValuesFilters(
+      { supplier_name: supplier },
+      APPLICATION_SET_COLUMNS_ONCE_TEXT,
+      applicationFiltersFromSearch('?criticality=business_critical'),
+    );
+    // A record address holds the list's filters, criticality included, in `filters`.
+    const filters = JSON.stringify({ supplier_name: supplier, criticality: { filterType: 'set', values: ['business_critical'] } });
+    renderHook(() => useApplicationNav({ id: 'a', sort: 'name:ASC', q: '', filters }), { wrapper: wrapper(`?filters=${encodeURIComponent(filters)}`) });
+    await waitFor(() => expect(idsFilters('/applications/ids')).not.toBe('not called'));
+    const valuesCall = vi.mocked(api.get).mock.calls.find(([url]) => url === '/applications/filter-values');
+    expect((valuesCall?.[1] as any).params).toEqual({ fields: 'supplier_name', filters: JSON.stringify(listValuesFilters) });
+    expect(JSON.parse(idsFilters('/applications/ids'))).toEqual({
+      supplier_name: { filterType: 'set', values: ['Sage'] },
+      criticality: { filterType: 'set', values: ['business_critical'] },
     });
   });
 
