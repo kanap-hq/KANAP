@@ -1189,6 +1189,118 @@ async function testSearchTicketsForScopeUsesUnderCriteriaAndMembershipForSubtree
   }
 }
 
+/** The search criteria of a GLPI search URL, as `key=value` lines in their order. */
+function searchCriteria(url: string): string[] {
+  return [...new URL(url).searchParams.entries()]
+    .filter(([key]) => key.startsWith('criteria['))
+    .map(([key, value]) => `${key}=${value}`);
+}
+
+async function testSearchTicketsForScopeBoundsSeveralRoots() {
+  const service = createService();
+  const originalFetch = global.fetch;
+  const requestedUrls: string[] = [];
+  const session = { baseUrl: 'https://glpi.internal/', sessionToken: 'session-token', appToken: 'app-token' };
+  const jsonResponse = (payload: unknown) => new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+  });
+  const tickets: Record<number, { category: number; entity: number }> = {
+    101: { category: 6, entity: 1 }, // under category root 5
+    102: { category: 8, entity: 3 }, // category root 8, entity root 3
+    103: { category: 9, entity: 2 }, // outside both category roots
+  };
+
+  try {
+    global.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      requestedUrls.push(url);
+      if (url.includes('search/Ticket')) {
+        return jsonResponse({ totalcount: 3, count: 3, data: [{ id: 101 }, { id: 102 }, { id: 103 }] });
+      }
+      const id = Number(/Ticket\/(\d+)/.exec(url)?.[1]);
+      return jsonResponse({
+        id,
+        name: `Ticket ${id}`,
+        status: 2,
+        itilcategories_id: tickets[id].category,
+        entities_id: tickets[id].entity,
+        date: '2026-07-01 10:00:00',
+      });
+    }) as typeof fetch;
+    const groupOf = (field: string, values: number[], index: number) => [
+      `criteria[${index}][link]=AND`,
+      ...values.flatMap((value, position) => [
+        ...(position > 0 ? [`criteria[${index}][criteria][${position}][link]=OR`] : []),
+        `criteria[${index}][criteria][${position}][field]=${field}`,
+        `criteria[${index}][criteria][${position}][searchtype]=under`,
+        `criteria[${index}][criteria][${position}][value]=${value}`,
+      ]),
+    ];
+
+    // One category root: the very query sent before several could be chosen.
+    await service.searchTicketsForScope(session, {
+      createdAfter: '2026-06-30T00:00:00.000Z',
+      maxResults: 5,
+      entityId: null,
+      categoryId: 5,
+      categoryIds: [5, 6],
+    });
+    assert.equal(requestedUrls[0], ONE_CATEGORY_URL);
+
+    // Two categories: one group of "under" criteria joined by OR, and only their tickets kept.
+    requestedUrls.length = 0;
+    const twoCategories = await service.searchTicketsForScope(session, {
+      createdAfter: '2026-06-30T00:00:00.000Z',
+      maxResults: 5,
+      entityId: null,
+      categoryId: null,
+      categoryRootIds: [5, 8],
+      categoryIds: [5, 6, 8],
+    });
+    assert.deepEqual(searchCriteria(requestedUrls[0]).slice(7), groupOf('7', [5, 8], 2));
+    assert.deepEqual(twoCategories.map((ticket) => ticket.id), [101, 102]);
+
+    // Two entities, on the open tickets query.
+    requestedUrls.length = 0;
+    const twoEntities = await service.searchTicketsForScope(session, {
+      mode: 'all_open',
+      maxResults: 5,
+      entityId: null,
+      categoryId: null,
+      entityRootIds: [1, 3],
+      entityIds: [1, 3],
+    });
+    assert.deepEqual(searchCriteria(requestedUrls[0]).slice(3), groupOf('80', [1, 3], 1));
+    assert.deepEqual(twoEntities.map((ticket) => ticket.id), [101, 102]);
+
+    // One of each: the entity group, then the category group.
+    requestedUrls.length = 0;
+    const oneOfEach = await service.searchTicketsForScope(session, {
+      createdAfter: '2026-06-30T00:00:00.000Z',
+      maxResults: 5,
+      entityId: 3,
+      categoryId: 8,
+      entityIds: [3],
+      categoryIds: [8],
+    });
+    assert.deepEqual(searchCriteria(requestedUrls[0]).slice(7), [
+      'criteria[2][link]=AND', 'criteria[2][field]=80', 'criteria[2][searchtype]=under', 'criteria[2][value]=3',
+      'criteria[3][link]=AND', 'criteria[3][field]=7', 'criteria[3][searchtype]=under', 'criteria[3][value]=8',
+    ]);
+    assert.deepEqual(oneOfEach.map((ticket) => ticket.id), [102]);
+  } finally {
+    global.fetch = originalFetch;
+  }
+}
+
+// The query of one category root with its subtree, as sent before several roots could be chosen.
+const ONE_CATEGORY_URL = 'https://glpi.internal/apirest.php/search/Ticket?range=0-4&get_hateoas=false&sort=15&order=DESC'
+  + '&criteria%5B0%5D%5Bfield%5D=12&criteria%5B0%5D%5Bsearchtype%5D=equals&criteria%5B0%5D%5Bvalue%5D=notold'
+  + '&criteria%5B1%5D%5Blink%5D=AND&criteria%5B1%5D%5Bfield%5D=15&criteria%5B1%5D%5Bsearchtype%5D=morethan&criteria%5B1%5D%5Bvalue%5D=2026-06-30+00%3A00%3A00'
+  + '&criteria%5B2%5D%5Blink%5D=AND&criteria%5B2%5D%5Bfield%5D=7&criteria%5B2%5D%5Bsearchtype%5D=under&criteria%5B2%5D%5Bvalue%5D=5'
+  + '&forcedisplay%5B0%5D=2&forcedisplay%5B1%5D=1&forcedisplay%5B2%5D=12&forcedisplay%5B3%5D=15&forcedisplay%5B4%5D=19&forcedisplay%5B5%5D=80&forcedisplay%5B6%5D=7';
+
 async function testAssignableGroupsCatalogueFiltersSortsAndCaches() {
   const service = createService();
   const originalFetch = global.fetch;
@@ -1915,6 +2027,7 @@ async function run() {
   await testSearchTicketsForScopeTreatsZeroResultsAsEmpty();
   await testListReferenceSubtreeIdsExpandsDescendantsAndCachesTree();
   await testSearchTicketsForScopeUsesUnderCriteriaAndMembershipForSubtrees();
+  await testSearchTicketsForScopeBoundsSeveralRoots();
   await testCategoriesCatalogueAndWrite();
   await testAssignableGroupsCatalogueFiltersSortsAndCaches();
   await testAddTicketGroupIsAdditiveIdempotentAndRestrictedToAssignableGroups();

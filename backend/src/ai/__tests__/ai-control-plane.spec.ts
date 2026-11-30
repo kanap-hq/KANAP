@@ -7847,6 +7847,37 @@ async function testPhase136PollerUsesPredicateDerivedScopeInsteadOfLegacyMode() 
   assert.ok(requestedScopes[0].lastChangedBefore, 'updated_at <= relative hours should derive lastChangedBefore');
 }
 
+async function testPollerBoundsTheListingOnEveryCategoryChosen() {
+  const { manager } = createMemoryManager();
+  const context = createContext(manager);
+  const queue = new AiAgentWorkQueueService();
+  const definition = await enableHelpdeskNewTicketsOnly(context, queue, { maxTicketsPerCycle: 3, maxProviderRequestsPerCycle: 3 });
+  definition.scope_policy_json = {
+    ...(definition.scope_policy_json as Record<string, unknown>),
+    mode: 'new_tickets_only',
+    targeting: {
+      schema_version: 1,
+      combinator: 'and',
+      predicates: [{ field: 'category', operator: 'in', value: ['access', 'network'] }],
+    },
+  };
+  await manager.getRepository(AiAgentDefinition).save(definition);
+  const requestedScopes: any[] = [];
+  const service = createHelpdeskIngestionService({
+    queue,
+    provider: {
+      listTicketsForScope: async (_context: unknown, input: any) => {
+        requestedScopes.push(input.scope);
+        return { ok: true, data: { tickets: [] }, evidence: [] };
+      },
+    },
+  });
+  await service.pollTenant(context);
+  assert.equal(requestedScopes.length, 1);
+  assert.equal(requestedScopes[0].categoryId, null);
+  assert.deepEqual(requestedScopes[0].categoryRootIds, ['access', 'network'], 'the listing is bounded on both categories');
+}
+
 async function testPhase135TargetingPreviewUsesControlPlaneAgentInvolvedAndRejectsUnbounded() {
   const { manager } = createMemoryManager();
   const context = createContext(manager);
@@ -18773,6 +18804,7 @@ async function run() {
   await testPhase136StaleClosureCloseGateUsesTargetingOnly();
   await testPhase137TargetingOptionsAreProviderScopedAndCached();
   await testPhase136PollerUsesPredicateDerivedScopeInsteadOfLegacyMode();
+  await testPollerBoundsTheListingOnEveryCategoryChosen();
   await testPhase135TargetingPreviewUsesControlPlaneAgentInvolvedAndRejectsUnbounded();
   await testPhase135TargetStateSchedulingWakeOnChangeAndSelfWrite();
   await testPendingProposalOccupancyEmptyRunAndReplaceOnWrite();

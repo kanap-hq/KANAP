@@ -330,6 +330,12 @@ function isLikelyJsonPayload(contentType: string | null, raw: string): boolean {
   return normalized.includes('application/json') || text.startsWith('{') || text.startsWith('[');
 }
 
+/** The roots a ticket search is bounded under: the one id, else every root chosen. */
+function scopeRoots(id: number | null | undefined, rootIds: number[] | null | undefined): number[] {
+  if (id) return [id];
+  return (rootIds ?? []).filter((root) => Number.isInteger(root) && root > 0);
+}
+
 @Injectable()
 export class GlpiService {
   private readonly logger = new Logger(GlpiService.name);
@@ -842,22 +848,33 @@ export class GlpiService {
     // Recursive selection: when the expanded id set is provided, push down GLPI's
     // 'under' searchtype (root + descendants) and revalidate by set membership after
     // fetch; without a set, keep the historical exact-id behavior.
+    // Several roots (entityRootIds / categoryRootIds) push one group of criteria joined by OR,
+    // one per root, so the query stays bounded to them.
     const entityIdSet = scope.entityIds && scope.entityIds.length > 0 ? new Set(scope.entityIds) : null;
     const categoryIdSet = scope.categoryIds && scope.categoryIds.length > 0 ? new Set(scope.categoryIds) : null;
-    if (scope.entityId) {
+    const entityRoots = scopeRoots(scope.entityId, scope.entityRootIds);
+    const categoryRoots = scopeRoots(scope.categoryId, scope.categoryRootIds);
+    const pushScope = (field: string, roots: number[], under: boolean) => {
+      if (roots.length === 0) return;
+      const searchtype = under ? 'under' : 'equals';
       searchUrl.searchParams.set(`criteria[${criteriaIndex}][link]`, 'AND');
-      searchUrl.searchParams.set(`criteria[${criteriaIndex}][field]`, '80');
-      searchUrl.searchParams.set(`criteria[${criteriaIndex}][searchtype]`, entityIdSet ? 'under' : 'equals');
-      searchUrl.searchParams.set(`criteria[${criteriaIndex}][value]`, String(scope.entityId));
+      if (roots.length === 1) {
+        searchUrl.searchParams.set(`criteria[${criteriaIndex}][field]`, field);
+        searchUrl.searchParams.set(`criteria[${criteriaIndex}][searchtype]`, searchtype);
+        searchUrl.searchParams.set(`criteria[${criteriaIndex}][value]`, String(roots[0]));
+      } else {
+        roots.forEach((root, position) => {
+          const prefix = `criteria[${criteriaIndex}][criteria][${position}]`;
+          if (position > 0) searchUrl.searchParams.set(`${prefix}[link]`, 'OR');
+          searchUrl.searchParams.set(`${prefix}[field]`, field);
+          searchUrl.searchParams.set(`${prefix}[searchtype]`, searchtype);
+          searchUrl.searchParams.set(`${prefix}[value]`, String(root));
+        });
+      }
       criteriaIndex += 1;
-    }
-    if (scope.categoryId) {
-      searchUrl.searchParams.set(`criteria[${criteriaIndex}][link]`, 'AND');
-      searchUrl.searchParams.set(`criteria[${criteriaIndex}][field]`, '7');
-      searchUrl.searchParams.set(`criteria[${criteriaIndex}][searchtype]`, categoryIdSet ? 'under' : 'equals');
-      searchUrl.searchParams.set(`criteria[${criteriaIndex}][value]`, String(scope.categoryId));
-      criteriaIndex += 1;
-    }
+    };
+    pushScope('80', entityRoots, !!entityIdSet);
+    pushScope('7', categoryRoots, !!categoryIdSet);
     ['2', '1', '12', '15', '19', '80', '7'].forEach((field, index) => {
       searchUrl.searchParams.set(`forcedisplay[${index}]`, field);
     });
@@ -919,19 +936,15 @@ export class GlpiService {
           continue;
         }
       }
-      if (scope.entityId) {
-        const entityOk = entityIdSet
-          ? ticket.entity_id != null && entityIdSet.has(ticket.entity_id)
-          : ticket.entity_id === scope.entityId;
-        if (!entityOk) {
+      if (entityRoots.length > 0) {
+        const allowed = entityIdSet ?? new Set(entityRoots);
+        if (ticket.entity_id == null || !allowed.has(ticket.entity_id)) {
           continue;
         }
       }
-      if (scope.categoryId) {
-        const categoryOk = categoryIdSet
-          ? ticket.category_id != null && categoryIdSet.has(ticket.category_id)
-          : ticket.category_id === scope.categoryId;
-        if (!categoryOk) {
+      if (categoryRoots.length > 0) {
+        const allowed = categoryIdSet ?? new Set(categoryRoots);
+        if (ticket.category_id == null || !allowed.has(ticket.category_id)) {
           continue;
         }
       }

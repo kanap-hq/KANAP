@@ -2071,6 +2071,8 @@ export class AiAgentControlService {
           categoryId: config.categoryId ?? null,
           entityIds: scopeEntityIds,
           categoryIds: scopeCategoryIds,
+          entityRootIds: entityRoots,
+          categoryRootIds: categoryRoots,
           lastChangedBefore: config.lastChangedBefore ?? null,
         }
         : {
@@ -2082,6 +2084,8 @@ export class AiAgentControlService {
           categoryId: config.categoryId ?? null,
           entityIds: scopeEntityIds,
           categoryIds: scopeCategoryIds,
+          entityRootIds: entityRoots,
+          categoryRootIds: categoryRoots,
         };
       const listed = await provider.listTicketsForScope(context, { scope });
       if (listed.ok === false) {
