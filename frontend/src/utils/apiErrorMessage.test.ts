@@ -977,3 +977,36 @@ describe('a rich text refused for the address of a link', () => {
     expect(getApiErrorMessage(unknown, t, 'fallback')).toBe('Unknown value: Telnet. Use one of: https (HTTPS).');
   });
 });
+
+describe('a rate limit', () => {
+  /** A refusal as axios gives it: its own name of the failure (`code`), and the answer. */
+  const axiosRefusal = (status: number, data: unknown) => ({
+    isAxiosError: true,
+    name: 'AxiosError',
+    code: 'ERR_BAD_REQUEST',
+    message: `Request failed with status code ${status}`,
+    response: { status, data },
+  });
+  // Both limiters throw `ThrottlerException`: the counter of a route (`POST /auth/change-password`,
+  // the body `change-password-http.integration.spec.ts` asserts) and the general one of Nest.
+  const BODIES = {
+    'the counter of a route': { statusCode: 429, message: 'ThrottlerException: Too Many Requests' },
+    'the general limiter, with its HTTP reason': { statusCode: 429, message: 'ThrottlerException: Too Many Requests', error: 'Too Many Requests' },
+  };
+  const LOCALES = { en: enErrors, fr: frErrors, de: deErrors, es: esErrors } as const;
+
+  for (const [name, body] of Object.entries(BODIES)) {
+    it(`says to wait in the language of the screen, never the server's text: ${name}`, () => {
+      for (const [language, errors] of Object.entries(LOCALES)) {
+        const message = getApiErrorMessage(axiosRefusal(429, body), i18n.getFixedT(language), 'fallback');
+        expect(message, language).toBe(errors.rate_limited);
+        expect(message, language).not.toContain('Throttler');
+      }
+    });
+  }
+
+  it('keeps the sentence of a coded refusal answered with 429', () => {
+    const coded = axiosRefusal(429, { statusCode: 429, code: 'RESET_LINK_LIMIT', message: 'Too many links.' });
+    expect(getApiErrorMessage(coded, t, 'fallback')).not.toBe(enErrors.rate_limited);
+  });
+});

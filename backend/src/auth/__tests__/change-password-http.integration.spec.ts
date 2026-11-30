@@ -399,6 +399,8 @@ async function main() {
     }
     const blocked = await change(a, kaiSession.body.access_token, { current_password: PASSWORD, new_password: 'Probe-kai-2026' });
     assert.equal(blocked.status, 429);
+    // The body the screen reads (SecurityTab.test.tsx, apiErrorMessage.test.ts): no code of its own.
+    assert.deepEqual(blocked.body, { statusCode: 429, message: 'ThrottlerException: Too Many Requests' });
     assert.ok(Number(blocked.retryAfter) > 800 && Number(blocked.retryAfter) <= 900, `Retry-After ${blocked.retryAfter}`);
     assert.equal((await call(app, a, 'login', { body: { email: a.kai.email, password: PASSWORD } })).status, 201, 'the sign-in stays open');
 
