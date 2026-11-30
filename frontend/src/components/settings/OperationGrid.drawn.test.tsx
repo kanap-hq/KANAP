@@ -691,10 +691,19 @@ describe('OperationGrid, drawn', () => {
       </ThemeProvider>
     );
     const view = render(drawLines(1, 'short', true));
+    // Gives an image and lays the page out until its signal: the layouts the grid showed on the way.
     const show = async (count: number, key: string) => {
+      const layouts: boolean[] = [];
+      const drawn = () => onDrawn.mock.calls.some(([said]) => said === key);
       view.rerender(drawLines(count, key, true));
-      await waitFor(() => { page.report(); expect(onDrawn).toHaveBeenCalledWith(key); }, { timeout: 3000 });
+      layouts.push(page.look().wide);
+      await waitFor(() => {
+        page.report();
+        if (!drawn()) layouts.push(page.look().wide);
+        expect(onDrawn).toHaveBeenCalledWith(key);
+      }, { timeout: 3000 });
       view.rerender(drawLines(count, key, false));
+      return layouts;
     };
     // The page's width, scroll bar included, from which the grid is wide: its lines' smallest width and its
     // borders, with the room of a page's scroll bar kept (17 px) and the grid's borders.
@@ -714,8 +723,10 @@ describe('OperationGrid, drawn', () => {
       page.setRoom(width);
       await settle(page);
       for (const [image, count] of [['short', 1], ['tall', 10], ['short again', 1], ['tall again', 10]] as const) {
-        await show(count, `${width} ${image}`);
-        table.push({ width, image, layouts: (await settle(page)).layouts });
+        // Through the wait too: the layout shown under the veil is the one the image gets.
+        const waited = await show(count, `${width} ${image}`);
+        const layouts = [...waited, ...(await settle(page)).layouts].filter((wide, at, all) => at === 0 || wide !== all[at - 1]);
+        table.push({ width, image, layouts });
       }
     }
     expect(table).toEqual(table.map(({ width, image }) => ({ width, image, layouts: [width >= wideFrom] })));
