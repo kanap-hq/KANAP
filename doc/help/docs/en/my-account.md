@@ -38,7 +38,7 @@ Change the password you sign in with. The tab shows when your account has a pass
 2. Type the **New password**, at least 8 characters, then type it again in **Confirm new password**
 3. Click **Change password**
 
-When the change succeeds, the fields empty and **Password changed.** shows beside the button. Your other devices are signed out within 15 minutes; this device stays signed in. Connected applications and API keys stay active: to cut them, use [Connected apps](connected-apps.md).
+When the change succeeds, the fields empty and **Password changed.** shows beside the button. Your other devices are signed out within 15 minutes; this device stays signed in. A password reset or invitation link sent to you before the change no longer works. Connected applications and API keys stay active: to cut them, use [Connected apps](connected-apps.md).
 
 A refusal shows under its field and keeps what you typed:
 
