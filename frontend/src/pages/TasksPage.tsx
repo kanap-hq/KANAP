@@ -14,6 +14,7 @@ import { CsvExportDialogV2, CsvImportDialogV2 } from '../components/csv';
 import ForbiddenPage from './ForbiddenPage';
 import api from '../api';
 import CheckboxSetFilter from '../components/CheckboxSetFilter';
+import { withoutTextModelsOn } from '../components/setColumnModels';
 import CheckboxSetFloatingFilter from '../components/CheckboxSetFloatingFilter';
 import { useGridScopePreference } from '../hooks/useGridScopePreference';
 import { ACTIVE_TASK_STATUSES, TASK_STATUS_COLORS, TASK_STATUS_LABELS } from './tasks/task.constants';
@@ -95,6 +96,9 @@ const PRIORITY_LABEL_MAP: Record<string, string> = {
   optional: 'Optional',
 };
 
+/** The columns that offered a text filter before they offered their values (`withoutTextModelsOn`). */
+const SET_COLUMNS_ONCE_TEXT = ['priority_level', 'phase_name', 'assignee_name', 'creator_name'] as const;
+
 function TaskTypeCellRenderer(props: any) {
   const typeName = props.valueFormatted || props.value;
   if (!typeName) {
@@ -137,7 +141,7 @@ export default function TasksPage() {
   // Read filters from URL to restore state when returning from workspace: inline, or the saved
   // filters its `ctx` stands for (filters too long for a URL), read before the grid mounts.
   const urlFilterState = useUrlFilterModel(location.search, '/tasks');
-  const urlFilters = urlFilterState.model;
+  const urlFilters = useMemo(() => withoutTextModelsOn(urlFilterState.model, SET_COLUMNS_ONCE_TEXT), [urlFilterState.model]);
 
   // Use URL filters if present (backend already excludes done/cancelled by default)
   const defaultFilterModel = useMemo(() => ({
@@ -168,6 +172,10 @@ export default function TasksPage() {
       status,
       t(`statuses.task.${status}`, { defaultValue: label }),
     ]),
+  ) as Record<string, string>, [t]);
+
+  const priorityLabelMap = useMemo(() => Object.fromEntries(
+    Object.entries(PRIORITY_LABEL_MAP).map(([priority, label]) => [priority, t(`priority.${priority}`, { defaultValue: label })]),
   ) as Record<string, string>, [t]);
 
   const contextLabelMap = useMemo(() => Object.fromEntries(
@@ -463,7 +471,13 @@ export default function TasksPage() {
       field: 'phase_name',
       headerName: t('tasks.columns.phase'),
       width: 140,
-      filter: 'agTextColumnFilter',
+      filter: CheckboxSetFilter,
+      floatingFilterComponent: CheckboxSetFloatingFilter,
+      // A task without a phase reads "Project-level", in the list as in the filter.
+      filterParams: {
+        getValues: getTaskFilterValues('phase_name', { emptyLabel: t('tasks.values.projectLevel') }),
+        labelFormatter: (value: string | null) => (value == null ? t('tasks.values.projectLevel') : value),
+      },
       valueFormatter: (params) => params.value || t('tasks.values.projectLevel'),
       cellRenderer: clickableCellRenderer,
       hide: true,
@@ -489,7 +503,16 @@ export default function TasksPage() {
       field: 'priority_level',
       headerName: t('tasks.columns.priority'),
       width: 110,
-      filter: 'agTextColumnFilter',
+      filter: CheckboxSetFilter,
+      floatingFilterComponent: CheckboxSetFloatingFilter,
+      filterParams: {
+        getValues: getTaskFilterValues('priority_level', {
+          labelMap: priorityLabelMap,
+          order: ['blocker', 'high', 'normal', 'low', 'optional'],
+        }),
+        labelFormatter: (value: string | null) => (value == null ? t('shared.blankValue') : (priorityLabelMap[value] ?? value)),
+        searchable: false,
+      },
       cellRenderer: renderPriorityCell,
       hide: true,
     },
@@ -506,7 +529,9 @@ export default function TasksPage() {
       headerName: t('tasks.columns.assignee'),
       flex: 1,
       minWidth: 140,
-      filter: 'agTextColumnFilter',
+      filter: CheckboxSetFilter,
+      floatingFilterComponent: CheckboxSetFloatingFilter,
+      filterParams: { getValues: getTaskFilterValues('assignee_name') },
       cellRenderer: clickableCellRenderer,
     },
     // Carries the `assignee_user_id` filter the portfolio reports link with. It is never shown
@@ -549,7 +574,9 @@ export default function TasksPage() {
       headerName: t('tasks.columns.requestor'),
       flex: 1,
       minWidth: 140,
-      filter: 'agTextColumnFilter',
+      filter: CheckboxSetFilter,
+      floatingFilterComponent: CheckboxSetFloatingFilter,
+      filterParams: { getValues: getTaskFilterValues('creator_name') },
       cellRenderer: clickableCellRenderer,
       hide: true,
     },
@@ -636,7 +663,7 @@ export default function TasksPage() {
       cellRenderer: clickableCellRenderer,
       hide: true,
     },
-  ], [clickableCellRenderer, contextLabelMap, getTaskFilterValues, locale, renderPriorityCell, renderStatusCell, renderTypeCell, statusLabelMap, t, taskTypeLabelMap, typeLabel]);
+  ], [clickableCellRenderer, contextLabelMap, getTaskFilterValues, locale, priorityLabelMap, renderPriorityCell, renderStatusCell, renderTypeCell, statusLabelMap, t, taskTypeLabelMap, typeLabel]);
 
   const openNewTask = () => {
     const sp = buildWorkspaceSearch();
