@@ -101,18 +101,22 @@ export type OperationColumnSize = { id: string; width: number; twoLineTitle: boo
  * one line, and its title on two lines at most beside the sort arrow. The name keeps between 160 and
  * 280 px; an amount takes at least 88 px.
  */
-export function operationColumnSizes<Row>(columns: ReadonlyArray<OperationColumnDef<Row>>, rows: ReadonlyArray<Row>, measure: OperationMeasure): OperationColumnSize[] {
+export function operationColumnSizes<Row>(columns: ReadonlyArray<OperationColumnDef<Row>>, rows: ReadonlyArray<Row>, measure: OperationMeasure, totals: ReadonlyArray<Row> = []): OperationColumnSize[] {
   return operationLeaves(columns).map((col) => {
     const id = operationColumnId(col);
     const { fit } = col;
     if (!fit) return { id, width: col.width ?? col.minWidth ?? 0, twoLineTitle: false };
     const title = col.headerName ?? '';
     const arrow = col.sortable === false ? 0 : SORT_ICON;
-    const font: OperationFont = fit.kind === 'amount' ? (fit.strong ? 'strongFigures' : 'figures') : fit.kind === 'text' && fit.strong ? 'strong' : 'cell';
+    // The totals at the foot are drawn in bold, whatever their column.
+    const fontOf = (bold: boolean): OperationFont => (fit.kind === 'amount' ? (bold ? 'strongFigures' : 'figures') : bold ? 'strong' : 'cell');
+    const strong = fit.kind !== 'name' && !!fit.strong;
     let longest = 0;
-    for (const row of rows) {
-      const notes = fit.kind === 'name' ? fit.notes?.(row) ?? [] : [];
-      longest = Math.max(longest, measure(cellText(col, row), font) + notes.reduce((sum, note) => sum + NOTE_GAP + measure(note, 'note'), 0));
+    for (const [list, bold] of [[rows, strong], [totals, true]] as const) {
+      for (const row of list) {
+        const notes = fit.kind === 'name' ? fit.notes?.(row) ?? [] : [];
+        longest = Math.max(longest, measure(cellText(col, row), fontOf(bold)) + notes.reduce((sum, note) => sum + NOTE_GAP + measure(note, 'note'), 0));
+      }
     }
     let width = withPadding(Math.max(longest, twoLineWidth(title, 'header', measure) + arrow));
     if (fit.kind === 'amount') width = Math.max(width, AMOUNT_FLOOR);
@@ -126,9 +130,12 @@ export function operationGridWidth(sizes: ReadonlyArray<OperationColumnSize>): n
   return sizes.reduce((sum, size) => sum + size.width, 0) + GRID_BORDERS + OPERATION_SCROLL_BAR;
 }
 
-/** The grid's height for its rows (lines and totals), its title rows and the band of its horizontal bar. */
+/**
+ * The grid's height for its rows (lines and totals), its title rows and the band of its horizontal bar, which
+ * is always there (`OperationGrid`). AG Grid gives the title rows one pixel more than their heights.
+ */
 export function operationGridHeight({ rows, groups, twoLineTitles }: { rows: number; groups: boolean; twoLineTitles: boolean }): number {
   return (groups ? OPERATION_GROUP_HEADER_HEIGHT : 0)
-    + (twoLineTitles ? OPERATION_TWO_LINE_HEADER_HEIGHT : OPERATION_HEADER_HEIGHT)
+    + (twoLineTitles ? OPERATION_TWO_LINE_HEADER_HEIGHT : OPERATION_HEADER_HEIGHT) + 1
     + rows * OPERATION_ROW_HEIGHT + OPERATION_SCROLL_BAR + GRID_BORDERS;
 }

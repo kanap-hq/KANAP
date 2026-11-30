@@ -1,5 +1,5 @@
 import React from 'react';
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
@@ -76,7 +76,7 @@ describe('OperationGrid', () => {
   it('sizes each column from the texts of every row and its totals, and the grid to its columns', () => {
     const footer = [{ ...row(0), id: 'total', source: 12345678 }];
     const view = renderGrid(rows(3), { pinnedBottomRowData: footer });
-    const sizes = operationColumnSizes(COLUMNS, [...rows(3), ...footer], createOperationMeasure());
+    const sizes = operationColumnSizes(COLUMNS, rows(3), createOperationMeasure(), footer);
     expect(leaves().map((col) => [col.field, col.width])).toEqual(sizes.map((size) => [size.id, size.width]));
     // The total's amount is wider than the lines' amounts: its column holds it.
     expect(byField().source.width).toBeGreaterThan(operationColumnSizes(COLUMNS, rows(3), createOperationMeasure())[2].width);
@@ -89,10 +89,44 @@ describe('OperationGrid', () => {
       renderGrid(rows(count));
       return grid.props.containerStyle.height;
     });
-    // Two title rows (the groups, then the titles: "After the copy" on two lines), the band of the bar, the borders.
-    const header = 32 + 48 + 10 + 2;
+    // Two title rows (the groups, then the titles: "After the copy" on two lines) and the pixel AG Grid adds
+    // to them, the band of the bar, the borders.
+    const header = 32 + 48 + 1 + 10 + 2;
     expect(heights).toEqual([3, 12, 500].map((count) => `min(70vh, ${header + count * 38}px)`));
     expect({ head: grid.props.headerHeight, group: grid.props.groupHeaderHeight, bar: grid.props.scrollbarWidth }).toEqual({ head: 48, group: 32, bar: 10 });
+    // The bands of both bars are always there: the frame counts them once.
+    expect([grid.props.alwaysShowHorizontalScroll, grid.props.alwaysShowVerticalScroll]).toEqual([true, true]);
+  });
+
+  it('draws the arrow of a group title as an icon, keeps it for a screen reader and in the tooltip', () => {
+    const title = 'Budget 2026 → 2027';
+    renderGrid(rows(3), { columns: [COLUMNS[0], { headerName: title, children: [{ field: 'source', headerName: 'Amount', fit: { kind: 'amount' } }] }] });
+    expect(grid.props.columnDefs.find((col: any) => col.children).headerTooltip).toBe(title);
+    const Header = grid.props.components.agColumnGroupHeader;
+    const header = render(<Header displayName={title} />);
+    expect(header.container.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(header.container.textContent).toBe(title);
+  });
+
+  it('measures its columns again once the page fonts are loaded', async () => {
+    // A canvas whose letters widen once the page's font has replaced the fallback one.
+    let letter = 5;
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(
+      { font: '', measureText: (text: string) => ({ width: text.length * letter }) } as unknown as CanvasRenderingContext2D,
+    );
+    let loaded: () => void = () => {};
+    const fonts = { status: 'loading', ready: new Promise<void>((resolve) => { loaded = resolve; }) };
+    Object.defineProperty(document, 'fonts', { configurable: true, value: fonts });
+    try {
+      renderGrid(rows(3));
+      const before = byField().method.width;
+      letter = 9;
+      fonts.status = 'loaded';
+      await act(async () => loaded());
+      expect(byField().method.width).toBeGreaterThan(before);
+    } finally {
+      delete (document as { fonts?: unknown }).fonts;
+    }
   });
 
   it('veils its lines while it calculates, and marks itself busy', () => {

@@ -1,4 +1,4 @@
-import { Fragment, useMemo } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Box } from '@mui/material';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { AgGridReact, type AgGridReactProps } from 'ag-grid-react';
@@ -40,13 +40,17 @@ const LIST_SX = {
     // themselves: a browser puts a box that scrolls by itself in the Tab order, and Tab from that box,
     // which is no title, fails in AG Grid's header navigation.
     '& .ag-header-viewport, & .ag-floating-top-viewport, & .ag-floating-bottom-viewport': { overflowX: 'hidden' },
-    // The horizontal bar keeps its band under the lines (AG Grid lays an overlay one over the last row) and,
-    // where the browser draws its bars by the theme's `::-webkit-scrollbar` rules, is drawn by them: a drawn
-    // bar is never an overlay one that shows only while scrolling. The theme's `scrollbar-width` takes
-    // precedence over those rules, so it goes back to `auto` there.
-    '& .ag-body-horizontal-scroll.ag-scrollbar-invisible': { position: 'static' },
+    // Both bars keep their bands, always there (`alwaysShow…Scroll`), so the frame's size is exact: AG Grid
+    // lays an overlay bar over the content and, on a Mac, hides it until it scrolls. Where the browser draws
+    // its bars by the theme's `::-webkit-scrollbar` rules, they draw the bars: a drawn bar is never an overlay
+    // one. The theme's `scrollbar-width` takes precedence over those rules, so it goes back to `auto` there.
+    '& .ag-body-horizontal-scroll.ag-scrollbar-invisible, & .ag-body-vertical-scroll.ag-scrollbar-invisible': {
+      position: 'static',
+      opacity: 1,
+      visibility: 'visible',
+    },
     '@supports selector(::-webkit-scrollbar)': {
-      '& .ag-body-horizontal-scroll-viewport': { scrollbarWidth: 'auto', scrollbarColor: 'auto' },
+      '& .ag-body-horizontal-scroll-viewport, & .ag-body-vertical-scroll-viewport': { scrollbarWidth: 'auto', scrollbarColor: 'auto' },
     },
     // AG Grid's layer of the wait would lie over the titles: the wait is a veil on the lines (`WAIT_SX`),
     // its word is written by the page, in the summary above the grid.
@@ -98,7 +102,7 @@ const GRID_COMPONENTS = { agColumnGroupHeader: OperationGroupHeader };
 /** The whole name of a line, as its cell writes it. */
 const nameTooltip = (params: ITooltipParams) => params.valueFormatted ?? params.value;
 
-type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'components' | 'containerStyle' | 'defaultColDef' | 'domLayout' | 'rowHeight' | 'headerHeight' | 'groupHeaderHeight' | 'scrollbarWidth' | 'localeText' | 'tooltipShowMode' | 'tooltipShowDelay' | 'loading' | 'animateRows'> & {
+type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'components' | 'containerStyle' | 'defaultColDef' | 'domLayout' | 'rowHeight' | 'headerHeight' | 'groupHeaderHeight' | 'scrollbarWidth' | 'alwaysShowHorizontalScroll' | 'alwaysShowVerticalScroll' | 'localeText' | 'tooltipShowMode' | 'tooltipShowDelay' | 'loading' | 'animateRows'> & {
   columns: OperationColumnDef<Row>[];
   /**
    * The column that names the line (its `colId` or `field`), out of any group: always pinned on the left.
@@ -119,9 +123,18 @@ type OperationGridProps<Row> = Omit<AgGridReactProps<Row>, 'columnDefs' | 'compo
 export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loading, ...gridProps }: OperationGridProps<Row>) {
   const localeText = useAgGridLocaleText();
   const footer = gridProps.pinnedBottomRowData;
-  const measure = useMemo(() => createOperationMeasure(), []);
+  // The texts are measured in the page's fonts: once they are loaded, measured again.
+  const [fontsLoaded, setFontsLoaded] = useState(() => !document.fonts || document.fonts.status === 'loaded');
+  useEffect(() => {
+    if (fontsLoaded) return undefined;
+    let live = true;
+    document.fonts.ready.then(() => { if (live) setFontsLoaded(true); }, () => undefined);
+    return () => { live = false; };
+  }, [fontsLoaded]);
+  // `fontsLoaded` only asks for a new measurer: the texts measure differently in the loaded fonts.
+  const measure = useMemo(() => createOperationMeasure(), [fontsLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
   const sizes = useMemo(
-    () => operationColumnSizes(columns, [...(rowData ?? []), ...(footer ?? [])], measure),
+    () => operationColumnSizes(columns, rowData ?? [], measure, footer ?? []),
     [columns, rowData, footer, measure],
   );
 
@@ -167,6 +180,8 @@ export default function OperationGrid<Row>({ columns, pinnedColumn, rowData, loa
         groupHeaderHeight={OPERATION_GROUP_HEADER_HEIGHT}
         // The band of the horizontal bar, whatever the browser says of its own bars (an overlay one is 0 px).
         scrollbarWidth={OPERATION_SCROLL_BAR}
+        alwaysShowHorizontalScroll
+        alwaysShowVerticalScroll
         suppressNoRowsOverlay
         tooltipShowMode="whenTruncated"
         tooltipShowDelay={TOOLTIP_DELAY}

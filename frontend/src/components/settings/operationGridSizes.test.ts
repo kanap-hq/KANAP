@@ -44,6 +44,14 @@ describe('operationColumnSizes', () => {
     expect(sized([{ name: 'x'.repeat(100), amount: 1, method: '', status: '' }]).name.width).toBe(280);
   });
 
+  it('measures the totals in bold, as they are drawn', () => {
+    const line = { name: 'Hosting', amount: 1, method: 'Default', status: 'To copy' };
+    const total = { name: 'Total', amount: 1234567, method: 'Manual by company', status: '' };
+    const sizes = Object.fromEntries(operationColumnSizes(columns, [line], measure, [total]).map((size) => [size.id, size]));
+    expect({ amount: sizes.amount.width, method: sizes.method.width })
+      .toEqual({ amount: padded('1234567'.length * 13), method: padded('Manual by company'.length * 13) });
+  });
+
   it('leaves the sort arrow room beside a sortable title', () => {
     const [name] = operationColumnSizes<{ name: string }>([{ field: 'name', headerName: 'x'.repeat(30), fit: { kind: 'text' } }], [], measure);
     expect(name.width).toBe(padded(30 * 8 + 24));
@@ -56,7 +64,8 @@ describe('the grid', () => {
   });
 
   it('is as tall as its title rows, its rows and the band of its horizontal bar', () => {
-    expect(operationGridHeight({ rows: 3, groups: false, twoLineTitles: false })).toBe(36 + 3 * 38 + 10 + 2);
-    expect(operationGridHeight({ rows: 3, groups: true, twoLineTitles: true })).toBe(32 + 48 + 3 * 38 + 10 + 2);
+    // AG Grid gives its title rows one pixel more than their heights.
+    expect(operationGridHeight({ rows: 3, groups: false, twoLineTitles: false })).toBe(36 + 1 + 3 * 38 + 10 + 2);
+    expect(operationGridHeight({ rows: 3, groups: true, twoLineTitles: true })).toBe(32 + 48 + 1 + 3 * 38 + 10 + 2);
   });
 });
