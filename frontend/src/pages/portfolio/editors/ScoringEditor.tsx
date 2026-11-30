@@ -1,7 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
-  Alert, Box, Checkbox, FormControlLabel, Slider, Stack, TextField,
-  ToggleButton, ToggleButtonGroup, Typography, Divider,
+  Alert, Box, Checkbox,
+  FormControlLabel, Slider, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography, Divider,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
@@ -13,45 +13,32 @@ import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { criteriaFromApi } from '../settings/types';
 import { formatDecimal } from '../../../i18n/formatters';
 import { useLocale } from '../../../i18n/useLocale';
-import { displayedRequestPriority } from '../requestPriority';
-
-interface CriterionValue {
-  id: string;
-  label: string;
-  position: number;
-  triggers_mandatory_bypass: boolean;
-}
-
-interface Criterion {
-  id: string;
-  name: string;
-  enabled: boolean;
-  inverted: boolean;
-  weight: number;
-  values: CriterionValue[];
-}
+import OriginalRequestScoring from './OriginalRequestScoring';
+import { previewPriority, type ScoringCriterion } from './previewPriority';
 
 interface Props {
-  requestId: string;
+  family: 'projects' | 'requests';
+  recordId: string;
   criteriaValues: Record<string, string>;
-  priorityScore: number | null;
   priorityOverride: boolean;
   overrideValue: number | null;
   overrideJustification: string | null;
+  sourceRequestId?: string | null;
+  sourceRequestName?: string | null;
   mandatoryBypassEnabled?: boolean;
   readOnly?: boolean;
   onScoreChange?: (newScore: number | null) => void;
   onDirtyChange?: (isDirty: boolean) => void;
 }
 
-export type RequestScoringEditorHandle = {
+export type ScoringEditorHandle = {
   isDirty: () => boolean;
-  getSnapshot: () => RequestScoringSnapshot;
+  getSnapshot: () => ScoringSnapshot;
   save: () => Promise<number | null>;
   reset: () => void;
 };
 
-export type RequestScoringSnapshot = {
+type ScoringSnapshot = {
   criteria_values: Record<string, string>;
   priority_score: number | null;
   priority_override: boolean;
@@ -59,15 +46,17 @@ export type RequestScoringSnapshot = {
   override_justification: string | null;
 };
 
-export const RequestScoringEditor = forwardRef<RequestScoringEditorHandle, Props>(
-  function RequestScoringEditor(
+const ScoringEditor = forwardRef<ScoringEditorHandle, Props>(
+  function ScoringEditor(
     {
-      requestId,
+      family,
+      recordId,
       criteriaValues: initialValues,
-      priorityScore,
       priorityOverride: initialOverride,
       overrideValue: initialOverrideValue,
       overrideJustification: initialJustification,
+      sourceRequestId,
+      sourceRequestName,
       mandatoryBypassEnabled = false,
       readOnly,
       onScoreChange,
@@ -78,17 +67,13 @@ export const RequestScoringEditor = forwardRef<RequestScoringEditorHandle, Props
     const { t } = useTranslation(['portfolio', 'errors']);
     const locale = useLocale();
     const theme = useTheme();
-    const [criteria, setCriteria] = useState<Criterion[]>([]);
+    const [criteria, setCriteria] = useState<ScoringCriterion[]>([]);
     const [values, setValues] = useState<Record<string, string>>(initialValues || {});
     const [override, setOverride] = useState(initialOverride);
     const [overrideVal, setOverrideVal] = useState(initialOverrideValue ?? 50);
     const [justification, setJustification] = useState(initialJustification || '');
     const [dirty, setDirty] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [bypassActive, setBypassActive] = useState(false);
-    const [calculatedScore, setCalculatedScore] = useState<number | null>(priorityScore);
-
-    // Skip one prop sync cycle after save (prevents flicker before refetch completes)
     const skipNextPropSync = useRef(false);
 
     // Load criteria once on mount
@@ -96,7 +81,7 @@ export const RequestScoringEditor = forwardRef<RequestScoringEditorHandle, Props
       const load = async () => {
         try {
           const res = await api.get('/portfolio/criteria');
-          const enabledCriteria = criteriaFromApi<Criterion>(res.data).filter((c) => c.enabled);
+          const enabledCriteria = criteriaFromApi<ScoringCriterion>(res.data).filter((c) => c.enabled);
           setCriteria(enabledCriteria);
         } catch (e: any) {
           setError(getApiErrorMessage(e, t, t('editors.scoring.messages.loadCriteriaFailed')));
@@ -107,7 +92,6 @@ export const RequestScoringEditor = forwardRef<RequestScoringEditorHandle, Props
 
     // Only sync from props on INITIAL load (not when dirty)
     useEffect(() => {
-      // Skip one sync after save to prevent flicker (refetch brings new props next)
       if (skipNextPropSync.current) {
         skipNextPropSync.current = false;
         return;
@@ -117,87 +101,9 @@ export const RequestScoringEditor = forwardRef<RequestScoringEditorHandle, Props
         setOverride(initialOverride);
         setOverrideVal(initialOverrideValue ?? 50);
         setJustification(initialJustification || '');
-        setCalculatedScore(priorityScore);
       }
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [initialValues, initialOverride, initialOverrideValue, initialJustification, priorityScore]);
-
-    const checkBypassActive = useCallback((crits: Criterion[], vals: Record<string, string>) => {
-      // Only check for bypass if the feature is enabled in settings
-      if (!mandatoryBypassEnabled) {
-        setBypassActive(false);
-        return false;
-      }
-      for (const c of crits) {
-        const selectedId = vals[c.id];
-        if (!selectedId) continue;
-        const value = c.values.find((v) => v.id === selectedId);
-        if (value?.triggers_mandatory_bypass) {
-          setBypassActive(true);
-          return true;
-        }
-      }
-      setBypassActive(false);
-      return false;
-    }, [mandatoryBypassEnabled]);
-
-    // Client-side score calculation for live preview
-    const calculateLocalScore = useCallback((
-      crits: Criterion[],
-      vals: Record<string, string>,
-    ): number | null => {
-      if (crits.length === 0) return null;
-      // A record with no value chosen has no score, as the server computes it.
-      if (!crits.some((c) => c.values?.some((v) => v.id === vals[c.id]))) return null;
-
-      let totalWeightedScore = 0;
-      let totalWeight = 0;
-
-      for (const criterion of crits) {
-        if (!criterion.values || criterion.values.length < 2) continue;
-
-        const weight = Number(criterion.weight) || 1;
-        const selectedValueId = vals[criterion.id];
-        const maxPosition = criterion.values.length - 1;
-
-        if (maxPosition === 0) continue;
-
-        let position = 0;
-        if (selectedValueId) {
-          const selectedValue = criterion.values.find(v => v.id === selectedValueId);
-          if (selectedValue && typeof selectedValue.position === 'number') {
-            position = selectedValue.position;
-          }
-        }
-
-        let percentage: number;
-        if (criterion.inverted) {
-          percentage = ((maxPosition - position) / maxPosition) * 100;
-        } else {
-          percentage = (position / maxPosition) * 100;
-        }
-
-        if (isNaN(percentage)) percentage = 0;
-
-        totalWeightedScore += percentage * weight;
-        totalWeight += weight;
-      }
-
-      if (totalWeight === 0) return 0;
-      const result = Math.round((totalWeightedScore / totalWeight) * 100) / 100;
-      return isNaN(result) ? 0 : result;
-    }, []);
-
-    // Recalculate when criteria load
-    useEffect(() => {
-      if (criteria.length > 0) {
-        checkBypassActive(criteria, values);
-        if (!dirty && priorityScore == null) {
-          const score = calculateLocalScore(criteria, values);
-          setCalculatedScore(score);
-        }
-      }
-    }, [criteria, values, dirty, priorityScore, checkBypassActive, calculateLocalScore]);
+    }, [initialValues, initialOverride, initialOverrideValue, initialJustification]);
 
     const handleValueChange = (criterionId: string, valueId: string | null) => {
       const next = { ...values };
@@ -210,15 +116,6 @@ export const RequestScoringEditor = forwardRef<RequestScoringEditorHandle, Props
       setValues(next);
       setDirty(true);
       onDirtyChange?.(true);
-
-      // Live score calculation
-      const isBypass = checkBypassActive(criteria, next);
-      if (isBypass) {
-        setCalculatedScore(100);
-      } else {
-        const newScore = calculateLocalScore(criteria, next);
-        setCalculatedScore(newScore);
-      }
     };
 
     const handleOverrideChange = (enabled: boolean) => {
@@ -239,64 +136,49 @@ export const RequestScoringEditor = forwardRef<RequestScoringEditorHandle, Props
       onDirtyChange?.(true);
     };
 
-    // The live figure follows the same rule as the header and the list: no number until an
-    // enabled criterion is answered, unless a priority override is on.
-    const liveScore = bypassActive ? 100 : calculateLocalScore(criteria, values);
-    const displayScore = displayedRequestPriority({
-      priorityScore: liveScore,
-      priorityOverride: override && !bypassActive,
-      overrideValue: overrideVal,
-      criteriaValues: values,
-      enabledCriterionIds: criteria.map((criterion) => criterion.id),
-    });
+    const { score: liveScore, mandatory: bypassActive } = previewPriority(criteria, values, mandatoryBypassEnabled);
+    const displayScore = override && !bypassActive ? overrideVal : liveScore;
     const roundedDisplayScore = displayScore != null && !isNaN(displayScore) ? Math.round(displayScore) : null;
     const scoreDotColor = roundedDisplayScore == null
       ? theme.palette.kanap.text.tertiary
       : getScoreColor(roundedDisplayScore, theme.palette.mode);
-    const buildSnapshot = useCallback((score: number | null = displayScore): RequestScoringSnapshot => {
+    const buildSnapshot = useCallback((): ScoringSnapshot => {
       const effectiveOverride = override && !bypassActive;
       return {
         criteria_values: { ...values },
-        priority_score: score,
+        priority_score: displayScore,
         priority_override: effectiveOverride,
         override_value: effectiveOverride ? overrideVal : null,
         override_justification: effectiveOverride ? justification : null,
       };
     }, [bypassActive, displayScore, justification, override, overrideVal, values]);
 
-    // IMPORTANT: This imperative handle is recreated whenever state changes
-    // so the parent always gets a save() function with current values
     useImperativeHandle(ref, () => ({
       isDirty: () => dirty,
-      getSnapshot: () => buildSnapshot(),
+      getSnapshot: buildSnapshot,
       save: async (): Promise<number | null> => {
         setError(null);
         try {
-          // Save criteria values - uses current state directly (not refs!)
-          const res = await api.post(`/portfolio/criteria/requests/${requestId}/score`, {
-            criteria_values: values,
-          });
-
-          const newScore = res.data?.priority_score;
-          setCalculatedScore(newScore);
-          onScoreChange?.(newScore);
-
-          // Save override if enabled
-          let finalScore = newScore;
-          if (override) {
-            await api.post(`/portfolio/criteria/requests/${requestId}/override`, {
+          const path = `/portfolio/criteria/${family}/${recordId}`;
+          let result = await api.post(`${path}/score`, { criteria_values: values });
+          // A mandatory answer already clears the override when the API saves the criteria.
+          if (override && !bypassActive) {
+            result = await api.post(`${path}/override`, {
               enabled: true,
               value: overrideVal,
-              justification: justification,
+              justification,
             });
-            finalScore = overrideVal;
-          } else if (initialOverride && !override) {
-            await api.post(`/portfolio/criteria/requests/${requestId}/override`, {
-              enabled: false,
-            });
+          } else if (initialOverride && !bypassActive) {
+            result = await api.post(`${path}/override`, { enabled: false });
           }
-
-          // Skip next prop sync to prevent flicker (wait for refetch with new data)
+          const rawScore = result.data.priority_score;
+          const finalScore = rawScore == null ? null : Number(rawScore);
+          if (bypassActive) {
+            setOverride(false);
+            setOverrideVal(50);
+            setJustification('');
+          }
+          onScoreChange?.(finalScore);
           skipNextPropSync.current = true;
           setDirty(false);
           onDirtyChange?.(false);
@@ -315,7 +197,7 @@ export const RequestScoringEditor = forwardRef<RequestScoringEditorHandle, Props
         setDirty(false);
         onDirtyChange?.(false);
       },
-    }), [buildSnapshot, dirty, values, override, overrideVal, justification, requestId, initialOverride, initialValues, initialOverrideValue, initialJustification, onScoreChange, onDirtyChange, t]);
+    }), [buildSnapshot, dirty, values, override, overrideVal, justification, family, recordId, bypassActive, initialOverride, initialValues, initialOverrideValue, initialJustification, onScoreChange, onDirtyChange, t]);
 
     return (
       <Stack spacing={3}>
@@ -486,7 +368,7 @@ export const RequestScoringEditor = forwardRef<RequestScoringEditorHandle, Props
           <FormControlLabel
             control={
               <Checkbox
-                checked={override}
+                checked={override && !bypassActive}
                 onChange={(e) => handleOverrideChange(e.target.checked)}
                 disabled={readOnly || bypassActive}
               />
@@ -528,9 +410,19 @@ export const RequestScoringEditor = forwardRef<RequestScoringEditorHandle, Props
             />
           </Stack>
         )}
+
+        {sourceRequestId && (
+          <OriginalRequestScoring
+            key={sourceRequestId}
+            sourceRequestId={sourceRequestId}
+            sourceRequestName={sourceRequestName}
+            criteria={criteria}
+            values={values}
+          />
+        )}
       </Stack>
     );
   },
 );
 
-export default RequestScoringEditor;
+export default ScoringEditor;
