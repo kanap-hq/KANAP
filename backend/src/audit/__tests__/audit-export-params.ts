@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as ts from 'typescript';
 import { backendPath } from '../../common/__tests__/backend-root';
+import { compileAgFilterCondition, createParamNameGenerator, type FilterDataType } from '../../common/ag-grid-filtering';
 import { REQUEST_STATUS_LABELS } from '../../ai/import/ai-import-code-labels';
 import type { CapacityGroupBy, CapacityMode } from '../../portfolio/dto/capacity-heatmap.dto';
 import { ProjectStatuses } from '../../portfolio/dto/create-project.dto';
@@ -785,33 +786,54 @@ export const EXPORT_PARAM_VALUES: Readonly<Record<string, readonly string[] | nu
 });
 
 /**
- * The column filters the server reads (`common/ag-grid-filtering.ts`, `compileAgFilterCondition`):
- * the filter types it compares `filterType` with (and its default), and the operators it compares
- * `type` with or switches on. The web app's coverage test fails when one of them reads as sent.
+ * The column filters the server applies as a grid sends them, with the SQL each one compiles to
+ * (`ag-grid-filtering.ts`): each filter type and each operator its code names, on a column of the
+ * matching type, in the grid's own shape (a text, a number, a range, both dates of a date filter,
+ * null when unused). An operator a type does not read falls to the server's default, `contains`.
  */
-export function gridFilterModels(): { filterTypes: string[]; operators: string[] } {
+export function gridFilterForms(): Array<{ model: Record<string, unknown>; sql: string; params: Record<string, unknown> }> {
   const file = backendPath('src', 'common', 'ag-grid-filtering.ts');
   const tree = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
-  const filterTypes = new Set<string>();
   const operators = new Set<string>();
-  const literals = (node: ts.Node, into: Set<string>) => {
-    if (ts.isStringLiteral(node)) into.add(node.text);
-    ts.forEachChild(node, (child) => literals(child, into));
+  const literals = (node: ts.Node) => {
+    if (ts.isStringLiteral(node)) operators.add(node.text);
+    ts.forEachChild(node, literals);
   };
   const visit = (node: ts.Node) => {
-    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken && ts.isStringLiteral(node.right)) {
-      const left = node.left.getText(tree);
-      if (/(^|\.)(filterCategory|filterType)$/.test(left)) filterTypes.add(node.right.text);
-      if (/(^|\.)type$/.test(left)) operators.add(node.right.text);
-    }
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken && ts.isStringLiteral(node.right) && /(^|\.)type$/.test(node.left.getText(tree))) operators.add(node.right.text);
     if (ts.isCaseClause(node) && ts.isStringLiteral(node.expression)) operators.add(node.expression.text);
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
-      if (node.name.text === 'numericComparableTypes') literals(node.initializer, operators);
-      if (node.name.text === 'filterCategory') literals(node.initializer, filterTypes);
-      if (node.name.text === 'type') literals(node.initializer, operators);
-    }
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && ['numericComparableTypes', 'type'].includes(node.name.text)) literals(node.initializer);
     ts.forEachChild(node, visit);
   };
   visit(tree);
-  return { filterTypes: [...filterTypes].sort(), operators: [...operators].sort() };
+  const shapes: Record<string, { dataType: FilterDataType; values: Array<Record<string, unknown>> }> = {
+    text: { dataType: 'string', values: [{}, { filter: 'abc' }] },
+    number: { dataType: 'number', values: [{}, { filter: 5000 }, { filter: 5000, filterTo: 6000 }] },
+    date: { dataType: 'date', values: [{ dateFrom: null, dateTo: null }, { dateFrom: '2026-01-31 00:00:00', dateTo: null }, { dateFrom: '2026-01-31 00:00:00', dateTo: '2026-03-01 00:00:00' }] },
+  };
+  const compiled = (model: Record<string, unknown>, dataType: FilterDataType) => {
+    try {
+      return compileAgFilterCondition(model, { expression: 'col', dataType }, createParamNameGenerator());
+    } catch {
+      return null;
+    }
+  };
+  const forms: Array<{ model: Record<string, unknown>; sql: string; params: Record<string, unknown> }> = [];
+  for (const model of [{ filterType: 'set', values: ['Acme'] }, { filterType: 'set', values: ['Acme'], mode: 'exclude' }]) {
+    const sql = compiled(model, 'string');
+    if (sql) forms.push({ model, ...sql });
+  }
+  for (const [filterType, shape] of Object.entries(shapes)) {
+    for (const type of [...operators].sort()) {
+      for (const values of shape.values) {
+        const model = { filterType, type, ...values };
+        const sql = compiled(model, shape.dataType);
+        if (sql) {
+          forms.push({ model, ...sql });
+          break;
+        }
+      }
+    }
+  }
+  return forms;
 }

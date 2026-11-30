@@ -1752,12 +1752,6 @@ function dataAccessNodesText(value: unknown[], context: AuditValueContext): Audi
   return { text: texts.join(', ') };
 }
 
-/**
- * Query keys an export records for itself, not parameters the person chose: `ctx` is the id of a
- * saved list context, `truncated` says the recorded query was cut to fit.
- */
-const EXPORT_CONTEXT_KEYS = new Set(['ctx', 'truncated']);
-
 /** Parameter names that already have a screen label outside `auditLogs.fields`. */
 const EXPORT_PARAM_LABEL_KEYS: Record<string, string> = {
   all: 'ops:operations.budgetFile.allLines',
@@ -2161,19 +2155,22 @@ function hasClosedList(key: string, context: AuditValueContext): boolean {
 /** Parameters whose values are the person's own text: a search, a time zone. */
 const EXPORT_FREE_TEXT_PARAMS = new Set(['q', 'tz', 'timeZone']);
 
+const WHOLE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * A report's pick of a dimension and its value (`analytics=<dimension id>:<value id or none>`) and
  * the dimension a report groups by (`group=axis:<dimension id>`), as the report's filters name them.
+ * Null for any other form: the value then reads as any other (`hasClosedList`).
  */
 function exportPairToken(key: string, code: string, context: AuditValueContext): ExportPiece | null {
-  const [first, second] = code.split(':').map((part) => part.trim());
-  if (key === 'group') return first === 'axis' && second && isFreeValue(second) ? maskUuids(second, context) : null;
-  if (key !== 'analytics' || !first || !second || !isFreeValue(first)) return null;
-  const axis = maskUuids(first, context);
+  const [first, second, ...rest] = code.split(':').map((part) => part.trim());
+  if (rest.length > 0 || second === undefined) return null;
+  if (key === 'group') return first === 'axis' && WHOLE_ID.test(second) ? maskUuids(second, context) : null;
+  if (key !== 'analytics' || !WHOLE_ID.test(first) || !(second === 'none' || WHOLE_ID.test(second))) return null;
   const value = second === 'none'
     ? plainPiece(screenLabel(context, 'ops:reports.filters.analyticsNone') ?? second)
-    : isFreeValue(second) ? maskUuids(second, context) : rawValue(second, context);
-  return pairPiece(axis, value, context.locale);
+    : maskUuids(second, context);
+  return pairPiece(maskUuids(first, context), value, context.locale);
 }
 
 function storedFieldLabel(field: string, context: AuditValueContext): string | null {
@@ -2356,39 +2353,48 @@ function paramTokens(key: string, value: unknown, context: AuditValueContext): E
 
 /**
  * One value of a column filter: its label in the list the export holds; on a column without a
- * closed list, the name, number, date or text as it is; any other value of a column with one, as
- * sent (`hasClosedList`, as for the parameters).
+ * closed list, the name or text as it is; any other value of a column with one, as sent
+ * (`hasClosedList`, as for the parameters).
  */
-function filterToken(field: string, value: unknown, context: AuditValueContext): ExportPiece {
-  if (value === null || value === undefined || String(value).trim() === '') {
-    return plainPiece(screenLabel(context, 'common:filters.blank') ?? DASH);
-  }
-  const raw = String(value).trim();
+function filterToken(field: string, value: string, context: AuditValueContext): ExportPiece {
   const family = familyContext(context);
-  const label = enumerationLabel(field, raw, family) ?? enumerationLabel(field, raw, context);
+  const label = enumerationLabel(field, value, family) ?? enumerationLabel(field, value, context);
   if (label) return plainPiece(label);
-  return hasClosedList(field, context) ? rawValue(raw, context) : maskUuids(raw, context);
+  return hasClosedList(field, context) ? rawValue(value, context) : maskUuids(value, context);
 }
 
+/** The kind of a value a filter form holds: a text, a number, a date of the grid, or null. */
+type FilterFieldKind = 'text' | 'number' | 'date' | 'null';
+
 /**
- * The column filters the server reads (`backend/src/common/ag-grid-filtering.ts`), and how the
- * detail says them: the comparisons by their sign, a range as "from – to", the text operators and
- * blanks in the grid's own words.
+ * A column filter the server applies as the grid sends it (`backend/src/common/ag-grid-filtering.ts`):
+ * the fields of the model besides `filterType` and `type`, each with its kind, and how the detail
+ * says it: a sign before the value, a word of the grid, or a range "from – to".
  */
-export const FILTER_COMPARISON_SIGNS: Readonly<Record<string, string>> = {
-  equals: '=',
-  notEqual: '\u2260',
-  lessThan: '<',
-  lessThanOrEqual: '\u2264',
-  greaterThan: '>',
-  greaterThanOrEqual: '\u2265',
-};
-/** The text operators, said in the grid's words (`grid:<operator>`, else AG Grid's own text in the language). */
-export const FILTER_TEXT_OPERATORS: readonly string[] = ['contains', 'notContains', 'startsWith', 'endsWith'];
-/** The blanks, each with the grid's word that says it. */
-export const FILTER_BLANK_TYPES: Readonly<Record<string, string>> = { blank: 'blank', empty: 'blank', notBlank: 'notBlank', notEmpty: 'notBlank' };
-/** The filter types the server reads (`filterType`; a model without one is a text filter). */
-export const FILTER_TYPES: readonly string[] = ['set', 'text', 'number', 'date'];
+type FilterForm = { fields: Readonly<Record<string, FilterFieldKind>>; sign?: string; word?: string; range?: true };
+
+const FILTER_FORMS: Readonly<Record<string, FilterForm>> = (() => {
+  const forms: Record<string, FilterForm> = {};
+  const signs: Record<string, string> = { equals: '=', notEqual: '\u2260', lessThan: '<', lessThanOrEqual: '\u2264', greaterThan: '>', greaterThanOrEqual: '\u2265' };
+  for (const [type, sign] of Object.entries(signs)) {
+    // A text compares only by equality: any other comparison is the server's default, `contains`.
+    if (type === 'equals' || type === 'notEqual') forms[`text:${type}`] = { fields: { filter: 'text' }, sign };
+    forms[`number:${type}`] = { fields: { filter: 'number' }, sign };
+    forms[`date:${type}`] = { fields: { dateFrom: 'date', dateTo: 'null' }, sign };
+  }
+  for (const type of ['contains', 'notContains', 'startsWith', 'endsWith']) forms[`text:${type}`] = { fields: { filter: 'text' }, word: type };
+  forms['number:inRange'] = { fields: { filter: 'number', filterTo: 'number' }, range: true };
+  forms['date:inRange'] = { fields: { dateFrom: 'date', dateTo: 'date' }, range: true };
+  for (const type of ['blank', 'notBlank']) {
+    forms[`text:${type}`] = { fields: {}, word: type };
+    forms[`number:${type}`] = { fields: {}, word: type };
+  }
+  // A date filter holds both its dates, null when unused; only a date reads `empty` and `notEmpty`.
+  for (const [type, word] of [['blank', 'blank'], ['notBlank', 'notBlank'], ['empty', 'blank'], ['notEmpty', 'notBlank']]) {
+    forms[`date:${type}`] = { fields: { dateFrom: 'null', dateTo: 'null' }, word };
+  }
+  return forms;
+})();
 
 const GRID_PACKAGE_TEXTS: Readonly<Record<string, Record<string, string>>> = {
   en: AG_GRID_LOCALE_EN,
@@ -2402,95 +2408,72 @@ function gridWord(context: AuditValueContext, key: string): string | null {
   return screenLabel(context, `grid:${key}`) ?? GRID_PACKAGE_TEXTS[context.locale.toLowerCase().split('-')[0]]?.[key] ?? null;
 }
 
-/** A number of a filter in the reader's format. Null when it is not a number. */
-function filterNumber(value: unknown, context: AuditValueContext): string | null {
-  if (typeof value !== 'number' && typeof value !== 'string') return null;
-  const text = String(value).trim();
-  if (!/^-?\d+(\.\d+)?$/.test(text)) return null;
-  return Number(text).toLocaleString(context.locale, { maximumFractionDigits: 20 });
+/** A text as the grid sends it: not empty, no space around. */
+function isCleanText(value: unknown): value is string {
+  return typeof value === 'string' && value !== '' && value === value.trim();
 }
 
-/** A date of a filter (`2026-01-31`, the grid's `2026-01-31 00:00:00`) in the reader's format. Null when it is not a date. */
-function filterDate(value: unknown, context: AuditValueContext): string | null {
-  if (typeof value !== 'string') return null;
-  const day = /^(\d{4}-\d{2}-\d{2})(?: 00:00:00)?$/.exec(value.trim());
-  return day ? dateText(day[1], context.locale) : null;
-}
-
-/** The one value of a filter among the fields that may hold it (`dateFrom`, `filter`, `value`): undefined when none or several do. */
-function oneOf(model: Record<string, unknown>, fields: readonly string[]): { field: string; value: unknown } | undefined {
-  const given = fields.filter((field) => model[field] !== undefined && model[field] !== null);
-  return given.length === 1 ? { field: given[0], value: model[given[0]] } : undefined;
+/** One field of a filter form, said in the reader's format; null when its value is not of the form's kind. */
+function filterField(field: string, kind: FilterFieldKind, value: unknown, context: AuditValueContext): ExportPiece | null {
+  if (kind === 'number') return typeof value === 'number' && Number.isFinite(value) ? plainPiece(value.toLocaleString(context.locale, { maximumFractionDigits: 20 })) : null;
+  if (kind === 'date') {
+    // The grid's date (`2026-01-31 00:00:00`): the server compares by day.
+    const day = typeof value === 'string' ? /^(\d{4}-\d{2}-\d{2})(?: 00:00:00)?$/.exec(value) : null;
+    const said = day ? dateText(day[1], context.locale) : null;
+    return said ? plainPiece(said) : null;
+  }
+  return isCleanText(value) ? filterToken(field, value, context) : null;
 }
 
 /**
- * One column filter read in full, or null when the detail cannot read every field of it: an
- * unknown type or operator, a field too many, two conditions (the server reads only the first).
+ * One column filter read in words, or null unless its model is exactly one of the forms the
+ * server applies as sent (`FILTER_FORMS`, a set of texts): its type said, its operator one of the
+ * type's, no field besides the form's, each value of the form's kind.
  */
 function readFilterModel(field: string, model: Record<string, unknown>, context: AuditValueContext): ExportPiece | null {
-  const present = Object.keys(model).filter((key) => model[key] !== undefined && model[key] !== null);
-  const only = (allowed: readonly string[]) => present.every((key) => allowed.includes(key));
-  const set = model.filterType === 'set' || (model.filterType === undefined && model.type === 'set');
-  if (set) {
-    if (!Array.isArray(model.values) || model.values.length === 0 || !only(['filterType', 'type', 'values', 'mode'])) return null;
-    if (model.type !== undefined && model.type !== null && model.type !== 'set') return null;
-    if (model.mode !== undefined && model.mode !== null && model.mode !== 'include' && model.mode !== 'exclude') return null;
-    const values = joinPieces(model.values.map((item) => filterToken(field, item, context)));
+  const keys = Object.keys(model).sort().join(',');
+  if (model.filterType === 'set') {
+    const exclude = keys === 'filterType,mode,values' && model.mode === 'exclude';
+    if (keys !== 'filterType,values' && !exclude) return null;
+    if (!Array.isArray(model.values) || model.values.length === 0 || !model.values.every(isCleanText)) return null;
+    const values = joinPieces(model.values.map((value) => filterToken(field, value, context)));
     if (!values) return null;
     // Every value but these ("all but"): the sign of a difference before the list.
-    return model.mode === 'exclude' ? joinPieces([plainPiece(FILTER_COMPARISON_SIGNS.notEqual), values], ' ') : values;
+    return exclude ? joinPieces([plainPiece('\u2260'), values], ' ') : values;
   }
-  const category = model.filterType ?? 'text';
-  if (typeof category !== 'string' || !['text', 'number', 'date'].includes(category)) return null;
-  const type = model.type ?? 'contains';
-  if (typeof type !== 'string') return null;
-  const blank = FILTER_BLANK_TYPES[type];
-  if (blank) {
-    if (!only(['filterType', 'type']) || (category === 'text' && type !== 'blank' && type !== 'notBlank')) return null;
-    const word = gridWord(context, blank);
-    return word ? plainPiece(word) : null;
+  const name = `${String(model.filterType)}:${String(model.type)}`;
+  const form = Object.prototype.hasOwnProperty.call(FILTER_FORMS, name) ? FILTER_FORMS[name] : undefined;
+  if (!form || keys !== ['filterType', 'type', ...Object.keys(form.fields)].sort().join(',')) return null;
+  const said: ExportPiece[] = [];
+  for (const [key, kind] of Object.entries(form.fields)) {
+    if (kind === 'null') {
+      if (model[key] !== null) return null;
+      continue;
+    }
+    const piece = filterField(field, kind, model[key], context);
+    if (!piece) return null;
+    said.push(piece);
   }
-  const fromFields = category === 'date' ? ['dateFrom', 'filter', 'value'] : ['filter', 'value'];
-  const toFields = category === 'date' ? ['dateTo', 'filterTo', 'valueTo'] : ['filterTo', 'valueTo'];
-  const from = oneOf(model, fromFields);
-  if (!from) return null;
-  const read = (value: unknown) => (category === 'date' ? filterDate(value, context) : category === 'number' ? filterNumber(value, context) : null);
-  if (type === 'inRange' && category !== 'text') {
-    const to = oneOf(model, toFields);
-    if (!to || !only(['filterType', 'type', from.field, to.field])) return null;
-    const [low, high] = [read(from.value), read(to.value)];
-    return low && high ? plainPiece(`${low} \u2013 ${high}`) : null;
-  }
-  if (!only(['filterType', 'type', from.field])) return null;
-  const sign = FILTER_COMPARISON_SIGNS[type];
-  if (category !== 'text') {
-    const value = read(from.value);
-    return sign && value ? plainPiece(`${sign} ${value}`) : null;
-  }
-  // A text filter: the text the person typed, after its sign or the grid's word for its operator.
-  if (typeof from.value !== 'string' && typeof from.value !== 'number') return null;
-  const typed = filterToken(field, from.value, context);
-  if (sign && (type === 'equals' || type === 'notEqual')) return joinPieces([plainPiece(sign), typed], ' ');
-  const word = FILTER_TEXT_OPERATORS.includes(type) ? gridWord(context, type) : null;
-  return word ? joinPieces([plainPiece(word), typed], ' ') : null;
+  if (form.range) return joinPieces(said, ' \u2013 ');
+  const head = form.sign ?? (form.word ? gridWord(context, form.word) : null);
+  return head ? joinPieces([plainPiece(head), ...said], ' ') : null;
 }
 
-/**
- * One column filter: what it keeps, read in full, or, when the detail cannot read every field of
- * it, the filter as sent (compact JSON). Null when it holds nothing (no filter on the column).
- */
-function filterPiece(field: string, filter: unknown, context: AuditValueContext): ExportPiece | null {
-  if (filter === null || filter === undefined || filter === '') return null;
+/** One column filter: read in words when it is one of the forms the server applies, else as sent (compact JSON). */
+function filterPiece(field: string, filter: unknown, context: AuditValueContext): ExportPiece {
   const read = isPlainObject(filter) ? readFilterModel(field, filter, context) : null;
-  return read ?? rawValue(typeof filter === 'string' ? filter : compactJson(filter), context);
+  return read ?? rawValue(compactJson(filter), context);
 }
 
 /** A parameter the app has no label for, as sent (`key=value`): ids still named. */
 function otherParamPiece(key: string, value: unknown, context: AuditValueContext): ExportPiece {
-  // A list of plain values as the address sends it (`a,b`); a list holding objects, or an object, as compact JSON.
-  const sent = Array.isArray(value) && value.every((item) => item === null || typeof item !== 'object')
-    ? value.map((item) => (item == null ? '' : String(item))).join(',')
-    : typeof value === 'object' && value !== null ? compactJson(value) : String(value ?? '');
+  // A text or a list of texts as the address sends it (`a,b`); anything else, an empty or blank
+  // text included, as compact JSON, so that nothing sent reads as nothing.
+  const sent = typeof value === 'string' && value.trim() !== ''
+    ? value
+    : Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === 'string' && item.trim() !== '')
+      ? value.join(',')
+      : compactJson(value);
   return joinPieces([rawValue(`${key}=`, context), rawValue(sent, context)], '') ?? rawValue(`${key}=`, context);
 }
 
@@ -2503,31 +2486,26 @@ function spacedParts(parts: AuditTextPart[], locale: string): AuditTextPart[] {
 /**
  * An export's parameters as "name: value" lines. Column and filter names use their screen label
  * when one exists. The parameters the app has no label for close the list on one "Other
- * parameters" line, as sent; a value without a label is shown as sent after its parameter's name.
- * `ctx` and `truncated` stay in the raw JSON.
+ * parameters" line, as sent, with every parameter the detail does not read: an empty value, the
+ * export's own `ctx` and `truncated`. A value without a label is shown as sent after its parameter's name.
  */
 function formatExportQuery(query: Record<string, unknown>, context: AuditValueContext): AuditValue {
   const lines: ExportPiece[] = [];
   const others: ExportPiece[] = [];
   for (const [key, value] of Object.entries(query)) {
-    if (EXPORT_CONTEXT_KEYS.has(key)) continue;
     if (key === 'filters') {
       const model = parseObject(value);
       if (model) {
         for (const [field, filter] of Object.entries(model)) {
-          const piece = filterPiece(field, filter, context);
-          if (piece) lines.push(pairPiece(filterName(field, context), piece, context.locale));
+          lines.push(pairPiece(filterName(field, context), filterPiece(field, filter, context), context.locale));
         }
         continue;
       }
     }
     const label = paramLabel(key, context);
-    if (!label) {
-      if (value !== null && value !== undefined && String(value).trim() !== '') others.push(otherParamPiece(key, value, context));
-      continue;
-    }
-    const piece = paramTokens(key, value, context);
-    if (piece) lines.push(pairPiece(plainPiece(label), piece, context.locale));
+    const piece = label ? paramTokens(key, value, context) : null;
+    if (label && piece) lines.push(pairPiece(plainPiece(label), piece, context.locale));
+    else others.push(otherParamPiece(key, value, context));
   }
   const other = joinPieces(others);
   if (other) lines.push(pairPiece(plainPiece(context.t('auditLogs.exportParams.others')), other, context.locale));

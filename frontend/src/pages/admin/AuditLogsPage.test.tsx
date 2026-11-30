@@ -111,6 +111,9 @@ async function openDetail(entry: Record<string, any>) {
   return dialog;
 }
 
+/** A table cell whose whole text, spaces collapsed, is this one: a value with a part shown as sent is split across elements. */
+const cellText = (text: string) => (_: string, node: Element | null) => node?.tagName === 'TD' && (node.textContent ?? '').replace(/\s+/g, ' ').trim() === text;
+
 describe('AuditLogsPage', () => {
   beforeEach(async () => {
     auth.admin = true;
@@ -814,12 +817,13 @@ describe('AuditLogsPage', () => {
       'Format: Excel (.xlsx)',
       'Language: English',
       'Search: hosting',
+      'Other parameters: ctx=Identifier',
     ].join(' ');
 
     const dialog = await openExport(entry);
     expect(within(dialog).getByText('Exported: Budget file')).toBeTruthy();
     expect(within(dialog).getByText('Budget file')).toBeTruthy();
-    expect(within(dialog).getByText(parameters)).toBeTruthy();
+    expect(within(dialog).getByText(cellText(parameters))).toBeTruthy();
     expect(within(dialog).getByText('Excel (.xlsx)')).toBeTruthy();
     expect(within(dialog).queryByText('Route')).toBeNull();
     expect(dialog.textContent).not.toContain('/budget-lines/budget-file/export');
@@ -835,7 +839,7 @@ describe('AuditLogsPage', () => {
     const french = await openExport(entry);
     expect(within(french).getByText('Exporté : Fichier budgétaire')).toBeTruthy();
     expect(within(french).getByText('Fichier budgétaire')).toBeTruthy();
-    expect(within(french).getByText([
+    expect(within(french).getByText(cellText([
       'Années : 2025, 2026',
       'Colonnes : Budget, Prévision, Réalisé',
       'Détail : Totaux annuels',
@@ -844,7 +848,8 @@ describe('AuditLogsPage', () => {
       'Format : Excel (.xlsx)',
       'Langue : English',
       'Recherche : hosting',
-    ].join(' '))).toBeTruthy();
+      'Autres paramètres : ctx=Identifiant',
+    ].join(' ')))).toBeTruthy();
     expect(within(french).queryByText('Route')).toBeNull();
     expect(french.textContent).not.toContain('/budget-lines/budget-file/export');
     fireEvent.click(within(french).getByRole('button', { name: 'Voir les données brutes' }));
@@ -881,13 +886,14 @@ describe('AuditLogsPage', () => {
       'Top count: 10',
       'Time zone: Europe/Paris',
       'Year: 2026',
+      'Other parameters: ctx=Identifier',
     ].join(' ');
 
     const dialog = await openExport(entry);
     expect(within(dialog).getByText('Exported: Top lines report')).toBeTruthy();
     expect(within(dialog).getByText('Top lines report')).toBeTruthy();
-    expect(within(dialog).getByText(parameters)).toBeTruthy();
-    expect(within(dialog).getByTitle(costCenterId)).toBeTruthy();
+    expect(within(dialog).getByText(cellText(parameters))).toBeTruthy();
+    expect(within(dialog).getByTitle(`${costCenterId} ${ctxId}`)).toBeTruthy();
     expect(within(dialog).queryByTitle(ctxId)).toBeNull();
     expect(dialog.textContent).not.toContain(costCenterId);
     expect(dialog.textContent).not.toContain(ctxId);
@@ -902,7 +908,7 @@ describe('AuditLogsPage', () => {
     const french = await openExport(entry);
     expect(within(french).getByText('Exporté : Rapport du top lignes')).toBeTruthy();
     expect(within(french).getByText('Rapport du top lignes')).toBeTruthy();
-    expect(within(french).getByText([
+    expect(within(french).getByText(cellText([
       'Centre de coûts : Identifiant',
       'Format : CSV',
       'Langue : Français',
@@ -913,8 +919,9 @@ describe('AuditLogsPage', () => {
       'Nombre de premiers : 10',
       'Fuseau horaire : Europe/Paris',
       'Année : 2026',
-    ].join(' '))).toBeTruthy();
-    expect(within(french).getByTitle(costCenterId)).toBeTruthy();
+      'Autres paramètres : ctx=Identifiant',
+    ].join(' ')))).toBeTruthy();
+    expect(within(french).getByTitle(`${costCenterId} ${ctxId}`)).toBeTruthy();
     expect(french.textContent).not.toContain(costCenterId);
     expect(french.textContent).not.toContain(ctxId);
   });

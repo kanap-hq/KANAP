@@ -483,8 +483,9 @@ describe('formatAuditValue', () => {
       'Format: Excel (.xlsx)',
       'Language: English',
       'Search: hosting',
+      'Other parameters: ctx=Identifier, truncated=true',
     ].join('\n'));
-    expect(parameters.title).toBeUndefined();
+    expect(parameters.title).toBe(ctxId);
     expect(parameters.text).not.toContain(ctxId);
 
     const french = context({ locale: 'fr', t: tFr, table: 'export' });
@@ -498,6 +499,7 @@ describe('formatAuditValue', () => {
       'Format\u00a0: Excel (.xlsx)',
       'Langue\u00a0: English',
       'Recherche\u00a0: hosting',
+      'Autres paramètres\u00a0: ctx=Identifiant, truncated=true',
     ].join('\n'));
   });
 
@@ -517,8 +519,9 @@ describe('formatAuditValue', () => {
       'Top count: 10',
       'Time zone: Europe/Paris',
       'Year: 2026',
+      'Other parameters: ctx=Identifier, truncated=true',
     ].join('\n'));
-    expect(parameters.title).toBe(costCenterId);
+    expect(parameters.title).toBe(`${costCenterId}\n${ctxId}`);
     expect(parameters.text).not.toContain(costCenterId);
     expect(parameters.text).not.toContain(ctxId);
 
@@ -536,8 +539,9 @@ describe('formatAuditValue', () => {
       'Nombre de premiers\u00a0: 10',
       'Fuseau horaire\u00a0: Europe/Paris',
       'Année\u00a0: 2026',
+      'Autres paramètres\u00a0: ctx=Identifiant, truncated=true',
     ].join('\n'));
-    expect(frenchParameters.title).toBe(costCenterId);
+    expect(frenchParameters.title).toBe(`${costCenterId}\n${ctxId}`);
   });
 
   it('names the records and settings an export\'s parameters hold, as the API named them', () => {
@@ -559,6 +563,10 @@ describe('formatAuditValue', () => {
     const named = read({ companyId: company, teamIds: team });
     expect(named.title).toBeUndefined();
     expect(named.text).not.toContain('Identifier');
+    // A dimension the report groups by is an id: any other text after `axis:` is shown as sent, whole.
+    const sentParts = (shown: { parts?: Array<{ text: string; raw?: boolean }> }) => (shown.parts ?? []).filter((part) => part.raw).map((part) => part.text).join('');
+    for (const code of ['axis:42', 'axis:zz']) expect(sentParts(read({ group: code })), code).toBe(code);
+    expect(sentParts(read({ analytics: `42:${value}` }))).toBe('42:');
     // No export route reads `ids`: a forged one reads under the field's stored label, its ids named.
     expect(read({ ids: `${team},${project}` }).text).toBe('Linked records: Infrastructure, PRJ-3 Data centre move');
     // An id the API did not name stays an identifier, the id in the tooltip.

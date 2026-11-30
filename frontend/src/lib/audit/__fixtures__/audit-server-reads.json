@@ -8449,32 +8449,504 @@
     "user",
     "user_account"
   ],
-  "gridFilterModels": {
-    "filterTypes": [
-      "date",
-      "number",
-      "set",
-      "text"
-    ],
-    "operators": [
-      "blank",
-      "contains",
-      "empty",
-      "endsWith",
-      "equals",
-      "greaterThan",
-      "greaterThanOrEqual",
-      "inRange",
-      "lessThan",
-      "lessThanOrEqual",
-      "notBlank",
-      "notContains",
-      "notEmpty",
-      "notEqual",
-      "set",
-      "startsWith"
-    ]
-  },
+  "gridFilterForms": [
+    {
+      "model": {
+        "filterType": "set",
+        "values": [
+          "Acme"
+        ]
+      },
+      "sql": "col IN (:...p0)",
+      "params": {
+        "p0": [
+          "Acme"
+        ]
+      }
+    },
+    {
+      "model": {
+        "filterType": "set",
+        "values": [
+          "Acme"
+        ],
+        "mode": "exclude"
+      },
+      "sql": "NOT COALESCE((col IN (:...p0)), FALSE)",
+      "params": {
+        "p0": [
+          "Acme"
+        ]
+      }
+    },
+    {
+      "model": {
+        "filterType": "text",
+        "type": "blank"
+      },
+      "sql": "NULLIF((col)::text, '') IS NULL",
+      "params": {}
+    },
+    {
+      "model": {
+        "filterType": "text",
+        "type": "contains",
+        "filter": "abc"
+      },
+      "sql": "col ILIKE :p0",
+      "params": {
+        "p0": "%abc%"
+      }
+    },
+    {
+      "model": {
+        "filterType": "text",
+        "type": "empty",
+        "filter": "abc"
+      },
+      "sql": "col ILIKE :p0",
+      "params": {
+        "p0": "%abc%"
+      }
+    },
+    {
+      "model": {
+        "filterType": "text",
+        "type": "endsWith",
+        "filter": "abc"
+      },
+      "sql": "col ILIKE :p0",
+      "params": {
+        "p0": "%abc"
+      }
+    },
+    {
+      "model": {
+        "filterType": "text",
+        "type": "equals",
+        "filter": "abc"
+      },
+      "sql": "col = :p0",
+      "params": {
+        "p0": "abc"
+      }
+    },
+    {
+      "model": {
+        "filterType": "text",
+        "type": "greaterThan",
+        "filter": "abc"
+      },
+      "sql": "col ILIKE :p0",
+      "params": {
+        "p0": "%abc%"
+      }
+    },
+    {
+      "model": {
+        "filterType": "text",
+        "type": "greaterThanOrEqual",
+        "filter": "abc"
+      },
+      "sql": "col ILIKE :p0",
+      "params": {
+        "p0": "%abc%"
+      }
+    },
+    {
+      "model": {
+        "filterType": "text",
+        "type": "inRange",
+        "filter": "abc"
+      },
+      "sql": "col ILIKE :p0",
+      "params": {
+        "p0": "%abc%"
+      }
+    },
+    {
+      "model": {
+        "filterType": "text",
+        "type": "lessThan",
+        "filter": "abc"
+      },
+      "sql": "col ILIKE :p0",
+      "params": {
+        "p0": "%abc%"
+      }
+    },
+    {
+      "model": {
+        "filterType": "text",
+        "type": "lessThanOrEqual",
+        "filter": "abc"
+      },
+      "sql": "col ILIKE :p0",
+      "params": {
+        "p0": "%abc%"
+      }
+    },
+    {
+      "model": {
+        "filterType": "text",
+        "type": "notBlank"
+      },
+      "sql": "NULLIF((col)::text, '') IS NOT NULL",
+      "params": {}
+    },
+    {
+      "model": {
+        "filterType": "text",
+        "type": "notContains",
+        "filter": "abc"
+      },
+      "sql": "col NOT ILIKE :p0",
+      "params": {
+        "p0": "%abc%"
+      }
+    },
+    {
+      "model": {
+        "filterType": "text",
+        "type": "notEmpty",
+        "filter": "abc"
+      },
+      "sql": "col ILIKE :p0",
+      "params": {
+        "p0": "%abc%"
+      }
+    },
+    {
+      "model": {
+        "filterType": "text",
+        "type": "notEqual",
+        "filter": "abc"
+      },
+      "sql": "col <> :p0",
+      "params": {
+        "p0": "abc"
+      }
+    },
+    {
+      "model": {
+        "filterType": "text",
+        "type": "set",
+        "filter": "abc"
+      },
+      "sql": "col ILIKE :p0",
+      "params": {
+        "p0": "%abc%"
+      }
+    },
+    {
+      "model": {
+        "filterType": "text",
+        "type": "startsWith",
+        "filter": "abc"
+      },
+      "sql": "col ILIKE :p0",
+      "params": {
+        "p0": "abc%"
+      }
+    },
+    {
+      "model": {
+        "filterType": "number",
+        "type": "blank"
+      },
+      "sql": "col IS NULL",
+      "params": {}
+    },
+    {
+      "model": {
+        "filterType": "number",
+        "type": "contains",
+        "filter": 5000
+      },
+      "sql": "col ILIKE :p0",
+      "params": {
+        "p0": "%5000%"
+      }
+    },
+    {
+      "model": {
+        "filterType": "number",
+        "type": "empty",
+        "filter": 5000
+      },
+      "sql": "col ILIKE :p0",
+      "params": {
+        "p0": "%5000%"
+      }
+    },
+    {
+      "model": {
+        "filterType": "number",
+        "type": "endsWith",
+        "filter": 5000
+      },
+      "sql": "col ILIKE :p0",
+      "params": {
+        "p0": "%5000"
+      }
+    },
+    {
+      "model": {
+        "filterType": "number",
+        "type": "equals",
+        "filter": 5000
+      },
+      "sql": "col = :p0",
+      "params": {
+        "p0": 5000
+      }
+    },
+    {
+      "model": {
+        "filterType": "number",
+        "type": "greaterThan",
+        "filter": 5000
+      },
+      "sql": "col > :p0",
+      "params": {
+        "p0": 5000
+      }
+    },
+    {
+      "model": {
+        "filterType": "number",
+        "type": "greaterThanOrEqual",
+        "filter": 5000
+      },
+      "sql": "col >= :p0",
+      "params": {
+        "p0": 5000
+      }
+    },
+    {
+      "model": {
+        "filterType": "number",
+        "type": "inRange",
+        "filter": 5000,
+        "filterTo": 6000
+      },
+      "sql": "col BETWEEN :p0 AND :p1",
+      "params": {
+        "p0": 5000,
+        "p1": 6000
+      }
+    },
+    {
+      "model": {
+        "filterType": "number",
+        "type": "lessThan",
+        "filter": 5000
+      },
+      "sql": "col < :p0",
+      "params": {
+        "p0": 5000
+      }
+    },
+    {
+      "model": {
+        "filterType": "number",
+        "type": "lessThanOrEqual",
+        "filter": 5000
+      },
+      "sql": "col <= :p0",
+      "params": {
+        "p0": 5000
+      }
+    },
+    {
+      "model": {
+        "filterType": "number",
+        "type": "notBlank"
+      },
+      "sql": "col IS NOT NULL",
+      "params": {}
+    },
+    {
+      "model": {
+        "filterType": "number",
+        "type": "notContains",
+        "filter": 5000
+      },
+      "sql": "col NOT ILIKE :p0",
+      "params": {
+        "p0": "%5000%"
+      }
+    },
+    {
+      "model": {
+        "filterType": "number",
+        "type": "notEmpty",
+        "filter": 5000
+      },
+      "sql": "col ILIKE :p0",
+      "params": {
+        "p0": "%5000%"
+      }
+    },
+    {
+      "model": {
+        "filterType": "number",
+        "type": "notEqual",
+        "filter": 5000
+      },
+      "sql": "col <> :p0",
+      "params": {
+        "p0": 5000
+      }
+    },
+    {
+      "model": {
+        "filterType": "number",
+        "type": "set",
+        "filter": 5000
+      },
+      "sql": "col ILIKE :p0",
+      "params": {
+        "p0": "%5000%"
+      }
+    },
+    {
+      "model": {
+        "filterType": "number",
+        "type": "startsWith",
+        "filter": 5000
+      },
+      "sql": "col ILIKE :p0",
+      "params": {
+        "p0": "5000%"
+      }
+    },
+    {
+      "model": {
+        "filterType": "date",
+        "type": "blank",
+        "dateFrom": null,
+        "dateTo": null
+      },
+      "sql": "col IS NULL",
+      "params": {}
+    },
+    {
+      "model": {
+        "filterType": "date",
+        "type": "empty",
+        "dateFrom": null,
+        "dateTo": null
+      },
+      "sql": "col IS NULL",
+      "params": {}
+    },
+    {
+      "model": {
+        "filterType": "date",
+        "type": "equals",
+        "dateFrom": "2026-01-31 00:00:00",
+        "dateTo": null
+      },
+      "sql": "CAST(col AS DATE) = CAST(:p0 AS DATE)",
+      "params": {
+        "p0": "2026-01-31 00:00:00"
+      }
+    },
+    {
+      "model": {
+        "filterType": "date",
+        "type": "greaterThan",
+        "dateFrom": "2026-01-31 00:00:00",
+        "dateTo": null
+      },
+      "sql": "CAST(col AS DATE) > CAST(:p0 AS DATE)",
+      "params": {
+        "p0": "2026-01-31 00:00:00"
+      }
+    },
+    {
+      "model": {
+        "filterType": "date",
+        "type": "greaterThanOrEqual",
+        "dateFrom": "2026-01-31 00:00:00",
+        "dateTo": null
+      },
+      "sql": "CAST(col AS DATE) >= CAST(:p0 AS DATE)",
+      "params": {
+        "p0": "2026-01-31 00:00:00"
+      }
+    },
+    {
+      "model": {
+        "filterType": "date",
+        "type": "inRange",
+        "dateFrom": "2026-01-31 00:00:00",
+        "dateTo": "2026-03-01 00:00:00"
+      },
+      "sql": "CAST(col AS DATE) BETWEEN CAST(:p0 AS DATE) AND CAST(:p1 AS DATE)",
+      "params": {
+        "p0": "2026-01-31 00:00:00",
+        "p1": "2026-03-01 00:00:00"
+      }
+    },
+    {
+      "model": {
+        "filterType": "date",
+        "type": "lessThan",
+        "dateFrom": "2026-01-31 00:00:00",
+        "dateTo": null
+      },
+      "sql": "CAST(col AS DATE) < CAST(:p0 AS DATE)",
+      "params": {
+        "p0": "2026-01-31 00:00:00"
+      }
+    },
+    {
+      "model": {
+        "filterType": "date",
+        "type": "lessThanOrEqual",
+        "dateFrom": "2026-01-31 00:00:00",
+        "dateTo": null
+      },
+      "sql": "CAST(col AS DATE) <= CAST(:p0 AS DATE)",
+      "params": {
+        "p0": "2026-01-31 00:00:00"
+      }
+    },
+    {
+      "model": {
+        "filterType": "date",
+        "type": "notBlank",
+        "dateFrom": null,
+        "dateTo": null
+      },
+      "sql": "col IS NOT NULL",
+      "params": {}
+    },
+    {
+      "model": {
+        "filterType": "date",
+        "type": "notEmpty",
+        "dateFrom": null,
+        "dateTo": null
+      },
+      "sql": "col IS NOT NULL",
+      "params": {}
+    },
+    {
+      "model": {
+        "filterType": "date",
+        "type": "notEqual",
+        "dateFrom": "2026-01-31 00:00:00",
+        "dateTo": null
+      },
+      "sql": "CAST(col AS DATE) <> CAST(:p0 AS DATE)",
+      "params": {
+        "p0": "2026-01-31 00:00:00"
+      }
+    }
+  ],
   "writtenTables": [
     "accounts",
     "ai_adapter_configs",

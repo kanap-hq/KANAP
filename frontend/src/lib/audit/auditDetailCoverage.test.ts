@@ -1,5 +1,8 @@
+import { AG_GRID_LOCALE_DE, AG_GRID_LOCALE_EN, AG_GRID_LOCALE_ES, AG_GRID_LOCALE_FR } from '@ag-grid-community/locale';
 import { describe, expect, it } from 'vitest';
 import i18n from '../../i18n';
+import { DASH } from '../../components/workspace/relations/helpers';
+import { formatShortDate } from '../dateFormat';
 import AUDIT_TABLES from './__fixtures__/audit-tables.json';
 import OBJECT_PAYLOADS from './__fixtures__/audit-object-payloads.json';
 import SERVER_READS from './__fixtures__/audit-server-reads.json';
@@ -238,6 +241,7 @@ const EXPORT_QUERY_PARAMS = new Set<string>(SERVER_READS.exportQueryParams);
 const EXPORT_VALUES_AS_SENT = new Set(['table']);
 
 /** A value's plain text and the text it shows as sent (`raw` parts), apart. */
+const GRID_WORDS: Record<string, Record<string, string>> = { en: AG_GRID_LOCALE_EN, fr: AG_GRID_LOCALE_FR, de: AG_GRID_LOCALE_DE, es: AG_GRID_LOCALE_ES };
 function splitParts(display: { text: string; parts?: Array<{ text: string; raw?: boolean }> }): { plain: string; raw: string[] } {
   const parts = display.parts ?? [{ text: display.text }];
   return { plain: parts.filter((part) => !part.raw).map((part) => part.text).join(''), raw: parts.filter((part) => part.raw).map((part) => part.text) };
@@ -566,8 +570,8 @@ describe('audit log detail coverage', () => {
       { filterType: 'date', type: 'inRange', dateFrom: '2026-01-31 00:00:00', dateTo: '2026-03-01 00:00:00' },
       { filterType: 'date', type: 'lessThan', dateFrom: '2026-01-31 00:00:00', dateTo: null },
       { filterType: 'text', type: 'startsWith', filter: 'abc' },
-      { type: 'notBlank' },
-      { filterType: 'set', values: ['Acme', null] },
+      { filterType: 'text', type: 'notBlank' },
+      { filterType: 'set', values: ['Acme', 'Beta'] },
     ];
     const UNREAD_FILTERS: Array<Record<string, unknown>> = [
       { filterType: 'number', operator: 'AND', conditions: [{ filterType: 'number', type: 'greaterThan', filter: 1 }, { filterType: 'number', type: 'lessThan', filter: 9 }] },
@@ -575,12 +579,18 @@ describe('audit log detail coverage', () => {
       { filterType: 'colour', type: 'equals', filter: 'red' },
       { filterType: 'text', type: 'contains', filter: 'abc', zqextra: true },
       { filterType: 'date', type: 'equals', dateFrom: 'yesterday' },
+      { type: 'notBlank' },
+      { filterType: 'set', values: ['Acme', null] },
+      { filterType: 'number', type: 'empty' },
+      { filterType: 'text', type: 'contains', filter: '   ' },
+      { filterType: 'set', values: [''] },
     ];
-    type Drawn = { query: Record<string, unknown>; unknownKeys: string[]; unknownValues: Record<string, string>; resource?: string; filter?: { column: string; model: Record<string, unknown>; read: boolean } };
+    type Drawn = { query: Record<string, unknown>; unknownKeys: string[]; emptyKeys: string[]; unknownValues: Record<string, string>; resource?: string; filter?: { column: string; model: Record<string, unknown>; read: boolean } };
     const queries: Drawn[] = [];
     for (let round = 0; round < 300; round += 1) {
       const query: Record<string, unknown> = {};
       const unknownKeys: string[] = [];
+      const emptyKeys: string[] = [];
       const unknownValues: Record<string, string> = {};
       for (let index = 0; index < 1 + Math.floor(next() * 6); index += 1) {
         const roll = next();
@@ -595,13 +605,16 @@ describe('audit log detail coverage', () => {
         const values = params[key];
         // A parameter drawn again holds its last value only.
         delete unknownValues[key];
+        if (emptyKeys.includes(key)) emptyKeys.splice(emptyKeys.indexOf(key), 1);
         if (values && roll < 0.7) query[key] = pick(values);
         else if (values) {
           // A value outside the list: a word or a number, both shown as sent.
           const value = next() < 0.5 ? word() : String(300 + Math.floor(next() * 600));
           query[key] = value;
           unknownValues[key] = value;
-        } else query[key] = pick<unknown>([String(1000 + Math.floor(next() * 1000)), '2026-03-01', id(), true, '']);
+        } else query[key] = pick<unknown>([String(1000 + Math.floor(next() * 1000)), '2026-03-01', id(), true, '', '   ', []]);
+        // An empty value is not read: it stays under "Other parameters", as sent.
+        if (query[key] === '' || query[key] === '   ' || (Array.isArray(query[key]) && (query[key] as unknown[]).length === 0)) emptyKeys.push(key);
       }
       let filter: Drawn['filter'];
       if (next() < 0.4) {
@@ -611,13 +624,13 @@ describe('audit log detail coverage', () => {
         query.filters = next() < 0.5 ? JSON.stringify({ [column]: model }) : { [column]: model };
         filter = { column, model, read };
       }
-      queries.push({ query, unknownKeys, unknownValues, filter, resource: pick([undefined, 'vulnerabilities', 'audit-logs', 'portfolio/projects', 'tasks']) });
+      queries.push({ query, unknownKeys, emptyKeys, unknownValues, filter, resource: pick([undefined, 'vulnerabilities', 'audit-logs', 'portfolio/projects', 'tasks']) });
     }
     const problems: string[] = [];
     for (const locale of ['en', 'fr', 'de', 'es']) {
       const lt = i18n.getFixedT(locale, 'admin') as unknown as Translate;
       const othersLabel = lt('auditLogs.exportParams.others');
-      for (const { query, unknownKeys, unknownValues, resource, filter } of queries) {
+      for (const { query, unknownKeys, emptyKeys, unknownValues, resource, filter } of queries) {
         const referencedRecords = Object.fromEntries(idsInText(query).map((item) => [item.toLowerCase(), { ref: 'REF-1', name: 'Named record' }]));
         const display = formatAuditValue(query, 'query', { locale, t: lt, table: 'export', snapshot: { resource, query }, referencedRecords });
         const { plain, raw } = splitParts(display);
@@ -625,6 +638,7 @@ describe('audit log detail coverage', () => {
         // A list of objects, an object: as compact JSON, never as the text of an object.
         if (sent.includes('[object Object]')) problems.push(`${locale} ${JSON.stringify(query).slice(0, 80)}: [object Object]`);
         const words = (text: string) => new Set(text.split(/[^A-Za-z0-9_]+/));
+        for (const key of emptyKeys) if (!sent.includes(`${key}=`)) problems.push(`${locale} ${key}: an empty value not shown as sent`);
         for (const key of unknownKeys) {
           if (!sent.includes(`${key}=`)) problems.push(`${locale} ${key}: not shown as sent`);
           if (words(plain).has(key)) problems.push(`${locale} ${key}: in plain text`);
@@ -636,8 +650,12 @@ describe('audit log detail coverage', () => {
         // "Other parameters": one line, the last, in the reader's language, when a parameter has no label.
         const lines = display.text.split('\n');
         const others = lines.filter((line) => line.startsWith(othersLabel));
-        if (unknownKeys.length > 0 && (others.length !== 1 || !lines[lines.length - 1].startsWith(othersLabel))) problems.push(`${locale} ${JSON.stringify(query).slice(0, 80)}: "${othersLabel}" not the one last line`);
-        if (unknownKeys.length === 0 && others.length > 0) problems.push(`${locale} ${JSON.stringify(query).slice(0, 80)}: "${othersLabel}" with no parameter to hold`);
+        if (unknownKeys.length + emptyKeys.length > 0 && (others.length !== 1 || !lines[lines.length - 1].startsWith(othersLabel))) problems.push(`${locale} ${JSON.stringify(query).slice(0, 80)}: "${othersLabel}" not the one last line`);
+        if (unknownKeys.length + emptyKeys.length === 0 && others.length > 0) problems.push(`${locale} ${JSON.stringify(query).slice(0, 80)}: "${othersLabel}" with no parameter to hold`);
+        // Every key sent is in the detail: a line of its own (a filter, one per column), or under "Other parameters".
+        const ownLines = display.text === DASH ? 0 : lines.filter((line) => !line.startsWith(othersLabel)).length;
+        const keyLines = Object.keys(query).filter((key) => key !== 'filters' && !unknownKeys.includes(key) && !emptyKeys.includes(key)).length + (filter ? 1 : 0);
+        if (ownLines !== keyLines) problems.push(`${locale} ${JSON.stringify(query).slice(0, 80)}: ${ownLines} lines for ${keyLines} keys`);
         // A column filter: its column named or shown as sent, the filter read in full or shown as sent.
         if (filter) {
           if (filter.column !== 'name' && (!raw.includes(filter.column) || words(plain).has(filter.column))) problems.push(`${locale} filter column ${filter.column}: not shown as sent`);
@@ -646,7 +664,7 @@ describe('audit log detail coverage', () => {
           if (filter.read && sent.includes(JSON.stringify(filter.model))) problems.push(`${locale} ${JSON.stringify(filter.model)}: read by the server, shown as sent`);
         }
         for (const [key, value] of Object.entries(query)) {
-          if (unknownKeys.includes(key) || key === 'filters') continue;
+          if (unknownKeys.includes(key) || emptyKeys.includes(key) || key === 'filters') continue;
           if (sent.includes(`${key}=`)) problems.push(`${locale} ${key}: a known parameter shown as sent`);
           if (!(key in unknownValues) && params[key]?.includes(String(value)) && raw.includes(String(value)) && !unknownKeys.some((other) => String(query[other]) === String(value))) problems.push(`${locale} ${key}=${value}: a known value shown as sent`);
         }
@@ -666,51 +684,109 @@ describe('audit log detail coverage', () => {
     expect(problems).toEqual([]);
   });
 
-  it('reads every column filter the server reads in full, and any other filter as sent', () => {
-    // The filter types and operators come from the server's code (`gridFilterModels`, `ag-grid-filtering.ts`).
-    const grid = SERVER_READS.gridFilterModels as { filterTypes: string[]; operators: string[] };
-    const models = (operator: string): Array<Record<string, unknown>> => [
-      ...(operator === 'set' ? [{ filterType: 'set', values: ['Acme'] }, { filterType: 'set', values: ['Acme', null], mode: 'exclude' }] : []),
-      { filterType: 'text', type: operator, ...(['blank', 'notBlank', 'empty', 'notEmpty'].includes(operator) ? {} : { filter: 'abc' }) },
-      { filterType: 'number', type: operator, ...(['blank', 'notBlank', 'empty', 'notEmpty'].includes(operator) ? {} : { filter: 5000, ...(operator === 'inRange' ? { filterTo: 6000 } : {}) }) },
-      { filterType: 'date', type: operator, ...(['blank', 'notBlank', 'empty', 'notEmpty'].includes(operator) ? {} : { dateFrom: '2026-01-31 00:00:00', ...(operator === 'inRange' ? { dateTo: '2026-03-01 00:00:00' } : {}) }) },
-    ];
-    const problems: string[] = [];
-    for (const locale of ['en', 'fr', 'de', 'es']) {
-      const lt = i18n.getFixedT(locale, 'admin') as unknown as Translate;
-      const show = (model: unknown) => {
-        const display = formatAuditValue({ filters: JSON.stringify({ name: model }) }, 'query', { locale, t: lt, table: 'export', snapshot: { resource: 'contracts' } });
-        return { ...splitParts(display), text: display.text.replace(/[\u00a0\u202f]/g, ' ') };
-      };
-      for (const operator of grid.operators) {
-        const read = models(operator).map(show).filter((shown) => shown.raw.length === 0);
-        if (read.length === 0) problems.push(`${locale} ${operator}: read by the server, named by no filter`);
-        // Every field of a filter read in full is read: one field more, and the filter reads as sent.
-        for (const model of models(operator)) {
-          if (show(model).raw.length > 0) continue;
-          const extra = { ...model, zqextra: 1 };
-          if (show(extra).raw.join('') !== JSON.stringify(extra)) problems.push(`${locale} ${operator}: a field too many read in words`);
-        }
-      }
-      for (const type of grid.filterTypes) if (!models(type === 'set' ? 'set' : 'equals').some((model) => model.filterType === type && show(model).raw.length === 0)) problems.push(`${locale} ${type}: no filter of this type read`);
-      // Never half read: the operator kept, a range in full, two conditions or an unknown form as sent.
-      const number = (value: number) => value.toLocaleString(locale);
-      const expectText = (model: unknown, part: string) => { if (!show(model).text.includes(part)) problems.push(`${locale} ${JSON.stringify(model)}: ${show(model).text}`); };
-      expectText({ filterType: 'number', type: 'greaterThan', filter: 5000 }, `> ${number(5000)}`.replace(/[\u00a0\u202f]/g, ' '));
-      expectText({ filterType: 'number', type: 'inRange', filter: 10, filterTo: 20 }, '10 \u2013 20');
-      expectText({ filterType: 'date', type: 'lessThanOrEqual', dateFrom: '2026-01-31 00:00:00', dateTo: null }, '\u2264 ');
-      for (const model of [
-        { filterType: 'number', operator: 'OR', conditions: [{ filterType: 'number', type: 'equals', filter: 1 }, { filterType: 'number', type: 'equals', filter: 2 }] },
-        { filterType: 'number', type: 'between', filter: 1 },
-        { filterType: 'colour', type: 'equals', filter: 'red' },
-        { filterType: 'number', type: 'equals', filter: 1, value: 2 },
-        { filterType: 'text', type: 'contains', filter: { nested: true } },
-        { filterType: 'set', values: ['a'], mode: 'both' },
-      ]) {
-        const shown = show(model);
-        if (shown.raw.join('') !== JSON.stringify(model)) problems.push(`${locale} ${JSON.stringify(model)}: not as sent (${shown.text})`);
-      }
+  it('says each column filter the server applies as the grid sends it by what its SQL does, and any other as sent', () => {
+    // The forms the server applies, with their SQL, come from its code (`gridFilterForms`, `ag-grid-filtering.ts`).
+    const forms = SERVER_READS.gridFilterForms as Array<{ model: Record<string, unknown>; sql: string; params: Record<string, unknown> }>;
+    // What each operator does, written here by hand: the filter types of the grid that offer it, the
+    // SQL that does it, and what says it. A form whose SQL does something else is shown as sent.
+    const like = (pattern: string) => (form: { params: Record<string, unknown> }) => form.params.p0 === pattern;
+    const MEANINGS: Record<string, { types: string[]; sql: RegExp; says: { sign: string } | { word: string } | 'range' | 'values'; params?: (form: { params: Record<string, unknown> }) => boolean }> = {
+      equals: { types: ['text', 'number', 'date'], sql: / = (:|CAST)/, says: { sign: '=' } },
+      notEqual: { types: ['text', 'number', 'date'], sql: / <> /, says: { sign: '≠' } },
+      lessThan: { types: ['number', 'date'], sql: / < (:|CAST)/, says: { sign: '<' } },
+      lessThanOrEqual: { types: ['number', 'date'], sql: / <= /, says: { sign: '≤' } },
+      greaterThan: { types: ['number', 'date'], sql: / > (:|CAST)/, says: { sign: '>' } },
+      greaterThanOrEqual: { types: ['number', 'date'], sql: / >= /, says: { sign: '≥' } },
+      inRange: { types: ['number', 'date'], sql: / BETWEEN /, says: 'range' },
+      contains: { types: ['text'], sql: /^col ILIKE :p0$/, says: { word: 'contains' }, params: like('%abc%') },
+      notContains: { types: ['text'], sql: /^col NOT ILIKE :p0$/, says: { word: 'notContains' }, params: like('%abc%') },
+      startsWith: { types: ['text'], sql: /^col ILIKE :p0$/, says: { word: 'startsWith' }, params: like('abc%') },
+      endsWith: { types: ['text'], sql: /^col ILIKE :p0$/, says: { word: 'endsWith' }, params: like('%abc') },
+      blank: { types: ['text', 'number', 'date'], sql: /(^col|\)) IS NULL$/, says: { word: 'blank' } },
+      notBlank: { types: ['text', 'number', 'date'], sql: /(^col|\)) IS NOT NULL$/, says: { word: 'notBlank' } },
+      empty: { types: ['date'], sql: /^col IS NULL$/, says: { word: 'blank' } },
+      notEmpty: { types: ['date'], sql: /^col IS NOT NULL$/, says: { word: 'notBlank' } },
+      include: { types: ['set'], sql: /^col IN \(/, says: 'values' },
+      exclude: { types: ['set'], sql: /^NOT COALESCE\(\(col IN \(/, says: 'values' },
+    };
+    const operatorOf = (model: Record<string, unknown>) => (model.filterType === 'set' ? (model.mode === 'exclude' ? 'exclude' : 'include') : String(model.type));
+    const applied = forms.filter((form) => {
+      const meaning = Object.prototype.hasOwnProperty.call(MEANINGS, operatorOf(form.model)) ? MEANINGS[operatorOf(form.model)] : undefined;
+      return !!meaning && meaning.types.includes(String(form.model.filterType)) && meaning.sql.test(form.sql) && (meaning.params?.(form) ?? true);
+    });
+    // Every operator the grid offers is one the server applies.
+    for (const [operator, meaning] of Object.entries(MEANINGS)) {
+      for (const type of meaning.types) expect(applied.some((form) => form.model.filterType === type && operatorOf(form.model) === operator), `${type} ${operator}`).toBe(true);
     }
+    // A model is one of these forms when it has exactly a form's fields, each value of the form's
+    // kind: null, a number, a date of the grid, a text with no space around, a list of such texts.
+    const clean = (value: unknown) => typeof value === 'string' && value !== '' && value === value.trim();
+    const sameKind = (sent: unknown, form: unknown, key: string) => {
+      if (form === null) return sent === null;
+      if (typeof form === 'number') return typeof sent === 'number' && Number.isFinite(sent);
+      if (Array.isArray(form)) return Array.isArray(sent) && sent.length > 0 && sent.every(clean);
+      if (key === 'dateFrom' || key === 'dateTo') return typeof sent === 'string' && /^\d{4}-\d{2}-\d{2}( 00:00:00)?$/.test(sent);
+      return typeof form === 'string' && (key === 'mode' || key === 'filterType' || key === 'type' ? sent === form : clean(sent));
+    };
+    const formOf = (model: Record<string, unknown>) => applied.find((form) => {
+      const keys = Object.keys(form.model).sort();
+      return keys.join() === Object.keys(model).sort().join() && keys.every((key) => sameKind(model[key], form.model[key], key));
+    });
+    const normal = (text: string) => text.replace(/[  ]/g, ' ').replace(/ :/g, ':');
+    const problems: string[] = [];
+    const check = (locale: string, model: unknown) => {
+      const lt = i18n.getFixedT(locale, 'admin') as unknown as Translate;
+      const display = formatAuditValue({ filters: JSON.stringify({ name: model }) }, 'query', { locale, t: lt, table: 'export', snapshot: { resource: 'contracts' } });
+      const { raw } = splitParts(display);
+      const form = model && typeof model === 'object' && !Array.isArray(model) ? formOf(model as Record<string, unknown>) : undefined;
+      if (!form) {
+        if (raw.join('') !== JSON.stringify(model)) problems.push(`${locale} ${JSON.stringify(model)}: not as sent (${display.text})`);
+        return;
+      }
+      const sent = model as Record<string, unknown>;
+      const meaning = MEANINGS[operatorOf(sent)];
+      const grid = GRID_WORDS[locale];
+      const word = (key: string) => (i18n.exists(`grid:${key}`, { lng: locale }) ? i18n.getFixedT(locale, 'grid')(key) : grid[key]);
+      const say = (key: string) => {
+        const value = sent[key];
+        if (typeof value === 'number') return value.toLocaleString(locale, { maximumFractionDigits: 20 });
+        if (key === 'dateFrom' || key === 'dateTo') return formatShortDate(String(value).slice(0, 10), locale, { year: 'always' });
+        return String(value);
+      };
+      const values = Object.keys(sent).filter((key) => !['filterType', 'type', 'mode'].includes(key) && sent[key] !== null);
+      const said = meaning.says === 'values' ? `${sent.mode === 'exclude' ? '≠ ' : ''}${(sent.values as string[]).join(', ')}`
+        : meaning.says === 'range' ? `${say(values[0])} – ${say(values[1])}`
+        : [('sign' in meaning.says ? meaning.says.sign : word(meaning.says.word)), ...values.map(say)].join(' ');
+      const expected = `${lt('auditLogs.fields.name')}: ${said}`;
+      if (normal(display.text) !== normal(expected) || raw.length > 0) problems.push(`${locale} ${JSON.stringify(model)}: "${display.text}", expected "${expected}"`);
+    };
+    // The forms themselves, then forms drawn askew: a field too many or missing, an empty or padded
+    // value, a value of another kind, no filter type, another operator, set values blank or null.
+    let seed = 7;
+    const next = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    const pick = <T,>(list: readonly T[]): T => list[Math.floor(next() * list.length)];
+    const operators = [...new Set(forms.map((form) => String(form.model.type ?? 'set')))];
+    const askew = (base: Record<string, unknown>): unknown => {
+      const model: Record<string, unknown> = { ...base };
+      const keys = Object.keys(model);
+      const key = pick(keys);
+      switch (Math.floor(next() * 9)) {
+        case 0: model[pick(['zqextra', 'value', 'filterTo', 'dateTo', 'mode', 'type'])] = pick<unknown>([1, 'x', null, true]); break;
+        case 1: delete model[key]; break;
+        case 2: model[key] = pick<unknown>(['', '   ', ' abc', 'abc ']); break;
+        case 3: model[key] = pick<unknown>([42, '42', '5000', true, ['abc'], { a: 1 }, null]); break;
+        case 4: delete model.filterType; break;
+        case 5: model.type = pick(operators); break;
+        case 6: model.filterType = pick(['text', 'number', 'date', 'set']); break;
+        case 7: if (Array.isArray(model.values)) model.values = pick<unknown[]>([[''], [null], [], ['', 'Acme'], ['Acme', null], [' Acme'], [1]]); else model.filter = pick<unknown>(['Acme', 7]); break;
+        default: return base;
+      }
+      return model;
+    };
+    const drawn: unknown[] = [...forms.map((form) => form.model)];
+    for (let index = 0; index < 400; index += 1) drawn.push(askew(pick(forms).model));
+    drawn.push('', null, [], [1, 2], 'abc', { filterType: 'number', type: 'empty' }, { type: 'set', values: ['Acme', 'Beta'] });
+    for (const locale of ['en', 'fr', 'de', 'es']) for (const model of drawn) check(locale, model);
     expect(problems).toEqual([]);
   });
 
