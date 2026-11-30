@@ -605,6 +605,8 @@ export type FindSettingItem =
     id: string;
     name: string;
     menu_path: string;
+    /** The page's link, only when the person may open it: in the app in the chat, absolute on MCP. */
+    page_url?: string;
     matched_settings: string[];
     you_can_open: boolean;
     /** null: it depends on the record (a library's own right). */
@@ -612,8 +614,6 @@ export type FindSettingItem =
     right_needed: string | null;
     /** Settings found on a part of the page this person does not see, not named: the right they ask. */
     more_settings_need?: string;
-    path?: string;
-    page_url?: string;
     doc_url: string | null;
   } & FoundWords)
   | ({ held_by: 'platform_operator' } & FoundWords);
@@ -774,13 +774,12 @@ function pageItem(
     id: page.id,
     name: inLanguage(page.label, language),
     menu_path: menuPath(page, language),
+    ...(youCanOpen ? { page_url: `${origin ? origin.replace(/\/$/, '') : ''}${page.href}` } : {}),
     matched_settings: listed.map((index) => inLanguage(page.settings[index].label, language)),
     you_can_open: youCanOpen,
     you_can_change: youCanChange,
     right_needed: rightNeeded,
     ...(youCanOpen && hiddenRule ? { more_settings_need: describeSettingsRule(hiddenRule, context, language) } : {}),
-    ...(youCanOpen ? { path: page.href } : {}),
-    ...(youCanOpen && origin ? { page_url: `${origin.replace(/\/$/, '')}${page.href}` } : {}),
     doc_url: page.doc.page === null ? null : helpPageUrl(language ?? 'en', page.doc.page),
   };
 }

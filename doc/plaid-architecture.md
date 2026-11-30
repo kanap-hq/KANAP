@@ -750,7 +750,8 @@ then one they do not, then the setting held by the operator; then the words foun
 person's language. Every profile of the chat that
 offers tools offers `find_setting` (the web profile with web search); the profile of a message
 is chosen as before `find_setting` existed. The
-address is given only when the person may open the page. In the cloud, the installation
+page's address, `page_url` (in the app in the chat, absolute on MCP), comes right after the
+menu path and only when the person may open the page. In the cloud, the installation
 and platform pages, and the installation settings of a workspace page, come back as one
 `held_by: platform_operator` result without any screen name. It is offered on both
 surfaces and is in the MCP core read group. A condition the installation does not offer

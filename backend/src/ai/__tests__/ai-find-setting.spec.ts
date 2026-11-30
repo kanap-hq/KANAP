@@ -97,7 +97,7 @@ async function testTheReportingCurrencyInFourLanguages() {
         you_can_open: true,
         you_can_change: true,
         right_needed: null,
-        path: '/ops/operations/currency',
+        page_url: '/ops/operations/currency',
         doc_url: 'https://doc.kadratis.com/fr/currencies/',
         words_found: ['devise', 'reporting'],
         words_not_found: [],
@@ -141,7 +141,7 @@ async function testWhatThePersonMayDo() {
     const [member] = (await find(BUDGET_MEMBER, { query: 'devise de reporting' })).items;
     assert.equal(member.you_can_open, true);
     assert.equal(member.you_can_change, false);
-    assert.equal(member.path, '/ops/operations/currency');
+    assert.equal(member.page_url, '/ops/operations/currency');
     assert.equal(member.right_needed, 'the right "Paramètres et opérations du budget" at the "Administrateur" level');
 
     // A budget reader: the page and the right, no address.
@@ -149,7 +149,6 @@ async function testWhatThePersonMayDo() {
     assert.equal(reader.you_can_open, false);
     assert.equal(reader.you_can_change, false);
     assert.equal(reader.right_needed, 'the right "Paramètres et opérations du budget" at the "Lecteur" level');
-    assert.equal('path' in reader, false);
     assert.equal('page_url' in reader, false);
     assert.equal(reader.menu_path, 'Gestion budgétaire › Paramètres › Devises');
 
@@ -157,7 +156,7 @@ async function testWhatThePersonMayDo() {
     const [limited] = (await find(LIMITED, { query: 'devise de reporting' })).items;
     assert.equal(limited.you_can_open, false);
     assert.equal(limited.right_needed, 'reserved to people with access to all data');
-    assert.equal('path' in limited, false);
+    assert.equal('page_url' in limited, false);
 
     // A library is managed by a right given on each library: it depends on the library.
     const [library] = (await find({ permissions: { knowledge: 'reader' } }, { query: 'bibliothèque', language: 'fr' })).items;
@@ -184,14 +183,14 @@ async function testTheInstallationIsHeldByTheOperatorInTheCloud() {
     }
     // The page's own settings stay on the Kad page of the workspace.
     const [chat] = (await find(ADMINISTRATOR, { query: 'activer le chat' })).items;
-    assert.deepEqual([chat.id, chat.path, chat.words_not_found], ['org.ai', '/admin/ai', []]);
+    assert.deepEqual([chat.id, chat.page_url, chat.words_not_found], ['org.ai', '/admin/ai', []]);
   });
 }
 
 async function testTheInstallationOnSite() {
   await withMode(true, async () => {
     const email = (await find(ADMINISTRATOR, { query: 'courriel' })).items;
-    assert.deepEqual(email.map((item: any) => [item.id, item.menu_path, item.you_can_open, item.path]), [
+    assert.deepEqual(email.map((item: any) => [item.id, item.menu_path, item.you_can_open, item.page_url]), [
       ['ops.email', 'Administration › Installation › Courriel', true, '/admin/installation/email'],
     ]);
     const [key] = (await find(ADMINISTRATOR, { query: 'clé de recherche web' })).items;
@@ -201,7 +200,7 @@ async function testTheInstallationOnSite() {
     assert.equal(aiAdmin.id, 'org.ai');
     assert.equal(aiAdmin.you_can_open, false);
     assert.equal(aiAdmin.right_needed, 'the Administrator role');
-    assert.equal('path' in aiAdmin, false);
+    assert.equal('page_url' in aiAdmin, false);
     const [aiEmail] = (await find(AI_ADMIN, { query: 'courriel' })).items;
     assert.deepEqual([aiEmail.id, aiEmail.you_can_open, aiEmail.right_needed], ['ops.email', false, 'the Administrator role']);
     // Pages this installation does not have: billing, sample data, the platform. Other pages may
@@ -252,18 +251,18 @@ async function testTheCardsOfTheIntegrationsPage() {
       (await find(persona, { query, language: 'en' })).items.find((item: any) => item.id === 'org.integrations');
     // The infrastructure administrator opens the page for Netbox, not for GLPI or PRTG (shown with the AI settings).
     const netbox = await integrations(INFRASTRUCTURE_ADMIN, 'Netbox');
-    assert.deepEqual([netbox.you_can_open, netbox.you_can_change, netbox.path], [true, true, '/admin/integrations']);
+    assert.deepEqual([netbox.you_can_open, netbox.you_can_change, netbox.page_url], [true, true, '/admin/integrations']);
     for (const query of ['GLPI', 'PRTG']) {
       const item = await integrations(INFRASTRUCTURE_ADMIN, query);
       assert.equal(item.you_can_open, false, query);
-      assert.equal('path' in item, false, query);
+      assert.equal('page_url' in item, false, query);
       assert.equal(item.right_needed, 'the right "AI settings" at the "Admin" level', query);
     }
     // The AI settings administrator: the other way round.
     const glpi = await integrations(AI_ADMIN, 'GLPI');
-    assert.deepEqual([glpi.you_can_open, glpi.path], [true, '/admin/integrations']);
+    assert.deepEqual([glpi.you_can_open, glpi.page_url], [true, '/admin/integrations']);
     const hidden = await integrations(AI_ADMIN, 'Netbox');
-    assert.deepEqual([hidden.you_can_open, 'path' in hidden, hidden.right_needed], [false, false, 'the right "Infrastructure" at the "Admin" level']);
+    assert.deepEqual([hidden.you_can_open, 'page_url' in hidden, hidden.right_needed], [false, false, 'the right "Infrastructure" at the "Admin" level']);
     // The page's name alone: the page's rule, which either right meets.
     assert.equal((await integrations(INFRASTRUCTURE_ADMIN, 'Integrations')).you_can_open, true);
     // A person without either right: each right said once.
@@ -553,7 +552,7 @@ async function testEverydayQuestions() {
       for (const item of items) {
         if ('held_by' in item) continue;
         assert.equal(item.you_can_open, item.id.startsWith('account.'), `${query}: ${item.id}`);
-        if (!item.you_can_open) assert.deepEqual(['path' in item, 'page_url' in item, typeof item.right_needed], [false, false, 'string'], `${query}: ${item.id}`);
+        if (!item.you_can_open) assert.deepEqual(['page_url' in item, 'page_url' in item, typeof item.right_needed], [false, false, 'string'], `${query}: ${item.id}`);
       }
     }
     // The quality of the match before what the person opens: "Sources" before a page that holds "source code".
@@ -638,17 +637,17 @@ async function testMcpLinksAndLanguages() {
     await withMode(true, async () => {
       const [item] = (await find({ ...ADMINISTRATOR, locale: null }, { query: 'reporting currency' }, 'mcp')).items;
       assert.equal(item.page_url, 'https://app.example.test/ops/operations/currency');
-      assert.equal(item.path, '/ops/operations/currency');
+      assert.equal('path' in item, false);
       // Without a known language, the four of them.
       assert.equal(item.menu_path, 'en: Budget management › Settings › Currencies; fr: Gestion budgétaire › Paramètres › Devises; de: Budgetverwaltung › Einstellungen › Währungen; es: Gestión presupuestaria › Configuración › Monedas');
       assert.equal(item.doc_url, 'https://doc.kadratis.com/currencies/');
       const [reader] = (await find({ ...BUDGET_READER, locale: null }, { query: 'reporting currency' }, 'mcp')).items;
       assert.equal(reader.you_can_open, false);
       assert.equal('page_url' in reader, false);
-      assert.equal('path' in reader, false);
-      // In the chat, the path alone.
+      // In the chat, the link in the app, placed right after the menu path.
       const [chat] = (await find(ADMINISTRATOR, { query: 'reporting currency' })).items;
-      assert.equal('page_url' in chat, false);
+      assert.equal(chat.page_url, '/ops/operations/currency');
+      assert.deepEqual(Object.keys(chat).slice(0, 4), ['id', 'name', 'menu_path', 'page_url']);
     });
   } finally {
     if (previous === undefined) delete process.env.APP_BASE_URL;
@@ -667,6 +666,9 @@ async function testTheToolForEveryAssistantUser() {
   // A lead only on the same subject: never the closest page whatever its subject.
   assert.match(listed.description, /give a page as a lead only if it deals with the same subject/);
   assert.doesNotMatch(listed.description, /closest page/);
+  // The page's own link is the answer's link; the manual comes in addition.
+  assert.match(listed.description, /`page_url` \(the link of the page, only when the person may open it: the answer gives it, `doc_url` comes in addition\)/);
+  assert.doesNotMatch(listed.description, /`path`/);
   for (const surface of ['chat', 'mcp'] as const) {
     const names = (await tools.listAvailableTools(context(surface, {}) as any)).map((tool) => tool.name);
     assert.ok(names.includes('find_setting'), `${surface}: offered to a person who reads nothing`);

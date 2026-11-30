@@ -74,6 +74,8 @@ async function testStructuredReadGuidancePrefersQueryLayerTools() {
   assert.doesNotMatch(prompt, /when no result holds every word/);
   assert.match(prompt, /give a page as a lead only if it deals with the same subject/);
   assert.doesNotMatch(prompt, /closest page/);
+  assert.match(prompt, /when `you_can_open` is true, its `page_url` as the link of the page, with `doc_url` only in addition/);
+  assert.match(prompt, /otherwise name the page and `right_needed`, without a link to the page/);
   assert.match(prompt, /\baggregate_entities\b/);
   assert.match(prompt, /\bget_filter_values\b/);
   assert.match(prompt, /\bget_entity_comments\b/);

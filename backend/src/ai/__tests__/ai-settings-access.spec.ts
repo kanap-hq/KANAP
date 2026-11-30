@@ -203,7 +203,7 @@ function testTheCardsSayWhatThePersonSees() {
                     assert.deepEqual(said, ['not offered on this installation: its configuration turns the AI settings off'], `(iv) ${where}`);
                   }
                   if (item.you_can_open) assert.equal(answer(page.open), true, where);
-                  assert.equal('path' in item, item.you_can_open, where);
+                  assert.equal('page_url' in item, item.you_can_open, where);
                   checked += 1;
                 }
               }
@@ -365,15 +365,15 @@ async function testTheContextOfSeededPersons(tenantId: string, persons: Persons)
   // The integrations page: each card asks its own right, read on the database for both directions.
   const integrations = (context: SettingsAccessContext, query: string) => findSettings({
     query, language: 'en', context, features: settingsFeatureFlags(), origin: null,
-  }).items.find((item) => 'id' in item && item.id === 'org.integrations') as { you_can_open: boolean; path?: string } | undefined;
+  }).items.find((item) => 'id' in item && item.id === 'org.integrations') as { you_can_open: boolean; page_url?: string } | undefined;
   const infrastructure = await contextOf(tenantId, persons.infrastructureAdmin);
   assert.equal(infrastructure.custom.aiSettingsSurface, false);
-  assert.deepEqual([integrations(infrastructure, 'Netbox')?.you_can_open, integrations(infrastructure, 'Netbox')?.path], [true, '/admin/integrations']);
+  assert.deepEqual([integrations(infrastructure, 'Netbox')?.you_can_open, integrations(infrastructure, 'Netbox')?.page_url], [true, '/admin/integrations']);
   for (const query of ['GLPI', 'PRTG']) {
-    assert.deepEqual([integrations(infrastructure, query)?.you_can_open, integrations(infrastructure, query)?.path], [false, undefined], query);
+    assert.deepEqual([integrations(infrastructure, query)?.you_can_open, integrations(infrastructure, query)?.page_url], [false, undefined], query);
     assert.equal(integrations(aiAdmin, query)?.you_can_open, true, query);
   }
-  assert.deepEqual([integrations(aiAdmin, 'Netbox')?.you_can_open, integrations(aiAdmin, 'Netbox')?.path], [false, undefined]);
+  assert.deepEqual([integrations(aiAdmin, 'Netbox')?.you_can_open, integrations(aiAdmin, 'Netbox')?.page_url], [false, undefined]);
   assert.equal(integrations(administrator, 'GLPI')?.you_can_open, true);
   assert.equal(integrations(administrator, 'Netbox')?.you_can_open, true);
 
