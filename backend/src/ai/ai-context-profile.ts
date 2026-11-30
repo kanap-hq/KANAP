@@ -486,18 +486,6 @@ function isQuestion(rawText: string, text: string): boolean {
   ]);
 }
 
-/**
- * A question about where a setting is set or changed, in the four languages: it opens on "where"
- * ("où" with its accent, read on the raw text: "ou" is "or"; "wo", "dónde"), or on a page or menu
- * to find, with a verb of setting or changing. Read only for a message whose profile does not offer
- * find_setting (see `classifyAiContextProfile`): it never takes a message from another profile.
- */
-function isSettingLocationQuestion(rawText: string, text: string): boolean {
-  const start = /^\W*(?:où|where|wo|dónde|donde|en dónde|en donde|(?:dans|sur) quel(?:le)? (?:page|menu|écran|ecran)|(?:on|in) which (?:page|menu|screen)|in welche[mr]? (?:seite|menü|menu)|en qu[ée] (?:página|pagina|menú|menu))(?![\p{L}\d])/u;
-  const verb = /\b(?:regl\w*|parametr\w*|configur\w*|modifi\w*|chang\w*|defini\w*|set|sets|setting|settings|einstell\w*|eingestellt|stellt|stelle|ander\w*|konfigur\w*|ajust\w*|cambi\w*|establec\w*)\b/;
-  return start.test(rawText.trim().toLowerCase()) && verb.test(text);
-}
-
 /** "Ouvre / déclare / signale un incident", "open / report / log an incident": a creation. */
 function createsIncident(text: string, rawText: string): boolean {
   const named = containsAny(text, [
@@ -1085,24 +1073,7 @@ export function listAiContextProfiles(): AiContextProfile[] {
   return Object.values(PROFILES);
 }
 
-/** Whether the profile offers find_setting, as the tools are filtered for it. */
-function offersFindSetting(profile: AiContextProfile): boolean {
-  return orderToolsForProfile([{ name: 'find_setting' }], profile).length > 0;
-}
-
-/**
- * The profile of a message. A question about where a setting is set ("Où se règle … ?") goes to the
- * reads, find_setting first, only when the profile the message gets otherwise does not offer
- * find_setting: any other profile, a write included, stays as it is and offers it.
- */
 function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile {
-  const classified = classifyRequest(userMessage);
-  if (offersFindSetting(classified.profile)) return classified;
-  const raw = String(userMessage || '');
-  return isSettingLocationQuestion(raw, normalizeText(raw)) ? { profile: PROFILES.read_query, explicitIntent: true } : classified;
-}
-
-function classifyRequest(userMessage: string): ClassifiedContextProfile {
   const raw = String(userMessage || '');
   const text = normalizeText(raw);
   const referencedTypes = extractReferencedEntityTypes(raw);

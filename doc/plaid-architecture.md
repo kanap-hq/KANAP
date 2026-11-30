@@ -746,8 +746,8 @@ times how close the word is (1 the word or its plural, 0.75 the word and one or 
 letters, 0.5 a word that only shares its stem). At an equal note, a page the person opens,
 then one they do not, then the setting held by the operator; then the words found in the
 person's language. Every profile of the chat that
-offers tools offers `find_setting` (the web profile with web search); a question about where a
-setting is set changes the profile of a message only when that profile offers no tool. The
+offers tools offers `find_setting` (the web profile with web search); the profile of a message
+is chosen as before `find_setting` existed. The
 address is given only when the person may open the page. In the cloud, the installation
 and platform pages, and the installation settings of a workspace page, come back as one
 `held_by: platform_operator` result without any screen name. It is offered on both
