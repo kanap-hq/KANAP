@@ -1043,6 +1043,14 @@ export function columnHoldsAmounts(months: readonly bigint[]): boolean {
   return months.some((v) => v !== 0n);
 }
 
+/** The audit row a column clearing writes on the line: the column's total before, zero after, and what was cleared. */
+export function columnClearAuditValues(clear: { year: number; column: BudgetColumn }, totalBefore: number) {
+  return {
+    before: { [clear.column]: totalBefore },
+    after: { [clear.column]: 0, operation: 'budget_column_clear', year: clear.year, column: clear.column },
+  };
+}
+
 /** Checks a clear's body: a year and a column. */
 export function clearColumnParams(operation: { year: unknown; column: unknown }): { year: number; column: BudgetColumn } {
   return { year: budgetYear(operation?.year, 'year'), column: budgetColumn(operation?.column, 'column') };
@@ -1178,8 +1186,7 @@ export async function clearBudgetColumn(
             table: auditTableOf(scope, SCOPES[scope].items),
             recordId: item.id,
             action: 'update',
-            before: { [column]: 0 },
-            after: { [column]: 0, operation: 'budget_column_clear', year, column },
+            ...columnClearAuditValues({ year, column }, 0),
             userId,
           },
           { manager: mg },
@@ -1202,8 +1209,7 @@ export async function clearBudgetColumn(
         table: auditTableOf(scope, SCOPES[scope].items),
         recordId: item.id,
         action: 'update',
-        before: { [column]: toNumber(sum(current)) },
-        after: { [column]: 0, operation: 'budget_column_clear', year, column },
+        ...columnClearAuditValues({ year, column }, toNumber(sum(current))),
         userId,
       },
       { manager: mg },

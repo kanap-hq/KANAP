@@ -1,3 +1,5 @@
+import { own } from './ownEntry';
+
 /**
  * The fields that say which record an update is about, for tables whose record has no reference or
  * name to show in the detail's header. An update lists the fields it changed; these are shown too,
@@ -17,7 +19,7 @@ export function auditIdentity(
   before: Record<string, unknown>,
   after: Record<string, unknown>,
 ): { identity?: Array<{ key: string; value: unknown }> } {
-  const keys = IDENTITY_FIELDS[table];
+  const keys = own(IDENTITY_FIELDS, table);
   if (!keys) return {};
   const identity = keys
     .filter((key) => (key in before || key in after) && JSON.stringify(before[key]) === JSON.stringify(after[key]))

@@ -86,10 +86,10 @@ const INCIDENT_ATTACHMENT_FIELDS: HistoryFields = {
   size: shown(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  incident_id: hidden('the incident, the record itself'),
+  incident_id: hidden('the incident, the record itself', 'incident'),
   stored_filename: hidden('storage detail'),
   storage_path: hidden('storage detail'),
-  uploaded_by: hidden('upload author, already the entry actor'),
+  uploaded_by: hidden('upload author, already the entry actor', 'user'),
   uploaded_at: hidden('timestamp, already the entry date'),
   deleted_at: hidden('the removal, read as the entry event'),
 };

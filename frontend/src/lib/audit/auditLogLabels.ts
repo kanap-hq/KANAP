@@ -1,4 +1,5 @@
 import { foldText } from '../../utils/foldText';
+import { namesInheritedMember, own } from './ownEntry';
 
 /**
  * Plain-language labels of the audit log: the tables it names (`auditLogs.tableNames.<table>`)
@@ -146,13 +147,13 @@ export const IMPORT_LIST_KEYS: Readonly<Record<string, string>> = {
 /** The label key of an import row's list, or null for a list without one. */
 export function importListKey(list: unknown): string | null {
   if (typeof list !== 'string') return null;
-  return Object.prototype.hasOwnProperty.call(IMPORT_LIST_KEYS, list) ? IMPORT_LIST_KEYS[list] : null;
+  return Object.prototype.hasOwnProperty.call(IMPORT_LIST_KEYS, list) ? own(IMPORT_LIST_KEYS, list) ?? null : null;
 }
 
 /** The label key of an export row's resource, or null for a resource without one. */
 export function exportResourceKey(resource: unknown): string | null {
   if (typeof resource !== 'string') return null;
-  return Object.prototype.hasOwnProperty.call(EXPORT_RESOURCE_KEYS, resource) ? EXPORT_RESOURCE_KEYS[resource] : null;
+  return Object.prototype.hasOwnProperty.call(EXPORT_RESOURCE_KEYS, resource) ? own(EXPORT_RESOURCE_KEYS, resource) ?? null : null;
 }
 
 /**
@@ -254,7 +255,7 @@ export function auditTableLabel(row: AuditRowLike | null | undefined, t: Transla
 /** A table in the reader's language (the table filter, the detail): its label, else the stored name. */
 export function auditTableFilterLabel(table: string | null, t: Translate): string {
   if (!table) return t('auditLogs.shared.empty');
-  return t(`auditLogs.tableNames.${table}`, { defaultValue: table });
+  return namesInheritedMember(table) ? table : t(`auditLogs.tableNames.${table}`, { defaultValue: table });
 }
 
 /** The reason of a sign-in or session event in plain language; other rows keep their reference. */
@@ -262,5 +263,5 @@ export function auditReasonLabel(row: AuditRowLike | null | undefined, t: Transl
   const ref = row?.source_ref ?? '';
   if (!ref) return '';
   if (row?.table_name !== AUTH_EVENT_TABLE) return ref;
-  return t(`auditLogs.reasons.${ref}`, { defaultValue: ref });
+  return namesInheritedMember(ref) ? ref : t(`auditLogs.reasons.${ref}`, { defaultValue: ref });
 }

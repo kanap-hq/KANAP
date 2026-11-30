@@ -403,7 +403,8 @@ describe('RecordHistory', () => {
     expect(await screen.findByText('Shop floor')).toBeInTheDocument();
     expect(screen.getByText('not_a_level')).toBeInTheDocument();
     expect(bodyText()).not.toContain('Medium');
-    expect(mocked.get.mock.calls.some(([url]) => url === '/it-ops/settings')).toBe(false);
+    // A connection also reads the IT settings: its hops name their function and protocols.
+    expect(mocked.get.mock.calls.some(([url]) => url === '/it-ops/settings')).toBe(true);
   });
 
   it('names a technology\'s recovery wave from the same catalog', async () => {
@@ -434,6 +435,35 @@ describe('RecordHistory', () => {
     );
     expect(await screen.findByText('First wave')).toBeInTheDocument();
     expect(screen.getByText('V0 Foundation')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['assets', 'kind', 'custom_kind', 'serverKinds', 'Rack unit'],
+    ['assets', 'provider', 'custom_cloud', 'serverProviders', 'Regional cloud'],
+    ['locations', 'provider', 'custom_cloud', 'serverProviders', 'Regional cloud'],
+    ['locations', 'hosting_type', 'custom_hosting', 'hostingTypes', 'Shared hall'],
+    ['technologies', 'hosting_type', 'custom_hosting', 'hostingTypes', 'Shared hall'],
+    ['connections', 'function_code', 'custom_hop', 'pathHopFunctions', 'Packet broker'],
+    ['connections', 'protocol_codes', 'custom_proto', 'connectionTypes', 'Field bus'],
+  ])('names the %s %s with the tenant\'s label of the IT settings, as the audit log detail does', async (table, field, code, list, label) => {
+    mocked.get.mockImplementation(async (url: string) => {
+      if (url === '/it-ops/settings') return { data: { [list]: [{ code, label }] } } as never;
+      if (url === '/applications/classification-catalog') {
+        return { data: { businessCriticalityLevels: [], cyberCriticalityLevels: [], dataClasses: [], recoveryWaves: [] } } as never;
+      }
+      const value = field === 'protocol_codes' ? [code] : code;
+      return { data: page([item({ changes: [{ field, before: null, after: value }] })]) } as never;
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <ThemeProvider theme={createAppTheme('light')}>
+          <RecordHistory table={table} recordId={ID} />
+        </ThemeProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(bodyText()).toContain(label), { timeout: 1500 });
+    expect(bodyText()).not.toContain(code);
   });
 
   it('does not read the IT settings for a record without catalog codes', async () => {

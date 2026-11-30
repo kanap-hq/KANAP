@@ -14,6 +14,7 @@ import {
 } from '../record-history.service';
 import { audit, seedHistoryData, seedPerson, seedPilotAudits, type Person } from './record-history.fixtures';
 
+
 // The allow-list of the history (review I1): every physical column of `spend_items` is classified,
 // shown or hidden with its reason, so a new column fails this spec until it is classified. The
 // cited type change then reads through the service: the successor resolves with the reader's
@@ -49,11 +50,20 @@ async function testCatalogs(payloadKeys: Record<string, string[]>) {
         // Shown (plain, as a reference, or as a writer's flag of changed rows of their own), or hidden.
         const flag = rule.listChanged === true && Object.keys(rule).length === 1;
         assert.ok(rule.hidden || rule.family || flag || Object.keys(rule).length === 0, `${label}.${field}: shown or hidden`);
-        assert.ok(!(rule.hidden && (rule.family || rule.listChanged)), `${label}.${field}: a field is not both shown and hidden`);
+        assert.ok(!(rule.hidden && rule.listChanged), `${label}.${field}: a field is not both shown and hidden`);
       }
       classified += real.length;
     }
   }
+  // A hidden id that declares its family: the history never presents it, the audit log detail names
+  // it (a child row's record, a person, a link). Only an id may declare a family: a hidden field of
+  // another kind with one is refused.
+  const hiddenNamed = Object.entries(HISTORY_FIELDS)
+    .flatMap(([label, catalog]) => Object.entries(catalog)
+      .filter(([, rule]) => rule.hidden && rule.family)
+      .map(([field, rule]) => `${label}.${field} ${rule.family}`));
+  assert.ok(hiddenNamed.includes('contacts.supplier_id supplier') && hiddenNamed.includes('tasks.owner_ids user'), 'hidden ids named by the detail');
+  assert.deepEqual(hiddenNamed.filter((pair) => !/^\w+\.\w+(_id|_ids|_by) \w+$/.test(pair)), [], 'hidden fields that declare a family');
   // The keys the pilot writers put in a payload are the stored row's columns; the spec takes them
   // from the tenant's real audit rows, so a writer that adds a key fails here.
   for (const [table, keys] of Object.entries(payloadKeys)) {

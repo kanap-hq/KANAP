@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { AGENT_NAME } from '../../config/product';
 import i18n from '../../i18n';
 import de from '../../locales/de/admin.json';
 import en from '../../locales/en/admin.json';
@@ -6,6 +7,7 @@ import es from '../../locales/es/admin.json';
 import fr from '../../locales/fr/admin.json';
 import type { Translate } from './auditLogLabels';
 import { SETTINGS_AUDIT_PAYLOADS } from './__fixtures__/settingsAuditPayloads';
+import AUDIT_REWRITTEN_LISTS from './audit-rewritten-lists.json';
 import {
   auditFieldLabel,
   auditFields,
@@ -204,9 +206,12 @@ describe('formatAuditValue', () => {
     expect(formatAuditValue([], 'label', context()).text).toBe('—');
   });
 
-  it('renders an object or a list of objects as one line of JSON', () => {
+  it('renders an object as one line of JSON, a list of objects one element per line, an empty object as nothing', () => {
     expect(formatAuditValue({ a: 1, b: 'two' }, 'notes', context()).text).toBe('{"a":1,"b":"two"}');
-    expect(formatAuditValue([{ a: 1 }, { b: 2 }], 'notes', context()).text).toBe('[{"a":1},{"b":2}]');
+    expect(formatAuditValue([{ quantity: 1 }, { quantity: 2 }], 'notes', context()).text).toBe('Quantity: 1\nQuantity: 2');
+    expect(formatAuditValue([{ name: 'Veeam', version: null }, { vendor: 'Veeam', product: 'Backup', version: null }], 'cve_names', context({ table: 'technologies' })).text)
+      .toBe('Veeam\nVendor: Veeam · Product: Backup');
+    expect(formatAuditValue({}, 'permissions', context()).text).toBe('—');
   });
 
   it('names the data-access table and its sources', () => {
@@ -474,12 +479,13 @@ describe('formatAuditValue', () => {
       'Columns: Budget, Forecast, Actuals',
       'Detail: Yearly totals',
       'Status: Enabled',
-      'Name: Acme',
+      'Name: Contains Acme',
       'Format: Excel (.xlsx)',
       'Language: English',
       'Search: hosting',
+      'Other parameters: ctx=Identifier, truncated=true',
     ].join('\n'));
-    expect(parameters.title).toBeUndefined();
+    expect(parameters.title).toBe(ctxId);
     expect(parameters.text).not.toContain(ctxId);
 
     const french = context({ locale: 'fr', t: tFr, table: 'export' });
@@ -489,10 +495,11 @@ describe('formatAuditValue', () => {
       'Colonnes\u00a0: Budget, Prévision, Réalisé',
       'Détail\u00a0: Totaux annuels',
       'Statut\u00a0: Activé',
-      'Nom\u00a0: Acme',
+      'Nom\u00a0: Contient Acme',
       'Format\u00a0: Excel (.xlsx)',
       'Langue\u00a0: English',
       'Recherche\u00a0: hosting',
+      'Autres paramètres\u00a0: ctx=Identifiant, truncated=true',
     ].join('\n'));
   });
 
@@ -512,8 +519,9 @@ describe('formatAuditValue', () => {
       'Top count: 10',
       'Time zone: Europe/Paris',
       'Year: 2026',
+      'Other parameters: ctx=Identifier, truncated=true',
     ].join('\n'));
-    expect(parameters.title).toBe(costCenterId);
+    expect(parameters.title).toBe(`${costCenterId}\n${ctxId}`);
     expect(parameters.text).not.toContain(costCenterId);
     expect(parameters.text).not.toContain(ctxId);
 
@@ -531,8 +539,78 @@ describe('formatAuditValue', () => {
       'Nombre de premiers\u00a0: 10',
       'Fuseau horaire\u00a0: Europe/Paris',
       'Année\u00a0: 2026',
+      'Autres paramètres\u00a0: ctx=Identifiant, truncated=true',
     ].join('\n'));
-    expect(frenchParameters.title).toBe(costCenterId);
+    expect(frenchParameters.title).toBe(`${costCenterId}\n${ctxId}`);
+  });
+
+  it('says a filter\'s numbers and dates as they were sent, and shows as sent any it cannot say without a change', () => {
+    const said = (locale: 'en' | 'fr', model: Record<string, unknown>) => formatAuditValue({ filters: JSON.stringify({ name: model }) }, 'query', context({ locale, t: locale === 'fr' ? tFr : t, table: 'export' })).text.replace(/[  ]/g, ' ');
+    const number = (type: string, filter: number, filterTo?: number) => ({ filterType: 'number', type, filter, ...(filterTo === undefined ? {} : { filterTo }) });
+    const date = (type: string, dateFrom: string) => ({ filterType: 'date', type, dateFrom, dateTo: null });
+    // Written by hand, value by value, in two languages.
+    const cases: Array<[Record<string, unknown>, string, string]> = [
+      [number('equals', 0.5), 'Name: = 0.5', 'Nom : = 0,5'],
+      [number('equals', 1234.5), 'Name: = 1,234.5', 'Nom : = 1 234,5'],
+      [number('greaterThan', 0.000001), 'Name: > 0.000001', 'Nom : > 0,000001'],
+      [number('lessThan', -5), 'Name: < -5', 'Nom : < -5'],
+      [number('notEqual', 12.75), 'Name: ≠ 12.75', 'Nom : ≠ 12,75'],
+      [number('inRange', 0.25, 1000000), 'Name: 0.25 – 1,000,000', 'Nom : 0,25 – 1 000 000'],
+      [date('equals', '2024-02-29 00:00:00'), 'Name: = 29 Feb 2024', 'Nom : = 29 févr. 2024'],
+      [date('greaterThan', '2026-01-31 00:00:00'), 'Name: > 31 Jan 2026', 'Nom : > 31 janv. 2026'],
+      [{ filterType: 'date', type: 'inRange', dateFrom: '2025-12-01 00:00:00', dateTo: '2026-03-01 00:00:00' }, 'Name: 1 Dec 2025 – 1 Mar 2026', 'Nom : 1 déc. 2025 – 1 mars 2026'],
+    ];
+    for (const [model, english, french] of cases) {
+      expect(said('en', model), JSON.stringify(model)).toBe(english);
+      expect(said('fr', model), JSON.stringify(model)).toBe(french);
+    }
+    // A number not written in plain decimals, a day the calendar does not have, a time of day: as sent.
+    for (const model of [number('equals', 1e-21), number('equals', 1.5e-20), number('equals', 1e21), number('equals', 12345678901234567890), date('equals', '2026-02-30 00:00:00'), date('equals', '2026-13-45 00:00:00'), date('equals', '2026-01-31 10:00:00')]) {
+      expect(said('en', model)).toBe(`Name: ${JSON.stringify(model)}`);
+      expect(said('fr', model)).toBe(`Nom : ${JSON.stringify(model)}`);
+    }
+  });
+
+  it('names the records and settings an export\'s parameters hold, as the API named them', () => {
+    const [axis, value, team, project, hiddenTeam, company] = ['a1', 'b1', 'c1', 'd1', 'e1', 'f1'].map((tag) => `${tag}${tag}${tag}${tag}-0000-4000-8000-000000000000`);
+    const referencedRecords = {
+      [axis]: { ref: null, name: 'IT tower' },
+      [value]: { ref: null, name: 'Network' },
+      [team]: { ref: null, name: 'Infrastructure' },
+      [project]: { ref: 'PRJ-3', name: 'Data centre move' },
+      [hiddenTeam]: { hidden: true as const, kind: 'team' },
+      [company]: { ref: null, name: 'Fromage SA' },
+    };
+    const read = (query: Record<string, unknown>, given: Partial<AuditValueContext> = {}) =>
+      formatAuditValue(query, 'query', context({ table: 'export', referencedRecords, ...given }));
+    expect(read({ analytics: `${axis}:${value},${axis}:none`, group: `axis:${axis}` }).text)
+      .toBe('Dimension: IT tower: Network, IT tower: No value\nGroup by: IT tower');
+    expect(read({ teamIds: `${team},${hiddenTeam}`, projectIds: project, filters: JSON.stringify({ company_id: { filterType: 'set', values: [company] } }) }).text)
+      .toBe('Teams: Infrastructure, a team\nProject: PRJ-3 Data centre move\nCompany: Fromage SA');
+    const named = read({ companyId: company, teamIds: team });
+    expect(named.title).toBeUndefined();
+    expect(named.text).not.toContain('Identifier');
+    const sentParts = (shown: { parts?: Array<{ text: string; raw?: boolean }> }) => (shown.parts ?? []).filter((part) => part.raw).map((part) => part.text).join('');
+    // The grid's "no filter" reads as nothing: an object with no column, a column whose model is null.
+    for (const filters of ['{}', {}, { status: null }, '{"status":null,"name":null}']) expect(read({ filters }).text).toBe(read({}).text);
+    expect(read({ filters: { status: null, name: { filterType: 'text', type: 'equals', filter: 'abc' } } }).text).toBe('Name: = abc');
+    // A parameter "all" narrowed by a filter on the column of the same name says nothing more: only the filter's line.
+    const statuses = JSON.stringify({ status: { filterType: 'set', values: ['planned', 'in_progress'] } });
+    const projects = (query: Record<string, unknown>) => formatAuditValue(query, 'query', context({ table: 'export', snapshot: { resource: 'portfolio/projects', query } })).text.split('\n');
+    expect(projects({ rows: 'list', status: 'all', filters: statuses }).filter((line) => line.startsWith('Status:'))).toEqual(['Status: Planned, In progress']);
+    expect(projects({ rows: 'list', status: 'all' })).toContain('Status: All');
+    expect(projects({ rows: 'list', status: 'all', filters: '{"status":null}' })).toContain('Status: All');
+    expect(projects({ rows: 'list', status: 'active', filters: statuses }).filter((line) => line.startsWith('Status:')).length).toBe(2);
+    // A column with no name shows its name as sent.
+    expect(sentParts(read({ filters: { '': { filterType: 'text', type: 'equals', filter: 'abc' } } }))).toBe('""');
+    expect(read({ filters: { '': { filterType: 'text', type: 'equals', filter: 'abc' } } }).text).toBe('"": = abc');
+    // A dimension the report groups by is an id: any other text after `axis:` is shown as sent, whole.
+    for (const code of ['axis:42', 'axis:zz']) expect(sentParts(read({ group: code })), code).toBe(code);
+    expect(sentParts(read({ analytics: `42:${value}` }))).toBe('42:');
+    // No export route reads `ids`: a forged one reads under the field's stored label, its ids named.
+    expect(read({ ids: `${team},${project}` }).text).toBe('Linked records: Infrastructure, PRJ-3 Data centre move');
+    // An id the API did not name stays an identifier, the id in the tooltip.
+    expect(read({ unknownParam: axis }, { referencedRecords: {} }).title).toBe(axis);
   });
 
   it('names the list an import filled, in the reader language', () => {
@@ -544,8 +622,11 @@ describe('formatAuditValue', () => {
   it('leaves an unknown export resource as stored, and a query on another table as JSON', () => {
     expect(formatAuditValue('not-a-resource', 'resource', context({ table: 'export' })).text).toBe('not-a-resource');
     expect(formatAuditValue('pdf', 'format', context({ table: 'export' })).text).toBe('pdf');
-    expect(formatAuditValue({ q: 'enabled', scope: 'data', sort: 'name:ASC' }, 'query', context({ table: 'export' })).text)
-      .toBe('Search: enabled\nScope: data\nSort: name:ASC');
+    expect(formatAuditValue({ q: 'enabled', scope: 'unlisted', sort: 'name:ASC' }, 'query', context({ table: 'export' })).text)
+      .toBe('Search: enabled\nScope: unlisted\nSort: Name, ascending');
+    // The export dialog's buttons and choice of rows, the report's start and end years and dimension, a list's columns.
+    expect(formatAuditValue({ scope: 'template', rows: 'list', startYear: '2025', endYear: '2027', fields: 'name,description' }, 'query', context({ table: 'export' })).text)
+      .toBe('Scope: Download template\nRows: What the list shows\nStart year: 2025\nEnd year: 2027\nColumns: Name, Description');
     expect(formatAuditValue({ a: 1 }, 'query', context({ table: 'suppliers' })).text).toBe('{"a":1}');
     expect(formatAuditValue('budget-lines/budget-file', 'resource', context({ table: 'suppliers' })).text)
       .toBe('budget-lines/budget-file');
@@ -898,6 +979,200 @@ function changedEverywhere(value: unknown, key = ''): unknown {
   return `${String(value ?? '')}${key}-changed`;
 }
 
+describe('values the screens write that the detail read raw', () => {
+  const rowsOf = (table: string, before: unknown, after: unknown, action = 'update') =>
+    auditFields({ action, table_name: table, before_json: before, after_json: after }).rows;
+  const read = (table: string, rows: ReturnType<typeof rowsOf>, side: 'before' | 'after' | 'value' = 'after') =>
+    rows.map((row) => [auditRowLabel(row, t, undefined, table), formatAuditValue(row[side], row.field ?? row.key, context({ table })).text]);
+
+  it('names a column\'s last calculation in the words of the budget tab', () => {
+    const before = { last_calculation: { kind: 'annual', profile: 'flat' } };
+    const after = { last_calculation: { kind: 'computed', profile: 'flat', lines: [{ label: 'Licences', fte: '0.67' }] } };
+    expect(read('spend_round_inputs', rowsOf('spend_round_inputs', before, after), 'before')).toEqual([
+      ['Last calculation › Type', 'Spread'],
+      ['Last calculation › Costed lines', '—'],
+    ]);
+    expect(read('spend_round_inputs', rowsOf('spend_round_inputs', before, after))).toEqual([
+      ['Last calculation › Type', 'Costed lines'],
+      ['Last calculation › Costed lines', 'Licences'],
+    ]);
+    expect(formatAuditValue('flat', 'profile', context({ table: 'capex_round_inputs' })).text).toBe('Flat');
+    expect(formatAuditValue('quarterly', 'kind', context({ table: 'spend_round_inputs' })).text).toBe('Spread by quarter');
+  });
+
+  it('names an AI provider, a connected system and a card by their own names', () => {
+    expect(formatAuditValue('openai', 'provider', context({ table: 'ai_model_configs' })).text).toBe('OpenAI');
+    expect(formatAuditValue('custom', 'provider', context({ table: 'platform_ai_config' })).text).toBe('Own model');
+    expect(formatAuditValue('prtg_api', 'implementation', context({ table: 'ai_adapter_configs' })).text).toBe('PRTG');
+    expect(formatAuditValue('netbox', 'provider_key', context({ table: 'ai_adapter_configs' })).text).toBe('Netbox');
+    expect(formatAuditValue('visa', 'default_payment_method_brand', context({ table: 'subscriptions' })).text).toBe('Visa');
+  });
+
+  it('labels a model\'s fields as the models page does, its timeout in seconds', () => {
+    const rows = rowsOf('ai_model_configs', null, {
+      endpoint_url: 'https://llm.example', llm_timeout_ms: 90000, supports_vision: true, used_by: { chat: true },
+    }, 'create');
+    expect(read('ai_model_configs', rows, 'value')).toEqual([
+      ['Server address', 'https://llm.example'],
+      ['Timeout (seconds)', '90'],
+      ['Understands images', 'Yes'],
+      [`Used by › ${AGENT_NAME}`, 'Yes'],
+    ]);
+  });
+
+  it('names a chart\'s scope and the billing codes as their screens do', () => {
+    expect(formatAuditValue('COUNTRY', 'scope', context({ table: 'chart_of_accounts' })).text).toBe('Country');
+    expect(formatAuditValue('GLOBAL', 'scope', context({ table: 'chart_of_accounts' })).text).toBe('All countries');
+    expect(formatAuditValue('send_invoice', 'collection_method', context({ table: 'tenants_plan' })).text).toBe('Bank transfer');
+    expect(formatAuditValue('annual', 'subscription_type', context({ table: 'subscriptions' })).text).toBe('Annual');
+  });
+
+  it('leaves out the inner key of the included provider', () => {
+    const rows = rowsOf('ai_settings', null, { builtin_provider: { key: 'anthropic|api.anthropic.com|Anthropic|US', location: 'US' } }, 'create');
+    expect(rows.map((row) => row.key)).not.toContain('builtin_provider.key');
+    expect(rows.length).toBeGreaterThan(0);
+  });
+
+  const costedLine = (label: string, quantity = '1') => ({
+    label, quantity_unit: 'people', quantity, unit_price: '12565', price_basis: 'per_month', frequency: 'per_month', days_per_month: null,
+    period_start: '2026-01-01', period_end: '2026-08-31', working_day_profile_id: null, working_day_profile_code: null,
+    working_day_profile_name: null, active_months: [1, 2, 3, 4, 5, 6, 7, 8], day_counts: null, total_days: null,
+    month_amounts: ['12565.00', '12565.00'], fte_months: ['1', '1'], fte: '0.67', fte_period: '1', total: '100520.00',
+  });
+
+  it('reads a costed line in the words of the lines editor, with or without its description', () => {
+    const rows = rowsOf('spend_round_inputs', { method: 'manual', last_calculation: null },
+      { method: 'computed', last_calculation: { kind: 'computed', total: '100520.00', lines: [costedLine(''), costedLine('Contractor')] } });
+    const lines = read('spend_round_inputs', rows).find(([label]) => label === 'Last calculation › Costed lines');
+    // The editor's own figures: grouped as the budget tab groups them.
+    expect(lines?.[1].replace(/\s/g, ' ')).toBe('1 person × 12 565 per month, Jan to Aug\nContractor: 1 person × 12 565 per month, Jan to Aug'.replace(/\s/g, ' '));
+  });
+
+  it('shows a costed line\'s change under the same description', () => {
+    const rows = rowsOf('spend_round_inputs',
+      { last_calculation: { kind: 'computed', lines: [costedLine('Contractor'), costedLine('Contractor', '2')] } },
+      { last_calculation: { kind: 'computed', lines: [costedLine('Contractor'), costedLine('Contractor', '3')] } });
+    const [before, after] = [read('spend_round_inputs', rows, 'before')[0][1], read('spend_round_inputs', rows)[0][1]];
+    expect(before).not.toBe(after);
+    expect(after.replace(/\s/g, ' ')).toContain('Contractor: 3 people × 12 565 per month');
+  });
+
+  it('reads a changed costed line without a description as removed and added, its unit, basis and frequency in words', () => {
+    const line = (quantity: string, basis = 'per_month') => ({
+      id: uuid, sort: 1, label: '', quantity_unit: 'people', quantity, unit_price: '100', price_basis: basis, frequency: 'per_month',
+    });
+    const rows = rowsOf('spend_round_inputs', { lines: [line('2'), { ...line('1'), id: otherUuid, sort: 2 }] },
+      { lines: [line('3', 'per_day'), { ...line('1'), id: otherUuid, sort: 2 }] });
+    expect(rows.map((row) => [
+      auditRowLabel(row, t, undefined, 'spend_round_inputs'),
+      formatAuditValue(row.before, row.field ?? row.key, context({ table: 'spend_round_inputs' })).text,
+      formatAuditValue(row.after, row.field ?? row.key, context({ table: 'spend_round_inputs' })).text,
+    ])).toEqual([
+      ['Costed lines', 'Order: 1 · Unit: people · Quantity: 2 · Unit price: 100 · Price per: per month · How often: per month', '—'],
+      ['Costed lines', '—', 'Order: 1 · Unit: people · Quantity: 3 · Unit price: 100 · Price per: per day · How often: per month'],
+    ]);
+  });
+
+  it('reads an element without a name field by field, by its labels, never its noise, hidden keys or JSON', () => {
+    const text = formatAuditValue([{ relation_type: 'contains', related_asset_id: uuid, __secret: 'z', search_text: 'noise', metadata: { notes: 'x' } }],
+      'relations', context({ table: 'asset_relations', referencedRecords: { [uuid]: { ref: 'AST-1', name: 'Rack' } } })).text;
+    expect(text).toBe('Relation type: Contains · Related asset: AST-1 Rack · Additional data: (Notes: x)');
+  });
+
+  it('reads a scoring criterion\'s values as its dialog names them', () => {
+    const value = (mandatory: boolean) => ({ name: 'Value', values: [{ id: uuid, label: 'High', position: 0, triggers_mandatory_bypass: mandatory }] });
+    const rows = rowsOf('portfolio_criteria', value(false), value(true));
+    expect(rows.map((row) => auditRowLabel(row, t, undefined, 'portfolio_criteria'))).toEqual(['Scale values (in order) › High › Mandatory']);
+  });
+
+  it('leaves out the inner key of the included provider, stored nested or flat', () => {
+    expect(rowsOf('ai_settings', { builtin_provider: 'k1' }, { builtin_provider: 'k2' })).toEqual([]);
+  });
+
+  it('reads lines a writer rewrote with new ids by their place: one change, never a removal and an addition', () => {
+    const line = (id: string, sort: number, label: string, quantity: string) => ({
+      id, sort, label, quantity_unit: 'people', quantity, unit_price: '100', price_basis: 'per_month', frequency: 'per_month',
+      days_per_month: null, period_start: '2026-01-01', period_end: '2026-12-31', working_day_profile_id: null,
+    });
+    const ids = ['31111111-1111-4111-8111-111111111111', '32222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333', '34444444-4444-4444-8444-444444444444'];
+    const rows = rowsOf('spend_round_inputs', { lines: [line(ids[0], 1, 'Dev', '2'), line(ids[1], 2, 'Ops', '1')] },
+      { lines: [line(ids[2], 1, 'Dev', '3'), line(ids[3], 2, 'Ops', '1')] });
+    expect(read('spend_round_inputs', rows, 'before').map(([label, before], index) => [label, before, read('spend_round_inputs', rows)[index][1]]))
+      .toEqual([['Costed lines › Dev › Quantity', '2', '3']]);
+    // Lines whose ids are kept still read by id: an added line is one line.
+    const kept = rowsOf('spend_round_inputs', { lines: [line(ids[0], 1, 'Dev', '2')] }, { lines: [line(ids[0], 1, 'Dev', '2'), line(ids[1], 2, 'Ops', '1')] });
+    expect(kept.map((row) => auditRowLabel(row, t, undefined, 'spend_round_inputs'))).toEqual(['Costed lines']);
+  });
+
+  it('reads a costed line it cannot put in the editor\'s words field by field', () => {
+    const text = (over: Record<string, unknown>) => formatAuditValue([{
+      label: '', quantity_unit: 'people', quantity: '1', unit_price: '100', price_basis: 'per_month', frequency: 'per_month',
+      days_per_month: null, period_start: '2026-01-01', period_end: '2026-08-31', ...over,
+    }], 'lines', context({ table: 'spend_round_inputs' })).text;
+    expect(text({ period_start: '2026-09-01', period_end: '2026-03-31' })).not.toMatch(/, $/);
+    expect(text({ period_start: 'xx', period_end: 'yy' })).toContain('Quantity: 1');
+    expect(text({ quantity_unit: 'boxes' })).not.toContain('budgetTab.');
+  });
+
+  it('reads the budget operations in the words of the operations screens', () => {
+    const lines = (table: string, before: unknown, after: unknown) => {
+      const rows = rowsOf(table, before, after);
+      return rows.map((row) => [auditRowLabel(row, t, undefined, table), formatAuditValue(row.after, row.field ?? row.key, context({ table, snapshot: after })).text]);
+    };
+    expect(lines('spend_items', { planned: 100 }, {
+      planned: 120, operation: 'budget_column_copy', sourceYear: 2025, sourceColumn: 'planned', destinationYear: 2026,
+      destinationColumn: 'expected_landing', percentageIncrease: '20', prorated: true, from_lines: true,
+      calendar_issues: [{ line: 'Dev', lineNumber: 1, calendar: 'France', kind: 'fallback', fallback: 'Germany' }],
+    })).toEqual([
+      ['Budget', '120'],
+      ['Operation', 'Copy budget columns'],
+      ['Source year', '2025'],
+      ['Source column', 'Budget'],
+      ['Destination year', '2026'],
+      ['Destination column', 'Expected landing'],
+      ['Percentage increase', '20'],
+      ['Prorated', 'Yes'],
+      ['Copied with its costed lines', 'Yes'],
+      ['Calendar', 'Dev: France has no working days for 2026, uses Germany instead.'],
+    ]);
+    expect(lines('spend_items', { planned: 0 }, { planned: 0, operation: 'budget_column_clear', year: 2026, column: 'planned' }))
+      .toEqual([['Operation', 'Clear a budget column'], ['Year', '2026'], ['Column', 'Budget']]);
+    expect(lines('spend_allocations', { count: 2 }, { count: 3, operation: 'allocation_copy', sourceYear: 2025, destinationYear: 2026, overwrite: true }))
+      .toEqual([['Count', '3'], ['Operation', 'Copy budget columns'], ['Source year', '2025'], ['Destination year', '2026'], ['Overwrite existing data', 'Yes']]);
+  });
+
+  it('names a subnet\'s network zone by the zones its settings hold', () => {
+    const settings = (zone: string) => ({ networkSegments: [{ code: 'lan', label: 'Office network' }], subnets: [{ cidr: '10.0.0.0/24', network_zone: zone }] });
+    const entry = { action: 'update', table_name: 'tenants', before_json: settings('dmz'), after_json: settings('lan') };
+    const [row] = auditFields(entry).rows;
+    const snapshot = { ...settings('dmz'), ...settings('lan') };
+    expect(formatAuditValue(row.after, row.field ?? row.key, context({ table: 'tenants', snapshot })).text).toBe('CIDR: 10.0.0.0/24 · Network zone: Office network');
+  });
+
+  it('reads the installation\'s e-mail settings in the words of the Email page, its secrets as their presence', () => {
+    const entry = (before: unknown, after: unknown, action = 'update') => auditFields({ action, table_name: 'installation_email_settings', before_json: before, after_json: after }).rows;
+    const words = (rows: ReturnType<typeof entry>) => rows.map((row) => [
+      auditRowLabel(row, t, undefined, 'installation_email_settings'),
+      row.flag ? null : formatAuditValue(row.value ?? row.after, row.field ?? row.key, context({ table: 'installation_email_settings' })).text,
+    ]);
+    expect(words(entry(null, { smtp_host: 'smtp.example.com', smtp_port: 587, smtp_password_set: true, provider: 'smtp' }, 'create'))).toEqual([
+      ['SMTP server address', 'smtp.example.com'], ['SMTP port', '587'], ['SMTP password set', 'Yes'], ['Send through', 'SMTP server'],
+    ]);
+    expect(words(entry({ smtp_password_set: true }, { smtp_password_set: true, smtp_password_replaced: true }))).toEqual([['SMTP password replaced', null]]);
+  });
+
+  it('names the installation\'s e-mail provider and its choice as the Email page does', () => {
+    const rows = rowsOf('installation_email_settings', { provider: 'smtp' }, { provider: 'resend' });
+    expect(read('installation_email_settings', rows)).toEqual([['Send through', 'Resend']]);
+  });
+
+  it('names an export\'s sort by its column and direction', () => {
+    const query = formatAuditValue({ sort: 'created_at:DESC' }, 'query', context({ table: 'export', resource: 'audit-logs' } as Partial<AuditValueContext>));
+    expect(query.text).toMatch(/: .+, descending$/);
+    expect(query.text).not.toContain('created_at');
+  });
+});
+
 describe('nested values', () => {
   const rowsOf = (before: unknown, after: unknown, action = 'update') => auditFields({ action, table_name: 'tenants', before_json: before, after_json: after }).rows;
   const labelled = (rows: ReturnType<typeof rowsOf>) => rows.map((row) => auditRowLabel(row, t));
@@ -940,11 +1215,11 @@ describe('nested values', () => {
     expect(rows.map((row) => [auditRowLabel(row, t), row.before, row.after])).toEqual([['Contracts › Decision window (days)', 90, 60]]);
   });
 
-  it('keeps a list without a stable key, and what lies beyond three levels, as one value', () => {
+  it('keeps a list without a stable key, one element per line, and what lies beyond three levels, as one value', () => {
     const subnets = [{ cidr: '10.0.0.0/24' }];
     const rows = rowsOf({ subnets, a: { b: { c: { d: 1 } } } }, { subnets: [{ cidr: '10.0.1.0/24' }], a: { b: { c: { d: 2 } } } });
     expect(rows.map((row) => auditRowLabel(row, t))).toEqual(['Subnets', 'a › b › c']);
-    expect(formatAuditValue(rows[0].after, rows[0].field ?? rows[0].key, context()).text).toBe('[{"cidr":"10.0.1.0/24"}]');
+    expect(formatAuditValue(rows[0].after, rows[0].field ?? rows[0].key, context({ table: 'tenants' })).text).toBe('CIDR: 10.0.1.0/24');
     expect(formatAuditValue(rows[1].after, rows[1].field!, context()).text).toBe('{"d":2}');
   });
 
@@ -1043,6 +1318,155 @@ describe('budget line link entries', () => {
     expect(value.text).toBe('TEC-4 Oracle Database\nDeleted record');
     expect(value.text).not.toContain(uuid);
     expect(formatAuditValue([], 'linked_records', context()).text).toBe('—');
+  });
+
+  it('names a record the reader may not read by its kind alone, as the History tab does', () => {
+    const value = formatAuditValue([tech, uuid], 'linked_records', context({
+      linkedRecords: { [tech]: { hidden: true, kind: 'technology' }, [uuid]: { hidden: true, kind: 'budget_line' } },
+    }));
+    expect(value.text).toBe('a technology\na budget line');
+  });
+});
+
+describe('what a dated type change copied to the new line', () => {
+  const contact = '44444444-4444-4444-8444-444444444444';
+  const app = '55555555-5555-4555-8555-555555555555';
+  const app2 = '66666666-6666-4666-8666-666666666666';
+  const copied = {
+    contacts: { count: 1, items: [{ id: contact, name: 'Con Tact', role: 'commercial' }] },
+    applications: { count: 2, items: [{ id: app, name: 'CRM' }, { id: app2, name: 'ERP' }] },
+  };
+  const read = (table: string, records: AuditValueContext['referencedRecords'], tr: Translate = t) => {
+    const rows = auditFields({ action: 'update', table_name: table, before_json: { row_version: 1 }, after_json: { row_version: 2, copied } }).rows
+      .filter((row) => row.key.startsWith('copied'));
+    return rows.map((row) => `${auditRowLabel(row, tr, records, table)} | ${formatAuditValue(row.after, row.field ?? row.key, context({ table, t: tr, referencedRecords: records })).text}`);
+  };
+
+  it('names each family and reads its items as the list itself', () => {
+    const named = { [contact]: { ref: null, name: 'Con Tact' }, [app]: { ref: 'APP-1', name: 'CRM' }, [app2]: { deleted: true as const } };
+    expect(read('capex_items', named)).toEqual([
+      'Copied to the new line › Contacts | Con Tact',
+      'Copied to the new line › Applications | CRM\nERP',
+    ]);
+    expect(read('spend_items', named, tFr)).toEqual([
+      'Copié sur la nouvelle ligne › Contacts | Con Tact',
+      'Copié sur la nouvelle ligne › Applications | CRM\nERP',
+    ]);
+  });
+
+  it('counts the records of a family the reader may not read, never names them', () => {
+    const hidden = { [contact]: { hidden: true as const, kind: 'contact' }, [app]: { ref: 'APP-1', name: 'CRM' }, [app2]: { hidden: true as const, kind: 'application' } };
+    expect(read('capex_items', hidden)).toEqual([
+      'Copied to the new line › Contacts | 1 contact',
+      'Copied to the new line › Applications | CRM\n1 application',
+    ]);
+    // Without the API's answer, nothing the entry kept is shown.
+    expect(read('capex_items', undefined)).toEqual([
+      'Copied to the new line › Contacts | 1 contact',
+      'Copied to the new line › Applications | 2 applications',
+    ]);
+    expect(read('capex_items', undefined, tFr)[1]).toBe('Copié sur la nouvelle ligne › Applications | 2 applications');
+  });
+
+  it('words the count in every language', () => {
+    for (const locale of [en, fr, de, es]) {
+      const counts = (locale.auditLogs.values as Record<string, unknown>).copiedCount as Record<string, string>;
+      expect(Object.keys(counts).sort()).toEqual(['application', 'asset', 'contact', 'contract', 'project', 'request', 'technology'].flatMap((kind) => [`${kind}_one`, `${kind}_other`]).sort());
+    }
+  });
+});
+
+describe('lists of ids in the audit detail', () => {
+  const ids = ['33333333-3333-4333-8333-333333333333', '44444444-4444-4444-8444-444444444444', '55555555-5555-4555-8555-555555555555', '66666666-6666-4666-8666-666666666666'];
+  const referencedRecords = {
+    [ids[0]]: { ref: 'COMP-1', name: 'Alpha' },
+    [ids[1]]: { hidden: true as const, kind: 'company' },
+    [ids[2]]: { deleted: true as const },
+  };
+
+  it('reads each id of a list as the record the API names, one per line, never the id', () => {
+    for (const [translate, locale] of [[t, 'en'], [tFr, 'fr']] as const) {
+      const scoped = (key: string) => translate(key);
+      const value = formatAuditValue(ids, 'company_ids', context({ t: translate, locale, table: 'allocation_rules', referencedRecords }));
+      expect(value.text.split('\n')).toEqual([
+        'COMP-1 Alpha', scoped('auditLogs.history.unnamed.company'), scoped('auditLogs.values.deletedRecord'), scoped('auditLogs.values.identifier'),
+      ]);
+      expect(value.text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/);
+    }
+    const owners = formatAuditValue(ids.slice(0, 1), 'owner_ids', context({ table: 'spend_tasks', referencedRecords }));
+    expect(owners.text).toBe('COMP-1 Alpha');
+  });
+
+  it('names the ids a list of objects holds', () => {
+    const subnets = [{ location_id: ids[0], cidr: '10.0.0.0/24' }, { location_id: ids[3], cidr: '10.0.1.0/24' }];
+    const text = formatAuditValue(subnets, 'subnets', context({ table: 'tenants', referencedRecords })).text;
+    expect(text).toContain('COMP-1 Alpha');
+    expect(text).toContain(t('auditLogs.values.identifier'));
+    expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/);
+  });
+
+  it('keeps as written a description that reads as an id', () => {
+    const subnets = [{ location_id: ids[0], cidr: '10.0.0.0/24', description: ids[1] }];
+    const text = formatAuditValue(subnets, 'subnets', context({ table: 'tenants', referencedRecords })).text;
+    expect(text).toContain('COMP-1 Alpha');
+    expect(text).toBe(`Site: COMP-1 Alpha · CIDR: 10.0.0.0/24 · Description: ${ids[1]}`);
+  });
+});
+
+describe('installation limits in the audit detail', () => {
+  it('labels and scales the limits as the installation screen does', () => {
+    const table = 'installation_ai_settings';
+    expect(auditFieldLabel('chat_max_tokens', t, table)).toBe(t('aiAdmin.limits.chatMaxTokens', { agent: AGENT_NAME }));
+    expect(auditFieldLabel('ticket_max_image_bytes', t, table)).toBe(t('aiAdmin.limits.ticketMaxImageMb'));
+    expect(formatAuditValue(10485760, 'ticket_max_image_bytes', context({ table })).text).toBe('10');
+    expect(formatAuditValue(1572864, 'ticket_max_image_bytes', context({ t: tFr, locale: 'fr', table })).text).toBe('1,5');
+    expect(formatAuditValue(32000, 'chat_max_tokens', context({ table })).text).toBe('32,000');
+  });
+
+  it('names a request in German as the portfolio does', () => {
+    expect(i18n.getFixedT('de', 'admin')('auditLogs.fields.request_id')).toBe('Anfrage');
+  });
+});
+
+describe('Netbox matches in the audit detail', () => {
+  const site = '33333333-3333-4333-8333-333333333333';
+  const cluster = '44444444-4444-4444-8444-444444444444';
+  const entry = {
+    action: 'update', table_name: 'ai_adapter_configs',
+    before_json: { site_map: {}, cluster_map: {}, cluster_names: {} },
+    after_json: { site_map: { 'paris-dc': site }, cluster_map: { 12: cluster }, cluster_names: { 12: 'Prod cluster' } },
+  };
+  const lines = (referencedRecords: AuditValueContext['referencedRecords'], given: Parameters<typeof auditFields>[0] = entry) => auditFields(given).rows.map((row) => [
+    auditRowLabel(row, t, referencedRecords, 'ai_adapter_configs'),
+    formatAuditValue(row.after ?? row.before, auditRowField(row), context({ table: 'ai_adapter_configs', referencedRecords })).text,
+  ]);
+
+  it('names a site and a cluster by their records, the cluster by its Netbox name', () => {
+    expect(lines({ [site]: { ref: 'LOC-1', name: 'Paris DC' }, [cluster]: { ref: 'AST-1', name: 'Server One' } })).toEqual([
+      ['Netbox sites › paris-dc', 'LOC-1 Paris DC'],
+      ['Clusters › Prod cluster (12)', 'AST-1 Server One'],
+    ]);
+  });
+
+  it('tells apart two clusters of one name, names a removed one, and keeps a renaming', () => {
+    const other = '55555555-5555-4555-8555-555555555555';
+    const twins = {
+      ...entry,
+      before_json: { site_map: {}, cluster_map: { 9: other }, cluster_names: { 9: 'Old cluster', 14: 'Lab' } },
+      after_json: { site_map: {}, cluster_map: { 12: cluster, 13: other }, cluster_names: { 12: 'Prod cluster', 13: 'Prod cluster', 14: 'Lab 2' } },
+    };
+    expect(lines({ [cluster]: { ref: 'AST-1', name: 'Server One' }, [other]: { ref: 'AST-2', name: 'Server Two' } }, twins)).toEqual([
+      ['Clusters › Old cluster (9)', 'AST-2 Server Two'],
+      ['Clusters › Prod cluster (12)', 'AST-1 Server One'],
+      ['Clusters › Prod cluster (13)', 'AST-2 Server Two'],
+      ['Netbox cluster › 14', 'Lab 2'],
+    ]);
+  });
+
+  it('reads a record the reader may not name as its kind, a deleted one as deleted', () => {
+    expect(lines({ [site]: { hidden: true, kind: 'location' }, [cluster]: { deleted: true } }).map(([, value]) => value)).toEqual([
+      'a location', t('auditLogs.values.deletedRecord'),
+    ]);
   });
 });
 
@@ -1184,5 +1608,164 @@ describe('portfolio settings values in the audit detail', () => {
     // A contract type keeps it: the built-in ones are still marked.
     const type = auditFields({ table_name: 'portfolio_employment_types', action: 'create', before_json: null, after_json: { name: 'Internal', is_system: true } });
     expect(type.rows.map((entry) => entry.key)).toContain('is_system');
+  });
+});
+
+describe('what the budget screens and the portfolio write, read in words', () => {
+  const read = (row: Record<string, unknown>, language: Translate, locale: string, referencedRecords?: AuditValueContext['referencedRecords']) => {
+    const table = String(row.table_name);
+    return auditFields(row as any).rows.map((entry) => [
+      auditRowLabel(entry, language, referencedRecords, table),
+      // The values the row holds: before and after for a change, its one value for a creation.
+      ...[entry.before, entry.after, entry.value].filter((value) => value !== undefined)
+        .map((value) => formatAuditValue(value, entry.field ?? entry.key, context({ t: language, locale, table, referencedRecords })).text),
+    ]);
+  };
+
+  it('reads a row of "Copy budget columns" as the copy screen names its run, the years without a separator', () => {
+    const row = {
+      table_name: 'spend_allocations', action: 'update', before_json: { count: 0 },
+      after_json: {
+        count: 1, operation: 'allocation_copy', sourceYear: 2026, destinationYear: 2027, overwrite: true,
+        budgetCopy: { scope: 'all', nature: 'opex', parts: ['allocations'] },
+      },
+    };
+    const french = read(row, tFr, 'fr');
+    const text = JSON.stringify(french);
+    expect(text).not.toMatch(/budgetCopy|overwrite|2\s027|2 027|2 027/);
+    expect(french).toEqual([
+      ['Nombre', '0', '1'],
+      ['Opération', 'Copier les colonnes budgétaires'],
+      ['Année source', '2026'],
+      ['Année de destination', '2027'],
+      ['Écraser les données existantes', 'Oui'],
+      ['Type de ligne', 'Tout'],
+      ['Nature', 'OPEX'],
+      ['À copier', 'Ventilations'],
+    ]);
+  });
+
+  it('reads an amount, a percentage and a quantity stored as decimals as the detail\'s other numbers', () => {
+    expect(formatAuditValue('12740.00', 'planned', context({ table: 'spend_amounts' })).text).toBe('12,740');
+    expect(formatAuditValue('12740.00', 'planned', context({ t: tFr, locale: 'fr', table: 'spend_amounts' })).text).toBe('12\u202f740');
+    expect(formatAuditValue('260000.00', 'yearly_amount_at_signature', context({ table: 'contracts' })).text).toBe('260,000');
+    expect(formatAuditValue('10.0', 'allocation_pct', context({ table: 'spend_allocations' })).text).toBe('10');
+    expect(formatAuditValue('12.50', 'fte', context({ table: 'spend_round_inputs' })).text).toBe('12.5');
+    // A calculation's month amounts, which no column holds: the server declares them decimals.
+    expect(formatAuditValue('12740.00', 'month_amounts', context({ table: 'spend_round_inputs' })).text).toBe('12,740');
+    // A text that only looks like a number stays as written: the server declares no such decimal.
+    expect(formatAuditValue('16.0', 'version', context({ table: 'technology_versions' })).text).toBe('16.0');
+    expect(formatAuditValue('4.10', 'source_ref', context({ table: 'assets' })).text).toBe('4.10');
+    expect(formatAuditValue('4.10', 'firmware', context({ table: 'asset_hardware_info' })).text).toBe('4.10');
+  });
+
+  it('names a converted project, a task type and a line\'s dimension, or says their kind, never "Identifier"', () => {
+    const project = '33333333-3333-4333-8333-333333333333';
+    const type = '44444444-4444-4444-8444-444444444444';
+    const converted = { table_name: 'portfolio_requests', action: 'update', before_json: { converted_to_project_id: null }, after_json: { converted_to_project_id: project } };
+    const typed = { table_name: 'tasks', action: 'update', before_json: { task_type_id: null }, after_json: { task_type_id: type } };
+    const line = { table_name: 'spend_items', action: 'create', before_json: null, after_json: { analytics_values: { [uuid]: otherUuid } } };
+    const named = { [project]: { ref: 'PRJ-7', name: 'Cheese cellar' }, [type]: { ref: null, name: 'Review' }, [uuid]: { ref: null, name: 'Business domain' }, [otherUuid]: { ref: null, name: 'Sales' } };
+    const hidden = {
+      [project]: { hidden: true as const, kind: 'project' }, [type]: { hidden: true as const, kind: 'task_type' },
+      [uuid]: { hidden: true as const, kind: 'analytics_axis' }, [otherUuid]: { hidden: true as const, kind: 'analytics_category' },
+    };
+    expect(read(converted, tFr, 'fr', named)).toEqual([['Converti en projet', '—', 'PRJ-7 Cheese cellar']]);
+    expect(read(converted, tFr, 'fr', hidden)).toEqual([['Converti en projet', '—', 'un projet']]);
+    expect(read(typed, tFr, 'fr', named)).toEqual([['Type de tâche', '—', 'Review']]);
+    expect(read(typed, tFr, 'fr', hidden)).toEqual([['Type de tâche', '—', 'un type de tâche']]);
+    // A shipped type keeps its English name in the workspace: it reads in the reader's language.
+    expect(read(typed, tFr, 'fr', { [type]: { ref: null, name: 'Problem', code: 'problem' } })[0][2]).toBe('Problème');
+    expect(read(typed, tFr, 'fr', { [type]: { ref: null, name: 'Our problem', code: 'problem' } })[0][2]).toBe('Our problem');
+    expect(read(line, tFr, 'fr', named)).toEqual([['Dimensions › Business domain', 'Sales']]);
+    expect(read(line, tFr, 'fr', hidden)).toEqual([['Dimensions › une dimension analytique', 'une valeur analytique']]);
+    expect(read(line, t, 'en', hidden)).toEqual([['Dimensions › an analytics dimension', 'an analytics value']]);
+  });
+
+  it('reads an interface leg\'s codes and a person\'s account type as their screens name them', () => {
+    const leg = { table_name: 'interface_legs', action: 'create', before_json: null, after_json: { from_role: 'middleware', to_role: 'target', trigger_type: 'event_based', data_format: 'csv' } };
+    const catalogLabel = (list: string, code: string) => (list === 'interfaceFormats' && code === 'csv' ? 'CSV file' : null);
+    const rows = auditFields(leg as any).rows.map((entry) => [
+      auditRowLabel(entry, t, undefined, 'interface_legs'),
+      formatAuditValue(entry.value, entry.field ?? entry.key, context({ table: 'interface_legs', catalogLabel })).text,
+    ]);
+    expect(Object.fromEntries(rows)).toMatchObject({ 'From role': 'Middleware', 'To role': 'Target', 'Trigger type': 'Event-based', 'Data format': 'CSV file' });
+    expect(formatAuditValue('entra', 'external_auth_provider', context({ table: 'users' })).text).toBe('Microsoft Entra');
+  });
+
+  it('reads a line moved between OPEX and CAPEX as its dialog names the move', () => {
+    const row = {
+      table_name: 'capex_items', action: 'update', before_json: { nature: 'opex' },
+      after_json: { nature: 'capex', operation: 'change_type', from_nature: 'opex', to_nature: 'capex', from_year: 2026, from_reference: 'OPX-136', to_reference: 'CPX-18' },
+    };
+    expect(read(row, tFr, 'fr')).toEqual([
+      ['Nature', 'OPEX', 'CAPEX'],
+      ['Opération', 'Changer le type'],
+      ["Nature d'origine", 'OPEX'],
+      ['Nature de destination', 'CAPEX'],
+      ["Année d'origine", '2026'],
+      ["Référence d'origine", 'OPX-136'],
+      ['Référence de destination', 'CPX-18'],
+    ]);
+  });
+
+  it('says the criteria values of a request changed, in a sentence of its own', () => {
+    const row = { table_name: 'portfolio_requests', action: 'update', before_json: { criteria_values: { [uuid]: otherUuid } }, after_json: { criteria_values: { [uuid]: uuid } } };
+    const rows = auditFields(row).rows;
+    expect(rows.map((entry) => auditRowLabel(entry, tFr, undefined, 'portfolio_requests'))).toEqual(['Valeurs des critères modifiées']);
+  });
+});
+
+describe('lists written again whole', () => {
+  const ids = ['a1111111-1111-4111-8111-111111111111', 'b2222222-2222-4222-8222-222222222222', 'c3333333-3333-4333-8333-333333333333', 'd4444444-4444-4444-8444-444444444444'];
+  const lines = (table: string, before: unknown, after: unknown) => auditFields({ table_name: table, action: 'update', before_json: before, after_json: after }).rows
+    .map((row) => [auditRowLabel(row, t, undefined, table), ...[row.before, row.after].map((value) => (value === undefined ? '(none)'
+      : formatAuditValue(value, row.field ?? row.key, context({ table })).text))].join(' | '));
+  const line = (overrides: Record<string, unknown>) => ({
+    label: '', quantity_unit: 'people', quantity: '1', unit_price: '400', price_basis: 'per_day', frequency: 'per_month', days_per_month: null,
+    period_start: '2031-01-01', period_end: '2031-12-31', working_day_profile_id: null, ...overrides,
+  });
+
+  const value = (id: string, label: string, position: number) => ({ id, label, position, triggers_mandatory_bypass: false });
+  const phase = (id: string, name: string, extra: Record<string, unknown> = {}) => ({ id, name, sequence: 1, has_milestone: false, milestone_name: null, ...extra });
+  const costed = (id: string, sort: number, overrides: Record<string, unknown>) => ({ id, sort, ...line(overrides) });
+
+  it('reads a list whose writer keeps its ids by its ids: an element whose id changed was removed and added', () => {
+    expect(lines('portfolio_criteria', { values: [value(ids[0], 'High', 0), value(ids[1], 'Low', 1)] }, { values: [value(ids[2], 'Strong', 0), value(ids[3], 'Weak', 1)] }))
+      .toEqual([
+        'Scale values (in order) | High | (none)', 'Scale values (in order) | Low | (none)',
+        'Scale values (in order) | (none) | Strong', 'Scale values (in order) | (none) | Weak',
+      ]);
+    expect(lines('portfolio_phase_templates', { items: [phase(ids[0], 'Build')] }, { items: [phase(ids[2], 'Run', { has_milestone: true, milestone_name: 'Go live' })] }))
+      .toEqual(['Phases | Build | (none)', 'Phases | (none) | Run']);
+    expect(lines('portfolio_criteria', { values: [value(ids[0], 'High', 0), value(ids[1], 'Low', 1)] }, { values: [value(ids[0], 'High', 0), value(ids[3], 'Weak', 1)] }))
+      .toEqual(['Scale values (in order) | Low | (none)', 'Scale values (in order) | (none) | Weak']);
+  });
+
+  it('pairs the costed lines the server declares rewritten by content, then by a name unique on each side', () => {
+    expect(AUDIT_REWRITTEN_LISTS).toEqual(['capex_round_inputs.lines', 'spend_round_inputs.lines']);
+    const dev2 = costed(ids[0], 1, { label: 'Dev', quantity: '2' });
+    expect(lines('spend_round_inputs', { lines: [dev2, costed(ids[1], 2, { label: 'Ops' })] }, { lines: [costed(ids[2], 1, { label: 'Dev', quantity: '3' }), costed(ids[3], 2, { label: 'Ops' })] }))
+      .toEqual(['Costed lines › Dev › Quantity | 2 | 3']);
+    expect(lines('capex_round_inputs', { lines: [dev2] }, { lines: [costed(ids[2], 1, { label: 'Dev', quantity: '3' })] }))
+      .toEqual(['Costed lines › Dev › Quantity | 2 | 3']);
+    // The first line removed: the other one, now first, is unchanged.
+    expect(lines('spend_round_inputs', { lines: [costed(ids[0], 1, { label: 'Dev' }), costed(ids[1], 2, { label: 'Ops' })] }, { lines: [costed(ids[2], 1, { label: 'Ops' })] }))
+      .toEqual(['Costed lines | Dev | (none)']);
+    // A line added first: the former one, now second, is unchanged.
+    expect(lines('spend_round_inputs', { lines: [costed(ids[0], 1, { label: 'Dev' })] }, { lines: [costed(ids[2], 1, { label: 'New' }), costed(ids[3], 2, { label: 'Dev' })] }))
+      .toEqual(['Costed lines | (none) | New']);
+    // Two lines without a description, one changed: the unchanged one pairs, the other was removed and added.
+    expect(lines('spend_round_inputs', { lines: [costed(ids[0], 1, { quantity: '2' }), costed(ids[1], 2, {})] }, { lines: [costed(ids[2], 1, { quantity: '3' }), costed(ids[3], 2, {})] }))
+      .toEqual([
+        'Costed lines | 2 people × 400 per day, full time, Jan to Dec | (none)',
+        'Costed lines | (none) | 3 people × 400 per day, full time, Jan to Dec',
+      ]);
+    // Two lines of one description, one of them changed: its unchanged twin pairs first, then the
+    // description is unique among the lines left, and the change reads field by field.
+    expect(lines('spend_round_inputs',
+      { lines: [costed(ids[0], 1, { label: 'Dev', quantity: '2' }), costed(ids[1], 2, { label: 'Dev', quantity: '5' })] },
+      { lines: [costed(ids[2], 1, { label: 'Dev', quantity: '3' }), costed(ids[3], 2, { label: 'Dev', quantity: '5' })] }))
+      .toEqual(['Costed lines › Dev › Quantity | 2 | 3']);
   });
 });

@@ -125,6 +125,14 @@ describe('history lines', () => {
     }]);
   });
 
+  it('names a country of residency added or removed, as the detail names the other countries', () => {
+    const fr: HistoryTextContext = { t: i18n.getFixedT('fr', ['admin', 'ops', 'common']) as unknown as Translate, locale: 'fr' };
+    expect(historyLines(item({ kind: 'application' }, [{ field: 'country', event: 'added', after: 'DE' }]), fr))
+      .toEqual([{ text: 'Pays ajouté\u00a0: Allemagne (DE)' }]);
+    expect(historyLines(item({ kind: 'application' }, [{ field: 'country', event: 'removed', before: 'FR' }]), context))
+      .toEqual([{ text: 'Country removed: France (FR)' }]);
+  });
+
   it('writes the child writes as sentences', () => {
     expect(historyLines(item({ kind: 'link', label: 'Spec link' }, [
       { field: 'link', event: 'added', after: { kind: 'link', id: ID, label: 'Spec link' } },
@@ -729,5 +737,20 @@ describe('history of a person and of a role', () => {
       { text: 'Permission added: Former permission (Reader)' },
       { label: 'Former permission', before: 'Reader', after: 'Admin' },
     ]);
+  });
+});
+
+describe('a writer\'s flag in the History tab', () => {
+  it('reads as a sentence, as in the audit log detail, never as "— → Yes"', () => {
+    const tFr = i18n.getFixedT('fr', ['admin', 'ops', 'common']) as unknown as Translate;
+    const entry = item({ kind: 'record' }, [
+      { field: 'protocols_changed', before: null, after: true },
+      { field: 'servers_changed', after: true },
+    ]);
+    expect(historyLines(entry, { t: tFr, locale: 'fr', table: 'connections' })).toEqual([
+      { text: 'Protocoles modifiés' },
+      { text: auditFieldLabel('servers_changed', tFr, 'connections') },
+    ]);
+    expect(historyLines(entry, { t, locale: 'en', table: 'connections' })[0]).toEqual({ text: 'Protocols changed' });
   });
 });

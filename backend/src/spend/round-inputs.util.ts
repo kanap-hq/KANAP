@@ -118,6 +118,18 @@ export type LastCalculation =
   }
   | LinesCalculation;
 
+type CalculationKey = keyof LineCalculation | keyof LinesCalculation | keyof Extract<LastCalculation, { kind: 'annual' }> | keyof Extract<LastCalculation, { kind: 'copy' }>
+  | keyof Extract<LastCalculation, { kind: 'quarterly' }>['quarters'];
+
+/**
+ * The keys of a round input's calculation (`last_calculation`) that hold decimals, stored as strings:
+ * the audit log detail reads them as numbers (`audit-server-reads.spec.ts` writes them to the web app).
+ */
+export const ROUND_INPUT_CALCULATION_DECIMALS = [
+  'total', 'fte', 'fte_period', 'month_amounts', 'fte_months', 'day_counts', 'total_days', 'weights', 'uplift_pct', 'source_total',
+  'Q1', 'Q2', 'Q3', 'Q4',
+] as const satisfies readonly CalculationKey[];
+
 /** A stored line as the API returns it; decimals are plain strings without trailing zeros. */
 export type RoundLine = {
   id: string;
@@ -390,6 +402,13 @@ function assertPeriodInVersionYear(version: AmountVersion, fields: RoundInputFie
     throw new BadRequestException(`The period ${fields.period_start} to ${fields.period_end} must lie within ${year}.`);
   }
 }
+
+/**
+ * The lists of a round input's audit row that `replaceLines` writes again whole, every element with a
+ * new id: the audit log detail pairs their elements by content, never by id
+ * (`audit-server-reads.spec.ts` writes them to the web app).
+ */
+export const ROUND_INPUT_REWRITTEN_LISTS = ['lines'] as const;
 
 /** Replace a record's lines wholesale: delete them, insert the new ones in order (`sort` from 1). */
 async function replaceLines(ctx: RoundInputsContext, roundId: string, lines: readonly CostLine[]) {

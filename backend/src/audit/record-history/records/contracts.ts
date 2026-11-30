@@ -95,7 +95,7 @@ const CONTRACT_LINK_FIELDS: HistoryFields = {
   description: shown(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  contract_id: hidden('the contract, the record itself'),
+  contract_id: hidden('the contract, the record itself', 'contract'),
   created_at: hidden('timestamp'),
 };
 
@@ -106,7 +106,7 @@ const CONTRACT_ATTACHMENT_FIELDS: HistoryFields = {
   size: shown(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  contract_id: hidden('the contract, the record itself'),
+  contract_id: hidden('the contract, the record itself', 'contract'),
   stored_filename: hidden('storage detail'),
   storage_path: hidden('storage detail'),
   uploaded_at: hidden('timestamp'),
@@ -120,7 +120,7 @@ const CONTRACT_COMPLIANCE_ITEM_FIELDS: HistoryFields = {
   updated_by: hidden('write author, already the entry actor'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
-  contract_id: hidden('the contract, the record itself'),
+  contract_id: hidden('the contract, the record itself', 'contract'),
   created_at: hidden('timestamp'),
   updated_at: hidden('timestamp'),
 };
