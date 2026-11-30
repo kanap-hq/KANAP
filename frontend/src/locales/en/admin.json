@@ -3594,7 +3594,7 @@
     "invitationLink": "Invitation link",
     "sessionsNote": "A new duration applies to links sent afterwards and to each session at its next renewal.",
     "retentionSection": "Retention",
-    "signInEvents": "Sign-in events (days)",
+    "signInEvents": "Sign-in events",
     "retentionConfirm": {
       "title": "Shorten the retention?",
       "messageCloud": "Sign-in events older than {{days}} days will be deleted tonight, in every organization of the installation. They cannot be recovered.",

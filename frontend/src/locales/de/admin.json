@@ -3594,7 +3594,7 @@
     "invitationLink": "Einladungslink",
     "sessionsNote": "Eine neue Dauer gilt für danach gesendete Links und für jede Sitzung bei ihrer nächsten Verlängerung.",
     "retentionSection": "Aufbewahrung",
-    "signInEvents": "Anmeldeereignisse (Tage)",
+    "signInEvents": "Anmeldeereignisse",
     "retentionConfirm": {
       "title": "Aufbewahrung verkürzen?",
       "messageCloud": "Anmeldeereignisse, die älter als {{days}} Tage sind, werden heute Nacht in allen Organisationen der Installation gelöscht. Sie können nicht wiederhergestellt werden.",

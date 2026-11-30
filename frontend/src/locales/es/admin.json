@@ -3594,7 +3594,7 @@
     "invitationLink": "Enlace de invitación",
     "sessionsNote": "Una nueva duración se aplica a los enlaces enviados después y a cada sesión en su próxima renovación.",
     "retentionSection": "Conservación",
-    "signInEvents": "Eventos de inicio de sesión (días)",
+    "signInEvents": "Eventos de inicio de sesión",
     "retentionConfirm": {
       "title": "¿Acortar la conservación?",
       "messageCloud": "Los eventos de inicio de sesión de más de {{days}} días se eliminarán esta noche, en todas las organizaciones de la instalación. No se podrán recuperar.",

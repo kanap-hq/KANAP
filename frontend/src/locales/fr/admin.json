@@ -3594,7 +3594,7 @@
     "invitationLink": "Lien d'invitation",
     "sessionsNote": "Une nouvelle durée vaut pour les liens envoyés ensuite et pour chaque session à son prochain renouvellement.",
     "retentionSection": "Conservation",
-    "signInEvents": "Événements de connexion (jours)",
+    "signInEvents": "Événements de connexion",
     "retentionConfirm": {
       "title": "Raccourcir la conservation ?",
       "messageCloud": "Les événements de connexion de plus de {{days}} jours seront supprimés cette nuit, dans toutes les organisations de l'installation. Ils ne pourront pas être récupérés.",

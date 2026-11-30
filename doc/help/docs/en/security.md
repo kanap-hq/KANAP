@@ -35,7 +35,7 @@ A new duration applies to the links sent afterwards and to each session at its n
 
 ## Retention
 
-**Sign-in events (days)** sets how long sign-in and session events (sign-in, failed sign-in, sign-out, password reset) stay in the [audit log](audit-log.md). The default is 365 days; the allowed range is 30 to 3,650 days. Other entries of the audit log, including the change of this setting, are not affected.
+**Sign-in events** sets how long sign-in and session events (sign-in, failed sign-in, sign-out, password reset) stay in the [audit log](audit-log.md). The default is 365 days; the allowed range is 30 to 3,650 days. Other entries of the audit log, including the change of this setting, are not affected.
 
 The field is saved when you leave it. A shorter retention than the one that applies asks for a confirmation first: the events older than the new retention are deleted the next night, by the `auth-event-retention` task (see [Scheduled tasks](scheduled-tasks.md)), and cannot be recovered. **Cancel** or **Escape** keeps the saved value. A longer retention is saved without a confirmation and brings back nothing already deleted.
 
