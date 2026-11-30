@@ -213,8 +213,8 @@ The **Tasks** tab is the project's execution queue. The tab badge shows the numb
 - tasks created here are linked to the project automatically
 - **Add task** is offered to people who create tasks (`tasks:member`) and contribute to the project (`portfolio_projects:contributor`). A Business Contributor contributes only to the projects they take part in.
 - tasks can also be created from a timeline phase, which links them to both the project and the selected phase
-- the tab supports status filtering and phase filtering
-- the default task view focuses on active work by hiding done and cancelled items
+- the **Status** and **Phase** filters each take one or more values; **Active (not done)**, at the top of the status list, ticks the four unfinished statuses at once
+- the tab opens on every status and phase
 
 This tab is for managing project-linked tasks in context, not for replacing the full task workspace. Opening a task takes you to its own workspace, where task-specific detail and time logging continue.
 

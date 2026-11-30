@@ -29,7 +29,7 @@ Use Timeline mode for direct planning edits.
 
 ### What you can do
 - View projects, dependencies, and optional milestones
-- Filter by category and status
+- Filter by one or more categories and statuses
 - Choose time window: 1 month, 3 months, 6 months, or 1 year
 - Move backward/forward in time or reset to **Today**
 - Drag project bars to update planned start and end dates. This needs `portfolio_projects:contributor`. With `portfolio_projects:reader`, the bars stay in place and a double-click still opens the project.
@@ -62,7 +62,7 @@ After generation, the Schedule tab shows proposed project dates.
 
 - Project titles are clickable and open the project **Effort** tab.
 - Checkboxes define the scenario scope.
-- A **Category (Preview)** filter lets you filter the roadmap Gantt display without changing the generated schedule itself.
+- The **Category**, **Stream** and **Source** filters narrow the roadmap Gantt display without changing the generated schedule itself. Each takes one or more values.
 - Unselecting a project immediately regenerates the scenario:
   - the unselected project is excluded entirely,
   - it no longer consumes any capacity in bottlenecks/occupation/schedule.

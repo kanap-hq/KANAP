@@ -42,10 +42,10 @@ Contributors are displayed as cards grouped by team.
 - **Avg project effort**: Average monthly project time from logged entries over the last 6 months, when data is available
 
 **Filtering**:
-- Use the **Filter by Team** dropdown to show only contributors from a specific team
-- Select **Unassigned** to see contributors who haven't been assigned to a team yet
-- Select **All Teams** to see everyone
-- Use the **Filter by contract type** dropdown next to it to show only internal staff, only externals, and so on. The two filters combine, and both apply to the list and to the skills matrix. The org chart has its own controls instead, because a reporting line crosses teams.
+- Use the **Filter by team** field to show only contributors from the teams you tick
+- Tick **Unassigned** to include contributors who haven't been assigned to a team yet
+- Tick **All teams** to see everyone
+- Use the **Filter by contract type** field next to it to show only internal staff, only externals, or several contract types together. The two filters combine, and both apply to the list and to the skills matrix. The org chart has its own controls instead, because a reporting line crosses teams.
 
 **Team groups**:
 - Each team is displayed as a collapsible card with a member count badge
@@ -76,12 +76,12 @@ Catalogs are usually longer than teams, so contributors sit in the columns by de
 **Narrowing the grid**:
 - The grid starts on the skills people actually have. **Show unused skills** brings back the rest of the catalog, for when you are planning what to train rather than reading what you already cover
 - Each skill category has a pill above the grid. Switch a category off to drop it
-- The team filter restricts the people, and the coverage counts follow: filter on one team and you read that team's coverage
+- The team filter restricts the people, and the coverage counts follow: tick one team and you read that team's coverage
 - The category pills and the unused-skills toggle are both remembered in your browser
 
 **Acting on what you see**:
 - Click a contributor to open their **Skills** tab, where levels can be changed
-- **Export**, next to **Add contributor** at the top of the page, downloads what is on screen as a CSV or Excel file, laid out the same way round, levels as numbers, with the coverage counts in the last row. The Excel file adds a **Parameters** sheet with the filters. Useful for skill reviews and training plans
+- **Export**, next to **Add contributor** at the top of the page, downloads what is on screen as a CSV or Excel file, laid out the same way round, levels as numbers, with the coverage counts in the last row. The Excel file adds a **Parameters** sheet that names each team and contract type ticked. Useful for skill reviews and training plans
 
 ---
 
