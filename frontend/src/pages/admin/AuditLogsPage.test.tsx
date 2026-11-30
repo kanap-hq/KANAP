@@ -26,7 +26,7 @@ import AuditLogsPage from './AuditLogsPage';
 
 // `admin`: the reader holds organization:reader (and settings:reader); `usersAdmin`: users:admin
 // only; `limited`: their data access is limited.
-const auth = vi.hoisted(() => ({ admin: true, usersAdmin: false, limited: false }));
+const auth = vi.hoisted(() => ({ admin: true, usersAdmin: false, limited: false, applications: false }));
 const grid = vi.hoisted(() => ({ props: null as null | Record<string, any> }));
 
 vi.mock('../../api', () => ({
@@ -40,7 +40,8 @@ vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
     hasLevel: (resource: string, level: string) => (auth.admin
       && ((resource === 'organization' && level === 'reader') || (resource === 'settings' && level === 'reader')))
-      || (auth.usersAdmin && resource === 'users'),
+      || (auth.usersAdmin && resource === 'users')
+      || (auth.applications && resource === 'applications'),
     dataAccess: auth.limited ? { mode: 'limited' } : null,
   }),
 }));
@@ -110,11 +111,15 @@ async function openDetail(entry: Record<string, any>) {
   return dialog;
 }
 
+/** A table cell whose whole text, spaces collapsed, is this one: a value with a part shown as sent is split across elements. */
+const cellText = (text: string) => (_: string, node: Element | null) => node?.tagName === 'TD' && (node.textContent ?? '').replace(/\s+/g, ' ').trim() === text;
+
 describe('AuditLogsPage', () => {
   beforeEach(async () => {
     auth.admin = true;
     auth.usersAdmin = false;
     auth.limited = false;
+    auth.applications = false;
     grid.props = null;
     getMock.mockReset();
     vi.mocked(downloadBlob).mockReset();
@@ -559,6 +564,43 @@ describe('AuditLogsPage', () => {
     expect(screen.queryByText('custom_cat')).toBeNull();
   });
 
+  it.each([
+    ['without', false, 'High', 0, false],
+    ['with', true, 'Cheese critical', 1, false],
+    ['without', false, 'High', 0, true],
+    ['with', true, 'Cheese critical', 1, true],
+  ])('reads the classification catalog %s the right to read it (as the History tab: %s)', async (_label, applications, shown, reads, asHistory) => {
+    auth.applications = applications;
+    const entry = auditRow({
+      table_name: 'applications', action: 'create', before_json: null, after_json: { name: 'CheeseTrack', criticality: 'high' },
+      ...(asHistory ? {
+        history: {
+          table: 'applications',
+          item: {
+            id: 'a-1', at: '2026-10-16T07:19:02Z', action: 'create', actor: { kind: 'user', name: null },
+            subject: { kind: 'record' }, changes: [{ field: 'criticality', before: null, after: 'high' }],
+          },
+        },
+      } : {}),
+    });
+    getMock.mockImplementation(async (url: string) => {
+      if (url === '/applications/classification-catalog') {
+        return { data: { businessCriticalityLevels: [{ code: 'high', label: 'Cheese critical', rank: 2 }], cyberCriticalityLevels: [], recoveryWaves: [] } } as never;
+      }
+      if (url === '/it-ops/settings') return { data: { applicationCategories: [], accessMethods: [], serverRoles: [] } } as never;
+      return { data: entry } as never;
+    });
+    renderPage();
+    act(() => {
+      grid.props?.onCellClicked({ data: entry });
+    });
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog.textContent).toContain(shown));
+    expect(getMock.mock.calls.filter(([url]) => url === '/applications/classification-catalog')).toHaveLength(reads);
+    expect(dialog.textContent).not.toContain('auditLogs.');
+    auth.applications = false;
+  });
+
   it("names the records of a budget line's links, with no id and no raw JSON", async () => {
     const technology = '33333333-3333-4333-8333-333333333333';
     const gone = '55555555-5555-4555-8555-555555555555';
@@ -589,6 +631,89 @@ describe('AuditLogsPage', () => {
     expect(screen.queryByRole('columnheader', { name: 'Field' })).toBeNull();
     expect(document.querySelector('pre')?.textContent).toContain('"before"');
     expect(screen.queryByRole('button', { name: 'View raw data' })).toBeNull();
+  });
+
+  it("reads a child row as the record's History tab does, the raw data behind its button", async () => {
+    const assetId = '33333333-3333-4333-8333-333333333333';
+    const entry = auditRow({
+      table_name: 'incident_assets',
+      before_json: [],
+      after_json: [assetId],
+      history: {
+        table: 'incidents',
+        item: {
+          id: 'a-1', at: '2026-10-16T07:19:02Z', action: 'update', actor: { kind: 'user', name: null },
+          subject: { kind: 'asset' },
+          changes: [
+            { field: 'asset', event: 'added', after: { kind: 'asset', id: assetId, label: 'SRV-01' } },
+            { field: 'asset', event: 'added', after: { hidden: true, kind: 'asset' } },
+          ],
+        },
+      },
+    });
+    const dialog = await openDetail(entry);
+
+    expect(within(dialog).getByText('Fields')).toBeTruthy();
+    expect(within(dialog).getByText('Asset added: SRV-01')).toBeTruthy();
+    expect(within(dialog).getByText('Asset added: an asset')).toBeTruthy();
+    expect(within(dialog).queryByText(assetId)).toBeNull();
+    expect(document.querySelector('pre')).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'View raw data' }));
+    expect(Array.from(document.querySelectorAll('pre'), (node) => node.textContent).join('\n')).toContain(assetId);
+  });
+
+  it.each([
+    ['app_asset_assignments', 'applications', 'server_role', 'db', { serverRoles: [{ code: 'db', label: 'Cheese cellar' }] }, 'Database server'],
+    ['connection_legs', 'connections', 'function_code', 'firewall', { pathHopFunctions: [{ code: 'firewall', label: 'Edge filter' }] }, 'Firewall'],
+  ])('names a catalog value of a child row the History tab presents (%s) with the workspace label', async (label, table, field, code, settings, shipped) => {
+    const assetId = '33333333-3333-4333-8333-333333333333';
+    const entry = auditRow({
+      table_name: label,
+      before_json: { ids: [] },
+      after_json: { ids: [assetId] },
+      history: {
+        table,
+        item: {
+          id: 'a-1', at: '2026-10-16T07:19:02Z', action: 'update', actor: { kind: 'user', name: null },
+          subject: { kind: 'record' },
+          changes: [{ field, before: null, after: code }],
+        },
+      },
+    });
+    getMock.mockImplementation(async (url: string) => {
+      if (url === '/it-ops/settings') return { data: { applicationCategories: [], accessMethods: [], serverRoles: [], ...settings } } as never;
+      return { data: entry } as never;
+    });
+    renderPage();
+    act(() => {
+      grid.props?.onCellClicked({ data: entry });
+    });
+    const dialog = await screen.findByRole('dialog');
+    const workspaceLabel = (Object.values(settings)[0] as Array<{ label: string }>)[0].label;
+    await waitFor(() => expect(dialog.textContent).toContain(workspaceLabel), { timeout: 1500 });
+    expect(dialog.textContent).not.toContain(shipped);
+  });
+
+  it("reads a budget line's month amounts in a change table, as its History tab words them", async () => {
+    const entry = auditRow({
+      table_name: 'spend_amounts',
+      before_json: [{ period: '2026-03-01', planned: 100 }],
+      after_json: [{ period: '2026-03-01', planned: 250 }],
+      history: {
+        table: 'spend_items',
+        item: {
+          id: 'a-1', at: '2026-10-16T07:19:02Z', action: 'update', actor: { kind: 'user', name: null },
+          subject: { kind: 'amounts' },
+          changes: [{ field: 'planned', column: 'planned', year: 2026, before: '100.00', after: '250.00', months: ['2026-03'] }],
+        },
+      },
+    });
+    const dialog = await openDetail(entry);
+
+    const rows = within(within(dialog).getByRole('table')).getAllByRole('row').slice(1);
+    expect(rows.map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))).toEqual([
+      ['Amount 2026, Budget', '100', '250 (months Mar 2026)'],
+    ]);
   });
 
   it('closes the detail with Escape and with the close button', async () => {
@@ -664,6 +789,43 @@ describe('AuditLogsPage', () => {
     return dialog;
   }
 
+  // A change of one's own password, as its writer stores it (`change-password-http.integration.spec.ts`):
+  // a sign-in and session row, the reason of a refusal in `source_ref`, the address and browser in `after_json`.
+  async function openPasswordEvent(action: string, reason: string | null) {
+    const entry = auditRow({
+      id: `auth-${action}-${reason}`,
+      table_name: 'auth',
+      action,
+      source_ref: reason,
+      before_json: null,
+      after_json: { ip: '203.0.113.7', user_agent: 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0' },
+    });
+    getMock.mockResolvedValue({ data: entry } as any);
+    renderPage();
+    act(() => {
+      grid.props?.onCellClicked({ data: entry });
+    });
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog.textContent).toMatch(/Password change/));
+    return dialog;
+  }
+
+  it('reads a change of one\'s own password in words, with nothing before or after', async () => {
+    const dialog = await openPasswordEvent('password_changed', null);
+    const text = dialog.textContent ?? '';
+    expect(text).toContain('Password changed');
+    expect(text).toContain('203.0.113.7');
+    for (const word of ['password_changed', 'Before', 'After', 'Identifier']) expect(text).not.toContain(word);
+  });
+
+  it('reads a refused change of one\'s own password and its reason in words', async () => {
+    const dialog = await openPasswordEvent('password_change_failed', 'bad_password');
+    const text = dialog.textContent ?? '';
+    expect(text).toContain('Password change refused');
+    expect(text).toContain('Wrong password');
+    for (const word of ['password_change_failed', 'bad_password', 'Before', 'After', 'Identifier']) expect(text).not.toContain(word);
+  });
+
   it('names a budget file export and folds the route under the raw data', async () => {
     const entry = exportEntry(
       'budget-lines/budget-file',
@@ -688,16 +850,17 @@ describe('AuditLogsPage', () => {
       'Columns: Budget, Forecast, Actuals',
       'Detail: Yearly totals',
       'Status: Enabled',
-      'Name: Acme',
+      'Name: Contains Acme',
       'Format: Excel (.xlsx)',
       'Language: English',
       'Search: hosting',
+      'Other parameters: ctx=Identifier',
     ].join(' ');
 
     const dialog = await openExport(entry);
     expect(within(dialog).getByText('Exported: Budget file')).toBeTruthy();
     expect(within(dialog).getByText('Budget file')).toBeTruthy();
-    expect(within(dialog).getByText(parameters)).toBeTruthy();
+    expect(within(dialog).getByText(cellText(parameters))).toBeTruthy();
     expect(within(dialog).getByText('Excel (.xlsx)')).toBeTruthy();
     expect(within(dialog).queryByText('Route')).toBeNull();
     expect(dialog.textContent).not.toContain('/budget-lines/budget-file/export');
@@ -713,16 +876,17 @@ describe('AuditLogsPage', () => {
     const french = await openExport(entry);
     expect(within(french).getByText('Exporté : Fichier budgétaire')).toBeTruthy();
     expect(within(french).getByText('Fichier budgétaire')).toBeTruthy();
-    expect(within(french).getByText([
+    expect(within(french).getByText(cellText([
       'Années : 2025, 2026',
       'Colonnes : Budget, Prévision, Réalisé',
       'Détail : Totaux annuels',
       'Statut : Activé',
-      'Nom : Acme',
+      'Nom : Contient Acme',
       'Format : Excel (.xlsx)',
       'Langue : English',
       'Recherche : hosting',
-    ].join(' '))).toBeTruthy();
+      'Autres paramètres : ctx=Identifiant',
+    ].join(' ')))).toBeTruthy();
     expect(within(french).queryByText('Route')).toBeNull();
     expect(french.textContent).not.toContain('/budget-lines/budget-file/export');
     fireEvent.click(within(french).getByRole('button', { name: 'Voir les données brutes' }));
@@ -759,13 +923,14 @@ describe('AuditLogsPage', () => {
       'Top count: 10',
       'Time zone: Europe/Paris',
       'Year: 2026',
+      'Other parameters: ctx=Identifier',
     ].join(' ');
 
     const dialog = await openExport(entry);
     expect(within(dialog).getByText('Exported: Top lines report')).toBeTruthy();
     expect(within(dialog).getByText('Top lines report')).toBeTruthy();
-    expect(within(dialog).getByText(parameters)).toBeTruthy();
-    expect(within(dialog).getByTitle(costCenterId)).toBeTruthy();
+    expect(within(dialog).getByText(cellText(parameters))).toBeTruthy();
+    expect(within(dialog).getByTitle(`${costCenterId} ${ctxId}`)).toBeTruthy();
     expect(within(dialog).queryByTitle(ctxId)).toBeNull();
     expect(dialog.textContent).not.toContain(costCenterId);
     expect(dialog.textContent).not.toContain(ctxId);
@@ -780,7 +945,7 @@ describe('AuditLogsPage', () => {
     const french = await openExport(entry);
     expect(within(french).getByText('Exporté : Rapport du top lignes')).toBeTruthy();
     expect(within(french).getByText('Rapport du top lignes')).toBeTruthy();
-    expect(within(french).getByText([
+    expect(within(french).getByText(cellText([
       'Centre de coûts : Identifiant',
       'Format : CSV',
       'Langue : Français',
@@ -791,8 +956,9 @@ describe('AuditLogsPage', () => {
       'Nombre de premiers : 10',
       'Fuseau horaire : Europe/Paris',
       'Année : 2026',
-    ].join(' '))).toBeTruthy();
-    expect(within(french).getByTitle(costCenterId)).toBeTruthy();
+      'Autres paramètres : ctx=Identifiant',
+    ].join(' ')))).toBeTruthy();
+    expect(within(french).getByTitle(`${costCenterId} ${ctxId}`)).toBeTruthy();
     expect(french.textContent).not.toContain(costCenterId);
     expect(french.textContent).not.toContain(ctxId);
   });

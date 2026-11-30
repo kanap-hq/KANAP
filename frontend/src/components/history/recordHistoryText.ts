@@ -1,7 +1,7 @@
 import { DASH } from '../workspace/relations/helpers';
 import { formatAmount } from '../../i18n/formatters';
 import type { Translate } from '../../lib/audit/auditLogLabels';
-import { formatAuditValue, isPlainObject, type AuditValueContext } from '../../lib/audit/auditLogValues';
+import { auditFieldLabel, formatAuditValue, isFlag, isPlainObject, type AuditValueContext } from '../../lib/audit/auditLogValues';
 import type { TFunction } from 'i18next';
 import { roleLabel } from '../../utils/roleLabel';
 import { RESOURCE_LABELS, moduleRightLabel, rightLevelLabel } from '../../utils/permissionLabels';
@@ -225,43 +225,6 @@ function measureLabel(measure: string | null | undefined, t: Translate): string 
 
 function columnText(measure: string | null | undefined, t: Translate): string {
   return measureLabel(measure, t) ?? measure ?? '';
-}
-
-/**
- * The label the audit log gives a field, or the stored key when it has none. Two fields read
- * differently on one record's own screen: an account's nature is its "Used for", and a cost
- * center's owner is its "Budget holder" (elsewhere the stored names stay "Nature" and "Owner").
- */
-export function historyFieldLabel(field: string, t: Translate, table?: string): string {
-  if (field === 'nature' && table === 'accounts') {
-    return t('auditLogs.fields.accountNature', { defaultValue: 'Used for' });
-  }
-  // The IT screens name these two fields themselves ("Data class" / "Data category", and the
-  // French "Classification des données"): the history reads the same label as the page.
-  if (field === 'data_class' && (table === 'interfaces' || table === 'connections')) {
-    // Both pages label it `workspace.connection.compliance.dataClass` ("Data class", French
-    // "Classification des données").
-    return t('it:workspace.connection.compliance.dataClass', { defaultValue: 'Data class' });
-  }
-  if (field === 'data_category' && table === 'interfaces') {
-    return t('it:workspace.interface.fields.dataCategory', { defaultValue: 'Data category' });
-  }
-  if (field === 'owner_user_id' && table === 'cost_centers') {
-    return t('auditLogs.fields.costCenterOwner', { defaultValue: 'Budget holder' });
-  }
-  // A process's parent is its parent process, as its properties panel names it (elsewhere "Parent group").
-  if (field === 'parent_id' && table === 'business_processes') {
-    return t('master-data:businessProcesses.fields.parent', { defaultValue: 'Parent process' });
-  }
-  // A person's job title, as the user form names it (a contact's keeps the contact form's word).
-  if (field === 'job_title' && table === 'users') {
-    return t('admin:userForm.fields.jobTitle', { defaultValue: 'Job title' });
-  }
-  // The task screen names its creator the requestor.
-  if (field === 'creator_id' && table === 'tasks') {
-    return t('portfolio:workspace.task.sidebar.fields.requestor', { defaultValue: 'Requestor' });
-  }
-  return t(`auditLogs.fields.${field}`, { defaultValue: field });
 }
 
 export { historyActionText, historyActorText } from './recordHistoryActor';
@@ -528,14 +491,17 @@ function eventLabel(change: RecordHistoryChange, value: unknown, t: Translate): 
   return null;
 }
 
-function eventLine(change: RecordHistoryChange, t: Translate): HistoryLine | null {
+function eventLine(change: RecordHistoryChange, context: Pick<HistoryTextContext, 't' | 'locale'>): HistoryLine | null {
+  const { t } = context;
   if (change.event !== 'added' && change.event !== 'removed') return null;
   if (!EVENT_KINDS.has(change.field)) return null;
   const value = change.event === 'added' ? change.after : change.before;
   // A deployment reads as its environment, named as the Deployments tab names it.
   const label = eventLabel(change, value, t) ?? (change.field === 'instance' && typeof value === 'string' && value.trim()
     ? environmentText(value.trim(), t)
-    : namedValue(value, change.field, t));
+    : change.field === 'country' && typeof value === 'string' && value.trim()
+      ? formatAuditValue(value.trim(), 'country_iso', { locale: context.locale, t }).text
+      : namedValue(value, change.field, t));
   return {
     text: t(`auditLogs.history.events.${change.field}.${change.event}`, { label }),
   };
@@ -816,7 +782,7 @@ function peopleLine(change: RecordHistoryChange, context: HistoryTextContext): H
       break;
   }
   if (context.table !== 'users') return null;
-  if (change.field === 'status') return { label: historyFieldLabel('status', t), ...sides(change, (value) => userStatusText(value, t)) };
+  if (change.field === 'status') return { label: auditFieldLabel('status', t), ...sides(change, (value) => userStatusText(value, t)) };
   if (change.field === 'external_auth_provider') {
     return { label: t('users.columns.accountType'), ...sides(change, (value) => accountTypeText(value, t)) };
   }
@@ -853,7 +819,7 @@ function fieldLine(change: RecordHistoryChange, context: HistoryTextContext): Hi
   }
   const calc = calcLine(change, context);
   if (calc) return calc;
-  const event = eventLine(change, context.t);
+  const event = eventLine(change, context);
   if (event) return event;
   if (context.table === 'users' || context.table === 'roles') {
     const people = peopleLine(change, context);
@@ -872,17 +838,21 @@ function fieldLine(change: RecordHistoryChange, context: HistoryTextContext): Hi
     return amountLine(change, context);
   }
   if (!has(change, 'before') && !has(change, 'after')) return null;
+  // A writer's flag (`protocols_changed: true`) is a sentence, as in the audit log detail.
+  if (isFlag(change.field, change.after) && !change.before) {
+    return { text: auditFieldLabel(change.field, context.t, context.table) };
+  }
   return {
-    label: historyFieldLabel(change.field, context.t, context.table),
+    label: auditFieldLabel(change.field, context.t, context.table),
     ...(has(change, 'before') ? { before: historyValueText(change.before, change.field, context) } : {}),
     ...(has(change, 'after') ? { after: historyValueText(change.after, change.field, context) } : {}),
   };
 }
 
 function roundInputLine(change: RecordHistoryChange, context: HistoryTextContext): HistoryLine | null {
-  if (change.field === 'line') return eventLine(change, context.t);
+  if (change.field === 'line') return eventLine(change, context);
   if (change.field === 'lines') {
-    const label = historyFieldLabel('lines', context.t);
+    const label = auditFieldLabel('lines', context.t);
     const before = countText(change.before);
     const after = countText(change.after);
     if (change.changed && before === after) {
@@ -893,7 +863,7 @@ function roundInputLine(change: RecordHistoryChange, context: HistoryTextContext
   // The full-time equivalent is a stored decimal: it takes the decimal mark of the language.
   if (change.field === 'fte' && (has(change, 'before') || has(change, 'after'))) {
     return {
-      label: historyFieldLabel('fte', context.t, context.table),
+      label: auditFieldLabel('fte', context.t, context.table),
       ...(has(change, 'before') ? { before: decimalText(change.before, context.locale) } : {}),
       ...(has(change, 'after') ? { after: decimalText(change.after, context.locale) } : {}),
     };

@@ -47,8 +47,8 @@ import {
   type AuditReferencedRecord,
   type AuditValueContext,
 } from '../../lib/audit/auditLogValues';
-import { AuditFieldsTable } from '../../components/history/AuditFieldsTable';
-import { isItCatalogList, useCatalogLabel } from '../../components/history/useCatalogLabel';
+import { AuditFieldsTable, AuditHistoryTable, type AuditHistoryPresentation } from '../../components/history/AuditFieldsTable';
+import { historyCatalogs, isItCatalogList, useCatalogLabel } from '../../components/history/useCatalogLabel';
 
 type AuditLogItem = {
   id: string;
@@ -70,6 +70,8 @@ type AuditLogItem = {
   referenced_records?: Record<string, AuditReferencedRecord>;
   /** Only on the detail of a child row: the record it belongs to (a person's roles: the person). */
   record_parent?: AuditReferencedRecord;
+  /** Only on the detail of a child row the field table cannot read: the row as its record's History tab presents it. */
+  history?: AuditHistoryPresentation;
 };
 
 /** The header the server sets on an export that stopped at its row limit (the limit). */
@@ -178,21 +180,34 @@ export default function AuditLogsPage() {
 
   const detail = detailQuery.data ?? selectedRow;
   // The rows in alphabetical order of their label, in the reader's language.
-  const fields = React.useMemo<AuditFields>(() => sortAuditFields(buildAuditFields(detail), t, locale), [detail, t, locale]);
-  const rawPayload = React.useMemo(() => auditHasNonObjectPayload(detail), [detail]);
+  const fields = React.useMemo<AuditFields>(
+    () => sortAuditFields(buildAuditFields(detail), t, locale, detail?.table_name || undefined),
+    [detail, t, locale],
+  );
+  // A child row the field table cannot read comes presented as its record's History tab presents it.
+  const history = detailQuery.data?.history;
+  const rawPayload = React.useMemo(() => !history && auditHasNonObjectPayload(detail), [detail, history]);
   const rawVisible = rawPayload || showRaw;
   const recordLabel = detail ? auditRecordLabel(detail, t) : null;
 
   // The people the detail names come with it (`referenced_records`): no lookup a reader of the log
   // may be refused, and no id ever reaches the cells.
   const snapshot = React.useMemo(() => auditSnapshot(detail), [detail]);
-  // The workspace's own labels of its catalog values, read only when a row names such a value.
+  // The workspace's own labels of its catalog values, read only when a row names such a value; for
+  // a child row presented as its record's History tab, the catalogs of that record's history.
+  // The classification catalog is read only by those its route lets read it (the applications or
+  // the infrastructure): for anyone else its levels read as shipped.
+  const readsClassification = hasLevel('applications', 'reader') || hasLevel('infrastructure', 'reader');
   const catalogs = React.useMemo(() => {
+    if (history) {
+      const needed = historyCatalogs(history.table);
+      return { it: open && needed.it, classification: open && readsClassification && needed.classification };
+    }
     const lists = fields.rows
       .map((row) => auditCatalogList(auditRowField(row), detail?.table_name || undefined))
       .filter((list): list is NonNullable<typeof list> => list !== null);
-    return { it: open && lists.some(isItCatalogList), classification: open && lists.some((list) => !isItCatalogList(list)) };
-  }, [fields, detail?.table_name, open]);
+    return { it: open && lists.some(isItCatalogList), classification: open && readsClassification && lists.some((list) => !isItCatalogList(list)) };
+  }, [fields, detail?.table_name, open, history, readsClassification]);
   const catalogLabel = useCatalogLabel(catalogs);
   // The linked records of a budget line's link entry come with the detail, never from the list row.
   const linkedRecords = detailQuery.data?.linked_records;
@@ -420,7 +435,9 @@ export default function AuditLogsPage() {
               <>
                 <Box>
                   <Typography variant="subtitle2" sx={{ mb: 1 }}>{t('auditLogs.details.fields')}</Typography>
-                  {fields.rows.length === 0 ? (
+                  {history ? (
+                    <AuditHistoryTable presentation={history} t={t} context={valueContext} />
+                  ) : fields.rows.length === 0 ? (
                     <Typography variant="body2" color="text.secondary">{t('auditLogs.details.noFieldChanges')}</Typography>
                   ) : (
                     <AuditFieldsTable fields={fields} t={t} context={valueContext} />

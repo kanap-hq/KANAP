@@ -438,7 +438,7 @@ export type ReferenceResolution = {
 };
 
 /** The ids of a family's table that still exist, read outside the person's screen scope, ids only. */
-async function existingIds(reader: ReferenceReader, table: string, ids: readonly string[]): Promise<Set<string>> {
+export async function existingIds(reader: ReferenceReader, table: string, ids: readonly string[]): Promise<Set<string>> {
   if (ids.length === 0) return new Set();
   const read = (manager: EntityManager) => manager.query(
     `SELECT r.id::text AS id FROM ${table} r WHERE r.tenant_id = $1 AND r.id = ANY($2::uuid[])`,

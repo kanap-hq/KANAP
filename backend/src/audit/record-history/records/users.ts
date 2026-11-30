@@ -70,7 +70,7 @@ const USER_FIELDS: HistoryFields = {
   department: hidden('the department loaded with the person: department_id carries it'),
   data_access_mode: hidden('the user_data_access child carries the data access'),
   data_access_updated_at: hidden('timestamp of the data access, carried by its child'),
-  data_access_updated_by: hidden('author of the data access, carried by its child'),
+  data_access_updated_by: hidden('author of the data access, carried by its child', 'user'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
   created_at: hidden('timestamp'),

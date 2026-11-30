@@ -32,8 +32,12 @@ export const shown = (family?: FamilyKey): HistoryFieldRule => (family ? { famil
 /** The flag a writer sets when rows of their own changed (`protocols_changed: true`): shown, never a field. */
 export const listChanged = (): HistoryFieldRule => ({ listChanged: true });
 
-/** A field the history never presents, with the reason written for the next reader. */
-export const hidden = (reason: string): HistoryFieldRule => ({ hidden: reason });
+/**
+ * A field the history never presents, with the reason written for the next reader. A hidden id
+ * may still declare its `family`: the history ignores it, and the audit log detail, which shows
+ * the field, names the record under the reader's rights.
+ */
+export const hidden = (reason: string, family?: FamilyKey): HistoryFieldRule => (family ? { hidden: reason, family } : { hidden: reason });
 
 /**
  * A field whose value is never presented but whose change is: the fixed word `word` stands for it

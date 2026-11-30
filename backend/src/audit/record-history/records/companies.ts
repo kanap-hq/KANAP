@@ -52,7 +52,7 @@ const COMPANY_METRIC_FIELDS: HistoryFields = {
   it_users: shown(),
   turnover: shown(),
   is_frozen: shown(),
-  company_id: hidden('the entry is already the company'),
+  company_id: hidden('the entry is already the company', 'company'),
   fiscal_year: hidden('the entry title names the year'),
   frozen_at: hidden('the frozen state and its date are shown by the metrics tab'),
   id: hidden('identity'),

@@ -1,0 +1,6056 @@
+{
+  "ai_adapter_configs": [
+    {
+      "action": "update",
+      "after": {
+        "base_url": "https://prtg.example.test",
+        "credential": {
+          "present": true,
+          "shape": "api_token"
+        },
+        "enabled": false,
+        "environment": "prod",
+        "implementation": "prtg_api",
+        "provider_key": "prtg",
+        "request_timeout_seconds": 60,
+        "secret_replaced": true,
+        "server_timezone": "Europe/Paris",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": {
+        "base_url": "https://prtg.example.test",
+        "credential": {
+          "present": true,
+          "shape": "api_token"
+        },
+        "enabled": true,
+        "environment": "prod",
+        "implementation": "prtg_api",
+        "provider_key": "prtg",
+        "request_timeout_seconds": 30,
+        "server_timezone": "Europe/Paris",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "writer": "ai/control-plane/providers/ai-monitoring-integrations.service.ts#AiMonitoringIntegrationsService.savePrtgIntegration"
+    },
+    {
+      "action": "update",
+      "after": {
+        "auto_sync": false,
+        "base_url": "https://netbox.example.test",
+        "credential": {
+          "present": true
+        },
+        "default_environment": "test",
+        "enabled": true,
+        "insecure_tls": true,
+        "provider_key": "netbox",
+        "request_timeout_seconds": 30,
+        "secret_replaced": true
+      },
+      "before": {
+        "auto_sync": true,
+        "base_url": "https://netbox.example.test",
+        "credential": {
+          "present": true
+        },
+        "default_environment": "prod",
+        "enabled": true,
+        "insecure_tls": false,
+        "provider_key": "netbox",
+        "request_timeout_seconds": 30
+      },
+      "writer": "netbox/netbox-config.service.ts#NetboxConfigService.save"
+    },
+    {
+      "writer": "netbox/netbox-config.service.ts#NetboxConfigService.saveMapping",
+      "action": "update",
+      "before": {
+        "role_map": {},
+        "site_map": {},
+        "os_map": {},
+        "cluster_map": {},
+        "cluster_names": {}
+      },
+      "after": {
+        "role_map": {
+          "web-server": "physical_server",
+          "hypervisor-vm": "virtual_machine"
+        },
+        "site_map": {
+          "paris-dc": "00000000-0000-4000-8000-000000000001"
+        },
+        "os_map": {
+          "ubuntu-24-04": "ubuntu"
+        },
+        "cluster_map": {
+          "12": "00000000-0000-4000-8000-000000000002"
+        },
+        "cluster_names": {
+          "12": "Production"
+        }
+      }
+    }
+  ],
+  "ai_api_keys": [
+    {
+      "action": "create",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "created_by_user_id": "22222222-2222-4222-8222-222222222222",
+        "credential_kind": "api_key",
+        "expires_at": "2026-11-09T07:00:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "key_prefix": "kdr_ab12",
+        "label": "Laptop connector",
+        "last_used_at": null,
+        "mcp_allowed_capabilities": [
+          "search_all"
+        ],
+        "mcp_denied_capabilities": [],
+        "mcp_max_effect": "read",
+        "mcp_rate_limit_per_minute": 60,
+        "mcp_scopes": [
+          "mcp:tools:list"
+        ],
+        "oauth_client_id": null,
+        "oauth_client_name": null,
+        "oauth_redirect_host": null,
+        "revocation_reason": null,
+        "revoked_at": null,
+        "revoked_by_user_id": null,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "user_id": "22222222-2222-4222-8222-222222222222"
+      },
+      "before": null,
+      "writer": "ai/ai-api-keys.service.ts#AiApiKeysService.createKey"
+    },
+    {
+      "action": "update",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "created_by_user_id": "22222222-2222-4222-8222-222222222222",
+        "credential_kind": "api_key",
+        "expires_at": "2026-11-09T07:00:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "key_prefix": "kdr_ab12",
+        "label": "Laptop connector",
+        "last_used_at": null,
+        "mcp_allowed_capabilities": [
+          "search_all"
+        ],
+        "mcp_denied_capabilities": [],
+        "mcp_max_effect": "read",
+        "mcp_rate_limit_per_minute": 60,
+        "mcp_scopes": [
+          "mcp:tools:list"
+        ],
+        "oauth_client_id": null,
+        "oauth_client_name": null,
+        "oauth_redirect_host": null,
+        "revocation_reason": "user_self_service",
+        "revoked_at": "2026-11-09T07:00:00.000Z",
+        "revoked_by_user_id": "22222222-2222-4222-8222-222222222222",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "user_id": "22222222-2222-4222-8222-222222222222"
+      },
+      "before": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "created_by_user_id": "22222222-2222-4222-8222-222222222222",
+        "credential_kind": "api_key",
+        "expires_at": "2026-11-09T07:00:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "key_prefix": "kdr_ab12",
+        "label": "Laptop connector",
+        "last_used_at": null,
+        "mcp_allowed_capabilities": [
+          "search_all"
+        ],
+        "mcp_denied_capabilities": [],
+        "mcp_max_effect": "read",
+        "mcp_rate_limit_per_minute": 60,
+        "mcp_scopes": [
+          "mcp:tools:list"
+        ],
+        "oauth_client_id": null,
+        "oauth_client_name": null,
+        "oauth_redirect_host": null,
+        "revocation_reason": null,
+        "revoked_at": null,
+        "revoked_by_user_id": null,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "user_id": "22222222-2222-4222-8222-222222222222"
+      },
+      "writer": "ai/ai-api-keys.service.ts#AiApiKeysService.revokeKey"
+    },
+    {
+      "action": "update",
+      "after": {
+        "authentication": "failed",
+        "reason": "invalid_key_format"
+      },
+      "before": null,
+      "writer": "ai/ai-api-keys.service.ts#AiApiKeysService.authenticatePresentedKey"
+    },
+    {
+      "action": "update",
+      "after": {
+        "authentication": "failed",
+        "key_prefix": "kdr_ab12",
+        "reason": "invalid_key"
+      },
+      "before": null,
+      "writer": "ai/ai-api-keys.service.ts#AiApiKeysService.authenticatePresentedKey"
+    },
+    {
+      "action": "update",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "created_by_user_id": "22222222-2222-4222-8222-222222222222",
+        "credential_kind": "api_key",
+        "expires_at": "2026-11-09T07:00:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "key_prefix": "kdr_ab12",
+        "label": "Laptop connector",
+        "last_used_at": "2026-11-09T07:00:00.000Z",
+        "mcp_allowed_capabilities": [
+          "search_all"
+        ],
+        "mcp_denied_capabilities": [],
+        "mcp_max_effect": "read",
+        "mcp_rate_limit_per_minute": 60,
+        "mcp_scopes": [
+          "mcp:tools:list"
+        ],
+        "oauth_client_id": null,
+        "oauth_client_name": null,
+        "oauth_redirect_host": null,
+        "revocation_reason": null,
+        "revoked_at": null,
+        "revoked_by_user_id": null,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "user_id": "22222222-2222-4222-8222-222222222222"
+      },
+      "before": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "created_by_user_id": "22222222-2222-4222-8222-222222222222",
+        "credential_kind": "api_key",
+        "expires_at": "2026-11-09T07:00:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "key_prefix": "kdr_ab12",
+        "label": "Laptop connector",
+        "last_used_at": null,
+        "mcp_allowed_capabilities": [
+          "search_all"
+        ],
+        "mcp_denied_capabilities": [],
+        "mcp_max_effect": "read",
+        "mcp_rate_limit_per_minute": 60,
+        "mcp_scopes": [
+          "mcp:tools:list"
+        ],
+        "oauth_client_id": null,
+        "oauth_client_name": null,
+        "oauth_redirect_host": null,
+        "revocation_reason": null,
+        "revoked_at": null,
+        "revoked_by_user_id": null,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "user_id": "22222222-2222-4222-8222-222222222222"
+      },
+      "writer": "ai/ai-api-keys.service.ts#AiApiKeysService.authenticatePresentedKey"
+    },
+    {
+      "action": "update",
+      "after": {
+        "authentication": "failed",
+        "reason": "revoked"
+      },
+      "before": null,
+      "writer": "ai/auth/mcp-api-key-auth.guard.ts#McpApiKeyAuthGuard.recordRefusedKeyAudit"
+    },
+    {
+      "action": "update",
+      "after": {
+        "authentication": "failed",
+        "reason": "expired"
+      },
+      "before": null,
+      "writer": "ai/auth/mcp-api-key-auth.guard.ts#McpApiKeyAuthGuard.recordRefusedKeyAudit"
+    },
+    {
+      "action": "update",
+      "after": {
+        "authentication": "failed",
+        "reason": "owner_not_allowed"
+      },
+      "before": null,
+      "writer": "ai/auth/mcp-api-key-auth.guard.ts#McpApiKeyAuthGuard.recordRefusedKeyAudit"
+    },
+    {
+      "action": "create",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "created_by_user_id": "22222222-2222-4222-8222-222222222222",
+        "credential_kind": "oauth",
+        "expires_at": "2026-11-09T07:00:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "key_prefix": "kdr_ab12",
+        "label": "Laptop connector",
+        "last_used_at": null,
+        "mcp_allowed_capabilities": [
+          "search_all"
+        ],
+        "mcp_denied_capabilities": [],
+        "mcp_max_effect": "read",
+        "mcp_rate_limit_per_minute": 60,
+        "mcp_scopes": [
+          "mcp:tools:list"
+        ],
+        "oauth": "granted",
+        "oauth_client_id": "c1a2b3",
+        "oauth_client_name": null,
+        "oauth_redirect_host": null,
+        "revocation_reason": null,
+        "revoked_at": null,
+        "revoked_by_user_id": null,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "user_id": "22222222-2222-4222-8222-222222222222"
+      },
+      "before": null,
+      "writer": "ai/oauth/mcp-oauth.service.ts#McpOAuthService.createGrant"
+    },
+    {
+      "action": "update",
+      "after": {
+        "expires_at": "2026-11-09T07:00:00.000Z",
+        "oauth": "refreshed"
+      },
+      "before": null,
+      "writer": "ai/oauth/mcp-oauth.service.ts#McpOAuthService.refresh"
+    }
+  ],
+  "ai_model_configs": [
+    {
+      "action": "update",
+      "after": {
+        "api_key_replaced": true,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "endpoint_url": null,
+        "has_api_key": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_default": true,
+        "llm_timeout_ms": 120000,
+        "messages_this_month": 0,
+        "model": "gpt-5-mini",
+        "name": "Team model",
+        "price_cache_read_eur_per_mtok": null,
+        "price_input_eur_per_mtok": 0.2,
+        "price_output_eur_per_mtok": 1.6,
+        "provider": "openai",
+        "reasoning_effort": "high",
+        "status": "archived",
+        "supports_vision": true,
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "used_by": {
+          "agents": [],
+          "chat": false
+        },
+        "validation_errors": []
+      },
+      "before": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "endpoint_url": null,
+        "has_api_key": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_default": false,
+        "llm_timeout_ms": 120000,
+        "messages_this_month": 0,
+        "model": "gpt-5-mini",
+        "name": "Team model",
+        "price_cache_read_eur_per_mtok": null,
+        "price_input_eur_per_mtok": 0.2,
+        "price_output_eur_per_mtok": 1.6,
+        "provider": "openai",
+        "reasoning_effort": "medium",
+        "status": "active",
+        "supports_vision": true,
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "used_by": {
+          "agents": [],
+          "chat": false
+        },
+        "validation_errors": []
+      },
+      "writer": "ai/ai-model-config.service.ts#AiModelConfigService.logAudit"
+    }
+  ],
+  "ai_settings": [
+    {
+      "action": "update",
+      "after": {
+        "builtin_provider": {
+          "accepted": true,
+          "accepted_at": "2026-11-02T09:30:00.000Z",
+          "accepted_by_name": "Ava Admin",
+          "in_use": true,
+          "key": "k1",
+          "location": "EU",
+          "name": "Included model",
+          "used_by_assistant": true
+        },
+        "chat_enabled": true,
+        "chat_model_config_id": "22222222-2222-4222-8222-222222222222",
+        "chat_ready": true,
+        "conversation_retention_days": 30,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "glpi_enabled": true,
+        "glpi_url": "https://glpi.example.test",
+        "glpi_user_token_replaced": true,
+        "has_glpi_app_token": false,
+        "has_glpi_user_token": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "mcp_enabled": true,
+        "mcp_key_max_lifetime_days": 90,
+        "provider_secret_writable": true,
+        "provider_validation_codes": [],
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "web_search_enabled": true
+      },
+      "before": {
+        "builtin_provider": {
+          "accepted": true,
+          "accepted_at": "2026-11-02T09:30:00.000Z",
+          "accepted_by_name": "Ava Admin",
+          "in_use": true,
+          "key": "k1",
+          "location": "EU",
+          "name": "Included model",
+          "used_by_assistant": true
+        },
+        "chat_enabled": true,
+        "chat_model_config_id": "22222222-2222-4222-8222-222222222222",
+        "chat_ready": true,
+        "conversation_retention_days": 180,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "glpi_enabled": true,
+        "glpi_url": "https://glpi.example.test",
+        "has_glpi_app_token": false,
+        "has_glpi_user_token": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "mcp_enabled": false,
+        "mcp_key_max_lifetime_days": 90,
+        "provider_secret_writable": true,
+        "provider_validation_codes": [],
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "web_search_enabled": false
+      },
+      "writer": "ai/ai-settings.service.ts#AiSettingsService.update"
+    },
+    {
+      "action": "update",
+      "after": {
+        "builtin_provider": {
+          "accepted": false,
+          "accepted_at": null,
+          "accepted_by_name": null,
+          "in_use": false,
+          "key": "k1",
+          "location": "EU",
+          "name": "Included model",
+          "used_by_assistant": false
+        },
+        "chat_enabled": true,
+        "chat_model_config_id": "22222222-2222-4222-8222-222222222222",
+        "chat_ready": true,
+        "conversation_retention_days": 30,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "glpi_enabled": true,
+        "glpi_url": "https://glpi.example.test",
+        "glpi_user_token_replaced": true,
+        "has_glpi_app_token": false,
+        "has_glpi_user_token": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "mcp_enabled": true,
+        "mcp_key_max_lifetime_days": 90,
+        "provider_secret_writable": true,
+        "provider_validation_codes": [],
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "web_search_enabled": true
+      },
+      "before": {
+        "builtin_provider": {
+          "accepted": false,
+          "accepted_at": null,
+          "accepted_by_name": null,
+          "in_use": false,
+          "key": "k1",
+          "location": "EU",
+          "name": "Included model",
+          "used_by_assistant": false
+        },
+        "chat_enabled": true,
+        "chat_model_config_id": "22222222-2222-4222-8222-222222222222",
+        "chat_ready": true,
+        "conversation_retention_days": 180,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "glpi_enabled": true,
+        "glpi_url": "https://glpi.example.test",
+        "has_glpi_app_token": false,
+        "has_glpi_user_token": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "mcp_enabled": false,
+        "mcp_key_max_lifetime_days": 90,
+        "provider_secret_writable": true,
+        "provider_validation_codes": [],
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "web_search_enabled": false
+      },
+      "writer": "ai/ai-settings.service.ts#AiSettingsService.update"
+    }
+  ],
+  "allocation_rules": [
+    {
+      "action": "update",
+      "after": {
+        "company_ids": [
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        "fiscal_year": 2026,
+        "method": "turnover",
+        "mode": "manual_company",
+        "status": "inactive"
+      },
+      "before": {
+        "company_ids": null,
+        "fiscal_year": 2026,
+        "method": "headcount",
+        "mode": "auto",
+        "status": "active"
+      },
+      "writer": "spend/allocation-rules.service.ts#AllocationRulesService.setTenantMethod"
+    }
+  ],
+  "auth": [
+    {
+      "action": "login",
+      "after": {
+        "ip": "192.0.2.10",
+        "user_agent": "Mozilla/5.0"
+      },
+      "before": null,
+      "writer": "audit/security-events.ts#authEventEntry"
+    }
+  ],
+  "business_process_categories": [
+    {
+      "action": "create",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": true,
+        "is_default": false,
+        "name": "Support",
+        "sort_order": 2,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": null,
+      "legacy": "0743966f5",
+      "writer": "business-processes/business-process-categories.service.ts:75"
+    },
+    {
+      "action": "update",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": true,
+        "is_default": true,
+        "name": "Core support",
+        "sort_order": 1,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": true,
+        "is_default": false,
+        "name": "Support",
+        "sort_order": 2,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "legacy": "0743966f5",
+      "writer": "business-processes/business-process-categories.service.ts:118"
+    },
+    {
+      "action": "delete",
+      "after": null,
+      "before": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": true,
+        "is_default": false,
+        "name": "Support",
+        "sort_order": 2,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "legacy": "0743966f5",
+      "writer": "business-processes/business-process-categories.service.ts:144"
+    }
+  ],
+  "chart_of_accounts": [
+    {
+      "action": "create",
+      "after": {
+        "code": "FR-PCG",
+        "country_iso": "FR",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_consolidation": false,
+        "is_default": true,
+        "is_global_default": false,
+        "name": "Plan comptable g\u00e9n\u00e9ral",
+        "scope": "COUNTRY",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": null,
+      "writer": "accounts/chart-of-accounts.service.ts#ChartOfAccountsService.create"
+    },
+    {
+      "action": "update",
+      "after": {
+        "code": "FR-PCG",
+        "country_iso": "FR",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_consolidation": true,
+        "is_default": false,
+        "is_global_default": false,
+        "name": "PCG 2026",
+        "scope": "COUNTRY",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": {
+        "code": "FR-PCG",
+        "country_iso": "FR",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_consolidation": false,
+        "is_default": true,
+        "is_global_default": false,
+        "name": "Plan comptable g\u00e9n\u00e9ral",
+        "scope": "COUNTRY",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "writer": "accounts/chart-of-accounts.service.ts#ChartOfAccountsService.update"
+    },
+    {
+      "action": "delete",
+      "after": null,
+      "before": {
+        "code": "FR-PCG",
+        "country_iso": null,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_consolidation": false,
+        "is_default": false,
+        "is_global_default": false,
+        "name": "Plan comptable g\u00e9n\u00e9ral",
+        "scope": "GLOBAL",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "writer": "accounts/chart-of-accounts.service.ts#ChartOfAccountsService.delete"
+    }
+  ],
+  "coa_template_accounts": [
+    {
+      "writer": "admin/coa-templates/admin-coa-templates.service.ts#AdminCoaTemplatesService.createAccount",
+      "action": "create",
+      "before": null,
+      "after": {
+        "account_number": 606300,
+        "account_name": "Fournitures d'entretien",
+        "native_name": null,
+        "description": null,
+        "consolidation_account_number": 6000,
+        "consolidation_account_name": "Purchases",
+        "consolidation_account_description": null,
+        "status": "enabled",
+        "nature": "opex"
+      }
+    },
+    {
+      "writer": "admin/coa-templates/admin-coa-templates.service.ts#AdminCoaTemplatesService.updateAccount",
+      "action": "update",
+      "before": {
+        "account_number": 606100,
+        "account_name": "Fournitures",
+        "native_name": "Fournitures non stockables",
+        "description": "Small supplies",
+        "consolidation_account_number": 6000,
+        "consolidation_account_name": "Purchases",
+        "consolidation_account_description": null,
+        "status": "enabled",
+        "nature": "opex"
+      },
+      "after": {
+        "account_number": 606100,
+        "account_name": "Petites fournitures",
+        "native_name": "Fournitures non stockables",
+        "description": "Small supplies",
+        "consolidation_account_number": 6000,
+        "consolidation_account_name": "Purchases",
+        "consolidation_account_description": null,
+        "status": "enabled",
+        "nature": "opex"
+      }
+    },
+    {
+      "writer": "admin/coa-templates/admin-coa-templates.service.ts#AdminCoaTemplatesService.deleteAccount",
+      "action": "delete",
+      "before": {
+        "account_number": 606300,
+        "account_name": "Fournitures d'entretien",
+        "native_name": null,
+        "description": null,
+        "consolidation_account_number": 6000,
+        "consolidation_account_name": "Purchases",
+        "consolidation_account_description": null,
+        "status": "enabled",
+        "nature": "opex"
+      },
+      "after": null
+    },
+    {
+      "writer": "admin/coa-templates/admin-coa-templates.service.ts#AdminCoaTemplatesService.bulkDeleteAccounts",
+      "action": "delete",
+      "before": [
+        {
+          "account_number": 606100,
+          "account_name": "Petites fournitures",
+          "native_name": "Fournitures non stockables",
+          "description": "Small supplies",
+          "consolidation_account_number": 6000,
+          "consolidation_account_name": "Purchases",
+          "consolidation_account_description": null,
+          "status": "enabled",
+          "nature": "opex"
+        },
+        {
+          "account_number": 606400,
+          "account_name": "Fournitures administratives",
+          "native_name": null,
+          "description": "Small supplies",
+          "consolidation_account_number": 6000,
+          "consolidation_account_name": "Purchases",
+          "consolidation_account_description": null,
+          "status": "enabled",
+          "nature": "opex"
+        }
+      ],
+      "after": null
+    }
+  ],
+  "coa_templates": [
+    {
+      "action": "create",
+      "after": {
+        "country_iso": "FR",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "csv_payload_length": 18234,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_global": false,
+        "loaded_by_default": true,
+        "template_code": "PCG",
+        "template_name": "Plan comptable g\u00e9n\u00e9ral",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "version": "2026"
+      },
+      "before": null,
+      "writer": "admin/coa-templates/admin-coa-templates.service.ts#AdminCoaTemplatesService.create"
+    },
+    {
+      "action": "update",
+      "after": {
+        "country_iso": "FR",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "csv_payload_length": 19001,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_global": false,
+        "loaded_by_default": false,
+        "template_code": "PCG",
+        "template_name": "Plan comptable g\u00e9n\u00e9ral",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "version": "2027"
+      },
+      "before": {
+        "country_iso": "FR",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "csv_payload_length": 18234,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_global": false,
+        "loaded_by_default": true,
+        "template_code": "PCG",
+        "template_name": "Plan comptable g\u00e9n\u00e9ral",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "version": "2026"
+      },
+      "writer": "admin/coa-templates/admin-coa-templates.service.ts#AdminCoaTemplatesService.update"
+    },
+    {
+      "action": "delete",
+      "after": null,
+      "before": {
+        "country_iso": "FR",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "csv_payload_length": 18234,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_global": false,
+        "loaded_by_default": true,
+        "template_code": "PCG",
+        "template_name": "Plan comptable g\u00e9n\u00e9ral",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "version": "2026"
+      },
+      "writer": "admin/coa-templates/admin-coa-templates.service.ts#AdminCoaTemplatesService.delete"
+    }
+  ],
+  "contract_tasks": [
+    {
+      "action": "create",
+      "after": {
+        "assignee_user_id": "22222222-2222-4222-8222-222222222222",
+        "category_id": null,
+        "company_id": null,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "creator_id": "22222222-2222-4222-8222-222222222222",
+        "description": "<p>Renew the licence</p>",
+        "due_date": "2026-11-30",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "item_number": 12,
+        "labels": [
+          "renewal"
+        ],
+        "owner_ids": [
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        "phase_id": null,
+        "priority_level": "high",
+        "related_object_id": "11111111-1111-4111-8111-111111111111",
+        "related_object_type": "contract",
+        "source_id": null,
+        "start_date": "2026-11-02",
+        "status": "open",
+        "stream_id": null,
+        "task_type_id": null,
+        "title": "Renew the licence",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "viewer_ids": []
+      },
+      "before": null,
+      "legacy": "86eeb0336",
+      "writer": "contracts/contracts.service.ts:1117"
+    },
+    {
+      "action": "update",
+      "after": {
+        "assignee_user_id": "22222222-2222-4222-8222-222222222222",
+        "category_id": null,
+        "company_id": null,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "creator_id": "22222222-2222-4222-8222-222222222222",
+        "description": "<p>Renew the licence</p>",
+        "due_date": "2026-11-30",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "item_number": 12,
+        "labels": [
+          "renewal"
+        ],
+        "owner_ids": [
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        "phase_id": null,
+        "priority_level": "high",
+        "related_object_id": "11111111-1111-4111-8111-111111111111",
+        "related_object_type": "contract",
+        "source_id": null,
+        "start_date": "2026-11-02",
+        "status": "done",
+        "stream_id": null,
+        "task_type_id": null,
+        "title": "Renew the licence",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "viewer_ids": []
+      },
+      "before": null,
+      "legacy": "86eeb0336",
+      "writer": "contracts/contracts.service.ts:1122"
+    },
+    {
+      "action": "create",
+      "after": {
+        "assignee_user_id": "22222222-2222-4222-8222-222222222222",
+        "category_id": null,
+        "company_id": null,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "creator_id": "22222222-2222-4222-8222-222222222222",
+        "description": "<p>Renew the licence</p>",
+        "due_date": "2026-11-30",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "item_number": 12,
+        "labels": [],
+        "owner_ids": [],
+        "phase_id": null,
+        "priority_level": "high",
+        "related_object_id": "11111111-1111-4111-8111-111111111111",
+        "related_object_type": "contract",
+        "source_id": null,
+        "start_date": "2026-11-02",
+        "status": "open",
+        "stream_id": null,
+        "task_type_id": null,
+        "title": "Renew the licence",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "viewer_ids": []
+      },
+      "before": null,
+      "legacy": "86eeb0336",
+      "writer": "contracts/contracts.service.ts:1117"
+    }
+  ],
+  "currency_rate_sets": [
+    {
+      "action": "update",
+      "after": {
+        "currency": "USD",
+        "fiscal_year": 2026,
+        "rate": 1.1,
+        "source": "manual"
+      },
+      "before": {
+        "currency": "USD",
+        "fiscal_year": 2026,
+        "rate": 1.08,
+        "source": "world-bank-annual"
+      },
+      "writer": "currency/manual-rates.service.ts#ManualRatesService.setManualRate"
+    }
+  ],
+  "document_types": [
+    {
+      "action": "create",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "description": "How we run it",
+        "display_order": 2,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": true,
+        "is_default": false,
+        "is_system": false,
+        "name": "Procedure",
+        "system_key": null,
+        "template_content": "<h1>Steps</h1>",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": null,
+      "writer": "knowledge/knowledge.service.ts#KnowledgeService.createType"
+    },
+    {
+      "action": "update",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "description": "How we run it",
+        "display_order": 3,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": false,
+        "is_default": false,
+        "is_system": false,
+        "name": "Runbook",
+        "system_key": null,
+        "template_content": "<h1>Steps</h1>",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "description": "How we run it",
+        "display_order": 2,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": true,
+        "is_default": false,
+        "is_system": false,
+        "name": "Procedure",
+        "system_key": null,
+        "template_content": "<h1>Steps</h1>",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "writer": "knowledge/knowledge.service.ts#KnowledgeService.updateType"
+    }
+  ],
+  "export": [
+    {
+      "action": "export",
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/suppliers/export",
+        "query": {
+          "format": "xlsx",
+          "scope": "all"
+        },
+        "resource": "suppliers",
+        "rows": 42,
+        "user_agent": "Mozilla/5.0"
+      },
+      "before": null,
+      "writer": "audit/security-events.ts#exportEventEntry"
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/audit-logs/export",
+        "query": {
+          "format": "csv",
+          "q": "Ava",
+          "sort": "created_at:DESC"
+        },
+        "resource": "audit-logs",
+        "rows": 2589,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/budget-lines/budget-operations/copy/export",
+        "query": {
+          "allocations": "true",
+          "amounts": "true",
+          "destinationColumn": "budget",
+          "destinationYear": "2027",
+          "format": "xlsx",
+          "language": "fr",
+          "overwrite": "false",
+          "percentageIncrease": "3",
+          "scope": "all",
+          "sourceColumn": "landing",
+          "sourceYear": "2026",
+          "tz": "Europe/Paris"
+        },
+        "resource": "budget-lines/budget-operations/copy",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/master-data-operations/copy/export",
+        "query": {
+          "companyMetrics": "headcount,it_users",
+          "destinationYear": "2027",
+          "format": "xlsx",
+          "includeCompanies": "true",
+          "includeDepartments": "false",
+          "language": "fr",
+          "sourceYear": "2026",
+          "tz": "Europe/Paris"
+        },
+        "resource": "master-data-operations/copy",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/budget-lines/budget-operations/clear-column/export",
+        "query": {
+          "column": "forecast",
+          "format": "xlsx",
+          "language": "fr",
+          "scope": "all",
+          "tz": "Europe/Paris",
+          "year": "2027"
+        },
+        "resource": "budget-lines/budget-operations/clear-column",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/budget-lines/budget-file/export",
+        "query": {
+          "amountYears": "2025,2026",
+          "columns": "budget,actual",
+          "detail": "yearly",
+          "filters": "{\"nature\":{\"filterType\":\"set\",\"values\":[\"opex\"]}}",
+          "format": "csv",
+          "language": "en",
+          "status": "enabled"
+        },
+        "resource": "budget-lines/budget-file",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/users/export",
+        "query": {
+          "language": "en",
+          "scope": "template"
+        },
+        "resource": "users",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "ip": "192.0.2.10",
+        "path": "/knowledge/DOC-4/export",
+        "query": {},
+        "resource": "knowledge",
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/budget-lines/budget-file/export",
+        "query": {
+          "format": "xlsx",
+          "language": "fr",
+          "tz": "Europe/Paris"
+        },
+        "resource": "budget-lines/budget-file",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/applications/export",
+        "query": {
+          "fields": "id,name,description,category,supplier_name",
+          "filters": "{\"lifecycle\":{\"filterType\":\"set\",\"values\":[\"active\"]}}",
+          "format": "xlsx",
+          "language": "en",
+          "scope": "data",
+          "sort": "name:asc"
+        },
+        "resource": "applications",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/budget-lines/budget-file/export",
+        "query": {
+          "amountYears": "2026",
+          "columns": "budget",
+          "detail": "yearly",
+          "format": "xlsx",
+          "language": "fr",
+          "status": "enabled"
+        },
+        "resource": "budget-lines/budget-file",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/budget-lines/budget-file/export",
+        "query": {
+          "amountYears": "2026",
+          "columns": "budget",
+          "detail": "yearly",
+          "format": "xlsx",
+          "language": "fr",
+          "q": "Oracle licence",
+          "status": "enabled"
+        },
+        "resource": "budget-lines/budget-file",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/spend-items/budget-file/export",
+        "query": {
+          "all": "true",
+          "amountYears": "2026",
+          "columns": "revision",
+          "detail": "yearly",
+          "format": "csv",
+          "language": "en"
+        },
+        "resource": "spend-items/budget-file",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/analytics/export",
+        "query": {
+          "axis": "44444444-4444-4444-8444-444444444444",
+          "detail": "lines",
+          "endYear": "2027",
+          "format": "xlsx",
+          "language": "fr",
+          "measure": "amount",
+          "metric": "budget",
+          "scope": "all",
+          "startYear": "2025",
+          "tz": "Europe/Paris"
+        },
+        "resource": "reports/budget/analytics",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/applications/export",
+        "query": {
+          "format": "xlsx",
+          "language": "en"
+        },
+        "resource": "applications",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/reports/chargeback/global/export",
+        "query": {
+          "format": "xlsx",
+          "language": "fr",
+          "metric": "budget",
+          "scope": "all",
+          "tz": "Europe/Paris",
+          "year": "2026"
+        },
+        "resource": "reports/chargeback/global",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/applications/export",
+        "query": {
+          "filters": "{\"lifecycle\":{\"filterType\":\"set\",\"values\":[\"active\"]}}",
+          "format": "xlsx",
+          "language": "en",
+          "scope": "data",
+          "sort": "name:asc"
+        },
+        "resource": "applications",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/incidents/export",
+        "query": {
+          "format": "xlsx",
+          "language": "fr",
+          "rows": "list",
+          "scope": "data"
+        },
+        "resource": "incidents",
+        "rows": 12,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/increases-decreases/export",
+        "query": {
+          "analytics": "000000a1-0000-4000-8000-0000000000a1:000000b1-0000-4000-8000-0000000000b1,000000a2-0000-4000-8000-0000000000a2:none",
+          "costCenter": "000000c1-0000-4000-8000-0000000000c1",
+          "destinationMetric": "budget",
+          "destinationYear": "2027",
+          "direction": "increase",
+          "excludeIds": "000000d1-0000-4000-8000-0000000000d1,000000d2-0000-4000-8000-0000000000d2",
+          "format": "xlsx",
+          "language": "en",
+          "scope": "all",
+          "sourceMetric": "budget",
+          "sourceYear": "2026",
+          "top": "10",
+          "tz": "Europe/Paris"
+        },
+        "resource": "reports/budget/increases-decreases",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/analytics/export",
+        "query": {
+          "axis": "000000a1-0000-4000-8000-0000000000a1",
+          "endYear": "2027",
+          "excludeValues": "000000b1-0000-4000-8000-0000000000b1",
+          "format": "xlsx",
+          "language": "en",
+          "metric": "budget",
+          "startYear": "2026"
+        },
+        "resource": "reports/budget/analytics",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/staffing/export",
+        "query": {
+          "format": "xlsx",
+          "group": "axis:000000a1-0000-4000-8000-0000000000a1",
+          "language": "en",
+          "metric": "budget",
+          "year": "2026"
+        },
+        "resource": "reports/budget/staffing",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/accounts/export",
+        "query": {
+          "coaId": "000000e1-0000-4000-8000-0000000000e1",
+          "format": "csv",
+          "scope": "data"
+        },
+        "resource": "accounts",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/tasks/export",
+        "query": {
+          "format": "csv",
+          "related_object_id": "000000f1-0000-4000-8000-0000000000f1",
+          "related_object_type": "project",
+          "scope": "data"
+        },
+        "resource": "tasks",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/reports/chargeback/company/export",
+        "query": {
+          "companyId": "00000101-0000-4000-8000-000000000101",
+          "format": "xlsx",
+          "language": "en",
+          "metric": "budget",
+          "year": "2026"
+        },
+        "resource": "reports/chargeback/company",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/reports/weekly/export",
+        "query": {
+          "categoryIds": "00000111-0000-4000-8000-000000000111",
+          "endDate": "2026-11-30",
+          "format": "xlsx",
+          "projectIds": "00000112-0000-4000-8000-000000000112,00000113-0000-4000-8000-000000000113",
+          "sourceIds": "00000114-0000-4000-8000-000000000114",
+          "startDate": "2026-11-23",
+          "streamIds": "00000115-0000-4000-8000-000000000115",
+          "taskTypeIds": "00000116-0000-4000-8000-000000000116",
+          "teamIds": "00000117-0000-4000-8000-000000000117",
+          "tz": "Europe/Paris"
+        },
+        "resource": "portfolio/reports/weekly",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/team-member-configs/skills-matrix/export",
+        "query": {
+          "employmentTypeId": "00000121-0000-4000-8000-000000000121",
+          "format": "xlsx",
+          "language": "en",
+          "teamId": "00000117-0000-4000-8000-000000000117"
+        },
+        "resource": "portfolio/team-member-configs/skills-matrix",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/suppliers/export",
+        "query": {
+          "filters": "{\"company_id\": {\"filterType\": \"set\", \"values\": [\"00000101-0000-4000-8000-000000000101\"]}}",
+          "format": "csv",
+          "scope": "data"
+        },
+        "resource": "suppliers",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/contracts/export",
+        "query": {
+          "format": "xlsx",
+          "scope": "data"
+        },
+        "resource": "contracts",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/ai/conversations/previews/import-file/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "tz": "Europe/Paris"
+        },
+        "resource": "ai/conversations/previews/import-file",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/applications/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "rows": "list",
+          "scope": "data"
+        },
+        "resource": "applications",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/assets/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "rows": "list",
+          "scope": "data"
+        },
+        "resource": "assets",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/assets/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "scope": "data",
+          "sort": "name:asc"
+        },
+        "resource": "assets",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/assets/export",
+        "query": {
+          "scope": "data"
+        },
+        "resource": "assets",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/audit-logs/export",
+        "query": {
+          "format": "csv",
+          "language": "en"
+        },
+        "resource": "audit-logs",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/audit-logs/export",
+        "query": {
+          "sort": "name:asc"
+        },
+        "resource": "audit-logs",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/budget-lines/budget-file/export",
+        "query": {
+          "detail": "yearly",
+          "format": "csv",
+          "language": "en"
+        },
+        "resource": "budget-lines/budget-file",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/budget-lines/budget-operations/clear-column/export",
+        "query": {
+          "column": "budget",
+          "format": "csv",
+          "language": "en",
+          "scope": "data",
+          "year": "2026"
+        },
+        "resource": "budget-lines/budget-operations/clear-column",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/companies/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "rows": "list"
+        },
+        "resource": "companies",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/contracts/compliance-register/export",
+        "query": {
+          "format": "csv",
+          "language": "en"
+        },
+        "resource": "contracts/compliance-register",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/contracts/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "rows": "list"
+        },
+        "resource": "contracts",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/projects/export",
+        "query": {
+          "filters": "{\"lifecycle\": {\"filterType\": \"set\", \"values\": [\"active\"]}}",
+          "format": "csv",
+          "language": "en",
+          "rows": "list",
+          "scope": "data",
+          "sort": "name:asc"
+        },
+        "resource": "portfolio/projects",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/projects/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "rows": "list"
+        },
+        "resource": "portfolio/projects",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/projects/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "rows": "list",
+          "scope": "data"
+        },
+        "resource": "portfolio/projects",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/reports/capacity-heatmap/export",
+        "query": {
+          "capacityMode": "historical",
+          "format": "csv",
+          "groupBy": "contributor",
+          "language": "en",
+          "statuses": "waiting_list",
+          "tz": "Europe/Paris"
+        },
+        "resource": "portfolio/reports/capacity-heatmap",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/reports/capacity-heatmap/export",
+        "query": {
+          "format": "csv",
+          "groupBy": "contributor",
+          "language": "en"
+        },
+        "resource": "portfolio/reports/capacity-heatmap",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/reports/roadmap/occupation/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "table": "lines"
+        },
+        "resource": "portfolio/reports/roadmap/occupation",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/reports/time-logged/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "months": "6"
+        },
+        "resource": "portfolio/reports/time-logged",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/reports/time-logged/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "months": "6",
+          "tz": "Europe/Paris"
+        },
+        "resource": "portfolio/reports/time-logged",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/requests/export",
+        "query": {
+          "filters": "{\"lifecycle\": {\"filterType\": \"set\", \"values\": [\"active\"]}}",
+          "format": "csv",
+          "language": "en",
+          "rows": "list",
+          "scope": "data",
+          "sort": "name:asc"
+        },
+        "resource": "portfolio/requests",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/requests/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "rows": "list",
+          "scope": "data"
+        },
+        "resource": "portfolio/requests",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/portfolio/team-members/skills-matrix/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "orientation": "contributors"
+        },
+        "resource": "portfolio/team-members/skills-matrix",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/columns-compare/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "selections": "2026:budget",
+          "yearGrouping": "true"
+        },
+        "resource": "reports/budget/columns-compare",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/comparison/export",
+        "query": {
+          "endYear": "2027",
+          "format": "csv",
+          "language": "en",
+          "metrics": "budget",
+          "scope": "data",
+          "startYear": "2025"
+        },
+        "resource": "reports/budget/comparison",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/consolidation/export",
+        "query": {
+          "endYear": "2027",
+          "format": "csv",
+          "language": "en",
+          "metric": "budget",
+          "scope": "data",
+          "startYear": "2025"
+        },
+        "resource": "reports/budget/consolidation",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/consolidation/export",
+        "query": {
+          "endYear": "2027",
+          "format": "csv",
+          "language": "en",
+          "metric": "budget",
+          "scope": "data",
+          "startYear": "2025",
+          "tz": "Europe/Paris"
+        },
+        "resource": "reports/budget/consolidation",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/cost-per-fte/export",
+        "query": {
+          "format": "csv",
+          "group": "00000201-0000-4000-8000-000000000201",
+          "language": "en",
+          "pairs": "2026:budget",
+          "scope": "data",
+          "view": "fte"
+        },
+        "resource": "reports/budget/cost-per-fte",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/increases-decreases/export",
+        "query": {
+          "analytics": "00000202-0000-4000-8000-000000000202",
+          "destinationMetric": "budget",
+          "destinationYear": "2027",
+          "direction": "increase",
+          "format": "csv",
+          "language": "en",
+          "measure": "amount",
+          "scope": "data",
+          "sourceMetric": "budget",
+          "sourceYear": "2026",
+          "top": "10",
+          "tz": "Europe/Paris"
+        },
+        "resource": "reports/budget/increases-decreases",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/increases-decreases/export",
+        "query": {
+          "destinationMetric": "budget",
+          "destinationYear": "2027",
+          "direction": "increase",
+          "format": "csv",
+          "language": "en",
+          "measure": "amount",
+          "scope": "data",
+          "sourceMetric": "budget",
+          "sourceYear": "2026",
+          "top": "10",
+          "tz": "Europe/Paris"
+        },
+        "resource": "reports/budget/increases-decreases",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/staffing/export",
+        "query": {
+          "format": "csv",
+          "group": "00000203-0000-4000-8000-000000000203",
+          "language": "en",
+          "metric": "budget",
+          "scope": "data",
+          "year": "2026"
+        },
+        "resource": "reports/budget/staffing",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/budget/top-lines/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "metric": "budget",
+          "scope": "data",
+          "top": "10",
+          "year": "2026"
+        },
+        "resource": "reports/budget/top-lines",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/chargeback/company/export",
+        "query": {
+          "companyId": "00000204-0000-4000-8000-000000000204",
+          "format": "csv",
+          "language": "en",
+          "metric": "budget",
+          "scope": "data",
+          "tz": "Europe/Paris",
+          "year": "2026"
+        },
+        "resource": "reports/chargeback/company",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/chargeback/global/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "metric": "budget",
+          "scope": "data",
+          "table": "lines",
+          "year": "2026"
+        },
+        "resource": "reports/chargeback/global",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/chargeback/global/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "metric": "budget",
+          "scope": "data",
+          "year": "2026"
+        },
+        "resource": "reports/chargeback/global",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/reports/chargeback/global/export",
+        "query": {
+          "format": "csv",
+          "metric": "budget",
+          "scope": "data",
+          "year": "2026"
+        },
+        "resource": "reports/chargeback/global",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/spend-items/budget-file/export",
+        "query": {
+          "format": "csv",
+          "language": "en"
+        },
+        "resource": "spend-items/budget-file",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/suppliers/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "rows": "list"
+        },
+        "resource": "suppliers",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/suppliers/export",
+        "query": {
+          "language": "en",
+          "scope": "data"
+        },
+        "resource": "suppliers",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/tasks/export",
+        "query": {
+          "filters": "{\"lifecycle\": {\"filterType\": \"set\", \"values\": [\"active\"]}}",
+          "format": "csv",
+          "language": "en",
+          "rows": "list",
+          "scope": "data",
+          "sort": "name:asc"
+        },
+        "resource": "tasks",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "xlsx",
+        "ip": "192.0.2.10",
+        "path": "/tasks/export",
+        "query": {
+          "filters": "{\"lifecycle\": {\"filterType\": \"set\", \"values\": [\"active\"]}}",
+          "language": "en",
+          "rows": "list",
+          "scope": "data",
+          "sort": "name:asc"
+        },
+        "resource": "tasks",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/tasks/export",
+        "query": {
+          "format": "csv",
+          "language": "en",
+          "rows": "list",
+          "scope": "data"
+        },
+        "resource": "tasks",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/technologies/reports/end-of-support/export",
+        "query": {
+          "format": "csv",
+          "horizon_months": "12",
+          "language": "en",
+          "list": "deadlines",
+          "tz": "Europe/Paris"
+        },
+        "resource": "technologies/reports/end-of-support",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/technologies/reports/end-of-support/export",
+        "query": {
+          "format": "csv",
+          "language": "en"
+        },
+        "resource": "technologies/reports/end-of-support",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/vulnerabilities/export",
+        "query": {
+          "format": "csv",
+          "language": "en"
+        },
+        "resource": "vulnerabilities",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    },
+    {
+      "writer": "audit/security-events.ts#exportEventEntry",
+      "action": "export",
+      "before": null,
+      "after": {
+        "format": "csv",
+        "ip": "192.0.2.10",
+        "path": "/contracts/export",
+        "query": {
+          "filters": {
+            "company_id": {
+              "filterType": "set",
+              "values": [
+                "00000301-0000-4000-8000-000000000301"
+              ]
+            }
+          },
+          "format": "csv",
+          "scope": "data"
+        },
+        "resource": "contracts",
+        "rows": 3,
+        "user_agent": "Mozilla/5.0"
+      }
+    }
+  ],
+  "freeze_states": [
+    {
+      "action": "update",
+      "after": {
+        "budget_year": 2026,
+        "column": "budget",
+        "is_frozen": true,
+        "scope": "opex"
+      },
+      "before": {
+        "budget_year": 2026,
+        "column": "budget",
+        "is_frozen": false,
+        "scope": "opex"
+      },
+      "writer": "freeze/freeze.service.ts#FreezeService.freeze"
+    }
+  ],
+  "import": [
+    {
+      "action": "import",
+      "after": {
+        "filename": "suppliers.csv",
+        "inserted": 10,
+        "list": "suppliers",
+        "rows": 12,
+        "unchanged": 1,
+        "updated": 1
+      },
+      "before": null,
+      "writer": "audit/security-events.ts#importEventEntry"
+    }
+  ],
+  "installation_ai_settings": [
+    {
+      "action": "update",
+      "after": {
+        "chat_max_tokens": 32000,
+        "ticket_max_image_bytes": 10485760,
+        "ticket_max_images": 3,
+        "web_search_key_replaced": true,
+        "web_search_key_set": true
+      },
+      "before": {
+        "chat_max_tokens": 16384,
+        "ticket_max_image_bytes": 20971520,
+        "ticket_max_images": 5,
+        "web_search_key_set": false
+      },
+      "writer": "installation/installation-settings.service.ts#InstallationSettingsService.update"
+    }
+  ],
+  "notification_preferences": [
+    {
+      "action": "update",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "emails_enabled": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "timezone": "America/New_York",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "user_id": "22222222-2222-4222-8222-222222222222",
+        "weekly_review_day": 4,
+        "weekly_review_enabled": true,
+        "weekly_review_hour": 17,
+        "weekly_review_last_sent_at": "2026-11-09T07:00:00.000Z",
+        "workspace_settings": {
+          "budget": {
+            "comments": false,
+            "enabled": true,
+            "expiration_warnings": true,
+            "status_changes": false
+          },
+          "portfolio": {
+            "comments": false,
+            "enabled": true,
+            "status_changes": true,
+            "team_additions": true,
+            "team_changes_as_lead": false
+          },
+          "tasks": {
+            "as_assignee": true,
+            "as_requestor": false,
+            "as_viewer": false,
+            "comments": true,
+            "enabled": true,
+            "status_changes": true
+          }
+        }
+      },
+      "before": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "emails_enabled": false,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "timezone": "Europe/Paris",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "user_id": "22222222-2222-4222-8222-222222222222",
+        "weekly_review_day": 1,
+        "weekly_review_enabled": false,
+        "weekly_review_hour": 8,
+        "weekly_review_last_sent_at": null,
+        "workspace_settings": {
+          "budget": {
+            "comments": false,
+            "enabled": false,
+            "expiration_warnings": true,
+            "status_changes": false
+          },
+          "portfolio": {
+            "comments": false,
+            "enabled": true,
+            "status_changes": true,
+            "team_additions": true,
+            "team_changes_as_lead": false
+          },
+          "tasks": {
+            "as_assignee": true,
+            "as_requestor": false,
+            "as_viewer": false,
+            "comments": true,
+            "enabled": true,
+            "status_changes": true
+          }
+        }
+      },
+      "writer": "notifications/notification-preferences.service.ts#NotificationPreferencesService.updateForUser"
+    },
+    {
+      "action": "update",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "emails_enabled": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "timezone": "America/New_York",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "user_id": "22222222-2222-4222-8222-222222222222",
+        "weekly_review_day": 4,
+        "weekly_review_enabled": true,
+        "weekly_review_hour": 17,
+        "weekly_review_last_sent_at": "2026-11-09T07:00:00.000Z",
+        "workspace_settings": {
+          "budget": {
+            "comments": false,
+            "enabled": true,
+            "expiration_warnings": true,
+            "status_changes": false
+          },
+          "portfolio": {
+            "comments": false,
+            "enabled": true,
+            "status_changes": true,
+            "team_additions": true,
+            "team_changes_as_lead": false
+          },
+          "tasks": {
+            "as_assignee": true,
+            "as_requestor": false,
+            "as_viewer": false,
+            "comments": true,
+            "enabled": true,
+            "status_changes": true
+          },
+          "technologies": {
+            "enabled": true,
+            "vulnerabilities": false
+          }
+        }
+      },
+      "before": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "emails_enabled": false,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "timezone": "Europe/Paris",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "user_id": "22222222-2222-4222-8222-222222222222",
+        "weekly_review_day": 1,
+        "weekly_review_enabled": false,
+        "weekly_review_hour": 8,
+        "weekly_review_last_sent_at": null,
+        "workspace_settings": {
+          "budget": {
+            "comments": false,
+            "enabled": false,
+            "expiration_warnings": true,
+            "status_changes": false
+          },
+          "portfolio": {
+            "comments": false,
+            "enabled": true,
+            "status_changes": true,
+            "team_additions": true,
+            "team_changes_as_lead": false
+          },
+          "tasks": {
+            "as_assignee": true,
+            "as_requestor": false,
+            "as_viewer": false,
+            "comments": true,
+            "enabled": true,
+            "status_changes": true
+          },
+          "technologies": {
+            "enabled": true,
+            "vulnerabilities": true
+          }
+        }
+      },
+      "writer": "notifications/notification-preferences.service.ts#NotificationPreferencesService.updateForUser"
+    }
+  ],
+  "onboarding": [
+    {
+      "action": "onboarding.angle_chosen",
+      "after": {
+        "angle": "cartography",
+        "previous": "budget"
+      },
+      "before": null,
+      "writer": "onboarding/onboarding.service.ts#OnboardingService.setChoice"
+    },
+    {
+      "action": "onboarding.mode_chosen",
+      "after": {
+        "mode": "own_data",
+        "previous": "example"
+      },
+      "before": null,
+      "writer": "onboarding/onboarding.service.ts#OnboardingService.setChoice"
+    },
+    {
+      "action": "onboarding.step_done",
+      "after": {
+        "angle": "budget",
+        "automatic": true,
+        "mode": "example",
+        "step_key": "budget_overview"
+      },
+      "before": null,
+      "writer": "onboarding/onboarding.service.ts#OnboardingService.recordDone"
+    },
+    {
+      "action": "onboarding.completed",
+      "after": {
+        "angle": "portfolio",
+        "mode": "own_data"
+      },
+      "before": null,
+      "writer": "onboarding/onboarding.service.ts#OnboardingService.recordDone"
+    }
+  ],
+  "platform_ai_config": [
+    {
+      "action": "update",
+      "after": {
+        "api_key_replaced": true,
+        "disclosure_key": "k1",
+        "disclosure_location": "EU",
+        "disclosure_name": "Included model",
+        "endpoint_url": null,
+        "has_api_key": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "model": "gpt-5-mini",
+        "provider": "openai",
+        "rate_limit_tenant_per_minute": 60,
+        "rate_limit_user_per_hour": 100,
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "updated_by": "22222222-2222-4222-8222-222222222222"
+      },
+      "before": {
+        "disclosure_key": "k1",
+        "disclosure_location": "EU",
+        "disclosure_name": "Included model",
+        "endpoint_url": null,
+        "has_api_key": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "model": "gpt-5-mini",
+        "provider": "openai",
+        "rate_limit_tenant_per_minute": 60,
+        "rate_limit_user_per_hour": 200,
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "updated_by": "22222222-2222-4222-8222-222222222222"
+      },
+      "writer": "ai/platform/platform-ai-config.service.ts#PlatformAiConfigService.updateConfig"
+    }
+  ],
+  "platform_ai_plan_limits": [
+    {
+      "action": "update",
+      "after": {
+        "monthly_message_limit": 200
+      },
+      "before": {
+        "monthly_message_limit": 100
+      },
+      "writer": "ai/platform/platform-ai-config.service.ts#PlatformAiConfigService.updateFreeMessageLimit"
+    }
+  ],
+  "portfolio_activities": [
+    {
+      "action": "create",
+      "after": {
+        "author_id": "22222222-2222-4222-8222-222222222222",
+        "changed_fields": null,
+        "content": "<p>Looks good</p>",
+        "context": null,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "decision_outcome": null,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "project_id": null,
+        "request_id": null,
+        "task_id": "11111111-1111-4111-8111-111111111111",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "type": "comment",
+        "updated_at": null
+      },
+      "before": null,
+      "writer": "tasks/task-activities.service.ts#TaskActivitiesService.logActivityAuditIfNeeded"
+    }
+  ],
+  "portfolio_categories": [
+    {
+      "action": "create",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "description": "From the yearly plan",
+        "display_order": 1,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": true,
+        "is_system": false,
+        "name": "Strategic plan",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": null,
+      "writer": "portfolio/portfolio-classification.service.ts#PortfolioClassificationService.createCategory"
+    }
+  ],
+  "portfolio_criteria": [
+    {
+      "writer": "portfolio/portfolio-criteria.service.ts#PortfolioCriteriaService.create",
+      "action": "create",
+      "before": null,
+      "after": {
+        "tenant_id": "00000000-0000-4000-8000-000000000001",
+        "name": "Strategic fit",
+        "enabled": true,
+        "inverted": false,
+        "weight": "1.00",
+        "display_order": 0,
+        "system_key": null,
+        "id": "00000000-0000-4000-8000-000000000002",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "values": [
+          {
+            "tenant_id": "00000000-0000-4000-8000-000000000001",
+            "criterion_id": "00000000-0000-4000-8000-000000000002",
+            "label": "Low",
+            "position": 0,
+            "triggers_mandatory_bypass": false,
+            "id": "00000000-0000-4000-8000-000000000003",
+            "created_at": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "tenant_id": "00000000-0000-4000-8000-000000000001",
+            "criterion_id": "00000000-0000-4000-8000-000000000002",
+            "label": "High",
+            "position": 1,
+            "triggers_mandatory_bypass": false,
+            "id": "00000000-0000-4000-8000-000000000004",
+            "created_at": "2026-01-01T00:00:00.000Z"
+          }
+        ]
+      }
+    },
+    {
+      "writer": "portfolio/portfolio-criteria.service.ts#PortfolioCriteriaService.update",
+      "action": "update",
+      "before": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "name": "Strategic fit",
+        "system_key": null,
+        "enabled": true,
+        "inverted": false,
+        "weight": "1.00",
+        "display_order": 0,
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "values": [
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "tenant_id": "00000000-0000-4000-8000-000000000002",
+            "criterion_id": "00000000-0000-4000-8000-000000000001",
+            "label": "Low",
+            "position": 0,
+            "triggers_mandatory_bypass": false,
+            "created_at": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "tenant_id": "00000000-0000-4000-8000-000000000002",
+            "criterion_id": "00000000-0000-4000-8000-000000000001",
+            "label": "High",
+            "position": 1,
+            "triggers_mandatory_bypass": false,
+            "created_at": "2026-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      "after": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "name": "Strategic fit",
+        "system_key": null,
+        "enabled": true,
+        "inverted": true,
+        "weight": "1.00",
+        "display_order": 0,
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "values": [
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "tenant_id": "00000000-0000-4000-8000-000000000002",
+            "criterion_id": "00000000-0000-4000-8000-000000000001",
+            "label": "Low",
+            "position": 0,
+            "triggers_mandatory_bypass": false,
+            "created_at": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "tenant_id": "00000000-0000-4000-8000-000000000002",
+            "criterion_id": "00000000-0000-4000-8000-000000000001",
+            "label": "High",
+            "position": 1,
+            "triggers_mandatory_bypass": false,
+            "created_at": "2026-01-01T00:00:00.000Z"
+          }
+        ]
+      }
+    }
+  ],
+  "portfolio_employment_types": [
+    {
+      "action": "create",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "display_order": 1,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": true,
+        "is_system": false,
+        "name": "Contractor",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": null,
+      "writer": "portfolio/portfolio-employment-types.service.ts#PortfolioEmploymentTypesService.create"
+    }
+  ],
+  "portfolio_phase_templates": [
+    {
+      "writer": "portfolio/portfolio-phase-templates.service.ts#PortfolioPhaseTemplatesService.create",
+      "action": "create",
+      "before": null,
+      "after": {
+        "tenant_id": "00000000-0000-4000-8000-000000000001",
+        "name": "Delivery",
+        "is_system": false,
+        "sequence": 0,
+        "id": "00000000-0000-4000-8000-000000000002",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "items": [
+          {
+            "tenant_id": "00000000-0000-4000-8000-000000000001",
+            "template_id": "00000000-0000-4000-8000-000000000002",
+            "name": "Build",
+            "sequence": 0,
+            "has_milestone": true,
+            "milestone_name": "Go live",
+            "id": "00000000-0000-4000-8000-000000000003",
+            "created_at": "2026-01-01T00:00:00.000Z"
+          }
+        ]
+      }
+    },
+    {
+      "writer": "portfolio/portfolio-phase-templates.service.ts#PortfolioPhaseTemplatesService.update",
+      "action": "update",
+      "before": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "name": "Delivery",
+        "is_system": false,
+        "sequence": 0,
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "tenant_id": "00000000-0000-4000-8000-000000000002",
+            "template_id": "00000000-0000-4000-8000-000000000001",
+            "name": "Build",
+            "sequence": 0,
+            "has_milestone": true,
+            "milestone_name": "Go live",
+            "created_at": "2026-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      "after": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "name": "Delivery",
+        "is_system": false,
+        "sequence": 0,
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "tenant_id": "00000000-0000-4000-8000-000000000002",
+            "template_id": "00000000-0000-4000-8000-000000000001",
+            "name": "Build",
+            "sequence": 0,
+            "has_milestone": false,
+            "milestone_name": null,
+            "created_at": "2026-01-01T00:00:00.000Z"
+          }
+        ]
+      }
+    }
+  ],
+  "portfolio_settings": [
+    {
+      "action": "update",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "mandatory_bypass_enabled": true,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "mandatory_bypass_enabled": false,
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "writer": "portfolio/portfolio-settings.service.ts#PortfolioSettingsService.update"
+    }
+  ],
+  "portfolio_skills": [
+    {
+      "action": "create",
+      "after": {
+        "category": "Data",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "display_order": 0,
+        "enabled": true,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "name": "SQL",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": null,
+      "writer": "portfolio/portfolio-skills.service.ts#PortfolioSkillsService.create"
+    }
+  ],
+  "portfolio_sources": [
+    {
+      "action": "create",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "description": "From the yearly plan",
+        "display_order": 1,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": true,
+        "is_system": false,
+        "name": "Strategic plan",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": null,
+      "writer": "portfolio/portfolio-classification.service.ts#PortfolioClassificationService.createSource"
+    }
+  ],
+  "portfolio_streams": [
+    {
+      "action": "create",
+      "after": {
+        "__category_name": "Growth",
+        "category_id": "22222222-2222-4222-8222-222222222222",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "description": null,
+        "display_order": 0,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": true,
+        "name": "Growth stream",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": null,
+      "writer": "portfolio/portfolio-classification.service.ts#PortfolioClassificationService.createStream"
+    },
+    {
+      "action": "update",
+      "after": {
+        "category_id": "22222222-2222-4222-8222-222222222222",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "description": null,
+        "display_order": 0,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": false,
+        "name": "Run stream",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": {
+        "category_id": "22222222-2222-4222-8222-222222222222",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "description": null,
+        "display_order": 0,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": true,
+        "name": "Growth stream",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "writer": "portfolio/portfolio-classification.service.ts#PortfolioClassificationService.updateStream"
+    }
+  ],
+  "portfolio_task_types": [
+    {
+      "action": "create",
+      "after": {
+        "code": null,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "description": "From the yearly plan",
+        "display_order": 1,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": true,
+        "is_system": false,
+        "name": "Strategic plan",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": null,
+      "writer": "portfolio/portfolio-classification.service.ts#PortfolioClassificationService.createTaskType"
+    }
+  ],
+  "portfolio_team_member_configs": [
+    {
+      "action": "create",
+      "after": {
+        "areas_of_expertise": [
+          "Finance"
+        ],
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "default_category_id": "22222222-2222-4222-8222-222222222222",
+        "default_company_id": "22222222-2222-4222-8222-222222222222",
+        "default_source_id": "22222222-2222-4222-8222-222222222222",
+        "default_stream_id": "22222222-2222-4222-8222-222222222222",
+        "employment_type_id": "22222222-2222-4222-8222-222222222222",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "item_number": 4,
+        "manager_source": "manual",
+        "manager_user_id": "22222222-2222-4222-8222-222222222222",
+        "notes": "Part time",
+        "project_availability": "3",
+        "skills": [
+          "SQL"
+        ],
+        "team_id": "22222222-2222-4222-8222-222222222222",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "user_id": "22222222-2222-4222-8222-222222222222"
+      },
+      "before": null,
+      "writer": "portfolio/team-member-config.service.ts#TeamMemberConfigService.create"
+    },
+    {
+      "action": "update",
+      "after": {
+        "areas_of_expertise": [
+          "Finance"
+        ],
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "default_category_id": "22222222-2222-4222-8222-222222222222",
+        "default_company_id": "22222222-2222-4222-8222-222222222222",
+        "default_source_id": "22222222-2222-4222-8222-222222222222",
+        "default_stream_id": "22222222-2222-4222-8222-222222222222",
+        "employment_type_id": "22222222-2222-4222-8222-222222222222",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "item_number": 4,
+        "manager_source": "entra",
+        "manager_user_id": "22222222-2222-4222-8222-222222222222",
+        "notes": "Part time",
+        "project_availability": "5",
+        "skills": [
+          "SQL",
+          "Python"
+        ],
+        "team_id": "22222222-2222-4222-8222-222222222222",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "user_id": "22222222-2222-4222-8222-222222222222"
+      },
+      "before": {
+        "areas_of_expertise": [
+          "Finance"
+        ],
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "default_category_id": "22222222-2222-4222-8222-222222222222",
+        "default_company_id": "22222222-2222-4222-8222-222222222222",
+        "default_source_id": "22222222-2222-4222-8222-222222222222",
+        "default_stream_id": "22222222-2222-4222-8222-222222222222",
+        "employment_type_id": "22222222-2222-4222-8222-222222222222",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "item_number": 4,
+        "manager_source": "manual",
+        "manager_user_id": "22222222-2222-4222-8222-222222222222",
+        "notes": "Part time",
+        "project_availability": "3",
+        "skills": [
+          "SQL"
+        ],
+        "team_id": "22222222-2222-4222-8222-222222222222",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "user_id": "22222222-2222-4222-8222-222222222222"
+      },
+      "writer": "portfolio/team-member-config.service.ts#TeamMemberConfigService.update"
+    },
+    {
+      "action": "update",
+      "after": {
+        "areas_of_expertise": [],
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "default_category_id": "22222222-2222-4222-8222-222222222222",
+        "default_company_id": "22222222-2222-4222-8222-222222222222",
+        "default_source_id": "22222222-2222-4222-8222-222222222222",
+        "default_stream_id": "22222222-2222-4222-8222-222222222222",
+        "employment_type_id": "22222222-2222-4222-8222-222222222222",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "item_number": 4,
+        "manager_source": "entra",
+        "manager_user_id": "22222222-2222-4222-8222-222222222222",
+        "notes": "Part time",
+        "project_availability": "5",
+        "skills": [],
+        "team_id": "22222222-2222-4222-8222-222222222222",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "user_id": "22222222-2222-4222-8222-222222222222"
+      },
+      "before": {
+        "areas_of_expertise": [
+          "Finance"
+        ],
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "default_category_id": "22222222-2222-4222-8222-222222222222",
+        "default_company_id": "22222222-2222-4222-8222-222222222222",
+        "default_source_id": "22222222-2222-4222-8222-222222222222",
+        "default_stream_id": "22222222-2222-4222-8222-222222222222",
+        "employment_type_id": "22222222-2222-4222-8222-222222222222",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "item_number": 4,
+        "manager_source": "manual",
+        "manager_user_id": "22222222-2222-4222-8222-222222222222",
+        "notes": "Part time",
+        "project_availability": "3",
+        "skills": [
+          "SQL"
+        ],
+        "team_id": "22222222-2222-4222-8222-222222222222",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "user_id": "22222222-2222-4222-8222-222222222222"
+      },
+      "writer": "portfolio/team-member-config.service.ts#TeamMemberConfigService.update"
+    }
+  ],
+  "portfolio_teams": [
+    {
+      "action": "create",
+      "after": {
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "description": "Reports and pipelines",
+        "display_order": 0,
+        "id": "33333333-3333-4333-8333-333333333333",
+        "is_active": true,
+        "is_system": false,
+        "name": "Data team",
+        "parent_id": "22222222-2222-4222-8222-222222222222",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": null,
+      "writer": "portfolio/portfolio-teams.service.ts#PortfolioTeamsService.create"
+    }
+  ],
+  "spend_tasks": [
+    {
+      "action": "create",
+      "after": {
+        "assignee_user_id": "22222222-2222-4222-8222-222222222222",
+        "category_id": null,
+        "company_id": null,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "creator_id": "22222222-2222-4222-8222-222222222222",
+        "description": "<p>Renew the licence</p>",
+        "due_date": "2026-11-30",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "item_number": 12,
+        "labels": [
+          "renewal"
+        ],
+        "owner_ids": [
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        "phase_id": null,
+        "priority_level": "high",
+        "related_object_id": "11111111-1111-4111-8111-111111111111",
+        "related_object_type": "spend_item",
+        "source_id": null,
+        "start_date": "2026-11-02",
+        "status": "open",
+        "stream_id": null,
+        "task_type_id": null,
+        "title": "Renew the licence",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "viewer_ids": []
+      },
+      "before": null,
+      "legacy": "86eeb0336",
+      "writer": "spend/spend-tasks.service.ts:20"
+    },
+    {
+      "action": "update",
+      "after": {
+        "assignee_user_id": "22222222-2222-4222-8222-222222222222",
+        "category_id": null,
+        "company_id": null,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "creator_id": "22222222-2222-4222-8222-222222222222",
+        "description": "<p>Renew the licence</p>",
+        "due_date": "2026-11-30",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "item_number": 12,
+        "labels": [
+          "renewal"
+        ],
+        "owner_ids": [
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        "phase_id": null,
+        "priority_level": "normal",
+        "related_object_id": "11111111-1111-4111-8111-111111111111",
+        "related_object_type": "spend_item",
+        "source_id": null,
+        "start_date": "2026-11-02",
+        "status": "in_progress",
+        "stream_id": null,
+        "task_type_id": null,
+        "title": "Renew the licence",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "viewer_ids": []
+      },
+      "before": null,
+      "legacy": "86eeb0336",
+      "writer": "spend/spend-tasks.service.ts:26"
+    },
+    {
+      "action": "create",
+      "after": {
+        "assignee_user_id": "22222222-2222-4222-8222-222222222222",
+        "category_id": null,
+        "company_id": null,
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "creator_id": "22222222-2222-4222-8222-222222222222",
+        "description": "<p>Renew the licence</p>",
+        "due_date": "2026-11-30",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "item_number": 12,
+        "labels": [],
+        "owner_ids": [],
+        "phase_id": null,
+        "priority_level": "high",
+        "related_object_id": "11111111-1111-4111-8111-111111111111",
+        "related_object_type": "spend_item",
+        "source_id": null,
+        "start_date": "2026-11-02",
+        "status": "open",
+        "stream_id": null,
+        "task_type_id": null,
+        "title": "Renew the licence",
+        "updated_at": "2026-11-02T09:30:00.000Z",
+        "viewer_ids": []
+      },
+      "before": null,
+      "legacy": "86eeb0336",
+      "writer": "spend/spend-tasks.service.ts:20"
+    }
+  ],
+  "subscriptions": [
+    {
+      "action": "update",
+      "after": {
+        "active_seats": 12,
+        "amount": 120000,
+        "cancel_at": null,
+        "canceled_at": null,
+        "canceled_at_effective": null,
+        "collection_method": "charge_automatically",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "currency": "EUR",
+        "current_period_end": "2026-11-09T07:00:00.000Z",
+        "current_period_start": "2026-11-02T09:30:00.000Z",
+        "days_until_due": null,
+        "default_payment_method_brand": "visa",
+        "default_payment_method_id": "pm_123",
+        "default_payment_method_last4": "4242",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "last_payment_error_code": "card_declined",
+        "last_payment_error_message": "Your card was declined.",
+        "last_synced_at": "2026-11-02T09:30:00.000Z",
+        "latest_invoice_amount": 120000,
+        "latest_invoice_created": "2026-11-02T09:30:00.000Z",
+        "latest_invoice_currency": "EUR",
+        "latest_invoice_id": "in_123",
+        "latest_invoice_number": "K-0001",
+        "latest_invoice_pdf": "https://pay.example.test/in_123.pdf",
+        "latest_invoice_status": "open",
+        "latest_invoice_url": "https://pay.example.test/in_123",
+        "next_payment_at": "2026-11-09T07:00:00.000Z",
+        "notes": null,
+        "payment_mode": "card",
+        "plan_name": "Kadratis Cloud",
+        "seat_limit": null,
+        "status": "past_due",
+        "stripe_customer_id": "cus_123",
+        "stripe_price_id": "price_123",
+        "stripe_product_id": "prod_123",
+        "stripe_subscription_id": "sub_123",
+        "subscription_type": "annual",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "trial_end": null,
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "before": {
+        "active_seats": 12,
+        "amount": 120000,
+        "cancel_at": null,
+        "canceled_at": null,
+        "canceled_at_effective": null,
+        "collection_method": "charge_automatically",
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "currency": "EUR",
+        "current_period_end": "2026-11-09T07:00:00.000Z",
+        "current_period_start": "2026-11-02T09:30:00.000Z",
+        "days_until_due": null,
+        "default_payment_method_brand": "visa",
+        "default_payment_method_id": "pm_123",
+        "default_payment_method_last4": "4242",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "last_payment_error_code": null,
+        "last_payment_error_message": null,
+        "last_synced_at": "2026-11-02T09:30:00.000Z",
+        "latest_invoice_amount": 120000,
+        "latest_invoice_created": "2026-11-02T09:30:00.000Z",
+        "latest_invoice_currency": "EUR",
+        "latest_invoice_id": "in_123",
+        "latest_invoice_number": "K-0001",
+        "latest_invoice_pdf": "https://pay.example.test/in_123.pdf",
+        "latest_invoice_status": "paid",
+        "latest_invoice_url": "https://pay.example.test/in_123",
+        "next_payment_at": "2026-11-09T07:00:00.000Z",
+        "notes": null,
+        "payment_mode": "card",
+        "plan_name": "Kadratis Cloud",
+        "seat_limit": null,
+        "status": "active",
+        "stripe_customer_id": "cus_123",
+        "stripe_price_id": "price_123",
+        "stripe_product_id": "prod_123",
+        "stripe_subscription_id": "sub_123",
+        "subscription_type": "annual",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "trial_end": null,
+        "updated_at": "2026-11-02T09:30:00.000Z"
+      },
+      "writer": "billing/stripe-webhook.service.ts#StripeWebhookService.applyEventToTenant"
+    },
+    {
+      "writer": "billing/billing.service.ts#BillingService.changePlan",
+      "action": "update",
+      "before": {
+        "stripe_subscription_id": "sub_1",
+        "scheduled_change": null
+      },
+      "after": {
+        "stripe_subscription_id": "sub_1",
+        "scheduled_change": {
+          "interval": "monthly",
+          "effective_at": "2026-01-01T00:00:00.000Z"
+        }
+      }
+    },
+    {
+      "action": "update",
+      "after": {
+        "latest_invoice_id": "in_123",
+        "latest_invoice_status": "paid",
+        "payment": "paid"
+      },
+      "before": {
+        "latest_invoice_id": "in_123",
+        "latest_invoice_status": "open"
+      },
+      "writer": "billing/billing.service.ts#BillingService.chargeOpenInvoice"
+    },
+    {
+      "writer": "billing/billing.service.ts#BillingService.releaseScheduledChange",
+      "action": "update",
+      "before": {
+        "stripe_subscription_id": "sub_1",
+        "scheduled_change": {
+          "interval": "monthly",
+          "effective_at": "2026-01-01T00:00:00.000Z"
+        }
+      },
+      "after": {
+        "stripe_subscription_id": "sub_1",
+        "scheduled_change": null
+      }
+    }
+  ],
+  "tenants": [
+    {
+      "action": "update",
+      "after": {
+        "accounts_made_local": 4,
+        "entra_tenant_id": null,
+        "sso_enabled": false,
+        "sso_provider": "none"
+      },
+      "before": {
+        "entra_tenant_id": "22222222-2222-4222-8222-222222222222",
+        "sso_enabled": true,
+        "sso_provider": "entra"
+      },
+      "writer": "auth/entra-disconnect.service.ts#EntraDisconnectService.disconnect"
+    },
+    {
+      "action": "update",
+      "after": {
+        "consented_directory": "22222222-2222-4222-8222-222222222222",
+        "directory_sync_consent": true,
+        "error": null
+      },
+      "before": null,
+      "writer": "auth/entra.controller.ts#EntraController.handleConsentCallback"
+    },
+    {
+      "action": "update",
+      "after": {
+        "terms_acceptance": {
+          "interval": "annual",
+          "payment_path": "card",
+          "plan_key": "max",
+          "terms_version": "2026-11"
+        }
+      },
+      "before": null,
+      "writer": "billing/billing.service.ts#BillingService.acceptTerms"
+    },
+    {
+      "action": "update",
+      "after": {
+        "primary_color_dark": "#8ab4f8",
+        "primary_color_light": "#1f4e79",
+        "use_workspace_name": true
+      },
+      "before": {
+        "primary_color_dark": null,
+        "primary_color_light": null,
+        "use_workspace_name": false
+      },
+      "writer": "admin/branding/admin-branding.controller.ts#AdminBrandingController.writeAudit"
+    },
+    {
+      "action": "update",
+      "after": {
+        "has_logo": true,
+        "logo_replaced": true,
+        "logo_version": 1
+      },
+      "before": {
+        "has_logo": false,
+        "logo_version": 0
+      },
+      "writer": "admin/branding/admin-branding.controller.ts#AdminBrandingController.writeAudit"
+    },
+    {
+      "action": "restored",
+      "after": {
+        "dark_logo_replaced": true,
+        "has_dark_logo": false,
+        "logo_version": 3,
+        "use_logo_in_dark": false
+      },
+      "before": {
+        "has_dark_logo": true,
+        "logo_version": 2,
+        "use_logo_in_dark": true
+      },
+      "writer": "admin/branding/admin-branding.controller.ts#AdminBrandingController.writeAudit"
+    },
+    {
+      "action": "update",
+      "after": {
+        "entra_tenant_id": "22222222-2222-4222-8222-222222222222",
+        "sso_enabled": true,
+        "sso_provider": "entra"
+      },
+      "before": null,
+      "writer": "auth/entra.controller.ts#EntraController.handleSetupCallback"
+    }
+  ],
+  "tenants_admin": [
+    {
+      "action": "update",
+      "after": {
+        "billing_address": null,
+        "billing_company_name": "Brasserie du Port",
+        "billing_customer_info": null,
+        "billing_email": "billing@example.test",
+        "billing_invoice_info": null,
+        "billing_phone": null,
+        "billing_tax_id": "FR123",
+        "deleted_at": null,
+        "deletion_confirmed_at": null,
+        "deletion_reason": null,
+        "deletion_requested_at": null,
+        "deletion_requested_by": null,
+        "frozen_at": "2026-11-09T07:00:00.000Z",
+        "frozen_by": "22222222-2222-4222-8222-222222222222",
+        "id": "11111111-1111-4111-8111-111111111111",
+        "metadata": {},
+        "name": "Brasserie du Port",
+        "notes": null,
+        "slug": "brasserie",
+        "status": "frozen",
+        "stripe_customer_id": "cus_123"
+      },
+      "before": {
+        "billing_address": null,
+        "billing_company_name": "Brasserie du Port",
+        "billing_customer_info": null,
+        "billing_email": "billing@example.test",
+        "billing_invoice_info": null,
+        "billing_phone": null,
+        "billing_tax_id": "FR123",
+        "deleted_at": null,
+        "deletion_confirmed_at": null,
+        "deletion_reason": null,
+        "deletion_requested_at": null,
+        "deletion_requested_by": null,
+        "frozen_at": null,
+        "frozen_by": null,
+        "id": "11111111-1111-4111-8111-111111111111",
+        "metadata": {},
+        "name": "Brasserie du Port",
+        "notes": null,
+        "slug": "brasserie",
+        "status": "active",
+        "stripe_customer_id": "cus_123"
+      },
+      "writer": "admin/tenants/admin-tenants.service.ts#AdminTenantsService.freezeTenant"
+    },
+    {
+      "action": "update",
+      "after": {
+        "chart_of_accounts": "provisioned",
+        "demo_users_removed": 3,
+        "purged_rows": 120,
+        "purged_tables": {
+          "spend_items": 80,
+          "suppliers": 40
+        },
+        "storage_objects": 2
+      },
+      "before": null,
+      "writer": "admin/tenants/tenant-reset.service.ts#TenantResetService.resetWithManager"
+    },
+    {
+      "action": "update",
+      "after": {
+        "chart_of_accounts": "failed",
+        "demo_users_removed": 0,
+        "purged_rows": 0,
+        "purged_tables": {},
+        "storage_objects": 0
+      },
+      "before": null,
+      "writer": "admin/tenants/tenant-reset.service.ts#TenantResetService.resetWithManager"
+    },
+    {
+      "action": "update",
+      "after": {
+        "chart_of_accounts": "skipped",
+        "demo_users_removed": 0,
+        "purged_rows": 5,
+        "purged_tables": {
+          "tasks": 5
+        },
+        "storage_objects": 0
+      },
+      "before": null,
+      "writer": "admin/tenants/tenant-reset.service.ts#TenantResetService.resetWithManager"
+    },
+    {
+      "action": "update",
+      "after": {
+        "billing_address": null,
+        "billing_company_name": "Brasserie du Port",
+        "billing_customer_info": null,
+        "billing_email": "billing@example.test",
+        "billing_invoice_info": null,
+        "billing_phone": null,
+        "billing_tax_id": "FR123",
+        "deleted_at": null,
+        "deletion_confirmed_at": null,
+        "deletion_reason": "Closing the workspace",
+        "deletion_requested_at": "2026-11-09T07:00:00.000Z",
+        "deletion_requested_by": "22222222-2222-4222-8222-222222222222",
+        "frozen_at": null,
+        "frozen_by": null,
+        "id": "11111111-1111-4111-8111-111111111111",
+        "metadata": {},
+        "name": "Brasserie du Port",
+        "notes": null,
+        "slug": "brasserie",
+        "status": "deleting",
+        "stripe_customer_id": "cus_123"
+      },
+      "before": {
+        "billing_address": null,
+        "billing_company_name": "Brasserie du Port",
+        "billing_customer_info": null,
+        "billing_email": "billing@example.test",
+        "billing_invoice_info": null,
+        "billing_phone": null,
+        "billing_tax_id": "FR123",
+        "deleted_at": null,
+        "deletion_confirmed_at": null,
+        "deletion_reason": null,
+        "deletion_requested_at": null,
+        "deletion_requested_by": null,
+        "frozen_at": null,
+        "frozen_by": null,
+        "id": "11111111-1111-4111-8111-111111111111",
+        "metadata": {},
+        "name": "Brasserie du Port",
+        "notes": null,
+        "slug": "brasserie",
+        "status": "active",
+        "stripe_customer_id": "cus_123"
+      },
+      "writer": "admin/tenants/admin-tenants.service.ts#AdminTenantsService.logTenantAction"
+    },
+    {
+      "action": "update",
+      "after": {
+        "chart_of_accounts": "provisioned",
+        "demo_users_removed": 3,
+        "purged_rows": 596,
+        "purged_tables": {
+          "accounts": 310,
+          "ai_conversations": 6,
+          "applications": 50,
+          "contracts": 18,
+          "spend_items": 133,
+          "suppliers": 42,
+          "tasks": 37
+        },
+        "storage_objects": 2
+      },
+      "before": null,
+      "writer": "admin/tenants/tenant-reset.service.ts#TenantResetService.resetWithManager"
+    }
+  ],
+  "tenants_plan": [
+    {
+      "action": "update",
+      "after": {
+        "active_seats": 12,
+        "amount": 120000,
+        "amount_currency": "EUR",
+        "cancel_at": null,
+        "canceled_at": null,
+        "canceled_at_effective": null,
+        "collection_method": "send_invoice",
+        "currency": "EUR",
+        "current_period_end": "2026-11-09T07:00:00.000Z",
+        "current_period_start": "2026-11-02T09:30:00.000Z",
+        "days_until_due": 30,
+        "default_payment_method_brand": null,
+        "default_payment_method_id": null,
+        "default_payment_method_last4": null,
+        "estimated_amount": 120000,
+        "estimated_currency": "EUR",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "last_payment_error_code": null,
+        "last_payment_error_message": null,
+        "last_synced_at": "2026-11-02T09:30:00.000Z",
+        "latest_invoice_amount": 120000,
+        "latest_invoice_created": "2026-11-02T09:30:00.000Z",
+        "latest_invoice_currency": "EUR",
+        "latest_invoice_id": "in_123",
+        "latest_invoice_number": "K-0001",
+        "latest_invoice_pdf": null,
+        "latest_invoice_status": "paid",
+        "latest_invoice_url": null,
+        "next_payment_at": "2026-11-09T07:00:00.000Z",
+        "notes": "Internal workspace",
+        "payment_mode": "bank_transfer",
+        "plan_name": "Kadratis Cloud",
+        "seat_limit": null,
+        "status": "active",
+        "stripe_customer_id": "cus_123",
+        "stripe_price_id": "price_123",
+        "stripe_product_id": "prod_123",
+        "stripe_subscription_id": "sub_123",
+        "subscription_type": "annual",
+        "trial_end": null
+      },
+      "before": {
+        "active_seats": 12,
+        "amount": 120000,
+        "amount_currency": "EUR",
+        "cancel_at": null,
+        "canceled_at": null,
+        "canceled_at_effective": null,
+        "collection_method": "send_invoice",
+        "currency": "EUR",
+        "current_period_end": "2026-11-09T07:00:00.000Z",
+        "current_period_start": "2026-11-02T09:30:00.000Z",
+        "days_until_due": 30,
+        "default_payment_method_brand": null,
+        "default_payment_method_id": null,
+        "default_payment_method_last4": null,
+        "estimated_amount": 120000,
+        "estimated_currency": "EUR",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "last_payment_error_code": null,
+        "last_payment_error_message": null,
+        "last_synced_at": "2026-11-02T09:30:00.000Z",
+        "latest_invoice_amount": 120000,
+        "latest_invoice_created": "2026-11-02T09:30:00.000Z",
+        "latest_invoice_currency": "EUR",
+        "latest_invoice_id": "in_123",
+        "latest_invoice_number": "K-0001",
+        "latest_invoice_pdf": null,
+        "latest_invoice_status": "paid",
+        "latest_invoice_url": null,
+        "next_payment_at": "2026-11-09T07:00:00.000Z",
+        "notes": null,
+        "payment_mode": "bank_transfer",
+        "plan_name": "Kadratis Cloud",
+        "seat_limit": null,
+        "status": "active",
+        "stripe_customer_id": "cus_123",
+        "stripe_price_id": "price_123",
+        "stripe_product_id": "prod_123",
+        "stripe_subscription_id": "sub_123",
+        "subscription_type": "annual",
+        "trial_end": null
+      },
+      "writer": "admin/tenants/admin-tenants.service.ts#AdminTenantsService.applyInternalPlan"
+    }
+  ],
+  "spend_round_inputs": [
+    {
+      "writer": "spend/round-inputs.util.ts#saveRoundInput",
+      "action": "create",
+      "before": null,
+      "after": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "version_id": "00000000-0000-4000-8000-000000000003",
+        "measure": "planned",
+        "period_start": "2031-01-01",
+        "period_end": "2031-12-31",
+        "method": "manual",
+        "spread_profile_name": null,
+        "last_calculation": null,
+        "fte": null,
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "updated_by": "00000000-0000-4000-8000-000000000004"
+      }
+    },
+    {
+      "writer": "spend/round-inputs.util.ts#saveRoundInput",
+      "action": "update",
+      "before": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "version_id": "00000000-0000-4000-8000-000000000003",
+        "measure": "planned",
+        "period_start": "2031-01-01",
+        "period_end": "2031-12-31",
+        "method": "manual",
+        "spread_profile_name": null,
+        "last_calculation": null,
+        "fte": null,
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "updated_by": "00000000-0000-4000-8000-000000000004"
+      },
+      "after": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "version_id": "00000000-0000-4000-8000-000000000003",
+        "measure": "planned",
+        "period_start": "2031-01-01",
+        "period_end": "2031-12-31",
+        "method": "spread",
+        "spread_profile_name": "flat",
+        "last_calculation": {
+          "kind": "annual",
+          "total": "150000.00",
+          "profile": "flat",
+          "weights": [
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1"
+          ],
+          "active_months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ]
+        },
+        "fte": null,
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "updated_by": "00000000-0000-4000-8000-000000000004"
+      }
+    },
+    {
+      "writer": "spend/round-inputs.util.ts#saveRoundInput",
+      "action": "update",
+      "before": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "version_id": "00000000-0000-4000-8000-000000000003",
+        "measure": "planned",
+        "period_start": "2031-01-01",
+        "period_end": "2031-12-31",
+        "method": "spread",
+        "spread_profile_name": "flat",
+        "last_calculation": {
+          "kind": "annual",
+          "total": "150000.00",
+          "profile": "flat",
+          "weights": [
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1"
+          ],
+          "active_months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ]
+        },
+        "fte": null,
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "updated_by": "00000000-0000-4000-8000-000000000004",
+        "lines": []
+      },
+      "after": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "version_id": "00000000-0000-4000-8000-000000000003",
+        "measure": "planned",
+        "period_start": "2031-01-01",
+        "period_end": "2031-12-31",
+        "method": "computed",
+        "spread_profile_name": null,
+        "last_calculation": {
+          "fte": "2",
+          "kind": "computed",
+          "lines": [
+            {
+              "fte": "2",
+              "label": "Dev",
+              "total": "174400.00",
+              "quantity": "2",
+              "frequency": "per_month",
+              "day_counts": [
+                "18",
+                "18",
+                "20",
+                "20",
+                "15",
+                "20",
+                "15",
+                "16",
+                "20",
+                "19",
+                "18",
+                "19"
+              ],
+              "fte_months": [
+                "2",
+                "2",
+                "2",
+                "2",
+                "2",
+                "2",
+                "2",
+                "2",
+                "2",
+                "2",
+                "2",
+                "2"
+              ],
+              "fte_period": "2",
+              "period_end": "2031-12-31",
+              "total_days": "218",
+              "unit_price": "400",
+              "price_basis": "per_day",
+              "period_start": "2031-01-01",
+              "active_months": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+              ],
+              "month_amounts": [
+                "14400.00",
+                "14400.00",
+                "16000.00",
+                "16000.00",
+                "12000.00",
+                "16000.00",
+                "12000.00",
+                "12800.00",
+                "16000.00",
+                "15200.00",
+                "14400.00",
+                "15200.00"
+              ],
+              "quantity_unit": "people",
+              "days_per_month": null,
+              "working_day_profile_id": "00000000-0000-4000-8000-000000000005",
+              "working_day_profile_code": "FR",
+              "working_day_profile_name": "France"
+            },
+            {
+              "fte": "0",
+              "label": "Ops",
+              "total": "2400.00",
+              "quantity": "1",
+              "frequency": "per_month",
+              "day_counts": null,
+              "fte_months": [
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0"
+              ],
+              "fte_period": "0",
+              "period_end": "2031-12-31",
+              "total_days": null,
+              "unit_price": "200",
+              "price_basis": "per_piece",
+              "period_start": "2031-01-01",
+              "active_months": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+              ],
+              "month_amounts": [
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00"
+              ],
+              "quantity_unit": "pieces",
+              "days_per_month": null,
+              "working_day_profile_id": null,
+              "working_day_profile_code": null,
+              "working_day_profile_name": null
+            }
+          ],
+          "total": "176800.00",
+          "fte_months": [
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2"
+          ],
+          "fte_period": "2",
+          "active_months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "month_amounts": [
+            "14600.00",
+            "14600.00",
+            "16200.00",
+            "16200.00",
+            "12200.00",
+            "16200.00",
+            "12200.00",
+            "13000.00",
+            "16200.00",
+            "15400.00",
+            "14600.00",
+            "15400.00"
+          ]
+        },
+        "fte": "2.00",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "updated_by": "00000000-0000-4000-8000-000000000004",
+        "lines": [
+          {
+            "id": "00000000-0000-4000-8000-000000000006",
+            "sort": 1,
+            "label": "Dev",
+            "quantity_unit": "people",
+            "quantity": "2",
+            "unit_price": "400",
+            "price_basis": "per_day",
+            "frequency": "per_month",
+            "days_per_month": null,
+            "period_start": "2031-01-01",
+            "period_end": "2031-12-31",
+            "working_day_profile_id": "00000000-0000-4000-8000-000000000005",
+            "working_day_profile_code": "FR",
+            "working_day_profile_name": "France"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000007",
+            "sort": 2,
+            "label": "Ops",
+            "quantity_unit": "pieces",
+            "quantity": "1",
+            "unit_price": "200",
+            "price_basis": "per_piece",
+            "frequency": "per_month",
+            "days_per_month": null,
+            "period_start": "2031-01-01",
+            "period_end": "2031-12-31",
+            "working_day_profile_id": null,
+            "working_day_profile_code": null,
+            "working_day_profile_name": null
+          }
+        ]
+      }
+    },
+    {
+      "writer": "spend/round-inputs.util.ts#saveRoundInput",
+      "action": "update",
+      "before": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "version_id": "00000000-0000-4000-8000-000000000003",
+        "measure": "planned",
+        "period_start": "2031-01-01",
+        "period_end": "2031-12-31",
+        "method": "computed",
+        "spread_profile_name": null,
+        "last_calculation": {
+          "fte": "2",
+          "kind": "computed",
+          "lines": [
+            {
+              "fte": "2",
+              "label": "Dev",
+              "total": "174400.00",
+              "quantity": "2",
+              "frequency": "per_month",
+              "day_counts": [
+                "18",
+                "18",
+                "20",
+                "20",
+                "15",
+                "20",
+                "15",
+                "16",
+                "20",
+                "19",
+                "18",
+                "19"
+              ],
+              "fte_months": [
+                "2",
+                "2",
+                "2",
+                "2",
+                "2",
+                "2",
+                "2",
+                "2",
+                "2",
+                "2",
+                "2",
+                "2"
+              ],
+              "fte_period": "2",
+              "period_end": "2031-12-31",
+              "total_days": "218",
+              "unit_price": "400",
+              "price_basis": "per_day",
+              "period_start": "2031-01-01",
+              "active_months": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+              ],
+              "month_amounts": [
+                "14400.00",
+                "14400.00",
+                "16000.00",
+                "16000.00",
+                "12000.00",
+                "16000.00",
+                "12000.00",
+                "12800.00",
+                "16000.00",
+                "15200.00",
+                "14400.00",
+                "15200.00"
+              ],
+              "quantity_unit": "people",
+              "days_per_month": null,
+              "working_day_profile_id": "00000000-0000-4000-8000-000000000004",
+              "working_day_profile_code": "FR",
+              "working_day_profile_name": "France"
+            },
+            {
+              "fte": "0",
+              "label": "Ops",
+              "total": "2400.00",
+              "quantity": "1",
+              "frequency": "per_month",
+              "day_counts": null,
+              "fte_months": [
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0"
+              ],
+              "fte_period": "0",
+              "period_end": "2031-12-31",
+              "total_days": null,
+              "unit_price": "200",
+              "price_basis": "per_piece",
+              "period_start": "2031-01-01",
+              "active_months": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+              ],
+              "month_amounts": [
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00"
+              ],
+              "quantity_unit": "pieces",
+              "days_per_month": null,
+              "working_day_profile_id": null,
+              "working_day_profile_code": null,
+              "working_day_profile_name": null
+            }
+          ],
+          "total": "176800.00",
+          "fte_months": [
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2"
+          ],
+          "fte_period": "2",
+          "active_months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "month_amounts": [
+            "14600.00",
+            "14600.00",
+            "16200.00",
+            "16200.00",
+            "12200.00",
+            "16200.00",
+            "12200.00",
+            "13000.00",
+            "16200.00",
+            "15400.00",
+            "14600.00",
+            "15400.00"
+          ]
+        },
+        "fte": "2.00",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "updated_by": "00000000-0000-4000-8000-000000000005",
+        "lines": [
+          {
+            "id": "00000000-0000-4000-8000-000000000006",
+            "sort": 1,
+            "label": "Dev",
+            "quantity_unit": "people",
+            "quantity": "2",
+            "unit_price": "400",
+            "price_basis": "per_day",
+            "frequency": "per_month",
+            "days_per_month": null,
+            "period_start": "2031-01-01",
+            "period_end": "2031-12-31",
+            "working_day_profile_id": "00000000-0000-4000-8000-000000000004",
+            "working_day_profile_code": "FR",
+            "working_day_profile_name": "France"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000007",
+            "sort": 2,
+            "label": "Ops",
+            "quantity_unit": "pieces",
+            "quantity": "1",
+            "unit_price": "200",
+            "price_basis": "per_piece",
+            "frequency": "per_month",
+            "days_per_month": null,
+            "period_start": "2031-01-01",
+            "period_end": "2031-12-31",
+            "working_day_profile_id": null,
+            "working_day_profile_code": null,
+            "working_day_profile_name": null
+          }
+        ]
+      },
+      "after": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "version_id": "00000000-0000-4000-8000-000000000003",
+        "measure": "planned",
+        "period_start": "2031-01-01",
+        "period_end": "2031-12-31",
+        "method": "computed",
+        "spread_profile_name": null,
+        "last_calculation": {
+          "fte": "3",
+          "kind": "computed",
+          "lines": [
+            {
+              "fte": "3",
+              "label": "Dev",
+              "total": "261600.00",
+              "quantity": "3",
+              "frequency": "per_month",
+              "day_counts": [
+                "18",
+                "18",
+                "20",
+                "20",
+                "15",
+                "20",
+                "15",
+                "16",
+                "20",
+                "19",
+                "18",
+                "19"
+              ],
+              "fte_months": [
+                "3",
+                "3",
+                "3",
+                "3",
+                "3",
+                "3",
+                "3",
+                "3",
+                "3",
+                "3",
+                "3",
+                "3"
+              ],
+              "fte_period": "3",
+              "period_end": "2031-12-31",
+              "total_days": "218",
+              "unit_price": "400",
+              "price_basis": "per_day",
+              "period_start": "2031-01-01",
+              "active_months": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+              ],
+              "month_amounts": [
+                "21600.00",
+                "21600.00",
+                "24000.00",
+                "24000.00",
+                "18000.00",
+                "24000.00",
+                "18000.00",
+                "19200.00",
+                "24000.00",
+                "22800.00",
+                "21600.00",
+                "22800.00"
+              ],
+              "quantity_unit": "people",
+              "days_per_month": null,
+              "working_day_profile_id": "00000000-0000-4000-8000-000000000004",
+              "working_day_profile_code": "FR",
+              "working_day_profile_name": "France"
+            },
+            {
+              "fte": "0",
+              "label": "Ops",
+              "total": "2400.00",
+              "quantity": "1",
+              "frequency": "per_month",
+              "day_counts": null,
+              "fte_months": [
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0"
+              ],
+              "fte_period": "0",
+              "period_end": "2031-12-31",
+              "total_days": null,
+              "unit_price": "200",
+              "price_basis": "per_piece",
+              "period_start": "2031-01-01",
+              "active_months": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+              ],
+              "month_amounts": [
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00",
+                "200.00"
+              ],
+              "quantity_unit": "pieces",
+              "days_per_month": null,
+              "working_day_profile_id": null,
+              "working_day_profile_code": null,
+              "working_day_profile_name": null
+            }
+          ],
+          "total": "264000.00",
+          "fte_months": [
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3"
+          ],
+          "fte_period": "3",
+          "active_months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "month_amounts": [
+            "21800.00",
+            "21800.00",
+            "24200.00",
+            "24200.00",
+            "18200.00",
+            "24200.00",
+            "18200.00",
+            "19400.00",
+            "24200.00",
+            "23000.00",
+            "21800.00",
+            "23000.00"
+          ]
+        },
+        "fte": "3.00",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "updated_by": "00000000-0000-4000-8000-000000000005",
+        "lines": [
+          {
+            "id": "00000000-0000-4000-8000-000000000008",
+            "sort": 1,
+            "label": "Dev",
+            "quantity_unit": "people",
+            "quantity": "3",
+            "unit_price": "400",
+            "price_basis": "per_day",
+            "frequency": "per_month",
+            "days_per_month": null,
+            "period_start": "2031-01-01",
+            "period_end": "2031-12-31",
+            "working_day_profile_id": "00000000-0000-4000-8000-000000000004",
+            "working_day_profile_code": "FR",
+            "working_day_profile_name": "France"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000009",
+            "sort": 2,
+            "label": "Ops",
+            "quantity_unit": "pieces",
+            "quantity": "1",
+            "unit_price": "200",
+            "price_basis": "per_piece",
+            "frequency": "per_month",
+            "days_per_month": null,
+            "period_start": "2031-01-01",
+            "period_end": "2031-12-31",
+            "working_day_profile_id": null,
+            "working_day_profile_code": null,
+            "working_day_profile_name": null
+          }
+        ]
+      }
+    },
+    {
+      "writer": "spend/round-inputs.util.ts#saveRoundInput",
+      "action": "create",
+      "before": null,
+      "after": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "version_id": "00000000-0000-4000-8000-000000000003",
+        "measure": "expected_landing",
+        "period_start": "2031-01-01",
+        "period_end": "2031-12-31",
+        "method": "computed",
+        "spread_profile_name": null,
+        "last_calculation": {
+          "fte": "3",
+          "kind": "computed",
+          "lines": [
+            {
+              "fte": "3",
+              "label": "Dev",
+              "total": "313920.00",
+              "quantity": "3",
+              "frequency": "per_month",
+              "day_counts": [
+                "18",
+                "18",
+                "20",
+                "20",
+                "15",
+                "20",
+                "15",
+                "16",
+                "20",
+                "19",
+                "18",
+                "19"
+              ],
+              "fte_months": [
+                "3",
+                "3",
+                "3",
+                "3",
+                "3",
+                "3",
+                "3",
+                "3",
+                "3",
+                "3",
+                "3",
+                "3"
+              ],
+              "fte_period": "3",
+              "period_end": "2031-12-31",
+              "total_days": "218",
+              "unit_price": "480",
+              "price_basis": "per_day",
+              "period_start": "2031-01-01",
+              "active_months": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+              ],
+              "month_amounts": [
+                "25920.00",
+                "25920.00",
+                "28800.00",
+                "28800.00",
+                "21600.00",
+                "28800.00",
+                "21600.00",
+                "23040.00",
+                "28800.00",
+                "27360.00",
+                "25920.00",
+                "27360.00"
+              ],
+              "quantity_unit": "people",
+              "days_per_month": null,
+              "working_day_profile_id": "00000000-0000-4000-8000-000000000004",
+              "working_day_profile_code": "FR",
+              "working_day_profile_name": "France"
+            },
+            {
+              "fte": "0",
+              "label": "Ops",
+              "total": "2880.00",
+              "quantity": "1",
+              "frequency": "per_month",
+              "day_counts": null,
+              "fte_months": [
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0"
+              ],
+              "fte_period": "0",
+              "period_end": "2031-12-31",
+              "total_days": null,
+              "unit_price": "240",
+              "price_basis": "per_piece",
+              "period_start": "2031-01-01",
+              "active_months": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+              ],
+              "month_amounts": [
+                "240.00",
+                "240.00",
+                "240.00",
+                "240.00",
+                "240.00",
+                "240.00",
+                "240.00",
+                "240.00",
+                "240.00",
+                "240.00",
+                "240.00",
+                "240.00"
+              ],
+              "quantity_unit": "pieces",
+              "days_per_month": null,
+              "working_day_profile_id": null,
+              "working_day_profile_code": null,
+              "working_day_profile_name": null
+            }
+          ],
+          "total": "316800.00",
+          "fte_months": [
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3"
+          ],
+          "fte_period": "3",
+          "active_months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "month_amounts": [
+            "26160.00",
+            "26160.00",
+            "29040.00",
+            "29040.00",
+            "21840.00",
+            "29040.00",
+            "21840.00",
+            "23280.00",
+            "29040.00",
+            "27600.00",
+            "26160.00",
+            "27600.00"
+          ]
+        },
+        "fte": "3.00",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "updated_by": "00000000-0000-4000-8000-000000000005",
+        "lines": [
+          {
+            "id": "00000000-0000-4000-8000-000000000006",
+            "sort": 1,
+            "label": "Dev",
+            "quantity_unit": "people",
+            "quantity": "3",
+            "unit_price": "480",
+            "price_basis": "per_day",
+            "frequency": "per_month",
+            "days_per_month": null,
+            "period_start": "2031-01-01",
+            "period_end": "2031-12-31",
+            "working_day_profile_id": "00000000-0000-4000-8000-000000000004",
+            "working_day_profile_code": "FR",
+            "working_day_profile_name": "France"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000007",
+            "sort": 2,
+            "label": "Ops",
+            "quantity_unit": "pieces",
+            "quantity": "1",
+            "unit_price": "240",
+            "price_basis": "per_piece",
+            "frequency": "per_month",
+            "days_per_month": null,
+            "period_start": "2031-01-01",
+            "period_end": "2031-12-31",
+            "working_day_profile_id": null,
+            "working_day_profile_code": null,
+            "working_day_profile_name": null
+          }
+        ]
+      }
+    },
+    {
+      "writer": "spend/round-inputs.util.ts#saveRoundInput",
+      "action": "create",
+      "before": null,
+      "after": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "version_id": "00000000-0000-4000-8000-000000000003",
+        "measure": "planned",
+        "period_start": "2032-01-01",
+        "period_end": "2032-12-31",
+        "method": "copied",
+        "spread_profile_name": null,
+        "last_calculation": {
+          "kind": "copy",
+          "total": "264000.00",
+          "uplift_pct": "0",
+          "source_year": 2031,
+          "source_total": "264000.00",
+          "source_method": "computed",
+          "source_measure": "planned"
+        },
+        "fte": "3.00",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "updated_by": "00000000-0000-4000-8000-000000000004",
+        "lines": [
+          {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "sort": 1,
+            "label": "Dev",
+            "quantity_unit": "people",
+            "quantity": "3",
+            "unit_price": "400",
+            "price_basis": "per_day",
+            "frequency": "per_month",
+            "days_per_month": null,
+            "period_start": "2032-01-01",
+            "period_end": "2032-12-31",
+            "working_day_profile_id": "00000000-0000-4000-8000-000000000006",
+            "working_day_profile_code": "FR",
+            "working_day_profile_name": "France"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000007",
+            "sort": 2,
+            "label": "Ops",
+            "quantity_unit": "pieces",
+            "quantity": "1",
+            "unit_price": "200",
+            "price_basis": "per_piece",
+            "frequency": "per_month",
+            "days_per_month": null,
+            "period_start": "2032-01-01",
+            "period_end": "2032-12-31",
+            "working_day_profile_id": null,
+            "working_day_profile_code": null,
+            "working_day_profile_name": null
+          }
+        ]
+      }
+    },
+    {
+      "writer": "spend/round-inputs.util.ts#deleteRoundInput",
+      "action": "delete",
+      "before": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "version_id": "00000000-0000-4000-8000-000000000003",
+        "measure": "expected_landing",
+        "period_start": "2031-01-01",
+        "period_end": "2031-12-31",
+        "method": "computed",
+        "spread_profile_name": null,
+        "last_calculation": {
+          "fte": "3",
+          "kind": "computed",
+          "lines": [
+            {
+              "fte": "3",
+              "label": "Dev",
+              "total": "313920.00",
+              "quantity": "3",
+              "frequency": "per_month",
+              "day_counts": [
+                "18",
+                "18",
+                "20",
+                "20",
+                "15",
+                "20",
+                "15",
+                "16",
+                "20",
+                "19",
+                "18",
+                "19"
+              ],
+              "fte_months": [
+                "3",
+                "3",
+                "3",
+                "3",
+                "3",
+                "3",
+                "3",
+                "3",
+                "3",
+                "3",
+                "3",
+                "3"
+              ],
+              "fte_period": "3",
+              "period_end": "2031-12-31",
+              "total_days": "218",
+              "unit_price": "480",
+              "price_basis": "per_day",
+              "period_start": "2031-01-01",
+              "active_months": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+              ],
+              "month_amounts": [
+                "25920.00",
+                "25920.00",
+                "28800.00",
+                "28800.00",
+                "21600.00",
+                "28800.00",
+                "21600.00",
+                "23040.00",
+                "28800.00",
+                "27360.00",
+                "25920.00",
+                "27360.00"
+              ],
+              "quantity_unit": "people",
+              "days_per_month": null,
+              "working_day_profile_id": "00000000-0000-4000-8000-000000000004",
+              "working_day_profile_code": "FR",
+              "working_day_profile_name": "France"
+            },
+            {
+              "fte": "0",
+              "label": "Ops",
+              "total": "2880.00",
+              "quantity": "1",
+              "frequency": "per_month",
+              "day_counts": null,
+              "fte_months": [
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0"
+              ],
+              "fte_period": "0",
+              "period_end": "2031-12-31",
+              "total_days": null,
+              "unit_price": "240",
+              "price_basis": "per_piece",
+              "period_start": "2031-01-01",
+              "active_months": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12
+              ],
+              "month_amounts": [
+                "240.00",
+                "240.00",
+                "240.00",
+                "240.00",
+                "240.00",
+                "240.00",
+                "240.00",
+                "240.00",
+                "240.00",
+                "240.00",
+                "240.00",
+                "240.00"
+              ],
+              "quantity_unit": "pieces",
+              "days_per_month": null,
+              "working_day_profile_id": null,
+              "working_day_profile_code": null,
+              "working_day_profile_name": null
+            }
+          ],
+          "total": "316800.00",
+          "fte_months": [
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3"
+          ],
+          "fte_period": "3",
+          "active_months": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "month_amounts": [
+            "26160.00",
+            "26160.00",
+            "29040.00",
+            "29040.00",
+            "21840.00",
+            "29040.00",
+            "21840.00",
+            "23280.00",
+            "29040.00",
+            "27600.00",
+            "26160.00",
+            "27600.00"
+          ]
+        },
+        "fte": "3.00",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "updated_by": "00000000-0000-4000-8000-000000000005",
+        "lines": [
+          {
+            "id": "00000000-0000-4000-8000-000000000006",
+            "sort": 1,
+            "label": "Dev",
+            "quantity_unit": "people",
+            "quantity": "3",
+            "unit_price": "480",
+            "price_basis": "per_day",
+            "frequency": "per_month",
+            "days_per_month": null,
+            "period_start": "2031-01-01",
+            "period_end": "2031-12-31",
+            "working_day_profile_id": "00000000-0000-4000-8000-000000000004",
+            "working_day_profile_code": "FR",
+            "working_day_profile_name": "France"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000007",
+            "sort": 2,
+            "label": "Ops",
+            "quantity_unit": "pieces",
+            "quantity": "1",
+            "unit_price": "240",
+            "price_basis": "per_piece",
+            "frequency": "per_month",
+            "days_per_month": null,
+            "period_start": "2031-01-01",
+            "period_end": "2031-12-31",
+            "working_day_profile_id": null,
+            "working_day_profile_code": null,
+            "working_day_profile_name": null
+          }
+        ]
+      },
+      "after": null
+    },
+    {
+      "writer": "spend/round-inputs.util.ts#deleteRoundInput",
+      "action": "delete",
+      "before": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "version_id": "00000000-0000-4000-8000-000000000003",
+        "measure": "forecast",
+        "period_start": "2032-01-01",
+        "period_end": "2032-12-31",
+        "method": "copied",
+        "spread_profile_name": null,
+        "last_calculation": {
+          "kind": "copy",
+          "total": "277200.00",
+          "uplift_pct": "5",
+          "source_year": 2031,
+          "source_total": "264000.00",
+          "source_method": "computed",
+          "source_measure": "planned"
+        },
+        "fte": "3.00",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "updated_by": "00000000-0000-4000-8000-000000000004",
+        "lines": [
+          {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "sort": 1,
+            "label": "Dev",
+            "quantity_unit": "people",
+            "quantity": "3",
+            "unit_price": "400",
+            "price_basis": "per_day",
+            "frequency": "per_month",
+            "days_per_month": null,
+            "period_start": "2032-01-01",
+            "period_end": "2032-12-31",
+            "working_day_profile_id": "00000000-0000-4000-8000-000000000006",
+            "working_day_profile_code": "FR",
+            "working_day_profile_name": "France"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000007",
+            "sort": 2,
+            "label": "Ops",
+            "quantity_unit": "pieces",
+            "quantity": "1",
+            "unit_price": "200",
+            "price_basis": "per_piece",
+            "frequency": "per_month",
+            "days_per_month": null,
+            "period_start": "2032-01-01",
+            "period_end": "2032-12-31",
+            "working_day_profile_id": null,
+            "working_day_profile_code": null,
+            "working_day_profile_name": null
+          }
+        ]
+      },
+      "after": null
+    }
+  ],
+  "contracts": [
+    {
+      "writer": "contracts/contract-renewal.service.ts#ContractRenewalService.logTaskRow",
+      "action": "update",
+      "before": {
+        "renewal_task": null
+      },
+      "after": {
+        "renewal_task": {
+          "task_id": "77777777-7777-4777-8777-777777777777",
+          "item_number": 40,
+          "term_end": "2027-03-31",
+          "deadline": "2026-12-31"
+        }
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "writer": "tasks/tasks-unified.service.ts#TasksUnifiedService.createForTarget",
+      "action": "create",
+      "before": null,
+      "after": {
+        "id": "77777777-7777-4777-8777-777777777777",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "item_number": 40,
+        "title": "Decide the renewal",
+        "description": "Decide on the contract page.",
+        "status": "open",
+        "priority_level": "normal",
+        "due_date": "2026-12-31",
+        "related_object_type": "contract",
+        "related_object_id": "88888888-8888-4888-8888-888888888888",
+        "assignee_user_id": "55555555-5555-4555-8555-555555555555",
+        "creator_id": null,
+        "owner_ids": [],
+        "viewer_ids": [],
+        "labels": [],
+        "created_at": "2026-11-02T09:30:00.000Z"
+      }
+    }
+  ],
+  "app_asset_assignments": [
+    {
+      "writer": "app-asset-assignments/app-asset-assignments.service.ts#AppAssetAssignmentsService.create",
+      "action": "create",
+      "before": null,
+      "after": {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "app_instance_id": "99999999-9999-4999-8999-999999999999",
+        "asset_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "role": "virtualization",
+        "since_date": null,
+        "notes": null,
+        "created_at": "2026-11-02T09:30:00.000Z"
+      }
+    }
+  ],
+  "asset_technologies": [
+    {
+      "writer": "technologies/operating-system.service.ts#OperatingSystemService.setOperatingSystem",
+      "action": "create",
+      "before": null,
+      "after": {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "asset_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "technology_version_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "is_operating_system": true,
+        "source": "manual"
+      }
+    }
+  ],
+  "asset_relations": [
+    {
+      "writer": "assets/services/assets-relations.service.ts#AssetsRelationsService.bulkReplaceRelations",
+      "action": "update",
+      "before": {
+        "relations": []
+      },
+      "after": {
+        "relations": [
+          {
+            "related_asset_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "relation_type": "contains"
+          }
+        ]
+      }
+    }
+  ],
+  "technologies": [
+    {
+      "writer": "technologies/technologies.service.ts#TechnologiesService.create",
+      "action": "create",
+      "before": null,
+      "after": {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "name": "Veeam Backup & Replication",
+        "cve_names": [
+          {
+            "vendor": "Veeam",
+            "product": "Backup & Replication",
+            "version": null
+          }
+        ],
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "editor": "Veeam"
+      }
+    },
+    {
+      "writer": "technologies/technologies.service.ts#TechnologiesService.create",
+      "action": "create",
+      "before": null,
+      "after": {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "name": "SQL Server",
+        "cve_names": [
+          {
+            "vendor": "Microsoft",
+            "product": "SQL Server",
+            "version": "2019"
+          }
+        ],
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "editor": "Veeam"
+      }
+    },
+    {
+      "writer": "technologies/technologies.service.ts#TechnologiesService.create",
+      "action": "create",
+      "before": null,
+      "after": {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "name": "Internal tool",
+        "cve_names": [],
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "editor": "Veeam"
+      }
+    },
+    {
+      "writer": "technologies/technologies.service.ts#TechnologiesService.create",
+      "action": "create",
+      "before": null,
+      "after": {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "name": "Database",
+        "cve_names": [
+          {
+            "vendor": "Oracle",
+            "product": "Database",
+            "version": null
+          },
+          {
+            "vendor": "Oracle",
+            "product": "Database",
+            "version": "19c"
+          }
+        ],
+        "created_at": "2026-11-02T09:30:00.000Z",
+        "editor": "Veeam"
+      }
+    }
+  ],
+  "portfolio_requests": [
+    {
+      "writer": "portfolio/portfolio-requests.service.ts#PortfolioRequestsService.create",
+      "action": "create",
+      "before": null,
+      "after": {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "tenant_id": "11111111-1111-4111-8111-111111111111",
+        "item_number": 4,
+        "name": "Warehouse inventory",
+        "feasibility_review": {},
+        "criteria_values": {},
+        "created_at": "2026-11-02T09:30:00.000Z"
+      }
+    }
+  ],
+  "roles": [
+    {
+      "writer": "roles/roles.controller.ts#RolesController.logRoleChange",
+      "action": "delete",
+      "before": {
+        "role_name": "Old role",
+        "role_description": null,
+        "permissions": {}
+      },
+      "after": null
+    }
+  ],
+  "installation_email_settings": [
+    {
+      "writer": "installation/installation-settings.service.ts#InstallationSettingsService.update",
+      "action": "create",
+      "before": null,
+      "after": {
+        "smtp_host": "smtp.example.com",
+        "smtp_port": 587,
+        "smtp_secure": false,
+        "smtp_user": "mailer@example.com",
+        "smtp_password_set": true,
+        "smtp_from": "Kadratis <no-reply@example.com>",
+        "provider": "smtp"
+      }
+    },
+    {
+      "writer": "installation/installation-settings.service.ts#InstallationSettingsService.update",
+      "action": "update",
+      "before": {
+        "smtp_port": 587,
+        "smtp_secure": false,
+        "smtp_password_set": true
+      },
+      "after": {
+        "smtp_port": 465,
+        "smtp_secure": true,
+        "smtp_password_set": true,
+        "smtp_password_replaced": true
+      }
+    },
+    {
+      "writer": "installation/installation-settings.service.ts#InstallationSettingsService.update",
+      "action": "update",
+      "before": {
+        "resend_api_key_set": false,
+        "resend_from_email": null,
+        "provider": "smtp"
+      },
+      "after": {
+        "resend_api_key_set": true,
+        "resend_from_email": "Kadratis <no-reply@kadratis.com>",
+        "provider": "resend"
+      }
+    },
+    {
+      "writer": "installation/installation-settings.service.ts#InstallationSettingsService.update",
+      "action": "update",
+      "before": {
+        "resend_api_key_set": true
+      },
+      "after": {
+        "resend_api_key_set": true,
+        "resend_api_key_replaced": true
+      }
+    },
+    {
+      "writer": "installation/installation-settings.service.ts#InstallationSettingsService.update",
+      "action": "update",
+      "before": {
+        "smtp_host": "smtp.example.com",
+        "smtp_user": "mailer@example.com",
+        "smtp_password_set": true,
+        "smtp_from": "Kadratis <no-reply@example.com>"
+      },
+      "after": {
+        "smtp_host": null,
+        "smtp_user": null,
+        "smtp_password_set": false,
+        "smtp_from": null
+      }
+    }
+  ],
+  "installation_security_settings": [
+    {
+      "writer": "installation/installation-settings.service.ts#InstallationSettingsService.update",
+      "action": "create",
+      "before": null,
+      "after": {
+        "session_idle_seconds": 1800,
+        "sign_in_event_retention_days": 90
+      }
+    },
+    {
+      "writer": "installation/installation-settings.service.ts#InstallationSettingsService.update",
+      "action": "update",
+      "before": {
+        "session_idle_seconds": 1800,
+        "password_reset_link_seconds": null,
+        "invitation_link_seconds": 604800
+      },
+      "after": {
+        "session_idle_seconds": null,
+        "password_reset_link_seconds": 3600,
+        "invitation_link_seconds": 259200
+      }
+    }
+  ],
+  "spend_items": [
+    {
+      "writer": "spend/budget-column-operations.ts#writeColumnCopyRun",
+      "action": "update",
+      "before": {
+        "landing": 0
+      },
+      "after": {
+        "landing": 316800,
+        "operation": "budget_column_copy",
+        "sourceYear": 2031,
+        "sourceColumn": "budget",
+        "destinationYear": 2031,
+        "destinationColumn": "landing",
+        "percentageIncrease": "20",
+        "from_lines": true
+      }
+    },
+    {
+      "writer": "spend/budget-column-operations.ts#writeColumnCopyRun",
+      "action": "update",
+      "before": {
+        "budget": 0
+      },
+      "after": {
+        "budget": 264000,
+        "operation": "budget_column_copy",
+        "sourceYear": 2031,
+        "sourceColumn": "budget",
+        "destinationYear": 2032,
+        "destinationColumn": "budget",
+        "percentageIncrease": "0",
+        "calendar_issues": [
+          {
+            "line": "Dev",
+            "lineNumber": 1,
+            "calendar": "France",
+            "kind": "missing"
+          }
+        ]
+      }
+    },
+    {
+      "writer": "spend/budget-column-operations.ts#clearBudgetColumn",
+      "action": "update",
+      "before": {
+        "landing": 316800
+      },
+      "after": {
+        "landing": 0,
+        "operation": "budget_column_clear",
+        "year": 2031,
+        "column": "landing"
+      }
+    },
+    {
+      "writer": "spend/budget-copy.ts#copyAudit",
+      "action": "update",
+      "before": {
+        "forecast": 0
+      },
+      "after": {
+        "forecast": 277200,
+        "operation": "budget_column_copy",
+        "sourceYear": 2031,
+        "sourceColumn": "budget",
+        "destinationYear": 2032,
+        "destinationColumn": "forecast",
+        "percentageIncrease": "5",
+        "calendar_issues": [
+          {
+            "line": "Dev",
+            "lineNumber": 1,
+            "calendar": "France",
+            "kind": "missing"
+          }
+        ],
+        "budgetCopy": {
+          "scope": "all",
+          "nature": "opex",
+          "parts": [
+            "amounts",
+            "allocations"
+          ]
+        }
+      }
+    },
+    {
+      "writer": "spend/budget-column-operations.ts#clearBudgetColumn",
+      "action": "update",
+      "before": {
+        "forecast": 277200
+      },
+      "after": {
+        "forecast": 0,
+        "operation": "budget_column_clear",
+        "year": 2032,
+        "column": "forecast"
+      }
+    },
+    {
+      "writer": "spend/budget-line-type-change.service.ts#BudgetLineTypeChangeService.changeInPlace",
+      "action": "update",
+      "before": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "item_number": 9301,
+        "nature": "capex",
+        "paying_company_id": "00000000-0000-4000-8000-000000000003",
+        "product_name": "Line 9301",
+        "description": "Description of 9301",
+        "supplier_id": "00000000-0000-4000-8000-000000000004",
+        "account_id": "00000000-0000-4000-8000-000000000005",
+        "currency": "EUR",
+        "effective_start": "2024-01-01",
+        "status": "enabled",
+        "disabled_at": null,
+        "owner_it_id": "00000000-0000-4000-8000-000000000006",
+        "owner_business_id": null,
+        "project_id": "00000000-0000-4000-8000-000000000007",
+        "contract_id": null,
+        "cost_center_id": "00000000-0000-4000-8000-000000000008",
+        "run_build": "run",
+        "notes": "Seeded notes",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "row_version": 1,
+        "analytics_values": {},
+        "analytics_category_id": null
+      },
+      "after": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "item_number": 9301,
+        "nature": "opex",
+        "paying_company_id": "00000000-0000-4000-8000-000000000003",
+        "product_name": "Line 9301",
+        "description": "Description of 9301",
+        "supplier_id": "00000000-0000-4000-8000-000000000004",
+        "account_id": "00000000-0000-4000-8000-000000000005",
+        "currency": "EUR",
+        "effective_start": "2024-01-01",
+        "status": "enabled",
+        "disabled_at": null,
+        "owner_it_id": "00000000-0000-4000-8000-000000000006",
+        "owner_business_id": null,
+        "project_id": "00000000-0000-4000-8000-000000000007",
+        "contract_id": null,
+        "cost_center_id": "00000000-0000-4000-8000-000000000008",
+        "run_build": "run",
+        "notes": "Seeded notes",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "row_version": 2,
+        "analytics_values": {},
+        "analytics_category_id": null,
+        "operation": "change_type",
+        "from_nature": "capex",
+        "to_nature": "opex",
+        "from_year": 2025,
+        "from_reference": "CPX-9301",
+        "to_reference": "OPX-9301",
+        "reason": "Rented, no longer bought"
+      }
+    },
+    {
+      "writer": "spend/budget-line-type-change.service.ts#BudgetLineTypeChangeService.changeFromYear",
+      "action": "update",
+      "before": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "item_number": 9500,
+        "nature": "opex",
+        "paying_company_id": "00000000-0000-4000-8000-000000000003",
+        "product_name": "Line 9500",
+        "description": "Description of 9500",
+        "supplier_id": "00000000-0000-4000-8000-000000000004",
+        "account_id": "00000000-0000-4000-8000-000000000005",
+        "currency": "EUR",
+        "effective_start": "2024-01-01",
+        "status": "enabled",
+        "disabled_at": null,
+        "owner_it_id": "00000000-0000-4000-8000-000000000006",
+        "owner_business_id": null,
+        "project_id": "00000000-0000-4000-8000-000000000007",
+        "contract_id": null,
+        "cost_center_id": "00000000-0000-4000-8000-000000000008",
+        "run_build": "run",
+        "notes": "Seeded notes",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "row_version": 1,
+        "analytics_values": {},
+        "analytics_category_id": null
+      },
+      "after": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "item_number": 9500,
+        "nature": "opex",
+        "paying_company_id": "00000000-0000-4000-8000-000000000003",
+        "product_name": "Line 9500",
+        "description": "Description of 9500",
+        "supplier_id": "00000000-0000-4000-8000-000000000004",
+        "account_id": "00000000-0000-4000-8000-000000000005",
+        "currency": "EUR",
+        "effective_start": "2024-01-01",
+        "status": "disabled",
+        "disabled_at": "2026-01-01T00:00:00.000Z",
+        "owner_it_id": "00000000-0000-4000-8000-000000000006",
+        "owner_business_id": null,
+        "project_id": "00000000-0000-4000-8000-000000000007",
+        "contract_id": null,
+        "cost_center_id": "00000000-0000-4000-8000-000000000008",
+        "run_build": "run",
+        "notes": "Seeded notes",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "row_version": 2,
+        "analytics_values": {},
+        "analytics_category_id": null,
+        "operation": "change_type",
+        "from_nature": "opex",
+        "to_nature": "capex",
+        "from_year": 2026,
+        "from_reference": "OPX-9500",
+        "to_reference": "CPX-1",
+        "reason": "Capitalised",
+        "successor_id": "00000000-0000-4000-8000-000000000009"
+      }
+    }
+  ],
+  "spend_versions": [
+    {
+      "writer": "spend/budget-column-operations.ts#createBudgetVersion",
+      "action": "create",
+      "before": null,
+      "after": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "spend_item_id": "00000000-0000-4000-8000-000000000003",
+        "version_name": "Y2032",
+        "input_grain": "monthly",
+        "is_approved": false,
+        "as_of_date": "2032-01-01",
+        "budget_year": 2032,
+        "allocation_method": "default",
+        "allocation_driver": "headcount",
+        "notes": null,
+        "reporting_currency": "EUR",
+        "fx_rate_set_id": null,
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "budget_rev": 1
+      }
+    },
+    {
+      "writer": "spend/budget-allocation-operations.ts#runAllocationCopy",
+      "action": "update",
+      "before": {
+        "allocation_method": "default"
+      },
+      "after": {
+        "allocation_method": "manual_pct",
+        "operation": "allocation_copy",
+        "sourceYear": 2031,
+        "destinationYear": 2032
+      }
+    },
+    {
+      "writer": "spend/budget-copy.ts#copyAudit",
+      "action": "update",
+      "before": {
+        "allocation_method": "default"
+      },
+      "after": {
+        "allocation_method": "manual_pct",
+        "operation": "allocation_copy",
+        "sourceYear": 2031,
+        "destinationYear": 2032,
+        "budgetCopy": {
+          "scope": "all",
+          "nature": "opex",
+          "parts": [
+            "amounts",
+            "allocations"
+          ]
+        }
+      }
+    }
+  ],
+  "spend_allocations": [
+    {
+      "writer": "spend/budget-allocation-operations.ts#runAllocationCopy",
+      "action": "update",
+      "before": {
+        "count": 0
+      },
+      "after": {
+        "count": 1,
+        "operation": "allocation_copy",
+        "sourceYear": 2031,
+        "destinationYear": 2032,
+        "overwrite": true
+      }
+    },
+    {
+      "writer": "spend/budget-copy.ts#copyAudit",
+      "action": "update",
+      "before": {
+        "count": 0
+      },
+      "after": {
+        "count": 1,
+        "operation": "allocation_copy",
+        "sourceYear": 2031,
+        "destinationYear": 2032,
+        "overwrite": true,
+        "budgetCopy": {
+          "scope": "all",
+          "nature": "opex",
+          "parts": [
+            "amounts",
+            "allocations"
+          ]
+        }
+      }
+    }
+  ],
+  "capex_items": [
+    {
+      "writer": "spend/budget-line-type-change.service.ts#BudgetLineTypeChangeService.changeFromYear",
+      "action": "update",
+      "before": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "item_number": 1,
+        "paying_company_id": "00000000-0000-4000-8000-000000000003",
+        "supplier_id": "00000000-0000-4000-8000-000000000004",
+        "account_id": "00000000-0000-4000-8000-000000000005",
+        "currency": "EUR",
+        "effective_start": "2026-01-01",
+        "status": "enabled",
+        "disabled_at": null,
+        "owner_it_id": "00000000-0000-4000-8000-000000000006",
+        "owner_business_id": null,
+        "project_id": "00000000-0000-4000-8000-000000000007",
+        "cost_center_id": "00000000-0000-4000-8000-000000000008",
+        "run_build": "run",
+        "notes": "Seeded notes",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "row_version": 2,
+        "description": "Line 9500",
+        "analytics_values": {
+          "00000000-0000-4000-8000-000000000009": "00000000-0000-4000-8000-000000000010"
+        },
+        "analytics_category_id": null
+      },
+      "after": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "tenant_id": "00000000-0000-4000-8000-000000000002",
+        "item_number": 1,
+        "paying_company_id": "00000000-0000-4000-8000-000000000003",
+        "supplier_id": "00000000-0000-4000-8000-000000000004",
+        "account_id": "00000000-0000-4000-8000-000000000005",
+        "currency": "EUR",
+        "effective_start": "2026-01-01",
+        "status": "enabled",
+        "disabled_at": null,
+        "owner_it_id": "00000000-0000-4000-8000-000000000006",
+        "owner_business_id": null,
+        "project_id": "00000000-0000-4000-8000-000000000007",
+        "cost_center_id": "00000000-0000-4000-8000-000000000008",
+        "run_build": "run",
+        "notes": "Seeded notes",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "row_version": 3,
+        "description": "Line 9500",
+        "analytics_values": {
+          "00000000-0000-4000-8000-000000000009": "00000000-0000-4000-8000-000000000010"
+        },
+        "analytics_category_id": null,
+        "operation": "change_type",
+        "from_nature": "opex",
+        "to_nature": "capex",
+        "from_year": 2026,
+        "from_reference": "OPX-9500",
+        "to_reference": "CPX-1",
+        "reason": "Capitalised",
+        "predecessor_id": "00000000-0000-4000-8000-000000000011",
+        "copied": {
+          "contacts": {
+            "count": 1,
+            "items": [
+              {
+                "id": "00000000-0000-4000-8000-000000000012",
+                "name": "Con Tact",
+                "role": "commercial"
+              }
+            ]
+          },
+          "applications": {
+            "count": 1,
+            "items": [
+              {
+                "id": "00000000-0000-4000-8000-000000000013",
+                "name": "Type change app"
+              }
+            ]
+          },
+          "assets": {
+            "count": 1,
+            "items": [
+              {
+                "id": "00000000-0000-4000-8000-000000000014",
+                "name": "Type change asset"
+              }
+            ]
+          },
+          "technologies": {
+            "count": 1,
+            "items": [
+              {
+                "id": "00000000-0000-4000-8000-000000000015",
+                "name": "TEC-990301: Type change technology"
+              }
+            ]
+          },
+          "contracts": {
+            "count": 1,
+            "items": [
+              {
+                "id": "00000000-0000-4000-8000-000000000016",
+                "name": "Type change contract"
+              }
+            ]
+          },
+          "projects": {
+            "count": 1,
+            "items": [
+              {
+                "id": "00000000-0000-4000-8000-000000000007",
+                "name": "PRJ-990301: Type change project"
+              }
+            ]
+          },
+          "requests": {
+            "count": 1,
+            "items": [
+              {
+                "id": "00000000-0000-4000-8000-000000000017",
+                "name": "REQ-990301: Type change request"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

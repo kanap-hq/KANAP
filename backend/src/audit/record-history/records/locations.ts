@@ -48,7 +48,7 @@ const LOCATION_FIELDS: HistoryFields = {
 const LOCATION_USER_CONTACT_FIELDS: HistoryFields = {
   user_id: shown('user'),
   role: shown(),
-  location_id: hidden('site link'),
+  location_id: hidden('site link', 'location'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
   created_at: hidden('timestamp'),
@@ -59,7 +59,7 @@ const LOCATION_USER_CONTACT_FIELDS: HistoryFields = {
 const LOCATION_CONTACT_FIELDS: HistoryFields = {
   contact_id: shown('contact'),
   role: shown(),
-  location_id: hidden('site link'),
+  location_id: hidden('site link', 'location'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
   created_at: hidden('timestamp'),
@@ -70,7 +70,7 @@ const LOCATION_CONTACT_FIELDS: HistoryFields = {
 const LOCATION_LINK_FIELDS: HistoryFields = {
   url: shown(),
   description: shown(),
-  location_id: hidden('site link'),
+  location_id: hidden('site link', 'location'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
   created_at: hidden('timestamp'),
@@ -86,7 +86,7 @@ const LOCATION_SUB_ITEM_FIELDS: HistoryFields = {
   external_id: hidden('external synchronization identity'),
   external_url: hidden('external synchronization link'),
   ordered_ids: hidden('the order change names no field'),
-  location_id: hidden('site link'),
+  location_id: hidden('site link', 'location'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
   created_at: hidden('timestamp'),

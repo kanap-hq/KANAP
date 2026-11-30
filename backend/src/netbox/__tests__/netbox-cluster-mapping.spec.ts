@@ -4,6 +4,7 @@ import { NetboxConfigService } from '../netbox-config.service';
 import { NetboxSyncService } from '../netbox-sync.service';
 import { NetboxApiError } from '../netbox.types';
 import { suggestClusterAsset } from '../netbox-mapper';
+import { assertWriterCases } from '../../audit/__tests__/audit-fixture-forms';
 
 // The cluster a Netbox virtual machine runs on, matched to a KANAP cluster
 // asset. Netbox names its clusters one way ("Paris vSphere"), KANAP another
@@ -17,6 +18,7 @@ const CLUSTER_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const SERVER = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const RETIRED = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const ELSEWHERE = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+const LOCATION = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
 
 // --- the suggestion --------------------------------------------------------
 
@@ -264,6 +266,29 @@ async function main() {
     assert.deepEqual(options.clusters, []);
     assert.deepEqual(options.suggested_cluster_map, {});
     assert.equal(options.roles[0].vm_count, 12);
+  }
+
+  // The audit entry of a save has the form of the web app's audit detail fixture: its case of
+  // this writer is what the route's service writes (no workspace has saved matches yet).
+  {
+    const { manager, service } = harness({});
+    const rows: Array<{ action: string; before_json: unknown; after_json: unknown }> = [];
+    const repository = manager.getRepository();
+    manager.getRepository = () => ({
+      ...repository,
+      insert: async (row: any) => {
+        rows.push(row);
+        return { identifiers: [{ id: 'audit-entry' }] };
+      },
+    });
+    await service.saveMapping(manager, TENANT, {
+      role_map: { 'web-server': 'physical_server', 'hypervisor-vm': 'virtual_machine' },
+      site_map: { 'paris-dc': LOCATION },
+      os_map: { 'ubuntu-24-04': 'ubuntu' },
+      cluster_map: { 12: CLUSTER_A },
+      cluster_names: { 12: 'Production' },
+    });
+    assertWriterCases('ai_adapter_configs', 'netbox/netbox-config.service.ts#NetboxConfigService.saveMapping', rows.map((row) => ({ action: row.action, before: row.before_json, after: row.after_json })));
   }
 
   console.log('netbox-cluster-mapping.spec.ts OK');
