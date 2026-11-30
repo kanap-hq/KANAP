@@ -39,9 +39,11 @@ export const INSTALLATION_SETTINGS_PAGES: SettingsPageEntry[] = [
     labelKey: 'nav:sidebar.admin.security',
     menuKeys: ['nav:workspaces.admin', 'nav:sidebar.admin.sections.installation'],
     settingKeys: [
+      'admin:securitySettings.sessionsSection',
       'admin:securitySettings.sessionIdle',
       'admin:securitySettings.passwordResetLink',
       'admin:securitySettings.invitationLink',
+      'admin:securitySettings.retentionSection',
       'admin:securitySettings.signInEvents',
     ],
     open: INSTALLATION_OPERATOR,

@@ -5490,6 +5490,18 @@
       },
       "settings": [
         {
+          "key": "admin:securitySettings.sessionsSection",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Sessions and links",
+            "fr": "Sessions et liens",
+            "de": "Sitzungen und Links",
+            "es": "Sesiones y enlaces"
+          }
+        },
+        {
           "key": "admin:securitySettings.sessionIdle",
           "installation": false,
           "open": null,
@@ -5523,6 +5535,18 @@
             "fr": "Lien d'invitation",
             "de": "Einladungslink",
             "es": "Enlace de invitación"
+          }
+        },
+        {
+          "key": "admin:securitySettings.retentionSection",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Retention",
+            "fr": "Conservation",
+            "de": "Aufbewahrung",
+            "es": "Conservación"
           }
         },
         {

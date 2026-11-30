@@ -205,6 +205,13 @@ async function testTheInstallationIsHeldByTheOperatorInTheCloud() {
 
 async function testTheInstallationOnSite() {
   await withMode(true, async () => {
+    // The Security page of the installation, by the words of its sections: on site, its screen.
+    const security: string[] = [];
+    for (const [query, language, check] of SESSION_QUESTIONS) {
+      const items = (await find(ADMINISTRATOR, { query, language })).items.slice(0, check === 'top3' ? 3 : 1);
+      if (!items.some((item: any) => item.id === 'ops.security' && item.you_can_open)) security.push(`${query}: ${items.map((item: any) => item.id)}`);
+    }
+    assert.deepEqual(security, []);
     const email = (await find(ADMINISTRATOR, { query: 'courriel' })).items;
     assert.deepEqual(email.map((item: any) => [item.id, item.menu_path, item.you_can_open, item.page_url]), [
       ['ops.email', 'Administration › Installation › Courriel', true, '/admin/installation/email'],
@@ -340,6 +347,15 @@ async function testTheAdministratorRoleForALimitedPerson() {
 // the first three. For a setting that no page holds (`*`), the words that name it are said not
 // found by the first result.
 type Check = 'first' | 'top3' | string[];
+// The sessions, the links and the retention of sign-in events: the Security page of the installation.
+// "expiration du lien": the notification of a contract's expiration holds "expiration", before it.
+const SESSION_QUESTIONS: Array<[string, 'en' | 'fr' | 'de' | 'es', ('first' | 'top3')?]> = [
+  ['session', 'fr'], ['durée de session', 'fr'], ['délai de session', 'fr'], ['déconnexion automatique', 'fr'],
+  ['expiration du lien', 'fr', 'top3'], ['conservation des connexions', 'fr'],
+  ['session', 'en'], ['session timeout', 'en'], ['automatic sign-out', 'en'], ['link expiry', 'en'], ['sign-in events retention', 'en'],
+  ['Sitzung', 'de'], ['sesión', 'es'],
+];
+
 const EVERYDAY_QUESTIONS: Array<[string, 'en' | 'fr' | 'de' | 'es', string | null, Check?]> = [
   ['Où se règle la devise de reporting ?', 'fr', 'budget.currency', 'first'],
   ['Where is the reporting currency set?', 'en', 'budget.currency', 'first'],
@@ -349,6 +365,7 @@ const EVERYDAY_QUESTIONS: Array<[string, 'en' | 'fr' | 'de' | 'es', string | nul
   ['SMTP server', 'en', 'held', 'first'],
   ['SMTP-Server', 'de', 'held', 'first'],
   ['servidor SMTP', 'es', 'held', 'first'],
+  ...SESSION_QUESTIONS.map(([query, language, check]): [string, 'en' | 'fr' | 'de' | 'es', string, Check] => [query, language, 'held', check ?? 'first']),
   ['mode sombre', 'fr', 'account.appearance', 'first'],
   ['dark mode', 'en', 'account.appearance', 'first'],
   ['Dunkelmodus', 'de', 'account.appearance', 'first'],
@@ -504,9 +521,8 @@ const EVERYDAY_QUESTIONS: Array<[string, 'en' | 'fr' | 'de' | 'es', string | nul
   ['Abonnement Plan', 'de', 'org.billing', 'first'],
   ['statuts du cycle de vie', 'fr', 'it.settings-lists', 'first'],
   ['Où se règle le fuseau horaire de l\'organisation ?', 'fr', '*', ['fuseau', 'horaire']],
-  ['délai de session', 'fr', '*', ['session']],
-  ['durée de session', 'fr', '*', ['session']],
-  ['durée maximale de session', 'fr', '*', ['session']],
+  // The Kad page holds "durée maximale" (of a conversation): before the sessions, in the first three.
+  ['durée maximale de session', 'fr', 'held', 'top3'],
   ['délai de session des contrats', 'fr', '*', ['session']],
   ['zona horaria', 'es', '*', ['horaria']],
   ['time zone', 'en', '*', ['time']],
