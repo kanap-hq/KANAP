@@ -1178,7 +1178,11 @@
       "smtp_from": "Remitente SMTP",
       "resend_api_key_set": "Clave de API de Resend definida",
       "resend_api_key_replaced": "Clave de API de Resend reemplazada",
-      "resend_from_email": "Remitente de Resend"
+      "resend_from_email": "Remitente de Resend",
+      "session_idle_seconds": "Inactividad antes del cierre de sesión (segundos)",
+      "password_reset_link_seconds": "Enlace de restablecimiento de contraseña (segundos)",
+      "invitation_link_seconds": "Enlace de invitación (segundos)",
+      "sign_in_event_retention_days": "Conservación de los eventos de inicio de sesión (días)"
     },
     "history": {
       "empty": "Todavía no hay historial",
@@ -1775,6 +1779,7 @@
       "incidents": "Incidentes",
       "installation_ai_settings": "Configuración de IA de la instalación",
       "installation_email_settings": "Configuración del correo electrónico de la instalación",
+      "installation_security_settings": "Configuración de seguridad de la instalación",
       "interface_attachments": "Adjuntos de interfaz",
       "interface_bindings": "Vinculaciones de interfaz",
       "interface_companies": "Empresas de interfaz",
@@ -3580,5 +3585,25 @@
       "fileMissingKey": "Falta la clave de API (RESEND_API_KEY) en el archivo de configuración: no se envía ningún correo.",
       "removeMessage": "Se elimina la clave API guardada. No se envía ningún correo por Resend hasta que se configure una clave."
     }
+  },
+  "securitySettings": {
+    "title": "Seguridad",
+    "cloudScope": "Estas duraciones se aplican a todos los espacios de trabajo de la plataforma.",
+    "sessionsSection": "Sesiones y enlaces",
+    "sessionIdle": "Inactividad antes del cierre de sesión",
+    "passwordResetLink": "Enlace de restablecimiento de contraseña",
+    "passwordResetLinkHint": "También sirve para confirmar la vinculación de una cuenta de Microsoft.",
+    "invitationLink": "Enlace de invitación",
+    "sessionsNote": "Una nueva duración se aplica a los enlaces enviados después y a cada sesión en su próxima renovación.",
+    "retentionSection": "Conservación",
+    "signInEvents": "Eventos de inicio de sesión",
+    "retentionConfirm": {
+      "title": "¿Acortar la conservación?",
+      "messageCloud": "Los eventos de inicio de sesión de más de {{days}} días se eliminarán esta noche, en todas las organizaciones de la instalación. No se podrán recuperar.",
+      "messageSite": "Los eventos de inicio de sesión de más de {{days}} días se eliminarán esta noche, en la organización. No se podrán recuperar.",
+      "confirm": "Acortar"
+    },
+    "loadFailed": "No se pudo cargar la configuración de seguridad.",
+    "saveFailed": "No se pudo guardar la configuración."
   }
 }

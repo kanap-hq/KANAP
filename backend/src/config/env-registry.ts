@@ -232,9 +232,19 @@ export const ENV_REGISTRY: readonly EnvVariable[] = [
 
   // Token lifetimes.
   entry('JWT_ACCESS_TOKEN_TTL', { domain: 'auth', modes: BOTH, kind: 'operator', default: '15m', example: commented('advanced', '15m') }),
-  entry('JWT_REFRESH_TOKEN_TTL', { domain: 'auth', modes: BOTH, kind: 'operator', default: '4h', example: commented('advanced', '4h') }),
-  entry('PASSWORD_RESET_TTL', { domain: 'auth', modes: BOTH, kind: 'operator', default: '1h', example: commented('advanced', '1h', ['Password reset link lifetime: a number of seconds or a duration such as 30m or 2h.']) }),
-  entry('INVITE_LINK_TTL', { domain: 'auth', modes: BOTH, kind: 'operator', default: '7d', example: commented('advanced', '7d', ['Invitation link lifetime (the link that sets the password), same format.']) }),
+  // The inactivity before sign-out and the two links are set on the Security page of the installation.
+  entry('JWT_REFRESH_TOKEN_TTL', {
+    domain: 'auth', modes: BOTH, kind: 'operator', takesEffect: 'immediate', default: 'the value stored for the installation, else 4h', screen: 'ops.security',
+    example: commented('advanced', '4h'),
+  }),
+  entry('PASSWORD_RESET_TTL', {
+    domain: 'auth', modes: BOTH, kind: 'operator', takesEffect: 'immediate', default: 'the value stored for the installation, else 1h', screen: 'ops.security',
+    example: commented('advanced', '1h', ['Password reset link lifetime: a number of seconds or a duration such as 30m or 2h.']),
+  }),
+  entry('INVITE_LINK_TTL', {
+    domain: 'auth', modes: BOTH, kind: 'operator', takesEffect: 'immediate', default: 'the value stored for the installation, else 7d', screen: 'ops.security',
+    example: commented('advanced', '7d', ['Invitation link lifetime (the link that sets the password), same format.']),
+  }),
   entry('JWT_LEGACY_ACCESS_TOKEN_DEADLINE', { domain: 'auth', modes: BOTH, kind: 'operator', reason: 'tooling', example: commented('advanced', '<YYYY-MM-DDTHH:MM:SSZ>', [
     'Access tokens carry a purpose marker; tokens without it, issued by older builds, are refused.',
     'To keep accepting them until a given instant, set an ISO-8601 instant with an offset (`Z` or',

@@ -7,7 +7,7 @@ import { UsersService } from '../users.service';
 import { UsersController } from '../users.controller';
 import { AuthService } from '../../auth/auth.service';
 import { Features } from '../../config/features';
-import { getInviteLinkExpirationMinutes, getPasswordResetExpirationMinutes } from '../../auth/password-reset.util';
+import { getInviteLinkTtl, getPasswordResetTtl } from '../../auth/password-reset.util';
 import { LINK_CONFIRMATION_HASH_PREFIX } from '../../auth/entra-link-confirmation';
 
 /**
@@ -115,8 +115,8 @@ async function testPasswordInvitationLastsSevenDays() {
   assert.ok(Math.abs(storedFor - 7 * DAY_S * 1000) < 60_000, `stored expiry ${storedFor} ms`);
 
   // The reset link keeps its own hour.
-  assert.equal(getPasswordResetExpirationMinutes(), 60);
-  assert.equal(getInviteLinkExpirationMinutes(), 7 * 24 * 60);
+  assert.equal(getPasswordResetTtl(), 3600);
+  assert.equal(getInviteLinkTtl(), 7 * DAY_S);
 }
 
 async function testInviteLinkTtlSetsTheInvitationOnly() {
@@ -126,7 +126,7 @@ async function testInviteLinkTtlSetsTheInvitationOnly() {
     await service.inviteUser('u-1', 'admin-1', 'https://acme.kanap.net', { manager });
     assert.equal(passwordMails[0].expiresInMinutes, 72 * 60);
     assert.equal(lifetimeSeconds(decodeURIComponent(passwordMails[0].inviteUrl.split('#token=')[1])), 72 * 60 * 60);
-    assert.equal(getPasswordResetExpirationMinutes(), 60, 'INVITE_LINK_TTL leaves the reset link alone');
+    assert.equal(getPasswordResetTtl(), 3600, 'INVITE_LINK_TTL leaves the reset link alone');
   } finally {
     delete process.env.INVITE_LINK_TTL;
   }

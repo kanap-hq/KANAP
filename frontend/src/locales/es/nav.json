@@ -116,7 +116,8 @@
         "installation": "Instalación"
       },
       "dataAccess": "Acceso a los datos",
-      "email": "Correo electrónico"
+      "email": "Correo electrónico",
+      "security": "Seguridad"
     },
     "platform": {
       "tenants": "Espacios de trabajo",

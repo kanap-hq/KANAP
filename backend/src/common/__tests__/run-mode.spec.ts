@@ -199,14 +199,14 @@ function lineAbout(extra: Record<string, string | undefined>, name: string): str
 }
 
 function testConfigValueWarnings() {
-  // Invalid token lifetimes: one warning per variable, naming the value. Each token keeps its own default (15 minutes, 4 hours).
+  // An invalid access token lifetime: one warning, naming the value; the token keeps its 15 minutes. The refresh token
+  // (the inactivity) and the links are installation settings: their warnings come from the installation settings at
+  // start (installation-security-settings.spec.ts), never from here.
   const both = configured({ JWT_ACCESS_TOKEN_TTL: 'tomorrow', JWT_REFRESH_TOKEN_TTL: 'later' });
   const access = both.warnings.find((warning) => warning.includes('JWT_ACCESS_TOKEN_TTL'));
-  const refresh = both.warnings.find((warning) => warning.includes('JWT_REFRESH_TOKEN_TTL'));
   assert.ok(access?.startsWith('[CONFIG]') && access.includes('"tomorrow"') && access.includes('15 minutes'), access);
-  assert.ok(refresh?.startsWith('[CONFIG]') && refresh.includes('"later"') && refresh.includes('4 hours'), refresh);
+  assert.equal(both.warnings.find((warning) => warning.includes('JWT_REFRESH_TOKEN_TTL')), undefined);
   assert.equal(lineAbout({ JWT_ACCESS_TOKEN_TTL: '15m', JWT_REFRESH_TOKEN_TTL: '4h' }, 'JWT_ACCESS_TOKEN_TTL'), undefined);
-  assert.equal(lineAbout({ JWT_ACCESS_TOKEN_TTL: '15m', JWT_REFRESH_TOKEN_TTL: '4h' }, 'JWT_REFRESH_TOKEN_TTL'), undefined);
 
   // API_WORKERS: a non-integer runs 1 process, a value above 16 runs 16. Both name the value.
   const abc = lineAbout({ API_WORKERS: 'abc' }, 'API_WORKERS');
@@ -227,38 +227,35 @@ function testConfigValueWarnings() {
   assert.ok(missingBucket?.startsWith('[CONFIG]') && missingBucket.includes('not set'), missingBucket);
   assert.equal(lineAbout({ FILES_STORAGE: 's3' }, 'S3_BUCKET'), undefined);
 
-  // An invalid reset lifetime is named at start and the link lasts 1 hour. A valid one is kept.
-  const reset = lineAbout({ PASSWORD_RESET_TTL: 'soon' }, 'PASSWORD_RESET_TTL');
-  assert.ok(reset?.startsWith('[CONFIG]') && reset.includes('"soon"') && reset.includes('1 hour'), reset);
+  // The links are installation settings: an invalid value is not warned about here, and each link reads the file as
+  // before, in seconds (installation-security-settings.spec.ts, security-durations-nonregression.spec.ts).
+  assert.equal(lineAbout({ PASSWORD_RESET_TTL: 'soon' }, 'PASSWORD_RESET_TTL'), undefined);
+  assert.equal(lineAbout({ INVITE_LINK_TTL: 'soon' }, 'INVITE_LINK_TTL'), undefined);
   withEnv({ PASSWORD_RESET_TTL: 'soon' }, () => {
-    assert.equal(getPasswordResetTtl(), '1h');
+    assert.equal(getPasswordResetTtl(), 3600);
   });
   withEnv({ PASSWORD_RESET_TTL: '1.5' }, () => {
-    assert.equal(getPasswordResetTtl(), '1h');
+    assert.equal(getPasswordResetTtl(), 3600);
   });
   withEnv({ PASSWORD_RESET_TTL: '30m' }, () => {
-    assert.equal(getPasswordResetTtl(), '30m');
+    assert.equal(getPasswordResetTtl(), 1800);
   });
   withEnv({ PASSWORD_RESET_TTL: '3600' }, () => {
     assert.equal(getPasswordResetTtl(), 3600);
   });
   withEnv({ PASSWORD_RESET_TTL: '2 days' }, () => {
-    assert.equal(getPasswordResetTtl(), '2 days');
+    assert.equal(getPasswordResetTtl(), 2 * 24 * 3600);
   });
-  assert.equal(lineAbout({ PASSWORD_RESET_TTL: '30m' }, 'PASSWORD_RESET_TTL'), undefined);
-  assert.equal(lineAbout({ PASSWORD_RESET_TTL: '3600' }, 'PASSWORD_RESET_TTL'), undefined);
   assert.ok(configured({ PASSWORD_RESET_TTL: 'soon', JWT_ACCESS_TOKEN_TTL: 'tomorrow', API_WORKERS: 'abc' }).warnings.every((warning) => !warning.includes('\n')));
-
-  // An invitation link has its own lifetime: 7 days, or INVITE_LINK_TTL when it reads.
-  const invite = lineAbout({ INVITE_LINK_TTL: 'soon' }, 'INVITE_LINK_TTL');
-  assert.ok(invite?.startsWith('[CONFIG]') && invite.includes('"soon"') && invite.includes('7 days'), invite);
-  assert.equal(lineAbout({ INVITE_LINK_TTL: '72h' }, 'INVITE_LINK_TTL'), undefined);
   withEnv({ INVITE_LINK_TTL: undefined, PASSWORD_RESET_TTL: undefined }, () => {
-    assert.equal(getInviteLinkTtl(), '7d');
-    assert.equal(getPasswordResetTtl(), '1h');
+    assert.equal(getInviteLinkTtl(), 7 * 24 * 3600);
+    assert.equal(getPasswordResetTtl(), 3600);
   });
   withEnv({ INVITE_LINK_TTL: 'soon' }, () => {
-    assert.equal(getInviteLinkTtl(), '7d');
+    assert.equal(getInviteLinkTtl(), 7 * 24 * 3600);
+  });
+  withEnv({ INVITE_LINK_TTL: '72h' }, () => {
+    assert.equal(getInviteLinkTtl(), 72 * 3600);
   });
 }
 
