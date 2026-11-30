@@ -257,7 +257,8 @@ const PROFILES: Record<AiContextProfileName, AiContextProfile> = {
   write_financial: buildProfile('write_financial', 'write', 'financial write-preview request', FINANCIAL_WRITE_TOOLS),
   write_relation: buildProfile('write_relation', 'write', 'relationship write-preview request', RELATION_WRITE_TOOLS),
   write_general: buildProfile('write_general', 'write', 'generic write-preview request', GENERAL_WRITE_TOOLS),
-  web: buildProfile('web', 'web', 'web/current-information request', ['web_search'], {
+  // Where a setting is set (find_setting) is offered in every profile that offers tools.
+  web: buildProfile('web', 'web', 'web/current-information request', ['web_search', 'find_setting'], {
     includeDomainVocabulary: false,
     includeReadableEntityTypes: false,
   }),
@@ -486,31 +487,15 @@ function isQuestion(rawText: string, text: string): boolean {
 }
 
 /**
- * A second clause after the opening of a question: a comma, a semicolon or a colon, or a word
- * that joins two clauses ("and", "et", "und", "y", "or", "then"). Read on the raw text, so that the
- * opening "où" is not the French "ou" (or).
- */
-const SECOND_CLAUSE_RE = /[,;:]|(?<![\p{L}\d])(?:and|or|then|et|ou|und|oder|dann|sowie|y|o|luego)(?![\p{L}\d])/u;
-
-/**
- * A question about where a setting is set or changed, in the four languages: one sentence of a
- * single clause ending on its question mark, that starts with "where" ("où" with its accent, read
- * on the raw text: "ou" is "or"; "wo", "dónde"), or names a page or menu to find, with a verb of
- * setting or changing, and names no record (a reference). The rule is decided on the form of the
- * message: anything after a comma, a semicolon, a colon or a joining word ("Où est le projet,
- * change son statut") keeps its own profile. A setting question that falls into another profile
- * loses nothing (find_setting is offered there); a write read as a question would.
- * The answer is a page (find_setting), never a change.
+ * A question about where a setting is set or changed, in the four languages: it opens on "where"
+ * ("où" with its accent, read on the raw text: "ou" is "or"; "wo", "dónde"), or on a page or menu
+ * to find, with a verb of setting or changing. Read only for a message whose profile does not offer
+ * find_setting (see `classifyAiContextProfile`): it never takes a message from another profile.
  */
 function isSettingLocationQuestion(rawText: string, text: string): boolean {
-  const raw = rawText.trim().toLowerCase();
-  if (!/^[^?.!]*\?$/.test(raw) || hasEntityReference(rawText)) return false;
   const start = /^\W*(?:où|where|wo|dónde|donde|en dónde|en donde|(?:dans|sur) quel(?:le)? (?:page|menu|écran|ecran)|(?:on|in) which (?:page|menu|screen)|in welche[mr]? (?:seite|menü|menu)|en qu[ée] (?:página|pagina|menú|menu))(?![\p{L}\d])/u;
   const verb = /\b(?:regl\w*|parametr\w*|configur\w*|modifi\w*|chang\w*|defini\w*|set|sets|setting|settings|einstell\w*|eingestellt|stellt|stelle|ander\w*|konfigur\w*|ajust\w*|cambi\w*|establec\w*)\b/;
-  if (!start.test(raw)) return false;
-  // One clause: nothing joined after the opening word.
-  const afterOpening = raw.replace(start, '');
-  return !SECOND_CLAUSE_RE.test(afterOpening) && verb.test(text);
+  return start.test(rawText.trim().toLowerCase()) && verb.test(text);
 }
 
 /** "Ouvre / déclare / signale un incident", "open / report / log an incident": a creation. */
@@ -1095,7 +1080,29 @@ function hasIncidentLifecycleWrite(
   return INCIDENT_STATE_DIRECTIVE_RE.test(text);
 }
 
+/** The profiles of the classifier, for the checks that go through each of them. */
+export function listAiContextProfiles(): AiContextProfile[] {
+  return Object.values(PROFILES);
+}
+
+/** Whether the profile offers find_setting, as the tools are filtered for it. */
+function offersFindSetting(profile: AiContextProfile): boolean {
+  return orderToolsForProfile([{ name: 'find_setting' }], profile).length > 0;
+}
+
+/**
+ * The profile of a message. A question about where a setting is set ("Où se règle … ?") goes to the
+ * reads, find_setting first, only when the profile the message gets otherwise does not offer
+ * find_setting: any other profile, a write included, stays as it is and offers it.
+ */
 function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile {
+  const classified = classifyRequest(userMessage);
+  if (offersFindSetting(classified.profile)) return classified;
+  const raw = String(userMessage || '');
+  return isSettingLocationQuestion(raw, normalizeText(raw)) ? { profile: PROFILES.read_query, explicitIntent: true } : classified;
+}
+
+function classifyRequest(userMessage: string): ClassifiedContextProfile {
   const raw = String(userMessage || '');
   const text = normalizeText(raw);
   const referencedTypes = extractReferencedEntityTypes(raw);
@@ -1120,10 +1127,6 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
   if (isQuestion(raw, text)
     && /^(?:qui a|who has|who changed|who modified|qui a modifie)\b[\s\S]{0,60}\b(?:change|modifie|updated?|edited?)\b/.test(text)) {
     return { profile: withWebCapability(PROFILES.read_query, needsWeb), explicitIntent: true };
-  }
-  // "Où se règle … ?", "Where is … set?", "Wo stellt man … ein?": where a setting is set, a read.
-  if (isSettingLocationQuestion(raw, text)) {
-    return { profile: PROFILES.read_query, explicitIntent: true };
   }
   // A column on a list, or a new sort, reshapes the answer. "Web links" here is the column,
   // so the word "web" stays a data read.
@@ -1597,14 +1600,11 @@ function orderToolsForProfile<TTool extends { name: string }>(
     return [];
   }
 
-  if (profile.promptMode === 'web') {
-    return tools.filter((tool) => tool.name === 'web_search');
-  }
-
   const preferredOrder = new Map<string, number>(profile.toolNames.map((name, index) => [name, index]));
   const exposeWebSearch = profile.toolNames.includes('web_search') || profile.includeWebGuidelines;
+  // The web profile offers its own tools alone: web search, and where a setting is set.
   return tools
-    .filter((tool) => tool.name !== 'web_search' || exposeWebSearch)
+    .filter((tool) => (profile.promptMode === 'web' ? preferredOrder.has(tool.name) : tool.name !== 'web_search' || exposeWebSearch))
     .sort((left, right) => {
       const leftRank = preferredOrder.get(left.name) ?? Number.MAX_SAFE_INTEGER;
       const rightRank = preferredOrder.get(right.name) ?? Number.MAX_SAFE_INTEGER;
