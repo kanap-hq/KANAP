@@ -1,6 +1,6 @@
 import React from 'react';
 import '../../i18n';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -133,9 +133,10 @@ describe('InstallationSecurityPage', () => {
     const options = (await screen.findAllByRole('option')).map((option) => option.textContent);
     expect(options).toEqual(['minutes', 'hours', 'days']);
     fireEvent.click(screen.getByRole('option', { name: 'minutes' }));
-    fireEvent.focus(reset);
+    // The list gave the focus back to the unit: the person clicks the number, then elsewhere.
+    act(() => reset.focus());
     fireEvent.change(reset, { target: { value: '7' } });
-    fireEvent.blur(reset);
+    act(() => reset.blur());
     await waitFor(() => expect(api.patch).toHaveBeenLastCalledWith('/admin/installation/security', { password_reset_link_seconds: 7 * 60 }));
     for (const [, payload] of vi.mocked(api.patch).mock.calls) {
       for (const seconds of Object.values(payload as Record<string, number>)) expect(seconds % 60).toBe(0);

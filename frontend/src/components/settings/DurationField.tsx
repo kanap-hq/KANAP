@@ -289,6 +289,7 @@ export function DurationField({
   };
 
   const onKeyDown = (event: React.KeyboardEvent) => {
+    // Escape in the open list of units closes the list only: its modal stops the key there.
     if (locked) return;
     if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
       event.preventDefault();
@@ -349,9 +350,17 @@ export function DurationField({
                   menuOpenRef.current = true;
                   focusedRef.current = true;
                 }}
-                // The list gives the focus back to the unit when it closes: still in the pair.
+                // The list gives the focus back to the unit when it closes, still in the pair (the
+                // theme turns that off for the menus of buttons). Should the focus land outside the
+                // pair all the same, no blur says so: the pair is left once the list has closed.
+                MenuProps={{ disableRestoreFocus: false }}
                 onClose={() => {
                   menuOpenRef.current = false;
+                  window.setTimeout(() => {
+                    const pair = pairRef.current;
+                    if (!pair || !focusedRef.current || menuOpenRef.current || pair.contains(document.activeElement)) return;
+                    void leave();
+                  }, 0);
                 }}
                 SelectDisplayProps={{ 'aria-label': unitLabel } as React.HTMLAttributes<HTMLDivElement>}
                 sx={{ width: DURATION_UNIT_WIDTH, fontSize: 13, color: empty ? 'kanap.text.tertiary' : 'kanap.text.primary' }}

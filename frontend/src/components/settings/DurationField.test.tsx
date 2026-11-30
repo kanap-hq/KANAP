@@ -529,3 +529,75 @@ describe('DurationField, an entry not sent yet', () => {
     expect(save).toHaveBeenCalledTimes(1);
   });
 });
+
+/**
+ * The list of units, chosen with the mouse. It gives the focus back to the unit, in the pair: the
+ * next click outside the pair sends the number and the unit together, once. Should the focus be
+ * outside the pair once the list has closed, the pair is left. Escape in the list closes the list
+ * and keeps the entry; Escape then drops it.
+ */
+describe('DurationField, the list of units with the mouse', () => {
+  /** Opens the list with the mouse, from the number typed with the real focus. */
+  async function openTheList(text: string) {
+    act(() => number().focus());
+    fireEvent.change(number(), { target: { value: text } });
+    fireEvent.mouseDown(unitList());
+    return screen.findByRole('listbox');
+  }
+
+  it('gives the focus back to the unit, sends nothing then, and the next click outside sends the pair once', async () => {
+    const save = vi.fn(async (_value: number | null) => undefined);
+    renderPage({ initial: 2 * HOUR, save });
+    const unit = unitList();
+    const listbox = await openTheList('4');
+    fireEvent.click(within(listbox).getByRole('option', { name: 'days' }));
+    await settle();
+    expect(document.activeElement).toBe(unit);
+    expect(save).not.toHaveBeenCalled();
+    expect(isLeaveGuarded()).toBe(true);
+    // A click on the background of the page.
+    act(() => unit.blur());
+    await waitFor(() => expect(save).toHaveBeenCalledWith(4 * DAY));
+    await settle();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(isLeaveGuarded()).toBe(false);
+  });
+
+  it('leaves the pair when the list closes with the focus outside it: the pair is sent once', async () => {
+    const save = vi.fn(async (_value: number | null) => undefined);
+    renderPage({ initial: 2 * HOUR, save });
+    const unit = unitList();
+    const listbox = await openTheList('4');
+    // The focus cannot come back to the unit: it ends on the page once the list is gone.
+    const restore = vi.spyOn(unit, 'focus').mockImplementation(() => undefined);
+    try {
+      fireEvent.click(within(listbox).getByRole('option', { name: 'days' }));
+      await settle();
+      expect(unit.contains(document.activeElement)).toBe(false);
+      await waitFor(() => expect(save).toHaveBeenCalledWith(4 * DAY));
+      await settle();
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(isLeaveGuarded()).toBe(false);
+    } finally {
+      restore.mockRestore();
+    }
+  });
+
+  it('Escape in the open list closes it and keeps the entry; Escape then drops it', async () => {
+    const save = vi.fn(async (_value: number | null) => undefined);
+    renderPage({ initial: 2 * HOUR, save });
+    const unit = unitList();
+    const listbox = await openTheList('4');
+    fireEvent.keyDown(within(listbox).getAllByRole('option')[0], { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    await settle();
+    expect(shown()).toBe('4 hours');
+    expect(document.activeElement).toBe(unit);
+    expect(isLeaveGuarded()).toBe(true);
+    fireEvent.keyDown(unit, { key: 'Escape' });
+    expect(shown()).toBe('2 hours');
+    expect(isLeaveGuarded()).toBe(false);
+    await settle();
+    expect(save).not.toHaveBeenCalled();
+  });
+});
