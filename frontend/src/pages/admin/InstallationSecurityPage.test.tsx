@@ -1,7 +1,7 @@
 import React from 'react';
 import '../../i18n';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +9,7 @@ import InstallationSecurityPage from './InstallationSecurityPage';
 import { createAppTheme } from '../../config/ThemeContext';
 import api from '../../api';
 import { KanapDialogProvider } from '../../components/design';
-import { confirmLeave } from '../../hooks/leaveGuard';
+import { confirmLeave, useInAppLinkGuard } from '../../hooks/leaveGuard';
 
 // The installation's Security page: three durations and the retention of sign-in events, saved
 // field by field. A value of the configuration file is locked; a shorter retention is confirmed
@@ -80,6 +80,38 @@ function renderInApp() {
       </QueryClientProvider>
     </ThemeProvider>,
   );
+}
+
+/** The app with its menu: a link of the menu goes through the app's guard of in-app links. */
+function MenuGuard() {
+  useInAppLinkGuard(useNavigate());
+  return null;
+}
+function renderWithMenu() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  render(
+    <ThemeProvider theme={createAppTheme('light')}>
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/admin/installation/security']}>
+          <KanapDialogProvider>
+            <MenuGuard />
+            <Link to="/admin/users">Users</Link>
+            <Routes>
+              <Route path="/admin/installation/security" element={<InstallationSecurityPage />} />
+              <Route path="/admin/users" element={<p>Users page</p>} />
+            </Routes>
+          </KanapDialogProvider>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </ThemeProvider>,
+  );
+}
+/** A click on a link of the menu, as the browser does it: the press takes the focus to the link. */
+function clickTheLink(link: HTMLElement) {
+  fireEvent.pointerDown(link);
+  act(() => link.focus());
+  fireEvent.pointerUp(link);
+  fireEvent.click(link);
 }
 
 const field = (name: string) => screen.findByRole('textbox', { name }) as Promise<HTMLInputElement>;
@@ -266,6 +298,37 @@ describe('InstallationSecurityPage', () => {
     await waitFor(() => expect(allowed).toBe(true));
     expect(api.patch).toHaveBeenCalledWith('/admin/installation/security', { sign_in_event_retention_days: 90 });
     expect(api.patch).toHaveBeenCalledTimes(1);
+  });
+
+  it('a link of the menu with a shorter retention not left: asked on the page, Shorten sends once and the move goes on', async () => {
+    renderWithMenu();
+    const days = await retention();
+    act(() => days.focus());
+    fireEvent.change(days, { target: { value: '60' } });
+    clickTheLink(screen.getByRole('link', { name: 'Users' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Shorten the retention?');
+    expect(screen.queryByText('Users page')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Shorten' }));
+    await screen.findByText('Users page');
+    expect(api.patch).toHaveBeenCalledTimes(1);
+    expect(api.patch).toHaveBeenCalledWith('/admin/installation/security', { sign_in_event_retention_days: 60 });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a link of the menu with a shorter retention not left: Escape stays on the page, with the stored value, and sends nothing', async () => {
+    renderWithMenu();
+    const days = await retention();
+    act(() => days.focus());
+    fireEvent.change(days, { target: { value: '60' } });
+    clickTheLink(screen.getByRole('link', { name: 'Users' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 300)); });
+    expect(screen.queryByText('Users page')).toBeNull();
+    expect((await retention()).value).toBe('');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(api.patch).not.toHaveBeenCalled();
   });
 
   it('in the cloud, names every organization of the installation in the confirmation', async () => {

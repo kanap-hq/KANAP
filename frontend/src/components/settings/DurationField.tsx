@@ -2,6 +2,7 @@ import React from 'react';
 import { MenuItem, Select, Stack, TextField, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { isTransientSaveFailure } from '../../hooks/useAutosave';
+import { useLeaveGuard } from '../../hooks/leaveGuard';
 import { useLocale } from '../../i18n/useLocale';
 import { SettingField } from './SettingField';
 import { SETTINGS_NOTHING_SAVED, type SettingsAutosave } from './useSettingsAutosave';
@@ -10,6 +11,29 @@ import { useRequestedValues } from './useRequestedValues';
 /** The units a duration is typed in. Seconds only show a value of the file that no unit holds whole. */
 export type DurationUnit = 'minutes' | 'hours' | 'days';
 type ShownUnit = DurationUnit | 'seconds';
+
+// A press of the pointer under way, until its click has gone through: a link of the menu pressed
+// while a question is due must get its click, which a dialog opened at the field's blur would take.
+let pressing = false;
+let afterPressing: Array<() => void> = [];
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', () => {
+    pressing = true;
+  }, true);
+  const released = () => {
+    // After the click that follows the release, whatever handles it.
+    window.setTimeout(() => {
+      pressing = false;
+      const waiting = afterPressing;
+      afterPressing = [];
+      waiting.forEach((resume) => resume());
+    }, 0);
+  };
+  document.addEventListener('pointerup', released, true);
+  document.addEventListener('pointercancel', released, true);
+}
+/** Resolves once no press of the pointer is under way. */
+const afterPress = () => (pressing ? new Promise<void>((resume) => { afterPressing.push(resume); }) : Promise.resolve());
 
 const UNIT_SECONDS: Record<ShownUnit, number> = { seconds: 1, minutes: 60, hours: 3600, days: 86_400 };
 
@@ -151,6 +175,10 @@ export function DurationField({
 
   // A question is open for the current entry: no other one is asked for it.
   const askingRef = React.useRef(false);
+  // The question asked while the page sends everything was just cancelled: leaving stops.
+  const cancelledRef = React.useRef(false);
+  // The last entry whose question was answered no.
+  const refusedRef = React.useRef<Entry | null>(null);
 
   /** The save queued and not started is dropped: it will send nothing. Nothing waits for the field. */
   const dropQueued = () => {
@@ -210,6 +238,7 @@ export function DurationField({
     // Changed or dropped while the question was open: that entry is no longer the one on screen.
     if (entryRef.current !== current) return false;
     if (!accepted) {
+      refusedRef.current = current;
       putBack();
       return false;
     }
@@ -224,7 +253,15 @@ export function DurationField({
   const pendingEntry = async () => {
     const current = entryRef.current;
     const next = current ? sendable(current) : null;
-    if (!current || !next || !(await confirmed(current, next.seconds))) return SETTINGS_NOTHING_SAVED;
+    if (!current || !next) return SETTINGS_NOTHING_SAVED;
+    if (!(await confirmed(current, next.seconds))) {
+      // Cancelled while the page sends everything (a link of the app): the move stops there.
+      if (refusedRef.current === current) {
+        cancelledRef.current = true;
+        window.setTimeout(() => { cancelledRef.current = false; }, 0);
+      }
+      return SETTINGS_NOTHING_SAVED;
+    }
     const ticket = { seconds: next.seconds, dropped: false, started: false };
     ticketRef.current = ticket;
     return request(ticket);
@@ -272,9 +309,37 @@ export function DurationField({
   };
 
   /** The focus left the pair: the entry goes, and the stored value shows in its own form once saved. */
+  /** The entry needs its question before it goes (or the question is open). */
+  const questionDue = () => {
+    if (!confirm || locked) return false;
+    if (askingRef.current) return true;
+    const current = entryRef.current;
+    if (!current) return false;
+    const seconds = parse(current.text, current.unit);
+    if (seconds === 'bounds' || seconds === 'whole') return false;
+    if (ticketRef.current && Object.is(ticketRef.current.seconds, seconds)) return false;
+    if (Object.is(seconds, requested.held(field, valueRef.current))) return false;
+    return !(confirmedRef.current && Object.is(confirmedRef.current.seconds, seconds));
+  };
+
+  // Leaving the page through its links with a question due asks it here, before the page goes:
+  // confirmed, the entry goes and the move goes on; cancelled, the person stays on the page.
+  useLeaveGuard(() => cancelledRef.current || questionDue(), async () => {
+    if (cancelledRef.current) return false;
+    const current = entryRef.current;
+    if (askingRef.current || !current) return !askingRef.current;
+    const next = sendable(current);
+    if (!next) return true;
+    if (!(await confirmed(current, next.seconds))) return false;
+    await submit();
+    return true;
+  });
+
   const leave = async () => {
     focusedRef.current = false;
     const current = entryRef.current;
+    // A question due waits for the press under way: a click on a link goes through first.
+    if (questionDue()) await afterPress();
     await submit();
     if (current && entryRef.current === current && Object.is(parse(current.text, current.unit), valueRef.current)) setEntry(null);
   };
