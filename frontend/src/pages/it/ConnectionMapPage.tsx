@@ -4,15 +4,10 @@ import {
   Alert,
   Box,
   Button,
-  Checkbox,
   CircularProgress,
-  FormControl,
   FormControlLabel,
   IconButton,
-  InputLabel,
-  ListItemText,
   MenuItem,
-  Select,
   Stack,
   Switch,
   TextField,
@@ -783,33 +778,27 @@ export default function ConnectionMapPage() {
   const headerActions = (
     <Stack spacing={1} direction="column" sx={{ width: '100%' }}>
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', md: 'center' }} flexWrap="wrap">
-        <FormControl size="small" sx={{ minWidth: 220 }}>
-          <InputLabel id="connection-map-lifecycle-label">{t('common.lifecycle')}</InputLabel>
-          <Select
-            labelId="connection-map-lifecycle-label"
-            multiple
-            label={t('common.lifecycle')}
-            value={lifecycleSelectValue}
-            renderValue={(selected) => (selected as string[])
-              .map((value) => lifecycleOptions.find((opt) => opt.value === value)?.label || labelFor('lifecycleStatus', value) || value)
-              .join(', ')}
-            onChange={(e) => {
-              const value = typeof e.target.value === 'string' ? e.target.value.split(',') : (e.target.value as string[]);
-              const normalized = value.length > 0 ? value : ['active'];
-              setLifecycles(normalized);
-              const next = new URLSearchParams(searchParams);
-              next.set('lifecycles', normalized.join(','));
-              setSearchParams(next, { replace: true });
-            }}
-          >
-            {lifecycleOptions.map((option) => (
-              <MenuItem key={option.value} value={option.value}>
-                <Checkbox size="small" checked={lifecycleSelectValue.includes(option.value)} />
-                <ListItemText primary={option.label} />
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
+        <MultiChoiceField
+          size="small"
+          fullWidth={false}
+          sx={{ width: 220 }}
+          options={lifecycleOptions}
+          getOptionLabel={(option) => option.label}
+          getOptionKey={(option) => option.value}
+          isOptionEqualToValue={(a, b) => a.value === b.value}
+          value={lifecycleSelectValue.map((value) => lifecycleOptions.find((option) => option.value === value)
+            ?? { value, label: labelFor('lifecycleStatus', value) || value })}
+          onChange={(chosen) => {
+            // Nothing ticked falls back on the active connections.
+            const normalized = chosen.length > 0 ? chosen.map((option) => option.value) : ['active'];
+            setLifecycles(normalized);
+            const next = new URLSearchParams(searchParams);
+            next.set('lifecycles', normalized.join(','));
+            setSearchParams(next, { replace: true });
+          }}
+          label={t('common.lifecycle')}
+          InputLabelProps={{ shrink: true }}
+        />
         <MultiChoiceField
           size="small"
           fullWidth={false}
@@ -838,36 +827,19 @@ export default function ConnectionMapPage() {
           placeholder={t('pages.maps.selectApplications')}
           InputLabelProps={{ shrink: true }}
         />
-        <FormControl size="small" sx={{ minWidth: 140 }} disabled={selectedAppIds.length === 0}>
-          <InputLabel id="app-env-label" shrink>{t('pages.connectionMap.appEnv')}</InputLabel>
-          <Select
-            displayEmpty
-            labelId="app-env-label"
-            multiple
-            label={t('pages.connectionMap.appEnv')}
-            value={selectedAppEnvs}
-            onChange={(e) => {
-              const val = typeof e.target.value === 'string'
-                ? e.target.value.split(',')
-                : (e.target.value as string[]);
-              setSelectedAppEnvs(val);
-            }}
-            renderValue={(selected) => {
-              const arr = selected as string[];
-              if (arr.length === 0) {
-                return <span style={{ opacity: 0.5 }}>{t('pages.connectionMap.selectEnv')}</span>;
-              }
-              return arr.map((s) => s.toUpperCase()).join(', ');
-            }}
-          >
-            {availableAppEnvs.map((env) => (
-              <MenuItem key={env} value={env}>
-                <Checkbox size="small" checked={selectedAppEnvs.includes(env)} />
-                <ListItemText primary={env.toUpperCase()} />
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
+        <MultiChoiceField<string>
+          size="small"
+          fullWidth={false}
+          sx={{ width: 140 }}
+          disabled={selectedAppIds.length === 0}
+          options={availableAppEnvs}
+          value={selectedAppEnvs}
+          onChange={setSelectedAppEnvs}
+          getOptionLabel={(env) => env.toUpperCase()}
+          label={t('pages.connectionMap.appEnv')}
+          placeholder={t('pages.connectionMap.selectEnv')}
+          InputLabelProps={{ shrink: true }}
+        />
         {appServersLoading && (
           <Stack direction="row" spacing={0.5} alignItems="center">
             <CircularProgress size={14} />
@@ -878,6 +850,7 @@ export default function ConnectionMapPage() {
           size="small"
           fullWidth={false}
           sx={{ width: 260 }}
+          windowed
           options={nodeOptions}
           groupBy={(opt) => opt.group}
           getOptionLabel={(opt) => opt.label}

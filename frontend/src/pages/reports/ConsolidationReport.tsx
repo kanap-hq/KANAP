@@ -283,7 +283,6 @@ export default function ConsolidationReport() {
           <ReportExclusionPicker
             label={t('reports.filters.excludeAccounts')}
             placeholder={t('reports.filters.excludeAccountsPlaceholder')}
-            selectedText={(count) => t('reports.filters.accountSelected', { count })}
             noOptionsText={t('reports.filters.noMatchingAccounts')}
             options={exclusionOptions}
             loading={accountOptions.loading}

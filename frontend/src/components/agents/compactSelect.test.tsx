@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material';
 import { describe, expect, it, vi } from 'vitest';
@@ -25,10 +25,9 @@ import { HelpdeskTargetingFilterBuilder, buildFilter } from './helpdeskTargeting
  * the menu is shut, which is nearly always — was never touched. The real fix is
  * `pageSelectSx`, which caps the control at the same width as its menu.
  *
- * jsdom does no layout, but both bounds are assertable: the menu paper carries
- * its width as an inline style (MUI writes the anchor width there, so the
- * override has to be inline too), and the control's cap arrives as an emotion
- * class that `getComputedStyle` resolves.
+ * The status values now sit in the common multiple-choice field: its open list is as wide
+ * as the control, so the cap on the control bounds both. jsdom does no layout, but the cap
+ * arrives as an emotion class that `getComputedStyle` resolves.
  */
 
 vi.mock('react-i18next', () => ({
@@ -49,50 +48,73 @@ vi.mock('../../ai/aiApi', () => ({
   },
 }));
 
-function renderTargetingBuilder() {
+function renderTargetingBuilder(onChange: (filters: ReturnType<typeof buildFilter>[]) => void = () => {}, values = ['new']) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const filter = buildFilter('status', values);
+  render(
     <QueryClientProvider client={client}>
       <ThemeProvider theme={createAppTheme('light')}>
         <HelpdeskTargetingFilterBuilder
           agentId="agent-1"
-          filters={[buildFilter('status', ['new'])]}
-          onChange={() => {}}
+          filters={[filter]}
+          onChange={onChange}
         />
       </ThemeProvider>
     </QueryClientProvider>,
   );
+  return filter;
 }
 
-/** The multi-select showing the status values, i.e. the picker fried called out. */
-function statusControl(): HTMLElement {
-  const controls = [...document.querySelectorAll('.MuiInputBase-root')] as HTMLElement[];
-  const found = controls.find((control) => control.textContent?.includes('New'));
-  if (!found) throw new Error('status picker not found');
-  return found;
-}
+/** The multiple-choice field showing the status values. */
+const statusControl = () => screen.getByRole('combobox', { name: 'settings.targetingFields.status' });
 
 describe('page-level agent dropdowns are width-bounded', () => {
   it('caps the closed Targeting status control instead of letting it fill the row', async () => {
     renderTargetingBuilder();
-    await waitFor(() => expect(statusControl()).toBeTruthy());
+    await waitFor(() => expect(statusControl()).toHaveTextContent('New'));
 
-    // The round-3 fix. Fails against round-2 code, where the control inherited
-    // `drawerSelectSx`'s bare `width: 100%` and stretched the whole grid cell.
-    expect(getComputedStyle(statusControl()).maxWidth).toBe(`${COMPACT_SELECT_MAX_WIDTH}px`);
+    // Without the cap the control inherits the grid cell's whole width.
+    const control = statusControl().closest('.MuiFormControl-root') as HTMLElement;
+    expect(getComputedStyle(control).maxWidth).toBe(`${COMPACT_SELECT_MAX_WIDTH}px`);
   });
 
-  it('bounds the menu paper when the status picker is opened', async () => {
+  it('opens a list as wide as the capped control, at least the minimum width', async () => {
     renderTargetingBuilder();
-    await waitFor(() => expect(statusControl()).toBeTruthy());
+    await waitFor(() => expect(statusControl()).toHaveTextContent('New'));
 
-    fireEvent.mouseDown(statusControl().querySelector('.MuiSelect-select')!);
+    fireEvent.mouseDown(statusControl());
     await screen.findByRole('listbox');
 
-    const paper = document.querySelector('.MuiMenu-paper') as HTMLElement;
-    expect(paper).toBeTruthy();
-    // Inline, because MUI writes the anchor width inline and nothing else can win.
-    expect(paper.style.minWidth).toBe(`${COMPACT_SELECT_MIN_WIDTH}px`);
-    expect(paper.style.maxWidth).toBe(`${COMPACT_SELECT_MAX_WIDTH}px`);
+    // jsdom measures the control at 0px: the list takes the field's minimum width.
+    const paper = document.querySelector('.MuiPopover-paper') as HTMLElement;
+    expect(getComputedStyle(paper).width).toBe('240px');
+  });
+});
+
+describe('Targeting status values', () => {
+  it('reads the chosen statuses, lists the others, and sends the ones ticked', async () => {
+    const onChange = vi.fn();
+    const filter = renderTargetingBuilder(onChange);
+    await waitFor(() => expect(statusControl()).toHaveTextContent('New'));
+
+    fireEvent.mouseDown(statusControl());
+    const listbox = await screen.findByRole('listbox');
+    expect(within(listbox).getAllByRole('option').map((option) => [option.textContent, option.getAttribute('aria-selected')])).toEqual([
+      ['New', 'true'],
+      ['Assigned', 'false'],
+      ['Pending', 'false'],
+    ]);
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Pending' }));
+    expect(onChange).toHaveBeenLastCalledWith([{ ...filter, value: ['new', 'pending'] }]);
+  });
+
+  it('keeps a stored status the connection no longer offers', async () => {
+    const onChange = vi.fn();
+    const filter = renderTargetingBuilder(onChange, ['new', 'legacy']);
+    await waitFor(() => expect(statusControl()).toHaveTextContent('New, legacy'));
+
+    fireEvent.mouseDown(statusControl());
+    fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: 'Assigned' }));
+    expect(onChange).toHaveBeenLastCalledWith([{ ...filter, value: ['new', 'legacy', 'assigned'] }]);
   });
 });

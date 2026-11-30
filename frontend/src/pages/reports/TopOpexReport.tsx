@@ -266,7 +266,6 @@ export default function TopOpexReport() {
           <ReportExclusionPicker
             label={t('reports.filters.excludeItems')}
             placeholder={t('reports.filters.excludeItemsPlaceholder')}
-            selectedText={(count) => t('reports.filters.itemSelected', { count })}
             noOptionsText={t('reports.filters.noMatchingItems')}
             options={itemOptions.options}
             loading={itemOptions.loading}
@@ -277,7 +276,6 @@ export default function TopOpexReport() {
           <ReportExclusionPicker
             label={t('reports.filters.excludeAccounts')}
             placeholder={t('reports.filters.excludeAccountsPlaceholder')}
-            selectedText={(count) => t('reports.filters.accountSelected', { count })}
             noOptionsText={t('reports.filters.noMatchingAccounts')}
             options={accountOptions.options?.map((option) => ({ id: option.id, label: option.name }))}
             loading={accountOptions.loading}

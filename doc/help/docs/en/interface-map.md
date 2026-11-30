@@ -53,7 +53,7 @@ The default is **Production**. Bindings shown in the side panel and the linked i
 
 ### Lifecycle
 
-Multi-select filter for interface lifecycle status (Active, Planned, Deprecated, etc.). Defaults to **Active**.
+Tick the lifecycle statuses of the interfaces to show (Active, Planned, Deprecated, etc.). Defaults to **Active**.
 
 ### Applications
 

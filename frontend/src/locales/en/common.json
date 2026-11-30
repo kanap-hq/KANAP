@@ -1125,6 +1125,7 @@
     "notSet": "Not set",
     "moreResults": "Type to narrow down: more results",
     "valueUnavailable": "Value no longer available",
+    "valueNotLoaded": "Name not loaded",
     "budgetLines": "Budget lines",
     "searchBudgetLines": "Search budget lines",
     "noBudgetLinesFound": "No budget lines found",

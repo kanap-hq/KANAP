@@ -764,7 +764,7 @@ describe('FlowReport', { timeout: 20_000 }, () => {
     // The report is read again on that source alone; the category stays out of the request.
     await waitFor(() => expect(reportCalls()[reportCalls().length - 1].sourceIds).toBe('src-desk'));
     expect(reportCalls()[reportCalls().length - 1].categoryIds).toBeUndefined();
-    await waitFor(() => expect(screen.getByText('1 selected')).toBeTruthy());
+    await waitFor(() => expect(sourceFilter.textContent).toBe('Service desk'));
 
     // A list link carries the filter the way the lists read it: the value name, as a set.
     const openRequests = linkHref('4', (href) => href.startsWith('/portfolio/requests'));

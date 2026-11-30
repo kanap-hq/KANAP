@@ -136,7 +136,7 @@ Use este informe para comprender la carga de trabajo actual, la presión de capa
 - **Las personas sin ficha de colaborador** asignadas a un proyecto. Aparecen al final de la lista con sus días restantes y sin capacidad, para que su carga siga siendo visible. Cree su ficha de colaborador para asignarles una capacidad.
 
 ### Filtros
-- **Equipos** (selección múltiple, incluye **Sin equipo**)
+- **Equipos**: empieza con todos los equipos marcados, **Sin equipo** incluido, y muestra **Todos los equipos**. Desmarque un equipo para dejarlo fuera
 - **Estado** (predeterminado: Lista de espera, Planificado, En progreso, En pruebas, En espera)
 - **Modo de capacidad**: Histórica (predeterminado) o Teórica
 - **Agrupar por**: Colaboradores (predeterminado) o Equipos
@@ -226,15 +226,19 @@ La redacción coincide con el historial del propio elemento. Los campos que se r
 ### Filtros
 
 - **Fecha de inicio** y **Fecha de fin** (por defecto, los últimos 7 días)
-- **Origen** (selección múltiple)
-- **Categoría** (selección múltiple)
-- **Línea** (selección múltiple; limitada a las categorías seleccionadas)
-- **Tipos de tarea** (selección múltiple; se aplica a la sección Tareas)
-- **Estado alcanzado** (selección múltiple, agrupada por solicitudes, proyectos y tareas)
+- **Tipo**: solicitudes, proyectos o tareas. No aparece en la lectura por persona
+- **Origen**
+- **Categoría**
+- **Línea** (limitada a las categorías seleccionadas)
+- **Estado alcanzado** (agrupado por solicitudes, proyectos y tareas)
+- **Proyecto** y **Equipo**
+- **Tipos de tarea** (se aplica a la sección Tareas)
 
 Los filtros se aplican a las nueve listas y a la lectura por persona.
 
-**Estado alcanzado** conserva los elementos cuyo último cambio de estado del periodo los dejó en uno de los estados seleccionados. La creación cuenta como un cambio de estado: un elemento creado durante el periodo y que no se ha movido después alcanzó el estado con el que se creó. Un elemento cuyo estado no cambió durante el periodo no coincide con ningún estado, así que desaparece en cuanto se selecciona un estado. El estado que muestra la columna Estado es el que el elemento tiene hoy, y puede ser distinto: una tarea cerrada durante el periodo y reabierta después alcanzó **Completada** y muestra **Abierta**.
+**Tipo**, **Origen**, **Categoría**, **Línea**, **Estado alcanzado** y **Tipos de tarea** empiezan con todos los valores marcados y muestran **Todos los tipos**, **Todos los orígenes**, etc. Desmarque valores para acotarlos. Desmarcar el último, o marcar el último que falta, vuelve a todos los valores. **Proyecto** y **Equipo** empiezan sin nada marcado y muestran **Todos los proyectos** y **Todos los equipos**. Marque valores para acotarlos.
+
+**Estado alcanzado** conserva los elementos cuyo último cambio de estado del periodo los dejó en uno de los estados seleccionados. La creación cuenta como un cambio de estado: un elemento creado durante el periodo y que no se ha movido después alcanzó el estado con el que se creó. Un elemento cuyo estado no cambió durante el periodo no coincide con ningún estado, así que desaparece en cuanto desmarca un estado. El estado que muestra la columna Estado es el que el elemento tiene hoy, y puede ser distinto: una tarea cerrada durante el periodo y reabierta después alcanzó **Completada** y muestra **Abierta**.
 
 Un estado compartido por varios tipos, como Completado o En pausa, es una sola opción: si lo marca en Tareas, también queda marcado en Proyectos.
 
