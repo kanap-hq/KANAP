@@ -215,25 +215,41 @@ describe('InstallationSecurityPage', () => {
     expect(api.patch).toHaveBeenCalledTimes(1);
   });
 
-  it('on the way back of the browser, drops a shorter retention not left, unasked, and still sends a longer one', async () => {
-    renderInApp();
-    let days = await retention();
-    act(() => days.focus());
-    fireEvent.change(days, { target: { value: '90' } });
-    act(() => goBack());
-    await screen.findByText('Users');
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 300)); });
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(api.patch).not.toHaveBeenCalled();
+  it('on the way back of the browser, drops a shorter retention not left, unasked and unsent; another field still goes', async () => {
+    // The browser's order: the address changes, the field loses the focus, then the page goes.
+    const back = () => act(() => {
+      window.history.pushState({}, '', '/admin/users');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    try {
+      renderInApp();
+      const days = await retention();
+      act(() => days.focus());
+      fireEvent.change(days, { target: { value: '60' } });
+      back();
+      act(() => days.blur());
+      expect(days.isConnected).toBe(true);
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 300)); });
+      act(() => goBack());
+      await screen.findByText('Users');
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 300)); });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(api.patch).not.toHaveBeenCalled();
 
-    cleanup();
-    renderInApp();
-    days = await retention();
-    act(() => days.focus());
-    fireEvent.change(days, { target: { value: '400' } });
-    act(() => goBack());
-    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/installation/security', { sign_in_event_retention_days: 400 }));
-    expect(screen.queryByRole('dialog')).toBeNull();
+      cleanup();
+      window.history.pushState({}, '', '/');
+      renderInApp();
+      const idle = await field('Inactivity before sign-out');
+      act(() => idle.focus());
+      fireEvent.change(idle, { target: { value: '6' } });
+      back();
+      act(() => idle.blur());
+      await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+      expect(Object.keys(vi.mocked(api.patch).mock.calls[0][1] as object)).toEqual(['session_idle_seconds']);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      window.history.pushState({}, '', '/');
+    }
   });
 
   it('through a link of the app, asks a shorter retention not left on the page itself, before it goes', async () => {

@@ -52,14 +52,9 @@ export default function InstallationSecurityPage() {
   const dialogs = useKanapDialogs();
   const queryClient = useQueryClient();
   const autosave = useSettingsAutosave();
-  // The page is shown: once it is gone (the browser's way back), nothing is confirmed from it.
-  const shownRef = React.useRef(true);
-  React.useEffect(() => {
-    shownRef.current = true;
-    return () => {
-      shownRef.current = false;
-    };
-  }, []);
+  // The address of the page: once the browser shows another one (its way back or forward, which
+  // changes the address before the field loses the focus), nothing is confirmed from here.
+  const addressRef = React.useRef(window.location.pathname);
   const query = useQuery<InstallationSecurityState>({
     queryKey: INSTALLATION_SECURITY_QUERY_KEY,
     queryFn: () => installationSecurityApi.get(),
@@ -78,16 +73,15 @@ export default function InstallationSecurityPage() {
   const retention = state?.settings.sign_in_event_retention_days;
   /**
    * A shorter retention than the one that applies deletes events tonight: asked first. Escape cancels.
-   * A deletion is never confirmed from another page: when the page went without being left through
-   * its links (the browser's way back or forward), the shorter retention is dropped, unasked.
+   * A deletion is never confirmed from another page: once the address is no longer the page's (the
+   * browser's way back or forward), the shorter retention is dropped, unasked and unsent. The app's
+   * links ask before the address changes.
    */
   const confirmRetention = async (seconds: number | null) => {
     if (!retention) return false;
     const days = seconds === null ? retention.default : seconds / DAY;
     if (days >= retention.value) return true;
-    // The page's other cleanups run in the same pass as the one that sends what waits.
-    await Promise.resolve();
-    if (!shownRef.current) return false;
+    if (window.location.pathname !== addressRef.current) return false;
     return dialogs.confirm({
       title: t('securitySettings.retentionConfirm.title'),
       message: t(isSingleTenant ? 'securitySettings.retentionConfirm.messageSite' : 'securitySettings.retentionConfirm.messageCloud', {
