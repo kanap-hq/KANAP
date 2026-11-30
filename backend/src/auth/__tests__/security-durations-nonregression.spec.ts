@@ -21,6 +21,9 @@ import { InstallationSettingsSnapshot } from '../../installation/installation-se
 // Two departures, wanted: a duration under one second (`0`, `0m`, `-1h`: a session or a link
 // dead at once) cannot be read, the warning says so and the default applies; the spaces around a
 // value are read (` 2h` is 2 hours, a value of spaces only is absent).
+// Two more departures, known and left out of the tables: a link within a ten-millionth of the next
+// second (`1.99999999s`) lasts one second less than before (on the safe side); a session of an
+// absurd length, which gave an invalid date and a sign-in in error, now cannot be read.
 
 const NAMES = [
   'JWT_ACCESS_TOKEN_TTL', 'JWT_REFRESH_TOKEN_TTL', 'PASSWORD_RESET_TTL', 'INVITE_LINK_TTL', 'DEPLOYMENT_MODE',
