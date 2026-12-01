@@ -28,7 +28,7 @@ import { seedPerson, type Level, type Person } from './record-history.fixtures';
  * `Settings` filter of the audit log.
  */
 
-type Seeded = { id: string; label: string; key: string; whereKey?: string; whereValue?: string };
+type Seeded = { id: string; label: string; key: string; whereKey?: string; whereValue?: string; managed?: string };
 
 const FLAGS = ['SINGLE_TENANT', 'STRIPE_BILLING', 'ENTRA_SSO', 'AI_SETTINGS_ENABLED', 'AI_MCP_ENABLED'] as const;
 const savedFlags = Object.fromEntries(FLAGS.map((flag) => [flag, (Features as any)[flag]]));
@@ -131,7 +131,7 @@ async function seedRows(runner: QueryRunner, tenantId: string, author: Person): 
       const key = source.keys[0];
       const where = source.where ? { [source.where.key]: source.where.values[0] } : {};
       // A source read under its record's visibility needs a record every reader of the page reads.
-      const recordId = source.record ? await seedRecord(runner, tenantId, source.record, `${entry.page} record`) : randomUUID();
+      const recordId = source.managed ? await seedRecord(runner, tenantId, source.managed, `${entry.page} record`) : randomUUID();
       const id = await writeAuditLog(runner.manager, {
         table: source.label,
         recordId,
@@ -141,7 +141,11 @@ async function seedRows(runner: QueryRunner, tenantId: string, author: Person): 
         userId: author.id,
       });
       assert.ok(id, `the writer wrote the row of ${entry.page} (${source.label})`);
-      rows.push({ id: id!, label: source.label, key, ...(source.where ? { whereKey: source.where.key, whereValue: source.where.values[0] } : {}) });
+      rows.push({
+        id: id!, label: source.label, key,
+        ...(source.where ? { whereKey: source.where.key, whereValue: source.where.values[0] } : {}),
+        ...(source.managed ? { managed: recordId } : {}),
+      });
     }
   }
   return rows;
@@ -237,6 +241,11 @@ async function testPages(mode: 'cloud' | 'onprem', tenantA: string, tenantB: str
     const opener = openerOf(mirrorPage(entry.page).open, mode);
     assert.ok(opener, `${entry.page}: an opener exists`);
     const reader = await seedPersonFor(tenantA, `${entry.page} ${mode}`, opener!);
+    // A record whose settings only its managers read (a library) is handed to the reader.
+    const managed = rows.filter((row) => expected.has(row.id) && row.managed).map((row) => row.managed!);
+    if (managed.length > 0) {
+      await seed(tenantA, (runner) => runner.query(`UPDATE document_libraries SET owner_user_id = $1 WHERE id = ANY($2::uuid[])`, [reader.id, managed]));
+    }
     const theirs = await read(tenantA, reader, entry.page, route);
     assert.ok(theirs.items.length > 0, `${entry.page} (${mode}): the person who opens the page reads its history`);
     assert.ok(theirs.items.every((item) => expected.has(item.id)), `${entry.page}: the reader reads the page's rows only`);
@@ -304,18 +313,40 @@ async function testCreationsOfAnotherPage(tenantId: string, admin: Person) {
   assert.ok(integrations.includes(fromGlpi!) && !integrations.includes(fromAi!), 'the GLPI card shows its own creation, not the AI page\'s');
 }
 
-/** A page that opens to readers who may not read every library leaves out the rows of the libraries they cannot read. */
-async function testRestrictedLibrary(tenantId: string, admin: Person) {
+/** A library's settings (owner, readers, writers) are read by whoever manages it, as the library settings show them. */
+async function testManagedLibrary(tenantId: string, admin: Person) {
   setMode('cloud');
-  const restricted = await seed(tenantId, (runner) => seedRecord(runner, tenantId, 'document_library', 'Restricted library', true));
+  const knowledgeReader = { administrator: false, permissions: { knowledge: 'reader' as Level } };
+  const owner = await seedPersonFor(tenantId, 'Library owner', knowledgeReader);
+  const member = await seedPersonFor(tenantId, 'Library member', knowledgeReader);
+  const library = await seed(tenantId, (runner) => seedRecord(runner, tenantId, 'document_library', 'Restricted library', true));
+  const id = await seed(tenantId, async (runner) => {
+    await runner.query(`UPDATE document_libraries SET owner_user_id = $1 WHERE id = $2`, [owner.id, library]);
+    await runner.query(
+      `INSERT INTO document_library_members (tenant_id, library_id, user_id, access_level) VALUES ($1, $2, $3, 'reader')`,
+      [tenantId, library, member.id],
+    );
+    return writeAuditLog(runner.manager, {
+      table: 'document_libraries', recordId: library, action: 'update',
+      before: { name: 'Restricted library', reader_user_ids: [] }, after: { name: 'Restricted library', reader_user_ids: [member.id] }, userId: admin.id,
+    });
+  });
+  const theirs = await read(tenantId, member, 'knowledge.library', 'organization');
+  assert.deepEqual(theirs.items, [], 'a reader of a restricted library, who manages no library, reads no change of a library');
+  const owners = await read(tenantId, owner, 'knowledge.library', 'organization');
+  assert.deepEqual(owners.items.map((item) => item.id), [id], 'the person who manages it reads the changes of their library, and of no other');
+  const admins = await read(tenantId, admin, 'knowledge.library', 'organization');
+  assert.ok(admins.items.some((item) => item.id === id), 'a knowledge administrator, who manages every library, reads them');
+}
+
+/** A creation that sets only empty values stays an entry of a page whose label no other page reads. */
+async function testEmptyCreationOfOwnLabel(tenantId: string, admin: Person) {
+  setMode('onprem');
   const id = await seed(tenantId, (runner) => writeAuditLog(runner.manager, {
-    table: 'document_libraries', recordId: restricted, action: 'update', before: { name: 'Hidden before' }, after: { name: 'Hidden after' }, userId: admin.id,
+    table: 'installation_email_settings', recordId: randomUUID(), action: 'create', before: null, after: { smtp_secure: false }, userId: admin.id,
   }));
-  const reader = await seedPersonFor(tenantId, 'Knowledge reader', { administrator: false, permissions: { knowledge: 'reader' } });
-  const theirs = await read(tenantId, reader, 'knowledge.library', 'organization');
-  assert.ok(theirs.items.length > 0 && !theirs.items.some((item) => item.id === id), 'a knowledge reader does not read the changes of a restricted library');
-  const mine = await read(tenantId, admin, 'knowledge.library', 'organization');
-  assert.ok(mine.items.some((item) => item.id === id), 'a knowledge administrator does');
+  const page = await read(tenantId, admin, 'ops.email', 'installation');
+  assert.ok(page.items.some((item) => item.id === id), 'the creation of the email settings with secure off is an entry');
 }
 
 /** The ids a page's entries hold are named in one read for the whole page, whatever its length. */
@@ -394,7 +425,8 @@ async function main() {
     await testLimitedAccess(tenantA);
     await testUnchangedForThePage(tenantA, admin);
     await testCreationsOfAnotherPage(tenantA, admin);
-    await testRestrictedLibrary(tenantA, admin);
+    await testManagedLibrary(tenantA, admin);
+    await testEmptyCreationOfOwnLabel(tenantA, admin);
     await testReferenceQueries(tenantA, admin);
     await testAuditLogFilter(tenantA, rows, admin);
     console.log('settings-history.integration.spec: ok');

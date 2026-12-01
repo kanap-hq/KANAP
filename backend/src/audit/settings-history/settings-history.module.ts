@@ -9,8 +9,8 @@ import { SettingsHistoryService } from './settings-history.service';
 
 /**
  * The history of a settings page. It reads who opens a page as the assistant's `find_setting`
- * does (`AiPolicyService`), hence the AI module, and a library as the Knowledge page shows it
- * (`KnowledgeService`, the library check of the record history); nothing imports this module except `AppModule`,
+ * does (`AiPolicyService`), hence the AI module, and the libraries a person manages, as the library
+ * settings check them (`KnowledgeService`); nothing imports this module except `AppModule`,
  * so no module cycle forms.
  */
 @Module({

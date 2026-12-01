@@ -21,7 +21,7 @@ import { loadReferences, readableFamilies, type FamilyKey, type ReferenceReader 
 import { actorOf, type AuditRow, type RecordHistoryActor } from '../record-history/presenters';
 import { assertPayloadKey } from '../record-history.inventory';
 import { decodeCursor, encodeCursor, parseLimit } from '../record-history.service';
-import { settingsHistorySources, type SettingsHistorySource } from './registry';
+import { SHARED_SETTINGS_LABELS, settingsHistorySources, type SettingsHistorySource } from './registry';
 
 /**
  * The history of one settings page (`GET /settings/pages/:id/history`, and for the pages of the
@@ -191,10 +191,6 @@ export class SettingsHistoryService {
       userId: ctx.userId,
       isAdmin: access.isAdmin,
       viewer: incidentViewerFromContext({ userId: ctx.userId, ...access }),
-      // A library is read as the Knowledge page shows it: its access mode and members, in this transaction.
-      ...(this.knowledge ? {
-        checks: { knowledge_library: (ids: readonly string[]) => this.knowledge!.readableLibraryIds(manager, ctx.tenantId, ctx.userId, ids) },
-      } : {}),
     };
     const readable = readableFamilies(access);
     const userIds = new Set(page.map((row) => row.user_id?.toLowerCase()).filter((id): id is string => !!id));
@@ -209,21 +205,37 @@ export class SettingsHistoryService {
       if (!source) continue;
       const before = project(row.before_json, source.keys);
       const after = project(row.after_json, source.keys);
-      // A write that changed nothing this page shows is not an entry of its history; nor is a
-      // creation or a deletion that holds no value of the page (a row another page created).
-      if (row.action === 'update' ? sameValue(before, after) : !holdsValueOfPage(after ?? before, source)) continue;
+      // A write that changed nothing this page shows is not an entry of its history; nor is, under a
+      // label several pages share, a creation or a deletion that holds no value of the page (a row
+      // another page created).
+      if (row.action === 'update' ? sameValue(before, after) : SHARED_SETTINGS_LABELS.has(source.label) && !holdsValueOfPage(after ?? before, source)) continue;
       entries.push({
         item: { id: row.id, at: new Date(row.created_at).toISOString(), action: row.action, actor: actorOf(row, users), table: row.table_name, before, after },
         source,
         recordId: row.record_id ? String(row.record_id).toLowerCase() : null,
       });
     }
-    const visible = await visibleRecords(reader, entries, readable);
+    const managed = await this.managedLibraries(manager, ctx.userId, entries);
     const items = entries
-      .filter(({ source, recordId }) => !source.record || (!!recordId && !!visible.get(source.record)?.has(recordId)))
+      .filter(({ source, recordId }) => !source.managed || (!!recordId && managed.has(recordId)))
       .map(({ item }) => item);
     await nameReferences(reader, items, readable);
     return { items, nextCursor: rows.length > limit ? encodeCursor(page[page.length - 1]) : null };
+  }
+
+  /**
+   * The libraries of the entries this person manages, as the library settings check them: the
+   * screen shows a library's owner, readers and writers to its managers only. One read for the
+   * page; none without the Knowledge service.
+   */
+  private async managedLibraries(
+    manager: EntityManager,
+    userId: string,
+    entries: ReadonlyArray<{ source: SettingsHistorySource; recordId: string | null }>,
+  ): Promise<Set<string>> {
+    const ids = entries.flatMap(({ source, recordId }) => (source.managed === 'document_library' && recordId && UUID_PATTERN.test(recordId) ? [recordId] : []));
+    if (ids.length === 0 || !this.knowledge) return new Set();
+    return this.knowledge.manageableLibraryIds(manager, userId, ids);
   }
 }
 
@@ -238,22 +250,6 @@ function isEmptyValue(value: unknown): boolean {
 function holdsValueOfPage(side: Record<string, unknown> | null, source: SettingsHistorySource): boolean {
   if (!side) return false;
   return Object.entries(side).some(([key, value]) => !source.computed?.includes(key) && !isEmptyValue(value));
-}
-
-/** The records of the entries the reader may read, by family: one read per family for the whole page. */
-async function visibleRecords(
-  reader: ReferenceReader,
-  entries: ReadonlyArray<{ source: SettingsHistorySource; recordId: string | null }>,
-  readable: Record<FamilyKey, boolean>,
-): Promise<Map<FamilyKey, Set<string>>> {
-  const wanted = new Map<FamilyKey, Set<string>>();
-  for (const { source, recordId } of entries) {
-    if (!source.record || !recordId || !UUID_PATTERN.test(recordId)) continue;
-    wanted.set(source.record, (wanted.get(source.record) ?? new Set<string>()).add(recordId));
-  }
-  if (wanted.size === 0) return new Map();
-  const found = await loadReferences(reader, wanted, readable);
-  return new Map([...found].map(([family, rows]) => [family, new Set([...rows.keys()].map((id) => id.toLowerCase()))]));
 }
 
 /** The uuids a value holds, as keys or values, in lower case. */

@@ -1372,6 +1372,22 @@ export class KnowledgeService {
   }
 
   /**
+   * The libraries of `libraryIds` this person manages, by the rule of the library settings
+   * (`assertLibraryManageable`: `can_manage` of the library's view), in one read for all of them.
+   */
+  async manageableLibraryIds(
+    manager: EntityManager,
+    userId: string | null | undefined,
+    libraryIds: readonly string[] | null | undefined,
+  ): Promise<Set<string>> {
+    const wanted = new Set(this.accessCheckIds(libraryIds).map((id) => id.toLowerCase()));
+    const normalizedUserId = String(userId || '').trim();
+    if (wanted.size === 0 || !normalizedUserId) return new Set();
+    const views = await this.listLibrariesWithAccess(manager, normalizedUserId);
+    return new Set(views.filter((view) => view.can_manage && wanted.has(String(view.id).toLowerCase())).map((view) => String(view.id).toLowerCase()));
+  }
+
+  /**
    * The folders of `folderIds` this person may read: a folder is readable with its library, as
    * the document page reads it. The folders of one page are read in one statement, then their
    * distinct libraries go through `readableLibraryIds`.

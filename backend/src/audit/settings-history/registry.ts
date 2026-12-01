@@ -2,7 +2,6 @@ import { AI_INSTALLATION_DOMAIN } from '../../installation/ai-installation-setti
 import { EMAIL_INSTALLATION_DOMAIN } from '../../installation/email-installation-settings.domain';
 import type { InstallationDomain } from '../../installation/installation-settings';
 import { SECURITY_INSTALLATION_DOMAIN } from '../../installation/security-installation-settings.domain';
-import type { FamilyKey } from '../record-history/families';
 
 /**
  * The history of a settings page: for each page of the settings page registry
@@ -19,15 +18,16 @@ import type { FamilyKey } from '../record-history/families';
  *   reads the source (the GLPI and PRTG cards of the integrations page);
  * - `installation`: a setting of the installation held on this organisation page, read on site by
  *   the installation operator only (`installationSettingKeys` of the page registry);
- * - `record`: the reference family of the row's record (a library), when the page's rule opens it to
- *   people who may not read every record: a row of a record the reader cannot read, a deleted one
- *   included, is left out, as the record history leaves it;
+ * - `managed`: the kind of the row's record (a library) whose settings the screen shows only to
+ *   whoever manages it, though the page opens to every reader of the module: a row of a record the
+ *   reader does not manage, a deleted one included, is left out;
  * - `computed`: keys the server derives (the included model of the AI page). They show in an entry,
  *   and are never the reason a creation or a deletion is an entry of the page.
  *
- * A creation or a deletion is an entry of a page when it holds a value of the page: one of its keys,
- * outside `computed`, not empty (null, false, '', [], {}). A label several pages share writes the
- * values of all of them on a new row; each page shows the row only when it set one of its own.
+ * Under a label several pages share (`SHARED_SETTINGS_LABELS`), a new row holds the values of all of
+ * them: a creation or a deletion is an entry of a page only when it holds a value of the page, one
+ * of its keys outside `computed` that is not empty (null, false, '', [], {}). A label of one page
+ * keeps every creation and deletion.
  *
  * Who reads the history is who opens the page: the page's `open` rule, read from the mirror,
  * never written again here. `__tests__/settings-history-inventory.spec.ts` holds every page of the
@@ -40,7 +40,7 @@ export type SettingsHistorySource = {
   where?: { key: string; values: readonly string[] };
   card?: string;
   installation?: true;
-  record?: FamilyKey;
+  managed?: 'document_library';
   computed?: readonly string[];
 };
 
@@ -132,7 +132,7 @@ export const SETTINGS_HISTORY: readonly SettingsHistoryPage[] = [
   { page: 'knowledge.library', sources: [{
     label: 'document_libraries',
     keys: ['name', 'owner_user_id', 'restricted_access', 'reader_user_ids', 'writer_user_ids'],
-    record: 'document_library',
+    managed: 'document_library',
   }] },
   reason('org.users', RECORDS),
   reason('org.roles', RECORDS),
@@ -207,3 +207,13 @@ export function settingsHistorySources(pageId: string): readonly SettingsHistory
 export function settingsHistoryLabels(): string[] {
   return Array.from(new Set(SETTINGS_HISTORY.flatMap((entry) => ('sources' in entry ? entry.sources.map((source) => source.label) : [])))).sort();
 }
+
+/** The audit labels the sources of more than one page read (`tenants`, `ai_settings`, `freeze_states`...). */
+export const SHARED_SETTINGS_LABELS: ReadonlySet<string> = (() => {
+  const pagesOf = new Map<string, Set<string>>();
+  for (const entry of SETTINGS_HISTORY) {
+    if (!('sources' in entry)) continue;
+    for (const source of entry.sources) pagesOf.set(source.label, (pagesOf.get(source.label) ?? new Set<string>()).add(entry.page));
+  }
+  return new Set([...pagesOf].filter(([, pages]) => pages.size > 1).map(([label]) => label));
+})();
