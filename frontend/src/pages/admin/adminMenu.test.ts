@@ -6,6 +6,8 @@ import {
   firstAdminEntry,
   isInstallationOperator,
   isInstallationPath,
+  isPlatformAdministrator,
+  isPlatformPath,
   routerPath,
   type AdminMenuContext,
 } from './adminMenu';
@@ -149,8 +151,29 @@ describe('adminMenu: the Installation section', () => {
 
   it('is absent on the platform host for an Administrator who is not a platform administrator', () => {
     const shown = paths(context({ platformHost: true, claims: administrator }));
-    expect(shown).toContain('/admin/tenants');
     expect(shown.some(isInstallationPath)).toBe(false);
+  });
+});
+
+describe('adminMenu: the pages of the platform host', () => {
+  const platform = ADMIN_MENU.filter((entry) => entry.requires === 'platformAdmin').map((entry) => entry.to);
+
+  it('are the platform addresses, standard accounts included', () => {
+    expect(platform.every(isPlatformPath)).toBe(true);
+    expect(isPlatformPath('/admin/standard-accounts/template-1/42/overview')).toBe(true);
+    expect(isPlatformPath('/admin/tenantsx')).toBe(false);
+    expect(isPlatformPath('/admin/users')).toBe(false);
+  });
+
+  it.each([
+    ['platform administrator, platform host', { platformHost: true, claims: platformAdmin }, true],
+    ['Administrator of the platform workspace', { platformHost: true, claims: administrator }, false],
+    ['platform administrator claim on a workspace host', { platformHost: false, claims: platformAdmin }, false],
+    ['Administrator on a workspace host', { platformHost: false, claims: administrator }, false],
+    ['Administrator on site', { singleTenant: true, platformHost: false, claims: platformAdmin }, false],
+  ] as const)('%s', (_label, ctx, shown) => {
+    expect(isPlatformAdministrator({ singleTenant: false, ...ctx })).toBe(shown);
+    expect(paths(context(ctx)).some(isPlatformPath)).toBe(shown);
   });
 });
 
@@ -251,9 +274,10 @@ describe('adminMenu: the menu and the route guard name the same requirement', ()
         // Open to every signed-in person: the route says the same.
         expect(route).toBe('signedIn');
         break;
-      case 'none':
-        // Pages of the platform host, without a line of their own: the route asks for the segment as a resource.
+      case 'platformAdmin':
+        // Pages of the platform host: one guard for all of them, and no line of their own.
         expect(ADMIN_MENU_GROUPS[entry.group].places).toEqual(['platform']);
+        expect(isPlatformPath(to)).toBe(true);
         expect(route).toBeUndefined();
         break;
       default:

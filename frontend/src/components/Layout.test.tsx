@@ -637,15 +637,12 @@ describe('Layout administration sidebar: Installation', () => {
     ]);
   });
 
-  it('keeps the platform pages without the Installation group for an Administrator of the platform workspace', () => {
+  it('shows neither the platform pages nor the Installation group to an Administrator of the platform workspace', () => {
     tenant.isPlatformHost = true;
     access.isGlobalAdmin = true;
     renderAdmin();
     expect(screen.queryByText('nav:sidebar.admin.sections.installation')).not.toBeInTheDocument();
-    expect(menuLinks()).toEqual([
-      '/admin/tenants', '/admin/trials', '/admin/coa-templates', '/admin/standard-accounts',
-      '/admin/platform-ai', '/admin/ops-dashboard',
-    ]);
+    expect(within(screen.getByRole('list')).queryAllByRole('link')).toEqual([]);
   });
 });
 

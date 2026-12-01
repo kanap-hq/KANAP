@@ -7,8 +7,10 @@
  * the two: a change of right is made on both lines. The AI settings and integrations pages
  * (`'aiSettings'`, `'integrations'`) have their own branch of the guard, which
  * `ProtectedRoute.adminBranches.test.tsx` compares with the menu. The Installation section has a
- * single guard, `isInstallationOperator`, which covers every address under `/admin/installation/`.
+ * single guard, `isInstallationOperator`, which covers every address under `/admin/installation/`;
+ * the pages of the platform host one too, `isPlatformAdministrator`, on every `isPlatformPath`.
  */
+import { PLATFORM_SETTINGS_PAGES } from '../../settings/pages/platform';
 
 export type AdminLevel = 'reader' | 'contributor' | 'member' | 'admin';
 
@@ -40,10 +42,10 @@ export type AdminRequirement =
    */
   | 'signedIn'
   /**
-   * No right of its own: the pages of the platform host. Their route asks `hasLevel(<segment>,
-   * 'reader')`, which only an Administrator or a platform administrator passes.
+   * The pages of the platform host: a platform administrator there (`isPlatformAdministrator`).
+   * Their addresses (`isPlatformPath`) are behind that one guard, with no line of their own.
    */
-  | 'none';
+  | 'platformAdmin';
 
 /** Where the menu shows: a workspace host of the cloud, the platform host of the cloud, on site. */
 export type AdminPlace = 'organization' | 'platform' | 'site';
@@ -121,12 +123,12 @@ export const ADMIN_MENU: readonly AdminMenuEntry[] = [
   { group: 'ai', to: '/admin/ai', label: 'nav:sidebar.admin.ai', icon: 'AutoAwesome', requires: 'aiSettings', feature: 'aiSettings' },
   { group: 'ai', to: '/admin/ai-usage', label: 'nav:sidebar.admin.aiUsage', icon: 'MonitorHeart', requires: 'aiSettings', feature: 'aiSettings' },
   { group: 'integrations', to: '/admin/integrations', label: 'nav:sidebar.admin.integrations', icon: 'Extension', requires: 'integrations' },
-  { group: 'platform', to: '/admin/tenants', label: 'nav:sidebar.platform.tenants', icon: 'Apartment', requires: 'none' },
-  { group: 'platform', to: '/admin/trials', label: 'nav:sidebar.platform.trials', icon: 'HourglassBottom', requires: 'none' },
-  { group: 'platform', to: '/admin/coa-templates', label: 'nav:sidebar.platform.coaTemplates', icon: 'Storage', requires: 'none' },
-  { group: 'platform', to: '/admin/standard-accounts', label: 'nav:sidebar.platform.standardAccounts', icon: 'AccountBalance', requires: 'none' },
-  { group: 'platformTools', to: '/admin/platform-ai', label: 'nav:sidebar.platform.platformAi', icon: 'AutoAwesome', requires: 'none' },
-  { group: 'platformTools', to: '/admin/ops-dashboard', label: 'nav:sidebar.platform.opsDashboard', icon: 'MonitorHeart', requires: 'none' },
+  { group: 'platform', to: '/admin/tenants', label: 'nav:sidebar.platform.tenants', icon: 'Apartment', requires: 'platformAdmin' },
+  { group: 'platform', to: '/admin/trials', label: 'nav:sidebar.platform.trials', icon: 'HourglassBottom', requires: 'platformAdmin' },
+  { group: 'platform', to: '/admin/coa-templates', label: 'nav:sidebar.platform.coaTemplates', icon: 'Storage', requires: 'platformAdmin' },
+  { group: 'platform', to: '/admin/standard-accounts', label: 'nav:sidebar.platform.standardAccounts', icon: 'AccountBalance', requires: 'platformAdmin' },
+  { group: 'platformTools', to: '/admin/platform-ai', label: 'nav:sidebar.platform.platformAi', icon: 'AutoAwesome', requires: 'platformAdmin' },
+  { group: 'platformTools', to: '/admin/ops-dashboard', label: 'nav:sidebar.platform.opsDashboard', icon: 'MonitorHeart', requires: 'platformAdmin' },
   { group: 'installation', to: '/admin/installation/email', label: 'nav:sidebar.admin.email', icon: 'MailOutline', requires: 'operator' },
   { group: 'installation', to: '/admin/installation/security', label: 'nav:sidebar.admin.security', icon: 'LockOutlined', requires: 'operator' },
   { group: 'installation', to: '/admin/installation/scheduled-tasks', label: 'nav:sidebar.platform.scheduledTasks', icon: 'Schedule', requires: 'operator' },
@@ -165,7 +167,23 @@ export function adminPlace(ctx: Pick<AdminMenuContext, 'singleTenant' | 'platfor
  */
 export function isInstallationOperator(ctx: InstallationOperatorContext): boolean {
   if (ctx.singleTenant) return !!ctx.claims?.isGlobalAdmin && !ctx.dataAccessLimited;
-  return ctx.platformHost && !!ctx.claims?.isPlatformAdmin;
+  return isPlatformAdministrator(ctx);
+}
+
+/**
+ * Who opens the pages of the platform host, as the server's `PlatformAdminGuard` sees them: a
+ * platform administrator, on the platform host of the cloud. The Administrator role is not enough.
+ */
+export function isPlatformAdministrator(ctx: Pick<AdminMenuContext, 'singleTenant' | 'platformHost' | 'claims'>): boolean {
+  return !ctx.singleTenant && ctx.platformHost && !!ctx.claims?.isPlatformAdmin;
+}
+
+/**
+ * An address of a page of the platform host (`settings/pages/platform.ts`), or an address under one
+ * (a standard account). It reads the router form (`routerPath`).
+ */
+export function isPlatformPath(read: string): boolean {
+  return PLATFORM_SETTINGS_PAGES.some(({ path }) => read === path || read.startsWith(`${path}/`));
 }
 
 /**
@@ -195,7 +213,7 @@ export function isInstallationPath(read: string): boolean {
 export function meetsAdminRequirement(requirement: AdminRequirement, ctx: AdminMenuContext): boolean {
   switch (requirement) {
     case 'signedIn': return true;
-    case 'none': return true;
+    case 'platformAdmin': return isPlatformAdministrator(ctx);
     case 'administrator': return !!ctx.claims?.isGlobalAdmin;
     case 'operator': return isInstallationOperator(ctx);
     case 'aiSettings': return ctx.hasLevel('ai_settings', 'admin');
