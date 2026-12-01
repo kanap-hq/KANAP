@@ -1262,9 +1262,9 @@
       "product": "Producto",
       "copied_links": "Copiado a la nueva línea",
       "from_lines": "Copiado con sus líneas valoradas",
-      "session_idle_seconds": "Inactividad antes del cierre de sesión (segundos)",
-      "password_reset_link_seconds": "Enlace de restablecimiento de contraseña (segundos)",
-      "invitation_link_seconds": "Enlace de invitación (segundos)",
+      "session_idle_seconds": "Inactividad antes del cierre de sesión",
+      "password_reset_link_seconds": "Enlace de restablecimiento de contraseña",
+      "invitation_link_seconds": "Enlace de invitación",
       "sign_in_event_retention_days": "Conservación de los eventos de inicio de sesión (días)"
     },
     "history": {
