@@ -81,7 +81,10 @@ const TASKS_QUERY_KEY = ['scheduled-tasks'] as const;
 const RUNS_PER_PAGE = 20;
 const errorLineSx = { fontSize: 12, color: 'kanap.danger', mt: 0.25 } as const;
 const quietLineSx = { fontSize: 12, color: 'kanap.text.tertiary', mt: 0.25 } as const;
-/** Fixed column widths: a refusal wraps in its cell and the columns never move (the name takes the rest). */
+/**
+ * Fixed column widths: a refusal wraps in its cell and the columns never move (the name takes the rest).
+ * The rows have different heights, so a visible line (`kanap.border.default`) separates them.
+ */
 const COLUMN_WIDTHS = [undefined, 190, 90, 170, 120, 84] as const;
 
 /** Removes the change kept for `name` once the server answered it, unless another one replaced it since. */
@@ -197,7 +200,7 @@ export default function ScheduledTasksPage() {
     >
       {runError && <Typography role="alert" sx={{ fontSize: 13, color: 'kanap.danger', mb: 1 }}>{runError}</Typography>}
       <Box sx={{ overflowX: 'auto', mt: 1 }}>
-        <Table size="small" sx={{ tableLayout: 'fixed', minWidth: 840 }}>
+        <Table size="small" sx={{ tableLayout: 'fixed', minWidth: 840, '& td, & th': { borderColor: 'kanap.border.default' } }}>
           <colgroup>
             {COLUMN_WIDTHS.map((width, index) => <col key={index} style={width ? { width } : undefined} />)}
           </colgroup>

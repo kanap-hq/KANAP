@@ -33,10 +33,10 @@ const TASK = {
 
 let task: typeof TASK;
 
-function renderPage() {
+function renderPage(mode: 'light' | 'dark' = 'light') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
-    <ThemeProvider theme={createAppTheme('light')}>
+    <ThemeProvider theme={createAppTheme(mode)}>
       <QueryClientProvider client={client}>
         <MemoryRouter>
           <KanapDialogProvider>
@@ -62,6 +62,15 @@ describe('ScheduledTasksPage', () => {
     });
     vi.mocked(api.patch).mockReset();
     vi.mocked(api.post).mockReset();
+  });
+
+  it.each(['light', 'dark'] as const)('separates the rows with the border of the theme (%s)', async (mode) => {
+    renderPage(mode);
+    const cell = (await screen.findByText('Reads the vulnerability feed')).closest('td') as HTMLElement;
+    const separator = document.createElement('div');
+    separator.style.color = createAppTheme(mode).palette.kanap.border.default;
+    expect(getComputedStyle(cell).borderBottomColor).toBe(separator.style.color);
+    expect(getComputedStyle(screen.getByRole('columnheader', { name: 'Name' })).borderBottomColor).toBe(separator.style.color);
   });
 
   it('turns a task off by itself and says it is saved', async () => {
