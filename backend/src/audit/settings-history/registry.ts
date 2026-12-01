@@ -2,6 +2,7 @@ import { AI_INSTALLATION_DOMAIN } from '../../installation/ai-installation-setti
 import { EMAIL_INSTALLATION_DOMAIN } from '../../installation/email-installation-settings.domain';
 import type { InstallationDomain } from '../../installation/installation-settings';
 import { SECURITY_INSTALLATION_DOMAIN } from '../../installation/security-installation-settings.domain';
+import type { FamilyKey } from '../record-history/families';
 
 /**
  * The history of a settings page: for each page of the settings page registry
@@ -17,7 +18,16 @@ import { SECURITY_INSTALLATION_DOMAIN } from '../../installation/security-instal
  * - `card`: a setting key of the page whose card rule (`cards` of the page registry) also limits who
  *   reads the source (the GLPI and PRTG cards of the integrations page);
  * - `installation`: a setting of the installation held on this organisation page, read on site by
- *   the installation operator only (`installationSettingKeys` of the page registry).
+ *   the installation operator only (`installationSettingKeys` of the page registry);
+ * - `record`: the reference family of the row's record (a library), when the page's rule opens it to
+ *   people who may not read every record: a row of a record the reader cannot read, a deleted one
+ *   included, is left out, as the record history leaves it;
+ * - `computed`: keys the server derives (the included model of the AI page). They show in an entry,
+ *   and are never the reason a creation or a deletion is an entry of the page.
+ *
+ * A creation or a deletion is an entry of a page when it holds a value of the page: one of its keys,
+ * outside `computed`, not empty (null, false, '', [], {}). A label several pages share writes the
+ * values of all of them on a new row; each page shows the row only when it set one of its own.
  *
  * Who reads the history is who opens the page: the page's `open` rule, read from the mirror,
  * never written again here. `__tests__/settings-history-inventory.spec.ts` holds every page of the
@@ -30,6 +40,8 @@ export type SettingsHistorySource = {
   where?: { key: string; values: readonly string[] };
   card?: string;
   installation?: true;
+  record?: FamilyKey;
+  computed?: readonly string[];
 };
 
 export type SettingsHistoryPage =
@@ -112,12 +124,16 @@ export const SETTINGS_HISTORY: readonly SettingsHistoryPage[] = [
   ] },
   { page: 'portfolio.settings-teams', sources: [{ label: 'portfolio_teams', keys: LIST_ROW }] },
   { page: 'portfolio.settings-contract-types', sources: [{ label: 'portfolio_employment_types', keys: ['name', 'is_active', 'display_order'] }] },
-  reason('agents.shared-context', 'Writes no audit entry: four writes to add (create, change, archive, restore), more than ten lines.'),
-  reason('agents.agent-settings', 'Its changes go to the agent\'s own journal (ai_agent_audit_events), not to the audit log.'),
+  { page: 'agents.shared-context', sources: [{ label: 'ai_shared_context_profiles', keys: ['name', 'description', 'lines', 'status'] }] },
+  reason('agents.agent-settings', 'Its changes go to the agent\'s own journal (ai_agent_audit_events), with their difference; its eight policy objects hold about eighty nested keys the audit log has no words for.'),
   { page: 'knowledge.types', sources: [
     { label: 'document_types', keys: ['name', 'description', 'template_content', 'is_active', 'is_default', 'display_order'] },
   ] },
-  reason('knowledge.library', 'Writes no audit entry: three writes to add (create, change, delete a library), more than ten lines.'),
+  { page: 'knowledge.library', sources: [{
+    label: 'document_libraries',
+    keys: ['name', 'owner_user_id', 'restricted_access', 'reader_user_ids', 'writer_user_ids'],
+    record: 'document_library',
+  }] },
   reason('org.users', RECORDS),
   reason('org.roles', RECORDS),
   reason('org.data-access', 'The data access of a person is in that person\'s history.'),
@@ -140,7 +156,11 @@ export const SETTINGS_HISTORY: readonly SettingsHistoryPage[] = [
     keys: ['name', 'provider', 'model', 'endpoint_url', 'has_api_key', 'api_key_replaced', 'supports_vision', 'price_input_eur_per_mtok', 'price_output_eur_per_mtok', 'price_cache_read_eur_per_mtok', 'reasoning_effort', 'llm_timeout_ms', 'status', 'is_default'],
   }] },
   { page: 'org.ai', sources: [
-    { label: 'ai_settings', keys: ['chat_enabled', 'mcp_enabled', 'chat_model_config_id', 'mcp_key_max_lifetime_days', 'conversation_retention_days', 'web_search_enabled', 'builtin_provider'] },
+    {
+      label: 'ai_settings',
+      keys: ['chat_enabled', 'mcp_enabled', 'chat_model_config_id', 'mcp_key_max_lifetime_days', 'conversation_retention_days', 'web_search_enabled', 'builtin_provider'],
+      computed: ['builtin_provider'],
+    },
     installation(AI_INSTALLATION_DOMAIN, { installation: true }),
   ] },
   reason('org.ai-usage', READ_ONLY),

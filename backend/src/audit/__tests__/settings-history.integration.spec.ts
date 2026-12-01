@@ -9,6 +9,7 @@ import { Features } from '../../config/features';
 import { PermissionsService } from '../../permissions/permissions.service';
 import { User } from '../../users/user.entity';
 import { AiPolicyService } from '../../ai/ai-policy.service';
+import { KnowledgeService } from '../../knowledge/knowledge.service';
 import { SETTINGS_PAGES_MIRROR, type SettingsAccessRule } from '../../ai/ai-settings-pages';
 import { createRaceTenant, dropRaceTenant, seed } from '../../spend/__tests__/race-harness';
 import { AuditLog } from '../audit.entity';
@@ -58,7 +59,12 @@ function policy(): AiPolicyService {
   return new AiPolicyService(users as any, new PermissionsService({} as any, {} as any), aiSettings as any, {} as any, {} as any, {} as any);
 }
 
-const service = () => new SettingsHistoryService(policy());
+// The library check reads with the request's manager, the person through the users service and their rights.
+const knowledge = (): KnowledgeService => Object.assign(Object.create(KnowledgeService.prototype), {
+  users: { findById: (id: string, opts: { manager: EntityManager }) => opts.manager.getRepository(User).findOne({ where: { id }, relations: ['role'] }) },
+  permissions: new PermissionsService({} as any, {} as any),
+});
+const service = () => new SettingsHistoryService(policy(), knowledge());
 
 async function inTenant<T>(tenantId: string, fn: (runner: QueryRunner) => Promise<T>, options: { limited?: string } = {}): Promise<T> {
   const runner = dataSource.createQueryRunner();
@@ -107,6 +113,16 @@ function availableIn(pageId: string, mode: 'cloud' | 'onprem', route: SettingsHi
   return hosts !== false && hosts.includes(host);
 }
 
+/** A record of the family a source is scoped by: a library open to every knowledge reader, or restricted to its owner. */
+async function seedRecord(runner: QueryRunner, tenantId: string, family: string, name: string, restricted = false): Promise<string> {
+  assert.equal(family, 'document_library', `the spec seeds a record of ${family}`);
+  const [{ id }] = await runner.query(
+    `INSERT INTO document_libraries (tenant_id, name, slug, access_mode) VALUES ($1, $2, $3, $4) RETURNING id`,
+    [tenantId, name, `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${randomUUID().slice(0, 8)}`, restricted ? 'restricted' : 'default'],
+  );
+  return id;
+}
+
 /** The row each source of each page is about: one per (page, source), its first key and its required value. */
 async function seedRows(runner: QueryRunner, tenantId: string, author: Person): Promise<Seeded[]> {
   const rows: Seeded[] = [];
@@ -114,9 +130,11 @@ async function seedRows(runner: QueryRunner, tenantId: string, author: Person): 
     for (const source of entry.sources) {
       const key = source.keys[0];
       const where = source.where ? { [source.where.key]: source.where.values[0] } : {};
+      // A source read under its record's visibility needs a record every reader of the page reads.
+      const recordId = source.record ? await seedRecord(runner, tenantId, source.record, `${entry.page} record`) : randomUUID();
       const id = await writeAuditLog(runner.manager, {
         table: source.label,
-        recordId: randomUUID(),
+        recordId,
         action: 'update',
         before: { [key]: `${entry.page} before`, ...where, never_shown: 'before' },
         after: { [key]: `${entry.page} after`, ...where, never_shown: 'after' },
@@ -271,6 +289,76 @@ async function testUnchangedForThePage(tenantId: string, admin: Person) {
   assert.ok(!page.items.some((item) => item.id === id), 'a write that changed nothing the page shows is not an entry');
 }
 
+/** A row another page created under a shared label, or that sets nothing of the page, is not an entry of it. */
+async function testCreationsOfAnotherPage(tenantId: string, admin: Person) {
+  setMode('cloud');
+  const write = (after: Record<string, unknown>) => seed(tenantId, (runner) => writeAuditLog(runner.manager, {
+    table: 'ai_settings', recordId: randomUUID(), action: 'create', before: null, after, userId: admin.id,
+  }));
+  const defaults = { chat_enabled: false, mcp_enabled: false, chat_model_config_id: null, web_search_enabled: false, builtin_provider: { in_use: true, name: 'Included' } };
+  const fromGlpi = await write({ ...defaults, glpi_enabled: true, glpi_url: 'https://glpi.example.invalid', has_glpi_user_token: false });
+  const fromAi = await write({ ...defaults, chat_enabled: true, glpi_enabled: false, glpi_url: null, has_glpi_user_token: false });
+  const ai = (await read(tenantId, admin, 'org.ai', 'organization')).items.map((item) => item.id);
+  const integrations = (await read(tenantId, admin, 'org.integrations', 'organization')).items.map((item) => item.id);
+  assert.ok(ai.includes(fromAi!) && !ai.includes(fromGlpi!), 'the AI page shows the record its own save created, not the one the GLPI card created');
+  assert.ok(integrations.includes(fromGlpi!) && !integrations.includes(fromAi!), 'the GLPI card shows its own creation, not the AI page\'s');
+}
+
+/** A page that opens to readers who may not read every library leaves out the rows of the libraries they cannot read. */
+async function testRestrictedLibrary(tenantId: string, admin: Person) {
+  setMode('cloud');
+  const restricted = await seed(tenantId, (runner) => seedRecord(runner, tenantId, 'document_library', 'Restricted library', true));
+  const id = await seed(tenantId, (runner) => writeAuditLog(runner.manager, {
+    table: 'document_libraries', recordId: restricted, action: 'update', before: { name: 'Hidden before' }, after: { name: 'Hidden after' }, userId: admin.id,
+  }));
+  const reader = await seedPersonFor(tenantId, 'Knowledge reader', { administrator: false, permissions: { knowledge: 'reader' } });
+  const theirs = await read(tenantId, reader, 'knowledge.library', 'organization');
+  assert.ok(theirs.items.length > 0 && !theirs.items.some((item) => item.id === id), 'a knowledge reader does not read the changes of a restricted library');
+  const mine = await read(tenantId, admin, 'knowledge.library', 'organization');
+  assert.ok(mine.items.some((item) => item.id === id), 'a knowledge administrator does');
+}
+
+/** The ids a page's entries hold are named in one read for the whole page, whatever its length. */
+async function testReferenceQueries(tenantId: string, admin: Person) {
+  setMode('cloud');
+  const companies = await seed(tenantId, async (runner) => {
+    const ids: string[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      const [{ id }] = await runner.query(
+        `INSERT INTO companies (tenant_id, name, country_iso, city, item_number)
+         VALUES ($1, $2, 'FR', 'Quimper', (SELECT COALESCE(MAX(item_number), 0) + 1 FROM companies WHERE tenant_id = $1)) RETURNING id`,
+        [tenantId, `Company ${i} ${randomUUID().slice(0, 6)}`],
+      );
+      ids.push(id);
+    }
+    for (let i = 0; i < 80; i += 1) {
+      await writeAuditLog(runner.manager, {
+        table: 'allocation_rules', recordId: randomUUID(), action: 'update',
+        before: { company_ids: [ids[i % 3]], fiscal_year: 2000 + i }, after: { company_ids: [ids[(i + 1) % 3]], fiscal_year: 2000 + i, method: 'headcount' }, userId: admin.id,
+      });
+    }
+    return ids;
+  });
+  const queries = async (limit: string) => inTenant(tenantId, async (runner) => {
+    let count = 0;
+    const manager = runner.manager;
+    const counting = new Proxy(manager, {
+      get(target, property, receiver) {
+        if (property === 'query') return (...args: unknown[]) => { count += 1; return (target.query as any)(...args); };
+        return Reflect.get(target, property, receiver);
+      },
+    });
+    const page = await service().list({ tenantId, userId: admin.id, manager: counting as EntityManager }, 'budget.allocation-default', 'organization', { limit });
+    return { count, page };
+  });
+  const small = await queries('5');
+  const large = await queries('100');
+  assert.ok(large.page.items.length >= 80, `the long page holds the 80 rows (${large.page.items.length})`);
+  assert.equal(large.count, small.count, `as many queries for 80 entries as for 5 (${small.count}, ${large.count})`);
+  const named = large.page.items.filter((item) => item.records && companies.every((id) => !item.records![id] || 'name' in item.records![id]));
+  assert.ok(named.length >= 80 && named.every((item) => Object.keys(item.records!).length <= 2), 'each entry names its own companies only');
+}
+
 async function testAuditLogFilter(tenantId: string, rows: Seeded[], admin: Person) {
   const people = await seed(tenantId, async (runner) => [
     await writeAuditLog(runner.manager, { table: 'users', recordId: admin.id, action: 'update', before: { first_name: 'A' }, after: { first_name: 'B' }, userId: admin.id }),
@@ -305,6 +393,9 @@ async function main() {
     await testInstallationOnAiPage(tenantA, rows, admin);
     await testLimitedAccess(tenantA);
     await testUnchangedForThePage(tenantA, admin);
+    await testCreationsOfAnotherPage(tenantA, admin);
+    await testRestrictedLibrary(tenantA, admin);
+    await testReferenceQueries(tenantA, admin);
     await testAuditLogFilter(tenantA, rows, admin);
     console.log('settings-history.integration.spec: ok');
   } finally {

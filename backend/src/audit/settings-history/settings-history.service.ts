@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { KnowledgeService } from '../../knowledge/knowledge.service';
 import { codedForbidden } from '../../auth/module-right-required';
 import type { EntityManager } from 'typeorm';
 import { Features } from '../../config/features';
@@ -120,7 +121,10 @@ function sourcePredicate(source: SettingsHistorySource, params: unknown[]): stri
 
 @Injectable()
 export class SettingsHistoryService {
-  constructor(private readonly policy: AiPolicyService) {}
+  constructor(
+    private readonly policy: AiPolicyService,
+    @Optional() private readonly knowledge?: KnowledgeService,
+  ) {}
 
   /** The sources of the page this person reads on this route; a 404 for a page without history here, a 403 for a page they do not open. */
   private async readableSources(
@@ -187,6 +191,10 @@ export class SettingsHistoryService {
       userId: ctx.userId,
       isAdmin: access.isAdmin,
       viewer: incidentViewerFromContext({ userId: ctx.userId, ...access }),
+      // A library is read as the Knowledge page shows it: its access mode and members, in this transaction.
+      ...(this.knowledge ? {
+        checks: { knowledge_library: (ids: readonly string[]) => this.knowledge!.readableLibraryIds(manager, ctx.tenantId, ctx.userId, ids) },
+      } : {}),
     };
     const readable = readableFamilies(access);
     const userIds = new Set(page.map((row) => row.user_id?.toLowerCase()).filter((id): id is string => !!id));
@@ -194,32 +202,119 @@ export class SettingsHistoryService {
       ? (await loadReferences(reader, new Map<FamilyKey, Set<string>>([['user', userIds]]), readable)).get('user') ?? new Map()
       : new Map();
 
-    const items: SettingsHistoryItem[] = [];
+    const entries: Array<{ item: SettingsHistoryItem; source: SettingsHistorySource; recordId: string | null }> = [];
     for (const row of page) {
       const source = sources.find((candidate) => candidate.label === row.table_name
         && (!candidate.where || candidate.where.values.includes(String((isPlainObject(row.after_json) ? row.after_json : isPlainObject(row.before_json) ? row.before_json : {})[candidate.where.key] ?? ''))));
       if (!source) continue;
       const before = project(row.before_json, source.keys);
       const after = project(row.after_json, source.keys);
-      // A write that changed nothing this page shows is not an entry of its history.
-      if (row.action === 'update' && sameValue(before, after)) continue;
-      const item: SettingsHistoryItem = {
-        id: row.id,
-        at: new Date(row.created_at).toISOString(),
-        action: row.action,
-        actor: actorOf(row, users),
-        table: row.table_name,
-        before,
-        after,
-      };
-      // The ids an entry holds are named under the reader's rights, as in the audit log detail;
-      // most settings name none, and the read stops before any query then.
-      if (containsUuid(before) || containsUuid(after)) {
-        const references = await loadAuditReferences(reader, { table_name: row.table_name, record_id: null, before_json: before, after_json: after }, readable);
-        if (references.records) item.records = references.records;
-      }
-      items.push(item);
+      // A write that changed nothing this page shows is not an entry of its history; nor is a
+      // creation or a deletion that holds no value of the page (a row another page created).
+      if (row.action === 'update' ? sameValue(before, after) : !holdsValueOfPage(after ?? before, source)) continue;
+      entries.push({
+        item: { id: row.id, at: new Date(row.created_at).toISOString(), action: row.action, actor: actorOf(row, users), table: row.table_name, before, after },
+        source,
+        recordId: row.record_id ? String(row.record_id).toLowerCase() : null,
+      });
     }
+    const visible = await visibleRecords(reader, entries, readable);
+    const items = entries
+      .filter(({ source, recordId }) => !source.record || (!!recordId && !!visible.get(source.record)?.has(recordId)))
+      .map(({ item }) => item);
+    await nameReferences(reader, items, readable);
     return { items, nextCursor: rows.length > limit ? encodeCursor(page[page.length - 1]) : null };
+  }
+}
+
+/** A value that sets nothing: null, false, '', an empty list or object. */
+function isEmptyValue(value: unknown): boolean {
+  if (value === null || value === undefined || value === false || value === '') return true;
+  if (Array.isArray(value)) return value.length === 0;
+  return isPlainObject(value) && Object.keys(value).length === 0;
+}
+
+/** A side holds a value of the page: a key of its own, outside the computed ones, that is not empty. */
+function holdsValueOfPage(side: Record<string, unknown> | null, source: SettingsHistorySource): boolean {
+  if (!side) return false;
+  return Object.entries(side).some(([key, value]) => !source.computed?.includes(key) && !isEmptyValue(value));
+}
+
+/** The records of the entries the reader may read, by family: one read per family for the whole page. */
+async function visibleRecords(
+  reader: ReferenceReader,
+  entries: ReadonlyArray<{ source: SettingsHistorySource; recordId: string | null }>,
+  readable: Record<FamilyKey, boolean>,
+): Promise<Map<FamilyKey, Set<string>>> {
+  const wanted = new Map<FamilyKey, Set<string>>();
+  for (const { source, recordId } of entries) {
+    if (!source.record || !recordId || !UUID_PATTERN.test(recordId)) continue;
+    wanted.set(source.record, (wanted.get(source.record) ?? new Set<string>()).add(recordId));
+  }
+  if (wanted.size === 0) return new Map();
+  const found = await loadReferences(reader, wanted, readable);
+  return new Map([...found].map(([family, rows]) => [family, new Set([...rows.keys()].map((id) => id.toLowerCase()))]));
+}
+
+/** The uuids a value holds, as keys or values, in lower case. */
+function uuidsIn(value: unknown, out: Set<string>): Set<string> {
+  if (typeof value === 'string' && UUID_PATTERN.test(value)) out.add(value.toLowerCase());
+  else if (Array.isArray(value)) value.forEach((item) => uuidsIn(item, out));
+  else if (isPlainObject(value)) {
+    for (const [key, item] of Object.entries(value)) {
+      if (UUID_PATTERN.test(key)) out.add(key.toLowerCase());
+      uuidsIn(item, out);
+    }
+  }
+  return out;
+}
+
+/**
+ * One payload for all the entries of a label: each key holds every value the entries give it, a
+ * list for lists and plain values, a map for maps (its keys made unique, its values kept), so the
+ * audit detail's reading of a field finds every id once.
+ */
+function mergedPayload(items: readonly SettingsHistoryItem[]): Record<string, unknown> {
+  const merged: Record<string, unknown> = {};
+  let n = 0;
+  for (const item of items) {
+    n += 1;
+    for (const side of [item.before, item.after]) {
+      for (const [key, value] of Object.entries(side ?? {})) {
+        if (value === null || value === undefined) continue;
+        if (isPlainObject(value)) {
+          const map = isPlainObject(merged[key]) ? merged[key] as Record<string, unknown> : {};
+          for (const [entryKey, entryValue] of Object.entries(value)) {
+            map[Object.prototype.hasOwnProperty.call(map, entryKey) ? `${n++}:${entryKey}` : entryKey] = entryValue;
+          }
+          merged[key] = map;
+        } else {
+          const list = Array.isArray(merged[key]) ? merged[key] as unknown[] : [];
+          merged[key] = list.concat(Array.isArray(value) ? value : [value]);
+        }
+      }
+    }
+  }
+  return merged;
+}
+
+/**
+ * The ids the entries hold, named under the reader's rights as in the audit log detail: one read per
+ * label for the whole page, then each entry takes the names of its own ids. Most settings name none,
+ * and the read stops before any query then.
+ */
+async function nameReferences(reader: ReferenceReader, items: readonly SettingsHistoryItem[], readable: Record<FamilyKey, boolean>): Promise<void> {
+  const byLabel = new Map<string, SettingsHistoryItem[]>();
+  for (const item of items) {
+    if (containsUuid(item.before) || containsUuid(item.after)) byLabel.set(item.table, [...(byLabel.get(item.table) ?? []), item]);
+  }
+  for (const [label, group] of byLabel) {
+    const references = await loadAuditReferences(reader, { table_name: label, record_id: null, before_json: null, after_json: mergedPayload(group) }, readable);
+    if (!references.records) continue;
+    for (const item of group) {
+      const own = [...uuidsIn([item.before, item.after], new Set<string>())]
+        .flatMap((id) => (references.records![id] ? [[id, references.records![id]] as const] : []));
+      if (own.length > 0) item.records = Object.fromEntries(own);
+    }
   }
 }
