@@ -246,8 +246,9 @@ const PROFILES: Record<AiContextProfileName, AiContextProfile> = {
     includeWritableFields: false,
     includeWebGuidelines: false,
   }),
-  read_query: buildProfile('read_query', 'read', 'structured read/query request', COMMON_READ_TOOLS),
-  knowledge: buildProfile('knowledge', 'knowledge', 'knowledge/document retrieval request', KNOWLEDGE_TOOLS),
+  // Where a setting is set (find_setting) comes first in the reads and the knowledge requests.
+  read_query: buildProfile('read_query', 'read', 'structured read/query request', ['find_setting', ...COMMON_READ_TOOLS]),
+  knowledge: buildProfile('knowledge', 'knowledge', 'knowledge/document retrieval request', ['find_setting', ...KNOWLEDGE_TOOLS]),
   entity_inspection: buildProfile('entity_inspection', 'entity', 'specific entity inspection request', ENTITY_INSPECTION_TOOLS),
   write_task: buildProfile('write_task', 'write', 'task write-preview request', TASK_WRITE_TOOLS),
   write_document: buildProfile('write_document', 'write', 'document write-preview request', DOCUMENT_WRITE_TOOLS),
@@ -256,7 +257,8 @@ const PROFILES: Record<AiContextProfileName, AiContextProfile> = {
   write_financial: buildProfile('write_financial', 'write', 'financial write-preview request', FINANCIAL_WRITE_TOOLS),
   write_relation: buildProfile('write_relation', 'write', 'relationship write-preview request', RELATION_WRITE_TOOLS),
   write_general: buildProfile('write_general', 'write', 'generic write-preview request', GENERAL_WRITE_TOOLS),
-  web: buildProfile('web', 'web', 'web/current-information request', ['web_search'], {
+  // Where a setting is set (find_setting) is offered in every profile that offers tools.
+  web: buildProfile('web', 'web', 'web/current-information request', ['web_search', 'find_setting'], {
     includeDomainVocabulary: false,
     includeReadableEntityTypes: false,
   }),
@@ -1066,6 +1068,11 @@ function hasIncidentLifecycleWrite(
   return INCIDENT_STATE_DIRECTIVE_RE.test(text);
 }
 
+/** The profiles of the classifier, for the checks that go through each of them. */
+export function listAiContextProfiles(): AiContextProfile[] {
+  return Object.values(PROFILES);
+}
+
 function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile {
   const raw = String(userMessage || '');
   const text = normalizeText(raw);
@@ -1564,14 +1571,11 @@ function orderToolsForProfile<TTool extends { name: string }>(
     return [];
   }
 
-  if (profile.promptMode === 'web') {
-    return tools.filter((tool) => tool.name === 'web_search');
-  }
-
   const preferredOrder = new Map<string, number>(profile.toolNames.map((name, index) => [name, index]));
   const exposeWebSearch = profile.toolNames.includes('web_search') || profile.includeWebGuidelines;
+  // The web profile offers its own tools alone: web search, and where a setting is set.
   return tools
-    .filter((tool) => tool.name !== 'web_search' || exposeWebSearch)
+    .filter((tool) => (profile.promptMode === 'web' ? preferredOrder.has(tool.name) : tool.name !== 'web_search' || exposeWebSearch))
     .sort((left, right) => {
       const leftRank = preferredOrder.get(left.name) ?? Number.MAX_SAFE_INTEGER;
       const rightRank = preferredOrder.get(right.name) ?? Number.MAX_SAFE_INTEGER;

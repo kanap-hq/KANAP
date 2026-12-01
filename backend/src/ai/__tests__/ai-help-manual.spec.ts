@@ -205,7 +205,7 @@ async function testTheToolsForEveryPlaidUser() {
   const tools = registry(manual);
   for (const surface of ['chat', 'mcp'] as const) {
     const names = (await tools.listAvailableTools(context(surface, null) as any)).map((tool) => tool.name);
-    assert.deepEqual(names, ['list_help_topics', 'read_help_section'], `${surface}: offered to a person who reads nothing else`);
+    assert.deepEqual(names, ['list_help_topics', 'read_help_section', 'find_setting'], `${surface}: offered to a person who reads nothing else`);
   }
   const listed = tools.listRegisteredTools().filter((tool) => tool.name === 'list_help_topics' || tool.name === 'read_help_section');
   assert.deepEqual(listed.map((tool) => [tool.name, tool.category, tool.readOnly]), [
@@ -227,10 +227,10 @@ async function testTheToolsForEveryPlaidUser() {
 
   // Without the manual (an image built without it), the tools are not offered.
   const without = registry(undefined);
-  assert.deepEqual((await without.listAvailableTools(context('chat', null) as any)).map((tool) => tool.name), []);
+  assert.deepEqual((await without.listAvailableTools(context('chat', null) as any)).map((tool) => tool.name), ['find_setting']);
   const empty = new AiHelpManualService();
   empty.load(null);
-  assert.deepEqual((await registry(empty).listAvailableTools(context('chat', null) as any)).map((tool) => tool.name), []);
+  assert.deepEqual((await registry(empty).listAvailableTools(context('chat', null) as any)).map((tool) => tool.name), ['find_setting']);
 }
 
 async function run() {

@@ -1142,7 +1142,7 @@ function toolActivityPhase(toolName: string): AiChatActivityPhase {
   if (['get_entity_detail', 'get_entity_context', 'get_entity_comments', 'get_record_history'].includes(toolName)) {
     return 'reading_context';
   }
-  if (toolName === 'search_knowledge' || toolName === 'list_help_topics') {
+  if (toolName === 'search_knowledge' || toolName === 'list_help_topics' || toolName === 'find_setting') {
     return 'searching_knowledge';
   }
   if (toolName === 'get_document' || toolName === 'read_help_section') {

@@ -19,9 +19,10 @@
 #     write for the screen (lib/audit/audit-*.json),
 #     the lists of HTML tags and of link schemes of a rich text (richTextHtmlElements and
 #     richTextLinkAddress, read by rich-text-html-rule.spec), TenantContext (env-registry.spec
-#     checks it reads VITE_MARKETING_URL),
-#     the locale files those specs read (including errors.json) and the Dockerfiles (container-images
-#     spec);
+#     checks it reads VITE_MARKETING_URL), the settings page registry and the levels a limited person
+#     does not get (frontend/src/settings/, auth/dataAccess: ai-settings-pages and ai-settings-access
+#     specs), the locale files those specs read (including errors.json, settings.json, agents.json and
+#     knowledge.json) and the Dockerfiles (container-images spec);
 #   - infra/, any Dockerfile: backend full (container-images, admin-password-policy and
 #     data-access-role-script specs);
 #   - doc/help/docs/: backend docs (markdown-size, markdown-worker, admin-password-policy,
@@ -73,10 +74,11 @@ while IFS= read -r f; do
       frontend/src/pages/portfolio/contributorsOrdering.* | frontend/src/pages/portfolio/skillsMatrix.* | \
       frontend/src/pages/it/components/versionLabelMatch.* | \
       frontend/src/pages/portfolio/roadmapOccupation.* | frontend/src/lib/richTextHtmlElements.* | frontend/src/lib/richTextLinkAddress.* | \
-      frontend/src/tenant/TenantContext.* | \
+      frontend/src/tenant/TenantContext.* | frontend/src/settings/* | frontend/src/auth/dataAccess.* | \
       frontend/src/locales/*/portfolio.json | frontend/src/locales/*/it.json | frontend/src/locales/*/ops.json | \
       frontend/src/locales/*/admin.json | frontend/src/locales/*/master-data.json | frontend/src/locales/*/nav.json | \
-      frontend/src/locales/*/errors.json | frontend/src/locales/*/common.json)
+      frontend/src/locales/*/errors.json | frontend/src/locales/*/common.json | frontend/src/locales/*/settings.json | \
+      frontend/src/locales/*/agents.json | frontend/src/locales/*/knowledge.json)
       need_backend full; frontend=true ;;
     frontend/*)
       frontend=true ;;

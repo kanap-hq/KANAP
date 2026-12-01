@@ -181,6 +181,8 @@ The core read tools are:
 - `get_document`
 - `list_help_topics` and `read_help_section` (the user manual, for every person who
   may use the assistant)
+- `find_setting` (where a setting is set, from the settings page registry, for every
+  person who may use the assistant)
 - `web_search`, when the feature and tenant setting are enabled
 
 Structured query and aggregate tools are authoritative for counts, filters, and
@@ -708,6 +710,57 @@ left out. The manual is public: the tools need no right and are offered whenever
 pages were found. The fixed part of the chat prompt (tool usage guidelines) says to
 read the manual before describing a screen, and the MCP `initialize` instructions
 say it to MCP clients (they stay under 1,200 characters, `ai-mcp-transport.spec.ts`).
+
+`find_setting` says where a setting is set and whether the person may open and change
+its page. It reads `ai-settings-pages.mirror.json`, a mirror of the screen's settings page
+registry (`frontend/src/settings/pages`) with the words of the four locale files, written
+by `ai-settings-pages.spec.ts` (`WRITE_AI_SETTINGS_PAGES=1`), which fails when the file
+differs from the registry; the server never reads `frontend/` at run time. A line added
+or changed in the registry, or a word it names, is followed by that command, committed
+with it. The rights are evaluated by a copy of the screen's `evaluateAccess`
+(`ai-settings-pages.ts`), on a context read as the screen reads it: `effectiveAccess`,
+`dataAccessModeOf` in the call's transaction, `Features` for the mode and the flags, the
+AI settings capability; `ai-settings-access.spec.ts` runs both evaluators on every rule
+of the registry and fails on a rule form, a condition kept in code or a flag the server
+does not read. A card whose settings ask another right than its page (GLPI and PRTG on
+Integrations, with the AI settings; Netbox, with the infrastructure) carries its own rule
+in the registry (`cards`); the mirror copies it on each of its settings. One result per
+page: `matched_settings` lists only the settings the person sees (a card's settings for the
+people its rule lets in), `you_can_change` is true only when they may change each one listed,
+and `more_settings_need` gives the right asked by settings found on a card they do not see,
+without naming them. Asked by its name, such a page opens when the person sees one of its
+cards. `ai-settings-access.spec.ts` checks these on a table of persons. A result is a page that holds at least one word of the
+question (accents and case aside, the question read composed (NFC), the four languages at once, whatever the person's; a word
+of a field starts with it, a plural ending or a final vowel aside, or, for a word of five letters
+or more, ends with it, as the end of a compound word: "spalten", "Budgetspalten"). Each says `words_found`
+and `words_not_found`, the words of the question it holds and those it does not, as written;
+the tool description, the chat prompt and the MCP instructions tell the model that the results
+are leads ranked by likelihood, to choose the page whose name and settings answer the question,
+and to say that a setting was not found only when the missing word is that setting itself,
+naming a page as a lead only when it deals with the same subject. Nothing comes back only when no word of the question is on any
+settings page. Words that name nothing ("settings", "mode", "where", the verbs of turning on,
+"to be" and "to be found") are left out on both sides. Best first, on one note: for each word found, its rarity on the settings pages (the square
+of ln(1 + pages / pages that hold it)) times the value of its best field, which is the field's
+weight (the page's own name 4, a setting 2, the menu 1; the pages of a person's account are
+named with "My account" when the question says it), times (1 + the part of the field's words
+the question holds) / 2, times (1 + the part of the words found that the field holds) / 2,
+times how close the word is (1 the word or its plural, 0.75 the word and one or two more
+letters, 0.5 a word that only shares its stem or ends with the word). At an equal note, a page the person opens,
+then one they do not, then the setting held by the operator; then the words found in the
+person's language. Every profile of the chat that
+offers tools offers `find_setting` (the web profile with web search); the profile of a message
+is chosen as before `find_setting` existed. The
+page's address, `page_url` (in the app in the chat, absolute on MCP), comes right after the
+menu path and only when the person may open the page. When the person lacks a right,
+`granted_by` says that an administrator of this workspace gives it (not for what the
+installation does not offer). In the cloud, the installation
+and platform pages, and the installation settings of a workspace page, come back as one
+`held_by: platform_operator` result without any screen name. It is offered on both
+surfaces and is in the MCP core read group. A condition the installation does not offer
+(the AI settings turned off in its configuration) is said as such, to everyone, before any
+right or role. `you_can_change` speaks of rights only: a
+switch the page shows inactive until another value is set (web search, until its key)
+is still said changeable.
 
 ### Budget reports and chargeback
 
