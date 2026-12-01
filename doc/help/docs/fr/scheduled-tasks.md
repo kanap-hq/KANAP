@@ -36,7 +36,7 @@ Lorsque l'expression correspond à un motif connu, le libellé en langage nature
 
 ### Activer et désactiver une tâche
 
-Basculez le commutateur **Activé** pour mettre en pause ou reprendre une tâche. Les tâches désactivées cessent de s'exécuter selon la planification cron mais peuvent toujours être déclenchées manuellement depuis la colonne Actions. Si la modification ne peut pas être enregistrée, le commutateur revient à sa position précédente et le motif s'affiche en dessous.
+Basculez le commutateur **Activé** pour mettre en pause ou reprendre une tâche. Les tâches désactivées cessent de s'exécuter selon la planification cron mais peuvent toujours être déclenchées manuellement depuis la colonne Actions. Si la modification ne peut pas être enregistrée, le commutateur revient à sa position précédente et le motif s'affiche sous le nom de la tâche.
 
 ### Exécuter une tâche à la demande
 

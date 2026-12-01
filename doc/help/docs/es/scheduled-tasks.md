@@ -36,7 +36,7 @@ Cuando la expresión coincide con un patrón conocido, la etiqueta en lenguaje c
 
 ### Habilitar y deshabilitar una tarea
 
-Mueva el conmutador **Habilitada** para pausar o reanudar una tarea. Las tareas deshabilitadas dejan de ejecutarse en la programación cron pero aún pueden activarse manualmente desde la columna Acciones. Si el cambio no puede guardarse, el conmutador vuelve a su posición anterior y el motivo aparece debajo.
+Mueva el conmutador **Habilitada** para pausar o reanudar una tarea. Las tareas deshabilitadas dejan de ejecutarse en la programación cron pero aún pueden activarse manualmente desde la columna Acciones. Si el cambio no puede guardarse, el conmutador vuelve a su posición anterior y el motivo aparece bajo el nombre de la tarea.
 
 ### Ejecutar una tarea bajo demanda
 

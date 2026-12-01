@@ -36,7 +36,7 @@ When the expression matches a known pattern, the plain-English label appears und
 
 ### Enabling and disabling a task
 
-Flip the **Enabled** switch to pause or resume a task. Disabled tasks stop running on the cron schedule but can still be triggered manually from the Actions column. If the change cannot be saved, the switch goes back to its previous position and the reason shows under it.
+Flip the **Enabled** switch to pause or resume a task. Disabled tasks stop running on the cron schedule but can still be triggered manually from the Actions column. If the change cannot be saved, the switch goes back to its previous position and the reason shows under the task name.
 
 ### Running a task on demand
 

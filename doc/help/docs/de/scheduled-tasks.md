@@ -36,7 +36,7 @@ Wenn der Ausdruck einem bekannten Muster entspricht, erscheint die Klartext-Beze
 
 ### Eine Aufgabe aktivieren und deaktivieren
 
-Schalten Sie den Schalter **Aktiviert** um, um eine Aufgabe anzuhalten oder fortzusetzen. Deaktivierte Aufgaben werden nicht mehr nach dem Cron-Zeitplan ausgeführt, können aber weiterhin manuell aus der Aktionen-Spalte ausgelöst werden. Kann die Änderung nicht gespeichert werden, springt der Schalter in seine vorherige Stellung zurück und der Grund erscheint darunter.
+Schalten Sie den Schalter **Aktiviert** um, um eine Aufgabe anzuhalten oder fortzusetzen. Deaktivierte Aufgaben werden nicht mehr nach dem Cron-Zeitplan ausgeführt, können aber weiterhin manuell aus der Aktionen-Spalte ausgelöst werden. Kann die Änderung nicht gespeichert werden, springt der Schalter in seine vorherige Stellung zurück und der Grund erscheint unter dem Namen der Aufgabe.
 
 ### Eine Aufgabe auf Anforderung ausführen
 
