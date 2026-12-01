@@ -38,7 +38,7 @@ Le serveur n'envoie jamais ces valeurs à la page :
 
 - les secrets (clés, mots de passe, `JWT_SECRET`, `AWS_SECRET_ACCESS_KEY`, `SMTP_PASSWORD`, ...), définis dans le fichier ou saisis sur une page : la ligne indique **Défini** ou **Non défini** ;
 - les adresses qui portent un utilisateur et un mot de passe (`DATABASE_URL`) : **Défini** ou **Non défini** également ;
-- dans toute autre valeur, tout ce qui suit l'origine d'une adresse (schéma, hôte et port) : ni utilisateur, ni mot de passe, ni chemin, ni paramètres, où peut se trouver une clé ou une signature. Une adresse que la page ne peut pas montrer ainsi (avec un utilisateur, ou sans schéma et avec un `@`) est remplacée par `***`.
+- dans toute autre valeur, tout ce qui suit l'origine d'une adresse (schéma, hôte et port) : ni utilisateur, ni mot de passe, ni chemin, ni paramètres, où peut se trouver une clé ou une signature. Une adresse que la page ne peut pas montrer ainsi (avec un utilisateur, ou sans schéma et avec un `@`) est remplacée par `***`. Une adresse électronique ou un expéditeur (`Nom <adresse>`) reste tel quel.
 
 Les variables que Kadratis ne connaît pas ne sont jamais listées, quel que soit le contenu de l'environnement du serveur.
 

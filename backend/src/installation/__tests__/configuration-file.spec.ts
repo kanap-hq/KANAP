@@ -153,6 +153,26 @@ function testAnAddressShowsItsOriginOnly() {
   assert.equal(withoutCredentials('postgres://db.internal:5432/kanap?password=ZLEAK12Q'), 'postgres://db.internal:5432');
 }
 
+function testATextThatIsNotAnAddressIsLeftAsItIs() {
+  const onprem = stateOf('onprem', {
+    SMTP_FROM: '"IT: support" <it@x.example>',
+    SMTP_HOST: 'smtp.x.example',
+    RESEND_FROM_EMAIL: 'Kadratis <noreply@x.example>',
+    ADMIN_EMAIL: 'admin@x.example',
+  });
+  const value = (state: ConfigurationFileState, name: string) => state.variables.find((variable) => variable.name === name)!.value;
+  assert.equal(value(onprem, 'SMTP_FROM'), '"IT: support" <it@x.example>', 'a sender with a colon in its name');
+  assert.equal(value(onprem, 'RESEND_FROM_EMAIL'), 'Kadratis <noreply@x.example>');
+  assert.equal(value(onprem, 'ADMIN_EMAIL'), 'admin@x.example');
+  const cloud = stateOf('cloud', { PLATFORM_ADMIN_EMAILS: 'a@x.example, b@y.example', RESEND_FROM_EMAIL: '"Support, IT" <it@x.example>' });
+  assert.equal(value(cloud, 'PLATFORM_ADMIN_EMAILS'), 'a@x.example, b@y.example', 'a list of addresses');
+  assert.equal(value(cloud, 'RESEND_FROM_EMAIL'), '"Support, IT" <it@x.example>', 'a comma in the name');
+  // An address is still not a sender.
+  for (const text of ['ZT1Q@s3.internal:9000', 'u:ZT2Q@host.example', 'ZT3Q@host.example/path', 'Name <u:ZT4Q@host.example>']) {
+    assert.equal(withoutCredentials(text), '***', text);
+  }
+}
+
 function testOnlyTheRegistry() {
   const names = new Set(ENV_REGISTRY.map((variable) => variable.name));
   const order = ENV_REGISTRY.map((variable) => variable.name);
@@ -226,7 +246,7 @@ function testTheThreeOrigins() {
   assert.deepEqual(shown('BRAVE_SEARCH_API_KEY'), { source: 'database', value: null, masked: true, default: null }, 'a key entered on the screen: set, never shown');
   assert.deepEqual(shown('AI_CHAT_MAX_TOKENS'), { source: 'database', value: '4096', masked: false, default: null });
   assert.deepEqual(shown('INVITE_LINK_TTL'), { source: 'database', value: '2d', masked: false, default: null });
-  assert.equal(shown('RESEND_FROM_EMAIL').source, 'database');
+  assert.deepEqual(shown('RESEND_FROM_EMAIL'), { source: 'database', value: 'Ops <ops@example.com>', masked: false, default: null });
 
   // The default: the value of the setting, else the words of the registry.
   assert.deepEqual(shown('AI_AGENT_VISION_MAX_IMAGES'), { source: 'default', value: '5', masked: false, default: null });
@@ -325,6 +345,7 @@ async function testTheRoute() {
 async function run() {
   testNoSecretLeaves();
   testAnAddressShowsItsOriginOnly();
+  testATextThatIsNotAnAddressIsLeftAsItIs();
   testOnlyTheRegistry();
   testTheThreeOrigins();
   await testTheRoute();

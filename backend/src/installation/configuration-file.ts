@@ -100,7 +100,12 @@ const SCHEME_ADDRESS = /^(?:[a-z][a-z0-9+.-]*:[/\\]|https?:)/i;
 /** An address inside a longer text (`see https://…`). */
 const EMBEDDED_ADDRESS = /[a-z0-9+.-]:[/\\]/i;
 
-/** One element of a value: an address shows its origin only, an element carrying `@` nothing. */
+/** An e-mail address, `local@domain.tld` (no port, no path). */
+const MAILBOX = /^[^\s@<>"(),:;\\/]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i;
+/** A sender with its name, `"IT: support" <it@example.com>`. */
+const NAMED_MAILBOX = /^[^@<>]*<[^\s@<>"(),:;\\/]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+>$/i;
+
+/** One element of a value: an address shows its origin only, an e-mail address is left as it is, another element carrying `@` shows nothing. */
 function shownElement(element: string): string {
   if (element === '') return element;
   if (SCHEME_ADDRESS.test(element)) {
@@ -116,14 +121,15 @@ function shownElement(element: string): string {
     if (url.protocol === 'http:' || url.protocol === 'https:') return url.origin;
     return url.host ? `${url.protocol}//${url.host}` : HIDDEN;
   }
-  if (EMBEDDED_ADDRESS.test(element) || element.includes('@')) return HIDDEN;
+  if (EMBEDDED_ADDRESS.test(element)) return HIDDEN;
+  if (element.includes('@') && !MAILBOX.test(element) && !NAMED_MAILBOX.test(element)) return HIDDEN;
   return element;
 }
 
 /**
  * A value as the page may show it, element by element for a list (commas): an address keeps its
- * origin only (scheme, host, port), an element carrying `@` without being shown as an address is
- * hidden (`TOKEN@s3.internal:9000`), the rest is left as it is.
+ * origin only (scheme, host, port), an e-mail address or a sender is left as it is, another
+ * element carrying `@` is hidden (`TOKEN@s3.internal:9000`), the rest is left as it is.
  */
 export function withoutCredentials(text: string): string {
   return text
