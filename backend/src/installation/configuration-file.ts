@@ -5,6 +5,7 @@ import {
   EnvLanguage,
   EnvMode,
   EnvVariable,
+  envDefaultText,
   envDescription,
   envNamePattern,
 } from '../config/env-registry';
@@ -44,8 +45,13 @@ export type ConfigurationFileVariable = {
   masked: boolean;
   /** The value that applies, as text; always null when masked, null when unknown or unset. */
   value: string | null;
-  /** What applies when the variable is unset, in the words of the registry (English); null when masked or when `value` says it. */
+  /**
+   * What applies when the variable is unset and `value` does not say it: a literal value (`true`,
+   * `5`, an address) in `default`, or a phrase in each language in `default_text`. Both null when
+   * masked.
+   */
   default: string | null;
+  default_text: Record<EnvLanguage, string> | null;
   /** The file sets a value the application cannot read: it is ignored. */
   file_unreadable: boolean;
   /** The page of the settings registry (frontend/src/settings/pages) that offers the setting. */
@@ -176,6 +182,16 @@ function descriptions(name: string): Record<EnvLanguage, string> {
   return Object.fromEntries(ENV_LANGUAGES.map((language) => [language, envDescription(name, language)])) as Record<EnvLanguage, string>;
 }
 
+const NO_DEFAULT = { default: null, default_text: null };
+
+/** The default of the registry: a phrase in each language when the labels write it as one, else the literal value. */
+function registryDefault(variable: EnvVariable): Pick<ConfigurationFileVariable, 'default' | 'default_text'> {
+  if (variable.default === null) return NO_DEFAULT;
+  if (envDefaultText(variable.name, 'en') === null) return { default: variable.default, default_text: null };
+  const text = Object.fromEntries(ENV_LANGUAGES.map((language) => [language, envDefaultText(variable.name, language)!]));
+  return { default: null, default_text: text as Record<EnvLanguage, string> };
+}
+
 /** The variable a former name stands for. */
 function formerNameOf(name: string): string | null {
   return ENV_REGISTRY.find((variable) => variable.aliases.includes(name))?.name ?? null;
@@ -194,7 +210,7 @@ function describe(variable: EnvVariable, input: ConfigurationFileInput, setting:
   };
 
   if (variable.family) {
-    return { ...base, source: familySet(input.env, variable) ? 'file' : 'default', value: null, default: null, file_unreadable: false };
+    return { ...base, source: familySet(input.env, variable) ? 'file' : 'default', value: null, ...NO_DEFAULT, file_unreadable: false };
   }
 
   // A setting of the installation: the file, else the screen, else the default, as its page says.
@@ -204,19 +220,19 @@ function describe(variable: EnvVariable, input: ConfigurationFileInput, setting:
       ...base,
       source: setting.source,
       value: value === null ? null : withoutCredentials(value),
-      default: null,
+      ...NO_DEFAULT,
       file_unreadable: setting.fileUnreadable,
     };
   }
 
   const text = variable.kind === 'deprecated' ? fileText(input.env, variable.name) : firstFileText(input.env, variable);
   const source: InstallationSettingSource = text === null ? 'default' : 'file';
-  if (masked) return { ...base, source, value: null, default: null, file_unreadable: false };
+  if (masked) return { ...base, source, value: null, ...NO_DEFAULT, file_unreadable: false };
   return {
     ...base,
     source,
     value: text === null ? null : withoutCredentials(text),
-    default: text === null ? variable.default : null,
+    ...(text === null ? registryDefault(variable) : NO_DEFAULT),
     file_unreadable: false,
   };
 }

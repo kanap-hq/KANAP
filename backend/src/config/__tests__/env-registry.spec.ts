@@ -462,6 +462,20 @@ function testTexts() {
     assertCleanText(variable.default ?? '', `${variable.name} default`);
   }
   assert.deepEqual(Object.keys(ENV_LABELS.entries).filter((name) => !ENV_REGISTRY.some((variable) => variable.name === name)), [], 'no description without its entry');
+  // A default written as a phrase reads in the language of the person (the configuration file
+  // page); a literal one (`true`, `5`, an address, a name) is the same in every language.
+  const literalWithSpaces = new Set(['DEFAULT_TENANT_NAME']); // A workspace name: `My Organization`.
+  for (const variable of ENV_REGISTRY) {
+    const label = ENV_LABELS.defaults[variable.name];
+    const phrase = variable.default !== null && /\s/.test(variable.default) && !literalWithSpaces.has(variable.name);
+    if (!phrase) {
+      assert.equal(label, undefined, `${variable.name}: a literal default or none has no translation`);
+      continue;
+    }
+    need(label, `${variable.name} default`);
+    if (label) assert.equal(label.en, variable.default, `${variable.name}: the English default is the registry's`);
+  }
+  assert.deepEqual(Object.keys(ENV_LABELS.defaults).filter((name) => !ENV_REGISTRY.some((variable) => variable.name === name)), [], 'no default without its entry');
   assert.deepEqual(Object.keys(ENV_LABELS.sections).sort(), [...ENV_EXAMPLE_SECTION_IDS].sort(), 'one label per section');
   need(ENV_LABELS.block.header, 'block header');
   for (const section of ENV_EXAMPLE_SECTIONS) {

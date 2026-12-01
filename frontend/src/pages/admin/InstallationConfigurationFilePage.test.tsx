@@ -1,5 +1,5 @@
 import React from 'react';
-import '../../i18n';
+import i18n from '../../i18n';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
@@ -37,6 +37,7 @@ function variable(name: string, changes: Partial<ConfigurationVariable>): Config
     masked: false,
     value: null,
     default: null,
+    default_text: null,
     file_unreadable: false,
     screen: null,
     former_name_of: null,
@@ -155,6 +156,30 @@ describe('InstallationConfigurationFilePage', () => {
       const style = getComputedStyle(shown);
       expect([style.overflowWrap, style.wordBreak], name).toEqual(['anywhere', 'break-word']);
       expect(getComputedStyle(row(name).querySelector('[data-value-column]')!).minWidth, name).toBe('0px');
+    }
+  });
+
+  it('reads a default written as a phrase in the language of the person', async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: {
+        ...STATE,
+        variables: [
+          ...STATE.variables,
+          variable('EMAIL_QUEUE_MIN_INTERVAL_MS', {
+            domain: 'email',
+            default_text: { en: '700 with Resend, 2100 with SMTP', fr: '700 avec Resend, 2100 avec SMTP', de: '700 mit Resend, 2100 mit SMTP', es: '700 con Resend, 2100 con SMTP' },
+          }),
+        ],
+      },
+    });
+    await i18n.changeLanguage('fr');
+    try {
+      renderPage();
+      await ready();
+      expect(within(row('EMAIL_QUEUE_MIN_INTERVAL_MS')).getByText('700 avec Resend, 2100 avec SMTP')).toBeTruthy();
+      expect(within(row('EMAIL_QUEUE_MIN_INTERVAL_MS')).queryByText('700 with Resend, 2100 with SMTP')).toBeNull();
+    } finally {
+      await i18n.changeLanguage('en');
     }
   });
 

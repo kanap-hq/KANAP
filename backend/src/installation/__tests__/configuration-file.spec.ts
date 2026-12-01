@@ -90,7 +90,7 @@ function testNoSecretLeaves() {
       for (const variable of state.variables) {
         const entry = ENV_REGISTRY.find((candidate) => candidate.name === variable.name)!;
         if (!isMaskedByTheRegistry(entry)) continue;
-        assert.deepEqual([variable.masked, variable.value, variable.default], [true, null, null], `${mode}: ${variable.name} only says whether it is set`);
+        assert.deepEqual([variable.masked, variable.value, variable.default, variable.default_text], [true, null, null, null], `${mode}: ${variable.name} only says whether it is set`);
         assert.equal(variable.source, 'file', `${mode}: ${variable.name} is said set`);
       }
       const masked = state.variables.filter((variable) => variable.masked).map((variable) => variable.name);
@@ -252,6 +252,18 @@ function testTheThreeOrigins() {
   // The default: the value of the setting, else the words of the registry.
   assert.deepEqual(shown('AI_AGENT_VISION_MAX_IMAGES'), { source: 'default', value: '5', masked: false, default: null });
   assert.deepEqual(shown('S3_REGION'), { source: 'default', value: null, masked: false, default: 'nbg1' });
+  assert.equal(variables.get('S3_REGION')!.default_text, null, 'a literal default is the same in every language');
+  // A default written as a phrase: in each language, never as a literal.
+  const phrase = variables.get('EMAIL_QUEUE_MIN_INTERVAL_MS')!;
+  assert.equal(phrase.default, null);
+  assert.deepEqual(phrase.default_text, {
+    en: '700 with Resend, 2100 with SMTP', fr: '700 avec Resend, 2100 avec SMTP', de: '700 mit Resend, 2100 mit SMTP', es: '700 con Resend, 2100 con SMTP',
+  });
+  for (const name of ['CVE_LIST_FEED_ENABLED', 'KEV_FEED_URL', 'WB_CSV_URL', 'WB_CACHE_DIR', 'TECHNOLOGY_CATALOG_SYNC_ENABLED', 'VULNERABILITY_FEED_ENABLED', 'AI_CHAT_REASONING_MAX_TOKENS', 'EXPORT_MEDIA_BASE_URL']) {
+    const variable = variables.get(name)!;
+    assert.equal(variable.default, null, `${name}: no English phrase as a value`);
+    assert.ok(variable.default_text && variable.default_text.fr !== variable.default_text.en, `${name}: the phrase in French`);
+  }
   assert.deepEqual(shown('RESEND_API_KEY'), { source: 'default', value: null, masked: true, default: null });
   assert.deepEqual(shown('JWT_SECRET'), { source: 'default', value: null, masked: true, default: null });
   // A value of the file the application cannot read: ignored, said.

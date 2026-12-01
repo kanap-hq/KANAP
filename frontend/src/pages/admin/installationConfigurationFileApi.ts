@@ -15,8 +15,10 @@ export type ConfigurationVariable = {
   masked: boolean;
   /** The value that applies, as text; null when masked, unknown or unset. */
   value: string | null;
-  /** What applies when unset, in the words of the server (English); null when `value` says it. */
+  /** What applies when unset and `value` does not say it: a literal value (`true`, `5`, an address)... */
   default: string | null;
+  /** ...or a phrase, in each language of the application. */
+  default_text: Record<'en' | 'fr' | 'de' | 'es', string> | null;
   /** The file sets a value the application cannot read: it is ignored. */
   file_unreadable: boolean;
   /** The id of the settings page that offers the setting (`frontend/src/settings/pages`). */

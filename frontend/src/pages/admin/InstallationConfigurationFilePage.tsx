@@ -29,8 +29,13 @@ const SOURCE_LABELS: Record<ConfigurationSource, string> = {
   default: 'configurationFile.source.default',
 };
 
-function descriptionOf(variable: ConfigurationVariable, language: string): string {
-  return variable.description[language.slice(0, 2) as Language] || variable.description.en;
+/** The language of the texts the server sends in four languages. */
+function language(i18nLanguage: string): Language {
+  return i18nLanguage.slice(0, 2) as Language;
+}
+
+function descriptionOf(variable: ConfigurationVariable, i18nLanguage: string): string {
+  return variable.description[language(i18nLanguage)] || variable.description.en;
 }
 
 /** A value goes to the line wherever it must: a long address stays inside its column. */
@@ -38,7 +43,7 @@ const VALUE_SX = { fontSize: 13, overflowWrap: 'anywhere', wordBreak: 'break-wor
 
 /** The value as the page shows it: a masked one says only whether it applies. */
 function ShownValue({ variable }: { variable: ConfigurationVariable }) {
-  const { t } = useTranslation(['admin']);
+  const { t, i18n } = useTranslation(['admin']);
   if (variable.masked) {
     return (
       <Typography data-value sx={{ ...VALUE_SX, color: 'kanap.text.primary' }}>
@@ -50,6 +55,13 @@ function ShownValue({ variable }: { variable: ConfigurationVariable }) {
     return (
       <Typography data-value sx={{ ...VALUE_SX, fontFamily: 'monospace', color: 'kanap.text.primary' }}>
         {variable.value}
+      </Typography>
+    );
+  }
+  if (variable.default_text) {
+    return (
+      <Typography data-value sx={{ ...VALUE_SX, color: 'kanap.text.secondary' }}>
+        {variable.default_text[language(i18n.language)] || variable.default_text.en}
       </Typography>
     );
   }
