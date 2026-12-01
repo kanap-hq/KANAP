@@ -1,6 +1,11 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Logger, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Logger, Optional, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { EntityManager } from 'typeorm';
+import { ScheduledTasksService } from '../admin/scheduled-tasks/scheduled-tasks.service';
+import { NvdKeyTestResult, testNvdKey as runNvdKeyTest } from '../vulnerabilities/nvd-key-test';
+import { VULNERABILITY_SIGNALS_TASK } from '../vulnerabilities/vulnerability-signals.service';
+import { FEED_TASKS, FeedReadStates, feedReadStates } from './feeds-installation-status';
+import type { SecretSettingState, ValueSettingState } from './installation-settings';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { BraveSearchService } from '../ai/web-search/brave-search.service';
 import { Tenant, TenantRequest } from '../common/decorators';
@@ -42,6 +47,8 @@ export class InstallationSettingsController {
     private readonly settings: InstallationSettingsService,
     private readonly braveSearch: BraveSearchService,
     private readonly email: EmailService,
+    /** Starts the first reading of a feed switched on. */
+    @Optional() private readonly scheduledTasks?: ScheduledTasksService,
   ) {}
 
   @Get('ai')
@@ -132,6 +139,77 @@ export class InstallationSettingsController {
     return state;
   }
 
+  @Get('feeds')
+  async getFeeds(@Tenant() ctx: TenantRequest) {
+    return this.settings.getState('feeds', requestManager(ctx));
+  }
+
+  /** The reading of each feed beside its switch: last success, last failure and its cause, the task's state. */
+  @Get('feeds/status')
+  async getFeedsStatus(@Tenant() ctx: TenantRequest): Promise<FeedReadStates> {
+    return feedReadStates(requestManager(ctx));
+  }
+
+  /**
+   * As the AI page, except that this process's snapshot follows before the answer: the request's
+   * transaction is committed and its connection given back, then the snapshot is refreshed, so the
+   * pages, the routes and `GET /config/public` this process serves follow the switch at once (the
+   * other processes at their next refresh, within 30 seconds). A feed switched on starts its first
+   * reading at once, as a run of its scheduled task (the vulnerabilities, and the catalog).
+   */
+  @Patch('feeds')
+  async updateFeeds(@Body() body: Record<string, unknown>, @Tenant() ctx: TenantRequest, @Req() req: any) {
+    const manager = requestManager(ctx);
+    const before = (await this.settings.getState('feeds', manager)).settings;
+    const state = await this.settings.update('feeds', body, { manager, userId: ctx.userId || null });
+    const switchedOn = (key: string) => valueOf(before[key]) !== true && valueOf(state.settings[key]) === true;
+    const firstReads = [
+      ...(switchedOn('vulnerability_feed_enabled') ? [FEED_TASKS.vulnerabilities, VULNERABILITY_SIGNALS_TASK] : []),
+      ...(switchedOn('technology_catalog_sync_enabled') ? [FEED_TASKS.technology_catalog] : []),
+    ];
+    await createRequestCommitThenRun(req)(async () => {
+      try {
+        await this.settings.refresh();
+      } catch (error) {
+        this.logger.warn(`Installation settings refresh after a write failed: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      for (const task of firstReads) {
+        try {
+          await this.scheduledTasks?.triggerTask(task);
+        } catch (error) {
+          this.logger.warn(`First reading of ${task} not started: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+    });
+    return state;
+  }
+
+  /**
+   * Tests an NVD key: `{ nvd_api_key }`, typed and not saved, else the key that applies (the file,
+   * else the database), read in the request's transaction. Once that transaction is committed and
+   * its connection given back, one request of one result goes to the NVD (`NVD_API_BASE_URL`, else
+   * the NVD), tried once: `{ ok, outcome, tested_at }`, the outcome `accepted`, `refused` or
+   * `unreachable`. The key is never kept, logged or returned; nothing is written. Without a key,
+   * 400 `nvd_api_key_missing`. Limited per user.
+   */
+  @Post('feeds/test-nvd-key')
+  @HttpCode(200)
+  @UseGuards(UserRateLimitGuard)
+  @Throttle({ default: RATE_LIMITS.nvdKeyTest })
+  async testNvdKey(@Body() body: Record<string, unknown> | undefined, @Tenant() ctx: TenantRequest, @Req() req: any): Promise<NvdKeyTestResult> {
+    const typed = typedSecret(body, 'nvd_api_key', NVD_KEY_MAX_LENGTH);
+    const applied = typed ?? (await this.settings.currentValue('feeds', 'nvd_api_key', requestManager(ctx)));
+    const key = typeof applied === 'string' && applied ? applied : null;
+    if (!key) {
+      throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: 'nvd_api_key_missing', message: 'No NVD key to test.' });
+    }
+    let result!: NvdKeyTestResult;
+    await createRequestCommitThenRun(req)(async () => {
+      result = await runNvdKeyTest(key);
+    });
+    return result;
+  }
+
   /** Never rejects: a failed refresh leaves the snapshot to the next one, with a warning. */
   private refreshAfterResponse(req: any): void {
     void (responseSent(req) ?? Promise.resolve())
@@ -141,17 +219,29 @@ export class InstallationSettingsController {
 }
 
 const WEB_SEARCH_KEY_MAX_LENGTH = 4096;
+/** As the setting's `maxLength` (feeds-installation-settings.domain.ts). */
+const NVD_KEY_MAX_LENGTH = 256;
 
 /** The key a test brings, or null to test the key that applies. Refuses anything but text. */
 function typedWebSearchKey(body: Record<string, unknown> | undefined): string | null {
-  const raw = body?.web_search_api_key;
+  return typedSecret(body, 'web_search_api_key', WEB_SEARCH_KEY_MAX_LENGTH);
+}
+
+/** The secret `name` a test brings, trimmed, or null to test the one that applies. Refuses anything but text. */
+function typedSecret(body: Record<string, unknown> | undefined, name: string, maxLength: number): string | null {
+  const raw = body?.[name];
   if (raw === undefined || raw === null) return null;
-  if (typeof raw !== 'string') throw new BadRequestException('web_search_api_key must be text.');
+  if (typeof raw !== 'string') throw new BadRequestException(`${name} must be text.`);
   const key = raw.trim();
-  if (key.length > WEB_SEARCH_KEY_MAX_LENGTH) {
-    throw new BadRequestException(`web_search_api_key must be at most ${WEB_SEARCH_KEY_MAX_LENGTH} characters.`);
+  if (key.length > maxLength) {
+    throw new BadRequestException(`${name} must be at most ${maxLength} characters.`);
   }
   return key || null;
+}
+
+/** The value of a setting of a state (none for a secret). */
+function valueOf(setting: SecretSettingState | ValueSettingState | undefined): unknown {
+  return setting && 'value' in setting ? setting.value : undefined;
 }
 
 /** The request's transaction (TenantInitGuard): the reads and the audit entry go through it. */

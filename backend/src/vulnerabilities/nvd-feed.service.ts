@@ -9,8 +9,9 @@ import { Features } from '../config/features';
 import { CveListFeedService, type CveListSummary } from './cve-list-feed.service';
 import { VulnerabilityMatchService } from './vulnerability-match.service';
 import { ANNOUNCED_WITHIN_DAYS, VulnerabilityNotificationsService } from './vulnerability-notifications.service';
-import { VulnerabilitySignalsService } from './vulnerability-signals.service';
+import { SIGNALS_DISABLED_SUMMARY, VulnerabilitySignalsService } from './vulnerability-signals.service';
 import { resolveConfiguredAppBaseUrl } from '../common/url';
+import { nvdApiKey } from '../installation/feeds-installation-settings';
 import { cpeProduct } from './vulnerability-rules';
 
 export const NVD_FEED_TASK_NAME = 'vulnerability-feed';
@@ -167,8 +168,16 @@ export type FeedSummary = {
   cve_org?: CveListSummary;
 };
 
+/**
+ * The summary of a run of a vulnerability task while the feed is off: a success that reads and
+ * writes nothing (no attempt is recorded). The task stays registered so that its row keeps a
+ * handler, its history and its schedule.
+ */
+export const FEED_DISABLED_SUMMARY = SIGNALS_DISABLED_SUMMARY;
+
 export function defaultRuntime(): FeedRuntime {
-  const apiKey = (process.env.NVD_API_KEY ?? '').trim() || null;
+  // NVD_API_KEY, else the key set on the installation's External feeds page.
+  const apiKey = nvdApiKey();
   return {
     baseUrl: (process.env.NVD_API_BASE_URL ?? '').trim() || NVD_DEFAULT_BASE_URL,
     apiKey,
@@ -210,8 +219,9 @@ function serviceFailure(error: unknown): boolean {
  *   the others wait for the next run; a 400 or 404 stays the product's own error.
  * - A CVE without CPE configuration yet (frequent since 2024) is kept with no criterion: it matches
  *   at the run that follows its analysis, when its `lastModified` brings it back.
- * Scheduled task `vulnerability-feed` (model: `cleanup/lifecycle-status-sync.service.ts`),
- * registered only while `VULNERABILITY_FEED_ENABLED`. The same pass reads the CVE.org list
+ * Scheduled task `vulnerability-feed` (model: `cleanup/lifecycle-status-sync.service.ts`), always
+ * registered: its handler reads `VULNERABILITY_FEED_ENABLED` first and, off, ends as a success that
+ * says it was skipped, without recording an attempt. The same pass reads the CVE.org list
  * (`CveListFeedService`) after the NVD and before the workspaces are matched. Every workspace is
  * matched, then the signals already downloaded are stamped, then the owners are told. A failure of
  * CVE.org is named in the summary and does not stop the NVD collection or the matching.
@@ -276,13 +286,18 @@ export class NvdFeedService implements OnModuleInit {
   onModuleInit() {
     this.cpeEvents?.subscribe((event) => this.onCpeProductsAdded(event));
     this.signals?.onNewlyExploited((cveIds) => this.announceExploited(cveIds));
-    if (!Features.VULNERABILITY_FEED_ENABLED) return;
     this.scheduledTasks.register({
       name: NVD_FEED_TASK_NAME,
       description: 'Reads the published vulnerabilities from the NVD and from CVE.org, and matches them with each workspace',
       defaultCron: '20 */6 * * *',
-      handler: () => this.run(),
+      handler: () => this.runIfEnabled(),
     });
+  }
+
+  /** The scheduled task's handler: the switch is read at each run, so it follows the External feeds page. */
+  async runIfEnabled(): Promise<FeedSummary | typeof FEED_DISABLED_SUMMARY> {
+    if (!Features.VULNERABILITY_FEED_ENABLED) return FEED_DISABLED_SUMMARY;
+    return this.run();
   }
 
   /** The tenants in use, as the other scheduled tasks read them. */

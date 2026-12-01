@@ -5,7 +5,10 @@ import type { AddressInfo } from 'node:net';
 import dataSource from '../../data-source';
 import { withTenant } from '../../common/tenant-runner';
 import { assert, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
-import { NVD_MAX_WINDOW_MS, NVD_PAGE_SIZE, NvdFeedService, type FeedRuntime } from '../nvd-feed.service';
+import { installationSettingsSnapshot } from '../../installation/installation-settings.snapshot';
+import {
+  defaultRuntime, FEED_DISABLED_SUMMARY, NVD_FEED_TASK_NAME, NVD_MAX_WINDOW_MS, NVD_PAGE_SIZE, NvdFeedService, type FeedRuntime,
+} from '../nvd-feed.service';
 import { VulnerabilityMatchService } from '../vulnerability-match.service';
 import { Features } from '../../config/features';
 
@@ -469,6 +472,56 @@ async function testOnDemandLimits() {
   }
 }
 
+/**
+ * The task is registered whatever the switch, so that "Run now" finds a handler once the feed is
+ * turned off after the start. Its handler reads the switch at each run: off, a success that says it
+ * was skipped, with no attempt recorded and nothing asked of the NVD; on, the run.
+ */
+async function testRegisteredWhateverTheSwitch() {
+  const saved = Features.VULNERABILITY_FEED_ENABLED;
+  const registered: Array<{ name: string; defaultCron: string; handler: () => Promise<unknown> }> = [];
+  const service = new SpecFeed(dataSource, { register: (opts: any) => { registered.push(opts); } } as any, new VulnerabilityMatchService(), { claim: async () => [], send: async () => undefined } as any);
+  let runs = 0;
+  service.run = async () => { runs += 1; return {} as any; };
+  try {
+    (Features as any).VULNERABILITY_FEED_ENABLED = false;
+    service.onModuleInit();
+    assert.deepEqual(registered.map((task) => [task.name, task.defaultCron]), [[NVD_FEED_TASK_NAME, '20 */6 * * *']], 'registered with the feed off');
+    const [before] = await dataSource.query(`SELECT last_attempt_at FROM vulnerability_feed_sources WHERE source = 'nvd'`);
+    reset();
+    assert.deepEqual(await registered[0].handler(), FEED_DISABLED_SUMMARY, 'off: skipped, as a success with its summary');
+    assert.equal(runs, 0, 'off: no run');
+    assert.equal(seen.length, 0, 'off: nothing is asked of the NVD');
+    const [after] = await dataSource.query(`SELECT last_attempt_at FROM vulnerability_feed_sources WHERE source = 'nvd'`);
+    assert.deepEqual(after, before, 'off: no attempt is recorded');
+    (Features as any).VULNERABILITY_FEED_ENABLED = true;
+    await registered[0].handler();
+    assert.equal(runs, 1, 'on: the run');
+  } finally {
+    (Features as any).VULNERABILITY_FEED_ENABLED = saved;
+  }
+}
+
+/** The key of a run: NVD_API_KEY, else the key set on the External feeds page, else none. */
+async function testRunKeyFollowsTheSettings() {
+  const saved = process.env.NVD_API_KEY;
+  try {
+    delete process.env.NVD_API_KEY;
+    installationSettingsSnapshot.setRow('feeds', null);
+    assert.equal(defaultRuntime().apiKey, null, 'no key');
+    assert.equal(defaultRuntime().spacingMs, 6000, 'the cadence without a key');
+    installationSettingsSnapshot.setRow('feeds', { nvd_api_key: 'stored-key' });
+    assert.equal(defaultRuntime().apiKey, 'stored-key', 'the key set on the page');
+    assert.equal(defaultRuntime().spacingMs, 600, 'the cadence with a key');
+    process.env.NVD_API_KEY = ' file-key ';
+    assert.equal(defaultRuntime().apiKey, 'file-key', 'the file is master');
+  } finally {
+    installationSettingsSnapshot.setRow('feeds', null);
+    if (saved === undefined) delete process.env.NVD_API_KEY;
+    else process.env.NVD_API_KEY = saved;
+  }
+}
+
 async function main() {
   const fake = await serve();
   baseUrl = fake.baseUrl;
@@ -486,6 +539,8 @@ async function main() {
       ['rematch after the first collection of new products', testRematchAfterFirstCollection],
       ['a second tenant asking for the same product is matched', testSecondTenantMatched],
       ['collection on demand: lock, circuit and quota', testOnDemandLimits],
+      ['registered whatever the switch, skipped while it is off', testRegisteredWhateverTheSwitch],
+      ['the key of a run follows the settings', testRunKeyFollowsTheSettings],
       ['clean end', cleanup],
     ]);
   } finally {

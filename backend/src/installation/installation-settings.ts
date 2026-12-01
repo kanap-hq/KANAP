@@ -17,7 +17,12 @@ import { parseDeploymentMode } from '../common/deployment-mode';
 export type InstallationSettingSource = 'file' | 'database' | 'default';
 export type InstallationSettingValue = number | string | boolean;
 /** The fields of `Features` (config/features.ts) a domain may set: a new switch is named here. */
-export type InstallationFeature = 'AI_WEB_SEARCH_READY' | 'EMAIL_ENABLED';
+export type InstallationFeature =
+  | 'AI_WEB_SEARCH_READY'
+  | 'EMAIL_ENABLED'
+  | 'VULNERABILITY_FEED_ENABLED'
+  | 'CVE_LIST_FEED_ENABLED'
+  | 'TECHNOLOGY_CATALOG_SYNC_ENABLED';
 /** The deployment modes a setting may exist in (`modes`). */
 export type InstallationModeName = 'single-tenant' | 'multi-tenant';
 
