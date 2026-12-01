@@ -46,6 +46,8 @@ export type SettingsHistoryItem = {
   after: Record<string, unknown> | null;
   /** The records the entry names, under the reader's rights (the audit log detail's `referenced_records`). */
   records?: Record<string, AuditReferencedRecord>;
+  /** The keys that name the row of the page's list an update changed (`names` of the registry). */
+  names?: string[];
 };
 
 export type SettingsHistoryResponse = { items: SettingsHistoryItem[]; nextCursor: string | null };
@@ -210,7 +212,10 @@ export class SettingsHistoryService {
       // another page created).
       if (row.action === 'update' ? sameValue(before, after) : SHARED_SETTINGS_LABELS.has(source.label) && !holdsValueOfPage(after ?? before, source)) continue;
       entries.push({
-        item: { id: row.id, at: new Date(row.created_at).toISOString(), action: row.action, actor: actorOf(row, users), table: row.table_name, before, after },
+        item: {
+          id: row.id, at: new Date(row.created_at).toISOString(), action: row.action, actor: actorOf(row, users), table: row.table_name, before, after,
+          ...(source.names && row.action === 'update' ? { names: [...source.names] } : {}),
+        },
         source,
         recordId: row.record_id ? String(row.record_id).toLowerCase() : null,
       });

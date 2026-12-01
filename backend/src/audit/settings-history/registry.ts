@@ -22,7 +22,9 @@ import { SECURITY_INSTALLATION_DOMAIN } from '../../installation/security-instal
  *   whoever manages it, though the page opens to every reader of the module: a row of a record the
  *   reader does not manage, a deleted one included, is left out;
  * - `computed`: keys the server derives (the included model of the AI page). They show in an entry,
- *   and are never the reason a creation or a deletion is an entry of the page.
+ *   and are never the reason a creation or a deletion is an entry of the page;
+ * - `names`: for a page that holds a list (profiles, teams, rate sets), the keys among `keys` that
+ *   name its row. An update shows them first, unchanged, so it says which row it changed.
  *
  * Under a label several pages share (`SHARED_SETTINGS_LABELS`), a new row holds the values of all of
  * them: a creation or a deletion is an entry of a page only when it holds a value of the page, one
@@ -42,6 +44,7 @@ export type SettingsHistorySource = {
   installation?: true;
   managed?: 'document_library';
   computed?: readonly string[];
+  names?: readonly string[];
 };
 
 export type SettingsHistoryPage =
@@ -63,6 +66,12 @@ const installation = (domain: InstallationDomain, extra: Partial<SettingsHistory
 
 /** The fields of a list's rows (a skill, a team): what the list screen edits. */
 const LIST_ROW = ['name', 'description', 'is_active', 'display_order'] as const;
+/** A row of a list is named by its name. */
+const NAME = ['name'] as const;
+
+const FREEZE = ['budget_year', 'scope', 'column', 'is_frozen'] as const;
+/** A freeze: its year, its scope and its column. */
+const FREEZE_NAMES = ['budget_year', 'scope', 'column'] as const;
 
 const IT_LANDSCAPE_LISTS = [
   'applicationCategories', 'dataClasses', 'networkSegments', 'entities', 'serverKinds', 'serverProviders',
@@ -97,42 +106,43 @@ export const SETTINGS_HISTORY: readonly SettingsHistoryPage[] = [
   reason('budget.settings-home', 'The home of the budget settings: no setting of its own.'),
   { page: 'budget.currency', sources: [
     { label: 'tenants', keys: ['reportingCurrency', 'defaultSpendCurrency', 'allowedCurrencies'] },
-    { label: 'currency_rate_sets', keys: ['fiscal_year', 'currency', 'rate', 'source'] },
+    { label: 'currency_rate_sets', keys: ['fiscal_year', 'currency', 'rate', 'source'], names: ['fiscal_year', 'currency'] },
   ] },
   { page: 'budget.columns', sources: [{ label: 'tenants', keys: ['labels', 'enabled', 'group_spread', 'default_column'] }] },
-  { page: 'budget.allocation-default', sources: [{ label: 'allocation_rules', keys: ['fiscal_year', 'mode', 'method', 'company_ids', 'status'] }] },
+  { page: 'budget.allocation-default', sources: [{ label: 'allocation_rules', keys: ['fiscal_year', 'mode', 'method', 'company_ids', 'status'], names: ['fiscal_year'] }] },
   { page: 'budget.freeze', sources: [
-    { label: 'freeze_states', keys: ['budget_year', 'scope', 'column', 'is_frozen'], where: { key: 'scope', values: ['opex', 'capex'] } },
+    { label: 'freeze_states', keys: FREEZE, where: { key: 'scope', values: ['opex', 'capex'] }, names: FREEZE_NAMES },
   ] },
   reason('budget.copy-budget', OPERATION),
   reason('budget.column-reset', OPERATION),
   { page: 'budget.master-data-freeze', sources: [
-    { label: 'freeze_states', keys: ['budget_year', 'scope', 'column', 'is_frozen'], where: { key: 'scope', values: ['companies', 'departments'] } },
+    { label: 'freeze_states', keys: FREEZE, where: { key: 'scope', values: ['companies', 'departments'] }, names: FREEZE_NAMES },
   ] },
   reason('budget.metrics-copy', OPERATION),
   { page: 'contracts.decision-window', sources: [{ label: 'tenants', keys: ['contracts'] }] },
   { page: 'it.settings-lists', sources: [{ label: 'tenants', keys: IT_LANDSCAPE_LISTS }] },
   { page: 'it.settings-netbox', sources: [{ label: 'ai_adapter_configs', keys: NETBOX_MAPPINGS }] },
-  { page: 'portfolio.settings-criteria', sources: [{ label: 'portfolio_criteria', keys: ['name', 'enabled', 'inverted', 'weight', 'display_order', 'values'] }] },
-  { page: 'portfolio.settings-skills', sources: [{ label: 'portfolio_skills', keys: ['category', 'name', 'enabled', 'display_order'] }] },
-  { page: 'portfolio.settings-phase-templates', sources: [{ label: 'portfolio_phase_templates', keys: ['name', 'sequence', 'items'] }] },
+  { page: 'portfolio.settings-criteria', sources: [{ label: 'portfolio_criteria', keys: ['name', 'enabled', 'inverted', 'weight', 'display_order', 'values'], names: NAME }] },
+  { page: 'portfolio.settings-skills', sources: [{ label: 'portfolio_skills', keys: ['category', 'name', 'enabled', 'display_order'], names: ['category', 'name'] }] },
+  { page: 'portfolio.settings-phase-templates', sources: [{ label: 'portfolio_phase_templates', keys: ['name', 'sequence', 'items'], names: NAME }] },
   { page: 'portfolio.settings-classification', sources: [
-    { label: 'portfolio_sources', keys: LIST_ROW },
-    { label: 'portfolio_categories', keys: LIST_ROW },
-    { label: 'portfolio_streams', keys: LIST_ROW },
-    { label: 'portfolio_task_types', keys: ['code', ...LIST_ROW] },
+    { label: 'portfolio_sources', keys: LIST_ROW, names: NAME },
+    { label: 'portfolio_categories', keys: LIST_ROW, names: NAME },
+    { label: 'portfolio_streams', keys: LIST_ROW, names: NAME },
+    { label: 'portfolio_task_types', keys: ['code', ...LIST_ROW], names: NAME },
   ] },
-  { page: 'portfolio.settings-teams', sources: [{ label: 'portfolio_teams', keys: LIST_ROW }] },
-  { page: 'portfolio.settings-contract-types', sources: [{ label: 'portfolio_employment_types', keys: ['name', 'is_active', 'display_order'] }] },
-  { page: 'agents.shared-context', sources: [{ label: 'ai_shared_context_profiles', keys: ['name', 'description', 'lines', 'status'] }] },
+  { page: 'portfolio.settings-teams', sources: [{ label: 'portfolio_teams', keys: LIST_ROW, names: NAME }] },
+  { page: 'portfolio.settings-contract-types', sources: [{ label: 'portfolio_employment_types', keys: ['name', 'is_active', 'display_order'], names: NAME }] },
+  { page: 'agents.shared-context', sources: [{ label: 'ai_shared_context_profiles', keys: ['name', 'description', 'lines', 'status'], names: NAME }] },
   reason('agents.agent-settings', 'Its changes go to the agent\'s own journal (ai_agent_audit_events), with their difference; its eight policy objects hold about eighty nested keys the audit log has no words for.'),
   { page: 'knowledge.types', sources: [
-    { label: 'document_types', keys: ['name', 'description', 'template_content', 'is_active', 'is_default', 'display_order'] },
+    { label: 'document_types', keys: ['name', 'description', 'template_content', 'is_active', 'is_default', 'display_order'], names: NAME },
   ] },
   { page: 'knowledge.library', sources: [{
     label: 'document_libraries',
     keys: ['name', 'owner_user_id', 'restricted_access', 'reader_user_ids', 'writer_user_ids'],
     managed: 'document_library',
+    names: NAME,
   }] },
   reason('org.users', RECORDS),
   reason('org.roles', RECORDS),
@@ -154,6 +164,7 @@ export const SETTINGS_HISTORY: readonly SettingsHistoryPage[] = [
   { page: 'org.ai-models', sources: [{
     label: 'ai_model_configs',
     keys: ['name', 'provider', 'model', 'endpoint_url', 'has_api_key', 'api_key_replaced', 'supports_vision', 'price_input_eur_per_mtok', 'price_output_eur_per_mtok', 'price_cache_read_eur_per_mtok', 'reasoning_effort', 'llm_timeout_ms', 'status', 'is_default'],
+    names: NAME,
   }] },
   { page: 'org.ai', sources: [
     {
@@ -176,10 +187,12 @@ export const SETTINGS_HISTORY: readonly SettingsHistoryPage[] = [
   reason('platform.trials', 'The follow-up note of a trial: no setting, no audit entry.'),
   { page: 'platform.coa-templates', sources: [{
     label: 'coa_templates', keys: ['country_iso', 'template_code', 'template_name', 'version', 'is_global', 'loaded_by_default'],
+    names: ['template_name', 'version'],
   }] },
   { page: 'platform.standard-accounts', sources: [{
     label: 'coa_template_accounts',
     keys: ['account_number', 'account_name', 'native_name', 'description', 'consolidation_account_number', 'consolidation_account_name', 'consolidation_account_description', 'status', 'nature'],
+    names: ['account_number', 'account_name'],
   }] },
   { page: 'platform.platform-ai', sources: [
     { label: 'platform_ai_config', keys: ['provider', 'model', 'endpoint_url', 'rate_limit_tenant_per_minute', 'rate_limit_user_per_hour', 'has_api_key', 'api_key_replaced', 'disclosure_name', 'disclosure_location', 'llm_provider', 'llm_model'] },

@@ -89,6 +89,26 @@ describe('settings page history', () => {
     expect(text).not.toContain('reportingCurrency');
   });
 
+  it('names the row of the list an update changed, without an arrow, before its changes', async () => {
+    mocked.get.mockResolvedValue({
+      data: {
+        items: [entry({
+          id: 'archived', table: 'ai_shared_context_profiles', names: ['name'],
+          before: { name: 'Factory context', description: 'Brest', status: 'active' },
+          after: { name: 'Factory context', description: 'Brest', status: 'archived' },
+        })],
+        nextCursor: null,
+      },
+    });
+    renderHistory('agents.shared-context');
+    const name = await screen.findByText('Factory context');
+    const nameLine = name.parentElement as HTMLElement;
+    expect(nameLine.textContent).not.toContain('→');
+    const statusLine = nameLine.nextElementSibling as HTMLElement;
+    expect(statusLine.textContent).toContain('→');
+    expect(document.body.textContent).not.toContain('Brest');
+  });
+
   it('names the settings value of the audit log table filter', () => {
     const t = i18n.getFixedT('en', 'admin');
     expect(auditTableFilterLabel(SETTINGS_TABLE_FILTER, t)).toBe('Settings');

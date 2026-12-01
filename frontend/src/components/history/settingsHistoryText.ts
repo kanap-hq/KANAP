@@ -1,3 +1,4 @@
+import { identityRows } from '../../lib/audit/auditIdentity';
 import type { Translate } from '../../lib/audit/auditLogLabels';
 import {
   auditFieldLabel,
@@ -26,6 +27,8 @@ export type SettingsHistoryItem = {
   before: Record<string, unknown> | null;
   after: Record<string, unknown> | null;
   records?: Record<string, AuditReferencedRecord>;
+  /** The fields that name the row of the page's list an update changed (a profile's name). */
+  names?: string[];
 };
 
 export type SettingsHistoryPage = { items: SettingsHistoryItem[]; nextCursor: string | null };
@@ -36,7 +39,10 @@ export function settingsHistoryLines(item: SettingsHistoryItem, t: Translate, lo
   const fields = sortAuditFields(auditFields(row), t, locale, item.table);
   const context: AuditValueContext = { locale, t, table: item.table, snapshot: auditSnapshot(row), referencedRecords: item.records };
   const text = (value: unknown, field: string) => formatAuditValue(value, field, context).text;
-  const identity: HistoryLine[] = (fields.identity ?? []).map((field) => ({
+  // An update opens with what names the row it changed, unchanged and without an arrow, as a freeze
+  // names its year, scope and column; a renaming already shows among the changes.
+  const named = item.names && fields.mode === 'change' ? identityRows(item.names, item.before ?? {}, item.after ?? {}) : fields.identity;
+  const identity: HistoryLine[] = (named ?? []).map((field) => ({
     label: auditFieldLabel(field.key, t, item.table),
     after: text(field.value, field.key),
   }));

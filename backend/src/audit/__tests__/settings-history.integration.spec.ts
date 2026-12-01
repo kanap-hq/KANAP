@@ -362,6 +362,30 @@ async function testEmptyCreationOfOwnLabel(tenantId: string, admin: Person) {
   assert.ok(page.items.some((item) => item.id === id), 'the creation of the email settings with secure off is an entry');
 }
 
+/** An update of a row of a page's list carries the keys that name that row; a creation and a page without a list carry none. */
+async function testNamedUpdate(tenantId: string, admin: Person) {
+  setMode('cloud');
+  const recordId = randomUUID();
+  const [update, creation] = await seed(tenantId, async (runner) => [
+    await writeAuditLog(runner.manager, {
+      table: 'ai_shared_context_profiles', recordId, action: 'update',
+      before: { name: 'Contexte usine', description: 'Brest', lines: [], status: 'active' },
+      after: { name: 'Contexte usine', description: 'Brest', lines: [], status: 'archived' }, userId: admin.id,
+    }),
+    await writeAuditLog(runner.manager, {
+      table: 'ai_shared_context_profiles', recordId: randomUUID(), action: 'create',
+      before: null, after: { name: 'Contexte siège', description: '', lines: [], status: 'active' }, userId: admin.id,
+    }),
+  ]);
+  const items = (await read(tenantId, admin, 'agents.shared-context', 'organization')).items;
+  const archived = items.find((item) => item.id === update);
+  assert.deepEqual(archived?.names, ['name'], 'the archiving names the profile it changed');
+  assert.equal(archived?.before?.name, 'Contexte usine', 'with the name the page shows');
+  assert.equal(items.find((item) => item.id === creation)?.names, undefined, 'a creation lists the name among its fields');
+  const branding = (await read(tenantId, admin, 'org.branding', 'organization')).items;
+  assert.ok(branding.every((item) => item.names === undefined), 'a page without a list names no row');
+}
+
 /** The ids a page's entries hold are named in one read for the whole page, whatever its length. */
 async function testReferenceQueries(tenantId: string, admin: Person) {
   setMode('cloud');
@@ -440,6 +464,7 @@ async function main() {
     await testCreationsOfAnotherPage(tenantA, admin);
     await testManagedLibrary(tenantA, admin);
     await testEmptyCreationOfOwnLabel(tenantA, admin);
+    await testNamedUpdate(tenantA, admin);
     await testReferenceQueries(tenantA, admin);
     await testAuditLogFilter(tenantA, rows, admin);
     console.log('settings-history.integration.spec: ok');

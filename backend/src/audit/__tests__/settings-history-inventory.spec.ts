@@ -52,6 +52,7 @@ function testSources() {
       assert.ok(written.has(source.label), `${entry.page}: some writer writes "${source.label}"`);
       assert.ok(source.keys.length > 0, `${entry.page} (${source.label}): an allow-list`);
       for (const key of source.keys) assert.ok(!/(^|_)(password|secret|token|api_key)$/.test(key) || /^has_|_set$|_replaced$/.test(key), `${entry.page}: "${key}" is a presence, never a secret`);
+      for (const key of source.names ?? []) assert.ok(source.keys.includes(key), `${entry.page} (${source.label}): "${key}", which names a row, leaves the server`);
       if (source.where) {
         assert.doesNotThrow(() => assertPayloadKey(source.where!.key), `${entry.page}: the payload key is a column name`);
         assert.ok(source.where.values.length > 0, `${entry.page}: the required values are listed`);
