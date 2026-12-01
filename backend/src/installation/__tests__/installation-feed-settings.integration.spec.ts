@@ -22,7 +22,7 @@ import { EmailService } from '../../email/email.service';
 import { InstallationFeedSettings1856410000000 as Migration } from '../../migrations/1856410000000-installation-feed-settings';
 import { FEED_DISABLED_SUMMARY, NVD_FEED_TASK_NAME, NvdFeedService } from '../../vulnerabilities/nvd-feed.service';
 import { VulnerabilityFeedGuard } from '../../vulnerabilities/vulnerabilities.controller';
-import { VULNERABILITY_SIGNALS_TASK } from '../../vulnerabilities/vulnerability-signals.service';
+import { SIGNALS_DISABLED_SUMMARY, VULNERABILITY_SIGNALS_TASK, VulnerabilitySignalsService } from '../../vulnerabilities/vulnerability-signals.service';
 import { FEEDS_INSTALLATION_DOMAIN } from '../feeds-installation-settings.domain';
 import { InstallationAdminGuard } from '../installation-admin.guard';
 import { InstallationSettingsController } from '../installation-settings.controller';
@@ -38,6 +38,7 @@ import { installationSettingsSnapshot } from '../installation-settings.snapshot'
 //   switched on again, nothing more;
 // - the NVD key: stored encrypted, never in the answer, the audit entry or the log;
 // - "Run now" of the vulnerability task while the feed is off runs it as skipped, a success;
+// - the handlers of the vulnerability tasks read the stored switch, not this process's snapshot;
 // - the routes and their guards.
 
 const SPEC = 'installation-feed-settings.integration.spec';
@@ -332,6 +333,42 @@ async function testRunNowWithTheFeedOff() {
   }
 }
 
+/**
+ * Two processes: another one stored the switch, this one's snapshot has not followed yet. The
+ * handlers of both vulnerability tasks read the stored value at their head: stored off, skipped
+ * although the snapshot says on; stored on, the run although the snapshot says off.
+ */
+async function testHandlersReadTheStoredSwitch() {
+  await clearSettings();
+  const saved = Features.VULNERABILITY_FEED_ENABLED;
+  const { service } = controllerOf();
+  const registered = new Map<string, () => Promise<unknown>>();
+  const tasks = { register: (task: { name: string; handler: () => Promise<unknown> }) => { registered.set(task.name, task.handler); } };
+  const feed = new NvdFeedService(dataSource, tasks as any, {} as any, {} as any, undefined, undefined, undefined, service);
+  const signals = new VulnerabilitySignalsService(dataSource, tasks as any, service);
+  const runs: string[] = [];
+  feed.run = async () => { runs.push('feed'); return {} as any; };
+  signals.run = async () => { runs.push('signals'); return {} as any; };
+  feed.onModuleInit();
+  signals.onModuleInit();
+  try {
+    await dataSource.query(`INSERT INTO installation_feed_settings (singleton, vulnerability_feed_enabled) VALUES (true, false)`);
+    (Features as any).VULNERABILITY_FEED_ENABLED = true;
+    assert.deepEqual(await registered.get(NVD_FEED_TASK_NAME)!(), FEED_DISABLED_SUMMARY, 'stored off: skipped, whatever the snapshot');
+    assert.deepEqual(await registered.get(VULNERABILITY_SIGNALS_TASK)!(), SIGNALS_DISABLED_SUMMARY);
+    assert.deepEqual(runs, [], 'no pass starts');
+
+    await dataSource.query(`UPDATE installation_feed_settings SET vulnerability_feed_enabled = true`);
+    (Features as any).VULNERABILITY_FEED_ENABLED = false;
+    await registered.get(NVD_FEED_TASK_NAME)!();
+    await registered.get(VULNERABILITY_SIGNALS_TASK)!();
+    assert.deepEqual(runs, ['feed', 'signals'], 'stored on: the runs, whatever the snapshot');
+  } finally {
+    (Features as any).VULNERABILITY_FEED_ENABLED = saved;
+    await clearSettings();
+  }
+}
+
 // ---- Routes and guards ---------------------------------------------------------------------------
 
 function testRoutesAndGuards() {
@@ -387,6 +424,7 @@ async function run() {
       ['the file is master', () => testTheFileIsMaster(s)],
       ['the NVD key', () => testTheKey(s)],
       ['"Run now" with the feed off', testRunNowWithTheFeedOff],
+      ['the task handlers read the stored switch', testHandlersReadTheStoredSwitch],
       ['the routes and their guards', testRoutesAndGuards],
     ]);
   } finally {

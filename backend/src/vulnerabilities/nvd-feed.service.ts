@@ -11,7 +11,8 @@ import { VulnerabilityMatchService } from './vulnerability-match.service';
 import { ANNOUNCED_WITHIN_DAYS, VulnerabilityNotificationsService } from './vulnerability-notifications.service';
 import { SIGNALS_DISABLED_SUMMARY, VulnerabilitySignalsService } from './vulnerability-signals.service';
 import { resolveConfiguredAppBaseUrl } from '../common/url';
-import { nvdApiKey } from '../installation/feeds-installation-settings';
+import { feedSwitchNow, nvdApiKey } from '../installation/feeds-installation-settings';
+import { InstallationSettingsService } from '../installation/installation-settings.service';
 import { cpeProduct } from './vulnerability-rules';
 
 export const NVD_FEED_TASK_NAME = 'vulnerability-feed';
@@ -281,7 +282,17 @@ export class NvdFeedService implements OnModuleInit {
     @Optional() private readonly signals?: VulnerabilitySignalsService,
     /** The CVE.org list. Specs that build the service by hand leave it out. */
     @Optional() private readonly cveList?: CveListFeedService,
+    /** The switch as stored, read again at the head of a run and before each product (`feedOn`). */
+    @Optional() private readonly installationSettings?: InstallationSettingsService,
   ) {}
+
+  /**
+   * The vulnerability switch as stored now, not as this process's snapshot last saw it: a change
+   * stored by another process holds here before the next refresh.
+   */
+  private feedOn(): Promise<boolean> {
+    return feedSwitchNow(this.installationSettings, 'vulnerability_feed_enabled');
+  }
 
   onModuleInit() {
     this.cpeEvents?.subscribe((event) => this.onCpeProductsAdded(event));
@@ -294,9 +305,12 @@ export class NvdFeedService implements OnModuleInit {
     });
   }
 
-  /** The scheduled task's handler: the switch is read at each run, so it follows the External feeds page. */
+  /**
+   * The scheduled task's handler: the switch is read from the database at each run, so it follows
+   * the External feeds page in every process, even before that process's snapshot does.
+   */
   async runIfEnabled(): Promise<FeedSummary | typeof FEED_DISABLED_SUMMARY> {
-    if (!Features.VULNERABILITY_FEED_ENABLED) return FEED_DISABLED_SUMMARY;
+    if (!(await this.feedOn())) return FEED_DISABLED_SUMMARY;
     return this.run();
   }
 
