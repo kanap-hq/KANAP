@@ -682,6 +682,7 @@
   "installation_setting_invalid": "Dieser Wert wird nicht akzeptiert.",
   "installation_setting_locked": "Dieser Wert ist in der Konfigurationsdatei festgelegt.",
   "installation_setting_unknown": "Diese Einstellung gibt es in dieser Installation nicht.",
+  "nvd_api_key_missing": "Geben Sie einen NVD-Schlüssel zum Testen ein.",
   "CURRENT_PASSWORD_INVALID": "Das aktuelle Passwort ist nicht korrekt.",
   "PASSWORD_TOO_SHORT": "Das Passwort muss mindestens 8 Zeichen lang sein.",
   "PASSWORD_UNCHANGED": "Das neue Passwort muss sich vom aktuellen unterscheiden."

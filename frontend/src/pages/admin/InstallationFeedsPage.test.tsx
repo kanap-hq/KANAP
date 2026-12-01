@@ -1,0 +1,179 @@
+import React from 'react';
+import '../../i18n';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { ThemeProvider } from '@mui/material/styles';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import InstallationFeedsPage from './InstallationFeedsPage';
+import { createAppTheme } from '../../config/ThemeContext';
+import api from '../../api';
+import { KanapDialogProvider } from '../../components/design';
+import type { FeedReadStates, FeedSwitchKey, InstallationFeedsState } from './installationFeedsApi';
+
+// The installation's External feeds page: three switches saved one by one, the menus of the person
+// refreshed after each; a value of the configuration file is locked; the CVE.org list waits for the
+// vulnerabilities; in the cloud, turning the vulnerabilities off is confirmed first. The NVD key
+// card tests the key and says in one sentence what the NVD answered.
+
+vi.mock('../../api', () => ({
+  default: { get: vi.fn(), patch: vi.fn(), post: vi.fn(), put: vi.fn() },
+}));
+const features = vi.hoisted(() => ({ singleTenant: true, refresh: vi.fn(async () => undefined) }));
+vi.mock('../../config/FeaturesContext', () => ({
+  useFeatures: () => ({ isSingleTenant: features.singleTenant, refresh: features.refresh }),
+}));
+
+const SWITCH_KEYS: FeedSwitchKey[] = ['vulnerability_feed_enabled', 'cve_list_feed_enabled', 'technology_catalog_sync_enabled'];
+
+function stateWith(values: Partial<Record<FeedSwitchKey, boolean>> = {}, locked: FeedSwitchKey[] = [], keySet = false): InstallationFeedsState {
+  const settings = Object.fromEntries(SWITCH_KEYS.map((key) => [key, {
+    value: values[key] ?? false,
+    default: false,
+    source: locked.includes(key) ? 'file' : values[key] === undefined ? 'default' : 'database',
+    locked: locked.includes(key),
+    file_unreadable: false,
+  }])) as unknown as InstallationFeedsState['settings'];
+  settings.nvd_api_key = { has_value: keySet, stored_unreadable: false, source: keySet ? 'database' : 'default', locked: false, file_unreadable: false, max_length: 256 };
+  return { encryption_available: true, settings };
+}
+
+const READ_NEVER = { last_success_at: null, last_failure_at: null, last_error: null, running: false, task_enabled: true };
+let state: InstallationFeedsState;
+let status: FeedReadStates;
+
+function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  render(
+    <ThemeProvider theme={createAppTheme('light')}>
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <KanapDialogProvider>
+            <InstallationFeedsPage />
+          </KanapDialogProvider>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </ThemeProvider>,
+  );
+}
+
+const vulnerabilities = () => screen.findByLabelText('Vulnerabilities (NVD, CISA, EPSS, ENISA)') as Promise<HTMLInputElement>;
+const cveList = () => screen.findByLabelText('Published CVE list (CVE.org)') as Promise<HTMLInputElement>;
+const catalog = () => screen.findByLabelText('Technology catalog (endoflife.date)') as Promise<HTMLInputElement>;
+
+beforeEach(() => {
+  features.singleTenant = true;
+  features.refresh.mockClear();
+  state = stateWith();
+  status = { vulnerabilities: READ_NEVER, cve_list: READ_NEVER, technology_catalog: READ_NEVER };
+  vi.mocked(api.get).mockImplementation(async (url: string) => {
+    if (url === '/admin/installation/feeds') return { data: state };
+    if (url === '/admin/installation/feeds/status') return { data: status };
+    throw new Error(`unexpected ${url}`);
+  });
+  vi.mocked(api.patch).mockImplementation(async (_url: string, payload?: unknown) => {
+    const sent = payload as Record<string, boolean | string | null>;
+    const values = Object.fromEntries(SWITCH_KEYS.map((key) => [key, typeof sent[key] === 'boolean' ? sent[key] : state.settings[key].value]));
+    const keySet = 'nvd_api_key' in sent ? typeof sent.nvd_api_key === 'string' : state.settings.nvd_api_key.has_value;
+    state = stateWith(values as Partial<Record<FeedSwitchKey, boolean>>, [], keySet);
+    return { data: state };
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.mocked(api.get).mockReset();
+  vi.mocked(api.patch).mockReset();
+  vi.mocked(api.post).mockReset();
+});
+
+describe('InstallationFeedsPage', () => {
+  it('locks a switch set in the configuration file', async () => {
+    state = stateWith({ technology_catalog_sync_enabled: true }, ['technology_catalog_sync_enabled']);
+    renderPage();
+    const box = await catalog();
+    expect(box).toBeChecked();
+    expect(box).toBeDisabled();
+    expect(screen.getByText('Set in the configuration file')).toBeInTheDocument();
+    expect(await vulnerabilities()).not.toBeDisabled();
+  });
+
+  it('saves a switch at once, refreshes the menus and says the first reading has started', async () => {
+    renderPage();
+    fireEvent.click(await catalog());
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/installation/feeds', { technology_catalog_sync_enabled: true }));
+    await waitFor(() => expect(features.refresh).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('The first reading has started. It can take several minutes.')).toBeInTheDocument();
+    expect(await catalog()).toBeChecked();
+  });
+
+  it('keeps the CVE.org list unavailable while the vulnerabilities are off', async () => {
+    renderPage();
+    expect(await cveList()).toBeDisabled();
+    fireEvent.click(await vulnerabilities());
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/installation/feeds', { vulnerability_feed_enabled: true }));
+    await waitFor(async () => expect(await cveList()).not.toBeDisabled());
+  });
+
+  it('in the cloud, asks before turning the vulnerabilities off; Escape sends nothing', async () => {
+    features.singleTenant = false;
+    state = stateWith({ vulnerability_feed_enabled: true, cve_list_feed_enabled: true });
+    renderPage();
+    expect(await screen.findByText('These feeds serve every workspace of the platform.')).toBeInTheDocument();
+    fireEvent.click(await vulnerabilities());
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Turn off the vulnerabilities?');
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.patch).not.toHaveBeenCalled();
+    expect(await vulnerabilities()).toBeChecked();
+
+    fireEvent.click(await vulnerabilities());
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Turn off' }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/installation/feeds', { vulnerability_feed_enabled: false }));
+  });
+
+  it('on site, turns the vulnerabilities off without asking', async () => {
+    state = stateWith({ vulnerability_feed_enabled: true });
+    renderPage();
+    fireEvent.click(await vulnerabilities());
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/installation/feeds', { vulnerability_feed_enabled: false }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('shows the state of each reading and a scheduled task turned off', async () => {
+    status = {
+      vulnerabilities: { ...READ_NEVER, last_success_at: '2026-11-30T08:15:00.000Z', last_failure_at: '2026-11-30T09:15:00.000Z', last_error: 'HTTP 503' },
+      cve_list: READ_NEVER,
+      technology_catalog: { ...READ_NEVER, task_enabled: false },
+    };
+    renderPage();
+    expect(await screen.findByText(/^Last read on /)).toBeInTheDocument();
+    expect(screen.getByText(/^Failed on .*: HTTP 503$/)).toBeInTheDocument();
+    expect(screen.getAllByText('Not read yet')).toHaveLength(2);
+    expect(screen.getByText('Scheduled task turned off: readings run on demand only.')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['accepted', true, 'The NVD accepts the key.'],
+    ['refused', false, 'The NVD refuses the key.'],
+    ['unreachable', false, 'The NVD does not answer. Try again later.'],
+  ] as const)('tests the typed NVD key and says it is %s', async (outcome, ok, sentence) => {
+    vi.mocked(api.post).mockResolvedValue({ data: { ok, outcome, tested_at: new Date().toISOString() } });
+    renderPage();
+    fireEvent.change(await screen.findByLabelText('NVD API key'), { target: { value: 'typed-key' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Test' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/admin/installation/feeds/test-nvd-key', { nvd_api_key: 'typed-key' }));
+    expect(await screen.findByText(new RegExp(sentence.replace(/\./g, '\\.')))).toBeInTheDocument();
+    expect(api.patch).not.toHaveBeenCalled();
+  });
+
+  it('saves the NVD key and never shows it back', async () => {
+    renderPage();
+    fireEvent.change(await screen.findByLabelText('NVD API key'), { target: { value: 'typed-key' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/installation/feeds', { nvd_api_key: 'typed-key' }));
+    expect(await screen.findByText('Key saved.')).toBeInTheDocument();
+    expect(screen.queryByDisplayValue('typed-key')).toBeNull();
+  });
+});

@@ -1265,7 +1265,12 @@
       "session_idle_seconds": "Inactivité avant déconnexion (secondes)",
       "password_reset_link_seconds": "Lien de réinitialisation du mot de passe (secondes)",
       "invitation_link_seconds": "Lien d'invitation (secondes)",
-      "sign_in_event_retention_days": "Conservation des événements de connexion (jours)"
+      "sign_in_event_retention_days": "Conservation des événements de connexion (jours)",
+      "vulnerability_feed_enabled": "Lecture des vulnérabilités",
+      "cve_list_feed_enabled": "Lecture de la liste CVE.org",
+      "technology_catalog_sync_enabled": "Lecture du catalogue des technologies",
+      "nvd_api_key_set": "Clé d'API NVD définie",
+      "nvd_api_key_replaced": "Clé d'API NVD remplacée"
     },
     "history": {
       "empty": "Aucun historique",
@@ -1904,6 +1909,7 @@
       "integrated_document_bindings": "Documents intégrés",
       "integrated_document_slot_settings": "Paramètres des documents intégrés",
       "installation_security_settings": "Paramètres de sécurité de l'installation",
+      "installation_feed_settings": "Flux externes de l'installation",
       "interface_attachments": "Pièces jointes d'interface",
       "interface_bindings": "Liaisons d'interface",
       "interface_companies": "Sociétés d'interface",
@@ -3847,6 +3853,43 @@
       "confirm": "Raccourcir"
     },
     "loadFailed": "Les paramètres de sécurité n'ont pas pu être chargés.",
+    "saveFailed": "Le paramètre n'a pas pu être enregistré."
+  },
+  "feedsSettings": {
+    "title": "Flux externes",
+    "cloudScope": "Ces flux servent tous les espaces de travail de la plateforme.",
+    "sourcesSection": "Sources",
+    "vulnerabilities": "Vulnérabilités (NVD, CISA, EPSS, ENISA)",
+    "cveList": "Liste publiée des CVE (CVE.org)",
+    "technologyCatalog": "Catalogue des technologies (endoflife.date)",
+    "cveListNeedsVulnerabilities": "La liste de CVE.org est lue avec les vulnérabilités : activez-les d'abord.",
+    "firstReadingStarted": "La première lecture a démarré. Elle peut prendre plusieurs minutes.",
+    "reading": {
+      "never": "Pas encore lu",
+      "running": "Lecture en cours…",
+      "lastSuccess": "Dernière lecture le {{date}} à {{time}}",
+      "lastFailure": "Échec le {{date}} à {{time}} : {{cause}}",
+      "taskDisabled": "Tâche planifiée désactivée : les lectures ne se font qu'à la demande."
+    },
+    "turnOffConfirm": {
+      "title": "Désactiver les vulnérabilités ?",
+      "message": "Les pages, colonnes et alertes des vulnérabilités disparaissent de tous les espaces de travail de la plateforme. Les données déjà lues sont conservées.",
+      "confirm": "Désactiver"
+    },
+    "keysSection": "Clés",
+    "nvdKey": {
+      "title": "Clé NVD",
+      "cardHint": "Facultative. Avec une clé, la NVD accepte plus de requêtes et les vulnérabilités se lisent plus vite.",
+      "field": "Clé d'API NVD",
+      "hint": "Demandée gratuitement sur le site de la NVD, page des développeurs ; elle arrive par courriel.",
+      "fileHint": "Cette clé vient de NVD_API_KEY dans le fichier de configuration. Pour la définir ici, retirez cette ligne du fichier et redémarrez {{product}}.",
+      "saved": "Clé enregistrée.",
+      "accepted": "La NVD accepte la clé.",
+      "refused": "La NVD refuse la clé.",
+      "unreachable": "La NVD ne répond pas. Réessayez plus tard.",
+      "storedUnreadable": "La clé enregistrée ne peut pas être lue avec la clé de chiffrement actuelle. Saisissez-la de nouveau."
+    },
+    "loadFailed": "Les flux externes n'ont pas pu être chargés.",
     "saveFailed": "Le paramètre n'a pas pu être enregistré."
   }
 }

@@ -57,7 +57,7 @@ export type AdminFeature = 'billing' | 'sso' | 'sampleData' | 'aiSettings';
 export type AdminMenuIcon =
   | 'People' | 'Security' | 'LockOutlined' | 'History' | 'CreditCard' | 'AdminPanelSettings' | 'Brush'
   | 'Dataset' | 'Storage' | 'AutoAwesome' | 'MonitorHeart' | 'Extension' | 'Apartment'
-  | 'HourglassBottom' | 'AccountBalance' | 'Schedule' | 'Settings' | 'MailOutline';
+  | 'HourglassBottom' | 'AccountBalance' | 'Schedule' | 'Settings' | 'MailOutline' | 'CloudDownloadOutlined';
 
 export type AdminMenuEntry = {
   group: AdminGroup;
@@ -129,6 +129,7 @@ export const ADMIN_MENU: readonly AdminMenuEntry[] = [
   { group: 'platformTools', to: '/admin/ops-dashboard', label: 'nav:sidebar.platform.opsDashboard', icon: 'MonitorHeart', requires: 'none' },
   { group: 'installation', to: '/admin/installation/email', label: 'nav:sidebar.admin.email', icon: 'MailOutline', requires: 'operator' },
   { group: 'installation', to: '/admin/installation/security', label: 'nav:sidebar.admin.security', icon: 'LockOutlined', requires: 'operator' },
+  { group: 'installation', to: '/admin/installation/feeds', label: 'nav:sidebar.admin.externalFeeds', icon: 'CloudDownloadOutlined', requires: 'operator' },
   { group: 'installation', to: '/admin/installation/scheduled-tasks', label: 'nav:sidebar.platform.scheduledTasks', icon: 'Schedule', requires: 'operator' },
   { group: 'allSettings', to: '/admin/all-settings', label: 'nav:sidebar.admin.allSettings', icon: 'Settings', requires: 'signedIn', standalone: true },
 ];

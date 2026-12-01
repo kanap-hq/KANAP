@@ -117,7 +117,8 @@
       },
       "dataAccess": "Datenzugriff",
       "email": "E-Mail",
-      "security": "Sicherheit"
+      "security": "Sicherheit",
+      "externalFeeds": "Externe Datenquellen"
     },
     "platform": {
       "tenants": "Mandanten",

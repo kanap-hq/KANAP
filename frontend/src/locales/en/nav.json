@@ -117,7 +117,8 @@
       },
       "dataAccess": "Data access",
       "email": "Email",
-      "security": "Security"
+      "security": "Security",
+      "externalFeeds": "External feeds"
     },
     "platform": {
       "tenants": "Tenants",

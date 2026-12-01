@@ -1265,7 +1265,12 @@
       "session_idle_seconds": "Inaktivität bis zur Abmeldung (Sekunden)",
       "password_reset_link_seconds": "Link zum Zurücksetzen des Passworts (Sekunden)",
       "invitation_link_seconds": "Einladungslink (Sekunden)",
-      "sign_in_event_retention_days": "Aufbewahrung der Anmeldeereignisse (Tage)"
+      "sign_in_event_retention_days": "Aufbewahrung der Anmeldeereignisse (Tage)",
+      "vulnerability_feed_enabled": "Abruf der Schwachstellen",
+      "cve_list_feed_enabled": "Abruf der CVE.org-Liste",
+      "technology_catalog_sync_enabled": "Abruf des Technologiekatalogs",
+      "nvd_api_key_set": "NVD-API-Schlüssel festgelegt",
+      "nvd_api_key_replaced": "NVD-API-Schlüssel ersetzt"
     },
     "history": {
       "empty": "Noch kein Verlauf",
@@ -1904,6 +1909,7 @@
       "integrated_document_bindings": "Eingebundene Dokumente",
       "integrated_document_slot_settings": "Einstellungen der eingebundenen Dokumente",
       "installation_security_settings": "Sicherheitseinstellungen der Installation",
+      "installation_feed_settings": "Externe Datenquellen der Installation",
       "interface_attachments": "Schnittstellenanhänge",
       "interface_bindings": "Schnittstellenbindungen",
       "interface_companies": "Unternehmen von Schnittstellen",
@@ -3847,6 +3853,43 @@
       "confirm": "Verkürzen"
     },
     "loadFailed": "Die Sicherheitseinstellungen konnten nicht geladen werden.",
+    "saveFailed": "Die Einstellung konnte nicht gespeichert werden."
+  },
+  "feedsSettings": {
+    "title": "Externe Datenquellen",
+    "cloudScope": "Diese Datenquellen dienen allen Arbeitsbereichen der Plattform.",
+    "sourcesSection": "Quellen",
+    "vulnerabilities": "Schwachstellen (NVD, CISA, EPSS, ENISA)",
+    "cveList": "Veröffentlichte CVE-Liste (CVE.org)",
+    "technologyCatalog": "Technologiekatalog (endoflife.date)",
+    "cveListNeedsVulnerabilities": "Die CVE.org-Liste wird mit den Schwachstellen gelesen: Schalten Sie diese zuerst ein.",
+    "firstReadingStarted": "Der erste Abruf hat begonnen. Er kann mehrere Minuten dauern.",
+    "reading": {
+      "never": "Noch nicht abgerufen",
+      "running": "Abruf läuft…",
+      "lastSuccess": "Zuletzt abgerufen am {{date}} um {{time}}",
+      "lastFailure": "Fehlgeschlagen am {{date}} um {{time}}: {{cause}}",
+      "taskDisabled": "Geplante Aufgabe ausgeschaltet: Abrufe erfolgen nur auf Anforderung."
+    },
+    "turnOffConfirm": {
+      "title": "Schwachstellen ausschalten?",
+      "message": "Die Seiten, Spalten und Warnungen zu Schwachstellen verschwinden aus allen Arbeitsbereichen der Plattform. Die bereits abgerufenen Daten bleiben erhalten.",
+      "confirm": "Ausschalten"
+    },
+    "keysSection": "Schlüssel",
+    "nvdKey": {
+      "title": "NVD-Schlüssel",
+      "cardHint": "Optional. Mit einem Schlüssel erlaubt die NVD mehr Anfragen und die Schwachstellen werden schneller abgerufen.",
+      "field": "NVD-API-Schlüssel",
+      "hint": "Kostenlos auf der Website der NVD anzufordern, Seite für Entwickler; er kommt per E-Mail.",
+      "fileHint": "Dieser Schlüssel stammt aus NVD_API_KEY in der Konfigurationsdatei. Um ihn hier festzulegen, entfernen Sie diese Zeile aus der Datei und starten Sie {{product}} neu.",
+      "saved": "Schlüssel gespeichert.",
+      "accepted": "Die NVD akzeptiert den Schlüssel.",
+      "refused": "Die NVD lehnt den Schlüssel ab.",
+      "unreachable": "Die NVD antwortet nicht. Versuchen Sie es später erneut.",
+      "storedUnreadable": "Der gespeicherte Schlüssel kann mit dem aktuellen Verschlüsselungsschlüssel nicht gelesen werden. Geben Sie ihn erneut ein."
+    },
+    "loadFailed": "Die externen Datenquellen konnten nicht geladen werden.",
     "saveFailed": "Die Einstellung konnte nicht gespeichert werden."
   }
 }

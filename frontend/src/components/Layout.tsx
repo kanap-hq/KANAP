@@ -30,6 +30,7 @@ import LanIcon from '@mui/icons-material/Lan';
 import InsightsIcon from '@mui/icons-material/Insights';
 import SettingsIcon from '@mui/icons-material/Settings';
 import MailOutlineIcon from '@mui/icons-material/MailOutline';
+import CloudDownloadOutlinedIcon from '@mui/icons-material/CloudDownloadOutlined';
 import AssignmentIcon from '@mui/icons-material/Assignment';
 import StorageIcon from '@mui/icons-material/Storage';
 import LocationCityIcon from '@mui/icons-material/LocationCity';
@@ -134,6 +135,7 @@ const ADMIN_MENU_ICONS: Record<AdminMenuIcon, React.ReactNode> = {
   Schedule: <ScheduleIcon />,
   Settings: <SettingsIcon />,
   MailOutline: <MailOutlineIcon />,
+  CloudDownloadOutlined: <CloudDownloadOutlinedIcon />,
 };
 
 function isNavItem(entry: NavEntry): entry is NavItem {
