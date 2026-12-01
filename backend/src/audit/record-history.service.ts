@@ -88,7 +88,7 @@ export type {
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
 
-function parseLimit(value: unknown): number {
+export function parseLimit(value: unknown): number {
   const parsed = typeof value === 'number' ? value : typeof value === 'string' ? Number.parseInt(value, 10) : Number.NaN;
   if (!Number.isFinite(parsed) || parsed <= 0) return DEFAULT_LIMIT;
   return Math.min(Math.floor(parsed), MAX_LIMIT);
@@ -114,7 +114,7 @@ function isCompleteTimestamp(value: string): boolean {
     && !Number.isNaN(Date.parse(value));
 }
 
-function decodeCursor(cursor: unknown): Cursor | null {
+export function decodeCursor(cursor: unknown): Cursor | null {
   const text = typeof cursor === 'string' ? cursor.trim() : '';
   if (!text) return null;
   try {
@@ -128,7 +128,7 @@ function decodeCursor(cursor: unknown): Cursor | null {
   throw new BadRequestException('Invalid cursor.');
 }
 
-function encodeCursor(row: AuditRow): string {
+export function encodeCursor(row: Pick<AuditRow, 'id' | 'created_at_text'>): string {
   return Buffer.from(JSON.stringify({ at: row.created_at_text, id: row.id }), 'utf8').toString('base64url');
 }
 

@@ -10,6 +10,7 @@ import { neutralizeCsvRow } from '../common/csv/csv-export.service';
 import { writeCsvHeader, writeCsvRows } from '../common/csv-sheet/write';
 import { writeListExportStream, type ListExportFile } from '../common/csv/list-export';
 import { AUTH_EVENT_TABLE, EXPORT_EVENT_TABLE } from './security-events';
+import { settingsHistoryLabels } from './settings-history/registry';
 import { loadAuditLinkedRecords, type AuditLinkedRecord } from './audit-linked-records';
 import { loadAuditHistoryItem, loadAuditReferences, type AuditHistoryPresentation, type AuditReferencedRecord } from './audit-references';
 import { readableFamilies, type FamilyCodeCheckKey, type ReferenceReader } from './record-history/families';
@@ -49,6 +50,21 @@ type AuditListItem = {
    */
   history?: AuditHistoryPresentation;
 };
+
+/**
+ * The value of the table filter that stands for the organisation's configuration: every audit label
+ * a settings page history reads (`settings-history/registry.ts`). Users, roles and data access keep
+ * their own table values.
+ */
+export const SETTINGS_TABLE_FILTER = '@settings';
+
+/** The table filter with `@settings` replaced by the labels of the settings pages; any other filter as given. */
+export function expandSettingsTableFilter(filters: any): any {
+  const model = filters && typeof filters === 'object' ? filters.table_name : undefined;
+  if (!model || model.filterType !== 'set' || !Array.isArray(model.values) || !model.values.includes(SETTINGS_TABLE_FILTER)) return filters;
+  const values = Array.from(new Set([...model.values.filter((value: unknown) => value !== SETTINGS_TABLE_FILTER), ...settingsHistoryLabels()]));
+  return { ...filters, table_name: { ...model, values } };
+}
 
 const AUDIT_FILTER_VALUE_FIELDS = ['table_name', 'action', 'source'] as const;
 type AuditFilterValueField = (typeof AUDIT_FILTER_VALUE_FIELDS)[number];
@@ -449,7 +465,8 @@ export class AuditLogsService {
     /** Whether any restricted incident is hidden from this viewer; skips the predicate when none is. */
     hiddenIncidents?: boolean;
   }) {
-    const { query, q, filters, manager, excludeField, viewer, tenantId, hiddenIncidents } = params;
+    const { query, q, manager, excludeField, viewer, tenantId, hiddenIncidents } = params;
+    const filters = expandSettingsTableFilter(params.filters);
     assertSetFilterModes(filters);
     const repo = this.getAuditRepo(manager);
     const qb = repo
@@ -789,6 +806,11 @@ export class AuditLogsService {
         .limit(2000)
         .getRawMany<{ value: string | null }>();
       results[field] = rows.map((row) => row.value ?? null);
+      // The configuration, as one value before the tables, when the log holds any of it.
+      const settings = new Set(settingsHistoryLabels());
+      if (field === 'table_name' && results[field].some((value) => value !== null && settings.has(value))) {
+        results[field] = [SETTINGS_TABLE_FILTER, ...results[field]];
+      }
     }
     return results;
   }

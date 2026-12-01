@@ -14,6 +14,7 @@ import { ImportExamplesModule } from './import-examples/import-examples.module';
 import { AccountsModule } from './accounts/accounts.module';
 import { AuditModule } from './audit/audit.module';
 import { RecordHistoryModule } from './audit/record-history.module';
+import { SettingsHistoryModule } from './audit/settings-history/settings-history.module';
 import { SpendModule } from './spend/spend.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { RolesModule } from './roles/roles.module';
@@ -149,6 +150,7 @@ import { readPoolMax } from './common/db-pool-budget';
     EmailModule,
     AuditModule,
     RecordHistoryModule,
+    SettingsHistoryModule,
     CompaniesModule,
     DepartmentsModule,
     CostCentersModule,

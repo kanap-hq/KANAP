@@ -715,6 +715,24 @@ export const DATA_ACCESS_RESERVED_ROUTES: DataAccessReservedEntry[] = [
     allowed: {},
   },
   {
+    file: 'audit/settings-history/settings-history.controller.ts',
+    controller: 'SettingsHistoryController',
+    reserved: [],
+    allowed: {
+      // The page's `open` rule decides: the budget pages ask for access to all data, the IT landscape lists do not.
+      list: 'the history of a settings page, read by whoever opens the page (its open rule, access to all data included where the page asks for it)',
+    },
+  },
+  {
+    file: 'audit/settings-history/settings-history.controller.ts',
+    controller: 'InstallationSettingsHistoryController',
+    reservedClass: 'installation settings (the operator of the installation): the history of an installation or platform settings page',
+    reserved: [
+        'list',
+    ],
+    allowed: {},
+  },
+  {
     file: 'admin/scheduled-tasks/scheduled-tasks.controller.ts',
     controller: 'ScheduledTasksController',
     reservedClass: 'scheduled tasks of the tenant: a tenant setting (spec §2.7)',
