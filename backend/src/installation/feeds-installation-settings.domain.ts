@@ -1,5 +1,8 @@
 import { InstallationDomain } from './installation-settings';
 
+/** What an NVD key may hold: visible ASCII, no space or line break (it travels in a header). */
+export const NVD_KEY_PATTERN = /^[\x21-\x7e]+$/;
+
 /**
  * The external feeds of the installation (table `installation_feed_settings`): the three switches
  * and the NVD key. In the cloud they hold for every workspace. The defaults are those the code read
@@ -31,8 +34,12 @@ export const FEEDS_INSTALLATION_DOMAIN: InstallationDomain = {
       key: 'technology_catalog_sync_enabled', column: 'technology_catalog_sync_enabled', env: 'TECHNOLOGY_CATALOG_SYNC_ENABLED', type: 'boolean',
       default: (context) => !context.singleTenant,
     },
-    // Raises the NVD request rate from 5 to 50 requests per 30 seconds.
-    { key: 'nvd_api_key', column: 'nvd_api_key_encrypted', env: 'NVD_API_KEY', type: 'secret', auditKey: 'nvd_api_key_set', maxLength: 256 },
+    // Raises the NVD request rate from 5 to 50 requests per 30 seconds. Sent in the `apiKey` header:
+    // visible ASCII only.
+    {
+      key: 'nvd_api_key', column: 'nvd_api_key_encrypted', env: 'NVD_API_KEY', type: 'secret', auditKey: 'nvd_api_key_set',
+      maxLength: 256, pattern: NVD_KEY_PATTERN,
+    },
   ],
   features: (value) => ({
     VULNERABILITY_FEED_ENABLED: value('vulnerability_feed_enabled') === true,

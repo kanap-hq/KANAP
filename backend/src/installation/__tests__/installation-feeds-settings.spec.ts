@@ -19,6 +19,7 @@ import { installationSettingsSnapshot } from '../installation-settings.snapshot'
 // - the defaults: on in the cloud, off on-premise, the CVE.org list following the vulnerabilities;
 //   the file is master (a switch read as before, locked); the switches of `Features`;
 // - the NVD key: stored as a secret, never in the state; the reading site follows the snapshot;
+//   visible ASCII only, at a write and at a test (it travels in a header);
 // - the state of each feed's reading, from the platform tables;
 // - the test of an NVD key: one request, one try; accepted, refused (the NVD answers 404 with a
 //   `message` header to a key it does not know), or no answer; the key never in the answer or the log;
@@ -112,6 +113,28 @@ function testTheKey() {
     if (saved === undefined) delete process.env.NVD_API_KEY;
     else process.env.NVD_API_KEY = saved;
   }
+}
+
+/** Keys an HTTP header cannot carry: a line break inside, a space, a character outside visible ASCII. */
+const UNSENDABLE_KEYS = ['nvd-key\nInjected: 1', 'nvd key', 'nvd-clé-4f2a', 'nvd-key x', 'nvd\tkey'];
+
+/**
+ * A written NVD key holds visible ASCII only: anything else would be refused by `fetch` at each
+ * request, with a message that cites the key, up to the run summary and the status of the page.
+ */
+function testTheKeyCharacters() {
+  const resolved = resolveDomain(FEEDS_INSTALLATION_DOMAIN, null, SITE);
+  for (const value of UNSENDABLE_KEYS) {
+    assert.throws(() => validateWrite(FEEDS_INSTALLATION_DOMAIN, { nvd_api_key: value }, resolved, { canEncrypt: true, row: null }), (error: unknown) => {
+      assert.ok(error instanceof InstallationSettingWriteError);
+      assert.deepEqual([error.code, error.setting], ['installation_setting_invalid', 'nvd_api_key']);
+      assert.ok(!error.message.includes(value.trim()), 'the refusal does not cite the key');
+      return true;
+    }, JSON.stringify(value));
+  }
+  // Trimmed first, then held to the characters: a key surrounded by spaces is accepted.
+  const values = validateWrite(FEEDS_INSTALLATION_DOMAIN, { nvd_api_key: `  ${KEY}\n` }, resolved, { canEncrypt: true, row: null });
+  assert.equal(values.get('nvd_api_key'), KEY);
 }
 
 /** A manager answering each statement of `feedReadStates` from the rows given. */
@@ -245,6 +268,16 @@ async function testTheTestRoute() {
     for (const value of [42, { key: KEY }, 'k'.repeat(257)]) {
       await assert.rejects(() => controller(STORED).testNvdKey({ nvd_api_key: value } as any, ctx, { queryRunner: requestRunner(kept) }), BadRequestException);
     }
+    // A key the header could not carry: refused as a write is, without citing it.
+    for (const value of UNSENDABLE_KEYS) {
+      await assert.rejects(() => controller(STORED).testNvdKey({ nvd_api_key: value }, ctx, { queryRunner: requestRunner(kept) }), (error: unknown) => {
+        assert.ok(error instanceof BadRequestException);
+        const body = error.getResponse() as { code: string; setting: string };
+        assert.deepEqual([body.code, body.setting], ['installation_setting_invalid', 'nvd_api_key']);
+        assert.ok(!JSON.stringify(body).includes(value.trim()), 'the refusal does not cite the key');
+        return true;
+      });
+    }
     assert.equal(calls.length, 0, 'nothing is sent');
     assert.deepEqual(kept, []);
   } finally {
@@ -258,6 +291,7 @@ async function run() {
   testTheFileIsMaster();
   testFeatures();
   testTheKey();
+  testTheKeyCharacters();
   await testReadStates();
   await testKeyTest();
   await testTheTestRoute();

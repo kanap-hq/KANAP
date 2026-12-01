@@ -5,6 +5,7 @@ import { ScheduledTasksService } from '../admin/scheduled-tasks/scheduled-tasks.
 import { NvdKeyTestResult, testNvdKey as runNvdKeyTest } from '../vulnerabilities/nvd-key-test';
 import { VULNERABILITY_SIGNALS_TASK } from '../vulnerabilities/vulnerability-signals.service';
 import { FEED_TASKS, FeedReadStates, feedReadStates } from './feeds-installation-status';
+import { NVD_KEY_PATTERN } from './feeds-installation-settings.domain';
 import type { SecretSettingState, ValueSettingState } from './installation-settings';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { BraveSearchService } from '../ai/web-search/brave-search.service';
@@ -197,7 +198,7 @@ export class InstallationSettingsController {
   @UseGuards(UserRateLimitGuard)
   @Throttle({ default: RATE_LIMITS.nvdKeyTest })
   async testNvdKey(@Body() body: Record<string, unknown> | undefined, @Tenant() ctx: TenantRequest, @Req() req: any): Promise<NvdKeyTestResult> {
-    const typed = typedSecret(body, 'nvd_api_key', NVD_KEY_MAX_LENGTH);
+    const typed = typedSecret(body, 'nvd_api_key', NVD_KEY_MAX_LENGTH, NVD_KEY_PATTERN);
     const applied = typed ?? (await this.settings.currentValue('feeds', 'nvd_api_key', requestManager(ctx)));
     const key = typeof applied === 'string' && applied ? applied : null;
     if (!key) {
@@ -227,14 +228,22 @@ function typedWebSearchKey(body: Record<string, unknown> | undefined): string | 
   return typedSecret(body, 'web_search_api_key', WEB_SEARCH_KEY_MAX_LENGTH);
 }
 
-/** The secret `name` a test brings, trimmed, or null to test the one that applies. Refuses anything but text. */
-function typedSecret(body: Record<string, unknown> | undefined, name: string, maxLength: number): string | null {
+/**
+ * The secret `name` a test brings, trimmed, or null to test the one that applies. Refuses anything
+ * but text, and a key with a character `pattern` does not allow, as a write would (never citing it).
+ */
+function typedSecret(body: Record<string, unknown> | undefined, name: string, maxLength: number, pattern?: RegExp): string | null {
   const raw = body?.[name];
   if (raw === undefined || raw === null) return null;
   if (typeof raw !== 'string') throw new BadRequestException(`${name} must be text.`);
   const key = raw.trim();
   if (key.length > maxLength) {
     throw new BadRequestException(`${name} must be at most ${maxLength} characters.`);
+  }
+  if (key && pattern && !pattern.test(key)) {
+    throw new BadRequestException({
+      statusCode: 400, error: 'Bad Request', code: 'installation_setting_invalid', setting: name, message: `${name} holds a character it cannot contain.`,
+    });
   }
   return key || null;
 }

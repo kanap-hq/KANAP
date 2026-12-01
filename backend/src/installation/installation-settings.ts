@@ -111,6 +111,11 @@ export type SecretSettingDeclaration = DeclarationBase & {
   /** The longest value a write accepts. */
   maxLength?: number;
   /**
+   * The characters a written value may hold (a key sent in an HTTP header: a line break or a
+   * character outside visible ASCII would make every request fail with a message that cites it).
+   */
+  pattern?: RegExp;
+  /**
    * The settings the secret is entered for (an address, a port): a write that changes the resolved
    * value of one of them without bringing a new secret clears the stored one, readable or not, so
    * that it never goes to another destination than the one it was entered for. A write that brings
@@ -565,6 +570,10 @@ function validateValue(
       if (value === '') return null;
       if (declaration.maxLength !== undefined && value.length > declaration.maxLength) {
         throw invalid(`${declaration.key} must be at most ${declaration.maxLength} characters.`, { max_length: declaration.maxLength });
+      }
+      // The message never cites the value: it is a secret.
+      if (declaration.pattern && !declaration.pattern.test(value)) {
+        throw invalid(`${declaration.key} holds a character it cannot contain.`);
       }
       if (!options.canEncrypt) {
         throw new InstallationSettingWriteError(
