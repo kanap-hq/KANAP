@@ -502,6 +502,53 @@ async function testRegisteredWhateverTheSwitch() {
   }
 }
 
+/**
+ * The switch as stored, read before each product: turned off during a pass (from any process), the
+ * scheduled collection and the collection on demand ask the NVD nothing more, and the run stops
+ * there (no CVE.org, no matching, no mail).
+ */
+async function testTurnedOffDuringThePass() {
+  const saved = Features.VULNERABILITY_FEED_ENABLED;
+  const OFF = ['a:kanapspec:offa', 'a:kanapspec:offb', 'a:kanapspec:offc'];
+  let stored = true;
+  const settings = {
+    currentValue: async (domain: string, key: string) => {
+      assert.deepEqual([domain, key], ['feeds', 'vulnerability_feed_enabled']);
+      return stored;
+    },
+  };
+  let cveOrg = 0;
+  const service = new SpecFeed(
+    dataSource, { register: () => false } as any, new VulnerabilityMatchService(), { claim: async () => [], send: async () => undefined } as any,
+    undefined, undefined, { collect: async () => { cveOrg += 1; return undefined; } } as any, settings as any,
+  );
+  try {
+    // This process's snapshot still says on: only the stored value turns it off.
+    (Features as any).VULNERABILITY_FEED_ENABLED = true;
+    await cleanup();
+    reset();
+    service.products = OFF;
+    handler = () => {
+      stored = false;
+      return { status: 200, body: { totalResults: 0, vulnerabilities: [] } };
+    };
+    const summary = await service.run(runtime());
+    assert.deepEqual(seen.map((s) => s.product), [OFF[0]], 'turned off after the first product: nothing more is asked');
+    assert.equal(summary.turned_off, true);
+    assert.deepEqual([cveOrg, summary.tenants_matched], [0, 0], 'the run stops there: no CVE.org, no matching');
+    assert.deepEqual(await service.neverCollected(OFF), OFF.slice(1), 'the products left wait for the next run');
+
+    reset();
+    stored = true;
+    await service.collectNew('00000000-0000-4000-8000-00000000d07f', OFF.slice(1), runtime());
+    assert.deepEqual(seen.map((s) => s.product), [OFF[1]], 'on demand too: nothing more after the switch');
+    assert.deepEqual(await service.neverCollected([OFF[2]]), [OFF[2]]);
+  } finally {
+    (Features as any).VULNERABILITY_FEED_ENABLED = saved;
+    await cleanup();
+  }
+}
+
 /** The key of a run: NVD_API_KEY, else the key set on the External feeds page, else none. */
 async function testRunKeyFollowsTheSettings() {
   const saved = process.env.NVD_API_KEY;
@@ -541,6 +588,7 @@ async function main() {
       ['collection on demand: lock, circuit and quota', testOnDemandLimits],
       ['registered whatever the switch, skipped while it is off', testRegisteredWhateverTheSwitch],
       ['the key of a run follows the settings', testRunKeyFollowsTheSettings],
+      ['turned off during the pass: nothing more is asked', testTurnedOffDuringThePass],
       ['clean end', cleanup],
     ]);
   } finally {

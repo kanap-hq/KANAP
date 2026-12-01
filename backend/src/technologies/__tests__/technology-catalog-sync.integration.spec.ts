@@ -1009,6 +1009,47 @@ async function testGateOff() {
   }
 }
 
+/**
+ * The switch as stored, not this process's snapshot: read at the head of a run (stored off, no
+ * request leaves) and before each product (turned off during the refresh, nothing more is read).
+ */
+async function testTurnedOffFromAnotherProcess() {
+  const enabled = Features.TECHNOLOGY_CATALOG_SYNC_ENABLED;
+  // This process's snapshot still says on.
+  (Features as any).TECHNOLOGY_CATALOG_SYNC_ENABLED = true;
+  let stored = false;
+  const settings = {
+    currentValue: async (domain: string, key: string) => {
+      assert.deepEqual([domain, key], ['feeds', 'technology_catalog_sync_enabled']);
+      return stored;
+    },
+  };
+  try {
+    await cleanCache();
+    await withCommittedTenant(async (tenantId) => {
+      const { catalog } = syncService();
+      const sync = new SpecSync(dataSource, { register: () => undefined } as any, catalog, { log: async () => undefined } as any, undefined, settings as any);
+      sync.tenants = [tenantId];
+      requests.length = 0;
+      const off = await sync.run({ ...runtime(), fetch: async () => { throw new Error('no request leaves with the catalog stored off'); } });
+      assert.deepEqual([requests.length, off.refresh_enabled, off.tenants_synced], [0, false, 1], 'stored off: the shipped catalog only');
+
+      stored = true;
+      answer = () => {
+        stored = false;
+        return { status: 200, body: postgresReleases() };
+      };
+      const summary = { products: 0, requests: 0, refreshed: 0, failed_products: [], errors: [] } as any;
+      await sync.refresh(runtime(), summary);
+      assert.equal(requests.length, 1, 'turned off after the first product: endoflife.date is asked nothing more');
+      assert.deepEqual([summary.products, summary.refreshed, summary.refresh_turned_off, summary.errors], [2, 1, true, []]);
+    });
+  } finally {
+    (Features as any).TECHNOLOGY_CATALOG_SYNC_ENABLED = enabled;
+    await cleanCache();
+  }
+}
+
 /** C4 review, finding 1 (S1, S2) and 5: unusable values never reach the cache, nor block anything. */
 async function testUnusableAnswers() {
   const enabled = Features.TECHNOLOGY_CATALOG_SYNC_ENABLED;
@@ -1334,6 +1375,7 @@ async function main() {
       ['description in the users\' language', testDescriptionInUsersLanguage],
       ['scheduled run: refresh then sync', testRunRefreshesThenSyncs],
       ['gate off: no request, shipped catalog synced', testGateOff],
+      ['turned off from another process: read at the head and before each product', testTurnedOffFromAnotherProcess],
       ['unusable answers of endoflife.date', testUnusableAnswers],
       ['one product fails, the others are synced', testOneProductFails],
       ['stale cache', testStaleCache],

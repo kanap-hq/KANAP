@@ -167,6 +167,8 @@ export type FeedSummary = {
   rows_removed: number;
   /** The CVE.org pass of this run, when that service is wired. */
   cve_org?: CveListSummary;
+  /** The feed was turned off during the collection: the products left were not asked for. */
+  turned_off?: true;
 };
 
 /**
@@ -366,6 +368,12 @@ export class NvdFeedService implements OnModuleInit {
     // The rows detected from now on, whatever writes them, are this run's news (notifications).
     const [{ started }]: Array<{ started: Date }> = await this.dataSource.query(`SELECT clock_timestamp() AS started`);
     const summary = await this.collect(runtime);
+    // Turned off during the collection: nothing more is read, matched or announced. The attempt
+    // stays recorded without an outcome; the next run starts again where the products stopped.
+    if (summary.turned_off) {
+      this.logger.log(`[${NVD_FEED_TASK_NAME}] the vulnerability feed was turned off during the run: stopped`);
+      return summary;
+    }
     // CVE.org is its own pass. A failure here is recorded and does not skip the matching below,
     // nor does it undo the NVD collection that just finished.
     try {
@@ -673,6 +681,8 @@ export class NvdFeedService implements OnModuleInit {
     for (const product of allowed) this.demandOpen.add(product);
     try {
       for (const product of allowed) {
+        // A feed turned off meanwhile asks the NVD nothing more; the products left stay never collected.
+        if (!(await this.feedOn())) break;
         let serviceDown = false;
         let done = false;
         let failed = false;
@@ -841,6 +851,11 @@ export class NvdFeedService implements OnModuleInit {
         // spending their retries one after the other. Only failures of the service count here.
         summary.failed_products.push(product);
         continue;
+      }
+      // Read before each product: a feed turned off during the pass asks the NVD nothing more.
+      if (!(await this.feedOn())) {
+        summary.turned_off = true;
+        break;
       }
       try {
         // Open for the attempt: a product whose previous attempt failed stays "searching" while
