@@ -175,6 +175,9 @@ function NvdKeyCard({ state, onSaved }: { state: InstallationFeedsState; onSaved
       setTyped('');
       setReplacing(false);
       setSaveCount((count) => count + 1);
+      // A test was of another key than the one saved now (or of none): the card starts again
+      // without one, as the e-mail cards do after a save.
+      setSessionTest(null);
       setNotice({ tone: 'success', text: t(sent === null ? 'feedsSettings.nvdKey.removed' : 'feedsSettings.nvdKey.saved') });
       onSaved(next);
     },

@@ -183,6 +183,18 @@ describe('InstallationFeedsPage', () => {
     expect(screen.queryByText('Key saved.')).toBeNull();
   });
 
+  it('forgets the last test of the key once the key is removed: never tested', async () => {
+    state = stateWith({}, [], true);
+    vi.mocked(api.post).mockResolvedValue({ data: { ok: false, outcome: 'refused', tested_at: new Date().toISOString() } });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Test' }));
+    expect(await screen.findByText(/The NVD refuses the key\./)).toBeInTheDocument();
+    await removeTheSavedKey();
+    expect(await screen.findByText('Never tested')).toBeInTheDocument();
+    expect(screen.queryByText(/The NVD refuses the key\./)).toBeNull();
+    expect(screen.queryByText(/^Last test failed/)).toBeNull();
+  });
+
   it('saves the NVD key and never shows it back', async () => {
     renderPage();
     fireEvent.change(await screen.findByLabelText('NVD API key'), { target: { value: 'typed-key' } });
