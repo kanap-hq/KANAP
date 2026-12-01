@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import PageHeader from '../../components/PageHeader';
 import ServerDataGrid, { EnhancedColDef } from '../../components/ServerDataGrid';
-import { Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Stack, TextField, Alert } from '@mui/material';
-// no special tenant checks here; backend enforces platform admin
+import { Button, Checkbox, FormControlLabel, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import { KanapDialog, useKanapDialogs } from '../../components/design';
 import { useCountryOptions } from '../../i18n/countries';
 import api from '../../api';
 import CsvExportDialog from '../../components/csv/CsvExportDialog';
@@ -64,10 +64,14 @@ function TemplateDialog({ open, onClose, onSaved, initial }: { open: boolean; on
   };
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle>{initial?.id ? t('coaTemplates.dialog.editTitle') : t('coaTemplates.dialog.createTitle')}</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ mt: 1 }}>
+    <KanapDialog
+      open={open}
+      title={initial?.id ? t('coaTemplates.dialog.editTitle') : t('coaTemplates.dialog.createTitle')}
+      onClose={onClose}
+      onSave={save}
+      saveLoading={saving}
+    >
+        <Stack spacing={2}>
           <FormControlLabel control={<Checkbox checked={isGlobal} onChange={(e) => setIsGlobal(e.target.checked)} />} label={t('coaTemplates.dialog.fields.allCountries')} />
           {!isGlobal && (
             <TextField select label={t('coaTemplates.dialog.fields.country')} value={country} onChange={(e) => setCountry(e.target.value)} required size="small">
@@ -82,20 +86,20 @@ function TemplateDialog({ open, onClose, onSaved, initial }: { open: boolean; on
           {isGlobal && (
             <FormControlLabel control={<Checkbox checked={loadedByDefault} onChange={(e) => setLoadedByDefault(e.target.checked)} />} label={t('coaTemplates.dialog.fields.loadedByDefault')} />
           )}
-          {error && <Alert severity="error">{error}</Alert>}
+          {error && <Typography role="alert" sx={{ fontSize: 13, color: 'kanap.danger' }}>{error}</Typography>}
         </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button variant="action" onClick={onClose} disabled={saving}>{t('common:buttons.cancel')}</Button>
-        <Button onClick={save} variant="action-primary" disabled={saving}>{t('common:buttons.save')}</Button>
-      </DialogActions>
-    </Dialog>
+    </KanapDialog>
   );
 }
 
+/**
+ * Platform administration: the chart of accounts templates the workspaces load. Its route opens only
+ * to a platform administrator on the platform host (`isPlatformAdministrator`, `ProtectedRoute`).
+ */
 export default function AdminCoaTemplatesPage() {
   const { t } = useTranslation(['admin', 'common']);
   const locale = useLocale();
+  const dialogs = useKanapDialogs();
   const [refreshKey, setRefreshKey] = useState(0);
   const [selectedRows, setSelectedRows] = useState<Template[]>([]);
   const [editOpen, setEditOpen] = useState(false);
@@ -112,6 +116,30 @@ export default function AdminCoaTemplatesPage() {
     { field: 'updated_at', headerName: t('coaTemplates.columns.updated'), width: 200, valueFormatter: (p: any) => formatShortDateTime(p.value as string | null, locale) },
   ], [locale, t]);
 
+  /** Deleting a template removes its accounts with it: asked first; a refusal is shown, not dropped. */
+  const deleteSelected = async () => {
+    const template = selectedRows[0];
+    if (!template) return;
+    const names = { code: template.template_code, version: template.version };
+    const confirmed = await dialogs.confirm({
+      title: t('coaTemplates.delete.title', names),
+      message: t('coaTemplates.delete.message'),
+      confirmLabel: t('common:buttons.delete'),
+      intent: 'danger',
+    });
+    if (!confirmed) return;
+    try {
+      await api.delete(`/admin/coa-templates/${template.id}`);
+    } catch (e) {
+      await dialogs.alert({
+        title: t('coaTemplates.delete.failedTitle', names),
+        message: getApiErrorMessage(e, t, t('coaTemplates.delete.failed')),
+      });
+      return;
+    }
+    setRefreshKey((k) => k + 1);
+  };
+
   const actions = (
     <Stack direction="row" spacing={1}>
       <Button variant="action-primary" onClick={() => { setEditInitial(undefined); setEditOpen(true); }}>{t('coaTemplates.actions.new')}</Button>
@@ -120,12 +148,7 @@ export default function AdminCoaTemplatesPage() {
       <Button variant="action" disabled={selectedRows.length !== 1} onClick={() => setExportOpen(true)}>{t('coaTemplates.actions.exportCsv')}</Button>
       <DeleteIconButton
         disabled={selectedRows.length !== 1}
-        onClick={() => {
-          void (async () => {
-            await api.delete(`/admin/coa-templates/${selectedRows[0].id}`);
-            setRefreshKey((k) => k + 1);
-          })();
-        }}
+        onClick={() => { void deleteSelected(); }}
       />
     </Stack>
   );
