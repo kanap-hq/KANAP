@@ -8,6 +8,7 @@ Kadratis lässt sich On-Premise im **Single-Tenant-Modus** betreiben. Sie stelle
 - **[Installationsbeispiel](installation-example.md):** Schritt-für-Schritt-Anleitung unter Ubuntu 26.04 mit PostgreSQL, RustFS, einer Firewall und nginx
 - **[KI-gestützte Installation](installation-ai.md):** Installation mit einem einzigen Prompt durch einen KI-Coding-Agenten
 - **[Konfiguration](configuration.md):** Referenz der Umgebungsvariablen, Startzeilen im Protokoll, Hintergrundjobs, Firewall-Regeln
+- **[Konfigurationsdatei](configuration-file.md):** Die Werte, die Kadratis beim Start gelesen hat, und ihre Herkunft, in der Anwendung
 - **[Betrieb](operations.md):** Versionen und Upgrades, Sicherung und Wiederherstellung, Monitoring, Fehlerbehebung
 - **[Microsoft Entra SSO](sso-entra.md):** Optionales Single Sign-On mit Microsoft Entra ID
 
