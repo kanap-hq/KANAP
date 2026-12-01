@@ -208,14 +208,14 @@ export class BudgetLinesController {
     });
   }
 
-  /** "Reset a column" of Budget administration, on all lines or one nature (`budget-copy.ts`). */
+  /** "Reset a column" of Budget administration, on all lines or one nature, or its preview (`dryRun`, `budget-copy.ts`). */
   @ReservedToUnscopedDataAccess()
   @UseGuards(PermissionGuard)
   @RequireLevel('budget', 'admin')
   @LongRunningRequest(BULK_WRITE_TIMEOUTS)
   @Post('budget-operations/clear-column')
   clearBudgetColumn(
-    @Body() body: { scope: BudgetOperationScope; year: number; column: BudgetColumn },
+    @Body() body: { scope: BudgetOperationScope; year: number; column: BudgetColumn; dryRun?: boolean },
     @Tenant() ctx: TenantRequest,
   ) {
     return this.budgetOps.clearBudgetColumns(body, ctx.userId || null, { manager: ctx.manager as EntityManager });

@@ -9,6 +9,7 @@ import {
   CALENDAR_CHANGES_MESSAGE,
   clearBudgetColumn,
   clearColumnParams,
+  ColumnClearLine,
   ColumnCopyLine,
   ColumnCopyRun,
   columnCopyChangesCalendars,
@@ -19,6 +20,7 @@ import {
   loadVersions,
   operationYear,
   planColumnCopyRun,
+  previewColumnClear,
   writeColumnCopyRun,
 } from './budget-column-operations';
 import { AllocationCopyLine, AllocationCopyRun, AllocationOperationDeps, allocationCopyParams, runAllocationCopy } from './budget-allocation-operations';
@@ -296,16 +298,36 @@ export async function copyBudget(deps: CopyBudgetDeps, operation: CopyBudgetOper
  * per nature, under one tenant lock): the freeze of every nature is checked
  * first, then the lines of every nature in play are locked in id order and
  * handed to each nature (`heldLines`). The summary adds the natures up.
+ *
+ * `dryRun`: the preview, a read. Each line the clear reads, with its nature, says whether the clear
+ * removes amounts from it (`columnHasAmounts`); the summary counts as the clear will. No freeze check
+ * (the screen reads the freeze), no lock, no write, no audit entry.
  */
 export async function clearBudgetColumns(
   deps: BudgetOperationDeps,
-  operation: { scope: BudgetOperationScope; year: number; column: BudgetColumn },
+  operation: { scope: BudgetOperationScope; year: number; column: BudgetColumn; dryRun?: boolean },
   userId: string | null,
 ) {
   const mg = deps.manager;
   const scope = operation?.scope as BudgetOperationScope;
   const natures = operationNatures(scope);
   const params = clearColumnParams(operation);
+  // The preview or the clear, and nothing else: a flag read wrong would clear a column.
+  const dryRun: unknown = operation?.dryRun;
+  if (dryRun !== undefined && typeof dryRun !== 'boolean') {
+    throw new BadRequestException({ code: 'INVALID_DRY_RUN', message: 'dryRun must be true or false.' });
+  }
+  if (dryRun) {
+    const results: Array<ColumnClearLine & { nature: BudgetNature }> = [];
+    let totalItems = 0;
+    for (const nature of natures) {
+      const preview = await previewColumnClear(deps, nature, params);
+      totalItems += preview.totalItems;
+      results.push(...preview.lines.map((line) => ({ ...line, nature })));
+    }
+    const cleared = results.filter((line) => line.columnHasAmounts).length;
+    return { success: true, dryRun: true, scope, summary: { totalItems, cleared, skipped: totalItems - cleared, errors: 0 }, results };
+  }
   for (const nature of natures) await assertClearNotFrozen(deps, nature, params);
 
   const tenantId = await currentTenantId(mg);

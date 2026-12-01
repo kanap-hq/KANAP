@@ -20,11 +20,7 @@ const FIELD_FILE = 'components/fields/MultiChoiceField.tsx';
  * Files that still hold their own multiple choice, with the reason. Each must still hold one:
  * a file that no longer does leaves this list.
  */
-const WAITING: Record<string, string> = {
-  // Its filter grid is rewritten in a change of its own, which moves the data sources filter
-  // to the common field.
-  'pages/admin/master-data/MasterDataCopyPage.tsx': 'filter grid rewritten separately',
-};
+const WAITING: Record<string, string> = {};
 
 /**
  * A list of check boxes in a popover or a menu: the other form a multiple choice takes. The files
