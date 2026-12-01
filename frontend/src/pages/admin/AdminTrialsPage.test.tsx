@@ -7,6 +7,7 @@ import '../../i18n';
 import { createAppTheme } from '../../config/ThemeContext';
 import AdminTrialsPage from './AdminTrialsPage';
 import api from '../../api';
+import { formatShortDate } from '../../lib/dateFormat';
 
 vi.mock('../../api', () => ({
   default: {
@@ -54,6 +55,7 @@ function row(overrides: Record<string, unknown>) {
     back_after_1_day_at: '2026-10-21T10:00:00.000Z',
     back_after_7_days_at: null,
     trial_end: '2026-11-19T09:01:00.000Z',
+    deletion_at: null,
     converted_at: null,
     discovery_call_first_click: { at: '2026-10-22T08:00:00.000Z', placement: 'last_step' },
     discovery_call: null,
@@ -125,6 +127,16 @@ describe('AdminTrialsPage', () => {
     const signups = within(weeks).getByText('Sign-ups').closest('tr')!;
     expect(signups).toHaveTextContent(/Sign-ups\s*02/);
     expect(api.get).toHaveBeenCalledWith('/admin/trials', { params: {} });
+  });
+
+  it('shows the date the workspace is deleted without a subscription', async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: { ...funnel, items: [row({ state: 'ended', deletion_at: '2027-01-08T09:01:00.000Z' })] } });
+    renderPage();
+    const table = await screen.findByRole('table', { name: 'Trials' });
+    const [head, acme] = within(table).getAllByRole('row');
+    const column = within(head).getAllByRole('columnheader').findIndex((cell) => cell.textContent === 'Workspace deletion');
+    expect(column).toBeGreaterThan(-1);
+    expect(within(acme).getAllByRole('cell')[column]).toHaveTextContent(formatShortDate('2027-01-08T09:01:00.000Z', 'en'));
   });
 
   it('filters on the state', async () => {

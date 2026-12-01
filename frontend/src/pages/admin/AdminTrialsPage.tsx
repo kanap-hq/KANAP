@@ -235,7 +235,7 @@ export default function AdminTrialsPage() {
   const funnel = query.data;
   const columns = [
     'workspace', 'state', 'signedUp', 'activated', 'firstSignIn', 'lastSignIn', 'path', 'steps', 'sampleData', 'firstRecord',
-    'firstQuestion', 'firstImport', 'firstInvitation', 'backDay1', 'backDay7', 'trialEnd', 'converted', 'callClicked', 'call',
+    'firstQuestion', 'firstImport', 'firstInvitation', 'backDay1', 'backDay7', 'trialEnd', 'deletion', 'converted', 'callClicked', 'call',
   ];
 
   return (
@@ -324,6 +324,7 @@ export default function AdminTrialsPage() {
                           <TableCell sx={cellSx}>{backCell(row.back_after_1_day_at, row.first_sign_in_at, 1, locale, t)}</TableCell>
                           <TableCell sx={cellSx}>{backCell(row.back_after_7_days_at, row.first_sign_in_at, 7, locale, t)}</TableCell>
                           <TableCell sx={cellSx}>{date(row.trial_end)}</TableCell>
+                          <TableCell sx={cellSx}>{date(row.deletion_at)}</TableCell>
                           <TableCell sx={cellSx}>{row.state === 'converted' ? date(row.converted_at) || t('trials.values.yes') : ''}</TableCell>
                           <TableCell sx={cellSx}>
                             {row.discovery_call_first_click && (
