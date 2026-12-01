@@ -18,7 +18,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { useTheme } from '@mui/material/styles';
+import { useTheme, type Theme } from '@mui/material/styles';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -57,6 +57,15 @@ const DAY_MS = 24 * 3600_000;
 // The separator of the design's tables, visible in both themes (MUI's own is near the page colour in light).
 const cellSx = { whiteSpace: 'nowrap', fontSize: 13, borderColor: 'kanap.border.default' } as const;
 const tertiarySx = { color: 'kanap.text.tertiary' } as const;
+/** The workspace column of the trials table stays in view when the table scrolls sideways; a hovered row keeps its tint. */
+const stuckColumnSx = {
+  ...cellSx,
+  position: 'sticky',
+  left: 0,
+  zIndex: 1,
+  bgcolor: 'kanap.bg.page',
+  '.MuiTableRow-hover:hover > &': { backgroundImage: (theme: Theme) => `linear-gradient(${theme.palette.action.hover}, ${theme.palette.action.hover})` },
+} as const;
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
@@ -291,7 +300,7 @@ export default function AdminTrialsPage() {
                 <Table size="small" aria-label={t('trials.title')}>
                   <TableHead>
                     <TableRow>
-                      {columns.map((column) => <TableCell key={column} sx={cellSx}>{t(`trials.columns.${column}`)}</TableCell>)}
+                      {columns.map((column, index) => <TableCell key={column} sx={index === 0 ? stuckColumnSx : cellSx}>{t(`trials.columns.${column}`)}</TableCell>)}
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -299,7 +308,7 @@ export default function AdminTrialsPage() {
                       const color = row.needs_attention ? 'warning' : STATE_COLOR[row.state];
                       return (
                         <TableRow key={row.signup_id} hover>
-                          <TableCell sx={cellSx}>
+                          <TableCell sx={stuckColumnSx}>
                             <Box>{row.name}</Box>
                             <Box sx={{ ...tertiarySx, fontSize: 12 }}>{[row.slug, row.contact_name].filter(Boolean).join(' · ')}</Box>
                           </TableCell>

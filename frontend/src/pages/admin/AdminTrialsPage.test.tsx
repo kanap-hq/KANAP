@@ -140,6 +140,19 @@ describe('AdminTrialsPage', () => {
     }
   });
 
+  it.each(['light', 'dark'] as const)('keeps the workspace column in view when the table scrolls sideways (%s)', async (mode) => {
+    renderPage(mode);
+    const table = await screen.findByRole('table', { name: 'Trials' });
+    const background = document.createElement('div');
+    background.style.color = createAppTheme(mode).palette.kanap.bg.page;
+    const [head, , acme] = within(table).getAllByRole('row');
+    for (const cell of [within(head).getAllByRole('columnheader')[0], within(acme).getAllByRole('cell')[0]]) {
+      const style = getComputedStyle(cell);
+      expect([style.position, style.left, style.backgroundColor]).toEqual(['sticky', '0px', background.style.color]);
+    }
+    expect(getComputedStyle(within(acme).getAllByRole('cell')[1]).position).not.toBe('sticky');
+  });
+
   it('shows the date the workspace is deleted without a subscription', async () => {
     vi.mocked(api.get).mockResolvedValue({ data: { ...funnel, items: [row({ state: 'ended', deletion_at: '2027-01-08T09:01:00.000Z' })] } });
     renderPage();
