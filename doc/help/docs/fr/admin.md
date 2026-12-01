@@ -43,7 +43,7 @@ Limitez une personne au budget et aux contrats de certaines sociétés ou de cer
 
 ## Journal d'audit
 
-Parcourez les modifications de données, les connexions, les exports et les imports de votre espace de travail, et exportez le journal. Voir [Journal d'audit](audit-log.md).
+Parcourez les modifications de données, les connexions, les exports et les imports de votre espace de travail, et exportez le journal. La valeur **Paramètres** du filtre **Table** regroupe les modifications faites sur les pages de paramètres. Voir [Journal d'audit](audit-log.md).
 
 ## Facturation
 

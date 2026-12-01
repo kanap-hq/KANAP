@@ -48,7 +48,7 @@ Anmelde- und Sitzungsereignisse werden standardmäßig nach **365 Tagen** gelös
 - Suche über die Tabelle (ihr angezeigter Name in Ihrer Sprache, zum Beispiel **Lieferanten**), Aktion und Akteur (E-Mail/Name)
 - Filtern nach:
   - Datum
-  - Tabelle
+  - Tabelle. **Einstellungen** fasst die Änderungen auf den Einstellungsseiten zusammen, die jede Seite auch unter ihrer Schaltfläche **Verlauf** zeigt (siehe [Verlauf eines Datensatzes](record-history.md#settings-pages)). Benutzer, Rollen und Datenzugriff behalten ihre eigenen Werte
   - Aktion
   - Quelle (`user`, `system`, `webhook`)
 - Beliebige Zeile öffnen, um vollständige Details anzuzeigen:

@@ -48,7 +48,7 @@ Los eventos de acceso y de sesión se eliminan después de **365 días** por def
 - Buscar por la tabla (su nombre tal como aparece en su idioma, por ejemplo **Proveedores**), acción y actor (correo/nombre)
 - Filtrar por:
   - Fecha
-  - Tabla
+  - Tabla. **Configuración** reúne los cambios hechos en las páginas de configuración, que cada página también muestra con su botón **Historial** (vea [Historial de registros](record-history.md#settings-pages)). Los usuarios, los roles y el acceso a los datos conservan sus propios valores
   - Acción
   - Origen (`user`, `system`, `webhook`)
 - Abrir cualquier fila para ver los detalles completos:

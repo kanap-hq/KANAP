@@ -73,6 +73,14 @@ Bei einem Vertrag, einem Projekt oder einer Anfrage sieht eine Person mit begren
 - Der Verlauf einer Rolle zeigt ihren Namen, ihre Beschreibung, jedes Recht mit seiner Stufe vorher und nachher und die Rolle, von der sie kopiert wurde.
 - Bei langen Inhalten sagt der Eintrag nur, dass sie sich geändert haben: **Inhalt geändert** für den Text eines Dokuments der Wissensdatenbank, **Arbeitstage geändert** für die Tage eines Arbeitstagekalenders, **Beschreibung geändert**, **Zweck geändert** oder **Aktuelle Situation geändert** für die langen Texte der anderen Datensätze.
 
+## Einstellungsseiten { #settings-pages }
+
+Die meisten Einstellungsseiten haben eine Schaltfläche **Verlauf**, die letzte in ihrer Kopfzeile. Sie öffnet denselben Seitenbereich, mit den Änderungen an den Einstellungen dieser Seite allein: wer welchen Wert geändert hat, und wann.
+
+- Wer die Seite öffnen kann, kann ihren Verlauf lesen, auch eine Person mit reinem Lesezugriff.
+- Jeder Eintrag zeigt die geänderten Werte vorher und nachher, in den Worten des [Audit-Protokolls](audit-log.md). Ein ersetztes Geheimnis, etwa ein API-Schlüssel, erscheint als ersetzt. Sein Wert erscheint nie.
+- Benutzer, Rollen und Datenzugriff führen den Verlauf jeder Person und jeder Rolle (siehe oben). Eine Seite, die einen Vorgang ausführt, etwa das Kopieren eines Budgets, hat keine Schaltfläche Verlauf: Die Datensätze, die sie ändert, behalten ihre eigenen Einträge.
+
 ## Den Assistenten fragen
 
 [Kad](ai-assistant.md#tool-calls) liest den Verlauf eines Datensatzes mit denselben Rechten wie seine Seite. Fragen Sie zum Beispiel: „Wer hat die Beträge von BL-12 geändert?“ oder „Was hat sich an TEC-3 in diesem Jahr geändert?“ Kad antwortet nur aus dem Tab Verlauf: Für einen Datensatz ohne diesen Tab sagt es, dass Kadratis keinen Verlauf dafür führt.
