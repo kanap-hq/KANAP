@@ -37,7 +37,7 @@ Das Filterfeld über der Liste behält die Variablen, deren Name oder Beschreibu
 Der Server sendet diese Werte nie an die Seite:
 
 - Geheimnisse (Schlüssel, Passwörter, `JWT_SECRET`, `AWS_SECRET_ACCESS_KEY`, `SMTP_PASSWORD`, ...), ob in der Datei festgelegt oder auf einer Seite eingegeben: Die Zeile zeigt **Festgelegt** oder **Nicht festgelegt**;
-- Adressen mit Benutzer und Passwort (`DATABASE_URL`): ebenfalls **Festgelegt** oder **Nicht festgelegt**;
+- Adressen mit Benutzer und Passwort (`DATABASE_URL`) und die Kennung des Speicherschlüssels (`AWS_ACCESS_KEY_ID`): ebenfalls **Festgelegt** oder **Nicht festgelegt**;
 - in jedem anderen Wert alles an einer Adresse außer ihrem Ursprung (Schema, Host und Port): kein Benutzer, kein Passwort, kein Pfad und keine Parameter, in denen ein Schlüssel oder eine Signatur stehen kann. Eine Adresse, die die Seite so nicht zeigen kann (mit Benutzer, oder ohne Schema und mit `@`), wird durch `***` ersetzt. Eine E-Mail-Adresse oder ein Absender (`Name <Adresse>`) bleibt unverändert.
 
 Variablen, die Kadratis nicht kennt, werden nie aufgeführt, gleich was die Umgebung des Servers enthält.

@@ -95,6 +95,7 @@ function testNoSecretLeaves() {
       }
       const masked = state.variables.filter((variable) => variable.masked).map((variable) => variable.name);
       assert.ok(masked.includes('DATABASE_URL') && masked.includes('JWT_SECRET'), `${mode}: the database address and the token key are masked`);
+      assert.ok(masked.includes('AWS_ACCESS_KEY_ID') && masked.includes('AWS_SECRET_ACCESS_KEY'), `${mode}: both halves of the storage credentials are masked`);
       for (const secret of ['ZSCREEN1Q', 'ZSCREEN2Q', 'ZSCREEN3Q']) assert.ok(!json.includes(secret), `${mode}: a secret entered on the screen never leaves`);
     }
 

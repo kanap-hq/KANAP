@@ -37,7 +37,7 @@ El campo de filtro encima de la lista conserva las variables cuyo nombre o descr
 El servidor nunca envía estos valores a la página:
 
 - los secretos (claves, contraseñas, `JWT_SECRET`, `AWS_SECRET_ACCESS_KEY`, `SMTP_PASSWORD`, ...), definidos en el archivo o introducidos en una página: la línea indica **Definido** o **No definido**;
-- las direcciones que llevan un usuario y una contraseña (`DATABASE_URL`): también **Definido** o **No definido**;
+- las direcciones que llevan un usuario y una contraseña (`DATABASE_URL`) y el identificador de la clave del almacenamiento (`AWS_ACCESS_KEY_ID`): también **Definido** o **No definido**;
 - en cualquier otro valor, todo lo de una dirección salvo su origen (esquema, host y puerto): ni usuario, ni contraseña, ni ruta, ni parámetros, donde puede haber una clave o una firma. Una dirección que la página no puede mostrar así (con un usuario, o sin esquema y con una `@`) se sustituye por `***`. Una dirección de correo o un remitente (`Nombre <dirección>`) se muestra tal cual.
 
 Las variables que Kadratis no conoce nunca se listan, contenga lo que contenga el entorno del servidor.
