@@ -595,7 +595,7 @@ describe('Layout administration sidebar: Installation', () => {
     expect(entry).toHaveAttribute('href', '/admin/installation/scheduled-tasks');
     expect(entry).toHaveClass('Mui-selected');
     expect(heading.compareDocumentPosition(entry) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(menuLinks().slice(-2)).toEqual(['/admin/installation/scheduled-tasks', '/admin/all-settings']);
+    expect(menuLinks().slice(-3)).toEqual(['/admin/installation/scheduled-tasks', '/admin/installation/configuration-file', '/admin/all-settings']);
     expect(menuLinks()).toContain('/admin/data-access');
   });
 
@@ -634,6 +634,7 @@ describe('Layout administration sidebar: Installation', () => {
     expect(menuLinks()).toEqual([
       '/admin/tenants', '/admin/trials', '/admin/coa-templates', '/admin/standard-accounts',
       '/admin/platform-ai', '/admin/ops-dashboard', '/admin/installation/email', '/admin/installation/security', '/admin/installation/scheduled-tasks',
+      '/admin/installation/configuration-file',
     ]);
   });
 

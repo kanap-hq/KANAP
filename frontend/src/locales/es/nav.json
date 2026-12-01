@@ -117,7 +117,8 @@
       },
       "dataAccess": "Acceso a los datos",
       "email": "Correo electrónico",
-      "security": "Seguridad"
+      "security": "Seguridad",
+      "configurationFile": "Archivo de configuración"
     },
     "platform": {
       "tenants": "Espacios de trabajo",
