@@ -55,6 +55,8 @@ export function RecordHistoryButton(props: RecordHistoryButtonProps) {
         anchor="right"
         open={open}
         onClose={() => setOpen(false)}
+        // Above a dialog too: a settings dialog (contracts, a library) opens it from its footer.
+        sx={(theme) => ({ zIndex: theme.zIndex.modal + 1 })}
         ModalProps={{ keepMounted: false, disableRestoreFocus: true }}
         // The modal would put the focus on the page body once it closes; the keyboard continues
         // where the panel opened.
