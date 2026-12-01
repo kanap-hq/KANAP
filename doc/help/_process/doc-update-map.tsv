@@ -187,6 +187,11 @@ security.md	frontend/src/pages/admin/InstallationSecurityPage.tsx
 security.md	frontend/src/pages/admin/installationSecurityApi.ts
 security.md	frontend/src/components/settings/DurationField.tsx
 security.md	backend/src/installation/security-installation-settings.domain.ts
+external-feeds.md	frontend/src/pages/admin/InstallationFeedsPage.tsx
+external-feeds.md	frontend/src/pages/admin/installationFeedsApi.ts
+external-feeds.md	backend/src/installation/feeds-installation-settings.domain.ts
+external-feeds.md	backend/src/installation/feeds-installation-status.ts
+external-feeds.md	backend/src/vulnerabilities/nvd-key-test.ts
 scheduled-tasks.md	frontend/src/pages/admin/ScheduledTasksPage.tsx
 netbox.md	frontend/src/pages/it/NetboxSyncPage.tsx
 netbox.md	frontend/src/components/admin/NetboxIntegrationCard.tsx

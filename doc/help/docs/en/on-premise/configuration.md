@@ -485,7 +485,8 @@ Notes:
 - A server without network access reads the list from a file: set `CVE_LIST_EXPORT_URL` to its path, and drop a new export there as often as you like. The data are as fresh as the last file dropped.
 - An empty mirror address keeps the default one. A source the server cannot reach leaves its columns as they are and is named in the summary of the task. The other sources continue.
 - The email notifications also need email to be configured (Resend or SMTP).
-- Restart the API after changing these values.
+- `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED` and `NVD_API_KEY` can also be set on the [External feeds](../external-feeds.md) page, which applies them at once. A value set in this file wins and is shown locked there.
+- Restart the API after changing these values in the file.
 
 ## Optional: technology catalog { #optional-technology-catalog }
 
@@ -502,7 +503,8 @@ Notes:
 - The daily check reads endoflife.date only. The products whose dates Kadratis reads on the publishers' pages are updated with each Kadratis version.
 - Both modes go through the scheduled task **technology-catalog** (each day and at start). While that task is disabled in the scheduled tasks, nothing is brought up to date.
 - A value changed in Kadratis, or a version deleted there, is never overwritten or brought back.
-- Restart the API after changing these values.
+- `TECHNOLOGY_CATALOG_SYNC_ENABLED` can also be set on the [External feeds](../external-feeds.md) page, which applies it at once. A value set in this file wins and is shown locked there.
+- Restart the API after changing these values in the file.
 
 ## Optional: Excel imports { #optional-excel-imports }
 

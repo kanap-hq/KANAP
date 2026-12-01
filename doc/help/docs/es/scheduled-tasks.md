@@ -61,6 +61,10 @@ Cada fila de ejecución muestra:
 
 Aparece paginación bajo la lista cuando hay más de 20 ejecuciones. El panel puede cerrarse con el icono X de su encabezado o haciendo clic fuera de él.
 
+## Tareas de las fuentes externas
+
+La tarea `vulnerability-feed` (la NVD y la lista CVE.org) y la tarea `vulnerability-signals` (CISA, ENISA y EPSS) aparecen siempre en la lista, también en una instalación local. Mientras las vulnerabilidades están desactivadas en [Fuentes externas](external-feeds.md), una ejecución de cualquiera de las dos, programada o con **Ejecutar ahora**, termina al momento como correcta, con un detalle que indica que la fuente de vulnerabilidades está desactivada, y no lee nada.
+
 ## Consejos
 
 - **Pause antes de depurar**: cuando una tarea se comporta mal, deshabilítela primero para que deje de re-ejecutarse mientras investiga. Use **Ejecutar ahora** para probar correcciones sin esperar al siguiente tic programado.

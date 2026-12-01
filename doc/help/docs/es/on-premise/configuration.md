@@ -485,7 +485,8 @@ Notas:
 - Un servidor sin acceso a la red lee la lista desde un archivo: indique su ruta en `CVE_LIST_EXPORT_URL` y deposite allí una nueva exportación con la frecuencia que prefiera. Los datos están tan al día como el último archivo depositado.
 - Una dirección de réplica vacía conserva la dirección por defecto. Una fuente que el servidor no alcanza deja sus columnas como están y aparece en el resumen de la tarea. Las demás fuentes continúan.
 - Las notificaciones por correo requieren además que el envío de correo esté configurado (Resend o SMTP).
-- Reinicie la API después de cambiar estos valores.
+- `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED` y `NVD_API_KEY` también se pueden definir en la página [Fuentes externas](../external-feeds.md), que los aplica al momento. Un valor definido en este archivo prevalece y aparece bloqueado allí.
+- Reinicie la API después de cambiar estos valores en el archivo.
 
 ## Opcional: catálogo de tecnologías { #optional-technology-catalog }
 
@@ -502,7 +503,8 @@ Notas:
 - La comprobación diaria solo lee endoflife.date. Los productos cuyas fechas Kadratis toma de las páginas de los editores se actualizan con cada versión de Kadratis.
 - Ambos modos pasan por la tarea programada **technology-catalog** (cada día y al arrancar). Mientras esa tarea esté desactivada en las tareas programadas, no se actualiza nada.
 - Un valor cambiado en Kadratis, o una versión eliminada allí, nunca se sobrescribe ni se vuelve a crear.
-- Reinicie la API después de cambiar estos valores.
+- `TECHNOLOGY_CATALOG_SYNC_ENABLED` también se puede definir en la página [Fuentes externas](../external-feeds.md), que lo aplica al momento. Un valor definido en este archivo prevalece y aparece bloqueado allí.
+- Reinicie la API después de cambiar estos valores en el archivo.
 
 ## Opcional: importaciones de Excel { #optional-excel-imports }
 

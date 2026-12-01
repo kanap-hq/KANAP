@@ -421,7 +421,7 @@ The living catalog reads the release cycles of endoflife.date (`https://endoflif
 
 | File | What | Behavior |
 |------|------|----------|
-| `config/features.ts` | `TECHNOLOGY_CATALOG_SYNC_ENABLED` | Env value when set, otherwise `!SINGLE_TENANT` |
+| `config/features.ts` | `TECHNOLOGY_CATALOG_SYNC_ENABLED` | Env value when set, else the value set on Administration › Installation › External feeds (`installation_feed_settings`), otherwise `!SINGLE_TENANT`. Rewritten by the installation settings snapshot when it changes, without a restart |
 | `technologies/catalog/technology-catalog-sync.service.ts` | `technology-catalog` scheduled task (daily 04:40 UTC, and at start), registered in both modes | Reads endoflife.date only when on; syncs the tenants either way |
 | `config/config.controller.ts` | `technologyCatalogSync` | `Features.TECHNOLOGY_CATALOG_SYNC_ENABLED` in `@Get('public')` |
 | `frontend/src/config/FeaturesContext.tsx` | `technologyCatalogSync` | False until `GET /config/public` says otherwise; no screen depends on it |
@@ -432,10 +432,11 @@ The NVD feed needs the way out to the NVD (`https://services.nvd.nist.gov`) or t
 
 | File | What | Behavior |
 |------|------|----------|
-| `config/features.ts` | `VULNERABILITY_FEED_ENABLED` | Env value when set, otherwise `!SINGLE_TENANT` |
+| `config/features.ts` | `VULNERABILITY_FEED_ENABLED` | Env value when set, else the value set on Administration › Installation › External feeds (`installation_feed_settings`), otherwise `!SINGLE_TENANT`. Rewritten by the installation settings snapshot when it changes, without a restart. `NVD_API_KEY` follows the same order (the stored key is encrypted) |
+| `installation/installation-settings.controller.ts` | `PATCH admin/installation/feeds` | Commits, refreshes the snapshot of the process before answering, then starts the first reading of a feed switched on (`vulnerability-feed` and `vulnerability-signals`, or `technology-catalog`) |
 | `vulnerabilities/vulnerabilities.controller.ts` | `VulnerabilityFeedGuard` on `vulnerabilities` and `technologies/:id/vulnerabilities` | 403 `FEATURE_DISABLED` when off |
-| `vulnerabilities/nvd-feed.service.ts` | `vulnerability-feed` scheduled task (default every 6 hours, minute 20), and the notifications of each run | Registered only when on: no request leaves for the NVD and no vulnerability email goes out otherwise |
-| `vulnerabilities/vulnerability-signals.service.ts` | `vulnerability-signals` scheduled task (minute 50 of every sixth hour) | Registered only when the feed is on. Updates the cached CVE from CISA, the EU KEV, EPSS and the EUVD mapping. One source failing leaves its columns and does not fail the task |
+| `vulnerabilities/nvd-feed.service.ts` | `vulnerability-feed` scheduled task (default every 6 hours, minute 20), and the notifications of each run | Registered in both modes. The handler reads the switch first: off, it returns `{ skipped: true, reason }` as a success and records no read attempt, so no request leaves for the NVD and no vulnerability email goes out; Run now answers as for any task |
+| `vulnerabilities/vulnerability-signals.service.ts` | `vulnerability-signals` scheduled task (minute 50 of every sixth hour) | Registered in both modes; skipped as a success while the feed is off. Updates the cached CVE from CISA, the EU KEV, EPSS and the EUVD mapping. One source failing leaves its columns and does not fail the task |
 | `technologies/technologies.service.ts` | `vulnerabilities_to_review`, `vulnerabilities_severe` (GET /technologies, rows that alert) | `null` when off |
 | `config/config.controller.ts` | `vulnerabilityFeed` | `Features.VULNERABILITY_FEED_ENABLED` in `@Get('public')` |
 | `frontend/src/config/FeaturesContext.tsx` | `vulnerabilityFeed` | False until `GET /config/public` says otherwise |
@@ -465,7 +466,7 @@ The CVE.org list (cvelistV5) fills the platform cache of published records. `CVE
 
 | File | What | Behavior |
 |------|------|----------|
-| `config/features.ts` | `CVE_LIST_FEED_ENABLED` | Env value when set, otherwise the vulnerability feed |
+| `config/features.ts` | `CVE_LIST_FEED_ENABLED` | Env value when set, else the value set on Administration › Installation › External feeds, otherwise the vulnerability feed. Rewritten by the installation settings snapshot, without a restart |
 | `vulnerabilities/cve-list-feed.service.ts` | `cveListEnabled()` | True when the vulnerability feed and the CVE.org list are both on |
 | `vulnerabilities/cve-list-feed.service.ts` | `collect` inside the 6-hour vulnerability pass | Returns a disabled summary and fetches nothing when `cveListEnabled()` is false |
 | `vulnerabilities/cve-names.service.ts` | `cveListEnabled` | Directory and suggestions answer 403 `FEATURE_DISABLED` (`cveNames`) when `cveListEnabled()` is false |
