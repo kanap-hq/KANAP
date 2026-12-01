@@ -39,6 +39,7 @@ import { installationSettingsSnapshot } from '../installation-settings.snapshot'
 // - the NVD key: stored encrypted, never in the answer, the audit entry or the log;
 // - "Run now" of the vulnerability task while the feed is off runs it as skipped, a success;
 // - the handlers of the vulnerability tasks read the stored switch, not this process's snapshot;
+// - two writes at once that switch a feed on start one first reading;
 // - the routes and their guards.
 
 const SPEC = 'installation-feed-settings.integration.spec';
@@ -369,6 +370,18 @@ async function testHandlersReadTheStoredSwitch() {
   }
 }
 
+/** Two writes at once that both turn the vulnerabilities on: the second sees the first's result, one first reading starts. */
+async function testConcurrentWritesStartOneReading(seeded: Seeded) {
+  await clearSettings();
+  await writeThroughTheRoute(seeded, { vulnerability_feed_enabled: false });
+  const writes = await Promise.all([
+    writeThroughTheRoute(seeded, { vulnerability_feed_enabled: true }),
+    writeThroughTheRoute(seeded, { vulnerability_feed_enabled: true }),
+  ]);
+  assert.deepEqual(writes.flatMap((write) => write.started), [NVD_FEED_TASK_NAME, VULNERABILITY_SIGNALS_TASK], 'one first reading');
+  assert.deepEqual(writes.map((write) => (write.state.settings.vulnerability_feed_enabled as { value: unknown }).value), [true, true]);
+}
+
 // ---- Routes and guards ---------------------------------------------------------------------------
 
 function testRoutesAndGuards() {
@@ -425,6 +438,7 @@ async function run() {
       ['the NVD key', () => testTheKey(s)],
       ['"Run now" with the feed off', testRunNowWithTheFeedOff],
       ['the task handlers read the stored switch', testHandlersReadTheStoredSwitch],
+      ['two writes at once start one first reading', () => testConcurrentWritesStartOneReading(s)],
       ['the routes and their guards', testRoutesAndGuards],
     ]);
   } finally {

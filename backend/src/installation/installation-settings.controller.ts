@@ -160,10 +160,10 @@ export class InstallationSettingsController {
    */
   @Patch('feeds')
   async updateFeeds(@Body() body: Record<string, unknown>, @Tenant() ctx: TenantRequest, @Req() req: any) {
-    const manager = requestManager(ctx);
-    const before = (await this.settings.getState('feeds', manager)).settings;
-    const state = await this.settings.update('feeds', body, { manager, userId: ctx.userId || null });
-    const switchedOn = (key: string) => valueOf(before[key]) !== true && valueOf(state.settings[key]) === true;
+    // Before and after read under the write's lock: two writes at once that both turn a feed on
+    // start one first reading.
+    const { before, state } = await this.settings.updateFrom('feeds', body, { manager: requestManager(ctx), userId: ctx.userId || null });
+    const switchedOn = (key: string) => valueOf(before.settings[key]) !== true && valueOf(state.settings[key]) === true;
     const firstReads = [
       ...(switchedOn('vulnerability_feed_enabled') ? [FEED_TASKS.vulnerabilities, VULNERABILITY_SIGNALS_TASK] : []),
       ...(switchedOn('technology_catalog_sync_enabled') ? [FEED_TASKS.technology_catalog] : []),
