@@ -24,7 +24,7 @@ import * as path from 'path';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { parentReadLock } from '../common/record-membership';
 import { codedForbidden, moduleRightRequired, outsideParticipation, requestContextMissing } from '../auth/module-right-required';
-import { AuditService } from '../audit/audit.service';
+import { AuditService, writeAuditLog } from '../audit/audit.service';
 import { extractInlineImageUrls } from '../common/content-image-urls';
 import { displayName } from '../common/display-name';
 import { touchUpdatedAt } from '../common/updated-at-trigger';
@@ -2940,7 +2940,45 @@ export class KnowledgeService {
       created_by: userId,
     });
 
-    return manager.getRepository(DocumentLibrary).save(entity);
+    const saved = await manager.getRepository(DocumentLibrary).save(entity);
+    await this.auditLibrary(manager, saved, null, userId);
+    return saved;
+  }
+
+  /** What the audit log keeps of a library: what its settings edit, its readers and writers included. */
+  private async libraryAuditView(manager: EntityManager, library: DocumentLibrary): Promise<Record<string, unknown>> {
+    const members: Array<{ user_id: string; access_level: string }> = await manager.query(
+      `SELECT user_id::text AS user_id, access_level FROM document_library_members WHERE library_id = $1 AND tenant_id = app_current_tenant() ORDER BY user_id`,
+      [library.id],
+    );
+    const restricted = this.normalizeLibraryAccessMode(library.access_mode) === 'restricted';
+    const of = (level: string) => (restricted ? members.filter((member) => member.access_level === level).map((member) => member.user_id) : []);
+    return {
+      name: library.name,
+      owner_user_id: library.owner_user_id ?? null,
+      restricted_access: restricted,
+      reader_user_ids: of('reader'),
+      writer_user_ids: of('writer'),
+    };
+  }
+
+  /** The audit entry of a library's creation (`before` null), change or deletion (`after` null). */
+  private async auditLibrary(
+    manager: EntityManager,
+    library: DocumentLibrary,
+    before: Record<string, unknown> | null,
+    userId: string | null,
+    after?: Record<string, unknown> | null,
+  ): Promise<void> {
+    const next = after === undefined ? await this.libraryAuditView(manager, library) : after;
+    await writeAuditLog(manager, {
+      table: 'document_libraries',
+      recordId: library.id,
+      action: !before ? 'create' : next ? 'update' : 'delete',
+      before,
+      after: next,
+      userId,
+    });
   }
 
   async reorderLibraries(ids: string[], opts?: { manager?: EntityManager }) {
@@ -2979,6 +3017,7 @@ export class KnowledgeService {
       if (existing.is_system) throw new BadRequestException('System libraries cannot be modified');
 
       await this.assertLibraryManageable(existing.id, tx, userId);
+      const before = await this.libraryAuditView(tx, existing);
 
       if (body?.name !== undefined) {
         const name = String(body?.name || '').trim();
@@ -3038,6 +3077,7 @@ export class KnowledgeService {
 
       existing.updated_at = new Date();
       await repo.save(existing);
+      await this.auditLibrary(tx, existing, before, userId);
       return this.getLibrary(existing.id, { manager: tx, userId });
     };
 
@@ -3111,7 +3151,9 @@ export class KnowledgeService {
         .where('library_id = :libraryId', { libraryId: existing.id })
         .execute();
 
+      const before = await this.libraryAuditView(tx, existing);
       await repo.delete({ id: existing.id } as any);
+      await this.auditLibrary(tx, existing, before, userId, null);
       return { ok: true, fallback_library_id: fallback.id };
     };
 

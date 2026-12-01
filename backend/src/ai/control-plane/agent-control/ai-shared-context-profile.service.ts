@@ -5,6 +5,7 @@ import { AiAgentDefinition } from '../entities/ai-agent-definition.entity';
 import { AiSharedContextProfile } from '../entities/ai-shared-context-profile.entity';
 import { ResolvedSharedContext } from './ai-agent-prompt-compiler.service';
 import { isRecord } from '../../../common/object-guards';
+import { writeAuditLog } from '../../../audit/audit.service';
 
 export type SharedContextResolutionReason =
   | 'disabled'
@@ -105,6 +106,16 @@ function serializeProfile(profile: AiSharedContextProfile): Record<string, unkno
   };
 }
 
+/** What the audit log keeps of a profile: what its page edits. */
+function auditView(profile: AiSharedContextProfile): Record<string, unknown> {
+  return {
+    name: profile.name,
+    description: profile.description ?? null,
+    lines: cleanLines(isRecord(profile.content_json) ? profile.content_json : {}),
+    status: profile.status,
+  };
+}
+
 @Injectable()
 export class AiSharedContextProfileService {
   async list(context: AiExecutionContextWithManager): Promise<{ items: Record<string, unknown>[] }> {
@@ -140,7 +151,7 @@ export class AiSharedContextProfileService {
       created_at: now,
       updated_at: now,
     }));
-    await this.recordAuditEvent(context, 'shared_context_profile_created', `Shared context profile ${profile.name} was created.`, profile);
+    await this.recordAuditEvent(context, 'shared_context_profile_created', `Shared context profile ${profile.name} was created.`, profile, null);
     return { profile: serializeProfile(profile) };
   }
 
@@ -154,6 +165,7 @@ export class AiSharedContextProfileService {
     if (!profile) {
       throw new NotFoundException('Shared context profile not found.');
     }
+    const before = auditView(profile);
     if (Object.prototype.hasOwnProperty.call(input, 'profile_key')) {
       const nextKey = cleanProfileKey(input.profile_key, profile.name);
       if (nextKey !== profile.profile_key) {
@@ -179,7 +191,7 @@ export class AiSharedContextProfileService {
     profile.updated_by_user_id = context.userId || null;
     profile.updated_at = new Date();
     const saved = await repo.save(profile);
-    await this.recordAuditEvent(context, 'shared_context_profile_updated', `Shared context profile ${saved.name} was updated.`, saved);
+    await this.recordAuditEvent(context, 'shared_context_profile_updated', `Shared context profile ${saved.name} was updated.`, saved, before);
     return { profile: serializeProfile(saved) };
   }
 
@@ -189,12 +201,13 @@ export class AiSharedContextProfileService {
     if (!profile) {
       throw new NotFoundException('Shared context profile not found.');
     }
+    const before = auditView(profile);
     profile.status = 'archived';
     profile.config_version = Math.max(1, Number(profile.config_version) || 1) + 1;
     profile.updated_by_user_id = context.userId || null;
     profile.updated_at = new Date();
     const saved = await repo.save(profile);
-    await this.recordAuditEvent(context, 'shared_context_profile_archived', `Shared context profile ${saved.name} was archived.`, saved);
+    await this.recordAuditEvent(context, 'shared_context_profile_archived', `Shared context profile ${saved.name} was archived.`, saved, before);
     return { profile: serializeProfile(saved) };
   }
 
@@ -209,12 +222,13 @@ export class AiSharedContextProfileService {
     if (profile.status === 'active') {
       return { profile: serializeProfile(profile) };
     }
+    const before = auditView(profile);
     profile.status = 'active';
     profile.config_version = Math.max(1, Number(profile.config_version) || 1) + 1;
     profile.updated_by_user_id = context.userId || null;
     profile.updated_at = new Date();
     const saved = await repo.save(profile);
-    await this.recordAuditEvent(context, 'shared_context_profile_restored', `Shared context profile ${saved.name} was restored.`, saved);
+    await this.recordAuditEvent(context, 'shared_context_profile_restored', `Shared context profile ${saved.name} was restored.`, saved, before);
     return { profile: serializeProfile(saved) };
   }
 
@@ -261,12 +275,25 @@ export class AiSharedContextProfileService {
     };
   }
 
+  /**
+   * The agents' journal event, and the audit log entry the history of the shared context page reads
+   * (`before` is the profile's view before the change, null for a creation).
+   */
   private async recordAuditEvent(
     context: AiExecutionContextWithManager,
     eventType: string,
     message: string,
     profile: AiSharedContextProfile,
+    before: Record<string, unknown> | null,
   ): Promise<void> {
+    await writeAuditLog(context.manager, {
+      table: 'ai_shared_context_profiles',
+      recordId: profile.id,
+      action: before ? 'update' : 'create',
+      before,
+      after: auditView(profile),
+      userId: context.userId || null,
+    });
     const repo = context.manager.getRepository(AiAgentAuditEvent);
     await repo.save(repo.create({
       tenant_id: context.tenantId,

@@ -959,6 +959,11 @@ const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: s
     ['technologies', 'technologies', 'Technologies'], ['contracts', 'contracts', 'Contracts'],
     ['projects', 'portfolio_projects', 'Projects'], ['requests', 'portfolio_requests', 'Requests'],
   ].map(([family, name, fallback]) => [`${table}.copied_${family}`, { key: `auditLogs.tableNames.${name}`, fallback }]))),
+  // A shared context profile and a library, as their settings dialogs name their fields.
+  'ai_shared_context_profiles.lines': { key: 'agents:settings.sharedContextDialog.lines', fallback: 'Context lines' },
+  'document_libraries.restricted_access': { key: 'knowledge:libraries.restrictedAccess', fallback: 'Restricted access' },
+  'document_libraries.reader_user_ids': { key: 'knowledge:dialogs.editLibrary.fields.readers', fallback: 'Readers' },
+  'document_libraries.writer_user_ids': { key: 'knowledge:dialogs.editLibrary.fields.writers', fallback: 'Writers' },
   'tenants.cidr': { key: 'it:pages.settings.columns.cidr', fallback: 'CIDR' },
   'tenants.vlan_number': { key: 'it:pages.settings.columns.vlan', fallback: 'VLAN' },
   'tenants.network_zone': { key: 'it:pages.settings.columns.networkZone', fallback: 'Network zone' },
@@ -1178,7 +1183,7 @@ export function auditSnapshot(row: AuditPayloadRow | null | undefined): Record<s
 }
 
 export function isUserIdField(field: string): boolean {
-  return USER_ID_FIELDS.has(field) || field.endsWith('_user_id');
+  return USER_ID_FIELDS.has(field) || field.endsWith('_user_id') || field.endsWith('_user_ids');
 }
 
 function storedTextRef(value: unknown): string | null {
@@ -1412,6 +1417,7 @@ const TABLE_FIELD_ENUM_KEYS: Readonly<Record<string, string | Readonly<Record<st
   'tenants_plan.subscription_type': 'admin:billing.subscription.values',
   'tenants_plan.collection_method': { charge_automatically: 'admin:billing.subscription.values.card', send_invoice: 'admin:billing.subscription.values.bankTransfer' },
   'ai_model_configs.status': { archived: 'admin:aiModels.archivedChip' },
+  'ai_shared_context_profiles.status': { archived: 'agents:sharedContext.archived' },
   'allocation_rules.method': 'auditLogs.values.allocationMethod',
   // The rate sources, as the currency page names them under each rate.
   'currency_rate_sets.source': {

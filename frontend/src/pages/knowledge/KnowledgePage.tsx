@@ -34,6 +34,7 @@ import api from '../../api';
 import { useNotify } from '../../components/notify/NotifyProvider';
 import DeleteSelectedButton from '../../components/DeleteSelectedButton';
 import DeleteIconButton from '../../components/workspace/DeleteIconButton';
+import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import { recordsInUseCheck } from '../../utils/deleteCheck';
 import ChipToggleBar, { ChipToggleContextLine } from '../../components/ChipToggleBar';
@@ -1476,20 +1477,23 @@ export default function KnowledgePage() {
         saveDisabled={!librarySettingsName.trim() || !librarySettingsOwnerId || saveLibraryMutation.isPending || editingLibraryLoading}
         saveLoading={saveLibraryMutation.isPending}
         footerLeft={(
-          <DeleteIconButton
-            onClick={() => {
-              // The default library cannot be deleted: say so, with nothing to confirm.
-              if (editingLibraryDetail?.is_default) {
-                void dialogs.alert({
-                  title: deleteLibraryTitle,
-                  message: t('errors:knowledge_default_library'),
-                });
-                return;
-              }
-              setDeleteLibraryConfirmOpen(true);
-            }}
-            disabled={!editingLibrary || deleteLibraryMutation.isPending || editingLibraryLoading}
-          />
+          <Stack direction="row" alignItems="center" spacing={1}>
+            <DeleteIconButton
+              onClick={() => {
+                // The default library cannot be deleted: say so, with nothing to confirm.
+                if (editingLibraryDetail?.is_default) {
+                  void dialogs.alert({
+                    title: deleteLibraryTitle,
+                    message: t('errors:knowledge_default_library'),
+                  });
+                  return;
+                }
+                setDeleteLibraryConfirmOpen(true);
+              }}
+              disabled={!editingLibrary || deleteLibraryMutation.isPending || editingLibraryLoading}
+            />
+            <SettingsHistoryButton pageId="knowledge.library" />
+          </Stack>
         )}
         sx={{ maxWidth: 720 }}
       >

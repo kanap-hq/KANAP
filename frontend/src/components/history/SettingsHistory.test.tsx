@@ -64,7 +64,7 @@ describe('settings page history', () => {
     for (const id of ['budget.currency', 'budget.columns', 'budget.allocation-default', 'budget.freeze', 'budget.master-data-freeze',
       'contracts.decision-window', 'it.settings-lists', 'it.settings-netbox', 'knowledge.types', 'org.billing', 'org.auth', 'org.branding',
       'org.ai-models', 'org.ai', 'org.integrations', 'ops.email', 'ops.security', 'platform.coa-templates', 'platform.standard-accounts',
-      'platform.platform-ai', 'portfolio.settings-criteria', 'portfolio.settings-teams']) {
+      'platform.platform-ai', 'portfolio.settings-criteria', 'portfolio.settings-teams', 'agents.shared-context', 'knowledge.library']) {
       expect(SETTINGS_PAGES.some((page) => page.id === id), id).toBe(true);
     }
   });

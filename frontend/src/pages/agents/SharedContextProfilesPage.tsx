@@ -7,6 +7,7 @@ import EditIcon from '@mui/icons-material/Edit';
 import ArchiveIcon from '@mui/icons-material/Archive';
 import UnarchiveIcon from '@mui/icons-material/Unarchive';
 import PageHeader from '../../components/PageHeader';
+import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import { EmptyState, formatDateTime, Section } from '../../components/agents/agentControlPrimitives';
 import { PropertyRow } from '../../components/design';
 import KanapDialog from '../../components/design/KanapDialog';
@@ -101,9 +102,12 @@ export default function SharedContextProfilesPage() {
     <Box sx={{ p: 2 }}>
       <PageHeader
         title={t('sharedContext.title')}
-        actions={canAdmin ? (
-          <Button variant="action-primary" onClick={openCreate}>{t('sharedContext.new')}</Button>
-        ) : undefined}
+        actions={(
+          <Stack direction="row" spacing={1} alignItems="center">
+            {canAdmin && <Button variant="action-primary" onClick={openCreate}>{t('sharedContext.new')}</Button>}
+            <SettingsHistoryButton pageId="agents.shared-context" />
+          </Stack>
+        )}
       />
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{t('sharedContext.subtitle')}</Typography>
       <Stack spacing={2}>
