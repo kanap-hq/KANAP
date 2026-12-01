@@ -75,7 +75,7 @@ const FILTER_BAR_FILES = [
 const SINGLE_IN_FILTER_BARS: Record<string, { count: number; reason: string }> = {
   'components/reports/BudgetReportFilters.tsx': { count: 1, reason: 'lines with or without people: a switch between two states' },
   'pages/admin/McpJournalSection.tsx': { count: 1, reason: 'the period: one time span' },
-  'pages/admin/master-data/MasterDataCopyPage.tsx': { count: 4, reason: 'a source year and a destination year, then what to copy: one operation' },
+  'pages/admin/master-data/MasterDataCopyPage.tsx': { count: 2, reason: 'a source year and a destination year: one operation' },
   'pages/admin/master-data/MasterDataFreezePage.tsx': { count: 1, reason: 'the year to freeze: one year per operation' },
   'pages/it/EndOfSupportReportPage.tsx': { count: 1, reason: 'the horizon: one length of time' },
   'pages/operations/BudgetColumnResetPage.tsx': { count: 2, reason: 'the year and the column to empty: one operation' },
