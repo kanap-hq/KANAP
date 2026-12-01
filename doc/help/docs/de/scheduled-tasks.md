@@ -15,32 +15,32 @@ Die Seite ist eine einzelne Tabelle, die sich alle 15 Sekunden automatisch aktua
 
 **Spalten**:
 
-- **Name**: die interne Kennung der Aufgabe (zum Beispiel `purge-stale-conversations`)
-- **Beschreibung**: eine kurze, für Menschen lesbare Zusammenfassung dessen, was die Aufgabe tut
-- **Zeitplan**: der Cron-Ausdruck. Häufige Muster werden in Klartext übersetzt („Täglich um 3 Uhr", „Alle 15 Minuten", „Sonntags um 4 Uhr"); bewegen Sie den Mauszeiger über die Bezeichnung, um den Rohausdruck zu sehen. Klicken Sie auf das Stiftsymbol, um ihn inline zu bearbeiten.
-- **Aktiviert**: schalten Sie die Aufgabe ein oder aus, ohne den Zeitplan zu ändern
-- **Letzte Ausführung**: wann die Aufgabe zuletzt gestartet wurde
-- **Dauer**: wie lange die letzte Ausführung dauerte (`ms`, `s` oder `m` je nach Länge)
+- **Name**: die interne Kennung der Aufgabe (zum Beispiel `purge-stale-conversations`), darunter eine kurze Zusammenfassung dessen, was die Aufgabe tut
+- **Zeitplan**: der Cron-Ausdruck, in einem bearbeitbaren Feld. Häufige Muster werden unter dem Feld in Klartext angezeigt („Täglich um 3 Uhr", „Alle 15 Minuten", „Sonntags um 4 Uhr").
+- **Aktiviert**: schaltet die Aufgabe ein oder aus, ohne den Zeitplan zu ändern
+- **Letzte Ausführung**: wann die Aufgabe zuletzt gestartet wurde, darunter die Dauer dieser Ausführung (`ms`, `s` oder `m` je nach Länge)
 - **Status**: farbiger Indikator für die letzte Ausführung: **Erfolgreich**, **Fehlgeschlagen**, **Läuft** oder **Nie ausgeführt**
 - **Aktionen**: pro Zeile verfügbare Steuerelemente (siehe unten)
 
+Änderungen werden von selbst gespeichert. Oben auf der Seite steht **Wird gespeichert…**, dann **Gespeichert**, oder **Nicht gespeichert**, wenn eine Änderung abgelehnt wurde.
+
 ### Einen Zeitplan bearbeiten
 
-Klicken Sie auf das Stiftsymbol neben einem Zeitplan, um einen Inline-Editor zu öffnen.
+Geben Sie einen Standard-Cron-Ausdruck mit 5 Feldern (`Minute Stunde Tag-des-Monats Monat Wochentag`) in das Feld **Zeitplan** ein.
 
-- Geben Sie einen Standard-Cron-Ausdruck mit 5 Feldern ein (`Minute Stunde Tag-des-Monats Monat Wochentag`).
-- Drücken Sie **Enter** zum Speichern, **Escape** zum Abbrechen.
-- Ungültige Ausdrücke werden mit einer Fehlermeldung am unteren Bildschirmrand abgelehnt. Die Aufgabe behält ihren vorherigen Zeitplan.
+- Der Zeitplan wird kurz nach dem Ende der Eingabe gespeichert, wenn Sie das Feld verlassen oder wenn Sie **Enter** drücken.
+- Ein Ausdruck, den der Server ablehnt, wird nicht gespeichert: Der Grund erscheint unter dem Feld, und das Feld zeigt wieder den vorherigen Zeitplan. Die Aufgabe läuft weiter nach diesem.
+- Ein leeres Feld wird nicht gespeichert.
 
-Wenn der neue Ausdruck einem bekannten Muster entspricht, zeigt die Tabelle sofort die freundliche Bezeichnung an.
+Wenn der Ausdruck einem bekannten Muster entspricht, erscheint die Klartext-Bezeichnung unter dem Feld.
 
 ### Eine Aufgabe aktivieren und deaktivieren
 
-Schalten Sie den Schalter **Aktiviert** um, um eine Aufgabe anzuhalten oder fortzusetzen. Deaktivierte Aufgaben werden nicht mehr nach dem Cron-Zeitplan ausgeführt, können aber weiterhin manuell aus der Aktionen-Spalte ausgelöst werden.
+Schalten Sie den Schalter **Aktiviert** um, um eine Aufgabe anzuhalten oder fortzusetzen. Deaktivierte Aufgaben werden nicht mehr nach dem Cron-Zeitplan ausgeführt, können aber weiterhin manuell aus der Aktionen-Spalte ausgelöst werden. Kann die Änderung nicht gespeichert werden, springt der Schalter in seine vorherige Stellung zurück und der Grund erscheint darunter.
 
 ### Eine Aufgabe auf Anforderung ausführen
 
-Die Aktion **Jetzt ausführen** (Wiedergabesymbol) löst die Aufgabe sofort aus, unabhängig vom Zeitplan. Eine Bestätigung erscheint am unteren Bildschirmrand und die Zeile wird aktualisiert, sobald die Ausführung beginnt und abgeschlossen ist.
+Die Aktion **Jetzt ausführen** (Wiedergabesymbol) löst die Aufgabe sofort aus, unabhängig vom Zeitplan. Eine Bestätigung erscheint am unteren Bildschirmrand und die Zeile wird aktualisiert, sobald die Ausführung beginnt und abgeschlossen ist. Kann die Aufgabe nicht gestartet werden, erscheint der Grund über der Tabelle.
 
 Dies ist das richtige Steuerelement für:
 
@@ -50,7 +50,7 @@ Dies ist das richtige Steuerelement für:
 
 ### Den Ausführungsverlauf anzeigen
 
-Die Aktion **Verlauf anzeigen** (Uhrsymbol) öffnet eine Seitenleiste mit den letzten Ausführungen dieser Aufgabe.
+Die Aktion **Verlauf anzeigen** (Uhrsymbol) öffnet einen Dialog mit den letzten Ausführungen dieser Aufgabe.
 
 Jede Ausführungszeile zeigt:
 
@@ -59,7 +59,7 @@ Jede Ausführungszeile zeigt:
 - **Dauer**: wie lange die Ausführung dauerte
 - **Details**: eine kurze strukturierte Zusammenfassung bei Erfolg oder die Fehlermeldung bei Fehler. Lange Fehlermeldungen werden in der Tabelle abgeschnitten; der vollständige Text bleibt im zugrunde liegenden Datensatz erhalten.
 
-Eine Paginierung erscheint unter der Liste, wenn es mehr als 20 Ausführungen gibt. Die Seitenleiste kann mit dem X-Symbol in ihrer Kopfzeile oder durch Klicken außerhalb geschlossen werden.
+Eine Paginierung erscheint unter der Liste, wenn es mehr als 20 Ausführungen gibt. **Schließen**, das X-Symbol in seiner Kopfzeile oder **Escape** schließt den Dialog.
 
 ## Tipps
 

@@ -15,32 +15,32 @@ La page est un tableau unique qui se rafraîchit automatiquement toutes les 15 s
 
 **Colonnes** :
 
-- **Nom** : l'identifiant interne de la tâche (par exemple `purge-stale-conversations`)
-- **Description** : un court résumé lisible de ce que fait la tâche
-- **Planification** : l'expression cron. Les motifs courants sont traduits en langage naturel (« Tous les jours à 3h », « Toutes les 15 minutes », « Dimanches à 4h ») ; survolez le libellé pour voir l'expression brute. Cliquez sur l'icône crayon pour la modifier en ligne.
-- **Activée** : bascule la tâche sans modifier la planification
-- **Dernière exécution** : quand la tâche a démarré pour la dernière fois
-- **Durée** : combien de temps a duré la dernière exécution (`ms`, `s` ou `m` selon la longueur)
+- **Nom** : l'identifiant interne de la tâche (par exemple `purge-stale-conversations`), avec en dessous un court résumé de ce que fait la tâche
+- **Planification** : l'expression cron, dans un champ modifiable. Les motifs courants sont écrits en clair sous le champ (« Tous les jours à 3h », « Toutes les 15 minutes », « Dimanches à 4h »).
+- **Activé** : active ou désactive la tâche sans modifier la planification
+- **Dernière exécution** : quand la tâche a démarré pour la dernière fois, avec en dessous la durée de cette exécution (`ms`, `s` ou `m` selon la longueur)
 - **Statut** : indicateur coloré pour la dernière exécution : **Réussie**, **Échouée**, **En cours** ou **Jamais exécutée**
 - **Actions** : contrôles par ligne (voir ci-dessous)
 
+Les modifications s'enregistrent d'elles-mêmes. Le haut de la page indique **Enregistrement…** puis **Enregistré**, ou **Non enregistré** quand une modification a été refusée.
+
 ### Modifier une planification
 
-Cliquez sur l'icône crayon à côté d'une planification pour ouvrir un éditeur en ligne.
+Tapez une expression cron standard à 5 champs (`minute heure jour-du-mois mois jour-de-la-semaine`) dans le champ **Planification**.
 
-- Tapez une expression cron standard à 5 champs (`minute heure jour-du-mois mois jour-de-la-semaine`).
-- Appuyez sur **Entrée** pour enregistrer, **Échap** pour annuler.
-- Les expressions invalides sont rejetées avec une notification d'erreur en bas de l'écran. La tâche conserve sa planification précédente.
+- La planification est enregistrée un instant après la fin de la saisie, quand vous quittez le champ ou quand vous appuyez sur **Entrée**.
+- Une expression refusée par le serveur n'est pas enregistrée : le motif s'affiche sous le champ, qui montre de nouveau la planification précédente. La tâche continue de s'exécuter selon celle-ci.
+- Un champ vide n'est pas enregistré.
 
-Lorsque la nouvelle expression correspond à un motif connu, le tableau affiche immédiatement le libellé en langage naturel.
+Lorsque l'expression correspond à un motif connu, le libellé en langage naturel s'affiche sous le champ.
 
 ### Activer et désactiver une tâche
 
-Basculez le commutateur **Activée** pour mettre en pause ou reprendre une tâche. Les tâches désactivées cessent de s'exécuter selon la planification cron mais peuvent toujours être déclenchées manuellement depuis la colonne Actions.
+Basculez le commutateur **Activé** pour mettre en pause ou reprendre une tâche. Les tâches désactivées cessent de s'exécuter selon la planification cron mais peuvent toujours être déclenchées manuellement depuis la colonne Actions. Si la modification ne peut pas être enregistrée, le commutateur revient à sa position précédente et le motif s'affiche en dessous.
 
 ### Exécuter une tâche à la demande
 
-L'action **Exécuter maintenant** (icône lecture) déclenche la tâche immédiatement, indépendamment de la planification. Une confirmation apparaît en bas de l'écran et la ligne se met à jour dès que l'exécution démarre et se termine.
+L'action **Exécuter maintenant** (icône lecture) déclenche la tâche immédiatement, indépendamment de la planification. Une confirmation apparaît en bas de l'écran et la ligne se met à jour dès que l'exécution démarre et se termine. Si la tâche ne peut pas être lancée, le motif s'affiche au-dessus du tableau.
 
 C'est le bon contrôle pour :
 
@@ -50,7 +50,7 @@ C'est le bon contrôle pour :
 
 ### Consulter l'historique des exécutions
 
-L'action **Voir l'historique** (icône horloge) ouvre un tiroir latéral avec les exécutions récentes de cette tâche.
+L'action **Voir l'historique** (icône horloge) ouvre une boîte de dialogue avec les exécutions récentes de cette tâche.
 
 Chaque ligne d'exécution affiche :
 
@@ -59,7 +59,7 @@ Chaque ligne d'exécution affiche :
 - **Durée** : combien de temps a duré l'exécution
 - **Détails** : un court résumé structuré en cas de succès, ou le message d'erreur en cas d'échec. Les longs messages d'erreur sont tronqués dans le tableau ; le texte complet est conservé dans l'enregistrement sous-jacent.
 
-La pagination apparaît sous la liste lorsqu'il y a plus de 20 exécutions. Le tiroir peut être fermé avec l'icône X dans son en-tête ou en cliquant à l'extérieur.
+La pagination apparaît sous la liste lorsqu'il y a plus de 20 exécutions. **Fermer**, l'icône X de son en-tête ou **Échap** ferme la boîte de dialogue.
 
 ## Conseils
 
