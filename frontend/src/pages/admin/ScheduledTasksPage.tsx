@@ -229,6 +229,8 @@ export default function ScheduledTasksPage() {
                     {task.description && (
                       <Typography sx={{ fontSize: 12, color: 'kanap.text.secondary', mt: 0.25 }}>{task.description}</Typography>
                     )}
+                    {/* The switch's column is narrow: its refusal reads here, in the widest cell of the row. */}
+                    {switchError && <Typography id={switchErrorId} role="alert" sx={errorLineSx}>{switchError}</Typography>}
                   </TableCell>
                   <TableCell sx={{ verticalAlign: 'top' }}>
                     <TextField
@@ -262,7 +264,6 @@ export default function ScheduledTasksPage() {
                         ...(switchError ? { 'aria-describedby': switchErrorId, 'aria-invalid': true } : {}),
                       }}
                     />
-                    {switchError && <Typography id={switchErrorId} role="alert" sx={errorLineSx}>{switchError}</Typography>}
                   </TableCell>
                   <TableCell sx={{ verticalAlign: 'top' }}>
                     <Typography variant="body2">{formatDate(locale, task.last_run_at)}</Typography>

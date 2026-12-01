@@ -82,7 +82,11 @@ describe('ScheduledTasksPage', () => {
     renderPage();
     const toggle = await screen.findByRole('checkbox', { name: 'nvd-feed enabled' });
     fireEvent.click(toggle);
-    expect(await screen.findByText('Task cannot be disabled')).toBeInTheDocument();
+    const reason = await screen.findByText('Task cannot be disabled');
+    // It reads under the task's name, the widest cell of the row, not in the narrow switch column.
+    expect(reason.closest('td')).toBe(screen.getByText('Reads the vulnerability feed').closest('td'));
+    expect(toggle.closest('td')).not.toContainElement(reason);
+    expect(toggle).toHaveAttribute('aria-describedby', reason.id);
     await waitFor(() => expect(toggle).toBeChecked());
     expect(toggle).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByText('Not saved')).toBeInTheDocument();
