@@ -63,13 +63,13 @@ const internal = tenant({
 
 let current: ReturnType<typeof tenant>;
 
-function renderPage() {
+function renderPage(mode: 'light' | 'dark' = 'light') {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   const invalidate = vi.spyOn(client, 'invalidateQueries');
   render(
-    <ThemeProvider theme={createAppTheme('light')}>
+    <ThemeProvider theme={createAppTheme(mode)}>
       <QueryClientProvider client={client}>
         <NotifyProvider>
           <KanapDialogProvider>
@@ -97,6 +97,14 @@ describe('AdminTenantsPage internal tenant', () => {
       if (url === `/admin/tenants/${TENANT_ID}`) return Promise.resolve({ data: current });
       throw new Error(`Unexpected GET ${url}`);
     });
+  });
+
+  it.each(['light', 'dark'] as const)('separates the rows of the list with the border of the theme (%s)', async (mode) => {
+    renderPage(mode);
+    const cell = (await screen.findByText('Demo company')).closest('td')!;
+    const separator = document.createElement('div');
+    separator.style.color = createAppTheme(mode).palette.kanap.border.default;
+    expect(getComputedStyle(cell).borderBottomColor).toBe(separator.style.color);
   });
 
   it('marks the tenant as internal after confirmation and refreshes it', async () => {

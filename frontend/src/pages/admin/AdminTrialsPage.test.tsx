@@ -91,10 +91,10 @@ const funnel = {
   ],
 };
 
-function renderPage() {
+function renderPage(mode: 'light' | 'dark' = 'light') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
-    <ThemeProvider theme={createAppTheme('light')}>
+    <ThemeProvider theme={createAppTheme(mode)}>
       <QueryClientProvider client={client}>
         <AdminTrialsPage />
       </QueryClientProvider>
@@ -127,6 +127,17 @@ describe('AdminTrialsPage', () => {
     const signups = within(weeks).getByText('Sign-ups').closest('tr')!;
     expect(signups).toHaveTextContent(/Sign-ups\s*02/);
     expect(api.get).toHaveBeenCalledWith('/admin/trials', { params: {} });
+  });
+
+  it.each(['light', 'dark'] as const)('separates the rows of both tables with the border of the theme (%s)', async (mode) => {
+    renderPage(mode);
+    const table = await screen.findByRole('table', { name: 'Trials' });
+    const weeks = screen.getByRole('table', { name: 'Sign-ups by week' });
+    const separator = document.createElement('div');
+    separator.style.color = createAppTheme(mode).palette.kanap.border.default;
+    for (const cell of [within(table).getByText('Acme').closest('td')!, within(weeks).getByText('Sign-ups').closest('td')!]) {
+      expect(getComputedStyle(cell).borderBottomColor).toBe(separator.style.color);
+    }
   });
 
   it('shows the date the workspace is deleted without a subscription', async () => {

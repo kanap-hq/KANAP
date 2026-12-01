@@ -54,7 +54,8 @@ const STATE_COLOR: Record<TrialState, string> = {
 
 const DAY_MS = 24 * 3600_000;
 
-const cellSx = { whiteSpace: 'nowrap', fontSize: 13 } as const;
+// The separator of the design's tables, visible in both themes (MUI's own is near the page colour in light).
+const cellSx = { whiteSpace: 'nowrap', fontSize: 13, borderColor: 'kanap.border.default' } as const;
 const tertiarySx = { color: 'kanap.text.tertiary' } as const;
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;

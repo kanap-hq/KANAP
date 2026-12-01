@@ -81,6 +81,8 @@ const toYmd = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : '');
 
 /** A line of the fiche that states where the workspace stands (its deletion), in place of a banner. */
 const stateLineSx = { fontSize: 13, color: 'kanap.text.secondary', mt: 0.5 } as const;
+/** The separator of the design's tables, visible in both themes (MUI's own is near the page colour in light). */
+const tableSx = { '& td, & th': { borderColor: 'kanap.border.default' } } as const;
 
 /**
  * Platform administration: the workspaces of the cloud. Its route opens only to a platform
@@ -371,7 +373,7 @@ const renderStatCard = (label: string, value: React.ReactNode) => (
         ) : (
           <Paper variant="outlined">
             <TableContainer>
-              <Table size="small">
+              <Table size="small" sx={tableSx}>
                 <TableHead>
                   <TableRow>
                     <TableCell>{t('tenants.columns.tenant')}</TableCell>
@@ -695,7 +697,7 @@ const renderStatCard = (label: string, value: React.ReactNode) => (
                 {purgeReport && (
                   <Paper variant="outlined" sx={{ mt: 2, p: 2 }}>
                     <Typography variant="subtitle2" sx={{ mb: 1 }}>{t('tenants.delete.summaryTitle')}</Typography>
-                    <Table size="small">
+                    <Table size="small" sx={tableSx}>
                       <TableHead>
                         <TableRow>
                           <TableCell>{t('tenants.delete.columns.table')}</TableCell>
