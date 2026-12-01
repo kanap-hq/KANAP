@@ -2556,6 +2556,12 @@
         "saveFailed": "Impossible d'enregistrer."
       }
     },
+    "delete": {
+      "failed": "Le modèle n'a pas pu être supprimé.",
+      "failedTitle": "Modèle {{code}} {{version}} non supprimé",
+      "message": "Le modèle et tous ses comptes sont supprimés. Les plans comptables déjà créés à partir de lui gardent leurs comptes. Cette action est irréversible.",
+      "title": "Supprimer le modèle {{code}} {{version}} ?"
+    },
     "exportTitle": "Exporter le modèle {{code}} {{version}}",
     "importTitle": "Importer le CSV du modèle : {{code}} {{version}}",
     "shared": {
@@ -2969,12 +2975,12 @@
   "scheduledTasks": {
     "actions": {
       "runNow": "Exécuter maintenant",
-      "viewHistory": "Voir l'historique"
+      "runNowOf": "Exécuter {{name}} maintenant",
+      "viewHistory": "Voir l'historique",
+      "viewHistoryOf": "Historique d'exécution de {{name}}"
     },
     "columns": {
       "actions": "Actions",
-      "description": "Description",
-      "duration": "Durée",
       "enabled": "Activé",
       "lastRun": "Dernière exécution",
       "name": "Nom",
@@ -2998,6 +3004,9 @@
       "invalidCronExpression": "Expression cron invalide.",
       "loadFailed": "Impossible de charger les tâches planifiées.",
       "loadRunsFailed": "Impossible de charger les exécutions.",
+      "runFailed": "{{name}} n'a pas pu être lancée.",
+      "saveFailed": "La modification n'a pas été enregistrée.",
+      "scheduleRequired": "Saisissez une planification.",
       "scheduleUpdated": "Planification mise à jour.",
       "taskTriggered": "Tâche '{{name}}' déclenchée"
     },
@@ -3011,6 +3020,8 @@
       "empty": "Aucune exécution.",
       "title": "Historique d'exécution : {{name}}"
     },
+    "scheduleOf": "Planification de {{name}}",
+    "enabledOf": "{{name}} activée",
     "shared": {
       "empty": "-"
     },
@@ -3072,9 +3083,9 @@
   "tenants": {
     "actions": {
       "clear": "Effacer",
-      "deleteTenant": "Supprimer le tenant",
+      "deleteTenant": "Supprimer l'espace de travail",
       "freeze": "Geler",
-      "markInternal": "Marquer comme tenant interne",
+      "markInternal": "Marquer comme espace interne",
       "refresh": "Actualiser",
       "savePlan": "Enregistrer le plan",
       "unfreeze": "Dégeler",
@@ -3090,31 +3101,39 @@
       "seats": "Postes",
       "status": "Statut",
       "suppliers": "Fournisseurs",
-      "tenant": "Tenant",
+      "tenant": "Espace de travail",
       "users": "Utilisateurs"
+    },
+    "confirm": {
+      "deleteMessage": "Toutes ses données sont effacées maintenant : fiches, personnes, fichiers et paramètres. L'espace reste dans cette liste comme supprimé, avec son motif et le résumé de la suppression. Cette action est irréversible.",
+      "deleteTitle": "Supprimer {{name}} ?",
+      "freezeMessage": "L'espace est marqué comme gelé. Ses données, ses utilisateurs et son abonnement sont conservés, et Dégeler le rend de nouveau actif.",
+      "freezeTitle": "Geler {{name}} ?",
+      "unfreezeMessage": "L'espace redevient actif. Ses données, ses utilisateurs et son abonnement ne changent pas.",
+      "unfreezeTitle": "Dégeler {{name}} ?"
     },
     "delete": {
       "columns": {
         "rowsDeleted": "Lignes supprimées",
         "table": "Table"
       },
-      "confirmSlug": "Saisissez le slug du tenant pour confirmer",
+      "confirmSlug": "Saisissez le slug de l'espace pour confirmer",
       "reasonOptional": "Motif (facultatif)",
       "slugHelper": "Slug : {{slug}}",
       "summaryTitle": "Résumé de la suppression",
-      "warning": "La suppression d'un tenant entraîne la suppression immédiate de toutes les données associées. Cette action est irréversible. Gelez le tenant si vous souhaitez conserver les données."
+      "warning": "La suppression d'un espace de travail efface aussitôt toutes ses données. Cette action est irréversible. Gelez l'espace si vous souhaitez conserver les données."
     },
     "detail": {
-      "deletedAt": "Tenant supprimé le {{value}}",
+      "deletedAt": "Espace supprimé le {{value}}",
       "deletionInProgress": "La suppression est en cours.",
       "deletionReason": "Motif de la suppression : {{reason}}",
       "slug": "Slug : {{slug}}",
       "timestamps": "Créé le {{createdAt}} • Mis à jour le {{updatedAt}}",
-      "title": "Détail du tenant"
+      "title": "Détail de l'espace de travail"
     },
-    "empty": "Aucun tenant trouvé.",
+    "empty": "Aucun espace de travail trouvé.",
     "filters": {
-      "searchLabel": "Rechercher des tenants",
+      "searchLabel": "Rechercher des espaces de travail",
       "searchPlaceholder": "Filtrer par slug ou nom",
       "status": "Statut"
     },
@@ -3124,15 +3143,15 @@
       "frozenAt": "Gelé le : {{value}}"
     },
     "messages": {
-      "deleteFailed": "Impossible de supprimer le tenant.",
-      "deleted": "Tenant supprimé avec succès.",
-      "freezeFailed": "Impossible de geler le tenant.",
-      "frozen": "Tenant gelé.",
-      "markInternalFailed": "Impossible de marquer le tenant comme interne.",
-      "markedInternal": "Tenant marqué comme interne.",
+      "deleteFailed": "Impossible de supprimer l'espace de travail.",
+      "deleted": "Espace de travail supprimé.",
+      "freezeFailed": "Impossible de geler l'espace de travail.",
+      "frozen": "Espace de travail gelé.",
+      "markInternalFailed": "Impossible de marquer l'espace de travail comme interne.",
+      "markedInternal": "Espace de travail marqué comme interne.",
       "planUpdated": "Plan mis à jour.",
-      "unfreezeFailed": "Impossible de dégeler le tenant.",
-      "unfrozen": "Tenant dégelé.",
+      "unfreezeFailed": "Impossible de dégeler l'espace de travail.",
+      "unfrozen": "Espace de travail dégelé.",
       "updatePlanFailed": "Impossible de mettre à jour le plan."
     },
     "plan": {
@@ -3142,12 +3161,10 @@
         "nextPaymentDate": "Date du prochain paiement",
         "paymentMode": "Mode de paiement",
         "planName": "Nom du plan",
-        "seatLimit": "Limite de postes",
         "status": "Statut de l'abonnement",
         "subscription": "Abonnement",
         "trialEnd": "Date de fin d'essai"
       },
-      "seatLimitHelper": "Laisser vide pour des postes illimités.",
       "seatsUsed": "Postes utilisés : {{count}}",
       "values": {
         "annual": "Annuel",
@@ -3167,7 +3184,7 @@
       }
     },
     "sections": {
-      "deleteTenant": "Supprimer le tenant",
+      "deleteTenant": "Supprimer l'espace de travail",
       "lifecycle": "Cycle de vie",
       "plan": "Plan",
       "statistics": "Statistiques"
@@ -3191,14 +3208,14 @@
       "deleting": "En suppression",
       "frozen": "Gelé"
     },
-    "title": "Tenants",
+    "title": "Espaces de travail",
     "internal": {
-      "alreadyInternal": "Ce tenant est déjà interne.",
+      "alreadyInternal": "Cet espace de travail est déjà interne.",
       "confirm": "Marquer comme interne",
-      "confirmBody": "À utiliser pour un tenant de démonstration ou de test. Son abonnement devient actif, sans date de fin et avec des postes illimités, sans aucun paiement attendu. Un tenant dont l'essai a expiré redevient utilisable tout de suite. Rien n'est envoyé à Stripe.",
+      "confirmBody": "À utiliser pour un espace de démonstration ou de test. Son abonnement devient actif, sans date de fin et avec des postes illimités, sans aucun paiement attendu. Un espace dont l'essai a expiré redevient utilisable tout de suite. Rien n'est envoyé à Stripe.",
       "confirmNote": "Une ligne datée du jour est ajoutée aux notes du plan. Le plan reste modifiable ci-dessous ensuite.",
-      "confirmTitle": "Marquer comme tenant interne ?",
-      "stripeLinked": "Ce tenant a un abonnement Stripe, il ne peut pas devenir interne."
+      "confirmTitle": "Marquer comme espace interne ?",
+      "stripeLinked": "Cet espace de travail a un abonnement Stripe, il ne peut pas devenir interne."
     }
   },
   "userForm": {
@@ -3723,6 +3740,7 @@
       "backDay1": "Retour après 1 jour",
       "backDay7": "Retour après 7 jours",
       "trialEnd": "Fin d'essai",
+      "deletion": "Suppression de l'espace",
       "converted": "Conversion",
       "callClicked": "Clic sur l'appel",
       "call": "Appel découverte"
