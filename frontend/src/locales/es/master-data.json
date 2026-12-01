@@ -1043,7 +1043,8 @@
         "skipped": "Omitido",
         "readyToCopy": "Listo para copiar",
         "noDataForSourceYear": "No hay datos para el año de origen",
-        "failedToCopyMetrics": "No se pudieron copiar los indicadores"
+        "failedToCopyMetrics": "No se pudieron copiar los indicadores",
+        "copied": "Copiado"
       },
       "frozenCompanies": "Los indicadores de empresas para {{year}} están congelados. Descongélelos antes de copiar.",
       "frozenDepartments": "Los indicadores de departamentos para {{year}} están congelados. Descongélelos antes de copiar.",
@@ -1054,26 +1055,29 @@
       "copySkipped_other": "{{count}} líneas omitidas ({{reasons}}).",
       "operationFailed": "La operación falló.",
       "dataPreview": "Vista previa de datos",
-      "summary": {
-        "totalRows": "Total de filas",
-        "readyToCopy": "Listo para copiar",
-        "skipped": "Omitido"
-      },
-      "dryRunHint": "Ejecute una simulación para previsualizar los datos que se copiarán.",
-      "processing": "Procesando…",
-      "dryRunBtn": "Simulación",
       "copyDataBtn": "Copiar datos",
       "copyingBtn": "Copiando…",
-      "showAllLines_one": "Ver la línea",
-      "showAllLines_other": "Ver las {{count}} líneas",
-      "hideAllLines": "Ocultar las líneas",
-      "allLinesTitle": "Todas las líneas",
       "nothingToCopy": "Ninguna empresa ni ningún departamento tiene indicadores para {{year}}.",
-      "replaceWarning_one": "Al copiar se reemplaza {{count}} valor existente de {{year}}. No se puede deshacer.",
-      "replaceWarning_other": "Al copiar se reemplazan {{count}} valores existentes de {{year}}. No se puede deshacer.",
-      "writeWarning_one": "Al copiar se escribe {{count}} valor en {{year}}. No se reemplaza ningún valor existente.",
-      "writeWarning_other": "Al copiar se escriben {{count}} valores en {{year}}. No se reemplaza ningún valor existente.",
-      "confirmTitle": "¿Copiar los indicadores de {{source}} a {{destination}}?"
+      "confirmTitle": "¿Copiar los indicadores de {{source}} a {{destination}}?",
+      "bilan": {
+        "write_one": "Se escribirá {{count}} valor en {{year}}.",
+        "write_other": "Se escribirán {{count}} valores en {{year}}.",
+        "writeReplacing_one": "Se escribirá {{count}} valor en {{year}}, en lugar de un valor existente.",
+        "writeReplacing_other": "Se escribirán {{count}} valores en {{year}}, {{replaced}} de ellos en lugar de un valor existente.",
+        "notCopied_one": "{{count}} línea no se copia.",
+        "notCopied_other": "{{count}} líneas no se copian.",
+        "undo": "No se puede deshacer.",
+        "chooseData": "Elija los datos que se copiarán."
+      },
+      "effects": {
+        "copy": "Por copiar",
+        "replace": "Por sustituir",
+        "skip": "No copiadas",
+        "copyDone": "Copiadas",
+        "replaceDone": "Sustituidas"
+      },
+      "sameYear": "Elija dos años distintos.",
+      "previewFailed": "No se han podido leer los indicadores por copiar."
     },
     "freeze": {
       "title": "Congelar datos maestros",

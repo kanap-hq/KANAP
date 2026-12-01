@@ -326,6 +326,7 @@ Rules:
 | `portfolio/portfolio-weekly-report.controller.ts` | `resolveExportBaseUrl` | Single-tenant: `resolveConfiguredAppBaseUrl()`. Multi-tenant: `resolveTenantAppBaseUrl` or `resolveAppBaseUrl` |
 | `feature-gates.ts` | `MultiTenantOnlyGuard` | Throws 404 when `SINGLE_TENANT` is true |
 | `ai/ai-help-manual.service.ts` | User manual of the assistant (`list_help_topics`, `read_help_section`) | The on-premise installation pages (`on-premise/`) are listed and read in single-tenant mode only |
+| `ai/ai-settings-pages.ts` | `find_setting`: the settings pages by mode and flag (`settingsFeatureFlags`) | Single-tenant: the Installation pages for the Administrator with access to all data, no billing, sample data or platform page. Multi-tenant: installation and platform settings answered as held by the platform operator, without a screen name |
 
 #### Sample data (cloud only, `!Features.SINGLE_TENANT`)
 

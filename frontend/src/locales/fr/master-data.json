@@ -1043,7 +1043,8 @@
         "skipped": "Ignoré",
         "readyToCopy": "Prêt à copier",
         "noDataForSourceYear": "Aucune donnée pour l'année source",
-        "failedToCopyMetrics": "Échec de la copie des indicateurs"
+        "failedToCopyMetrics": "Échec de la copie des indicateurs",
+        "copied": "Copié"
       },
       "frozenCompanies": "Les indicateurs des sociétés pour {{year}} sont gelés. Dégelez-les avant de copier.",
       "frozenDepartments": "Les indicateurs des départements pour {{year}} sont gelés. Dégelez-les avant de copier.",
@@ -1054,26 +1055,29 @@
       "copySkipped_other": "{{count}} lignes ignorées ({{reasons}}).",
       "operationFailed": "Échec de l'opération.",
       "dataPreview": "Aperçu des données",
-      "summary": {
-        "totalRows": "Total des lignes",
-        "readyToCopy": "Prêt à copier",
-        "skipped": "Ignoré"
-      },
-      "dryRunHint": "Lancez une simulation pour prévisualiser les données qui seront copiées.",
-      "processing": "Traitement en cours…",
-      "dryRunBtn": "Simulation",
       "copyDataBtn": "Copier les données",
       "copyingBtn": "Copie en cours…",
-      "showAllLines_one": "Voir la ligne",
-      "showAllLines_other": "Voir les {{count}} lignes",
-      "hideAllLines": "Masquer les lignes",
-      "allLinesTitle": "Toutes les lignes",
       "nothingToCopy": "Aucune société ni aucun département n'a d'indicateurs pour {{year}}.",
-      "replaceWarning_one": "Copier remplace {{count}} valeur existante de {{year}}. Cette action est irréversible.",
-      "replaceWarning_other": "Copier remplace {{count}} valeurs existantes de {{year}}. Cette action est irréversible.",
-      "writeWarning_one": "Copier écrit {{count}} valeur dans {{year}}. Aucune valeur existante n'est remplacée.",
-      "writeWarning_other": "Copier écrit {{count}} valeurs dans {{year}}. Aucune valeur existante n'est remplacée.",
-      "confirmTitle": "Copier les indicateurs de {{source}} vers {{destination}} ?"
+      "confirmTitle": "Copier les indicateurs de {{source}} vers {{destination}} ?",
+      "bilan": {
+        "write_one": "{{count}} valeur sera écrite dans {{year}}.",
+        "write_other": "{{count}} valeurs seront écrites dans {{year}}.",
+        "writeReplacing_one": "{{count}} valeur sera écrite dans {{year}}, à la place d'une valeur existante.",
+        "writeReplacing_other": "{{count}} valeurs seront écrites dans {{year}}, dont {{replaced}} à la place d'une valeur existante.",
+        "notCopied_one": "{{count}} ligne n'est pas copiée.",
+        "notCopied_other": "{{count}} lignes ne sont pas copiées.",
+        "undo": "Cette action est irréversible.",
+        "chooseData": "Choisissez les données à copier."
+      },
+      "effects": {
+        "copy": "À copier",
+        "replace": "À remplacer",
+        "skip": "Non copiées",
+        "copyDone": "Copiées",
+        "replaceDone": "Remplacées"
+      },
+      "sameYear": "Choisissez deux années différentes.",
+      "previewFailed": "Les indicateurs à copier n'ont pas pu être lus."
     },
     "freeze": {
       "title": "Geler les données de référence",

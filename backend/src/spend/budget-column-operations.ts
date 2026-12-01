@@ -703,6 +703,11 @@ export type ColumnCopyLine = {
   itemNumber: number;
   sourceValue: number;
   currentDestinationValue: number;
+  /**
+   * The destination column holds amounts: one month at least is not zero, whatever its total. The rule
+   * that keeps it without overwrite (`destination_filled`), and that says it is replaced with overwrite.
+   */
+  destinationHasAmounts: boolean;
   newValue: number;
   skipped: boolean;
   skip: ColumnCopySkip | null;
@@ -820,7 +825,10 @@ export async function planColumnCopyRun(
     const destinationVersion = versions.get(`${item.id}:${destinationYear}`) ?? (sourceVersion ? undefined : shown.get(`${item.id}:${destinationYear}`));
     const current = destinationVersion ? months.get(destinationVersion.id)!.months[destinationMeasure] : [];
     const currentTotal = sum(current);
-    const base = { itemId: item.id, itemName: item.name, itemNumber: Number(item.item_number), currentDestinationValue: toNumber(currentTotal) };
+    const destinationHasAmounts = columnHoldsAmounts(current);
+    const base = {
+      itemId: item.id, itemName: item.name, itemNumber: Number(item.item_number), currentDestinationValue: toNumber(currentTotal), destinationHasAmounts,
+    };
     if (!sourceVersion) {
       lines.push({ ...base, sourceValue: 0, newValue: toNumber(currentTotal), skipped: true, skip: 'no_source', prorated: false, fromLines: false, calendarIssues: [] });
       skipped++;
@@ -829,7 +837,7 @@ export async function planColumnCopyRun(
     const fullSource = months.get(sourceVersion.id)!.months[sourceMeasure];
     const sourceRecord = sourceRecordOf(sourceVersion);
     // A destination that holds amounts is kept, unless the copy overwrites it.
-    const kept = !overwrite && current.some((v) => v !== 0n);
+    const kept = !overwrite && destinationHasAmounts;
     const plan = planColumnCopy(item, fullSource, sourceRecord, destinationYear, pct, copyCalendars, kept);
     const skip: ColumnCopySkip | null = plan.empty ? 'source_empty' : kept ? 'destination_filled' : null;
     const { sourceTotal, prorated, target, targetTotal, lines: fromLines, reference, issues } = plan;
@@ -906,10 +914,10 @@ export async function writeColumnCopyRun(
         // amounts is kept, as for a destination that had them from the start.
         await lockYearMonths({ manager: mg, scope, version: destinationVersion }, destinationYear);
         const locked = (await readVersionMonths(mg, scope, tenantId, [destinationVersion])).get(destinationVersion.id)!;
-        if (locked.months[destinationMeasure].some((v) => v !== 0n)) {
+        if (columnHoldsAmounts(locked.months[destinationMeasure])) {
           const kept = sum(locked.months[destinationMeasure]);
           Object.assign(plan.line, {
-            currentDestinationValue: toNumber(kept), newValue: toNumber(kept), skipped: true, skip: 'destination_filled', fromLines: false, calendarIssues: [],
+            currentDestinationValue: toNumber(kept), destinationHasAmounts: true, newValue: toNumber(kept), skipped: true, skip: 'destination_filled', fromLines: false, calendarIssues: [],
           });
           skipped++;
           continue;
@@ -1026,6 +1034,15 @@ export async function copyBudgetColumn(
   };
 }
 
+/**
+ * A line's column holds amounts: one month at least is not zero, whatever its total (months that add up
+ * to zero included). The copy keeps such a destination without overwrite; the clear clears such a column;
+ * their previews say it by the same rule.
+ */
+export function columnHoldsAmounts(months: readonly bigint[]): boolean {
+  return months.some((v) => v !== 0n);
+}
+
 /** The audit row a column clearing writes on the line: the column's total before, zero after, and what was cleared. */
 export function columnClearAuditValues(clear: { year: number; column: BudgetColumn }, totalBefore: number) {
   return {
@@ -1050,6 +1067,51 @@ export async function assertClearNotFrozen(deps: BudgetOperationDeps, scope: Amo
 /** Checks a year of a budget operation's body (a number or 4-digit text). */
 export function operationYear(value: unknown, label: string): number {
   return budgetYear(value, label);
+}
+
+/** One line of a clear's preview: its column as the clear reads it. */
+export type ColumnClearLine = {
+  itemId: string;
+  itemNumber: number;
+  itemName: string;
+  /** The line's own currency: its amounts are in it. */
+  currency: string;
+  /** The column's total for the year, in the line's own currency. */
+  columnValue: number;
+  /** The clear removes amounts from this line (`columnHoldsAmounts`): it counts among the lines cleared. */
+  columnHasAmounts: boolean;
+};
+
+/**
+ * The preview of a clear: the lines the clear reads (every line with a version of the year, ended or
+ * not), each judged by its rule, without a lock, a write or an audit entry.
+ */
+export async function previewColumnClear(deps: BudgetOperationDeps, scope: AmountScope, params: { year: number; column: BudgetColumn }) {
+  const mg = deps.manager;
+  const measure: AmountMeasure = BUDGET_COLUMN_MEASURE[params.column];
+  const tenantId = await currentTenantId(mg);
+  const items = await loadItems(mg, scope, tenantId);
+  const versions = await loadVersions(mg, scope, tenantId, items.map((i) => i.id), [params.year]);
+  const months = await readVersionMonths(mg, scope, tenantId, Array.from(versions.values()));
+  const listed = items.filter((item) => versions.has(`${item.id}:${params.year}`)).map((item) => item.id);
+  const currencies = new Map<string, string>((await mg.query(
+    `SELECT id, currency FROM ${SCOPES[scope].items} WHERE tenant_id = $1 AND id = ANY($2::uuid[])${natureAnd(null, SCOPES[scope].nature)}`,
+    [tenantId, listed],
+  ) as Array<{ id: string; currency: string }>).map((row) => [row.id, row.currency]));
+  const lines: ColumnClearLine[] = items.flatMap((item) => {
+    const version = versions.get(`${item.id}:${params.year}`);
+    if (!version) return [];
+    const current = months.get(version.id)!.months[measure];
+    return [{
+      itemId: item.id,
+      itemNumber: Number(item.item_number),
+      itemName: item.name,
+      currency: currencies.get(item.id) ?? '',
+      columnValue: toNumber(sum(current)),
+      columnHasAmounts: columnHoldsAmounts(current),
+    }];
+  });
+  return { totalItems: items.length, lines };
 }
 
 /**
@@ -1112,7 +1174,7 @@ export async function clearBudgetColumn(
     const rctx: RoundInputsContext = { manager: mg, scope, version, userId, audit: deps.audit };
     const hasRecord = records.get(version.id)?.some((r) => r.measure === measure) ?? false;
     const current = months.get(version.id)!.months[measure];
-    if (!current.some((v) => v !== 0n)) {
+    if (!columnHoldsAmounts(current)) {
       // Months before records (lock order, `budget-locks.ts`), even when only the record goes.
       if (hasRecord) {
         await lockStoredMonths({ manager: mg, scope, version }, year);

@@ -35,6 +35,7 @@ const CORE_TOOLS = [
   'get_document',
   'list_help_topics',
   'read_help_section',
+  'find_setting',
 ];
 
 function standardKey(overrides: Record<string, unknown> = {}) {
@@ -96,19 +97,19 @@ async function withWebSearchReady<T>(ready: boolean, fn: () => Promise<T>): Prom
   }
 }
 
-// P3-1: a standard key (the group kanap.read.core, as every key stores it) lists fourteen tools, the
-// classification catalog, the record history (Plaid L7) and the user manual included, and fifteen
-// with web search. No key holds the list itself.
-async function testStandardKeyListsFourteenToolsFifteenWithWebSearch() {
+// P3-1: a standard key (the group kanap.read.core, as every key stores it) lists fifteen tools, the
+// classification catalog, the record history (Plaid L7), the user manual and the settings pages
+// included, and sixteen with web search. No key holds the list itself.
+async function testStandardKeyListsFifteenToolsSixteenWithWebSearch() {
   const withoutWeb = await withWebSearchReady(true, () =>
     realExposure({ webSearch: false }).listToolJsonSchemas(mcpContext, standardKey(), MCP_SCOPE_TOOLS_LIST));
   assert.deepEqual(withoutWeb.map((tool) => tool.name).sort(), [...CORE_TOOLS].sort());
-  assert.equal(withoutWeb.length, 14);
+  assert.equal(withoutWeb.length, 15);
 
   const withWeb = await withWebSearchReady(true, () =>
     realExposure({ webSearch: true }).listToolJsonSchemas(mcpContext, standardKey(), MCP_SCOPE_TOOLS_LIST));
   assert.deepEqual(withWeb.map((tool) => tool.name).sort(), [...CORE_TOOLS, 'web_search'].sort());
-  assert.equal(withWeb.length, 15);
+  assert.equal(withWeb.length, 16);
 }
 
 // P3-8: the cause of a refusal, from what KANAP declares.
@@ -383,7 +384,7 @@ async function testGuardAuditsEachRefusedKeyReasonOnce() {
 
 async function run() {
   testRedactionKeepsTheVulnerabilityReads();
-  await testStandardKeyListsFourteenToolsFifteenWithWebSearch();
+  await testStandardKeyListsFifteenToolsSixteenWithWebSearch();
   await testRefusalExplanationsFromTheRealRegistry();
   await testRateLimitCarriesRetryAfter();
   await testDoubleRevocationKeepsDateAndReason();

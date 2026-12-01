@@ -58,7 +58,7 @@ If you are admin of one scope only, the other scope is greyed out. The freeze st
 
 ## Copy yearly metrics
 
-Copy company and department metrics from one fiscal year to another. A built-in dry run lets you preview every row before committing, so you always know what will be overwritten.
+Copy company and department metrics from one fiscal year to another. The page previews every row before you copy, so you always know what will be overwritten.
 
 ### How it works
 
@@ -66,39 +66,36 @@ Copy company and department metrics from one fiscal year to another. A built-in 
 2. Select **Data sources**: Companies, Departments, or both
 3. Select a **Destination year** (where to write values to)
 4. If Companies is selected, pick which **Company metrics** to copy: any combination of Headcount, IT users, and Turnover
-5. Click **Dry run** to generate a preview
-6. Review the preview
-7. Click **Copy data**, then confirm. The confirmation says how many existing values of the destination year the copy replaces
+5. Review the preview, which the page calculates by itself
+6. Click **Copy data**, then confirm. The confirmation repeats the sentence of the preview
 
-The options stay locked while the dry run or the copy runs.
+The options stay locked while the copy runs.
 
-The outcome shows beside the buttons and stays until you change an option or run a new dry run: how many values the copy wrote into the destination year (**5 values written into 2027.**), then the lines it skipped with their reason, or the reason the copy was refused. The preview goes once the copy has run, and **Copy data** stays disabled: run a new dry run to copy again.
+The outcome shows beside the button and stays until you change an option: how many values the copy wrote into the destination year (**5 values written into 2027.**), then the lines it skipped with their reason, or the reason the copy was refused. The grid then shows what the copy did, and **Copy data** stays disabled until an option changes.
 
 ### The preview
 
-The dry run gives three numbers:
+The page calculates the preview as soon as the options are complete, and again each time an option changes. While it calculates, the lines are dimmed and the sentence above the grid reads **Calculating…**. When it fails, a sentence says so with **Retry**.
 
-- **Total rows**: everything the operation evaluated
-- **Ready to copy**: rows that will be written
-- **Skipped**: rows left out, followed by their reasons and how many rows each one covers
+One sentence sums up the preview, with **Copy data** on its right, for example "118 values will be written into 2027, 102 of them replacing an existing value. 16 lines are not copied. This cannot be undone." A value that already equals the new one is not counted as replaced. Without a data source, or without a company metric, the sentence asks for one.
 
-Then come the first five rows, in the order of the page (by company or department, then by metric), with **and N more lines** below them and a link that opens the full table under the panel. Under the rows, a sentence says how many existing values of the destination year the copy replaces, or that it replaces none. A value that already equals the new one is not counted as replaced.
+Under the sentence, buttons filter the rows, each with its count: **All**, **To copy**, **To replace** and **Not copied**. A group without rows does not show. The grid shows every row, in the order of the page (by company or department, then by metric). A row the copy leaves as it is reads in grey, and a new value that replaces an existing one is in bold.
 
 | Column | What it shows |
 |---|---|
-| **Type** | Company or Department (in the preview rows, only when both sources are selected) |
 | **Name** | Entity name |
+| **Type** | Company or Department |
 | **Metric** | Headcount, IT users, or Turnover |
-| **Source value** | The value from the source year (full table only) |
+| **Source value** | The value from the source year |
 | **Current destination** | The existing value in the destination year (if any) |
 | **New value** | The value that will be written |
-| **Status** | "Ready to copy" or the reason the row was skipped |
+| **Status** | "Ready to copy", "Copied" once the copy has run, or the reason the row was skipped |
 
 Rows are skipped when the source year holds no metrics for the company or department (**No data for source year**), or when writing them failed during the copy (**Failed to copy metrics**).
 
 ### Frozen data protection
 
-You cannot copy data into a frozen year. If the destination year is frozen for Companies or Departments, an error banner appears and **Dry run** and **Copy data** are disabled. Unfreeze the destination year first with **Freeze master data**.
+You cannot copy data into a frozen year. If the destination year is frozen for Companies or Departments, an error banner appears, no preview runs and **Copy data** is disabled. Unfreeze the destination year first with **Freeze master data**.
 
 ### Export
 
@@ -138,7 +135,7 @@ You want to start 2026 planning using 2025 headcount and turnover as a baseline.
 2. Set **Source Year** to **2025** and **Destination Year** to **2026**
 3. Under **Data Sources**, select **Companies**
 4. Under **Company Metrics**, select **Headcount** and **Turnover** (deselect IT Users if you do not need it)
-5. Click **Dry run** and review the preview
+5. Review the preview
 6. Click **Copy data**, then confirm
 
 All companies now carry 2025's headcount and turnover into 2026. Adjust individual values as needed.
@@ -178,7 +175,7 @@ Rows are skipped when the source year holds no metrics for the company or depart
 No. The tool copies all entities for the selected scopes and metrics. For selective updates, use the export and import of the Companies or Departments pages instead.
 
 **Does the copy create new companies or departments?**
-No. It copies the metrics of the companies and departments that already exist. A company or department with metrics in the source year and none in the destination year gets them in the destination year. A company's metrics of a year always hold a headcount: when **Headcount** is not selected, the copy still writes the source year's headcount for such a company, and the preview shows that row among the rows ready to copy. A company or department with no metrics in the source year is skipped.
+No. It copies the metrics of the companies and departments that already exist. A company or department with metrics in the source year and none in the destination year gets them in the destination year. A company's metrics of a year always hold a headcount: when **Headcount** is not selected, the copy still writes the source year's headcount for such a company, and the preview shows that row among the rows to copy. A company or department with no metrics in the source year is skipped.
 
 **Who can see freeze status?**
 Anyone who can open this page, that is people with access to the budget who are admins of companies, departments or Budget settings and operations. Each admin freezes or unfreezes their own scope. The freeze of the budget columns has its own page, which readers of Budget settings and operations open read-only. See [Freeze / Unfreeze Data](budget-operations.md#freeze-unfreeze-data).
@@ -190,7 +187,7 @@ Yes. The year picker covers a range from last year through five years ahead. Fre
 
 ## Tips
 
-- **Always dry run first**: review the preview table before committing to avoid accidental overwrites
+- **Always read the preview**: check the **To replace** rows before committing to avoid accidental overwrites
 - **Freeze after approval**: lock data as soon as budgets are signed off to prevent drift
 - **Unfreeze temporarily**: make your correction, then re-freeze right away
 - **Copy early**: start the next planning cycle by copying current-year metrics forward, then adjust for expected changes

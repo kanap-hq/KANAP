@@ -236,6 +236,53 @@ describe('AllSettingsPage', () => {
     expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['Integrations']);
   });
 
+  it('finds the installation settings of the Kad page only for the person who sees them', () => {
+    const search = () => screen.getByRole('textbox', { name: 'Search settings' });
+    const found = (value: string) => {
+      fireEvent.change(search(), { target: { value } });
+      return screen.queryAllByRole('link').map((link) => link.textContent);
+    };
+    // In the cloud they are set on the platform host: the Kad page of a workspace does not show them.
+    as({ perms: {}, administrator: true });
+    renderPage();
+    expect(found('Maximum length')).toEqual([]);
+    expect(found('Enable chat')).toEqual(['Kad']);
+    cleanup();
+    // On site, the installation operator sees them on the Kad page.
+    as({ perms: {}, administrator: true }, { mode: 'single-tenant' });
+    renderPage();
+    expect(found('Maximum length')).toEqual(['Kad']);
+    expect(found('Web search key')).toEqual(['Kad']);
+    cleanup();
+    // On site, an AI settings administrator who does not run the installation opens the page without them.
+    as({ perms: { ai_settings: 'admin' } }, { mode: 'single-tenant' });
+    renderPage();
+    expect(found('Maximum length')).toEqual([]);
+    expect(found('Enable chat')).toEqual(['Kad']);
+  });
+
+  it('finds the settings of an integrations card only for the person who sees that card', () => {
+    const search = () => screen.getByRole('textbox', { name: 'Search settings' });
+    const found = (value: string) => {
+      fireEvent.change(search(), { target: { value } });
+      return screen.queryAllByRole('link').map((link) => link.textContent);
+    };
+    // The infrastructure administrator sees the Netbox card, not GLPI and PRTG (shown with the AI settings).
+    as({ perms: { infrastructure: 'admin' } });
+    renderPage();
+    // Netbox is also the name of a tab of the IT landscape settings.
+    expect(found('Netbox')).toEqual(['Netbox', 'Integrations']);
+    expect(found('GLPI')).toEqual([]);
+    expect(found('PRTG')).toEqual([]);
+    cleanup();
+    // The AI settings administrator sees GLPI and PRTG, not Netbox.
+    as({ perms: { ai_settings: 'admin' } });
+    renderPage();
+    expect(found('GLPI')).toEqual(['Integrations']);
+    expect(found('PRTG')).toEqual(['Integrations']);
+    expect(found('Netbox')).not.toContain('Integrations');
+  });
+
   it('searches in the language of the person, without accents', async () => {
     await act(async () => { await i18n.changeLanguage('fr'); });
     as({ perms: {}, administrator: true });

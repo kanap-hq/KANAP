@@ -361,10 +361,14 @@ export async function runAllocationCopy(
       processed++;
       continue;
     }
+    // The copy writes rows (a manual split) or removes the destination's own: only then does the line's
+    // split change. An automatic method over a destination without a manual split changes no row; a
+    // change of method has its own entry, on the version, above.
+    const rowsChange = lockedManual > 0 || isManual;
     // A manual split replaces every row of the version, system rows included:
     // a row left by an older automatic method for the same company and
     // department would hit the unique key (version, company, department).
-    if (lockedManual > 0 || isManual) {
+    if (rowsChange) {
       await allocationRepo.delete({ tenant_id: tenantId, version_id: destinationVersion.id } as any);
     }
     if (isManual) {
@@ -383,13 +387,15 @@ export async function runAllocationCopy(
       recompute.push(destinationVersion);
     }
 
-    await deps.audit.log({
-      table: auditTableOf(scope, t.allocations),
-      recordId: destinationVersion.id,
-      action: 'update',
-      ...allocationCopyAuditValues({ sourceYear, destinationYear, overwrite }, lockedManual, isManual ? sourceManual.length : 0),
-      userId,
-    }, { manager: mg });
+    if (rowsChange) {
+      await deps.audit.log({
+        table: auditTableOf(scope, t.allocations),
+        recordId: destinationVersion.id,
+        action: 'update',
+        ...allocationCopyAuditValues({ sourceYear, destinationYear, overwrite }, lockedManual, isManual ? sourceManual.length : 0),
+        userId,
+      }, { manager: mg });
+    }
     processed++;
   }
 

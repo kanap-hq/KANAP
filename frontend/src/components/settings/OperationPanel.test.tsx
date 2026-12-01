@@ -112,4 +112,21 @@ describe('OperationPanel', () => {
     await waitFor(() => expect(onRun).toHaveBeenCalledTimes(1));
     expect(confirm).not.toHaveBeenCalled();
   });
+  it('puts the summary of an operation beside its pill, announced when it changes, and the result under it', async () => {
+    const { onRun } = renderPanel({ stats: undefined, preview: undefined, consequence: undefined, summary: '118 amounts will be written. This cannot be undone.' });
+    const summary = screen.getByText('118 amounts will be written. This cannot be undone.');
+    expect(summary).toHaveAttribute('aria-live', 'polite');
+    const pill = screen.getByRole('button', { name: 'Clear column' });
+    // The summary and its pill share one row, the pill on the right.
+    expect(summary.parentElement!.parentElement).toContainElement(pill);
+    expect(screen.queryByText('Lines')).toBeNull();
+    fireEvent.click(pill);
+    await waitFor(() => expect(onRun).toHaveBeenCalledTimes(1));
+  });
+
+  it('keeps the old preview for a page that gives no summary', () => {
+    renderPanel();
+    expect(screen.getByText('Lines with an amount')).toBeInTheDocument();
+    expect(screen.getByText('Clearing removes the amounts. This cannot be undone.')).toBeInTheDocument();
+  });
 });

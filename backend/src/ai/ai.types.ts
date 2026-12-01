@@ -55,6 +55,7 @@ export type AiToolName =
   | 'get_document'
   | 'list_help_topics'
   | 'read_help_section'
+  | 'find_setting'
   | 'web_search'
   | 'describe_import_template'
   | AiMutationWriteToolName

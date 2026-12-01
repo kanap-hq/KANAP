@@ -49,12 +49,18 @@ export interface SettingsPageProps {
   /** The person reads the page without changing it: the fields know it (`useSettingsReadOnly`), no pill. */
   readOnly?: boolean;
   children?: React.ReactNode;
+  /**
+   * Drawn under the 880 px frame, across the whole content area: the grid of every line of an operation,
+   * with its section title. Not drawn while the page loads or could not be loaded.
+   */
+  wide?: React.ReactNode;
 }
 
 /**
  * A settings page (design-ecrans.md §2): 880 px at most, aligned left, the title alone; on its
  * right the save state, the page's pills, then History; the module's tabs under it. No Save or
- * Cancel button: the fields save themselves (`useSettingsAutosave`).
+ * Cancel button: the fields save themselves (`useSettingsAutosave`). A grid takes the whole width:
+ * `wide` is drawn after the frame, as wide as the content area.
  */
 export function SettingsPage({
   title,
@@ -66,6 +72,7 @@ export function SettingsPage({
   error,
   readOnly = false,
   children,
+  wide,
 }: SettingsPageProps) {
   const { t } = useTranslation(['common']);
   let body: React.ReactNode = children;
@@ -94,6 +101,7 @@ export function SettingsPage({
         )}
         {body}
       </Box>
+      {wide && !error && !loading && <Box sx={{ width: '100%' }}>{wide}</Box>}
     </ReadOnlyContext.Provider>
   );
 }
