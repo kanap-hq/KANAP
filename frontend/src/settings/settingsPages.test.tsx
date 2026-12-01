@@ -342,6 +342,61 @@ describe('settings page registry', () => {
     }
   });
 
+  it('names the installation settings of an organisation page among its setting keys', () => {
+    const lines = SETTINGS_PAGES.filter((entry) => entry.installationSettingKeys);
+    expect(lines.map((entry) => entry.id)).toEqual(['org.ai']);
+    for (const entry of lines) {
+      expect(settingsPageScope(entry, 'cloud'), entry.id).toBe('organization');
+      expect(entry.installationSettingKeys!.length, entry.id).toBeGreaterThan(0);
+      expect(entry.settingKeys, entry.id).toEqual(expect.arrayContaining(entry.installationSettingKeys!));
+    }
+  });
+
+  it('gives its own rule to each card whose settings ask another right than the page', () => {
+    const lines = SETTINGS_PAGES.filter((entry) => entry.cards);
+    expect(lines.map((entry) => entry.id)).toEqual(['org.integrations']);
+    for (const entry of lines) {
+      const keys = entry.cards!.flatMap((card) => card.settingKeys);
+      expect(new Set(keys).size, entry.id).toBe(keys.length);
+      expect(entry.settingKeys, entry.id).toEqual(expect.arrayContaining(keys));
+      // A card's rule lets in only people the page lets in: the assistant reads a card's rule alone.
+      for (const card of entry.cards!) {
+        for (const mode of MODES) {
+          for (const side of ['open', 'change'] as const) {
+            for (const grant of satisfying(card[side], mode)) {
+              expect(evaluateAccess(entry[side], contextFor(grant, mode)), `${entry.id} ${side} ${mode} ${JSON.stringify(grant)}`).toBe(true);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it('names as settings the words of the page, never the name of another page', () => {
+    const labels = new Map(SETTINGS_PAGES.map((entry) => [entry.labelKey, entry.id]));
+    const borrowed = SETTINGS_PAGES.flatMap((entry) => entry.settingKeys
+      .filter((key) => labels.has(key) && labels.get(key) !== entry.id)
+      .map((key) => `${entry.id} ${key} (the name of ${labels.get(key)})`));
+    expect(borrowed).toEqual([]);
+  });
+
+  it('names as settings labels of the screen, never a message, an empty state or a bare variable', () => {
+    const english = (fullKey: string): string => {
+      const [namespace, key] = fullKey.split(':');
+      const tree = LOCALES[`../locales/en/${namespace}.json`];
+      const text = [key, `${key}_other`, `${key}_one`].map((candidate) => lookup(tree, candidate)).find((value) => typeof value === 'string');
+      return typeof text === 'string' ? text : '';
+    };
+    const wrong = SETTINGS_PAGES.flatMap((entry) => entry.settingKeys.filter((key) => {
+      const text = english(key).trim();
+      const segments = key.split(':')[1].split('.');
+      return /[.…!]$/.test(text)
+        || segments.some((segment) => /^(messages?|errors?|empty)$|Failed$|Error$/.test(segment))
+        || text.replace(/\{\{[^}]*\}\}/g, '').replace(/[\s,.:;()/·–-]/g, '') === '';
+    }).map((key) => `${entry.id} ${key}: ${english(key)}`));
+    expect(wrong).toEqual([]);
+  });
+
   it('names the logo choices of the branding page among its setting keys', () => {
     const entry = SETTINGS_PAGES.find((item) => item.id === 'org.branding')!;
     expect(entry.settingKeys).toEqual(expect.arrayContaining(['admin:branding.fields.useWorkspaceName', 'admin:branding.fields.useLightLogoInDark']));

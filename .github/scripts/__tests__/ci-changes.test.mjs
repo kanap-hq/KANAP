@@ -90,7 +90,11 @@ test('files read across the two trees bring the other suite', (t) => {
     'frontend/src/locales/en/errors.json',
     'frontend/src/locales/de/errors.json',
     // The words of the "Change the selection" dialog on Kad's card (`ai-bulk-edit-texts.spec.ts`).
-    'frontend/src/locales/fr/common.json']) {
+    'frontend/src/locales/fr/common.json',
+    // The settings page registry and its words, mirrored for find_setting (`ai-settings-pages.spec.ts`),
+    // and the levels a limited person does not get (`ai-settings-access.spec.ts`).
+    'frontend/src/settings/pages/module.ts', 'frontend/src/settings/accessRule.ts', 'frontend/src/auth/dataAccess.ts',
+    'frontend/src/locales/de/settings.json', 'frontend/src/locales/es/agents.json', 'frontend/src/locales/fr/knowledge.json']) {
     assert.equal(needs(t, [file]).backend, 'full', file);
   }
   assert.equal(needs(t, ['backend/fixtures/fromage-co/setup-tenant.mjs']).frontend, 'true');

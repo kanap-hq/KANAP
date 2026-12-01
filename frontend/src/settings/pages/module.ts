@@ -52,7 +52,7 @@ const agentsAvailable = custom('aiAgentsInstance');
 // The portfolio settings page: one line per tab, the tab in the address (`/portfolio/settings/<slug>`).
 const portfolioSettingsTab = (
   slug: string,
-  file: string,
+  file: string | string[],
   labelKey: string,
   settingKeys: string[],
   section?: string,
@@ -63,7 +63,7 @@ const portfolioSettingsTab = (
   path: '/portfolio/settings',
   tab: { value: slug, in: 'path' },
   component: 'PortfolioSettingsPage',
-  source: `pages/portfolio/settings/${file}.tsx`,
+  source: typeof file === 'string' ? `pages/portfolio/settings/${file}.tsx` : file.map((name) => `pages/portfolio/settings/${name}.tsx`),
   labelKey,
   menuKeys: ['nav:workspaces.portfolio', 'nav:sidebar.portfolio.settings'],
   settingKeys,
@@ -81,22 +81,23 @@ const PORTFOLIO_SETTINGS_TABS: SettingsPageEntry[] = [
     'portfolio:settings.scoring.chips.weight',
     'portfolio:settings.scoring.chips.inverted',
   ], 'Scoring Criteria'),
-  portfolioSettingsTab('skills', 'SkillsTab', 'portfolio:settings.tabs.skills', [
+  portfolioSettingsTab('skills', ['SkillsTab', 'SkillEditDialog'], 'portfolio:settings.tabs.skills', [
     'portfolio:settings.actions.addSkill',
     'portfolio:settings.actions.seedDefaults',
-    'portfolio:settings.skills.empty',
+    'portfolio:settings.skills.dialog.name',
+    'portfolio:settings.skills.dialog.category',
   ], 'Skills'),
-  portfolioSettingsTab('phase-templates', 'PhaseTemplatesTab', 'portfolio:settings.tabs.phaseTemplates', [
+  portfolioSettingsTab('phase-templates', ['PhaseTemplatesTab', 'PhaseTemplateEditDialog'], 'portfolio:settings.tabs.phaseTemplates', [
     'portfolio:settings.actions.addTemplate',
     'portfolio:settings.phaseTemplates.chips.phaseCount',
-    'portfolio:settings.phaseTemplates.empty',
+    'portfolio:settings.phaseTemplates.dialog.templateName',
+    'portfolio:settings.phaseTemplates.dialog.milestone',
   ], 'Phase Templates'),
-  // The four lists' titles are in the files of their sections: the tab file names them in its messages.
-  portfolioSettingsTab('classification', 'ClassificationTab', 'portfolio:settings.tabs.classification', [
-    'portfolio:settings.classification.messages.updateSourceFailed',
-    'portfolio:settings.classification.messages.updateCategoryFailed',
-    'portfolio:settings.classification.messages.updateStreamFailed',
-    'portfolio:settings.classification.messages.updateTaskTypeFailed',
+  // The titles of the lists are in the files of their sections.
+  portfolioSettingsTab('classification', ['SourcesSection', 'CategoriesSection', 'TaskTypesSection'], 'portfolio:settings.tabs.classification', [
+    'portfolio:settings.classification.sections.sources',
+    'portfolio:settings.classification.sections.categoriesAndStreams',
+    'portfolio:settings.classification.sections.taskTypes',
   ], 'Classification'),
   portfolioSettingsTab('teams', 'TeamsTab', 'portfolio:settings.tabs.teams', [
     'portfolio:settings.actions.addTeam',
@@ -108,7 +109,7 @@ const PORTFOLIO_SETTINGS_TABS: SettingsPageEntry[] = [
     'portfolio:settings.actions.addEmploymentType',
     'portfolio:settings.actions.seedDefaults',
     'portfolio:settings.employmentTypes.usageCount',
-    'portfolio:settings.employmentTypes.empty',
+    'portfolio:settings.employmentTypes.dialog.createTitle',
   ], 'Contract Types'),
 ];
 
@@ -122,12 +123,8 @@ export const MODULE_SETTINGS_PAGES: SettingsPageEntry[] = [
     component: 'BudgetOperationsLandingPage',
     labelKey: 'nav:sidebar.ops.administration',
     menuKeys: ['nav:workspaces.budgetManagement'],
-    settingKeys: [
-      'ops:operations.cards.currencyTitle',
-      'ops:operations.cards.budgetColumnsTitle',
-      'ops:operations.cards.freezeTitle',
-      'ops:operations.cards.copyBudgetTitle',
-    ],
+    // Its own words: the titles of its cards are the names of the pages they open.
+    settingKeys: ['ops:operations.title', 'ops:operations.sections.settings', 'ops:operations.sections.operations'],
     open: anyBudgetOperation('reader'),
     change: anyBudgetOperation('admin'),
     availability: {},
@@ -185,7 +182,7 @@ export const MODULE_SETTINGS_PAGES: SettingsPageEntry[] = [
     'ops:operations.cards.freezeTitle',
     [
       'ops:operations.freeze.column',
-      'ops:operations.freeze.cell',
+      'ops:operations.freeze.unfreezeBoth',
       'ops:operations.freeze.freezeBoth',
       'ops:operations.freeze.frozen',
     ],
@@ -255,12 +252,12 @@ export const MODULE_SETTINGS_PAGES: SettingsPageEntry[] = [
     module: 'budget',
     path: '/ops/contracts',
     component: 'ContractsPage',
-    source: 'pages/contracts/ContractSettingsDialog.tsx',
+    source: ['pages/ContractsPage.tsx', 'pages/contracts/ContractSettingsDialog.tsx'],
     labelKey: 'ops:contracts.renewal.settings.title',
     menuKeys: ['nav:workspaces.budgetManagement', 'nav:sidebar.ops.contracts'],
     settingKeys: [
       'ops:contracts.renewal.settings.windowLabel',
-      'ops:contracts.renewal.settings.windowHint',
+      'ops:contracts.renewal.settings.button',
       'ops:contracts.renewal.settings.title',
     ],
     open: allOf(fullDataAccess, level('contracts', 'admin')),

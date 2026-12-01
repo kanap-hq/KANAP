@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { markRecoveredToolFailures, repairedToolCallIds } from './PlaidActivity';
+import en from '../../locales/en/ai.json';
+import { markRecoveredToolFailures, repairedToolCallIds, toolActivityPhase } from './PlaidActivity';
 
 type Row = { kind: string; toolCall: { id: string; name: string; arguments?: Record<string, unknown> }; result: unknown; recovered?: boolean };
 const tool = (id: string, name: string, result: unknown, args?: Record<string, unknown>): Row => ({
@@ -61,5 +62,14 @@ describe('markRecoveredToolFailures', () => {
   it('reads no repair from results without one', () => {
     expect(repairedToolCallIds(undefined).size).toBe(0);
     expect(repairedToolCallIds([{ id: 'tc-1', name: 'search_all', result: {} }]).size).toBe(0);
+  });
+});
+
+// The step of a call, as the chat orchestrator names it, and the tool's name in the activity.
+describe('toolActivityPhase', () => {
+  it('shows the manual and the settings search as a search, their reads as a reading', () => {
+    expect(['search_knowledge', 'list_help_topics', 'find_setting'].map(toolActivityPhase)).toEqual(['searching_knowledge', 'searching_knowledge', 'searching_knowledge']);
+    expect(toolActivityPhase('read_help_section')).toBe('reading_document');
+    expect(en.toolResults.toolNames.find_setting).toBe('Find a setting');
   });
 });

@@ -1,10 +1,14 @@
 import * as assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import { backendPath } from '../../common/__tests__/backend-root';
 import {
   budgetLineRefFromUrl,
   filterProviderToolsForProfile,
+  listAiContextProfiles,
   selectAiContextProfile,
   selectAiContextProfileForTurn,
 } from '../ai-context-profile';
+import type { AiContextProfileName } from '../ai-context-profile';
 import type { AiProviderToolDef } from '../providers/ai-provider.types';
 
 function tool(name: string): AiProviderToolDef {
@@ -517,6 +521,290 @@ async function testThanksAndPlainAcknowledgementsStayMinimal() {
   assert.equal(question.name, 'read_query');
 }
 
+// Questions about where a setting is set, and writes that open with "where", in the four languages,
+// with the profile the classifier gave them before find_setting (taken from that version).
+const WHERE_QUESTIONS: Array<[string, AiContextProfileName]> = [
+  ['Où se règle la devise de reporting ?', 'read_query'],
+  ['Où règle-t-on le serveur SMTP ?', 'read_query'],
+  ['Où modifier la devise de reporting ?', 'write_general'],
+  ['Où se règle le fuseau horaire de l\'organisation ?', 'read_query'],
+  ['Where is the reporting currency set?', 'write_general'],
+  ['Where do I set the reporting currency?', 'write_general'],
+  ['Where can I change the reporting currency?', 'write_general'],
+  ['Wo stellt man die Reporting-Währung ein?', 'read_query'],
+  ['Wo kann ich die Reporting-Währung ändern?', 'read_query'],
+  ['¿Dónde se configura la moneda de reporting?', 'read_query'],
+  ['¿Dónde puedo cambiar la moneda de reporting?', 'read_query'],
+  ['Où dois-je changer la devise ?', 'write_general'],
+  ['Where should I set the currency?', 'write_general'],
+  ['Wo ändere ich die Währung?', 'read_query'],
+  ['¿Dónde cambio la moneda?', 'read_query'],
+  ['Where can you change the currency?', 'write_general'],
+  ['Where would you set the reporting currency?', 'write_general'],
+  ['¿Dónde puedes cambiar la moneda?', 'read_query'],
+  ['Wo ändere ich bitte die Sprache?', 'read_query'],
+  ['¿Dónde se puede cambiar la moneda de reporting?', 'read_query'],
+  ['Where do I set the currency and change the language?', 'write_general'],
+  ['Where can I change the currency, please?', 'write_general'],
+  ['Où se règle la devise, s\'il vous plaît ?', 'read_query'],
+  ['Où se règle la devise, dites-moi ?', 'read_query'],
+  ['¿Dónde se cambia la moneda, por favor?', 'read_query'],
+  ['Where is the SAP migration project, kindly set its status to done?', 'write_task'],
+  ['Where is the SAP migration project, just set its status to done?', 'write_task'],
+  ['Where is the SAP migration project, I need you to set its status to done?', 'write_task'],
+  ['Where is the SAP migration project, let\'s set its status to done?', 'write_task'],
+  ['Where is the SAP migration project; set its status to done?', 'write_task'],
+  ['Where is the Acme contract, I\'d like you to change its end date to June 30?', 'write_business'],
+  ['Où est le projet Migration SAP, tu peux changer son statut en terminé ?', 'write_task'],
+  ['Où est le projet Migration SAP, change son statut en terminé ?', 'write_task'],
+  ['Où est le projet Migration SAP, modifie son statut en terminé ?', 'write_task'],
+  ['Où est le projet Migration SAP, je veux que tu changes son statut en terminé ?', 'read_query'],
+  ['Où est le projet Migration SAP, tu pourrais changer son statut en terminé ?', 'write_task'],
+  ['Où est le contrat Acme, il faut changer sa date de fin au 30 juin ?', 'write_business'],
+  ['Où se règle la devise de reporting, je voudrais la passer en USD ?', 'write_general'],
+  ['Wo ist das Projekt SAP-Migration, du kannst den Status auf erledigt ändern?', 'read_query'],
+  ['¿Dónde está el proyecto Migración SAP, me cambias el estado a terminado?', 'read_query'],
+  ['Where do I set the SAP migration project status to done?', 'write_task'],
+  ['Where can you set the SAP migration project to done?', 'write_task'],
+  ['Where can I change the owner of the SAP migration project to Alice?', 'write_business'],
+  ['Where would you change the end date of the Acme contract to June 30?', 'write_business'],
+  ['Where can you set the reporting currency to USD?', 'write_general'],
+  ['Where do I change the status of prj-3 to done?', 'write_business'],
+  ['Where do I change the status of PRJ 3 to done?', 'write_task'],
+  ['Where do I set the status of “Migration SAP” to done?', 'write_task'],
+  ['Where do I change the status of project 3 to done?', 'write_task'],
+  ['Where do I set T4 to done?', 'write_task'],
+  ['Where can I set task T-4 to done?', 'write_task'],
+  ['Where do I set every overdue task to done?', 'write_task'],
+  ['Where do I change the assignee of all Alice\'s tasks to Bob?', 'write_task'],
+  ['Où mets-tu le statut du projet Migration SAP à terminé ?', 'read_query'],
+  ['Où changes-tu le statut du projet Migration SAP en terminé ?', 'read_query'],
+  ['Où modifier le statut du projet Migration SAP en terminé ?', 'write_task'],
+  ['Où changer la date de fin du contrat Acme au 30 juin ?', 'write_business'],
+  ['Où régler la devise de reporting sur USD ?', 'read_query'],
+  ['Où modifier le responsable de « Migration SAP » pour Alice ?', 'write_general'],
+  ['Où changer toutes les tâches en retard en terminé ?', 'write_task'],
+  ['Où modifier le statut de prj-3 en terminé ?', 'write_business'],
+  ['Wo ändere ich den Status des Projekts SAP-Migration auf erledigt?', 'read_query'],
+  ['Wo setzt du den Status von prj-3 auf erledigt?', 'read_query'],
+  ['Wo stelle ich die Berichtswährung auf USD?', 'read_query'],
+  ['¿Dónde cambio el estado del proyecto Migración SAP a terminado?', 'read_query'],
+  ['¿Dónde cambias la moneda de reporting a USD?', 'read_query'],
+  ['¿Dónde modifico la fecha de fin del contrato Acme al 30 de junio?', 'read_query'],
+  ['Where do I set the currency and language?', 'write_general'],
+  ['Where do I set the currency or the language?', 'write_general'],
+  ['Where are currency and exchange rates set?', 'write_general'],
+  ['Where do I set up web search and the language?', 'write_general'],
+  ['Where do I change the theme: dark or light?', 'write_general'],
+  ['Où régler les notifications et les rappels ?', 'read_query'],
+  ['Où se règlent la couleur et le logo ?', 'read_query'],
+  ['Où se règle la devise ou la langue ?', 'read_query'],
+  ['Où se règle la recherche web et la langue ?', 'web'],
+  ['Wo stelle ich Währung und Sprache ein?', 'read_query'],
+  ['Wo stelle ich die Währung oder die Sprache ein?', 'read_query'],
+  ['Wo stelle ich die Websuche und die Sprache ein?', 'read_query'],
+  ['¿Dónde se configura la moneda y el idioma?', 'read_query'],
+  ['¿Dónde cambio el logo o los colores?', 'read_query'],
+  ['¿Dónde se configura la búsqueda web y el idioma?', 'web'],
+  ['Bonjour, où se règle la devise ?', 'read_query'],
+  ['Kad, où se règle la devise ?', 'read_query'],
+  ['Où, dans Kadratis, se règle la devise ?', 'read_query'],
+  ['Hi Kad, where do I set the currency?', 'write_general'],
+  ['Kad, where do I set the currency?', 'write_general'],
+  ['Where, in Kadratis, do I set the currency?', 'write_general'],
+  ['Hallo, wo stelle ich die Währung ein?', 'read_query'],
+  ['Hola, ¿dónde se configura la moneda?', 'read_query'],
+  ['Où se règle la recherche web ?', 'web'],
+  ['Where do I configure web search?', 'web'],
+  ['Wo stelle ich die Websuche ein?', 'read_query'],
+  ['¿Dónde se configura la búsqueda web?', 'web'],
+];
+
+const TOOLS = [tool('query_entities'), tool('find_setting'), tool('web_search'), tool('update_task_status')];
+const offersFindSetting = (profile: ReturnType<typeof selectAiContextProfile>) =>
+  filterProviderToolsForProfile(TOOLS, profile).some((item) => item.name === 'find_setting');
+
+/**
+ * A question about where a setting is set keeps the profile it had before find_setting, a write
+ * included, and that profile offers find_setting; in the reads it comes first.
+ */
+function testWhereASettingIsSetIsARead() {
+  const wrong: string[] = [];
+  for (const [prompt, before] of WHERE_QUESTIONS) {
+    const profile = selectAiContextProfile(prompt);
+    if (profile.name !== before) wrong.push(`${prompt}: ${profile.name}, expected ${before}`);
+    if (!offersFindSetting(profile)) wrong.push(`${prompt}: find_setting not offered in ${profile.name}`);
+    if (profile.promptMode === 'read' && profile.toolNames[0] !== 'find_setting') wrong.push(`${prompt}: find_setting not first`);
+  }
+  assert.deepEqual(wrong, []);
+  assert.equal(WHERE_QUESTIONS.length, 94);
+  // "Ou" (or), a "where" clause, a question followed by a write: the profile they had before find_setting.
+  for (const [prompt, expected] of [
+    ['Ou alors modifie la date de fin de PRJ-3 au 30 juin', 'write_business'],
+    ['Ou plutôt, change le statut de T-4 en terminé', 'write_task'],
+    ['Ou bien modifie le budget de BL-12 à 5000', 'write_financial'],
+    ['Où en est PRJ-3 ? Change son statut en terminé.', 'write_business'],
+    ['Où en est la tâche T-4 ? Modifie sa priorité en haute.', 'write_task'],
+    ['Where the status is draft, change it to active for the tasks of PRJ-3', 'write_task'],
+    ['Where do I set the owner of PRJ-3 to Alice? Just do it.', 'write_business'],
+    ['Wo der Status offen ist, ändere ihn auf erledigt für die Aufgaben von PRJ-3', 'entity_inspection'],
+    ['Donde el estado sea borrador, cámbialo a activo en las tareas de PRJ-3', 'entity_inspection'],
+    ['Where it says Alice, change the owner of PRJ-3 to Bob', 'write_business'],
+  ] as const) {
+    assert.equal(selectAiContextProfile(prompt).name, expected, prompt);
+  }
+  // A change asked for stays a write; find_setting is still offered, to give the page.
+  const change = selectAiContextProfile('Mets la devise de reporting à USD');
+  assert.equal(change.promptMode, 'write');
+  const offered = filterProviderToolsForProfile([tool('query_entities'), tool('find_setting'), tool('write_financial_plan')], change);
+  assert.ok(offered.some((item) => item.name === 'find_setting'));
+  assert.equal(selectAiContextProfile('Find documents about backups').toolNames[0], 'find_setting', 'first of the knowledge tools');
+}
+
+// Writes asked in one question that opens with "where", in the four languages: with and without a
+// reference, with and without a request to the assistant, a record named without a reference.
+// Each keeps the profile it had before find_setting (taken from the classifier of that version).
+const WRITES_OPENING_WITH_WHERE: Array<[string, string]> = [
+    ['Where is T-4, and can you change its status to done?', 'write_task'],
+    ['Where it says draft, can you change the status of PRJ-3 to active?', 'write_business'],
+    ['Where do I set the owner of PRJ-3 to Alice?', 'write_business'],
+    ['Where is the SAP migration project, can you set it to done?', 'write_task'],
+    ['Where is the SAP migration project, please change its status to done?', 'write_task'],
+    ['Where is the reporting currency, could you change it to USD?', 'write_general'],
+    ['Where is the SAP migration project, and set its status to done?', 'write_task'],
+    ['Où est T-4, et peux-tu changer son statut en terminé ?', 'write_task'],
+    ['Où en est PRJ-3, peux-tu changer son statut en terminé ?', 'write_business'],
+    ['Où modifier la date de fin de PRJ-3 au 30 juin ?', 'write_business'],
+    ['Où est le projet Migration SAP, peux-tu le passer en terminé ?', 'write_task'],
+    ['Où est le projet Migration SAP, pouvez-vous changer son statut en terminé ?', 'write_task'],
+    ['Où se règle la devise de reporting, merci de la changer en USD ?', 'write_general'],
+    ['Où est la devise de reporting, change-la en USD ?', 'write_general'],
+    ['Wo ist T-4 und kannst du den Status auf erledigt ändern?', 'entity_inspection'],
+    ['Wo ist PRJ-3, können Sie den Status auf aktiv ändern?', 'entity_inspection'],
+    ['Wo stelle ich den Verantwortlichen von PRJ-3 ein?', 'entity_inspection'],
+    ['Wo ist das Projekt SAP-Migration, kannst du den Status ändern?', 'read_query'],
+    ['Wo ist die Berichtswährung, bitte auf USD ändern?', 'read_query'],
+    ['¿Dónde está la tarea T-4, puedes cambiar su estado a terminado?', 'entity_inspection'],
+    ['¿Dónde está PRJ-3, puede cambiar su estado a activo?', 'entity_inspection'],
+    ['¿Dónde cambio el responsable de PRJ-3 a Alicia?', 'entity_inspection'],
+    ['¿Dónde está el proyecto Migración SAP, puedes cambiar su estado?', 'read_query'],
+    ['¿Dónde está la moneda, por favor cámbiala a USD?', 'read_query'],
+];
+
+// The cross product of "where" openings, joining words and write requests, in the four languages:
+// each keeps the profile it had before find_setting, which depends on the request alone (taken from
+// the classifier of that version).
+const WHERE_WRITES: Record<'en' | 'fr' | 'de' | 'es', { openings: string[]; joins: string[]; requests: Array<[string, string, string]> }> = {
+  en: {
+    openings: ['Where is {o}', 'Where do I find {o}', 'Where can I see {o}'],
+    joins: [', ', '; ', ': ', ' and ', ', please ', ', kindly ', ', can you ', ', I need you to ', ', I\'d like you to ', ', just ', ' then '],
+    requests: [
+      ['the SAP migration project', 'set its status to done', 'write_task'],
+      ['the Acme contract', 'change its end date to June 30', 'write_business'],
+      ['the reporting currency', 'change it to USD', 'write_general'],
+    ],
+  },
+  fr: {
+    openings: ['Où est {o}', 'Où trouver {o}', 'Où se trouve {o}'],
+    joins: [', ', ' ; ', ' : ', ' et ', ', tu peux ', ', tu pourrais ', ', peux-tu ', ', merci de ', ', il faut ', ', je voudrais '],
+    requests: [
+      ['le projet Migration SAP', 'changer son statut en terminé', 'write_task'],
+      ['le contrat Acme', 'modifier sa date de fin au 30 juin', 'write_business'],
+      ['la devise de reporting', 'la passer en USD', 'write_general'],
+    ],
+  },
+  de: {
+    openings: ['Wo ist {o}', 'Wo finde ich {o}', 'Wo sehe ich {o}'],
+    joins: [', ', '; ', ': ', ' und ', ', bitte ', ', kannst du ', ', du kannst ', ', ich möchte '],
+    requests: [
+      ['das Projekt SAP-Migration', 'den Status auf erledigt ändern', 'read_query'],
+      ['der Vertrag Acme', 'das Enddatum auf den 30. Juni ändern', 'read_query'],
+      ['die Berichtswährung', 'sie auf USD ändern', 'read_query'],
+    ],
+  },
+  es: {
+    openings: ['¿Dónde está {o}', '¿Dónde encuentro {o}', '¿Dónde veo {o}'],
+    joins: [', ', '; ', ': ', ' y ', ', por favor ', ', puedes ', ', me puedes ', ', quiero '],
+    requests: [
+      ['el proyecto Migración SAP', 'cambiar su estado a terminado', 'read_query'],
+      ['el contrato Acme', 'cambiar su fecha de fin al 30 de junio', 'read_query'],
+      ['la moneda de reporting', 'cambiarla a USD', 'read_query'],
+    ],
+  },
+};
+
+function testWritesJoinedToAWhereKeepTheirProfile() {
+  const wrong: string[] = [];
+  let count = 0;
+  for (const [language, { openings, joins, requests }] of Object.entries(WHERE_WRITES)) {
+    for (const opening of openings) {
+      for (const join of joins) {
+        for (const [object, request, expected] of requests) {
+          const prompt = `${opening.replace('{o}', object)}${join}${request}${language === 'fr' ? ' ?' : '?'}`;
+          const profile = selectAiContextProfile(prompt);
+          if (profile.name !== expected) wrong.push(`${prompt}: ${profile.name}, expected ${expected}`);
+          if (!offersFindSetting(profile)) wrong.push(`${prompt}: find_setting not offered`);
+          count += 1;
+        }
+      }
+    }
+  }
+  assert.deepEqual(wrong, []);
+  assert.equal(count, 333);
+}
+
+function testWritesOpeningWithWhereKeepTheirProfile() {
+  const wrong = WRITES_OPENING_WITH_WHERE
+    .map(([prompt, expected]) => [prompt, expected, selectAiContextProfile(prompt).name])
+    .filter(([, expected, got]) => expected !== got)
+    .map(([prompt, expected, got]) => `${prompt}: ${got}, expected ${expected}`);
+  assert.deepEqual(wrong, []);
+  assert.ok(WRITES_OPENING_WITH_WHERE.every(([prompt]) => offersFindSetting(selectAiContextProfile(prompt))));
+  // An impersonal "se puede" asks nothing of the assistant: still a setting question.
+  assert.equal(selectAiContextProfile('¿Dónde se puede cambiar la moneda de reporting?').toolNames[0], 'find_setting');
+}
+
+// One prompt per profile: find_setting is offered in every profile that offers the workspace's tools,
+// so that a setting question classed elsewhere still reaches it.
+const ONE_PROMPT_PER_PROFILE: Record<string, string> = {
+  minimal: 'salut',
+  read_query: 'Show me overdue tasks',
+  knowledge: 'Find documents about backups',
+  entity_inspection: 'Wo ist T-4 und kannst du den Status auf erledigt ändern?',
+  write_task: 'Réassigne les tâches de Friedrich EVA à Nicolas Bertrand.',
+  write_document: 'create a document from T-48',
+  write_business: 'Où en est PRJ-3 ? Change son statut en terminé.',
+  write_master_data: 'Rename the supplier Acme to Acme Corp',
+  write_financial: 'Ou bien modifie le budget de BL-12 à 5000',
+  write_relation: 'Link APP-4 to PRJ-3',
+  write_general: 'Where is the reporting currency, could you change it to USD?',
+  web: 'cherche la meteo pour demain sur internet',
+};
+
+function testFindSettingIsOfferedInEveryProfileWithTools() {
+  // Every profile of the classifier that offers a tool offers find_setting.
+  const profiles = listAiContextProfiles();
+  for (const profile of profiles) {
+    const offered = filterProviderToolsForProfile(TOOLS, profile).map((item) => item.name);
+    if (offered.length > 0) assert.ok(offered.includes('find_setting'), `${profile.name} offers find_setting`);
+  }
+  assert.deepEqual(profiles.filter((profile) => filterProviderToolsForProfile(TOOLS, profile).length === 0).map((profile) => profile.name), ['minimal']);
+  const source = fs.readFileSync(backendPath('src', 'ai', 'ai-context-profile.ts'), 'utf8');
+  const union = /export type AiContextProfileName =([^;]+);/.exec(source)![1];
+  const names = [...union.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]);
+  assert.deepEqual(Object.keys(ONE_PROMPT_PER_PROFILE).sort(), [...names].sort(), 'one prompt for each profile');
+  assert.equal(profiles.length, names.length);
+  for (const [name, prompt] of Object.entries(ONE_PROMPT_PER_PROFILE)) {
+    const profile = selectAiContextProfile(prompt);
+    assert.equal(profile.name, name, prompt);
+    const offered = filterProviderToolsForProfile(TOOLS, profile).map((item) => item.name);
+    // The greeting profile offers no tool, the web profile web search and find_setting.
+    if (name === 'minimal') assert.deepEqual(offered, [], name);
+    else if (name === 'web') assert.deepEqual(offered, ['web_search', 'find_setting'], name);
+    else assert.ok(offered.includes('find_setting'), `${name} offers find_setting`);
+  }
+}
+
 async function run() {
   for (const url of ['/ops/budget/BL-127', '/ops/opex/OPX-7', '/ops/capex/CPX-2']) {
     assert.equal(selectAiContextProfile(`Update the notes of [line](${url})`).name, 'write_financial');
@@ -546,6 +834,10 @@ async function run() {
   await testAcceptingAWriteOfferGetsTheWriteProfile();
   await testShortAnswersToAQuestionKeepTheirProfile();
   await testThanksAndPlainAcknowledgementsStayMinimal();
+  testWhereASettingIsSetIsARead();
+  testWritesOpeningWithWhereKeepTheirProfile();
+  testWritesJoinedToAWhereKeepTheirProfile();
+  testFindSettingIsOfferedInEveryProfileWithTools();
 }
 
 void run();
