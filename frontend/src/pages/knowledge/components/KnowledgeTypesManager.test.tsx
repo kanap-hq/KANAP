@@ -43,7 +43,7 @@ vi.mock('react-i18next', async () => {
     }
     return translations.get(key);
   };
-  return { useTranslation: translationOf };
+  return { useTranslation: translationOf, initReactI18next: { type: '3rdParty', init: () => undefined } };
 });
 vi.mock('../../../api', () => ({ default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
 

@@ -63,9 +63,16 @@ function renderAt(path: string) {
 const address = () => screen.getByTestId('address').textContent;
 const selectedTab = () => screen.getAllByRole('tab').find((tab) => tab.getAttribute('aria-selected') === 'true')?.textContent;
 const loaded = () => api.get.mock.calls.map(([url]) => url).sort();
-/** The buttons of the title row: those outside the tabs and their content. */
-const headerButtons = () => within(screen.getByRole('heading', { name: 'settings.title' }).parentElement!)
-  .queryAllByRole('button').map((button) => button.textContent);
+/** The History button of the open tab, last in the title row, shown to a reader too. */
+const isHistory = (button: HTMLElement) => /auditLogs\.history\.title$/.test(button.getAttribute('aria-label') ?? '');
+/** The buttons of the title row but the History button: those outside the tabs and their content. */
+const headerButtons = () => {
+  const buttons = within(screen.getByRole('heading', { name: 'settings.title' }).parentElement!).queryAllByRole('button');
+  expect(isHistory(buttons[buttons.length - 1])).toBe(true);
+  return buttons.filter((button) => !isHistory(button)).map((button) => button.textContent);
+};
+/** Every button of the page but the History button. */
+const pageButtons = () => screen.queryAllByRole('button').filter((button) => !isHistory(button));
 
 describe('portfolio SettingsPage address', () => {
   beforeEach(() => {
@@ -152,7 +159,7 @@ describe('portfolio SettingsPage address', () => {
     expect(await screen.findByText(slug === 'skills' ? 'Data' : slug === 'criteria' ? 'Impact' : 'Standard')).toBeInTheDocument();
     expect(headerButtons()).toEqual([]);
     // A category of skills still opens and closes: it changes nothing.
-    expect(screen.queryAllByRole('button')).toHaveLength(slug === 'skills' ? 1 : 0);
+    expect(pageButtons()).toHaveLength(slug === 'skills' ? 1 : 0);
   });
 
   it('shows a reader no button in the title row and no edit in the tab', async () => {
@@ -160,6 +167,6 @@ describe('portfolio SettingsPage address', () => {
     renderAt('/portfolio/settings/contract-types');
     expect(await screen.findByText('Contractor')).toBeInTheDocument();
     expect(headerButtons()).toEqual([]);
-    expect(screen.queryAllByRole('button')).toEqual([]);
+    expect(pageButtons()).toEqual([]);
   });
 });

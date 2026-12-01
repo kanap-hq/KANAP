@@ -3,6 +3,7 @@ import { Alert, Box, Button, MenuItem, Select, Stack, Typography } from '@mui/ma
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { SettingsPage } from '../../components/settings/SettingsPage';
+import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import { SettingsSection } from '../../components/settings/SettingsSection';
 import { SettingField } from '../../components/settings/SettingField';
 import MultiChoiceField from '../../components/fields/MultiChoiceField';
@@ -247,6 +248,7 @@ export default function AllocationDefaultPage() {
     <SettingsPage
       title={t(`${A}.title`)}
       status={autosave.status}
+      history={<SettingsHistoryButton pageId="budget.allocation-default" />}
       readOnly={readOnly}
       error={loadFailed ? t(`${A}.loadError`) : undefined}
       actions={isOverridden ? (

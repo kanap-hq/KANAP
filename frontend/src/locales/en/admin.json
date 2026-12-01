@@ -1746,7 +1746,8 @@
       "unknown_user": "No account with this address"
     },
     "shared": {
-      "empty": "-"
+      "empty": "-",
+      "settingsPages": "Settings"
     },
     "sources": {
       "ai_chat": "AI chat",

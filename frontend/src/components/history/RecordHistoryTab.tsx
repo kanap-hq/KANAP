@@ -11,7 +11,7 @@ export type { RecordHistoryTabKey } from './recordHistoryTabKey';
  * route tab is `RECORD_HISTORY_TAB_KEY`; a page without a tab row uses `RecordHistory` in its
  * header panel (`PortfolioDetailWorkspaceShell`).
  */
-export function RecordHistoryTab({ table, recordId }: RecordHistoryProps) {
+export function RecordHistoryTab({ table, recordId }: Extract<RecordHistoryProps, { recordId: string }>) {
   return (
     <Box sx={{ pt: 1 }}>
       <RecordHistory table={table} recordId={recordId} />

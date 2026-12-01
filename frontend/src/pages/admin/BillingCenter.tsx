@@ -1,5 +1,6 @@
 import React from 'react';
 import PageHeader from '../../components/PageHeader';
+import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import { Alert, Autocomplete, Box, Button, CircularProgress, Stack, TextField, Tooltip, Typography } from '@mui/material';
 import type { ChipProps } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
@@ -845,7 +846,7 @@ export default function BillingCenter() {
 
   return (
     <>
-      <PageHeader title={t('billing.title')} />
+      <PageHeader title={t('billing.title')} actions={<SettingsHistoryButton pageId="org.billing" />} />
       <Stack spacing={4} sx={{ maxWidth: 960 }}>
         {(!!portalError || !!keepError || profileQuery.isError) && (
           <Stack spacing={1}>

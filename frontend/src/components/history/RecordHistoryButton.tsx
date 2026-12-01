@@ -3,12 +3,10 @@ import { Box, Drawer, IconButton, Tooltip, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import HistoryIcon from '@mui/icons-material/History';
 import { useTranslation } from 'react-i18next';
-import RecordHistory from './RecordHistory';
+import RecordHistory, { type RecordHistoryProps } from './RecordHistory';
 
-export type RecordHistoryButtonProps = {
-  table: string;
-  recordId: string;
-};
+/** A record (`table`, `recordId`), or a settings page (`SettingsHistoryButton`). */
+export type RecordHistoryButtonProps = RecordHistoryProps;
 
 /**
  * The History action of a record page without a tab row: an icon button in the header opens the
@@ -16,7 +14,7 @@ export type RecordHistoryButtonProps = {
  * Escape closes it and gives the focus back to the button. The shell (`PortfolioDetailWorkspaceShell`)
  * and the pages that draw their own header (a business process) share it.
  */
-export function RecordHistoryButton({ table, recordId }: RecordHistoryButtonProps) {
+export function RecordHistoryButton(props: RecordHistoryButtonProps) {
   const { t } = useTranslation(['admin', 'common']);
   const [open, setOpen] = React.useState(false);
   const buttonRef = React.useRef<HTMLButtonElement>(null);
@@ -100,7 +98,7 @@ export function RecordHistoryButton({ table, recordId }: RecordHistoryButtonProp
           </IconButton>
         </Box>
         <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: 2, py: 1 }}>
-          {open && <RecordHistory table={table} recordId={recordId} />}
+          {open && <RecordHistory {...props} />}
         </Box>
       </Drawer>
     </>

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import PageHeader from '../../components/PageHeader';
+import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import ServerDataGrid, { EnhancedColDef } from '../../components/ServerDataGrid';
 import { Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Stack, TextField, Alert } from '@mui/material';
 // no special tenant checks here; backend enforces platform admin
@@ -127,6 +128,7 @@ export default function AdminCoaTemplatesPage() {
           })();
         }}
       />
+      <SettingsHistoryButton pageId="platform.coa-templates" />
     </Stack>
   );
 

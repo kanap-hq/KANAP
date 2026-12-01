@@ -1,5 +1,6 @@
 import React from 'react';
 import { FormControlLabel, Radio, RadioGroup, TextField } from '@mui/material';
+import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
@@ -640,6 +641,7 @@ export default function InstallationEmailPage() {
   return (
     <SettingsPage
       title={t('emailSettings.title')}
+      history={<SettingsHistoryButton pageId="ops.email" />}
       loading={query.isLoading}
       error={query.isError ? screenMessage(query.error, t, t('emailSettings.loadFailed')) : undefined}
     >

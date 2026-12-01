@@ -4,6 +4,7 @@ import { Alert, Stack, TextField } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import api from '../../api';
 import { KanapDialog, PropertyRow } from '../../components/design';
+import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 
 /** `GET /contract-settings` (`backend/src/contracts/contract-settings.service.ts`). */
@@ -62,6 +63,7 @@ export default function ContractSettingsDialog({ open, onClose, onSaved }: { ope
       saveLabel={t('common:buttons.save')}
       saveDisabled={!data || !valid}
       saveLoading={saving}
+      footerLeft={<SettingsHistoryButton pageId="contracts.decision-window" />}
     >
       <Stack spacing={2}>
         <PropertyRow

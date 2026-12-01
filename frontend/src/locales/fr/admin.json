@@ -1746,7 +1746,8 @@
       "unknown_user": "Aucun compte avec cette adresse"
     },
     "shared": {
-      "empty": "-"
+      "empty": "-",
+      "settingsPages": "Paramètres"
     },
     "sources": {
       "ai_chat": "Chat IA",

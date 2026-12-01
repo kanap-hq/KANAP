@@ -1746,7 +1746,8 @@
       "unknown_user": "Kein Konto mit dieser Adresse"
     },
     "shared": {
-      "empty": "-"
+      "empty": "-",
+      "settingsPages": "Einstellungen"
     },
     "sources": {
       "ai_chat": "KI-Chat",

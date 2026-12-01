@@ -1,5 +1,6 @@
 import React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import {
   Box,
   LinearProgress,
@@ -382,6 +383,7 @@ export default function AdminPlatformAiPage() {
       <SettingsPage
         title={t('platformAi.title')}
         status={autosave.status}
+        history={<SettingsHistoryButton pageId="platform.platform-ai" />}
         loading={configQuery.isLoading}
         error={configQuery.isError ? getApiErrorMessage(configQuery.error, t, t('platformAi.messages.loadFailed')) : undefined}
       >

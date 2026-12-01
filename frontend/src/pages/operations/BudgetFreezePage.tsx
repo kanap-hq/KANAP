@@ -6,6 +6,7 @@ import {
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined';
 import { SettingsPage } from '../../components/settings/SettingsPage';
+import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import { useSettingsAutosave } from '../../components/settings/useSettingsAutosave';
 import { autosaveErrorMessage, isTransientSaveFailure } from '../../hooks/useAutosave';
 import YearTabs from '../../components/navigation/YearTabs';
@@ -90,7 +91,7 @@ export default function BudgetFreezePage() {
 
   // A reader of the budget settings sees the states, read-only: no toggle, no action column.
   return (
-    <SettingsPage title={t('operations.freeze.title')} status={autosave.status} readOnly={!canModify}>
+    <SettingsPage title={t('operations.freeze.title')} status={autosave.status} readOnly={!canModify} history={<SettingsHistoryButton pageId="budget.freeze" />}>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         {errorMessage && <Alert severity="error" onClose={() => setErrorMessage(null)}>{errorMessage}</Alert>}
         {!!autosave.error && <Alert severity="error">{autosaveErrorMessage(autosave.error, t, t('operations.freeze.freezeError'))}</Alert>}

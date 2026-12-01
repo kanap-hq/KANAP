@@ -1746,7 +1746,8 @@
       "unknown_user": "Ninguna cuenta con esta dirección"
     },
     "shared": {
-      "empty": "-"
+      "empty": "-",
+      "settingsPages": "Configuración"
     },
     "sources": {
       "ai_chat": "Chat de IA",
