@@ -24,7 +24,7 @@ function listHref(path: string, filters: Record<string, unknown>, extra: Record<
  * - budget lines: the budget list of both natures, every status, as a one-off view (`oneOffListLink`,
  *   the set filter of the Supplier column), as the report rows open it;
  * - contracts: the Supplier column's text filter, every status;
- * - applications: the Supplier column's text filter (the column shows itself), all applications, every
+ * - applications: the Supplier column's set filter (the column shows itself), all applications, every
  *   lifecycle state ticked: without a lifecycle filter the list leaves the retired ones out. Null while
  *   the states are unknown (`applicationLifecycles`, the IT operations settings still loading).
  *
@@ -45,7 +45,7 @@ export function usageListLink(
     case 'applications': {
       const lifecycles = context.applicationLifecycles ?? [];
       if (lifecycles.length === 0) return null;
-      const filters = { supplier_name: textEquals(ownerName), lifecycle: keepValues([...lifecycles]) };
+      const filters = { supplier_name: keepValues([ownerName]), lifecycle: keepValues([...lifecycles]) };
       return { href: listHref('/it/applications', filters, { appScope: 'all' }) };
     }
     default:

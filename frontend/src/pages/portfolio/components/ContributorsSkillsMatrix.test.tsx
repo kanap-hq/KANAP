@@ -105,7 +105,7 @@ function renderMatrix(props: Partial<React.ComponentProps<typeof ContributorsSki
                 contributors={CONTRIBUTORS}
                 teams={TEAMS}
                 skills={SKILLS}
-                filterTeamId="all"
+                filterTeamIds={[]}
                 onActionChange={(action) => { exported.run = action?.onExport ?? null; }}
                 {...props}
               />
@@ -278,7 +278,7 @@ describe('ContributorsSkillsMatrix', () => {
   });
 
   it('restricts columns and recomputes coverage when the page filters on one team', () => {
-    renderMatrix({ filterTeamId: 'team-infra' });
+    renderMatrix({ filterTeamIds: ['team-infra'] });
     expect(columnHeaders()).toEqual(['Skill', 'Ada Lovelace', 'Autonomous or expert']);
     // Azure goes with Grace: nobody left on screen has declared it.
     expect(screen.getAllByRole('rowheader').map((cell) => cell.textContent)).toEqual(['AWS', 'BGP', 'Skills']);
@@ -286,8 +286,18 @@ describe('ContributorsSkillsMatrix', () => {
     expect(trailingOf('BGP')).toEqual({ text: '0', gap: true });
   });
 
+  it('shows the people of every team ticked, and sends the teams and types comma separated', async () => {
+    renderMatrix({ filterTeamIds: ['unassigned', 'team-infra'], filterEmploymentTypeIds: ['type-1', 'type-2'] });
+    // Teams alphabetically, unassigned last, whatever the order ticked.
+    expect(columnHeaders()).toEqual(['Skill', 'Ada Lovelace', 'alan@example.com', 'Autonomous or expert']);
+    await exported.run!('csv');
+    expect(vi.mocked(downloadServerExport).mock.calls[0][0]).toMatchObject({
+      params: { teamId: 'unassigned,team-infra', employmentTypeId: 'type-1,type-2' },
+    });
+  });
+
   it('hands the page an export the server builds from the grid as laid out', async () => {
-    renderMatrix({ filterTeamId: 'team-apps', filterEmploymentTypeId: 'type-1' });
+    renderMatrix({ filterTeamIds: ['team-apps'], filterEmploymentTypeIds: ['type-1'] });
     await exported.run!('xlsx');
 
     expect(downloadServerExport).toHaveBeenCalledWith(expect.objectContaining({
@@ -306,7 +316,7 @@ describe('ContributorsSkillsMatrix', () => {
 
     expect(vi.mocked(downloadServerExport).mock.calls[0][0]).toMatchObject({
       format: 'csv',
-      params: { teamId: 'all', employmentTypeId: 'all', orientation: 'skills', showUnused: 'false', hiddenCategories: '["Cloud"]' },
+      params: { teamId: undefined, employmentTypeId: undefined, orientation: 'skills', showUnused: 'false', hiddenCategories: '["Cloud"]' },
     });
   });
 
@@ -318,7 +328,7 @@ describe('ContributorsSkillsMatrix', () => {
   });
 
   it('says so when the team filter leaves no contributor', () => {
-    renderMatrix({ contributors: [], filterTeamId: 'team-infra' });
+    renderMatrix({ contributors: [], filterTeamIds: ['team-infra'] });
     expect(screen.getByText('No contributor in this team.')).toBeInTheDocument();
     expect(screen.queryByRole('table')).toBeNull();
     // Nothing on screen, so the page is told there is nothing to export.

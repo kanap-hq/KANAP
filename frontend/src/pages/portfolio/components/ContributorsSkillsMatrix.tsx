@@ -32,11 +32,11 @@ type Props = {
   contributors: MatrixContributor[];
   teams: Array<{ id: string; name: string }>;
   skills: SkillOption[];
-  /** Same team filter as the list view: 'all', a team id, or 'unassigned'. */
-  filterTeamId: string;
-  /** The contract type filter of the page ('all' or an id): `contributors` are already narrowed by it,
-   *  the export sends it so the server narrows them the same way. */
-  filterEmploymentTypeId?: string;
+  /** Same team filter as the list view: the groups ticked (team ids, or 'unassigned'); none: every team. */
+  filterTeamIds: readonly string[];
+  /** The contract type filter of the page (the ids ticked; none: every type): `contributors` are already
+   *  narrowed by it, the export sends it so the server narrows them the same way. */
+  filterEmploymentTypeIds?: readonly string[];
   /** Hands the export to the page so the action can sit in the page header.
    *  Called with null while there is nothing on screen to export. */
   onActionChange?: (action: MatrixExportAction | null) => void;
@@ -53,6 +53,8 @@ const ORIENTATION_STORAGE_KEY = 'kanap.contributors.matrix.columns';
 const SHOW_UNUSED_STORAGE_KEY = 'kanap.contributors.matrix.showUnused';
 const CATEGORY_STORAGE_KEY = 'kanap.contributors.matrix.hiddenCategories';
 
+/** No contract type filter: one empty list, stable across renders. */
+const NO_IDS: readonly string[] = [];
 const COLUMN_WIDTH = 30;
 const BAND_ROW_HEIGHT = 24;
 const COLUMN_HEADER_HEIGHT = 124;
@@ -107,7 +109,7 @@ const cellSx = {
  * holds comes from `skillsMatrix.ts`, which the API's export runs too.
  */
 export default function ContributorsSkillsMatrix({
-  contributors, teams, skills, filterTeamId, filterEmploymentTypeId = 'all', onActionChange,
+  contributors, teams, skills, filterTeamIds, filterEmploymentTypeIds = NO_IDS, onActionChange,
 }: Props) {
   const { t, i18n } = useTranslation(['portfolio', 'ops']);
   const navigate = useNavigate();
@@ -132,12 +134,12 @@ export default function ContributorsSkillsMatrix({
     contributors,
     teams,
     skills,
-    teamId: filterTeamId,
+    teamIds: filterTeamIds,
     showUnused,
     hiddenCategories,
     words: { unassigned: t('contributors.filters.unassigned'), unknownTeam: t('contributors.teams.unknown') },
     compare,
-  }), [compare, contributors, filterTeamId, hiddenCategories, showUnused, skills, t, teams]);
+  }), [compare, contributors, filterTeamIds, hiddenCategories, showUnused, skills, t, teams]);
 
   const { categories } = matrix;
 
@@ -226,8 +228,9 @@ export default function ContributorsSkillsMatrix({
         format,
         language,
         params: {
-          teamId: filterTeamId,
-          employmentTypeId: filterEmploymentTypeId,
+          // Several values comma separated; none: every team, every contract type.
+          teamId: filterTeamIds.length > 0 ? filterTeamIds.join(',') : undefined,
+          employmentTypeId: filterEmploymentTypeIds.length > 0 ? filterEmploymentTypeIds.join(',') : undefined,
           orientation,
           showUnused: String(showUnused),
           // Category names may hold commas: one JSON-encoded list.
@@ -238,7 +241,7 @@ export default function ContributorsSkillsMatrix({
     } catch {
       setExportFailed(true);
     }
-  }, [filterEmploymentTypeId, filterTeamId, hiddenCategories, language, orientation, showUnused]);
+  }, [filterEmploymentTypeIds, filterTeamIds, hiddenCategories, language, orientation, showUnused]);
 
   const emptyMessage = matrix.empty ? t(`contributors.matrix.${matrix.empty}`) : null;
 

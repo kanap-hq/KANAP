@@ -280,7 +280,7 @@ Lorsque la ligne en remplace une autre, ou a été remplacée à partir d'une an
 **Panneau des tâches** :
 
 - Liste toutes les tâches liées à cette ligne, avec les colonnes **Titre**, **Statut**, **Priorité**, **Échéance** et **Actions**. Le titre du panneau indique le nombre de tâches
-- Filtre **Statut** : Tous (par défaut), Actifs (non terminés), Ouvert, En cours, En attente, En test, Terminé ou Annulé. Le bouton de réinitialisation l'efface
+- Filtre **Statut** : cochez un ou plusieurs statuts parmi Ouvert, En cours, En attente, En test, Terminé et Annulé. **Actifs (non terminés)**, en tête de liste, coche d'un coup les quatre statuts non terminés. **Tous les statuts** (par défaut) retire le filtre, de même que le bouton de réinitialisation
 - Cliquez sur **Ajouter une tâche** pour ouvrir une nouvelle tâche déjà liée à cette ligne. Saisissez le titre et appuyez sur Entrée pour la créer, puis remplissez la description, la priorité, le responsable et l'échéance
 - Utilisez l'icône d'ouverture pour aller sur une tâche, et l'icône de suppression pour la supprimer (après confirmation)
 - Les tâches ont leurs propres autorisations (`tasks:member` pour créer et modifier). L'accès Membre sur Budget ne donne pas à lui seul le droit de modifier les tâches ; vérifiez avec votre admin si vous ne pouvez pas créer de tâches

@@ -280,7 +280,7 @@ Cuando la línea sustituye a otra, o fue sustituida a partir de un año posterio
 **Panel de tareas**:
 
 - Muestra todas las tareas vinculadas a esta línea, con las columnas **Título**, **Estado**, **Prioridad**, **Fecha de vencimiento** y **Acciones**. El título del panel indica el número de tareas
-- Filtro **Estado**: Todos (por defecto), Activas (no completadas), Abierta, En curso, Pendiente, En pruebas, Completada o Cancelada. El botón de borrar lo restablece
+- Filtro **Estado**: marque uno o varios estados entre Abierta, En curso, Pendiente, En pruebas, Completada y Cancelada. **Activas (no completadas)**, al principio de la lista, marca de una vez los cuatro estados no terminados. **Todos los estados** (por defecto) quita el filtro, igual que el botón de borrar
 - Haga clic en **Agregar tarea** para abrir una tarea nueva ya vinculada a esta línea. Escriba el título y pulse Intro para crearla, luego complete la descripción, la prioridad, el responsable y la fecha de vencimiento
 - Use el icono de abrir para ir a una tarea y el icono de eliminar para borrarla (tras confirmar)
 - Las tareas tienen sus propios permisos (`tasks:member` para crear y editar). El nivel Miembro en Presupuesto no da por sí solo derechos de edición de tareas; consulte a su administrador si no puede crear tareas

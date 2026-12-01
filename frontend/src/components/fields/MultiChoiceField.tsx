@@ -19,7 +19,7 @@ import {
 } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
-import { drawerAutocompleteListboxSx, drawerFieldValueSx } from '../../theme/formSx';
+import { COMPACT_SELECT_MAX_WIDTH, drawerAutocompleteListboxSx, drawerFieldValueSx } from '../../theme/formSx';
 import { foldText } from '../../utils/foldText';
 import { summarizeMultiChoice } from './multiChoiceSummary';
 import { OPTION_HINT_DELAY_MS } from './OptionWithHint';
@@ -53,6 +53,11 @@ const closedTextSx = {
 
 /** The gap between the last name shown and "+N", in pixels. */
 const MORE_GAP = 4;
+/** The open list: never narrower than this nor than its field; at most the compact menu width. */
+const LIST_MIN_WIDTH = 240;
+const LIST_MAX_WIDTH = COMPACT_SELECT_MAX_WIDTH;
+// The gap before a row's note.
+const NOTE_GAP_PX = 12;
 const SEPARATOR = ', ';
 
 /** In a windowed list, the height of a separator and of a group header, in pixels. */
@@ -93,6 +98,8 @@ export type MultiChoiceFieldProps<T> = {
   getOptionDisabled?: (option: T) => boolean;
   /** A short grey note at the right of a row (the reason a value is locked). */
   getOptionNote?: (option: T) => React.ReactNode;
+  /** The indent in pixels `renderOption` draws before a row's text (a tree's depth): a windowed list counts it in its width. */
+  getOptionInset?: (option: T) => number;
   /**
    * A row ticked without being in the value: someone who has it anyway (the owner among the
    * readers). Shown ticked, inactive and first; never added to what `onChange` receives.
@@ -103,6 +110,11 @@ export type MultiChoiceFieldProps<T> = {
    * ("every currency"). A search hides it unless its label matches.
    */
   getOptionFirst?: (option: T) => boolean;
+  /**
+   * The order of the options carries meaning (a tree): the chosen values keep their place instead
+   * of leading the list.
+   */
+  keepOrder?: boolean;
   /**
    * A row that stands for chosen values while their options load (`useHeldChoices`): once it is
    * no longer chosen, it leaves the open list and the values it stood for take its place.
@@ -341,8 +353,10 @@ export default function MultiChoiceField<T>({
   renderOption,
   getOptionDisabled,
   getOptionNote,
+  getOptionInset,
   getOptionImplied,
   getOptionFirst,
+  keepOrder = false,
   getOptionWaiting,
   getOptionHint,
   groupBy,
@@ -456,6 +470,23 @@ export default function MultiChoiceField<T>({
     [leading, options, same],
   );
 
+  // The check box, the gaps and the padding of a row around its label.
+  // A row's width: its text and note in characters, its indent and the note's gap in pixels. Per
+  // pixel amount the longest text; the widest of them, in CSS, bounded by the list's ceiling.
+  const windowedListWidth = React.useMemo(() => {
+    if (!windowed) return undefined;
+    const longest = new Map<number, number>();
+    for (const option of options) {
+      const note = getOptionNote?.(option);
+      const chars = (getOptionLabel(option) ?? '').length + (typeof note === 'string' ? note.length : 0);
+      const pixels = (getOptionInset?.(option) ?? 0) + (note ? NOTE_GAP_PX : 0);
+      longest.set(pixels, Math.max(longest.get(pixels) ?? 0, chars));
+    }
+    const widths = [...longest].map(([pixels, chars]) => (pixels > 0 ? `${chars}ch + ${pixels}px` : `${chars}ch`));
+    if (widths.length === 0) return 'calc(0ch + 72px)';
+    return widths.length === 1 ? `calc(${widths[0]} + 72px)` : `calc(max(${widths.join(', ')}) + 72px)`;
+  }, [windowed, options, getOptionLabel, getOptionNote, getOptionInset]);
+
   const matches = React.useCallback(
     (list: T[], text: string) => {
       const needle = foldText(text.trim());
@@ -524,9 +555,9 @@ export default function MultiChoiceField<T>({
 
   const handleOpen = () => {
     if (disabled || readOnly || open) return;
-    setPinned([...value, ...options.filter((option) => getOptionImplied?.(option) && !value.some((chosen) => same(option, chosen)))]);
+    setPinned(keepOrder ? [] : [...value, ...options.filter((option) => getOptionImplied?.(option) && !value.some((chosen) => same(option, chosen)))]);
     const width = anchorRef.current?.getBoundingClientRect().width ?? 0;
-    setPaperWidth(Math.max(width, 240));
+    setPaperWidth(Math.max(width, LIST_MIN_WIDTH));
     setOpenings((count) => count + 1);
     setOpen(true);
     onOpen?.();
@@ -679,7 +710,9 @@ export default function MultiChoiceField<T>({
         disableRestoreFocus
         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
         transformOrigin={{ vertical: 'top', horizontal: 'left' }}
-        slotProps={{ paper: { sx: { width: paperWidth, mt: '4px', pt: '8px', pb: '4px' } } }}
+        // As wide as its rows, never narrower than the field, up to a ceiling where a label is cut
+        // (a windowed list draws some rows only: its longest label, counted in characters, decides).
+        slotProps={{ paper: { sx: { width: windowed ? windowedListWidth : 'max-content', minWidth: paperWidth, maxWidth: LIST_MAX_WIDTH, mt: '4px', pt: '8px', pb: '4px' } } }}
       >
         <WindowedListContext.Provider value={windowLayout}>
         <Autocomplete<Row<T>, true, true, boolean>
@@ -795,7 +828,7 @@ export default function MultiChoiceField<T>({
                       {text}
                     </Box>
                     {note ? (
-                      <Box component="span" sx={{ flex: 'none', ml: 'auto', pl: '12px', fontSize: 12, color: 'kanap.text.tertiary' }}>
+                      <Box component="span" sx={{ flex: 'none', ml: 'auto', pl: `${NOTE_GAP_PX}px`, fontSize: 12, color: 'kanap.text.tertiary' }}>
                         {note}
                       </Box>
                     ) : null}

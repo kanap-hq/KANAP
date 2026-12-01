@@ -186,12 +186,15 @@ function buildWhereConditions(
     if (compiled) whereConditions += ` AND (${bindPositional(compiled, params)})`;
   };
 
-  const applySetFilter = (model: any, expression: string) => {
+  // `column` may be a function: a project value adds the person's id to the parameters, so it is
+  // built only when the condition uses it (an unused parameter fails the whole query).
+  const applySetFilter = (model: any, column: string | (() => string)) => {
     if (!isSetFilter(model)) return false;
     if (model.values.length === 0) {
       whereConditions += ' AND 1=0';
       return true;
     }
+    const expression = typeof column === 'function' ? column() : column;
     const nonNullValues = model.values.filter((value: any) => value !== null && value !== undefined);
     const hasNull = model.values.some((value: any) => value === null || value === undefined);
     const clauses: string[] = [];
@@ -449,10 +452,11 @@ function buildWhereConditions(
 
   if (!shouldSkip('phase_name') && filters.phase_name) {
     // The phase of a project the person does not see reads as empty, as on the task.
-    const phaseName = projectField('phase.name');
+    const phaseName = () => projectField('phase.name');
     if (!applySetFilter(filters.phase_name, phaseName) && filters.phase_name?.filter) {
+      const expression = phaseName();
       params.push(`%${filters.phase_name.filter}%`);
-      whereConditions += ` AND ${phaseName} ILIKE $${params.length}`;
+      whereConditions += ` AND ${expression} ILIKE $${params.length}`;
     }
   }
 
@@ -572,18 +576,20 @@ function buildWhereConditions(
   }
 
   if (!shouldSkip('project_stream_name') && filters.project_stream_name) {
-    const projectStream = projectField('project_pst.name');
+    const projectStream = () => projectField('project_pst.name');
     if (!applySetFilter(filters.project_stream_name, projectStream) && filters.project_stream_name?.filter) {
+      const expression = projectStream();
       params.push(`%${filters.project_stream_name.filter}%`);
-      whereConditions += ` AND ${projectStream} ILIKE $${params.length}`;
+      whereConditions += ` AND ${expression} ILIKE $${params.length}`;
     }
   }
 
   if (!shouldSkip('project_category_name') && filters.project_category_name) {
-    const projectCategory = projectField('project_pc.name');
+    const projectCategory = () => projectField('project_pc.name');
     if (!applySetFilter(filters.project_category_name, projectCategory) && filters.project_category_name?.filter) {
+      const expression = projectCategory();
       params.push(`%${filters.project_category_name.filter}%`);
-      whereConditions += ` AND ${projectCategory} ILIKE $${params.length}`;
+      whereConditions += ` AND ${expression} ILIKE $${params.length}`;
     }
   }
 

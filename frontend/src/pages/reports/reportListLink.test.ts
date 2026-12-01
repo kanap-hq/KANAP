@@ -55,10 +55,10 @@ const TREE = buildCostCenterTree([
 /** The bar's state as `useBudgetReportFilters` gives it, with nothing picked. */
 function barState(patch: Partial<Parameters<typeof reportListPicks>[0]> = {}): Parameters<typeof reportListPicks>[0] {
   return {
-    costCenterId: null,
+    costCenterIds: [],
     costCenterMissing: false,
     tree: TREE,
-    runBuild: null,
+    runBuild: [],
     withFte: false,
     analytics: new Map(),
     analyticsAxes: AXES,
@@ -152,8 +152,8 @@ describe('reportListHref: each group kind', () => {
 describe('reportListFilters: the window, the FTE scope and the bar picks', () => {
   const picks: ReportListPicks = {
     costCenterLabels: ['CC1 · Ops', 'CC2 · Dev'],
-    runBuild: 'run',
-    analytics: [{ column: 'analytics_ax-nat', name: 'Hardware' }, { column: 'analytics_category_name', name: null }],
+    runBuild: ['run'],
+    analytics: [{ column: 'analytics_ax-nat', names: ['Hardware'] }, { column: 'analytics_category_name', names: [null] }],
     withFte: true,
   };
 
@@ -178,8 +178,21 @@ describe('reportListFilters: the window, the FTE scope and the bar picks', () =>
       has_fte: set(['yes']),
       supplier_name: set(['Acme']),
     }));
-    expect(reportListFilters({ kind: 'supplier', name: 'Acme' }, { ...NO_LIST_PICKS, runBuild: 'none' }, REPORT)).toEqual(withWindow({
+    expect(reportListFilters({ kind: 'supplier', name: 'Acme' }, { ...NO_LIST_PICKS, runBuild: ['none'] }, REPORT)).toEqual(withWindow({
       run_build: set([null]),
+      supplier_name: set(['Acme']),
+    }));
+  });
+
+  it('several values of a pick keep the lines holding any of them', () => {
+    const several: ReportListPicks = {
+      ...NO_LIST_PICKS,
+      runBuild: ['build', 'none'],
+      analytics: [{ column: 'analytics_ax-nat', names: ['Hardware', null] }],
+    };
+    expect(reportListFilters({ kind: 'supplier', name: 'Acme' }, several, REPORT)).toEqual(withWindow({
+      run_build: set(['build', null]),
+      'analytics_ax-nat': set(['Hardware', null]),
       supplier_name: set(['Acme']),
     }));
   });
@@ -197,25 +210,37 @@ describe('reportListPicks: the bar as the list names it', () => {
   });
 
   it('a group node stands for the cost centers below it, at every depth, never for the groups', () => {
-    expect(reportListPicks(barState({ costCenterId: 'it' }))?.costCenterLabels?.slice().sort()).toEqual(['CC1 · Ops', 'CC2 · Dev', 'CC3 · Net']);
-    expect(reportListPicks(barState({ costCenterId: 'ops' }))?.costCenterLabels).toEqual(['CC1 · Ops']);
+    expect(reportListPicks(barState({ costCenterIds: ['it'] }))?.costCenterLabels?.slice().sort()).toEqual(['CC1 · Ops', 'CC2 · Dev', 'CC3 · Net']);
+    expect(reportListPicks(barState({ costCenterIds: ['ops'] }))?.costCenterLabels).toEqual(['CC1 · Ops']);
+  });
+
+  it('several nodes stand for the cost centers below any of them, each once, in tree order', () => {
+    expect(reportListPicks(barState({ costCenterIds: ['sales', 'infra', 'net'] }))?.costCenterLabels).toEqual(['CC3 · Net', 'CC9 · Sales']);
+  });
+
+  it('no picks while the tree that names the nodes loads', () => {
+    expect(reportListPicks(barState({ costCenterIds: ['it'], tree: buildCostCenterTree([], false) }))).toBeNull();
   });
 
   it('run or build and Items with FTE', () => {
-    expect(reportListPicks(barState({ runBuild: 'build', withFte: true }))).toEqual({ ...NO_LIST_PICKS, runBuild: 'build', withFte: true });
+    expect(reportListPicks(barState({ runBuild: ['build'], withFte: true }))).toEqual({ ...NO_LIST_PICKS, runBuild: ['build'], withFte: true });
+    expect(reportListPicks(barState({ runBuild: ['run', 'none'] }))?.runBuild).toEqual(['run', 'none']);
   });
 
-  it("dimension picks: the value's stored name on its dimension column, none as the blank value", () => {
-    const picks = reportListPicks(barState({ analytics: new Map([['ax-def', 'none'], ['ax-nat', 'n-hw']]) }));
+  it("dimension picks: the values' stored names on their dimension column, none as the blank value", () => {
+    const picks = reportListPicks(barState({ analytics: new Map([['ax-def', ['none']], ['ax-nat', ['n-hw']]]) }));
     expect(picks?.analytics).toEqual([
-      { column: 'analytics_category_name', name: null },
-      { column: 'analytics_ax-nat', name: ' Hardware' },
+      { column: 'analytics_category_name', names: [null] },
+      { column: 'analytics_ax-nat', names: [' Hardware'] },
+    ]);
+    expect(reportListPicks(barState({ analytics: new Map([['ax-def', ['v-cloud', 'none']]]) }))?.analytics).toEqual([
+      { column: 'analytics_category_name', names: ['Cloud', null] },
     ]);
   });
 
   it('no picks while a value cannot be named, or the address cannot be read', () => {
-    expect(reportListPicks(barState({ analytics: new Map([['ax-nat', 'n-unknown']]) }))).toBeNull();
-    expect(reportListPicks(barState({ analytics: new Map([['ax-gone', 'none']]) }))).toBeNull();
+    expect(reportListPicks(barState({ analytics: new Map([['ax-nat', ['n-hw', 'n-unknown']]]) }))).toBeNull();
+    expect(reportListPicks(barState({ analytics: new Map([['ax-gone', ['none']]]) }))).toBeNull();
     expect(reportListPicks(barState({ costCenterMissing: true }))).toBeNull();
     expect(reportListPicks(barState({ analyticsMissing: true }))).toBeNull();
   });

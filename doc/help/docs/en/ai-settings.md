@@ -306,7 +306,7 @@ The **MCP journal**, folded at the bottom of the page, lists every tool call mad
 - **Result**: **Completed**, **Refused** or **Failed**, with the cause next to a refusal or a failure (for example *The server only reads*, *The key does not allow this tool*, *Revoked key*)
 - **Duration**: a dash when it is unknown
 
-Filter the list by **Person**, **Key or connection**, **Result** and **Period** (last 24 hours, last 7 days, last 30 days, or all time). It shows 25 calls a page; use **Previous** and **Next** to move between pages.
+Filter the list by **Person**, **Key or connection** and **Result**, each with one or more values ticked, and by **Period** (last 24 hours, last 7 days, last 30 days, or all time). It shows 25 calls a page; use **Previous** and **Next** to move between pages.
 
 Click a line to see the arguments the call sent, shortened. For a refusal or a failure, the line shows its reason; its full cause is shown to the person who made the call and to an Administrator. Secret values show as *Hidden*.
 

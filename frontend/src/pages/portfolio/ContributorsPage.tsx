@@ -3,13 +3,14 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
-  IconButton, MenuItem, Stack, Tab, Tabs, TextField, type Theme,
+  IconButton, Stack, Tab, Tabs, type Theme,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import PageHeader from '../../components/PageHeader';
 import UserSelect from '../../components/fields/UserSelect';
+import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { useTranslation } from 'react-i18next';
@@ -17,9 +18,6 @@ import { useLocale } from '../../i18n/useLocale';
 import { formatFigure } from './figures';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
-import {
-  compactSelectMenuProps, drawerMenuItemSx, pageSelectSx,
-} from '../../theme/formSx';
 import {
   filterContributorsByEmploymentType, groupContributorsByTeam, sortGroupIds, UNASSIGNED_GROUP,
 } from './contributorsOrdering';
@@ -104,6 +102,9 @@ const viewTabSx = (active: boolean) => (theme: Theme) => ({
   '&:hover': { color: active ? theme.palette.kanap.teal : theme.palette.kanap.text.primary },
 });
 
+/** A choice of the team and contract type filters. */
+type FilterOption = { id: string; name: string };
+
 export default function ContributorsPage() {
   const navigate = useNavigate();
   const { hasLevel } = useAuth();
@@ -116,8 +117,9 @@ export default function ContributorsPage() {
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [filterTeamId, setFilterTeamId] = useState<string>('all');
-  const [filterEmploymentTypeId, setFilterEmploymentTypeId] = useState<string>('all');
+  // The teams ticked (team ids, or the unassigned group) and the contract types ticked; none: all of them.
+  const [filterTeamIds, setFilterTeamIds] = useState<string[]>([]);
+  const [filterEmploymentTypeIds, setFilterEmploymentTypeIds] = useState<string[]>([]);
   const [collapsedTeams, setCollapsedTeams] = useState<Record<string, boolean>>({});
 
   // The URL owns the view so a matrix link can be shared; localStorage only
@@ -192,8 +194,8 @@ export default function ContributorsPage() {
   // chart is deliberately left out: a reporting line crosses teams, and it
   // carries its own contract-type pills.
   const contributors = useMemo(
-    () => filterContributorsByEmploymentType(data || [], filterEmploymentTypeId),
-    [data, filterEmploymentTypeId],
+    () => filterContributorsByEmploymentType(data || [], filterEmploymentTypeIds),
+    [data, filterEmploymentTypeIds],
   );
 
   const getTeamName = useCallback((groupId: string) => {
@@ -203,14 +205,30 @@ export default function ContributorsPage() {
 
   const groups = useMemo(() => {
     const grouped = groupContributorsByTeam(contributors, teams);
-    const visibleIds = filterTeamId === 'all'
+    const visibleIds = filterTeamIds.length === 0
       ? Object.keys(grouped)
-      : [filterTeamId].filter((id) => grouped[id]);
+      : filterTeamIds.filter((id) => grouped[id]);
     return sortGroupIds(visibleIds, getTeamName)
       .map((groupId) => ({ groupId, members: grouped[groupId] || [] }))
-      // Filtering to one team shows it even when empty; "All teams" hides empty ones.
-      .filter(({ members }) => filterTeamId !== 'all' || members.length > 0);
-  }, [contributors, filterTeamId, getTeamName, teams]);
+      // A team ticked shows even when empty; "All teams" hides empty ones.
+      .filter(({ members }) => filterTeamIds.length > 0 || members.length > 0);
+  }, [contributors, filterTeamIds, getTeamName, teams]);
+
+  const teamOptions = useMemo<FilterOption[]>(() => [
+    ...teams
+      .filter((team) => team.is_active)
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((team) => ({ id: team.id, name: team.name })),
+    { id: UNASSIGNED_GROUP, name: t('contributors.filters.unassigned') },
+  ], [t, teams]);
+  const employmentTypeOptions = useMemo<FilterOption[]>(() => employmentTypes
+    .filter((type) => type.is_active)
+    .map((type) => ({ id: type.id, name: employmentTypeLabel(type, catalogLocale, employmentTypes) })),
+  [catalogLocale, employmentTypes]);
+  // A ticked value the lists no longer hold (a team made inactive) keeps its name when known.
+  const chosen = (ids: string[], options: FilterOption[], name: (id: string) => string) => ids.map((id) => (
+    options.find((option) => option.id === id) ?? { id, name: name(id) }
+  ));
 
   // People who already have a contributor page stay out of the add dialog.
   const contributorUserIds = useMemo(
@@ -272,46 +290,35 @@ export default function ContributorsPage() {
           </Tabs>
           {view !== 'org' && (
             <>
-              <TextField
-                select
-                value={filterTeamId}
-                onChange={(e) => setFilterTeamId(e.target.value)}
-                variant="standard"
+              <MultiChoiceField<FilterOption>
                 size="small"
-                aria-label={t('contributors.filters.team')}
-                sx={{ ...pageSelectSx, width: 260 }}
-                SelectProps={{ MenuProps: compactSelectMenuProps }}
-              >
-                <MenuItem value="all" sx={drawerMenuItemSx}>{t('contributors.filters.allTeams')}</MenuItem>
-                {teams
-                  .filter((team) => team.is_active)
-                  .sort((a, b) => a.name.localeCompare(b.name))
-                  .map((team) => (
-                    <MenuItem key={team.id} value={team.id} sx={drawerMenuItemSx}>
-                      {team.name}
-                    </MenuItem>
-                  ))}
-                <MenuItem value={UNASSIGNED_GROUP} sx={drawerMenuItemSx}>{t('contributors.filters.unassigned')}</MenuItem>
-              </TextField>
-              <TextField
-                select
-                value={filterEmploymentTypeId}
-                onChange={(e) => setFilterEmploymentTypeId(e.target.value)}
-                variant="standard"
+                fullWidth={false}
+                sx={{ width: 260 }}
+                ariaLabel={t('contributors.filters.team')}
+                options={teamOptions}
+                value={chosen(filterTeamIds, teamOptions, getTeamName)}
+                onChange={(next) => setFilterTeamIds(next.map((option) => option.id))}
+                getOptionLabel={(option) => option.name}
+                getOptionKey={(option) => option.id}
+                isOptionEqualToValue={(a, b) => a.id === b.id}
+                allLabel={t('contributors.filters.allTeams')}
+              />
+              <MultiChoiceField<FilterOption>
                 size="small"
-                aria-label={t('contributors.filters.employmentType')}
-                sx={{ ...pageSelectSx, width: 260 }}
-                SelectProps={{ MenuProps: compactSelectMenuProps }}
-              >
-                <MenuItem value="all" sx={drawerMenuItemSx}>{t('contributors.filters.allEmploymentTypes')}</MenuItem>
-                {employmentTypes
-                  .filter((type) => type.is_active)
-                  .map((type) => (
-                    <MenuItem key={type.id} value={type.id} sx={drawerMenuItemSx}>
-                      {employmentTypeLabel(type, catalogLocale, employmentTypes)}
-                    </MenuItem>
-                  ))}
-              </TextField>
+                fullWidth={false}
+                sx={{ width: 260 }}
+                ariaLabel={t('contributors.filters.employmentType')}
+                options={employmentTypeOptions}
+                value={chosen(filterEmploymentTypeIds, employmentTypeOptions, (id) => {
+                  const type = employmentTypes.find((item) => item.id === id);
+                  return type ? employmentTypeLabel(type, catalogLocale, employmentTypes) : id;
+                })}
+                onChange={(next) => setFilterEmploymentTypeIds(next.map((option) => option.id))}
+                getOptionLabel={(option) => option.name}
+                getOptionKey={(option) => option.id}
+                isOptionEqualToValue={(a, b) => a.id === b.id}
+                allLabel={t('contributors.filters.allEmploymentTypes')}
+              />
             </>
           )}
         </Box>
@@ -329,8 +336,8 @@ export default function ContributorsPage() {
             contributors={contributors}
             teams={teams}
             skills={skills}
-            filterTeamId={filterTeamId}
-            filterEmploymentTypeId={filterEmploymentTypeId}
+            filterTeamIds={filterTeamIds}
+            filterEmploymentTypeIds={filterEmploymentTypeIds}
             onActionChange={handleActionChange}
           />
         )}

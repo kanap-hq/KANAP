@@ -21,7 +21,7 @@ Quedan fuera los activos retirados, las aplicaciones desactivadas y las versione
 
 **Filtros**:
 
-- **Tipo**: uno de los cuatro tipos, o **Todos los tipos**.
+- **Tipo**: marque uno o varios de los cuatro tipos. **Todos los tipos** quita el filtro.
 - **Horizonte**: 6, 12, 24 o 36 meses. 12 meses por defecto.
 
 **Columnas**: **Tipo**, **Elemento** (abre la ficha), **Versión**, **Fecha de fin**, **Estado**, **Servidores** y **Aplicaciones** (cuántos afecta cada elemento).

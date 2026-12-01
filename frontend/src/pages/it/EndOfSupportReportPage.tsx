@@ -8,6 +8,7 @@ import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-d
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { StatusDot } from '../../components/design';
+import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import ReportDataStatus from '../../components/reports/ReportDataStatus';
 import ReportLayout, { ReportFilter, reportFilterMenuProps, reportFilterSelectSx } from '../../components/reports/ReportLayout';
 import { RelationRef } from '../../components/workspace/RelationsTable';
@@ -35,6 +36,12 @@ export function horizonFromSearch(params: URLSearchParams): number {
 
 export const DEADLINE_TYPES = ['technology', 'operating_system', 'application', 'hardware'] as const;
 type DeadlineType = (typeof DEADLINE_TYPES)[number];
+
+/** The types of `?type=` (one, or several comma separated), each once, in the order of the list. */
+export function typesFromSearch(params: URLSearchParams): DeadlineType[] {
+  const named = new Set((params.get('type') ?? '').split(',').map((part) => part.trim()));
+  return DEADLINE_TYPES.filter((option) => named.has(option));
+}
 type View = 'deadlines' | 'gaps';
 
 type ServerRef = { id: string; name: string; reference: string | null };
@@ -341,8 +348,8 @@ export default function EndOfSupportReportPage() {
   const [params, setParams] = useSearchParams();
   const view: View = params.get('view') === 'gaps' ? 'gaps' : 'deadlines';
   const horizon = horizonFromSearch(params);
-  const typeParam = params.get('type') ?? '';
-  const type = (DEADLINE_TYPES as readonly string[]).includes(typeParam) ? (typeParam as DeadlineType) : '';
+  // `?type=hardware,application`: the types ticked, in the order of the list; none: every type.
+  const types = useMemo(() => typesFromSearch(params), [params]);
 
   const setParam = (key: string, value: string | null) => {
     setParams((prev) => {
@@ -368,8 +375,8 @@ export default function EndOfSupportReportPage() {
   });
 
   const rows = useMemo(
-    () => (deadlines.data?.items ?? []).filter((row) => !type || row.type === type),
-    [deadlines.data, type],
+    () => (deadlines.data?.items ?? []).filter((row) => types.length === 0 || types.includes(row.type)),
+    [deadlines.data, types],
   );
 
   if (!allowed) return <ForbiddenPage resource="infrastructure" level="reader" />;
@@ -382,7 +389,7 @@ export default function EndOfSupportReportPage() {
       busy={active.isFetching}
       tableExport={{
         url: `${ENDPOINT}/export`,
-        params: view === 'gaps' ? { list: 'gaps' } : { list: 'deadlines', horizon_months: horizon, type },
+        params: view === 'gaps' ? { list: 'gaps' } : { list: 'deadlines', horizon_months: horizon, type: types.join(',') },
         fileBase: `end-of-support-${view}`,
       }}
       filters={(
@@ -398,20 +405,18 @@ export default function EndOfSupportReportPage() {
           </Tabs>
           {view === 'deadlines' && (
             <>
-              <ReportFilter label={t('pages.endOfSupport.filters.type')} width={180}>
-                <TextField
-                  select
+              <ReportFilter label={t('pages.endOfSupport.filters.type')} width={180} fixedWidth>
+                <MultiChoiceField<DeadlineType>
                   size="small"
-                  value={type}
-                  onChange={(event) => setParam('type', event.target.value || null)}
-                  SelectProps={{ displayEmpty: true, MenuProps: reportFilterMenuProps, inputProps: { 'aria-label': t('pages.endOfSupport.filters.type') } }}
+                  options={DEADLINE_TYPES}
+                  value={types}
+                  onChange={(next) => setParam('type', next.length > 0 ? DEADLINE_TYPES.filter((option) => next.includes(option)).join(',') : null)}
+                  getOptionLabel={(option) => t(`pages.endOfSupport.types.${option}`)}
+                  allLabel={t('pages.endOfSupport.filters.allTypes')}
+                  allChosenLabel={t('pages.endOfSupport.filters.allTypes')}
+                  ariaLabel={t('pages.endOfSupport.filters.type')}
                   sx={reportFilterSelectSx}
-                >
-                  <MenuItem value="" sx={drawerMenuItemSx}>{t('pages.endOfSupport.filters.allTypes')}</MenuItem>
-                  {DEADLINE_TYPES.map((option) => (
-                    <MenuItem key={option} value={option} sx={drawerMenuItemSx}>{t(`pages.endOfSupport.types.${option}`)}</MenuItem>
-                  ))}
-                </TextField>
+                />
               </ReportFilter>
               <ReportFilter label={t('pages.endOfSupport.filters.horizon')} width={140}>
                 <TextField

@@ -114,6 +114,8 @@ The Tasks grid shows all tasks across your organization.
   - **Low**: Blue
   - **Optional**: Green
 
+**Column filters**: **Priority**, **Phase**, **Assignee** and **Requestor** filter by their values, with a checkbox per value. A link or a remembered list that holds a text filter on one of these columns opens without it, except an **Equals** filter that matches a value of the list exactly: it opens as that value, ticked.
+
 **Default filter**: Active tasks are shown by default (`Open`, `In Progress`, `Pending`, `In Testing`). Include `Done` and `Cancelled` in the Status filter to see closed tasks.
 
 **Actions**:
@@ -465,8 +467,8 @@ The score appears in the metadata bar at the top of the workspace and as the **S
 **Status validation**: Project tasks cannot be marked as **Done** without logging time first. This ensures accurate project effort tracking.
 
 **Filtering**: The project Tasks tab includes filters for:
-- Status (All, Active, specific status)
-- Phase (All Phases, Project-level, specific phase)
+- Status: **All statuses**, or one or more statuses. **Active (not done)** ticks the four unfinished statuses at once
+- Phase: **All phases**, or one or more of **Project-level** and the project's phases
 
 ---
 

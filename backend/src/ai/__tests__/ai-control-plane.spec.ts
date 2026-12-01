@@ -3149,7 +3149,9 @@ async function testMcpAuditServiceReturnsSummariesWithoutPayloads() {
   );
 
   assert.equal(captured.params[0], 'tenant-1');
-  assert.equal(captured.params.includes(apiKeyId), true);
+  // The key filter takes one key or several: its ids are bound as one list.
+  assert.equal(captured.params.some((param: unknown) => Array.isArray(param) && param.includes(apiKeyId)), true);
+  assert.match(captured.sql, /run\.ai_api_key_id = ANY\(\$\d+::uuid\[\]\)/);
   assert.match(captured.sql, /tool\.surface = 'mcp'/);
   assert.doesNotMatch(captured.sql, /payload_json/);
   assert.equal(result.items[0].ai_api_key_id, apiKeyId);
@@ -7416,6 +7418,38 @@ async function testPhase136PredicateTargetingDrivesFetchScopeAndPriorityAtLeast(
   assert.equal(deriveServiceDeskTargetingFetchConfig(touchedTargeting).mode, 'agent_involved');
   assert.deepEqual(deriveServiceDeskTargetingFetchConfig(touchedTargeting).statusValues, ['new', 'processing_assigned', 'processing_planned', 'pending']);
 
+  // Several categories or entities (`in`) bound the fetch on all of them; one (`eq`, or an `in` of
+  // one) keeps the single id an older configuration reads.
+  const severalScopes = deriveServiceDeskTargetingFetchConfig(normalizeServiceDeskTargeting({
+    targeting: {
+      predicates: [
+        { field: 'category', operator: 'in', value: ['34', '35'] },
+        { field: 'entity', operator: 'eq', value: '12' },
+      ],
+    },
+  }));
+  assert.deepEqual([severalScopes.categoryIds, severalScopes.categoryId], [['34', '35'], null]);
+  assert.deepEqual([severalScopes.entityIds, severalScopes.entityId], [['12'], '12']);
+  const oneInScope = deriveServiceDeskTargetingFetchConfig(normalizeServiceDeskTargeting({
+    targeting: { predicates: [{ field: 'category', operator: 'in', value: ['34'] }] },
+  }));
+  assert.deepEqual([oneInScope.categoryIds, oneInScope.categoryId, oneInScope.entityIds, oneInScope.entityId], [['34'], '34', [], null]);
+  const severalConfig = queue.resolveScopeIngestionConfig({
+    ...definition,
+    scope_policy_json: {
+      ...(definition.scope_policy_json as Record<string, unknown>),
+      targeting: {
+        schema_version: 1,
+        combinator: 'and',
+        predicates: [
+          { field: 'created_at', operator: 'gte', value: { relative_hours: 48 } },
+          { field: 'category', operator: 'in', value: ['34', '35'] },
+        ],
+      },
+    },
+  } as any);
+  assert.deepEqual([severalConfig.categoryIds, severalConfig.categoryId], [['34', '35'], null], 'the ingestion reads every category');
+
   const mixedLegacyStatusTargeting = normalizeServiceDeskTargeting({
     targeting: {
       predicates: [
@@ -7811,6 +7845,81 @@ async function testPhase136PollerUsesPredicateDerivedScopeInsteadOfLegacyMode() 
   assert.equal(requestedScopes[0].mode, 'all_open');
   assert.equal(requestedScopes[0].categoryId, 'access');
   assert.ok(requestedScopes[0].lastChangedBefore, 'updated_at <= relative hours should derive lastChangedBefore');
+}
+
+async function testPollerBoundsTheListingOnEveryCategoryChosen() {
+  const { manager } = createMemoryManager();
+  const context = createContext(manager);
+  const queue = new AiAgentWorkQueueService();
+  const definition = await enableHelpdeskNewTicketsOnly(context, queue, { maxTicketsPerCycle: 3, maxProviderRequestsPerCycle: 3 });
+  definition.scope_policy_json = {
+    ...(definition.scope_policy_json as Record<string, unknown>),
+    mode: 'new_tickets_only',
+    targeting: {
+      schema_version: 1,
+      combinator: 'and',
+      predicates: [{ field: 'category', operator: 'in', value: ['access', 'network'] }],
+    },
+  };
+  await manager.getRepository(AiAgentDefinition).save(definition);
+  const requestedScopes: any[] = [];
+  const service = createHelpdeskIngestionService({
+    queue,
+    provider: {
+      listTicketsForScope: async (_context: unknown, input: any) => {
+        requestedScopes.push(input.scope);
+        return { ok: true, data: { tickets: [] }, evidence: [] };
+      },
+    },
+  });
+  await service.pollTenant(context);
+  assert.equal(requestedScopes.length, 1);
+  assert.equal(requestedScopes[0].categoryId, null);
+  assert.deepEqual(requestedScopes[0].categoryRootIds, ['access', 'network'], 'the listing is bounded on both categories');
+}
+
+async function testPreviewBoundsTheListingOnEveryCategoryChosen() {
+  const { manager } = createMemoryManager();
+  const context = createContext(manager);
+  const queue = new AiAgentWorkQueueService();
+  const definition = await enableHelpdeskNewTicketsOnly(context, queue, { maxTicketsPerCycle: 3, maxProviderRequestsPerCycle: 3 });
+  const requestedScopes: any[] = [];
+  const provider = {
+    listTicketsForScope: async (_context: unknown, input: any) => {
+      requestedScopes.push(input.scope);
+      return { ok: true, data: { tickets: [] }, evidence: [] };
+    },
+  };
+  const service = new AiAgentControlService(
+    {} as any,
+    {} as any,
+    {} as any,
+    { findEnabledTargets: async () => [] } as any,
+    { ticketing: async () => provider } as any,
+    queue,
+  );
+  const targeting = (mode: string) => ({
+    ...(definition.scope_policy_json as Record<string, unknown>),
+    mode,
+    targeting: {
+      schema_version: 1,
+      combinator: 'and',
+      predicates: [
+        { field: 'entity', operator: 'in', value: ['acme-helpdesk', 'acme-field'] },
+        { field: 'category', operator: 'in', value: ['access', 'network'] },
+        ...(mode === 'new_tickets_only' ? [{ field: 'created_at', operator: 'gte', value: { relative_hours: 24 } }] : []),
+      ],
+    },
+  });
+  // Both reads of the preview: new tickets and every open ticket.
+  await service.previewAgentTargeting(context, definition.id, { scope_policy_json: targeting('new_tickets_only') });
+  await service.previewAgentTargeting(context, definition.id, { scope_policy_json: targeting('all_open') });
+  assert.deepEqual(requestedScopes.map((scope) => scope.mode), ['new_tickets_only', 'all_open']);
+  for (const scope of requestedScopes) {
+    assert.deepEqual([scope.entityId, scope.categoryId], [null, null]);
+    assert.deepEqual(scope.entityRootIds, ['acme-helpdesk', 'acme-field'], 'the preview is bounded on both entities');
+    assert.deepEqual(scope.categoryRootIds, ['access', 'network'], 'the preview is bounded on both categories');
+  }
 }
 
 async function testPhase135TargetingPreviewUsesControlPlaneAgentInvolvedAndRejectsUnbounded() {
@@ -18739,6 +18848,8 @@ async function run() {
   await testPhase136StaleClosureCloseGateUsesTargetingOnly();
   await testPhase137TargetingOptionsAreProviderScopedAndCached();
   await testPhase136PollerUsesPredicateDerivedScopeInsteadOfLegacyMode();
+  await testPollerBoundsTheListingOnEveryCategoryChosen();
+  await testPreviewBoundsTheListingOnEveryCategoryChosen();
   await testPhase135TargetingPreviewUsesControlPlaneAgentInvolvedAndRejectsUnbounded();
   await testPhase135TargetStateSchedulingWakeOnChangeAndSelfWrite();
   await testPendingProposalOccupancyEmptyRunAndReplaceOnWrite();

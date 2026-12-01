@@ -357,7 +357,7 @@ async function testTables(runner: QueryRunner, f: Fixture): Promise<void> {
   await as(runner, admin.id, async (m) => {
     const inf = browserSubtree(f, f.inf);
     assert.equal(inf.length, 3, 'INF and its two centres');
-    const filters = R.reportFilterModels({ costCenterIds: inf, runBuild: null, analytics: [[f.axis2, f.category2]], withFte: false });
+    const filters = R.reportFilterModels({ costCenterIds: inf, runBuild: [], analytics: [[f.axis2, [f.category2]]], withFte: false });
     const address = { costCenter: f.inf, analytics: `${f.axis2}:${f.category2}` };
 
     // Comparison, every line type, cost center and dimension filters: L1 to L3.
@@ -396,7 +396,7 @@ async function testTables(runner: QueryRunner, f: Fixture): Promise<void> {
     assert.ok(groupedSheets.get('Parameters')!.some((row) => row[0] === 'Year grouping' && row[1] === 'Yes'));
 
     const infFr = browserSubtree(f, f.infFr);
-    const fteFilters = R.reportFilterModels({ costCenterIds: infFr, runBuild: null, analytics: [], withFte: false });
+    const fteFilters = R.reportFilterModels({ costCenterIds: infFr, runBuild: [], analytics: [], withFte: false });
     const flatPicked: T.ColumnSelection[] = [{ year: Y, metric: 'budget' }, { year: Y + 1, metric: 'budget' }];
     const fteAnswer = await screenAnswer(svc, m, f, admin, 'all', R.columnsCompareRequest({ selections: flatPicked, filters: fteFilters, measure: 'fte' }));
     const flat = T.columnsCompareTable({ selections: flatPicked, measure: 'fte', yearGrouping: false }, fteAnswer, LABELS);
@@ -441,7 +441,7 @@ async function testDeltaGroupTables(runner: QueryRunner, f: Fixture): Promise<vo
   const admin: Person = { id: f.persons.admin, isAdmin: true };
   await as(runner, admin.id, async (m) => {
     const inf = browserSubtree(f, f.inf);
-    const filters = R.reportFilterModels({ costCenterIds: inf, runBuild: null, analytics: [[f.axis2, f.category2]], withFte: false });
+    const filters = R.reportFilterModels({ costCenterIds: inf, runBuild: [], analytics: [[f.axis2, [f.category2]]], withFte: false });
     const address = { costCenter: f.inf, analytics: `${f.axis2}:${f.category2}` };
     const source = { year: Y, metric: 'budget' as const };
     const destination = { year: Y + 1, metric: 'budget' as const };
@@ -501,7 +501,7 @@ async function testDeltaGroupTables(runner: QueryRunner, f: Fixture): Promise<vo
     assert.ok(keptSheets.get('Parameters')!.some((row) => row[0] === 'Exclude accounts' && row[1] === '[7020] Support, Unassigned'), 'the excluded accounts by label');
 
     // Analytics on the second dimension, filtered on the first: L1 to L3 hold its value, the other INF lines none.
-    const analyticsFilters = R.reportFilterModels({ costCenterIds: inf, runBuild: null, analytics: [[f.axis1, f.category1]], withFte: false });
+    const analyticsFilters = R.reportFilterModels({ costCenterIds: inf, runBuild: [], analytics: [[f.axis1, [f.category1]]], withFte: false });
     const analyticsAnswer = await screenAnswer(svc, m, f, admin, 'all', R.analyticsRequest({ axisId: f.axis2, years, metric: 'budget', excludedIds: [], filters: analyticsFilters, measure: 'amount' }));
     const analytics = T.analyticsTable({ scope: 'all', years, metric: 'budget', measure: 'amount', dimension: f.axis2Name }, analyticsAnswer, LABELS);
     assert.deepEqual(new Set(analytics.rows.map((row) => row.group)), new Set([f.category2Name, L.analyticsUnassigned]));
@@ -600,7 +600,7 @@ async function testFteTables(runner: QueryRunner, f: Fixture): Promise<void> {
 
     // Staffing on the second dimension, under INF and with FTE: L1 to L3 hold its value. In French: the months too.
     const inf = browserSubtree(f, f.inf);
-    const axisFilters = R.reportFilterModels({ costCenterIds: inf, runBuild: null, analytics: [], withFte: true });
+    const axisFilters = R.reportFilterModels({ costCenterIds: inf, runBuild: [], analytics: [], withFte: true });
     const axisAnswer = await screenAnswer(svc, m, f, admin, 'opex', R.staffingRequest({ scope: 'opex', year: Y, metric: 'budget', group: { kind: 'axis', axisId: f.axis2 }, filters: axisFilters }));
     const byAxis = { groupHeader: f.axis2Name, groupLabels: { none: L.none_axis, unnamed: L.analyticsUnnamed }, compare: COMPARE };
     const axisTable = T.staffingTable(byAxis, axisAnswer, LABELS);
@@ -618,7 +618,7 @@ async function testFteTables(runner: QueryRunner, f: Fixture): Promise<void> {
 
     // Cost per FTE, the screen's default pairs (Y-1 and Y), under INF: one request per pair.
     const pairs = T.distinctColumns([{ year: Y, metric: 'budget' }, { year: Y - 1, metric: 'budget' }]);
-    const infFilters = R.reportFilterModels({ costCenterIds: inf, runBuild: null, analytics: [], withFte: false });
+    const infFilters = R.reportFilterModels({ costCenterIds: inf, runBuild: [], analytics: [], withFte: false });
     const costAnswers = [];
     for (const request of R.costPerFteRequests({ scope: 'all', columns: pairs, group: { kind: 'costCenter' }, filters: infFilters })) {
       costAnswers.push(await screenAnswer(svc, m, f, admin, 'all', request));
@@ -660,6 +660,92 @@ async function testFteTables(runner: QueryRunner, f: Fixture): Promise<void> {
     assert.match(rateFile.headers['Content-Disposition'], new RegExp(`filename="daily-rate-opex-item-${Y - 1}-budget-`));
   });
   console.log('  staffing (cost center, dimension, French months) and cost per FTE (two pairs, daily rate) equal the screen tables, totals add up: OK');
+}
+
+/**
+ * Several values per filter: the union of the picked nodes' subtrees, any of the kinds of spend, any
+ * of a dimension's values (and every filter at once); one Parameters row per filter, its values
+ * joined in the address order. L1 and L4 are run, L2 build; L4 holds a third value of the second
+ * dimension, L1 to L3 its first.
+ */
+async function testSeveralValues(runner: QueryRunner, f: Fixture): Promise<void> {
+  const svc = services();
+  const admin: Person = { id: f.persons.admin, isAdmin: true };
+  const q = (sql: string, params: unknown[]) => runner.query(sql, params);
+  await runner.query('SAVEPOINT several');
+  try {
+    await q(`UPDATE spend_items SET run_build = 'run' WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [f.tenantId, [f.lines.L1, f.lines.L4]]);
+    await q(`UPDATE spend_items SET run_build = 'build' WHERE tenant_id = $1 AND id = $2`, [f.tenantId, f.lines.L2]);
+    const category3 = (await q(`INSERT INTO analytics_categories (tenant_id, axis_id, name) VALUES ($1, $2, 'Third value') RETURNING id`, [f.tenantId, f.axis2]))[0].id as string;
+    await q(`INSERT INTO spend_item_analytics_values (tenant_id, item_id, axis_id, category_id) VALUES ($1, $2, $3, $4)`, [f.tenantId, f.lines.L4, f.axis2, category3]);
+    const budget = (label: keyof Fixture['lines']) => 100 * (['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7'].indexOf(label) + 1) + 0.25;
+    const sum = (...labels: Array<keyof Fixture['lines']>) => Math.round(labels.reduce((acc, label) => acc + budget(label) * 100, 0)) / 100;
+    const allLines = (await q(`SELECT id FROM spend_items WHERE tenant_id = $1`, [f.tenantId])).length;
+    assert.equal(allLines, 7, 'seven lines');
+
+    await as(runner, admin.id, async (m) => {
+      const years = [Y];
+      // The file against the screen's table for the same picks, and the lines it keeps.
+      const check = async (address: Record<string, string>, picks: R.ReportFilterPicks, expected: number, what: string) => {
+        const answer = await screenAnswer(svc, m, f, admin, 'all', R.trendRequest({
+          years, metrics: ['budget'], windowYears: [Y - 2, Y - 1, Y, Y + 1, Y + 2], filters: R.reportFilterModels(picks), measure: 'amount',
+        }));
+        const table = T.comparisonTable({ years, metrics: ['budget'], measure: 'amount' }, answer, LABELS);
+        assert.equal(table.rows[0][String(Y)], expected, `${what}: the lines kept`);
+        const file = await exportFile(svc.controller, m, f, admin, 'comparison', {
+          ...address, startYear: String(Y), endYear: String(Y), metrics: 'budget', format: 'xlsx', language: 'en',
+        });
+        const sheets = workbook(file.body());
+        assert.deepEqual(sheets.get(L.comparisonSheet)!.map(trim), written(table), `${what}: the file = the screen table`);
+        assert.match(file.headers['Content-Disposition'], new RegExp(`filename="comparison-all-${Y}-${Y}-\\d{4}-\\d{2}-\\d{2}\\.xlsx"`), `${what}: the file name names no filter`);
+        return sheets.get('Parameters')!.map(trim);
+      };
+      const inf = browserSubtree(f, f.inf);
+
+      // A node and a node under it: the union is the group's subtree, each node named once in the address order.
+      let parameters = await check({ costCenter: `${f.infFr},${f.inf}` }, { costCenterIds: inf, runBuild: [], analytics: [] }, sum('L1', 'L2', 'L3', 'L4'), 'nested nodes');
+      assert.ok(parameters.some((row) => row[0] === 'Cost center' && row[1] === 'INF-FR · INF-FR, INF · INF'), 'the nodes joined');
+      // Two sibling nodes: their two subtrees.
+      const siblings = [...browserSubtree(f, f.infFr), ...browserSubtree(f, f.infEs)];
+      await check({ costCenter: `${f.infFr},${f.infEs}` }, { costCenterIds: siblings, runBuild: [], analytics: [] }, sum('L1', 'L2', 'L3', 'L4'), 'sibling nodes');
+
+      // Run and build: L1, L2, L4; build and not set: the others.
+      parameters = await check({ runBuild: 'run,build' }, { costCenterIds: null, runBuild: ['run', 'build'], analytics: [] }, sum('L1', 'L2', 'L4'), 'run, build');
+      assert.ok(parameters.some((row) => row[0] === 'Run or build' && row[1] === 'Run, Build'), 'the kinds of spend joined');
+      parameters = await check({ runBuild: 'build,none' }, { costCenterIds: null, runBuild: ['build', 'none'], analytics: [] }, sum('L2', 'L3', 'L5', 'L6', 'L7'), 'build, not set');
+      assert.ok(parameters.some((row) => row[0] === 'Run or build' && row[1] === 'Build, Not set'));
+
+      // Two values of a dimension (the pair repeats the dimension): L1 to L4; with a value of none: every line.
+      const twoValues = { analytics: `${f.axis2}:${category3},${f.axis2}:${f.category2}` };
+      parameters = await check(twoValues, { costCenterIds: null, runBuild: [], analytics: [[f.axis2, [category3, f.category2]]] }, sum('L1', 'L2', 'L3', 'L4'), 'two values');
+      assert.ok(parameters.some((row) => row[0] === f.axis2Name && row[1] === `Third value, ${f.category2Name}`), 'the values joined');
+      parameters = await check(
+        { analytics: `${f.axis2}:${category3},${f.axis2}:none` },
+        { costCenterIds: null, runBuild: [], analytics: [[f.axis2, [category3, 'none']]] },
+        sum('L4', 'L5', 'L6', 'L7'),
+        'a value and no value',
+      );
+      assert.ok(parameters.some((row) => row[0] === f.axis2Name && row[1] === 'Third value, No value'));
+
+      // Every filter at once: each applies (L1 and L4 are run, under INF, on the two values).
+      parameters = await check(
+        { costCenter: `${f.inf},${f.infEs}`, runBuild: 'run', ...twoValues },
+        { costCenterIds: inf, runBuild: ['run'], analytics: [[f.axis2, [category3, f.category2]]] },
+        sum('L1', 'L4'),
+        'every filter',
+      );
+      assert.deepEqual(parameters.slice(1, 6), [
+        ['Line type', 'All'],
+        ['Measure', 'Amount'],
+        ['Cost center', 'INF · INF, INF-ES · INF-ES'],
+        ['Run or build', 'Run'],
+        [f.axis2Name, `Third value, ${f.category2Name}`],
+      ], 'one row per filter');
+    });
+  } finally {
+    await runner.query('ROLLBACK TO SAVEPOINT several');
+  }
+  console.log('  several values per filter: union of subtrees, any kind of spend, any value of a dimension, every filter at once, one Parameters row per filter: OK');
 }
 
 async function testLimited(runner: QueryRunner, f: Fixture): Promise<void> {
@@ -752,12 +838,20 @@ async function testRefused(runner: QueryRunner, f: Fixture): Promise<void> {
     ['comparison', { ...comparison, scope: 'opex,capex' }, /scope must be all, opex or capex/],
     ['comparison', { ...comparison, measure: 'days' }, /measure must be amount or fte/],
     ['comparison', { ...comparison, costCenter: missing }, /no such cost center/],
+    ['comparison', { ...comparison, costCenter: `${f.inf},${missing}` }, /no such cost center/],
+    ['comparison', { ...comparison, costCenter: 'INF' }, /costCenter must be cost center ids/],
+    ['comparison', { ...comparison, costCenter: `${f.inf},${f.inf}` }, /costCenter names a value twice/],
+    ['comparison', { ...comparison, costCenter: [f.inf, f.infFr] }, /costCenter must be given once/],
     ['comparison', { ...comparison, runBuild: 'both' }, /runBuild must be run, build or none/],
+    ['comparison', { ...comparison, runBuild: 'run,both' }, /runBuild must be run, build or none/],
+    ['comparison', { ...comparison, runBuild: 'run,none,run' }, /runBuild names a value twice/],
     ['comparison', { ...comparison, fte: 'without' }, /fte must be with/],
     ['comparison', { ...comparison, analytics: f.axis2 }, /analytics must read/],
     ['comparison', { ...comparison, analytics: `${missing}:none` }, /is not an enabled dimension/],
     ['comparison', { ...comparison, analytics: `${f.axis2}:${missing}` }, /is not a value of the dimension/],
-    ['comparison', { ...comparison, analytics: `${f.axis2}:none,${f.axis2}:none` }, /names a dimension twice/],
+    ['comparison', { ...comparison, analytics: `${f.axis2}:none,${f.axis2}:none` }, /analytics names a value twice/],
+    ['comparison', { ...comparison, analytics: `${f.axis2}:${f.category2},${f.axis2}:${f.category2.toUpperCase()}` }, /analytics names a value twice/],
+    ['comparison', { ...comparison, analytics: `${f.axis2}:${f.category2},${f.axis2}:${missing}` }, /is not a value of the dimension/],
     ['columns-compare', { selections: `${Y}-budget` }, /selections must read/],
     ['columns-compare', { selections: Array.from({ length: 11 }, () => `${Y}:budget`).join(',') }, /10 pairs at most/],
     ['columns-compare', { selections: `${Y}:budget`, yearGrouping: 'yes' }, /yearGrouping must be true or false/],
@@ -883,6 +977,7 @@ async function run() {
       await testTables(runner, f);
       await testDeltaGroupTables(runner, f);
       await testFteTables(runner, f);
+      await testSeveralValues(runner, f);
       await testLimited(runner, f);
       await testRefused(runner, f);
       await testAudit(runner, f);

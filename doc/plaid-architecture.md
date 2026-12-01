@@ -1387,7 +1387,10 @@ Current MCP behavior is deliberately read-only:
   `GET /ai/admin/mcp-audit` (administrators, with `facets` for the filters)
   return the journal, newest first: filters `user_id`, `api_key_id`,
   `capability_name`, `result` (`completed`, `refused`, `failed`), `from`, `to`,
-  paged by `limit` (1 to 200) and `offset`, with `has_more`. Each item carries
+  paged by `limit` (1 to 200) and `offset`, with `has_more`. `user_id`,
+  `api_key_id` and `result` take one value or several comma separated (an
+  unknown or repeated value answers 400); the key route reads only the calling
+  key's lines, whatever `api_key_id` says. Each item carries
   the message the client read (`error_message`, keys and tokens hidden) and,
   for a connection, the host of its redirect URI (`oauth_redirect_host`), as do
   the keys of `facets`

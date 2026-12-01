@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, EntityManager, Repository, SelectQueryBuilder } from 'typeorm';
 import { PortfolioProject } from '../portfolio-project.entity';
@@ -14,7 +14,7 @@ import {
   assertSetFilterModes,
   compileReferenceFilter,
 } from '../../common/ag-grid-filtering';
-import { PortfolioProjectsBaseService, ServiceOpts } from './portfolio-projects-base.service';
+import { PortfolioProjectsBaseService, PROJECT_STATUSES, ServiceOpts } from './portfolio-projects-base.service';
 import { projectInvolvesUsersSql } from './portfolio-report-filters';
 import { localTodayYmd } from './portfolio-timesheet.service';
 import { timelineStart } from './portfolio-timeline-start';
@@ -747,13 +747,19 @@ export class PortfolioProjectsListService extends PortfolioProjectsBaseService {
   }
 
   /**
-   * Get timeline/Gantt data for projects.
+   * Get timeline/Gantt data for projects: those of any of `categoryIds` (each a category of the
+   * tenant, else a 400) and of any of `statuses`, both read by `timelineFilters`.
    */
   async getTimelineData(
-    query: { months?: number; category?: string; status?: string[] },
+    query: { months?: number; categoryIds?: string[]; statuses?: string[] },
     opts?: ServiceOpts,
   ) {
     const mg = this.getManager(opts);
+    const categoryIds = query.categoryIds ?? [];
+    if (categoryIds.length > 0) {
+      const known: Array<{ id: string }> = await mg.query(`SELECT id FROM portfolio_categories WHERE tenant_id = app_current_tenant() AND id = ANY($1::uuid[])`, [categoryIds]);
+      if (known.length !== categoryIds.length) throw new BadRequestException('category: no such category.');
+    }
     const monthsBack = query.months || 3;
     // A calendar day, compared as a date: the time of day must not drop the projects that end on it.
     const startYmd = timelineStart(localTodayYmd(), monthsBack);
@@ -780,14 +786,14 @@ export class PortfolioProjectsListService extends PortfolioProjectsBaseService {
       sql += ` AND ${projectParticipantCondition('p', `$${params.length}`)}`;
     }
 
-    if (query.category) {
-      params.push(query.category);
-      sql += ` AND p.category_id = $${params.length}`;
+    if (categoryIds.length > 0) {
+      params.push(categoryIds);
+      sql += ` AND p.category_id = ANY($${params.length}::uuid[])`;
     }
 
-    if (query.status?.length) {
-      params.push(query.status);
-      sql += ` AND p.status = ANY($${params.length})`;
+    if (query.statuses?.length) {
+      params.push(query.statuses);
+      sql += ` AND p.status = ANY($${params.length}::text[])`;
     }
 
     sql += ` ORDER BY COALESCE(p.planned_start, p.actual_start) ASC`;
@@ -827,4 +833,32 @@ export class PortfolioProjectsListService extends PortfolioProjectsBaseService {
       viewStart: startYmd,
     };
   }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The planning timeline's filters as the route receives them: `category=<id>,…` (one id as before,
+ * or several comma separated) and `status`, one value (a string) or repeated keys (an array). A
+ * malformed, unknown or repeated value is a 400.
+ */
+export function timelineFilters(raw: { category?: unknown; status?: unknown }): { categoryIds: string[]; statuses: string[] } {
+  let categoryIds: string[] = [];
+  if (raw.category !== undefined) {
+    if (typeof raw.category !== 'string') throw new BadRequestException('category must be given once.');
+    categoryIds = raw.category.split(',').map((part) => part.trim()).filter(Boolean).map((id) => {
+      if (!UUID.test(id)) throw new BadRequestException('category must be category ids.');
+      return id.toLowerCase();
+    });
+    if (new Set(categoryIds).size !== categoryIds.length) throw new BadRequestException('category names a value twice.');
+  }
+  const rawStatuses = raw.status === undefined ? [] : Array.isArray(raw.status) ? raw.status : [raw.status];
+  const statuses = rawStatuses.map((status) => {
+    if (typeof status !== 'string' || !(PROJECT_STATUSES as string[]).includes(status)) {
+      throw new BadRequestException(`status must be one of ${PROJECT_STATUSES.join(', ')}.`);
+    }
+    return status;
+  });
+  if (new Set(statuses).size !== statuses.length) throw new BadRequestException('status names a value twice.');
+  return { categoryIds, statuses };
 }

@@ -65,10 +65,10 @@ Chaque sélecteur de colonne ou de métrique propose les colonnes budgétaires a
 
 Les rapports budgétaires (**Top lignes**, **Top hausse / baisse**, **Comparaison budgétaire**, **Comparaison de colonnes budgétaires**, **Comptes de consolidation** et **Dimensions analytiques**), **Effectifs par mois** et **Coût par ETP** peuvent être restreints à une partie du budget avec ces filtres :
 
-- **Centre de coûts** : choisissez un centre de coûts ou un groupe. Un groupe inclut tout ce qui se trouve en dessous, y compris les centres de coûts désactivés, car leurs lignes appartiennent toujours au groupe. **Tous les centres de coûts** retire le filtre. Voir [Centres de coûts](cost-centers.md).
-- **Run ou build** : **Tous**, **Run**, **Build**, ou **Non défini** pour les lignes qui n'ont ni l'un ni l'autre.
+- **Centre de coûts** : cochez un ou plusieurs centres de coûts ou groupes. Un groupe coché inclut tout ce qui se trouve en dessous, y compris les centres de coûts désactivés, car leurs lignes appartiennent toujours au groupe. **Tous les centres de coûts** retire le filtre. Voir [Centres de coûts](cost-centers.md).
+- **Run ou build** : cochez **Run**, **Build** ou **Non défini** (les lignes qui n'ont ni l'un ni l'autre), seuls ou ensemble. **Tous** retire le filtre.
 - **Lignes** : **Toutes les lignes** ou **Lignes avec ETP**. **Lignes avec ETP** garde les lignes budgétaires qui déclarent des ETP dans au moins une colonne budgétaire, toutes années confondues. Le filtre fonctionne avec les deux mesures. Un rapport en montants restreint à **Lignes avec ETP** compare par exemple les montants Budget et Réalisé des lignes budgétaires de personnel. Le montant Réalisé couvre l'ensemble de la ligne budgétaire.
-- **Dimensions analytiques** : un filtre par dimension, au nom de la dimension. La dimension par défaut s'affiche comme **Dimension analytique** tant qu'elle n'est pas renommée. Choisissez une valeur, **Aucune valeur** pour les lignes sans valeur sur cette dimension, ou **Toutes** pour retirer le filtre. Chaque filtre propose les valeurs que portent les lignes du rapport. Voir [Dimensions analytiques](analytics.md).
+- **Dimensions analytiques** : un filtre par dimension, au nom de la dimension. La dimension par défaut s'affiche comme **Dimension analytique** tant qu'elle n'est pas renommée. Cochez une ou plusieurs valeurs, et **Aucune valeur** pour les lignes sans valeur sur cette dimension. **Toutes** retire le filtre. Chaque filtre propose les valeurs que portent les lignes du rapport. Voir [Dimensions analytiques](analytics.md).
 
 Quand les filtres apparaissent :
 
@@ -81,7 +81,7 @@ Quand les filtres apparaissent :
 Fonctionnement :
 
 - Les filtres s'appliquent avant tout total. Les montants, les parts, les graphiques et les totaux ne couvrent que les lignes retenues.
-- Les filtres sur plusieurs dimensions se combinent : une ligne doit correspondre à chacun d'eux.
+- Dans un même filtre, une ligne est retenue si elle correspond à l'une des valeurs cochées. Les filtres se combinent : une ligne doit correspondre à chacun d'eux.
 - Les listes de lignes budgétaires, de comptes et de valeurs à exclure continuent de proposer toutes les lignes budgétaires.
 - Fermé, un champ d'exclusion nomme ce qu'il écarte, et se termine par **+N** quand les noms ne tiennent pas. Ouvert, il liste d'abord les éléments exclus, sous un champ de recherche.
 - L'adresse de la page conserve les filtres (`?costCenter=`, `?runBuild=`, `?fte=with` et `?analytics=`) : un lien enregistré en favori ou partagé ouvre le rapport déjà restreint. Un lien qui désigne une dimension désactivée ou supprimée depuis ignore cette partie.
@@ -592,7 +592,7 @@ Kadratis construit le fichier du tableau à partir des mêmes chiffres que l'éc
 - **Valeurs** : les montants gardent leurs centimes, les ETP et les jours leurs décimales, les parts sont des pourcentages. L'écran les arrondit pour la lecture ; le fichier garde les valeurs, si bien qu'une somme dans Excel correspond au rapport.
 - **Ordre** : les lignes suivent l'ordre propre du rapport. Un tri cliqué dans un en-tête de colonne reste à l'écran.
 - **Langue** : les en-têtes, les noms de groupe (« Aucun centre de coûts ») et les dates suivent la langue de votre écran. Un fichier CSV prend aussi le séparateur et la marque décimale de cette langue (voir [Fichiers CSV et Excel](csv-files.md)).
-- **Excel** : une feuille par tableau, avec les lignes de total en gras après les données. Un tri ou un filtre dans Excel laisse les totaux en place. Une dernière feuille, **Paramètres**, liste les filtres appliqués, la date et l'heure de l'export dans votre fuseau horaire, et votre nom.
+- **Excel** : une feuille par tableau, avec les lignes de total en gras après les données. Un tri ou un filtre dans Excel laisse les totaux en place. Une dernière feuille, **Paramètres**, liste les filtres appliqués avec chaque valeur cochée, la date et l'heure de l'export dans votre fuseau horaire, et votre nom.
 - **Accès limité aux données** : pour une personne dont l'[accès aux données](data-access.md) est limité, le fichier compte les lignes qu'elle voit et ne contient aucune ligne de total. La feuille **Paramètres** indique **Calculé sur vos accès**.
 
 Chaque export de tableau est enregistré dans le [journal d'audit](audit-log.md).

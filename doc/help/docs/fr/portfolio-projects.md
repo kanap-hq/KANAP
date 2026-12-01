@@ -213,8 +213,8 @@ L'onglet **Tâches** est la file d'exécution du projet. Le badge de l'onglet af
 - les tâches créées ici sont liées automatiquement au projet
 - **Ajouter une tâche** est proposé aux personnes qui créent des tâches (`tasks:member`) et contribuent au projet (`portfolio_projects:contributor`). Un Contributeur métier ne contribue qu'aux projets auxquels il participe.
 - les tâches peuvent également être créées depuis une phase du planning, ce qui les lie à la fois au projet et à la phase sélectionnée
-- l'onglet prend en charge le filtrage par statut et par phase
-- la vue par défaut des tâches se concentre sur le travail actif en masquant les éléments terminés et annulés
+- les filtres **Statut** et **Phase** acceptent chacun une ou plusieurs valeurs ; **Actifs (non terminés)**, en tête de la liste des statuts, coche d'un coup les quatre statuts non terminés
+- l'onglet s'ouvre sur tous les statuts et toutes les phases
 
 Cet onglet sert à gérer les tâches liées au projet en contexte, pas à remplacer l'espace de travail complet des tâches. Ouvrir une tâche vous emmène vers son propre espace de travail, où le détail spécifique à la tâche et l'enregistrement du temps continuent.
 

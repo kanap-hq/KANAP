@@ -304,7 +304,7 @@ Das **MCP-Protokoll**, eingeklappt am Ende der Seite, listet jeden Werkzeugaufru
 - **Ergebnis**: **Erfolgreich**, **Abgelehnt** oder **Fehlgeschlagen**, mit der Ursache neben einer Ablehnung oder einem Fehler (zum Beispiel *Der Server ist schreibgeschützt*, *Der Schlüssel erlaubt dieses Tool nicht*, *Widerrufener Schlüssel*)
 - **Dauer**: ein Strich, wenn sie unbekannt ist
 
-Filtern Sie die Liste nach **Person**, **Schlüssel oder Verbindung**, **Ergebnis** und **Zeitraum** (letzte 24 Stunden, letzte 7 Tage, letzte 30 Tage oder gesamter Zeitraum). Sie zeigt 25 Aufrufe pro Seite. Mit **Zurück** und **Weiter** wechseln Sie zwischen den Seiten.
+Filtern Sie die Liste nach **Person**, **Schlüssel oder Verbindung** und **Ergebnis**, jeweils mit einem oder mehreren angehakten Werten, und nach **Zeitraum** (letzte 24 Stunden, letzte 7 Tage, letzte 30 Tage oder gesamter Zeitraum). Sie zeigt 25 Aufrufe pro Seite. Mit **Zurück** und **Weiter** wechseln Sie zwischen den Seiten.
 
 Klicken Sie auf eine Zeile, um die Argumente des Aufrufs zu sehen, gekürzt. Bei einer Ablehnung oder einem Fehler zeigt die Zeile den Grund; die vollständige Ursache sehen die Person, die den Aufruf gemacht hat, und ein Administrator. Geheime Werte erscheinen als *Ausgeblendet*.
 

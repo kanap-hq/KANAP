@@ -65,10 +65,10 @@ Jede Spalten- oder Kennzahlauswahl bietet die Budgetspalten an, die Ihre Organis
 
 Die Budgetberichte (**Top-Zeilen**, **Top Anstieg / Rückgang**, **Budgetvergleich**, **Budgetspaltenvergleich**, **Konsolidierungskonten** und **Analysedimensionen**), **Personal nach Monat** und **Kosten pro VZÄ** lassen sich mit diesen Filtern auf einen Teil des Budgets eingrenzen:
 
-- **Kostenstelle**: Wählen Sie eine Kostenstelle oder eine Gruppe. Eine Gruppe umfasst alles, was darunter liegt, einschließlich deaktivierter Kostenstellen, da deren Zeilen weiterhin zur Gruppe gehören. **Alle Kostenstellen** entfernt den Filter. Siehe [Kostenstellen](cost-centers.md).
-- **Run oder Build**: **Alle**, **Run**, **Build** oder **Nicht festgelegt** für die Zeilen, die keines von beiden haben.
+- **Kostenstelle**: Haken Sie eine oder mehrere Kostenstellen oder Gruppen an. Eine angehakte Gruppe umfasst alles, was darunter liegt, einschließlich deaktivierter Kostenstellen, da deren Zeilen weiterhin zur Gruppe gehören. **Alle Kostenstellen** entfernt den Filter. Siehe [Kostenstellen](cost-centers.md).
+- **Run oder Build**: Haken Sie **Run**, **Build** oder **Nicht festgelegt** (die Zeilen, die keines von beiden haben) an, einzeln oder zusammen. **Alle** entfernt den Filter.
 - **Zeilen**: **Alle Zeilen** oder **Zeilen mit VZÄ**. **Zeilen mit VZÄ** behält die Budgetzeilen, die in mindestens einer Budgetspalte eines beliebigen Jahres VZÄ melden. Der Filter wirkt mit beiden Messgrößen. Ein Betragsbericht, der auf **Zeilen mit VZÄ** eingegrenzt ist, vergleicht zum Beispiel die Beträge von Budget und Ist-Werte der Personalzeilen. Die Ist-Werte umfassen die ganze Budgetzeile.
-- **Analysedimensionen**: ein Filter pro Dimension, nach ihr benannt. Die Standarddimension erscheint als **Analysedimension**, bis sie umbenannt wird. Wählen Sie einen Wert, **Kein Wert** für die Zeilen ohne Wert in dieser Dimension oder **Alle**, um den Filter zu entfernen. Jeder Filter bietet die Werte an, die die Zeilen des Berichts tragen. Siehe [Analysedimensionen](analytics.md).
+- **Analysedimensionen**: ein Filter pro Dimension, nach ihr benannt. Die Standarddimension erscheint als **Analysedimension**, bis sie umbenannt wird. Haken Sie einen oder mehrere Werte an, und **Kein Wert** für die Zeilen ohne Wert in dieser Dimension. **Alle** entfernt den Filter. Jeder Filter bietet die Werte an, die die Zeilen des Berichts tragen. Siehe [Analysedimensionen](analytics.md).
 
 Wann die Filter erscheinen:
 
@@ -81,7 +81,7 @@ Wann die Filter erscheinen:
 So funktionieren sie:
 
 - Die Filter wirken vor jeder Summe. Beträge, Anteile, Diagramme und Summen umfassen nur die verbleibenden Zeilen.
-- Filter in mehreren Dimensionen werden kombiniert: Eine Zeile muss jedem von ihnen entsprechen.
+- Innerhalb eines Filters bleibt eine Zeile, wenn sie einem der angehakten Werte entspricht. Die Filter werden kombiniert: Eine Zeile muss jedem von ihnen entsprechen.
 - Die Listen der auszuschließenden Budgetzeilen, Konten und Werte bieten weiterhin alle Zeilen an.
 - Geschlossen nennt ein Ausschlussfeld, was es auslässt, und endet mit **+N**, wenn die Namen nicht hineinpassen. Geöffnet listet es zuerst die ausgeschlossenen Einträge auf, unter einem Suchfeld.
 - Die Seitenadresse speichert die Filter (`?costCenter=`, `?runBuild=`, `?fte=with` und `?analytics=`), sodass ein gespeicherter oder geteilter Link den Bericht bereits eingegrenzt öffnet. Nennt ein Link eine inzwischen deaktivierte oder gelöschte Dimension, wird dieser Teil ignoriert.
@@ -592,7 +592,7 @@ Kadratis erstellt die Tabellendatei aus denselben Zahlen wie die Oberfläche, mi
 - **Werte**: Beträge behalten ihre Cents, VZÄ und Tage ihre Nachkommastellen, Anteile sind Prozentwerte. Die Oberfläche rundet sie zum Lesen; die Datei behält die Werte, sodass eine Summe in Excel dem Bericht entspricht.
 - **Reihenfolge**: Die Zeilen folgen der eigenen Reihenfolge des Berichts. Eine Sortierung per Klick auf einen Spaltenkopf bleibt auf dem Bildschirm.
 - **Sprache**: Die Spaltenköpfe, die Gruppennamen („Keine Kostenstelle“) und die Datumsangaben folgen der Sprache Ihres Bildschirms. Eine CSV-Datei übernimmt auch das Trennzeichen und das Dezimalzeichen dieser Sprache (siehe [CSV- und Excel-Dateien](csv-files.md)).
-- **Excel**: ein Blatt pro Tabelle, mit den Summenzeilen fett nach den Daten. Eine Sortierung oder ein Filter in Excel lässt die Summen an ihrem Platz. Ein letztes Blatt, **Parameter**, nennt die angewendeten Filter, Datum und Uhrzeit des Exports in Ihrer Zeitzone und Ihren Namen.
+- **Excel**: ein Blatt pro Tabelle, mit den Summenzeilen fett nach den Daten. Eine Sortierung oder ein Filter in Excel lässt die Summen an ihrem Platz. Ein letztes Blatt, **Parameter**, nennt die angewendeten Filter mit jedem angehakten Wert, Datum und Uhrzeit des Exports in Ihrer Zeitzone und Ihren Namen.
 - **Begrenzter Datenzugriff**: Für eine Person mit begrenztem [Datenzugriff](data-access.md) zählt die Datei die Zeilen, die sie sieht, und enthält keine Summenzeile. Das Blatt **Parameter** nennt **Auf Ihre Zugriffsrechte berechnet**.
 
 Jeder Tabellenexport wird im [Audit-Protokoll](audit-log.md) aufgezeichnet.
