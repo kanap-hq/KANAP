@@ -117,7 +117,8 @@
       },
       "dataAccess": "Datenzugriff",
       "email": "E-Mail",
-      "security": "Sicherheit"
+      "security": "Sicherheit",
+      "configurationFile": "Konfigurationsdatei"
     },
     "platform": {
       "tenants": "Mandanten",

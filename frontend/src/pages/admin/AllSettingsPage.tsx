@@ -40,7 +40,7 @@ export function normalizeSearchText(text: string): string {
 }
 
 /** The settings pages the person may open here, as the menu decides: no server call. */
-function useOpenableSettingsPages(): { pages: SettingsPageEntry[]; mode: DeploymentMode } {
+export function useOpenableSettingsPages(): { pages: SettingsPageEntry[]; mode: DeploymentMode } {
   const { hasLevel, claims, profile } = useAuth();
   const dataAccessLimited = useDataAccessLimited();
   const { config, isSingleTenant } = useFeatures();

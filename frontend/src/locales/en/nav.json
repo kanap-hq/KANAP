@@ -117,7 +117,8 @@
       },
       "dataAccess": "Data access",
       "email": "Email",
-      "security": "Security"
+      "security": "Security",
+      "configurationFile": "Configuration file"
     },
     "platform": {
       "tenants": "Tenants",
