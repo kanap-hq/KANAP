@@ -1374,6 +1374,7 @@ export class KnowledgeService {
   /**
    * The libraries of `libraryIds` this person manages, by the rule of the library settings
    * (`assertLibraryManageable`: `can_manage` of the library's view), in one read for all of them.
+   * A deleted library is managed by the knowledge administrators alone.
    */
   async manageableLibraryIds(
     manager: EntityManager,
@@ -1384,7 +1385,14 @@ export class KnowledgeService {
     const normalizedUserId = String(userId || '').trim();
     if (wanted.size === 0 || !normalizedUserId) return new Set();
     const views = await this.listLibrariesWithAccess(manager, normalizedUserId);
-    return new Set(views.filter((view) => view.can_manage && wanted.has(String(view.id).toLowerCase())).map((view) => String(view.id).toLowerCase()));
+    const managed = new Set(views.filter((view) => view.can_manage && wanted.has(String(view.id).toLowerCase())).map((view) => String(view.id).toLowerCase()));
+    // A deleted library has no owner or member left: it stays with those who manage every library.
+    const existing = new Set(views.map((view) => String(view.id).toLowerCase()));
+    const deleted = [...wanted].filter((id) => !existing.has(id));
+    if (deleted.length > 0 && this.hasPermissionLevel((await this.getKnowledgeLevelForUser(manager, normalizedUserId)) || undefined, 'admin')) {
+      deleted.forEach((id) => managed.add(id));
+    }
+    return managed;
   }
 
   /**

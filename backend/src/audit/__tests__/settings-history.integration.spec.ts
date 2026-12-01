@@ -337,6 +337,19 @@ async function testManagedLibrary(tenantId: string, admin: Person) {
   assert.deepEqual(owners.items.map((item) => item.id), [id], 'the person who manages it reads the changes of their library, and of no other');
   const admins = await read(tenantId, admin, 'knowledge.library', 'organization');
   assert.ok(admins.items.some((item) => item.id === id), 'a knowledge administrator, who manages every library, reads them');
+
+  const deletion = await seed(tenantId, async (runner) => {
+    await runner.query(`DELETE FROM document_library_members WHERE library_id = $1`, [library]);
+    await runner.query(`DELETE FROM document_libraries WHERE id = $1`, [library]);
+    return writeAuditLog(runner.manager, {
+      table: 'document_libraries', recordId: library, action: 'delete',
+      before: { name: 'Restricted library', owner_user_id: owner.id, reader_user_ids: [member.id] }, after: null, userId: admin.id,
+    });
+  });
+  const afterDeletion = await read(tenantId, admin, 'knowledge.library', 'organization');
+  assert.ok([id, deletion].every((entry) => afterDeletion.items.some((item) => item.id === entry)), 'a knowledge administrator still reads the rows of a deleted library');
+  assert.deepEqual((await read(tenantId, owner, 'knowledge.library', 'organization')).items, [], 'its former owner no longer reads them');
+  assert.deepEqual((await read(tenantId, member, 'knowledge.library', 'organization')).items, [], 'nor does its former member');
 }
 
 /** A creation that sets only empty values stays an entry of a page whose label no other page reads. */
