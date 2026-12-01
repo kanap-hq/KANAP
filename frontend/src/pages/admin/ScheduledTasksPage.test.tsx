@@ -73,6 +73,15 @@ describe('ScheduledTasksPage', () => {
     expect(getComputedStyle(screen.getByRole('columnheader', { name: 'Name' })).borderBottomColor).toBe(separator.style.color);
   });
 
+  it('keeps the status on one line in a column wide enough for its longest label', async () => {
+    task = { ...TASK, last_run_at: null, last_status: null, last_duration_ms: null } as unknown as typeof TASK;
+    renderPage();
+    const label = await screen.findByText('Never run');
+    expect(getComputedStyle(label).whiteSpace).toBe('nowrap');
+    const statusColumn = label.closest('table')!.querySelectorAll('col')[4] as HTMLElement;
+    expect(parseInt(statusColumn.style.width, 10)).toBeGreaterThanOrEqual(160);
+  });
+
   it('turns a task off by itself and says it is saved', async () => {
     vi.mocked(api.patch).mockImplementation(async (_url: string, body: any) => {
       task = { ...task, ...body };

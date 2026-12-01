@@ -60,7 +60,7 @@ function StatusDot({ status, t, mode }: { status: string | null; t: (key: string
   return (
     <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
       <StatusDotCircle color={getDotColor(colorKey, mode)} />
-      <Typography variant="body2" sx={{ color: getDotColor(colorKey, mode), fontWeight: 500, fontSize: '0.8125rem' }}>{label}</Typography>
+      <Typography variant="body2" sx={{ color: getDotColor(colorKey, mode), fontWeight: 500, fontSize: '0.8125rem', whiteSpace: 'nowrap' }}>{label}</Typography>
     </Box>
   );
 }
@@ -85,7 +85,8 @@ const quietLineSx = { fontSize: 12, color: 'kanap.text.tertiary', mt: 0.25 } as 
  * Fixed column widths: a refusal wraps in its cell and the columns never move (the name takes the rest).
  * The rows have different heights, so a visible line (`kanap.border.default`) separates them.
  */
-const COLUMN_WIDTHS = [undefined, 190, 90, 170, 120, 84] as const;
+// The status column holds its longest label on one line ("Nunca ejecutada", "Fehlgeschlagen").
+const COLUMN_WIDTHS = [undefined, 170, 90, 170, 160, 84] as const;
 
 /** Removes the change kept for `name` once the server answered it, unless another one replaced it since. */
 function settle<T>(set: React.Dispatch<React.SetStateAction<Record<string, T>>>, name: string, value: T) {
