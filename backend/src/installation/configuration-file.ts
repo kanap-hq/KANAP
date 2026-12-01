@@ -21,8 +21,8 @@ import { InstallationSettingSource, InstallationSettingValue, ResolvedDomain, Re
  *   environment;
  * - the value of a `secret` or `credentialsInValue` variable, of a family of variables, and of a
  *   secret entered on the screen: only whether one applies (`masked`, `source`);
- * - in any other value, what comes before the last `@` once a `:` precedes it (the user and the
- *   password of an address, whatever its form).
+ * - in any other value, an address beyond its origin (`withoutCredentials`): its user, password,
+ *   path and query, where a key or a signature may sit.
  *
  * Shown: the `operator` variables of the mode, and a former name (`deprecated`) while the file
  * still sets it. The `build`, `tooling` and `internal` variables are left out: the operator does
@@ -36,7 +36,11 @@ export type ConfigurationFileVariable = {
   description: Record<EnvLanguage, string>;
   /** `file`: set in the file; `database`: entered on the screen; `default`: neither. */
   source: InstallationSettingSource;
-  /** The value is never shown: only whether one applies (`source` is not `default`). */
+  /**
+   * A secret, an address with credentials (`credentialsInValue`), a family of variables or a
+   * secret entered on the screen: the value is never sent, only whether one applies (`source` is
+   * not `default`).
+   */
   masked: boolean;
   /** The value that applies, as text; always null when masked, null when unknown or unset. */
   value: string | null;
@@ -88,15 +92,48 @@ function familySet(env: NodeJS.ProcessEnv, variable: EnvVariable): boolean {
   return Object.keys(env).some((name) => pattern.test(name) && fileText(env, name) !== null);
 }
 
+/** What stands for a part of a value that is not shown. */
+const HIDDEN = '***';
+
+/** An address with a scheme: `https://…`, `postgres://…`, and the forms a URL parser still reads (`https:\\…`, `https:host`). */
+const SCHEME_ADDRESS = /^(?:[a-z][a-z0-9+.-]*:[/\\]|https?:)/i;
+/** An address inside a longer text (`see https://…`). */
+const EMBEDDED_ADDRESS = /[a-z0-9+.-]:[/\\]/i;
+
+/** One element of a value: an address shows its origin only, an element carrying `@` nothing. */
+function shownElement(element: string): string {
+  if (element === '') return element;
+  if (SCHEME_ADDRESS.test(element)) {
+    // A user, a password, a path or a query may carry a key: only the origin leaves. An `@`
+    // anywhere may be a user the parser reads as the host (`https://user:1234/x@host`).
+    if (element.includes('@')) return HIDDEN;
+    let url: URL;
+    try {
+      url = new URL(element);
+    } catch {
+      return HIDDEN;
+    }
+    if (url.protocol === 'http:' || url.protocol === 'https:') return url.origin;
+    return url.host ? `${url.protocol}//${url.host}` : HIDDEN;
+  }
+  if (EMBEDDED_ADDRESS.test(element) || element.includes('@')) return HIDDEN;
+  return element;
+}
+
 /**
- * Hides the user and the password an address may carry: everything before the last `@`, once a
- * `:` comes before it (`https://user:pass@host`, `user:pass@host`, a list of addresses). Text
- * without both is returned as it is (an e-mail address, a sender `Name <a@b>`).
+ * A value as the page may show it, element by element for a list (commas): an address keeps its
+ * origin only (scheme, host, port), an element carrying `@` without being shown as an address is
+ * hidden (`TOKEN@s3.internal:9000`), the rest is left as it is.
  */
 export function withoutCredentials(text: string): string {
-  const at = text.lastIndexOf('@');
-  if (at <= 0 || !text.slice(0, at).includes(':')) return text;
-  return `***${text.slice(at)}`;
+  return text
+    .split(',')
+    .map((part) => {
+      const element = part.trim();
+      const shown = shownElement(element);
+      return part.replace(element, () => shown);
+    })
+    .join(',');
 }
 
 const DURATION_UNITS: ReadonlyArray<[string, number]> = [['d', 86_400], ['h', 3_600], ['m', 60]];

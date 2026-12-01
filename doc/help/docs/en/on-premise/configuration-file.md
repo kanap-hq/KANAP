@@ -38,7 +38,7 @@ The server never sends these values to the page:
 
 - secrets (keys, passwords, `JWT_SECRET`, `AWS_SECRET_ACCESS_KEY`, `SMTP_PASSWORD`, ...), whether set in the file or entered on a page: the line says **Set** or **Not set**;
 - addresses that carry a user and a password (`DATABASE_URL`): **Set** or **Not set** as well;
-- in any other value, the user and password of an address: they are replaced by `***`.
+- in any other value, everything of an address but its origin (scheme, host and port): no user, password, path or query, where a key or a signature may sit. An address the page cannot show that way (with a user, or without a scheme and with an `@`) is replaced by `***`.
 
 Variables Kadratis does not know are never listed, whatever the environment of the server holds.
 

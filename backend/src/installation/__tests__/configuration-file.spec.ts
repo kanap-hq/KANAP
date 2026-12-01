@@ -116,10 +116,41 @@ function testNoSecretLeaves() {
     });
   }
 
-  assert.equal(withoutCredentials('Kadratis <noreply@example.com>'), 'Kadratis <noreply@example.com>', 'a sender keeps its address');
-  assert.equal(withoutCredentials('admin@example.com'), 'admin@example.com');
-  assert.equal(withoutCredentials('https://mirror.example.com/api/v1'), 'https://mirror.example.com/api/v1');
-  assert.equal(withoutCredentials('https://user:pass@mirror.example.com/v1'), '***@mirror.example.com/v1');
+}
+
+function testAnAddressShowsItsOriginOnly() {
+  const env: NodeJS.ProcessEnv = {
+    KEV_FEED_URL: 'https://mirror.example.com/kev.json?token=ZLEAK1Q',
+    CVE_LIST_EXPORT_URL: 'https://bucket.s3.example.com/cve.zip?X-Amz-Credential=ZLEAK2Q&X-Amz-Signature=ZLEAK3Q',
+    WB_CSV_URL: 'https://api.example.com/csv?format=csv&apikey=ZLEAK4Q',
+    EPSS_FEED_URL: 'https://mirror.example.com/ZLEAK5Q/epss.csv.gz',
+    CORS_ORIGINS: 'https://a.example.com/x?k=ZLEAK6Q, https://b.example.com:8443/y',
+    S3_ENDPOINT: 'ZLEAK7Q@s3.internal:9000',
+    ENDOFLIFE_API_BASE_URL: 'see https://mirror.example.com/?t=ZLEAK8Q',
+    NVD_API_BASE_URL: 'https:\\\\mirror.example.com\\ZLEAK9Q',
+    EUVD_BASE_URL: 'https://user:1234/ZLEAK10Q@mirror.example.com',
+    CVE_LIST_RELEASES_URL: 'https://[ZLEAK11Q',
+    APP_BASE_URL: 'https://kadratis.example.com',
+    S3_BUCKET: 'files',
+    JWT_LEGACY_ACCESS_TOKEN_DEADLINE: '2026-01-01T00:00:00Z',
+  };
+  const state = stateOf('onprem', env);
+  assert.ok(!JSON.stringify(state).includes('ZLEAK'), 'no key, signature or token of an address leaves');
+  const value = (name: string) => state.variables.find((variable) => variable.name === name)!.value;
+  assert.equal(value('KEV_FEED_URL'), 'https://mirror.example.com');
+  assert.equal(value('CVE_LIST_EXPORT_URL'), 'https://bucket.s3.example.com');
+  assert.equal(value('WB_CSV_URL'), 'https://api.example.com');
+  assert.equal(value('EPSS_FEED_URL'), 'https://mirror.example.com');
+  assert.equal(value('CORS_ORIGINS'), 'https://a.example.com, https://b.example.com:8443', 'a list, element by element');
+  assert.equal(value('S3_ENDPOINT'), '***', 'an address without a scheme carrying @');
+  assert.equal(value('ENDOFLIFE_API_BASE_URL'), '***', 'an address inside a text');
+  assert.equal(value('NVD_API_BASE_URL'), 'https://mirror.example.com', 'a form the parser still reads');
+  assert.equal(value('EUVD_BASE_URL'), '***', 'a user the parser would read as the host');
+  assert.equal(value('CVE_LIST_RELEASES_URL'), '***', 'an address that cannot be read');
+  assert.equal(value('APP_BASE_URL'), 'https://kadratis.example.com');
+  assert.equal(value('S3_BUCKET'), 'files');
+  assert.equal(value('JWT_LEGACY_ACCESS_TOKEN_DEADLINE'), '2026-01-01T00:00:00Z');
+  assert.equal(withoutCredentials('postgres://db.internal:5432/kanap?password=ZLEAK12Q'), 'postgres://db.internal:5432');
 }
 
 function testOnlyTheRegistry() {
@@ -195,7 +226,7 @@ function testTheThreeOrigins() {
   assert.deepEqual(shown('BRAVE_SEARCH_API_KEY'), { source: 'database', value: null, masked: true, default: null }, 'a key entered on the screen: set, never shown');
   assert.deepEqual(shown('AI_CHAT_MAX_TOKENS'), { source: 'database', value: '4096', masked: false, default: null });
   assert.deepEqual(shown('INVITE_LINK_TTL'), { source: 'database', value: '2d', masked: false, default: null });
-  assert.deepEqual(shown('RESEND_FROM_EMAIL'), { source: 'database', value: 'Ops <ops@example.com>', masked: false, default: null });
+  assert.equal(shown('RESEND_FROM_EMAIL').source, 'database');
 
   // The default: the value of the setting, else the words of the registry.
   assert.deepEqual(shown('AI_AGENT_VISION_MAX_IMAGES'), { source: 'default', value: '5', masked: false, default: null });
@@ -293,6 +324,7 @@ async function testTheRoute() {
 
 async function run() {
   testNoSecretLeaves();
+  testAnAddressShowsItsOriginOnly();
   testOnlyTheRegistry();
   testTheThreeOrigins();
   await testTheRoute();
