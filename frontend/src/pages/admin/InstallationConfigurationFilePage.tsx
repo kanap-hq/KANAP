@@ -41,7 +41,10 @@ function descriptionOf(variable: ConfigurationVariable, i18nLanguage: string): s
 /** A value goes to the line wherever it must: a long address stays inside its column. */
 const VALUE_SX = { fontSize: 13, overflowWrap: 'anywhere', wordBreak: 'break-word' } as const;
 
-/** The value as the page shows it: a masked one says only whether it applies. */
+/**
+ * The value as the page shows it: a masked one says only whether it applies. A literal value (from
+ * the file, the screen or the default) is set in a fixed-width font; a phrase in the regular one.
+ */
 function ShownValue({ variable }: { variable: ConfigurationVariable }) {
   const { t, i18n } = useTranslation(['admin']);
   if (variable.masked) {
@@ -65,9 +68,16 @@ function ShownValue({ variable }: { variable: ConfigurationVariable }) {
       </Typography>
     );
   }
+  if (variable.default !== null) {
+    return (
+      <Typography data-value sx={{ ...VALUE_SX, fontFamily: 'monospace', color: 'kanap.text.secondary' }}>
+        {variable.default}
+      </Typography>
+    );
+  }
   return (
-    <Typography data-value sx={{ ...VALUE_SX, color: variable.default ? 'kanap.text.secondary' : 'kanap.text.primary' }}>
-      {variable.default ?? t('configurationFile.notSet')}
+    <Typography data-value sx={{ ...VALUE_SX, color: 'kanap.text.primary' }}>
+      {t('configurationFile.notSet')}
     </Typography>
   );
 }

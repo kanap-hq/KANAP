@@ -183,6 +183,28 @@ describe('InstallationConfigurationFilePage', () => {
     }
   });
 
+  it('sets every literal value in a fixed-width font and a phrase in the regular one', async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: {
+        ...STATE,
+        variables: [
+          ...STATE.variables,
+          variable('EMAIL_QUEUE_MIN_INTERVAL_MS', {
+            domain: 'email',
+            default_text: { en: '700 with Resend, 2100 with SMTP', fr: '700 avec Resend, 2100 avec SMTP', de: '700 mit Resend, 2100 mit SMTP', es: '700 con Resend, 2100 con SMTP' },
+          }),
+        ],
+      },
+    });
+    renderPage();
+    await ready();
+    const font = (name: string) => getComputedStyle(row(name).querySelector('[data-value]')!).fontFamily;
+    // From the file, the screen and the default.
+    for (const name of ['DEPLOYMENT_MODE', 'JWT_REFRESH_TOKEN_TTL', 'S3_REGION']) expect(font(name), name).toBe('monospace');
+    // A phrase, and the words said for a masked or unset value.
+    for (const name of ['EMAIL_QUEUE_MIN_INTERVAL_MS', 'JWT_SECRET', 'PASSWORD_RESET_SECRET']) expect(font(name), name).not.toBe('monospace');
+  });
+
   it('filters the variables by name or description', async () => {
     renderPage();
     await ready();
