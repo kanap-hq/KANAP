@@ -4,6 +4,7 @@
   "FORBIDDEN_PROFILE_UPDATE": "You can only update your own profile.",
   "PASSWORD_UPDATE_NOT_ALLOWED": "Password updates are not supported on this endpoint.",
   "INVALID_CREDENTIALS": "Invalid email or password.",
+  "INVALID_CRON_EXPRESSION": "This schedule cannot be read. Enter five fields: minute, hour, day of month, month, day of week.",
   "TRIAL_EXPIRED": "Your trial has expired. Please choose a plan to continue.",
   "SUBSCRIPTION_FROZEN": "Your subscription is frozen.",
   "USER_DISABLED": "This account has been disabled.",

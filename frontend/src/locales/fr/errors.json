@@ -4,6 +4,7 @@
   "FORBIDDEN_PROFILE_UPDATE": "Vous pouvez uniquement mettre à jour votre propre profil.",
   "PASSWORD_UPDATE_NOT_ALLOWED": "Les mises à jour du mot de passe ne sont pas prises en charge sur ce point d'accès.",
   "INVALID_CREDENTIALS": "E-mail ou mot de passe invalide.",
+  "INVALID_CRON_EXPRESSION": "Cette planification ne peut pas être lue. Saisissez cinq champs : minute, heure, jour du mois, mois, jour de la semaine.",
   "TRIAL_EXPIRED": "Votre période d'essai a expiré. Veuillez choisir une offre pour continuer.",
   "SUBSCRIPTION_FROZEN": "Votre abonnement est suspendu.",
   "USER_DISABLED": "Ce compte a été désactivé.",

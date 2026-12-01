@@ -4,6 +4,7 @@
   "FORBIDDEN_PROFILE_UPDATE": "Sie können nur Ihr eigenes Profil aktualisieren.",
   "PASSWORD_UPDATE_NOT_ALLOWED": "Passwortänderungen werden über diesen Endpunkt nicht unterstützt.",
   "INVALID_CREDENTIALS": "Ungültige E-Mail-Adresse oder ungültiges Passwort.",
+  "INVALID_CRON_EXPRESSION": "Dieser Zeitplan kann nicht gelesen werden. Geben Sie fünf Felder ein: Minute, Stunde, Tag des Monats, Monat, Wochentag.",
   "TRIAL_EXPIRED": "Ihre Testphase ist abgelaufen. Bitte wählen Sie einen Tarif, um fortzufahren.",
   "SUBSCRIPTION_FROZEN": "Ihr Abonnement ist eingefroren.",
   "USER_DISABLED": "Dieses Konto wurde deaktiviert.",

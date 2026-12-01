@@ -1,5 +1,5 @@
 import React from 'react';
-import '../../i18n';
+import i18n from '../../i18n';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
@@ -116,6 +116,24 @@ describe('ScheduledTasksPage', () => {
     expect(await screen.findByText("Invalid cron expression: 'every day'")).toBeInTheDocument();
     await waitFor(() => expect(field).toHaveValue('0 3 * * *'));
     expect(field).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it("says in the person's language that the server cannot read a schedule, and keeps the stored one", async () => {
+    vi.mocked(api.patch).mockRejectedValue({
+      response: { status: 400, data: { statusCode: 400, code: 'INVALID_CRON_EXPRESSION', message: "Invalid cron expression: 'pas une cadence'" } },
+    });
+    await i18n.changeLanguage('fr');
+    try {
+      renderPage();
+      const field = await screen.findByRole('textbox', { name: 'Planification de nvd-feed' });
+      fireEvent.change(field, { target: { value: 'pas une cadence' } });
+      fireEvent.blur(field);
+      expect(await screen.findByText(/^Cette planification ne peut pas être lue\./)).toBeInTheDocument();
+      expect(screen.queryByText(/Invalid cron expression/)).not.toBeInTheDocument();
+      await waitFor(() => expect(field).toHaveValue('0 3 * * *'));
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 
   it('sends no empty schedule', async () => {
