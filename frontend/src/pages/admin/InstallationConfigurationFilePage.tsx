@@ -33,25 +33,28 @@ function descriptionOf(variable: ConfigurationVariable, language: string): strin
   return variable.description[language.slice(0, 2) as Language] || variable.description.en;
 }
 
+/** A value goes to the line wherever it must: a long address stays inside its column. */
+const VALUE_SX = { fontSize: 13, overflowWrap: 'anywhere', wordBreak: 'break-word' } as const;
+
 /** The value as the page shows it: a masked one says only whether it applies. */
 function ShownValue({ variable }: { variable: ConfigurationVariable }) {
   const { t } = useTranslation(['admin']);
   if (variable.masked) {
     return (
-      <Typography sx={{ fontSize: 13, color: 'kanap.text.primary' }}>
+      <Typography data-value sx={{ ...VALUE_SX, color: 'kanap.text.primary' }}>
         {t(variable.source === 'default' ? 'configurationFile.notSet' : 'configurationFile.set')}
       </Typography>
     );
   }
   if (variable.value !== null) {
     return (
-      <Typography sx={{ fontSize: 13, fontFamily: 'monospace', color: 'kanap.text.primary', wordBreak: 'break-all' }}>
+      <Typography data-value sx={{ ...VALUE_SX, fontFamily: 'monospace', color: 'kanap.text.primary' }}>
         {variable.value}
       </Typography>
     );
   }
   return (
-    <Typography sx={{ fontSize: 13, color: variable.default ? 'kanap.text.secondary' : 'kanap.text.primary' }}>
+    <Typography data-value sx={{ ...VALUE_SX, color: variable.default ? 'kanap.text.secondary' : 'kanap.text.primary' }}>
       {variable.default ?? t('configurationFile.notSet')}
     </Typography>
   );
@@ -146,7 +149,7 @@ export default function InstallationConfigurationFilePage() {
                             : descriptionOf(variable, i18n.language)}
                         </Typography>
                       </Box>
-                      <Box sx={{ width: 300, flexShrink: 0 }}>
+                      <Box data-value-column sx={{ width: 300, minWidth: 0, flexShrink: 0 }}>
                         <ShownValue variable={variable} />
                         <Typography sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>
                           {t(SOURCE_LABELS[variable.source])}

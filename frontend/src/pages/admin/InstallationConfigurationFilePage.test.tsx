@@ -137,6 +137,27 @@ describe('InstallationConfigurationFilePage', () => {
     expect(within(row('S3_REGION')).queryByRole('link')).toBeNull();
   });
 
+  it('keeps every value inside its column, going to the line where it must', async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: {
+        ...STATE,
+        variables: [
+          ...STATE.variables,
+          variable('CVE_LIST_DOWNLOAD_URL', { domain: 'feeds', default: 'https://github.com/CVEProject/cvelistV5/releases/download' }),
+          variable('KEV_FEED_URL', { domain: 'feeds', source: 'file', value: 'https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json' }),
+        ],
+      },
+    });
+    renderPage();
+    await ready();
+    for (const name of ['CVE_LIST_DOWNLOAD_URL', 'KEV_FEED_URL', 'JWT_SECRET', 'S3_REGION']) {
+      const shown = row(name).querySelector('[data-value]')!;
+      const style = getComputedStyle(shown);
+      expect([style.overflowWrap, style.wordBreak], name).toEqual(['anywhere', 'break-word']);
+      expect(getComputedStyle(row(name).querySelector('[data-value-column]')!).minWidth, name).toBe('0px');
+    }
+  });
+
   it('filters the variables by name or description', async () => {
     renderPage();
     await ready();
