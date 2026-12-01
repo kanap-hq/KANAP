@@ -39,9 +39,10 @@ import {
 
 /**
  * The table exports of the budget operations pages (`GET /budget-lines/budget-operations/<operation>/export`):
- * - `clear-column`: the lines of "Reset a column" with the column's amount, from the aggregate the screen
- *   reads (`operationLinesRequest`, the backend copy of `reportAggregates.ts`), in the screen's order
- *   (the amount, largest first).
+ * - `clear-column`: the lines of "Reset a column" with the column's amount, as the screen's grid: the
+ *   aggregate the screen reads (`operationLinesRequest`, the backend copy of `reportAggregates.ts`), then
+ *   the lines the clear's preview lists and the aggregate does not hold (ended before the year: the clear
+ *   empties them too), in the screen's order (the amount, largest first).
  * - `copy`: the preview of "Copy budget columns" for the screen's parameters: the aggregate window the
  *   screen reads and the copy's dry run, joined by the rule the screen runs (`shared/copyBudgetRows.ts`,
  *   a byte-identical copy of the frontend file), with the preview's columns and statuses, in the screen's
@@ -125,8 +126,14 @@ export class BudgetOperationsExportService {
     const columnName = localizedBudgetColumnName(columns, column, language);
 
     const answer = await this.aggregate(scope, operationLinesRequest(scope, [params.year], [{ id: 'current', year: params.year, metric: column }]), manager, ctx);
+    const read = readOperationLines(answer, scope);
+    // The lines the clear reads: the preview lists them, by the clear's own loading.
+    const preview = await this.operations.clearBudgetColumns({ scope, year: params.year, column, dryRun: true }, ctx.userId || null, { manager });
+    const known = new Set(read.map((line) => line.id));
+    const extra = (preview.results ?? []).filter((line) => !known.has(line.itemId))
+      .map((line) => ({ name: line.itemName, nature: line.nature as 'opex' | 'capex' | null, values: { current: line.columnValue } }));
     // The screen's order: the amount, largest first (a stable sort keeps the aggregate's order between equals).
-    const lines = readOperationLines(answer, scope)
+    const lines = [...read, ...extra]
       .map((line) => ({ line, value: line.values.current ?? 0 }))
       .sort((a, b) => b.value - a.value);
 

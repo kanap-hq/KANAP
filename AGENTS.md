@@ -253,6 +253,9 @@ Tool-specific or private notes live in each tool's local files, never here.
 - Browser automation in a hidden tab: CSS transitions do not advance, so colours read stale after a
   theme toggle. Finish them first: `el.getAnimations().forEach(a => a.finish())`.
 - UI changes are also verified in a browser, in light **and** dark mode.
+- Screens are also checked at a fractional display scale (150% is common): launch Chromium with
+  `--force-device-scale-factor=1.5`. Playwright's `deviceScaleFactor` option does not reproduce it:
+  borders stay at 1 px.
 
 ## Multi-tenant safety (RLS)
 
@@ -354,6 +357,10 @@ or subscriptions must work in both modes.
   be marked `immutable`.
 - A hook placed after an early return changes the hook count between renders. Regression tests for
   it need a real `useQuery`, not a mock.
+- At a fractional display scale a 1 px border is 0.67 px, row heights are no longer whole numbers,
+  and the browser writes a style length with six significant digits. A size or position read in the
+  page is never compared exactly to a computed value: compare within half a pixel, or better, do not
+  compare at all.
 - Never `git add -A` in a tree with `node_modules` symlinks: add explicit paths.
 - Never `git clean -x`, `-X` or `-fdx`: it deletes gitignored local files (`.env` files,
   `CLAUDE.local.md`, `planning/`, local agent settings) that git cannot restore. Remove build

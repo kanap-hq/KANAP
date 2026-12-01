@@ -27,6 +27,8 @@ type Props = {
   ariaLabel: string;
   /** Small buttons on the right of the band. */
   actions?: React.ReactNode;
+  /** The toggles stay in place, inactive (while what they filter is calculated again). */
+  disabled?: boolean;
   sx?: SxProps<Theme>;
 };
 
@@ -35,7 +37,7 @@ type Props = {
  * as many rows as needed, with the actions on the right of the first row (on their own row when the
  * band is too narrow for both).
  */
-export default function ChipToggleBar({ items, selectedId, onSelect, ariaLabel, actions, sx }: Props) {
+export default function ChipToggleBar({ items, selectedId, onSelect, ariaLabel, actions, disabled, sx }: Props) {
   return (
     <Paper
       variant="outlined"
@@ -71,6 +73,7 @@ export default function ChipToggleBar({ items, selectedId, onSelect, ariaLabel, 
                 type="button"
                 aria-pressed={isSelected}
                 aria-label={item.ariaLabel}
+                disabled={disabled}
                 onClick={() => onSelect(item.id)}
                 onDragOver={item.onDragOver}
                 onDragLeave={item.onDragLeave}
@@ -101,6 +104,7 @@ export default function ChipToggleBar({ items, selectedId, onSelect, ariaLabel, 
                   overflowWrap: 'break-word',
                   fontFamily: 'inherit',
                   '&:hover': { borderColor: 'primary.main' },
+                  '&:disabled': { cursor: 'default', opacity: 0.6, borderColor: isSelected ? 'primary.main' : 'divider' },
                 }}
               >
                 {item.label}

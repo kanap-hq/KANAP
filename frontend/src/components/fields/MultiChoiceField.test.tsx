@@ -230,6 +230,23 @@ describe('MultiChoiceField open', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  // jsdom lays nothing out: this reads what the row declares, which keeps the label and its note
+  // apart at any width (the note goes under a label that leaves it no room on its line).
+  it('lets a row with a note wrap its note under its label rather than draw one over the other', () => {
+    renderField({ getOptionNote: (currency) => (currency.code === 'EUR' ? 'Reporting currency' : undefined) });
+    const listbox = open();
+    const note = within(within(listbox).getByRole('option', { name: /EUR/ })).getByText('Reporting currency');
+    const row = getComputedStyle(note.parentElement!);
+    const label = getComputedStyle(note.previousElementSibling!);
+    expect({
+      row: [row.display, row.flexWrap, row.minWidth],
+      label: [label.flexGrow, label.minWidth, label.overflowWrap],
+      note: [getComputedStyle(note).flexShrink, getComputedStyle(note).minWidth],
+    }).toEqual({ row: ['flex', 'wrap', '0px'], label: ['1', '0px', 'anywhere'], note: ['1', '0px'] });
+    // A row without a note keeps its single line.
+    expect(within(within(listbox).getByRole('option', { name: /USD/ })).getByText(/USD/).parentElement).toHaveAttribute('role', 'option');
+  });
+
   it('shows a row held anyway ticked, inactive and first, and never sends it', () => {
     const { onChange } = renderField({
       value: [byCode('USD')],
@@ -345,6 +362,28 @@ describe('MultiChoiceField open', () => {
     expect(onChange).toHaveBeenLastCalledWith(['in_progress']);
     fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'done' }));
     expect(onChange).toHaveBeenLastCalledWith(['planned', 'in_progress', 'done']);
+  });
+
+  it('never ticks an inactive plain string option, nor unticks a locked one', () => {
+    const onChange = vi.fn();
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <MultiChoiceField<string>
+          options={['planned', 'in_progress', 'done']}
+          value={['planned']}
+          onChange={onChange}
+          getOptionLabel={(status) => status}
+          getOptionDisabled={(status) => status !== 'in_progress'}
+          ariaLabel="Statuses"
+        />
+      </ThemeProvider>,
+    );
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Statuses' }));
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'done' }));
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'planned' }));
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'in_progress' }));
+    expect(onChange).toHaveBeenLastCalledWith(['planned', 'in_progress']);
   });
 
   it('closes when the person clicks outside', async () => {

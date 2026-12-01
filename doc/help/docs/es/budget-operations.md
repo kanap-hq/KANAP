@@ -95,7 +95,7 @@ Cada congelación y cada descongelación se registra en el registro de auditorí
 
 Copie los importes de una columna a otro año u otra columna, con un porcentaje opcional, y las asignaciones de un año a otro año. Es la herramienta principal para preparar el presupuesto del año siguiente a partir del año actual.
 
-Las pestañas **Todo** / **OPEX** / **CAPEX** de la parte superior eligen las líneas sobre las que se aplica la copia. **Todo**, la pestaña por defecto, copia juntas las líneas OPEX y CAPEX.
+Las pestañas **Tipo de línea**, **Todo**, **OPEX** o **CAPEX**, eligen las líneas sobre las que se aplica la copia. **Todo**, la pestaña por defecto, copia juntas las líneas OPEX y CAPEX.
 
 Requiere el nivel Admin en Presupuesto (`budget:admin`).
 
@@ -119,19 +119,28 @@ Requiere el nivel Admin en Presupuesto (`budget:admin`).
 
 Las columnas ocultas no se ofrecen. Si no hay nada marcado en **Qué copiar**, la página indica «Elija qué copiar: los importes, las asignaciones o ambos.»
 
-### Dos pasos: Vista previa, luego Copiar
+### La vista previa, luego Copiar
 
-1. Haga clic en **Vista previa** para ver qué hace la copia en cada línea, sin cambiar ningún dato
-2. Revise la tabla, una fila por línea presupuestaria:
-   - **Línea**: el nombre de la línea, un enlace que la abre en una pestaña nueva para que la vista previa siga en su sitio. Las líneas marcadas **Prorrateada** empiezan o terminan durante el año de destino y solo reciben los meses de su vigencia. Las líneas marcadas **Calendario** cambian de calendario (vea más abajo)
-   - **Tipo de línea**: **OPEX** o **CAPEX**, en la pestaña **Todo**
-   - Para los importes: la columna de origen, la columna de destino actual, la columna de destino tras la copia y el estado de los importes
-   - Para las asignaciones: la asignación de origen, la asignación de destino actual, la asignación tras la copia y el estado de las asignaciones
-3. Cuando el resultado le convenza, haga clic en **Copiar** para aplicarlo
+La página calcula por sí sola la vista previa de la copia, sin modificar ningún dato, en cuanto las opciones están completas, y de nuevo cada vez que cambia una opción. Mientras calcula, las líneas aparecen atenuadas y la frase sobre la cuadrícula muestra **Calculando…**. Tras un porcentaje tecleado, espera una breve pausa. Cuando la vista previa falla, una frase lo dice, con **Reintentar**.
 
-**Copiar** solo se activa tras una vista previa. Cambiar cualquier campo descarta la vista previa: vuelva a ejecutarla. Tras la copia, la tabla sigue en pantalla bajo el título **Resultado**, con lo que hizo cada línea.
+Una frase resume la vista previa, con **Copiar** a su derecha, por ejemplo «Se escribirán 118 importes en Presupuesto 2027, 102 de ellos en lugar de un importe existente. Se copiarán 124 asignaciones a 2027. 16 líneas no se copian. Esta acción no se puede deshacer.» Cuando líneas que siguen la asignación por defecto siguen otro valor por defecto en el año de destino, la frase también lo dice (vea más abajo).
 
-**Exportar la tabla** (icono de descarga) descarga la vista previa de los campos en pantalla como archivo CSV o Excel, una fila por línea, con las columnas y los estados de la tabla. Después de la copia, la exportación queda desactivada: la tabla muestra entonces lo que hizo la copia, que una vista previa ya no describe. Los importes del archivo conservan sus céntimos.
+Bajo la frase, unos botones filtran las líneas según lo que la copia les hace, cada uno con su número: **Todas**, **Por copiar**, **Por sustituir**, **No copiadas** y **Con error**. Un grupo sin líneas no aparece. Una línea está **Por sustituir** cuando la copia escribe sobre los importes que tiene, o sobre el método de asignación del año de destino.
+
+La cuadrícula muestra todas las líneas, con las mismas columnas antes y después de la vista previa. Se ordena primero por el importe de origen, el mayor primero, y se ordena por cualquier columna:
+
+- **Línea**: el nombre de la línea, un enlace que la abre en una pestaña nueva para que la vista previa siga en su sitio. Las líneas marcadas **Prorrateada** empiezan o terminan durante el año de destino y solo reciben los meses de su vigencia. Las líneas marcadas **Calendario** cambian de calendario (vea más abajo)
+- **Tipo**: **OPEX** o **CAPEX**, en la pestaña **Todo**
+- Para los importes: la columna de origen, la columna de destino actual, la columna de destino tras la copia y el estado de los importes. El importe tras la copia aparece en negrita cuando la copia lo cambia
+- Para las asignaciones: la asignación de origen, la asignación de destino actual, la asignación tras la copia y el estado de las asignaciones
+
+Una línea que la copia deja tal cual aparece en gris. Al pie de la cuadrícula, un total por moneda suma los importes de origen, actuales y tras la copia de las líneas que el filtro conserva: los importes de dos monedas nunca se suman.
+
+Cuando el resultado le convenza, haga clic en **Copiar**. Una confirmación pregunta, por ejemplo, «¿Copiar la columna Presupuesto 2026 a Presupuesto 2027, con las asignaciones?» Indica cuántas líneas reciben los importes copiados y las asignaciones copiadas, con **Sobrescribir datos existentes** en cuántas líneas se reemplazan los importes ya presentes en la columna de destino, y que esta acción no se puede deshacer. Haga clic en **Copiar** en el diálogo para continuar, o en **Cancelar** para abandonar: no se envía nada.
+
+El resultado aparece bajo la frase, junto al botón, por ejemplo «Copia terminada. Importes: 120 copiados, 10 omitidos. Asignaciones: 124 copiadas, 6 omitidas.» Cuando líneas copiadas figuran en la columna **Por verificar** de la lista de líneas presupuestarias, también dice cuántas, por ejemplo «Por verificar: 3». La cuadrícula muestra entonces lo que hizo la copia (**Copiada**, **Sustituyó**) hasta el próximo cambio de opción.
+
+**Exportar la tabla** (icono de descarga, junto a las opciones) descarga la vista previa de los campos en pantalla como archivo CSV o Excel, una fila por línea, con las columnas y los estados de la cuadrícula. La exportación queda anotada en el registro de auditoría. Después de la copia, la exportación queda desactivada: la cuadrícula muestra entonces lo que hizo la copia, que una vista previa ya no describe. Los importes del archivo conservan sus céntimos.
 
 Cada parte tiene su propio estado en cada línea:
 
@@ -147,18 +156,21 @@ Cada parte tiene su propio estado en cada línea:
 | **Omitida: 2027 tiene una asignación introducida a mano** | El año de destino tiene una asignación introducida a mano, y **Sobrescribir datos existentes** está desactivado |
 | **Error** | Las reglas de asignación de la línea rechazan la copia, con el motivo. **Copiar** sigue desactivado mientras una línea tenga un error |
 
-### Resumen
+La cuadrícula muestra cada estado en pocas palabras, por ejemplo **No válida** o **Ya con importe**. Pase el ratón por encima para leer el estado completo. La exportación conserva el estado completo.
 
-Encima de la tabla, un aviso resume la vista previa, por ejemplo «136 líneas en la vista previa. 6 líneas no válidas en 2027 quedan fuera. Importes: 120 por copiar, 10 omitidos. Asignaciones: 124 por copiar, 6 omitidas.» El número de líneas es el de la tabla. Las líneas no válidas en el año de destino figuran en ella, y los recuentos de importes y asignaciones las dejan fuera. Tras la copia indica «Copia terminada.» con los mismos recuentos. Cuando líneas copiadas figuran en la columna **Por verificar** de la lista de líneas presupuestarias, también dice cuántas, por ejemplo «Por verificar: 3».
+### Advertencias y rechazos
 
-Aparecen advertencias cuando corresponden:
+Los mensajes encima de la frase solo muestran lo que bloquea la copia o pide una elección:
 
-- Las líneas cuya columna de destino ya tiene un importe, y que se omitirán sin **Sobrescribir datos existentes**
-- Las líneas que conservan una asignación introducida a mano en el año de destino, sin **Sobrescribir datos existentes**
-- Las líneas cuyo método de asignación cambia en el año de destino. Sin **Sobrescribir datos existentes**, la copia solo conserva las asignaciones introducidas a mano: una línea que sigue un método, sin reparto introducido a mano, toma el método del año de origen
-- Las líneas que siguen con la asignación por defecto, cuando el valor por defecto del año de destino difiere del año de origen. Las líneas copiadas siguen usando el valor por defecto de su propio año. Configúrelo en [Método de asignación por defecto](#metodo-de-asignacion-por-defecto) si la base debe mantenerse igual
+- Una columna de destino congelada (vea [Protección de columnas congeladas](#proteccion-de-columnas-congeladas))
+- Las líneas cuyas reglas de asignación rechazan la copia. **Copiar** sigue desactivado
+- Las líneas cuyo calendario no tiene días laborables para el año de destino, con **Copiar de todos modos con estos cambios de calendario** (vea más abajo)
 
-Bajo la tabla, los totales indican el número de líneas, los importes por copiar, el total de origen, el total actual de destino y el total tras la copia, y las asignaciones por copiar.
+Las líneas que siguen la asignación por defecto, cuando el valor por defecto del año de destino difiere del del año de origen, siguen el valor por defecto de su propio año: la frase de la vista previa lo dice. Configúrelo en [Método de asignación por defecto](#metodo-de-asignacion-por-defecto) si la base debe seguir siendo la misma.
+
+La copia aún puede rechazarse al ejecutarse: cuando otra operación de presupuesto se ejecuta al mismo tiempo (una copia, un vaciado, una carga del archivo de presupuesto, un cambio de varias líneas a la vez, una congelación), o cuando la columna de destino se ha congelado entretanto. El mensaje junto al botón indica el motivo, por ejemplo «Hay otra operación de presupuesto en curso. Vuelva a intentarlo cuando haya terminado.» No se modifica nada y la vista previa se mantiene.
+
+Cuando el servidor no confirma la copia a tiempo, el mensaje junto al botón indica que su resultado es desconocido: la copia se ha hecho por completo o no se ha hecho. La página vuelve a leer el presupuesto y calcula una nueva vista previa: compruébela antes de copiar de nuevo.
 
 ### Cómo se copian los importes
 
@@ -200,7 +212,7 @@ Una copia desde una columna sin líneas deja el destino sin líneas, y su ETC qu
 
 Una línea con precio por día necesita un calendario que contenga el año de destino. Cuando el calendario de una línea no tiene días laborables para ese año, la copia usa en su lugar el calendario estándar del país de la empresa pagadora de la línea. Es el calendario creado con la empresa. Esto vale para una columna construida a partir de líneas y para una columna cuyas líneas son solo una referencia. Si no existe ninguno, la línea se copia de la forma habitual: meses por el porcentaje. Las líneas se conservan sin cambios como referencia, y el ETC sigue siendo el de la columna de origen.
 
-La vista previa señala estas líneas con una nota **Calendario**, con una información emergente por línea, y muestra una advertencia sobre la tabla. La vista previa señala también una línea para la que no existe ningún calendario de sustitución. Para copiar de todos modos, marque **Copiar de todos modos con estos cambios de calendario**. Lo mejor es añadir los días del año en la página **Calendarios laborales** y volver a ejecutar la vista previa.
+La vista previa señala estas líneas con una nota **Calendario**, con una información emergente para cada línea, y muestra una advertencia encima de la frase. La vista previa también indica una línea para la que no existe ningún calendario de sustitución. Para copiar de todos modos, marque **Copiar de todos modos con estos cambios de calendario**. La mejor solución es añadir los días del año en la página **Calendarios laborales** y luego volver a abrir esta página.
 
 Un calendario desactivado se sigue usando. La vista previa lo anota y no pide confirmación.
 
@@ -214,7 +226,7 @@ Un calendario desactivado se sigue usando. La vista previa lo anota y no pide co
 
 ### Protección de columnas congeladas
 
-Cuando la copia incluye los importes y la columna de destino está congelada, **Vista previa** y **Copiar** quedan desactivados y un aviso de error le pide que la descongele primero. En la pestaña **Todo**, cuando la columna solo está congelada para un tipo, el aviso lo nombra, por ejemplo «La columna Presupuesto de 2027 está congelada en CAPEX. Descongélela, o copie solo el otro tipo.» Las asignaciones solas no dependen de las congelaciones.
+Cuando la copia incluye los importes y la columna de destino está congelada, no se calcula ninguna vista previa, **Copiar** queda desactivado y un mensaje encima de la cuadrícula le pide que la descongele primero. En la pestaña **Todo**, cuando la columna solo está congelada para un tipo, el mensaje lo nombra, por ejemplo «La columna Presupuesto de 2027 está congelada en CAPEX. Descongélela, o copie solo el otro tipo.» Las asignaciones solas no dependen de las congelaciones.
 
 ---
 
@@ -244,19 +256,11 @@ Una columna cuyas líneas no tienen ningún importe también puede vaciarse: en 
 
 ### Vista previa
 
-Antes de elegir una columna, una línea indica: «Elija una columna para ver los importes que contiene.» Una vez elegida la columna, la página muestra tres cifras:
+La cuadrícula bajo las opciones muestra todas las líneas del tipo elegido aún vigentes el 1 de enero del año. Una vez elegida la columna, también muestra las líneas que ya no están vigentes en esa fecha pero tienen una versión del año, porque el vaciado también las alcanza. Antes de elegir una columna, la frase junto a **Vaciar la columna** indica: «Elija una columna para ver los importes que contiene.» Una vez elegida la columna, la cuadrícula muestra su valor actual en cada línea, y la frase dice lo que el vaciado elimina, para cuántas líneas, y que no se puede deshacer. Cuando la columna no tiene ningún importe, la frase lo dice.
 
-- **Líneas**: las líneas del tipo elegido aún vigentes el 1 de enero del año
-- **Líneas con un importe**
-- **Valor total**
+Unos botones encima de la cuadrícula filtran las líneas, cada uno con su número: **Todas**, **Por vaciar** y **Sin importe**. Una línea sin importe aparece en gris. Al pie de la cuadrícula, un total por moneda suma los importes de las líneas que el filtro conserva: los importes de dos monedas nunca se suman. Con **Tipo de línea** en **Todo**, una columna **Tipo de línea** indica **OPEX** o **CAPEX**. La cuadrícula se ordena por cualquier columna, y el nombre de la línea la abre en una pestaña nueva.
 
-Debajo aparecen las cinco líneas con los importes más altos de la columna, con un importe negativo clasificado por su tamaño, y luego «y N líneas más». Con **Tipo de línea** en **Todo**, una columna **Tipo de línea** indica **OPEX** o **CAPEX**. Una frase dice a continuación qué se elimina al vaciar, para cuántas líneas, y que no se puede deshacer.
-
-**Ver las N líneas** abre bajo el panel una cuadrícula con todas las líneas del tipo elegido y su valor actual en la columna. La cuadrícula se ordena por cualquier columna, y el nombre de la línea la abre en una pestaña nueva. Los importes que se borrarán aparecen en peso medio; los valores vacíos aparecen atenuados. **Ocultar las líneas** la cierra.
-
-**Exportar la tabla** (icono de descarga, junto a las opciones) descarga todas las líneas y su valor actual en la columna elegida como archivo CSV o Excel. La exportación se anota en el registro de auditoría.
-
-Cuando la columna no tiene ningún importe, una frase lo dice en lugar de las cifras, y **Ver las N líneas** sigue abriendo la cuadrícula.
+**Exportar la tabla** (icono de descarga, junto a las opciones) descarga todas las líneas presupuestarias y su valor actual en la columna elegida como archivo CSV o Excel. La exportación queda registrada en el registro de auditoría.
 
 ### Confirmación
 
@@ -266,7 +270,7 @@ Al hacer clic en **Vaciar la columna** se abre una confirmación que pregunta «
 - Que las líneas y sus demás columnas se conservan
 - Que esta acción no se puede deshacer
 
-Haga clic en **Vaciar la columna** en el diálogo para continuar, o en **Cancelar** para abandonar. El resultado aparece junto al botón, por ejemplo «Columna vaciada en 45 líneas.» Cuenta las líneas cuyos importes se han quitado, como **Líneas con un importe**. Si ninguna línea tenía importe, lo indica: «Columna vaciada: ninguna línea tenía importe.»
+Haga clic en **Vaciar la columna** en el diálogo para continuar, o en **Cancelar** para abandonar. El resultado aparece bajo la frase, junto al botón, por ejemplo «Columna vaciada en 45 líneas.» Cuenta las líneas cuyos importes se han quitado. Si ninguna línea tenía importe, lo indica: «Columna vaciada: ninguna línea tenía importe.» La cuadrícula muestra entonces los importes quitados (**Vaciadas**) hasta el próximo cambio de opción.
 
 ### Medidas de seguridad
 

@@ -46,7 +46,7 @@ export class SpendBudgetOperationsService {
   }
 
   /** Clear one budget column of a year of the lines of one nature or both (all or nothing); see `budget-copy.ts`. */
-  async clearBudgetColumns(operation: { scope: BudgetOperationScope; year: number; column: BudgetColumn }, userId: string | null, opts?: { manager?: EntityManager }) {
+  async clearBudgetColumns(operation: { scope: BudgetOperationScope; year: number; column: BudgetColumn; dryRun?: boolean }, userId: string | null, opts?: { manager?: EntityManager }) {
     const manager = opts?.manager ?? this.spendItems.manager;
     return clearBudgetColumns({ manager, audit: this.audit, freeze: this.freeze }, operation, userId);
   }
