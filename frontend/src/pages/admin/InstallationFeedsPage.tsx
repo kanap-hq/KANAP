@@ -169,13 +169,13 @@ function NvdKeyCard({ state, onSaved }: { state: InstallationFeedsState; onSaved
   const canCancel = !!typed || replacing;
 
   const saveMutation = useMutation({
-    mutationFn: () => installationFeedsApi.update({ nvd_api_key: key || null }),
+    mutationFn: (sent: string | null) => installationFeedsApi.update({ nvd_api_key: sent }),
     onMutate: () => setNotice(null),
-    onSuccess: (next) => {
+    onSuccess: (next, sent) => {
       setTyped('');
       setReplacing(false);
       setSaveCount((count) => count + 1);
-      setNotice({ tone: 'success', text: t('feedsSettings.nvdKey.saved') });
+      setNotice({ tone: 'success', text: t(sent === null ? 'feedsSettings.nvdKey.removed' : 'feedsSettings.nvdKey.saved') });
       onSaved(next);
     },
     onError: (error: unknown) => {
@@ -215,7 +215,7 @@ function NvdKeyCard({ state, onSaved }: { state: InstallationFeedsState; onSaved
       saving={saveMutation.isPending}
       onTest={() => testMutation.mutate()}
       testDisabled={!key && !setting.has_value}
-      onSave={() => saveMutation.mutate()}
+      onSave={() => saveMutation.mutate(key || null)}
       saveDisabled={!!key && encryptionMissing}
       onCancel={canCancel ? cancel : undefined}
       source={setting.locked ? 'file' : 'screen'}

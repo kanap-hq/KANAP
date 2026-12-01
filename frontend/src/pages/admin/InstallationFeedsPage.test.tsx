@@ -168,6 +168,21 @@ describe('InstallationFeedsPage', () => {
     expect(api.patch).not.toHaveBeenCalled();
   });
 
+  /** A saved key: Replace, then Save with the field left empty, removes it. */
+  async function removeTheSavedKey() {
+    fireEvent.click(await screen.findByRole('button', { name: /^Replace/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/installation/feeds', { nvd_api_key: null }));
+  }
+
+  it('says the NVD key is removed when Replace then an empty field removes it', async () => {
+    state = stateWith({}, [], true);
+    renderPage();
+    await removeTheSavedKey();
+    expect(await screen.findByText('Key removed.')).toBeInTheDocument();
+    expect(screen.queryByText('Key saved.')).toBeNull();
+  });
+
   it('saves the NVD key and never shows it back', async () => {
     renderPage();
     fireEvent.change(await screen.findByLabelText('NVD API key'), { target: { value: 'typed-key' } });

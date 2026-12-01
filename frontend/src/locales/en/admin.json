@@ -3884,6 +3884,7 @@
       "hint": "Requested free of charge on the NVD site, developers page; it arrives by email.",
       "fileHint": "This key comes from NVD_API_KEY in the configuration file. To set it here, remove that line from the file and restart {{product}}.",
       "saved": "Key saved.",
+      "removed": "Key removed.",
       "accepted": "The NVD accepts the key.",
       "refused": "The NVD refuses the key.",
       "unreachable": "The NVD does not answer. Try again later.",

@@ -3884,6 +3884,7 @@
       "hint": "Kostenlos auf der Website der NVD anzufordern, Seite für Entwickler; er kommt per E-Mail.",
       "fileHint": "Dieser Schlüssel stammt aus NVD_API_KEY in der Konfigurationsdatei. Um ihn hier festzulegen, entfernen Sie diese Zeile aus der Datei und starten Sie {{product}} neu.",
       "saved": "Schlüssel gespeichert.",
+      "removed": "Schlüssel entfernt.",
       "accepted": "Die NVD akzeptiert den Schlüssel.",
       "refused": "Die NVD lehnt den Schlüssel ab.",
       "unreachable": "Die NVD antwortet nicht. Versuchen Sie es später erneut.",

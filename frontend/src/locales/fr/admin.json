@@ -3884,6 +3884,7 @@
       "hint": "Demandée gratuitement sur le site de la NVD, page des développeurs ; elle arrive par courriel.",
       "fileHint": "Cette clé vient de NVD_API_KEY dans le fichier de configuration. Pour la définir ici, retirez cette ligne du fichier et redémarrez {{product}}.",
       "saved": "Clé enregistrée.",
+      "removed": "Clé effacée.",
       "accepted": "La NVD accepte la clé.",
       "refused": "La NVD refuse la clé.",
       "unreachable": "La NVD ne répond pas. Réessayez plus tard.",
