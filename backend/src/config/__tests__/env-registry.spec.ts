@@ -78,7 +78,8 @@ const DYNAMIC_READERS: Record<string, { names: readonly string[]; builtFrom?: st
       .filter((name): name is string => typeof name === 'string'),
   },
   'src/installation/settings-encryption-secret.ts': { names: [SETTINGS_ENCRYPTION_SECRET_VARIABLE, SETTINGS_ENCRYPTION_SECRET_FORMER_VARIABLE] },
-  'src/common/converter-env.ts': { names: [], why: 'copies the system variables (PATH, HOME, LANG, ...) into the environment of the converter it starts' },
+  'src/installation/configuration-file.ts': { names: [], why: 'shows on the configuration file page whether each variable of the registry is set, and never reads another' },
+  'src/common/converter-env.ts': { names: [], why:'copies the system variables (PATH, HOME, LANG, ...) into the environment of the converter it starts' },
   'src/demo-data/demo-data.service.ts': { names: [], why: 'writes the KANAP_DEMO_* variables of the loader it starts' },
 };
 
