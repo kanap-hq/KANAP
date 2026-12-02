@@ -15,32 +15,32 @@ La página es una única tabla que se actualiza automáticamente cada 15 segundo
 
 **Columnas**:
 
-- **Nombre**: el identificador interno de la tarea (por ejemplo `purge-stale-conversations`)
-- **Descripción**: un breve resumen legible de lo que hace la tarea
-- **Programación**: la expresión cron. Los patrones comunes se traducen a lenguaje claro ("Diariamente a las 3 AM", "Cada 15 minutos", "Domingos a las 4 AM"); pase el ratón sobre la etiqueta para ver la expresión sin procesar. Haga clic en el icono de lápiz para editarla en línea.
-- **Habilitada**: alternar la tarea encendido o apagado sin cambiar la programación
-- **Última ejecución**: cuándo se inició la tarea por última vez
-- **Duración**: cuánto duró la última ejecución (`ms`, `s` o `m` según la duración)
+- **Nombre**: el identificador interno de la tarea (por ejemplo `purge-stale-conversations`), con debajo un breve resumen de lo que hace la tarea
+- **Programación**: la expresión cron, en un campo editable. Los patrones comunes se muestran en lenguaje claro bajo el campo ("Diariamente a las 3 AM", "Cada 15 minutos", "Domingos a las 4 AM").
+- **Habilitada**: activa o desactiva la tarea sin cambiar la programación
+- **Última ejecución**: cuándo se inició la tarea por última vez, con debajo la duración de esa ejecución (`ms`, `s` o `m` según la duración)
 - **Estado**: indicador de color para la última ejecución: **Éxito**, **Fallida**, **En ejecución** o **Nunca ejecutada**
 - **Acciones**: controles por fila (vea más abajo)
 
+Los cambios se guardan solos. La parte superior de la página indica **Guardando…** y luego **Guardado**, o **No guardado** cuando se rechazó un cambio.
+
 ### Editar una programación
 
-Haga clic en el icono de lápiz junto a cualquier programación para abrir un editor en línea.
+Escriba una expresión cron estándar de 5 campos (`minuto hora día-del-mes mes día-de-la-semana`) en el campo **Programación**.
 
-- Escriba una expresión cron estándar de 5 campos (`minuto hora día-del-mes mes día-de-la-semana`).
-- Pulse **Enter** para guardar, **Escape** para cancelar.
-- Las expresiones inválidas se rechazan con una notificación de error en la parte inferior de la pantalla. La tarea conserva su programación anterior.
+- La programación se guarda un momento después de terminar de escribir, al salir del campo o al pulsar **Enter**.
+- Una expresión que el servidor rechaza no se guarda: el motivo aparece bajo el campo, que vuelve a mostrar la programación anterior. La tarea sigue ejecutándose según esta.
+- Un campo vacío no se guarda.
 
-Cuando la nueva expresión coincide con un patrón conocido, la tabla muestra inmediatamente la etiqueta amistosa.
+Cuando la expresión coincide con un patrón conocido, la etiqueta en lenguaje claro aparece bajo el campo.
 
 ### Habilitar y deshabilitar una tarea
 
-Mueva el conmutador **Habilitada** para pausar o reanudar una tarea. Las tareas deshabilitadas dejan de ejecutarse en la programación cron pero aún pueden activarse manualmente desde la columna Acciones.
+Mueva el conmutador **Habilitada** para pausar o reanudar una tarea. Las tareas deshabilitadas dejan de ejecutarse en la programación cron pero aún pueden activarse manualmente desde la columna Acciones. Si el cambio no puede guardarse, el conmutador vuelve a su posición anterior y el motivo aparece bajo el nombre de la tarea.
 
 ### Ejecutar una tarea bajo demanda
 
-La acción **Ejecutar ahora** (icono de reproducción) activa la tarea inmediatamente, independientemente de la programación. Aparece una confirmación en la parte inferior de la pantalla y la fila se actualiza en cuanto la ejecución empieza y termina.
+La acción **Ejecutar ahora** (icono de reproducción) activa la tarea inmediatamente, independientemente de la programación. Aparece una confirmación en la parte inferior de la pantalla y la fila se actualiza en cuanto la ejecución empieza y termina. Si la tarea no puede iniciarse, el motivo aparece encima de la tabla.
 
 Este es el control adecuado para:
 
@@ -50,7 +50,7 @@ Este es el control adecuado para:
 
 ### Ver el historial de ejecuciones
 
-La acción **Ver historial** (icono de reloj) abre un panel lateral con las ejecuciones recientes de esa tarea.
+La acción **Ver historial** (icono de reloj) abre un diálogo con las ejecuciones recientes de esa tarea.
 
 Cada fila de ejecución muestra:
 
@@ -59,7 +59,7 @@ Cada fila de ejecución muestra:
 - **Duración**: cuánto duró la ejecución
 - **Detalles**: un breve resumen estructurado en caso de éxito, o el mensaje de error en caso de fallo. Los mensajes de error largos se truncan en la tabla; el texto completo se preserva en el registro subyacente.
 
-Aparece paginación bajo la lista cuando hay más de 20 ejecuciones. El panel puede cerrarse con el icono X de su encabezado o haciendo clic fuera de él.
+Aparece paginación bajo la lista cuando hay más de 20 ejecuciones. **Cerrar**, el icono X de su encabezado o **Escape** cierra el diálogo.
 
 ## Tareas de las fuentes externas
 

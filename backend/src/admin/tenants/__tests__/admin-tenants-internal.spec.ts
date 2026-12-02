@@ -247,11 +247,12 @@ async function testPlanUpdateWritesStatusAndTrialEnd() {
   assert.equal(state.subscription!.trial_end, null);
   assert.equal(state.subscription!.status, SubscriptionStatus.TRIALING);
 
-  // Omitted trial_end stays as it was; seat_limit null means unlimited.
-  await svc.updatePlan(TENANT_ID, 'admin-1', { status: SubscriptionStatus.ACTIVE, seat_limit: null });
+  // Omitted trial_end stays as it was. The plan no longer carries a seat limit: a stored one stays as it is.
+  state.subscription!.seat_limit = 5;
+  await svc.updatePlan(TENANT_ID, 'admin-1', { status: SubscriptionStatus.ACTIVE, seat_limit: null } as UpdateTenantPlanDto);
   assert.equal(state.subscription!.status, SubscriptionStatus.ACTIVE);
   assert.equal(state.subscription!.trial_end, null);
-  assert.equal(state.subscription!.seat_limit, null);
+  assert.equal(state.subscription!.seat_limit, 5);
 }
 
 async function testPlanUpdateRefusedOnSystemTenant() {
@@ -268,10 +269,12 @@ async function testDtoValidation() {
     (await validate(plainToInstance(UpdateTenantPlanDto, body))).map((e) => e.property);
 
   assert.deepEqual(await errorsFor({ status: 'active', trial_end: '2026-10-15T00:00:00.000Z' }), []);
-  assert.deepEqual(await errorsFor({ trial_end: null, seat_limit: null }), []);
+  assert.deepEqual(await errorsFor({ trial_end: null }), []);
   assert.deepEqual(await errorsFor({ status: 'expired' }), ['status']);
   assert.deepEqual(await errorsFor({ trial_end: 'next week' }), ['trial_end']);
-  assert.deepEqual(await errorsFor({ seat_limit: -1 }), ['seat_limit']);
+  // No seat limit on the plan: the property is not declared, so the request pipe (`whitelist`) drops it.
+  const undeclared = await validate(plainToInstance(UpdateTenantPlanDto, { seat_limit: 3 }), { whitelist: true, forbidNonWhitelisted: true });
+  assert.deepEqual(undeclared.map((e) => e.property), ['seat_limit']);
 }
 
 async function run() {

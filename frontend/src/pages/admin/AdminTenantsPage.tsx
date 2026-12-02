@@ -1,13 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Alert,
   Box,
   Button,
   CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   Divider,
   FormControl,
   Grid,
@@ -30,17 +25,13 @@ import {
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { getDotColor } from '../../utils/statusColors';
-import { KanapDialog, StatusDot } from '../../components/design';
+import { KanapDialog, StatusDot, useKanapDialogs } from '../../components/design';
+import { useNotify } from '../../components/notify/NotifyProvider';
 import DateEUField from '../../components/fields/DateEUField';
 import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import RefreshIcon from '@mui/icons-material/Refresh';
-import DeleteForeverIcon from '@mui/icons-material/DeleteForever';
-import LockOpenIcon from '@mui/icons-material/LockOpen';
-import LockIcon from '@mui/icons-material/Lock';
 import { useTranslation } from 'react-i18next';
 import PageHeader from '../../components/PageHeader';
-import { useAuth } from '../../auth/AuthContext';
-import ForbiddenPage from '../ForbiddenPage';
 import useDebouncedValue from '../../hooks/useDebouncedValue';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -73,8 +64,6 @@ const STATUS_COLOR: Record<string, 'default' | 'success' | 'warning' | 'error' |
 
 type PlanDraft = {
   plan_name: string;
-  /** Empty string means unlimited seats. */
-  seat_limit: string;
   active_seats: number;
   subscription_type: 'monthly' | 'annual';
   payment_mode: 'card' | 'bank_transfer';
@@ -86,15 +75,21 @@ type PlanDraft = {
 
 const toYmd = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : '');
 
+/** A line of the fiche that states where the workspace stands (its deletion), in place of a banner. */
+const stateLineSx = { fontSize: 13, color: 'kanap.text.secondary', mt: 0.5 } as const;
+/** The separator of the design's tables, visible in both themes (MUI's own is near the page colour in light). */
+const tableSx = { '& td, & th': { borderColor: 'kanap.border.default' } } as const;
+
+/**
+ * Platform administration: the workspaces of the cloud. Its route opens only to a platform
+ * administrator on the platform host (`isPlatformAdministrator`, `ProtectedRoute`).
+ */
 export default function AdminTenantsPage() {
-  const { claims } = useAuth();
   const { t } = useTranslation(['admin', 'common']);
   const locale = useLocale();
   const { mode } = useTheme().palette;
-  if (!claims?.isPlatformAdmin) {
-    return <ForbiddenPage />;
-  }
-
+  const dialogs = useKanapDialogs();
+  const notify = useNotify();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -145,7 +140,6 @@ export default function AdminTenantsPage() {
     }
     setPlanDraft({
       plan_name: plan.plan_name ?? '',
-      seat_limit: plan.seat_limit == null ? '' : String(plan.seat_limit),
       active_seats: plan.active_seats ?? plan.seats_used ?? 0,
       subscription_type: plan.subscription_type ?? 'monthly',
       payment_mode: plan.payment_mode ?? 'card',
@@ -155,8 +149,12 @@ export default function AdminTenantsPage() {
     });
   }, [effectiveDetail]);
 
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  // A refusal stays in the fiche, above its sections; what succeeded is a notice.
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const done = (message: string) => {
+    setErrorMessage(null);
+    notify({ message });
+  };
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [deleteReason, setDeleteReason] = useState('');
   const [purgeReport, setPurgeReport] = useState<Array<{ table: string; deleted: number }> | null>(null);
@@ -177,7 +175,7 @@ export default function AdminTenantsPage() {
     mutationFn: (payload: { reason?: string }) => freezeTenant(selectedId!, payload),
     onSuccess: (data: TenantDetail) => {
       setSelectedSummary(data);
-      setSuccessMessage(t('tenants.messages.frozen'));
+      done(t('tenants.messages.frozen'));
       invalidateTenants();
     },
     onError: (err: any) => setErrorMessage(getApiErrorMessage(err, t, t('tenants.messages.freezeFailed'))),
@@ -187,7 +185,7 @@ export default function AdminTenantsPage() {
     mutationFn: () => unfreezeTenant(selectedId!),
     onSuccess: (data: TenantDetail) => {
       setSelectedSummary(data);
-      setSuccessMessage(t('tenants.messages.unfrozen'));
+      done(t('tenants.messages.unfrozen'));
       invalidateTenants();
     },
     onError: (err: any) => setErrorMessage(getApiErrorMessage(err, t, t('tenants.messages.unfreezeFailed'))),
@@ -198,7 +196,6 @@ export default function AdminTenantsPage() {
       const current = effectiveDetail?.plan ?? null;
       return updateTenantPlan(selectedId!, {
         plan_name: draft.plan_name,
-        seat_limit: draft.seat_limit.trim() === '' ? null : Number(draft.seat_limit),
         active_seats: Number(draft.active_seats),
         subscription_type: draft.subscription_type,
         payment_mode: draft.payment_mode,
@@ -212,7 +209,7 @@ export default function AdminTenantsPage() {
     },
     onSuccess: (data: TenantDetail) => {
       setSelectedSummary(data);
-      setSuccessMessage(t('tenants.messages.planUpdated'));
+      done(t('tenants.messages.planUpdated'));
       invalidateTenants();
     },
     onError: (err: any) => setErrorMessage(getApiErrorMessage(err, t, t('tenants.messages.updatePlanFailed'))),
@@ -224,7 +221,7 @@ export default function AdminTenantsPage() {
     onSuccess: (data: TenantDetail) => {
       setMarkInternalOpen(false);
       setSelectedSummary(data);
-      setSuccessMessage(t('tenants.messages.markedInternal'));
+      done(t('tenants.messages.markedInternal'));
       invalidateTenants();
     },
     onError: (err: any) => {
@@ -238,7 +235,7 @@ export default function AdminTenantsPage() {
     onSuccess: ({ tenant, purgeReport: report }: { tenant: TenantDetail; purgeReport: { table: string; deleted: number }[] }) => {
       setSelectedSummary(tenant);
       setPurgeReport(report);
-      setSuccessMessage(t('tenants.messages.deleted'));
+      done(t('tenants.messages.deleted'));
       invalidateTenants();
     },
     onError: (err: any) => setErrorMessage(getApiErrorMessage(err, t, t('tenants.messages.deleteFailed'))),
@@ -248,7 +245,6 @@ export default function AdminTenantsPage() {
     setSelectedId(tenant.id);
     setSelectedSummary(tenant);
     setDetailOpen(true);
-    setSuccessMessage(null);
     setErrorMessage(null);
     setDeleteConfirm('');
     setDeleteReason('');
@@ -279,6 +275,38 @@ export default function AdminTenantsPage() {
   const confirmMatches = effectiveDetail && 'slug' in effectiveDetail
     ? deleteConfirm.trim() === effectiveDetail.slug
     : false;
+  const tenantName = effectiveDetail?.name ?? '';
+
+  // Freeze, unfreeze and delete are asked first, in the common dialog: the verb, the effect, what is
+  // kept. Escape or Cancel sends nothing.
+  const confirmFreeze = async () => {
+    const confirmed = await dialogs.confirm({
+      title: t('tenants.confirm.freezeTitle', { name: tenantName }),
+      message: t('tenants.confirm.freezeMessage'),
+      confirmLabel: t('tenants.actions.freeze'),
+    });
+    if (confirmed) freezeMutation.mutate({});
+  };
+  const confirmUnfreeze = async () => {
+    const confirmed = await dialogs.confirm({
+      title: t('tenants.confirm.unfreezeTitle', { name: tenantName }),
+      message: t('tenants.confirm.unfreezeMessage'),
+      confirmLabel: t('tenants.actions.unfreeze'),
+    });
+    if (confirmed) unfreezeMutation.mutate();
+  };
+  const confirmDelete = async () => {
+    if (!confirmMatches || !selectedId) return;
+    const confirmSlug = deleteConfirm.trim();
+    const reason = deleteReason ? deleteReason : null;
+    const confirmed = await dialogs.confirm({
+      title: t('tenants.confirm.deleteTitle', { name: tenantName }),
+      message: t('tenants.confirm.deleteMessage'),
+      confirmLabel: t('tenants.actions.deleteTenant'),
+      intent: 'danger',
+    });
+    if (confirmed) deleteMutation.mutate({ confirmSlug, reason });
+  };
 
 const renderStatCard = (label: string, value: React.ReactNode) => (
   <Grid item xs={12} sm={6} md={4} key={label}>
@@ -346,7 +374,7 @@ const renderStatCard = (label: string, value: React.ReactNode) => (
         ) : (
           <Paper variant="outlined">
             <TableContainer>
-              <Table size="small">
+              <Table size="small" sx={tableSx}>
                 <TableHead>
                   <TableRow>
                     <TableCell>{t('tenants.columns.tenant')}</TableCell>
@@ -386,7 +414,7 @@ const renderStatCard = (label: string, value: React.ReactNode) => (
                       <TableCell align="right">{tenant.stats.users.enabled}/{tenant.stats.users.total}</TableCell>
                       <TableCell align="right">
                         {tenant.plan ? (
-                          <Typography variant="body2">{tenant.plan.seats_used}/{tenant.plan.seat_limit ?? '∞'}</Typography>
+                          <Typography variant="body2">{tenant.plan.seats_used}</Typography>
                         ) : (
                           <Typography variant="body2" color="text.secondary">{t('tenants.shared.none')}</Typography>
                         )}
@@ -394,8 +422,7 @@ const renderStatCard = (label: string, value: React.ReactNode) => (
                       <TableCell align="right">
                         <Stack spacing={1} direction="row" justifyContent="flex-end">
                           <Button
-                            size="small"
-                            variant="outlined"
+                            variant="action"
                             onClick={() => handleOpenDetail(tenant)}
                           >
                             {t('tenants.actions.view')}
@@ -423,11 +450,15 @@ const renderStatCard = (label: string, value: React.ReactNode) => (
         )}
       </Stack>
 
-      <Dialog open={detailOpen} onClose={handleCloseDetail} maxWidth="lg" fullWidth>
-        <DialogTitle>
-          {t('tenants.detail.title')}
-        </DialogTitle>
-        <DialogContent dividers>
+      <KanapDialog
+        open={detailOpen}
+        title={t('tenants.detail.title')}
+        onClose={handleCloseDetail}
+        onSave={() => undefined}
+        showSave={false}
+        cancelLabel={t('common:buttons.close')}
+        sx={{ maxWidth: 1040 }}
+      >
           {isDetailLoading && (
             <Box display="flex" justifyContent="center" alignItems="center" minHeight={160}>
               <CircularProgress />
@@ -435,11 +466,8 @@ const renderStatCard = (label: string, value: React.ReactNode) => (
           )}
           {!isDetailLoading && effectiveDetail && (
             <Stack spacing={3}>
-              {(successMessage || errorMessage) && (
-                <Stack spacing={1}>
-                  {successMessage && <Alert severity="success" onClose={() => setSuccessMessage(null)}>{successMessage}</Alert>}
-                  {errorMessage && <Alert severity="error" onClose={() => setErrorMessage(null)}>{errorMessage}</Alert>}
-                </Stack>
+              {errorMessage && (
+                <Typography role="alert" sx={{ fontSize: 13, color: 'kanap.danger' }}>{errorMessage}</Typography>
               )}
 
               {'status' in effectiveDetail && (
@@ -459,21 +487,21 @@ const renderStatCard = (label: string, value: React.ReactNode) => (
                     })}
                   </Typography>
                   {detailQuery.data?.deletion_reason && (
-                    <Alert severity="warning" sx={{ mt: 1 }}>
+                    <Typography sx={stateLineSx}>
                       {t('tenants.detail.deletionReason', { reason: detailQuery.data?.deletion_reason })}
-                    </Alert>
+                    </Typography>
                   )}
                   {effectiveDetail.status === 'deleting' && (
-                    <Alert severity="info" sx={{ mt: 1 }}>
+                    <Typography sx={stateLineSx}>
                       {t('tenants.detail.deletionInProgress')}
-                    </Alert>
+                    </Typography>
                   )}
                   {effectiveDetail.status === 'deleted' && (
-                    <Alert severity="info" sx={{ mt: 1 }}>
+                    <Typography sx={stateLineSx}>
                       {t('tenants.detail.deletedAt', {
                         value: effectiveDetail.deleted_at ? new Date(effectiveDetail.deleted_at).toLocaleString(locale) : t('tenants.shared.none'),
                       })}
-                    </Alert>
+                    </Typography>
                   )}
                 </Stack>
               )}
@@ -500,19 +528,15 @@ const renderStatCard = (label: string, value: React.ReactNode) => (
                   <Typography variant="subtitle1">{t('tenants.sections.lifecycle')}</Typography>
                   <Stack direction="row" spacing={1}>
                     <Button
-                      variant="outlined"
-                      size="small"
-                      startIcon={<LockIcon />}
-                      onClick={() => freezeMutation.mutate({})}
+                      variant="action"
+                      onClick={() => { void confirmFreeze(); }}
                       disabled={!canFreeze || freezeMutation.isPending || isDeleted || !selectedId}
                     >
                       {t('tenants.actions.freeze')}
                     </Button>
                     <Button
-                      variant="outlined"
-                      size="small"
-                      startIcon={<LockOpenIcon />}
-                      onClick={() => unfreezeMutation.mutate()}
+                      variant="action"
+                      onClick={() => { void confirmUnfreeze(); }}
                       disabled={!canUnfreeze || unfreezeMutation.isPending || isDeleted || !selectedId}
                     >
                       {t('tenants.actions.unfreeze')}
@@ -533,8 +557,7 @@ const renderStatCard = (label: string, value: React.ReactNode) => (
                   <Typography variant="subtitle1">{t('tenants.sections.plan')}</Typography>
                   {canMarkInternal ? (
                     <Button
-                      variant="outlined"
-                      size="small"
+                      variant="action"
                       onClick={() => setMarkInternalOpen(true)}
                       disabled={markInternalMutation.isPending}
                     >
@@ -553,18 +576,6 @@ const renderStatCard = (label: string, value: React.ReactNode) => (
                         label={t('tenants.plan.fields.planName')}
                         value={planDraft.plan_name}
                         onChange={(e) => setPlanDraft({ ...planDraft, plan_name: e.target.value })}
-                        fullWidth
-                        disabled={planMutation.isPending || isDeleted}
-                      />
-                    </Grid>
-                    <Grid item xs={12} md={4}>
-                      <TextField
-                        label={t('tenants.plan.fields.seatLimit')}
-                        type="number"
-                        inputProps={{ min: 0 }}
-                        value={planDraft.seat_limit}
-                        onChange={(e) => setPlanDraft({ ...planDraft, seat_limit: e.target.value })}
-                        helperText={t('tenants.plan.seatLimitHelper')}
                         fullWidth
                         disabled={planMutation.isPending || isDeleted}
                       />
@@ -633,7 +644,7 @@ const renderStatCard = (label: string, value: React.ReactNode) => (
                     <Grid item xs={12}>
                       <Stack direction="row" spacing={1}>
                         <Button
-                          variant="contained"
+                          variant="action-primary"
                           onClick={() => planDraft && planMutation.mutate(planDraft)}
                           disabled={planMutation.isPending || isDeleted || !selectedId || !planDraft}
                         >
@@ -653,13 +664,10 @@ const renderStatCard = (label: string, value: React.ReactNode) => (
               <Divider />
 
               <Box>
-                <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
-                  <DeleteForeverIcon color="error" />
-                  <Typography variant="subtitle1">{t('tenants.sections.deleteTenant')}</Typography>
-                </Stack>
-                <Alert severity="error" sx={{ mb: 2 }}>
+                <Typography variant="subtitle1" sx={{ mb: 1 }}>{t('tenants.sections.deleteTenant')}</Typography>
+                <Typography sx={{ fontSize: 13, color: 'kanap.danger', mb: 2 }}>
                   {t('tenants.delete.warning')}
-                </Alert>
+                </Typography>
                 <Stack spacing={2} maxWidth={360}>
                   <TextField
                     label={t('tenants.delete.confirmSlug')}
@@ -678,23 +686,19 @@ const renderStatCard = (label: string, value: React.ReactNode) => (
                   />
                   <Stack direction="row" spacing={1}>
                     <Button
-                      variant="contained"
-                      color="error"
-                      onClick={() => {
-                        if (!confirmMatches || !selectedId) return;
-                        deleteMutation.mutate({ confirmSlug: deleteConfirm.trim(), reason: deleteReason ? deleteReason : null });
-                      }}
+                      variant="action-danger"
+                      onClick={() => { void confirmDelete(); }}
                       disabled={deleteMutation.isPending || isDeleted || !selectedId || !confirmMatches}
                     >
                       {deleteMutation.isPending ? t('common:status.deleting') : t('tenants.actions.deleteTenant')}
                     </Button>
-                    <Button onClick={() => { setDeleteConfirm(''); setDeleteReason(''); }} disabled={deleteMutation.isPending || isDeleted}>{t('tenants.actions.clear')}</Button>
+                    <Button variant="action" onClick={() => { setDeleteConfirm(''); setDeleteReason(''); }} disabled={deleteMutation.isPending || isDeleted}>{t('tenants.actions.clear')}</Button>
                   </Stack>
                 </Stack>
                 {purgeReport && (
                   <Paper variant="outlined" sx={{ mt: 2, p: 2 }}>
                     <Typography variant="subtitle2" sx={{ mb: 1 }}>{t('tenants.delete.summaryTitle')}</Typography>
-                    <Table size="small">
+                    <Table size="small" sx={tableSx}>
                       <TableHead>
                         <TableRow>
                           <TableCell>{t('tenants.delete.columns.table')}</TableCell>
@@ -715,11 +719,7 @@ const renderStatCard = (label: string, value: React.ReactNode) => (
               </Box>
             </Stack>
           )}
-        </DialogContent>
-        <DialogActions>
-          <Button variant="action" onClick={handleCloseDetail}>{t('common:buttons.close')}</Button>
-        </DialogActions>
-      </Dialog>
+      </KanapDialog>
 
       <KanapDialog
         open={markInternalOpen}

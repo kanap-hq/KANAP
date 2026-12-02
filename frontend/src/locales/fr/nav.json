@@ -122,7 +122,7 @@
       "externalFeeds": "Flux externes"
     },
     "platform": {
-      "tenants": "Tenants",
+      "tenants": "Espaces de travail",
       "trials": "Essais",
       "coaTemplates": "Modèles CoA",
       "standardAccounts": "Comptes standards",

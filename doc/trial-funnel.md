@@ -21,6 +21,7 @@ One row per trial sign-up (`trial_signups`), with its workspace when the activat
 | First invitation | The first `users` audit row whose `after_json.status` is `invited` |
 | Back after 1 day, after 7 days | The first activity at least that long after the first sign-in: a sign-in, an audit row in a person's name or a question to Plaid. A session lasts several days without a new sign-in, and a visit that writes nothing leaves no trace. "No" once the window has passed |
 | Trial end, converted | `subscriptions.trial_end`; the first `subscriptions` audit row linked to Stripe |
+| Workspace deletion | `computeTrialDeletionAt`, the date the daily deletion task reads (`trial-workspace-expiry.service.ts`): the trial end plus the retention, for a trial that never subscribed, where billing is configured; empty otherwise |
 | Call link clicked | The first `trial.discovery_call_clicked` and its placement (`discovery-call.md`) |
 | Discovery call | `DiscoveryCallService.read`; set by hand from the page |
 

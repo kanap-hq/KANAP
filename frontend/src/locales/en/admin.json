@@ -2563,6 +2563,12 @@
         "saveFailed": "Failed to save."
       }
     },
+    "delete": {
+      "failed": "The template could not be deleted.",
+      "failedTitle": "Template {{code}} {{version}} not deleted",
+      "message": "The template and all its accounts are deleted. Charts of accounts already created from it keep their accounts. This cannot be undone.",
+      "title": "Delete the template {{code}} {{version}}?"
+    },
     "exportTitle": "Export template {{code}} {{version}}",
     "importTitle": "Import template CSV: {{code}} {{version}}",
     "shared": {
@@ -2976,12 +2982,12 @@
   "scheduledTasks": {
     "actions": {
       "runNow": "Run now",
-      "viewHistory": "View history"
+      "runNowOf": "Run {{name}} now",
+      "viewHistory": "View history",
+      "viewHistoryOf": "Run history of {{name}}"
     },
     "columns": {
       "actions": "Actions",
-      "description": "Description",
-      "duration": "Duration",
       "enabled": "Enabled",
       "lastRun": "Last run",
       "name": "Name",
@@ -3005,6 +3011,9 @@
       "invalidCronExpression": "Invalid cron expression.",
       "loadFailed": "Failed to load scheduled tasks.",
       "loadRunsFailed": "Failed to load runs.",
+      "runFailed": "{{name}} could not be started.",
+      "saveFailed": "The change was not saved.",
+      "scheduleRequired": "Enter a schedule.",
       "scheduleUpdated": "Schedule updated.",
       "taskTriggered": "Task '{{name}}' triggered"
     },
@@ -3018,6 +3027,8 @@
       "empty": "No runs yet.",
       "title": "Run history: {{name}}"
     },
+    "scheduleOf": "Schedule of {{name}}",
+    "enabledOf": "{{name}} enabled",
     "shared": {
       "empty": "-"
     },
@@ -3100,6 +3111,14 @@
       "tenant": "Tenant",
       "users": "Users"
     },
+    "confirm": {
+      "deleteMessage": "All its data is erased now: records, people, files and settings. The tenant stays in this list as deleted, with its reason and the deletion summary. This cannot be undone.",
+      "deleteTitle": "Delete {{name}}?",
+      "freezeMessage": "The tenant is marked as frozen. Its data, users and subscription are kept, and Unfreeze makes it active again.",
+      "freezeTitle": "Freeze {{name}}?",
+      "unfreezeMessage": "The tenant becomes active again. Its data, users and subscription are unchanged.",
+      "unfreezeTitle": "Unfreeze {{name}}?"
+    },
     "delete": {
       "columns": {
         "rowsDeleted": "Rows deleted",
@@ -3149,12 +3168,10 @@
         "nextPaymentDate": "Next payment date",
         "paymentMode": "Payment mode",
         "planName": "Plan name",
-        "seatLimit": "Seat limit",
         "status": "Subscription status",
         "subscription": "Subscription",
         "trialEnd": "Trial end date"
       },
-      "seatLimitHelper": "Leave empty for unlimited seats.",
       "seatsUsed": "Seats used: {{count}}",
       "values": {
         "annual": "Annual",
@@ -3730,6 +3747,7 @@
       "backDay1": "Back after 1 day",
       "backDay7": "Back after 7 days",
       "trialEnd": "Trial end",
+      "deletion": "Workspace deletion",
       "converted": "Converted",
       "callClicked": "Call link clicked",
       "call": "Discovery call"

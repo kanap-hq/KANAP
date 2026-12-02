@@ -15,32 +15,32 @@ The page is a single table that auto-refreshes every 15 seconds, so you can leav
 
 **Columns**:
 
-- **Name**: the internal identifier of the task (for example `purge-stale-conversations`)
-- **Description**: a short human-readable summary of what the task does
-- **Schedule**: the cron expression. Common patterns are translated into plain English ("Daily at 3 AM", "Every 15 minutes", "Sundays at 4 AM"); hover the label to see the raw expression. Click the pencil icon to edit it inline.
-- **Enabled**: toggle the task on or off without changing the schedule
-- **Last run**: when the task last started
-- **Duration**: how long the last run took (`ms`, `s`, or `m` depending on length)
+- **Name**: the internal identifier of the task (for example `purge-stale-conversations`), with a short summary of what the task does under it
+- **Schedule**: the cron expression, in a field you can edit. Common patterns are spelled out under the field ("Daily at 3 AM", "Every 15 minutes", "Sundays at 4 AM").
+- **Enabled**: turns the task on or off without changing the schedule
+- **Last run**: when the task last started, with how long it took under it (`ms`, `s`, or `m` depending on length)
 - **Status**: coloured indicator for the last run (**Success**, **Failed**, **Running**, or **Never run**)
 - **Actions**: per-row controls (see below)
 
+Changes save by themselves. The top of the page says **Saving…** then **Saved**, or **Not saved** when a change was refused.
+
 ### Editing a schedule
 
-Click the pencil icon next to any schedule to open an inline editor.
+Type a standard 5-field cron expression (`minute hour day-of-month month day-of-week`) in the **Schedule** field.
 
-- Type a standard 5-field cron expression (`minute hour day-of-month month day-of-week`).
-- Press **Enter** to save, **Escape** to cancel.
-- Invalid expressions are rejected with an error notification at the bottom of the screen. The task keeps its previous schedule.
+- The schedule is saved a moment after you stop typing, when you leave the field, or when you press **Enter**.
+- An expression the server refuses is not saved: the reason shows under the field, and the field shows the previous schedule again. The task keeps running on it.
+- An empty field is not saved.
 
-When the new expression matches a known pattern, the table immediately shows the friendly label.
+When the expression matches a known pattern, the plain-English label appears under the field.
 
 ### Enabling and disabling a task
 
-Flip the **Enabled** switch to pause or resume a task. Disabled tasks stop running on the cron schedule but can still be triggered manually from the Actions column.
+Flip the **Enabled** switch to pause or resume a task. Disabled tasks stop running on the cron schedule but can still be triggered manually from the Actions column. If the change cannot be saved, the switch goes back to its previous position and the reason shows under the task name.
 
 ### Running a task on demand
 
-The **Run now** action (play icon) triggers the task immediately, regardless of the schedule. A confirmation appears at the bottom of the screen and the row updates as soon as the run starts and completes.
+The **Run now** action (play icon) triggers the task immediately, regardless of the schedule. A confirmation appears at the bottom of the screen and the row updates as soon as the run starts and completes. If the task cannot be started, the reason shows above the table.
 
 This is the right control for:
 
@@ -50,7 +50,7 @@ This is the right control for:
 
 ### Viewing the run history
 
-The **View history** action (clock icon) opens a side drawer with the recent runs of that task.
+The **View history** action (clock icon) opens a dialog with the recent runs of that task.
 
 Each run row shows:
 
@@ -59,7 +59,7 @@ Each run row shows:
 - **Duration**: how long the run took
 - **Details**: a short structured summary on success, or the error message on failure. Long error messages are truncated in the table; the full text is preserved in the underlying record.
 
-Pagination appears below the list when there are more than 20 runs. The drawer can be closed with the X icon in its header or by clicking outside it.
+Pagination appears below the list when there are more than 20 runs. **Close**, the X icon in its header or **Escape** closes the dialog.
 
 ## Tasks of the external feeds
 

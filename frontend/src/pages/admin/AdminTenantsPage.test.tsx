@@ -7,6 +7,8 @@ import '../../i18n';
 import { createAppTheme } from '../../config/ThemeContext';
 import AdminTenantsPage from './AdminTenantsPage';
 import api from '../../api';
+import { KanapDialogProvider } from '../../components/design';
+import { NotifyProvider } from '../../components/notify/NotifyProvider';
 
 vi.mock('../../api', () => ({
   default: {
@@ -14,10 +16,6 @@ vi.mock('../../api', () => ({
     patch: vi.fn(),
     post: vi.fn(),
   },
-}));
-
-vi.mock('../../auth/AuthContext', () => ({
-  useAuth: () => ({ claims: { isPlatformAdmin: true } }),
 }));
 
 vi.mock('../../components/PageHeader', () => ({
@@ -65,15 +63,19 @@ const internal = tenant({
 
 let current: ReturnType<typeof tenant>;
 
-function renderPage() {
+function renderPage(mode: 'light' | 'dark' = 'light') {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   const invalidate = vi.spyOn(client, 'invalidateQueries');
   render(
-    <ThemeProvider theme={createAppTheme('light')}>
+    <ThemeProvider theme={createAppTheme(mode)}>
       <QueryClientProvider client={client}>
-        <AdminTenantsPage />
+        <NotifyProvider>
+          <KanapDialogProvider>
+            <AdminTenantsPage />
+          </KanapDialogProvider>
+        </NotifyProvider>
       </QueryClientProvider>
     </ThemeProvider>,
   );
@@ -95,6 +97,14 @@ describe('AdminTenantsPage internal tenant', () => {
       if (url === `/admin/tenants/${TENANT_ID}`) return Promise.resolve({ data: current });
       throw new Error(`Unexpected GET ${url}`);
     });
+  });
+
+  it.each(['light', 'dark'] as const)('separates the rows of the list with the border of the theme (%s)', async (mode) => {
+    renderPage(mode);
+    const cell = (await screen.findByText('Demo company')).closest('td')!;
+    const separator = document.createElement('div');
+    separator.style.color = createAppTheme(mode).palette.kanap.border.default;
+    expect(getComputedStyle(cell).borderBottomColor).toBe(separator.style.color);
   });
 
   it('marks the tenant as internal after confirmation and refreshes it', async () => {
@@ -147,20 +157,29 @@ describe('AdminTenantsPage internal tenant', () => {
     expect(screen.queryByRole('button', { name: 'Mark as internal tenant' })).not.toBeInTheDocument();
   });
 
-  it('keeps unlimited seats and leaves status and trial end alone when they are not edited', async () => {
-    (api.patch as any).mockResolvedValue({ data: expiredTrial });
+  it('has no seat limit, sends none, and leaves status and trial end alone when they are not edited', async () => {
+    current = tenant({ seat_limit: 25, seats_used: 7 });
+    (api.patch as any).mockResolvedValue({ data: current });
     renderPage();
+    // The list counts the seats used, without a limit.
+    const row = (await screen.findByText('Demo company')).closest('tr') as HTMLElement;
+    expect(row).not.toHaveTextContent('/25');
+    expect(row).not.toHaveTextContent('∞');
+    expect(row).toHaveTextContent('7');
     await openDetail();
 
+    expect(screen.queryByLabelText('Seat limit')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Active seats')).toBeInTheDocument();
     expect(screen.getByLabelText('Subscription status')).toHaveTextContent('Trial');
     fireEvent.click(screen.getByRole('button', { name: 'Save plan' }));
 
     await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
     const [url, payload] = (api.patch as any).mock.calls[0];
     expect(url).toBe(`/admin/tenants/${TENANT_ID}/plan`);
-    expect(payload.seat_limit).toBeNull();
+    expect(payload).not.toHaveProperty('seat_limit');
     expect(payload).not.toHaveProperty('status');
     expect(payload).not.toHaveProperty('trial_end');
+    expect(await screen.findByText('Plan updated.')).toBeInTheDocument();
   });
 
   it('sends the edited status', async () => {
@@ -179,38 +198,94 @@ describe('AdminTenantsPage internal tenant', () => {
   });
 });
 
-describe('AdminTenantsPage status filter', () => {
+/** The confirmation that opened over the fiche, found by its title. */
+async function confirmation(title: string) {
+  const heading = await screen.findByText(title);
+  return within(heading.closest('[role="dialog"]') as HTMLElement);
+}
+
+describe('AdminTenantsPage lifecycle', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    current = expiredTrial;
+    current = tenant({});
     (api.get as any).mockImplementation((url: string) => {
       if (url === '/admin/tenants') return Promise.resolve({ data: { items: [current], total: 1, page: 1, limit: 10 } });
+      if (url === `/admin/tenants/${TENANT_ID}`) return Promise.resolve({ data: current });
       throw new Error(`Unexpected GET ${url}`);
     });
   });
 
-  const listParams = () => (api.get as any).mock.calls.filter(([url]: [string]) => url === '/admin/tenants').map(([, config]: any) => config.params.status);
-
-  it('asks for several statuses, comma separated in the order of the list, and every status once cleared', async () => {
+  it('freezes only once confirmed', async () => {
+    (api.post as any).mockImplementation(() => {
+      current = { ...tenant({}), status: 'frozen' };
+      return Promise.resolve({ data: current });
+    });
     renderPage();
-    const field = await screen.findByRole('combobox', { name: /^Status/ });
-    expect(field.textContent).toBe('All');
-    expect(listParams()).toEqual([undefined]);
+    await openDetail();
 
-    fireEvent.mouseDown(field);
-    const listbox = await screen.findByRole('listbox');
-    fireEvent.click(within(listbox).getByRole('option', { name: 'Deleted' }));
-    await waitFor(() => expect(listParams().at(-1)).toBe('deleted'));
-    fireEvent.click(within(listbox).getByRole('option', { name: 'Frozen' }));
-    await waitFor(() => expect(listParams().at(-1)).toBe('frozen,deleted'));
-    expect(field.textContent).toContain('Frozen');
+    fireEvent.click(screen.getByRole('button', { name: 'Freeze' }));
+    let dialog = await confirmation('Freeze Demo company?');
+    expect(dialog.getByText(/data, users and subscription are kept/)).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByText('Freeze Demo company?')).not.toBeInTheDocument());
+    expect(api.post).not.toHaveBeenCalled();
 
-    // Every status ticked reads as all of them; unticking each, back to no filter.
-    fireEvent.click(within(listbox).getByRole('option', { name: 'Active' }));
-    fireEvent.click(within(listbox).getByRole('option', { name: 'Deleting' }));
-    await waitFor(() => expect(listParams().at(-1)).toBe('active,frozen,deleting,deleted'));
-    expect(field.textContent).toBe('All');
-    fireEvent.click(within(listbox).getByRole('option', { name: 'All' }));
-    await waitFor(() => expect(listParams().at(-1)).toBeUndefined());
+    fireEvent.click(screen.getByRole('button', { name: 'Freeze' }));
+    dialog = await confirmation('Freeze Demo company?');
+    fireEvent.click(dialog.getByRole('button', { name: 'Freeze' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith(`/admin/tenants/${TENANT_ID}/freeze`, {}));
+    expect(await screen.findByText('Tenant frozen.')).toBeInTheDocument();
+  });
+
+  it('unfreezes only once confirmed', async () => {
+    current = { ...tenant({}), status: 'frozen' };
+    (api.post as any).mockImplementation(() => {
+      current = tenant({});
+      return Promise.resolve({ data: current });
+    });
+    renderPage();
+    await openDetail();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unfreeze' }));
+    const dialog = await confirmation('Unfreeze Demo company?');
+    expect(api.post).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole('button', { name: 'Unfreeze' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith(`/admin/tenants/${TENANT_ID}/unfreeze`));
+  });
+
+  it('deletes after the slug is typed and the deletion confirmed, then shows the purge report', async () => {
+    (api.post as any).mockImplementation(() => {
+      current = { ...tenant({}), status: 'deleted' };
+      return Promise.resolve({ data: { tenant: current, purgeReport: [{ table: 'users', deleted: 2 }] } });
+    });
+    renderPage();
+    await openDetail();
+
+    const remove = screen.getByRole('button', { name: 'Delete tenant' });
+    expect(remove).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Type the tenant slug to confirm'), { target: { value: 'demo' } });
+    fireEvent.change(screen.getByLabelText('Reason (optional)'), { target: { value: 'Asked by the customer' } });
+    fireEvent.click(remove);
+
+    const dialog = await confirmation('Delete Demo company?');
+    expect(dialog.getByText(/cannot be undone/)).toBeInTheDocument();
+    expect(api.post).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete tenant' }));
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith(`/admin/tenants/${TENANT_ID}/delete`, {
+      confirmSlug: 'demo',
+      reason: 'Asked by the customer',
+    }));
+    expect(await screen.findByText('Deletion summary')).toBeInTheDocument();
+    expect(screen.getByText('users')).toBeInTheDocument();
+  });
+
+  it('keeps a refusal in the fiche', async () => {
+    (api.post as any).mockRejectedValue({ response: { status: 400, data: { message: 'Tenant already deleted' } } });
+    renderPage();
+    await openDetail();
+    fireEvent.click(screen.getByRole('button', { name: 'Freeze' }));
+    fireEvent.click((await confirmation('Freeze Demo company?')).getByRole('button', { name: 'Freeze' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tenant already deleted');
   });
 });

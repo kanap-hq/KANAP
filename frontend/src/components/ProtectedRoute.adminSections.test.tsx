@@ -3,8 +3,8 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// Who opens the data access administration and the Installation section of the Administration
-// menu, on site, on a workspace host of the cloud and on its platform host.
+// Who opens the data access administration, the Installation section and the pages of the
+// platform host, on site, on a workspace host of the cloud and on its platform host.
 
 type Level = 'reader' | 'member' | 'admin';
 const state = vi.hoisted(() => ({
@@ -54,6 +54,12 @@ vi.mock('../pages/PendingAccessPage', () => ({ default: () => null }));
 
 import ProtectedRoute, { ADMIN_ROUTE_REQUIREMENTS } from './ProtectedRoute';
 
+// Every page of the platform host, and an address under one (a standard account).
+const platformPaths = [
+  '/admin/tenants', '/admin/trials', '/admin/coa-templates', '/admin/standard-accounts',
+  '/admin/standard-accounts/template-1/42/overview', '/admin/platform-ai', '/admin/ops-dashboard',
+];
+
 function openAt(path: string): string {
   cleanup();
   render(
@@ -68,6 +74,7 @@ function openAt(path: string): string {
           <Route path="/admin/scheduled-tasks" element={<div>page</div>} />
           <Route path="/admin/users" element={<div>page</div>} />
           <Route path="/admin/all-settings" element={<div>page</div>} />
+          {platformPaths.map((path) => <Route key={path} path={path} element={<div>page</div>} />)}
         </Route>
         <Route path="/403" element={<div>refused</div>} />
       </Routes>
@@ -154,6 +161,36 @@ describe('ProtectedRoute: Installation section, in the cloud', () => {
     state.isPlatformHost = true;
     state.isGlobalAdmin = true;
     expect(openAt(path)).toBe('refused');
+  });
+});
+
+describe('ProtectedRoute: pages of the platform host', () => {
+  it.each(platformPaths)('refuses %s to the Administrator of a workspace, on its own address', (path) => {
+    state.isGlobalAdmin = true;
+    expect(openAt(path)).toBe('refused');
+  });
+
+  it.each(platformPaths)('refuses %s to a platform administrator on a workspace host', (path) => {
+    state.isPlatformAdmin = true;
+    expect(openAt(path)).toBe('refused');
+  });
+
+  it.each(platformPaths)('refuses %s on the platform host to an Administrator who is not a platform administrator', (path) => {
+    state.isPlatformHost = true;
+    state.isGlobalAdmin = true;
+    expect(openAt(path)).toBe('refused');
+  });
+
+  it.each(platformPaths)('refuses %s on site, even to the Administrator', (path) => {
+    state.singleTenant = true;
+    state.isGlobalAdmin = true;
+    expect(openAt(path)).toBe('refused');
+  });
+
+  it.each(platformPaths)('opens %s to the platform administrator on the platform host', (path) => {
+    state.isPlatformHost = true;
+    state.isPlatformAdmin = true;
+    expect(openAt(path)).toBe('opens');
   });
 });
 

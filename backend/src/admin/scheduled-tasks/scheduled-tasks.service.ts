@@ -450,7 +450,8 @@ export class ScheduledTasksService implements OnApplicationBootstrap {
       // Use CronJob constructor to validate the expression
       new CronJob(expression, () => {});
     } catch {
-      throw new BadRequestException(`Invalid cron expression: '${expression}'`);
+      // The code lets a screen say it in the person's language (`errors:INVALID_CRON_EXPRESSION`).
+      throw new BadRequestException({ code: 'INVALID_CRON_EXPRESSION', message: `Invalid cron expression: '${expression}'` });
     }
   }
 }

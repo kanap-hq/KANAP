@@ -5981,7 +5981,7 @@
       },
       "label": {
         "en": "Tenants",
-        "fr": "Tenants",
+        "fr": "Espaces de travail",
         "de": "Mandanten",
         "es": "Espacios de trabajo"
       },
@@ -6047,7 +6047,7 @@
           "change": null,
           "label": {
             "en": "Mark as internal tenant",
-            "fr": "Marquer comme tenant interne",
+            "fr": "Marquer comme espace interne",
             "de": "Als internen Mandanten markieren",
             "es": "Marcar como espacio de trabajo interno"
           }

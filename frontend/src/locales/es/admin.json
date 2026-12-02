@@ -2563,6 +2563,12 @@
         "saveFailed": "No se pudo guardar."
       }
     },
+    "delete": {
+      "failed": "No se pudo eliminar la plantilla.",
+      "failedTitle": "Plantilla {{code}} {{version}} no eliminada",
+      "message": "La plantilla y todas sus cuentas se eliminan. Los planes de cuentas ya creados a partir de ella conservan sus cuentas. Esta acción no se puede deshacer.",
+      "title": "¿Eliminar la plantilla {{code}} {{version}}?"
+    },
     "exportTitle": "Exportar plantilla {{code}} {{version}}",
     "importTitle": "Importar CSV de plantilla: {{code}} {{version}}",
     "shared": {
@@ -2976,12 +2982,12 @@
   "scheduledTasks": {
     "actions": {
       "runNow": "Ejecutar ahora",
-      "viewHistory": "Ver historial"
+      "runNowOf": "Ejecutar {{name}} ahora",
+      "viewHistory": "Ver historial",
+      "viewHistoryOf": "Historial de ejecución de {{name}}"
     },
     "columns": {
       "actions": "Acciones",
-      "description": "Descripción",
-      "duration": "Duración",
       "enabled": "Habilitada",
       "lastRun": "Última ejecución",
       "name": "Nombre",
@@ -3005,6 +3011,9 @@
       "invalidCronExpression": "Expresión cron no válida.",
       "loadFailed": "No se pudieron cargar las tareas programadas.",
       "loadRunsFailed": "No se pudieron cargar las ejecuciones.",
+      "runFailed": "No se pudo iniciar {{name}}.",
+      "saveFailed": "El cambio no se guardó.",
+      "scheduleRequired": "Introduzca una programación.",
       "scheduleUpdated": "Programación actualizada.",
       "taskTriggered": "Tarea '{{name}}' activada"
     },
@@ -3018,6 +3027,8 @@
       "empty": "Aún no hay ejecuciones.",
       "title": "Historial de ejecución: {{name}}"
     },
+    "scheduleOf": "Programación de {{name}}",
+    "enabledOf": "{{name}} habilitada",
     "shared": {
       "empty": "-"
     },
@@ -3100,6 +3111,14 @@
       "tenant": "Espacio de trabajo",
       "users": "Usuarios"
     },
+    "confirm": {
+      "deleteMessage": "Todos sus datos se borran ahora: registros, personas, archivos y configuración. El espacio de trabajo queda en esta lista como eliminado, con su motivo y el resumen de eliminación. Esta acción no se puede deshacer.",
+      "deleteTitle": "¿Eliminar {{name}}?",
+      "freezeMessage": "El espacio de trabajo se marca como congelado. Sus datos, usuarios y suscripción se conservan, y Descongelar lo vuelve a activar.",
+      "freezeTitle": "¿Congelar {{name}}?",
+      "unfreezeMessage": "El espacio de trabajo vuelve a estar activo. Sus datos, usuarios y suscripción no cambian.",
+      "unfreezeTitle": "¿Descongelar {{name}}?"
+    },
     "delete": {
       "columns": {
         "rowsDeleted": "Filas eliminadas",
@@ -3149,12 +3168,10 @@
         "nextPaymentDate": "Fecha del próximo pago",
         "paymentMode": "Modo de pago",
         "planName": "Nombre del plan",
-        "seatLimit": "Límite de puestos",
         "status": "Estado de la suscripción",
         "subscription": "Suscripción",
         "trialEnd": "Fecha de fin de la prueba"
       },
-      "seatLimitHelper": "Dejar vacío para puestos ilimitados.",
       "seatsUsed": "Puestos utilizados: {{count}}",
       "values": {
         "annual": "Anual",
@@ -3730,6 +3747,7 @@
       "backDay1": "Vuelta tras 1 día",
       "backDay7": "Vuelta tras 7 días",
       "trialEnd": "Fin de la prueba",
+      "deletion": "Eliminación del espacio",
       "converted": "Conversión",
       "callClicked": "Clic en la llamada",
       "call": "Llamada de descubrimiento"

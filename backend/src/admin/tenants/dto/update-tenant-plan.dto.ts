@@ -6,12 +6,6 @@ export class UpdateTenantPlanDto {
   @IsString()
   plan_name?: string | null;
 
-  /** null means unlimited seats. */
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  seat_limit?: number | null;
-
   @IsOptional()
   @IsInt()
   @Min(0)

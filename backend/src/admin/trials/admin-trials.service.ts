@@ -7,6 +7,9 @@ import { RECORD_HISTORY } from '../../audit/record-history.inventory';
 import { DiscoveryCall, DISCOVERY_CALL_AUDIT_TABLE, DiscoveryCallService } from '../../discovery-call/discovery-call.service';
 import { isOnboardingAngle, isOnboardingMode, ONBOARDING_PATHS } from '../../onboarding/onboarding-paths';
 import { TENANT_RESET_AUDIT_SOURCE_REF } from '../tenants/tenant-reset.service';
+import { computeTrialDeletionAt } from '../../billing/subscription-freeze.util';
+import { StripeConfigService } from '../../billing/stripe/stripe.config';
+import { Features } from '../../config/features';
 import {
   FunnelWeek,
   needsAttention,
@@ -44,6 +47,11 @@ export type TrialFunnelRow = {
   back_after_1_day_at: string | null;
   back_after_7_days_at: string | null;
   trial_end: string | null;
+  /**
+   * When the workspace is deleted if it does not subscribe (`computeTrialDeletionAt`, the date the
+   * daily deletion task uses); null when no deletion applies.
+   */
+  deletion_at: string | null;
   converted_at: string | null;
   discovery_call_first_click: { at: string; placement: string | null } | null;
   discovery_call: DiscoveryCall | null;
@@ -62,6 +70,10 @@ type SignupRow = {
   tenant_id: string | null;
   demo: Record<string, unknown> | null;
 };
+
+/** What the deletion date reads besides the funnel's own columns: a trace of a subscription. */
+type DeletionFields = { latest_invoice_id: string | null; current_period_end: Date | null; canceled_at: Date | null };
+type DeletionSubscription = NonNullable<Parameters<typeof computeTrialDeletionAt>[0]>;
 
 type Milestones = {
   first_sign_in_at: Date | null;
@@ -103,7 +115,13 @@ export class AdminTrialsService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly discoveryCall: DiscoveryCallService,
+    private readonly stripeConfig: StripeConfigService,
   ) {}
+
+  /** The trial deletion applies as for the daily deletion task: cloud, with Stripe configured. */
+  private billingEnforced(): boolean {
+    return !Features.SINGLE_TENANT && this.stripeConfig.isConfigured();
+  }
 
   async list(query: { state?: unknown } = {}, now: Date = new Date()): Promise<TrialFunnel> {
     // `state=trialing,ended`: one state or several; none: every sign-up.
@@ -183,6 +201,7 @@ export class AdminTrialsService {
       back_after_1_day_at: null,
       back_after_7_days_at: null,
       trial_end: null,
+      deletion_at: null,
       converted_at: null,
       discovery_call_first_click: null,
       discovery_call: null,
@@ -191,8 +210,9 @@ export class AdminTrialsService {
     if (!tenantId) return base;
 
     return withTenant(this.dataSource, tenantId, async (manager) => {
-      const [subscription]: TrialSubscription[] = await manager.query(
-        `SELECT status, plan_name, trial_end, stripe_subscription_id FROM subscriptions
+      const [subscription]: Array<TrialSubscription & DeletionFields> = await manager.query(
+        `SELECT status, plan_name, trial_end, stripe_subscription_id, latest_invoice_id, current_period_end, canceled_at
+           FROM subscriptions
           WHERE tenant_id = $1 ORDER BY created_at LIMIT 1`,
         [tenantId],
       );
@@ -223,6 +243,7 @@ export class AdminTrialsService {
         back_after_1_day_at: iso(milestones.back_after_1_day_at),
         back_after_7_days_at: iso(milestones.back_after_7_days_at),
         trial_end: iso(subscription?.trial_end ?? null),
+        deletion_at: iso(computeTrialDeletionAt((subscription ?? null) as DeletionSubscription | null, this.billingEnforced())),
         converted_at: iso(milestones.converted_at),
         discovery_call_first_click: milestones.first_click_at
           ? { at: iso(milestones.first_click_at)!, placement: milestones.first_click_placement }
