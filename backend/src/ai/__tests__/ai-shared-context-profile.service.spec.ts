@@ -4,14 +4,17 @@ import { AiSharedContextProfileService } from '../control-plane/agent-control/ai
 import { AiAgentAuditEvent } from '../control-plane/entities/ai-agent-audit-event.entity';
 import { AiSharedContextProfile } from '../control-plane/entities/ai-shared-context-profile.entity';
 import { AiExecutionContextWithManager } from '../ai.types';
+import { AuditLog } from '../../audit/audit.entity';
 
 type Row = Record<string, any>;
 
 function createHarness() {
   const profiles: Row[] = [];
   const events: Row[] = [];
+  const audits: Row[] = [];
   let seq = 0;
-  const repoFor = (entity: unknown) => {
+  const repoFor = (entity: unknown): any => {
+    if (entity === AuditLog) return { async insert(row: Row) { audits.push(row); return { identifiers: [{ id: `audit-${audits.length}` }] }; } };
     const store = entity === AiSharedContextProfile ? profiles : entity === AiAgentAuditEvent ? events : null;
     if (!store) throw new Error(`Unexpected repository: ${String(entity)}`);
     return {
@@ -45,7 +48,24 @@ function createHarness() {
     authMethod: 'jwt',
     manager: { getRepository: repoFor },
   } as AiExecutionContextWithManager;
-  return { context, profiles, events, service: new AiSharedContextProfileService() };
+  return { context, profiles, events, audits, service: new AiSharedContextProfileService() };
+}
+
+/** Each change writes the audit entry the history of the shared context page reads: its values before and after. */
+async function testAuditEntries() {
+  const { context, audits, service } = createHarness();
+  const created = await service.create(context, { name: 'House rules', description: 'Ours', lines: ['Never ask for passwords.'] });
+  await service.update(context, String(created.profile.id), { lines: ['Never ask for passwords.', 'Say hello.'] });
+  await service.archive(context, String(created.profile.id));
+  assert.deepEqual(audits.map((row) => [row.table_name, row.action, row.record_id]), [
+    ['ai_shared_context_profiles', 'create', created.profile.id],
+    ['ai_shared_context_profiles', 'update', created.profile.id],
+    ['ai_shared_context_profiles', 'update', created.profile.id],
+  ]);
+  assert.deepEqual(audits[0].after_json, { name: 'House rules', description: 'Ours', lines: ['Never ask for passwords.'], status: 'active' });
+  assert.deepEqual([audits[1].before_json.lines, audits[1].after_json.lines], [['Never ask for passwords.'], ['Never ask for passwords.', 'Say hello.']]);
+  assert.deepEqual([audits[2].before_json.status, audits[2].after_json.status], ['active', 'archived']);
+  assert.equal(audits[2].user_id, 'user-1');
 }
 
 async function testArchiveThenRestore() {
@@ -130,6 +150,7 @@ async function run() {
   await testArchiveThenRestore();
   await testRestoreOfActiveProfileIsNoOp();
   await testRestoreMissingOrOtherTenant();
+  await testAuditEntries();
   console.log('ai-shared-context-profile.service.spec.ts: ok');
 }
 

@@ -1,6 +1,7 @@
 import { Stack } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { SettingsPage } from '../../components/settings';
+import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import GlpiIntegrationCard from '../../components/admin/GlpiIntegrationCard';
 import MonitoringIntegrationCard from '../../components/admin/MonitoringIntegrationCard';
 import NetboxIntegrationCard from '../../components/admin/NetboxIntegrationCard';
@@ -21,7 +22,7 @@ export default function AdminIntegrationsPage() {
   const canManageNetbox = hasLevel('infrastructure', 'admin');
 
   return (
-    <SettingsPage title={t('aiAdmin.sections.integrations')} history={undefined}>
+    <SettingsPage title={t('aiAdmin.sections.integrations')} history={<SettingsHistoryButton pageId="org.integrations" />}>
       <Stack spacing={2}>
         {aiSettingsAvailable ? <GlpiIntegrationCard /> : null}
         {aiSettingsAvailable ? <MonitoringIntegrationCard /> : null}

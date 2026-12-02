@@ -597,7 +597,8 @@ describe('BudgetColumnsSettingsPage', () => {
       for (const control of row(p).getAllByRole('checkbox')) expect(control).toBeDisabled();
       expect(row(p).getByRole('radio')).toBeDisabled();
     }
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    // The History button of the header alone: a reader reads the page's history.
+    expect(screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['auditLogs.history.title']);
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });

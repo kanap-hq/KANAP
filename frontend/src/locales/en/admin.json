@@ -1262,9 +1262,9 @@
       "product": "Product",
       "copied_links": "Copied to the new line",
       "from_lines": "Copied with its costed lines",
-      "session_idle_seconds": "Inactivity before sign-out (seconds)",
-      "password_reset_link_seconds": "Password reset link (seconds)",
-      "invitation_link_seconds": "Invitation link (seconds)",
+      "session_idle_seconds": "Inactivity before sign-out",
+      "password_reset_link_seconds": "Password reset link",
+      "invitation_link_seconds": "Invitation link",
       "sign_in_event_retention_days": "Sign-in event retention (days)",
       "vulnerability_feed_enabled": "Vulnerabilities read",
       "cve_list_feed_enabled": "CVE.org list read",
@@ -1751,7 +1751,8 @@
       "unknown_user": "No account with this address"
     },
     "shared": {
-      "empty": "-"
+      "empty": "-",
+      "settingsPages": "Settings"
     },
     "sources": {
       "ai_chat": "AI chat",

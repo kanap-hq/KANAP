@@ -64,7 +64,7 @@ describe('AuditFieldsTable', () => {
     expect(screen.getByText('{"q":"hosting"}')).toBeTruthy();
   });
 
-  it('reads a change of the installation security settings in words, the durations as stored', () => {
+  it('reads a change of the installation security settings in words, the durations as the screen shows them', () => {
     // As the installation settings writer stores it: the changed settings only, a null value for "default".
     const t = i18n.getFixedT('en', 'admin') as unknown as Translate;
     const fields = sortAuditFields(auditFields({
@@ -76,8 +76,8 @@ describe('AuditFieldsTable', () => {
     render(<AuditFieldsTable fields={fields} t={t} context={{ locale: 'en', t, table: 'installation_security_settings' }} />);
     const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
     expect(rows.map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))).toEqual([
-      ['Inactivity before sign-out (seconds)', '—', '1,800'],
-      ['Invitation link (seconds)', '604,800', '—'],
+      ['Inactivity before sign-out', '—', '30 minutes'],
+      ['Invitation link', '7 days', '—'],
       ['Sign-in event retention (days)', '365', '90'],
     ]);
   });

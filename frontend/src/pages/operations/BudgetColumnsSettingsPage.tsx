@@ -8,6 +8,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { AMOUNT_COLUMNS } from '../../components/finance/amountColumns';
 import type { AmountMeasure } from '../../components/finance/roundPeriod';
 import { SettingsPage } from '../../components/settings/SettingsPage';
+import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import { useSettingsAutosave, type SettingsAutosave } from '../../components/settings/useSettingsAutosave';
 import { useRequestedValues, type RequestedValues } from '../../components/settings/useRequestedValues';
 import { BUDGET_COLUMNS_QUERY_KEY, useBudgetColumns, type BudgetColumnView } from '../../hooks/useBudgetColumns';
@@ -396,6 +397,7 @@ export default function BudgetColumnsSettingsPage() {
     <SettingsPage
       title={t(`${P}.title`)}
       status={autosave.status}
+      history={<SettingsHistoryButton pageId="budget.columns" />}
       readOnly={readOnly}
       loading={!budgetColumns.ready}
       error={loadFailed ? t(`${P}.loadError`) : undefined}

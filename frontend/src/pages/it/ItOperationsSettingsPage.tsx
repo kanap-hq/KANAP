@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { SettingsPage } from '../../components/settings';
+import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import { useAuth } from '../../auth/AuthContext';
 import ForbiddenPage from '../ForbiddenPage';
 import WorkspaceTabs from '../portfolio/workspace/WorkspaceTabs';
@@ -57,6 +58,12 @@ export default function ItOperationsSettingsPage() {
 
   const tabRow = <WorkspaceTabs tabs={tabs} activeTab={active} onTabChange={changeTab} ariaLabel={t('pages.settings.title')} />;
   const netbox = active === NETBOX_TAB ? <NetboxSyncPanel /> : null;
-  if (!canLists) return <SettingsPage title={t('pages.settings.title')} tabs={tabRow}>{netbox}</SettingsPage>;
+  if (!canLists) {
+    return (
+      <SettingsPage title={t('pages.settings.title')} tabs={tabRow} history={<SettingsHistoryButton pageId="it.settings-netbox" />}>
+        {netbox}
+      </SettingsPage>
+    );
+  }
   return <ItSettingsLists title={t('pages.settings.title')} tabs={tabRow} listsShown={active === LISTS_TAB} netbox={netbox} />;
 }

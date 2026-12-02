@@ -25,6 +25,7 @@ import { localizeCatalogList } from '../../../utils/catalogLocalization';
 import type { CatalogLocale, DomainOption, SubnetOption } from '../../../services/itOpsSettings';
 import type { TFunction } from 'i18next';
 import { useKanapDialogs } from '../../../components/design';
+import { SettingsHistoryButton } from '../../../components/history/SettingsHistoryButton';
 import { useNotify } from '../../../components/notify/NotifyProvider';
 import { useAuth } from '../../../auth/AuthContext';
 import useItOpsSettings from '../../../hooks/useItOpsSettings';
@@ -499,6 +500,9 @@ export default function ItSettingsLists({ title, tabs, listsShown, netbox }: ItS
       tabs={tabs}
       status={autosave.status}
       actions={listsShown && data ? <Button variant="action" onClick={() => void restore()} disabled={restoring}>{t('pages.settings.restore.action')}</Button> : undefined}
+      history={(
+        <SettingsHistoryButton key={listsShown ? 'lists' : 'netbox'} pageId={listsShown ? 'it.settings-lists' : 'it.settings-netbox'} />
+      )}
       readOnly={readOnly}
       loading={listsShown && !data && !isError}
       error={listsShown && isError ? t('pages.settings.loadFailed') : undefined}

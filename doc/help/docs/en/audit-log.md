@@ -48,7 +48,7 @@ Sign-in and session events are deleted after **365 days** by default; the instal
 - Search across the table (its name as shown in your language, for example **Suppliers**), action, and actor (email/name)
 - Filter by:
   - Date
-  - Table
+  - Table. **Settings** gathers the changes made on the settings pages, which each page also lists under its **History** button (see [Record history](record-history.md#settings-pages)). Users, roles and data access keep their own values
   - Action
   - Source (`user`, `system`, `webhook`)
 - Open any row to view full details:

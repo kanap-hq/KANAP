@@ -7,6 +7,7 @@ import { AG_GRID_LOCALE_DE, AG_GRID_LOCALE_EN, AG_GRID_LOCALE_ES, AG_GRID_LOCALE
 import { frenchSpacing } from '../../i18n/formatters';
 import { formatShortDate, formatShortDateTime } from '../../lib/dateFormat';
 import { formatItemRef } from '../../utils/item-ref';
+import { allListIds } from '../../pages/it/settings/listsState';
 import { roleLabel } from '../../utils/roleLabel';
 import { taskTypeLabel } from '../../utils/taskTypeLocalization';
 import type { CatalogLocale } from '../../services/itOpsSettings';
@@ -911,9 +912,13 @@ export function auditFields(row: AuditPayloadRow | null | undefined): AuditField
  */
 export function auditFieldLabel(key: string, t: Translate, table?: string): string {
   const screen = own(TABLE_FIELD_LABEL_KEYS, `${table ? auditReadTable(table) : ''}.${key}`);
+  const ownLabel = () => t(`auditLogs.fields.${key}`, { defaultValue: key });
+  // A list of the IT landscape settings (kept on the tenant), titled as its screen titles it.
+  const itList = table && auditReadTable(table) === 'tenants' && (allListIds as readonly string[]).includes(key);
   const label = screen
     ? t(screen.key, { defaultValue: screen.fallback, ...screen.values })
-    : namesInheritedMember(key) ? key : t(`auditLogs.fields.${key}`, { defaultValue: key });
+    : itList ? t(`it:pages.settings.lists.${key}.title`, { defaultValue: ownLabel() })
+      : namesInheritedMember(key) ? key : ownLabel();
   return typeof label === 'string' && label.trim() ? label : key;
 }
 
@@ -959,6 +964,11 @@ const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: s
     ['technologies', 'technologies', 'Technologies'], ['contracts', 'contracts', 'Contracts'],
     ['projects', 'portfolio_projects', 'Projects'], ['requests', 'portfolio_requests', 'Requests'],
   ].map(([family, name, fallback]) => [`${table}.copied_${family}`, { key: `auditLogs.tableNames.${name}`, fallback }]))),
+  // A shared context profile and a library, as their settings dialogs name their fields.
+  'ai_shared_context_profiles.lines': { key: 'agents:settings.sharedContextDialog.lines', fallback: 'Context lines' },
+  'document_libraries.restricted_access': { key: 'knowledge:libraries.restrictedAccess', fallback: 'Restricted access' },
+  'document_libraries.reader_user_ids': { key: 'knowledge:dialogs.editLibrary.fields.readers', fallback: 'Readers' },
+  'document_libraries.writer_user_ids': { key: 'knowledge:dialogs.editLibrary.fields.writers', fallback: 'Writers' },
   'tenants.cidr': { key: 'it:pages.settings.columns.cidr', fallback: 'CIDR' },
   'tenants.vlan_number': { key: 'it:pages.settings.columns.vlan', fallback: 'VLAN' },
   'tenants.network_zone': { key: 'it:pages.settings.columns.networkZone', fallback: 'Network zone' },
@@ -1178,7 +1188,7 @@ export function auditSnapshot(row: AuditPayloadRow | null | undefined): Record<s
 }
 
 export function isUserIdField(field: string): boolean {
-  return USER_ID_FIELDS.has(field) || field.endsWith('_user_id');
+  return USER_ID_FIELDS.has(field) || field.endsWith('_user_id') || field.endsWith('_user_ids');
 }
 
 function storedTextRef(value: unknown): string | null {
@@ -1412,6 +1422,7 @@ const TABLE_FIELD_ENUM_KEYS: Readonly<Record<string, string | Readonly<Record<st
   'tenants_plan.subscription_type': 'admin:billing.subscription.values',
   'tenants_plan.collection_method': { charge_automatically: 'admin:billing.subscription.values.card', send_invoice: 'admin:billing.subscription.values.bankTransfer' },
   'ai_model_configs.status': { archived: 'admin:aiModels.archivedChip' },
+  'ai_shared_context_profiles.status': { archived: 'agents:sharedContext.archived' },
   'allocation_rules.method': 'auditLogs.values.allocationMethod',
   // The rate sources, as the currency page names them under each rate.
   'currency_rate_sets.source': {
@@ -1455,6 +1466,10 @@ const SHOWN_SCALES: Readonly<Record<string, number>> = {
   // A model's timeout, stored in milliseconds, entered in seconds.
   'ai_model_configs.llm_timeout_ms': 1000,
 };
+
+/** The durations stored in seconds that a screen shows in its largest whole unit: 7200 is "2 hours". */
+const SHOWN_DURATIONS = new Set(['session_idle_seconds', 'password_reset_link_seconds', 'invitation_link_seconds'].map((field) => `installation_security_settings.${field}`));
+const DURATION_UNIT_SECONDS = [['days', 86_400], ['hours', 3600], ['minutes', 60], ['seconds', 1]] as const;
 
 /** The fields whose stored integer is a code (the weekly review's day, `<table>.<field>`). */
 const INTEGER_CODE_FIELDS = new Set(['notification_preferences.weekly_review_day']);
@@ -2635,6 +2650,10 @@ export function formatAuditValue(value: unknown, field: string, given: AuditValu
     const scale = own(SHOWN_SCALES, `${context.table ? auditReadTable(context.table) : ''}.${field}`);
     // A number its screen shows in another unit: as the screen shows it, whole or with one decimal.
     if (scale) return { text: new Intl.NumberFormat(context.locale, { maximumFractionDigits: 1, useGrouping: false }).format(value / scale) };
+    if (Number.isInteger(value) && SHOWN_DURATIONS.has(`${context.table ? auditReadTable(context.table) : ''}.${field}`)) {
+      const [unit, size] = DURATION_UNIT_SECONDS.find(([, seconds]) => value % seconds === 0)!;
+      return { text: `${(value / size).toLocaleString(context.locale)} ${context.t(`common:durationField.units.${unit}`, { count: value / size })}` };
+    }
     // A year or an account number is a label, not a quantity: 2026 and 1300, never 2,026 or 1,300.
     return {
       text: isYearField(field) || NUMBER_IDENTIFIER_FIELDS.has(field)

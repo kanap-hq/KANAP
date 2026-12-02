@@ -23,6 +23,7 @@ import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import StarIcon from '@mui/icons-material/Star';
 import StarBorderIcon from '@mui/icons-material/StarBorder';
 import PageHeader from '../../components/PageHeader';
+import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import { EmptyState, Section } from '../../components/agents/agentControlPrimitives';
 import { PropertyRow } from '../../components/design';
 import KanapDialog from '../../components/design/KanapDialog';
@@ -501,7 +502,12 @@ export default function AdminAiModelsPage() {
     <Box sx={{ p: 2 }}>
       <PageHeader
         title={t('aiModels.title')}
-        actions={<Button variant="action-primary" onClick={openCreate}>{t('aiModels.new')}</Button>}
+        actions={(
+          <Stack direction="row" spacing={1} alignItems="center">
+            <Button variant="action-primary" onClick={openCreate}>{t('aiModels.new')}</Button>
+            <SettingsHistoryButton pageId="org.ai-models" />
+          </Stack>
+        )}
       />
       <Stack spacing={2}>
         {error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}

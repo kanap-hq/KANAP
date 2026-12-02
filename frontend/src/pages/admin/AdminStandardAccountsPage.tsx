@@ -2,6 +2,7 @@ import React from 'react';
 import { Button, MenuItem, Stack, TextField } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import PageHeader from '../../components/PageHeader';
+import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import ServerDataGrid, { EnhancedColDef } from '../../components/ServerDataGrid';
 import { useNavigate } from 'react-router-dom';
 import CsvExportDialog from '../../components/csv/CsvExportDialog';
@@ -171,6 +172,7 @@ export default function AdminStandardAccountsPage() {
         onDeleteSuccess={() => setRefreshKey((k) => k + 1)}
         disabled={!selectedTemplateId}
       />
+      <SettingsHistoryButton pageId="platform.standard-accounts" />
     </Stack>
   );
 

@@ -252,9 +252,13 @@ export function auditTableLabel(row: AuditRowLike | null | undefined, t: Transla
   return auditTableFilterLabel(table, t);
 }
 
+/** The value of the table filter that stands for every table a settings page writes (server side, `audit-logs.service.ts`). */
+export const SETTINGS_TABLE_FILTER = '@settings';
+
 /** A table in the reader's language (the table filter, the detail): its label, else the stored name. */
 export function auditTableFilterLabel(table: string | null, t: Translate): string {
   if (!table) return t('auditLogs.shared.empty');
+  if (table === SETTINGS_TABLE_FILTER) return t('auditLogs.shared.settingsPages');
   return namesInheritedMember(table) ? table : t(`auditLogs.tableNames.${table}`, { defaultValue: table });
 }
 

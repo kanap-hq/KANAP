@@ -38,6 +38,7 @@ import {
 import { PropertyRow, StatusDot } from '../../components/design';
 import InfoHint from '../../components/workspace/InfoHint';
 import { SettingField, SettingsPage, SettingsSection, useSettingsAutosave } from '../../components/settings';
+import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import { autosaveErrorMessage, isTransientSaveFailure } from '../../hooks/useAutosave';
 import { useFieldDraft } from '../../hooks/useFieldDraft';
 import { drawerMenuItemSx, drawerSelectSx } from '../../theme/formSx';
@@ -427,6 +428,7 @@ export default function AdminAiPage() {
       <SettingsPage
         title={t('aiAdmin.title', { agent: AGENT_NAME })}
         status={pageStatus}
+        history={<SettingsHistoryButton pageId="org.ai" />}
         readOnly={!canEdit}
         loading={config.features.aiSettings && settingsQuery.isLoading}
         error={loadError}

@@ -43,7 +43,7 @@ Limite a una persona al presupuesto y a los contratos de ciertas empresas o cent
 
 ## Registro de auditoría
 
-Consulte los cambios de datos, los accesos, las exportaciones y las importaciones de su espacio de trabajo, y exporte el registro. Consulte [Registro de auditoría](audit-log.md).
+Consulte los cambios de datos, los accesos, las exportaciones y las importaciones de su espacio de trabajo, y exporte el registro. El valor **Configuración** del filtro **Tabla** reúne los cambios hechos en las páginas de configuración. Consulte [Registro de auditoría](audit-log.md).
 
 ## Facturación
 

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Typography } from '@mui/material';
+import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
@@ -96,6 +97,7 @@ export default function InstallationSecurityPage() {
     <SettingsPage
       title={t('securitySettings.title')}
       status={autosave.status}
+      history={<SettingsHistoryButton pageId="ops.security" />}
       loading={query.isLoading}
       error={query.isError ? getApiErrorMessage(query.error, t, t('securitySettings.loadFailed')) : undefined}
     >

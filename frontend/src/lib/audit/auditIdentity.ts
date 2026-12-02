@@ -21,8 +21,17 @@ export function auditIdentity(
 ): { identity?: Array<{ key: string; value: unknown }> } {
   const keys = own(IDENTITY_FIELDS, table);
   if (!keys) return {};
-  const identity = keys
+  const identity = identityRows(keys, before, after);
+  return identity.length > 0 ? { identity } : {};
+}
+
+/** The rows of `keys` an update leaves unchanged, in that order, with their value. */
+export function identityRows(
+  keys: readonly string[],
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+): Array<{ key: string; value: unknown }> {
+  return keys
     .filter((key) => (key in before || key in after) && JSON.stringify(before[key]) === JSON.stringify(after[key]))
     .map((key) => ({ key, value: key in after ? after[key] : before[key] }));
-  return identity.length > 0 ? { identity } : {};
 }

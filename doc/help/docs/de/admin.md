@@ -43,7 +43,7 @@ Begrenzen Sie eine Person auf das Budget und die Verträge bestimmter Unternehme
 
 ## Audit-Protokoll
 
-Durchsuchen Sie die Datenänderungen, die Anmeldungen, die Exporte und die Importe Ihres Arbeitsbereichs, und exportieren Sie das Protokoll. Siehe [Audit-Protokoll](audit-log.md).
+Durchsuchen Sie die Datenänderungen, die Anmeldungen, die Exporte und die Importe Ihres Arbeitsbereichs, und exportieren Sie das Protokoll. Der Wert **Einstellungen** des Filters **Tabelle** fasst die Änderungen auf den Einstellungsseiten zusammen. Siehe [Audit-Protokoll](audit-log.md).
 
 ## Abrechnung
 

@@ -2462,7 +2462,8 @@ function subjectLabel(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: P
   }
 }
 
-function actorOf(row: AuditRow, users: Map<string, ReferenceRow>): RecordHistoryActor {
+/** Who wrote a row: a person, the system, an import or the assistant; also read by a settings page's history. */
+export function actorOf(row: AuditRow, users: Map<string, ReferenceRow>): RecordHistoryActor {
   const source = String(row.source ?? '').trim().toLowerCase();
   const name = row.user_id ? users.get(row.user_id.toLowerCase())?.label ?? null : null;
   const importing = source === 'budget_file' || /(^|_)import($|_)/.test(source);

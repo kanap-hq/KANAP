@@ -19,6 +19,7 @@ vi.mock('./RecordHistory', () => ({
 }));
 
 import RecordHistoryButton from './RecordHistoryButton';
+import KanapDialog from '../design/KanapDialog';
 
 function renderButton(table = 'business_processes', recordId = 'bp-1') {
   return render(
@@ -61,5 +62,26 @@ describe('RecordHistoryButton', () => {
     expect(screen.queryByText('working_day_profiles:wd-1:1')).toBeNull();
     fireEvent.click(button);
     expect(screen.getByText('working_day_profiles:wd-1:2')).toBeInTheDocument();
+  });
+
+  it('opens above the dialog that holds it, and Escape closes the panel alone', () => {
+    const onClose = vi.fn();
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <KanapDialog open title="Settings" onClose={onClose} onSave={() => undefined}
+          footerLeft={<RecordHistoryButton table="contract_settings" recordId="cs-1" />}>
+          <div>Dialog body</div>
+        </KanapDialog>
+      </ThemeProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'admin:auditLogs.history.title' }));
+    const panel = screen.getByText('contract_settings:cs-1:1');
+    const dialogRoot = screen.getByText('Dialog body').closest('.MuiDialog-root') as HTMLElement;
+    const panelRoot = panel.closest('.MuiDrawer-root') as HTMLElement;
+    expect(Number(getComputedStyle(panelRoot).zIndex)).toBeGreaterThan(Number(getComputedStyle(dialogRoot).zIndex));
+    fireEvent.keyDown(panel, { key: 'Escape' });
+    expect(screen.queryByText('contract_settings:cs-1:1')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByText('Dialog body')).toBeInTheDocument();
   });
 });

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../../api';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { KanapDialog } from '../../../components/design';
+import { SettingsHistoryButton } from '../../../components/history/SettingsHistoryButton';
 import InfoHint from '../../../components/workspace/InfoHint';
 import CatalogUsageDialog from '../../../components/settings/CatalogUsageDialog';
 import { SettingsSaveStatus } from '../../../components/settings/SettingsPage';
@@ -208,7 +209,12 @@ function TypesDialog({ open, onClose, onExited }: Props & { onExited: () => void
       onSave={() => undefined}
       showSave={false}
       cancelLabel={t('common:buttons.close')}
-      footerLeft={<SettingsSaveStatus status={autosave.status} />}
+      footerLeft={(
+        <Stack direction="row" alignItems="center" spacing={1}>
+          <SettingsHistoryButton pageId="knowledge.types" />
+          <SettingsSaveStatus status={autosave.status} />
+        </Stack>
+      )}
       sx={{ maxWidth: 880 }}
     >
       {isLoading ? (

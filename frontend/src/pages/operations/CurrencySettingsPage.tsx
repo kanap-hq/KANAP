@@ -29,6 +29,7 @@ import KanapDialog from '../../components/design/KanapDialog';
 import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import { PropertyRow } from '../../components/design/PropertyRow';
 import { SettingsPage } from '../../components/settings/SettingsPage';
+import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import { SettingsSection } from '../../components/settings/SettingsSection';
 import { SettingField, type SettingFieldControl } from '../../components/settings/SettingField';
 import { OperationPanel } from '../../components/settings/OperationPanel';
@@ -510,6 +511,7 @@ export default function CurrencySettingsPage() {
     <SettingsPage
       title={t(`${C}.title`)}
       status={autosave.status}
+      history={<SettingsHistoryButton pageId="budget.currency" />}
       readOnly={!canEdit}
       loading={isLoading}
       error={isError && !data ? t(`${C}.loadError`) : undefined}

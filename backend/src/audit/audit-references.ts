@@ -284,7 +284,7 @@ const PERSON_FIELDS = new Set([
 ]);
 
 function isPersonField(field: string): boolean {
-  return PERSON_FIELDS.has(field) || field.endsWith('_user_id');
+  return PERSON_FIELDS.has(field) || field.endsWith('_user_id') || field.endsWith('_user_ids');
 }
 
 /** The audit labels whose `record_id` is the person the row is about (a person's roles and data access). */

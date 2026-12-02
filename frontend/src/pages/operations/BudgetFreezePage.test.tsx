@@ -7,7 +7,7 @@ import { createAppTheme } from '../../config/ThemeContext';
 
 vi.mock('react-i18next', () => {
   const translation = { t: (key: string, opts?: {column: string; nature: string}) => key === 'operations.freeze.cell' ? `${opts?.column}, ${opts?.nature}` : key, i18n: { language: 'en', resolvedLanguage: 'en' } };
-  return { useTranslation: () => translation };
+  return { useTranslation: () => translation, initReactI18next: { type: '3rdParty', init: () => undefined } };
 });
 vi.mock('../../api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 const auth = vi.hoisted(() => ({ admin: true }));
@@ -155,6 +155,28 @@ describe('BudgetFreezePage', () => {
     expect(screen.getByLabelText('A0, budget.opex: operations.freeze.frozen')).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('A0, budget.capex: operations.freeze.open'));
     expect(post).not.toHaveBeenCalled();
+  });
+
+  it('opens the history of the page to a reader, from the last button of the header', async () => {
+    auth.admin = false;
+    const get = (api as unknown as { get: ReturnType<typeof vi.fn> }).get;
+    get.mockResolvedValue({
+      data: {
+        items: [{
+          id: 'entry-1', at: '2026-11-30T10:00:00.000Z', action: 'update', actor: { kind: 'user', name: 'Ava Reader' }, table: 'freeze_states',
+          before: { budget_year: 2026, scope: 'opex', column: 'budget', is_frozen: false },
+          after: { budget_year: 2026, scope: 'opex', column: 'budget', is_frozen: true },
+        }],
+        nextCursor: null,
+      },
+    });
+    renderPage();
+    const header = screen.getByRole('heading', { level: 1 }).parentElement!;
+    const buttons = within(header).getAllByRole('button');
+    expect(buttons[buttons.length - 1]).toHaveAccessibleName('admin:auditLogs.history.title');
+    fireEvent.click(buttons[buttons.length - 1]);
+    expect(await screen.findByText('Ava Reader')).toBeInTheDocument();
+    expect(get).toHaveBeenCalledWith('/settings/pages/budget.freeze/history', expect.anything());
   });
 
   it('handles a failed request without an unhandled rejection', async () => {

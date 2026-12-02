@@ -48,7 +48,7 @@ Les événements de connexion et de session sont supprimés après **365 jours**
 - Rechercher dans la table (son nom tel qu'affiché dans votre langue, par exemple **Fournisseurs**), l'action et l'acteur (e-mail/nom)
 - Filtrer par :
   - Date
-  - Table
+  - Table. **Paramètres** regroupe les modifications faites sur les pages de paramètres, que chaque page liste aussi sous son bouton **Historique** (voir [Historique des fiches](record-history.md#settings-pages)). Les utilisateurs, les rôles et l'accès aux données gardent leurs propres valeurs
   - Action
   - Source (`user`, `system`, `webhook`)
 - Ouvrir n'importe quelle ligne pour voir les détails complets :

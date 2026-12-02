@@ -24,6 +24,7 @@ import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { useKanapDialogs } from '../../components/design';
 import { useNotify } from '../../components/notify/NotifyProvider';
 import { SettingsPage } from '../../components/settings/SettingsPage';
+import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import { SettingsSection } from '../../components/settings/SettingsSection';
 import { SettingField } from '../../components/settings/SettingField';
 import { useSettingsAutosave, type SettingSave } from '../../components/settings/useSettingsAutosave';
@@ -582,6 +583,7 @@ export default function AdminBrandingPage() {
     <SettingsPage
       title={t('branding.title')}
       status={autosave.status}
+      history={<SettingsHistoryButton pageId="org.branding" />}
       readOnly={readOnly}
       loading={!settings && !loadError}
       error={loadError ?? undefined}

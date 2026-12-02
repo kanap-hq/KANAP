@@ -90,6 +90,13 @@ function renderPage() {
   );
 }
 
+/** Every button but the History button of the header, which a reader has too. */
+function buttonsButHistory() {
+  const buttons = screen.queryAllByRole('button');
+  const history = buttons.filter((button) => /^(History|.*auditLogs\.history\.title)$/.test(button.getAttribute('aria-label') ?? ''));
+  expect(history).toHaveLength(1);
+  return buttons.filter((button) => !history.includes(button));
+}
 const wait = (ms: number) => act(() => new Promise((resolve) => { setTimeout(resolve, ms); }));
 
 beforeEach(() => {
@@ -472,7 +479,7 @@ describe('AdminBrandingPage for an organisation reader', () => {
     expect(screen.getByRole('checkbox', { name: 'Use the workspace name' })).toBeDisabled();
     expect(screen.getByRole('img', { name: 'Logo preview' })).toBeInTheDocument();
     // No restore, logo upload or removal, colour picker, swatch or clear.
-    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(buttonsButHistory()).toHaveLength(0);
     expect(document.querySelectorAll('input[type="color"]')).toHaveLength(0);
     expect(document.querySelectorAll('input[type="file"]')).toHaveLength(0);
     expect(screen.queryByRole('status')).toBeNull();
@@ -495,7 +502,7 @@ describe('AdminBrandingPage for an organisation reader', () => {
     fireEvent.click(box);
     await wait(100);
     expect(api.patch).not.toHaveBeenCalled();
-    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(buttonsButHistory()).toHaveLength(0);
   });
 
   it('refuses the page to users:admin alone, and does not read the settings', async () => {
@@ -513,7 +520,7 @@ describe('AdminBrandingPage load failure', () => {
     renderPage();
     expect(await screen.findByText('Failed to load branding settings.')).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).toBeNull();
-    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(buttonsButHistory()).toHaveLength(0);
   });
 });
 

@@ -24,6 +24,7 @@ void instance.init({
 });
 const translation = vi.hoisted(() => ({ value: null as any }));
 vi.mock('react-i18next', () => ({
+  initReactI18next: { type: '3rdParty', init: () => undefined },
   useTranslation: (ns?: string | string[]) => translation.value(ns),
 }));
 // One stable `t` per namespace list (a new `t` on each render would loop effects).

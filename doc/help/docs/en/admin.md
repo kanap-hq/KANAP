@@ -43,7 +43,7 @@ Limit a person to the budget and the contracts of some companies or cost centers
 
 ## Audit log
 
-Browse the data changes, the sign-ins, the exports and the imports of your workspace, and export the log. See [Audit log](audit-log.md).
+Browse the data changes, the sign-ins, the exports and the imports of your workspace, and export the log. The **Settings** value of the **Table** filter gathers the changes made on the settings pages. See [Audit log](audit-log.md).
 
 ## Billing
 

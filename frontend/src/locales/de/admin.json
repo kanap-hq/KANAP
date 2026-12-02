@@ -1262,9 +1262,9 @@
       "product": "Produkt",
       "copied_links": "Auf die neue Zeile kopiert",
       "from_lines": "Mit seinen bepreisten Zeilen kopiert",
-      "session_idle_seconds": "Inaktivität bis zur Abmeldung (Sekunden)",
-      "password_reset_link_seconds": "Link zum Zurücksetzen des Passworts (Sekunden)",
-      "invitation_link_seconds": "Einladungslink (Sekunden)",
+      "session_idle_seconds": "Inaktivität bis zur Abmeldung",
+      "password_reset_link_seconds": "Link zum Zurücksetzen des Passworts",
+      "invitation_link_seconds": "Einladungslink",
       "sign_in_event_retention_days": "Aufbewahrung der Anmeldeereignisse (Tage)",
       "vulnerability_feed_enabled": "Abruf der Schwachstellen",
       "cve_list_feed_enabled": "Abruf der CVE.org-Liste",
@@ -1751,7 +1751,8 @@
       "unknown_user": "Kein Konto mit dieser Adresse"
     },
     "shared": {
-      "empty": "-"
+      "empty": "-",
+      "settingsPages": "Einstellungen"
     },
     "sources": {
       "ai_chat": "KI-Chat",

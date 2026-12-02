@@ -1262,9 +1262,9 @@
       "product": "Produit",
       "copied_links": "Copié sur la nouvelle ligne",
       "from_lines": "Copié avec ses lignes chiffrées",
-      "session_idle_seconds": "Inactivité avant déconnexion (secondes)",
-      "password_reset_link_seconds": "Lien de réinitialisation du mot de passe (secondes)",
-      "invitation_link_seconds": "Lien d'invitation (secondes)",
+      "session_idle_seconds": "Inactivité avant déconnexion",
+      "password_reset_link_seconds": "Lien de réinitialisation du mot de passe",
+      "invitation_link_seconds": "Lien d'invitation",
       "sign_in_event_retention_days": "Conservation des événements de connexion (jours)",
       "vulnerability_feed_enabled": "Lecture des vulnérabilités",
       "cve_list_feed_enabled": "Lecture de la liste CVE.org",
@@ -1751,7 +1751,8 @@
       "unknown_user": "Aucun compte avec cette adresse"
     },
     "shared": {
-      "empty": "-"
+      "empty": "-",
+      "settingsPages": "Paramètres"
     },
     "sources": {
       "ai_chat": "Chat IA",

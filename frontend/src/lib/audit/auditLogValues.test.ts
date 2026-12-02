@@ -1438,6 +1438,26 @@ describe('installation limits in the audit detail', () => {
     expect(formatAuditValue(32000, 'chat_max_tokens', context({ table })).text).toBe('32,000');
   });
 
+  it('shows the security durations in the largest whole unit, as the security screen does', () => {
+    const table = 'installation_security_settings';
+    expect(auditFieldLabel('session_idle_seconds', tFr, table)).toBe('Inactivité avant déconnexion');
+    expect(formatAuditValue(7200, 'session_idle_seconds', context({ t: tFr, locale: 'fr', table })).text).toBe('2 heures');
+    expect(formatAuditValue(10800, 'session_idle_seconds', context({ t: tFr, locale: 'fr', table })).text).toBe('3 heures');
+    expect(formatAuditValue(604800, 'invitation_link_seconds', context({ table })).text).toBe('7 days');
+    expect(formatAuditValue(5400, 'password_reset_link_seconds', context({ table })).text).toBe('90 minutes');
+    expect(formatAuditValue(7200, 'session_idle_seconds', context({ table: 'other_settings' })).text).toBe('7,200');
+  });
+
+  it('titles an IT landscape list as its settings screen does, in every language', () => {
+    const titles = { en: 'Cloud providers', fr: 'Fournisseurs cloud', de: 'Cloud-Anbieter', es: 'Proveedores cloud' };
+    for (const [lng, title] of Object.entries(titles)) {
+      const tLng = i18n.getFixedT(lng, 'admin') as unknown as Translate;
+      expect(auditFieldLabel('serverProviders', tLng, 'tenants')).toBe(title);
+      expect(i18n.getFixedT(lng, 'it')('pages.settings.lists.serverProviders.title')).toBe(title);
+    }
+    expect(auditFieldLabel('dataClasses', tFr, 'tenants')).toBe('Confidentialité des données');
+  });
+
   it('names a request in German as the portfolio does', () => {
     expect(i18n.getFixedT('de', 'admin')('auditLogs.fields.request_id')).toBe('Anfrage');
   });

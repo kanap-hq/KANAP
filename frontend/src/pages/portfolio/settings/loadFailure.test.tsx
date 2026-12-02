@@ -99,7 +99,8 @@ describe('portfolio settings tab whose list could not be read', () => {
         expect(screen.getAllByRole('alert')).toHaveLength(1);
         expect(within(alert).queryAllByRole('button')).toHaveLength(0);
         for (const key of tab.empty) expect(screen.queryByText(key)).toBeNull();
-        expect(screen.queryAllByRole('button')).toHaveLength(0);
+        // The page's History button stays: the history of the settings is read on its own.
+        expect(screen.queryAllByRole('button').filter((button) => button.getAttribute('aria-label') !== 'admin:auditLogs.history.title')).toHaveLength(0);
         expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
       });
     }

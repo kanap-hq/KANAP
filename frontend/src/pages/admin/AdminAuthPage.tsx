@@ -6,6 +6,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useLocale } from '../../i18n/useLocale';
 import { formatShortDateTime } from '../../lib/dateFormat';
 import PageHeader from '../../components/PageHeader';
+import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { useDataAccessAdmin } from '../../auth/dataAccess';
@@ -187,7 +188,7 @@ export default function AdminAuthPage() {
 
   return (
     <>
-      <PageHeader title={t('auth.title')} />
+      <PageHeader title={t('auth.title')} actions={<SettingsHistoryButton pageId="org.auth" />} />
       <Box maxWidth={600}>
         {isLoading && (
           <Box display="flex" justifyContent="center" alignItems="center" py={4}>

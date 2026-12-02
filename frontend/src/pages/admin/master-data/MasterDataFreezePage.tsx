@@ -17,6 +17,7 @@ import { formatShortDate } from '../../../lib/dateFormat';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { SettingsPage } from '../../../components/settings/SettingsPage';
+import { SettingsHistoryButton } from '../../../components/history/SettingsHistoryButton';
 import { OperationPanel } from '../../../components/settings/OperationPanel';
 import { ReportFilter, reportFilterMenuProps, reportFilterSelectSx } from '../../../components/reports/ReportLayout';
 import { drawerMenuItemSx } from '../../../theme/formSx';
@@ -106,7 +107,7 @@ export default function MasterDataFreezePage() {
       : t('admin.freeze.confirmCompanies', { year });
 
   return (
-    <SettingsPage title={t('admin.freeze.title')}>
+    <SettingsPage title={t('admin.freeze.title')} history={<SettingsHistoryButton pageId="budget.master-data-freeze" />}>
       <OperationPanel
         options={
           <>

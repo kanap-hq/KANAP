@@ -73,6 +73,14 @@ En un contrato, un proyecto o una solicitud, una persona con acceso a los datos 
 - El historial de un rol muestra su nombre, su descripción, cada derecho con su nivel antes y después, y el rol del que se copió.
 - Para un contenido largo, la entrada indica solo que ha cambiado: **Contenido modificado** para el cuerpo de un documento de la base de conocimiento, **Días laborables modificados** para los días de un calendario laboral, **Descripción modificada**, **Objetivo modificado** o **Situación actual modificada** para los textos largos de los demás registros.
 
+## Páginas de configuración { #settings-pages }
+
+La mayoría de las páginas de configuración tienen un botón **Historial**, el último de su cabecera. Abre el mismo panel lateral, con los cambios de la configuración de esa página solamente: quién cambió qué valor, y cuándo.
+
+- Cualquier persona que pueda abrir la página puede leer su historial, también una persona con acceso de solo lectura.
+- Cada entrada muestra los valores cambiados antes y después, con las palabras del [Registro de auditoría](audit-log.md). Un secreto sustituido, como una clave de API, se lee como sustituido. Su valor nunca aparece.
+- Los usuarios, los roles y el acceso a los datos guardan el historial de cada persona y de cada rol (vea más arriba). Una página que ejecuta una operación, como la copia de un presupuesto, no tiene botón Historial: los registros que cambia guardan sus propias entradas.
+
 ## Preguntar al asistente
 
 [Kad](ai-assistant.md#tool-calls) lee el historial de un registro con los mismos derechos que su página. Pregunte, por ejemplo: «¿Quién cambió los importes de BL-12?» o «¿Qué cambió en TEC-3 este año?» Kad responde solo a partir de la pestaña Historial: para un registro que no la tiene, indica que Kadratis no guarda historial de él.

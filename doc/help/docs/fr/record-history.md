@@ -73,6 +73,14 @@ Sur un contrat, un projet ou une demande, une personne à l'accès aux données 
 - L'historique d'un rôle montre son nom, sa description, chaque droit avec son niveau avant et après, et le rôle dont il est une copie.
 - Pour un contenu long, l'entrée indique seulement qu'il a changé : **Contenu modifié** pour le corps d'un document de la base de connaissances, **Jours ouvrés modifiés** pour les jours d'un calendrier de jours ouvrés, **Description modifiée**, **Objectif modifié** ou **Situation actuelle modifiée** pour les textes longs des autres fiches.
 
+## Pages de paramètres { #settings-pages }
+
+La plupart des pages de paramètres ont un bouton **Historique**, le dernier de leur en-tête. Il ouvre le même panneau latéral, avec les modifications des paramètres de cette page seulement : qui a modifié quelle valeur, et quand.
+
+- Toute personne qui peut ouvrir la page peut lire son historique, y compris une personne en lecture seule.
+- Chaque entrée montre les valeurs modifiées avant et après, dans les mots du [Journal d'audit](audit-log.md). Un secret remplacé, comme une clé d'API, se lit comme remplacé. Sa valeur n'apparaît jamais.
+- Les utilisateurs, les rôles et l'accès aux données gardent l'historique de chaque personne et de chaque rôle (voir plus haut). Une page qui lance une opération, comme la copie d'un budget, n'a pas de bouton Historique : les fiches qu'elle modifie gardent leurs propres entrées.
+
 ## Demander à l'assistant
 
 [Kad](ai-assistant.md#tool-calls) lit l'historique d'une fiche avec les mêmes droits que sa page. Demandez par exemple : « Qui a modifié les montants de BL-12 ? » ou « Qu'est-ce qui a changé sur TEC-3 cette année ? » Kad répond à partir de l'onglet Historique seulement : pour une fiche qui n'en a pas, il dit que Kadratis n'en garde pas l'historique.

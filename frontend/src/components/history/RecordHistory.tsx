@@ -17,6 +17,7 @@ import {
   type RecordHistoryItem,
   type RecordHistoryPage,
 } from './recordHistoryText';
+import { settingsHistoryLines, type SettingsHistoryItem, type SettingsHistoryPage } from './settingsHistoryText';
 
 /**
  * The history of one record, newest write first: one entry per audit row, with its date and time in
@@ -29,10 +30,19 @@ import {
  * tab.
  */
 
-export type RecordHistoryProps = {
-  table: string;
-  recordId: string;
-};
+/**
+ * A record (`table` and `recordId`), or a settings page (`settingsPage`, with the address of its
+ * history, `settingsHistoryUrl`): the same list, the entries of a page read as the audit log detail.
+ */
+export type RecordHistoryProps =
+  | { table: string; recordId: string; settingsPage?: undefined }
+  | { settingsPage: string; url: string; table?: undefined; recordId?: undefined };
+
+type HistoryEntryItem = RecordHistoryItem | SettingsHistoryItem;
+
+function isSettingsItem(item: HistoryEntryItem): item is SettingsHistoryItem {
+  return 'table' in item && !('changes' in item);
+}
 
 const PAGE_SIZE = 50;
 const QUERY_ROOT = 'record-history';
@@ -65,10 +75,12 @@ function HistoryLineView({ line, separator }: { line: HistoryLine; separator: st
   );
 }
 
-function HistoryEntry({ item, context, separator }: { item: RecordHistoryItem; context: HistoryTextContext; separator: string }) {
-  const lines = historyLines(item, context);
-  const childTitle = historyChildTitle(item, context.t, context.table);
-  const subject = childTitle ? null : historySubjectText(item.subject, context.t, context.table);
+function HistoryEntry({ item, context, separator }: { item: HistoryEntryItem; context: HistoryTextContext; separator: string }) {
+  const settings = isSettingsItem(item);
+  const lines = settings ? settingsHistoryLines(item, context.t, context.locale) : historyLines(item, context);
+  const childTitle = settings ? null : historyChildTitle(item, context.t, context.table);
+  const subject = settings || childTitle ? null : historySubjectText(item.subject, context.t, context.table);
+  const kind = settings ? 'record' : item.subject.kind;
   return (
     <Box
       component="li"
@@ -94,7 +106,7 @@ function HistoryEntry({ item, context, separator }: { item: RecordHistoryItem; c
           <Box component="span" sx={{ fontSize: 13, color: 'kanap.text.primary' }}>{childTitle}</Box>
         ) : (
           <>
-            {item.subject.kind === 'record' && (
+            {kind === 'record' && (
               <Box component="span" sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>
                 {historyActionText(item.action, context.t)}
               </Box>
@@ -112,33 +124,37 @@ function HistoryEntry({ item, context, separator }: { item: RecordHistoryItem; c
   );
 }
 
-export default function RecordHistory({ table, recordId }: RecordHistoryProps) {
+export default function RecordHistory(props: RecordHistoryProps) {
   const { t } = useTranslation(['admin', 'ops', 'common']);
   const locale = useLocale();
+  const table = props.table ?? '';
   const catalogLabel = useCatalogLabel(historyCatalogs(table));
+  const url = props.settingsPage !== undefined
+    ? props.url
+    : `/records/${encodeURIComponent(table)}/${encodeURIComponent(props.recordId)}/history`;
 
   const history = useInfiniteQuery({
-    queryKey: [QUERY_ROOT, table, recordId],
+    queryKey: props.settingsPage !== undefined ? [QUERY_ROOT, 'settings-page', props.settingsPage] : [QUERY_ROOT, table, props.recordId],
     queryFn: async ({ pageParam }) => {
-      const res = await api.get<RecordHistoryPage>(
-        `/records/${encodeURIComponent(table)}/${encodeURIComponent(recordId)}/history`,
+      const res = await api.get<RecordHistoryPage | SettingsHistoryPage>(
+        url,
         { params: { limit: PAGE_SIZE, ...(pageParam ? { cursor: pageParam } : {}) } },
       );
       return res.data;
     },
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    enabled: !!table && !!recordId,
+    enabled: props.settingsPage !== undefined ? !!props.settingsPage : !!table && !!props.recordId,
     // The tab is left and shown again after a change: the history follows what was written.
     refetchOnMount: 'always',
     staleTime: 0,
   });
 
   const items = React.useMemo(
-    () => (history.data?.pages ?? []).flatMap((page) => page?.items ?? []),
+    () => (history.data?.pages ?? []).flatMap((page): HistoryEntryItem[] => page?.items ?? []),
     [history.data],
   );
-  const context = React.useMemo<HistoryTextContext>(() => ({ t, locale, table, catalogLabel }), [t, locale, table, catalogLabel]);
+  const context = React.useMemo<HistoryTextContext>(() => ({ t, locale, table: table || undefined, catalogLabel }), [t, locale, table, catalogLabel]);
   const separator = t('auditLogs.history.separator');
 
   // The pages follow audit rows, and an update that presents no change is not an entry: a page can

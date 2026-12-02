@@ -513,6 +513,42 @@
       "writer": "ai/ai-settings.service.ts#AiSettingsService.update"
     }
   ],
+  "ai_shared_context_profiles": [
+    {
+      "action": "create",
+      "after": {
+        "description": "Our managed workplace",
+        "lines": [
+          "Most users run managed laptops."
+        ],
+        "name": "Default IT environment",
+        "status": "active"
+      },
+      "before": null,
+      "writer": "ai/control-plane/agent-control/ai-shared-context-profile.service.ts#AiSharedContextProfileService.recordAuditEvent"
+    },
+    {
+      "action": "update",
+      "after": {
+        "description": "Our managed workplace",
+        "lines": [
+          "Most users run managed laptops.",
+          "Never ask users for passwords."
+        ],
+        "name": "Default IT environment",
+        "status": "archived"
+      },
+      "before": {
+        "description": "Our managed workplace",
+        "lines": [
+          "Most users run managed laptops."
+        ],
+        "name": "Default IT environment",
+        "status": "active"
+      },
+      "writer": "ai/control-plane/agent-control/ai-shared-context-profile.service.ts#AiSharedContextProfileService.recordAuditEvent"
+    }
+  ],
   "allocation_rules": [
     {
       "action": "update",
@@ -945,6 +981,42 @@
         "source": "world-bank-annual"
       },
       "writer": "currency/manual-rates.service.ts#ManualRatesService.setManualRate"
+    }
+  ],
+  "document_libraries": [
+    {
+      "action": "create",
+      "after": {
+        "name": "Runbooks",
+        "owner_user_id": "44444444-4444-4444-8444-444444444444",
+        "reader_user_ids": [],
+        "restricted_access": false,
+        "writer_user_ids": []
+      },
+      "before": null,
+      "writer": "knowledge/knowledge.service.ts#KnowledgeService.auditLibrary"
+    },
+    {
+      "action": "update",
+      "after": {
+        "name": "Runbooks",
+        "owner_user_id": "44444444-4444-4444-8444-444444444444",
+        "reader_user_ids": [
+          "55555555-5555-4555-8555-555555555555"
+        ],
+        "restricted_access": true,
+        "writer_user_ids": [
+          "66666666-6666-4666-8666-666666666666"
+        ]
+      },
+      "before": {
+        "name": "Runbooks",
+        "owner_user_id": "44444444-4444-4444-8444-444444444444",
+        "reader_user_ids": [],
+        "restricted_access": false,
+        "writer_user_ids": []
+      },
+      "writer": "knowledge/knowledge.service.ts#KnowledgeService.auditLibrary"
     }
   ],
   "document_types": [

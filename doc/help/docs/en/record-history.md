@@ -73,6 +73,14 @@ On a contract, a project or a request, a person with limited data access sees th
 - The history of a role shows its name, description, each right with its level before and after, and the role a copy was made from.
 - For long content, the entry says only that it changed: **Content changed** for the body of a knowledge document, **Working days changed** for the days of a working-day calendar, **Description changed**, **Purpose changed** or **Current situation changed** for the long texts of the other records.
 
+## Settings pages { #settings-pages }
+
+Most settings pages have a **History** button, last in their header. It opens the same side panel, with the changes made to the settings of that page only: who changed which value, and when.
+
+- Anyone who can open the page can read its history, a person with read-only access included.
+- Each entry shows the changed values before and after, in the words of the [Audit log](audit-log.md). A replaced secret, such as an API key, reads as replaced. Its value never shows.
+- Users, roles and data access keep the history of each person and role (see above). A page that runs an operation, such as copying a budget, has no History button: the records it changes keep their own entries.
+
 ## Ask the assistant
 
 [Kad](ai-assistant.md#tool-calls) reads the history of a record with the same rights as its page. Ask, for example: "Who changed the amounts of BL-12?" or "What changed on TEC-3 this year?" Kad answers from the History tab only: for a record without one, it says that Kadratis keeps no history for it.
