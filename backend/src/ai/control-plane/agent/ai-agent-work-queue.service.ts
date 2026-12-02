@@ -342,8 +342,12 @@ export type HelpdeskNewTicketsIngestionConfig = {
   // all_open / agent_involved: only tickets unchanged since this cutoff (stale).
   lastChangedBefore?: string | null;
   statusValues: string[];
+  /** The one entity or category of the scope; null when none or several are chosen. */
   entityId?: string | null;
   categoryId?: string | null;
+  /** Every entity or category chosen (`scopeRootIds` reads both forms). */
+  entityIds?: string[];
+  categoryIds?: string[];
   maxTicketsPerCycle: number;
   maxProviderRequestsPerCycle: number;
 };
@@ -1136,6 +1140,8 @@ export class AiAgentWorkQueueService {
       statusValues: derivedScope.statusValues,
       entityId,
       categoryId,
+      entityIds: derivedScope.entityIds,
+      categoryIds: derivedScope.categoryIds,
       maxTicketsPerCycle,
       maxProviderRequestsPerCycle,
     };

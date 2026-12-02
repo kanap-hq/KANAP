@@ -117,7 +117,8 @@
       },
       "dataAccess": "Accès aux données",
       "email": "Courriel",
-      "security": "Sécurité"
+      "security": "Sécurité",
+      "configurationFile": "Fichier de configuration"
     },
     "platform": {
       "tenants": "Tenants",

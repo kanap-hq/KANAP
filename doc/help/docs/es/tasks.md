@@ -114,6 +114,8 @@ La cuadrícula de Tareas muestra todas las tareas de su organización.
   - **Baja**: Azul
   - **Opcional**: Verde
 
+**Filtros de columna**: **Prioridad**, **Fase**, **Asignado a** y **Solicitante** filtran por sus valores, con una casilla por valor. Un enlace o una lista recordada que lleva un filtro de texto en una de estas columnas se abre sin él, salvo un filtro **Igual a** que coincide exactamente con un valor de la lista: se abre con ese valor, marcado.
+
 **Filtro predeterminado**: Las tareas activas se muestran por defecto (`Abierto`, `En progreso`, `Pendiente`, `En pruebas`). Incluya `Completado` y `Cancelado` en el filtro de Estado para ver tareas cerradas.
 
 **Acciones**:
@@ -465,8 +467,8 @@ La puntuación aparece en la barra de metadatos en la parte superior del espacio
 **Validación de estado**: Las tareas de proyecto no pueden marcarse como **Completado** sin registrar tiempo primero. Esto asegura un seguimiento preciso del esfuerzo del proyecto.
 
 **Filtrado**: La pestaña Tareas del proyecto incluye filtros para:
-- Estado (Todos, Activo, estado específico)
-- Fase (Todas las fases, Nivel de proyecto, fase específica)
+- Estado: **Todos los estados**, o uno o varios estados. **Activas (no completadas)** marca de una vez los cuatro estados no terminados
+- Fase: **Todas las fases**, o uno o varios valores entre **Nivel de proyecto** y las fases del proyecto
 
 ---
 

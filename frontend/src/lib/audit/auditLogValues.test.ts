@@ -584,7 +584,22 @@ describe('formatAuditValue', () => {
     const read = (query: Record<string, unknown>, given: Partial<AuditValueContext> = {}) =>
       formatAuditValue(query, 'query', context({ table: 'export', referencedRecords, ...given }));
     expect(read({ analytics: `${axis}:${value},${axis}:none`, group: `axis:${axis}` }).text)
-      .toBe('Dimension: IT tower: Network, IT tower: No value\nGroup by: IT tower');
+      .toBe('Dimension: IT tower: Network, No value\nGroup by: IT tower');
+    // Several values of a report's filter, as the export's Parameters sheet writes them: a dimension
+    // named once, then its values; each value read as a value alone is.
+    const [compute, priority, high, otherCentre] = ['b2', 'a3', 'b3', 'c4'].map((tag) => `${tag}${tag}${tag}${tag}-0000-4000-8000-000000000000`);
+    const several = { ...referencedRecords, [compute]: { ref: null, name: 'Compute' }, [priority]: { ref: null, name: 'Priority' }, [high]: { ref: null, name: 'High' }, [otherCentre]: { ref: null, name: 'Lyon' }, [team]: { ref: null, name: 'Paris' } };
+    const readSeveral = (query: Record<string, unknown>, locale = 'en') =>
+      formatAuditValue(query, 'query', context({ table: 'export', referencedRecords: several, ...(locale === 'fr' ? { locale, t: tFr } : {}) })).text;
+    expect(readSeveral({ analytics: `${axis}:${value}` })).toBe('Dimension: IT tower: Network');
+    expect(readSeveral({ analytics: `${axis}:${value},${axis}:${compute}` })).toBe('Dimension: IT tower: Network, Compute');
+    expect(readSeveral({ analytics: `${axis}:${value},${axis}:${compute}` }, 'fr')).toBe('Dimension : IT tower : Network, Compute');
+    expect(readSeveral({ analytics: `${axis}:${value},${priority}:${high},${axis}:${compute}` }))
+      .toBe('Dimension: IT tower: Network, Compute; Priority: High');
+    expect(readSeveral({ costCenter: team })).toBe('Cost center: Paris');
+    expect(readSeveral({ costCenter: `${team},${otherCentre}` })).toBe('Cost center: Paris, Lyon');
+    expect(readSeveral({ runBuild: 'run' })).toBe('Run or build: Run');
+    expect(readSeveral({ runBuild: 'run,build' })).toBe('Run or build: Run, Build');
     expect(read({ teamIds: `${team},${hiddenTeam}`, projectIds: project, filters: JSON.stringify({ company_id: { filterType: 'set', values: [company] } }) }).text)
       .toBe('Teams: Infrastructure, a team\nProject: PRJ-3 Data centre move\nCompany: Fromage SA');
     const named = read({ companyId: company, teamIds: team });

@@ -25,13 +25,15 @@ export type DeltaDirection = 'increase' | 'decrease' | 'both';
 /**
  * The parameters of the budget report exports (`GET reports/budget/<report>/export`), read and
  * checked once for the eight reports. They mirror the screen: its address (`scope`, `measure`,
- * `costCenter`, `runBuild`, `fte=with`, `analytics=<dimension id>:<value id or none>,…`) and the state it
+ * `costCenter=<id>,…`, `runBuild=<run|build|none>,…`, `fte=with`, `analytics=<dimension id>:<value id or none>,…`,
+ * a dimension named once per value) and the state it
  * holds (years, column keys, selections, top count, direction, dimension, exclusions), always explicit: the server computes
  * no year from today except the window the screen allows. Every invalid value is a 400.
  *
- * The filter bar's picks become the `ReportFilterPicks` the screen gives `reportFilterModels`; the
- * cost center is expanded here into itself and every node below it (the screen's
- * `useCostCenterTree.descendantIds`, disabled nodes included).
+ * The filter bar's picks become the `ReportFilterPicks` the screen gives `reportFilterModels`; each
+ * cost center is expanded here into itself and every node below it, and the nodes into their union
+ * (the screen's `useCostCenterTree.descendantIds`, disabled nodes included). Several values of a
+ * filter keep the lines holding any of them; several filters, the lines passing each.
  */
 
 export type BudgetReport = 'comparison' | 'columns-compare' | 'top-lines' | 'increases-decreases' | 'consolidation' | 'analytics' | 'staffing' | 'cost-per-fte';
@@ -68,10 +70,10 @@ export interface BudgetReportFilterParams {
   scope: BudgetScope;
   measure: ReportMeasure;
   picks: ReportFilterPicks;
-  /** `code · name` of the picked node. */
-  costCenter: string | null;
-  /** Per analytics pick, in the address order: the dimension and the value (null for "no value"). */
-  analytics: Array<{ axis: AnalyticsAxisInfo; valueName: string | null }>;
+  /** `code · name` of each picked node, in the address order (empty: every line). */
+  costCenters: string[];
+  /** Per picked dimension, in the address order: the dimension and its values' names (null for "no value"). */
+  analytics: Array<{ axis: AnalyticsAxisInfo; valueNames: Array<string | null> }>;
   columns: BudgetColumnsSettings;
 }
 
@@ -190,19 +192,27 @@ function yearRange(query: Query, from: number, to: number): { startYear: number;
   return { startYear, endYear };
 }
 
-/** The node and every node below it, disabled ones included; null for a node the tenant does not hold. */
-async function costCenterSubtree(manager: EntityManager, tenantId: string, id: string): Promise<{ ids: string[]; label: string } | null> {
+/**
+ * The nodes and every node below them, disabled ones included, each once; and the picked nodes'
+ * labels in the order given. A node the tenant does not hold is a 400.
+ */
+async function costCenterSubtrees(manager: EntityManager, tenantId: string, picked: string[]): Promise<{ ids: string[]; labels: string[] }> {
   const rows: Array<{ id: string; code: string; name: string; root: boolean }> = await manager.query(
     `WITH RECURSIVE sub AS (
-       SELECT id FROM cost_centers WHERE tenant_id = $1 AND id = $2
+       SELECT id FROM cost_centers WHERE tenant_id = $1 AND id = ANY($2::uuid[])
        UNION
        SELECT c.id FROM cost_centers c JOIN sub ON c.parent_id = sub.id WHERE c.tenant_id = $1
      )
-     SELECT c.id, c.code, c.name, c.id = $2 AS root FROM cost_centers c JOIN sub ON sub.id = c.id WHERE c.tenant_id = $1`,
-    [tenantId, id],
+     SELECT c.id, c.code, c.name, c.id = ANY($2::uuid[]) AS root FROM cost_centers c JOIN sub ON sub.id = c.id WHERE c.tenant_id = $1`,
+    [tenantId, picked],
   );
-  const root = rows.find((row) => row.root);
-  return root ? { ids: rows.map((row) => row.id), label: costCenterLabel(root) } : null;
+  const roots = new Map(rows.filter((row) => row.root).map((row) => [row.id, row]));
+  const labels = picked.map((id) => {
+    const root = roots.get(id);
+    if (!root) throw new BadRequestException('costCenter: no such cost center.');
+    return costCenterLabel(root);
+  });
+  return { ids: rows.map((row) => row.id), labels };
 }
 
 /** The dimensions the screen offers for the scope's lines: enabled, and applying to them (all for `all`). */
@@ -211,13 +221,16 @@ async function enabledAxes(manager: EntityManager, tenantId: string, scope: Budg
     .filter((axis) => axis.status === 'enabled' && (scope === 'all' || axisAppliesTo(axis, scope)));
 }
 
-/** `?analytics=`: each pair names an enabled dimension of the scope's lines and one of its values, or `none`. */
+/**
+ * `?analytics=`: each pair names an enabled dimension of the scope's lines and one of its values, or
+ * `none`; a dimension comes once per value, a pair once. The picks by dimension, in the address order.
+ */
 async function analyticsPicks(
   manager: EntityManager,
   tenantId: string,
   scope: BudgetScope,
   raw: string,
-): Promise<Array<{ axis: AnalyticsAxisInfo; value: string; valueName: string | null }>> {
+): Promise<Array<{ axis: AnalyticsAxisInfo; values: string[]; valueNames: Array<string | null> }>> {
   const axes = await enabledAxes(manager, tenantId, scope);
   const pairs = list(raw).map((part) => {
     const at = part.indexOf(':');
@@ -228,19 +241,28 @@ async function analyticsPicks(
     }
     return { axisId: axisId.toLowerCase(), value: value.toLowerCase() };
   });
-  if (new Set(pairs.map((pair) => pair.axisId)).size !== pairs.length) throw new BadRequestException('analytics names a dimension twice.');
+  if (new Set(pairs.map((pair) => `${pair.axisId}:${pair.value}`)).size !== pairs.length) throw new BadRequestException('analytics names a value twice.');
   const valueIds = pairs.map((pair) => pair.value).filter((value) => value !== NO_ANALYTICS_VALUE);
   const values: Array<{ id: string; axis_id: string; name: string }> = valueIds.length
     ? await manager.query(`SELECT id, axis_id, name FROM analytics_categories WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, valueIds])
     : [];
-  return pairs.map((pair) => {
+  const byAxis = new Map<string, { axis: AnalyticsAxisInfo; values: string[]; valueNames: Array<string | null> }>();
+  for (const pair of pairs) {
     const axis = axes.find((candidate) => candidate.id === pair.axisId);
     if (!axis) throw new BadRequestException(`analytics: ${pair.axisId} is not an enabled dimension of these lines.`);
-    if (pair.value === NO_ANALYTICS_VALUE) return { axis, value: NO_ANALYTICS_VALUE, valueName: null };
+    const pick = byAxis.get(axis.id) ?? { axis, values: [], valueNames: [] };
+    byAxis.set(axis.id, pick);
+    if (pair.value === NO_ANALYTICS_VALUE) {
+      pick.values.push(NO_ANALYTICS_VALUE);
+      pick.valueNames.push(null);
+      continue;
+    }
     const value = values.find((candidate) => candidate.id === pair.value && candidate.axis_id === axis.id);
     if (!value) throw new BadRequestException(`analytics: ${pair.value} is not a value of the dimension ${pair.axisId}.`);
-    return { axis, value: value.id, valueName: value.name };
-  });
+    pick.values.push(value.id);
+    pick.valueNames.push(value.name);
+  }
+  return Array.from(byAxis.values());
 }
 
 /**
@@ -276,18 +298,14 @@ export async function parseBudgetReportParams(
   if (measureRaw !== 'amount' && measureRaw !== 'fte') throw new BadRequestException('measure must be amount or fte.');
   const measure: ReportMeasure = measureRaw;
 
-  const costCenterRaw = text(query, 'costCenter');
-  let costCenter: { ids: string[]; label: string } | null = null;
-  if (costCenterRaw !== undefined) {
-    if (!UUID.test(costCenterRaw)) throw new BadRequestException('costCenter must be a cost center id.');
-    costCenter = await costCenterSubtree(manager, tenantId, costCenterRaw);
-    if (!costCenter) throw new BadRequestException('costCenter: no such cost center.');
-  }
+  const pickedCostCenters = idList(query, 'costCenter', null, 'cost center ids');
+  const costCenter = pickedCostCenters.length ? await costCenterSubtrees(manager, tenantId, pickedCostCenters) : null;
   const runBuildRaw = text(query, 'runBuild');
-  if (runBuildRaw !== undefined && runBuildRaw !== 'run' && runBuildRaw !== 'build' && runBuildRaw !== 'none') {
-    throw new BadRequestException('runBuild must be run, build or none.');
-  }
-  const runBuild = (runBuildRaw ?? null) as RunBuildPick | null;
+  const runBuild = runBuildRaw === undefined ? [] : list(runBuildRaw).map((pick) => {
+    if (pick !== 'run' && pick !== 'build' && pick !== 'none') throw new BadRequestException('runBuild must be run, build or none.');
+    return pick as RunBuildPick;
+  });
+  if (new Set(runBuild).size !== runBuild.length) throw new BadRequestException('runBuild names a value twice.');
   const fteRaw = text(query, 'fte');
   if (fteRaw !== undefined && fteRaw !== 'with') throw new BadRequestException('fte must be with.');
   const analyticsRaw = text(query, 'analytics');
@@ -300,11 +318,11 @@ export async function parseBudgetReportParams(
     picks: {
       costCenterIds: costCenter?.ids ?? null,
       runBuild,
-      analytics: analytics.map((pick) => [pick.axis.id, pick.value] as const),
+      analytics: analytics.map((pick) => [pick.axis.id, pick.values] as const),
       withFte: fteRaw === 'with',
     },
-    costCenter: costCenter?.label ?? null,
-    analytics: analytics.map((pick) => ({ axis: pick.axis, valueName: pick.valueName })),
+    costCenters: costCenter?.labels ?? [],
+    analytics: analytics.map((pick) => ({ axis: pick.axis, valueNames: pick.valueNames })),
     columns,
   };
 

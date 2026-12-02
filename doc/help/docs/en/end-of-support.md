@@ -21,7 +21,7 @@ Retired assets, disabled applications and versions nobody uses are left out.
 
 **Filters**:
 
-- **Type**: one of the four types, or **All types**.
+- **Type**: tick one or more of the four types. **All types** removes the filter.
 - **Horizon**: 6, 12, 24 or 36 months. 12 months by default.
 
 **Columns**: **Type**, **Item** (opens the record), **Version**, **End date**, **State**, **Servers** and **Applications** (how many each item touches).

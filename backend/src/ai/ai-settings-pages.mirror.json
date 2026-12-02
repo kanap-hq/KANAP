@@ -5694,6 +5694,136 @@
       ]
     },
     {
+      "id": "ops.configuration-file",
+      "scope": {
+        "cloud": "installation",
+        "onprem": "installation"
+      },
+      "module": null,
+      "path": "/admin/installation/configuration-file",
+      "tab": null,
+      "href": "/admin/installation/configuration-file",
+      "open": {
+        "kind": "byMode",
+        "onprem": {
+          "kind": "allOf",
+          "rules": [
+            {
+              "kind": "administrator"
+            },
+            {
+              "kind": "fullDataAccess"
+            }
+          ]
+        },
+        "cloud": {
+          "kind": "platformAdmin"
+        }
+      },
+      "change": {
+        "kind": "byMode",
+        "onprem": {
+          "kind": "allOf",
+          "rules": [
+            {
+              "kind": "administrator"
+            },
+            {
+              "kind": "fullDataAccess"
+            }
+          ]
+        },
+        "cloud": {
+          "kind": "platformAdmin"
+        }
+      },
+      "availability": {
+        "cloud": [
+          "platform"
+        ],
+        "onprem": [
+          "organization"
+        ]
+      },
+      "doc": {
+        "page": "on-premise/configuration-file"
+      },
+      "label": {
+        "en": "Configuration file",
+        "fr": "Fichier de configuration",
+        "de": "Konfigurationsdatei",
+        "es": "Archivo de configuración"
+      },
+      "menu": {
+        "en": [
+          "Administration",
+          "Installation"
+        ],
+        "fr": [
+          "Administration",
+          "Installation"
+        ],
+        "de": [
+          "Administration",
+          "Installation"
+        ],
+        "es": [
+          "Administración",
+          "Instalación"
+        ]
+      },
+      "settings": [
+        {
+          "key": "admin:configurationFile.source.file",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Set in the file",
+            "fr": "Défini dans le fichier",
+            "de": "In der Datei festgelegt",
+            "es": "Definido en el archivo"
+          }
+        },
+        {
+          "key": "admin:configurationFile.source.database",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Set on the screen",
+            "fr": "Saisi à l'écran",
+            "de": "Am Bildschirm eingegeben",
+            "es": "Introducido en pantalla"
+          }
+        },
+        {
+          "key": "admin:configurationFile.source.default",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Default value",
+            "fr": "Valeur par défaut",
+            "de": "Standardwert",
+            "es": "Valor por defecto"
+          }
+        },
+        {
+          "key": "admin:configurationFile.filter",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Filter the variables",
+            "fr": "Filtrer les variables",
+            "de": "Variablen filtern",
+            "es": "Filtrar las variables"
+          }
+        }
+      ]
+    },
+    {
       "id": "platform.tenants",
       "scope": {
         "cloud": "platform",

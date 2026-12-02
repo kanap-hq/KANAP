@@ -21,7 +21,7 @@ Les actifs retirés, les applications désactivées et les versions que personne
 
 **Filtres** :
 
-- **Type** : l'un des quatre types, ou **Tous les types**.
+- **Type** : cochez un ou plusieurs des quatre types. **Tous les types** retire le filtre.
 - **Horizon** : 6, 12, 24 ou 36 mois. 12 mois par défaut.
 
 **Colonnes** : **Type**, **Élément** (ouvre la fiche), **Version**, **Date de fin**, **État**, **Serveurs** et **Applications** (combien chaque élément en touche).

@@ -29,7 +29,7 @@ Verwenden Sie den Zeitplan-Modus für direkte Planungsbearbeitungen.
 
 ### Was Sie tun können
 - Projekte, Abhängigkeiten und optionale Meilensteine anzeigen
-- Nach Kategorie und Status filtern
+- Nach einer oder mehreren Kategorien und Status filtern
 - Zeitfenster wählen: 1 Monat, 3 Monate, 6 Monate oder 1 Jahr
 - Zeitlich vor-/zurücknavigieren oder auf **Heute** zurücksetzen
 - Projektbalken ziehen, um geplante Start- und Endtermine zu aktualisieren. Dafür ist `portfolio_projects:contributor` erforderlich. Mit `portfolio_projects:reader` bleiben die Balken an ihrem Platz und ein Doppelklick öffnet das Projekt.
@@ -62,7 +62,7 @@ Nach der Generierung zeigt der Reiter Zeitplan die vorgeschlagenen Projekttermin
 
 - Projekttitel sind klickbar und öffnen den Reiter **Aufwand** des Projekts.
 - Kontrollkästchen definieren den Szenarioumfang.
-- Ein Filter **Kategorie (Vorschau)** ermöglicht es, die Roadmap-Gantt-Anzeige zu filtern, ohne den generierten Zeitplan selbst zu ändern.
+- Die Filter **Kategorie**, **Stream** und **Quelle** grenzen die Roadmap-Gantt-Anzeige ein, ohne den generierten Zeitplan selbst zu ändern. Jeder nimmt einen oder mehrere Werte an.
 - Das Abwählen eines Projekts generiert das Szenario sofort neu:
   - das abgewählte Projekt wird vollständig ausgeschlossen,
   - es verbraucht keine Kapazität mehr in Engpässen/Auslastung/Zeitplan.

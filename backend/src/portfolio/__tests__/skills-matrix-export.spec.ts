@@ -32,7 +32,7 @@ const EXTERNAL = '77777777-7777-4777-8777-777777777777';
 const members = [
   { id: 'c-ann', item_number: 3, user_display_name: 'Ann Durand', user_email: 'ann@example.invalid', team_id: APPS, employment_type_id: EMPLOYEE,
     skills: [{ skill_id: 's-sql', proficiency: 4 }, { skill_id: 's-java', proficiency: 2 }, { skill_id: 's-bi', proficiency: 3 }] },
-  { id: 'c-bob', item_number: 7, user_display_name: 'Bob Klein', user_email: 'bob@example.invalid', team_id: DATA, employment_type_id: CONTRACTOR,
+  { id: 'c-bob', item_number: 7, user_display_name: 'Bob Klein', user_email: 'bob@example.invalid', team_id: DATA, employment_type_id: INTERNAL,
     skills: [{ skill_id: 's-sql', proficiency: 3 }, { skill_id: 's-bi', proficiency: 0 }] },
   { id: 'c-cyd', item_number: 9, user_display_name: '', user_email: 'cyd@example.invalid', team_id: null, employment_type_id: EMPLOYEE,
     skills: [{ skill_id: 's-java', proficiency: 3 }] },
@@ -49,9 +49,12 @@ const skills = [
 const manager = {
   query: async (sql: string, params?: unknown[]) => {
     if (sql.includes('FROM portfolio_employment_types')) {
-      if (params?.[1] === EMPLOYEE) return [{ name: 'Employee', is_system: false }];
-      if (params?.[1] === EXTERNAL) return [{ name: 'External', is_system: true, others: ['Internal', 'Externe'] }];
-      return params?.[1] === INTERNAL ? [{ name: 'Internal', is_system: true, others: ['External', 'Externe'] }] : [];
+      const types = [
+        { id: EMPLOYEE, name: 'Employee', is_system: false },
+        { id: EXTERNAL, name: 'External', is_system: true, others: ['Internal', 'Externe'] },
+        { id: INTERNAL, name: 'Internal', is_system: true, others: ['External', 'Externe'] },
+      ];
+      return types.filter((type) => (params?.[1] as string[]).includes(type.id));
     }
     if (sql.includes('split_part(email')) return [{ name: 'Claire Martin' }];
     if (sql.includes('user_notification_preferences')) return [];
@@ -101,13 +104,13 @@ async function exportCsv(query: Record<string, unknown>) {
 }
 
 /** What the screen draws for the same answers and filters, written as the export's cells. */
-function screenGrid(p: { teamId: string; employmentTypeId: string; orientation: 'contributors' | 'skills'; showUnused: boolean; hiddenCategories: string[] }) {
+function screenGrid(p: { teamIds: string[]; employmentTypeIds: string[]; orientation: 'contributors' | 'skills'; showUnused: boolean; hiddenCategories: string[] }) {
   const en = SKILLS_MATRIX_EXPORT_LABELS.en;
   const matrix = buildSkillsMatrix({
-    contributors: filterContributorsByEmploymentType(members, p.employmentTypeId),
+    contributors: filterContributorsByEmploymentType(members, p.employmentTypeIds),
     teams,
     skills,
-    teamId: p.teamId,
+    teamIds: p.teamIds,
     showUnused: p.showUnused,
     hiddenCategories: p.hiddenCategories,
     words: { unassigned: en.unassigned, unknownTeam: en.unknownTeam },
@@ -132,7 +135,7 @@ function screenGrid(p: { teamId: string; employmentTypeId: string; orientation: 
 async function testRowsFollowTheScreen() {
   // Contributors in the columns (the default): the skills of the shown categories with a declared level.
   const byDefault = await exportCsv({});
-  assert.deepEqual(byDefault, screenGrid({ teamId: 'all', employmentTypeId: 'all', orientation: 'contributors', showUnused: false, hiddenCategories: [] }));
+  assert.deepEqual(byDefault, screenGrid({ teamIds: [], employmentTypeIds: [], orientation: 'contributors', showUnused: false, hiddenCategories: [] }));
   assert.deepEqual(byDefault, [
     ['Category', 'Skill', 'Ann Durand', 'Bob Klein', 'cyd@example.invalid', 'Autonomous or expert'],
     ['Data, analytics', 'BI', '3', '1', '', '1'],
@@ -144,7 +147,7 @@ async function testRowsFollowTheScreen() {
   // Skills in the columns, the category with a comma hidden, unused skills shown, one contract type.
   const params = { orientation: 'skills', showUnused: 'true', hiddenCategories: JSON.stringify(['Data, analytics']), employmentTypeId: EMPLOYEE } as const;
   const turned = await exportCsv(params);
-  assert.deepEqual(turned, screenGrid({ teamId: 'all', employmentTypeId: EMPLOYEE, orientation: 'skills', showUnused: true, hiddenCategories: ['Data, analytics'] }));
+  assert.deepEqual(turned, screenGrid({ teamIds: [], employmentTypeIds: [EMPLOYEE], orientation: 'skills', showUnused: true, hiddenCategories: ['Data, analytics'] }));
   assert.deepEqual(turned, [
     ['Contributor', 'Reference', 'Team', 'Go', 'Java', 'Skills'],
     ['Ann Durand', 'MEM-3', 'Applications', '', '2', '0/1'],
@@ -155,11 +158,30 @@ async function testRowsFollowTheScreen() {
   // One team: its people only, the coverage counted on them.
   assert.deepEqual(
     await exportCsv({ teamId: DATA }),
-    screenGrid({ teamId: DATA, employmentTypeId: 'all', orientation: 'contributors', showUnused: false, hiddenCategories: [] }),
+    screenGrid({ teamIds: [DATA], employmentTypeIds: [], orientation: 'contributors', showUnused: false, hiddenCategories: [] }),
   );
   assert.deepEqual(
     await exportCsv({ teamId: 'unassigned', orientation: 'skills' }),
-    screenGrid({ teamId: 'unassigned', employmentTypeId: 'all', orientation: 'skills', showUnused: false, hiddenCategories: [] }),
+    screenGrid({ teamIds: ['unassigned'], employmentTypeIds: [], orientation: 'skills', showUnused: false, hiddenCategories: [] }),
+  );
+
+  // The form of a link made before the filters took several values: 'all' is every team and every type.
+  assert.deepEqual(await exportCsv({ teamId: 'all', employmentTypeId: 'all' }), byDefault, "'all' as before");
+
+  // Several teams and several contract types, comma separated: the people of any of them.
+  const several = await exportCsv({ teamId: `${DATA},unassigned`, employmentTypeId: `${EMPLOYEE},${INTERNAL}`, orientation: 'skills' });
+  assert.deepEqual(
+    several,
+    screenGrid({ teamIds: [DATA, 'unassigned'], employmentTypeIds: [EMPLOYEE, INTERNAL], orientation: 'skills', showUnused: false, hiddenCategories: [] }),
+  );
+  assert.deepEqual(several.slice(1, -1).map((row) => row.slice(0, 3)), [
+    ['Bob Klein', 'MEM-7', 'Data'],
+    ['cyd@example.invalid', 'MEM-9', 'Unassigned'],
+  ], 'Data, then the unassigned people, of either contract type');
+  assert.deepEqual(
+    (await exportCsv({ teamId: `${APPS},${DATA}`, employmentTypeId: EMPLOYEE, orientation: 'skills' })).slice(1, -1).map((row) => row[0]),
+    ['Ann Durand'],
+    'two teams, one contract type',
   );
 }
 
@@ -209,6 +231,16 @@ async function testBuiltInContractType() {
     const parameters = [...new AdmZip(out.body()).readAsText('xl/worksheets/sheet2.xml').matchAll(/<t xml:space="preserve">([^<]*)<\/t>/g)].map((m) => m[1]);
     assert.ok(parameters.includes(name), `${language}: ${parameters.join(' | ')}`);
   }
+  // Several teams and contract types: one row each, the names in the order of the filter.
+  const out = fakeResponse();
+  await controller().exportSkillsMatrix(
+    { format: 'xlsx', language: 'fr', tz: 'Europe/Paris', teamId: `${DATA},unassigned`, employmentTypeId: `${INTERNAL},${EMPLOYEE}` },
+    ctx,
+    out.res,
+  );
+  const parameters = [...new AdmZip(out.body()).readAsText('xl/worksheets/sheet2.xml').matchAll(/<t xml:space="preserve">([^<]*)<\/t>/g)].map((m) => m[1]);
+  const at = parameters.indexOf('Équipe');
+  assert.deepEqual(parameters.slice(at, at + 4), ['Équipe', 'Data, Non affectés', 'Type de contrat', 'Interne, Employee'], parameters.join(' | '));
 }
 
 async function testRefused() {
@@ -221,6 +253,12 @@ async function testRefused() {
     [{ teamId: '55555555-5555-4555-8555-555555555555' }, /teamId is not a team/],
     [{ employmentTypeId: CONTRACTOR }, /employmentTypeId is not a contract type/],
     [{ employmentTypeId: 'employees' }, /employmentTypeId must be/],
+    [{ teamId: `${DATA},apps` }, /teamId must be 'all' or 'unassigned' and team ids/],
+    [{ teamId: `${DATA},all` }, /teamId must be/],
+    [{ teamId: `${DATA},55555555-5555-4555-8555-555555555555` }, /teamId is not a team/],
+    [{ teamId: `${DATA},${DATA}` }, /teamId names a value twice/],
+    [{ employmentTypeId: `${EMPLOYEE},${CONTRACTOR}` }, /employmentTypeId is not a contract type/],
+    [{ employmentTypeId: `${EMPLOYEE},${EMPLOYEE}` }, /employmentTypeId names a value twice/],
     [{ teamId: ['all', 'all'] }, /teamId must be given once/],
     [{ table: 'matrix' }, /Unknown parameter: table/],
     [{ format: 'ods' }, /format must be csv or xlsx/],

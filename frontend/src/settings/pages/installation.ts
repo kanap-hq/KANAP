@@ -69,4 +69,23 @@ export const INSTALLATION_SETTINGS_PAGES: SettingsPageEntry[] = [
     availability: { cloud: ['platform'], onprem: ['organization'] },
     doc: { page: 'scheduled-tasks' },
   },
+  {
+    // Read only: what the application read from its configuration file at start, secrets masked.
+    id: 'ops.configuration-file',
+    scope: 'installation',
+    path: '/admin/installation/configuration-file',
+    component: 'InstallationConfigurationFilePage',
+    labelKey: 'nav:sidebar.admin.configurationFile',
+    menuKeys: ['nav:workspaces.admin', 'nav:sidebar.admin.sections.installation'],
+    settingKeys: [
+      'admin:configurationFile.source.file',
+      'admin:configurationFile.source.database',
+      'admin:configurationFile.source.default',
+      'admin:configurationFile.filter',
+    ],
+    open: INSTALLATION_OPERATOR,
+    change: INSTALLATION_OPERATOR,
+    availability: { cloud: ['platform'], onprem: ['organization'] },
+    doc: { page: 'on-premise/configuration-file' },
+  },
 ];

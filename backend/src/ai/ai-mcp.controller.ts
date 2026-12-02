@@ -205,7 +205,8 @@ export class AiMcpController {
       toolExecutionId: text(query.tool_execution_id),
       capabilityName: text(query.capability_name),
       status: text(query.status),
-      result: text(query.result),
+      // One result or several comma separated; the key is always the caller's own.
+      result: query.result,
       from: text(query.from),
       to: text(query.to),
       limit: query.limit == null ? null : Number(query.limit),

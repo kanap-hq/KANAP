@@ -177,4 +177,31 @@ describe('Planning status filter', () => {
     }
     await waitFor(() => expect(timelineStatuses()).toEqual([]));
   });
+
+  it('reads every category when none is ticked, and sends those ticked comma separated', async () => {
+    api.get.mockImplementation(async (url: string) => {
+      if (String(url).includes('/planning/timeline')) return { data: timeline };
+      if (String(url).includes('/portfolio/classification/categories')) return { data: [{ id: 'cat-infra', name: 'Infrastructure' }, { id: 'cat-apps', name: 'Applications' }] };
+      return { data: [] };
+    });
+    const lastTimeline = () => {
+      const calls = api.get.mock.calls.filter(([url]) => String(url).includes('/planning/timeline'));
+      return new URLSearchParams(String(calls[calls.length - 1][0]).split('?')[1]);
+    };
+    renderPage();
+    await screen.findByTestId('gantt');
+    const category = () => screen.getByRole('combobox', { name: i18n.t('portfolio:planning.filters.category'), hidden: true });
+    expect(category().textContent).toBe(i18n.t('portfolio:planning.filters.allCategories'));
+    expect(lastTimeline().has('category')).toBe(false);
+
+    fireEvent.mouseDown(category());
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Infrastructure' }));
+    await waitFor(() => expect(lastTimeline().get('category')).toBe('cat-infra'));
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Applications' }));
+    await waitFor(() => expect(lastTimeline().get('category')).toBe('cat-infra,cat-apps'));
+    // The statuses keep their repeated keys.
+    expect(lastTimeline().getAll('status')).toEqual(['planned', 'in_progress', 'in_testing']);
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: i18n.t('portfolio:planning.filters.allCategories') }));
+    await waitFor(() => expect(lastTimeline().has('category')).toBe(false));
+  });
 });

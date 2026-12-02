@@ -422,15 +422,16 @@ export class MockTicketingProvider implements TicketingProvider {
       .filter(Boolean));
     const entityIdSet = scope.entityIds && scope.entityIds.length > 0 ? new Set(scope.entityIds) : null;
     const categoryIdSet = scope.categoryIds && scope.categoryIds.length > 0 ? new Set(scope.categoryIds) : null;
+    // The one root chosen, else every root chosen; each widened to its subtree when given.
+    const entityRoots = scope.entityId ? [scope.entityId] : (scope.entityRootIds ?? []);
+    const categoryRoots = scope.categoryId ? [scope.categoryId] : (scope.categoryRootIds ?? []);
+    const allowedEntities = entityIdSet ?? new Set(entityRoots);
+    const allowedCategories = categoryIdSet ?? new Set(categoryRoots);
     const tickets = candidates
       .filter((ticket) => Date.parse(ticket.createdAt) >= createdAfter)
       .filter((ticket) => statusValues.has(String(ticket.status ?? '').trim().toLowerCase()))
-      .filter((ticket) => !scope.entityId || (entityIdSet
-        ? entityIdSet.has(ticket.scope?.entityId ?? '')
-        : ticket.scope?.entityId === scope.entityId))
-      .filter((ticket) => !scope.categoryId || (categoryIdSet
-        ? categoryIdSet.has(ticket.scope?.categoryId ?? '')
-        : ticket.scope?.categoryId === scope.categoryId))
+      .filter((ticket) => entityRoots.length === 0 || allowedEntities.has(ticket.scope?.entityId ?? ''))
+      .filter((ticket) => categoryRoots.length === 0 || allowedCategories.has(ticket.scope?.categoryId ?? ''))
       .slice(0, maxResults);
     return ok({ tickets }, [
       evidenceSeed('ticketing:mock', 'ticket_scope_list', `${scope.mode}:${scope.createdAfter}`, `Mock listed ${tickets.length} ticket(s) for bounded scope.`, {

@@ -2275,7 +2275,7 @@ Cloud only (404 on-premise). Columns, sources and the 24-hour alert: [trial-funn
 - GET `/admin/trials?state=trialing`
   - Requires platform admin claim (`isPlatformAdmin` true) on the platform host
   - Returns `{ items, weeks, attention }`: one item per trial sign-up with its milestones, the sign-ups of the last eight weeks with how many were activated, signed in and converted, and the number of running trials without a sign-in 24 hours after activation
-  - `state`: `awaiting_activation`, `trialing`, `ended`, `converted`, `internal`
+  - `state`: `awaiting_activation`, `trialing`, `ended`, `converted`, `internal`; one value or several comma separated (`state=trialing,ended`); an unknown or repeated value answers 400
 - PUT `/admin/trials/:tenantId/discovery-call`
   - Body: `{ scheduled_at, status?, note? }` (`status` `booked` by default, or `cancelled`); 400 `discovery_call_invalid`, 404 when the workspace has no trial sign-up
 - DELETE `/admin/trials/:tenantId/discovery-call`
@@ -2285,7 +2285,7 @@ Cloud only (404 on-premise). Columns, sources and the 24-hour alert: [trial-funn
 - GET `/admin/tenants?page=1&limit=20&q=slug&status=active`
   - Requires platform admin claim (`isPlatformAdmin` true)
   - Returns `{ items, total, page, limit }` where each item contains summary stats (companies, headcount, departments, suppliers, OPEX, CAPEX, users enabled/total) and plan snapshot `{ plan_name, seat_limit, seats_used, subscription_type, payment_mode, next_payment_at }`
-  - Supports `status` filters: `active`, `frozen`, `deleting`, `deleted`
+  - Supports `status` filters: `active`, `frozen`, `deleting`, `deleted`; one value or several comma separated (`status=active,frozen`); an unknown or repeated value answers 400
 - GET `/admin/tenants/:tenantId`
   - Returns full detail including lifecycle timestamps (`frozen_at`, `deletion_requested_at`, `deletion_confirmed_at`, `deleted_at`), optional deletion reason, plan details, and stats
 - PATCH `/admin/tenants/:tenantId/plan`
@@ -2344,6 +2344,12 @@ Settings of the whole installation, in both modes: on-premise in Administration 
   - `PATCH` body: any subset of the settings, a whole number or `null` (the file or the default applies again). Refusals as for the e-mail settings: 400 `installation_setting_invalid` with `min`, `max` and, for a duration, `step: 60`, `installation_setting_locked`, `installation_setting_unknown`. The table holds the same bounds and the whole minutes as `CHECK` constraints.
   - What a change reaches: a sign-in and each refresh read the inactivity at that moment, so a session takes it at its next refresh and is never closed by the change; a reset, invitation or Microsoft link reads its duration once, for the token, `expires_at` and the e-mail, and a link already sent keeps its own. The `auth-event-retention` task reads the retention from the database once per run, never from the snapshot, deletes nothing when that read fails (the next run tries again), and otherwise deletes, tenant by tenant, the `audit_log` rows of `table_name = 'auth'` older than it.
   - Audit: one entry per write, table `installation_security_settings`, the changed settings only (durations in seconds, the retention in days). These entries are never purged by the task.
+- GET `/admin/installation/configuration-file`
+  - Read only, no audit entry. Answer: `{ mode, started_at, variables }`. `mode` is `onprem` or `cloud`; `started_at` is when the API started (the file values are those it read then).
+  - `variables`: the variables of the registry (`backend/src/config/env-registry.ts`) whose `modes` hold the mode of the installation, in the registry's order: every `operator` variable, and a `deprecated` former name only while the file sets it. Never a variable outside the registry, never a `build`, `tooling` or `internal` one.
+  - Each: `{ name, domain, description: { en, fr, de, es }, source, masked, value, default, default_text, file_unreadable, screen, former_name_of }`. `source` is `file`, `database` (entered on an installation page) or `default`; for an installation setting it is the source of `GET /admin/installation/<domain>`. `screen` is the id of the settings page that offers it.
+  - `masked: true` for a `secret` or `credentialsInValue` variable, a family (`KANAP_TENANT_*`) and a secret entered on a page: `value` and `default` are null and only `source` says whether one applies, and `default_text` is null too. In any other value, element by element for a comma-separated list: an address with a scheme keeps its origin only (`https://host:port`, `postgres://host:port`), without user, password, path or query; an address carrying `@`, an address inside a longer text or one that cannot be parsed becomes `***`. An e-mail address or a sender (`"IT: support" <it@example.com>`) is left as written.
+  - `value`: the value that applies, as text (an installation setting as resolved, a duration such as `4h`), else null. When the variable is unset and not an installation setting, the registry's default: a literal value (`true`, `5`, an address) in `default`, or a phrase in `default_text: { en, fr, de, es }` (the `defaults` block of `env-registry.labels.json`); the other one is null.
 
 ## Notification Preferences
 

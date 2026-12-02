@@ -1232,11 +1232,11 @@ export default function TaskWorkspacePage() {
   const entityNav = React.useMemo(() => navFromTaskList(
     navCurrentId,
     filterEntityTasks(entityListQuery.data || [], {
-      status: entityListFilters.status,
-      phase: origin.kind === 'project' ? entityListFilters.phase : 'all',
+      statuses: entityListFilters.statuses,
+      phases: origin.kind === 'project' ? entityListFilters.phases : [],
     }),
     { isLoading: Boolean(entityOrigin) && entityListQuery.isLoading },
-  ), [entityListFilters.phase, entityListFilters.status, entityListQuery.data, entityListQuery.isLoading, entityOrigin, navCurrentId, origin.kind]);
+  ), [entityListFilters.phases, entityListFilters.statuses, entityListQuery.data, entityListQuery.isLoading, entityOrigin, navCurrentId, origin.kind]);
   const globalNav = useTaskNav({
     id: navCurrentId,
     sort,

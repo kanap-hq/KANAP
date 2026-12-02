@@ -873,8 +873,11 @@ function helpdeskDefinitionSettingsPayload(
   const ingestion = nestedPolicy(scope, 'new_tickets_only');
   const predicates = targetingPredicatesFromFilters(form.filters);
   const mode = modeFromFilters(form.filters);
-  const categoryId = categoryFromFilters(form.filters) || form.categoryId.trim();
-  const entityId = entityFromFilters(form.filters) || form.entityId.trim();
+  // The older single fields: the one category or entity of the targeting, none for several; the
+  // stored one only when the targeting has no such row.
+  const hasRow = (field: 'category' | 'entity') => form.filters.some((filter) => filter.field === field);
+  const categoryId = hasRow('category') ? categoryFromFilters(form.filters) : form.categoryId.trim();
+  const entityId = hasRow('entity') ? entityFromFilters(form.filters) : form.entityId.trim();
   const horizonHours = createdHorizonHoursFromFilters(form.filters, form.horizonHours);
   const providerKey = ticketingProviderKeyForDefinition(definition);
   if (!providerKey) {

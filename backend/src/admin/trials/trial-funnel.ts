@@ -14,10 +14,6 @@ export const FUNNEL_WEEKS = 8;
 export const TRIAL_STATES = ['awaiting_activation', 'trialing', 'ended', 'converted', 'internal'] as const;
 export type TrialState = (typeof TRIAL_STATES)[number];
 
-export function isTrialState(value: unknown): value is TrialState {
-  return typeof value === 'string' && (TRIAL_STATES as readonly string[]).includes(value);
-}
-
 export type TrialSubscription = {
   status: string | null;
   plan_name: string | null;

@@ -126,6 +126,8 @@ Eine Zelle ohne Wert zeigt einen Strich.
 - Schnellsuche: gleicht Name und Editor/Herausgeber ab
 - Die Filter für Kritikalität, Cyberkritikalität, Datenklasse und Wiederanlaufwelle listen ihre Werte in Katalogreihenfolge (die kritischste zuerst, Wellen in Wiederherstellungsreihenfolge).
 - Die meisten Spalten verwenden Kontrollkästchen-Set-Filter, die nur Werte anzeigen, die im aktuellen Ergebnissatz vorhanden sind. **Alle** wählt alle Werte aus, **Keine** hebt die Auswahl aller Werte auf. Der schwebende Filter zeigt `Alle`, `Keine` oder `N ausgewählt` mit einem **x** zum Löschen.
+- **Lieferant**, **Fachverantwortliche**, **IT-Verantwortliche** und **Datenresidenz** filtern ebenfalls nach ihren Werten. Eine Anwendung bleibt, wenn einer ihrer Verantwortlichen oder eines ihrer Länder angehakt ist. **Datenresidenz** bietet ein Kästchen pro Land und **(Leer)** für die Anwendungen, die keines nennen.
+- Ein Link oder eine gespeicherte Liste mit einem Textfilter auf einer dieser vier Spalten öffnet sich ohne ihn. Ein Filter **Gleich** auf **Lieferant**, der genau einem Wert der Liste entspricht, öffnet sich als dieser Wert, angehakt.
 - Außer Betrieb genommene Anwendungen sind standardmäßig ausgeblendet; verwenden Sie den **Lebenszyklus**-Filter, um Außer Betrieb einzuschließen.
 - **Zu prüfende Schwachstellen** filtert nach **Mit schwerwiegenden Schwachstellen**, **Mit Schwachstellen** oder **Ohne** und sortiert nach den kritischen oder hohen Schwachstellen, dann nach der Gesamtzahl. Deaktivierte Anwendungen stehen zuletzt und fallen unter keinen Filterwert.
 

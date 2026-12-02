@@ -42,10 +42,10 @@ Los colaboradores se muestran como tarjetas agrupadas por equipo.
 - **Esfuerzo medio en proyectos**: Tiempo medio mensual en proyectos de las entradas registradas en los últimos 6 meses, cuando hay datos disponibles
 
 **Filtrado**:
-- Use el desplegable **Filtrar por equipo** para mostrar solo colaboradores de un equipo específico
-- Seleccione **Sin asignar** para ver colaboradores que no han sido asignados a un equipo todavía
-- Seleccione **Todos los equipos** para ver a todos
-- Use el desplegable **Filtrar por tipo de contrato** que está al lado para mostrar solo al personal interno, solo a los externos, y así sucesivamente. Ambos filtros se combinan y se aplican tanto a la lista como a la matriz de competencias. El organigrama dispone de sus propios controles, porque una línea jerárquica atraviesa los equipos.
+- Use el campo **Filtrar por equipo** para mostrar solo los colaboradores de los equipos que marque
+- Marque **Sin asignar** para incluir a los colaboradores que todavía no han sido asignados a un equipo
+- Marque **Todos los equipos** para ver a todos
+- Use el campo **Filtrar por tipo de contrato** que está al lado para mostrar solo al personal interno, solo a los externos, o varios tipos de contrato juntos. Ambos filtros se combinan y se aplican tanto a la lista como a la matriz de competencias. El organigrama dispone de sus propios controles, porque una línea jerárquica atraviesa los equipos.
 
 **Grupos de equipo**:
 - Cada equipo se muestra como una tarjeta plegable con un indicador de número de miembros
@@ -76,12 +76,12 @@ Los catálogos suelen ser más largos que los equipos, por eso los colaboradores
 **Acotar la cuadrícula**:
 - La cuadrícula empieza por las competencias que las personas realmente tienen. **Mostrar competencias sin uso** trae de vuelta el resto del catálogo, útil cuando prepara un plan de formación en lugar de leer lo que ya cubre
 - Cada categoría de competencias tiene una píldora encima de la cuadrícula. Desactive una categoría para quitarla
-- El filtro por equipo restringe las personas, y los recuentos de cobertura lo siguen: filtre por un equipo y leerá la cobertura de ese equipo
+- El filtro por equipo restringe las personas, y los recuentos de cobertura lo siguen: marque un equipo y leerá la cobertura de ese equipo
 - Tanto las píldoras de categoría como el interruptor de competencias sin uso se recuerdan en su navegador
 
 **Actuar sobre lo que ve**:
 - Haga clic en un colaborador para abrir su pestaña **Competencias**, donde se pueden cambiar los niveles
-- **Exportar**, junto a **Agregar colaborador** en la parte superior de la página, descarga lo que está en pantalla como archivo CSV o Excel, con la misma disposición, los niveles como números y los recuentos de cobertura en la última fila. El archivo Excel añade una hoja **Parámetros** con los filtros. Útil para revisiones de competencias y planes de formación
+- **Exportar**, junto a **Agregar colaborador** en la parte superior de la página, descarga lo que está en pantalla como archivo CSV o Excel, con la misma disposición, los niveles como números y los recuentos de cobertura en la última fila. El archivo Excel añade una hoja **Parámetros** que nombra cada equipo y cada tipo de contrato marcados. Útil para revisiones de competencias y planes de formación
 
 ---
 

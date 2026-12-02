@@ -549,12 +549,82 @@ describe('ApplicationsPage default lifecycle filter', () => {
     const labelled = dataColumns().filter((c) => c.filterParams?.getValues && c.filterParams?.labelFormatter);
     expect(labelled.map((c) => c.field ?? c.colId).sort()).toEqual([
       'category', 'classification_review_state', 'contains_pii', 'criticality', 'cyber_criticality', 'data_class',
-      'environments', 'external_facing', 'hosting_types', 'lifecycle', 'mfa_supported', 'recovery_wave', 'sso_enabled',
+      'data_residency', 'environments', 'external_facing', 'hosting_types', 'lifecycle', 'mfa_supported', 'recovery_wave', 'sso_enabled',
     ]);
     const lifecycle = dataColumns().find((c) => c.field === 'lifecycle')!;
     expect(lifecycle.filterParams.labelFormatter('deprecated')).toBe('Deprecated');
     expect(lifecycle.filterParams.labelFormatter(null)).toBe('common:filters.blank');
     const sso = dataColumns().find((c) => c.field === 'sso_enabled')!;
     expect(sso.filterParams.labelFormatter(false)).toBe('enums.yesNo.no');
+  });
+
+  it('offers the supplier, the owners and the data residency with check boxes, one box per country', async () => {
+    await readyPage();
+    for (const field of ['supplier_name', 'owners_business', 'owners_it', 'data_residency']) {
+      expect((dataColumns().find((c) => c.field === field) as any).filter).toBe(CheckboxSetFilter);
+    }
+    vi.mocked(api.get).mockImplementationOnce(async () => ({ data: { data_residency: ['DE', 'FR', null] } }) as any);
+    const residency = dataColumns().find((c) => c.field === 'data_residency')!;
+    const options = await residency.filterParams.getValues({ context: { getQueryState: () => ({}) } });
+    expect(vi.mocked(api.get)).toHaveBeenLastCalledWith('/applications/filter-values', expect.objectContaining({ params: expect.objectContaining({ fields: 'data_residency' }) }));
+    expect(options.map((option: { value: string | null }) => option.value)).toEqual(expect.arrayContaining(['DE', 'FR', null]));
+    expect(options.find((option: { value: string | null }) => option.value === 'DE').label).toMatch(/\(DE\)$/);
+    expect(options.find((option: { value: string | null }) => option.value === null).label).toBe('common:filters.blank');
+  });
+
+  it('opens the link of a supplier saved before the column offered its values on that supplier', async () => {
+    vi.mocked(api.get).mockImplementation(async (url: string, config?: any) => {
+      if (url === '/it-ops/settings') return { data: { lifecycleStates: LIFECYCLE } } as any;
+      if (url === '/applications/filter-values') {
+        expect(config?.params).toEqual({ fields: 'supplier_name' });
+        return { data: { supplier_name: ['Cegid', 'Sage', null] } } as any;
+      }
+      return { data: Object.assign([], { items: [] }) } as any;
+    });
+    const filters = { supplier_name: { filterType: 'text', type: 'equals', filter: 'Sage' } };
+    renderPage(`?filters=${encodeURIComponent(JSON.stringify(filters))}`);
+    await waitFor(() => expect(lastProps().initialState?.filter?.filterModel).toBeTruthy());
+    expect(lastProps().initialState!.filter!.filterModel).toEqual({ supplier_name: { filterType: 'set', values: ['Sage'] } });
+  });
+
+  it('reads the values of a supplier link under its other filters, retired applications included', async () => {
+    const lifecycle = { filterType: 'set', values: ['proposed', 'active', 'deprecated', 'retired'] };
+    vi.mocked(api.get).mockImplementation(async (url: string, config?: any) => {
+      if (url === '/it-ops/settings') return { data: { lifecycleStates: LIFECYCLE } } as any;
+      if (url === '/applications/filter-values') {
+        // The column's own filter stays out; without a lifecycle filter the server hides retired ones.
+        expect(config?.params).toEqual({ fields: 'supplier_name', filters: JSON.stringify({ lifecycle }) });
+        return { data: { supplier_name: ['Legacy Soft', 'Sage'] } } as any;
+      }
+      return { data: Object.assign([], { items: [] }) } as any;
+    });
+    // Every application of this supplier is retired: the link shows every lifecycle.
+    const filters = { supplier_name: { filterType: 'text', type: 'equals', filter: 'Legacy Soft' }, lifecycle };
+    renderPage(`?filters=${encodeURIComponent(JSON.stringify(filters))}`);
+    await waitFor(() => expect(lastProps().initialState?.filter?.filterModel).toBeTruthy());
+    expect(lastProps().initialState!.filter!.filterModel).toEqual({
+      supplier_name: { filterType: 'set', values: ['Legacy Soft'] },
+      lifecycle,
+    });
+  });
+
+  it('opens a column without the text filter a saved address gave it, and keeps every other filter', async () => {
+    const filters = {
+      // A supplier the column does not list as such (the case differs): left out.
+      supplier_name: { filterType: 'text', type: 'equals', filter: 'sage' },
+      // Equal to one country, on a column whose cell holds several: left out.
+      data_residency: { filterType: 'text', type: 'equals', filter: 'FR' },
+      owners_business: { filterType: 'text', type: 'contains', filter: 'Ana' },
+      owners_it: { filterType: 'set', values: ['Ana Martin'] },
+      name: { filterType: 'text', type: 'contains', filter: 'erp' },
+      lifecycle: { filterType: 'set', values: ['active'] },
+    };
+    renderPage(`?filters=${encodeURIComponent(JSON.stringify(filters))}`);
+    await waitFor(() => expect(lastProps().initialState?.filter?.filterModel).toBeTruthy());
+    expect(lastProps().initialState!.filter!.filterModel).toEqual({
+      owners_it: { filterType: 'set', values: ['Ana Martin'] },
+      name: { filterType: 'text', type: 'contains', filter: 'erp' },
+      lifecycle: { filterType: 'set', values: ['active'] },
+    });
   });
 });

@@ -32,7 +32,7 @@ export class EndOfSupportController {
     return { scope };
   }
 
-  /** The deadlines: `?horizon_months=6|12|24|36` (12 by default), `?type=` optional. */
+  /** The deadlines: `?horizon_months=6|12|24|36` (12 by default), `?type=` optional (one type, or several comma separated). */
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'reader')
   @Get()

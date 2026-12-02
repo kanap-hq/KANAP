@@ -1031,6 +1031,43 @@ type Props = {
   onApplied?: () => void;
 };
 
+type GanttFilterOption = { id: string; name: string };
+
+/** A filter of the roadmap's Gantt: several values, nothing ticked keeps every project. */
+function RoadmapGanttFilter({
+  label,
+  allLabel,
+  options,
+  value,
+  onChange,
+  width,
+}: {
+  label: string;
+  allLabel: string;
+  options: GanttFilterOption[];
+  value: string[];
+  onChange: (ids: string[]) => void;
+  width: number;
+}) {
+  const chosen = value.map((id) => options.find((option) => option.id === id) ?? { id, name: id });
+  return (
+    <MultiChoiceField<GanttFilterOption>
+      size="small"
+      fullWidth={false}
+      sx={{ width: { xs: '100%', sm: width } }}
+      label={label}
+      InputLabelProps={{ shrink: true }}
+      options={options}
+      value={chosen}
+      onChange={(next) => onChange(next.map((option) => option.id))}
+      getOptionLabel={(option) => option.name}
+      getOptionKey={(option) => option.id}
+      isOptionEqualToValue={(a, b) => a.id === b.id}
+      allLabel={allLabel}
+    />
+  );
+}
+
 export default function RoadmapGenerator({ onApplied }: Props) {
   const mode = useTheme().palette.mode;
   const locale = useLocale();
@@ -1056,14 +1093,15 @@ export default function RoadmapGenerator({ onApplied }: Props) {
   const [includeAlreadyScheduled, setIncludeAlreadyScheduled] = useState(true);
   const [contextSwitchPenaltyPct, setContextSwitchPenaltyPct] = useState<number>(0.05);
   const [contextSwitchGrace, setContextSwitchGrace] = useState<number>(1);
-  const [ganttCategoryId, setGanttCategoryId] = useState<string>('');
+  // The Gantt's filters by category, source and stream: the projects of any value ticked; none: every project.
+  const [ganttCategoryIds, setGanttCategoryIds] = useState<string[]>([]);
   const [showReservations, setShowReservations] = useState(true);
   const [expandedBottleneckIds, setExpandedBottleneckIds] = useState<Set<string>>(new Set());
   const [panelExpanded, setPanelExpanded] = useState(true);
   const [ganttContributorId, setGanttContributorId] = useState<string>('');
   const [ganttTeamId, setGanttTeamId] = useState<string>('');
-  const [ganttSourceId, setGanttSourceId] = useState<string>('');
-  const [ganttStreamId, setGanttStreamId] = useState<string>('');
+  const [ganttSourceIds, setGanttSourceIds] = useState<string[]>([]);
+  const [ganttStreamIds, setGanttStreamIds] = useState<string[]>([]);
   const [ganttContributionVisibility, setGanttContributionVisibility] = useState<GanttContributionVisibility>('primary_only');
 
   const [roadmapScenario, setRoadmapScenario] = useState<RoadmapScenario>({
@@ -1114,16 +1152,16 @@ export default function RoadmapGenerator({ onApplied }: Props) {
     [projectItemNumbers],
   );
   const filteredScheduledProjects = useMemo(
-    () => (ganttCategoryId
-      ? scheduledProjects.filter((project) => project.categoryId === ganttCategoryId)
+    () => (ganttCategoryIds.length > 0
+      ? scheduledProjects.filter((project) => !!project.categoryId && ganttCategoryIds.includes(project.categoryId))
       : scheduledProjects),
-    [scheduledProjects, ganttCategoryId],
+    [scheduledProjects, ganttCategoryIds],
   );
   const filteredReservationProjects = useMemo(
-    () => (ganttCategoryId
-      ? reservationProjects.filter((project) => project.categoryId === ganttCategoryId)
+    () => (ganttCategoryIds.length > 0
+      ? reservationProjects.filter((project) => !!project.categoryId && ganttCategoryIds.includes(project.categoryId))
       : reservationProjects),
-    [reservationProjects, ganttCategoryId],
+    [reservationProjects, ganttCategoryIds],
   );
   const scheduleRows = scheduleSelectionPool.length > 0 ? scheduleSelectionPool : scheduledProjects;
   const filteredProjectIds = useMemo(
@@ -1219,14 +1257,13 @@ export default function RoadmapGenerator({ onApplied }: Props) {
         id: categoryId,
         name: categoryNameById.get(categoryId) || categoryId,
       }));
-    if (ganttCategoryId && !options.some((option) => option.id === ganttCategoryId)) {
-      options.unshift({
-        id: ganttCategoryId,
-        name: categoryNameById.get(ganttCategoryId) || ganttCategoryId,
-      });
+    // A ticked category no project holds any more stays listed, named.
+    for (const categoryId of ganttCategoryIds) {
+      if (options.some((option) => option.id === categoryId)) continue;
+      options.unshift({ id: categoryId, name: categoryNameById.get(categoryId) || categoryId });
     }
     return options;
-  }, [categories, ganttCategoryId, reservationProjects, scheduledProjects]);
+  }, [categories, ganttCategoryIds, reservationProjects, scheduledProjects]);
 
   const ganttContributorOptions = useMemo(() => {
     const contributorNameById = new Map<string, string>();
@@ -1492,20 +1529,23 @@ export default function RoadmapGenerator({ onApplied }: Props) {
         return la.localeCompare(lb);
       })
       .map((id) => ({ id, name: sourceNameById.get(id) || id }));
+    for (const id of ganttSourceIds) {
+      if (!options.some((option) => option.id === id)) options.unshift({ id, name: sourceNameById.get(id) || id });
+    }
     return options;
-  }, [sources, scheduledProjects, reservationProjects]);
+  }, [sources, scheduledProjects, reservationProjects, ganttSourceIds]);
 
   const sourceFilteredScheduled = useMemo(
-    () => (ganttSourceId
-      ? teamFilteredScheduled.filter((p) => p.sourceId === ganttSourceId)
+    () => (ganttSourceIds.length > 0
+      ? teamFilteredScheduled.filter((p) => !!p.sourceId && ganttSourceIds.includes(p.sourceId))
       : teamFilteredScheduled),
-    [teamFilteredScheduled, ganttSourceId],
+    [teamFilteredScheduled, ganttSourceIds],
   );
   const sourceFilteredReservations = useMemo(
-    () => (ganttSourceId
-      ? teamFilteredReservations.filter((p) => p.sourceId === ganttSourceId)
+    () => (ganttSourceIds.length > 0
+      ? teamFilteredReservations.filter((p) => !!p.sourceId && ganttSourceIds.includes(p.sourceId))
       : teamFilteredReservations),
-    [teamFilteredReservations, ganttSourceId],
+    [teamFilteredReservations, ganttSourceIds],
   );
 
   const ganttStreamOptions = useMemo(() => {
@@ -1524,20 +1564,23 @@ export default function RoadmapGenerator({ onApplied }: Props) {
         return la.localeCompare(lb);
       })
       .map((id) => ({ id, name: streamNameById.get(id) || id }));
+    for (const id of ganttStreamIds) {
+      if (!options.some((option) => option.id === id)) options.unshift({ id, name: streamNameById.get(id) || id });
+    }
     return options;
-  }, [streams, scheduledProjects, reservationProjects]);
+  }, [streams, scheduledProjects, reservationProjects, ganttStreamIds]);
 
   const streamFilteredScheduled = useMemo(
-    () => (ganttStreamId
-      ? sourceFilteredScheduled.filter((p) => p.streamId === ganttStreamId)
+    () => (ganttStreamIds.length > 0
+      ? sourceFilteredScheduled.filter((p) => !!p.streamId && ganttStreamIds.includes(p.streamId))
       : sourceFilteredScheduled),
-    [sourceFilteredScheduled, ganttStreamId],
+    [sourceFilteredScheduled, ganttStreamIds],
   );
   const streamFilteredReservations = useMemo(
-    () => (ganttStreamId
-      ? sourceFilteredReservations.filter((p) => p.streamId === ganttStreamId)
+    () => (ganttStreamIds.length > 0
+      ? sourceFilteredReservations.filter((p) => !!p.streamId && ganttStreamIds.includes(p.streamId))
       : sourceFilteredReservations),
-    [sourceFilteredReservations, ganttStreamId],
+    [sourceFilteredReservations, ganttStreamIds],
   );
   const visibleScheduledForGantt = useMemo(
     () => {
@@ -3027,36 +3070,22 @@ export default function RoadmapGenerator({ onApplied }: Props) {
               </Stack>
             )}
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ xs: 'stretch', sm: 'center' }} sx={{ px: 1, py: 0.5 }} useFlexGap flexWrap="wrap">
-              <FormControl size="small" sx={{ minWidth: { xs: '100%', sm: 200 } }}>
-                <InputLabel>{t('planning.filters.category')}</InputLabel>
-                <Select
-                  value={ganttCategoryId}
-                  label={t('planning.filters.category')}
-                  onChange={(event) => setGanttCategoryId(event.target.value)}
-                >
-                  <MenuItem value="">{t('planning.filters.allCategories')}</MenuItem>
-                  {ganttCategoryOptions.map((category) => (
-                    <MenuItem key={category.id} value={category.id}>
-                      {category.name}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-              <FormControl size="small" sx={{ minWidth: { xs: '100%', sm: 200 } }}>
-                <InputLabel>{t('reports.weekly.filters.stream')}</InputLabel>
-                <Select
-                  value={ganttStreamId}
-                  label={t('reports.weekly.filters.stream')}
-                  onChange={(event) => setGanttStreamId(event.target.value)}
-                >
-                  <MenuItem value="">{t('reports.weekly.filters.allStreams')}</MenuItem>
-                  {ganttStreamOptions.map((stream) => (
-                    <MenuItem key={stream.id} value={stream.id}>
-                      {stream.name}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
+              <RoadmapGanttFilter
+                label={t('planning.filters.category')}
+                allLabel={t('planning.filters.allCategories')}
+                options={ganttCategoryOptions}
+                value={ganttCategoryIds}
+                onChange={setGanttCategoryIds}
+                width={200}
+              />
+              <RoadmapGanttFilter
+                label={t('reports.weekly.filters.stream')}
+                allLabel={t('reports.weekly.filters.allStreams')}
+                options={ganttStreamOptions}
+                value={ganttStreamIds}
+                onChange={setGanttStreamIds}
+                width={200}
+              />
               <FormControl size="small" sx={{ minWidth: { xs: '100%', sm: 200 } }}>
                 <InputLabel>{t('planning.roadmap.occupation.contributor')}</InputLabel>
                 <Select
@@ -3087,21 +3116,14 @@ export default function RoadmapGenerator({ onApplied }: Props) {
                   ))}
                 </Select>
               </FormControl>
-              <FormControl size="small" sx={{ minWidth: { xs: '100%', sm: 180 } }}>
-                <InputLabel>{t('reports.weekly.filters.source')}</InputLabel>
-                <Select
-                  value={ganttSourceId}
-                  label={t('reports.weekly.filters.source')}
-                  onChange={(event) => setGanttSourceId(event.target.value)}
-                >
-                  <MenuItem value="">{t('planning.roadmap.filters.allSources')}</MenuItem>
-                  {ganttSourceOptions.map((source) => (
-                    <MenuItem key={source.id} value={source.id}>
-                      {source.name}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
+              <RoadmapGanttFilter
+                label={t('reports.weekly.filters.source')}
+                allLabel={t('planning.roadmap.filters.allSources')}
+                options={ganttSourceOptions}
+                value={ganttSourceIds}
+                onChange={setGanttSourceIds}
+                width={180}
+              />
             </Stack>
             <LightModeIsland sx={{ p: 1 }}>
               <Box sx={{ height: `${ganttHeight}px` }}>

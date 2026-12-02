@@ -161,6 +161,23 @@ describe('MultiChoiceField open', () => {
     expect(screen.getByRole('combobox', { name: 'Allowed currencies', hidden: true }).getAttribute('aria-expanded')).toBe('true');
   });
 
+  it('is as wide as its rows, never narrower than the field, up to a ceiling', () => {
+    renderField();
+    open();
+    const paper = document.querySelector('.MuiPopover-paper') as HTMLElement;
+    expect(paper).toHaveStyle({ width: 'max-content', minWidth: '240px', maxWidth: '420px' });
+  });
+
+  it('sizes a windowed list on its longest label, as it draws only some of its rows', () => {
+    renderField({ windowed: true });
+    open();
+    const paper = document.querySelector('.MuiPopover-paper') as HTMLElement;
+    // The longest label ("GBP Pound sterling", 18 characters) sets the width: jsdom reads
+    // calc(18ch + 72px) with a character 8px wide.
+    expect(getComputedStyle(paper).width).toBe('216px');
+    expect(paper).toHaveStyle({ minWidth: '240px', maxWidth: '420px' });
+  });
+
   it('puts the search field in the focus', () => {
     renderField();
     open();

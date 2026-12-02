@@ -2181,14 +2181,41 @@ const WHOLE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
  * Null for any other form: the value then reads as any other (`hasClosedList`).
  */
 function exportPairToken(key: string, code: string, context: AuditValueContext): ExportPiece | null {
+  if (key === 'group') {
+    const [first, second, ...rest] = code.split(':').map((part) => part.trim());
+    return rest.length === 0 && first === 'axis' && second !== undefined && WHOLE_ID.test(second) ? maskUuids(second, context) : null;
+  }
+  const pick = key === 'analytics' ? analyticsPick(code, context) : null;
+  return pick ? pairPiece(maskUuids(pick.dimension, context), pick.value, context.locale) : null;
+}
+
+/** One `<dimension id>:<value id or none>` of a report's `analytics`: the dimension's id and the value's piece. Null for any other form. */
+function analyticsPick(code: string, context: AuditValueContext): { dimension: string; value: ExportPiece } | null {
   const [first, second, ...rest] = code.split(':').map((part) => part.trim());
-  if (rest.length > 0 || second === undefined) return null;
-  if (key === 'group') return first === 'axis' && WHOLE_ID.test(second) ? maskUuids(second, context) : null;
-  if (key !== 'analytics' || !WHOLE_ID.test(first) || !(second === 'none' || WHOLE_ID.test(second))) return null;
+  if (rest.length > 0 || second === undefined || !WHOLE_ID.test(first) || !(second === 'none' || WHOLE_ID.test(second))) return null;
   const value = second === 'none'
     ? plainPiece(screenLabel(context, 'ops:reports.filters.analyticsNone') ?? second)
     : maskUuids(second, context);
-  return pairPiece(maskUuids(first, context), value, context.locale);
+  return { dimension: first, value };
+}
+
+/**
+ * A report's picks of dimension values, as the export's Parameters sheet writes them: each
+ * dimension named once, then its values (`IT tower: Network, Compute; Priority: High`). Any other
+ * form reads as a parameter value does.
+ */
+function analyticsTokens(parts: string[], context: AuditValueContext): ExportPiece | null {
+  const entries: Array<{ dimension: string | null; values: ExportPiece[] }> = [];
+  for (const part of parts) {
+    const pick = analyticsPick(part.trim(), context);
+    const entry = pick ? entries.find((candidate) => candidate.dimension === pick.dimension) : undefined;
+    if (!pick) entries.push({ dimension: null, values: [oneParamToken('analytics', part, context)] });
+    else if (entry) entry.values.push(pick.value);
+    else entries.push({ dimension: pick.dimension, values: [pick.value] });
+  }
+  return joinPieces(entries.map(({ dimension, values }) => (dimension === null
+    ? values[0]
+    : pairPiece(maskUuids(dimension, context), joinPieces(values) ?? plainPiece(''), context.locale))), '; ');
 }
 
 function storedFieldLabel(field: string, context: AuditValueContext): string | null {
@@ -2362,10 +2389,9 @@ function paramTokens(key: string, value: unknown, context: AuditValueContext): E
   }
   if (value === null || value === undefined) return null;
   const items = asItemList(value);
-  if (items) return joinPieces(items.map((item) => oneParamToken(key, item, context)));
-  if (typeof value === 'string' || typeof value === 'number') {
-    return joinPieces(splitComma(String(value)).map((part) => oneParamToken(key, part, context)));
-  }
+  const parts = items ?? (typeof value === 'string' || typeof value === 'number' ? splitComma(String(value)) : null);
+  if (parts && key === 'analytics') return analyticsTokens(parts, context);
+  if (parts) return joinPieces(parts.map((part) => oneParamToken(key, part, context)));
   return rawValue(compactJson(value), context);
 }
 

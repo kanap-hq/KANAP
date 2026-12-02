@@ -457,11 +457,12 @@ function filterParameters(params: BudgetReportParams, named: Named, answer: Aggr
   const { labels, language } = named;
   const out: Array<[string, string]> = [[labels.scope, labels[`scope_${params.scope}`]]];
   if (!NO_MEASURE.has(params.report)) out.push([labels.measure, labels[`measure_${params.measure}`]]);
-  if (params.costCenter) out.push([labels.costCenter, params.costCenter]);
-  if (params.picks.runBuild) out.push([labels.runBuild, labels[`runBuild_${params.picks.runBuild}`]]);
+  // One row per filter, its values joined in the address order.
+  if (params.costCenters.length) out.push([labels.costCenter, params.costCenters.join(', ')]);
+  if (params.picks.runBuild.length) out.push([labels.runBuild, params.picks.runBuild.map((pick) => labels[`runBuild_${pick}`]).join(', ')]);
   if (params.picks.withFte) out.push([labels.fteItems, labels.fteItemsWith]);
   for (const pick of params.analytics) {
-    out.push([axisLabel(pick.axis, language), pick.valueName ?? labels.analyticsNone]);
+    out.push([axisLabel(pick.axis, language), pick.valueNames.map((name) => name ?? labels.analyticsNone).join(', ')]);
   }
   if (params.measure === 'amount' && params.report !== 'staffing' && answer.reportingCurrency) out.push([labels.reportingCurrency, answer.reportingCurrency.toUpperCase()]);
   return out;

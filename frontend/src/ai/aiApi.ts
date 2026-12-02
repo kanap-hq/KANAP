@@ -1954,9 +1954,10 @@ export type McpJournalPage = {
 export type McpJournalQuery = {
   limit: number;
   offset: number;
+  /** People, keys or connections and results: one value, or several comma separated. */
   user_id?: string | null;
   api_key_id?: string | null;
-  result?: Exclude<McpJournalResult, 'running'> | null;
+  result?: string | null;
   /** ISO date-time: calls made from then on. */
   from?: string | null;
 };

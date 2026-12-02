@@ -3849,5 +3849,38 @@
     },
     "loadFailed": "Die Sicherheitseinstellungen konnten nicht geladen werden.",
     "saveFailed": "Die Einstellung konnte nicht gespeichert werden."
+  },
+  "configurationFile": {
+    "title": "Konfigurationsdatei",
+    "rule": "Die Konfigurationsdatei hat Vorrang: Um einen Wert am Bildschirm einzustellen, entfernen Sie seine Zeile aus der Datei und starten Sie {{product}} neu. Die Werte der Datei sind die beim Start gelesenen, am {{date}}.",
+    "filter": "Variablen filtern",
+    "filterPlaceholder": "Name oder Beschreibung",
+    "noMatch": "Keine Variable entspricht „{{query}}“.",
+    "set": "Festgelegt",
+    "notSet": "Nicht festgelegt",
+    "source": {
+      "file": "In der Datei festgelegt",
+      "database": "Am Bildschirm eingegeben",
+      "default": "Standardwert"
+    },
+    "formerName": "Früherer Name von {{name}}, wird noch gelesen.",
+    "domains": {
+      "deployment": "Bereitstellung",
+      "addresses": "Adressen und Browser-Ursprünge",
+      "auth": "Anmeldung und Token",
+      "security": "Schutzmaßnahmen",
+      "database": "Datenbank",
+      "process": "Prozesse und Protokolle",
+      "storage": "Dateispeicher",
+      "email": "E-Mail",
+      "entra": "Microsoft Entra ID",
+      "ai": "Künstliche Intelligenz",
+      "billing": "Abrechnung",
+      "trial": "Testphasen und Beispieldaten",
+      "feeds": "Technologiekatalog und Schwachstellen",
+      "exchange-rates": "Wechselkurse",
+      "imports": "Importe"
+    },
+    "loadFailed": "Die Konfigurationsdatei konnte nicht geladen werden."
   }
 }

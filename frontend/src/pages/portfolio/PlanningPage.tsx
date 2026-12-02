@@ -25,6 +25,7 @@ import PageHeader from '../../components/PageHeader';
 import LightModeIsland from '../../components/LightModeIsland';
 import api from '../../api';
 import MultiChoiceField from '../../components/fields/MultiChoiceField';
+import { useHeldChoices } from '../../components/fields/useHeldChoices';
 import { useAuth } from '../../auth/AuthContext';
 import { PortfolioGantt } from './components/PortfolioGantt';
 import RoadmapGenerator from './components/RoadmapGenerator';
@@ -88,7 +89,8 @@ export default function PlanningPage() {
   const [planningView, setPlanningView] = useState<'timeline' | 'roadmap'>('timeline');
   const [months, setMonths] = useState(3);
   const [monthOffset, setMonthOffset] = useState(0); // Offset from current month
-  const [category, setCategory] = useState<string>('');
+  // The categories ticked; none: every category.
+  const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [status, setStatus] = useState<string[]>(['planned', 'in_progress', 'in_testing']);
   const [showMilestones, setShowMilestones] = useState(true);
 
@@ -110,11 +112,11 @@ export default function PlanningPage() {
 
   // Fetch timeline data
   const { data: timelineData, isLoading, error, refetch } = useQuery({
-    queryKey: ['portfolio-timeline', months, category, status],
+    queryKey: ['portfolio-timeline', months, categoryIds, status],
     queryFn: async () => {
       const params = new URLSearchParams();
       params.append('months', String(months));
-      if (category) params.append('category', category);
+      if (categoryIds.length > 0) params.append('category', categoryIds.join(','));
       status.forEach(s => params.append('status', s));
 
       const res = await api.get(`/portfolio/projects/planning/timeline?${params.toString()}`);
@@ -124,7 +126,7 @@ export default function PlanningPage() {
   });
 
   // Fetch categories for filter - correct endpoint path
-  const { data: categories } = useQuery({
+  const { data: categories, isError: categoriesFailed } = useQuery({
     queryKey: ['portfolio-categories'],
     queryFn: async () => {
       const res = await api.get('/portfolio/classification/categories');
@@ -145,9 +147,13 @@ export default function PlanningPage() {
     setMonths(Number(e.target.value));
   };
 
-  const handleCategoryChange = (e: SelectChangeEvent<string>) => {
-    setCategory(e.target.value);
-  };
+  const heldCategories = useHeldChoices<Category>({
+    options: categories,
+    value: categoryIds,
+    make: (id, name) => ({ id, name }),
+    onChange: setCategoryIds,
+    failed: categoriesFailed,
+  });
 
   return (
     <Box>
@@ -212,19 +218,17 @@ export default function PlanningPage() {
               </Select>
             </FormControl>
 
-            <FormControl size="small" sx={{ minWidth: 150 }}>
-              <InputLabel>{t('planning.filters.category')}</InputLabel>
-              <Select
-                value={category}
-                label={t('planning.filters.category')}
-                onChange={handleCategoryChange}
-              >
-                <MenuItem value="">{t('planning.filters.allCategories')}</MenuItem>
-                {(categories || []).map(cat => (
-                  <MenuItem key={cat.id} value={cat.id}>{cat.name}</MenuItem>
-                ))}
-              </Select>
-            </FormControl>
+            <MultiChoiceField<Category>
+              size="small"
+              fullWidth={false}
+              sx={{ width: 200 }}
+              label={t('planning.filters.category')}
+              InputLabelProps={{ shrink: true }}
+              {...heldCategories}
+              getOptionLabel={(option) => option.name}
+              getOptionKey={(option) => option.id}
+              allLabel={t('planning.filters.allCategories')}
+            />
 
             <MultiChoiceField
               size="small"
