@@ -120,8 +120,7 @@ describe('AllSettingsPage', () => {
     as({ perms: {}, administrator: true }, { mode: 'single-tenant' });
     renderPage();
     expect(groupNames()).toEqual(['My account', 'AI agents', 'Portfolio', 'IT landscape', 'Knowledge', 'Budget management', 'Administration', 'Installation']);
-    expect(linksOf('Installation')).toEqual(['Email', 'Security', 'Scheduled tasks', 'Configuration file']);
-    expect(linksOf('Installation')).toEqual(['Email', 'Security', 'External feeds', 'Scheduled tasks']);
+    expect(linksOf('Installation')).toEqual(['Email', 'Security', 'External feeds', 'Scheduled tasks', 'Configuration file']);
     const administration = linksOf('Administration');
     expect(administration).not.toContain('Billing');
     expect(administration).not.toContain('Sample data');
@@ -172,8 +171,7 @@ describe('AllSettingsPage', () => {
     as({ perms: {}, platformAdmin: true }, { platformHost: true });
     renderPage();
     expect(groupNames()).toEqual(['Installation', 'Platform']);
-    expect(linksOf('Installation')).toEqual(['Email', 'Security', 'Scheduled tasks', 'Configuration file']);
-    expect(linksOf('Installation')).toEqual(['Email', 'Security', 'External feeds', 'Scheduled tasks']);
+    expect(linksOf('Installation')).toEqual(['Email', 'Security', 'External feeds', 'Scheduled tasks', 'Configuration file']);
     expect(hrefOf('Scheduled tasks')).toBe('/admin/installation/scheduled-tasks');
     expect(linksOf('Platform')).toEqual(['Tenants', 'Trials', 'CoA templates', 'Standard accounts', 'Platform AI', 'Ops dashboard']);
   });
