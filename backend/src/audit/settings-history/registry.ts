@@ -183,6 +183,7 @@ export const SETTINGS_HISTORY: readonly SettingsHistoryPage[] = [
   { page: 'ops.email', sources: [installation(EMAIL_INSTALLATION_DOMAIN)] },
   { page: 'ops.security', sources: [installation(SECURITY_INSTALLATION_DOMAIN)] },
   reason('ops.scheduled-tasks', 'Writes no audit entry; the page is being rebuilt and gets its line when the new one ships.'),
+  reason('ops.configuration-file', READ_ONLY),
   reason('platform.tenants', 'Its entries are written in the log of each organisation, which no history of the platform host reads.'),
   reason('platform.trials', 'The follow-up note of a trial: no setting, no audit entry.'),
   { page: 'platform.coa-templates', sources: [{
