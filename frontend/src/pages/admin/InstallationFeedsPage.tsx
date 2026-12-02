@@ -13,6 +13,7 @@ import {
   type ConnectionTest,
 } from '../../components/settings';
 import { useKanapDialogs } from '../../components/design';
+import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import InfoHint from '../../components/workspace/InfoHint';
 import { useFeatures } from '../../config/FeaturesContext';
 import { PRODUCT_NAME } from '../../config/product';
@@ -330,6 +331,7 @@ export default function InstallationFeedsPage() {
     <SettingsPage
       title={t('feedsSettings.title')}
       status={autosave.status}
+      history={<SettingsHistoryButton pageId="ops.feeds" />}
       loading={query.isLoading}
       error={query.isError ? getApiErrorMessage(query.error, t, t('feedsSettings.loadFailed')) : undefined}
     >

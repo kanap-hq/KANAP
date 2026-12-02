@@ -1,5 +1,6 @@
 import { AI_INSTALLATION_DOMAIN } from '../../installation/ai-installation-settings.domain';
 import { EMAIL_INSTALLATION_DOMAIN } from '../../installation/email-installation-settings.domain';
+import { FEEDS_INSTALLATION_DOMAIN } from '../../installation/feeds-installation-settings.domain';
 import type { InstallationDomain } from '../../installation/installation-settings';
 import { SECURITY_INSTALLATION_DOMAIN } from '../../installation/security-installation-settings.domain';
 
@@ -182,6 +183,7 @@ export const SETTINGS_HISTORY: readonly SettingsHistoryPage[] = [
   ] },
   { page: 'ops.email', sources: [installation(EMAIL_INSTALLATION_DOMAIN)] },
   { page: 'ops.security', sources: [installation(SECURITY_INSTALLATION_DOMAIN)] },
+  { page: 'ops.feeds', sources: [installation(FEEDS_INSTALLATION_DOMAIN)] },
   reason('ops.scheduled-tasks', 'Writes no audit entry; the page is being rebuilt and gets its line when the new one ships.'),
   reason('ops.configuration-file', READ_ONLY),
   reason('platform.tenants', 'Its entries are written in the log of each organisation, which no history of the platform host reads.'),
