@@ -2562,6 +2562,12 @@
         "saveFailed": "Speichern fehlgeschlagen."
       }
     },
+    "delete": {
+      "failed": "Die Vorlage konnte nicht gelöscht werden.",
+      "failedTitle": "Vorlage {{code}} {{version}} nicht gelöscht",
+      "message": "Die Vorlage und alle ihre Konten werden gelöscht. Kontenpläne, die bereits daraus erstellt wurden, behalten ihre Konten. Diese Aktion kann nicht rückgängig gemacht werden.",
+      "title": "Vorlage {{code}} {{version}} löschen?"
+    },
     "exportTitle": "Vorlage {{code}} {{version}} exportieren",
     "importTitle": "Vorlagen-CSV importieren: {{code}} {{version}}",
     "shared": {
@@ -2975,12 +2981,12 @@
   "scheduledTasks": {
     "actions": {
       "runNow": "Jetzt ausführen",
-      "viewHistory": "Verlauf anzeigen"
+      "runNowOf": "{{name}} jetzt ausführen",
+      "viewHistory": "Verlauf anzeigen",
+      "viewHistoryOf": "Ausführungsverlauf von {{name}}"
     },
     "columns": {
       "actions": "Aktionen",
-      "description": "Beschreibung",
-      "duration": "Dauer",
       "enabled": "Aktiviert",
       "lastRun": "Letzte Ausführung",
       "name": "Name",
@@ -3004,6 +3010,9 @@
       "invalidCronExpression": "Ungültiger Cron-Ausdruck.",
       "loadFailed": "Geplante Aufgaben konnten nicht geladen werden.",
       "loadRunsFailed": "Ausführungen konnten nicht geladen werden.",
+      "runFailed": "{{name}} konnte nicht gestartet werden.",
+      "saveFailed": "Die Änderung wurde nicht gespeichert.",
+      "scheduleRequired": "Geben Sie einen Zeitplan ein.",
       "scheduleUpdated": "Zeitplan aktualisiert.",
       "taskTriggered": "Aufgabe '{{name}}' ausgelöst"
     },
@@ -3017,6 +3026,8 @@
       "empty": "Noch keine Ausführungen.",
       "title": "Ausführungsverlauf: {{name}}"
     },
+    "scheduleOf": "Zeitplan von {{name}}",
+    "enabledOf": "{{name}} aktiviert",
     "shared": {
       "empty": "-"
     },
@@ -3099,6 +3110,14 @@
       "tenant": "Mandant",
       "users": "Benutzer"
     },
+    "confirm": {
+      "deleteMessage": "Alle seine Daten werden jetzt gelöscht: Datensätze, Personen, Dateien und Einstellungen. Der Mandant bleibt als gelöscht in dieser Liste, mit seinem Grund und der Löschzusammenfassung. Diese Aktion kann nicht rückgängig gemacht werden.",
+      "deleteTitle": "{{name}} löschen?",
+      "freezeMessage": "Der Mandant wird als eingefroren markiert. Seine Daten, Benutzer und sein Abonnement bleiben erhalten, und Auftauen macht ihn wieder aktiv.",
+      "freezeTitle": "{{name}} einfrieren?",
+      "unfreezeMessage": "Der Mandant wird wieder aktiv. Seine Daten, Benutzer und sein Abonnement bleiben unverändert.",
+      "unfreezeTitle": "{{name}} auftauen?"
+    },
     "delete": {
       "columns": {
         "rowsDeleted": "Gelöschte Zeilen",
@@ -3148,12 +3167,10 @@
         "nextPaymentDate": "Nächstes Zahlungsdatum",
         "paymentMode": "Zahlungsmodus",
         "planName": "Planname",
-        "seatLimit": "Platzlimit",
         "status": "Abonnementstatus",
         "subscription": "Abonnement",
         "trialEnd": "Ende der Testphase"
       },
-      "seatLimitHelper": "Leer lassen für unbegrenzte Plätze.",
       "seatsUsed": "Genutzte Plätze: {{count}}",
       "values": {
         "annual": "Jährlich",
@@ -3729,6 +3746,7 @@
       "backDay1": "Zurück nach 1 Tag",
       "backDay7": "Zurück nach 7 Tagen",
       "trialEnd": "Ende der Testphase",
+      "deletion": "Löschung des Arbeitsbereichs",
       "converted": "Umgewandelt",
       "callClicked": "Gesprächslink geklickt",
       "call": "Kennenlerngespräch"

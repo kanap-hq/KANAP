@@ -204,10 +204,6 @@ export class AdminTenantsService {
     if (dto.plan_name !== undefined) {
       sub.plan_name = dto.plan_name ?? null;
     }
-    if (dto.seat_limit !== undefined) {
-      if (dto.seat_limit !== null && dto.seat_limit < 0) throw new BadRequestException('seat_limit must be >= 0');
-      sub.seat_limit = dto.seat_limit; // null = unlimited
-    }
     if (dto.active_seats !== undefined) {
       if (dto.active_seats < 0) throw new BadRequestException('active_seats must be >= 0');
       sub.active_seats = dto.active_seats;

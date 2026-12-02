@@ -97,7 +97,23 @@ async function testStartupFailureIsContained() {
   }
 }
 
+// A schedule the service cannot read is refused with a code, so that a screen says it in the
+// person's language; the stored schedule is kept.
+async function testUnreadableScheduleIsCoded() {
+  const { service } = harness([{ name: 'nvd-feed', description: 'n', cron_expression: '0 3 * * *', enabled: true }]);
+  await assert.rejects(
+    service.updateTask('nvd-feed', { cron_expression: 'pas une cadence' }),
+    (failure: any) => {
+      assert.equal(failure.getStatus(), 400);
+      assert.equal(failure.getResponse().code, 'INVALID_CRON_EXPRESSION');
+      return true;
+    },
+  );
+  assert.equal((await (service as any).taskRepo.findOneBy({ name: 'nvd-feed' })).cron_expression, '0 3 * * *');
+}
+
 async function run() {
+  await testUnreadableScheduleIsCoded();
   await testStartupRunOnlyForEnabledOptIn();
   await testStartupFailureIsContained();
   await testCronJobsStartOnlyWhenAsked();

@@ -7,6 +7,7 @@ import '../../i18n';
 import { createAppTheme } from '../../config/ThemeContext';
 import AdminTrialsPage from './AdminTrialsPage';
 import api from '../../api';
+import { formatShortDate } from '../../lib/dateFormat';
 
 vi.mock('../../api', () => ({
   default: {
@@ -54,6 +55,7 @@ function row(overrides: Record<string, unknown>) {
     back_after_1_day_at: '2026-10-21T10:00:00.000Z',
     back_after_7_days_at: null,
     trial_end: '2026-11-19T09:01:00.000Z',
+    deletion_at: null,
     converted_at: null,
     discovery_call_first_click: { at: '2026-10-22T08:00:00.000Z', placement: 'last_step' },
     discovery_call: null,
@@ -89,10 +91,10 @@ const funnel = {
   ],
 };
 
-function renderPage() {
+function renderPage(mode: 'light' | 'dark' = 'light') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
-    <ThemeProvider theme={createAppTheme('light')}>
+    <ThemeProvider theme={createAppTheme(mode)}>
       <QueryClientProvider client={client}>
         <AdminTrialsPage />
       </QueryClientProvider>
@@ -125,6 +127,40 @@ describe('AdminTrialsPage', () => {
     const signups = within(weeks).getByText('Sign-ups').closest('tr')!;
     expect(signups).toHaveTextContent(/Sign-ups\s*02/);
     expect(api.get).toHaveBeenCalledWith('/admin/trials', { params: {} });
+  });
+
+  it.each(['light', 'dark'] as const)('separates the rows of both tables with the border of the theme (%s)', async (mode) => {
+    renderPage(mode);
+    const table = await screen.findByRole('table', { name: 'Trials' });
+    const weeks = screen.getByRole('table', { name: 'Sign-ups by week' });
+    const separator = document.createElement('div');
+    separator.style.color = createAppTheme(mode).palette.kanap.border.default;
+    for (const cell of [within(table).getByText('Acme').closest('td')!, within(weeks).getByText('Sign-ups').closest('td')!]) {
+      expect(getComputedStyle(cell).borderBottomColor).toBe(separator.style.color);
+    }
+  });
+
+  it.each(['light', 'dark'] as const)('keeps the workspace column in view when the table scrolls sideways (%s)', async (mode) => {
+    renderPage(mode);
+    const table = await screen.findByRole('table', { name: 'Trials' });
+    const background = document.createElement('div');
+    background.style.color = createAppTheme(mode).palette.kanap.bg.page;
+    const [head, , acme] = within(table).getAllByRole('row');
+    for (const cell of [within(head).getAllByRole('columnheader')[0], within(acme).getAllByRole('cell')[0]]) {
+      const style = getComputedStyle(cell);
+      expect([style.position, style.left, style.backgroundColor]).toEqual(['sticky', '0px', background.style.color]);
+    }
+    expect(getComputedStyle(within(acme).getAllByRole('cell')[1]).position).not.toBe('sticky');
+  });
+
+  it('shows the date the workspace is deleted without a subscription', async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: { ...funnel, items: [row({ state: 'ended', deletion_at: '2027-01-08T09:01:00.000Z' })] } });
+    renderPage();
+    const table = await screen.findByRole('table', { name: 'Trials' });
+    const [head, acme] = within(table).getAllByRole('row');
+    const column = within(head).getAllByRole('columnheader').findIndex((cell) => cell.textContent === 'Workspace deletion');
+    expect(column).toBeGreaterThan(-1);
+    expect(within(acme).getAllByRole('cell')[column]).toHaveTextContent(formatShortDate('2027-01-08T09:01:00.000Z', 'en'));
   });
 
   it('filters on several states, comma separated in the order of the list, and on every state once cleared', async () => {

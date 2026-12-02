@@ -11,7 +11,7 @@ import { chatAwaitsIncludedModelConfirmation, chatTurnedOffByAdmin } from '../ai
 import PendingAccessPage from '../pages/PendingAccessPage';
 import { canUseAnyOperation, canUseOperation } from '../pages/operations/operationAccess';
 import { createRouteRequirement } from './createRouteRequirements';
-import { isInstallationOperator, isInstallationPath, routerPath } from '../pages/admin/adminMenu';
+import { isInstallationOperator, isInstallationPath, isPlatformAdministrator, isPlatformPath, routerPath } from '../pages/admin/adminMenu';
 
 /** Router state of a /403 redirect: where the refusal comes from, and the missing module right when known. */
 export type ForbiddenState = {
@@ -48,9 +48,10 @@ function meetsRouteRequirement(
 /**
  * What opens each page under `/admin/`, by its first segment. A page of the Administration menu
  * names the same here as on its line of `ADMIN_MENU` (`pages/admin/adminMenu.ts`):
- * `adminMenu.test.ts` compares them. Three kinds of page have no line here: the Installation
- * section (`isInstallationOperator`), the AI settings pages (`isAdminAiRoute`) and the
- * integrations page (`isAdminIntegrationsRoute`), each behind its own branch below.
+ * `adminMenu.test.ts` compares them. Four kinds of page have no line here: the Installation
+ * section (`isInstallationOperator`), the pages of the platform host (`isPlatformAdministrator`),
+ * the AI settings pages (`isAdminAiRoute`) and the integrations page (`isAdminIntegrationsRoute`),
+ * each behind its own branch below.
  * `'signedIn'` opens a page to every signed-in person, on every host.
  */
 export const ADMIN_ROUTE_REQUIREMENTS: Record<string, RouteRequirement | 'signedIn'> = {
@@ -336,6 +337,13 @@ export default function ProtectedRoute() {
       // The Installation section, and the former addresses of its pages: the person who runs the
       // installation only, as the server sees them. No module right would help.
       if (!isInstallationOperator({ singleTenant: !!isSingleTenant, platformHost: isPlatformHost, claims, dataAccessLimited })) {
+        return refuse();
+      }
+      requirement = null;
+    } else if (isPlatformPath(path)) {
+      // The pages of the platform host: a platform administrator there only, as the server sees
+      // them. Neither the Administrator role nor a module right opens them elsewhere.
+      if (!isPlatformAdministrator({ singleTenant: !!isSingleTenant, platformHost: isPlatformHost, claims })) {
         return refuse();
       }
       requirement = null;

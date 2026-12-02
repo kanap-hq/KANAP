@@ -4,6 +4,7 @@
   "FORBIDDEN_PROFILE_UPDATE": "Solo puede actualizar su propio perfil.",
   "PASSWORD_UPDATE_NOT_ALLOWED": "Las actualizaciones de contraseña no se admiten en este endpoint.",
   "INVALID_CREDENTIALS": "Correo electrónico o contraseña no válidos.",
+  "INVALID_CRON_EXPRESSION": "Esta programación no se puede leer. Introduzca cinco campos: minuto, hora, día del mes, mes, día de la semana.",
   "TRIAL_EXPIRED": "Su periodo de prueba ha finalizado. Elija un plan para continuar.",
   "SUBSCRIPTION_FROZEN": "Su suscripción está congelada.",
   "USER_DISABLED": "Esta cuenta ha sido desactivada.",

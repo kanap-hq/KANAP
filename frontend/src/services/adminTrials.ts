@@ -37,6 +37,8 @@ export type TrialFunnelRow = {
   back_after_1_day_at: string | null;
   back_after_7_days_at: string | null;
   trial_end: string | null;
+  /** When the workspace is deleted if it does not subscribe; null when no deletion applies. */
+  deletion_at: string | null;
   converted_at: string | null;
   discovery_call_first_click: { at: string; placement: string | null } | null;
   discovery_call: DiscoveryCall | null;

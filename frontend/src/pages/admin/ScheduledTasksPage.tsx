@@ -1,16 +1,12 @@
 import React, { useState } from 'react';
 import {
-  Alert,
   Box,
-  CircularProgress,
-  Drawer,
   IconButton,
   Stack,
   Switch,
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   TextField,
@@ -20,23 +16,15 @@ import {
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { getDotColor } from '../../utils/statusColors';
-import { StatusDot as StatusDotCircle } from '../../components/design';
+import { KanapDialog, StatusDot as StatusDotCircle } from '../../components/design';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import HistoryIcon from '@mui/icons-material/History';
-import EditIcon from '@mui/icons-material/Edit';
-import CheckIcon from '@mui/icons-material/Check';
-import CloseIcon from '@mui/icons-material/Close';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNotify } from '../../components/notify/NotifyProvider';
 import { useTranslation } from 'react-i18next';
-import PageHeader from '../../components/PageHeader';
-import { useAuth } from '../../auth/AuthContext';
-import { useFeatures } from '../../config/FeaturesContext';
-import { useDataAccessLimited } from '../../auth/dataAccess';
-import { useTenant } from '../../tenant/TenantContext';
-import { isInstallationOperator } from './adminMenu';
+import { SettingsPage, useRequestedValues, useSettingsAutosave } from '../../components/settings';
+import { autosaveErrorMessage, isTransientSaveFailure } from '../../hooks/useAutosave';
 import { useLocale } from '../../i18n/useLocale';
-import ForbiddenPage from '../ForbiddenPage';
 import {
   fetchScheduledTasks,
   updateScheduledTask,
@@ -72,7 +60,7 @@ function StatusDot({ status, t, mode }: { status: string | null; t: (key: string
   return (
     <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
       <StatusDotCircle color={getDotColor(colorKey, mode)} />
-      <Typography variant="body2" sx={{ color: getDotColor(colorKey, mode), fontWeight: 500, fontSize: '0.8125rem' }}>{label}</Typography>
+      <Typography variant="body2" sx={{ color: getDotColor(colorKey, mode), fontWeight: 500, fontSize: '0.8125rem', whiteSpace: 'nowrap' }}>{label}</Typography>
     </Box>
   );
 }
@@ -89,212 +77,259 @@ function formatDate(locale: string, iso: string | null): string {
   return new Date(iso).toLocaleString(locale);
 }
 
-export default function ScheduledTasksPage() {
-  const { claims } = useAuth();
-  const { isSingleTenant } = useFeatures();
-  const { isPlatformHost } = useTenant();
-  const dataAccessLimited = useDataAccessLimited();
+const TASKS_QUERY_KEY = ['scheduled-tasks'] as const;
+const RUNS_PER_PAGE = 20;
+const errorLineSx = { fontSize: 12, color: 'kanap.danger', mt: 0.25 } as const;
+const quietLineSx = { fontSize: 12, color: 'kanap.text.tertiary', mt: 0.25 } as const;
+/**
+ * Fixed column widths: a refusal wraps in its cell and the columns never move (the name takes the rest).
+ * The rows have different heights, so a visible line (`kanap.border.default`) separates them.
+ */
+// The status column holds its longest label on one line ("Nunca ejecutada", "Fehlgeschlagen").
+const COLUMN_WIDTHS = [undefined, 170, 90, 170, 160, 84] as const;
 
-  const canAccess = isInstallationOperator({ singleTenant: isSingleTenant, platformHost: isPlatformHost, claims, dataAccessLimited });
-  if (!canAccess) return <ForbiddenPage />;
-
-  return <ScheduledTasksContent />;
+/** Removes the change kept for `name` once the server answered it, unless another one replaced it since. */
+function settle<T>(set: React.Dispatch<React.SetStateAction<Record<string, T>>>, name: string, value: T) {
+  set((current) => {
+    if (!(name in current) || current[name] !== value) return current;
+    const { [name]: _answered, ...rest } = current;
+    return rest;
+  });
 }
 
-function ScheduledTasksContent() {
+/**
+ * Administration > Installation > Scheduled tasks: the background jobs of the installation. A
+ * task's switch and its schedule save themselves; a value the server refuses shows its reason under
+ * the field and the stored value comes back. Its route opens to the person who runs the
+ * installation only (`isInstallationOperator`, `ProtectedRoute`).
+ */
+export default function ScheduledTasksPage() {
   const { t } = useTranslation(['admin', 'common']);
   const locale = useLocale();
   const { mode } = useTheme().palette;
   const queryClient = useQueryClient();
   const notify = useNotify();
-  const [scheduleError, setScheduleError] = useState<string | null>(null);
-  const [editingCron, setEditingCron] = useState<string | null>(null);
-  const [cronDraft, setCronDraft] = useState('');
-  const [drawerTask, setDrawerTask] = useState<string | null>(null);
+  const autosave = useSettingsAutosave();
+  const requested = useRequestedValues();
+  const idBase = React.useId();
+  // What the person changed and the server has not answered yet, by task: shown in place of the stored value.
+  const [schedules, setSchedules] = useState<Record<string, string>>({});
+  const [switches, setSwitches] = useState<Record<string, boolean>>({});
+  const [historyTask, setHistoryTask] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [runsPage, setRunsPage] = useState(1);
+  const [runError, setRunError] = useState<string | null>(null);
 
-  const tasksQuery = useQuery({ queryKey: ['scheduled-tasks'], queryFn: fetchScheduledTasks, refetchInterval: 15_000 });
+  const tasksQuery = useQuery({ queryKey: TASKS_QUERY_KEY, queryFn: fetchScheduledTasks, refetchInterval: 15_000 });
 
   const runsQuery = useQuery({
-    queryKey: ['scheduled-task-runs', drawerTask, runsPage],
-    queryFn: () => fetchTaskRuns(drawerTask!, runsPage),
-    enabled: !!drawerTask,
-  });
-
-  const toggleMutation = useMutation({
-    mutationFn: ({ name, enabled }: { name: string; enabled: boolean }) => updateScheduledTask(name, { enabled }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['scheduled-tasks'] }),
-  });
-
-  const cronMutation = useMutation({
-    mutationFn: ({ name, cron_expression }: { name: string; cron_expression: string }) =>
-      updateScheduledTask(name, { cron_expression }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['scheduled-tasks'] });
-      setEditingCron(null);
-      setScheduleError(null);
-    },
-    onError: (err: any) => setScheduleError(getApiErrorMessage(err, t, t('scheduledTasks.messages.invalidCronExpression'))),
+    queryKey: ['scheduled-task-runs', historyTask, runsPage],
+    queryFn: () => fetchTaskRuns(historyTask!, runsPage, RUNS_PER_PAGE),
+    enabled: !!historyTask,
   });
 
   const triggerMutation = useMutation({
     mutationFn: (name: string) => triggerTask(name),
     onSuccess: (_, name) => {
+      setRunError(null);
       notify({ message: t('scheduledTasks.messages.taskTriggered', { name }) });
-      queryClient.invalidateQueries({ queryKey: ['scheduled-tasks'] });
+      queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY });
     },
+    onError: (err: unknown, name) => setRunError(getApiErrorMessage(err, t, t('scheduledTasks.messages.runFailed', { name }))),
   });
 
-  if (tasksQuery.isLoading) {
-    return (
-      <Box>
-        <PageHeader title={t('scheduledTasks.title')} />
-        <Box display="flex" justifyContent="center" py={6}><CircularProgress /></Box>
-      </Box>
-    );
-  }
+  /** The task as the server stored it, in place of the one on screen. */
+  const stored = (saved: ScheduledTask) => {
+    queryClient.setQueryData<ScheduledTask[]>(TASKS_QUERY_KEY, (tasks) => tasks?.map((task) => (task.name === saved.name ? saved : task)));
+  };
 
-  if (tasksQuery.isError) {
-    return (
-      <Box>
-        <PageHeader title={t('scheduledTasks.title')} />
-        <Alert severity="error" sx={{ m: 2 }}>{t('scheduledTasks.messages.loadFailed')}</Alert>
-      </Box>
-    );
-  }
+  const onSwitch = (task: ScheduledTask, enabled: boolean) => {
+    const name = task.name;
+    setSwitches((current) => ({ ...current, [name]: enabled }));
+    autosave.choose(`enabled.${name}`, async () => {
+      try {
+        stored(await updateScheduledTask(name, { enabled }));
+        settle(setSwitches, name, enabled);
+      } catch (failure) {
+        // Refused: the switch shows the stored state again. A busy server keeps the choice, sent again.
+        if (!isTransientSaveFailure(failure)) settle(setSwitches, name, enabled);
+        throw failure;
+      }
+    });
+  };
+
+  const onSchedule = (task: ScheduledTask, text: string) => {
+    const name = task.name;
+    const field = `schedule.${name}`;
+    setSchedules((current) => ({ ...current, [name]: text }));
+    const expression = text.trim();
+    // An empty schedule is not sent; nor is the one the server holds or was last asked for.
+    autosave.type(field, !expression || expression === requested.held(field, task.cron_expression)
+      ? null
+      : async () => {
+        try {
+          stored(await requested.send(field, expression, () => updateScheduledTask(name, { cron_expression: expression })));
+          settle(setSchedules, name, text);
+        } catch (failure) {
+          // Refused: the stored schedule shows again, its reason under it, unless something else was typed since.
+          if (!isTransientSaveFailure(failure)) settle(setSchedules, name, text);
+          throw failure;
+        }
+      });
+  };
+
+  const refusal = (field: string, fallback: string) => {
+    const failure = autosave.errorOf(field);
+    return failure ? getApiErrorMessage(failure, t, fallback) : null;
+  };
+  // A save the busy server put off, kept once its retries are spent: it goes with the next change.
+  const keptError = autosave.error ? autosaveErrorMessage(autosave.error, t, t('scheduledTasks.messages.saveFailed')) : null;
 
   const tasks = tasksQuery.data ?? [];
+  const openHistory = (name: string) => {
+    setHistoryTask(name);
+    setRunsPage(1);
+    setHistoryOpen(true);
+  };
 
   return (
-    <Box>
-      <PageHeader title={t('scheduledTasks.title')} />
-      {scheduleError && (
-        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setScheduleError(null)}>{scheduleError}</Alert>
-      )}
-      <TableContainer>
-        <Table size="small">
+    <SettingsPage
+      title={t('scheduledTasks.title')}
+      status={autosave.status}
+      loading={tasksQuery.isLoading}
+      error={tasksQuery.isError ? t('scheduledTasks.messages.loadFailed') : undefined}
+    >
+      {runError && <Typography role="alert" sx={{ fontSize: 13, color: 'kanap.danger', mb: 1 }}>{runError}</Typography>}
+      <Box sx={{ overflowX: 'auto', mt: 1 }}>
+        <Table size="small" sx={{ tableLayout: 'fixed', minWidth: 840, '& td, & th': { borderColor: 'kanap.border.default' } }}>
+          <colgroup>
+            {COLUMN_WIDTHS.map((width, index) => <col key={index} style={width ? { width } : undefined} />)}
+          </colgroup>
           <TableHead>
             <TableRow>
               <TableCell>{t('scheduledTasks.columns.name')}</TableCell>
-              <TableCell>{t('scheduledTasks.columns.description')}</TableCell>
               <TableCell>{t('scheduledTasks.columns.schedule')}</TableCell>
-              <TableCell align="center">{t('scheduledTasks.columns.enabled')}</TableCell>
+              <TableCell>{t('scheduledTasks.columns.enabled')}</TableCell>
               <TableCell>{t('scheduledTasks.columns.lastRun')}</TableCell>
-              <TableCell>{t('scheduledTasks.columns.duration')}</TableCell>
               <TableCell>{t('scheduledTasks.columns.status')}</TableCell>
               <TableCell align="right">{t('scheduledTasks.columns.actions')}</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
-            {tasks.map((task: ScheduledTask) => (
-              <TableRow key={task.name}>
-                <TableCell>
-                  <Typography variant="body2" fontWeight={500}>{task.name}</Typography>
-                </TableCell>
-                <TableCell>
-                  <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 300 }}>
-                    {task.description || t('scheduledTasks.shared.empty')}
-                  </Typography>
-                </TableCell>
-                <TableCell>
-                  {editingCron === task.name ? (
-                    <Stack direction="row" spacing={0.5} alignItems="center">
-                      <TextField
-                        size="small"
-                        value={cronDraft}
-                        onChange={(e) => setCronDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') cronMutation.mutate({ name: task.name, cron_expression: cronDraft });
-                          if (e.key === 'Escape') setEditingCron(null);
-                        }}
-                        sx={{ width: 150 }}
-                        autoFocus
-                      />
-                      <IconButton
-                        size="small"
-                        onClick={() => cronMutation.mutate({ name: task.name, cron_expression: cronDraft })}
-                        disabled={cronMutation.isPending}
-                      >
-                        <CheckIcon fontSize="small" />
-                      </IconButton>
-                      <IconButton size="small" onClick={() => setEditingCron(null)}>
-                        <CloseIcon fontSize="small" />
-                      </IconButton>
-                    </Stack>
-                  ) : (
-                    <Stack direction="row" spacing={0.5} alignItems="center">
-                      <Tooltip title={task.cron_expression}>
-                        <Typography variant="body2">{humanCron(task.cron_expression, t)}</Typography>
+            {tasks.map((task: ScheduledTask, index) => {
+              const schedule = schedules[task.name] ?? task.cron_expression;
+              const enabled = switches[task.name] ?? task.enabled;
+              const scheduleError = !schedule.trim()
+                ? t('scheduledTasks.messages.scheduleRequired')
+                : refusal(`schedule.${task.name}`, t('scheduledTasks.messages.invalidCronExpression'));
+              const switchError = refusal(`enabled.${task.name}`, t('scheduledTasks.messages.saveFailed'));
+              const scheduleErrorId = `${idBase}-schedule-${index}`;
+              const switchErrorId = `${idBase}-enabled-${index}`;
+              const human = humanCron(schedule.trim(), t);
+              return (
+                <TableRow key={task.name}>
+                  <TableCell sx={{ verticalAlign: 'top' }}>
+                    <Typography variant="body2" fontWeight={500} sx={{ overflowWrap: 'anywhere' }}>{task.name}</Typography>
+                    {task.description && (
+                      <Typography sx={{ fontSize: 12, color: 'kanap.text.secondary', mt: 0.25 }}>{task.description}</Typography>
+                    )}
+                    {/* The switch's column is narrow: its refusal reads here, in the widest cell of the row. */}
+                    {switchError && <Typography id={switchErrorId} role="alert" sx={errorLineSx}>{switchError}</Typography>}
+                  </TableCell>
+                  <TableCell sx={{ verticalAlign: 'top' }}>
+                    <TextField
+                      variant="standard"
+                      size="small"
+                      fullWidth
+                      value={schedule}
+                      onChange={(e) => onSchedule(task, e.target.value)}
+                      onBlur={() => autosave.commit()}
+                      onKeyDown={(e) => { if (e.key === 'Enter') autosave.commit(); }}
+                      error={!!scheduleError}
+                      inputProps={{
+                        'aria-label': t('scheduledTasks.scheduleOf', { name: task.name }),
+                        'aria-describedby': scheduleError ? scheduleErrorId : undefined,
+                        spellCheck: false,
+                      }}
+                    />
+                    {scheduleError ? (
+                      <Typography id={scheduleErrorId} sx={errorLineSx}>{scheduleError}</Typography>
+                    ) : human !== schedule.trim() ? (
+                      <Typography sx={quietLineSx}>{human}</Typography>
+                    ) : null}
+                  </TableCell>
+                  <TableCell sx={{ verticalAlign: 'top' }}>
+                    <Switch
+                      checked={enabled}
+                      size="small"
+                      onChange={(e) => onSwitch(task, e.target.checked)}
+                      inputProps={{
+                        'aria-label': t('scheduledTasks.enabledOf', { name: task.name }),
+                        ...(switchError ? { 'aria-describedby': switchErrorId, 'aria-invalid': true } : {}),
+                      }}
+                    />
+                  </TableCell>
+                  <TableCell sx={{ verticalAlign: 'top' }}>
+                    <Typography variant="body2">{formatDate(locale, task.last_run_at)}</Typography>
+                    {task.last_duration_ms != null && (
+                      <Typography sx={quietLineSx}>{formatDuration(task.last_duration_ms)}</Typography>
+                    )}
+                  </TableCell>
+                  <TableCell sx={{ verticalAlign: 'top' }}><StatusDot status={task.last_status} t={t} mode={mode} /></TableCell>
+                  <TableCell align="right" sx={{ verticalAlign: 'top' }}>
+                    <Stack direction="row" spacing={0.5} justifyContent="flex-end">
+                      <Tooltip title={t('scheduledTasks.actions.runNow')}>
+                        <span>
+                          <IconButton
+                            size="small"
+                            aria-label={t('scheduledTasks.actions.runNowOf', { name: task.name })}
+                            onClick={() => triggerMutation.mutate(task.name)}
+                            disabled={triggerMutation.isPending}
+                          >
+                            <PlayArrowIcon fontSize="small" />
+                          </IconButton>
+                        </span>
                       </Tooltip>
-                      <IconButton
-                        size="small"
-                        onClick={() => { setEditingCron(task.name); setCronDraft(task.cron_expression); }}
-                      >
-                        <EditIcon fontSize="small" />
-                      </IconButton>
+                      <Tooltip title={t('scheduledTasks.actions.viewHistory')}>
+                        <IconButton
+                          size="small"
+                          aria-label={t('scheduledTasks.actions.viewHistoryOf', { name: task.name })}
+                          onClick={() => openHistory(task.name)}
+                        >
+                          <HistoryIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
                     </Stack>
-                  )}
-                </TableCell>
-                <TableCell align="center">
-                  <Switch
-                    checked={task.enabled}
-                    size="small"
-                    onChange={() => toggleMutation.mutate({ name: task.name, enabled: !task.enabled })}
-                  />
-                </TableCell>
-                <TableCell>
-                  <Typography variant="body2">{formatDate(locale, task.last_run_at)}</Typography>
-                </TableCell>
-                <TableCell>
-                  <Typography variant="body2">{formatDuration(task.last_duration_ms)}</Typography>
-                </TableCell>
-                <TableCell><StatusDot status={task.last_status} t={t} mode={mode} /></TableCell>
-                <TableCell align="right">
-                  <Stack direction="row" spacing={0.5} justifyContent="flex-end">
-                    <Tooltip title={t('scheduledTasks.actions.runNow')}>
-                      <IconButton
-                        size="small"
-                        onClick={() => triggerMutation.mutate(task.name)}
-                        disabled={triggerMutation.isPending}
-                      >
-                        <PlayArrowIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                    <Tooltip title={t('scheduledTasks.actions.viewHistory')}>
-                      <IconButton
-                        size="small"
-                        onClick={() => { setDrawerTask(task.name); setRunsPage(1); }}
-                      >
-                        <HistoryIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                  </Stack>
-                </TableCell>
-              </TableRow>
-            ))}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
             {tasks.length === 0 && (
               <TableRow>
-                <TableCell colSpan={8} align="center">
-                  <Typography color="text.secondary" py={4}>{t('scheduledTasks.empty')}</Typography>
+                <TableCell colSpan={COLUMN_WIDTHS.length}>
+                  <Typography sx={{ fontSize: 13, color: 'kanap.text.tertiary', py: 1 }}>{t('scheduledTasks.empty')}</Typography>
                 </TableCell>
               </TableRow>
             )}
           </TableBody>
         </Table>
-      </TableContainer>
+      </Box>
+      {keptError && <Typography role="alert" sx={{ fontSize: 13, color: 'kanap.danger', mt: 1.5 }}>{keptError}</Typography>}
 
-      {/* Run History Drawer */}
-      <Drawer anchor="right" open={!!drawerTask} onClose={() => setDrawerTask(null)} PaperProps={{ sx: { width: 600, maxWidth: '90vw' } }}>
-        <Box p={2}>
-          <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
-            <Typography variant="h6">{t('scheduledTasks.runHistory.title', { name: drawerTask })}</Typography>
-            <IconButton onClick={() => setDrawerTask(null)}><CloseIcon /></IconButton>
-          </Stack>
-
+      <KanapDialog
+        open={historyOpen}
+        title={t('scheduledTasks.runHistory.title', { name: historyTask ?? '' })}
+        onClose={() => setHistoryOpen(false)}
+        onExited={() => setHistoryTask(null)}
+        onSave={() => undefined}
+        showSave={false}
+        cancelLabel={t('common:buttons.close')}
+        sx={{ maxWidth: 720 }}
+      >
           {runsQuery.isLoading ? (
-            <Box display="flex" justifyContent="center" py={4}><CircularProgress /></Box>
+            <Typography sx={{ fontSize: 13, color: 'kanap.text.tertiary' }}>{t('common:status.loading')}</Typography>
           ) : runsQuery.isError ? (
-            <Alert severity="error">{t('scheduledTasks.messages.loadRunsFailed')}</Alert>
+            <Typography role="alert" sx={{ fontSize: 13, color: 'kanap.danger' }}>{t('scheduledTasks.messages.loadRunsFailed')}</Typography>
           ) : (
             <>
               <Table size="small">
@@ -340,10 +375,10 @@ function ScheduledTasksContent() {
                   )}
                 </TableBody>
               </Table>
-              {(runsQuery.data?.total ?? 0) > 20 && (
+              {(runsQuery.data?.total ?? 0) > RUNS_PER_PAGE && (
                 <Box display="flex" justifyContent="center" mt={2}>
                   <Pagination
-                    count={Math.ceil((runsQuery.data?.total ?? 0) / 20)}
+                    count={Math.ceil((runsQuery.data?.total ?? 0) / RUNS_PER_PAGE)}
                     page={runsPage}
                     onChange={(_, p) => setRunsPage(p)}
                     size="small"
@@ -352,8 +387,7 @@ function ScheduledTasksContent() {
               )}
             </>
           )}
-        </Box>
-      </Drawer>
-    </Box>
+      </KanapDialog>
+    </SettingsPage>
   );
 }

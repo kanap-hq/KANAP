@@ -14,6 +14,8 @@ import {
 import { DiscoveryCallService } from '../../../discovery-call/discovery-call.service';
 import { AdminTrialsController } from '../admin-trials.controller';
 import { AdminTrialsService, TrialFunnelRow } from '../admin-trials.service';
+import { StripeConfigService } from '../../../billing/stripe/stripe.config';
+import { TRIAL_WORKSPACE_RETENTION_DAYS } from '../../../billing/plans.config';
 import { weekStart } from '../trial-funnel';
 
 // The trial funnel (`doc/trial-funnel.md`) on the spec database: each milestone read from the audit
@@ -24,7 +26,9 @@ import { weekStart } from '../trial-funnel';
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
 
-const service = () => new AdminTrialsService(dataSource, new DiscoveryCallService(dataSource));
+/** Billing configured (the deletion applies) unless the spec says otherwise. */
+const stripeConfig = (configured = true) => ({ isConfigured: () => configured }) as unknown as StripeConfigService;
+const service = (configured = true) => new AdminTrialsService(dataSource, new DiscoveryCallService(dataSource), stripeConfig(configured));
 
 /** The sign-up of the tenant, activated at `activatedAt`. */
 async function activatedAt(t: ActivatedTenant, at: Date) {
@@ -250,7 +254,32 @@ async function testDiscoveryCallByHand() {
   }
 }
 
-runSpecs('admin-trials', [testMilestones, testEveryImportShows, testAttentionAndOrder, testDiscoveryCallByHand]).catch((err) => {
+// The date the workspace is deleted without a subscription: the trial end plus the retention, as the
+// daily deletion task reads it; none once subscribed, nor where billing is not configured.
+async function testDeletionDate() {
+  const svc = buildServices();
+  let t: ActivatedTenant | undefined;
+  try {
+    t = await createActivatedTenant(svc, { tag: 'tf-del', orgName: 'Funnel Deletion', signup: true });
+    const trialEnd = new Date(Date.now() - 2 * DAY);
+    trialEnd.setMilliseconds(0);
+    await inTenant(t.tenantId, (m) => m.query(`UPDATE subscriptions SET trial_end = $2 WHERE tenant_id = $1`, [t!.tenantId, trialEnd]));
+
+    const row = await rowOf(t.slug);
+    assert.equal(row?.state, 'ended');
+    assert.equal(row?.deletion_at, new Date(trialEnd.getTime() + TRIAL_WORKSPACE_RETENTION_DAYS * DAY).toISOString());
+
+    const unbilled = (await service(false).list()).items.find((item) => item.slug === t!.slug);
+    assert.equal(unbilled?.deletion_at, null, 'no deletion without billing');
+
+    await inTenant(t.tenantId, (m) => m.query(`UPDATE subscriptions SET stripe_subscription_id = 'sub_del', status = 'active' WHERE tenant_id = $1`, [t!.tenantId]));
+    assert.equal((await rowOf(t.slug))?.deletion_at, null, 'a subscribed workspace is kept');
+  } finally {
+    await cleanupTenants([t?.tenantId]);
+  }
+}
+
+runSpecs('admin-trials', [testMilestones, testEveryImportShows, testAttentionAndOrder, testDiscoveryCallByHand, testDeletionDate]).catch((err) => {
   console.error(err);
   process.exit(1);
 });

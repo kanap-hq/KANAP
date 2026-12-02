@@ -114,8 +114,9 @@ const profiles: Array<[string, () => void, Outcome]> = [
   ['the Administrator of a cloud workspace', () => { state.isGlobalAdmin = true; }, {
     '/admin/users': 'users', '/admin/data-access': 'data-access', '/admin/installation/scheduled-tasks': 'refused', '/ops/opex': 'opex', '/it/applications': 'applications',
   }],
+  // The platform host sends business addresses to the tenant list, which only the platform administrator opens.
   ['an Administrator of the platform workspace, platform host', () => { state.isGlobalAdmin = true; state.isPlatformHost = true; }, {
-    '/admin/users': 'users', '/admin/data-access': 'data-access', '/admin/installation/scheduled-tasks': 'refused', '/ops/opex': 'tenants', '/it/applications': 'tenants',
+    '/admin/users': 'users', '/admin/data-access': 'data-access', '/admin/installation/scheduled-tasks': 'refused', '/ops/opex': 'refused', '/it/applications': 'refused',
   }],
   ['the platform administrator, platform host', () => { state.isGlobalAdmin = true; state.isPlatformAdmin = true; state.isPlatformHost = true; }, {
     '/admin/users': 'users', '/admin/data-access': 'data-access', '/admin/installation/scheduled-tasks': 'tasks', '/ops/opex': 'tenants', '/it/applications': 'tenants',
