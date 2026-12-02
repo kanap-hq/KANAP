@@ -1,0 +1,80 @@
+import { EntityManager } from 'typeorm';
+
+/** The task of each feed in Scheduled tasks. The CVE.org list has none of its own: it runs in the vulnerability feed's. */
+export const FEED_TASKS = { vulnerabilities: 'vulnerability-feed', technology_catalog: 'technology-catalog' } as const;
+
+/**
+ * The state of one feed's reading, as the External feeds page shows it beside its switch: the last
+ * read that succeeded, the last one that failed when it is newer, with its cause, whether a run is
+ * going on, and whether its scheduled task is enabled (disabled, only the reads on demand run).
+ */
+export type FeedReadState = {
+  last_success_at: Date | null;
+  last_failure_at: Date | null;
+  last_error: string | null;
+  running: boolean;
+  task_enabled: boolean;
+};
+
+export type FeedReadStates = {
+  vulnerabilities: FeedReadState;
+  cve_list: FeedReadState;
+  technology_catalog: FeedReadState;
+};
+
+type Attempt = { last_success_at: Date | null; last_attempt_at: Date | null; last_error: string | null };
+
+/** A failure kept from an attempt newer than the last success (none yet counts as newer). */
+function failure(row: Attempt | undefined): Pick<FeedReadState, 'last_failure_at' | 'last_error'> {
+  if (!row?.last_error || !row.last_attempt_at) return { last_failure_at: null, last_error: null };
+  if (row.last_success_at && new Date(row.last_attempt_at).getTime() <= new Date(row.last_success_at).getTime()) {
+    return { last_failure_at: null, last_error: null };
+  }
+  return { last_failure_at: row.last_attempt_at, last_error: row.last_error };
+}
+
+/**
+ * Reads the state of the three feeds from the platform tables (no tenant data): the NVD and CVE.org
+ * passes (`vulnerability_feed_sources`), the products of the living catalog
+ * (`technology_catalog_products`: the latest success of any product, and the latest product whose
+ * last attempt failed), and the scheduled tasks (`scheduled_tasks`). A task whose run started over an hour
+ * ago no longer counts as running (the scheduler marks such a run failed).
+ */
+export async function feedReadStates(manager: Pick<EntityManager, 'query'>): Promise<FeedReadStates> {
+  const sources: Array<Attempt & { source: string }> = await manager.query(
+    `SELECT source, last_success_at, last_attempt_at, last_error FROM vulnerability_feed_sources WHERE source = ANY($1::text[])`,
+    [['nvd', 'cve_org']],
+  );
+  const [catalog]: Array<{ last_success_at: Date | null }> = await manager.query(
+    `SELECT max(last_success_at) AS last_success_at FROM technology_catalog_products`,
+  );
+  const [catalogFailure]: Array<Attempt & { catalog_key: string }> = await manager.query(
+    `SELECT catalog_key, last_success_at, last_attempt_at, last_error FROM technology_catalog_products
+      WHERE last_error IS NOT NULL ORDER BY last_attempt_at DESC NULLS LAST, catalog_key LIMIT 1`,
+  );
+  const tasks: Array<{ name: string; enabled: boolean; running: boolean }> = await manager.query(
+    `SELECT name, enabled, (last_status = 'running' AND last_run_at > now() - interval '1 hour') AS running
+       FROM scheduled_tasks WHERE name = ANY($1::text[])`,
+    [Object.values(FEED_TASKS)],
+  );
+  const task = (name: string) => tasks.find((row) => row.name === name);
+  // A task without a row yet (the API has not registered it) counts as enabled: that is its default.
+  const taskState = (name: string) => ({ running: task(name)?.running === true, task_enabled: task(name)?.enabled !== false });
+  const source = (name: string): FeedReadState => {
+    const row = sources.find((r) => r.source === name);
+    return { last_success_at: row?.last_success_at ?? null, ...failure(row), ...taskState(FEED_TASKS.vulnerabilities) };
+  };
+  const catalogSuccess = catalog?.last_success_at ?? null;
+  // A product keeps its error until it is read again: the latest of them is the catalog's last failure.
+  const catalogFailed = failure(catalogFailure);
+  return {
+    vulnerabilities: source('nvd'),
+    cve_list: source('cve_org'),
+    technology_catalog: {
+      last_success_at: catalogSuccess,
+      ...catalogFailed,
+      ...(catalogFailed.last_error ? { last_error: `${catalogFailure!.catalog_key}: ${catalogFailed.last_error}` } : {}),
+      ...taskState(FEED_TASKS.technology_catalog),
+    },
+  };
+}

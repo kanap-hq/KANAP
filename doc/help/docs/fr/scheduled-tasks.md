@@ -61,6 +61,10 @@ Chaque ligne d'exécution affiche :
 
 La pagination apparaît sous la liste lorsqu'il y a plus de 20 exécutions. **Fermer**, l'icône X de son en-tête ou **Échap** ferme la boîte de dialogue.
 
+## Tâches des flux externes
+
+La tâche `vulnerability-feed` (la NVD et la liste CVE.org) et la tâche `vulnerability-signals` (CISA, ENISA et EPSS) figurent toujours dans la liste, sur une installation sur site aussi. Tant que les vulnérabilités sont désactivées dans [Flux externes](external-feeds.md), une exécution de l'une ou l'autre, planifiée ou par **Exécuter maintenant**, se termine aussitôt en succès, avec un détail qui indique que le flux des vulnérabilités est désactivé, et ne lit rien.
+
 ## Conseils
 
 - **Mettez en pause avant de déboguer** : lorsqu'une tâche se comporte mal, désactivez-la d'abord pour qu'elle cesse de se ré-exécuter pendant que vous enquêtez. Utilisez **Exécuter maintenant** pour tester les correctifs sans attendre le prochain top planifié.

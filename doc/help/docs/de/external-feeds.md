@@ -1,0 +1,63 @@
+# Externe Datenquellen
+
+Die Seite Externe Datenquellen schaltet die öffentlichen Quellen ein oder aus, die Kadratis liest: die veröffentlichten Schwachstellen, die CVE.org-Liste und den Technologiekatalog. Sie zeigt, wann jede Quelle zuletzt abgerufen wurde, und enthält den NVD-Schlüssel.
+
+## Wo Sie es finden
+
+- Modul: **Administration**
+- Pfad: **Administration → Installation → Externe Datenquellen**
+- Route: `/admin/installation/feeds`
+- Zugriff: auf einer On-Premise-Installation die Rolle **Administrator** mit Zugriff auf alle Daten; im gehosteten Dienst der Plattformadministrator, auf dem Plattform-Host. Alle anderen sehen die Seite Zugriff verweigert.
+
+Im gehosteten Dienst dienen die Datenquellen allen Arbeitsbereichen der Plattform.
+
+## Quellen
+
+Jede Quelle hat einen Schalter. Ein Schalter wird gespeichert, sobald Sie ihn umlegen, und gilt sofort, ohne Neustart: Die Seiten, Spalten, die Dashboard-Kachel, die Benachrichtigungen und die Antworten von Kad, die davon abhängen, erscheinen oder verschwinden. Ihre eigenen Menüs folgen sofort; die Menüs der anderen Personen folgen, wenn sie Kadratis das nächste Mal öffnen oder die Seite neu laden.
+
+| Schalter | Was er abruft | Standard |
+|----------|---------------|----------|
+| **Schwachstellen (NVD, CISA, EPSS, ENISA)** | Die von der NVD veröffentlichten Schwachstellen für die CPE-Produkte, die Ihre Technologien nennen, alle 6 Stunden, und die Signale zur Ausnutzung: den Katalog der CISA der ausgenutzten Schwachstellen, die europäische Schwachstellendatenbank der ENISA und die täglichen EPSS-Werte. Siehe [Schwachstellen](vulnerabilities.md). | In der Cloud ein, On-Premise aus |
+| **Veröffentlichte CVE-Liste (CVE.org)** | Die Datensätze, die Hersteller über ihre eigenen Produkte schreiben, mit den Schwachstellen abgerufen. Nur verfügbar, solange die Schwachstellen eingeschaltet sind. | Folgt den Schwachstellen |
+| **Technologiekatalog (endoflife.date)** | Die neuen Versionen und Supportende-Daten der Katalogprodukte, aus denen Ihre Technologien stammen, jeden Tag. Ausgeschaltet bringt jede Kadratis-Version beim Start ihren eigenen Katalog mit. Siehe [Versionen aus dem Katalog](technologies.md#versionen-aus-dem-katalog). | In der Cloud ein, On-Premise aus |
+
+Das Einschalten der Schwachstellen oder des Technologiekatalogs startet sofort den ersten Abruf. Die Seite sagt es: Der erste Abruf kann mehrere Minuten dauern, bei den Schwachstellen mit der CVE.org-Liste länger.
+
+Im gehosteten Dienst verlangt das Ausschalten der Schwachstellen zuerst eine Bestätigung, weil ihre Seiten, Spalten und Warnungen aus allen Arbeitsbereichen verschwinden. **Abbrechen** oder **Escape** lässt sie eingeschaltet. Die bereits abgerufenen Daten bleiben erhalten.
+
+### Stand der Abrufe
+
+Unter jedem Schalter nennt eine Zeile Datum und Uhrzeit des letzten erfolgreichen Abrufs, oder **Noch nicht abgerufen**. Wenn ein späterer Abruf fehlgeschlagen ist, nennt eine zweite Zeile sein Datum und seine Ursache. Während ein Abruf läuft, steht in der Zeile **Abruf läuft…**. Die Zeilen werden alle 30 Sekunden aktualisiert.
+
+Wenn die geplante Aufgabe einer Quelle unter [Geplante Aufgaben](scheduled-tasks.md) ausgeschaltet ist, sagt eine Zeile es: Nur die auf Anforderung gestarteten Abrufe laufen. Die CVE.org-Liste hat keine eigene Aufgabe; sie wird von der Aufgabe `vulnerability-feed` abgerufen.
+
+## NVD-Schlüssel
+
+Der NVD-Schlüssel ist optional. Mit ihm erlaubt die NVD 50 Anfragen pro 30 Sekunden statt 5, sodass der erste Abruf früher fertig ist. Fordern Sie ihn kostenlos auf der [Website der NVD](https://nvd.nist.gov/developers/request-an-api-key) an; er kommt per E-Mail.
+
+- **Testen** sendet eine Anfrage mit dem eingegebenen Schlüssel an die NVD, oder mit dem gespeicherten Schlüssel, wenn das Feld leer ist, und sagt in einem Satz, ob die NVD den Schlüssel akzeptiert, ablehnt oder nicht antwortet.
+- **Speichern** legt den Schlüssel verschlüsselt ab. Die Seite zeigt ihn nie wieder an: Sie zeigt nur, dass ein Schlüssel festgelegt ist. **Ersetzen** und dann **Speichern** mit leerem Feld entfernt ihn.
+
+Zum Speichern eines Schlüssels braucht die Installation ihr Verschlüsselungsgeheimnis (`SETTINGS_ENCRYPTION_SECRET`). Ohne es sagt die Karte, dass der Schlüssel nicht gespeichert werden kann.
+
+## Einstellungen aus der Konfigurationsdatei
+
+Die Konfigurationsdatei hat Vorrang. Wenn sie `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED`, `TECHNOLOGY_CATALOG_SYNC_ENABLED` oder `NVD_API_KEY` festlegt, zeigt der passende Schalter oder die passende Karte den Wert aus der Datei, gesperrt, mit **In der Konfigurationsdatei festgelegt**. **Testen** bleibt für einen Schlüssel aus der Datei verfügbar. Um den Wert auf dieser Seite festzulegen, entfernen Sie die Zeile aus der Datei und starten Sie Kadratis neu. Die Variablen sind unter [On-Premise-Konfiguration](on-premise/configuration.md#optional-vulnerabilities) beschrieben.
+
+Die Adressen der Spiegel (`NVD_API_BASE_URL`, `CVE_LIST_EXPORT_URL`, `ENDOFLIFE_API_BASE_URL` und die anderen) und der Schlüssel für die Wechselkurse bleiben in der Konfigurationsdatei.
+
+## Ausgehende Adressen
+
+Eine eingeschaltete Quelle braucht ausgehendes HTTPS, Port 443, von der API zu diesen Adressen oder zu Ihren Spiegeln:
+
+| Quelle | Adressen |
+|--------|----------|
+| Schwachstellen | `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com`, `euvdservices.enisa.europa.eu` |
+| CVE.org-Liste | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` |
+| Technologiekatalog | `endoflife.date` |
+
+Die vollständige Liste steht unter [Firewall-Regeln](on-premise/configuration.md#firewall-regeln).
+
+## Audit
+
+Jede Änderung wird im Audit-Protokoll erfasst, mit den geänderten Schaltern. Für den NVD-Schlüssel sagt der Eintrag nur, dass ein Schlüssel festgelegt oder ersetzt wurde, nie seinen Wert.

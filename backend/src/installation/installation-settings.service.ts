@@ -232,10 +232,24 @@ export class InstallationSettingsService implements OnModuleDestroy {
     body: unknown,
     context: { manager: EntityManager; userId: string | null },
   ): Promise<InstallationSettingsState> {
+    return (await this.updateFrom(name, body, context)).state;
+  }
+
+  /**
+   * As `update`, with the state the write started from, read under the same lock: two writes at
+   * once see each other's result, so a switch turned on by both counts once (`before` off, `state`
+   * on, for the first only).
+   */
+  async updateFrom(
+    name: string,
+    body: unknown,
+    context: { manager: EntityManager; userId: string | null },
+  ): Promise<{ before: InstallationSettingsState; state: InstallationSettingsState }> {
     const domain = this.domainOf(name);
     const { manager, userId } = context;
     await manager.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [domain.table]);
     const { row: existing, values: stored, resolved } = await this.resolveIn(domain, manager);
+    const initial = this.stateOf(resolved);
     const values = asBadRequest(() => validateWrite(domain, body, resolved, { canEncrypt: this.cipher.canEncrypt(), row: stored }));
 
     const before: Record<string, unknown> = {};
@@ -260,7 +274,7 @@ export class InstallationSettingsService implements OnModuleDestroy {
       after[declaration.key] = next;
       writes.push({ declaration, stored: next });
     }
-    if (writes.length === 0) return this.stateOf(resolved);
+    if (writes.length === 0) return { before: initial, state: initial };
 
     const columns = writes.map((write) => write.declaration.column);
     const [saved] = await manager.query(
@@ -281,7 +295,7 @@ export class InstallationSettingsService implements OnModuleDestroy {
       { table: domain.table, recordId: saved.id, action: existing ? 'update' : 'create', before: existing ? before : null, after, userId },
       { manager },
     );
-    return this.stateOf((await this.resolveIn(domain, manager)).resolved);
+    return { before: initial, state: this.stateOf((await this.resolveIn(domain, manager)).resolved) };
   }
 }
 

@@ -180,6 +180,7 @@ plugins:
             Integrations: Intégrations
             Email: "Courriel"
             Security: "Sécurité"
+            "External feeds": "Flux externes"
             "Scheduled Tasks": "Tâches planifiées"
             "All settings": "Tous les paramètres"
             "My account": "Mon compte"
@@ -282,6 +283,7 @@ plugins:
             Integrations: Integrationen
             Email: "E-Mail"
             Security: "Sicherheit"
+            "External feeds": "Externe Datenquellen"
             "Scheduled Tasks": "Geplante Aufgaben"
             "All settings": "Alle Einstellungen"
             "My account": "Mein Konto"
@@ -384,6 +386,7 @@ plugins:
             Integrations: Integraciones
             Email: "Correo electrónico"
             Security: "Seguridad"
+            "External feeds": "Fuentes externas"
             "Scheduled Tasks": "Tareas programadas"
             "All settings": "Toda la configuración"
             "My account": "Mi cuenta"
@@ -504,6 +507,7 @@ nav:
     - Integrations: integrations.md
     - Email: email.md
     - Security: security.md
+    - "External feeds": external-feeds.md
     - Scheduled Tasks: scheduled-tasks.md
     - All settings: all-settings.md
 

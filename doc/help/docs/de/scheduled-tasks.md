@@ -61,6 +61,10 @@ Jede Ausführungszeile zeigt:
 
 Eine Paginierung erscheint unter der Liste, wenn es mehr als 20 Ausführungen gibt. **Schließen**, das X-Symbol in seiner Kopfzeile oder **Escape** schließt den Dialog.
 
+## Aufgaben der externen Datenquellen
+
+Die Aufgabe `vulnerability-feed` (die NVD und die CVE.org-Liste) und die Aufgabe `vulnerability-signals` (CISA, ENISA und EPSS) stehen immer in der Liste, auch auf einer On-Premise-Installation. Solange die Schwachstellen unter [Externe Datenquellen](external-feeds.md) ausgeschaltet sind, endet eine Ausführung der einen oder anderen, geplant oder über **Jetzt ausführen**, sofort als Erfolg, mit Details, die sagen, dass der Schwachstellen-Abruf ausgeschaltet ist, und liest nichts.
+
 ## Tipps
 
 - **Vor dem Debuggen anhalten**: Wenn sich eine Aufgabe falsch verhält, deaktivieren Sie sie zuerst, damit sie nicht weiter ausgeführt wird, während Sie untersuchen. Verwenden Sie **Jetzt ausführen**, um Korrekturen zu testen, ohne auf den nächsten geplanten Tick zu warten.

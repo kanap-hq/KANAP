@@ -36,6 +36,8 @@ const WRITES_THROUGH_A_HELPER: Readonly<Record<string, string>> = {
     'OperatingSystemService.markLink, OperatingSystemService.deleteLink: the operating system is a link of the asset, marked or removed with its entries',
   'billing/stripe-webhook.service.ts#StripeWebhookService.applyEventToTenant':
     'StripeWebhookService.applyPaymentIntentFailure: a failed payment event marks the subscription past due, which writes its own entry',
+  'installation/installation-settings.service.ts#InstallationSettingsService.update':
+    'InstallationSettingsService.updateFrom: the write, which also gives the state it started from, writes the entry of the domain table',
 };
 
 /**
