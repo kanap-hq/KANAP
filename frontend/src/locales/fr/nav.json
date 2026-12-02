@@ -118,7 +118,8 @@
       "dataAccess": "Accès aux données",
       "email": "Courriel",
       "security": "Sécurité",
-      "configurationFile": "Fichier de configuration"
+      "configurationFile": "Fichier de configuration",
+      "externalFeeds": "Flux externes"
     },
     "platform": {
       "tenants": "Tenants",

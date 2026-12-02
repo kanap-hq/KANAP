@@ -5564,6 +5564,136 @@
       ]
     },
     {
+      "id": "ops.feeds",
+      "scope": {
+        "cloud": "installation",
+        "onprem": "installation"
+      },
+      "module": null,
+      "path": "/admin/installation/feeds",
+      "tab": null,
+      "href": "/admin/installation/feeds",
+      "open": {
+        "kind": "byMode",
+        "onprem": {
+          "kind": "allOf",
+          "rules": [
+            {
+              "kind": "administrator"
+            },
+            {
+              "kind": "fullDataAccess"
+            }
+          ]
+        },
+        "cloud": {
+          "kind": "platformAdmin"
+        }
+      },
+      "change": {
+        "kind": "byMode",
+        "onprem": {
+          "kind": "allOf",
+          "rules": [
+            {
+              "kind": "administrator"
+            },
+            {
+              "kind": "fullDataAccess"
+            }
+          ]
+        },
+        "cloud": {
+          "kind": "platformAdmin"
+        }
+      },
+      "availability": {
+        "cloud": [
+          "platform"
+        ],
+        "onprem": [
+          "organization"
+        ]
+      },
+      "doc": {
+        "page": "external-feeds"
+      },
+      "label": {
+        "en": "External feeds",
+        "fr": "Flux externes",
+        "de": "Externe Datenquellen",
+        "es": "Fuentes externas"
+      },
+      "menu": {
+        "en": [
+          "Administration",
+          "Installation"
+        ],
+        "fr": [
+          "Administration",
+          "Installation"
+        ],
+        "de": [
+          "Administration",
+          "Installation"
+        ],
+        "es": [
+          "Administración",
+          "Instalación"
+        ]
+      },
+      "settings": [
+        {
+          "key": "admin:feedsSettings.vulnerabilities",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Vulnerabilities (NVD, CISA, EPSS, ENISA)",
+            "fr": "Vulnérabilités (NVD, CISA, EPSS, ENISA)",
+            "de": "Schwachstellen (NVD, CISA, EPSS, ENISA)",
+            "es": "Vulnerabilidades (NVD, CISA, EPSS, ENISA)"
+          }
+        },
+        {
+          "key": "admin:feedsSettings.cveList",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Published CVE list (CVE.org)",
+            "fr": "Liste publiée des CVE (CVE.org)",
+            "de": "Veröffentlichte CVE-Liste (CVE.org)",
+            "es": "Lista publicada de CVE (CVE.org)"
+          }
+        },
+        {
+          "key": "admin:feedsSettings.technologyCatalog",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Technology catalog (endoflife.date)",
+            "fr": "Catalogue des technologies (endoflife.date)",
+            "de": "Technologiekatalog (endoflife.date)",
+            "es": "Catálogo de tecnologías (endoflife.date)"
+          }
+        },
+        {
+          "key": "admin:feedsSettings.nvdKey.field",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "NVD API key",
+            "fr": "Clé d'API NVD",
+            "de": "NVD-API-Schlüssel",
+            "es": "Clave de API de la NVD"
+          }
+        }
+      ]
+    },
+    {
       "id": "ops.scheduled-tasks",
       "scope": {
         "cloud": "installation",

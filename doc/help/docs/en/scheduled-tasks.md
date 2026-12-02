@@ -61,6 +61,10 @@ Each run row shows:
 
 Pagination appears below the list when there are more than 20 runs. The drawer can be closed with the X icon in its header or by clicking outside it.
 
+## Tasks of the external feeds
+
+The `vulnerability-feed` task (the NVD and the CVE.org list) and the `vulnerability-signals` task (CISA, ENISA and EPSS) are always listed, on an on-premise installation too. While the vulnerabilities are off in [External feeds](external-feeds.md), a run of either task, scheduled or with **Run now**, ends at once as a success whose details say the vulnerability feed is turned off, and reads nothing.
+
 ## Tips
 
 - **Pause before debugging**: when a task is misbehaving, disable it first so it stops re-running while you investigate. Use **Run now** to test fixes without waiting for the next scheduled tick.

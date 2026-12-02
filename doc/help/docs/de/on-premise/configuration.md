@@ -487,7 +487,8 @@ Hinweise:
 - Ein Server ohne Netzzugang liest die Liste aus einer Datei: Tragen Sie ihren Pfad in `CVE_LIST_EXPORT_URL` ein und legen Sie dort so oft Sie möchten einen neuen Export ab. Die Daten sind so aktuell wie die zuletzt abgelegte Datei.
 - Eine leere Spiegeladresse behält die Standardadresse. Eine Quelle, die der Server nicht erreicht, lässt ihre Spalten unverändert und wird in der Zusammenfassung der Aufgabe genannt. Die anderen Quellen laufen weiter.
 - Die E-Mail-Benachrichtigungen setzen außerdem einen eingerichteten E-Mail-Versand voraus (Resend oder SMTP).
-- Starten Sie die API nach einer Änderung dieser Werte neu.
+- `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED` und `NVD_API_KEY` lassen sich auch auf der Seite [Externe Datenquellen](../external-feeds.md) festlegen, die sie sofort anwendet. Ein in dieser Datei festgelegter Wert hat Vorrang und wird dort gesperrt angezeigt.
+- Starten Sie die API nach einer Änderung dieser Werte in der Datei neu.
 
 ## Optional: Technologiekatalog { #optional-technology-catalog }
 
@@ -504,7 +505,8 @@ Hinweise:
 - Die tägliche Prüfung liest nur endoflife.date. Die Produkte, deren Daten Kadratis auf den Seiten der Hersteller erhebt, werden mit jeder Kadratis-Version aktualisiert.
 - Beide Modi laufen über die geplante Aufgabe **technology-catalog** (täglich und beim Start). Solange diese Aufgabe in den geplanten Aufgaben deaktiviert ist, wird nichts aktualisiert.
 - Ein in Kadratis geänderter Wert oder eine dort gelöschte Version wird nie überschrieben oder wiederhergestellt.
-- Starten Sie die API nach einer Änderung dieser Werte neu.
+- `TECHNOLOGY_CATALOG_SYNC_ENABLED` lässt sich auch auf der Seite [Externe Datenquellen](../external-feeds.md) festlegen, die ihn sofort anwendet. Ein in dieser Datei festgelegter Wert hat Vorrang und wird dort gesperrt angezeigt.
+- Starten Sie die API nach einer Änderung dieser Werte in der Datei neu.
 
 ## Optional: Excel-Importe { #optional-excel-imports }
 

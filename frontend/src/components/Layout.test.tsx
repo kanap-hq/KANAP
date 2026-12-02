@@ -633,7 +633,7 @@ describe('Layout administration sidebar: Installation', () => {
     expect(screen.getByText('nav:sidebar.admin.sections.installation')).toBeInTheDocument();
     expect(menuLinks()).toEqual([
       '/admin/tenants', '/admin/trials', '/admin/coa-templates', '/admin/standard-accounts',
-      '/admin/platform-ai', '/admin/ops-dashboard', '/admin/installation/email', '/admin/installation/security', '/admin/installation/scheduled-tasks',
+      '/admin/platform-ai', '/admin/ops-dashboard', '/admin/installation/email', '/admin/installation/security', '/admin/installation/feeds', '/admin/installation/scheduled-tasks',
       '/admin/installation/configuration-file',
     ]);
   });

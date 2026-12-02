@@ -17,6 +17,18 @@ export type WorldBankFrequency = 'A' | 'Q';
 export const WB_DOWNLOAD_MAX_BYTES = 32 * 1024 * 1024;
 export const WB_RESPONSE_MAX_BYTES = 32 * 1024 * 1024;
 
+/**
+ * An address as a log line may show it: the value of a key in the query (`apikey`, the spot rate
+ * key of FX_SPOT_API_KEY) is masked, whatever its case.
+ */
+export function loggableUrl(url: URL): string {
+  const shown = new URL(url.toString());
+  for (const name of Array.from(shown.searchParams.keys())) {
+    if (/key/i.test(name)) shown.searchParams.set(name, '***');
+  }
+  return shown.toString();
+}
+
 export interface WorldBankSeriesRequest {
   frequency: WorldBankFrequency;
   currency: string;
@@ -546,7 +558,7 @@ export class WorldBankClient {
         },
       );
       req.on('error', (err) => {
-        this.logger.warn(`World Bank request to ${url} failed: ${(err as Error).message}`);
+        this.logger.warn(`World Bank request to ${loggableUrl(parsed)} failed: ${(err as Error).message}`);
         safeReject(err as Error);
       });
       req.setTimeout(timeoutMs, () => {

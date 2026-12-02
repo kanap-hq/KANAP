@@ -13,12 +13,12 @@ This document tracks documentation coverage for the Kadratis user manual.
 | IT Landscape | 14 | 14 | 0 |
 | Knowledge | 1 | 1 | 0 |
 | Master Data | 8 | 8 | 0 |
-| Admin & Settings | 21 | 21 | 0 |
+| Admin & Settings | 22 | 22 | 0 |
 | Kad | 1 | 1 | 0 |
 | AI Agents | 5 | 5 | 0 |
 | Reports | 9 | 9 | 0 |
 | Portfolio | 10 | 10 | 0 |
-| **TOTAL** | **73** | **73** | **0** |
+| **TOTAL** | **74** | **74** | **0** |
 
 _Note: Supplemental Fast Track guides are excluded from these route-based counts. All tenant-facing routes have a manual. The classic product (through the 2026-05-10 sweep) is available in en/fr/de/es; the AI Agents section (added 2026-07-05) is also available in en/fr/de/es. The two AI model registry pages (added 2026-08-10) are available in en/fr/de/es._
 
@@ -29,6 +29,7 @@ _Note: Supplemental Fast Track guides are excluded from these route-based counts
 | Date | Doc File | Changes |
 |------|----------|---------|
 | 2026-12-01 | `on-premise/configuration-file.md` (new, en/fr/de/es), `on-premise/configuration.md` (en/fr/de/es) | New page **Configuration file** (`/admin/installation/configuration-file`, Installation section of the Administration menu, read only): the variables of the installation by subject, where each value comes from (the file, the screen, the default), the value when it is not secret, the link to the page that sets it; secrets and addresses with credentials say only **Set** or **Not set**; what the page leaves out. `configuration.md` points to it, outside the generated block. Wired mkdocs nav (fr/de/es labels from the menu), `docUrls.ts`, the settings page registry, `doc-update-map.tsv`. |
+| 2026-12-01 | `external-feeds.md` (new), `vulnerabilities.md`, `technologies.md`, `scheduled-tasks.md`, `on-premise/configuration.md` (en/fr/de/es) | New page **External feeds** (`/admin/installation/feeds`, Installation section of the Administration menu): the vulnerabilities, CVE.org list and technology catalog switches, saved at once with no restart, their defaults, the first reading started on switch-on, the confirmation in the cloud, the state of each reading, the NVD key with **Test**, the values of the configuration file locked, the outbound addresses. `vulnerabilities.md`, `technologies.md` and `configuration.md` point to the page; `scheduled-tasks.md`: the two vulnerability tasks are always listed and skip their run while the feed is off. Wired mkdocs nav (fr/de/es labels from the menu), `docUrls.ts`, the settings page registry, `doc-update-map.tsv`. |
 | 2026-11-30 | `security.md` (new), `users.md`, `audit-log.md`, `on-premise/configuration.md` (en; fr/de/es by the translation pass) | New page **Security** (`/admin/installation/security`, Installation section of the Administration menu): inactivity before sign-out, password reset link and invitation link, with their defaults and bounds; what a change does to open sessions and sent links; the retention of sign-in events and its confirmation; a value of the configuration file locks its field; what stays in the file. `users.md` and `audit-log.md`: the durations are defaults, set on the page. `configuration.md`: the three variables can be set on the page, the `auth-event-retention` task follows the retention, no presigned link is built. Wired mkdocs nav (fr/de/es labels from the menu), `docUrls.ts`, the settings page registry, `doc-update-map.tsv`. |
 | 2026-11-30 | `ai-assistant.md`, `ai-settings.md` (en; fr/de/es by the translation pass) | Kad and the MCP server find where a setting is set (`find_setting`): the page and its menu path, whether the person can open and change it, the right they need, no link without the right, the installation's settings named as the platform operator's in the cloud. `ai-assistant.md`: the **Tool calls** section; `ai-settings.md`: the MCP tools table (fifteen tools, sixteen with web search) and what the server tells a client. |
 | 2026-11-30 | `my-account.md` (new), `admin.md`, `connected-apps.md`, `ai-settings.md`, `audit-log.md`, `vulnerabilities.md`, `on-premise/installation.md`, `installation-ai.md`, `installation-example.md`, `configuration.md`, `operations.md` (en; fr/de/es by the translation pass) | New page **My account** (`/settings`): the **My account** chapter of `admin.md` moves there (`admin.md` keeps a pointer), with the profile saved field by field and the Microsoft directory fields read-only, the new **Security** tab (change one's own password, the other devices signed out within 15 minutes, connected applications and API keys kept, five refused current passwords block the change for 15 minutes), **Appearance**, and **About Kadratis** as the menu window only (the **About** tab is gone). `connected-apps.md`: **Create key**. `audit-log.md`: **Password changed** / **Password change refused**. The on-premise pages change the administrator's password in **My account** → **Security**. Wired mkdocs nav (fr **Mon compte**, de **Mein Konto**, es **Mi cuenta**), `docUrls.ts` (`/settings` → `my-account`), the settings page registry, `doc-update-map.tsv`. |
@@ -266,6 +267,7 @@ _Note: `/knowledge/new`, `/knowledge/:id`, and `/knowledge/:id/:tab` are covered
 | `/admin/all-settings` | AllSettingsPage | **DOCUMENTED** | `all-settings.md` |
 | `/admin/installation/email` | InstallationEmailPage | **DOCUMENTED** | `email.md` |
 | `/admin/installation/security` | InstallationSecurityPage | **DOCUMENTED** | `security.md` |
+| `/admin/installation/feeds` | InstallationFeedsPage | **DOCUMENTED** | `external-feeds.md` |
 | `/admin/installation/scheduled-tasks` | ScheduledTasksPage | **DOCUMENTED** | `scheduled-tasks.md` (former address `/admin/scheduled-tasks` redirects) |
 | `/admin/installation/configuration-file` | InstallationConfigurationFilePage | **DOCUMENTED** | `on-premise/configuration-file.md` |
 | `/settings` | SettingsPage | **DOCUMENTED** | mapped to `fast-track/getting-started.md` in `docUrls.ts` (personal settings are covered in the Getting Started guide) |

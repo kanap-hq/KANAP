@@ -408,16 +408,29 @@ export const ENV_REGISTRY: readonly EnvVariable[] = [
     example: commented('sso', 'true', ['false: the sign-in no longer reads the profile of the person in Microsoft Graph.']),
   }),
 
-  // Technology catalog and vulnerabilities.
-  entry('TECHNOLOGY_CATALOG_SYNC_ENABLED', { domain: 'feeds', modes: BOTH, kind: 'operator', default: 'false on-premise, true in the cloud', example: commented('technology-catalog', 'false') }),
+  // Technology catalog and vulnerabilities. The three switches and the NVD key are set on the
+  // External feeds page of the installation.
+  entry('TECHNOLOGY_CATALOG_SYNC_ENABLED', {
+    domain: 'feeds', modes: BOTH, kind: 'operator', takesEffect: 'immediate', default: 'the value stored for the installation, else false on-premise and true in the cloud',
+    screen: 'ops.feeds', example: commented('technology-catalog', 'false'),
+  }),
   entry('ENDOFLIFE_API_BASE_URL', { domain: 'feeds', modes: BOTH, kind: 'operator', reason: 'tuning', default: 'https://endoflife.date/api/v1', example: commented('technology-catalog', '') }),
-  entry('VULNERABILITY_FEED_ENABLED', { domain: 'feeds', modes: BOTH, kind: 'operator', default: 'false on-premise, true in the cloud', example: commented('vulnerabilities', 'false') }),
-  entry('NVD_API_KEY', { domain: 'feeds', modes: BOTH, kind: 'operator', secret: true, example: commented('vulnerabilities', '') }),
+  entry('VULNERABILITY_FEED_ENABLED', {
+    domain: 'feeds', modes: BOTH, kind: 'operator', takesEffect: 'immediate', default: 'the value stored for the installation, else false on-premise and true in the cloud',
+    screen: 'ops.feeds', example: commented('vulnerabilities', 'false'),
+  }),
+  entry('NVD_API_KEY', {
+    domain: 'feeds', modes: BOTH, kind: 'operator', secret: true, takesEffect: 'immediate', default: 'the key stored for the installation, if any',
+    screen: 'ops.feeds', example: commented('vulnerabilities', ''),
+  }),
   entry('NVD_API_BASE_URL', { domain: 'feeds', modes: BOTH, kind: 'operator', reason: 'tuning', default: 'https://services.nvd.nist.gov/rest/json/cves/2.0', example: commented('vulnerabilities', '') }),
   entry('KEV_FEED_URL', { domain: 'feeds', modes: BOTH, kind: 'operator', reason: 'tuning', default: "CISA's GitHub mirror (raw.githubusercontent.com)", example: commented('vulnerabilities', '') }),
   entry('EPSS_FEED_URL', { domain: 'feeds', modes: BOTH, kind: 'operator', reason: 'tuning', default: 'https://epss.empiricalsecurity.com/epss_scores-current.csv.gz', example: commented('vulnerabilities', '') }),
   entry('EUVD_BASE_URL', { domain: 'feeds', modes: BOTH, kind: 'operator', reason: 'tuning', default: 'https://euvdservices.enisa.europa.eu', example: commented('vulnerabilities', '') }),
-  entry('CVE_LIST_FEED_ENABLED', { domain: 'feeds', modes: BOTH, kind: 'operator', default: 'the value of VULNERABILITY_FEED_ENABLED', example: commented('vulnerabilities', '') }),
+  entry('CVE_LIST_FEED_ENABLED', {
+    domain: 'feeds', modes: BOTH, kind: 'operator', takesEffect: 'immediate', default: 'the value stored for the installation, else that of the vulnerabilities',
+    screen: 'ops.feeds', example: commented('vulnerabilities', ''),
+  }),
   entry('CVE_LIST_EXPORT_URL', { domain: 'feeds', modes: BOTH, kind: 'operator', reason: 'tuning', example: commented('vulnerabilities', '') }),
   entry('CVE_LIST_RELEASES_URL', { domain: 'feeds', modes: BOTH, kind: 'operator', reason: 'tuning', default: 'https://api.github.com/repos/CVEProject/cvelistV5/releases', example: commented('vulnerabilities', '') }),
   entry('CVE_LIST_DOWNLOAD_URL', { domain: 'feeds', modes: BOTH, kind: 'operator', reason: 'tuning', default: 'https://github.com/CVEProject/cvelistV5/releases/download', example: commented('vulnerabilities', '') }),

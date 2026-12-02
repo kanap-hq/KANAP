@@ -259,11 +259,17 @@ function testTheThreeOrigins() {
   assert.deepEqual(phrase.default_text, {
     en: '700 with Resend, 2100 with SMTP', fr: '700 avec Resend, 2100 avec SMTP', de: '700 mit Resend, 2100 mit SMTP', es: '700 con Resend, 2100 con SMTP',
   });
-  for (const name of ['CVE_LIST_FEED_ENABLED', 'KEV_FEED_URL', 'WB_CSV_URL', 'WB_CACHE_DIR', 'TECHNOLOGY_CATALOG_SYNC_ENABLED', 'VULNERABILITY_FEED_ENABLED', 'AI_CHAT_REASONING_MAX_TOKENS', 'EXPORT_MEDIA_BASE_URL']) {
+  for (const name of ['KEV_FEED_URL', 'WB_CSV_URL', 'WB_CACHE_DIR', 'AI_CHAT_REASONING_MAX_TOKENS', 'EXPORT_MEDIA_BASE_URL']) {
     const variable = variables.get(name)!;
     assert.equal(variable.default, null, `${name}: no English phrase as a value`);
     assert.ok(variable.default_text && variable.default_text.fr !== variable.default_text.en, `${name}: the phrase in French`);
   }
+  // The switches of the external feeds are settings of the installation: the value in use, here the on-premise default.
+  for (const name of ['VULNERABILITY_FEED_ENABLED', 'CVE_LIST_FEED_ENABLED', 'TECHNOLOGY_CATALOG_SYNC_ENABLED']) {
+    assert.deepEqual(shown(name), { source: 'default', value: 'false', masked: false, default: null }, name);
+    assert.equal(variables.get(name)!.screen, 'ops.feeds', `${name}: its page`);
+  }
+  assert.deepEqual(shown('NVD_API_KEY'), { source: 'default', value: null, masked: true, default: null });
   assert.deepEqual(shown('RESEND_API_KEY'), { source: 'default', value: null, masked: true, default: null });
   assert.deepEqual(shown('JWT_SECRET'), { source: 'default', value: null, masked: true, default: null });
   // A value of the file the application cannot read: ignored, said.

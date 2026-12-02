@@ -118,7 +118,8 @@
       "dataAccess": "Datenzugriff",
       "email": "E-Mail",
       "security": "Sicherheit",
-      "configurationFile": "Konfigurationsdatei"
+      "configurationFile": "Konfigurationsdatei",
+      "externalFeeds": "Externe Datenquellen"
     },
     "platform": {
       "tenants": "Mandanten",

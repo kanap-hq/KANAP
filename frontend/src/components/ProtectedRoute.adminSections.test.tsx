@@ -64,6 +64,7 @@ function openAt(path: string): string {
           <Route path="/admin/installation" element={<div>page</div>} />
           <Route path="/admin/installation/scheduled-tasks" element={<div>page</div>} />
           <Route path="/admin/installation/security" element={<div>page</div>} />
+          <Route path="/admin/installation/feeds" element={<div>page</div>} />
           <Route path="/admin/scheduled-tasks" element={<div>page</div>} />
           <Route path="/admin/users" element={<div>page</div>} />
           <Route path="/admin/all-settings" element={<div>page</div>} />
@@ -75,7 +76,7 @@ function openAt(path: string): string {
   return screen.queryByText('page') ? 'opens' : screen.queryByText('refused') ? 'refused' : 'other';
 }
 
-const installationPaths = ['/admin/installation', '/admin/installation/scheduled-tasks', '/admin/installation/security', '/admin/scheduled-tasks'];
+const installationPaths = ['/admin/installation', '/admin/installation/scheduled-tasks', '/admin/installation/security', '/admin/installation/feeds', '/admin/scheduled-tasks'];
 // The router matches these to the same pages: the guard holds on them too.
 const spelledPaths = ['/admin/Installation/scheduled-tasks', '/admin/%69nstallation/scheduled-tasks', '/Admin/Scheduled-Tasks'];
 

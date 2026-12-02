@@ -17,7 +17,12 @@ import { parseDeploymentMode } from '../common/deployment-mode';
 export type InstallationSettingSource = 'file' | 'database' | 'default';
 export type InstallationSettingValue = number | string | boolean;
 /** The fields of `Features` (config/features.ts) a domain may set: a new switch is named here. */
-export type InstallationFeature = 'AI_WEB_SEARCH_READY' | 'EMAIL_ENABLED';
+export type InstallationFeature =
+  | 'AI_WEB_SEARCH_READY'
+  | 'EMAIL_ENABLED'
+  | 'VULNERABILITY_FEED_ENABLED'
+  | 'CVE_LIST_FEED_ENABLED'
+  | 'TECHNOLOGY_CATALOG_SYNC_ENABLED';
 /** The deployment modes a setting may exist in (`modes`). */
 export type InstallationModeName = 'single-tenant' | 'multi-tenant';
 
@@ -105,6 +110,11 @@ export type SecretSettingDeclaration = DeclarationBase & {
   auditKey: string;
   /** The longest value a write accepts. */
   maxLength?: number;
+  /**
+   * The characters a written value may hold (a key sent in an HTTP header: a line break or a
+   * character outside visible ASCII would make every request fail with a message that cites it).
+   */
+  pattern?: RegExp;
   /**
    * The settings the secret is entered for (an address, a port): a write that changes the resolved
    * value of one of them without bringing a new secret clears the stored one, readable or not, so
@@ -560,6 +570,10 @@ function validateValue(
       if (value === '') return null;
       if (declaration.maxLength !== undefined && value.length > declaration.maxLength) {
         throw invalid(`${declaration.key} must be at most ${declaration.maxLength} characters.`, { max_length: declaration.maxLength });
+      }
+      // The message never cites the value: it is a secret.
+      if (declaration.pattern && !declaration.pattern.test(value)) {
+        throw invalid(`${declaration.key} holds a character it cannot contain.`);
       }
       if (!options.canEncrypt) {
         throw new InstallationSettingWriteError(

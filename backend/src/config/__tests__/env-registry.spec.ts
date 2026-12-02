@@ -336,6 +336,7 @@ function testCoverage() {
 
 const AI_INSTALLATION_SCREEN = new Set(['BRAVE_SEARCH_API_KEY', 'AI_CHAT_MAX_TOKENS', 'AI_AGENT_VISION_MAX_IMAGES', 'AI_AGENT_VISION_MAX_IMAGE_BYTES']);
 const SECURITY_INSTALLATION_SCREEN = new Set(['JWT_REFRESH_TOKEN_TTL', 'PASSWORD_RESET_TTL', 'INVITE_LINK_TTL']);
+const FEEDS_INSTALLATION_SCREEN = new Set(['VULNERABILITY_FEED_ENABLED', 'CVE_LIST_FEED_ENABLED', 'TECHNOLOGY_CATALOG_SYNC_ENABLED', 'NVD_API_KEY']);
 const EMAIL_INSTALLATION_SCREEN = new Set([
   'RESEND_API_KEY', 'RESEND_FROM_EMAIL', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_USER', 'SMTP_PASSWORD', 'SMTP_PASS', 'SMTP_FROM',
 ]);
@@ -349,10 +350,12 @@ function testRegistryShape() {
     assert.equal(variable.family, label.includes('*'), label);
     assert.ok(variable.modes.length > 0, `${label}: modes`);
     // The installation's settings set on a screen: AI on the Kad page, e-mail on the Email page, the
-    // session and link durations on the Security page.
+    // session and link durations on the Security page, the feeds' switches and key on the External feeds page.
     const screen = AI_INSTALLATION_SCREEN.has(label)
       ? 'org.ai'
-      : EMAIL_INSTALLATION_SCREEN.has(label) ? 'ops.email' : SECURITY_INSTALLATION_SCREEN.has(label) ? 'ops.security' : null;
+      : EMAIL_INSTALLATION_SCREEN.has(label) ? 'ops.email'
+        : SECURITY_INSTALLATION_SCREEN.has(label) ? 'ops.security'
+          : FEEDS_INSTALLATION_SCREEN.has(label) ? 'ops.feeds' : null;
     assert.equal(variable.screen, screen, `${label}: screen`);
     if (!variable.family) {
       const families = ENV_REGISTRY.filter((other) => other.family && envNamePattern(other.name).test(label)).map((other) => other.name);
