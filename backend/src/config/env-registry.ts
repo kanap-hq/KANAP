@@ -347,7 +347,8 @@ export const ENV_REGISTRY: readonly EnvVariable[] = [
   entry('S3_ENDPOINT', { domain: 'storage', modes: BOTH, kind: 'operator', required: true, example: active('storage', 'https://s3.amazonaws.com') }),
   entry('S3_BUCKET', { domain: 'storage', modes: BOTH, kind: 'operator', required: true, example: active('storage', 'kanap-files') }),
   entry('S3_REGION', { domain: 'storage', modes: BOTH, kind: 'operator', default: 'nbg1', example: active('storage', 'us-east-1') }),
-  entry('AWS_ACCESS_KEY_ID', { domain: 'storage', modes: BOTH, kind: 'operator', required: true, example: active('storage', '') }),
+  // The identifier of the access key: one half of the credentials, never shown.
+  entry('AWS_ACCESS_KEY_ID', { domain: 'storage', modes: BOTH, kind: 'operator', required: true, credentialsInValue: true, example: active('storage', '') }),
   entry('AWS_SECRET_ACCESS_KEY', { domain: 'storage', modes: BOTH, kind: 'operator', required: true, secret: true, example: active('storage', '') }),
   entry('S3_FORCE_PATH_STYLE', { domain: 'storage', modes: BOTH, kind: 'operator', default: 'false', example: active('storage', 'false') }),
   entry('FILES_STORAGE', {
@@ -648,11 +649,16 @@ export const ENV_EXAMPLE_SECTIONS: readonly EnvExampleSection[] = [
   section('database-tuning', [], true),
 ];
 
-/** The labels: descriptions of the entries, titles and notes of the sections, in four languages. */
+/**
+ * The labels: descriptions of the entries, titles and notes of the sections, and the defaults
+ * written as a phrase (`defaults`, the English text equal to the entry's `default`), in four
+ * languages. A literal default (`true`, `5`, an address) has none: it is the same in every language.
+ */
 export type EnvLabels = {
   block: { header: EnvText };
   sections: Record<string, { title: EnvText; note?: EnvText }>;
   entries: Record<string, EnvText>;
+  defaults: Record<string, EnvText>;
 };
 
 export const ENV_LABELS: EnvLabels = labelsJson as unknown as EnvLabels;
@@ -664,6 +670,12 @@ export function envText(text: EnvText | undefined, language: EnvLanguage): strin
 
 export function envDescription(name: string, language: EnvLanguage): string {
   return envText(ENV_LABELS.entries[name], language);
+}
+
+/** The default of a variable written as a phrase, in a language; null for a literal default or none. */
+export function envDefaultText(name: string, language: EnvLanguage): string | null {
+  const text = ENV_LABELS.defaults[name];
+  return text ? envText(text, language) : null;
 }
 
 /** The regular expression of a name or family: `*` stands for one or more of `A-Z`, `0-9`, `_`. */

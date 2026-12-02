@@ -3866,5 +3866,38 @@
     },
     "loadFailed": "Les paramètres de sécurité n'ont pas pu être chargés.",
     "saveFailed": "Le paramètre n'a pas pu être enregistré."
+  },
+  "configurationFile": {
+    "title": "Fichier de configuration",
+    "rule": "Le fichier de configuration est maître : pour régler une valeur à l'écran, retirez sa ligne du fichier et redémarrez {{product}}. Les valeurs du fichier sont celles lues au démarrage, le {{date}}.",
+    "filter": "Filtrer les variables",
+    "filterPlaceholder": "Nom ou description",
+    "noMatch": "Aucune variable ne correspond à « {{query}} ».",
+    "set": "Défini",
+    "notSet": "Non défini",
+    "source": {
+      "file": "Défini dans le fichier",
+      "database": "Saisi à l'écran",
+      "default": "Valeur par défaut"
+    },
+    "formerName": "Ancien nom de {{name}}, encore lu.",
+    "domains": {
+      "deployment": "Déploiement",
+      "addresses": "Adresses et origines des navigateurs",
+      "auth": "Connexion et jetons",
+      "security": "Protections",
+      "database": "Base de données",
+      "process": "Processus et journaux",
+      "storage": "Stockage des fichiers",
+      "email": "Courriel",
+      "entra": "Microsoft Entra ID",
+      "ai": "Intelligence artificielle",
+      "billing": "Facturation",
+      "trial": "Essais et données d'exemple",
+      "feeds": "Catalogue des technologies et vulnérabilités",
+      "exchange-rates": "Taux de change",
+      "imports": "Imports"
+    },
+    "loadFailed": "Le fichier de configuration n'a pas pu être chargé."
   }
 }

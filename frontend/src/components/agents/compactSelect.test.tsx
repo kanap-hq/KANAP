@@ -78,16 +78,16 @@ describe('page-level agent dropdowns are width-bounded', () => {
     expect(getComputedStyle(control).maxWidth).toBe(`${COMPACT_SELECT_MAX_WIDTH}px`);
   });
 
-  it('opens a list as wide as the capped control, at least the minimum width', async () => {
+  it('opens a list as wide as its rows, at least the minimum width, at most the compact menu width', async () => {
     renderTargetingBuilder();
     await waitFor(() => expect(statusControl()).toHaveTextContent('New'));
 
     fireEvent.mouseDown(statusControl());
     await screen.findByRole('listbox');
 
-    // jsdom measures the control at 0px: the list takes the field's minimum width.
+    // jsdom measures the control at 0px: the list takes the minimum width, or more for its rows.
     const paper = document.querySelector('.MuiPopover-paper') as HTMLElement;
-    expect(getComputedStyle(paper).width).toBe('240px');
+    expect(paper).toHaveStyle({ width: 'max-content', minWidth: '240px', maxWidth: '420px' });
   });
 });
 

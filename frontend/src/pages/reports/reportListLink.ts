@@ -64,17 +64,18 @@ export function windowFilter(firstYear: number): FilterModel {
 /** The report's filter bar, as the list names it. */
 export type ReportListPicks = {
   /**
-   * The cost centers under the bar's node (`code · name`), or null without a node. Lines carry cost
+   * The cost centers under the bar's nodes (`code · name`), or null without a node. Lines carry cost
    * centers only, so a group stands for the cost centers below it, as the list's group filter ticks them.
    */
   costCenterLabels: readonly string[] | null;
-  runBuild: RunBuildPick | null;
-  /** Per dimension picked: its list column and the value's name (null: the lines without a value). */
-  analytics: ReadonlyArray<{ column: string; name: string | null }>;
+  /** The kinds of spend picked; empty: every line. */
+  runBuild: readonly RunBuildPick[];
+  /** Per dimension picked: its list column and the values' names (null: the lines without a value). */
+  analytics: ReadonlyArray<{ column: string; names: ReadonlyArray<string | null> }>;
   withFte: boolean;
 };
 
-export const NO_LIST_PICKS: ReportListPicks = { costCenterLabels: null, runBuild: null, analytics: [], withFte: false };
+export const NO_LIST_PICKS: ReportListPicks = { costCenterLabels: null, runBuild: [], analytics: [], withFte: false };
 
 function groupFilter(group: ReportListGroup): [string, Array<string | null>] {
   switch (group.kind) {
@@ -87,14 +88,14 @@ function groupFilter(group: ReportListGroup): [string, Array<string | null>] {
 
 /**
  * The list filters of a row: the bar's picks, then the group's own filter. A row's lines passed the
- * picks, so its group is inside a pick on the same column (a cost center under the picked node, the
+ * picks, so its group is inside a pick on the same column (a cost center under a picked node, a
  * picked value of the dimension grouped on): the group's filter replaces it.
  */
 export function reportListFilters(group: ReportListGroup, picks: ReportListPicks, scope: ReportListScope): ColumnFilters {
   const filters: ColumnFilters = { disabled_at: windowFilter(scope.firstYear) };
   if (picks.costCenterLabels) filters.cost_center_label = keepValues([...picks.costCenterLabels]);
-  if (picks.runBuild) filters.run_build = keepValues([picks.runBuild === 'none' ? null : picks.runBuild]);
-  for (const { column, name } of picks.analytics) filters[column] = keepValues([name]);
+  if (picks.runBuild.length > 0) filters.run_build = keepValues(picks.runBuild.map((pick) => (pick === 'none' ? null : pick)));
+  for (const { column, names } of picks.analytics) filters[column] = keepValues([...names]);
   if (picks.withFte || scope.fteOnly) filters.has_fte = keepValues(['yes']);
   const [column, values] = groupFilter(group);
   filters[column] = keepValues(values);
@@ -153,27 +154,32 @@ export function reportListHref(scope: BudgetScope, group: ReportListGroup, picks
  * The bar's picks as the list names them; null while they cannot be named (the tree or the dimension
  * values still loading, a node or dimensions that failed to load): the rows then link nowhere.
  */
-export function reportListPicks(state: Pick<BudgetReportFilterState, 'costCenterId' | 'costCenterMissing' | 'tree' | 'runBuild' | 'withFte' | 'analytics' | 'analyticsAxes' | 'analyticsMissing' | 'options'>): ReportListPicks | null {
+export function reportListPicks(state: Pick<BudgetReportFilterState, 'costCenterIds' | 'costCenterMissing' | 'tree' | 'runBuild' | 'withFte' | 'analytics' | 'analyticsAxes' | 'analyticsMissing' | 'options'>): ReportListPicks | null {
   if (state.costCenterMissing || state.analyticsMissing) return null;
   let costCenterLabels: string[] | null = null;
-  if (state.costCenterId) {
+  if (state.costCenterIds.length > 0) {
+    if (!state.tree.ready) return null;
     // In tree order, as the list's filter lists them.
-    const under = state.tree.descendantIds(state.costCenterId);
+    const under = new Set(state.costCenterIds.flatMap((id) => Array.from(state.tree.descendantIds(id))));
     costCenterLabels = state.tree.nodes
       .filter((node) => under.has(node.id) && node.kind === 'cost_center')
       .map((node) => costCenterLabel(node));
   }
-  const analytics: Array<{ column: string; name: string | null }> = [];
-  for (const [axisId, value] of state.analytics) {
+  const analytics: Array<{ column: string; names: Array<string | null> }> = [];
+  for (const [axisId, values] of state.analytics) {
     const axis = state.analyticsAxes.enabled.find((candidate) => candidate.id === axisId);
     if (!axis) return null;
-    if (value === NO_ANALYTICS_VALUE) {
-      analytics.push({ column: axisListColumn(axis), name: null });
-      continue;
+    const names: Array<string | null> = [];
+    for (const value of values) {
+      if (value === NO_ANALYTICS_VALUE) {
+        names.push(null);
+        continue;
+      }
+      const option = state.options.analytics.get(axisId)?.find((candidate) => candidate.id === value);
+      if (!option) return null;
+      names.push(option.name);
     }
-    const option = state.options.analytics.get(axisId)?.find((candidate) => candidate.id === value);
-    if (!option) return null;
-    analytics.push({ column: axisListColumn(axis), name: option.name });
+    analytics.push({ column: axisListColumn(axis), names });
   }
   return { costCenterLabels, runBuild: state.runBuild, analytics, withFte: state.withFte };
 }

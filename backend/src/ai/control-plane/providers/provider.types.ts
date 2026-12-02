@@ -195,6 +195,10 @@ export type TicketListScope =
       // when absent the scope stays exact-match for backward compatibility.
       entityIds?: string[] | null;
       categoryIds?: string[] | null;
+      // Several entities or categories chosen: every root the list is bounded under
+      // (entityId / categoryId stay null then). One root still travels in entityId / categoryId.
+      entityRootIds?: string[] | null;
+      categoryRootIds?: string[] | null;
     }
   | {
       // All currently-open tickets (provider-defined non-terminal statuses), bounded by
@@ -209,6 +213,8 @@ export type TicketListScope =
       categoryId?: string | null;
       entityIds?: string[] | null;
       categoryIds?: string[] | null;
+      entityRootIds?: string[] | null;
+      categoryRootIds?: string[] | null;
       lastChangedBefore?: string | null;
       lastChangedAfter?: string | null;
     };

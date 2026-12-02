@@ -268,7 +268,7 @@ claude mcp add --transport http kadratis https://acme.kadratis.com/api/ai/mcp --
 
 ### Verfügbare Werkzeuge
 
-Der MCP-Server ist schreibgeschützt. Ein Client kann Ihre Daten durchsuchen und lesen, aber nichts ändern. Ein Schlüssel oder eine Verbindung erhält die vierzehn Werkzeuge unten, und fünfzehn, wenn die Websuche für Ihre Organisation eingeschaltet ist. Eine Person sieht nur die Werkzeuge für die Daten, die ihre Rolle sie lesen lässt.
+Der MCP-Server ist schreibgeschützt. Ein Client kann Ihre Daten durchsuchen und lesen, aber nichts ändern. Ein Schlüssel oder eine Verbindung erhält die fünfzehn Werkzeuge unten, und sechzehn, wenn die Websuche für Ihre Organisation eingeschaltet ist. Eine Person sieht nur die Werkzeuge für die Daten, die ihre Rolle sie lesen lässt.
 
 | Werkzeug | Funktion |
 |---|---|
@@ -286,9 +286,10 @@ Der MCP-Server ist schreibgeschützt. Ein Client kann Ihre Daten durchsuchen und
 | `get_document` | Liest ein Dokument der Wissensdatenbank |
 | `list_help_topics` | Listet die Seiten und Abschnitte des Benutzerhandbuchs auf |
 | `read_help_section` | Liest eine Seite oder einen Abschnitt des Benutzerhandbuchs, mit seinem Link |
+| `find_setting` | Findet die Einstellungsseiten, die eine Einstellung am wahrscheinlichsten enthalten, mit ihrem Menüpfad, den Wörtern der Frage, die jede nicht erwähnt, ob die Person sie öffnen und ändern kann, und dem Recht, das sie braucht |
 | `web_search` | Sucht im Web, wenn die Websuche für Ihre Organisation eingeschaltet ist |
 
-Wenn sich ein Client verbindet, teilt der Server ihm mit, welchen Arbeitsbereich er liest, dass er nur liest, dass er mit den Rechten der Person hinter dem Schlüssel oder der Verbindung liest, wie er sucht (Kostenstellen, Kalender, Dimensionen und Mitwirkende eingeschlossen), wo er die Wechselkurse liest und welche Daten er nicht liest (das Audit-Protokoll und KI-Agenten). Rollen und Einstellungen des Datenzugriffs liest er nur für eine Person, die Benutzer verwaltet und Zugriff auf alle Daten hat. Außerdem weist er den Client an, Fragen zur Bedienung von Kadratis anhand des Benutzerhandbuchs zu beantworten.
+Wenn sich ein Client verbindet, teilt der Server ihm mit, welchen Arbeitsbereich er liest, dass er nur liest, dass er mit den Rechten der Person hinter dem Schlüssel oder der Verbindung liest, wie er sucht (Kostenstellen, Kalender, Dimensionen und Mitwirkende eingeschlossen), wo er die Wechselkurse liest und welche Daten er nicht liest (das Audit-Protokoll und KI-Agenten). Rollen und Einstellungen des Datenzugriffs liest er nur für eine Person, die Benutzer verwaltet und Zugriff auf alle Daten hat. Außerdem weist er den Client an, mit `find_setting` nachzusehen, wo eine Einstellung festgelegt wird, und Fragen zur Bedienung von Kadratis anhand des Benutzerhandbuchs zu beantworten.
 
 Ein Aufruf, den der Server ablehnt, kommt mit seiner Ursache zurück, damit der Assistent sie erklären kann: ein unbekanntes Werkzeug, ein Werkzeug, das Daten ändern würde, ein Werkzeug, das der Schlüssel nicht erlaubt, oder Daten, die die Person nicht lesen darf.
 
@@ -303,7 +304,7 @@ Das **MCP-Protokoll**, eingeklappt am Ende der Seite, listet jeden Werkzeugaufru
 - **Ergebnis**: **Erfolgreich**, **Abgelehnt** oder **Fehlgeschlagen**, mit der Ursache neben einer Ablehnung oder einem Fehler (zum Beispiel *Der Server ist schreibgeschützt*, *Der Schlüssel erlaubt dieses Tool nicht*, *Widerrufener Schlüssel*)
 - **Dauer**: ein Strich, wenn sie unbekannt ist
 
-Filtern Sie die Liste nach **Person**, **Schlüssel oder Verbindung**, **Ergebnis** und **Zeitraum** (letzte 24 Stunden, letzte 7 Tage, letzte 30 Tage oder gesamter Zeitraum). Sie zeigt 25 Aufrufe pro Seite. Mit **Zurück** und **Weiter** wechseln Sie zwischen den Seiten.
+Filtern Sie die Liste nach **Person**, **Schlüssel oder Verbindung** und **Ergebnis**, jeweils mit einem oder mehreren angehakten Werten, und nach **Zeitraum** (letzte 24 Stunden, letzte 7 Tage, letzte 30 Tage oder gesamter Zeitraum). Sie zeigt 25 Aufrufe pro Seite. Mit **Zurück** und **Weiter** wechseln Sie zwischen den Seiten.
 
 Klicken Sie auf eine Zeile, um die Argumente des Aufrufs zu sehen, gekürzt. Bei einer Ablehnung oder einem Fehler zeigt die Zeile den Grund; die vollständige Ursache sehen die Person, die den Aufruf gemacht hat, und ein Administrator. Geheime Werte erscheinen als *Ausgeblendet*.
 

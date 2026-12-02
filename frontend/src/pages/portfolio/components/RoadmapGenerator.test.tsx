@@ -21,7 +21,14 @@ vi.mock('../../../auth/AuthContext', () => ({
       resource === 'portfolio_projects' && level === 'contributor' && auth.contributor,
   }),
 }));
-vi.mock('./PortfolioGantt', () => ({ PortfolioGantt: () => null }));
+// The Gantt records the rows it is given.
+const gantt = vi.hoisted(() => ({ names: [] as string[] }));
+vi.mock('./PortfolioGantt', () => ({
+  PortfolioGantt: ({ projects }: { projects: Array<{ name: string }> }) => {
+    gantt.names = projects.map((project) => project.name);
+    return null;
+  },
+}));
 
 import RoadmapGenerator from './RoadmapGenerator';
 
@@ -278,5 +285,60 @@ describe('RoadmapGenerator', () => {
     expect(text).toBe('Failed to apply roadmap dates');
     expect(text).not.toMatch(/request/i);
     expect(text).not.toMatch(/Project:/);
+  });
+
+  it('narrows the Gantt to the projects of any category, stream and source ticked', async () => {
+    const row = (projectId: string, projectName: string, categoryId: string, streamId: string, sourceId: string) => ({
+      ...generated.schedule[0], projectId, projectName, categoryId, streamId, sourceId,
+    });
+    api.post.mockResolvedValue({
+      data: {
+        ...generated,
+        schedule: [
+          row('p-net', 'Network', 'cat-infra', 'st-run', 'so-plan'),
+          row('p-portal', 'Portal', 'cat-apps', 'st-grow', 'so-plan'),
+          row('p-crm', 'CRM', 'cat-other', 'st-grow', 'so-ask'),
+        ],
+        reservations: [],
+      },
+    });
+    const names: Record<string, Array<{ id: string; name: string }>> = {
+      '/portfolio/classification/categories': [{ id: 'cat-infra', name: 'Infrastructure' }, { id: 'cat-apps', name: 'Applications' }, { id: 'cat-other', name: 'Other' }],
+      '/portfolio/classification/streams': [{ id: 'st-run', name: 'Run' }, { id: 'st-grow', name: 'Growth' }],
+      '/portfolio/classification/sources': [{ id: 'so-plan', name: 'Strategic plan' }, { id: 'so-ask', name: 'Business request' }],
+    };
+    api.get.mockImplementation((async (url: string) => ({ data: names[url] ?? [] })) as never);
+    await i18n.loadNamespaces(['portfolio', 'common']);
+    await i18n.changeLanguage('en');
+    renderGenerator();
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    await screen.findAllByRole('link', { name: 'Network' });
+    const shown = () => [...gantt.names].sort();
+    const field = (key: string) => screen.getByRole('combobox', { name: i18n.t(key), hidden: true });
+    const tick = (name: string) => fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name }));
+    const close = () => fireEvent.keyDown(screen.getByRole('combobox', { name: i18n.t('common:selects.multiChoiceSearch') }), { key: 'Escape' });
+    expect(shown()).toEqual(['CRM', 'Network', 'Portal']);
+    expect(field('portfolio:planning.filters.category').textContent).toBe(i18n.t('portfolio:planning.filters.allCategories'));
+
+    fireEvent.mouseDown(field('portfolio:planning.filters.category'));
+    tick('Infrastructure');
+    tick('Applications');
+    close();
+    expect(field('portfolio:planning.filters.category').textContent).toBe('Infrastructure, Applications');
+    expect(shown()).toEqual(['Network', 'Portal']);
+
+    fireEvent.mouseDown(field('portfolio:reports.weekly.filters.stream'));
+    tick('Growth');
+    close();
+    expect(shown()).toEqual(['Portal']);
+
+    fireEvent.mouseDown(field('portfolio:reports.weekly.filters.stream'));
+    tick(i18n.t('portfolio:reports.weekly.filters.allStreams'));
+    close();
+    fireEvent.mouseDown(field('portfolio:reports.weekly.filters.source'));
+    tick('Strategic plan');
+    tick('Business request');
+    close();
+    expect(shown()).toEqual(['Network', 'Portal']);
   });
 });

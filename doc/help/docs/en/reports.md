@@ -65,10 +65,10 @@ Every column or metric picker offers the budget columns your organisation shows,
 
 The budget reports (**Top lines**, **Top increase / decrease**, **Budget comparison**, **Budget column comparison**, **Consolidation accounts** and **Analytics dimensions**), **Staffing by month** and **Cost per FTE** can be narrowed to one part of the budget with these filters:
 
-- **Cost center**: pick a cost center or a group. A group includes everything below it, disabled cost centers included, since their lines still belong to the group. **All cost centers** removes the filter. See [Cost centers](cost-centers.md).
-- **Run or build**: **All**, **Run**, **Build**, or **Not set** for the lines that have neither.
+- **Cost center**: tick one or more cost centers or groups. A ticked group includes everything below it, disabled cost centers included, since their lines still belong to the group. **All cost centers** removes the filter. See [Cost centers](cost-centers.md).
+- **Run or build**: tick **Run**, **Build** or **Not set** (the lines that have neither), alone or together. **All** removes the filter.
 - **Lines**: **All lines** or **Lines with FTE**. **Lines with FTE** keeps the lines that declare FTE in at least one budget column of any year. It works with both measures. An Amount report narrowed to **Lines with FTE** compares, for example, the Budget and Actual amounts of staffing lines. The Actual amount covers the whole line.
-- **Analytics dimensions**: one filter per dimension, named after it. The default dimension shows as **Analytics dimension** until it is renamed. Pick a value, **No value** for the lines without a value on that dimension, or **All** to remove the filter. Each filter offers the values the report's lines hold. See [Analytics dimensions](analytics.md).
+- **Analytics dimensions**: one filter per dimension, named after it. The default dimension shows as **Analytics dimension** until it is renamed. Tick one or more values, and **No value** for the lines without a value on that dimension. **All** removes the filter. Each filter offers the values the report's lines hold. See [Analytics dimensions](analytics.md).
 
 When the filters appear:
 
@@ -81,7 +81,7 @@ When the filters appear:
 How they work:
 
 - The filters apply before any total. Amounts, shares, charts and totals cover the kept lines only.
-- Filters on several dimensions combine: a line must match each of them.
+- Within one filter, a line matches if it matches any ticked value. Filters combine: a line must match each of them.
 - The lists of lines, accounts and values to exclude keep offering every line.
 - Closed, an exclusion field names what it leaves out, and ends with **+N** when the names do not fit. Open, it lists the excluded items first, under a search field.
 - The page address keeps the filters (`?costCenter=`, `?runBuild=`, `?fte=with` and `?analytics=`), so a bookmarked or shared link opens the report already narrowed. A link that names a dimension since disabled or deleted ignores that part.
@@ -592,7 +592,7 @@ Kadratis builds the table file from the same figures as the screen, with the fil
 - **Values**: amounts carry their cents, FTE and days their decimals, shares are percentages. The screen rounds them for reading; the file keeps the values, so a sum in Excel matches the report.
 - **Order**: the rows come in the report's own order. A sort you click in a column header stays on the screen.
 - **Language**: the headers, the group names ("No cost center") and the dates follow the language of your screen. A CSV file also takes that language's separator and decimal mark (see [CSV and Excel files](csv-files.md)).
-- **Excel**: one sheet per table, with the total rows in bold after the data. A sort or a filter in Excel leaves the totals in place. A last sheet, **Parameters**, lists the filters applied, the date and time of the export in your time zone, and your name.
+- **Excel**: one sheet per table, with the total rows in bold after the data. A sort or a filter in Excel leaves the totals in place. A last sheet, **Parameters**, lists the filters applied with every value ticked, the date and time of the export in your time zone, and your name.
 - **Limited data access**: for a person with limited [data access](data-access.md), the file counts the lines they see and holds no total row. The **Parameters** sheet says **Computed on your access**.
 
 Every table export is recorded in the [audit log](audit-log.md).

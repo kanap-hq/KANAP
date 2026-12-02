@@ -3866,5 +3866,38 @@
     },
     "loadFailed": "Could not load the security settings.",
     "saveFailed": "The setting could not be saved."
+  },
+  "configurationFile": {
+    "title": "Configuration file",
+    "rule": "The configuration file is master: to set a value on the screen, remove its line from the file and restart {{product}}. The file values are those read at start, on {{date}}.",
+    "filter": "Filter the variables",
+    "filterPlaceholder": "Name or description",
+    "noMatch": "No variable matches “{{query}}”.",
+    "set": "Set",
+    "notSet": "Not set",
+    "source": {
+      "file": "Set in the file",
+      "database": "Set on the screen",
+      "default": "Default value"
+    },
+    "formerName": "Former name of {{name}}, still read.",
+    "domains": {
+      "deployment": "Deployment",
+      "addresses": "Addresses and browser origins",
+      "auth": "Sign-in and tokens",
+      "security": "Protections",
+      "database": "Database",
+      "process": "Processes and logs",
+      "storage": "File storage",
+      "email": "Email",
+      "entra": "Microsoft Entra ID",
+      "ai": "Artificial intelligence",
+      "billing": "Billing",
+      "trial": "Trials and sample data",
+      "feeds": "Technology catalog and vulnerabilities",
+      "exchange-rates": "Exchange rates",
+      "imports": "Imports"
+    },
+    "loadFailed": "Could not load the configuration file."
   }
 }

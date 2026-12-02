@@ -42,10 +42,10 @@ Les contributeurs sont affichés sous forme de cartes regroupées par équipe.
 - **Charge projet moyenne** : Temps projet mensuel moyen calculé à partir des entrées saisies sur les 6 derniers mois, lorsque des données sont disponibles
 
 **Filtrage** :
-- Utilisez le menu déroulant **Filtrer par équipe** pour n'afficher que les contributeurs d'une équipe spécifique
-- Sélectionnez **Non assigné** pour voir les contributeurs qui n'ont pas encore été assignés à une équipe
-- Sélectionnez **Toutes les équipes** pour voir tout le monde
-- Utilisez le menu déroulant **Filtrer par type de contrat** à côté pour n'afficher que les internes, que les externes, etc. Les deux filtres se combinent et s'appliquent aussi bien à la liste qu'à la matrice de compétences. L'organigramme dispose de ses propres paramètres, car une ligne hiérarchique traverse les équipes.
+- Utilisez le champ **Filtrer par équipe** pour n'afficher que les contributeurs des équipes que vous cochez
+- Cochez **Non affectés** pour inclure les contributeurs qui n'ont pas encore été affectés à une équipe
+- Cochez **Toutes les équipes** pour voir tout le monde
+- Utilisez le champ **Filtrer par type de contrat** à côté pour n'afficher que les internes, que les externes, ou plusieurs types de contrat ensemble. Les deux filtres se combinent et s'appliquent aussi bien à la liste qu'à la matrice de compétences. L'organigramme dispose de ses propres paramètres, car une ligne hiérarchique traverse les équipes.
 
 **Groupes d'équipes** :
 - Chaque équipe est affichée comme une carte repliable avec un badge de nombre de membres
@@ -76,12 +76,12 @@ Les catalogues sont en général plus longs que les équipes, c'est pourquoi les
 **Réduire la grille** :
 - La grille démarre sur les compétences que les personnes possèdent réellement. **Afficher les compétences non utilisées** ramène le reste du catalogue, utile quand vous préparez un plan de formation plutôt que vous ne lisez l'existant
 - Chaque catégorie de compétences dispose d'une pastille au-dessus de la grille. Désactivez une catégorie pour la retirer
-- Le filtre par équipe restreint les personnes, et les comptes de couverture suivent : filtrez sur une équipe et vous lisez la couverture de cette équipe
+- Le filtre par équipe restreint les personnes, et les comptes de couverture suivent : cochez une équipe et vous lisez la couverture de cette équipe
 - Les pastilles de catégorie comme l'interrupteur des compétences non utilisées sont mémorisés dans votre navigateur
 
 **Agir sur ce que vous voyez** :
 - Cliquez sur un contributeur pour ouvrir son onglet **Compétences**, où les niveaux se modifient
-- **Exporter**, à côté d'**Ajouter un contributeur** en haut de la page, télécharge ce qui est affiché dans un fichier CSV ou Excel, disposé dans le même sens, les niveaux en chiffres, avec les comptes de couverture en dernière ligne. Le fichier Excel ajoute une feuille **Paramètres** avec les filtres. Utile pour les revues de compétences et les plans de formation
+- **Exporter**, à côté d'**Ajouter un contributeur** en haut de la page, télécharge ce qui est affiché dans un fichier CSV ou Excel, disposé dans le même sens, les niveaux en chiffres, avec les comptes de couverture en dernière ligne. Le fichier Excel ajoute une feuille **Paramètres** qui nomme chaque équipe et chaque type de contrat cochés. Utile pour les revues de compétences et les plans de formation
 
 ---
 

@@ -573,7 +573,92 @@ async function testLineAfterTheLockRefused() {
   });
 }
 
+/**
+ * A destination holds amounts when one of its months is not zero, even when they add up to zero: the
+ * answer says it (`destinationHasAmounts`) by the rule that keeps it without overwrite, so the screen
+ * counts it as replaced with overwrite. An empty destination does not hold amounts.
+ */
+async function testDestinationMonthsAddingUpToZero() {
+  await inRolledBackTransaction(async (runner) => {
+    const w = await seedWorld(runner, 'copy-offset');
+    const offset = await seedItem(runner, 'opex', w.tenantId, 4, 'Offset');
+    await seedYear(runner, 'opex', w.tenantId, offset, YEAR, '30', 'default');
+    const next = await seedVersion(runner, 'opex', w.tenantId, offset, NEXT, 'monthly');
+    await seedMonths(runner, 'opex', w.tenantId, next, NEXT, { planned: ['100', '-100', ...repeat('0', 10)] });
+    const body = { scope: 'opex', sourceYear: YEAR, destinationYear: NEXT, amounts: AMOUNTS };
+    const amountsOf = (results: any[], name: string) => byName(results)[name].amounts;
+
+    const kept = await copy(runner, { ...body, overwrite: false, dryRun: true });
+    assert.deepEqual(
+      [amountsOf(kept.results, 'Offset').destinationHasAmounts, amountsOf(kept.results, 'Offset').currentDestinationValue, amountsOf(kept.results, 'Offset').skip],
+      [true, 0, 'destination_filled'],
+      'without overwrite: months that add up to zero are kept',
+    );
+    assert.equal(amountsOf(kept.results, 'Manual').destinationHasAmounts, false, 'no destination version: no amount');
+    assert.equal(amountsOf(kept.results, 'Filled').destinationHasAmounts, true);
+
+    const replaced = await copy(runner, { ...body, overwrite: true, dryRun: true });
+    const line = amountsOf(replaced.results, 'Offset');
+    assert.deepEqual([line.destinationHasAmounts, line.currentDestinationValue, line.skip, line.newValue], [true, 0, null, 360], 'with overwrite: replaced');
+    assert.equal(amountsOf(replaced.results, 'Manual').destinationHasAmounts, false);
+
+    const done = await copy(runner, { ...body, overwrite: true });
+    assert.equal(amountsOf(done.results, 'Offset').destinationHasAmounts, true, 'the copy answers as its preview');
+    assert.deepEqual(await budgetOf(runner, 'opex', offset, NEXT), repeat('30.00', 12));
+  });
+}
+
+/**
+ * The preview of a clear (`dryRun`) judges each line as the clear does: a column holds amounts when one
+ * of its months is not zero, even when they add up to zero (`columnHasAmounts`). It writes nothing,
+ * takes no lock and logs nothing; the clear then counts what its preview counted.
+ */
+async function testClearPreviewJudgesAsTheClear() {
+  await inRolledBackTransaction(async (runner) => {
+    const w = await seedWorld(runner, 'clear-preview');
+    const offset = await seedItem(runner, 'opex', w.tenantId, 4, 'Offset');
+    const offsetVersion = await seedVersion(runner, 'opex', w.tenantId, offset, YEAR, 'monthly');
+    await seedMonths(runner, 'opex', w.tenantId, offsetVersion, YEAR, { planned: ['100', '-100', ...repeat('0', 10)] });
+    const empty = await seedItem(runner, 'opex', w.tenantId, 5, 'Empty');
+    await seedYear(runner, 'opex', w.tenantId, empty, YEAR, '0', 'default');
+    const audit = captureAudit();
+    const clear = (dryRun: boolean) => operations(audit).clearBudgetColumns({ scope: 'all', year: YEAR, column: 'budget', dryRun } as any, null, { manager: runner.manager });
+
+    const { result: preview, statements } = await statementsOf(runner, () => clear(true));
+    const lines = byName((preview as any).results);
+    assert.deepEqual(
+      [lines.Offset?.columnHasAmounts, lines.Offset?.columnValue, lines.Offset?.nature, lines.Empty?.columnHasAmounts],
+      [true, 0, 'opex', false],
+      'months that add up to zero hold amounts; zero months hold none',
+    );
+    assert.equal(lines['Next only'], undefined, 'a line without a version of the year is not listed');
+    await runner.query(`UPDATE spend_items SET currency = 'USD' WHERE id = $1`, [empty]);
+    const priced = byName(((await clear(true)) as any).results);
+    assert.deepEqual([priced.Offset.currency, priced.Empty.currency, priced.Equipment.currency], ['EUR', 'USD', 'EUR'], 'each line in its own currency');
+    assert.deepEqual((preview as any).summary, { totalItems: 7, cleared: 5, skipped: 2, errors: 0 });
+    assert.equal(statements.filter((sql) => /advisory|FOR UPDATE|FOR NO KEY UPDATE|INSERT|UPDATE |DELETE/i.test(sql)).length, 0, 'no lock, no write');
+    assert.equal(audit.entries.length, 0, 'no audit entry');
+    assert.deepEqual(await budgetOf(runner, 'opex', offset, YEAR), ['100.00', '-100.00', ...repeat('0.00', 10)]);
+
+    // The flag is true or false: any other value is refused, and nothing is cleared.
+    for (const dryRun of ['false', 0, null, 'true']) {
+      await assert.rejects(
+        () => underSavepoint(runner, () => clear(dryRun as never)),
+        (err: unknown) => err instanceof BadRequestException && (err.getResponse() as any).code === 'INVALID_DRY_RUN',
+        `dryRun ${JSON.stringify(dryRun)} is refused`,
+      );
+    }
+    assert.deepEqual(await budgetOf(runner, 'opex', offset, YEAR), ['100.00', '-100.00', ...repeat('0.00', 10)], 'nothing cleared by a refused flag');
+
+    const done = await clear(false);
+    assert.deepEqual(done.summary, (preview as any).summary, 'the clear counts what its preview counted');
+    assert.deepEqual(await budgetOf(runner, 'opex', offset, YEAR), repeat('0.00', 12), 'the offset line is cleared');
+  });
+}
+
 void runSpecs('budget-copy.integration.spec', [
+  ['the preview of a clear judges each line as the clear does', testClearPreviewJudgesAsTheClear],
+  ['a destination whose months add up to zero holds amounts', testDestinationMonthsAddingUpToZero],
   ['a real copy answers what its preview answered', testRealCopyAnswersAsPreview],
   ['a line entering the scope after the lock is refused', testLineAfterTheLockRefused],
   ['all copies both natures, one lock, BL numbers', testAllCopiesBothNatures],

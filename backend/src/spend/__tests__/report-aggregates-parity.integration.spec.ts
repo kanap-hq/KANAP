@@ -386,7 +386,7 @@ function filterStates(env: Env, allRows: Row[]): FilterState[] {
     states.push({
       name,
       criteria: { costCenterIds: null, runBuild: null, analytics: null, ...criteria },
-      picks: { costCenterIds: null, runBuild: null, analytics: [], ...picks },
+      picks: { costCenterIds: null, runBuild: [], analytics: [], ...picks },
     });
   };
   add('no filter', {}, {});
@@ -404,15 +404,27 @@ function filterStates(env: Env, allRows: Row[]): FilterState[] {
   }
   if (group) add('cost center group', { costCenterIds: env.descendants(group) }, { costCenterIds: Array.from(env.descendants(group)) });
   if (used) add('cost center', { costCenterIds: env.descendants(used) }, { costCenterIds: Array.from(env.descendants(used)) });
-  for (const runBuild of ['run', 'build', 'none'] as const) add(`run or build ${runBuild}`, { runBuild }, { runBuild });
+  // Two nodes: the group and a used leaf outside it (or the leaf alone), their subtrees' union.
+  const outside = group ? mostFrequent(lineCenters.filter((c) => !env.descendants(group!).has(c))) : null;
+  if (group && outside) {
+    const union = new Set([...env.descendants(group), ...env.descendants(outside)]);
+    add('two cost centers', { costCenterIds: union }, { costCenterIds: Array.from(union) });
+  }
+  for (const runBuild of ['run', 'build', 'none'] as const) add(`run or build ${runBuild}`, { runBuild: [runBuild] }, { runBuild: [runBuild] });
+  add('run or build run, none', { runBuild: ['run', 'none'] }, { runBuild: ['run', 'none'] });
   const axis = env.axes.defaultAxisId && env.axes.enabled.includes(env.axes.defaultAxisId) ? env.axes.defaultAxisId : env.axes.enabled[0];
   if (axis) {
     const value = mostFrequent(allRows.map((row) => row.analytics_value_ids?.[axis]));
-    if (value) add('dimension value', { analytics: new Map([[axis, value]]) }, { analytics: [[axis, value]] });
+    if (value) add('dimension value', { analytics: new Map([[axis, [value]]]) }, { analytics: [[axis, [value]]] });
     const other = env.axes.enabled.find((id) => id !== axis) ?? axis;
-    add('dimension without value', { analytics: new Map([[other, 'none']]) }, { analytics: [[other, 'none']] });
+    add('dimension without value', { analytics: new Map([[other, ['none']]]) }, { analytics: [[other, ['none']]] });
+    const second = mostFrequent(allRows.map((row) => row.analytics_value_ids?.[axis]).filter((id) => id !== value));
+    if (value && second) {
+      add('two dimension values', { analytics: new Map([[axis, [value, second]]]) }, { analytics: [[axis, [value, second]]] });
+      add('a dimension value or none', { analytics: new Map([[axis, [second, 'none']]]) }, { analytics: [[axis, [second, 'none']]] });
+    }
     if (group && value) {
-      add('group, run, value', { costCenterIds: env.descendants(group), runBuild: 'run', analytics: new Map([[axis, value]]) }, { costCenterIds: Array.from(env.descendants(group)), runBuild: 'run', analytics: [[axis, value]] });
+      add('group, run, value', { costCenterIds: env.descendants(group), runBuild: ['run'], analytics: new Map([[axis, [value]]]) }, { costCenterIds: Array.from(env.descendants(group)), runBuild: ['run'], analytics: [[axis, [value]]] });
     }
   }
   return states;

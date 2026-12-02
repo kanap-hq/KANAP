@@ -58,25 +58,25 @@ function reportValue(row: Row, year: number, metric: string): number {
 
 export type BudgetRowCriteria = {
   costCenterIds: Set<string> | null;
-  runBuild: 'run' | 'build' | 'none' | null;
-  analytics?: ReadonlyMap<string, string> | null;
+  /** Any of these kinds of spend; empty or null: every line. */
+  runBuild: ReadonlyArray<'run' | 'build' | 'none'> | null;
+  /** Per dimension, any of these values (`none`: holding none). */
+  analytics?: ReadonlyMap<string, readonly string[]> | null;
 };
 
-/** `filterBudgetRows` (BudgetReportFilters.tsx). */
+/** `filterBudgetRows` (BudgetReportFilters.tsx), with several values per filter: any of them. */
 export function filterBudgetRows<T extends Row>(rows: T[], criteria: BudgetRowCriteria): T[] {
-  const { costCenterIds, runBuild } = criteria;
+  const { costCenterIds } = criteria;
+  const runBuild = criteria.runBuild && criteria.runBuild.length > 0 ? criteria.runBuild : null;
   const analytics = criteria.analytics && criteria.analytics.size > 0 ? Array.from(criteria.analytics) : null;
+  const holds = (picks: readonly string[], value: string | null) => picks.some((pick) => (pick === 'none' ? value === null : value === pick));
   if (!costCenterIds && !runBuild && !analytics) return rows;
   return rows.filter((row) => {
     if (costCenterIds && !(row.cost_center_id && costCenterIds.has(row.cost_center_id))) return false;
-    if (runBuild) {
-      const value = row.run_build || null;
-      if (runBuild === 'none' ? value !== null : value !== runBuild) return false;
-    }
+    if (runBuild && !holds(runBuild, row.run_build || null)) return false;
     if (analytics) {
-      for (const [axisId, pick] of analytics) {
-        const value = row.analytics_value_ids?.[axisId] || null;
-        if (pick === 'none' ? value !== null : value !== pick) return false;
+      for (const [axisId, picks] of analytics) {
+        if (!holds(picks, row.analytics_value_ids?.[axisId] || null)) return false;
       }
     }
     return true;

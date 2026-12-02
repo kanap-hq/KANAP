@@ -6,7 +6,7 @@ import type { SettingsPageEntry } from './types';
  * the Administrator role with access to all data sets them on the organisation host; in the cloud,
  * the platform administrator on the platform host (`isInstallationOperator`, `pages/admin/adminMenu.ts`).
  */
-const installationOperator = byMode({ onprem: allOf(administrator, fullDataAccess), cloud: platformAdmin });
+export const INSTALLATION_OPERATOR = byMode({ onprem: allOf(administrator, fullDataAccess), cloud: platformAdmin });
 
 export const INSTALLATION_SETTINGS_PAGES: SettingsPageEntry[] = [
   {
@@ -17,7 +17,8 @@ export const INSTALLATION_SETTINGS_PAGES: SettingsPageEntry[] = [
     labelKey: 'nav:sidebar.admin.email',
     menuKeys: ['nav:workspaces.admin', 'nav:sidebar.admin.sections.installation'],
     settingKeys: [
-      'admin:emailSettings.choice.label',
+      'admin:emailSettings.choice.smtp',
+      'admin:emailSettings.choice.resend',
       'admin:emailSettings.smtp.host',
       'admin:emailSettings.smtp.port',
       'admin:emailSettings.smtp.secure',
@@ -25,8 +26,8 @@ export const INSTALLATION_SETTINGS_PAGES: SettingsPageEntry[] = [
       'admin:emailSettings.smtp.from',
       'admin:emailSettings.resend.key',
     ],
-    open: installationOperator,
-    change: installationOperator,
+    open: INSTALLATION_OPERATOR,
+    change: INSTALLATION_OPERATOR,
     availability: { cloud: ['platform'], onprem: ['organization'] },
     doc: { page: 'email' },
   },
@@ -38,13 +39,15 @@ export const INSTALLATION_SETTINGS_PAGES: SettingsPageEntry[] = [
     labelKey: 'nav:sidebar.admin.security',
     menuKeys: ['nav:workspaces.admin', 'nav:sidebar.admin.sections.installation'],
     settingKeys: [
+      'admin:securitySettings.sessionsSection',
       'admin:securitySettings.sessionIdle',
       'admin:securitySettings.passwordResetLink',
       'admin:securitySettings.invitationLink',
+      'admin:securitySettings.retentionSection',
       'admin:securitySettings.signInEvents',
     ],
-    open: installationOperator,
-    change: installationOperator,
+    open: INSTALLATION_OPERATOR,
+    change: INSTALLATION_OPERATOR,
     availability: { cloud: ['platform'], onprem: ['organization'] },
     doc: { page: 'security' },
   },
@@ -61,9 +64,28 @@ export const INSTALLATION_SETTINGS_PAGES: SettingsPageEntry[] = [
       'admin:scheduledTasks.columns.lastRun',
       'admin:scheduledTasks.actions.runNow',
     ],
-    open: installationOperator,
-    change: installationOperator,
+    open: INSTALLATION_OPERATOR,
+    change: INSTALLATION_OPERATOR,
     availability: { cloud: ['platform'], onprem: ['organization'] },
     doc: { page: 'scheduled-tasks' },
+  },
+  {
+    // Read only: what the application read from its configuration file at start, secrets masked.
+    id: 'ops.configuration-file',
+    scope: 'installation',
+    path: '/admin/installation/configuration-file',
+    component: 'InstallationConfigurationFilePage',
+    labelKey: 'nav:sidebar.admin.configurationFile',
+    menuKeys: ['nav:workspaces.admin', 'nav:sidebar.admin.sections.installation'],
+    settingKeys: [
+      'admin:configurationFile.source.file',
+      'admin:configurationFile.source.database',
+      'admin:configurationFile.source.default',
+      'admin:configurationFile.filter',
+    ],
+    open: INSTALLATION_OPERATOR,
+    change: INSTALLATION_OPERATOR,
+    availability: { cloud: ['platform'], onprem: ['organization'] },
+    doc: { page: 'on-premise/configuration-file' },
   },
 ];

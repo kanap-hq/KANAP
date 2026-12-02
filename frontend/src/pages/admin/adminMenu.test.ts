@@ -100,7 +100,8 @@ describe('adminMenu: the pages of the Organization right', () => {
 
   it('shows every page to the Administrator on site, Installation last', () => {
     expect(paths(context({ singleTenant: true, claims: administrator }))).toEqual([
-      ...users, ...organizationPages, '/admin/installation/email', '/admin/installation/security', '/admin/installation/scheduled-tasks', allSettings,
+      ...users, ...organizationPages, '/admin/installation/email', '/admin/installation/security', '/admin/installation/scheduled-tasks',
+      '/admin/installation/configuration-file', allSettings,
     ]);
   });
 
@@ -306,7 +307,7 @@ describe('adminMenu: All settings, the closing entry that does not count for the
   it('comes after every other entry, the Installation section included', () => {
     const shown = paths(context({ singleTenant: true, claims: administrator }));
     expect(shown[shown.length - 1]).toBe('/admin/all-settings');
-    expect(shown[shown.length - 2]).toBe('/admin/installation/scheduled-tasks');
+    expect(shown[shown.length - 2]).toBe('/admin/installation/configuration-file');
     expect(paths(context({ claims: administrator })).slice(-1)).toEqual(['/admin/all-settings']);
   });
 

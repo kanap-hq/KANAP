@@ -192,10 +192,19 @@ const natureWord = (nature: string | null) => (nature ? word(`operations.scope.$
 async function testColumnReset() {
   await inRolledBackTransaction(async (runner) => {
     const w = await seedWorld(runner);
+    // A line ended before YEAR that still has a version of YEAR: the clear empties it, the grid and the export show it.
+    const ended = await seedItem(runner, 'opex', w.tenantId, 4, 'Ended');
+    await runner.query(`UPDATE spend_items SET disabled_at = $2 WHERE id = $1`, [ended, `${YEAR - 1}-06-30T00:00:00Z`]);
+    await seedYear(runner, 'opex', w, ended, YEAR, '20', 'default');
     for (const [scope, year] of [['all', YEAR], ['opex', NEXT], ['capex', YEAR]] as Array<[R.BudgetScope, number]>) {
       const lines = R.readOperationLines(await screenAnswer(runner.manager, w, scope, R.operationLinesRequest(scope, [year], [{ id: 'current', year, metric: 'budget' }])), scope);
+      // The page's grid: those lines, then the lines the clear's preview lists and they do not hold.
+      const preview = await services().operations.clearBudgetColumns({ scope, year, column: 'budget', dryRun: true }, null, { manager: runner.manager }) as any;
+      const known = new Set(lines.map((line) => line.id));
+      const extra = preview.results.filter((line: any) => !known.has(line.itemId))
+        .map((line: any) => ({ id: line.itemId, name: line.itemName, nature: line.nature, values: { current: line.columnValue } }));
       // The grid's default order: the amount, largest first; AG Grid keeps the row order between equals.
-      const shown = lines.map((line) => ({ line, value: line.values.current ?? 0 })).sort((a, b) => b.value - a.value);
+      const shown = [...lines, ...extra].map((line) => ({ line, value: line.values.current ?? 0 })).sort((a, b) => b.value - a.value);
       const expected = [
         [word('operations.columnReset.product'), ...(scope === 'all' ? [word('operations.scope.label')] : []), fill('operations.columnReset.currentHeader', { column: 'Budget', year })],
         ...shown.map(({ line, value }) => [line.name, ...(scope === 'all' ? [natureWord(line.nature)] : []), amountText(value)]),
@@ -205,7 +214,7 @@ async function testColumnReset() {
       assert.match(out.headers['Content-Disposition'], new RegExp(`column-reset-${scope}-${year}-budget-\\d{4}-\\d{2}-\\d{2}\\.csv`));
     }
     const all = csvRows((await exportFile(runner.manager, w, 'clearColumn', { scope: 'all', year: String(YEAR), column: 'budget', format: 'csv', language: 'en' })).body());
-    assert.deepEqual(all.slice(1).map((row) => row[0]), ['Equipment', 'Manual', 'Filled', 'Automatic', 'Next only'], 'all lines, largest first');
+    assert.deepEqual(all.slice(1).map((row) => row[0]), ['Equipment', 'Manual', 'Filled', 'Ended', 'Automatic', 'Next only'], 'all lines, largest first, the ended one included');
     assert.deepEqual(all[1], ['Equipment', 'CAPEX', '12000.00']);
   });
   console.log('  column reset: the export equals the grid for all lines and each nature');

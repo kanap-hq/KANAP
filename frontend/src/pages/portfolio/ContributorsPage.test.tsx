@@ -247,17 +247,18 @@ describe('ContributorsPage contract type filter', () => {
     });
   });
 
-  const chooseEmploymentType = async (option: string) => {
-    fireEvent.mouseDown(await screen.findByText('All contract types'));
-    fireEvent.click(within(await screen.findByRole('listbox')).getByText(option));
-    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
-  };
+  const field = (name: string) => screen.getByRole('combobox', { name, hidden: true });
 
-  const chooseTeam = async (option: string) => {
-    fireEvent.mouseDown(await screen.findByText('All teams'));
-    fireEvent.click(within(await screen.findByRole('listbox')).getByText(option));
+  /** Opens a filter, ticks (or unticks) each option named, and closes it with Escape. */
+  const tick = async (name: string, ...options: string[]) => {
+    fireEvent.mouseDown(field(name));
+    const listbox = await screen.findByRole('listbox');
+    for (const option of options) fireEvent.click(within(listbox).getByRole('option', { name: option }));
+    fireEvent.keyDown(listbox, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
   };
+  const chooseEmploymentType = (...options: string[]) => tick('Filter by contract type', ...options);
+  const chooseTeam = (...options: string[]) => tick('Filter by team', ...options);
 
   it('narrows the list to one contract type', async () => {
     renderAt('/portfolio/contributors');
@@ -266,6 +267,45 @@ describe('ContributorsPage contract type filter', () => {
     expect(screen.getByText('Bob Stone')).toBeInTheDocument();
     expect(screen.queryByText('Ada Lovelace')).toBeNull();
     expect(screen.queryByText('Cleo Marsh')).toBeNull();
+  });
+
+  it('reads every type and every team while nothing is ticked, and narrows to the types ticked', async () => {
+    renderAt('/portfolio/contributors');
+    await screen.findByText('Ada Lovelace');
+    expect(field('Filter by contract type').textContent).toBe('All contract types');
+    expect(field('Filter by team').textContent).toBe('All teams');
+    await chooseEmploymentType('External', 'Freelance');
+    expect(screen.getByText('Bob Stone')).toBeInTheDocument();
+    expect(screen.queryByText('Ada Lovelace')).toBeNull();
+    await chooseEmploymentType('Internal');
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
+    expect(screen.getByText('Cleo Marsh')).toBeInTheDocument();
+    expect(screen.getByText('Bob Stone')).toBeInTheDocument();
+    // Unticking every type reads them all again.
+    await chooseEmploymentType('External', 'Freelance', 'Internal');
+    expect(field('Filter by contract type').textContent).toBe('All contract types');
+  });
+
+  it('shows each team ticked, an empty one included, and the unassigned group when ticked', async () => {
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === '/portfolio/team-members') return { data: { items: MIXED_CONTRIBUTORS } } as any;
+      if (url === '/portfolio/teams') {
+        return { data: [...TEAMS, { id: 'team-2', name: 'Security', description: null, is_active: true, member_count: 0 }] } as any;
+      }
+      if (url === '/portfolio/employment-types') return { data: EMPLOYMENT_TYPES } as any;
+      return { data: { stats: {} } } as any;
+    });
+    renderAt('/portfolio/contributors');
+    await screen.findByText('Cleo Marsh');
+    // "All teams" leaves out the empty team.
+    expect(screen.queryByText('Security')).toBeNull();
+    await chooseTeam('Security', 'Unassigned');
+    expect(screen.getByText('Security')).toBeInTheDocument();
+    expect(screen.getByText('Cleo Marsh')).toBeInTheDocument();
+    expect(screen.queryByText('Ada Lovelace')).toBeNull();
+    await chooseTeam('Infrastructure');
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
+    expect(screen.getByText('Cleo Marsh')).toBeInTheDocument();
   });
 
   it('narrows the matrix through the same filter', async () => {

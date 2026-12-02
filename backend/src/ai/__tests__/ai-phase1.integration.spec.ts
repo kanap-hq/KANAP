@@ -2186,9 +2186,10 @@ function buildToolIsolationCases(
     case 'web_search':
       return [];
 
-    // The user manual is public and holds no tenant data.
+    // The user manual is public and holds no tenant data; nor does the settings page registry.
     case 'list_help_topics':
     case 'read_help_section':
+    case 'find_setting':
       return [];
 
     case 'import_glpi_ticket':

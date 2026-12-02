@@ -52,6 +52,8 @@ export type AmountsSkip = 'no_source' | 'source_empty' | 'destination_filled';
 export type AmountsPart = {
   sourceValue: number;
   currentDestinationValue: number;
+  /** The destination column holds amounts: one month at least is not zero, whatever its total (the server's rule). */
+  destinationHasAmounts: boolean;
   newValue: number;
   skipped: boolean;
   skip: AmountsSkip | null;
@@ -118,6 +120,28 @@ export type ClearColumnResponse = {
     skipped: number;
     errors: number;
   };
+};
+
+/** One line of a clear's preview: its column as the clear reads it. */
+export type ClearColumnPreviewLine = {
+  itemId: string;
+  itemNumber: number;
+  itemName: string;
+  nature: 'opex' | 'capex';
+  /** The line's own currency: its amounts are in it. */
+  currency: string;
+  /** The column's total for the year, in the line's own currency. */
+  columnValue: number;
+  /** The clear removes amounts from the line: one month at least is not zero, whatever its total (the server's rule). */
+  columnHasAmounts: boolean;
+};
+
+export type ClearColumnPreview = ClearColumnResponse & { dryRun: true; results: ClearColumnPreviewLine[] };
+
+/** The preview of "Reset a column": a read of the lines the clear reads, judged by its rule. */
+export const previewClearBudgetColumn = async (scope: BudgetScope, operation: ClearColumnOperation): Promise<ClearColumnPreview> => {
+  const response = await api.post<ClearColumnPreview>('/budget-lines/budget-operations/clear-column', { scope, ...operation, dryRun: true });
+  return response.data;
 };
 
 /** "Reset a column" (`POST /budget-lines/budget-operations/clear-column`), on all lines or one nature. */

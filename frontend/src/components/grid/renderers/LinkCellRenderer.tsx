@@ -179,7 +179,7 @@ export function LinkCellRenderer<T = unknown>(
 
   if (!displayText) {
     return (
-      <Typography variant="body2" color="text.secondary" sx={alignSx}>
+      <Typography variant="body2" color="text.secondary" sx={{ fontSize: 'inherit', lineHeight: 'inherit', ...alignSx }}>
         {emptyText}
       </Typography>
     );

@@ -268,7 +268,7 @@ claude mcp add --transport http kadratis https://acme.kadratis.com/api/ai/mcp --
 
 ### Outils disponibles
 
-Le serveur MCP est en lecture seule. Un client peut rechercher et lire vos données, sans rien pouvoir modifier. Une clé ou une connexion dispose des quatorze outils ci-dessous, et de quinze lorsque la recherche web est activée pour votre organisation. Une personne ne voit que les outils des données que son rôle lui permet de lire.
+Le serveur MCP est en lecture seule. Un client peut rechercher et lire vos données, sans rien pouvoir modifier. Une clé ou une connexion dispose des quinze outils ci-dessous, et de seize lorsque la recherche web est activée pour votre organisation. Une personne ne voit que les outils des données que son rôle lui permet de lire.
 
 | Outil | Ce qu'il fait |
 |---|---|
@@ -286,9 +286,10 @@ Le serveur MCP est en lecture seule. Un client peut rechercher et lire vos donn�
 | `get_document` | Lit un document de la base de connaissances |
 | `list_help_topics` | Liste les pages et les sections du manuel utilisateur |
 | `read_help_section` | Lit une page ou une section du manuel utilisateur, avec son lien |
+| `find_setting` | Trouve les pages de paramètres les plus susceptibles de contenir un paramètre, avec leur chemin de menu, les mots de la question que chacune ne mentionne pas, si la personne peut l'ouvrir et la modifier, et le droit qu'il lui faut |
 | `web_search` | Recherche sur le web, lorsque la recherche web est activée pour votre organisation |
 
-Lorsqu'un client se connecte, le serveur lui indique quel espace de travail il lit, qu'il ne fait que lire, qu'il lit avec les droits de la personne derrière la clé ou la connexion, comment rechercher (centres de coûts, calendriers, dimensions et contributeurs compris), où lire les taux de change, et quelles données il ne lit pas (journal d'audit et agents IA). Il ne lit les rôles et les paramètres d'accès aux données que pour une personne qui administre les utilisateurs et accède à toutes les données. Il lui indique aussi de répondre aux questions sur l'utilisation de Kadratis à partir du manuel utilisateur.
+Lorsqu'un client se connecte, le serveur lui indique quel espace de travail il lit, qu'il ne fait que lire, qu'il lit avec les droits de la personne derrière la clé ou la connexion, comment rechercher (centres de coûts, calendriers, dimensions et contributeurs compris), où lire les taux de change, et quelles données il ne lit pas (journal d'audit et agents IA). Il ne lit les rôles et les paramètres d'accès aux données que pour une personne qui administre les utilisateurs et accède à toutes les données. Il lui indique aussi de chercher où se règle un paramètre avec `find_setting`, et de répondre aux questions sur l'utilisation de Kadratis à partir du manuel utilisateur.
 
 Un appel refusé par le serveur revient avec sa cause, pour que l'assistant puisse l'expliquer : un outil inconnu, un outil qui modifierait des données, un outil que la clé n'autorise pas, ou des données que la personne ne peut pas lire.
 
@@ -303,7 +304,7 @@ Le **Journal MCP**, replié en bas de la page, liste chaque appel d'outil fait p
 - **Résultat** : **Réussi**, **Refusé** ou **Échoué**, avec la cause à côté d'un refus ou d'un échec (par exemple *Le serveur est en lecture seule*, *La clé n'autorise pas cet outil*, *Clé révoquée*)
 - **Durée** : un tiret quand elle est inconnue
 
-Filtrez la liste par **Personne**, **Clé ou connexion**, **Résultat** et **Période** (dernières 24 heures, 7 derniers jours, 30 derniers jours ou toute la période). Elle affiche 25 appels par page. Utilisez **Précédent** et **Suivant** pour passer d'une page à l'autre.
+Filtrez la liste par **Personne**, **Clé ou connexion** et **Résultat**, chacun avec une ou plusieurs valeurs cochées, et par **Période** (dernières 24 heures, 7 derniers jours, 30 derniers jours ou toute la période). Elle affiche 25 appels par page. Utilisez **Précédent** et **Suivant** pour passer d'une page à l'autre.
 
 Cliquez sur une ligne pour voir les arguments envoyés par l'appel, raccourcis. Pour un refus ou un échec, la ligne montre sa raison ; sa cause complète s'affiche pour l'auteur de l'appel et pour un Administrator. Les valeurs secrètes apparaissent comme *Masqué*.
 

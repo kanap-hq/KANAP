@@ -170,6 +170,7 @@ plugins:
             "Installation Example (Ubuntu)": "Exemple d'installation (Ubuntu)"
             "AI-Assisted Installation": "Installation assistée par IA"
             Configuration: Configuration
+            Configuration file: Fichier de configuration
             Operations: Opérations
             Microsoft Entra SSO: Microsoft Entra SSO
             "AI models": "Modèles IA"
@@ -271,6 +272,7 @@ plugins:
             "Installation Example (Ubuntu)": "Installationsbeispiel (Ubuntu)"
             "AI-Assisted Installation": "KI-gestützte Installation"
             Configuration: Konfiguration
+            Configuration file: Konfigurationsdatei
             Operations: Betrieb
             Microsoft Entra SSO: Microsoft Entra SSO
             "AI models": "KI-Modelle"
@@ -372,6 +374,7 @@ plugins:
             "Installation Example (Ubuntu)": "Ejemplo de instalación (Ubuntu)"
             "AI-Assisted Installation": "Instalación asistida por IA"
             Configuration: Configuración
+            Configuration file: Archivo de configuración
             Operations: Operaciones
             Microsoft Entra SSO: Microsoft Entra SSO
             "AI models": "Modelos IA"
@@ -510,5 +513,6 @@ nav:
     - "Installation Example (Ubuntu)": on-premise/installation-example.md
     - "AI-Assisted Installation": on-premise/installation-ai.md
     - Configuration: on-premise/configuration.md
+    - Configuration file: on-premise/configuration-file.md
     - Operations: on-premise/operations.md
     - Microsoft Entra SSO: on-premise/sso-entra.md

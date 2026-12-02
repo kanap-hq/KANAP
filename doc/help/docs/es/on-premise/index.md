@@ -8,6 +8,7 @@ Kadratis puede desplegarse on-premise en **modo de un solo espacio de trabajo** 
 - **[Ejemplo de instalación](installation-example.md):** recorrido paso a paso en Ubuntu 26.04 con PostgreSQL, RustFS, un cortafuegos y nginx
 - **[Instalación asistida por IA](installation-ai.md):** instalación con un solo prompt mediante un agente de programación con IA
 - **[Configuración](configuration.md):** referencia de las variables de entorno, líneas de arranque, trabajos en segundo plano y reglas de cortafuegos
+- **[Archivo de configuración](configuration-file.md):** los valores que Kadratis leyó al iniciar y el origen de cada uno, en la aplicación
 - **[Operaciones](operations.md):** versiones y actualizaciones, copia de seguridad y restauración, monitorización y solución de problemas
 - **[SSO con Microsoft Entra](sso-entra.md):** inicio de sesión único opcional con Microsoft Entra ID
 

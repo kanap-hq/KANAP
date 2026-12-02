@@ -21,7 +21,7 @@ Ausgemusterte Assets, deaktivierte Anwendungen und Versionen, die niemand nutzt,
 
 **Filter**:
 
-- **Typ**: einer der vier Typen oder **Alle Typen**.
+- **Typ**: Haken Sie einen oder mehrere der vier Typen an. **Alle Typen** entfernt den Filter.
 - **Zeitraum**: 6, 12, 24 oder 36 Monate. Standardmäßig 12 Monate.
 
 **Spalten**: **Typ**, **Element** (öffnet den Datensatz), **Version**, **Enddatum**, **Status**, **Server** und **Anwendungen** (wie viele jedes Element betrifft).

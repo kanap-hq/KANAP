@@ -99,7 +99,7 @@
       "filters": {
         "status": "Status",
         "phase": "Phase",
-        "all": "Alle",
+        "allStatuses": "Alle Status",
         "activeNotDone": "Aktiv (nicht erledigt)",
         "allPhases": "Alle Phasen",
         "projectLevel": "Projektebene"

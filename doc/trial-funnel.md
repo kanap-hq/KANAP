@@ -37,7 +37,7 @@ The sign-ups of each of the last eight weeks (Monday, UTC), and how many of them
 
 ## API
 
-- `GET /admin/trials?state=` (platform administrator, platform host): `{ items, weeks, attention }`. `state` is one of the states above; an unknown value is ignored. `items` come with the flagged workspaces first, then the most recent sign-ups.
+- `GET /admin/trials?state=` (platform administrator, platform host): `{ items, weeks, attention }`. `state` is one of the states above, or several comma separated; an unknown or repeated value answers 400. `items` come with the flagged workspaces first, then the most recent sign-ups.
 - `PUT /admin/trials/:tenantId/discovery-call { scheduled_at, status?, note? }`: the discovery call set by hand (`DiscoveryCallService.saveManual`, 400 `discovery_call_invalid`), audited in the trial workspace with the platform administrator as `user_id`. 404 when the workspace has no trial sign-up.
 - `DELETE /admin/trials/:tenantId/discovery-call`: removes it (204).
 

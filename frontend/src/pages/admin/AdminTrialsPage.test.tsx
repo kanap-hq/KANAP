@@ -163,12 +163,21 @@ describe('AdminTrialsPage', () => {
     expect(within(acme).getAllByRole('cell')[column]).toHaveTextContent(formatShortDate('2027-01-08T09:01:00.000Z', 'en'));
   });
 
-  it('filters on the state', async () => {
+  it('filters on several states, comma separated in the order of the list, and on every state once cleared', async () => {
     renderPage();
     await screen.findByRole('table', { name: 'Trials' });
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'State' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Converted' }));
+    const field = screen.getByRole('combobox', { name: 'State' });
+    expect(field.textContent).toBe('All states');
+    fireEvent.mouseDown(field);
+    const listbox = await screen.findByRole('listbox');
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Converted' }));
     await waitFor(() => expect(api.get).toHaveBeenLastCalledWith('/admin/trials', { params: { state: 'converted' } }));
+    fireEvent.click(within(listbox).getByRole('option', { name: 'In trial' }));
+    await waitFor(() => expect(api.get).toHaveBeenLastCalledWith('/admin/trials', { params: { state: 'trialing,converted' } }));
+    expect(field.textContent).toContain('In trial');
+    fireEvent.click(within(listbox).getByRole('option', { name: 'All states' }));
+    await waitFor(() => expect(api.get).toHaveBeenLastCalledWith('/admin/trials', { params: {} }));
+    expect(field.textContent).toBe('All states');
   });
 
   it('sets the discovery call by hand', async () => {

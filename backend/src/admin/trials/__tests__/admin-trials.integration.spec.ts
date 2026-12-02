@@ -12,6 +12,7 @@ import {
   runSpecs,
 } from '../../tenants/__tests__/tenant-reset-test-helpers';
 import { DiscoveryCallService } from '../../../discovery-call/discovery-call.service';
+import { AdminTrialsController } from '../admin-trials.controller';
 import { AdminTrialsService, TrialFunnelRow } from '../admin-trials.service';
 import { StripeConfigService } from '../../../billing/stripe/stripe.config';
 import { TRIAL_WORKSPACE_RETENTION_DAYS } from '../../../billing/plans.config';
@@ -123,6 +124,18 @@ async function testMilestones() {
     assert.equal(date(converted!.converted_at), at(9 * DAY).getTime());
     assert.equal((await rowOf(t.slug, { state: 'trialing' })), undefined, 'the state filter');
     assert.ok(await rowOf(t.slug, { state: 'converted' }));
+
+    // Through the route: one state, or several comma separated; an unknown, repeated or
+    // twice-given value is refused.
+    const route = new AdminTrialsController(service());
+    const listed = async (state: unknown) => (await route.list({ state } as any)).items.some((item) => item.slug === t!.slug);
+    assert.equal(await listed('trialing,converted'), true, 'several states');
+    assert.equal(await listed('ended,trialing'), false, 'several states, none of them its own');
+    assert.equal(await listed(''), true, 'no state: every sign-up');
+    for (const bad of ['bogus', 'trialing,bogus', 'converted,converted', ['trialing', 'converted']]) {
+      const error = await refusal(() => route.list({ state: bad } as any));
+      assert.equal(error.getStatus?.(), 400, `state=${JSON.stringify(bad)} is refused`);
+    }
   } finally {
     await cleanupTenants([t?.tenantId]);
   }

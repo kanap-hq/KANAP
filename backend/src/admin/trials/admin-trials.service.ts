@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
+import { queryValues } from '../../common/query-values';
 import { withTenant } from '../../common/tenant-runner';
 import { AUTH_EVENT_TABLE, IMPORT_EVENT_ACTION, IMPORT_EVENT_TABLE } from '../../audit/security-events';
 import { RECORD_HISTORY } from '../../audit/record-history.inventory';
@@ -11,10 +12,10 @@ import { StripeConfigService } from '../../billing/stripe/stripe.config';
 import { Features } from '../../config/features';
 import {
   FunnelWeek,
-  isTrialState,
   needsAttention,
   ownActivityCutoff,
   stepsDone,
+  TRIAL_STATES,
   TrialState,
   trialState,
   TrialSubscription,
@@ -123,6 +124,8 @@ export class AdminTrialsService {
   }
 
   async list(query: { state?: unknown } = {}, now: Date = new Date()): Promise<TrialFunnel> {
+    // `state=trialing,ended`: one state or several; none: every sign-up.
+    const states = queryValues(query.state, 'state', TRIAL_STATES);
     const signups: SignupRow[] = await this.dataSource.query(
       `SELECT s.id AS signup_id, s.slug, s.org_name, s.first_name, s.last_name, s.created_at, s.activated_at,
               t.id AS tenant_id, t.metadata->'demo' AS demo
@@ -144,9 +147,8 @@ export class AdminTrialsService {
 
     const weeks = weeklyFunnel(rows, now);
     const attention = rows.filter((row) => row.needs_attention).length;
-    const state = isTrialState(query.state) ? query.state : null;
     const items = rows
-      .filter((row) => !state || row.state === state)
+      .filter((row) => states.length === 0 || states.includes(row.state))
       // The workspaces to look at first, then the most recent sign-ups.
       .sort((a, b) => Number(b.needs_attention) - Number(a.needs_attention) || b.created_at.localeCompare(a.created_at));
     return { items, weeks, attention };

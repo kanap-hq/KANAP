@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { brandingLogoPaths, Tenant, TenantBranding, TenantStatus } from '../../tenants/tenant.entity';
 import { parsePagination } from '../../common/pagination';
+import { queryValues } from '../../common/query-values';
 import { TenantStatsService } from './tenant-stats.service';
 import { BillingService } from '../../billing/billing.service';
 import { withTenant } from '../../common/tenant-runner';
@@ -36,13 +37,15 @@ export class AdminTenantsService {
   ) {}
 
   async listTenants(query: any) {
-    const { page, limit, skip, sort, status, q } = parsePagination(query);
+    const { page, limit, skip, sort, q } = parsePagination(query);
+    // `status=active,frozen`: read here, the list parser keeps only enabled and disabled.
+    const statuses = queryValues(query?.status, 'status', Object.values(TenantStatus));
     const qb = this.tenants
       .createQueryBuilder('tenant')
       .where('tenant.deleted_at IS NULL')
       .andWhere('tenant.is_system_tenant IS NOT TRUE');
-    if (status) {
-      qb.andWhere('tenant.status = :status', { status });
+    if (statuses.length > 0) {
+      qb.andWhere('tenant.status = ANY(:statuses)', { statuses });
     }
     if (q) {
       qb.andWhere('(tenant.slug ILIKE :term OR tenant.name ILIKE :term)', { term: `%${q}%` });
