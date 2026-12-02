@@ -1,0 +1,63 @@
+# Flux externes
+
+La page Flux externes active ou désactive les sources publiques que Kadratis lit : les vulnérabilités publiées, la liste CVE.org et le catalogue des technologies. Elle indique quand chacune a été lue pour la dernière fois et contient la clé NVD.
+
+## Où la trouver
+
+- Module : **Administration**
+- Chemin : **Administration → Installation → Flux externes**
+- Route : `/admin/installation/feeds`
+- Accès : sur une installation sur site, le rôle **Administrateur** avec accès à toutes les données ; sur le service hébergé, l'administrateur de la plateforme, sur l'hôte de la plateforme. Toute autre personne voit la page d'accès refusé.
+
+Sur le service hébergé, les flux servent tous les espaces de travail de la plateforme.
+
+## Sources
+
+Chaque source a un interrupteur. Un interrupteur s'enregistre dès que vous le basculez et s'applique aussitôt, sans redémarrage : les pages, colonnes, tuile du tableau de bord, notifications et réponses de Kad qui en dépendent apparaissent ou disparaissent. Vos propres menus suivent immédiatement ; ceux des autres personnes suivent à leur prochaine ouverture de Kadratis ou au rechargement de la page.
+
+| Interrupteur | Ce qu'il lit | Par défaut |
+|--------------|--------------|------------|
+| **Vulnérabilités (NVD, CISA, EPSS, ENISA)** | Les vulnérabilités publiées par la NVD pour les produits CPE que nomment vos technologies, toutes les 6 heures, et les signaux d'exploitation : le catalogue de la CISA des vulnérabilités exploitées, la base européenne des vulnérabilités de l'ENISA et les scores EPSS du jour. Voir [Vulnérabilités](vulnerabilities.md). | Activé dans le cloud, désactivé sur site |
+| **Liste publiée des CVE (CVE.org)** | Les fiches que les éditeurs écrivent sur leurs propres produits, lues avec les vulnérabilités. Disponible seulement quand les vulnérabilités sont activées. | Suit les vulnérabilités |
+| **Catalogue des technologies (endoflife.date)** | Les nouvelles versions et dates de fin de support des produits du catalogue dont viennent vos technologies, chaque jour. Désactivé, chaque version de Kadratis apporte son propre catalogue au démarrage. Voir [Versions issues du catalogue](technologies.md#versions-issues-du-catalogue). | Activé dans le cloud, désactivé sur site |
+
+Activer les vulnérabilités ou le catalogue des technologies lance aussitôt la première lecture. La page l'indique : la première lecture peut prendre plusieurs minutes, davantage pour les vulnérabilités avec la liste CVE.org.
+
+Sur le service hébergé, désactiver les vulnérabilités demande d'abord une confirmation, car leurs pages, colonnes et alertes disparaissent de tous les espaces de travail. **Annuler** ou **Échap** les laisse activées. Les données déjà lues sont conservées.
+
+### État des lectures
+
+Sous chaque interrupteur, une ligne donne la date et l'heure de la dernière lecture réussie, ou **Pas encore lu**. Quand une lecture plus récente a échoué, une deuxième ligne donne sa date et sa cause. Pendant une lecture, la ligne indique **Lecture en cours…**. Les lignes se mettent à jour toutes les 30 secondes.
+
+Quand la tâche planifiée d'une source est désactivée dans [Tâches planifiées](scheduled-tasks.md), une ligne le signale : seules les lectures lancées à la demande se font. La liste CVE.org n'a pas de tâche à elle ; elle est lue par la tâche `vulnerability-feed`.
+
+## Clé NVD
+
+La clé NVD est facultative. Avec elle, la NVD accepte 50 requêtes par 30 secondes au lieu de 5, et la première lecture se termine plus tôt. Demandez-la gratuitement sur le [site de la NVD](https://nvd.nist.gov/developers/request-an-api-key) ; elle arrive par courriel.
+
+- **Tester** envoie une requête à la NVD avec la clé saisie, ou avec la clé enregistrée quand le champ est vide, et dit en une phrase si la NVD accepte la clé, la refuse ou ne répond pas.
+- **Enregistrer** conserve la clé, chiffrée. La page ne la montre plus jamais : elle indique seulement qu'une clé est définie. **Remplacer** puis **Enregistrer** avec un champ vide la supprime.
+
+Conserver une clé demande le secret de chiffrement de l'installation (`SETTINGS_ENCRYPTION_SECRET`). Sans lui, la carte indique que la clé ne peut pas être enregistrée.
+
+## Paramètres venant du fichier de configuration
+
+Le fichier de configuration l'emporte. Quand il définit `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED`, `TECHNOLOGY_CATALOG_SYNC_ENABLED` ou `NVD_API_KEY`, l'interrupteur ou la carte correspondant montre la valeur du fichier, verrouillée, avec **Défini dans le fichier de configuration**. **Tester** reste disponible pour une clé venant du fichier. Pour définir la valeur sur cette page, retirez la ligne du fichier et redémarrez Kadratis. Les variables sont décrites dans [Configuration on-premise](on-premise/configuration.md#optional-vulnerabilities).
+
+Les adresses des miroirs (`NVD_API_BASE_URL`, `CVE_LIST_EXPORT_URL`, `ENDOFLIFE_API_BASE_URL` et les autres) et la clé des taux de change restent dans le fichier de configuration.
+
+## Adresses sortantes
+
+Une source activée demande un accès HTTPS sortant, port 443, de l'API vers ces adresses, ou vers vos miroirs :
+
+| Source | Adresses |
+|--------|----------|
+| Vulnérabilités | `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com`, `euvdservices.enisa.europa.eu` |
+| Liste CVE.org | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` |
+| Catalogue des technologies | `endoflife.date` |
+
+Voir [Règles de pare-feu](on-premise/configuration.md#regles-de-pare-feu) pour la liste complète.
+
+## Audit
+
+Chaque modification est enregistrée dans le journal d'audit, avec les interrupteurs modifiés. Pour la clé NVD, l'entrée indique seulement qu'une clé est définie ou remplacée, jamais sa valeur.

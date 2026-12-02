@@ -1265,7 +1265,12 @@
       "session_idle_seconds": "Inactivity before sign-out (seconds)",
       "password_reset_link_seconds": "Password reset link (seconds)",
       "invitation_link_seconds": "Invitation link (seconds)",
-      "sign_in_event_retention_days": "Sign-in event retention (days)"
+      "sign_in_event_retention_days": "Sign-in event retention (days)",
+      "vulnerability_feed_enabled": "Vulnerabilities read",
+      "cve_list_feed_enabled": "CVE.org list read",
+      "technology_catalog_sync_enabled": "Technology catalog read",
+      "nvd_api_key_set": "NVD API key set",
+      "nvd_api_key_replaced": "NVD API key replaced"
     },
     "history": {
       "empty": "No history yet",
@@ -1904,6 +1909,7 @@
       "integrated_document_bindings": "Integrated documents",
       "integrated_document_slot_settings": "Integrated document settings",
       "installation_security_settings": "Installation security settings",
+      "installation_feed_settings": "Installation external feeds",
       "interface_attachments": "Interface attachments",
       "interface_bindings": "Interface bindings",
       "interface_companies": "Interface companies",
@@ -3881,5 +3887,43 @@
       "imports": "Imports"
     },
     "loadFailed": "Could not load the configuration file."
+  },
+  "feedsSettings": {
+    "title": "External feeds",
+    "cloudScope": "These feeds serve every workspace of the platform.",
+    "sourcesSection": "Sources",
+    "vulnerabilities": "Vulnerabilities (NVD, CISA, EPSS, ENISA)",
+    "cveList": "Published CVE list (CVE.org)",
+    "technologyCatalog": "Technology catalog (endoflife.date)",
+    "cveListNeedsVulnerabilities": "The CVE.org list is read with the vulnerabilities: turn them on first.",
+    "firstReadingStarted": "The first reading has started. It can take several minutes.",
+    "reading": {
+      "never": "Not read yet",
+      "running": "Reading…",
+      "lastSuccess": "Last read on {{date}} at {{time}}",
+      "lastFailure": "Failed on {{date}} at {{time}}: {{cause}}",
+      "taskDisabled": "Scheduled task turned off: readings run on demand only."
+    },
+    "turnOffConfirm": {
+      "title": "Turn off the vulnerabilities?",
+      "message": "The vulnerability pages, columns and alerts disappear from every workspace of the platform. The data already read is kept.",
+      "confirm": "Turn off"
+    },
+    "keysSection": "Keys",
+    "nvdKey": {
+      "title": "NVD key",
+      "cardHint": "Optional. With a key, the NVD allows more requests and the vulnerabilities are read faster.",
+      "field": "NVD API key",
+      "hint": "Requested free of charge on the NVD site, developers page; it arrives by email.",
+      "fileHint": "This key comes from NVD_API_KEY in the configuration file. To set it here, remove that line from the file and restart {{product}}.",
+      "saved": "Key saved.",
+      "removed": "Key removed.",
+      "accepted": "The NVD accepts the key.",
+      "refused": "The NVD refuses the key.",
+      "unreachable": "The NVD does not answer. Try again later.",
+      "storedUnreadable": "The saved key cannot be read with the current encryption key. Enter it again."
+    },
+    "loadFailed": "Could not load the external feeds.",
+    "saveFailed": "The setting could not be saved."
   }
 }

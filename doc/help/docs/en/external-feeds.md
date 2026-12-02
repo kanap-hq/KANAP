@@ -1,0 +1,63 @@
+# External feeds
+
+The External feeds page turns on or off the public sources Kadratis reads: the published vulnerabilities, the CVE.org list and the technology catalog. It shows when each one was last read, and holds the NVD key.
+
+## Where to find it
+
+- Module: **Administration**
+- Path: **Administration → Installation → External feeds**
+- Route: `/admin/installation/feeds`
+- Access: on an on-premise installation, the **Administrator** role with access to all data; on the hosted service, the platform administrator, on the platform host. Anyone else sees the access denied page.
+
+On the hosted service, the feeds serve every workspace of the platform.
+
+## Sources
+
+Each source has a switch. A switch is saved as soon as you flip it and applies at once, with no restart: the pages, columns, dashboard tile, notifications and Kad's answers that depend on it appear or disappear. Your own menus follow immediately; other people's menus follow when they next open Kadratis or reload the page.
+
+| Switch | What it reads | Default |
+|--------|---------------|---------|
+| **Vulnerabilities (NVD, CISA, EPSS, ENISA)** | The vulnerabilities published by the NVD for the CPE products your technologies name, every 6 hours, and the exploitation signals: the CISA catalog of known exploited vulnerabilities, ENISA's European vulnerability database and the daily EPSS scores. See [Vulnerabilities](vulnerabilities.md). | On in the cloud, off on-premise |
+| **Published CVE list (CVE.org)** | The records publishers write about their own products, read with the vulnerabilities. Available only while the vulnerabilities are on. | Follows the vulnerabilities |
+| **Technology catalog (endoflife.date)** | The new versions and end of support dates of the catalog products your technologies come from, every day. Off, each Kadratis version brings its own catalog at start. See [Versions from the catalog](technologies.md#versions-from-the-catalog). | On in the cloud, off on-premise |
+
+Turning on the vulnerabilities or the technology catalog starts the first reading at once. The page says so: the first reading can take several minutes, longer for the vulnerabilities with the CVE.org list.
+
+On the hosted service, turning the vulnerabilities off asks for a confirmation first, because their pages, columns and alerts disappear from every workspace. **Cancel** or **Escape** keeps them on. The data already read is kept.
+
+### State of the readings
+
+Under each switch, a line gives the date and time of the last successful reading, or **Not read yet**. When a later reading failed, a second line gives its date and its cause. While a reading runs, the line says **Reading…**. The lines refresh every 30 seconds.
+
+When the scheduled task of a source is turned off in [Scheduled tasks](scheduled-tasks.md), a line says so: only the readings started on demand run. The CVE.org list has no task of its own; it is read by the `vulnerability-feed` task.
+
+## NVD key
+
+The NVD key is optional. With it, the NVD allows 50 requests per 30 seconds instead of 5, so the first reading finishes sooner. Request it free of charge on the [NVD website](https://nvd.nist.gov/developers/request-an-api-key); it arrives by email.
+
+- **Test** sends one request to the NVD with the key typed, or with the saved key when the field is empty, and says in one sentence whether the NVD accepts the key, refuses it, or does not answer.
+- **Save** stores the key, encrypted. The page never shows it again: it shows only that a key is set. **Replace** then **Save** with an empty field removes it.
+
+Storing a key needs the encryption secret of the installation (`SETTINGS_ENCRYPTION_SECRET`). Without it, the card says the key cannot be stored.
+
+## Settings from the configuration file
+
+The configuration file wins. When it sets `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED`, `TECHNOLOGY_CATALOG_SYNC_ENABLED` or `NVD_API_KEY`, the matching switch or card shows the file's value, locked, with **Set in the configuration file**. **Test** stays available for a key from the file. To set the value on this page, remove the line from the file and restart Kadratis. The variables are described in [On-premise configuration](on-premise/configuration.md#optional-vulnerabilities).
+
+The mirror addresses (`NVD_API_BASE_URL`, `CVE_LIST_EXPORT_URL`, `ENDOFLIFE_API_BASE_URL` and the others) and the exchange rate key stay in the configuration file.
+
+## Outbound addresses
+
+A source that is on needs outbound HTTPS, port 443, from the API to these addresses, or to your mirrors:
+
+| Source | Addresses |
+|--------|-----------|
+| Vulnerabilities | `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com`, `euvdservices.enisa.europa.eu` |
+| CVE.org list | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` |
+| Technology catalog | `endoflife.date` |
+
+See [Firewall rules](on-premise/configuration.md#firewall-rules) for the full list.
+
+## Audit
+
+Every change is recorded in the audit log, with the switches changed. For the NVD key, the entry says only that a key is set or replaced, never its value.

@@ -99,6 +99,11 @@ export const RATE_LIMITS = {
    * per user: each test is one search sent to Brave Search.
    */
   webSearchKeyTest: { limit: 10, ttl: 60_000 },
+  /**
+   * Test of the NVD key of the installation (`POST admin/installation/feeds/test-nvd-key`), per
+   * user: each test is one request to the NVD, which allows 5 a 30 seconds without a key.
+   */
+  nvdKeyTest: { limit: 5, ttl: 60_000 },
   documentExport: { limit: 5, ttl: 60_000 },
   documentImport: { limit: 5, ttl: 60_000 },
   /**

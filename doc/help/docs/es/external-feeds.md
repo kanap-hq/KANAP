@@ -1,0 +1,63 @@
+# Fuentes externas
+
+La página Fuentes externas activa o desactiva las fuentes públicas que Kadratis lee: las vulnerabilidades publicadas, la lista CVE.org y el catálogo de tecnologías. Indica cuándo se leyó cada una por última vez y contiene la clave de la NVD.
+
+## Dónde encontrarlo
+
+- Módulo: **Administración**
+- Ruta: **Administración → Instalación → Fuentes externas**
+- Ruta: `/admin/installation/feeds`
+- Acceso: en una instalación local, el rol **Administrador** con acceso a todos los datos; en el servicio alojado, el administrador de la plataforma, en el host de la plataforma. Cualquier otra persona ve la página de acceso denegado.
+
+En el servicio alojado, las fuentes sirven a todos los espacios de trabajo de la plataforma.
+
+## Fuentes
+
+Cada fuente tiene un interruptor. Un interruptor se guarda en cuanto lo cambia y se aplica al momento, sin reinicio: las páginas, columnas, el mosaico del panel de control, las notificaciones y las respuestas de Kad que dependen de él aparecen o desaparecen. Sus propios menús siguen de inmediato; los de las demás personas siguen la próxima vez que abran Kadratis o recarguen la página.
+
+| Interruptor | Qué lee | Por defecto |
+|-------------|---------|-------------|
+| **Vulnerabilidades (NVD, CISA, EPSS, ENISA)** | Las vulnerabilidades que publica la NVD para los productos CPE que nombran sus tecnologías, cada 6 horas, y las señales de explotación: el catálogo de la CISA de vulnerabilidades explotadas, la base europea de vulnerabilidades de la ENISA y las puntuaciones EPSS del día. Consulte [Vulnerabilidades](vulnerabilities.md). | Activado en la nube, desactivado en local |
+| **Lista publicada de CVE (CVE.org)** | Las fichas que los editores escriben sobre sus propios productos, leídas con las vulnerabilidades. Disponible solo mientras las vulnerabilidades están activadas. | Sigue a las vulnerabilidades |
+| **Catálogo de tecnologías (endoflife.date)** | Las nuevas versiones y fechas de fin de soporte de los productos del catálogo de los que proceden sus tecnologías, cada día. Desactivado, cada versión de Kadratis trae su propio catálogo al arrancar. Consulte [Versiones del catálogo](technologies.md#versiones-del-catalogo). | Activado en la nube, desactivado en local |
+
+Activar las vulnerabilidades o el catálogo de tecnologías inicia al momento la primera lectura. La página lo indica: la primera lectura puede tardar varios minutos, más para las vulnerabilidades con la lista CVE.org.
+
+En el servicio alojado, desactivar las vulnerabilidades pide primero una confirmación, porque sus páginas, columnas y alertas desaparecen de todos los espacios de trabajo. **Cancelar** o **Escape** las deja activadas. Los datos ya leídos se conservan.
+
+### Estado de las lecturas
+
+Bajo cada interruptor, una línea da la fecha y la hora de la última lectura correcta, o **Aún no leído**. Cuando una lectura posterior ha fallado, una segunda línea da su fecha y su causa. Mientras una lectura está en marcha, la línea indica **Lectura en curso…**. Las líneas se actualizan cada 30 segundos.
+
+Cuando la tarea programada de una fuente está desactivada en [Tareas programadas](scheduled-tasks.md), una línea lo indica: solo se hacen las lecturas iniciadas a petición. La lista CVE.org no tiene tarea propia; la lee la tarea `vulnerability-feed`.
+
+## Clave de la NVD
+
+La clave de la NVD es opcional. Con ella, la NVD admite 50 solicitudes cada 30 segundos en lugar de 5, y la primera lectura termina antes. Solicítela gratis en el [sitio de la NVD](https://nvd.nist.gov/developers/request-an-api-key); llega por correo electrónico.
+
+- **Probar** envía una solicitud a la NVD con la clave escrita, o con la clave guardada cuando el campo está vacío, y dice en una frase si la NVD acepta la clave, la rechaza o no responde.
+- **Guardar** almacena la clave, cifrada. La página no vuelve a mostrarla: solo indica que hay una clave definida. **Reemplazar** y luego **Guardar** con el campo vacío la elimina.
+
+Guardar una clave requiere el secreto de cifrado de la instalación (`SETTINGS_ENCRYPTION_SECRET`). Sin él, la tarjeta indica que la clave no se puede guardar.
+
+## Ajustes del archivo de configuración
+
+El archivo de configuración prevalece. Cuando define `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED`, `TECHNOLOGY_CATALOG_SYNC_ENABLED` o `NVD_API_KEY`, el interruptor o la tarjeta correspondiente muestra el valor del archivo, bloqueado, con **Definido en el archivo de configuración**. **Probar** sigue disponible para una clave del archivo. Para definir el valor en esta página, elimine la línea del archivo y reinicie Kadratis. Las variables se describen en [Configuración on-premise](on-premise/configuration.md#optional-vulnerabilities).
+
+Las direcciones de las réplicas (`NVD_API_BASE_URL`, `CVE_LIST_EXPORT_URL`, `ENDOFLIFE_API_BASE_URL` y las demás) y la clave de los tipos de cambio siguen en el archivo de configuración.
+
+## Direcciones salientes
+
+Una fuente activada necesita HTTPS saliente, puerto 443, desde la API hacia estas direcciones, o hacia sus réplicas:
+
+| Fuente | Direcciones |
+|--------|-------------|
+| Vulnerabilidades | `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com`, `euvdservices.enisa.europa.eu` |
+| Lista CVE.org | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` |
+| Catálogo de tecnologías | `endoflife.date` |
+
+Consulte [Reglas de cortafuegos](on-premise/configuration.md#reglas-de-cortafuegos) para la lista completa.
+
+## Auditoría
+
+Cada cambio queda registrado en el registro de auditoría, con los interruptores cambiados. Para la clave de la NVD, la entrada solo indica que hay una clave definida o reemplazada, nunca su valor.

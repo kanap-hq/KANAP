@@ -487,7 +487,8 @@ Remarques :
 - Un serveur sans accès réseau lit la liste depuis un fichier : indiquez son chemin dans `CVE_LIST_EXPORT_URL`, et déposez-y un nouvel export à la fréquence de votre choix. Les données sont aussi fraîches que le dernier fichier déposé.
 - Une adresse de miroir vide garde l'adresse par défaut. Une source que le serveur ne joint pas laisse ses colonnes en l'état et est nommée dans le résumé de la tâche. Les autres sources continuent.
 - Les notifications par e-mail demandent aussi que l'envoi d'e-mails soit configuré (Resend ou SMTP).
-- Redémarrez l'API après avoir changé ces valeurs.
+- `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED` et `NVD_API_KEY` peuvent aussi se définir sur la page [Flux externes](../external-feeds.md), qui les applique aussitôt. Une valeur définie dans ce fichier l'emporte et y apparaît verrouillée.
+- Redémarrez l'API après avoir changé ces valeurs dans le fichier.
 
 ## Facultatif : catalogue des technologies { #optional-technology-catalog }
 
@@ -504,7 +505,8 @@ Remarques :
 - La vérification quotidienne lit uniquement endoflife.date. Les produits dont Kadratis relève les dates sur les pages des éditeurs sont mis à jour à chaque version de Kadratis.
 - Les deux modes passent par la tâche planifiée **technology-catalog** (chaque jour et au démarrage). Tant que cette tâche est désactivée dans les tâches planifiées, rien n'est mis à jour.
 - Une valeur changée dans Kadratis, ou une version qui y a été supprimée, n'est jamais écrasée ni recréée.
-- Redémarrez l'API après avoir changé ces valeurs.
+- `TECHNOLOGY_CATALOG_SYNC_ENABLED` peut aussi se définir sur la page [Flux externes](../external-feeds.md), qui l'applique aussitôt. Une valeur définie dans ce fichier l'emporte et y apparaît verrouillée.
+- Redémarrez l'API après avoir changé ces valeurs dans le fichier.
 
 ## Facultatif : imports Excel { #optional-excel-imports }
 

@@ -5592,6 +5592,32 @@
       }
     }
   ],
+  "installation_feed_settings": [
+    {
+      "writer": "installation/installation-settings.service.ts#InstallationSettingsService.update",
+      "action": "create",
+      "before": null,
+      "after": {
+        "vulnerability_feed_enabled": true,
+        "nvd_api_key_set": true
+      }
+    },
+    {
+      "writer": "installation/installation-settings.service.ts#InstallationSettingsService.update",
+      "action": "update",
+      "before": {
+        "cve_list_feed_enabled": null,
+        "technology_catalog_sync_enabled": true,
+        "nvd_api_key_set": true
+      },
+      "after": {
+        "cve_list_feed_enabled": false,
+        "technology_catalog_sync_enabled": null,
+        "nvd_api_key_set": true,
+        "nvd_api_key_replaced": true
+      }
+    }
+  ],
   "spend_items": [
     {
       "writer": "spend/budget-column-operations.ts#writeColumnCopyRun",

@@ -3,7 +3,8 @@ import { DataSource, EntityManager } from 'typeorm';
 import { ScheduledTasksService } from '../../admin/scheduled-tasks/scheduled-tasks.service';
 import { AuditService } from '../../audit/audit.service';
 import { withTenant } from '../../common/tenant-runner';
-import { Features } from '../../config/features';
+import { feedSwitchNow } from '../../installation/feeds-installation-settings';
+import { InstallationSettingsService } from '../../installation/installation-settings.service';
 import {
   endoflifeSlug,
   lowerSorted,
@@ -40,6 +41,8 @@ export type CatalogRuntime = {
 
 export type CatalogSyncSummary = {
   refresh_enabled: boolean;
+  /** The living catalog was turned off during the refresh: the products left were not read. */
+  refresh_turned_off?: true;
   products: number;
   requests: number;
   refreshed: number;
@@ -433,7 +436,14 @@ export class TechnologyCatalogSyncService implements OnModuleInit {
     private readonly audit: AuditService,
     /** Queues a rematch once the caller's transaction has committed (lot T6b). Absent in some specs. */
     @Optional() private readonly cpeEvents?: TechnologyCpeEvents,
+    /** The switch as stored, read again at the head of a run and before each product (`refreshOn`). */
+    @Optional() private readonly installationSettings?: InstallationSettingsService,
   ) {}
+
+  /** The living catalog's switch as stored now, not as this process's snapshot last saw it. */
+  private refreshOn(): Promise<boolean> {
+    return feedSwitchNow(this.installationSettings, 'technology_catalog_sync_enabled');
+  }
 
   onModuleInit() {
     this.scheduledTasks.register({
@@ -468,13 +478,14 @@ export class TechnologyCatalogSyncService implements OnModuleInit {
 
   /** The scheduled run: refresh the cache (when on), then sync every tenant. */
   async run(runtime: CatalogRuntime = defaultCatalogRuntime()): Promise<CatalogSyncSummary> {
+    const refreshEnabled = await this.refreshOn();
     const summary: CatalogSyncSummary = {
-      refresh_enabled: Features.TECHNOLOGY_CATALOG_SYNC_ENABLED,
+      refresh_enabled: refreshEnabled,
       products: 0, requests: 0, refreshed: 0, failed_products: [], rejected_releases: 0, errors: [],
       tenants_synced: 0, technologies_updated: 0, versions_added: 0, versions_updated: 0, versions_attached: 0, cpe_added: 0, cpe_removed: 0, cve_names_added: 0, cve_names_removed: 0, descriptions_updated: 0,
       dates_kept: [], malformed_states: 0,
     };
-    if (Features.TECHNOLOGY_CATALOG_SYNC_ENABLED) await this.refresh(runtime, summary);
+    if (refreshEnabled) await this.refresh(runtime, summary);
     const products = await this.catalog.effectiveProducts(this.dataSource.manager, undefined, { now: runtime.now() });
     for (const tenantId of await this.tenantIds()) {
       try {
@@ -547,6 +558,11 @@ export class TechnologyCatalogSyncService implements OnModuleInit {
       if (failedInARow >= 2) {
         summary.failed_products.push(product.key);
         continue;
+      }
+      // Read before each product: a catalog turned off during the pass asks endoflife.date nothing more.
+      if (!(await this.refreshOn())) {
+        summary.refresh_turned_off = true;
+        break;
       }
       try {
         const page = await this.request(`${runtime.baseUrl}/products/${encodeURIComponent(endoflifeSlug(product)!)}`, runtime, summary);

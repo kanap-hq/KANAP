@@ -9,8 +9,10 @@ import { Features } from '../config/features';
 import { CveListFeedService, type CveListSummary } from './cve-list-feed.service';
 import { VulnerabilityMatchService } from './vulnerability-match.service';
 import { ANNOUNCED_WITHIN_DAYS, VulnerabilityNotificationsService } from './vulnerability-notifications.service';
-import { VulnerabilitySignalsService } from './vulnerability-signals.service';
+import { SIGNALS_DISABLED_SUMMARY, VulnerabilitySignalsService } from './vulnerability-signals.service';
 import { resolveConfiguredAppBaseUrl } from '../common/url';
+import { feedSwitchNow, nvdApiKey } from '../installation/feeds-installation-settings';
+import { InstallationSettingsService } from '../installation/installation-settings.service';
 import { cpeProduct } from './vulnerability-rules';
 
 export const NVD_FEED_TASK_NAME = 'vulnerability-feed';
@@ -165,10 +167,20 @@ export type FeedSummary = {
   rows_removed: number;
   /** The CVE.org pass of this run, when that service is wired. */
   cve_org?: CveListSummary;
+  /** The feed was turned off during the collection: the products left were not asked for. */
+  turned_off?: true;
 };
 
+/**
+ * The summary of a run of a vulnerability task while the feed is off: a success that reads and
+ * writes nothing (no attempt is recorded). The task stays registered so that its row keeps a
+ * handler, its history and its schedule.
+ */
+export const FEED_DISABLED_SUMMARY = SIGNALS_DISABLED_SUMMARY;
+
 export function defaultRuntime(): FeedRuntime {
-  const apiKey = (process.env.NVD_API_KEY ?? '').trim() || null;
+  // NVD_API_KEY, else the key set on the installation's External feeds page.
+  const apiKey = nvdApiKey();
   return {
     baseUrl: (process.env.NVD_API_BASE_URL ?? '').trim() || NVD_DEFAULT_BASE_URL,
     apiKey,
@@ -210,8 +222,9 @@ function serviceFailure(error: unknown): boolean {
  *   the others wait for the next run; a 400 or 404 stays the product's own error.
  * - A CVE without CPE configuration yet (frequent since 2024) is kept with no criterion: it matches
  *   at the run that follows its analysis, when its `lastModified` brings it back.
- * Scheduled task `vulnerability-feed` (model: `cleanup/lifecycle-status-sync.service.ts`),
- * registered only while `VULNERABILITY_FEED_ENABLED`. The same pass reads the CVE.org list
+ * Scheduled task `vulnerability-feed` (model: `cleanup/lifecycle-status-sync.service.ts`), always
+ * registered: its handler reads `VULNERABILITY_FEED_ENABLED` first and, off, ends as a success that
+ * says it was skipped, without recording an attempt. The same pass reads the CVE.org list
  * (`CveListFeedService`) after the NVD and before the workspaces are matched. Every workspace is
  * matched, then the signals already downloaded are stamped, then the owners are told. A failure of
  * CVE.org is named in the summary and does not stop the NVD collection or the matching.
@@ -271,18 +284,36 @@ export class NvdFeedService implements OnModuleInit {
     @Optional() private readonly signals?: VulnerabilitySignalsService,
     /** The CVE.org list. Specs that build the service by hand leave it out. */
     @Optional() private readonly cveList?: CveListFeedService,
+    /** The switch as stored, read again at the head of a run and before each product (`feedOn`). */
+    @Optional() private readonly installationSettings?: InstallationSettingsService,
   ) {}
+
+  /**
+   * The vulnerability switch as stored now, not as this process's snapshot last saw it: a change
+   * stored by another process holds here before the next refresh.
+   */
+  private feedOn(): Promise<boolean> {
+    return feedSwitchNow(this.installationSettings, 'vulnerability_feed_enabled');
+  }
 
   onModuleInit() {
     this.cpeEvents?.subscribe((event) => this.onCpeProductsAdded(event));
     this.signals?.onNewlyExploited((cveIds) => this.announceExploited(cveIds));
-    if (!Features.VULNERABILITY_FEED_ENABLED) return;
     this.scheduledTasks.register({
       name: NVD_FEED_TASK_NAME,
       description: 'Reads the published vulnerabilities from the NVD and from CVE.org, and matches them with each workspace',
       defaultCron: '20 */6 * * *',
-      handler: () => this.run(),
+      handler: () => this.runIfEnabled(),
     });
+  }
+
+  /**
+   * The scheduled task's handler: the switch is read from the database at each run, so it follows
+   * the External feeds page in every process, even before that process's snapshot does.
+   */
+  async runIfEnabled(): Promise<FeedSummary | typeof FEED_DISABLED_SUMMARY> {
+    if (!(await this.feedOn())) return FEED_DISABLED_SUMMARY;
+    return this.run();
   }
 
   /** The tenants in use, as the other scheduled tasks read them. */
@@ -337,6 +368,12 @@ export class NvdFeedService implements OnModuleInit {
     // The rows detected from now on, whatever writes them, are this run's news (notifications).
     const [{ started }]: Array<{ started: Date }> = await this.dataSource.query(`SELECT clock_timestamp() AS started`);
     const summary = await this.collect(runtime);
+    // Turned off during the collection: nothing more is read, matched or announced. The attempt
+    // stays recorded without an outcome; the next run starts again where the products stopped.
+    if (summary.turned_off) {
+      this.logger.log(`[${NVD_FEED_TASK_NAME}] the vulnerability feed was turned off during the run: stopped`);
+      return summary;
+    }
     // CVE.org is its own pass. A failure here is recorded and does not skip the matching below,
     // nor does it undo the NVD collection that just finished.
     try {
@@ -644,6 +681,8 @@ export class NvdFeedService implements OnModuleInit {
     for (const product of allowed) this.demandOpen.add(product);
     try {
       for (const product of allowed) {
+        // A feed turned off meanwhile asks the NVD nothing more; the products left stay never collected.
+        if (!(await this.feedOn())) break;
         let serviceDown = false;
         let done = false;
         let failed = false;
@@ -812,6 +851,11 @@ export class NvdFeedService implements OnModuleInit {
         // spending their retries one after the other. Only failures of the service count here.
         summary.failed_products.push(product);
         continue;
+      }
+      // Read before each product: a feed turned off during the pass asks the NVD nothing more.
+      if (!(await this.feedOn())) {
+        summary.turned_off = true;
+        break;
       }
       try {
         // Open for the attempt: a product whose previous attempt failed stays "searching" while
