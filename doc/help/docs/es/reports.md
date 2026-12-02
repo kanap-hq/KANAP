@@ -65,10 +65,10 @@ Cada selector de columna o de métrica ofrece las columnas presupuestarias que m
 
 Los informes presupuestarios (**Top líneas**, **Top aumento / disminución**, **Comparación presupuestaria**, **Comparación de columnas presupuestarias**, **Cuentas de consolidación** y **Dimensiones analíticas**), **Plantilla por mes** y **Coste por ETC** se pueden limitar a una parte del presupuesto con estos filtros:
 
-- **Centro de coste**: elija un centro de coste o un grupo. Un grupo incluye todo lo que tiene por debajo, también los centros de coste desactivados, ya que sus líneas siguen perteneciendo al grupo. **Todos los centros de coste** quita el filtro. Consulte [Centros de coste](cost-centers.md).
-- **Run o build**: **Todos**, **Run**, **Build** o **Sin definir** para las líneas que no tienen ninguno de los dos.
+- **Centro de coste**: marque uno o varios centros de coste o grupos. Un grupo marcado incluye todo lo que tiene por debajo, también los centros de coste desactivados, ya que sus líneas siguen perteneciendo al grupo. **Todos los centros de coste** quita el filtro. Consulte [Centros de coste](cost-centers.md).
+- **Run o build**: marque **Run**, **Build** o **Sin definir** (las líneas que no tienen ninguno de los dos), solos o juntos. **Todos** quita el filtro.
 - **Líneas**: **Todas las líneas** o **Líneas con ETC**. **Líneas con ETC** conserva las líneas que declaran ETC en al menos una columna presupuestaria de cualquier año. El filtro funciona con las dos medidas. Un informe de importes limitado a **Líneas con ETC** compara, por ejemplo, los importes de Presupuesto y Realizado de las líneas de personal. El importe Realizado cubre toda la línea.
-- **Dimensiones analíticas**: un filtro por dimensión, con el nombre de la dimensión. La dimensión por defecto se muestra como **Dimensión analítica** hasta que se le da un nombre. Elija un valor, **Sin valor** para las líneas sin valor en esa dimensión, o **Todos** para quitar el filtro. Cada filtro ofrece los valores que tienen las líneas del informe. Consulte [Dimensiones analíticas](analytics.md).
+- **Dimensiones analíticas**: un filtro por dimensión, con el nombre de la dimensión. La dimensión por defecto se muestra como **Dimensión analítica** hasta que se le da un nombre. Marque uno o varios valores, y **Sin valor** para las líneas sin valor en esa dimensión. **Todos** quita el filtro. Cada filtro ofrece los valores que tienen las líneas del informe. Consulte [Dimensiones analíticas](analytics.md).
 
 Cuándo aparecen los filtros:
 
@@ -81,7 +81,7 @@ Cuándo aparecen los filtros:
 Cómo funcionan:
 
 - Los filtros se aplican antes de cualquier total. Los importes, las proporciones, los gráficos y los totales cubren solo las líneas conservadas.
-- Los filtros de varias dimensiones se combinan: una línea debe cumplir cada uno de ellos.
+- Dentro de un mismo filtro, una línea se mantiene si cumple uno de los valores marcados. Los filtros se combinan: una línea debe cumplir cada uno de ellos.
 - Las listas de líneas, cuentas y valores que se pueden excluir siguen ofreciendo todas las líneas.
 - Cerrado, un campo de exclusión nombra lo que deja fuera y termina con **+N** cuando los nombres no caben. Abierto, lista primero los elementos excluidos, bajo un campo de búsqueda.
 - La dirección de la página conserva los filtros (`?costCenter=`, `?runBuild=`, `?fte=with` y `?analytics=`), de modo que un enlace guardado o compartido abre el informe ya filtrado. Un enlace que indica una dimensión desactivada o eliminada desde entonces ignora esa parte.
@@ -592,7 +592,7 @@ Kadratis construye el archivo de la tabla con las mismas cifras que la pantalla,
 - **Valores**: los importes conservan sus céntimos, los ETC y los días sus decimales, las partes son porcentajes. La pantalla los redondea para leerlos; el archivo conserva los valores, de modo que una suma en Excel coincide con el informe.
 - **Orden**: las filas siguen el orden propio del informe. Un orden elegido con un clic en un encabezado de columna se queda en la pantalla.
 - **Idioma**: los encabezados, los nombres de grupo («Sin centro de coste») y las fechas siguen el idioma de su pantalla. Un archivo CSV toma también el separador y la marca decimal de ese idioma (consulte [Archivos CSV y Excel](csv-files.md)).
-- **Excel**: una hoja por tabla, con las filas de total en negrita después de los datos. Un orden o un filtro en Excel deja los totales en su sitio. Una última hoja, **Parámetros**, lista los filtros aplicados, la fecha y la hora de la exportación en su zona horaria, y su nombre.
+- **Excel**: una hoja por tabla, con las filas de total en negrita después de los datos. Un orden o un filtro en Excel deja los totales en su sitio. Una última hoja, **Parámetros**, lista los filtros aplicados con cada valor marcado, la fecha y la hora de la exportación en su zona horaria, y su nombre.
 - **Acceso a los datos limitado**: para una persona con el [acceso a los datos](data-access.md) limitado, el archivo cuenta las líneas que ve y no contiene ninguna fila de total. La hoja **Parámetros** indica **Calculado sobre sus accesos**.
 
 Cada exportación de tabla queda anotada en el [registro de auditoría](audit-log.md).

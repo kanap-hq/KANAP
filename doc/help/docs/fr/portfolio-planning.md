@@ -29,7 +29,7 @@ Utilisez le mode Chronologie pour les modifications directes de planification.
 
 ### Ce que vous pouvez faire
 - Visualiser les projets, dépendances et jalons optionnels
-- Filtrer par catégorie et statut
+- Filtrer sur une ou plusieurs catégories et un ou plusieurs statuts
 - Choisir la fenêtre temporelle : 1 mois, 3 mois, 6 mois ou 1 an
 - Avancer/reculer dans le temps ou revenir à **Aujourd'hui**
 - Glisser les barres de projet pour mettre à jour les dates de début et de fin planifiées. Cela nécessite `portfolio_projects:contributor`. Avec `portfolio_projects:reader`, les barres restent en place et un double-clic ouvre le projet.
@@ -62,7 +62,7 @@ Après la génération, l'onglet Calendrier affiche les dates proposées des pro
 
 - Les titres de projet sont cliquables et ouvrent l'onglet **Charge** du projet.
 - Les cases à cocher définissent le périmètre du scénario.
-- Un filtre **Catégorie (Aperçu)** vous permet de filtrer l'affichage du Gantt de la roadmap sans modifier le calendrier généré lui-même.
+- Les filtres **Catégorie**, **Filière** et **Source** restreignent l'affichage du Gantt de la roadmap sans modifier le calendrier généré lui-même. Chacun accepte une ou plusieurs valeurs.
 - Désélectionner un projet régénère immédiatement le scénario :
   - le projet désélectionné est exclu entièrement,
   - il ne consomme plus aucune capacité dans les goulots d'étranglement/occupation/calendrier.

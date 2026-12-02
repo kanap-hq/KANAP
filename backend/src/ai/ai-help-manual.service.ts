@@ -261,7 +261,7 @@ function listMarkdownFiles(root: string, dir = ''): string[] {
 }
 
 /** The words of a filter: three letters or more, without the most common little words and the product's names. */
-const STOP_WORDS = new Set([
+export const HELP_STOP_WORDS: ReadonlySet<string> = new Set([
   'the', 'and', 'for', 'how', 'can', 'what', 'with', 'from', 'into', 'does', 'kanap', PRODUCT_NAME.toLowerCase(),
   'les', 'des', 'une', 'pour', 'dans', 'avec', 'comment', 'est', 'que', 'qui', 'sur', 'par', 'aux', 'faire',
   'der', 'die', 'das', 'und', 'wie', 'ein', 'eine', 'mit', 'fur', 'auf', 'den', 'dem',
@@ -270,7 +270,7 @@ const STOP_WORDS = new Set([
 
 function queryWords(query: string): string[] {
   return Array.from(new Set(normalizeHelpText(query).split(/[^a-z0-9]+/)
-    .filter((word) => word.length >= 3 && !STOP_WORDS.has(word))));
+    .filter((word) => word.length >= 3 && !HELP_STOP_WORDS.has(word))));
 }
 
 function wordPattern(word: string): RegExp {

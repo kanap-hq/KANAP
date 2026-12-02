@@ -29,7 +29,7 @@ Use el modo Cronograma para ediciones directas de planificación.
 
 ### Qué puede hacer
 - Ver proyectos, dependencias y hitos opcionales
-- Filtrar por categoría y estado
+- Filtrar por una o varias categorías y uno o varios estados
 - Elegir ventana de tiempo: 1 mes, 3 meses, 6 meses o 1 año
 - Moverse hacia atrás/adelante en el tiempo o restablecer a **Hoy**
 - Arrastrar barras de proyecto para actualizar las fechas planificadas de inicio y fin. Esto requiere `portfolio_projects:contributor`. Con `portfolio_projects:reader`, las barras permanecen en su sitio y un doble clic abre el proyecto.
@@ -62,7 +62,7 @@ Después de la generación, la pestaña Programación muestra las fechas propues
 
 - Los títulos de proyecto son clicables y abren la pestaña **Esfuerzo** del proyecto.
 - Las casillas de verificación definen el alcance del escenario.
-- Un filtro de **Categoría (Vista previa)** permite filtrar la visualización Gantt de la hoja de ruta sin cambiar la programación generada.
+- Los filtros **Categoría**, **Línea** y **Origen** acotan la visualización Gantt de la hoja de ruta sin cambiar la programación generada. Cada uno admite uno o varios valores.
 - Deseleccionar un proyecto regenera inmediatamente el escenario:
   - el proyecto deseleccionado se excluye completamente,
   - ya no consume ninguna capacidad en cuellos de botella/ocupación/programación.

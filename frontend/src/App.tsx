@@ -133,6 +133,7 @@ const AdminPlatformAiPage = React.lazy(() => import('./pages/admin/AdminPlatform
 const ScheduledTasksPage = React.lazy(() => import('./pages/admin/ScheduledTasksPage'));
 const InstallationEmailPage = React.lazy(() => import('./pages/admin/InstallationEmailPage'));
 const InstallationSecurityPage = React.lazy(() => import('./pages/admin/InstallationSecurityPage'));
+const InstallationConfigurationFilePage = React.lazy(() => import('./pages/admin/InstallationConfigurationFilePage'));
 const InstallationFeedsPage = React.lazy(() => import('./pages/admin/InstallationFeedsPage'));
 const AllSettingsPage = React.lazy(() => import('./pages/admin/AllSettingsPage'));
 import { useAiCapabilities } from './ai/useAiCapabilities';
@@ -365,6 +366,7 @@ function AppRoutes() {
           <Route path="/admin/installation/security" element={<InstallationSecurityPage />} />
           <Route path="/admin/installation/feeds" element={<InstallationFeedsPage />} />
           <Route path="/admin/installation/scheduled-tasks" element={<ScheduledTasksPage />} />
+          <Route path="/admin/installation/configuration-file" element={<InstallationConfigurationFilePage />} />
           <Route path="/admin/scheduled-tasks" element={<Navigate to="/admin/installation/scheduled-tasks" replace />} />
           {!isSingleTenant && <Route path="/admin/ops-dashboard" element={<OpsDashboardPage />} />}
           {!isSingleTenant && <Route path="/admin/tenants" element={<AdminTenantsPage />} />}

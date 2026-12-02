@@ -1,6 +1,8 @@
 import 'dotenv/config';
 import { QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
+import { writeAuditLog, type AuditEntry } from '../../audit/audit.service';
+import { RecordHistoryService } from '../../audit/record-history.service';
 import { AllocationCalculatorService } from '../allocation-calculator.service';
 import { SpendBudgetOperationsService } from '../spend-budget-operations.service';
 import { CapexItemsService } from '../spend-items.service';
@@ -269,6 +271,60 @@ async function testDestinationYearValidity(kind: Kind) {
   });
 }
 
+/**
+ * The copy writes a line's history only where something changes: the rows of a manual split written or
+ * removed, or the method (its own entry, on the version). A line on the default method on both sides,
+ * without a split before or after, writes nothing, and its History shows nothing of the copy. The entries
+ * go through the real writer and are read back by the History of each line.
+ */
+async function testAuditOnlyWhatChanges(kind: Kind) {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, `${kind}-alloc-audit`);
+    const north = await seedCompany(runner, tenantId, 'North');
+    const south = await seedCompany(runner, tenantId, 'South');
+    const lines = {
+      unchanged: await seedItem(runner, kind, tenantId, 1, 'Default both sides'),
+      manual: await seedItem(runner, kind, tenantId, 2, 'Manual split'),
+      method: await seedItem(runner, kind, tenantId, 3, 'Method changes'),
+      replaced: await seedItem(runner, kind, tenantId, 4, 'Split removed'),
+    };
+    await seedAllocatedVersion(runner, kind, tenantId, lines.unchanged, YEAR, 'default', []);
+    const unchanged = await seedAllocatedVersion(runner, kind, tenantId, lines.unchanged, YEAR + 1, 'default', []);
+    await seedAllocatedVersion(runner, kind, tenantId, lines.manual, YEAR, 'manual_pct', [[north, 60], [south, 40]]);
+    await seedAllocatedVersion(runner, kind, tenantId, lines.method, YEAR, 'default', []);
+    const method = await seedAllocatedVersion(runner, kind, tenantId, lines.method, YEAR + 1, 'manual_pct', []);
+    await seedAllocatedVersion(runner, kind, tenantId, lines.replaced, YEAR, 'default', []);
+    const replaced = await seedAllocatedVersion(runner, kind, tenantId, lines.replaced, YEAR + 1, 'manual_pct', [[north, 100]]);
+
+    const written: AuditEntry[] = [];
+    const audit = {
+      log: async (entry: AuditEntry, opts?: { manager?: QueryRunner['manager'] }) => {
+        written.push(entry);
+        await writeAuditLog(opts?.manager ?? runner.manager, entry);
+      },
+    };
+    const done = await copyAllocations(kind, runner, { sourceYear: YEAR, destinationYear: YEAR + 1, overwrite: true }, audit as any);
+    assert.equal(done.success, true, `${kind}: copied`);
+    const manualNext = (await findVersion(runner, kind, lines.manual, YEAR + 1))!.id;
+    const entries = (recordId: string) => written.filter((entry) => entry.recordId === recordId).map((entry) => `${entry.table}:${entry.action}`).sort();
+    assert.deepEqual(entries(unchanged), [], `${kind}: nothing written for a line whose split does not change`);
+    assert.deepEqual(entries(manualNext), [`${AUDIT_LABELS[kind].allocations}:update`, `${AUDIT_LABELS[kind].versions}:create`], `${kind}: the split written`);
+    assert.deepEqual(entries(method), [`${AUDIT_LABELS[kind].versions}:update`], `${kind}: the method changed, on the version only`);
+    assert.deepEqual(entries(replaced), [`${AUDIT_LABELS[kind].allocations}:update`, `${AUDIT_LABELS[kind].versions}:update`], `${kind}: the split removed, the method changed`);
+    assert.equal(written.length, 5, `${kind}: one entry per change, none for the line that does not change`);
+    const counts = written.filter((entry) => entry.table === AUDIT_LABELS[kind].allocations).map((entry) => [entry.recordId, entry.before.count, entry.after.count]);
+    assert.deepEqual(counts.sort(), [[manualNext, 0, 2], [replaced, 1, 0]].sort(), `${kind}: the rows before and after, as the History reads them`);
+
+    // The History of each line, as its page reads it.
+    const history = (itemId: string) => new RecordHistoryService().list(
+      { tenantId, userId: null as any, isAdmin: true, permissions: { budget: 'reader' }, manager: runner.manager },
+      'spend_items', itemId, { limit: '100' },
+    );
+    assert.deepEqual((await history(lines.unchanged)).items, [], `${kind}: the History of the line that does not change shows nothing of the copy`);
+    assert.ok((await history(lines.manual)).items.length > 0, `${kind}: the History of a line the copy changed shows it`);
+  });
+}
+
 /** A failure after a first line was written fails the request and keeps nothing. */
 async function testAllOrNothing(kind: Kind) {
   await inRolledBackTransaction(async (runner) => {
@@ -300,6 +356,7 @@ void runSpecs('copy-allocations.integration.spec', KINDS.flatMap((kind) => [
   [`testRefusedLine(${kind})`, () => testRefusedLine(kind)],
   [`testAllOrNothing(${kind})`, () => testAllOrNothing(kind)],
   [`testDestinationYearValidity(${kind})`, () => testDestinationYearValidity(kind)],
+  [`testAuditOnlyWhatChanges(${kind})`, () => testAuditOnlyWhatChanges(kind)],
 ] as Array<[string, () => Promise<void>]>));
 
 // `dataSource` is imported so the CI runner schedules this spec on the database lane.

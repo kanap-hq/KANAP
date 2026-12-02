@@ -114,6 +114,8 @@ La grille Tâches affiche toutes les tâches de votre organisation.
   - **Basse** : Bleu
   - **Optionnelle** : Vert
 
+**Filtres de colonne** : **Priorité**, **Phase**, **Assigné à** et **Demandeur** filtrent par leurs valeurs, avec une case par valeur. Un lien ou une liste mémorisée qui porte un filtre de texte sur l'une de ces colonnes s'ouvre sans ce filtre, sauf un filtre **Égal à** qui correspond exactement à une valeur de la liste : il s'ouvre sur cette valeur, cochée.
+
 **Filtre par défaut** : Les tâches actives sont affichées par défaut (`Ouverte`, `En cours`, `En attente`, `En test`). Incluez `Terminée` et `Annulée` dans le filtre Statut pour voir les tâches fermées.
 
 **Actions** :
@@ -465,8 +467,8 @@ Le score apparaît dans la barre de métadonnées en haut de l'espace de travail
 **Validation du statut** : Les tâches de projet ne peuvent pas être marquées comme **Terminées** sans enregistrer du temps d'abord. Cela garantit un suivi précis de la charge du projet.
 
 **Filtrage** : L'onglet Tâches du projet inclut des filtres pour :
-- Statut (Tous, Actif, statut spécifique)
-- Phase (Toutes les phases, Niveau projet, phase spécifique)
+- Statut : **Tous les statuts**, ou un ou plusieurs statuts. **Actifs (non terminés)** coche d'un coup les quatre statuts non terminés
+- Phase : **Toutes les phases**, ou une ou plusieurs valeurs parmi **Niveau projet** et les phases du projet
 
 ---
 

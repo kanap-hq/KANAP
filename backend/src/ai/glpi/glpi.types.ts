@@ -43,6 +43,10 @@ export type GlpiTicketListScope =
       // membership instead of exact-id equality.
       entityIds?: number[] | null;
       categoryIds?: number[] | null;
+      // Several entities or categories chosen: each one a root the query is bounded under
+      // (entityId / categoryId stay null). One root still travels in entityId / categoryId.
+      entityRootIds?: number[] | null;
+      categoryRootIds?: number[] | null;
     }
   | {
       // All currently-open tickets (status 1-4), bounded by per-cycle caps and an
@@ -54,6 +58,8 @@ export type GlpiTicketListScope =
       categoryId?: number | null;
       entityIds?: number[] | null;
       categoryIds?: number[] | null;
+      entityRootIds?: number[] | null;
+      categoryRootIds?: number[] | null;
       lastChangedBefore?: string | null;
       lastChangedAfter?: string | null;
     };

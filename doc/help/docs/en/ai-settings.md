@@ -270,7 +270,7 @@ claude mcp add --transport http kadratis https://acme.kadratis.com/api/ai/mcp --
 
 ### Available tools
 
-The MCP server is read only. A client can search and read your data but cannot change anything. A key or a connection gets the fourteen tools below, and fifteen when web search is switched on for your organization. A person sees only the tools their role lets them read with.
+The MCP server is read only. A client can search and read your data but cannot change anything. A key or a connection gets the fifteen tools below, and sixteen when web search is switched on for your organization. A person sees only the tools their role lets them read with.
 
 | Tool | What it does |
 |---|---|
@@ -288,9 +288,10 @@ The MCP server is read only. A client can search and read your data but cannot c
 | `get_document` | Reads one knowledge document |
 | `list_help_topics` | Lists the pages and sections of the user manual |
 | `read_help_section` | Reads one page or section of the user manual, with its link |
+| `find_setting` | Finds the settings pages most likely to hold a setting, with their menu path, the words of the question each one does not mention, whether the person can open and change it, and the right they need |
 | `web_search` | Searches the web, when web search is switched on for your organization |
 
-When a client connects, the server tells it which workspace it reads, that it only reads, that it reads with the rights of the person behind the key or the connection, how to search (cost centers, calendars, dimensions and contributors included), where to read the exchange rates, and which data it does not read (the audit log and AI agents). It reads roles and data access settings only for a person who administers users with access to all data. It also tells the client to answer questions on how to use Kadratis from the user manual.
+When a client connects, the server tells it which workspace it reads, that it only reads, that it reads with the rights of the person behind the key or the connection, how to search (cost centers, calendars, dimensions and contributors included), where to read the exchange rates, and which data it does not read (the audit log and AI agents). It reads roles and data access settings only for a person who administers users with access to all data. It also tells the client to look up where a setting is set with `find_setting`, and to answer questions on how to use Kadratis from the user manual.
 
 A call the server refuses comes back with its cause, so that the assistant can explain it: an unknown tool, a tool that would change data, a tool the key does not allow, or data the person cannot read.
 
@@ -305,7 +306,7 @@ The **MCP journal**, folded at the bottom of the page, lists every tool call mad
 - **Result**: **Completed**, **Refused** or **Failed**, with the cause next to a refusal or a failure (for example *The server only reads*, *The key does not allow this tool*, *Revoked key*)
 - **Duration**: a dash when it is unknown
 
-Filter the list by **Person**, **Key or connection**, **Result** and **Period** (last 24 hours, last 7 days, last 30 days, or all time). It shows 25 calls a page; use **Previous** and **Next** to move between pages.
+Filter the list by **Person**, **Key or connection** and **Result**, each with one or more values ticked, and by **Period** (last 24 hours, last 7 days, last 30 days, or all time). It shows 25 calls a page; use **Previous** and **Next** to move between pages.
 
 Click a line to see the arguments the call sent, shortened. For a refusal or a failure, the line shows its reason; its full cause is shown to the person who made the call and to an Administrator. Secret values show as *Hidden*.
 

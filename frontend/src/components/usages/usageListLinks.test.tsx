@@ -55,11 +55,11 @@ describe('usageListLink', () => {
     expect(params.get('statusScope')).toBe('all');
   });
 
-  it('opens all applications on the Supplier text filter, every lifecycle state ticked (retired included)', () => {
+  it('opens all applications on the Supplier set filter, every lifecycle state ticked (retired included)', () => {
     const { path, params } = linkOf('applications');
     expect(path).toBe('/it/applications');
     expect(JSON.parse(params.get('filters')!)).toEqual({
-      supplier_name: { filterType: 'text', type: 'equals', filter: NAME },
+      supplier_name: { filterType: 'set', values: [NAME] },
       lifecycle: { filterType: 'set', values: LIFECYCLES },
     });
     expect(params.get('appScope')).toBe('all');
@@ -83,10 +83,10 @@ const SUPPLIER_COLUMNS: Record<string, EnhancedColDef<any>[]> = {
   '/budget-lines/summary': [{ colId: 'supplier_name', headerName: 'Supplier', filter: CheckboxSetFilter, filterParams: { values: [] }, valueGetter: (p) => p.data?.supplier_name ?? '' }],
   // ContractsPage: the default text filter.
   '/contracts': [{ colId: 'supplier_name', headerName: 'Supplier', valueGetter: (p) => p.data?.supplier?.name ?? '' }],
-  // ApplicationsPage: a text filter, the column hidden by default; the lifecycle set filter.
+  // ApplicationsPage: a checkbox set filter, the column hidden by default; the lifecycle set filter.
   '/applications': [
     { headerName: 'Lifecycle', field: 'lifecycle', filter: CheckboxSetFilter, filterParams: { values: [] } },
-    { headerName: 'Supplier', field: 'supplier_name', filter: 'agTextColumnFilter', defaultHidden: true },
+    { headerName: 'Supplier', field: 'supplier_name', filter: CheckboxSetFilter, filterParams: { values: [] }, defaultHidden: true },
   ],
 };
 

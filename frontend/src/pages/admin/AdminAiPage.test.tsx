@@ -317,10 +317,16 @@ describe('AdminAiPage', () => {
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Result' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Refused' }));
     await waitFor(() => expect(journalCalls().at(-1)[1].params).toMatchObject({ result: 'refused', offset: 0 }));
+    fireEvent.click(screen.getByRole('option', { name: 'Failed' }));
+    await waitFor(() => expect(journalCalls().at(-1)[1].params).toMatchObject({ result: 'refused,failed', offset: 0 }));
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
 
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Person' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Ana Silva' }));
-    await waitFor(() => expect(journalCalls().at(-1)[1].params).toMatchObject({ user_id: 'u1', result: 'refused' }));
+    await waitFor(() => expect(journalCalls().at(-1)[1].params).toMatchObject({ user_id: 'u1', result: 'refused,failed' }));
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
 
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Period' }));
     fireEvent.click(await screen.findByRole('option', { name: 'All time' }));

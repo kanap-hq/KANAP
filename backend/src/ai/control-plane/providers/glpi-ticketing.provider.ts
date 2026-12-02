@@ -1004,6 +1004,8 @@ export class GlpiTicketingProvider implements TicketingProvider {
     };
     const entityIds = normalizedIdList(scope.entityIds);
     const categoryIds = normalizedIdList(scope.categoryIds);
+    const entityRootIds = normalizedIdList(scope.entityRootIds);
+    const categoryRootIds = normalizedIdList(scope.categoryRootIds);
     if (scope.mode === 'new_tickets_only') {
       if (!scope.createdAfter || !Number.isFinite(Date.parse(scope.createdAfter))) {
         return providerError<{ tickets: TicketRecord[] }>('unsafe_operation', 'GLPI new-ticket listing requires a valid created-after horizon.', false);
@@ -1018,6 +1020,8 @@ export class GlpiTicketingProvider implements TicketingProvider {
           categoryId,
           entityIds,
           categoryIds,
+          entityRootIds,
+          categoryRootIds,
         });
         const data = { tickets: tickets.map(toTicketRecord) };
         return ok(data, [
@@ -1043,6 +1047,8 @@ export class GlpiTicketingProvider implements TicketingProvider {
           categoryId,
           entityIds,
           categoryIds,
+          entityRootIds,
+          categoryRootIds,
           lastChangedBefore: scope.lastChangedBefore ?? null,
           lastChangedAfter: scope.lastChangedAfter ?? null,
         });

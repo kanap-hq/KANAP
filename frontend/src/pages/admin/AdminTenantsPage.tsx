@@ -32,6 +32,7 @@ import { useTheme } from '@mui/material/styles';
 import { getDotColor } from '../../utils/statusColors';
 import { KanapDialog, StatusDot } from '../../components/design';
 import DateEUField from '../../components/fields/DateEUField';
+import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import DeleteForeverIcon from '@mui/icons-material/DeleteForever';
 import LockOpenIcon from '@mui/icons-material/LockOpen';
@@ -60,13 +61,8 @@ import {
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { useLocale } from '../../i18n/useLocale';
 
-const STATUS_OPTIONS = [
-  { value: 'all' },
-  { value: 'active' },
-  { value: 'frozen' },
-  { value: 'deleting' },
-  { value: 'deleted' },
-];
+const STATUS_OPTIONS = ['active', 'frozen', 'deleting', 'deleted'] as const;
+type TenantStatusOption = (typeof STATUS_OPTIONS)[number];
 
 const STATUS_COLOR: Record<string, 'default' | 'success' | 'warning' | 'error' | 'info'> = {
   active: 'success',
@@ -103,17 +99,18 @@ export default function AdminTenantsPage() {
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('all');
+  // The statuses ticked, in the order of the list; none: every status.
+  const [statuses, setStatuses] = useState<TenantStatusOption[]>([]);
   const debouncedSearch = useDebouncedValue(search, 300);
 
   const listQuery = useQuery<TenantListResponse, Error>({
-    queryKey: ['admin-tenants', { page, rowsPerPage, q: debouncedSearch, status }],
+    queryKey: ['admin-tenants', { page, rowsPerPage, q: debouncedSearch, statuses }],
     queryFn: () =>
       listTenants({
         page: page + 1,
         limit: rowsPerPage,
         q: debouncedSearch ? debouncedSearch : undefined,
-        status: status === 'all' ? undefined : status,
+        status: statuses.length > 0 ? statuses.join(',') : undefined,
       }),
     placeholderData: keepPreviousData,
   });
@@ -319,19 +316,23 @@ const renderStatCard = (label: string, value: React.ReactNode) => (
             size="small"
             sx={{ minWidth: { xs: '100%', sm: 240 } }}
           />
-          <FormControl size="small" sx={{ minWidth: { xs: '100%', sm: 180 } }}>
-            <InputLabel id="tenant-status-label">{t('tenants.filters.status')}</InputLabel>
-            <Select
-              labelId="tenant-status-label"
-              label={t('tenants.filters.status')}
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-            >
-              {STATUS_OPTIONS.map((opt) => (
-                <MenuItem key={opt.value} value={opt.value}>{getStatusLabel(opt.value)}</MenuItem>
-              ))}
-            </Select>
-          </FormControl>
+          <MultiChoiceField<TenantStatusOption>
+            size="small"
+            fullWidth={false}
+            sx={{ width: { xs: '100%', sm: 220 } }}
+            label={t('tenants.filters.status')}
+            InputLabelProps={{ shrink: true }}
+            ariaLabel={t('tenants.filters.status')}
+            options={STATUS_OPTIONS}
+            value={statuses}
+            onChange={(next) => {
+              setStatuses(STATUS_OPTIONS.filter((option) => next.includes(option)));
+              setPage(0);
+            }}
+            getOptionLabel={getStatusLabel}
+            allLabel={getStatusLabel('all')}
+            allChosenLabel={getStatusLabel('all')}
+          />
         </Stack>
 
         {listQuery.isLoading ? (

@@ -428,6 +428,7 @@
     "toolNames": {
       "aggregate_entities": "Agréger les entités",
       "describe_entity_filters": "Décrire les filtres",
+      "find_setting": "Trouver un paramètre",
       "get_document": "Obtenir le document",
       "get_entity_comments": "Obtenir les commentaires",
       "get_entity_context": "Obtenir le contexte de l'entité",

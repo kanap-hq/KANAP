@@ -24,6 +24,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useTranslation } from 'react-i18next';
 import PageHeader from '../../components/PageHeader';
 import { KanapDialog, PropertyRow, StatusDot } from '../../components/design';
+import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import { useAuth } from '../../auth/AuthContext';
 import { useLocale } from '../../i18n/useLocale';
 import { formatShortDate, formatShortDateTime } from '../../lib/dateFormat';
@@ -218,12 +219,13 @@ export default function AdminTrialsPage() {
   const { t } = useTranslation(['admin', 'common']);
   const locale = useLocale();
   const { mode } = useTheme().palette;
-  const [state, setState] = React.useState<TrialState | 'all'>('all');
+  // The states ticked, in the order of the list; none: every sign-up.
+  const [states, setStates] = React.useState<TrialState[]>([]);
   const [editing, setEditing] = React.useState<TrialFunnelRow | null>(null);
 
   const query = useQuery<TrialFunnel>({
-    queryKey: ['admin-trials', state],
-    queryFn: () => listTrials(state === 'all' ? {} : { state }),
+    queryKey: ['admin-trials', states],
+    queryFn: () => listTrials(states.length > 0 ? { state: states.join(',') } : {}),
     placeholderData: keepPreviousData,
     enabled: !!claims?.isPlatformAdmin,
   });
@@ -262,19 +264,18 @@ export default function AdminTrialsPage() {
 
           <Stack spacing={1}>
             <Stack direction="row" alignItems="center" spacing={2} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
-              <Select
-                variant="standard"
-                value={state}
-                onChange={(event) => setState(event.target.value as TrialState | 'all')}
-                sx={[drawerSelectSx, inlineControlSx, { width: 'auto', minWidth: 120 }]}
-                MenuProps={compactSelectMenuProps}
-                inputProps={{ 'aria-label': t('trials.filterState') }}
-              >
-                <MenuItem value="all" sx={drawerMenuItemSx}>{t('trials.states.all')}</MenuItem>
-                {TRIAL_STATES.map((value) => (
-                  <MenuItem key={value} value={value} sx={drawerMenuItemSx}>{t(`trials.states.${value}`)}</MenuItem>
-                ))}
-              </Select>
+              <MultiChoiceField<TrialState>
+                size="small"
+                fullWidth={false}
+                sx={[drawerSelectSx, inlineControlSx, { width: 240 }]}
+                ariaLabel={t('trials.filterState')}
+                options={TRIAL_STATES}
+                value={states}
+                onChange={(next) => setStates(TRIAL_STATES.filter((value) => next.includes(value)))}
+                getOptionLabel={(value) => t(`trials.states.${value}`)}
+                allLabel={t('trials.states.all')}
+                allChosenLabel={t('trials.states.all')}
+              />
               {funnel.attention > 0 && (
                 <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, fontSize: 13 }}>
                   <Box component="span" sx={attentionDotSx} />

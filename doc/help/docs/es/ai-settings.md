@@ -268,7 +268,7 @@ claude mcp add --transport http kadratis https://acme.kadratis.com/api/ai/mcp --
 
 ### Herramientas disponibles
 
-El servidor MCP es de solo lectura. Un cliente puede buscar y leer sus datos, sin poder cambiar nada. Una clave o una conexión obtiene las catorce herramientas siguientes, y quince cuando la búsqueda web está activada para su organización. Una persona solo ve las herramientas de los datos que su rol le permite leer.
+El servidor MCP es de solo lectura. Un cliente puede buscar y leer sus datos, sin poder cambiar nada. Una clave o una conexión obtiene las quince herramientas siguientes, y dieciséis cuando la búsqueda web está activada para su organización. Una persona solo ve las herramientas de los datos que su rol le permite leer.
 
 | Herramienta | Qué hace |
 |---|---|
@@ -286,9 +286,10 @@ El servidor MCP es de solo lectura. Un cliente puede buscar y leer sus datos, si
 | `get_document` | Lee un documento de la base de conocimiento |
 | `list_help_topics` | Lista las páginas y las secciones del manual de usuario |
 | `read_help_section` | Lee una página o una sección del manual de usuario, con su enlace |
+| `find_setting` | Encuentra las páginas de configuración que más probablemente contienen un ajuste, con su ruta de menú, las palabras de la pregunta que cada una no menciona, si la persona puede abrirla y cambiarla, y el derecho que necesita |
 | `web_search` | Busca en la web, cuando la búsqueda web está activada para su organización |
 
-Cuando un cliente se conecta, el servidor le indica qué espacio de trabajo lee, que solo lee, que lee con los derechos de la persona detrás de la clave o de la conexión, cómo buscar (centros de coste, calendarios, dimensiones y colaboradores incluidos), dónde leer los tipos de cambio y qué datos no lee (el registro de auditoría y los agentes de IA). Solo lee los roles y la configuración de acceso a los datos para una persona que administra los usuarios y tiene acceso a todos los datos. También le indica que responda a las preguntas sobre el uso de Kadratis a partir del manual de usuario.
+Cuando un cliente se conecta, el servidor le indica qué espacio de trabajo lee, que solo lee, que lee con los derechos de la persona detrás de la clave o de la conexión, cómo buscar (centros de coste, calendarios, dimensiones y colaboradores incluidos), dónde leer los tipos de cambio y qué datos no lee (el registro de auditoría y los agentes de IA). Solo lee los roles y la configuración de acceso a los datos para una persona que administra los usuarios y tiene acceso a todos los datos. También le indica que busque dónde se define un ajuste con `find_setting`, y que responda a las preguntas sobre el uso de Kadratis a partir del manual de usuario.
 
 Una llamada que el servidor rechaza vuelve con su causa, para que el asistente pueda explicarla: una herramienta desconocida, una herramienta que cambiaría datos, una herramienta que la clave no permite o datos que la persona no puede leer.
 
@@ -303,7 +304,7 @@ El **Registro MCP**, plegado al final de la página, enumera cada llamada a herr
 - **Resultado**: **Completada**, **Rechazada** o **Fallida**, con la causa junto a un rechazo o un fallo (por ejemplo *El servidor es de solo lectura*, *La clave no permite esta herramienta*, *Clave revocada*)
 - **Duración**: un guion cuando se desconoce
 
-Filtre la lista por **Persona**, **Clave o conexión**, **Resultado** y **Periodo** (últimas 24 horas, últimos 7 días, últimos 30 días o todo el periodo). Muestra 25 llamadas por página. Use **Anterior** y **Siguiente** para pasar de una página a otra.
+Filtre la lista por **Persona**, **Clave o conexión** y **Resultado**, cada uno con uno o varios valores marcados, y por **Periodo** (últimas 24 horas, últimos 7 días, últimos 30 días o todo el periodo). Muestra 25 llamadas por página. Use **Anterior** y **Siguiente** para pasar de una página a otra.
 
 Haga clic en una línea para ver los argumentos que envió la llamada, acortados. Para un rechazo o un fallo, la línea muestra su motivo; su causa completa se muestra a la persona que hizo la llamada y a un Administrator. Los valores secretos aparecen como *Oculto*.
 

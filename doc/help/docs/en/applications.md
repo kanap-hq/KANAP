@@ -126,6 +126,8 @@ A cell with no value shows a dash.
 - Quick search: matches name and editor/publisher
 - Criticality, cyber criticality, data class and recovery wave filters list their values in catalog order (most critical first, waves in restoration order).
 - Most columns use checkbox set filters showing only values present in the current result set. **All** ticks every value and **None** unticks them all. The floating filter shows `All`, `None`, or `N selected` with an **x** to clear.
+- **Supplier**, **Business owners**, **IT owners** and **Data residency** filter by their values too. An application stays when one of its owners or countries is ticked. **Data residency** offers one box per country, and **(Blank)** for the applications that name none.
+- A link or a remembered list that holds a text filter on one of these four columns opens without it. An **Equals** filter on **Supplier** that matches a value of the list exactly opens as that value, ticked.
 - Retired applications are hidden by default; use the **Lifecycle** filter to include Retired.
 - **Vulnerabilities to review** filters on **With severe vulnerabilities**, **With vulnerabilities** or **Without**, and sorts by the critical or high vulnerabilities, then by the total. Disabled applications come last and are in none of the filter values.
 

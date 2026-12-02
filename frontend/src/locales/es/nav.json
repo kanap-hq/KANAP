@@ -118,6 +118,7 @@
       "dataAccess": "Acceso a los datos",
       "email": "Correo electrónico",
       "security": "Seguridad",
+      "configurationFile": "Archivo de configuración",
       "externalFeeds": "Fuentes externas"
     },
     "platform": {

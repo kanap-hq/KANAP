@@ -6,6 +6,7 @@ import { assert, inRolledBackTransaction, runSpecs, seedTenant, setTenant } from
 import { DEFAULT_HOSTING_TYPES } from '../../it-ops-settings/it-ops-settings.service';
 import { writeReportExport } from '../../common/report-export';
 import { EndOfSupportService, type ReportOpts } from '../reports/end-of-support.service';
+import { END_OF_SUPPORT_EXPORT_LABELS } from '../reports/end-of-support-export-labels';
 import type { ApplicationsReach } from '../technology-links.service';
 import { versionSupportSql } from '../reports/version-support';
 import { TechnologyReachService } from '../technology-reach.service';
@@ -315,6 +316,19 @@ async function testHorizonAndType() {
     assert.ok(!onlyTech.items.some((r) => r.key.startsWith('operating_system:')));
     await assert.rejects(service().deadlines({ horizon_months: 5 }, opts, ALL), /horizon_months/);
     await assert.rejects(service().deadlines({ type: 'printer' }, opts, ALL), /type must be/);
+
+    // Several types, comma separated: the deadlines of any of them.
+    const several = await service().deadlines({ type: 'hardware,operating_system' }, opts, ALL);
+    assert.deepEqual(
+      several.items.map((r) => r.key).sort(),
+      [...hardware.items, ...onlyOs.items].map((r) => r.key).sort(),
+      'hardware and operating systems together',
+    );
+    const every = await service().deadlines({ type: 'technology,operating_system,application,hardware' }, opts, ALL);
+    assert.deepEqual(every.items.map((r) => r.key), (await service().deadlines({}, opts, ALL)).items.map((r) => r.key), 'the four types: every deadline');
+    await assert.rejects(service().deadlines({ type: 'hardware,printer' }, opts, ALL), /type must be one of/);
+    await assert.rejects(service().deadlines({ type: 'hardware,hardware' }, opts, ALL), /type names a value twice/);
+    await assert.rejects(service().deadlines({ type: ['hardware', 'technology'] }, opts, ALL), /type must be given once/);
   });
 }
 
@@ -390,6 +404,11 @@ async function testWithoutApplications() {
     assert.equal(xlsx.rows, exp.tables[0].rows.length);
     assert.ok(exp.tables[0].rows.length > 0 && exp.tables[0].rows.every((row) => row[0] === 'Technologie'), 'the type filter applies');
     assert.deepEqual(exp.parameters, [['Vue du rapport', 'Échéances'], ['Horizon', '36 mois'], ['Type', 'Technologie']]);
+    // Several types: the rows of any of them, the Parameters sheet names each.
+    const two = await service().exportTable({ list: 'deadlines', horizon_months: '36', type: 'technology,hardware' }, 'fr', opts, ALL);
+    assert.ok(two.tables[0].rows.some((row) => row[0] === 'Technologie') && two.tables[0].rows.every((row) => row[0] !== "Système d'exploitation"));
+    assert.deepEqual(two.parameters[2], ['Type', `Technologie, ${END_OF_SUPPORT_EXPORT_LABELS.fr.type_hardware}`]);
+    assert.ok(two.tables[0].rows.some((row) => row[0] === END_OF_SUPPORT_EXPORT_LABELS.fr.type_hardware), 'the hardware rows too');
   });
 }
 

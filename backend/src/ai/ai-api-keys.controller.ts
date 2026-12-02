@@ -140,13 +140,14 @@ export class AiApiKeysController {
       await this.policy.assertSettingsAccess(context, ctx.manager);
       const text = (value: unknown) => (value == null ? null : String(value));
       const page = await this.mcpAudit.list(ctx, {
-        apiKeyId: text(query.api_key_id),
-        userId: text(query.user_id),
+        // One value or several comma separated each, read by the journal as the address gives them.
+        apiKeyId: query.api_key_id,
+        userId: query.user_id,
         runId: text(query.run_id),
         toolExecutionId: text(query.tool_execution_id),
         capabilityName: text(query.capability_name),
         status: text(query.status),
-        result: text(query.result),
+        result: query.result,
         from: text(query.from),
         to: text(query.to),
         limit: query.limit == null ? null : Number(query.limit),

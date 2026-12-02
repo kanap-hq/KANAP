@@ -161,6 +161,23 @@ describe('MultiChoiceField open', () => {
     expect(screen.getByRole('combobox', { name: 'Allowed currencies', hidden: true }).getAttribute('aria-expanded')).toBe('true');
   });
 
+  it('is as wide as its rows, never narrower than the field, up to a ceiling', () => {
+    renderField();
+    open();
+    const paper = document.querySelector('.MuiPopover-paper') as HTMLElement;
+    expect(paper).toHaveStyle({ width: 'max-content', minWidth: '240px', maxWidth: '420px' });
+  });
+
+  it('sizes a windowed list on its longest label, as it draws only some of its rows', () => {
+    renderField({ windowed: true });
+    open();
+    const paper = document.querySelector('.MuiPopover-paper') as HTMLElement;
+    // The longest label ("GBP Pound sterling", 18 characters) sets the width: jsdom reads
+    // calc(18ch + 72px) with a character 8px wide.
+    expect(getComputedStyle(paper).width).toBe('216px');
+    expect(paper).toHaveStyle({ minWidth: '240px', maxWidth: '420px' });
+  });
+
   it('puts the search field in the focus', () => {
     renderField();
     open();
@@ -228,6 +245,23 @@ describe('MultiChoiceField open', () => {
     expect(locked).toHaveTextContent('Reporting currency');
     fireEvent.click(locked);
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  // jsdom lays nothing out: this reads what the row declares, which keeps the label and its note
+  // apart at any width (the note goes under a label that leaves it no room on its line).
+  it('lets a row with a note wrap its note under its label rather than draw one over the other', () => {
+    renderField({ getOptionNote: (currency) => (currency.code === 'EUR' ? 'Reporting currency' : undefined) });
+    const listbox = open();
+    const note = within(within(listbox).getByRole('option', { name: /EUR/ })).getByText('Reporting currency');
+    const row = getComputedStyle(note.parentElement!);
+    const label = getComputedStyle(note.previousElementSibling!);
+    expect({
+      row: [row.display, row.flexWrap, row.minWidth],
+      label: [label.flexGrow, label.minWidth, label.overflowWrap],
+      note: [getComputedStyle(note).flexShrink, getComputedStyle(note).minWidth],
+    }).toEqual({ row: ['flex', 'wrap', '0px'], label: ['1', '0px', 'anywhere'], note: ['1', '0px'] });
+    // A row without a note keeps its single line.
+    expect(within(within(listbox).getByRole('option', { name: /USD/ })).getByText(/USD/).parentElement).toHaveAttribute('role', 'option');
   });
 
   it('shows a row held anyway ticked, inactive and first, and never sends it', () => {
@@ -345,6 +379,28 @@ describe('MultiChoiceField open', () => {
     expect(onChange).toHaveBeenLastCalledWith(['in_progress']);
     fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'done' }));
     expect(onChange).toHaveBeenLastCalledWith(['planned', 'in_progress', 'done']);
+  });
+
+  it('never ticks an inactive plain string option, nor unticks a locked one', () => {
+    const onChange = vi.fn();
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <MultiChoiceField<string>
+          options={['planned', 'in_progress', 'done']}
+          value={['planned']}
+          onChange={onChange}
+          getOptionLabel={(status) => status}
+          getOptionDisabled={(status) => status !== 'in_progress'}
+          ariaLabel="Statuses"
+        />
+      </ThemeProvider>,
+    );
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Statuses' }));
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'done' }));
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'planned' }));
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'in_progress' }));
+    expect(onChange).toHaveBeenLastCalledWith(['planned', 'in_progress']);
   });
 
   it('closes when the person clicks outside', async () => {

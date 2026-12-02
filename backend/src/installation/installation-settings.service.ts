@@ -191,6 +191,16 @@ export class InstallationSettingsService implements OnModuleDestroy {
     return setting.value;
   }
 
+  /**
+   * Every domain resolved as its page sees it, by domain name, read from the database in the
+   * request's transaction. A secret's resolved value is its plain text: never sent out as it is.
+   */
+  async resolveAll(manager: EntityManager): Promise<Map<string, ResolvedDomain>> {
+    const resolved = new Map<string, ResolvedDomain>();
+    for (const domain of INSTALLATION_DOMAINS) resolved.set(domain.name, (await this.resolveIn(domain, manager)).resolved);
+    return resolved;
+  }
+
   /** The state of a domain, read from the database in the request's transaction. */
   async getState(name: string, manager: EntityManager): Promise<InstallationSettingsState> {
     const domain = this.domainOf(name);

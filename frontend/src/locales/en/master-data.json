@@ -1043,7 +1043,8 @@
         "skipped": "Skipped",
         "readyToCopy": "Ready to copy",
         "noDataForSourceYear": "No data for source year",
-        "failedToCopyMetrics": "Failed to copy metrics"
+        "failedToCopyMetrics": "Failed to copy metrics",
+        "copied": "Copied"
       },
       "frozenCompanies": "Company metrics for {{year}} are frozen. Unfreeze them before copying.",
       "frozenDepartments": "Department metrics for {{year}} are frozen. Unfreeze them before copying.",
@@ -1054,26 +1055,29 @@
       "copySkipped_other": "{{count}} lines skipped ({{reasons}}).",
       "operationFailed": "Operation failed.",
       "dataPreview": "Data preview",
-      "summary": {
-        "totalRows": "Total rows",
-        "readyToCopy": "Ready to copy",
-        "skipped": "Skipped"
-      },
-      "dryRunHint": "Run a dry run to preview the data that will be copied.",
-      "processing": "Processing…",
-      "dryRunBtn": "Dry run",
       "copyDataBtn": "Copy data",
       "copyingBtn": "Copying…",
-      "showAllLines_one": "Show the line",
-      "showAllLines_other": "Show all {{count}} lines",
-      "hideAllLines": "Hide the lines",
-      "allLinesTitle": "All lines",
       "nothingToCopy": "No company or department has metrics for {{year}}.",
-      "replaceWarning_one": "Copying replaces {{count}} existing value of {{year}}. This cannot be undone.",
-      "replaceWarning_other": "Copying replaces {{count}} existing values of {{year}}. This cannot be undone.",
-      "writeWarning_one": "Copying writes {{count}} value into {{year}}. No existing value is replaced.",
-      "writeWarning_other": "Copying writes {{count}} values into {{year}}. No existing value is replaced.",
-      "confirmTitle": "Copy the metrics of {{source}} into {{destination}}?"
+      "confirmTitle": "Copy the metrics of {{source}} into {{destination}}?",
+      "bilan": {
+        "write_one": "{{count}} value will be written into {{year}}.",
+        "write_other": "{{count}} values will be written into {{year}}.",
+        "writeReplacing_one": "{{count}} value will be written into {{year}}, replacing an existing value.",
+        "writeReplacing_other": "{{count}} values will be written into {{year}}, {{replaced}} of them replacing an existing value.",
+        "notCopied_one": "{{count}} line is not copied.",
+        "notCopied_other": "{{count}} lines are not copied.",
+        "undo": "This cannot be undone.",
+        "chooseData": "Choose the data to copy."
+      },
+      "effects": {
+        "copy": "To copy",
+        "replace": "To replace",
+        "skip": "Not copied",
+        "copyDone": "Copied",
+        "replaceDone": "Replaced"
+      },
+      "sameYear": "Choose two different years.",
+      "previewFailed": "The metrics to copy could not be read."
     },
     "freeze": {
       "title": "Freeze master data",

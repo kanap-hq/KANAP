@@ -465,11 +465,11 @@ describe('the FTE measure', () => {
   });
 
   it('"Items with FTE": keeps the lines that declare FTE, and tells whether the window holds one', () => {
-    expect(reportFilterModels({ costCenterIds: null, runBuild: 'run', analytics: [], withFte: true })).toEqual({
+    expect(reportFilterModels({ costCenterIds: null, runBuild: ['run'], analytics: [], withFte: true })).toEqual({
       run_build: keepValues(['run']),
       has_fte: keepValues(['yes']),
     });
-    expect(reportFilterModels({ costCenterIds: null, runBuild: null, analytics: [], withFte: false })).toEqual({});
+    expect(reportFilterModels({ costCenterIds: null, runBuild: [], analytics: [], withFte: false })).toEqual({});
     expect(ftePresenceRequest([2025, 2026])).toEqual({ query: { years: '2025,2026' }, spec: { groupBy: ['has_fte'], measures: [] } });
     expect(readFtePresence(result([row([null], {})], row([], {})))).toBe(false);
     expect(readFtePresence(result([row([null], {}), row(['yes'], {})], row([], {})))).toBe(true);

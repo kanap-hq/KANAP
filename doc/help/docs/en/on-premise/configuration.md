@@ -12,6 +12,8 @@ docker compose -f infra/compose.onprem.yml up -d api
 
 `docker compose -f infra/compose.onprem.yml restart api` keeps the old values.
 
+**Administration → Installation → Configuration file** shows the values the API read at start and where each one comes from, secrets masked ([Configuration file](configuration-file.md)).
+
 ## Required: deployment mode
 
 | Variable | Description | Example |

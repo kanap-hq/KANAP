@@ -236,7 +236,15 @@ describe('buildTaskOriginSearchParams', () => {
       pathname: '/ops/opex/si-1/overview',
       search: '?taskStatus=active',
     });
-    expect(spendParams.get('taskStatus')).toBe('active');
+    // A link made when the filter took one value: `active` is copied as the four active statuses.
+    expect(spendParams.get('taskStatus')).toBe('open,in_progress,pending,in_testing');
+
+    const severalParams = buildTaskOriginSearchParams('project', 'prj-1', {
+      pathname: '/portfolio/projects/prj-1/tasks',
+      search: '?taskStatus=done,open&taskPhase=phase-1,project-level',
+    });
+    expect(severalParams.get('taskStatus')).toBe('open,done');
+    expect(severalParams.get('taskPhase')).toBe('phase-1,project-level');
   });
 });
 

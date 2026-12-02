@@ -166,10 +166,42 @@ describe('EndOfSupportReportPage', () => {
     expect(screen.getByText('End of life')).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Applications' })).toBeTruthy();
 
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Type' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Hardware' }));
+    const typeField = () => screen.getByRole('combobox', { name: 'Type' });
+    expect(typeField().textContent).toBe('All types');
+    fireEvent.mouseDown(typeField());
+    const listbox = await screen.findByRole('listbox');
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Hardware' }));
     await waitFor(() => expect(screen.queryByText('SQL Server')).toBeNull());
     expect(screen.getByText('ESX-09')).toBeTruthy();
+    expect(screen.getByTestId('address').textContent).toBe('?type=hardware');
+    // Several types: the rows of any of them, in the address in the order of the list.
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Application' }));
+    await waitFor(() => expect(screen.getByTestId('address').textContent).toBe('?type=application%2Chardware'));
+    expect(screen.getByText('Legacy HR')).toBeTruthy();
+    expect(screen.getByText('ESX-09')).toBeTruthy();
+    expect(screen.queryByText('Windows Server')).toBeNull();
+    // Unticked one by one, back to every type.
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Hardware' }));
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Application' }));
+    await waitFor(() => expect(screen.getByTestId('address').textContent).toBe(''));
+    expect(screen.getByText('SQL Server')).toBeTruthy();
+    // The request does not change with the type: the page narrows what the server sent.
+    expect(getMock.mock.calls.filter(([url]) => url === '/technologies/reports/end-of-support')).toHaveLength(1);
+  });
+
+  it('opens an address of one type as before, and one of several types', async () => {
+    respond();
+    renderPage('/it/technologies/end-of-support?type=operating_system,technology,printer');
+    expect(await screen.findByText('Windows Server')).toBeTruthy();
+    expect(screen.getByText('SQL Server')).toBeTruthy();
+    expect(screen.queryByText('ESX-09')).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Type' }).textContent).toContain('Technology');
+    fireEvent.click(screen.getByRole('button', { name: 'Export table' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'CSV' }));
+    await waitFor(() => expect(getMock).toHaveBeenCalledWith('/technologies/reports/end-of-support/export', {
+      params: { list: 'deadlines', horizon_months: 12, type: 'technology,operating_system', format: 'csv', language: 'en', tz: expect.any(String) },
+      responseType: 'blob',
+    }));
   });
 
   it('asks the chosen horizon', async () => {

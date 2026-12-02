@@ -3855,6 +3855,39 @@
     "loadFailed": "No se pudo cargar la configuración de seguridad.",
     "saveFailed": "No se pudo guardar la configuración."
   },
+  "configurationFile": {
+    "title": "Archivo de configuración",
+    "rule": "El archivo de configuración prevalece: para ajustar un valor en pantalla, quite su línea del archivo y reinicie {{product}}. Los valores del archivo son los leídos al iniciar, el {{date}}.",
+    "filter": "Filtrar las variables",
+    "filterPlaceholder": "Nombre o descripción",
+    "noMatch": "Ninguna variable coincide con «{{query}}».",
+    "set": "Definido",
+    "notSet": "No definido",
+    "source": {
+      "file": "Definido en el archivo",
+      "database": "Introducido en pantalla",
+      "default": "Valor por defecto"
+    },
+    "formerName": "Nombre anterior de {{name}}, aún leído.",
+    "domains": {
+      "deployment": "Despliegue",
+      "addresses": "Direcciones y orígenes de los navegadores",
+      "auth": "Inicio de sesión y tokens",
+      "security": "Protecciones",
+      "database": "Base de datos",
+      "process": "Procesos y registros",
+      "storage": "Almacenamiento de archivos",
+      "email": "Correo electrónico",
+      "entra": "Microsoft Entra ID",
+      "ai": "Inteligencia artificial",
+      "billing": "Facturación",
+      "trial": "Pruebas y datos de ejemplo",
+      "feeds": "Catálogo de tecnologías y vulnerabilidades",
+      "exchange-rates": "Tipos de cambio",
+      "imports": "Importaciones"
+    },
+    "loadFailed": "No se pudo cargar el archivo de configuración."
+  },
   "feedsSettings": {
     "title": "Fuentes externas",
     "cloudScope": "Estas fuentes sirven a todos los espacios de trabajo de la plataforma.",

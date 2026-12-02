@@ -11,11 +11,14 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { BraveSearchService } from '../ai/web-search/brave-search.service';
 import { Tenant, TenantRequest } from '../common/decorators';
 import { createRequestCommitThenRun } from '../common/import-connection';
+import { PROCESS_STARTED_AT } from '../common/process-start';
+import { Features } from '../config/features';
 import { RATE_LIMITS } from '../common/rate-limit';
 import { UserRateLimitGuard } from '../common/rate-limit.guard';
 import { ReservedToUnscopedDataAccess } from '../data-access/reserved-operations';
 import type { EmailTestResult } from '../email/email-test';
 import { EmailService } from '../email/email.service';
+import { ConfigurationFileState, configurationFileState } from './configuration-file';
 import { InstallationAdminGuard } from './installation-admin.guard';
 import { InstallationSettingsService } from './installation-settings.service';
 
@@ -138,6 +141,22 @@ export class InstallationSettingsController {
     const state = await this.settings.update('security', body, { manager: requestManager(ctx), userId: ctx.userId || null });
     this.refreshAfterResponse(req);
     return state;
+  }
+
+  /**
+   * The configuration file page (configuration-file.ts): the variables of the registry in the mode
+   * of the installation, where each value comes from, never a secret or the credentials of an
+   * address. Read only; writes nothing, no audit entry.
+   */
+  @Get('configuration-file')
+  async getConfigurationFile(@Tenant() ctx: TenantRequest): Promise<ConfigurationFileState> {
+    const resolved = await this.settings.resolveAll(requestManager(ctx));
+    return configurationFileState({
+      env: process.env,
+      mode: Features.SINGLE_TENANT ? 'onprem' : 'cloud',
+      resolved,
+      startedAt: PROCESS_STARTED_AT,
+    });
   }
 
   @Get('feeds')

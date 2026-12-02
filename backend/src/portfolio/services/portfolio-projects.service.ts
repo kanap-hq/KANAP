@@ -71,7 +71,7 @@ export class PortfolioProjectsService {
   }
 
   getTimelineData(
-    query: { months?: number; category?: string; status?: string[] },
+    query: { months?: number; categoryIds?: string[]; statuses?: string[] },
     opts?: ServiceOpts,
   ) {
     return this.listService.getTimelineData(query, opts);

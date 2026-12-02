@@ -14,6 +14,7 @@ import { evaluateAccess, type AccessContext, type DeploymentMode } from '../../s
 import {
   SETTINGS_PAGES,
   isSettingsPageAvailable,
+  searchableSettingKeys,
   settingsPageHref,
   settingsPageScope,
   type SettingsModule,
@@ -40,7 +41,7 @@ export function normalizeSearchText(text: string): string {
 }
 
 /** The settings pages the person may open here, as the menu decides: no server call. */
-function useOpenableSettingsPages(): { pages: SettingsPageEntry[]; mode: DeploymentMode } {
+export function useOpenableSettingsPages(): { pages: SettingsPageEntry[]; mode: DeploymentMode; context: AccessContext } {
   const { hasLevel, claims, profile } = useAuth();
   const dataAccessLimited = useDataAccessLimited();
   const { config, isSingleTenant } = useFeatures();
@@ -73,7 +74,7 @@ function useOpenableSettingsPages(): { pages: SettingsPageEntry[]; mode: Deploym
       },
     };
     const pages = SETTINGS_PAGES.filter((entry) => isSettingsPageAvailable(entry, environment) && evaluateAccess(entry.open, context));
-    return { pages, mode };
+    return { pages, mode, context };
   }, [mode, hasLevel, claims, profile?.has_password, dataAccessLimited, config.features, isPlatformHost, aiCapabilities.data]);
 }
 
@@ -84,7 +85,7 @@ function groupOf(entry: SettingsPageEntry, mode: DeploymentMode): string {
 
 export default function AllSettingsPage() {
   const { t, i18n } = useTranslation(NAMESPACES);
-  const { pages, mode } = useOpenableSettingsPages();
+  const { pages, mode, context } = useOpenableSettingsPages();
   const [query, setQuery] = React.useState('');
 
   const rows = React.useMemo(() => pages.map((entry) => {
@@ -93,10 +94,11 @@ export default function AllSettingsPage() {
       entry,
       label,
       menu: entry.menuKeys.map((key) => t(key)).join(' › '),
-      haystack: normalizeSearchText([label, ...entry.settingKeys.map((key) => t(key))].join(' ')),
+      // An installation setting held on an organisation page, for the person who sees it only.
+      haystack: normalizeSearchText([label, ...searchableSettingKeys(entry, context).map((key) => t(key))].join(' ')),
     };
     // The language is a dependency: the labels change with it.
-  }), [pages, t, i18n.language]);
+  }), [pages, context, t, i18n.language]);
 
   const words = normalizeSearchText(query).split(' ').filter(Boolean);
   const matching = words.length === 0 ? rows : rows.filter((row) => words.every((word) => row.haystack.includes(word)));
