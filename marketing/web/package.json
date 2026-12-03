@@ -17,7 +17,7 @@
     "astro": "^7.4.13"
   },
   "devDependencies": {
-    "puppeteer-core": "^25.18.1",
+    "puppeteer-core": "^25.19.0",
     "typescript": "^5.6.3"
   }
 }
