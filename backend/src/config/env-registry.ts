@@ -711,7 +711,7 @@ export type SettingsMapPageTexts = {
   intro: EnvText;
   platformNote: EnvText;
   scopes: Record<'person' | 'module' | 'organization' | 'installation', EnvText>;
-  columns: Record<'page' | 'menu' | 'settings' | 'right' | 'manual', EnvText>;
+  columns: Record<'page' | 'settings' | 'right' | 'manual', EnvText>;
   cloudOnly: EnvText;
   onpremOnly: EnvText;
   installationSetting: EnvText;

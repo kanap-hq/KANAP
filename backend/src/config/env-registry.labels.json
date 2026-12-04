@@ -379,7 +379,6 @@
       },
       "columns": {
         "page": { "en": "Page", "fr": "Page", "de": "Seite", "es": "Página" },
-        "menu": { "en": "Menu", "fr": "Menu", "de": "Menü", "es": "Menú" },
         "settings": { "en": "Settings", "fr": "Réglages", "de": "Einstellungen", "es": "Ajustes" },
         "right": { "en": "Right needed to change them", "fr": "Droit pour les modifier", "de": "Recht zum Ändern", "es": "Derecho para modificarlos" },
         "manual": { "en": "Manual", "fr": "Manuel", "de": "Handbuch", "es": "Manual" }

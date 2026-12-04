@@ -34,7 +34,7 @@ import {
   manualSettingsMapFile,
   pageScope,
   renderSettingsMap,
-  settingsMenuPath,
+  pageCell,
   settingsPagePath,
 } from '../settings-map-render';
 import { parseHelpPage } from '../../ai/ai-help-manual.service';
@@ -534,10 +534,12 @@ function testSettingsMap() {
     assert.equal(rows.filter(({ first }) => first !== words.columns.page[language]).length, listed.length, `${language}: one row per page`);
     for (const page of listed) {
       const scope = pageScope(page)!;
-      const mine = rows.filter(({ first, cells }) => first.startsWith(`**${page.label[language]}**`) && cells[1] === settingsMenuPath(page, language));
+      const mine = rows.filter(({ first }) => first === pageCell(page, language).replace(/\|/g, '\\|'));
       assert.equal(mine.length, 1, `${language}: ${page.id} once`);
+      assert.equal(mine[0].cells.length, 4, `${language}: four columns`);
+      assert.ok(mine[0].first.includes(`**${page.label[language]}**`) && page.menu[language].every((item) => mine[0].first.includes(item)), `${language}: ${page.id} with its menu path in one cell`);
       assert.equal(mine[0].heading, words.scopes[scope][language], `${language}: ${page.id} under its scope`);
-      const link = /\]\(([^)#]+)(?:#([^)]+))?\)$/.exec(mine[0].cells[4]);
+      const link = /\]\(([^)#]+)(?:#([^)]+))?\)$/.exec(mine[0].cells[3]);
       assert.ok(link, `${language}: ${page.id} links to the manual`);
       const target = `doc/help/docs/${language}/${link[1]}`;
       assert.ok(fs.existsSync(path.join(REPO_ROOT, target)), `${language}: ${page.id} links to ${target}, which exists`);

@@ -35,11 +35,6 @@ export function pageScope(page: SettingsPageMirror): SettingsMapScope | null {
   return (SETTINGS_MAP_SCOPES as readonly string[]).includes(scope) ? (scope as SettingsMapScope) : null;
 }
 
-/** The menu path that leads to a page, its name excluded. */
-export function settingsMenuPath(page: SettingsPageMirror, language: EnvLanguage): string {
-  return page.menu[language].join(' > ');
-}
-
 /** The menu path and the name of the page with this id; throws for an id the registry does not have. */
 export function settingsPagePath(id: string, language: EnvLanguage, mirror: SettingsPagesMirror = SETTINGS_PAGES): string {
   const page = mirror.pages.find((entry) => entry.id === id);
@@ -131,9 +126,15 @@ export function scopePages(scope: SettingsMapScope, mirror: SettingsPagesMirror 
   return mirror.pages.filter((page) => pageScope(page) === scope);
 }
 
+/** The page in one cell: its menu path, its name in bold, and the mode it is reserved to. */
+export function pageCell(page: SettingsPageMirror, language: EnvLanguage): string {
+  const only = page.availability.onprem === false ? TEXTS.cloudOnly : page.availability.cloud === false ? TEXTS.onpremOnly : null;
+  const path = [...page.menu[language], `**${page.label[language]}**`].join(' > ');
+  return `${path}${only ? ` (${envText(only, language)})` : ''}`;
+}
+
 function pageRow(page: SettingsPageMirror, language: EnvLanguage, read: (file: string) => string): string[] {
   const words = (text: EnvText) => envText(text, language);
-  const only = page.availability.onprem === false ? TEXTS.cloudOnly : page.availability.cloud === false ? TEXTS.onpremOnly : null;
   // A label of the registry is a word of the screen: it may start in lower case (`phases`), or repeat
   // the name of a card (`Settings`). The list reads as one sentence: capitalized, each label once.
   const settings = unique(page.settings.map((setting) => {
@@ -141,8 +142,7 @@ function pageRow(page: SettingsPageMirror, language: EnvLanguage, read: (file: s
     return setting.installation ? `${label} (${words(TEXTS.installationSetting)})` : label;
   }));
   return [
-    `**${page.label[language]}**${only ? ` (${words(only)})` : ''}`,
-    settingsMenuPath(page, language),
+    pageCell(page, language),
     settings.join(' · '),
     capitalize(describeRuleForManual(page.change, pageMode(page), language)),
     manualLink(page.doc, language, read),
@@ -152,7 +152,7 @@ function pageRow(page: SettingsPageMirror, language: EnvLanguage, read: (file: s
 /** The page in one language. `read` takes a repository path. */
 export function renderSettingsMap(language: EnvLanguage, read: (file: string) => string, mirror: SettingsPagesMirror = SETTINGS_PAGES): string {
   const words = (text: EnvText) => envText(text, language);
-  const header = (['page', 'menu', 'settings', 'right', 'manual'] as const).map((column) => words(TEXTS.columns[column]));
+  const header = (['page', 'settings', 'right', 'manual'] as const).map((column) => words(TEXTS.columns[column]));
   // No comment naming the source: the pages at the root of the manual hold no HTML (markdown-size.spec).
   const lines = [`# ${words(TEXTS.title)}`, '', words(TEXTS.intro)];
   for (const scope of SETTINGS_MAP_SCOPES) {
