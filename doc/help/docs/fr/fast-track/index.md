@@ -118,7 +118,7 @@ Utilisez l'**Évaluation** pour noter la demande par rapport aux critères de po
 
 <!-- screenshot: Onglet Évaluation avec critères pondérés -->
 
-Les noms exacts des critères et les pondérations peuvent varier selon le tenant, car ils proviennent de **Portefeuille > Paramètres**. Kadratis calcule la priorité pondérée automatiquement, et certains tenants utilisent aussi une règle de contournement obligatoire pour le travail qui doit passer en tête de file.
+Les noms exacts des critères et les pondérations peuvent varier selon l'espace de travail, car ils proviennent de **Portefeuille > Paramètres**. Kadratis calcule la priorité pondérée automatiquement, et certains espaces de travail utilisent aussi une règle de contournement obligatoire pour le travail qui doit passer en tête de file.
 
 ### La recommandation d'analyse
 

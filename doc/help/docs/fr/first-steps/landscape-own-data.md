@@ -23,7 +23,7 @@ Ce sont les cinq étapes de la tuile **Vos cinq premiers pas** de l'accueil, pou
 
 **Cartographie SI > Applications**
 
-**Le geste.** Importez la liste de vos applications, ou créez-les une à une.
+**Le geste.** Importez la liste de vos applications ou créez-les une à une.
 
 - **Importer un fichier.** Cliquez sur **Importer**, puis **Télécharger un exemple** : un classeur avec quelques applications et ce que prend chaque colonne. Remplissez les vôtres, puis **Importer** le fichier.
 - **Créer une application.** Cliquez sur **Nouvelle application**, tapez son nom dans le titre et appuyez sur Entrée. Remplissez le panneau Propriétés, puis cliquez sur **Terminé**. **Annuler** l'abandonne.
