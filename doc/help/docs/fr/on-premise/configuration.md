@@ -1,6 +1,6 @@
 # Configuration on-premise
 
-Ce guide décrit les variables d'environnement d'une installation on-premise.
+Ce guide décrit les variables d'environnement d'une installation on-premise. La [Référence de la configuration](configuration-reference.md) liste chaque variable, avec sa valeur par défaut et le moment où un changement s'applique.
 Un modèle complet est disponible dans `infra/.env.onprem.example`. Copiez-le en `.env` à la racine du dépôt et rendez-le lisible par son seul propriétaire (`chmod 600 .env`) : il contient tous les secrets de l'installation.
 
 Une modification de `.env` prend effet quand le conteneur API est recréé. Exécutez ceci après chaque modification :

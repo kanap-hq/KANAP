@@ -40,3 +40,5 @@ La lista muestra solo las páginas que usted puede abrir con sus roles, exactame
 - En el host de la plataforma, la lista solo contiene las páginas de la instalación y de la plataforma.
 
 Desde esta página no se modifica nada: solo lleva a las páginas donde se define la configuración.
+
+[Dónde se ajusta cada parámetro](settings-map.md) enumera las mismas páginas en este manual, con sus ajustes y el derecho necesario para modificarlos.

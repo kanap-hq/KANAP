@@ -1,6 +1,6 @@
 # Konfigurationsdatei
 
-Die Seite Konfigurationsdatei zeigt die Umgebungsvariablen der Installation, die Herkunft jedes Werts und, wenn er nicht geheim ist, den Wert. Sie beantwortet „Welchen Wert verwendet Kadratis?“, ohne den Server zu öffnen. Die Seite ist schreibgeschützt.
+Die Seite Konfigurationsdatei zeigt die Umgebungsvariablen der Installation, die Herkunft jedes Werts und, wenn er nicht geheim ist, den Wert. Sie beantwortet „Welchen Wert verwendet Kadratis?“, ohne den Server zu öffnen. Die Seite ist schreibgeschützt. Die [Konfigurationsreferenz](configuration-reference.md) beschreibt jede Variable.
 
 ## Wo Sie sie finden
 

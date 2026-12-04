@@ -141,6 +141,7 @@ Ten minutes per path, with the Fromage & Co example or with your own data:
 - [Integrations](integrations.md): Connect GLPI for ticket import and for agents
 - [Scheduled Tasks](scheduled-tasks.md): Review and manage recurring background jobs
 - [All settings](all-settings.md): Every settings page you can open, on one screen
+- [Where each setting lives](settings-map.md): Every settings page by level, with its settings and the right needed to change them
 
 ### Deployment & Operations
 

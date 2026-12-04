@@ -141,6 +141,7 @@ Diez minutos por recorrido, con el ejemplo Fromage & Co o con sus propios datos:
 - [Integraciones](integrations.md): Conexión de GLPI para importar tickets y para los agentes
 - [Tareas programadas](scheduled-tasks.md): Revisión y gestión de trabajos recurrentes en segundo plano
 - [Toda la configuración](all-settings.md): Todas las páginas de configuración que usted puede abrir, en una sola pantalla
+- [Dónde se ajusta cada parámetro](settings-map.md): Cada página de configuración por nivel, con sus ajustes y el derecho necesario para modificarlos
 
 ### Despliegue y operaciones
 

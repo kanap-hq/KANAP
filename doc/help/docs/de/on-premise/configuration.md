@@ -1,6 +1,6 @@
 # On-Premise-Konfiguration
 
-Dieser Leitfaden beschreibt die Umgebungsvariablen einer On-Premise-Installation.
+Dieser Leitfaden beschreibt die Umgebungsvariablen einer On-Premise-Installation. Die [Konfigurationsreferenz](configuration-reference.md) listet jede Variable auf, mit ihrem Standardwert und dem Zeitpunkt, zu dem eine Änderung wirkt.
 Eine vollständige Vorlage liegt unter `infra/.env.onprem.example`. Kopieren Sie sie nach `.env` im Wurzelverzeichnis des Repositorys und machen Sie sie nur für ihren Eigentümer lesbar (`chmod 600 .env`): Sie enthält alle Geheimnisse der Installation.
 
 Eine Änderung an `.env` wird wirksam, wenn der API-Container neu erstellt wird. Führen Sie nach jeder Änderung Folgendes aus:

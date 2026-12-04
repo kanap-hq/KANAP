@@ -1,6 +1,6 @@
 # Configuration file
 
-The Configuration file page shows the environment variables of the installation, where each value comes from and, when it is not secret, the value. It answers "which value does Kadratis use?" without opening the server. The page is read only.
+The Configuration file page shows the environment variables of the installation, where each value comes from and, when it is not secret, the value. It answers "which value does Kadratis use?" without opening the server. The page is read only. The [Configuration reference](configuration-reference.md) describes each variable.
 
 ## Where to find it
 

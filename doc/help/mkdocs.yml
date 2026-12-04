@@ -171,6 +171,7 @@ plugins:
             "AI-Assisted Installation": "Installation assistée par IA"
             Configuration: Configuration
             Configuration file: Fichier de configuration
+            Configuration reference: Référence de la configuration
             Operations: Opérations
             Microsoft Entra SSO: Microsoft Entra SSO
             "AI models": "Modèles IA"
@@ -183,6 +184,7 @@ plugins:
             "External feeds": "Flux externes"
             "Scheduled Tasks": "Tâches planifiées"
             "All settings": "Tous les paramètres"
+            "Where each setting lives": "Où se règle quoi"
             "My account": "Mon compte"
             "AI Agents": "Agents IA"
             "Agent workspace": "Espace de l'agent"
@@ -274,6 +276,7 @@ plugins:
             "AI-Assisted Installation": "KI-gestützte Installation"
             Configuration: Konfiguration
             Configuration file: Konfigurationsdatei
+            Configuration reference: Konfigurationsreferenz
             Operations: Betrieb
             Microsoft Entra SSO: Microsoft Entra SSO
             "AI models": "KI-Modelle"
@@ -286,6 +289,7 @@ plugins:
             "External feeds": "Externe Datenquellen"
             "Scheduled Tasks": "Geplante Aufgaben"
             "All settings": "Alle Einstellungen"
+            "Where each setting lives": "Wo welche Einstellung liegt"
             "My account": "Mein Konto"
             "AI Agents": "KI-Agenten"
             "Agent workspace": "Agent-Arbeitsbereich"
@@ -377,6 +381,7 @@ plugins:
             "AI-Assisted Installation": "Instalación asistida por IA"
             Configuration: Configuración
             Configuration file: Archivo de configuración
+            Configuration reference: Referencia de la configuración
             Operations: Operaciones
             Microsoft Entra SSO: Microsoft Entra SSO
             "AI models": "Modelos IA"
@@ -389,6 +394,7 @@ plugins:
             "External feeds": "Fuentes externas"
             "Scheduled Tasks": "Tareas programadas"
             "All settings": "Toda la configuración"
+            "Where each setting lives": "Dónde se ajusta cada parámetro"
             "My account": "Mi cuenta"
             "AI Agents": "Agentes IA"
             "Agent workspace": "Espacio del agente"
@@ -510,6 +516,7 @@ nav:
     - "External feeds": external-feeds.md
     - Scheduled Tasks: scheduled-tasks.md
     - All settings: all-settings.md
+    - "Where each setting lives": settings-map.md
 
   - On-Premise:
     - Overview: on-premise/index.md
@@ -518,5 +525,6 @@ nav:
     - "AI-Assisted Installation": on-premise/installation-ai.md
     - Configuration: on-premise/configuration.md
     - Configuration file: on-premise/configuration-file.md
+    - Configuration reference: on-premise/configuration-reference.md
     - Operations: on-premise/operations.md
     - Microsoft Entra SSO: on-premise/sso-entra.md

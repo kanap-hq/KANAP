@@ -141,6 +141,7 @@ Zehn Minuten je Pfad, mit dem Beispiel Fromage & Co oder mit Ihren eigenen Daten
 - [Integrationen](integrations.md): GLPI für Ticketimport und für Agenten verbinden
 - [Geplante Aufgaben](scheduled-tasks.md): Wiederkehrende Hintergrundjobs prüfen und verwalten
 - [Alle Einstellungen](all-settings.md): Jede Einstellungsseite, die Sie öffnen können, auf einem Bildschirm
+- [Wo welche Einstellung liegt](settings-map.md): Jede Einstellungsseite nach Ebene, mit ihren Einstellungen und dem Recht, das zum Ändern nötig ist
 
 ### Bereitstellung & Betrieb
 

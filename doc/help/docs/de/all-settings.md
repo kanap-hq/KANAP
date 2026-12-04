@@ -40,3 +40,5 @@ Die Liste zeigt nur die Seiten, die Sie mit Ihren Rollen öffnen können, genau 
 - Auf dem Plattform-Host enthält die Liste nur die Seiten der Installation und der Plattform.
 
 Auf dieser Seite wird nichts geändert: Sie führt nur zu den Seiten, auf denen die Einstellungen vorgenommen werden.
+
+[Wo welche Einstellung liegt](settings-map.md) listet dieselben Seiten in diesem Handbuch auf, mit ihren Einstellungen und dem Recht, das zum Ändern nötig ist.

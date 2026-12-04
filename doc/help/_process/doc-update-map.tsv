@@ -240,3 +240,8 @@ first-steps/portfolio-own-data.md	frontend/src/components/onboarding/onboardingP
 first-steps/portfolio-own-data.md	backend/src/onboarding/onboarding-paths.ts
 all-settings.md	frontend/src/pages/admin/AllSettingsPage.tsx
 all-settings.md	frontend/src/settings/**
+on-premise/configuration-reference.md	backend/src/config/env-registry*
+on-premise/configuration-reference.md	backend/src/ai/ai-settings-pages.mirror.json
+settings-map.md	frontend/src/settings/pages/**
+settings-map.md	backend/src/ai/ai-settings-pages.mirror.json
+settings-map.md	backend/src/config/settings-map-render.ts

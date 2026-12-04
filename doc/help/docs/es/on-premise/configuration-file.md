@@ -1,6 +1,6 @@
 # Archivo de configuración
 
-La página Archivo de configuración muestra las variables de entorno de la instalación, de dónde viene cada valor y, cuando no es secreto, el valor. Responde a «¿qué valor usa Kadratis?» sin abrir el servidor. La página es de solo lectura.
+La página Archivo de configuración muestra las variables de entorno de la instalación, de dónde viene cada valor y, cuando no es secreto, el valor. Responde a «¿qué valor usa Kadratis?» sin abrir el servidor. La página es de solo lectura. La [Referencia de la configuración](configuration-reference.md) describe cada variable.
 
 ## Dónde encontrarla
 
