@@ -208,6 +208,7 @@ export default function AdminAuthPage() {
     });
   };
   const dailyFailure = autosave.errorOf('directory_sync_enabled');
+  const dailyError = dailyFailure ? getApiErrorMessage(dailyFailure, t, t('auth.messages.saveFailed')) : null;
 
   const handleSyncNow = async () => {
     setSyncError(null);
@@ -380,21 +381,23 @@ export default function AdminAuthPage() {
             </ConnectionCard>
             {connected && appConfigured && sync && (
               <SettingsSection variant="flat" title={t('auth.sync.title')} hint={t('auth.sync.description')}>
-                <SettingField
-                  label={t('auth.sync.daily')}
-                  error={dailyFailure ? getApiErrorMessage(dailyFailure, t, t('auth.messages.saveFailed')) : null}
-                >
-                  {({ readOnly, aria }) => (
+                <Stack spacing={1}>
+                  {/* The switch alone under the title: its name is read by assistive technology only. */}
+                  <div>
                     <Switch
                       size="small"
                       checked={dailyOn}
-                      disabled={readOnly}
+                      disabled={!canWritePersons}
                       onChange={(event) => onDailySync(event.target.checked)}
-                      inputProps={{ 'aria-label': t('auth.sync.daily'), ...aria }}
+                      inputProps={{
+                        'aria-label': t('auth.sync.daily'),
+                        ...(dailyError ? { 'aria-describedby': 'auth-daily-sync-error', 'aria-invalid': true } : {}),
+                      }}
                     />
-                  )}
-                </SettingField>
-                <Stack spacing={1}>
+                    {dailyError && (
+                      <Typography id="auth-daily-sync-error" sx={{ fontSize: 12, color: 'kanap.danger' }}>{dailyError}</Typography>
+                    )}
+                  </div>
                   {syncState}
                   {syncNotice}
                   <Stack direction="row" spacing={1}>

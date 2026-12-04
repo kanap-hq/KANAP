@@ -201,7 +201,8 @@ describe('AdminAuthPage directory sync report', () => {
 });
 
 function dailySwitch(): HTMLInputElement {
-  return screen.getAllByLabelText('auth.sync.daily').find((element) => element.tagName === 'INPUT') as HTMLInputElement;
+  // Found by its accessible name: it shows no label of its own.
+  return screen.getByLabelText('auth.sync.daily') as HTMLInputElement;
 }
 
 describe('AdminAuthPage daily sync switch', () => {
@@ -211,6 +212,8 @@ describe('AdminAuthPage daily sync switch', () => {
     renderPage();
     expect(await screen.findByText('auth.sync.lastSynced')).toBeTruthy();
     expect(dailySwitch().checked).toBe(true);
+    expect(dailySwitch().tagName).toBe('INPUT');
+    expect(screen.queryByText('auth.sync.daily'), 'no visible label').toBeNull();
     expect(button('auth.sync.syncNow').disabled).toBe(false);
     fireEvent.click(dailySwitch());
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/admin/auth/directory-sync/settings', { enabled: false }));
@@ -237,6 +240,9 @@ describe('AdminAuthPage daily sync switch', () => {
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(dailySwitch().checked).toBe(true));
     expect(screen.queryByText('auth.sync.off')).toBeNull();
+    // The refusal under the switch, tied to it.
+    expect(dailySwitch().getAttribute('aria-describedby')).toBe('auth-daily-sync-error');
+    expect(document.getElementById('auth-daily-sync-error')?.textContent).toBeTruthy();
   });
 });
 
