@@ -23,7 +23,7 @@ const runner = require(backendPath('scripts', 'run-ci-tests.js')) as {
   compiledPath: (file: string) => string;
   laneUrl: (url: string, n: number) => string;
   exclusiveReason: (file: string) => string | null;
-  EXCLUSIVE_PATTERNS: RegExp[];
+  exclusiveMatch: (source: string) => string | null;
   failure: (result: { code: number | null; signal: string | null }) => string;
   lastLines: (output: string, count?: number) => string[];
   specEnv: (file: string, options?: { databaseUrl?: string }) => NodeJS.ProcessEnv;
@@ -142,7 +142,7 @@ function testLaneUrl() {
 
 // Exclusive database specs: statements on state the whole server shares.
 function testExclusivePatterns() {
-  const exclusive = (source: string) => runner.EXCLUSIVE_PATTERNS.some((pattern) => pattern.test(source));
+  const exclusive = (source: string) => runner.exclusiveMatch(source) !== null;
   const tick = '`';
   for (const source of [
     `await client.query(${tick}DROP DATABASE IF EXISTS scratch${tick})`,
@@ -172,6 +172,29 @@ function testExclusivePatterns() {
   }
 }
 
+// Comments are not read: a reserved word in a comment is no statement, the same word in a query is one.
+// The marker is a comment and keeps its effect.
+function testExclusiveIgnoresComments() {
+  const exclusive = (source: string) => runner.exclusiveMatch(source) !== null;
+  const tick = '`';
+  const query = `await q(${tick}SELECT count(*) FROM pg_stat_activity a WHERE a.pid = b.pid${tick});`;
+  for (const comment of [
+    '// Its row in pg_stat_activity names no user.',
+    '/**\n * Its row in pg_stat_activity names no user,\n * and the test may DROP DATABASE scratch.\n */',
+  ]) {
+    assert.equal(exclusive(`${comment}\n${query}`), false, `a word in a comment: ${comment}`);
+  }
+  assert.equal(exclusive(`// pg_stat_activity is read below.\n${query}`), false, 'a narrowed query after the comment');
+  assert.equal(exclusive(`// Reads the sessions.\nawait q(${tick}SELECT count(*) FROM pg_stat_activity${tick});`), true, 'the same word in a query');
+  assert.equal(exclusive(`// Scratch database.\nawait q(${tick}DROP DATABASE scratch${tick});`), true, 'a statement in a query');
+  assert.equal(
+    exclusive(`const url = 'postgres://app@localhost/x'; await q(${tick}DROP DATABASE scratch${tick});`),
+    true,
+    'a // in a string opens no comment',
+  );
+  assert.equal(exclusive(`// @${'exclusive-db-spec'}: asserts on the load of the whole server\n${query}`), true, 'the marker');
+}
+
 // A statement in a test helper (a `__tests__` file the spec imports) counts for the spec.
 function testExclusiveReasonFollowsHelpers() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'run-ci-tests-'));
@@ -182,13 +205,18 @@ function testExclusiveReasonFollowsHelpers() {
     fs.writeFileSync(path.join(tests, 'helper.ts'), 'export async function reset(q: any) { await q(`SELECT pg_stat_reset()`); }\n');
     fs.writeFileSync(path.join(tests, 'uses-helper.spec.ts'), "import { reset } from './helper';\n");
     fs.writeFileSync(path.join(tests, 'uses-service.spec.ts'), "import { sql } from '../service';\n");
+    fs.writeFileSync(path.join(tests, 'commented.ts'), '/** Its row in pg_stat_activity names no user. */\nexport const n = 1;\n');
+    fs.writeFileSync(path.join(tests, 'uses-commented.spec.ts'), "import { n } from './commented';\n");
     assert.match(runner.exclusiveReason(path.join(tests, 'uses-helper.spec.ts')) ?? '', /pg_stat_reset in .*helper\.ts$/);
     assert.equal(runner.exclusiveReason(path.join(tests, 'uses-service.spec.ts')), null, 'application code is not read: it takes the marker');
+    assert.equal(runner.exclusiveReason(path.join(tests, 'uses-commented.spec.ts')), null, 'a helper comment is not a statement');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
   assert.match(runner.exclusiveReason('src/incidents/__tests__/incident-review-migration.spec.ts') ?? '', /DATABASE/);
   assert.equal(runner.exclusiveReason('src/admin/scheduled-tasks/__tests__/scheduled-tasks-lock.integration.spec.ts'), null);
+  // The race harness narrows its read of pg_stat_activity to the blocking backends: the race specs run on the lanes.
+  assert.equal(runner.exclusiveReason('src/spend/__tests__/spend-versions-race.integration.spec.ts'), null);
 }
 
 // A spec stopped by a signal says so (the runner sends none), with its last lines of output.
@@ -236,5 +264,6 @@ testThrowawayOnly();
 testCompiledPath();
 testLaneUrl();
 testExclusivePatterns();
+testExclusiveIgnoresComments();
 testExclusiveReasonFollowsHelpers();
 console.log('run-ci-tests.script.spec: ok');

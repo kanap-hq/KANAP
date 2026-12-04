@@ -34,8 +34,9 @@
  *   - exclusive database specs touch state the whole PostgreSQL server
  *     shares, so they run alone: first, one after the other, on lane 1,
  *     while no other lane runs a database spec (unit specs keep running).
- *     A database spec is exclusive when its source, or a test helper it
- *     imports from a `__tests__` folder, matches EXCLUSIVE_PATTERNS:
+ *     A database spec is exclusive when the code of its source, or of a test
+ *     helper it imports from a `__tests__` folder, matches EXCLUSIVE_PATTERNS
+ *     (comments are not read: a word in a comment is no statement):
  *       . roles and databases (CREATE/ALTER/DROP ROLE, USER, GROUP, DATABASE,
  *         TABLESPACE): they are global objects, and a database copy cannot
  *         be made while its template has a connection;
@@ -49,7 +50,8 @@
  *         a backend (`pid =`) nor to the current database (`datname =
  *         current_database()`, `database =`): it sees the sessions and locks
  *         of every lane;
- *       . an explicit `// @exclusive-db-spec: <reason>` marker, for what a
+ *       . an explicit `// @exclusive-db-spec: <reason>` marker (a comment,
+ *         read as such), for what a
  *         pattern cannot see (an assertion that holds only when nothing else
  *         runs on the server, a code path in the application itself).
  *     Advisory locks are fine on a copy: PostgreSQL keys them by database.
@@ -110,9 +112,10 @@ const ENV = {
 // their shared harness.
 const DB_PATTERN = /NestFactory\.create|createTestingModule|TypeOrmModule|\.initialize\(\)|data-source|@database-spec\b|@exclusive-db-spec\b|race-harness/;
 
-// A database spec that matches one of these runs alone (see the header for
-// why each one is exclusive). A false match only costs time; a miss lets the
-// spec disturb the other lanes, so the statements match in any case.
+// A database spec whose code (comments aside) matches one of these runs alone
+// (see the header for why each one is exclusive). A false match only costs
+// time; a miss lets the spec disturb the other lanes, so the statements match
+// in any case.
 const EXCLUSIVE_PATTERNS = [
   /\b(create|alter|drop)\s+(role|user|group|database|tablespace)\b/i,
   /\balter\s+system\b/i,
@@ -123,8 +126,33 @@ const EXCLUSIVE_PATTERNS = [
   // Up to the end of the SQL template literal: no narrowing to a backend or to this database.
   /\bpg_stat_activity\b(?![^`]*\b(pid\s*=|datname\s*=\s*current_database\(\)))/i,
   /\bpg_locks\b(?![^`]*\b(pid\s*=|database\s*=))/i,
-  /@exclusive-db-spec\b/,
 ];
+// The explicit marker is a comment: it is read in the whole source.
+const EXCLUSIVE_MARKER = /@exclusive-db-spec\b/;
+
+/**
+ * The source of a TypeScript file without its comments, so that a word in a
+ * comment is not taken for a statement. TypeScript's parser finds them: a `//`
+ * in a string or a template literal stays.
+ */
+function withoutComments(source) {
+  const ts = require('typescript');
+  const file = ts.createSourceFile('source.ts', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  return ts.createPrinter({ removeComments: true }).printFile(file);
+}
+
+/** The statement (or the marker) that makes this source exclusive, or null. */
+function exclusiveMatch(source) {
+  const code = withoutComments(source);
+  for (const pattern of EXCLUSIVE_PATTERNS) {
+    const match = pattern.exec(code);
+    if (match) return match[0].replace(/\s+/g, ' ').trim();
+  }
+  return EXCLUSIVE_MARKER.exec(source)?.[0] ?? null;
+}
+
+// exclusiveMatch of each file read, by absolute path: a helper imported by many specs is parsed once.
+const exclusiveMatches = new Map();
 
 const root = path.resolve(__dirname, '..');
 
@@ -199,12 +227,11 @@ function exclusiveReason(file) {
     if (seen.has(current)) continue;
     seen.add(current);
     const source = fs.readFileSync(current, 'utf8');
-    for (const pattern of EXCLUSIVE_PATTERNS) {
-      const match = pattern.exec(source);
-      if (match) {
-        const where = current === spec ? '' : ` in ${path.relative(root, current)}`;
-        return `${match[0].replace(/\s+/g, ' ').trim()}${where}`;
-      }
+    if (!exclusiveMatches.has(current)) exclusiveMatches.set(current, exclusiveMatch(source));
+    const match = exclusiveMatches.get(current);
+    if (match) {
+      const where = current === spec ? '' : ` in ${path.relative(root, current)}`;
+      return `${match}${where}`;
     }
     for (const [, imported] of source.matchAll(/(?:from\s+|require\()\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
       const base = path.resolve(path.dirname(current), imported);
@@ -485,6 +512,6 @@ if (require.main === module) {
 }
 
 module.exports = {
-  failure, lastLines, databaseName, racesRefused, RACE_SPEC, throwawayOnly, compiledPath, laneUrl, exclusiveReason, prepareLanes, EXCLUSIVE_PATTERNS, DB_PATTERN,
+  failure, lastLines, databaseName, racesRefused, RACE_SPEC, throwawayOnly, compiledPath, laneUrl, exclusiveReason, exclusiveMatch, prepareLanes, EXCLUSIVE_PATTERNS, DB_PATTERN,
   specEnv, DEFAULT_SPEC_JWT_SECRET, runSpec,
 };
