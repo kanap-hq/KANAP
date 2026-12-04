@@ -126,6 +126,23 @@ describe('RoadmapGenerator', () => {
     expect(screen.getByRole('spinbutton', { name: 'Tolérance de changement de contexte' })).toHaveValue(1);
   });
 
+  it('wraps the first row of fields with a gap, so a wrapped field starts at the left edge below the others', async () => {
+    await i18n.loadNamespaces(['portfolio', 'common']);
+    await i18n.changeLanguage('en');
+    renderGenerator();
+    const [parallelLimit] = await screen.findAllByText(i18n.t('portfolio:planning.roadmap.fields.parallelLimit'));
+    const row = parallelLimit.closest('.MuiFormControl-root')?.parentElement as HTMLElement;
+    expect(row.textContent).toContain(i18n.t('portfolio:planning.roadmap.fields.startDate'));
+    // The row is responsive, so MUI writes its spacing inside media rules, which jsdom does not
+    // apply: read the rules written for the row's class.
+    const rowClass = Array.from(row.classList).find((name) => name.startsWith('css-'));
+    const css = Array.from(document.querySelectorAll('style')).map((tag) => tag.textContent ?? '').join('');
+    const rules = css.match(new RegExp(`[^{}]*\\.${rowClass}[^{]*\\{[^}]*\\}`, 'g')) ?? [];
+    expect(rules.join('')).toContain('flex-wrap:wrap');
+    expect(rules.join('')).toContain('gap:16px');
+    expect(rules.join('')).not.toContain('margin-left');
+  });
+
   it('reads the statuses as text, sends those ticked, and offers no generation without one', async () => {
     api.post.mockReset();
     api.post.mockResolvedValue({ data: generated });
