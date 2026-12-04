@@ -298,6 +298,7 @@ async function testStateNamesTheWorkspaceBySealedReference() {
  * and a short wait; any failure (a refusal, no answer in time) gives no name instead of an error.
  */
 async function testOrganizationNameIsReadWithAShortWaitAndNeverFails() {
+  process.env.JWT_SECRET = 'entra-auth-spec-jwt-secret';
   const service = createService();
   const calls: Array<{ url: string; token: string; timeoutMs?: number }> = [];
   (service as any).logger = { warn: () => undefined };
