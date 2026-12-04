@@ -1,4 +1,5 @@
 import * as assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -28,6 +29,11 @@ const runner = require(backendPath('scripts', 'run-ci-tests.js')) as {
   lastLines: (output: string, count?: number) => string[];
   specEnv: (file: string, options?: { databaseUrl?: string }) => NodeJS.ProcessEnv;
   DEFAULT_SPEC_JWT_SECRET: string;
+  discover: () => string[];
+  parseShard: (value?: string) => { index: number; count: number };
+  shardOf: (file: string, count: number) => number;
+  selectShard: (files: string[], shard: { index: number; count: number } | null) => string[];
+  SLOW_SPECS: string[];
 };
 
 function withEnv<T>(env: Record<string, string | undefined>, fn: () => T): T {
@@ -227,12 +233,61 @@ function testSpecJwtSecret() {
   });
 }
 
+// `--shard i/n`: CI runs the specs in three parts on three runners. Every spec
+// discovered today belongs to exactly one part, whatever the order of
+// discovery; an empty part passes; anything but 1 <= i <= n is refused.
+function runRunner(args: string[]) {
+  return spawnSync(process.execPath, [backendPath('scripts', 'run-ci-tests.js'), ...args], {
+    cwd: backendPath(),
+    encoding: 'utf8',
+    env: { ...process.env, DATABASE_URL: 'postgres://nobody@127.0.0.1:1/no_database' },
+  });
+}
+
+function testShards() {
+  const specs = runner.discover();
+  assert.ok(specs.length > 1000, `the real list of specs (${specs.length})`);
+  for (const count of [2, 3, 4]) {
+    const parts = Array.from({ length: count }, (_, i) => runner.selectShard(specs, { index: i + 1, count }));
+    const joined = parts.flat();
+    assert.equal(joined.length, specs.length, `n=${count}: no spec in two parts`);
+    assert.deepEqual([...joined].sort(), [...specs].sort(), `n=${count}: every spec in a part`);
+    for (const part of parts) assert.ok(part.length > 0, `n=${count}: no empty part on the real list`);
+    const reversed = runner.selectShard([...specs].reverse(), { index: 2, count });
+    assert.deepEqual([...reversed].sort(), [...parts[1]].sort(), `n=${count}: the order of discovery changes nothing`);
+    const dealt = runner.SLOW_SPECS.map((file) => runner.shardOf(file, count));
+    assert.deepEqual(dealt.slice(0, 2 * count), [...Array.from({ length: count }, (_, i) => i + 1), ...Array.from({ length: count }, (_, i) => count - i)]);
+  }
+  for (const file of runner.SLOW_SPECS) assert.ok(specs.includes(file), `${file} is a discovered spec`);
+  assert.equal(runner.selectShard(specs, null), specs, 'without --shard every spec runs');
+
+  assert.deepEqual(runner.parseShard('2/3'), { index: 2, count: 3 });
+  assert.deepEqual(runner.parseShard('1/1'), { index: 1, count: 1 });
+  for (const bad of ['0/3', '4/3', '1/0', '3', '-1/3', 'a/3', '1/3x', '', undefined]) {
+    assert.throws(() => runner.parseShard(bad), /--shard takes i\/n/, `refused: ${bad}`);
+  }
+  for (const args of [['--shard', '4/3'], ['--shard']]) {
+    const refused = runRunner(['--no-compile', ...args]);
+    assert.equal(refused.status, 2, `${args.join(' ')} exits 2`);
+    assert.match(refused.stdout, /--shard takes i\/n/);
+  }
+
+  const count = 100000;
+  const used = new Set(specs.map((file) => runner.shardOf(file, count)));
+  const empty = Array.from({ length: count }, (_, i) => i + 1).find((index) => !used.has(index));
+  const run = runRunner(['--no-compile', '--shard', `${empty}/${count}`]);
+  assert.equal(run.status, 0, `an empty part passes:\n${run.stdout}${run.stderr}`);
+  assert.match(run.stdout, new RegExp(`Shard ${empty}/${count}: 0 of ${specs.length} discovered specs`));
+  assert.match(run.stdout, new RegExp(`0/0 specs passed in \\d+s in shard ${empty}/${count}`));
+}
+
 testDatabaseName();
 testSpecJwtSecret();
 testFailureReport();
 testRacesRefused();
 testRaceSpecPattern();
 testThrowawayOnly();
+testShards();
 testCompiledPath();
 testLaneUrl();
 testExclusivePatterns();

@@ -115,7 +115,8 @@ while IFS=$'\t' read -r job_id job_name; do
   [ -n "$name" ] || name="job $job_id"
   job_names+="${job_names:+, }$name"
   job_lines+="- [$name]($run_url/job/$job_id)"$'\n'
-  if [ "$name" = "backend (cloud)" ]; then
+  # The backend specs run in the shards; `backend (cloud)` only gathers their results.
+  if [ "$name" = "backend (cloud)" ] || [[ "$name" =~ ^backend\ tests\ \([0-9]+/[0-9]+\)$ ]]; then
     while IFS= read -r spec; do
       [ -n "$spec" ] || continue
       if [ "$spec" = "type check" ]; then
