@@ -143,7 +143,7 @@ function pageRow(page: SettingsPageMirror, language: EnvLanguage, read: (file: s
   return [
     `**${page.label[language]}**${only ? ` (${words(only)})` : ''}`,
     settingsMenuPath(page, language),
-    settings.join('; '),
+    settings.join(' · '),
     capitalize(describeRuleForManual(page.change, pageMode(page), language)),
     manualLink(page.doc, language, read),
   ];
