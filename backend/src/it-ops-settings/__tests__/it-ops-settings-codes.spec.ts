@@ -1,5 +1,5 @@
 import * as assert from 'node:assert/strict';
-import { catalogAliases, generateCatalogCode, normalizeTranslations, prepareCatalogListForWrite, slugifyCatalogCode } from '../catalog-codes';
+import { catalogAliases, generateCatalogCode, matchCatalogAliases, normalizeAlias, normalizeTranslations, prepareCatalogListForWrite, slugifyCatalogCode } from '../catalog-codes';
 import { resolveClassificationOption } from '../classification-catalog';
 import { exportCatalogLabels, findCatalogOption, resolveCatalogCode } from '../catalog-resolve';
 
@@ -43,6 +43,22 @@ assert.throws(() => findCatalogOption('moderate', options), /matches several val
 assert.equal(resolveCatalogCode('unknown', options), 'unknown');
 assert.throws(() => resolveCatalogCode('unknown', options, 'strict'), /Unknown value/);
 assert.equal(resolveCatalogCode('', options), null);
+
+// A run of inner white space is one space, on both sides of the comparison (issue #1873). A doubled
+// space, a tab or a non-breaking space names the same value a filter already accepts. Accents still
+// count, and the match keeps the stored code. The label is stored as written.
+const categories = [{ code: 'line_of_business', label: 'Line of business' }];
+for (const typed of ['Line  of business', 'Line \t of\u00a0business']) {
+  assert.equal(findCatalogOption(typed, categories)?.code, 'line_of_business', JSON.stringify(typed));
+  assert.deepEqual(matchCatalogAliases(categories, normalizeAlias(typed)).map((row) => row.code), ['line_of_business'], JSON.stringify(typed));
+}
+assert.equal(findCatalogOption('Line of business', [{ code: 'line_of_business', label: 'Line  of business' }])?.code, 'line_of_business');
+assert.equal(findCatalogOption('active', [{ code: 'enabled', label: 'Activé' }]), null);
+assert.equal(findCatalogOption('Activé', [{ code: 'enabled', label: 'Activé' }])?.code, 'enabled');
+const kept = prepareCatalogListForWrite([{ code: 'line_of_business', label: 'Line  of business' }], { listName: 'Categories' });
+assert.equal(kept[0].code, 'line_of_business');
+assert.equal(kept[0].label, 'Line  of business');
+assert.throws(() => prepareCatalogListForWrite([{ code: 'a', label: 'A b' }, { code: 'b', label: 'A  b' }], { listName: 'Test' }), /clashes with/);
 
 // Export writes names; unknown codes and arrays are handled.
 const row: Record<string, any> = { category: 'high', tags: ['high', 'other'], untouched: 'x', empty: null };
