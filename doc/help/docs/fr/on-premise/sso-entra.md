@@ -6,14 +6,16 @@ Le SSO Entra est facultatif ; si vous ne le configurez pas, l'authentification l
 ## Vue d'ensemble
 
 Kadratis utilise le flux OAuth2/OIDC avec code d'autorisation, en tant que client confidentiel.
-Chaque client on-premise **doit enregistrer sa propre application Entra** et fournir son ID client et son secret.
+Chaque client on-premise **doit enregistrer sa propre application Entra** et donner ses quatre valeurs à Kadratis.
 
 ### Ce que le client fournit
 
 - Un enregistrement d'application (App Registration) Entra **dans son tenant**
-- `ENTRA_CLIENT_ID` et `ENTRA_CLIENT_SECRET`
-- `ENTRA_AUTHORITY` pointant vers son tenant
-- `ENTRA_REDIRECT_URI` correspondant à son URL Kadratis
+- Son ID d'application (client) et un secret client
+- L'autorité, qui pointe vers son tenant
+- L'URI de redirection, qui correspond à son URL Kadratis
+
+Les quatre valeurs se saisissent sur **Administration → Authentification**, dans la carte **Application Microsoft Entra**, ou se définissent dans le fichier de configuration (`ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_AUTHORITY`, `ENTRA_REDIRECT_URI`).
 
 ## Prérequis
 
@@ -73,7 +75,7 @@ La synchronisation nocturne de l'annuaire s'exécute sans utilisateur connecté 
 
 `User.Read.All` couvre aussi le responsable hiérarchique de chaque compte, que Kadratis inscrit sur le profil contributeur des personnes qui sont contributeurs. Rien d'autre à ajouter pour cela.
 
-La nouvelle ligne affiche maintenant l'état **Not granted** avec un avertissement orange. C'est attendu. L'autorisation devient utilisable quand un administrateur Microsoft Entra accorde le consentement à l'échelle du tenant, ce qui se fait depuis Kadratis à l'[étape 7](#etape-7-autoriser-la-synchronisation-quotidienne-de-lannuaire).
+La nouvelle ligne affiche maintenant l'état **Not granted** avec un avertissement orange. C'est attendu. L'autorisation devient utilisable quand un administrateur Microsoft Entra accorde le consentement à l'échelle du tenant, ce qui se fait depuis Kadratis à l'[étape 6](#etape-6-autoriser-la-synchronisation-quotidienne-de-lannuaire).
 
 Qui fait quoi :
 
@@ -88,9 +90,28 @@ ENTRA_ENRICH_PROFILE=false
 
 Ce paramètre supprime uniquement l'appel Microsoft Graph `/me` effectué pendant la connexion. Les noms et les autres champs du profil proviennent alors du seul jeton d'identité. Il ne désactive pas la synchronisation quotidienne de l'annuaire, qui utilise sa propre autorisation d'application.
 
-## Étape 4 : configurer les variables d'environnement de Kadratis
+## Étape 4 : saisir l'application dans Kadratis
 
-Renseignez les valeurs suivantes dans votre `.env` on-premise :
+1. Connectez-vous à Kadratis en tant qu'Administrateur avec l'accès à toutes les données
+2. Allez dans **Administration → Authentification**
+3. Dans la carte **Application Microsoft Entra**, renseignez :
+   - **ID d'application (client)** : la valeur notée à l'étape 1
+   - **Secret client** : la valeur copiée à l'étape 2
+   - **Autorité** : `https://login.microsoftonline.com/<tenant-id>`, avec l'**ID de l'annuaire (tenant)** noté à l'étape 1
+   - **URI de redirection** : laissez-la vide pour utiliser l'adresse de l'installation suivie de `/api/auth/entra/callback` (affichée en gris). Renseignez-la seulement quand l'adresse enregistrée à l'étape 1 est différente.
+4. Cliquez sur **Enregistrer**. Le bouton **Se connecter avec Microsoft** et la carte **Microsoft Entra ID** suivent aussitôt, sans redémarrage.
+5. Cliquez sur **Tester**. Avec une autorité propre à votre tenant, Kadratis demande à Microsoft un jeton de l'application et affiche **Microsoft a délivré un jeton à l'application**. En cas d'échec, la carte donne la cause et le message de Microsoft lui-même.
+
+Remarques :
+- L'autorité doit être **propre à votre tenant** en on-premise. Avec `organizations` à sa place, **Tester** lit seulement l'autorité, et le secret est vérifié à la première connexion.
+- L'URI de redirection doit correspondre **exactement** à ce que vous avez enregistré dans Entra.
+- Vérifiez que `APP_BASE_URL` contient l'adresse exacte ouverte par les utilisateurs (schéma, hôte et port lorsqu'il n'est pas standard). La redirection après connexion et l'URI de redirection par défaut sont construites à partir d'elle. Sans elle, la connexion Microsoft répond « application URL is not configured ».
+- Kadratis stocke le secret client chiffré avec `SETTINGS_ENCRYPTION_SECRET`. Sans cette variable dans le fichier de configuration, la carte ne peut pas enregistrer le secret. Voir [Facultatif : fonctions d'IA](configuration.md#facultatif-fonctions-dia) pour la variable.
+- Le secret client n'est plus jamais affiché. Un secret enregistré s'affiche en points avec **Remplacer**. Une nouvelle autorité redemande le secret.
+
+### Autre possibilité : le fichier de configuration
+
+Vous pouvez définir l'application dans le fichier de configuration à la place :
 
 ```bash
 # SSO Entra (on-premise) : les quatre sont requises ensemble
@@ -100,21 +121,16 @@ ENTRA_AUTHORITY=https://login.microsoftonline.com/<tenant-id>
 ENTRA_REDIRECT_URI=https://kadratis.company.com/api/auth/entra/callback
 ```
 
-Remarques :
-- `ENTRA_AUTHORITY` doit être **propre à votre tenant** en on-premise.
-- `ENTRA_REDIRECT_URI` doit correspondre **exactement** à ce que vous avez enregistré dans Entra.
-- Vérifiez que `APP_BASE_URL` contient l'adresse exacte ouverte par les utilisateurs (schéma, hôte et port lorsqu'il n'est pas standard). La redirection après connexion est construite à partir d'elle. Sans elle, la connexion Microsoft répond « application URL is not configured ».
+Le fichier l'emporte. Dès qu'il définit l'une des quatre variables, la carte affiche les valeurs du fichier, verrouillées, et nomme les variables qui manquent au fichier. La connexion Microsoft reste coupée tant que les quatre ne sont pas connues, et le journal de l'API nomme celles qui manquent au démarrage. **Tester** fonctionne toujours sur une carte verrouillée. Pour gérer de nouveau l'application à l'écran, retirez ces lignes du fichier et redémarrez Kadratis.
 
-## Étape 5 : redémarrer Kadratis
-
-Après la modification de `.env`, recréez le conteneur API pour qu'il prenne en compte la nouvelle configuration. Un simple `restart` conserve les anciennes valeurs.
+Après la modification du fichier, recréez le conteneur API pour qu'il prenne en compte la nouvelle configuration. Un simple `restart` conserve les anciennes valeurs.
 
 ```bash
 cd /opt/kanap
 docker compose -f infra/compose.onprem.yml up -d api
 ```
 
-## Étape 6 : connecter Entra dans Kadratis
+## Étape 5 : connecter Entra dans Kadratis
 
 1. Connectez-vous en tant qu'administrateur
 2. Allez dans **Administration → Authentification**
@@ -122,7 +138,7 @@ docker compose -f infra/compose.onprem.yml up -d api
 4. Approuvez le consentement dans Entra
 5. Utilisez **Tester la connexion** pour confirmer la connexion de bout en bout
 
-## Étape 7 : autoriser la synchronisation quotidienne de l'annuaire
+## Étape 6 : autoriser la synchronisation quotidienne de l'annuaire
 
 Le bloc **Synchronisation quotidienne de l'annuaire** apparaît dans **Administration → Authentification** une fois Entra connecté. Tant qu'un administrateur Microsoft Entra ne l'a pas approuvé, le bloc affiche :
 
@@ -163,19 +179,21 @@ Le bloc de **Administration → Authentification** indique le résultat : **Dern
 
 ## Dépannage
 
-- **SSO_NOT_CONFIGURED** : les variables d'environnement Entra manquent ou le tenant n'est pas connecté. Les utilisateurs voient « La connexion avec Microsoft n'est pas configurée pour cet espace de travail. »
+- **SSO_NOT_CONFIGURED** : il manque à l'application Microsoft de l'installation l'une de ses quatre valeurs, ou l'espace de travail n'est pas connecté. Les utilisateurs voient « La connexion avec Microsoft n'est pas configurée pour cet espace de travail. »
 - **ENTRA_TENANT_MISMATCH** : vous avez connecté un tenant mais vous essayez de vous connecter depuis un autre. Les utilisateurs voient « Ce compte Microsoft appartient à une autre organisation que celle connectée à cet espace de travail. »
 - **ENTRA_EMAIL_UNVERIFIED** : l'adresse e-mail du compte Microsoft n'est pas vérifiée : elle ne peut donc pas servir à la connexion.
 - **ENTRA_ACCOUNT_LINKED** : le compte Kadratis qui porte cette adresse e-mail est déjà lié à un autre compte Microsoft et garde ce lien. Les utilisateurs voient « Ce compte est déjà relié à un autre compte Microsoft. Contactez votre administrateur. » Un administrateur retire ce lien avec **Délier de Microsoft** dans le menu de la ligne de la liste des utilisateurs.
 - **ENTRA_LINK_NEEDS_EMAIL** : un compte avec cette adresse e-mail existe déjà. Kadratis ne lie un compte existant à Microsoft qu'après un lien de confirmation envoyé à son adresse, et aucun service d'e-mail n'est configuré. Les comptes créés à une première connexion avec Microsoft, les comptes invités qui n'ont pas encore de mot de passe et la synchronisation quotidienne de l'annuaire ne sont pas concernés.
-- **Invalid Entra state / nonce** : l'état de connexion a expiré, ou la redirection Entra n'est pas revenue à l'URL de callback configurée. Relancez la connexion et vérifiez que `ENTRA_REDIRECT_URI` correspond exactement à l'enregistrement d'application Entra.
+- **Invalid Entra state / nonce** : l'état de connexion a expiré, ou la redirection Entra n'est pas revenue à l'URL de callback configurée. Relancez la connexion et vérifiez que l'URI de redirection correspond exactement à l'enregistrement d'application Entra.
 - **Mauvaise redirection après la connexion** : vérifiez que `APP_BASE_URL` est l'adresse exacte ouverte par les utilisateurs. La redirection provient de `APP_BASE_URL`, et les en-têtes `Host` et `X-Forwarded-Host` ne la modifient pas. Vérifiez aussi que le proxy envoie `X-Forwarded-Proto`.
 - **« Pas encore autorisé » sur la synchronisation de l'annuaire** : soit l'autorisation d'application `User.Read.All` n'a jamais été ajoutée à l'enregistrement d'application, soit un administrateur Microsoft Entra n'a pas encore accordé le consentement à l'échelle du tenant. Vérifiez les deux, puis cliquez sur **Synchroniser maintenant**.
 - **Les connexions échouent juste après l'octroi du consentement administrateur** : le consentement a remplacé l'autorisation accordée à l'application par la liste des autorisations configurées, en supprimant `openid`, `profile`, `email` et `offline_access`. Ajoutez-les comme autorisations déléguées configurées et accordez de nouveau le consentement.
-- **Secret client expiré** : Microsoft renvoie `AADSTS7000222`. Les utilisateurs voient seulement le message générique « La connexion avec Microsoft n'a pas abouti. Réessayez ou contactez votre administrateur. » sur la page de connexion. Pour confirmer la cause, consultez **Administration → Authentification → Synchronisation quotidienne de l'annuaire** : la ligne d'échec cite le code d'erreur Microsoft. Relancer **Connecter** l'affiche aussi. Créez un nouveau secret client dans **Certificates & secrets**, mettez à jour `ENTRA_CLIENT_SECRET` et recréez l'API (`docker compose -f infra/compose.onprem.yml up -d api`).
+- **Secret client expiré** : Microsoft renvoie `AADSTS7000222`. Les utilisateurs voient seulement le message générique « La connexion avec Microsoft n'a pas abouti. Réessayez ou contactez votre administrateur. » sur la page de connexion. Pour confirmer la cause, consultez **Administration → Authentification → Synchronisation quotidienne de l'annuaire** : la ligne d'échec cite le code d'erreur Microsoft. **Tester** sur la carte **Application Microsoft Entra** l'affiche aussi. Créez un nouveau secret client dans **Certificates & secrets**, puis cliquez sur **Remplacer** dans la carte, saisissez la nouvelle valeur et cliquez sur **Enregistrer**. Quand le fichier de configuration définit l'application, mettez à jour `ENTRA_CLIENT_SECRET` et recréez l'API (`docker compose -f infra/compose.onprem.yml up -d api`).
+- **Microsoft n'a pas répondu à temps** : chaque appel à Microsoft s'arrête après 10 secondes. Vérifiez que le conteneur API atteint `login.microsoftonline.com` (proxy, pare-feu).
 
 ## Notes de sécurité
 
 - Ne commitez pas `ENTRA_CLIENT_SECRET` dans git. Gardez `.env` lisible par son seul propriétaire (`chmod 600 .env`).
+- Un secret saisi à l'écran est stocké chiffré et n'est plus jamais affiché. L'historique de la page et le journal d'audit indiquent qu'il a été défini ou remplacé, jamais sa valeur.
 - Renouvelez le secret régulièrement.
 - Utilisez un enregistrement d'application dédié.

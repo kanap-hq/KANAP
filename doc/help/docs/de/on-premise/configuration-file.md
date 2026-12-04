@@ -23,7 +23,7 @@ Die Variablen sind nach Thema gruppiert (Bereitstellung, Adressen, Anmeldung und
 | Herkunft | Bedeutung |
 |----------|-----------|
 | **In der Datei festgelegt** | Die Datei `.env` legt die Variable fest. Keine Seite von Kadratis kann sie ändern. |
-| **Am Bildschirm eingegeben** | Der Wert wurde auf einer Seite der Installation eingegeben (E-Mail, Sicherheit, der Websuche-Schlüssel und die Grenzen von Kad), und die Datei legt ihn nicht fest. |
+| **Am Bildschirm eingegeben** | Der Wert wurde auf einer Seite der Installation eingegeben (E-Mail, Sicherheit, der Websuche-Schlüssel und die Grenzen von Kad, die Microsoft-Anwendung der Authentifizierung), und die Datei legt ihn nicht fest. |
 | **Standardwert** | Weder die Datei noch eine Seite legen ihn fest: Kadratis verwendet seinen Standardwert. |
 
 „Der Wert in der Konfigurationsdatei ist nicht lesbar und wird ignoriert“ unter einer Zeile bedeutet, dass die Datei einen Wert festlegt, den Kadratis nicht annimmt, etwa eine Dauer, die es nicht lesen kann. Stattdessen gilt der am Bildschirm eingegebene Wert oder der Standardwert.

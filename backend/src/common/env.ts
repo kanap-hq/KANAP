@@ -5,6 +5,7 @@ import { PRODUCT_NAME } from '../config/product';
 import { tokenDurationWarning } from '../auth/token-ttl.util';
 import { apiWorkersConfigWarning } from './cluster/process-role';
 import { settingsEncryptionSecret } from '../installation/settings-encryption-secret';
+import { defaultEntraRedirectUri } from '../installation/entra-installation-settings.domain';
 
 export function requireEnv(name: string, env: NodeJS.ProcessEnv = process.env): string {
   const value = env[name];
@@ -289,7 +290,7 @@ export function validateStartupEnv(
     tokenDurationWarning('JWT_ACCESS_TOKEN_TTL', env.JWT_ACCESS_TOKEN_TTL),
     apiWorkersConfigWarning(env.API_WORKERS),
     s3BucketWarning(env),
-    entraConfigWarning(env),
+    entraConfigWarning(env, options),
   ]) {
     if (warning) warnings.push(warning);
   }
@@ -308,15 +309,20 @@ function s3BucketWarning(env: NodeJS.ProcessEnv): string | null {
   return `[CONFIG] S3_BUCKET ${named}: file storage fails at the first upload or download. Set S3_BUCKET to the name of the bucket.`;
 }
 
-const ENTRA_COMPANION_VARIABLES = ['ENTRA_CLIENT_SECRET', 'ENTRA_AUTHORITY', 'ENTRA_REDIRECT_URI'] as const;
+const ENTRA_VARIABLES = ['ENTRA_CLIENT_ID', 'ENTRA_CLIENT_SECRET', 'ENTRA_AUTHORITY', 'ENTRA_REDIRECT_URI'] as const;
 
 /**
- * Microsoft Entra sign-in turns on with `ENTRA_CLIENT_ID` (`config/features.ts`) and needs the
- * three others: without one of them every Entra sign-in fails. Names the missing ones, never a value.
+ * The file sets the Microsoft application as a whole (installation/entra-installation-settings.domain.ts):
+ * as soon as it sets one of the four variables, the screen cannot set the others, and without one
+ * of them every Entra sign-in fails. On site the return address has a default, the address of the
+ * installation followed by the callback path. Names the missing ones, never a value.
  */
-export function entraConfigWarning(env: NodeJS.ProcessEnv): string | null {
-  if (!String(env.ENTRA_CLIENT_ID ?? '').trim()) return null;
-  const missing = ENTRA_COMPANION_VARIABLES.filter((name) => !String(env[name] ?? '').trim());
+export function entraConfigWarning(env: NodeJS.ProcessEnv, options: { singleTenant: boolean }): string | null {
+  const set = (name: string) => !!String(env[name] ?? '').trim();
+  const given = ENTRA_VARIABLES.filter(set);
+  if (given.length === 0) return null;
+  const missing = ENTRA_VARIABLES.filter((name) => !set(name)
+    && !(name === 'ENTRA_REDIRECT_URI' && options.singleTenant && defaultEntraRedirectUri(env) !== null));
   if (missing.length === 0) return null;
-  return `[CONFIG] ENTRA_CLIENT_ID is set without ${missing.join(', ')}: Microsoft Entra sign-in fails until all four ENTRA_ variables are set.`;
+  return `[CONFIG] ${given.join(', ')} ${given.length === 1 ? 'is' : 'are'} set without ${missing.join(', ')}: Microsoft Entra sign-in fails until the file sets them too (a file that sets part of the Microsoft application holds all of it).`;
 }

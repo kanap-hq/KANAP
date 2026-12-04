@@ -54,7 +54,8 @@ export const Features = {
   DEPLOYMENT_MODE: deploymentMode,
   SINGLE_TENANT: isSingleTenant,
   STRIPE_BILLING: !isSingleTenant && !!process.env.STRIPE_SECRET_KEY,
-  ENTRA_SSO: !!process.env.ENTRA_CLIENT_ID,
+  // The four values of the Microsoft application: the file, else on site the Authentication page.
+  ENTRA_SSO: installationFeatures.ENTRA_SSO === true,
   EMAIL_ENABLED: isSingleTenant
     ? !!(process.env.SMTP_HOST && process.env.SMTP_FROM) || !!process.env.RESEND_API_KEY
     : !!process.env.RESEND_API_KEY,
@@ -73,6 +74,7 @@ Disabled features return structured HTTP responses via `backend/src/common/featu
 - **`throwFeatureDisabled(feature)`** — `403 Forbidden` with body `{ code: "FEATURE_DISABLED", feature, message }`
 - **`FeatureDisabledError`** — custom Error class with stable `.code` property for internal service use (e.g., `email.service.ts`)
 - **`MultiTenantOnlyGuard`** — NestJS guard returning `404` for platform-admin controllers
+- **`SingleTenantOnlyGuard`**: NestJS guard returning `404` in the cloud, placed before authentication, for the installation's own settings that the cloud keeps in its file (`admin/installation/entra`)
 
 Frontend recognizes `FEATURE_DISABLED` in the API client and does not redirect on these errors.
 
@@ -294,7 +296,7 @@ Rules:
 | File | Role |
 |------|------|
 | `backend/src/config/features.ts` | Feature flag definitions (single source of truth) |
-| `backend/src/common/feature-gates.ts` | Gate utilities: `throwNotAvailableInMode()`, `throwFeatureDisabled()`, `FeatureDisabledError`, `MultiTenantOnlyGuard` |
+| `backend/src/common/feature-gates.ts` | Gate utilities: `throwNotAvailableInMode()`, `throwFeatureDisabled()`, `FeatureDisabledError`, `MultiTenantOnlyGuard`, `SingleTenantOnlyGuard` |
 | `backend/src/config/config.controller.ts` | `GET /config/public` — exposes flags to frontend |
 | `frontend/src/config/FeaturesContext.tsx` | React context: fetches `/api/config/public`, provides `useFeatures()` (`config`, `isLoading`, `isSingleTenant`, and `refresh()`, which reads the configuration again) |
 | `backend/src/ai/ai-policy.service.ts` | Central AI surface/capability gating for chat, MCP, settings, and readable AI tools |
@@ -325,6 +327,8 @@ Rules:
 | `url.ts` | `resolveConfiguredAppBaseUrl()` | Single-tenant: `APP_BASE_URL` (then `PUBLIC_APP_URL`) as configured, no subdomain substitution; nothing configured returns null and callers answer 400 or skip |
 | `portfolio/portfolio-weekly-report.controller.ts` | `resolveExportBaseUrl` | Single-tenant: `resolveConfiguredAppBaseUrl()`. Multi-tenant: `resolveTenantAppBaseUrl` or `resolveAppBaseUrl` |
 | `feature-gates.ts` | `MultiTenantOnlyGuard` | Throws 404 when `SINGLE_TENANT` is true |
+| `feature-gates.ts` | `SingleTenantOnlyGuard` | Throws 404 when `SINGLE_TENANT` is false |
+| `installation/installation-entra.controller.ts` | `SingleTenantOnlyGuard`, then `JwtAuthGuard` and `InstallationAdminGuard`, on `admin/installation/entra` (`GET`, `PATCH`, `POST test`) | Multi-tenant: 404 before any other check; the application stays in the file. Single-tenant: the Administrator with access to all data reads, writes and tests the Microsoft application (domain `entra`, table `installation_entra_settings`); `PATCH` commits and refreshes the snapshot of the process before answering |
 | `ai/ai-help-manual.service.ts` | User manual of the assistant (`list_help_topics`, `read_help_section`) | The on-premise installation pages (`on-premise/`) are listed and read in single-tenant mode only |
 | `ai/ai-settings-pages.ts` | `find_setting`: the settings pages by mode and flag (`settingsFeatureFlags`) | Single-tenant: the Installation pages for the Administrator with access to all data, no billing, sample data or platform page. Multi-tenant: installation and platform settings answered as held by the platform operator, without a screen name |
 
@@ -363,7 +367,7 @@ The e-mails of trial workspaces and the thank-you at the first subscription (`do
 
 #### Microsoft Entra (`Features.ENTRA_SSO`)
 
-Optional in both modes: true when `ENTRA_CLIENT_ID` is configured. Per-tenant activation lives on `tenants.sso_provider` / `sso_enabled`; everything below is inert for tenants without Entra.
+Optional in both modes: true when the four values of the Microsoft application are known (`ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_AUTHORITY`, `ENTRA_REDIRECT_URI`): the file, else on site the installation domain `entra` (`installation/entra-installation-settings.domain.ts`, the Authentication page), whose redirect URI defaults to `APP_BASE_URL` followed by `/api/auth/entra/callback`. In the cloud only the file counts. The flag follows the installation snapshot without a restart; `EntraAuthService` reads the four values at each use. Per-tenant activation lives on `tenants.sso_provider` / `sso_enabled`; everything below is inert for tenants without Entra.
 
 | File | What | Behavior |
 |------|------|----------|
@@ -532,7 +536,7 @@ All gates read from `useFeatures()` hook (provided by `FeaturesContext.tsx`).
 |-----------|----------------|
 | `config.features.email` | `/forgot-password`: redirects to `/login` if email is off |
 | `config.features.billing` | `/admin/billing`, `/admin/choose-plan`: not rendered |
-| `config.features.sso`, or the workspace connected to Microsoft (`tenantAuth.sso_provider === 'entra'`, `useSettingsPageFeatures`) | `/admin/auth`: always registered, the page decides once the session is read (`AdminAuthPage`); otherwise it goes home. Without the Microsoft application a connected workspace keeps the page, which says so and offers Disconnect; the server reads the same for the page's history and `find_setting` (`workspaceSettingsFeatureFlags`) |
+| `config.features.sso`, the workspace connected to Microsoft (`tenantAuth.sso_provider === 'entra'`), or `isSingleTenant` (`useSettingsPageFeatures`) | `/admin/auth`: always registered, the page decides once the session is read (`AdminAuthPage`); otherwise it goes home. Without the Microsoft application a connected workspace keeps the page, which says so and offers Disconnect; the server reads the same for the page's history and `find_setting` (`workspaceSettingsFeatureFlags`) |
 | `!isSingleTenant` | `/admin/tenants`, `/admin/trials`, `/admin/coa-templates`, `/admin/standard-accounts`, `/admin/ops-dashboard`, `/admin/platform-ai`: not rendered |
 | `/admin/sample-data` | Always registered. The page refuses itself (`ForbiddenPage`) when the flag is off (on-premise), for a non-Administrator or on the platform host. A direct page load never falls to the catch-all |
 
@@ -542,7 +546,7 @@ All gates read from `useFeatures()` hook (provided by `FeaturesContext.tsx`).
 |-----------|--------|
 | `adminPlace()` (`pages/admin/adminMenu.ts`) | The Administration menu is one list, `ADMIN_MENU`, read by the side menu and by `/admin` (first permitted entry). Its groups show on a workspace host of the cloud, on the platform host (`isPlatformHost && !isSingleTenant`) or on site. The **Installation** group shows on site and on the platform host, to `isInstallationOperator` only |
 | `!config.features.billing` | Billing nav item filtered out |
-| `!config.features.sso` and the workspace not connected to Microsoft | Auth/SSO nav item filtered out |
+| `!config.features.sso`, the workspace not connected to Microsoft and not on site | Auth/SSO nav item filtered out |
 | `config.features.billing` | `SubscriptionBanner` hidden when this is false |
 | `!isPlatformHost && !isSingleTenant && config.features.sampleData && claims?.isGlobalAdmin` | **Sample data** admin nav item (after Branding) added; absent otherwise |
 
@@ -558,6 +562,7 @@ All gates read from `useFeatures()` hook (provided by `FeaturesContext.tsx`).
 | `pages/admin/SampleDataPage.tsx`, `pages/admin/sample-data/SampleDataBanner.tsx` | `useSampleDataAvailable()` | Not single-tenant, sample data flag on, not the platform host, Administrator role. The page shows `ForbiddenPage`; the home banner (rendered first in `WorkspaceDashboardPage.tsx`) renders nothing. No polling or retry after a 403 or 404 |
 | `ProtectedRoute.tsx` | `/admin/sample-data` | Exempt from the billing redirect of a frozen workspace, so an Administrator can erase that workspace |
 | `ProtectedRoute.tsx`, `ScheduledTasksPage.tsx` | `isInstallationOperator` (`pages/admin/adminMenu.ts`) | Every address under `/admin/installation/`, and the former `/admin/scheduled-tasks`, opens to the person `InstallationAdminGuard` admits (its row under Backend Gates, "Deployment mode"): on site `isGlobalAdmin` without limited data access, in the cloud `isPlatformAdmin` on the platform host. Anyone else gets the refusal page |
+| `AdminAuthPage.tsx` | `isSingleTenant` and `isInstallationOperator` | The **Microsoft Entra application** card (`components/admin/EntraApplicationCard.tsx`) under the workspace's connection card, for the person `InstallationAdminGuard` admits on site; never in the cloud. After a save it calls `refresh()` of `useFeatures`, so the sign-in button, the menu and the connection card follow |
 
 ### CI
 

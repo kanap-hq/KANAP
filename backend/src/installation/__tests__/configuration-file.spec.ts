@@ -72,6 +72,7 @@ function testNoSecretLeaves() {
       const rows = {
         ai: { web_search_api_key: 'screen-brave-ZSCREEN1Q' },
         email: { smtp_password: 'screen-smtp-ZSCREEN2Q', resend_api_key: 'screen-resend-ZSCREEN3Q' },
+        entra: { client_secret: 'screen-entra-ZSCREEN4Q' },
       };
       const state = stateOf(mode, env, rows);
       const json = JSON.stringify(state);
@@ -96,7 +97,7 @@ function testNoSecretLeaves() {
       const masked = state.variables.filter((variable) => variable.masked).map((variable) => variable.name);
       assert.ok(masked.includes('DATABASE_URL') && masked.includes('JWT_SECRET'), `${mode}: the database address and the token key are masked`);
       assert.ok(masked.includes('AWS_ACCESS_KEY_ID') && masked.includes('AWS_SECRET_ACCESS_KEY'), `${mode}: both halves of the storage credentials are masked`);
-      for (const secret of ['ZSCREEN1Q', 'ZSCREEN2Q', 'ZSCREEN3Q']) assert.ok(!json.includes(secret), `${mode}: a secret entered on the screen never leaves`);
+      for (const secret of ['ZSCREEN1Q', 'ZSCREEN2Q', 'ZSCREEN3Q', 'ZSCREEN4Q']) assert.ok(!json.includes(secret), `${mode}: a secret entered on the screen never leaves`);
     }
 
     // Plain values: every masked variable says only whether it is set, the others show theirs.
@@ -228,6 +229,7 @@ function testTheThreeOrigins() {
     ai: { web_search_api_key: 'brave-ZSTORED1Q', chat_max_tokens: 4096 },
     email: { smtp_host: 'ignored.example.com', resend_from_email: 'Ops <ops@example.com>' },
     security: { invitation_link_seconds: 2 * 86_400 },
+    entra: { client_id: 'screen-client-id', client_secret: 'entra-ZSTORED2Q', authority: 'https://login.microsoftonline.com/organizations' },
   };
   const variables = new Map(stateOf('onprem', env, rows).variables.map((variable) => [variable.name, variable] as const));
   const shown = (name: string) => {
@@ -277,6 +279,14 @@ function testTheThreeOrigins() {
   assert.equal(variables.get('PASSWORD_RESET_TTL')!.file_unreadable, true);
   assert.equal(variables.get('JWT_REFRESH_TOKEN_TTL')!.screen, 'ops.security', 'the page that sets it');
   assert.equal(variables.get('S3_BUCKET')!.screen, null);
+  // The Microsoft application set on the Authentication page: its values, the secret masked.
+  assert.deepEqual(shown('ENTRA_CLIENT_ID'), { source: 'database', value: 'screen-client-id', masked: false, default: null });
+  assert.deepEqual(shown('ENTRA_CLIENT_SECRET'), { source: 'database', value: null, masked: true, default: null });
+  assert.deepEqual(shown('ENTRA_REDIRECT_URI').source, 'default');
+  for (const name of ['ENTRA_CLIENT_ID', 'ENTRA_CLIENT_SECRET', 'ENTRA_AUTHORITY', 'ENTRA_REDIRECT_URI']) {
+    assert.equal(variables.get(name)!.screen, 'org.auth', `${name}: its page`);
+  }
+  assert.ok(!JSON.stringify([...variables.values()]).includes('ZSTORED2Q'), 'the secret entered on the screen never leaves');
   assert.equal(variables.get('S3_BUCKET')!.description.fr.length > 0, true, 'the description in each language');
 }
 

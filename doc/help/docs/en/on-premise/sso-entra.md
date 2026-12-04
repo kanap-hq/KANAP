@@ -6,14 +6,16 @@ Entra SSO is optional; if you do not configure it, local email/password authenti
 ## Overview
 
 Kadratis uses the OAuth2/OIDC authorization code flow as a confidential client.
-Each on-prem customer **must register their own Entra application** and provide its client ID/secret.
+Each on-prem customer **must register their own Entra application** and give Kadratis its four values.
 
 ### What the customer provides
 
 - An Entra App Registration **in their tenant**
-- `ENTRA_CLIENT_ID` and `ENTRA_CLIENT_SECRET`
-- `ENTRA_AUTHORITY` pointing to their tenant
-- `ENTRA_REDIRECT_URI` matching their Kadratis URL
+- Its application (client) ID and a client secret
+- The authority, pointing to their tenant
+- The redirect URI, matching their Kadratis URL
+
+The four values are entered on **Administration → Authentication**, in the **Microsoft Entra application** card, or set in the configuration file (`ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_AUTHORITY`, `ENTRA_REDIRECT_URI`).
 
 ## Prerequisites
 
@@ -74,7 +76,7 @@ The nightly directory sync runs without a signed-in user, so it needs an applica
 
 `User.Read.All` also covers the manager of each account, which Kadratis writes on the contributor profile of the people who are contributors. Nothing else to add for that.
 
-The new row now shows the status **Not granted** with an orange warning. That is expected. The permission becomes usable once a Microsoft Entra administrator grants tenant-wide consent, which is done from Kadratis in [Step 7](#step-7-authorize-the-daily-directory-sync).
+The new row now shows the status **Not granted** with an orange warning. That is expected. The permission becomes usable once a Microsoft Entra administrator grants tenant-wide consent, which is done from Kadratis in [Step 6](#step-6-authorize-the-daily-directory-sync).
 
 Who does what:
 
@@ -89,9 +91,28 @@ ENTRA_ENRICH_PROFILE=false
 
 This only skips the Microsoft Graph `/me` call made during sign-in. Names and other profile fields then come from the ID token alone. It does not turn off the daily directory sync, which uses its own application permission.
 
-## Step 4: Configure Kadratis Environment Variables
+## Step 4: Enter the application in Kadratis
 
-Set the following in your on-prem `.env`:
+1. Sign in to Kadratis as an Administrator with access to all data
+2. Go to **Administration → Authentication**
+3. In the **Microsoft Entra application** card, fill in:
+   - **Application (client) ID**: the value recorded in Step 1
+   - **Client secret**: the value copied in Step 2
+   - **Authority**: `https://login.microsoftonline.com/<tenant-id>`, with the **Directory (tenant) ID** recorded in Step 1
+   - **Redirect URI**: leave it empty to use the address of the installation followed by `/api/auth/entra/callback` (shown in grey). Fill it in only when the address registered in Step 1 differs.
+4. Click **Save**. The **Sign in with Microsoft** button and the **Microsoft Entra ID** card follow at once, with no restart.
+5. Click **Test**. With a tenant-specific authority, Kadratis asks Microsoft for a token of the application and shows **Microsoft issued a token to the application**. On a failure, the card gives the cause and Microsoft's own message.
+
+Notes:
+- The authority should be **tenant-specific** for on-prem. With `organizations` in its place, **Test** only reads the authority, and the secret is checked at the first sign-in.
+- The redirect URI must match **exactly** what you registered in Entra.
+- Make sure `APP_BASE_URL` is set to the exact address users open (scheme, host and port when it is not standard). The post-login redirect and the default redirect URI are built from it. Without it, Microsoft sign-in answers "application URL is not configured".
+- Kadratis stores the client secret encrypted with `SETTINGS_ENCRYPTION_SECRET`. Without that variable in the configuration file, the card cannot save the secret. See [Optional: AI features](configuration.md#optional-ai-features) for the variable.
+- The client secret is never shown again. A saved secret shows as dots with **Replace**. A new authority asks for the secret again.
+
+### Alternative: the configuration file
+
+You can set the application in the configuration file instead:
 
 ```bash
 # Entra SSO (on-prem): all four are required together
@@ -101,21 +122,16 @@ ENTRA_AUTHORITY=https://login.microsoftonline.com/<tenant-id>
 ENTRA_REDIRECT_URI=https://kadratis.company.com/api/auth/entra/callback
 ```
 
-Notes:
-- `ENTRA_AUTHORITY` should be **tenant-specific** for on-prem.
-- `ENTRA_REDIRECT_URI` must match **exactly** what you registered in Entra.
-- Make sure `APP_BASE_URL` is set to the exact address users open (scheme, host and port when it is not standard). The post-login redirect is built from it. Without it, Microsoft sign-in answers "application URL is not configured".
+The file wins. As soon as it sets one of the four variables, the card shows the file's values, locked, and names the variables the file is missing. Microsoft sign-in stays off until the four are known, and the API log says which ones are missing at start. **Test** still works on a locked card. To manage the application on the screen again, remove those lines from the file and restart Kadratis.
 
-## Step 5: Restart Kadratis
-
-After updating `.env`, recreate the API container so it picks up the new configuration. A plain `restart` keeps the old values.
+After changing the file, recreate the API container so it picks up the new configuration. A plain `restart` keeps the old values.
 
 ```bash
 cd /opt/kanap
 docker compose -f infra/compose.onprem.yml up -d api
 ```
 
-## Step 6: Connect Entra in Kadratis
+## Step 5: Connect Entra in Kadratis
 
 1. Log in as an admin
 2. Go to **Administration → Authentication**
@@ -123,7 +139,7 @@ docker compose -f infra/compose.onprem.yml up -d api
 4. Approve consent in Entra
 5. Use **Test sign-in** to confirm end-to-end login
 
-## Step 7: Authorize the daily directory sync
+## Step 6: Authorize the daily directory sync
 
 The **Daily directory sync** block appears on **Administration → Authentication** once Entra is connected. Until a Microsoft Entra administrator approves it, the block shows:
 
@@ -164,19 +180,21 @@ The block on **Administration → Authentication** reports the outcome: **Last s
 
 ## Troubleshooting
 
-- **SSO_NOT_CONFIGURED**: Entra env vars are missing or tenant is not connected. Users see "Sign-in with Microsoft is not set up for this workspace."
+- **SSO_NOT_CONFIGURED**: the Microsoft application of the installation is missing one of its four values, or the workspace is not connected. Users see "Sign-in with Microsoft is not set up for this workspace."
 - **ENTRA_TENANT_MISMATCH**: You connected one tenant but are trying to sign in from another. Users see "This Microsoft account belongs to a different organization than the one connected to this workspace."
 - **ENTRA_EMAIL_UNVERIFIED**: The Microsoft account email address is not verified, so it cannot be used to sign in.
 - **ENTRA_ACCOUNT_LINKED**: The Kadratis account with this email address is already linked to another Microsoft account and keeps that link. Users see "This account is already linked to another Microsoft account. Ask your administrator." An administrator removes that link with **Unlink from Microsoft** in the row menu of the users list.
 - **ENTRA_LINK_NEEDS_EMAIL**: An account with this email address already exists. Kadratis links an existing account to Microsoft only after a confirmation link sent to its address, and no email service is configured. Accounts created at a first Microsoft sign-in, invited accounts that have no password yet and the daily directory sync are not affected.
-- **Invalid Entra state / nonce**: The sign-in state expired or the Entra redirect did not return to the configured callback URL. Retry sign-in and verify `ENTRA_REDIRECT_URI` exactly matches the Entra app registration.
+- **Invalid Entra state / nonce**: The sign-in state expired or the Entra redirect did not return to the configured callback URL. Retry sign-in and verify that the redirect URI exactly matches the Entra app registration.
 - **Bad redirect after login**: Check that `APP_BASE_URL` is the exact address users open. The redirect comes from `APP_BASE_URL`, and the `Host` and `X-Forwarded-Host` headers do not change it. Also check that the proxy sends `X-Forwarded-Proto`.
 - **"Not authorized yet" on the directory sync**: either the application permission `User.Read.All` was never added to the app registration, or a Microsoft Entra administrator has not granted tenant-wide consent yet. Check both, then click **Sync now**.
 - **Sign-ins started failing right after granting admin consent**: the consent replaced the app's grant with the configured permission list, dropping `openid`, `profile`, `email` and `offline_access`. Add them as configured delegated permissions and grant consent again.
-- **Expired client secret**: Microsoft returns `AADSTS7000222`. Users only see the generic "Sign-in with Microsoft did not complete. Try again or ask your administrator." on the login page. To confirm the cause, look at **Administration → Authentication → Daily directory sync**: the failure line quotes the Microsoft error code. Re-running **Connect** also shows it. Create a new client secret in **Certificates & secrets**, update `ENTRA_CLIENT_SECRET`, and recreate the API (`docker compose -f infra/compose.onprem.yml up -d api`).
+- **Expired client secret**: Microsoft returns `AADSTS7000222`. Users only see the generic "Sign-in with Microsoft did not complete. Try again or ask your administrator." on the login page. To confirm the cause, look at **Administration → Authentication → Daily directory sync**: the failure line quotes the Microsoft error code. **Test** on the **Microsoft Entra application** card also shows it. Create a new client secret in **Certificates & secrets**, then click **Replace** on the card, enter the new value and click **Save**. When the configuration file sets the application, update `ENTRA_CLIENT_SECRET` and recreate the API (`docker compose -f infra/compose.onprem.yml up -d api`).
+- **Microsoft did not answer in time**: every call to Microsoft stops after 10 seconds. Check that the API container reaches `login.microsoftonline.com` (proxy, firewall).
 
 ## Security Notes
 
 - Do not commit `ENTRA_CLIENT_SECRET` to git. Keep `.env` readable by its owner only (`chmod 600 .env`).
+- A secret entered on the screen is stored encrypted and never shown again. The page's history and the audit log record that it was set or replaced, never its value.
 - Rotate the secret periodically.
 - Use a dedicated app registration.

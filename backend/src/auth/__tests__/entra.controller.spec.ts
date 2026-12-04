@@ -585,13 +585,11 @@ const WORKSPACE_B = { id: '22222222-2222-4222-8222-222222222222', slug: 'beta', 
  */
 function consentHarness(workspaces: Array<Record<string, any>> = [WORKSPACE_A, WORKSPACE_B]) {
   const entra = new EntraAuthService({
-    get: (key: string) => ({
-      ENTRA_CLIENT_ID: 'client-id-1',
-      ENTRA_CLIENT_SECRET: 'client-secret-1',
-      ENTRA_REDIRECT_URI: 'https://app.example.test/api/auth/entra/callback',
-      ENTRA_AUTHORITY: 'https://login.microsoftonline.com/organizations',
-    } as Record<string, string>)[key],
-  } as any);
+    ENTRA_CLIENT_ID: 'client-id-1',
+    ENTRA_CLIENT_SECRET: 'client-secret-1',
+    ENTRA_REDIRECT_URI: 'https://app.example.test/api/auth/entra/callback',
+    ENTRA_AUTHORITY: 'https://login.microsoftonline.com/organizations',
+  });
   (entra as any).loadMetadata = async () => ({
     authorization_endpoint: 'https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize',
     token_endpoint: 'https://login.microsoftonline.com/organizations/oauth2/v2.0/token',

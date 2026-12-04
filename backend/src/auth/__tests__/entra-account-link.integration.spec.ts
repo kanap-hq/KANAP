@@ -95,7 +95,7 @@ async function seedAccount(opts: { status?: string; password?: boolean; provider
 }
 
 function controller(email: unknown = recordMail) {
-  const entra = new EntraAuthService({ get: () => '' } as any);
+  const entra = new EntraAuthService({});
   const tenants = {
     findById: async (id: string) => (id === TENANT_ID
       ? { id, slug: SLUG, sso_provider: 'entra', entra_tenant_id: DIRECTORY_ID }
@@ -159,7 +159,7 @@ async function ageLinks(userId: string, minutes: number) {
 
 /** A pending confirmation stored as the sign-in stores one, for the concurrency checks. */
 async function pendingLink(userId: string, email: string, oid: string): Promise<string> {
-  const entra = new EntraAuthService({ get: () => '' } as any);
+  const entra = new EntraAuthService({});
   const { token, expiresAt } = entra.signLinkConfirmation({ tenantId: TENANT_ID, userId, email, oid, tid: DIRECTORY_ID }, '1h');
   await inTenant((manager) => manager.query(
     `INSERT INTO password_reset_tokens (tenant_id, user_id, token_hash, expires_at) VALUES ($1, $2, $3, $4)`,

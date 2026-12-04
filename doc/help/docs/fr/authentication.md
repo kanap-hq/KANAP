@@ -1,6 +1,6 @@
 # Authentification
 
-Configurez le single sign-on (SSO) pour votre organisation. Cette page est disponible lorsque la fonctionnalité SSO est activée, ou lorsque l'espace de travail est connecté à Microsoft, et elle n'est pas accessible depuis l'hôte platform-admin.
+Configurez le single sign-on (SSO) pour votre organisation. Sur une installation on-premise, cette page est toujours disponible. Dans le cloud, elle est disponible lorsque la fonctionnalité SSO est activée, ou lorsque l'espace de travail est connecté à Microsoft. Elle n'est pas accessible depuis l'hôte platform-admin.
 
 ## Où la trouver
 
@@ -10,6 +10,8 @@ Configurez le single sign-on (SSO) pour votre organisation. Cette page est dispo
 - Autorisation : `organization:reader` pour consulter. Chaque action nécessite `organization:admin`, `users:admin` et l'accès à toutes les données
 
 Le niveau Lecteur ou Administrateur d'Organisation montre la connexion, les résultats de synchronisation, les boutons et l'interrupteur, inactifs. **Déconnecter** et **Synchroniser maintenant** n'apparaissent qu'aux personnes qui ont `users:admin` et l'accès à toutes les données. Les actions modifient les comptes de tout l'espace de travail, ou mènent à une synchronisation qui le fait : une connexion à un autre annuaire, suivie de la synchronisation, désactive les comptes liés que cet annuaire ne connaît pas. **Connecter**, **Reconnecter**, **Tester la connexion**, **Autoriser dans Microsoft Entra**, **Synchroniser maintenant**, l'interrupteur sous **Synchronisation de l'annuaire** et **Déconnecter** nécessitent Organisation au niveau Administrateur, `users:admin` et l'accès à toutes les données.
+
+Sur une installation on-premise, la carte **Application Microsoft Entra** apparaît en dessous pour l'Administrateur avec l'accès à toutes les données, qui exploite l'installation. Personne d'autre ne la voit.
 
 ## Microsoft Entra ID
 
@@ -26,7 +28,32 @@ La carte **Microsoft Entra ID** indique son état à droite :
 
 - **Connecté à Contoso (contoso.com) depuis le 12 nov. 2026** : le nom du répertoire Microsoft, le domaine du compte qui a établi la connexion, et le jour où elle l'a été. Sans le nom (Microsoft ne l'a pas donné), la ligne donne le domaine ; **Reconnecter** le complète. Pour une connexion établie avant que Kadratis ne les conserve, la ligne ne donne que ce qui est connu, jusqu'à **Connecté** seul. La carte montre aussi l'**Identifiant du répertoire (tenant)**, en lecture seule.
 - **Non connecté** : authentification locale uniquement.
-- **L'application Microsoft de cette installation n'est pas configurée** : l'espace de travail est connecté, mais l'installation n'a plus son application Microsoft (voir [SSO Microsoft Entra](on-premise/sso-entra.md)). La connexion avec Microsoft et la synchronisation de l'annuaire s'arrêtent, et **Déconnecter** est la seule action qui reste.
+- **L'application Microsoft de cette installation n'est pas configurée** : l'installation n'a pas d'application Microsoft, ou pas ses quatre valeurs (voir [L'application Microsoft de l'installation](#lapplication-microsoft-de-linstallation)). La connexion avec Microsoft et la synchronisation de l'annuaire s'arrêtent. Un espace de travail connecté garde **Déconnecter** comme seule action.
+
+## L'application Microsoft de l'installation
+
+Sur une installation on-premise, la carte **Application Microsoft Entra** contient l'application que votre organisation a enregistrée dans Microsoft Entra pour Kadratis. Tous les espaces de travail de l'installation se connectent par elle. Les étapes pour l'enregistrer sont dans [SSO Microsoft Entra](on-premise/sso-entra.md).
+
+| Champ | Où trouver la valeur |
+|-------|----------------------|
+| **ID d'application (client)** | Centre d'administration Microsoft Entra, **Inscriptions d'applications**, votre application, page **Vue d'ensemble**. |
+| **Secret client** | **Certificats et secrets** de l'application. Copiez la colonne **Valeur**, affichée une seule fois à la création du secret. |
+| **Autorité** | `https://login.microsoftonline.com/` suivi de l'**ID de l'annuaire (tenant)** de la page **Vue d'ensemble** de l'application. |
+| **URI de redirection** | L'adresse à enregistrer dans l'application, sous **Authentification**, plateforme **Web**. Laissée vide, Kadratis utilise l'adresse de l'installation suivie de `/api/auth/entra/callback`, affichée en gris dans le champ. |
+
+**Enregistrer** écrit les quatre valeurs et les applique aussitôt : le bouton **Se connecter avec Microsoft**, le menu et la carte **Microsoft Entra ID** suivent sans redémarrage. La connexion avec Microsoft fonctionne une fois les quatre connues. Le secret client n'est plus jamais affiché : un secret enregistré s'affiche en points avec **Remplacer**. Il est conservé pour l'autorité pour laquelle il a été saisi, donc une nouvelle autorité le redemande. Pour retirer l'application, videz tous les champs, choisissez **Enregistrer**, puis confirmez.
+
+**Tester** vérifie les valeurs de la carte, enregistrées ou non, et n'enregistre rien :
+
+- Quand l'autorité nomme votre annuaire, Kadratis demande à Microsoft un jeton de l'application. Cela vérifie l'ID et le secret ensemble. Une ligne verte indique **Microsoft a délivré un jeton à l'application**.
+- Avec `organizations` ou `common` à la place de l'annuaire, Kadratis lit seulement l'autorité. Le secret est vérifié à la première connexion.
+- En cas d'échec, la carte dit pourquoi (par exemple **Le secret client a expiré**), suivi du message de Microsoft lui-même.
+
+Kadratis stocke le secret chiffré avec `SETTINGS_ENCRYPTION_SECRET`. Sans cette variable dans le fichier de configuration, la carte ne peut pas enregistrer de secret et le signale sous le champ. Si la clé de chiffrement change, le secret enregistré devient illisible et la carte le redemande.
+
+Le fichier de configuration l'emporte. Dès qu'il définit l'une des variables `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_AUTHORITY` ou `ENTRA_REDIRECT_URI`, la carte affiche les valeurs du fichier, verrouillées, et nomme les variables qui manquent au fichier. **Tester** y fonctionne toujours. Pour régler les valeurs sur cette page, retirez ces lignes du fichier et redémarrez Kadratis.
+
+Chaque enregistrement apparaît dans l'historique de la page et dans le journal d'audit, sans le secret.
 
 ## Actions
 

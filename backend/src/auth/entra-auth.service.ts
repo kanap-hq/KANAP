@@ -1,8 +1,7 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { BadRequestException, Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import type { StringValue } from 'ms';
 import * as jwt from 'jsonwebtoken';
-import { createCipheriv, createDecipheriv, createHmac, createPublicKey, KeyObject, randomBytes } from 'crypto';
+import { createCipheriv, createDecipheriv, createHash, createHmac, createPublicKey, KeyObject, randomBytes } from 'crypto';
 import * as https from 'https';
 import { DirectoryProfile } from './entra-directory-sync.util';
 import { URL, URLSearchParams } from 'url';
@@ -14,6 +13,12 @@ import {
 } from './access-token.util';
 import { getEntraStateSecret } from './token-secret.util';
 import { ENTRA_ID_TOKEN_ALGORITHMS, ISSUED_TOKEN_ALGORITHM, ISSUED_TOKEN_ALGORITHMS } from './jwt-algorithms';
+import { ENTRA_INSTALLATION_DOMAIN, entraAuthorityDirectory } from '../installation/entra-installation-settings.domain';
+import {
+  INSTALLATION_SETTINGS_SNAPSHOT,
+  installationSettingsSnapshot,
+  InstallationSettingsSnapshot,
+} from '../installation/installation-settings.snapshot';
 
 type EntraMode = 'setup' | 'login';
 
@@ -113,17 +118,131 @@ export class GraphAccessError extends Error {
   }
 }
 
+/** The longest wait of a request to Microsoft, connection included: past it the request fails. */
+export const ENTRA_REQUEST_TIMEOUT_MS = 10_000;
+
+/** Another environment than the process's one (a spec): the file the application is resolved with. */
+export const ENTRA_APPLICATION_ENV = Symbol('ENTRA_APPLICATION_ENV');
+
+/** The Microsoft application as it applies now: the file, else the screen, else the default. Empty when absent. */
+export type EntraApplication = { clientId: string; clientSecret: string; authority: string; redirectUri: string };
+
+/**
+ * The answer of a test of the application (`testApplication`), never the secret. `checked`: a
+ * token of the application obtained from the directory the authority names, else the metadata of
+ * an authority shared by every directory. On a failure, `code` and, when Microsoft refused,
+ * `microsoft_error` (its error code and its sentence, without the trace).
+ */
+export type EntraApplicationTestResult = {
+  ok: boolean;
+  checked: 'token' | 'metadata' | null;
+  code?: string;
+  microsoft_error?: string;
+  tested_at: string;
+};
+
+/** The refusals of Microsoft a test names (`AADSTS<number>`), else `entra_test_refused`. */
+const MICROSOFT_REFUSALS: Readonly<Record<string, string>> = {
+  '7000222': 'entra_test_secret_expired',
+  '7000215': 'entra_test_secret_invalid',
+  '700016': 'entra_test_application_unknown',
+  '90002': 'entra_test_directory_unknown',
+};
+
+/** The answer of a request to Microsoft: its status and its body as text. */
+type HttpAnswer = { status: number; body: string };
+
+class EntraRequestTimeout extends Error {
+  constructor(label: string) {
+    super(`${label} timed out`);
+    this.name = 'EntraRequestTimeout';
+  }
+}
+
+/**
+ * One request to Microsoft, the whole of it (name resolution, connection, answer) within
+ * `timeoutMs`: past it the request is abandoned and rejects with `<label> timed out`.
+ */
+function sendRequest(
+  urlString: string,
+  options: { method: 'GET' | 'POST'; headers?: Record<string, string>; body?: string },
+  label: string,
+  timeoutMs: number,
+): Promise<HttpAnswer> {
+  return new Promise<HttpAnswer>((resolve, reject) => {
+    try {
+      const url = new URL(urlString);
+      const signal = AbortSignal.timeout(timeoutMs);
+      signal.addEventListener('abort', () => reject(new EntraRequestTimeout(label)), { once: true });
+      const req = https.request(url, { method: options.method, headers: options.headers, signal }, (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+        res.on('end', () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString('utf8') }));
+        res.on('error', (err) => reject(err));
+      });
+      req.on('error', (err) => reject(err));
+      if (options.body !== undefined) req.write(options.body);
+      req.end();
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+
+/** An authority without its trailing slash and `/v2.0`: the base of its addresses. */
+function authorityBase(authority: string): string {
+  return authority.replace(/\/+$/, '').replace(/\/v2\.0$/, '');
+}
+
+/** Whether `endpoint` sits on the scheme, host and port of `authority` (an https address, checked on write). */
+function sameHost(endpoint: string, authority: string): boolean {
+  try {
+    const a = new URL(endpoint);
+    const b = new URL(authority);
+    return a.protocol === b.protocol && a.host === b.host;
+  } catch {
+    return false;
+  }
+}
+
+function wellKnownUrl(authority: string): string {
+  return `${authorityBase(authority)}/v2.0/.well-known/openid-configuration`;
+}
+
+/** Microsoft's refusal in a body (`error_codes`, `error_description`): its code and its first sentence, without the trace. */
+function microsoftRefusal(body: string): { code: string | null; text: string | null } {
+  let parsed: any;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return { code: null, text: null };
+  }
+  const description = typeof parsed?.error_description === 'string' ? parsed.error_description : '';
+  const firstLine = description.split(/\r?\n/)[0].replace(/\s*Trace ID:.*$/i, '').trim().slice(0, 300);
+  const listed = Array.isArray(parsed?.error_codes) ? String(parsed.error_codes[0] ?? '') : '';
+  const code = listed || (/AADSTS(\d+)/.exec(firstLine)?.[1] ?? '');
+  return { code: code || null, text: firstLine || (typeof parsed?.error === 'string' ? parsed.error : null) };
+}
+
 @Injectable()
 export class EntraAuthService {
   private readonly logger = new Logger(EntraAuthService.name);
   private readonly stateSecret: string;
   private readonly tenantReferenceKey: Buffer;
   private readonly linkConfirmationKey: string;
+  private readonly snapshot: InstallationSettingsSnapshot;
+  /** The wait of each request to Microsoft. */
+  protected requestTimeoutMs = ENTRA_REQUEST_TIMEOUT_MS;
 
-  private metadataPromise: Promise<OpenIdConfiguration> | null = null;
-  private jwksPromise: Promise<JwksResponse> | null = null;
+  /** By authority: its metadata and its public keys, read once and kept. */
+  private readonly metadataPromises = new Map<string, Promise<OpenIdConfiguration>>();
+  private readonly jwksPromises = new Map<string, Promise<JwksResponse>>();
 
-  constructor(private readonly config: ConfigService) {
+  constructor(
+    @Optional() @Inject(ENTRA_APPLICATION_ENV) private readonly env?: NodeJS.ProcessEnv,
+    @Optional() @Inject(INSTALLATION_SETTINGS_SNAPSHOT) snapshot?: InstallationSettingsSnapshot,
+  ) {
+    this.snapshot = snapshot ?? installationSettingsSnapshot;
     // Dedicated `ENTRA_STATE_SECRET` when configured, otherwise the derived
     // `kanap:v1:entra-state` key. Never the shared access-token secret.
     this.stateSecret = getEntraStateSecret();
@@ -131,178 +250,122 @@ export class EntraAuthService {
     this.linkConfirmationKey = createHmac('sha256', this.stateSecret).update(ENTRA_LINK_CONFIRMATION_PURPOSE).digest('hex');
   }
 
-  private getClientId(): string {
-    return (this.config.get<string>('ENTRA_CLIENT_ID') || '').trim();
+  /**
+   * The application as it applies at this use (installation/entra-installation-settings.domain.ts):
+   * the file, else the value set on the screen, else the default; a value made of spaces is absent.
+   */
+  application(): EntraApplication {
+    const resolved = this.snapshot.resolve(ENTRA_INSTALLATION_DOMAIN, this.env ?? process.env);
+    const text = (key: string) => {
+      const value = resolved.get(key)?.value;
+      return typeof value === 'string' ? value.trim() : '';
+    };
+    return { clientId: text('client_id'), clientSecret: text('client_secret'), authority: text('authority'), redirectUri: text('redirect_uri') };
   }
 
-  private getClientSecret(): string {
-    return (this.config.get<string>('ENTRA_CLIENT_SECRET') || '').trim();
+  /** One request to Microsoft within `timeoutMs` (`sendRequest`). */
+  protected send(
+    url: string,
+    options: { method: 'GET' | 'POST'; headers?: Record<string, string>; body?: string },
+    label: string,
+    timeoutMs: number,
+  ): Promise<HttpAnswer> {
+    return sendRequest(url, options, label, timeoutMs);
   }
 
-  private getRedirectUri(): string {
-    return (this.config.get<string>('ENTRA_REDIRECT_URI') || '').trim();
+  private async fetchJson<T>(urlString: string, label: string, timeoutMs = this.requestTimeoutMs): Promise<T> {
+    const { status, body } = await this.send(urlString, { method: 'GET' }, label, timeoutMs);
+    if (status < 200 || status >= 300) throw new GraphAccessError(`${label} request failed (${status})`, status);
+    try {
+      return JSON.parse(body);
+    } catch {
+      throw new Error(`${label} response was not valid JSON`);
+    }
   }
 
-  private getAuthority(): string {
-    return (this.config.get<string>('ENTRA_AUTHORITY') || '').trim();
+  private async fetchJsonWithAuth<T>(urlString: string, label: string, accessToken: string, timeoutMs = this.requestTimeoutMs): Promise<T> {
+    const { status, body } = await this.send(urlString, { method: 'GET', headers: { Authorization: `Bearer ${accessToken}` } }, label, timeoutMs);
+    if (status < 200 || status >= 300) throw new GraphAccessError(`${label} request failed (${status})`, status);
+    try {
+      return JSON.parse(body);
+    } catch {
+      throw new Error(`${label} response was not valid JSON`);
+    }
   }
 
-  private async fetchJson<T>(urlString: string, label: string): Promise<T> {
-    return new Promise<T>((resolve, reject) => {
-      try {
-        const url = new URL(urlString);
-        const req = https.request(url, { method: 'GET' }, (res) => {
-          const status = res.statusCode ?? 0;
-          const chunks: Buffer[] = [];
-          res.on('data', (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
-          res.on('end', () => {
-            const body = Buffer.concat(chunks).toString('utf8');
-            if (status < 200 || status >= 300) {
-              reject(new GraphAccessError(`${label} request failed (${status})`, status));
-              return;
-            }
-            try {
-              resolve(JSON.parse(body));
-            } catch (err) {
-              reject(new Error(`${label} response was not valid JSON`));
-            }
-          });
-        });
-        req.on('error', (err) => reject(err));
-        req.end();
-      } catch (err) {
-        reject(err);
-      }
-    });
+  private async postForm<T>(urlString: string, data: Record<string, string>, label: string, timeoutMs = this.requestTimeoutMs): Promise<T> {
+    const body = new URLSearchParams(data).toString();
+    const answer = await this.send(
+      urlString,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(body).toString() },
+        body,
+      },
+      label,
+      timeoutMs,
+    );
+    let parsed: any;
+    try {
+      parsed = answer.body ? JSON.parse(answer.body) : {};
+    } catch {
+      throw new Error(`${label} response was not valid JSON`);
+    }
+    if (answer.status < 200 || answer.status >= 300) {
+      const err = parsed?.error_description || parsed?.error || answer.body || `status ${answer.status}`;
+      throw new Error(`${label} failed (${answer.status}): ${err}`);
+    }
+    return parsed as T;
   }
 
-  private async fetchJsonWithAuth<T>(urlString: string, label: string, accessToken: string, timeoutMs?: number): Promise<T> {
-    return new Promise<T>((resolve, reject) => {
-      try {
-        const url = new URL(urlString);
-        // The whole request, name resolution and connection included, within `timeoutMs`.
-        const signal = timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined;
-        signal?.addEventListener('abort', () => reject(new Error(`${label} timed out`)), { once: true });
-        const req = https.request(
-          url,
-          {
-            method: 'GET',
-            headers: {
-              Authorization: `Bearer ${accessToken}`,
-            },
-            signal,
-          },
-          (res) => {
-            const status = res.statusCode ?? 0;
-            const chunks: Buffer[] = [];
-            res.on('data', (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
-            res.on('end', () => {
-              const body = Buffer.concat(chunks).toString('utf8');
-              if (status < 200 || status >= 300) {
-                reject(new GraphAccessError(`${label} request failed (${status})`, status));
-                return;
-              }
-              try {
-                resolve(JSON.parse(body));
-              } catch (err) {
-                reject(new Error(`${label} response was not valid JSON`));
-              }
-            });
-          },
-        );
-        req.on('error', (err) => reject(err));
-        req.end();
-      } catch (err) {
-        reject(err);
-      }
-    });
-  }
-
-  private async postForm<T>(urlString: string, data: Record<string, string>, label: string): Promise<T> {
-    return new Promise<T>((resolve, reject) => {
-      try {
-        const body = new URLSearchParams(data).toString();
-        const url = new URL(urlString);
-        const req = https.request(
-          url,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/x-www-form-urlencoded',
-              'Content-Length': Buffer.byteLength(body).toString(),
-            },
-          },
-          (res) => {
-            const status = res.statusCode ?? 0;
-            const chunks: Buffer[] = [];
-            res.on('data', (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
-            res.on('end', () => {
-              const respBody = Buffer.concat(chunks).toString('utf8');
-              let parsed: any;
-              try {
-                parsed = respBody ? JSON.parse(respBody) : {};
-              } catch {
-                reject(new Error(`${label} response was not valid JSON`));
-                return;
-              }
-              if (status < 200 || status >= 300) {
-                const err = parsed?.error_description || parsed?.error || respBody || `status ${status}`;
-                reject(new Error(`${label} failed (${status}): ${err}`));
-                return;
-              }
-              resolve(parsed as T);
-            });
-          },
-        );
-        req.on('error', (err) => reject(err));
-        req.write(body);
-        req.end();
-      } catch (err) {
-        reject(err);
-      }
-    });
-  }
-
-  private async loadMetadata(): Promise<OpenIdConfiguration> {
-    if (this.metadataPromise) return this.metadataPromise;
-    const authority = this.getAuthority();
-    const clientId = this.getClientId();
-    const clientSecret = this.getClientSecret();
-    const redirectUri = this.getRedirectUri();
+  /**
+   * The metadata of `app`'s authority, read once per authority. An operation reads `application()`
+   * once and hands the same value to every step, so a change of the application during the
+   * operation never mixes the values of two applications.
+   */
+  private async loadMetadata(app: EntraApplication): Promise<OpenIdConfiguration> {
+    const { authority, clientId, clientSecret, redirectUri } = app;
     if (!authority || !clientId || !clientSecret || !redirectUri) {
-      this.logger.warn('Entra auth is not fully configured; check ENTRA_* env vars');
+      this.logger.warn('Entra auth is not fully configured: the Microsoft application of the installation is incomplete');
       throw new BadRequestException('Entra authentication is not configured');
     }
-
-    const normalizedAuthority = authority.replace(/\/$/, '');
-    const wellKnownBase = normalizedAuthority.endsWith('/v2.0') ? normalizedAuthority : `${normalizedAuthority}/v2.0`;
-    const wellKnownUrl = `${wellKnownBase}/.well-known/openid-configuration`;
-
-    this.metadataPromise = this.fetchJson<OpenIdConfiguration>(wellKnownUrl, 'Entra discovery').catch((err) => {
+    const key = authorityBase(authority);
+    const cached = this.metadataPromises.get(key);
+    if (cached) return cached;
+    const promise = this.fetchJson<OpenIdConfiguration>(wellKnownUrl(authority), 'Entra discovery').catch((err) => {
       this.logger.error(`Failed to load Entra metadata: ${err instanceof Error ? err.message : err}`);
-      this.metadataPromise = null;
+      this.metadataPromises.delete(key);
       throw new BadRequestException('Entra authentication is not available');
     });
-    return this.metadataPromise;
+    this.metadataPromises.set(key, promise);
+    return promise;
   }
 
-  private async loadJwks(): Promise<JwksResponse> {
-    if (this.jwksPromise) return this.jwksPromise;
-    const metadata = await this.loadMetadata();
+  /** The public keys of `app`'s authority, read once per authority unless `fresh`. */
+  private async loadJwks(app: EntraApplication, fresh = false): Promise<JwksResponse> {
+    const metadata = await this.loadMetadata(app);
     if (!metadata.jwks_uri) {
       throw new BadRequestException('Entra JWKS endpoint is not configured');
     }
-    this.jwksPromise = this.fetchJson<JwksResponse>(metadata.jwks_uri, 'Entra JWKS').catch((err) => {
+    const key = authorityBase(app.authority);
+    const cached = this.jwksPromises.get(key);
+    if (cached && !fresh) return cached;
+    const promise = this.fetchJson<JwksResponse>(metadata.jwks_uri, 'Entra JWKS').catch((err) => {
       this.logger.error(`Failed to load Entra JWKS: ${err instanceof Error ? err.message : err}`);
-      this.jwksPromise = null;
+      if (this.jwksPromises.get(key) === promise) this.jwksPromises.delete(key);
       throw new BadRequestException('Entra authentication is not available');
     });
-    return this.jwksPromise;
+    this.jwksPromises.set(key, promise);
+    return promise;
   }
 
-  private async resolveSigningKey(kid: string): Promise<KeyObject> {
-    const jwks = await this.loadJwks();
-    const jwk = jwks.keys.find((k) => k.kid === kid);
+  /**
+   * The public key of `kid`. Microsoft rolls its keys: a `kid` the kept keys do not hold reads them
+   * again, once, before the token is refused.
+   */
+  private async resolveSigningKey(app: EntraApplication, kid: string): Promise<KeyObject> {
+    let jwk = (await this.loadJwks(app)).keys.find((k) => k.kid === kid);
+    if (!jwk) jwk = (await this.loadJwks(app, true)).keys.find((k) => k.kid === kid);
     if (!jwk) {
       throw new BadRequestException('Unable to validate Entra token (unknown kid)');
     }
@@ -312,6 +375,71 @@ export class EntraAuthService {
       this.logger.error(`Failed to build public key for kid ${kid}: ${err?.message || String(err)}`);
       throw new BadRequestException('Unable to validate Entra token');
     }
+  }
+
+  /**
+   * Tests an application, saved or not, without the kept metadata, keys or tokens: reads the
+   * metadata of the authority, then, when the authority names a directory, asks that directory for
+   * a token of the application with its secret. Each request within the wait. The secret is never
+   * logged or returned; Microsoft's refusal is (its code and its sentence).
+   */
+  async testApplication(values: { clientId: string; clientSecret: string; authority: string }): Promise<EntraApplicationTestResult> {
+    const result = (fields: Omit<EntraApplicationTestResult, 'tested_at'>): EntraApplicationTestResult => ({ ...fields, tested_at: new Date().toISOString() });
+    const failure = (err: unknown) => result({
+      ok: false,
+      checked: null,
+      code: err instanceof EntraRequestTimeout ? 'entra_test_timeout' : 'entra_test_unreachable',
+    });
+    const { clientId, clientSecret, authority } = values;
+    if (!clientId || !clientSecret || !authority) return result({ ok: false, checked: null, code: 'entra_test_incomplete' });
+
+    let metadata: HttpAnswer;
+    try {
+      metadata = await this.send(wellKnownUrl(authority), { method: 'GET' }, 'Entra discovery', this.requestTimeoutMs);
+    } catch (err) {
+      return failure(err);
+    }
+    if (metadata.status < 200 || metadata.status >= 300) {
+      const refusal = microsoftRefusal(metadata.body);
+      return result({
+        ok: false,
+        checked: null,
+        code: (refusal.code && MICROSOFT_REFUSALS[refusal.code]) || 'entra_test_authority_refused',
+        ...(refusal.text ? { microsoft_error: refusal.text } : {}),
+      });
+    }
+    const directory = entraAuthorityDirectory(authority);
+    if (!directory) return result({ ok: true, checked: 'metadata' });
+
+    const body = new URLSearchParams({
+      grant_type: 'client_credentials',
+      client_id: clientId,
+      client_secret: clientSecret,
+      scope: 'https://graph.microsoft.com/.default',
+    }).toString();
+    let token: HttpAnswer;
+    try {
+      token = await this.send(
+        `${authorityBase(authority)}/oauth2/v2.0/token`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(body).toString() },
+          body,
+        },
+        'Entra app token',
+        this.requestTimeoutMs,
+      );
+    } catch (err) {
+      return failure(err);
+    }
+    if (token.status >= 200 && token.status < 300) return result({ ok: true, checked: 'token' });
+    const refusal = microsoftRefusal(token.body);
+    return result({
+      ok: false,
+      checked: 'token',
+      code: (refusal.code && MICROSOFT_REFUSALS[refusal.code]) || 'entra_test_refused',
+      ...(refusal.text ? { microsoft_error: refusal.text } : {}),
+    });
   }
 
   /** The workspace id as a sealed reference (AES-256-GCM, a fresh nonce each time). */
@@ -474,9 +602,9 @@ export class EntraAuthService {
   }
 
   async buildAuthorizationUrl(params: { mode: EntraMode; tenantId: string; redirectTo?: string }) {
-    const metadata = await this.loadMetadata();
-    const clientId = this.getClientId();
-    const redirectUri = this.getRedirectUri();
+    const app = this.application();
+    const metadata = await this.loadMetadata(app);
+    const { clientId, redirectUri } = app;
     if (!metadata.authorization_endpoint) throw new BadRequestException('Entra authorization endpoint missing');
 
     const nonce = randomBytes(16).toString('hex');
@@ -516,11 +644,15 @@ export class EntraAuthService {
       throw new BadRequestException('Missing code or state');
     }
 
-    const metadata = await this.loadMetadata();
-    const clientId = this.getClientId();
-    const clientSecret = this.getClientSecret();
-    const redirectUri = this.getRedirectUri();
+    const app = this.application();
+    const metadata = await this.loadMetadata(app);
+    const { clientId, clientSecret, redirectUri } = app;
     if (!metadata.token_endpoint) throw new BadRequestException('Entra token endpoint missing');
+    // The secret goes only to the authority's own host, whatever the metadata names.
+    if (!sameHost(metadata.token_endpoint, app.authority)) {
+      this.logger.error('Entra metadata names a token endpoint outside the host of the authority: the secret is not sent');
+      throw new BadRequestException('Entra authentication is not available');
+    }
 
     const parsedState = this.verifyState(stateRaw);
 
@@ -558,7 +690,7 @@ export class EntraAuthService {
     }
     if (!kid) throw new BadRequestException('Entra token missing kid');
 
-    const key = await this.resolveSigningKey(kid);
+    const key = await this.resolveSigningKey(app, kid);
     let claims: any;
     try {
       // Verify signature and audience first
@@ -659,19 +791,26 @@ export class EntraAuthService {
   // ---------------------------------------------------------------------
 
   private readonly appTokens = new Map<string, { token: string; expiresAt: number }>();
+  /** The application the kept tokens were issued to (a hash of its id and secret): another one drops them. */
+  private appTokensIssuedTo: string | null = null;
 
   /**
    * Client-credentials token for a customer directory. Requires the customer's
    * Entra admin to have granted consent for the app's application permissions
    * (User.Read.All); otherwise the token request or the Graph call fails and
-   * `isConsentError` classifies it.
+   * `isConsentError` classifies it. A token is kept until it expires, or until the
+   * application's id or secret changes.
    */
   async acquireAppToken(entraTenantId: string): Promise<string> {
+    const { clientId, clientSecret } = this.application();
+    const issuedTo = createHash('sha256').update(`${clientId}\0${clientSecret}`).digest('hex');
+    if (issuedTo !== this.appTokensIssuedTo) {
+      this.appTokens.clear();
+      this.appTokensIssuedTo = issuedTo;
+    }
     const cached = this.appTokens.get(entraTenantId);
     if (cached && cached.expiresAt > Date.now() + 60_000) return cached.token;
 
-    const clientId = this.getClientId();
-    const clientSecret = this.getClientSecret();
     if (!clientId || !clientSecret) throw new Error('ENTRA_NOT_CONFIGURED');
 
     const response = await this.postForm<{
@@ -783,8 +922,7 @@ export class EntraAuthService {
    * audit entry written at the return.
    */
   buildAdminConsentUrl(entraTenantId: string, kanapTenantId: string, userId?: string | null): string | null {
-    const clientId = this.getClientId();
-    const redirectUri = this.getRedirectUri();
+    const { clientId, redirectUri } = this.application();
     if (!clientId || !redirectUri) return null;
     const params = new URLSearchParams({
       client_id: clientId,

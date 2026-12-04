@@ -23,6 +23,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNotify } from '../../components/notify/NotifyProvider';
 import { useTranslation } from 'react-i18next';
 import { SettingsPage, useRequestedValues, useSettingsAutosave } from '../../components/settings';
+import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import { autosaveErrorMessage, isTransientSaveFailure } from '../../hooks/useAutosave';
 import { useLocale } from '../../i18n/useLocale';
 import {
@@ -196,6 +197,7 @@ export default function ScheduledTasksPage() {
     <SettingsPage
       title={t('scheduledTasks.title')}
       status={autosave.status}
+      history={<SettingsHistoryButton pageId="ops.scheduled-tasks" />}
       loading={tasksQuery.isLoading}
       error={tasksQuery.isError ? t('scheduledTasks.messages.loadFailed') : undefined}
     >

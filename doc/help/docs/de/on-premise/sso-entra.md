@@ -6,14 +6,16 @@ Entra SSO ist optional; wenn Sie es nicht konfigurieren, bleibt die lokale Anmel
 ## Übersicht
 
 Kadratis verwendet den OAuth2/OIDC-Autorisierungscode-Flow als vertraulicher Client.
-Jeder On-Premise-Kunde **muss seine eigene Entra-Anwendung registrieren** und deren Client-ID und Secret bereitstellen.
+Jeder On-Premise-Kunde **muss seine eigene Entra-Anwendung registrieren** und Kadratis deren vier Werte geben.
 
 ### Was der Kunde bereitstellt
 
 - Eine Entra-App-Registrierung **in seinem eigenen Mandanten**
-- `ENTRA_CLIENT_ID` und `ENTRA_CLIENT_SECRET`
-- `ENTRA_AUTHORITY`, das auf seinen Mandanten zeigt
-- `ENTRA_REDIRECT_URI`, passend zu seiner Kadratis-URL
+- Deren Anwendungs-ID (Client-ID) und einen geheimen Clientschlüssel
+- Die Autorität, die auf seinen Mandanten zeigt
+- Den Umleitungs-URI, passend zu seiner Kadratis-URL
+
+Die vier Werte werden unter **Administration → Authentifizierung** in der Karte **Microsoft Entra-Anwendung** eingegeben oder in der Konfigurationsdatei festgelegt (`ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_AUTHORITY`, `ENTRA_REDIRECT_URI`).
 
 ## Voraussetzungen
 
@@ -73,7 +75,7 @@ Die nächtliche Verzeichnissynchronisierung läuft ohne angemeldeten Benutzer un
 
 `User.Read.All` deckt auch den Vorgesetzten jedes Kontos ab, den Kadratis in das Mitwirkendenprofil der Personen schreibt, die Mitwirkende sind. Dafür ist nichts weiter hinzuzufügen.
 
-Die neue Zeile zeigt jetzt den Status **Not granted** mit einer orangefarbenen Warnung. Das ist erwartet. Die Berechtigung wird nutzbar, sobald ein Microsoft Entra-Administrator die mandantenweite Zustimmung erteilt, was aus Kadratis heraus in [Schritt 7](#schritt-7-die-tagliche-verzeichnissynchronisierung-autorisieren) geschieht.
+Die neue Zeile zeigt jetzt den Status **Not granted** mit einer orangefarbenen Warnung. Das ist erwartet. Die Berechtigung wird nutzbar, sobald ein Microsoft Entra-Administrator die mandantenweite Zustimmung erteilt, was aus Kadratis heraus in [Schritt 6](#schritt-6-die-tagliche-verzeichnissynchronisierung-autorisieren) geschieht.
 
 Wer was tut:
 
@@ -88,9 +90,28 @@ ENTRA_ENRICH_PROFILE=false
 
 Damit entfällt nur der Microsoft-Graph-Aufruf `/me` während der Anmeldung. Namen und andere Profilfelder stammen dann allein aus dem ID-Token. Die tägliche Verzeichnissynchronisierung bleibt eingeschaltet, sie verwendet ihre eigene Anwendungsberechtigung.
 
-## Schritt 4: Kadratis-Umgebungsvariablen konfigurieren
+## Schritt 4: Die Anwendung in Kadratis eingeben
 
-Setzen Sie Folgendes in Ihrer On-Premise-`.env`:
+1. Melden Sie sich bei Kadratis als Administrator mit Zugriff auf alle Daten an
+2. Gehen Sie zu **Administration → Authentifizierung**
+3. Füllen Sie in der Karte **Microsoft Entra-Anwendung** aus:
+   - **Anwendungs-ID (Client-ID)**: den in Schritt 1 notierten Wert
+   - **Geheimer Clientschlüssel**: den in Schritt 2 kopierten Wert
+   - **Autorität**: `https://login.microsoftonline.com/<tenant-id>`, mit der in Schritt 1 notierten **Verzeichnis-ID (Mandanten-ID)**
+   - **Umleitungs-URI**: Lassen Sie ihn leer, um die Adresse der Installation gefolgt von `/api/auth/entra/callback` zu verwenden (grau angezeigt). Füllen Sie ihn nur aus, wenn die in Schritt 1 registrierte Adresse abweicht.
+4. Klicken Sie auf **Speichern**. Die Schaltfläche **Mit Microsoft anmelden** und die Karte **Microsoft Entra ID** folgen sofort, ohne Neustart.
+5. Klicken Sie auf **Testen**. Mit einer mandantenspezifischen Autorität fordert Kadratis bei Microsoft ein Token der Anwendung an und zeigt **Microsoft hat der Anwendung ein Token ausgestellt**. Bei einem Fehler nennt die Karte die Ursache und die Meldung von Microsoft selbst.
+
+Hinweise:
+- Die Autorität sollte On-Premise **mandantenspezifisch** sein. Mit `organizations` an ihrer Stelle liest **Testen** nur die Autorität, und das Geheimnis wird bei der ersten Anmeldung geprüft.
+- Der Umleitungs-URI muss **genau** dem in Entra registrierten Wert entsprechen.
+- Stellen Sie sicher, dass `APP_BASE_URL` auf die genaue Adresse gesetzt ist, die Benutzer öffnen (Schema, Host und Port, wenn er nicht dem Standard entspricht). Die Weiterleitung nach der Anmeldung und der Standard-Umleitungs-URI werden daraus gebaut. Ohne sie antwortet die Microsoft-Anmeldung mit "application URL is not configured".
+- Kadratis speichert den geheimen Clientschlüssel verschlüsselt mit `SETTINGS_ENCRYPTION_SECRET`. Ohne diese Variable in der Konfigurationsdatei kann die Karte das Geheimnis nicht speichern. Die Variable ist unter [Optional: KI-Funktionen](configuration.md#optional-ki-funktionen) beschrieben.
+- Der geheime Clientschlüssel wird nie wieder angezeigt. Ein gespeichertes Geheimnis erscheint als Punkte mit **Ersetzen**. Eine neue Autorität fragt erneut nach dem Geheimnis.
+
+### Alternative: die Konfigurationsdatei
+
+Sie können die Anwendung stattdessen in der Konfigurationsdatei festlegen:
 
 ```bash
 # Entra SSO (On-Premise): alle vier sind gemeinsam erforderlich
@@ -100,21 +121,16 @@ ENTRA_AUTHORITY=https://login.microsoftonline.com/<tenant-id>
 ENTRA_REDIRECT_URI=https://kadratis.company.com/api/auth/entra/callback
 ```
 
-Hinweise:
-- `ENTRA_AUTHORITY` sollte On-Premise **mandantenspezifisch** sein.
-- `ENTRA_REDIRECT_URI` muss **genau** dem in Entra registrierten Wert entsprechen.
-- Stellen Sie sicher, dass `APP_BASE_URL` auf die genaue Adresse gesetzt ist, die Benutzer öffnen (Schema, Host und Port, wenn er nicht dem Standard entspricht). Die Weiterleitung nach der Anmeldung wird daraus gebaut. Ohne sie antwortet die Microsoft-Anmeldung mit "application URL is not configured".
+Die Datei hat Vorrang. Sobald sie eine der vier Variablen festlegt, zeigt die Karte die Werte der Datei gesperrt an und nennt die Variablen, die der Datei fehlen. Die Microsoft-Anmeldung bleibt aus, bis alle vier bekannt sind, und das API-Protokoll nennt beim Start die fehlenden. **Testen** funktioniert auch auf einer gesperrten Karte. Um die Anwendung wieder am Bildschirm zu verwalten, entfernen Sie diese Zeilen aus der Datei und starten Sie Kadratis neu.
 
-## Schritt 5: Kadratis neu starten
-
-Erstellen Sie nach der Änderung von `.env` den API-Container neu, damit er die neue Konfiguration übernimmt. Ein einfaches `restart` behält die alten Werte.
+Erstellen Sie nach einer Änderung der Datei den API-Container neu, damit er die neue Konfiguration übernimmt. Ein einfaches `restart` behält die alten Werte.
 
 ```bash
 cd /opt/kanap
 docker compose -f infra/compose.onprem.yml up -d api
 ```
 
-## Schritt 6: Entra in Kadratis verbinden
+## Schritt 5: Entra in Kadratis verbinden
 
 1. Melden Sie sich als Administrator an
 2. Gehen Sie zu **Administration → Authentifizierung**
@@ -122,7 +138,7 @@ docker compose -f infra/compose.onprem.yml up -d api
 4. Genehmigen Sie die Zustimmung in Entra
 5. Bestätigen Sie mit **Anmeldung testen** die Anmeldung von Anfang bis Ende
 
-## Schritt 7: Die tägliche Verzeichnissynchronisierung autorisieren
+## Schritt 6: Die tägliche Verzeichnissynchronisierung autorisieren
 
 Der Block **Tägliche Verzeichnissynchronisierung** erscheint unter **Administration → Authentifizierung**, sobald Entra verbunden ist. Bis ein Microsoft Entra-Administrator ihn genehmigt, zeigt der Block:
 
@@ -163,19 +179,21 @@ Der Block unter **Administration → Authentifizierung** meldet das Ergebnis: **
 
 ## Fehlerbehebung
 
-- **SSO_NOT_CONFIGURED**: Die Entra-Umgebungsvariablen fehlen oder der Mandant ist nicht verbunden. Benutzer sehen "Die Anmeldung mit Microsoft ist für diesen Arbeitsbereich nicht eingerichtet."
+- **SSO_NOT_CONFIGURED**: Der Microsoft-Anwendung der Installation fehlt einer ihrer vier Werte, oder der Arbeitsbereich ist nicht verbunden. Benutzer sehen "Die Anmeldung mit Microsoft ist für diesen Arbeitsbereich nicht eingerichtet."
 - **ENTRA_TENANT_MISMATCH**: Sie haben einen Mandanten verbunden, versuchen aber, sich aus einem anderen anzumelden. Benutzer sehen "Dieses Microsoft-Konto gehört zu einer anderen Organisation als der mit diesem Arbeitsbereich verbundenen."
 - **ENTRA_EMAIL_UNVERIFIED**: Die E-Mail-Adresse des Microsoft-Kontos ist nicht verifiziert und kann daher nicht zur Anmeldung verwendet werden.
 - **ENTRA_ACCOUNT_LINKED**: Das Kadratis-Konto mit dieser E-Mail-Adresse ist bereits mit einem anderen Microsoft-Konto verknüpft und behält diese Verknüpfung. Benutzer sehen „Dieses Konto ist bereits mit einem anderen Microsoft-Konto verknüpft. Wenden Sie sich an Ihren Administrator.“ Ein Administrator entfernt diese Verknüpfung mit **Von Microsoft trennen** im Zeilenmenü der Benutzerliste.
 - **ENTRA_LINK_NEEDS_EMAIL**: Ein Konto mit dieser E-Mail-Adresse existiert bereits. Kadratis verknüpft ein bestehendes Konto erst nach einem Bestätigungslink an seine Adresse mit Microsoft, und es ist kein E-Mail-Dienst eingerichtet. Konten, die bei einer ersten Anmeldung mit Microsoft angelegt werden, eingeladene Konten, die noch kein Passwort haben, und die tägliche Verzeichnissynchronisierung sind nicht betroffen.
-- **Invalid Entra state / nonce**: Der Anmeldestatus ist abgelaufen, oder die Entra-Weiterleitung ist nicht zur konfigurierten Callback-URL zurückgekehrt. Wiederholen Sie die Anmeldung und prüfen Sie, dass `ENTRA_REDIRECT_URI` genau der Entra-App-Registrierung entspricht.
+- **Invalid Entra state / nonce**: Der Anmeldestatus ist abgelaufen, oder die Entra-Weiterleitung ist nicht zur konfigurierten Callback-URL zurückgekehrt. Wiederholen Sie die Anmeldung und prüfen Sie, dass der Umleitungs-URI genau der Entra-App-Registrierung entspricht.
 - **Falsche Weiterleitung nach der Anmeldung**: Prüfen Sie, dass `APP_BASE_URL` die genaue Adresse ist, die Benutzer öffnen. Die Weiterleitung stammt aus `APP_BASE_URL`, und die Header `Host` und `X-Forwarded-Host` ändern sie nicht. Prüfen Sie außerdem, dass der Proxy `X-Forwarded-Proto` sendet.
 - **"Noch nicht autorisiert" bei der Verzeichnissynchronisierung**: Entweder wurde die Anwendungsberechtigung `User.Read.All` nie zur App-Registrierung hinzugefügt, oder ein Microsoft Entra-Administrator hat die mandantenweite Zustimmung noch nicht erteilt. Prüfen Sie beides und klicken Sie dann auf **Jetzt synchronisieren**.
 - **Anmeldungen schlagen direkt nach der Administratorzustimmung fehl**: Die Zustimmung hat die Berechtigungen der App durch die Liste der konfigurierten Berechtigungen ersetzt und dabei `openid`, `profile`, `email` und `offline_access` entfernt. Fügen Sie diese als konfigurierte delegierte Berechtigungen hinzu und erteilen Sie die Zustimmung erneut.
-- **Abgelaufenes Client-Secret**: Microsoft liefert `AADSTS7000222`. Benutzer sehen auf der Anmeldeseite nur die allgemeine Meldung "Die Anmeldung mit Microsoft wurde nicht abgeschlossen. Versuchen Sie es erneut oder wenden Sie sich an Ihren Administrator." Um die Ursache zu bestätigen, sehen Sie unter **Administration → Authentifizierung → Tägliche Verzeichnissynchronisierung** nach: Die Fehlerzeile nennt den Fehlercode von Microsoft. Auch ein erneutes **Verbinden** zeigt ihn. Erstellen Sie unter **Certificates & secrets** ein neues Client-Secret, aktualisieren Sie `ENTRA_CLIENT_SECRET` und erstellen Sie die API neu (`docker compose -f infra/compose.onprem.yml up -d api`).
+- **Abgelaufenes Client-Secret**: Microsoft liefert `AADSTS7000222`. Benutzer sehen auf der Anmeldeseite nur die allgemeine Meldung "Die Anmeldung mit Microsoft wurde nicht abgeschlossen. Versuchen Sie es erneut oder wenden Sie sich an Ihren Administrator." Um die Ursache zu bestätigen, sehen Sie unter **Administration → Authentifizierung → Tägliche Verzeichnissynchronisierung** nach: Die Fehlerzeile nennt den Fehlercode von Microsoft. Auch **Testen** in der Karte **Microsoft Entra-Anwendung** zeigt ihn. Erstellen Sie unter **Certificates & secrets** ein neues Client-Secret, klicken Sie dann in der Karte auf **Ersetzen**, geben Sie den neuen Wert ein und klicken Sie auf **Speichern**. Legt die Konfigurationsdatei die Anwendung fest, aktualisieren Sie `ENTRA_CLIENT_SECRET` und erstellen Sie die API neu (`docker compose -f infra/compose.onprem.yml up -d api`).
+- **Microsoft hat nicht rechtzeitig geantwortet**: Jeder Aufruf an Microsoft bricht nach 10 Sekunden ab. Prüfen Sie, dass der API-Container `login.microsoftonline.com` erreicht (Proxy, Firewall).
 
 ## Sicherheitshinweise
 
 - Committen Sie `ENTRA_CLIENT_SECRET` nicht in Git. Halten Sie `.env` nur für ihren Eigentümer lesbar (`chmod 600 .env`).
+- Ein am Bildschirm eingegebenes Geheimnis wird verschlüsselt gespeichert und nie wieder angezeigt. Der Verlauf der Seite und das Audit-Protokoll halten fest, dass es festgelegt oder ersetzt wurde, nie seinen Wert.
 - Erneuern Sie das Secret regelmäßig.
 - Verwenden Sie eine eigene App-Registrierung.

@@ -22,7 +22,8 @@ export type InstallationFeature =
   | 'EMAIL_ENABLED'
   | 'VULNERABILITY_FEED_ENABLED'
   | 'CVE_LIST_FEED_ENABLED'
-  | 'TECHNOLOGY_CATALOG_SYNC_ENABLED';
+  | 'TECHNOLOGY_CATALOG_SYNC_ENABLED'
+  | 'ENTRA_SSO';
 /** The deployment modes a setting may exist in (`modes`). */
 export type InstallationModeName = 'single-tenant' | 'multi-tenant';
 
@@ -32,6 +33,8 @@ export type InstallationDefaultContext = {
   value(key: string): InstallationSettingValue | null;
   /** Whether the file sets a variable of the group, readable or not (`group`). */
   groupInFile(group: string): boolean;
+  /** The environment the domain is resolved with: a default derived from a variable outside the domain. */
+  env: NodeJS.ProcessEnv;
 };
 
 type Default<T> = T | ((context: InstallationDefaultContext) => T);
@@ -168,6 +171,8 @@ export type InstallationDomain = {
   /** The table, also the audit table name. */
   table: string;
   settings: readonly InstallationSettingDeclaration[];
+  /** The modes where a value stored in the database applies (all when absent): elsewhere only the file and the default count. */
+  storedModes?: readonly InstallationModeName[];
   /** The switches of `Features` the domain sets, from its resolved values and the deployment mode. */
   features?: (
     value: (key: string) => InstallationSettingValue | null,
@@ -319,22 +324,24 @@ export function resolveDomain(
   const resolved: ResolvedDomain = new Map();
   const singleTenant = installationDeploymentMode(env).singleTenant;
   const declarations = declarationsIn(domain, singleTenant);
+  const storedApplies = !domain.storedModes || domain.storedModes.includes(singleTenant ? 'single-tenant' : 'multi-tenant');
   const files = new Map(declarations.map((declaration) => [declaration.key, fileValue(declaration, env)] as const));
   const groupsInFile = new Set(declarations.filter((declaration) => files.get(declaration.key)!.present).flatMap(groupsOf));
   const context: InstallationDefaultContext = {
     singleTenant,
     value: (key) => resolved.get(key)?.value ?? null,
     groupInFile: (group) => groupsInFile.has(group),
+    env,
   };
   for (const declaration of declarations) {
     const file = files.get(declaration.key)!;
     const fallback = defaultValue(declaration, context);
-    const stored = databaseValue(declaration, row);
+    const stored = storedApplies ? databaseValue(declaration, row) : null;
     const base = {
       declaration,
       defaultValue: fallback,
       fileUnreadable: file.present && !file.readable,
-      storedUnreadable: declaration.type === 'secret' && storedUnreadable.has(declaration.key),
+      storedUnreadable: storedApplies && declaration.type === 'secret' && storedUnreadable.has(declaration.key),
     };
     if (file.present && file.readable) {
       resolved.set(declaration.key, { ...base, value: file.value, source: 'file', locked: true });

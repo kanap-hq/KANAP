@@ -5700,6 +5700,59 @@
       }
     }
   ],
+  "installation_entra_settings": [
+    {
+      "writer": "installation/installation-settings.service.ts#InstallationSettingsService.update",
+      "action": "create",
+      "before": null,
+      "after": {
+        "client_id": "11111111-2222-3333-4444-555555555555",
+        "authority": "https://login.microsoftonline.com/organizations",
+        "client_secret_set": true
+      }
+    },
+    {
+      "writer": "installation/installation-settings.service.ts#InstallationSettingsService.update",
+      "action": "update",
+      "before": {
+        "authority": "https://login.microsoftonline.com/organizations",
+        "redirect_uri": null,
+        "client_secret_set": true
+      },
+      "after": {
+        "authority": "https://login.microsoftonline.com/contoso.onmicrosoft.com",
+        "redirect_uri": "https://kadratis.example.com/api/auth/entra/callback",
+        "client_secret_set": true,
+        "client_secret_replaced": true
+      }
+    }
+  ],
+  "scheduled_tasks": [
+    {
+      "writer": "admin/scheduled-tasks/scheduled-tasks.service.ts#ScheduledTasksService.updateTask",
+      "action": "update",
+      "before": {
+        "name": "nvd-feed",
+        "cron_expression": "0 3 * * *"
+      },
+      "after": {
+        "name": "nvd-feed",
+        "cron_expression": "0 4 * * *"
+      }
+    },
+    {
+      "writer": "admin/scheduled-tasks/scheduled-tasks.service.ts#ScheduledTasksService.updateTask",
+      "action": "update",
+      "before": {
+        "name": "nvd-feed",
+        "enabled": true
+      },
+      "after": {
+        "name": "nvd-feed",
+        "enabled": false
+      }
+    }
+  ],
   "spend_items": [
     {
       "writer": "spend/budget-column-operations.ts#writeColumnCopyRun",

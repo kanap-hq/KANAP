@@ -687,5 +687,16 @@
   "nvd_api_key_missing": "Enter an NVD key to test.",
   "CURRENT_PASSWORD_INVALID": "The current password is not correct.",
   "PASSWORD_TOO_SHORT": "Password must be at least 8 characters long.",
-  "PASSWORD_UNCHANGED": "The new password must be different from the current one."
+  "PASSWORD_UNCHANGED": "The new password must be different from the current one.",
+  "entra_authority_invalid": "The authority must be an https address, such as https://login.microsoftonline.com/<tenant-id>.",
+  "entra_redirect_uri_invalid": "The redirect URI must be an http or https address.",
+  "entra_test_incomplete": "Enter the application ID, the client secret and the authority to test.",
+  "entra_test_timeout": "Microsoft did not answer in time.",
+  "entra_test_unreachable": "Microsoft could not be reached from the server.",
+  "entra_test_authority_refused": "Microsoft does not know this authority.",
+  "entra_test_secret_expired": "The client secret has expired. Create a new one in the application and enter it here.",
+  "entra_test_secret_invalid": "Microsoft refused the client secret. Enter the Value of the secret, not its ID.",
+  "entra_test_application_unknown": "Microsoft does not know this application ID in the directory of the authority.",
+  "entra_test_directory_unknown": "Microsoft does not know the directory of the authority.",
+  "entra_test_refused": "Microsoft refused the application."
 }

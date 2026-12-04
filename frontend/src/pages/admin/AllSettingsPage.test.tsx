@@ -116,7 +116,7 @@ describe('AllSettingsPage', () => {
     expect(screen.getByRole('link', { name: 'Currencies' }).parentElement).toHaveTextContent('Budget management › Settings');
   });
 
-  it('shows the installation pages to the Administrator on site, and neither billing nor sample data', () => {
+  it('shows the installation pages to the Administrator on site, Authentication, and neither billing nor sample data', () => {
     as({ perms: {}, administrator: true }, { mode: 'single-tenant' });
     renderPage();
     expect(groupNames()).toEqual(['My account', 'AI agents', 'Portfolio', 'IT landscape', 'Knowledge', 'Budget management', 'Administration', 'Installation']);
@@ -124,7 +124,8 @@ describe('AllSettingsPage', () => {
     const administration = linksOf('Administration');
     expect(administration).not.toContain('Billing');
     expect(administration).not.toContain('Sample data');
-    expect(administration).not.toContain('Authentication');
+    // On site the Administrator sets the installation's Microsoft application there.
+    expect(administration).toContain('Authentication');
   });
 
   it('shows a budget administrator the budget settings alone', () => {

@@ -113,6 +113,8 @@ export const ORGANIZATION_SETTINGS_PAGES: SettingsPageEntry[] = [
     scope: 'organization',
     path: '/admin/auth',
     component: 'AdminAuthPage',
+    // The Microsoft application of the installation, shown to its operator on site, has its own card.
+    source: ['pages/admin/AdminAuthPage.tsx', 'components/admin/EntraApplicationCard.tsx'],
     labelKey: 'nav:sidebar.admin.authentication',
     menuKeys: ADMIN_MENU,
     settingKeys: [
@@ -122,9 +124,13 @@ export const ORGANIZATION_SETTINGS_PAGES: SettingsPageEntry[] = [
       'admin:auth.actions.testSignIn',
       'admin:auth.sync.syncNow',
       'admin:auth.sync.daily',
+      'admin:auth.application.title',
+      'admin:auth.application.clientId',
     ],
+    installationSettingKeys: ['admin:auth.application.title', 'admin:auth.application.clientId'],
     open: organizationReader,
     change: directoryWriter,
+    // On site the page always exists (`settingsPageFeatures`): its operator sets the application there.
     availability: { features: ['sso'] },
     doc: { page: 'authentication' },
   },

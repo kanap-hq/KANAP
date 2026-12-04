@@ -6,13 +6,11 @@ import { ENTRA_LOGIN_HANDOFF_TYPE, ENTRA_STATE_PURPOSE, FOREIGN_TOKEN_MARKERS } 
 
 function createService() {
   return new EntraAuthService({
-    get: (key: string) => ({
-      ENTRA_CLIENT_ID: 'client-id-1',
-      ENTRA_CLIENT_SECRET: 'client-secret-1',
-      ENTRA_REDIRECT_URI: 'https://dev.kanap.net/api/auth/entra/callback',
-      ENTRA_AUTHORITY: 'https://login.microsoftonline.com/organizations',
-    } as Record<string, string>)[key],
-  } as any);
+    ENTRA_CLIENT_ID: 'client-id-1',
+    ENTRA_CLIENT_SECRET: 'client-secret-1',
+    ENTRA_REDIRECT_URI: 'https://dev.kanap.net/api/auth/entra/callback',
+    ENTRA_AUTHORITY: 'https://login.microsoftonline.com/organizations',
+  });
 }
 
 async function withStateSecret(secret: string | undefined, fn: () => Promise<void> | void) {
@@ -33,13 +31,11 @@ async function testBuildAuthorizationUrlEmbedsNonceInSignedState() {
 
   try {
     const service = new EntraAuthService({
-      get: (key: string) => ({
-        ENTRA_CLIENT_ID: 'client-id-1',
-        ENTRA_CLIENT_SECRET: 'client-secret-1',
-        ENTRA_REDIRECT_URI: 'https://dev.kanap.net/api/auth/entra/callback',
-        ENTRA_AUTHORITY: 'https://login.microsoftonline.com/organizations',
-      } as Record<string, string>)[key],
-    } as any);
+      ENTRA_CLIENT_ID: 'client-id-1',
+      ENTRA_CLIENT_SECRET: 'client-secret-1',
+      ENTRA_REDIRECT_URI: 'https://dev.kanap.net/api/auth/entra/callback',
+      ENTRA_AUTHORITY: 'https://login.microsoftonline.com/organizations',
+    });
 
     (service as any).loadMetadata = async () => ({
       issuer: 'https://login.microsoftonline.com/{tenantid}/v2.0',

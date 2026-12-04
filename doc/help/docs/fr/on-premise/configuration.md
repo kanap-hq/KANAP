@@ -391,7 +391,7 @@ La commande n'affiche rien quand tout va bien. Une ligne qui commence par `Warni
 
 Voir le guide dédié : [SSO Microsoft Entra](sso-entra.md).
 
-Il couvre l'enregistrement d'application, les autorisations déléguées et d'application, et la synchronisation quotidienne de l'annuaire qui actualise les attributs des utilisateurs et désactive les comptes retirés de l'annuaire. Les variables sont `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_AUTHORITY` et `ENTRA_REDIRECT_URI` ; les quatre sont nécessaires. Quand `ENTRA_CLIENT_ID` est défini sans l'une des trois autres, l'API nomme celles qui manquent dans un avertissement `[CONFIG]` au démarrage. L'API a besoin d'un accès sortant vers `login.microsoftonline.com` et `graph.microsoft.com`.
+Il couvre l'enregistrement d'application, les autorisations déléguées et d'application, et la synchronisation quotidienne de l'annuaire qui actualise les attributs des utilisateurs et désactive les comptes retirés de l'annuaire. Les variables sont `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_AUTHORITY` et `ENTRA_REDIRECT_URI` ; les quatre sont nécessaires. Elles peuvent aussi être saisies sur **Administration → Authentification**, et le fichier l'emporte sur la page. Quand le fichier en définit certaines mais pas toutes, l'API nomme celles qui manquent dans un avertissement `[CONFIG]` au démarrage. Sans `ENTRA_REDIRECT_URI`, l'URI de redirection est `APP_BASE_URL` suivi de `/api/auth/entra/callback`. L'API a besoin d'un accès sortant vers `login.microsoftonline.com` et `graph.microsoft.com`.
 
 ## Facultatif : fonctions d'IA
 
@@ -673,7 +673,7 @@ S3_FORCE_PATH_STYLE=false
 # SMTP_PASSWORD=
 # SMTP_FROM=Kadratis <noreply@your-domain.com>
 
-# SSO (facultatif : Microsoft Entra ID, les quatre sont requis ensemble)
+# SSO (facultatif : Microsoft Entra ID, les quatre ensemble ; sur site, également réglable dans Administration > Authentification)
 # ENTRA_CLIENT_ID=
 # ENTRA_CLIENT_SECRET=
 # ENTRA_AUTHORITY=https://login.microsoftonline.com/<tenant-id>

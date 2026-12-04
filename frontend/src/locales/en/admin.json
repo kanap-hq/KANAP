@@ -1249,6 +1249,8 @@
       "smtp_from": "SMTP sender",
       "resend_api_key_set": "Resend API key set",
       "resend_api_key_replaced": "Resend API key replaced",
+      "client_secret_set": "Client secret set",
+      "client_secret_replaced": "Client secret replaced",
       "resend_from_email": "Resend sender",
       "links": "Links",
       "attachments": "Attachments",
@@ -1986,6 +1988,7 @@
       "refresh_tokens": "Sessions",
       "role_permissions": "Role permissions",
       "roles": "Roles",
+      "scheduled_tasks": "Scheduled tasks",
       "search_index": "Search index",
       "spend_allocations": "OPEX line allocations",
       "spend_amounts": "OPEX line amounts",
@@ -2032,7 +2035,8 @@
       "user_time_monthly_aggregates": "Monthly time totals",
       "users": "Users",
       "vulnerability_notifications": "Vulnerability emails sent",
-      "working_day_profiles": "Working-day calendars"
+      "working_day_profiles": "Working-day calendars",
+      "installation_entra_settings": "Installation Microsoft application"
     },
     "title": "Audit log",
     "values": {
@@ -2348,6 +2352,27 @@
       "alreadyRunning": "A sync is already running.",
       "daily": "Daily sync",
       "off": "Daily sync is off. Microsoft sign-in still works."
+    },
+    "application": {
+      "title": "Microsoft Entra application",
+      "clientId": "Application (client) ID",
+      "clientIdHint": "In the Microsoft Entra admin center: App registrations, your application, Overview page.",
+      "clientSecret": "Client secret",
+      "clientSecretHint": "In the Microsoft Entra admin center: App registrations, your application, Certificates & secrets. Copy the Value column, shown once when the secret is created.",
+      "authority": "Authority",
+      "authorityHint": "https://login.microsoftonline.com/ followed by the Directory (tenant) ID of the application's Overview page. With organizations in place of the ID, every Microsoft directory may sign in.",
+      "redirectUri": "Redirect URI",
+      "redirectUriHint": "Register this address in the application, under Authentication, Web platform. Empty: the address of the installation followed by /api/auth/entra/callback.",
+      "fileHint": "These values come from ENTRA_CLIENT_ID, ENTRA_CLIENT_SECRET, ENTRA_AUTHORITY and ENTRA_REDIRECT_URI in the configuration file. To set them here, remove those lines from the file and restart {{product}}.",
+      "fileMissing": "The configuration file does not set {{names}}: Microsoft sign-in does not work until it does.",
+      "secretUnreadable": "The saved secret cannot be read with the current encryption key. Enter it again.",
+      "removeTitle": "Remove the Microsoft Entra application?",
+      "removeMessage": "Its ID, secret, authority and redirect URI are deleted. Nobody can sign in with Microsoft until an application is set again.",
+      "testToken": "Microsoft issued a token to the application",
+      "testMetadata": "The authority answered. The secret is checked at the first sign-in, or here with the ID of your directory in the authority",
+      "loadFailed": "The Microsoft application could not be loaded.",
+      "saveFailed": "The Microsoft application could not be saved.",
+      "testFailed": "The test could not run."
     }
   },
   "billing": {
