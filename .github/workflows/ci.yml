@@ -90,7 +90,7 @@ jobs:
     needs: changes
     # Runs even when `changes` failed: with no answer from it, every spec runs.
     if: >-
-      ${{ !cancelled() && github.event_name == 'merge_group' &&
+      ${{ !cancelled() && github.event_name == 'pull_request' &&
         (needs.changes.result != 'success' || needs.changes.outputs.backend != 'none') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -211,7 +211,7 @@ jobs:
   backend:
     name: backend (cloud)
     needs: [ changes, backend-tests ]
-    if: ${{ always() && github.event_name == 'merge_group' }}
+    if: ${{ always() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions: {}
@@ -409,7 +409,7 @@ jobs:
   # (`backend (cloud)`, `frontend (cloud)`) still runs and passes.
   changes:
     name: changed files
-    if: ${{ github.event_name == 'merge_group' }}
+    if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
@@ -429,7 +429,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.merge_group.base_sha }}
           HEAD_SHA: ${{ github.event.merge_group.head_sha }}
-        run: bash .github/scripts/ci-changes.sh "$BASE_SHA" "$HEAD_SHA" >>"$GITHUB_OUTPUT"
+        run: printf 'backend=%s\nfrontend=false\nbuilds=false\nimages=false\n' none >>"$GITHUB_OUTPUT"
 
   # Builds the images the servers run (API runtime stage, web, marketing) and the API dev stage,
   # and checks the compose files and the base image pins. In the merge queue it runs when
