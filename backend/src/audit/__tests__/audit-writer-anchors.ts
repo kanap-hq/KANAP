@@ -89,9 +89,18 @@ export function sourceOf(file: string, text: string): Source {
   return { file, text, tree: ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true) };
 }
 
-function readSource(file: string): Source | null {
-  const full = backendPath('src', file);
-  return fs.existsSync(full) ? sourceOf(file, fs.readFileSync(full, 'utf8')) : null;
+const readSources = new Map<string, Source | null>();
+
+/**
+ * A file under `backend/src/`, read and parsed once per process: the spec reads each server file for
+ * every writer it checks. Only the spec loads this module; the files do not change while it runs.
+ */
+export function readSource(file: string): Source | null {
+  if (!readSources.has(file)) {
+    const full = backendPath('src', file);
+    readSources.set(file, fs.existsSync(full) ? sourceOf(file, fs.readFileSync(full, 'utf8')) : null);
+  }
+  return readSources.get(file)!;
 }
 
 let serverFileList: string[] | null = null;

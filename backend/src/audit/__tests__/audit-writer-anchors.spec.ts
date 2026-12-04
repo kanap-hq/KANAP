@@ -2,7 +2,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import { backendPath } from '../../common/__tests__/backend-root';
 import { INSTALLATION_DOMAINS } from '../../installation/installation-domains';
-import { builderWriteSites, isEntryBuilder, parseWriterAnchor, serverFiles, sourceOf, withoutAuditCalls, writerProblem, writingPieces } from './audit-writer-anchors';
+import { builderWriteSites, isEntryBuilder, parseWriterAnchor, readSource, serverFiles, sourceOf, withoutAuditCalls, writerProblem, writingPieces } from './audit-writer-anchors';
 
 /**
  * Each writer the web app's audit detail fixtures name (`audit-object-payloads.json`, and the
@@ -81,13 +81,12 @@ function testFixtureWritersWriteTheirTables() {
   assert.deepEqual([...problems], []);
   // The mutation probe: each writer without its audit calls is no writer any more; an entry
   // builder, without the writes of what it builds.
-  const read = (file: string) => (fs.existsSync(backendPath('src', file)) ? sourceOf(file, fs.readFileSync(backendPath('src', file), 'utf8')) : null);
   const stillWriting = new Map<string, string>();
   const builders: Record<string, string[]> = {};
   for (const { table, writer } of [...new Map(cases.map((item) => [`${item.writer} ${item.table}`, item])).values()]) {
     const anchor = parseWriterAnchor(writer);
     if (!anchor || !('name' in anchor)) continue;
-    const own = read(anchor.file)!;
+    const own = readSource(anchor.file)!;
     const targets = [{ file: anchor.file, name: anchor.name }];
     if (isEntryBuilder(own, anchor.name)) {
       const sites = builderWriteSites(anchor.file, anchor.name);
@@ -96,10 +95,10 @@ function testFixtureWritersWriteTheirTables() {
     }
     const mutated = new Map<string, ReturnType<typeof sourceOf>>();
     for (const target of targets) {
-      const base = mutated.get(target.file) ?? read(target.file)!;
+      const base = mutated.get(target.file) ?? readSource(target.file)!;
       mutated.set(target.file, withoutAuditCalls(base, target.name) ?? base);
     }
-    const load = (file: string) => mutated.get(file) ?? read(file);
+    const load = (file: string) => mutated.get(file) ?? readSource(file);
     const kept = writingPieces(writer, REGISTRY_TABLES[writer] || PASS_THROUGH[writer] ? null : table, load, serverFiles());
     if (typeof kept !== 'string') stillWriting.set(writer, kept.join(', '));
   }
