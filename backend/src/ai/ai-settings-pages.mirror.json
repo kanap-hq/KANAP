@@ -4251,6 +4251,30 @@
             "de": "Tägliche Synchronisierung",
             "es": "Sincronización diaria"
           }
+        },
+        {
+          "key": "admin:auth.application.title",
+          "installation": true,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Microsoft Entra application",
+            "fr": "Application Microsoft Entra",
+            "de": "Microsoft Entra-Anwendung",
+            "es": "Aplicación de Microsoft Entra"
+          }
+        },
+        {
+          "key": "admin:auth.application.clientId",
+          "installation": true,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Application (client) ID",
+            "fr": "ID d'application (client)",
+            "de": "Anwendungs-ID (Client-ID)",
+            "es": "Id. de aplicación (cliente)"
+          }
         }
       ]
     },

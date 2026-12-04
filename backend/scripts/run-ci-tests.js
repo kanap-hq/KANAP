@@ -59,6 +59,13 @@
  *     discovered).
  * A spec can still be run alone from its source: `npx ts-node <spec>.ts`.
  *
+ * `--shard i/n` runs part i of n (CI runs three parts on three runners). A
+ * spec's part comes from a hash of its path, so every runner puts it in the
+ * same part whatever the order of discovery; the slowest specs (SLOW_SPECS)
+ * are dealt over the parts instead. Each part keeps its lanes, its exclusive
+ * specs and the check that each of its specs runs exactly once; an empty part
+ * passes. Without the option, every spec runs.
+ *
  * Each spec process receives JWT_SECRET. When the shell and backend/.env leave
  * it empty, the runner sets a default of 32 characters or more, on that
  * process only. A value already set is the one the process receives. A spec
@@ -78,9 +85,10 @@
  * outside GitHub Actions they are left out of the run, with one line saying
  * how to run them on a dedicated database.
  *
- * Usage: node scripts/run-ci-tests.js [--jobs N] [--db-lanes N] [--no-compile | --compile-only]
+ * Usage: node scripts/run-ci-tests.js [--jobs N] [--db-lanes N] [--shard i/n] [--no-compile | --compile-only]
  */
 const { spawn, spawnSync } = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -256,6 +264,50 @@ function discover() {
   return [...EXTRA, ...found.sort()].filter((file) => !EXCLUDE.has(file));
 }
 
+// The specs over a minute in CI, slowest first. `--shard` deals them over the
+// parts there and back (1, 2, 3, 3, 2, 1, ...), so no part gets two of the
+// longest by chance; a path that no longer exists fails the runner's spec.
+const SLOW_SPECS = [
+  'src/demo-data/__tests__/demo-data.e2e.integration.spec.ts',
+  'src/audit/__tests__/audit-writer-anchors.spec.ts',
+  'src/ai/__tests__/ai-query-registry-contract.integration.spec.ts',
+  'src/assets/__tests__/asset-csv-export.integration.spec.ts',
+  'src/applications/__tests__/applications-bulk-update.integration.spec.ts',
+  'src/spend/__tests__/budget-list-differential.integration.spec.ts',
+  'src/ai/__tests__/ai-application-bulk-edit.integration.spec.ts',
+  'src/data-access/__tests__/data-access-plaid-mcp.spec.ts',
+  'src/spend/__tests__/budget-aggregate-differential.integration.spec.ts',
+  'src/ai/__tests__/ai-budget-line-bulk-edit.integration.spec.ts',
+  'src/common/__tests__/updated-at.history.integration.spec.ts',
+  'src/common/__tests__/list-filter-contract.integration.spec.ts',
+  'src/demo-data/__tests__/demo-data.service.integration.spec.ts',
+  'src/ai/__tests__/ai-write-capabilities.integration.spec.ts',
+];
+
+/** `--shard i/n` read as { index, count }; throws unless 1 <= i <= n. */
+function parseShard(value) {
+  const match = /^(\d+)\/(\d+)$/.exec(String(value ?? ''));
+  const [index, count] = match ? [Number(match[1]), Number(match[2])] : [0, 0];
+  if (index < 1 || index > count) throw new Error(`--shard takes i/n with 1 <= i <= n, not '${value ?? ''}'`);
+  return { index, count };
+}
+
+/** The part (1 to count) a spec belongs to: its turn among SLOW_SPECS, or a hash of its path. */
+function shardOf(file, count) {
+  const name = file.split(path.sep).join('/');
+  const slow = SLOW_SPECS.indexOf(name);
+  if (slow >= 0) {
+    const turn = slow % (2 * count);
+    return turn < count ? turn + 1 : 2 * count - turn;
+  }
+  return (crypto.createHash('sha1').update(name).digest().readUInt32BE(0) % count) + 1;
+}
+
+/** The specs of one part, or all of them without a shard. */
+function selectShard(files, shard) {
+  return shard ? files.filter((file) => shardOf(file, shard.count) === shard.index) : files;
+}
+
 /** Largest file first: the slow specs start early, so the lanes end close together. */
 function largestFirst(files) {
   const size = new Map(files.map((f) => [f, fs.statSync(path.join(root, f)).size]));
@@ -425,12 +477,24 @@ async function main() {
   const cpus = typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length;
   const jobs = Math.max(2, arg('--jobs') ?? cpus);
   const askedLanes = Math.max(1, arg('--db-lanes') ?? 1);
+  let shard = null;
+  if (process.argv.includes('--shard')) {
+    try {
+      shard = parseShard(process.argv[process.argv.indexOf('--shard') + 1]);
+    } catch (err) {
+      console.log(err.message);
+      process.exit(2);
+    }
+  }
 
   if (!process.argv.includes('--no-compile')) compile();
   if (process.argv.includes('--compile-only')) return;
 
-  let specs = discover();
+  const all = discover();
+  let specs = selectShard(all, shard);
   const discovered = specs.length;
+  const part = shard ? ` in shard ${shard.index}/${shard.count}` : '';
+  if (shard) console.log(`Shard ${shard.index}/${shard.count}: ${discovered} of ${all.length} discovered specs`);
   const notCompiled = specs.filter((f) => !fs.existsSync(compiledPath(f)));
   if (notCompiled.length) {
     console.log(`${notCompiled.length} specs have no compiled file in ci-dist/ (run without --no-compile):`);
@@ -486,10 +550,10 @@ async function main() {
   const accounted = count('unit') + count('database') + count('exclusive') + leftOut;
   console.log(
     `Count: ${count('unit')} unit + ${count('database')} database + ${count('exclusive')} exclusive`
-      + `${leftOut ? ` + ${leftOut} left out` : ''} = ${accounted} of ${discovered} discovered`,
+      + `${leftOut ? ` + ${leftOut} left out` : ''} = ${accounted} of ${discovered} discovered${part}`,
   );
   const total = ((Date.now() - started) / 1000).toFixed(0);
-  console.log(`\n${results.length - failed.length}/${results.length} specs passed in ${total}s`);
+  console.log(`\n${results.length - failed.length}/${results.length} specs passed in ${total}s${part}`);
   if (accounted !== discovered || !ranOnce) {
     console.log('Spec count mismatch: every discovered spec must run exactly once.');
     process.exit(1);
@@ -514,4 +578,5 @@ if (require.main === module) {
 module.exports = {
   failure, lastLines, databaseName, racesRefused, RACE_SPEC, throwawayOnly, compiledPath, laneUrl, exclusiveReason, exclusiveMatch, prepareLanes, EXCLUSIVE_PATTERNS, DB_PATTERN,
   specEnv, DEFAULT_SPEC_JWT_SECRET, runSpec,
+  discover, parseShard, shardOf, selectShard, SLOW_SPECS,
 };

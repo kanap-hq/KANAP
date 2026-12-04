@@ -687,5 +687,16 @@
   "nvd_api_key_missing": "Introduzca una clave de la NVD para probarla.",
   "CURRENT_PASSWORD_INVALID": "La contraseña actual no es correcta.",
   "PASSWORD_TOO_SHORT": "La contraseña debe tener al menos 8 caracteres.",
-  "PASSWORD_UNCHANGED": "La nueva contraseña debe ser distinta de la actual."
+  "PASSWORD_UNCHANGED": "La nueva contraseña debe ser distinta de la actual.",
+  "entra_authority_invalid": "La autoridad debe ser una dirección https, como https://login.microsoftonline.com/<tenant-id>.",
+  "entra_redirect_uri_invalid": "El URI de redirección debe ser una dirección http o https.",
+  "entra_test_incomplete": "Introduzca el id. de aplicación, el secreto de cliente y la autoridad para probar.",
+  "entra_test_timeout": "Microsoft no respondió a tiempo.",
+  "entra_test_unreachable": "No se pudo contactar con Microsoft desde el servidor.",
+  "entra_test_authority_refused": "Microsoft no conoce esta autoridad.",
+  "entra_test_secret_expired": "El secreto de cliente ha caducado. Cree uno nuevo en la aplicación e introdúzcalo aquí.",
+  "entra_test_secret_invalid": "Microsoft rechazó el secreto de cliente. Introduzca el Valor del secreto, no su id.",
+  "entra_test_application_unknown": "Microsoft no conoce este id. de aplicación en el directorio de la autoridad.",
+  "entra_test_directory_unknown": "Microsoft no conoce el directorio de la autoridad.",
+  "entra_test_refused": "Microsoft rechazó la aplicación."
 }

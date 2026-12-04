@@ -104,6 +104,11 @@ export const RATE_LIMITS = {
    * user: each test is one request to the NVD, which allows 5 a 30 seconds without a key.
    */
   nvdKeyTest: { limit: 5, ttl: 60_000 },
+  /**
+   * Test of the installation's Microsoft application (`POST admin/installation/entra/test`), per
+   * user: each test reads the authority's metadata and may ask Microsoft for a token.
+   */
+  entraApplicationTest: { limit: 10, ttl: 60_000 },
   documentExport: { limit: 5, ttl: 60_000 },
   documentImport: { limit: 5, ttl: 60_000 },
   /**

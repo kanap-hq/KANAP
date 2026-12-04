@@ -210,12 +210,20 @@ Tool-specific or private notes live in each tool's local files, never here.
   the frontend modules the backend specs import; only the six specs that read the user manual,
   plus the frontend build and tests (the locale dash test reads it), for `doc/help/docs/`; the
   frontend build and tests for `frontend/` and `backend/fixtures/`; the on-premise builds when
-  either suite runs, except for the manual alone. A change under `.github/` runs everything. A required
-  job that is not needed is skipped, which counts as passed. The script checks of
+  either suite runs, except for the manual alone. A change under `.github/` runs everything. A test job
+  that is not needed is skipped; the required check that gathers it still runs and passes. The script checks of
   `build (onprem)` (licenses, lockfiles, release, queue scripts, docs translation status) always run. A new
   spec that reads files outside its own tree must be added to the rules of `ci-changes.sh`.
 - The node tests of the sample data fixture (`backend/fixtures/fromage-co/__tests__/*.test.mjs`) and of
   `backend/scripts/lib` (`backend/scripts/lib/__tests__/*.test.mjs`) run in `build (onprem)`.
+- The backend check runs as three `backend tests (i/3)` shards in parallel, each with its own
+  PostgreSQL, compilation, migrations and lanes: `run-ci-tests.js --shard i/n` runs part i, chosen
+  by a hash of each spec's path (the slowest specs, `SLOW_SPECS`, are dealt over the parts), and
+  checks that each spec of its part runs once. The `backend (cloud)` job gathers them: it passes
+  when every shard passed, or when `changes` says the backend is not reached and the shards were
+  skipped, and fails otherwise. The specs that read the manual run in shard 1 only. The CI
+  PostgreSQL is not durable (data in memory, `fsync`, `synchronous_commit` and
+  `full_page_writes` off); a local run without `--shard` runs every spec, as before.
 - The frontend check runs as a `frontend build` job and three `frontend tests (i/3)` shards in
   parallel (`vitest run --shard`, split by file); the `frontend (cloud)` job only gathers their
   results. To rerun one shard locally: `npm test -- --shard=2/3` in `frontend/`.

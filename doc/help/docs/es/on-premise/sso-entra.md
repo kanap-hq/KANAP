@@ -6,14 +6,16 @@ El SSO con Entra es opcional; si no lo configura, la autenticación local con co
 ## Descripción general
 
 Kadratis usa el flujo de código de autorización OAuth2/OIDC como cliente confidencial.
-Cada cliente on-premise **debe registrar su propia aplicación Entra** y aportar su ID de cliente y su secreto.
+Cada cliente on-premise **debe registrar su propia aplicación Entra** y dar a Kadratis sus cuatro valores.
 
 ### Lo que aporta el cliente
 
 - Un registro de aplicación Entra **en su propio inquilino**
-- `ENTRA_CLIENT_ID` y `ENTRA_CLIENT_SECRET`
-- `ENTRA_AUTHORITY` apuntando a su inquilino
-- `ENTRA_REDIRECT_URI` que coincida con su URL de Kadratis
+- Su id. de aplicación (cliente) y un secreto de cliente
+- La autoridad, que apunta a su inquilino
+- El URI de redirección, que coincide con su URL de Kadratis
+
+Los cuatro valores se introducen en **Administración → Autenticación**, en la tarjeta **Aplicación de Microsoft Entra**, o se definen en el archivo de configuración (`ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_AUTHORITY`, `ENTRA_REDIRECT_URI`).
 
 ## Requisitos previos
 
@@ -73,7 +75,7 @@ La sincronización nocturna del directorio se ejecuta sin ningún usuario conect
 
 `User.Read.All` cubre también el responsable jerárquico de cada cuenta, que Kadratis escribe en el perfil de colaborador de las personas que son colaboradores. No hay nada más que añadir para ello.
 
-La nueva fila muestra ahora el estado **No concedido** con una advertencia naranja. Es lo esperado. El permiso pasa a ser utilizable cuando un administrador de Microsoft Entra concede el consentimiento para todo el inquilino, lo que se hace desde Kadratis en el [Paso 7](#paso-7-autorizar-la-sincronizacion-diaria-del-directorio).
+La nueva fila muestra ahora el estado **No concedido** con una advertencia naranja. Es lo esperado. El permiso pasa a ser utilizable cuando un administrador de Microsoft Entra concede el consentimiento para todo el inquilino, lo que se hace desde Kadratis en el [Paso 6](#paso-6-autorizar-la-sincronizacion-diaria-del-directorio).
 
 Quién hace qué:
 
@@ -88,9 +90,28 @@ ENTRA_ENRICH_PROFILE=false
 
 Esto solo omite la llamada `/me` a Microsoft Graph durante el inicio de sesión. Los nombres y los demás campos del perfil proceden entonces únicamente del token de ID. No desactiva la sincronización diaria del directorio, que usa su propio permiso de aplicación.
 
-## Paso 4: configurar las variables de entorno de Kadratis
+## Paso 4: introducir la aplicación en Kadratis
 
-Defina lo siguiente en el `.env` de su instalación on-premise:
+1. Inicie sesión en Kadratis como Administrador con acceso a todos los datos
+2. Vaya a **Administración → Autenticación**
+3. En la tarjeta **Aplicación de Microsoft Entra**, rellene:
+   - **Id. de aplicación (cliente)**: el valor anotado en el paso 1
+   - **Secreto de cliente**: el valor copiado en el paso 2
+   - **Autoridad**: `https://login.microsoftonline.com/<tenant-id>`, con el **Id. de directorio (inquilino)** anotado en el paso 1
+   - **URI de redirección**: déjelo vacío para usar la dirección de la instalación seguida de `/api/auth/entra/callback` (mostrada en gris). Rellénelo solo cuando la dirección registrada en el paso 1 sea distinta.
+4. Haga clic en **Guardar**. El botón **Iniciar sesión con Microsoft** y la tarjeta **Microsoft Entra ID** se actualizan al momento, sin reinicio.
+5. Haga clic en **Probar**. Con una autoridad específica del inquilino, Kadratis pide a Microsoft un token de la aplicación y muestra **Microsoft emitió un token para la aplicación**. Si falla, la tarjeta da la causa y el mensaje de Microsoft.
+
+Notas:
+- La autoridad debe ser **específica del inquilino** en on-premise. Con `organizations` en su lugar, **Probar** solo lee la autoridad, y el secreto se comprueba en el primer inicio de sesión.
+- El URI de redirección debe coincidir **exactamente** con lo que registró en Entra.
+- Compruebe que `APP_BASE_URL` contiene la dirección exacta que abren los usuarios (esquema, host y puerto cuando no es el estándar). La redirección posterior al inicio de sesión y el URI de redirección por defecto se construyen a partir de ella. Sin ella, el inicio de sesión con Microsoft responde "application URL is not configured".
+- Kadratis almacena el secreto de cliente cifrado con `SETTINGS_ENCRYPTION_SECRET`. Sin esa variable en el archivo de configuración, la tarjeta no puede guardar el secreto. Consulte [Opcional: funciones de IA](configuration.md#opcional-funciones-de-ia) para la variable.
+- El secreto de cliente no se vuelve a mostrar. Un secreto guardado se muestra como puntos con **Reemplazar**. Una nueva autoridad vuelve a pedir el secreto.
+
+### Alternativa: el archivo de configuración
+
+También puede definir la aplicación en el archivo de configuración:
 
 ```bash
 # SSO con Entra (on-premise): las cuatro son obligatorias juntas
@@ -100,21 +121,16 @@ ENTRA_AUTHORITY=https://login.microsoftonline.com/<tenant-id>
 ENTRA_REDIRECT_URI=https://kadratis.company.com/api/auth/entra/callback
 ```
 
-Notas:
-- `ENTRA_AUTHORITY` debe ser **específica del inquilino** en on-premise.
-- `ENTRA_REDIRECT_URI` debe coincidir **exactamente** con lo que registró en Entra.
-- Compruebe que `APP_BASE_URL` contiene la dirección exacta que abren los usuarios (esquema, host y puerto cuando no es el estándar). La redirección posterior al inicio de sesión se construye a partir de ella. Sin ella, el inicio de sesión con Microsoft responde "application URL is not configured".
+El archivo prevalece. En cuanto define una de las cuatro variables, la tarjeta muestra los valores del archivo, bloqueados, y nombra las variables que faltan en el archivo. El inicio de sesión con Microsoft sigue desactivado hasta que se conocen las cuatro, y el registro de la API nombra las que faltan al arrancar. **Probar** sigue funcionando en una tarjeta bloqueada. Para volver a gestionar la aplicación en pantalla, quite esas líneas del archivo y reinicie Kadratis.
 
-## Paso 5: reiniciar Kadratis
-
-Después de actualizar `.env`, vuelva a crear el contenedor de la API para que tome la nueva configuración. Un simple `restart` conserva los valores anteriores.
+Después de cambiar el archivo, vuelva a crear el contenedor de la API para que tome la nueva configuración. Un simple `restart` conserva los valores anteriores.
 
 ```bash
 cd /opt/kanap
 docker compose -f infra/compose.onprem.yml up -d api
 ```
 
-## Paso 6: conectar Entra en Kadratis
+## Paso 5: conectar Entra en Kadratis
 
 1. Inicie sesión como administrador
 2. Vaya a **Administración → Autenticación**
@@ -122,7 +138,7 @@ docker compose -f infra/compose.onprem.yml up -d api
 4. Apruebe el consentimiento en Entra
 5. Use **Probar inicio de sesión** para confirmar el inicio de sesión de principio a fin
 
-## Paso 7: autorizar la sincronización diaria del directorio
+## Paso 6: autorizar la sincronización diaria del directorio
 
 El bloque **Sincronización diaria del directorio** aparece en **Administración → Autenticación** cuando Entra está conectado. Mientras un administrador de Microsoft Entra no lo aprueba, el bloque muestra:
 
@@ -163,19 +179,21 @@ El bloque de **Administración → Autenticación** indica el resultado: **Últi
 
 ## Solución de problemas
 
-- **SSO_NOT_CONFIGURED**: faltan las variables de entorno de Entra o el inquilino no está conectado. Los usuarios ven "El inicio de sesión con Microsoft no está configurado para este espacio de trabajo."
+- **SSO_NOT_CONFIGURED**: a la aplicación de Microsoft de la instalación le falta uno de sus cuatro valores, o el espacio de trabajo no está conectado. Los usuarios ven "El inicio de sesión con Microsoft no está configurado para este espacio de trabajo."
 - **ENTRA_TENANT_MISMATCH**: conectó un inquilino pero intenta iniciar sesión desde otro. Los usuarios ven "Esta cuenta de Microsoft pertenece a una organización distinta de la conectada a este espacio de trabajo."
 - **ENTRA_EMAIL_UNVERIFIED**: la dirección de correo de la cuenta de Microsoft no está verificada, así que no puede usarse para iniciar sesión.
 - **ENTRA_ACCOUNT_LINKED**: la cuenta de Kadratis con esta dirección de correo ya está vinculada a otra cuenta de Microsoft y conserva ese vínculo. Los usuarios ven «Esta cuenta ya está vinculada a otra cuenta de Microsoft. Contacte con su administrador.» Un administrador elimina ese vínculo con **Desvincular de Microsoft** en el menú de la fila de la lista de usuarios.
 - **ENTRA_LINK_NEEDS_EMAIL**: ya existe una cuenta con esta dirección de correo. Kadratis vincula una cuenta existente a Microsoft solo tras un enlace de confirmación enviado a su dirección, y no hay ningún servicio de correo configurado. Las cuentas creadas en un primer inicio de sesión con Microsoft, las cuentas invitadas que aún no tienen contraseña y la sincronización diaria del directorio no se ven afectadas.
-- **Estado o nonce de Entra no válido**: el estado del inicio de sesión caducó o la redirección de Entra no volvió a la URL de retorno configurada. Vuelva a intentar el inicio de sesión y compruebe que `ENTRA_REDIRECT_URI` coincide exactamente con el registro de aplicación de Entra.
+- **Estado o nonce de Entra no válido**: el estado del inicio de sesión caducó o la redirección de Entra no volvió a la URL de retorno configurada. Vuelva a intentar el inicio de sesión y compruebe que el URI de redirección coincide exactamente con el registro de aplicación de Entra.
 - **Redirección incorrecta tras el inicio de sesión**: compruebe que `APP_BASE_URL` es la dirección exacta que abren los usuarios. La redirección procede de `APP_BASE_URL`, y las cabeceras `Host` y `X-Forwarded-Host` no la cambian. Compruebe también que el proxy envía `X-Forwarded-Proto`.
 - **"Aún no autorizado" en la sincronización del directorio**: o bien el permiso de aplicación `User.Read.All` nunca se añadió al registro de aplicación, o bien un administrador de Microsoft Entra todavía no ha concedido el consentimiento para todo el inquilino. Compruebe ambos puntos y haga clic en **Sincronizar ahora**.
 - **Los inicios de sesión empezaron a fallar justo después de conceder el consentimiento de administrador**: el consentimiento sustituyó la concesión de la aplicación por la lista de permisos configurados y eliminó `openid`, `profile`, `email` y `offline_access`. Añádalos como permisos delegados configurados y vuelva a conceder el consentimiento.
-- **Secreto de cliente caducado**: Microsoft devuelve `AADSTS7000222`. En la página de inicio de sesión, los usuarios solo ven el mensaje genérico "El inicio de sesión con Microsoft no se completó. Inténtelo de nuevo o contacte con su administrador.". Para confirmar la causa, consulte **Administración → Autenticación → Sincronización diaria del directorio**: la línea de error cita el código de error de Microsoft. Volver a ejecutar **Conectar** también lo muestra. Cree un nuevo secreto de cliente en **Certificados y secretos**, actualice `ENTRA_CLIENT_SECRET` y vuelva a crear la API (`docker compose -f infra/compose.onprem.yml up -d api`).
+- **Secreto de cliente caducado**: Microsoft devuelve `AADSTS7000222`. En la página de inicio de sesión, los usuarios solo ven el mensaje genérico "El inicio de sesión con Microsoft no se completó. Inténtelo de nuevo o contacte con su administrador.". Para confirmar la causa, consulte **Administración → Autenticación → Sincronización diaria del directorio**: la línea de error cita el código de error de Microsoft. **Probar** en la tarjeta **Aplicación de Microsoft Entra** también lo muestra. Cree un nuevo secreto de cliente en **Certificados y secretos**, haga clic en **Reemplazar** en la tarjeta, introduzca el nuevo valor y haga clic en **Guardar**. Cuando el archivo de configuración define la aplicación, actualice `ENTRA_CLIENT_SECRET` y vuelva a crear la API (`docker compose -f infra/compose.onprem.yml up -d api`).
+- **Microsoft no respondió a tiempo**: cada llamada a Microsoft se detiene a los 10 segundos. Compruebe que el contenedor de la API llega a `login.microsoftonline.com` (proxy, cortafuegos).
 
 ## Notas de seguridad
 
 - No confirme `ENTRA_CLIENT_SECRET` en git. Mantenga `.env` legible solo por su propietario (`chmod 600 .env`).
+- Un secreto introducido en pantalla se almacena cifrado y no se vuelve a mostrar. El historial de la página y el registro de auditoría indican que se definió o se reemplazó, nunca su valor.
 - Renueve el secreto periódicamente.
 - Use un registro de aplicación dedicado.

@@ -22,11 +22,15 @@ const t = vi.hoisted(() => (key: string, options?: Record<string, unknown>) => {
 });
 const features = vi.hoisted(() => ({ email: true, sso: true }));
 const tenant = vi.hoisted(() => ({ isPlatformHost: false }));
+// On site (`isSingleTenant`) or in the cloud.
+const site = vi.hoisted(() => ({ singleTenant: false }));
 // The reader's rights: every level by default (an Administrator), or the levels listed.
 const auth = vi.hoisted(() => {
   const state = {
     rights: null as null | Record<string, string>,
     dataAccess: null as null | { mode: string },
+    // The operator of an installation on site is an Administrator (`isGlobalAdmin`).
+    claims: null as null | { isGlobalAdmin?: boolean },
     // The workspace is connected to Microsoft (`/auth/me`).
     tenantAuth: { sso_provider: 'entra', sso_enabled: true },
     hasLevel: (resource: string, level: string) => {
@@ -47,7 +51,9 @@ vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => tenant }));
 vi.mock('../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 vi.mock('../../api', () => ({ default: api }));
 vi.mock('../../components/history/SettingsHistoryButton', () => ({ SettingsHistoryButton: () => null }));
-vi.mock('../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features } }) }));
+vi.mock('../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features }, isSingleTenant: site.singleTenant }) }));
+// The installation's application has its own test (EntraApplicationCard.test.tsx).
+vi.mock('../../components/admin/EntraApplicationCard', () => ({ default: () => <div>entra-application-card</div> }));
 
 function settings(directorySync: Record<string, unknown>, metadata: Record<string, unknown> | null = null) {
   return {
@@ -99,6 +105,9 @@ beforeEach(() => {
   tenant.isPlatformHost = false;
   auth.dataAccess = null;
   auth.rights = null;
+  auth.claims = null;
+  auth.tenantAuth = { sso_provider: 'entra', sso_enabled: true };
+  site.singleTenant = false;
 });
 
 afterEach(() => {
@@ -417,5 +426,49 @@ describe('AdminAuthPage rights', () => {
     } finally {
       errors.mockRestore();
     }
+  });
+});
+
+describe('AdminAuthPage on site', () => {
+  // An installation without its Microsoft application, never connected: the page exists for the
+  // operator to set the application.
+  function withoutApplication() {
+    site.singleTenant = true;
+    features.sso = false;
+    auth.tenantAuth = { sso_provider: 'none', sso_enabled: false };
+    api.get.mockResolvedValue({ data: NOT_CONNECTED });
+  }
+
+  it('shows the operator of the installation the card of the application', async () => {
+    withoutApplication();
+    auth.claims = { isGlobalAdmin: true };
+    renderPage();
+    expect(await screen.findByText('entra-application-card')).toBeTruthy();
+    expect(screen.getByText('auth.entra.appMissing')).toBeTruthy();
+  });
+
+  it('shows an organization administrator who is not the operator the missing application, without the card', async () => {
+    withoutApplication();
+    auth.rights = { organization: 'admin', users: 'admin' };
+    renderPage();
+    expect(await screen.findByText('auth.entra.appMissing')).toBeTruthy();
+    expect(screen.queryByText('entra-application-card')).toBeNull();
+  });
+
+  it('keeps the card from an Administrator whose data access is limited', async () => {
+    withoutApplication();
+    auth.claims = { isGlobalAdmin: true };
+    auth.dataAccess = { mode: 'limited' };
+    renderPage();
+    expect(await screen.findByText('auth.entra.appMissing')).toBeTruthy();
+    expect(screen.queryByText('entra-application-card')).toBeNull();
+  });
+
+  it('never shows the card in the cloud', async () => {
+    auth.claims = { isGlobalAdmin: true };
+    api.get.mockResolvedValue({ data: settings({}) });
+    renderPage();
+    expect(await screen.findByText('auth.entra.connected')).toBeTruthy();
+    expect(screen.queryByText('entra-application-card')).toBeNull();
   });
 });

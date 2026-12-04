@@ -181,7 +181,8 @@ export function settingsFeatureFlags(): Record<SettingsFeatureFlag, boolean> {
 
 /**
  * The flags for a workspace, as its screen reads them (`useSettingsPageFeatures`): those of the
- * installation, with `sso` also on in a workspace connected to Microsoft whose installation has no
+ * installation, with `sso` also on on site, where the Authentication page holds the installation's
+ * Microsoft application, and in a workspace connected to Microsoft whose installation has no
  * Microsoft application any more. Its Authentication page shows that state and keeps Disconnect.
  */
 export async function workspaceSettingsFeatureFlags(
@@ -189,6 +190,7 @@ export async function workspaceSettingsFeatureFlags(
   tenantId: string | null | undefined,
 ): Promise<Record<SettingsFeatureFlag, boolean>> {
   const flags = settingsFeatureFlags();
+  if (Features.SINGLE_TENANT) return { ...flags, sso: true };
   if (flags.sso || !tenantId) return flags;
   const rows: unknown[] = await manager.query(`SELECT 1 FROM tenants WHERE id = $1 AND sso_provider = 'entra'`, [tenantId]);
   return rows.length > 0 ? { ...flags, sso: true } : flags;

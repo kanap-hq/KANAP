@@ -1,6 +1,6 @@
 # Authentication
 
-Configure single sign-on (SSO) for your organization. This page is available when the SSO feature is enabled, or when the workspace is connected to Microsoft, and it is not accessible from the platform-admin host.
+Configure single sign-on (SSO) for your organization. On an on-premise installation this page is always available. In the cloud it is available when the SSO feature is enabled, or when the workspace is connected to Microsoft. It is not accessible from the platform-admin host.
 
 ## Where to find it
 
@@ -10,6 +10,8 @@ Configure single sign-on (SSO) for your organization. This page is available whe
 - Permission: `organization:reader` to view. Every action needs `organization:admin`, `users:admin` and access to all data
 
 Organization at Reader or Admin level shows the connection, the sync results, the buttons and the switch, inactive. **Disconnect** and **Sync now** appear only to people with `users:admin` and access to all data. The actions change the accounts of the whole workspace, or lead to a sync that does: a connection to another directory, then the sync, disables the linked accounts that directory does not know. **Connect**, **Reconnect**, **Test sign-in**, **Grant access in Microsoft Entra**, **Sync now**, the switch under **Directory sync** and **Disconnect** need Organization at Admin level, `users:admin` and access to all data.
+
+On an on-premise installation, the **Microsoft Entra application** card appears below for the Administrator with access to all data, who runs the installation. Nobody else sees it.
 
 ## Microsoft Entra ID
 
@@ -26,7 +28,32 @@ The **Microsoft Entra ID** card shows its state on the right:
 
 - **Connected to Contoso (contoso.com) since 12 Nov 2026**: the name of the Microsoft directory, the domain of the account that made the connection, and the day it was made. Without the name (Microsoft did not give it), the line gives the domain; **Reconnect** fills it in. For a connection made before Kadratis kept them, the line gives only what is known, down to **Connected**. The card also shows the **Directory (tenant) ID**, read-only.
 - **Not connected**: local authentication only.
-- **The Microsoft application of this installation is not configured**: the workspace is connected, but the installation no longer has its Microsoft application (see [Microsoft Entra SSO](on-premise/sso-entra.md)). Microsoft sign-in and the directory sync stop, and **Disconnect** is the only action left.
+- **The Microsoft application of this installation is not configured**: the installation has no Microsoft application, or not all of its four values (see [The Microsoft application of the installation](#the-microsoft-application-of-the-installation)). Microsoft sign-in and the directory sync stop. A connected workspace keeps **Disconnect** as its only action.
+
+## The Microsoft application of the installation
+
+On an on-premise installation, the **Microsoft Entra application** card holds the application your organization registered in Microsoft Entra for Kadratis. Every workspace of the installation signs in through it. The steps to register it are in [Microsoft Entra SSO](on-premise/sso-entra.md).
+
+| Field | Where to find the value |
+|-------|-------------------------|
+| **Application (client) ID** | Microsoft Entra admin center, **App registrations**, your application, **Overview** page. |
+| **Client secret** | **Certificates & secrets** of the application. Copy the **Value** column, shown once when the secret is created. |
+| **Authority** | `https://login.microsoftonline.com/` followed by the **Directory (tenant) ID** of the application's **Overview** page. |
+| **Redirect URI** | The address to register in the application, under **Authentication**, **Web** platform. Left empty, Kadratis uses the address of the installation followed by `/api/auth/entra/callback`, shown in grey in the field. |
+
+**Save** writes the four values and applies them at once: the **Sign in with Microsoft** button, the menu and the **Microsoft Entra ID** card follow without a restart. Microsoft sign-in works once all four are known. The client secret is never shown again: a saved secret shows as dots with **Replace**. It is kept for the authority it was entered for, so a new authority asks for it again. To remove the application, empty every field, choose **Save**, then confirm.
+
+**Test** checks the values on the card, saved or not, and saves nothing:
+
+- When the authority names your directory, Kadratis asks Microsoft for a token of the application. This checks the ID and the secret together. A green line says **Microsoft issued a token to the application**.
+- With `organizations` or `common` in place of the directory, Kadratis only reads the authority. The secret is checked at the first sign-in.
+- On a failure, the card says why (for example **The client secret has expired**), followed by Microsoft's own message.
+
+Kadratis stores the secret encrypted with `SETTINGS_ENCRYPTION_SECRET`. Without that variable in the configuration file, the card cannot save a secret and says so under the field. If the encryption key changes, the saved secret becomes unreadable and the card asks for it again.
+
+The configuration file wins. As soon as it sets one of `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_AUTHORITY` or `ENTRA_REDIRECT_URI`, the card shows the file's values, locked, and names the variables the file is missing. **Test** still works on it. To set the values on this page, remove those lines from the file and restart Kadratis.
+
+Every save appears in the page's history and in the audit log, without the secret.
 
 ## Actions
 

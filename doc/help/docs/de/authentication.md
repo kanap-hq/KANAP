@@ -1,6 +1,6 @@
 # Authentifizierung
 
-Konfigurieren Sie Single Sign-On (SSO) für Ihre Organisation. Diese Seite ist verfügbar, wenn das SSO-Feature aktiviert ist oder der Arbeitsbereich mit Microsoft verbunden ist, und ist vom Plattform-Admin-Host aus nicht zugänglich.
+Konfigurieren Sie Single Sign-On (SSO) für Ihre Organisation. Auf einer On-Premise-Installation ist diese Seite immer verfügbar. In der Cloud ist sie verfügbar, wenn das SSO-Feature aktiviert ist oder der Arbeitsbereich mit Microsoft verbunden ist. Vom Plattform-Admin-Host aus ist sie nicht zugänglich.
 
 ## Wo Sie es finden
 
@@ -10,6 +10,8 @@ Konfigurieren Sie Single Sign-On (SSO) für Ihre Organisation. Diese Seite ist v
 - Berechtigung: `organization:reader` zum Anzeigen. Jede Aktion erfordert `organization:admin`, `users:admin` und Zugriff auf alle Daten
 
 Organisation auf der Stufe Leser oder Administrator zeigt die Verbindung, die Ergebnisse der Synchronisierung, die Schaltflächen und den Schalter, inaktiv. **Trennen** und **Jetzt synchronisieren** erscheinen nur für Personen mit `users:admin` und Zugriff auf alle Daten. Die Aktionen ändern die Konten des gesamten Arbeitsbereichs oder führen zu einer Synchronisierung, die das tut: Eine Verbindung zu einem anderen Verzeichnis, gefolgt von der Synchronisierung, deaktiviert die verknüpften Konten, die dieses Verzeichnis nicht kennt. **Verbinden**, **Erneut verbinden**, **Anmeldung testen**, **Zugriff in Microsoft Entra gewähren**, **Jetzt synchronisieren**, der Schalter unter **Verzeichnissynchronisierung** und **Trennen** erfordern Organisation auf der Stufe Administrator, `users:admin` und Zugriff auf alle Daten.
+
+Auf einer On-Premise-Installation erscheint darunter die Karte **Microsoft Entra-Anwendung** für den Administrator mit Zugriff auf alle Daten, der die Installation betreibt. Niemand sonst sieht sie.
 
 ## Microsoft Entra ID
 
@@ -26,7 +28,32 @@ Die Karte **Microsoft Entra ID** zeigt ihren Zustand rechts:
 
 - **Verbunden mit Contoso (contoso.com) seit 12. Nov. 2026**: der Name des Microsoft-Verzeichnisses, die Domäne des Kontos, das die Verbindung hergestellt hat, und der Tag, an dem sie hergestellt wurde. Ohne den Namen (Microsoft hat ihn nicht geliefert) nennt die Zeile die Domäne; **Erneut verbinden** ergänzt ihn. Bei einer Verbindung, die hergestellt wurde, bevor Kadratis diese Angaben speicherte, nennt die Zeile nur, was bekannt ist, bis hin zu **Verbunden**. Die Karte zeigt außerdem die **Verzeichnis-ID (Mandant)**, schreibgeschützt.
 - **Nicht verbunden**: nur lokale Authentifizierung.
-- **Die Microsoft-Anwendung dieser Installation ist nicht eingerichtet**: Der Arbeitsbereich ist verbunden, aber die Installation hat ihre Microsoft-Anwendung nicht mehr (siehe [Microsoft Entra SSO](on-premise/sso-entra.md)). Die Anmeldung mit Microsoft und die Verzeichnissynchronisierung halten an, und **Trennen** ist die einzige verbleibende Aktion.
+- **Die Microsoft-Anwendung dieser Installation ist nicht eingerichtet**: Die Installation hat keine Microsoft-Anwendung oder nicht alle ihre vier Werte (siehe [Die Microsoft-Anwendung der Installation](#die-microsoft-anwendung-der-installation)). Die Anmeldung mit Microsoft und die Verzeichnissynchronisierung halten an. Ein verbundener Arbeitsbereich behält **Trennen** als einzige Aktion.
+
+## Die Microsoft-Anwendung der Installation
+
+Auf einer On-Premise-Installation enthält die Karte **Microsoft Entra-Anwendung** die Anwendung, die Ihre Organisation in Microsoft Entra für Kadratis registriert hat. Alle Arbeitsbereiche der Installation melden sich über sie an. Die Schritte zur Registrierung stehen unter [Microsoft Entra SSO](on-premise/sso-entra.md).
+
+| Feld | Wo Sie den Wert finden |
+|------|------------------------|
+| **Anwendungs-ID (Client-ID)** | Microsoft Entra Admin Center, **App-Registrierungen**, Ihre Anwendung, Seite **Übersicht**. |
+| **Geheimer Clientschlüssel** | **Zertifikate & Geheimnisse** der Anwendung. Kopieren Sie die Spalte **Wert**, die nur beim Erstellen des Geheimnisses angezeigt wird. |
+| **Autorität** | `https://login.microsoftonline.com/`, gefolgt von der **Verzeichnis-ID (Mandanten-ID)** der Seite **Übersicht** der Anwendung. |
+| **Umleitungs-URI** | Die Adresse, die in der Anwendung unter **Authentifizierung**, Plattform **Web**, zu registrieren ist. Bleibt das Feld leer, verwendet Kadratis die Adresse der Installation gefolgt von `/api/auth/entra/callback`, grau im Feld angezeigt. |
+
+**Speichern** schreibt die vier Werte und wendet sie sofort an: Die Schaltfläche **Mit Microsoft anmelden**, das Menü und die Karte **Microsoft Entra ID** folgen ohne Neustart. Die Anmeldung mit Microsoft funktioniert, sobald alle vier bekannt sind. Der geheime Clientschlüssel wird nie wieder angezeigt: Ein gespeichertes Geheimnis erscheint als Punkte mit **Ersetzen**. Es gilt für die Autorität, für die es eingegeben wurde, daher fragt eine neue Autorität erneut danach. Um die Anwendung zu entfernen, leeren Sie alle Felder, wählen Sie **Speichern** und bestätigen Sie.
+
+**Testen** prüft die Werte der Karte, gespeichert oder nicht, und speichert nichts:
+
+- Nennt die Autorität Ihr Verzeichnis, fordert Kadratis bei Microsoft ein Token der Anwendung an. Das prüft ID und Geheimnis zusammen. Eine grüne Zeile meldet **Microsoft hat der Anwendung ein Token ausgestellt**.
+- Mit `organizations` oder `common` an Stelle des Verzeichnisses liest Kadratis nur die Autorität. Das Geheimnis wird bei der ersten Anmeldung geprüft.
+- Bei einem Fehler nennt die Karte den Grund (zum Beispiel **Der geheime Clientschlüssel ist abgelaufen**), gefolgt von der Meldung von Microsoft selbst.
+
+Kadratis speichert das Geheimnis verschlüsselt mit `SETTINGS_ENCRYPTION_SECRET`. Ohne diese Variable in der Konfigurationsdatei kann die Karte kein Geheimnis speichern und sagt das unter dem Feld. Ändert sich der Verschlüsselungsschlüssel, wird das gespeicherte Geheimnis unlesbar, und die Karte fragt erneut danach.
+
+Die Konfigurationsdatei hat Vorrang. Sobald sie eine der Variablen `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_AUTHORITY` oder `ENTRA_REDIRECT_URI` festlegt, zeigt die Karte die Werte der Datei gesperrt an und nennt die Variablen, die der Datei fehlen. **Testen** funktioniert dort weiterhin. Um die Werte auf dieser Seite festzulegen, entfernen Sie diese Zeilen aus der Datei und starten Sie Kadratis neu.
+
+Jedes Speichern erscheint im Verlauf der Seite und im Audit-Protokoll, ohne das Geheimnis.
 
 ## Aktionen
 

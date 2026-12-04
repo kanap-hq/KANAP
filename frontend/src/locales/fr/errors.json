@@ -687,5 +687,16 @@
   "nvd_api_key_missing": "Saisissez une clé NVD à tester.",
   "CURRENT_PASSWORD_INVALID": "Le mot de passe actuel n'est pas correct.",
   "PASSWORD_TOO_SHORT": "Le mot de passe doit comporter au moins 8 caractères.",
-  "PASSWORD_UNCHANGED": "Le nouveau mot de passe doit être différent de l'actuel."
+  "PASSWORD_UNCHANGED": "Le nouveau mot de passe doit être différent de l'actuel.",
+  "entra_authority_invalid": "L'autorité doit être une adresse https, comme https://login.microsoftonline.com/<tenant-id>.",
+  "entra_redirect_uri_invalid": "L'URI de redirection doit être une adresse http ou https.",
+  "entra_test_incomplete": "Saisissez l'ID d'application, le secret client et l'autorité pour tester.",
+  "entra_test_timeout": "Microsoft n'a pas répondu à temps.",
+  "entra_test_unreachable": "Microsoft n'a pas pu être joint depuis le serveur.",
+  "entra_test_authority_refused": "Microsoft ne connaît pas cette autorité.",
+  "entra_test_secret_expired": "Le secret client a expiré. Créez-en un nouveau dans l'application et saisissez-le ici.",
+  "entra_test_secret_invalid": "Microsoft a refusé le secret client. Saisissez la Valeur du secret, pas son ID.",
+  "entra_test_application_unknown": "Microsoft ne connaît pas cet ID d'application dans l'annuaire de l'autorité.",
+  "entra_test_directory_unknown": "Microsoft ne connaît pas l'annuaire de l'autorité.",
+  "entra_test_refused": "Microsoft a refusé l'application."
 }

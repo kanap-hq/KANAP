@@ -456,7 +456,8 @@ async function testAuditLogFilter(tenantId: string, rows: Seeded[], admin: Perso
 /**
  * An installation without its Microsoft application: a workspace connected to Microsoft keeps its
  * Authentication page (the screen shows that state), so its history reads and Kad's find_setting
- * leads to it; a workspace never connected has neither, as before.
+ * leads to it. On site every workspace has the page, where the operator sets the application; in
+ * the cloud a workspace never connected has neither, as before.
  */
 async function testAuthenticationWithoutApplication(linked: string, neverLinked: string, admin: Person, adminB: Person) {
   setMode('onprem');
@@ -465,7 +466,7 @@ async function testAuthenticationWithoutApplication(linked: string, neverLinked:
     await seed(linked, (runner) => runner.query(`UPDATE tenants SET sso_provider = 'entra', entra_tenant_id = $2 WHERE id = $1`, [linked, randomUUID()]));
     const history = await read(linked, admin, 'org.auth', 'organization');
     assert.ok(history.items.length > 0, 'a connected workspace reads the history of its Authentication page');
-    assert.equal(await status(read(neverLinked, adminB, 'org.auth', 'organization')), 404, 'a workspace never connected has no Authentication page');
+    assert.equal(await status(read(neverLinked, adminB, 'org.auth', 'organization')), 200, 'on site the page exists without the application');
 
     const found = (tenantId: string, person: Person) => inTenant(tenantId, async (runner) => findSettings({
       query: 'Microsoft Entra',
@@ -476,7 +477,12 @@ async function testAuthenticationWithoutApplication(linked: string, neverLinked:
     }));
     const forLinked = (await found(linked, admin)).items.find((item: any) => item.id === 'org.auth') as any;
     assert.ok(forLinked?.you_can_open, 'Kad leads a connected workspace to its Authentication page');
-    assert.equal((await found(neverLinked, adminB)).items.some((item: any) => item.id === 'org.auth'), false, 'and not a workspace never connected');
+    assert.equal((await found(neverLinked, adminB)).items.some((item: any) => item.id === 'org.auth'), true, 'on site Kad leads to it too');
+
+    setMode('cloud');
+    (Features as any).ENTRA_SSO = false;
+    assert.equal(await status(read(neverLinked, adminB, 'org.auth', 'organization')), 404, 'in the cloud a workspace never connected has no Authentication page');
+    assert.equal((await found(neverLinked, adminB)).items.some((item: any) => item.id === 'org.auth'), false, 'and Kad does not lead to it');
   } finally {
     await seed(linked, (runner) => runner.query(`UPDATE tenants SET sso_provider = 'none', entra_tenant_id = NULL WHERE id = $1`, [linked]));
     restoreFlags();
