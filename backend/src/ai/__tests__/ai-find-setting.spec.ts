@@ -54,6 +54,8 @@ function context(surface: 'chat' | 'mcp', persona: Persona) {
         if (/current_setting\('app\.da_mode'/.test(sql)) return [{ limited: false }];
         if (/data_access_mode = 'limited'/.test(sql)) return [{ limited: persona.limited === true }];
         if (/SELECT slug FROM tenants/.test(sql)) return [{ slug: 'acme' }];
+        // The workspace was never connected to Microsoft (a connected one: settings-history.integration.spec).
+        if (/FROM tenants WHERE id = \$1 AND sso_provider = 'entra'/.test(sql)) return [];
         if (/password_hash/.test(sql)) return [{ has_password: persona.localPassword !== false }];
         throw new Error(`unexpected query: ${sql}`);
       },

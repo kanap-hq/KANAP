@@ -1,6 +1,6 @@
 # Authentifizierung
 
-Konfigurieren Sie Single Sign-On (SSO) für Ihre Organisation. Diese Seite ist nur verfügbar, wenn das SSO-Feature aktiviert ist, und ist vom Plattform-Admin-Host aus nicht zugänglich.
+Konfigurieren Sie Single Sign-On (SSO) für Ihre Organisation. Diese Seite ist verfügbar, wenn das SSO-Feature aktiviert ist oder der Arbeitsbereich mit Microsoft verbunden ist, und ist vom Plattform-Admin-Host aus nicht zugänglich.
 
 ## Wo Sie es finden
 

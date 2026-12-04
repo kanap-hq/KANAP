@@ -1,6 +1,6 @@
 # Authentication
 
-Configure single sign-on (SSO) for your organization. This page is only available when the SSO feature is enabled and is not accessible from the platform-admin host.
+Configure single sign-on (SSO) for your organization. This page is available when the SSO feature is enabled, or when the workspace is connected to Microsoft, and it is not accessible from the platform-admin host.
 
 ## Where to find it
 

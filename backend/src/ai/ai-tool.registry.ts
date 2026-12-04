@@ -34,7 +34,7 @@ import { resolveConfiguredAppBaseUrl } from '../common/url';
 import { AI_PAGE_URL_NOTE, withAiPageUrls } from './ai-page-urls';
 import { AI_UNREAD_FAMILIES_SENTENCE, type AiScreenLanguage, readAiScreenLanguage, unreadFamiliesReachOf, unreadFamilyLines } from './ai-unread-families';
 import { AiHelpManualService, HELP_SECTION_MAX_CHARS } from './ai-help-manual.service';
-import { FIND_SETTING_MAX_RESULTS, findSettings, readSettingsAccessSources, settingsAccessContext, settingsFeatureFlags } from './ai-settings-pages';
+import { FIND_SETTING_MAX_RESULTS, findSettings, readSettingsAccessSources, settingsAccessContext, workspaceSettingsFeatureFlags } from './ai-settings-pages';
 import { AiImportMappingService } from './import/ai-import-mapping.service';
 import { AI_IMPORT_KEYS } from './import/ai-import-access';
 import { personWriteLanguage } from './ai-write-texts';
@@ -760,7 +760,7 @@ export class AiToolRegistry {
               query: input.query,
               language,
               context: settingsAccessContext(await readSettingsAccessSources(this.policy, context)),
-              features: settingsFeatureFlags(),
+              features: await workspaceSettingsFeatureFlags(context.manager, context.tenantId),
               origin: await this.mcpOrigin(context),
             });
           },

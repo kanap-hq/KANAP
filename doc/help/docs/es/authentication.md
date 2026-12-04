@@ -1,6 +1,6 @@
 # Autenticación
 
-Configure el inicio de sesión único (SSO) para su organización. Esta página solo está disponible cuando la funcionalidad SSO está habilitada y no es accesible desde el host de administración de la plataforma.
+Configure el inicio de sesión único (SSO) para su organización. Esta página está disponible cuando la funcionalidad SSO está habilitada, o cuando el espacio de trabajo está conectado a Microsoft, y no es accesible desde el host de administración de la plataforma.
 
 ## Dónde encontrarla
 

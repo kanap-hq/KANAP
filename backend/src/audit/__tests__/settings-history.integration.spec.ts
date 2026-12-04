@@ -10,7 +10,14 @@ import { PermissionsService } from '../../permissions/permissions.service';
 import { User } from '../../users/user.entity';
 import { AiPolicyService } from '../../ai/ai-policy.service';
 import { KnowledgeService } from '../../knowledge/knowledge.service';
-import { SETTINGS_PAGES_MIRROR, type SettingsAccessRule } from '../../ai/ai-settings-pages';
+import {
+  SETTINGS_PAGES_MIRROR,
+  findSettings,
+  readSettingsAccessSources,
+  settingsAccessContext,
+  workspaceSettingsFeatureFlags,
+  type SettingsAccessRule,
+} from '../../ai/ai-settings-pages';
 import { createRaceTenant, dropRaceTenant, seed } from '../../spend/__tests__/race-harness';
 import { AuditLog } from '../audit.entity';
 import { writeAuditLog } from '../audit.service';
@@ -446,6 +453,36 @@ async function testAuditLogFilter(tenantId: string, rows: Seeded[], admin: Perso
   assert.equal(values.table_name?.[0], SETTINGS_TABLE_FILTER, 'the filter offers Settings first');
 }
 
+/**
+ * An installation without its Microsoft application: a workspace connected to Microsoft keeps its
+ * Authentication page (the screen shows that state), so its history reads and Kad's find_setting
+ * leads to it; a workspace never connected has neither, as before.
+ */
+async function testAuthenticationWithoutApplication(linked: string, neverLinked: string, admin: Person, adminB: Person) {
+  setMode('onprem');
+  (Features as any).ENTRA_SSO = false;
+  try {
+    await seed(linked, (runner) => runner.query(`UPDATE tenants SET sso_provider = 'entra', entra_tenant_id = $2 WHERE id = $1`, [linked, randomUUID()]));
+    const history = await read(linked, admin, 'org.auth', 'organization');
+    assert.ok(history.items.length > 0, 'a connected workspace reads the history of its Authentication page');
+    assert.equal(await status(read(neverLinked, adminB, 'org.auth', 'organization')), 404, 'a workspace never connected has no Authentication page');
+
+    const found = (tenantId: string, person: Person) => inTenant(tenantId, async (runner) => findSettings({
+      query: 'Microsoft Entra',
+      language: 'en',
+      context: settingsAccessContext(await readSettingsAccessSources(policy(), { tenantId, userId: person.id, isPlatformHost: false, manager: runner.manager })),
+      features: await workspaceSettingsFeatureFlags(runner.manager, tenantId),
+      origin: null,
+    }));
+    const forLinked = (await found(linked, admin)).items.find((item: any) => item.id === 'org.auth') as any;
+    assert.ok(forLinked?.you_can_open, 'Kad leads a connected workspace to its Authentication page');
+    assert.equal((await found(neverLinked, adminB)).items.some((item: any) => item.id === 'org.auth'), false, 'and not a workspace never connected');
+  } finally {
+    await seed(linked, (runner) => runner.query(`UPDATE tenants SET sso_provider = 'none', entra_tenant_id = NULL WHERE id = $1`, [linked]));
+    restoreFlags();
+  }
+}
+
 async function main() {
   await dataSource.initialize();
   const tenantA = await createRaceTenant('settings-history-a');
@@ -467,6 +504,7 @@ async function main() {
     await testNamedUpdate(tenantA, admin);
     await testReferenceQueries(tenantA, admin);
     await testAuditLogFilter(tenantA, rows, admin);
+    await testAuthenticationWithoutApplication(tenantA, tenantB, admin, adminB);
     console.log('settings-history.integration.spec: ok');
   } finally {
     restoreFlags();
