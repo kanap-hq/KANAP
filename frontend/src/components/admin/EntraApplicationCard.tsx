@@ -219,7 +219,7 @@ export default function EntraApplicationCard() {
   const save = async () => {
     if (removing) {
       const confirmed = await dialogs.confirm({
-        title: t('integrations.removeConnection.title', { name: t('auth.application.title') }),
+        title: t('auth.application.removeTitle'),
         message: t('auth.application.removeMessage'),
         confirmLabel: t('common:buttons.remove'),
         intent: 'danger',

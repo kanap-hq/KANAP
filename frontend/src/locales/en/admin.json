@@ -2366,6 +2366,7 @@
       "fileHint": "These values come from ENTRA_CLIENT_ID, ENTRA_CLIENT_SECRET, ENTRA_AUTHORITY and ENTRA_REDIRECT_URI in the configuration file. To set them here, remove those lines from the file and restart {{product}}.",
       "fileMissing": "The configuration file does not set {{names}}: Microsoft sign-in does not work until it does.",
       "secretUnreadable": "The saved secret cannot be read with the current encryption key. Enter it again.",
+      "removeTitle": "Remove the Microsoft Entra application?",
       "removeMessage": "Its ID, secret, authority and redirect URI are deleted. Nobody can sign in with Microsoft until an application is set again.",
       "testToken": "Microsoft issued a token to the application",
       "testMetadata": "The authority answered. The secret is checked at the first sign-in, or here with the ID of your directory in the authority",

@@ -2366,6 +2366,7 @@
       "fileHint": "Estos valores vienen de ENTRA_CLIENT_ID, ENTRA_CLIENT_SECRET, ENTRA_AUTHORITY y ENTRA_REDIRECT_URI en el archivo de configuración. Para configurarlos aquí, quite esas líneas del archivo y reinicie {{product}}.",
       "fileMissing": "El archivo de configuración no define {{names}}: el inicio de sesión con Microsoft no funciona hasta que lo haga.",
       "secretUnreadable": "El secreto guardado no se puede leer con la clave de cifrado actual. Introdúzcalo de nuevo.",
+      "removeTitle": "¿Quitar la aplicación de Microsoft Entra?",
       "removeMessage": "Se eliminan su id., su secreto, su autoridad y su URI de redirección. Nadie puede iniciar sesión con Microsoft hasta que se vuelva a configurar una aplicación.",
       "testToken": "Microsoft emitió un token para la aplicación",
       "testMetadata": "La autoridad respondió. El secreto se comprueba en el primer inicio de sesión, o aquí con el id. de su directorio en la autoridad",

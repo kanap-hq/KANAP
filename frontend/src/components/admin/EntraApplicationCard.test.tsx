@@ -162,6 +162,7 @@ describe('EntraApplicationCard', () => {
     fireEvent.change(field('Authority'), { target: { value: '' } });
     fireEvent.click(button('Save'));
     const confirm = await screen.findByRole('button', { name: 'Remove' });
+    expect(screen.getByText('Remove the Microsoft Entra application?')).toBeTruthy();
     expect(api.patch).not.toHaveBeenCalled();
     fireEvent.click(confirm);
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/installation/entra', {

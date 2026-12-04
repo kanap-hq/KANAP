@@ -2366,6 +2366,7 @@
       "fileHint": "Diese Werte stammen aus ENTRA_CLIENT_ID, ENTRA_CLIENT_SECRET, ENTRA_AUTHORITY und ENTRA_REDIRECT_URI in der Konfigurationsdatei. Um sie hier einzustellen, entfernen Sie diese Zeilen aus der Datei und starten Sie {{product}} neu.",
       "fileMissing": "Die Konfigurationsdatei setzt {{names}} nicht: Die Anmeldung mit Microsoft funktioniert erst, wenn sie es tut.",
       "secretUnreadable": "Das gespeicherte Geheimnis kann mit dem aktuellen Verschlüsselungsschlüssel nicht gelesen werden. Geben Sie es erneut ein.",
+      "removeTitle": "Microsoft Entra-Anwendung entfernen?",
       "removeMessage": "ID, Geheimnis, Autorität und Umleitungs-URI werden gelöscht. Niemand kann sich mit Microsoft anmelden, bis wieder eine Anwendung eingestellt ist.",
       "testToken": "Microsoft hat der Anwendung ein Token ausgestellt",
       "testMetadata": "Die Autorität hat geantwortet. Das Geheimnis wird bei der ersten Anmeldung geprüft, oder hier mit der ID Ihres Verzeichnisses in der Autorität",

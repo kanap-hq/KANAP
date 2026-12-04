@@ -2366,6 +2366,7 @@
       "fileHint": "Ces valeurs viennent de ENTRA_CLIENT_ID, ENTRA_CLIENT_SECRET, ENTRA_AUTHORITY et ENTRA_REDIRECT_URI dans le fichier de configuration. Pour les régler ici, retirez ces lignes du fichier et redémarrez {{product}}.",
       "fileMissing": "Le fichier de configuration ne définit pas {{names}} : la connexion avec Microsoft ne fonctionne pas tant qu'il ne le fait pas.",
       "secretUnreadable": "Le secret enregistré ne peut pas être lu avec la clé de chiffrement actuelle. Saisissez-le de nouveau.",
+      "removeTitle": "Retirer l'application Microsoft Entra ?",
       "removeMessage": "Son ID, son secret, son autorité et son URI de redirection sont supprimés. Personne ne peut se connecter avec Microsoft tant qu'une application n'est pas de nouveau réglée.",
       "testToken": "Microsoft a délivré un jeton à l'application",
       "testMetadata": "L'autorité a répondu. Le secret est vérifié à la première connexion, ou ici avec l'ID de votre annuaire dans l'autorité",
