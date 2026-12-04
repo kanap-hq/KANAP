@@ -61,8 +61,9 @@
  *
  * `--shard i/n` runs part i of n (CI runs three parts on three runners). A
  * spec's part comes from a hash of its path, so every runner puts it in the
- * same part whatever the order of discovery; the slowest specs (SLOW_SPECS)
- * are dealt over the parts instead. Each part keeps its lanes, its exclusive
+ * same part whatever the order of discovery; the slowest specs (SLOW_SPECS,
+ * with their time in CI) are dealt over the parts instead, each to the part
+ * whose slow specs add up to the least time. Each part keeps its lanes, its exclusive
  * specs and the check that each of its specs runs exactly once; an empty part
  * passes. Without the option, every spec runs.
  *
@@ -264,27 +265,43 @@ function discover() {
   return [...EXTRA, ...found.sort()].filter((file) => !EXCLUDE.has(file));
 }
 
-// The specs over a minute in CI, slowest first. `--shard` deals them over the
-// parts there and back (1, 2, 3, 3, 2, 1, ...), so no part gets two of the
-// longest by chance; a path that no longer exists fails the runner's spec.
+// The specs of 45 s or more in CI, with their seconds in a queue run (the same
+// spec can take a third more or less on another runner). `--shard` deals them
+// slowest first, each to the part whose slow specs add up to the least time
+// (the lowest part on a tie), so the parts carry the same slow time; a path
+// that no longer exists fails the runner's spec.
 const SLOW_SPECS = [
-  'src/ai/__tests__/ai-query-registry-contract.integration.spec.ts',
-  'src/assets/__tests__/asset-csv-export.integration.spec.ts',
-  'src/applications/__tests__/applications-bulk-update.integration.spec.ts',
-  'src/demo-data/__tests__/demo-data.e2e.integration.spec.ts',
-  'src/demo-data/__tests__/demo-data.e2e-language-es.integration.spec.ts',
-  'src/demo-data/__tests__/demo-data.e2e-language-de.integration.spec.ts',
-  'src/spend/__tests__/budget-list-differential.integration.spec.ts',
-  'src/ai/__tests__/ai-application-bulk-edit.integration.spec.ts',
-  'src/data-access/__tests__/data-access-plaid-mcp.spec.ts',
-  'src/spend/__tests__/budget-aggregate-differential.integration.spec.ts',
-  'src/ai/__tests__/ai-budget-line-bulk-edit.integration.spec.ts',
-  'src/demo-data/__tests__/demo-data.e2e-language-fr.integration.spec.ts',
-  'src/common/__tests__/updated-at.history.integration.spec.ts',
-  'src/common/__tests__/list-filter-contract.integration.spec.ts',
-  'src/demo-data/__tests__/demo-data.service.integration.spec.ts',
-  'src/ai/__tests__/ai-write-capabilities.integration.spec.ts',
+  ['src/ai/__tests__/ai-query-registry-contract.integration.spec.ts', 190],
+  ['src/demo-data/__tests__/demo-data.e2e-language-es.integration.spec.ts', 126],
+  ['src/demo-data/__tests__/demo-data.e2e-language-de.integration.spec.ts', 124],
+  ['src/demo-data/__tests__/demo-data.e2e.integration.spec.ts', 111],
+  ['src/demo-data/__tests__/demo-data.e2e-language-fr.integration.spec.ts', 103],
+  ['src/spend/__tests__/budget-list-differential.integration.spec.ts', 86],
+  ['src/applications/__tests__/applications-bulk-update.integration.spec.ts', 75],
+  ['src/demo-data/__tests__/demo-data.e2e-older-workspace.integration.spec.ts', 67],
+  ['src/common/__tests__/list-filter-contract.integration.spec.ts', 62],
+  ['src/common/__tests__/updated-at.history.integration.spec.ts', 62],
+  ['src/ai/__tests__/ai-incident-writes.integration.spec.ts', 58],
+  ['src/ai/__tests__/ai-application-bulk-edit.integration.spec.ts', 56],
+  ['src/data-access/__tests__/data-access-plaid-mcp.spec.ts', 55],
+  ['src/spend/__tests__/budget-aggregate-differential.integration.spec.ts', 53],
+  ['src/ai/__tests__/ai-budget-line-bulk-edit.integration.spec.ts', 49],
+  ['src/public/__tests__/trial-provision.integration.spec.ts', 48],
+  ['src/demo-data/__tests__/demo-data.service.integration.spec.ts', 45],
 ];
+
+/** The part of each slow spec for `count` parts (see SLOW_SPECS), by path. */
+function slowParts(count) {
+  const sums = Array(count).fill(0);
+  const parts = new Map();
+  const slowestFirst = [...SLOW_SPECS].sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
+  for (const [file, seconds] of slowestFirst) {
+    const least = sums.indexOf(Math.min(...sums));
+    sums[least] += seconds;
+    parts.set(file, least + 1);
+  }
+  return parts;
+}
 
 /** `--shard i/n` read as { index, count }; throws unless 1 <= i <= n. */
 function parseShard(value) {
@@ -294,14 +311,11 @@ function parseShard(value) {
   return { index, count };
 }
 
-/** The part (1 to count) a spec belongs to: its turn among SLOW_SPECS, or a hash of its path. */
+/** The part (1 to count) a spec belongs to: the one dealt to it among SLOW_SPECS, or a hash of its path. */
 function shardOf(file, count) {
   const name = file.split(path.sep).join('/');
-  const slow = SLOW_SPECS.indexOf(name);
-  if (slow >= 0) {
-    const turn = slow % (2 * count);
-    return turn < count ? turn + 1 : 2 * count - turn;
-  }
+  const slow = slowParts(count).get(name);
+  if (slow) return slow;
   return (crypto.createHash('sha1').update(name).digest().readUInt32BE(0) % count) + 1;
 }
 
