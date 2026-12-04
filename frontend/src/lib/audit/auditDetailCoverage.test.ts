@@ -161,6 +161,8 @@ const RAW_VALUE_FIELDS = new Set<string>([
   // A file's name and a workspace's short name, as written.
   'import.filename',
   'tenants_admin.slug',
+  // A scheduled task's name, as the Scheduled tasks page shows it.
+  'scheduled_tasks.name',
   // The names of the server's MCP tools, as the connector names them to the assistant.
   'ai_api_keys.mcp_allowed_capabilities',
   'ai_api_keys.mcp_denied_capabilities',

@@ -149,6 +149,7 @@
   "portfolio_teams",
   "refresh_tokens",
   "roles",
+  "scheduled_tasks",
   "spend_allocations",
   "spend_amounts",
   "spend_attachments",

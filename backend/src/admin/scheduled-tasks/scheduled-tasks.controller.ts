@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
+import { Tenant, TenantRequest } from '../../common/decorators';
 import { ReservedToUnscopedDataAccess } from '../../data-access/reserved-operations';
 import { InstallationAdminGuard } from '../../installation/installation-admin.guard';
 import { ScheduledTasksService } from './scheduled-tasks.service';
@@ -19,8 +20,11 @@ export class ScheduledTasksController {
   async update(
     @Param('name') name: string,
     @Body() body: { cron_expression?: string; enabled?: boolean },
+    @Tenant() ctx: TenantRequest,
   ) {
-    return this.service.updateTask(name, body);
+    // The request's transaction (TenantInitGuard) carries the save and its audit entry.
+    if (!ctx.manager) throw new Error('scheduled tasks: the request has no transaction');
+    return this.service.updateTask(name, body, { manager: ctx.manager, userId: ctx.userId || null });
   }
 
   @Get(':name/runs')

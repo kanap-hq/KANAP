@@ -1988,6 +1988,7 @@
       "refresh_tokens": "Sessions",
       "role_permissions": "Autorisations des rôles",
       "roles": "Rôles",
+      "scheduled_tasks": "Tâches planifiées",
       "search_index": "Index de recherche",
       "spend_allocations": "Ventilations de ligne OPEX",
       "spend_amounts": "Montants de ligne OPEX",
