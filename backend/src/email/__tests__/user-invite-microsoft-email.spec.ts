@@ -85,9 +85,8 @@ async function testEveryLanguage() {
 /**
  * Without an inviter, the password invitation opens with the Microsoft invitation's sentence, in
  * every language; with one, both keep their "{{inviterName}} invites you" sentence. Compared on the
- * product name in the four languages, and on a workspace name where both e-mails name the
- * workspace alike (de and es word the workspace differently in the two e-mails, with or without
- * an inviter).
+ * product name and on a workspace name, in the four languages: both e-mails of a language name the
+ * workspace with the same words.
  */
 async function testBothInvitationsOpenAlike() {
   const cases: Array<{ locale: string; row: { name: string; branding: null }; noInviter: string }> = [
@@ -97,6 +96,8 @@ async function testBothInvitationsOpenAlike() {
     { locale: 'es', row: { name: 'My Organization', branding: null }, noInviter: `Está invitado a unirse a ${PRODUCT_NAME}.` },
     { locale: 'en', row: { name: 'Acme', branding: null }, noInviter: `You are invited to join the Acme workspace on ${PRODUCT_NAME}.` },
     { locale: 'fr', row: { name: 'Acme', branding: null }, noInviter: `Vous êtes invité à rejoindre l'espace Acme sur ${PRODUCT_NAME}.` },
+    { locale: 'de', row: { name: 'Acme', branding: null }, noInviter: `Sie sind eingeladen, dem Arbeitsbereich Acme auf ${PRODUCT_NAME} beizutreten.` },
+    { locale: 'es', row: { name: 'Acme', branding: null }, noInviter: `Está invitado a unirse al espacio de trabajo Acme en ${PRODUCT_NAME}.` },
   ];
   for (const { locale, row, noInviter } of cases) {
     for (const inviterName of [null, 'Claire Dubois']) {
