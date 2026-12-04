@@ -1,12 +1,19 @@
 import React from 'react';
-import { Alert, Box, Button, Card, CardContent, CircularProgress, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Button, Stack, TextField, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { useLocale } from '../../i18n/useLocale';
-import { formatShortDateTime } from '../../lib/dateFormat';
-import PageHeader from '../../components/PageHeader';
+import { formatShortDateTime, formatShortInstantDate } from '../../lib/dateFormat';
 import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
+import {
+  ConnectionCard,
+  ConnectionNotice,
+  SettingField,
+  SettingsPage,
+  SettingsSection,
+  type ConnectionStatus,
+} from '../../components/settings';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { useDataAccessAdmin } from '../../auth/dataAccess';
@@ -43,6 +50,7 @@ type AuthSettings = {
   sso_provider: 'none' | 'entra' | string;
   entra_tenant_id: string | null;
   sso_enabled: boolean;
+  /** Kept on the return from Microsoft: `primary_domain`, `connected_at` (absent on older connections). */
   entra_metadata: Record<string, any> | null;
   directory_sync: DirectorySyncInfo | null;
   disconnect?: DisconnectSummary | null;
@@ -53,20 +61,45 @@ const PASSWORD_MIN_LENGTH = 8;
 
 type SyncRunResult = { status: string; message?: string | null; synced: number; disabled: number; removed: number };
 
+type Translate = (key: string, options?: Record<string, unknown>) => string;
+
+function isConnected(settings: AuthSettings | undefined | null): boolean {
+  return settings?.sso_provider === 'entra' && !!settings.entra_tenant_id;
+}
+
+/**
+ * The card's status line. The installation without its Microsoft application wins; a connection
+ * names the domain and the day it was made, each only when the server kept it.
+ */
+function entraStatus(settings: AuthSettings, appConfigured: boolean, t: Translate, locale: string): ConnectionStatus {
+  if (!appConfigured) return { tone: 'danger', text: t('auth.entra.appMissing') };
+  if (!isConnected(settings)) return { tone: 'neutral', text: t('auth.entra.notConnected') };
+  const metadata = settings.entra_metadata ?? {};
+  const domain = typeof metadata.primary_domain === 'string' ? metadata.primary_domain.trim() : '';
+  const date = typeof metadata.connected_at === 'string'
+    ? formatShortInstantDate(metadata.connected_at, locale, { year: 'always' })
+    : '';
+  const key = domain && date ? 'connectedToSince' : domain ? 'connectedTo' : date ? 'connectedSince' : 'connected';
+  return { tone: 'success', text: t(`auth.entra.${key}`, { ...(domain ? { domain } : {}), ...(date ? { date } : {}) }) };
+}
+
 export default function AdminAuthPage() {
   const { t } = useTranslation(['admin', 'common', 'validation']);
   const { hasLevel } = useAuth();
   const { isPlatformHost } = useTenant();
   const canRead = !isPlatformHost && hasLevel('organization', 'reader');
-  // The five actions lead to writing the persons of the whole workspace: Disconnect and Sync now
-  // write them, Connect, Reconnect and the consent lead to a sync (which disables the linked
-  // accounts the directory does not know). They need organization:admin, users:admin and access to
-  // all data, as the server asks; Test sign-in sits with them. Anyone else sees the state only.
+  // The actions lead to writing the persons of the whole workspace: Disconnect and Sync now write
+  // them, Connect, Reconnect and the consent lead to a sync (which disables the linked accounts the
+  // directory does not know). They need organization:admin, users:admin and access to all data, as
+  // the server asks; Test sign-in sits with them. Anyone else sees them inactive, and Disconnect and
+  // Sync now only when they administer users with access to all data.
   const unscopedUsersAdmin = useDataAccessAdmin();
   const canWritePersons = hasLevel('organization', 'admin') && unscopedUsersAdmin;
   const { config } = useFeatures();
+  const appConfigured = !!config.features.sso;
 
-  const [actionError, setActionError] = React.useState<string | null>(null);
+  const [cardError, setCardError] = React.useState<string | null>(null);
+  const [syncError, setSyncError] = React.useState<string | null>(null);
   const [connecting, setConnecting] = React.useState(false);
   const [disconnecting, setDisconnecting] = React.useState(false);
   const [disconnectOpen, setDisconnectOpen] = React.useState(false);
@@ -91,7 +124,7 @@ export default function AdminAuthPage() {
     }
   }, [searchParams, setSearchParams]);
 
-  // Every hook runs before the refusal below: the rights may change between two renders.
+  // Every hook runs before the refusal below: the rights or the host may change between two renders.
   const { data, isLoading, isError, error, refetch } = useQuery<AuthSettings, any>({
     queryKey: ['admin-auth-settings'],
     queryFn: async () => {
@@ -106,7 +139,7 @@ export default function AdminAuthPage() {
   }
 
   const handleConnect = async () => {
-    setActionError(null);
+    setCardError(null);
     setConnecting(true);
     try {
       const res = await api.post('/auth/entra/setup/start');
@@ -114,10 +147,10 @@ export default function AdminAuthPage() {
       if (url) {
         window.location.href = url;
       } else {
-        setActionError(t('auth.messages.connectStartFailed'));
+        setCardError(t('auth.messages.connectStartFailed'));
       }
     } catch (e: any) {
-      setActionError(getApiErrorMessage(e, t, t('auth.messages.connectStartFailed')));
+      setCardError(getApiErrorMessage(e, t, t('auth.messages.connectStartFailed')));
     } finally {
       setConnecting(false);
     }
@@ -130,11 +163,11 @@ export default function AdminAuthPage() {
     window.location.href = url;
   };
 
-  const connected = data?.sso_provider === 'entra' && !!data.entra_tenant_id;
+  const connected = isConnected(data);
   const sync = data?.directory_sync ?? null;
 
   const handleSyncNow = async () => {
-    setActionError(null);
+    setSyncError(null);
     setSyncResult(null);
     setSyncing(true);
     try {
@@ -145,7 +178,7 @@ export default function AdminAuthPage() {
       if (e?.response?.status === 409 && e?.response?.data?.code === 'DIRECTORY_SYNC_RUNNING') {
         setSyncResult({ status: 'already_running', synced: 0, disabled: 0, removed: 0 });
       } else {
-        setActionError(getApiErrorMessage(e, t, t('auth.sync.error', { message: '' })));
+        setSyncError(getApiErrorMessage(e, t, t('auth.sync.error', { message: '' })));
       }
     } finally {
       setSyncing(false);
@@ -157,7 +190,7 @@ export default function AdminAuthPage() {
   const passwordTooShort = passwordRequired && ownPassword.length < PASSWORD_MIN_LENGTH;
 
   const openDisconnect = () => {
-    setActionError(null);
+    setCardError(null);
     setDisconnectError(null);
     setOwnPassword('');
     setDisconnectOpen(true);
@@ -177,151 +210,150 @@ export default function AdminAuthPage() {
       // The refusal may come from a state the page did not show (disconnected meanwhile, a password
       // removed): read it again, and close the confirmation when there is nothing left to disconnect.
       const fresh = await refetch();
-      if (fresh.data && !(fresh.data.sso_provider === 'entra' && fresh.data.entra_tenant_id)) {
+      if (fresh.data && !isConnected(fresh.data)) {
         setDisconnectOpen(false);
-        setActionError(message);
+        setCardError(message);
       }
     } finally {
       setDisconnecting(false);
     }
   };
 
+  const busy = connecting || disconnecting;
+  const cardNotice = cardError
+    ? <ConnectionNotice tone="error">{cardError}</ConnectionNotice>
+    : setupOutcome === 'error'
+      ? <ConnectionNotice tone="error">{t('auth.messages.setupFailed', { reason: setupReason ?? '' })}</ConnectionNotice>
+      : setupOutcome === 'success'
+        ? <ConnectionNotice tone="success">{t('auth.messages.setupSuccess')}</ConnectionNotice>
+        : undefined;
+
+  const cardActions = (
+    <>
+      {appConfigured && (
+        <Button variant="action-primary" onClick={handleConnect} disabled={!canWritePersons || busy}>
+          {connecting
+            ? t('auth.actions.connecting')
+            : connected
+            ? t('auth.actions.reconnect')
+            : t('auth.actions.connect')}
+        </Button>
+      )}
+      {appConfigured && connected && (
+        <Button variant="action" onClick={handleTestSignIn} disabled={!canWritePersons || disconnecting}>
+          {t('auth.actions.testSignIn')}
+        </Button>
+      )}
+      {connected && unscopedUsersAdmin && (
+        <Button variant="action-danger" onClick={openDisconnect} disabled={!canWritePersons || busy}>
+          {t('auth.actions.disconnect')}
+        </Button>
+      )}
+    </>
+  );
+
+  // The state of the last sync, in one line: when it ran and what it did, or what it waits for.
+  const syncState = !sync ? null : sync.status === 'ok' ? (
+    sync.last_success_at || sync.kept_administrator ? (
+      <Typography sx={{ fontSize: 13, color: 'kanap.text.primary' }}>
+        {[
+          sync.last_success_at
+            ? t('auth.sync.lastSynced', {
+                date: formatShortDateTime(sync.last_success_at, locale),
+                synced: sync.synced ?? 0,
+                disabled: (sync.disabled ?? 0) + (sync.removed ?? 0),
+              })
+            : null,
+          sync.kept_administrator ? t('auth.sync.keptAdministrator', { name: sync.kept_administrator }) : null,
+        ].filter(Boolean).join(' ')}
+      </Typography>
+    ) : null
+  ) : sync.status === 'error' ? (
+    <Typography sx={{ fontSize: 13, color: 'kanap.danger' }}>{t('auth.sync.error', { message: sync.message ?? '' })}</Typography>
+  ) : (
+    <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t('auth.sync.consentNeeded')}</Typography>
+  );
+
+  const syncNotice = syncError
+    ? <ConnectionNotice tone="error">{syncError}</ConnectionNotice>
+    : syncResult
+      ? (
+        <ConnectionNotice tone={syncResult.status === 'ok' || syncResult.status === 'already_running' ? 'success' : 'error'}>
+          {syncResult.status === 'ok'
+            ? t('auth.sync.resultOk', { synced: syncResult.synced, disabled: syncResult.disabled + syncResult.removed })
+            : syncResult.status === 'already_running'
+            ? t('auth.sync.alreadyRunning')
+            : syncResult.status === 'consent_required'
+            ? t('auth.sync.consentNeeded')
+            : t('auth.sync.error', { message: syncResult.message ?? '' })}
+        </ConnectionNotice>
+      )
+      : consentOutcome === 'success'
+        ? <ConnectionNotice tone="success">{t('auth.sync.consentSuccess')}</ConnectionNotice>
+        : consentOutcome === 'error'
+          ? <ConnectionNotice tone="error">{t('auth.sync.consentError')}</ConnectionNotice>
+          : null;
+
   return (
     <>
-      <PageHeader title={t('auth.title')} actions={<SettingsHistoryButton pageId="org.auth" />} />
-      <Box maxWidth={600}>
-        {isLoading && (
-          <Box display="flex" justifyContent="center" alignItems="center" py={4}>
-            <CircularProgress />
-          </Box>
-        )}
-        {isError && (
-          <Alert severity="error">
-            {getApiErrorMessage(error, t, t('auth.messages.loadFailed'))}
-          </Alert>
-        )}
-        {!!actionError && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {actionError}
-          </Alert>
-        )}
-        {setupOutcome === 'success' && (
-          <Alert severity="success" sx={{ mb: 2 }}>{t('auth.messages.setupSuccess')}</Alert>
-        )}
-        {setupOutcome === 'error' && (
-          <Alert severity="error" sx={{ mb: 2 }}>{t('auth.messages.setupFailed', { reason: setupReason ?? '' })}</Alert>
-        )}
-        {consentOutcome === 'success' && (
-          <Alert severity="success" sx={{ mb: 2 }}>{t('auth.sync.consentSuccess')}</Alert>
-        )}
-        {consentOutcome === 'error' && (
-          <Alert severity="warning" sx={{ mb: 2 }}>{t('auth.sync.consentError')}</Alert>
-        )}
+      <SettingsPage
+        title={t('auth.title')}
+        history={<SettingsHistoryButton pageId="org.auth" />}
+        readOnly={!canWritePersons}
+        loading={isLoading}
+        error={isError ? getApiErrorMessage(error, t, t('auth.messages.loadFailed')) : undefined}
+      >
         {data && (
-          <Card>
-            <CardContent>
-              <Stack spacing={2}>
-                <Typography variant="h6">{t('auth.entra.title')}</Typography>
-                {!connected && (
-                  <Typography variant="body2" color="text.secondary">
-                    {t('auth.entra.disconnectedDescription')}
-                  </Typography>
-                )}
-                {connected && (
-                  <Stack spacing={1}>
-                    <Typography variant="body2" color="text.secondary">
-                      {t('auth.entra.connected')}
-                    </Typography>
-                    <Typography variant="body2">
-                      <strong>{t('auth.entra.tenantId')}:</strong> {data.entra_tenant_id}
-                    </Typography>
-                  </Stack>
-                )}
-                {canWritePersons && (
-                  <Stack direction="row" spacing={2} mt={1}>
-                    <Button
-                      variant="contained"
-                      color="primary"
-                      onClick={handleConnect}
-                      disabled={connecting || disconnecting}
-                    >
-                      {connecting
-                        ? t('auth.actions.connecting')
-                        : connected
-                        ? t('auth.actions.reconnect')
-                        : t('auth.actions.connect')}
-                    </Button>
-                    {connected && (
-                      <>
-                        <Button variant="outlined" onClick={handleTestSignIn} disabled={disconnecting}>
-                          {t('auth.actions.testSignIn')}
-                        </Button>
-                        <Button
-                          variant="text"
-                          color="error"
-                          onClick={openDisconnect}
-                          disabled={disconnecting || connecting}
-                        >
-                          {t('auth.actions.disconnect')}
-                        </Button>
-                      </>
+          <Stack spacing={2}>
+            <ConnectionCard
+              title={t('auth.entra.title')}
+              configured={connected}
+              dirty={false}
+              status={entraStatus(data, appConfigured, t, locale)}
+              actions={cardActions}
+              notice={cardNotice}
+            >
+              {connected && (
+                <SettingField label={t('auth.entra.tenantId')}>
+                  {() => (
+                    <TextField
+                      variant="standard"
+                      value={data.entra_tenant_id ?? ''}
+                      fullWidth
+                      InputProps={{ readOnly: true }}
+                      inputProps={{ 'aria-label': t('auth.entra.tenantId') }}
+                    />
+                  )}
+                </SettingField>
+              )}
+            </ConnectionCard>
+            {connected && appConfigured && sync && (
+              <SettingsSection variant="flat" title={t('auth.sync.title')} hint={t('auth.sync.description')}>
+                <Stack spacing={1}>
+                  {syncState}
+                  {syncNotice}
+                  <Stack direction="row" spacing={1}>
+                    {sync.status !== 'ok' && (
+                      <Button
+                        variant="action-primary"
+                        href={canWritePersons && sync.consent_url ? sync.consent_url : undefined}
+                        disabled={!canWritePersons || !sync.consent_url || syncing}
+                      >
+                        {t('auth.sync.grantAccess')}
+                      </Button>
+                    )}
+                    {unscopedUsersAdmin && (
+                      <Button variant="action" onClick={handleSyncNow} disabled={!canWritePersons || syncing || disconnecting}>
+                        {syncing ? t('auth.sync.syncing') : t('auth.sync.syncNow')}
+                      </Button>
                     )}
                   </Stack>
-                )}
-                {connected && sync && (
-                  <Stack spacing={1} mt={2}>
-                    <Typography variant="subtitle2" fontWeight={500}>{t('auth.sync.title')}</Typography>
-                    <Typography variant="body2" color="text.secondary">{t('auth.sync.description')}</Typography>
-                    {sync.status === 'ok' && sync.last_success_at && (
-                      <Typography variant="body2">
-                        {t('auth.sync.lastSynced', {
-                          date: formatShortDateTime(sync.last_success_at, locale),
-                          synced: sync.synced ?? 0,
-                          disabled: (sync.disabled ?? 0) + (sync.removed ?? 0),
-                        })}
-                      </Typography>
-                    )}
-                    {sync.status === 'ok' && sync.kept_administrator && (
-                      <Typography variant="body2">
-                        {t('auth.sync.keptAdministrator', { name: sync.kept_administrator })}
-                      </Typography>
-                    )}
-                    {(sync.status === 'never' || sync.status === 'consent_required') && (
-                      <Typography variant="body2" color="text.secondary">{t('auth.sync.consentNeeded')}</Typography>
-                    )}
-                    {sync.status === 'error' && (
-                      <Alert severity="warning">{t('auth.sync.error', { message: sync.message ?? '' })}</Alert>
-                    )}
-                    {syncResult && (
-                      <Alert severity={syncResult.status === 'ok' ? 'success' : syncResult.status === 'already_running' ? 'info' : 'warning'}>
-                        {syncResult.status === 'ok'
-                          ? t('auth.sync.resultOk', { synced: syncResult.synced, disabled: syncResult.disabled + syncResult.removed })
-                          : syncResult.status === 'already_running'
-                          ? t('auth.sync.alreadyRunning')
-                          : syncResult.status === 'consent_required'
-                          ? t('auth.sync.consentNeeded')
-                          : t('auth.sync.error', { message: syncResult.message ?? '' })}
-                      </Alert>
-                    )}
-                    <Stack direction="row" spacing={2}>
-                      {canWritePersons && sync.status !== 'ok' && sync.consent_url && (
-                        <Button variant="contained" href={sync.consent_url} disabled={syncing}>
-                          {t('auth.sync.grantAccess')}
-                        </Button>
-                      )}
-                      {canWritePersons && (
-                        <Button variant="outlined" onClick={handleSyncNow} disabled={syncing || disconnecting}>
-                          {syncing ? t('auth.sync.syncing') : t('auth.sync.syncNow')}
-                        </Button>
-                      )}
-                    </Stack>
-                  </Stack>
-                )}
-              </Stack>
-            </CardContent>
-          </Card>
+                </Stack>
+              </SettingsSection>
+            )}
+          </Stack>
         )}
-      </Box>
+      </SettingsPage>
       {summary && (
         <KanapDialog
           open={disconnectOpen}

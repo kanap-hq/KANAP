@@ -2308,8 +2308,12 @@
       "ownPassword": "Ihr neues Passwort"
     },
     "entra": {
+      "appMissing": "Die Microsoft-Anwendung dieser Installation ist nicht eingerichtet",
       "connected": "Verbunden",
-      "disconnectedDescription": "Single Sign-On ist für diesen Arbeitsbereich nicht verbunden.",
+      "connectedSince": "Verbunden seit {{date}}",
+      "connectedTo": "Verbunden mit {{domain}}",
+      "connectedToSince": "Verbunden mit {{domain}} seit {{date}}",
+      "notConnected": "Nicht verbunden",
       "tenantId": "Mandant-ID",
       "title": "Microsoft Entra ID"
     },

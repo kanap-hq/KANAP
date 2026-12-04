@@ -2308,8 +2308,12 @@
       "ownPassword": "Su nueva contraseña"
     },
     "entra": {
+      "appMissing": "La aplicación de Microsoft de esta instalación no está configurada",
       "connected": "Conectado",
-      "disconnectedDescription": "El inicio de sesión único no está conectado para este espacio de trabajo.",
+      "connectedSince": "Conectado desde el {{date}}",
+      "connectedTo": "Conectado a {{domain}}",
+      "connectedToSince": "Conectado a {{domain}} desde el {{date}}",
+      "notConnected": "No conectado",
       "tenantId": "ID del espacio de trabajo",
       "title": "Microsoft Entra ID"
     },

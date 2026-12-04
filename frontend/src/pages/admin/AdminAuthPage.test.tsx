@@ -3,16 +3,25 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
+import { KanapDialogProvider } from '../../components/design';
 import AdminAuthPage from './AdminAuthPage';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 
 // `t` names the key and the values it was given, so the test reads which sentence is shown.
-const t = vi.hoisted(() => (key: string, options?: Record<string, unknown>) =>
-  options?.name ? `${key} [${String(options.name)}]` : options?.count !== undefined ? `${key} (${String(options.count)})` : key);
-const features = vi.hoisted(() => ({ email: true }));
+const t = vi.hoisted(() => (key: string, options?: Record<string, unknown>) => {
+  if (options?.name) return `${key} [${String(options.name)}]`;
+  if (options?.count !== undefined) return `${key} (${String(options.count)})`;
+  // The status line of the card: the domain and the day it was given, empty when not given.
+  if (key.startsWith('auth.entra.') && (options?.domain !== undefined || options?.date !== undefined)) {
+    return `${key} [${String(options.domain ?? '')}|${String(options.date ?? '')}]`;
+  }
+  return key;
+});
+const features = vi.hoisted(() => ({ email: true, sso: true }));
+const tenant = vi.hoisted(() => ({ isPlatformHost: false }));
 // The reader's rights: every level by default (an Administrator), or the levels listed.
 const auth = vi.hoisted(() => {
   const state = {
@@ -32,18 +41,18 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t, i18n: { language: 'en', resolvedLanguage: 'en' } }),
 }));
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => auth }));
-vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ isPlatformHost: false }) }));
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => tenant }));
 vi.mock('../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 vi.mock('../../api', () => ({ default: api }));
-vi.mock('../../components/PageHeader', () => ({ default: () => null }));
-vi.mock('../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features: features } }) }));
+vi.mock('../../components/history/SettingsHistoryButton', () => ({ SettingsHistoryButton: () => null }));
+vi.mock('../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features } }) }));
 
-function settings(directorySync: Record<string, unknown>) {
+function settings(directorySync: Record<string, unknown>, metadata: Record<string, unknown> | null = null) {
   return {
     sso_provider: 'entra',
     entra_tenant_id: 'directory',
     sso_enabled: true,
-    entra_metadata: null,
+    entra_metadata: metadata,
     directory_sync: {
       status: 'ok',
       message: null,
@@ -59,29 +68,98 @@ function settings(directorySync: Record<string, unknown>) {
   };
 }
 
+const NOT_CONNECTED = { sso_provider: 'none', entra_tenant_id: null, sso_enabled: false, entra_metadata: null, directory_sync: null, disconnect: null };
+
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const tree = () => (
     <ThemeProvider theme={createAppTheme('light')}>
-      <QueryClientProvider client={client}>
-        <MemoryRouter><AdminAuthPage /></MemoryRouter>
-      </QueryClientProvider>
+      <KanapDialogProvider>
+        <QueryClientProvider client={client}>
+          <MemoryRouter><AdminAuthPage /></MemoryRouter>
+        </QueryClientProvider>
+      </KanapDialogProvider>
     </ThemeProvider>
   );
   const view = render(tree());
   return { ...view, rerenderPage: () => view.rerender(tree()) };
 }
 
-describe('AdminAuthPage directory sync report', () => {
-  beforeEach(() => {
-    api.get.mockReset();
-    api.post.mockReset();
+function button(name: string): HTMLButtonElement {
+  return screen.getByRole('button', { name }) as HTMLButtonElement;
+}
+
+beforeEach(() => {
+  api.get.mockReset();
+  api.post.mockReset();
+  features.email = true;
+  features.sso = true;
+  tenant.isPlatformHost = false;
+  auth.dataAccess = null;
+  auth.rights = null;
+});
+
+afterEach(() => {
+  auth.rights = null;
+});
+
+describe('AdminAuthPage status line', () => {
+  it('names the domain and the day of the connection', async () => {
+    api.get.mockResolvedValue({ data: settings({}, { display_name: 'Alice Martin', primary_domain: 'contoso.com', connected_at: '2026-11-12T10:00:00Z' }) });
+    renderPage();
+    expect(await screen.findByText('auth.entra.connectedToSince [contoso.com|12 Nov 2026]')).toBeTruthy();
+    expect((screen.getByLabelText('auth.entra.tenantId') as HTMLInputElement).value).toBe('directory');
+    expect(screen.getByLabelText('auth.entra.tenantId').hasAttribute('readonly')).toBe(true);
   });
 
+  it('says what is known of a connection made before the domain and the day were kept', async () => {
+    api.get.mockResolvedValue({ data: settings({}, null) });
+    renderPage();
+    expect(await screen.findByText('auth.entra.connected')).toBeTruthy();
+    expect(screen.queryByText(/undefined/)).toBeNull();
+  });
+
+  it('says the day alone when the domain is unknown, and the domain alone when the day is', async () => {
+    api.get.mockResolvedValue({ data: settings({}, { connected_at: '2026-11-12T10:00:00Z' }) });
+    const first = renderPage();
+    expect(await screen.findByText('auth.entra.connectedSince [|12 Nov 2026]')).toBeTruthy();
+    first.unmount();
+    api.get.mockResolvedValue({ data: settings({}, { primary_domain: 'contoso.com', connected_at: 'not a date' }) });
+    renderPage();
+    expect(await screen.findByText('auth.entra.connectedTo [contoso.com|]')).toBeTruthy();
+  });
+
+  it('says a workspace not connected is not, and offers Connect alone', async () => {
+    api.get.mockResolvedValue({ data: NOT_CONNECTED });
+    renderPage();
+    expect(await screen.findByText('auth.entra.notConnected')).toBeTruthy();
+    expect(button('auth.actions.connect').disabled).toBe(false);
+    for (const name of ['auth.actions.testSignIn', 'auth.actions.disconnect']) {
+      expect(screen.queryByRole('button', { name }), name).toBeNull();
+    }
+    expect(screen.queryByLabelText('auth.entra.tenantId')).toBeNull();
+    expect(screen.queryByText('auth.sync.title')).toBeNull();
+  });
+
+  it('says the installation lost its Microsoft application, and keeps only Disconnect', async () => {
+    features.sso = false;
+    // Without the application the server gives no sync state.
+    api.get.mockResolvedValue({ data: { ...settings({}, { primary_domain: 'contoso.com' }), directory_sync: null, disconnect: { keep_password: 1, need_password: 0, password_required: false } } });
+    renderPage();
+    expect(await screen.findByText('auth.entra.appMissing')).toBeTruthy();
+    for (const name of ['auth.actions.reconnect', 'auth.actions.connect', 'auth.actions.testSignIn', 'auth.sync.syncNow']) {
+      expect(screen.queryByRole('button', { name }), name).toBeNull();
+    }
+    expect(screen.queryByText('auth.sync.title')).toBeNull();
+    expect(button('auth.actions.disconnect').disabled).toBe(false);
+  });
+});
+
+describe('AdminAuthPage directory sync report', () => {
   it('names the administrator the last sync kept active', async () => {
     api.get.mockResolvedValue({ data: settings({ kept_administrator: 'Alice Martin' }) });
     renderPage();
-    expect(await screen.findByText('auth.sync.keptAdministrator [Alice Martin]')).toBeTruthy();
+    expect(await screen.findByText('auth.sync.lastSynced auth.sync.keptAdministrator [Alice Martin]')).toBeTruthy();
   });
 
   it('shows no such line when nobody was kept', async () => {
@@ -102,26 +180,18 @@ describe('AdminAuthPage directory sync report', () => {
     expect(await screen.findByText('auth.sync.alreadyRunning')).toBeTruthy();
     expect(screen.queryByText(/auth\.sync\.error/)).toBeNull();
   });
+
+  it('runs Sync now without a confirmation', async () => {
+    api.get.mockResolvedValue({ data: settings({}) });
+    api.post.mockResolvedValue({ data: { status: 'ok', synced: 5, disabled: 1, removed: 0 } });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'auth.sync.syncNow' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/admin/auth/directory-sync', {}));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });
 
 describe('AdminAuthPage disconnect', () => {
-  beforeEach(() => {
-    api.get.mockReset();
-    api.post.mockReset();
-    features.email = true;
-    auth.dataAccess = null;
-  });
-
-  it('shows none of the actions to an administrator whose data access is limited', async () => {
-    auth.dataAccess = { mode: 'limited' };
-    api.get.mockResolvedValue({ data: { ...settings({}), disconnect: { keep_password: 1, need_password: 0, password_required: false } } });
-    renderPage();
-    expect(await screen.findByText('auth.entra.connected')).toBeTruthy();
-    for (const name of ['auth.actions.reconnect', 'auth.actions.testSignIn', 'auth.actions.disconnect', 'auth.sync.syncNow']) {
-      expect(screen.queryByRole('button', { name }), name).toBeNull();
-    }
-  });
-
   function connected(disconnect: Record<string, unknown>) {
     return { ...settings({}), disconnect };
   }
@@ -174,7 +244,7 @@ describe('AdminAuthPage disconnect', () => {
   it('reads the settings again after a refusal: a workspace disconnected meanwhile shows as such', async () => {
     api.get
       .mockResolvedValueOnce({ data: connected({ keep_password: 2, need_password: 0, password_required: false }) })
-      .mockResolvedValue({ data: { ...settings({}), sso_provider: 'none', sso_enabled: false, entra_tenant_id: null, disconnect: null } });
+      .mockResolvedValue({ data: NOT_CONNECTED });
     api.post.mockRejectedValue({ response: { status: 409, data: { code: 'SSO_NOT_CONNECTED' } } });
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'auth.actions.disconnect' }));
@@ -182,6 +252,7 @@ describe('AdminAuthPage disconnect', () => {
     fireEvent.click(buttons[buttons.length - 1]);
     await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryAllByRole('button', { name: 'auth.actions.disconnect' })).toHaveLength(0));
+    expect(screen.getByText('auth.entra.notConnected')).toBeTruthy();
   });
 
   it('points to the administrator reset when the installation sends no e-mail', async () => {
@@ -195,50 +266,59 @@ describe('AdminAuthPage disconnect', () => {
 });
 
 describe('AdminAuthPage rights', () => {
-  beforeEach(() => {
-    api.get.mockReset();
-    api.post.mockReset();
-    auth.dataAccess = null;
-    auth.rights = null;
-  });
-
-  const ACTIONS = ['auth.actions.reconnect', 'auth.actions.testSignIn', 'auth.actions.disconnect', 'auth.sync.syncNow', 'auth.sync.grantAccess'];
+  const INACTIVE = ['auth.actions.reconnect', 'auth.actions.testSignIn', 'auth.actions.disconnect', 'auth.sync.syncNow', 'auth.sync.grantAccess'];
 
   function withConsent() {
-    return { ...settings({ status: 'consent_required', consent_url: 'https://login.example.test/adminconsent' }), disconnect: { keep_password: 1, need_password: 0, password_required: false } };
+    return { ...settings({ status: 'consent_required', consent_url: null }), disconnect: { keep_password: 1, need_password: 0, password_required: false } };
   }
 
-  it('shows the state to an organization reader, with none of the five actions', async () => {
+  it('shows an organization reader every element, inactive', async () => {
     auth.rights = { organization: 'reader', users: 'admin' };
     api.get.mockResolvedValue({ data: withConsent() });
     renderPage();
-    expect(await screen.findByText('auth.entra.connected')).toBeTruthy();
-    expect(screen.getByText('auth.sync.consentNeeded')).toBeTruthy();
-    for (const name of ACTIONS) expect(screen.queryByRole('button', { name }), name).toBeNull();
+    expect(await screen.findByText('auth.sync.consentNeeded')).toBeTruthy();
+    for (const name of INACTIVE) expect(button(name).disabled, name).toBe(true);
     expect(screen.queryByRole('link', { name: 'auth.sync.grantAccess' })).toBeNull();
+    expect(screen.getByLabelText('auth.entra.tenantId').hasAttribute('readonly')).toBe(true);
   });
 
   // Connect, Reconnect and the consent lead to a sync, which writes persons: as Sync and Disconnect,
-  // they need users:admin too.
-  it('shows the state to an organization administrator without users:admin, with none of the five actions', async () => {
+  // they need users:admin too. Disconnect and Sync now are drawn only for who administers users.
+  it('shows an organization administrator without users:admin the connection inactive, without Disconnect and Sync now', async () => {
     auth.rights = { organization: 'admin' };
     api.get.mockResolvedValue({ data: withConsent() });
     renderPage();
-    expect(await screen.findByText('auth.entra.connected')).toBeTruthy();
-    expect(screen.getByText('auth.sync.consentNeeded')).toBeTruthy();
-    for (const name of ACTIONS) expect(screen.queryByRole('button', { name }), name).toBeNull();
-    expect(screen.queryByRole('link', { name: 'auth.sync.grantAccess' })).toBeNull();
+    expect(await screen.findByText('auth.sync.consentNeeded')).toBeTruthy();
+    for (const name of ['auth.actions.reconnect', 'auth.actions.testSignIn', 'auth.sync.grantAccess']) {
+      expect(button(name).disabled, name).toBe(true);
+    }
+    for (const name of ['auth.actions.disconnect', 'auth.sync.syncNow']) {
+      expect(screen.queryByRole('button', { name }), name).toBeNull();
+    }
   });
 
-  it('gives the five actions to an organization administrator who also administers users', async () => {
-    auth.rights = { organization: 'admin', users: 'admin' };
-    api.get.mockResolvedValue({ data: withConsent() });
+  it('shows an administrator whose data access is limited neither Disconnect nor Sync now', async () => {
+    auth.dataAccess = { mode: 'limited' };
+    api.get.mockResolvedValue({ data: { ...settings({}), disconnect: { keep_password: 1, need_password: 0, password_required: false } } });
     renderPage();
-    expect(await screen.findByRole('button', { name: 'auth.actions.reconnect' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'auth.actions.testSignIn' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'auth.sync.grantAccess' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'auth.actions.disconnect' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'auth.sync.syncNow' })).toBeTruthy();
+    expect(await screen.findByText('auth.entra.connected')).toBeTruthy();
+    for (const name of ['auth.actions.disconnect', 'auth.sync.syncNow']) {
+      expect(screen.queryByRole('button', { name }), name).toBeNull();
+    }
+    for (const name of ['auth.actions.reconnect', 'auth.actions.testSignIn']) {
+      expect(button(name).disabled, name).toBe(true);
+    }
+  });
+
+  it('gives every action to an organization administrator who also administers users', async () => {
+    auth.rights = { organization: 'admin', users: 'admin' };
+    api.get.mockResolvedValue({ data: { ...withConsent(), directory_sync: { ...withConsent().directory_sync, consent_url: 'https://login.example.test/adminconsent' } } });
+    renderPage();
+    expect((await screen.findByRole('button', { name: 'auth.actions.reconnect' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(button('auth.actions.testSignIn').disabled).toBe(false);
+    expect(screen.getByRole('link', { name: 'auth.sync.grantAccess' }).getAttribute('href')).toBe('https://login.example.test/adminconsent');
+    expect(button('auth.actions.disconnect').disabled).toBe(false);
+    expect(button('auth.sync.syncNow').disabled).toBe(false);
   });
 
   it('refuses the page to users:admin alone, without reading the settings', async () => {
@@ -248,18 +328,38 @@ describe('AdminAuthPage rights', () => {
     expect(api.get).not.toHaveBeenCalled();
   });
 
-  // The hooks run before the refusal: a right that arrives between two renders changes nothing in
-  // their order (a real useQuery).
-  it('opens once the right arrives, with the same hooks', async () => {
-    auth.rights = { users: 'admin' };
-    api.get.mockResolvedValue({ data: settings({}) });
-    const { rerenderPage } = renderPage();
+  it('refuses the page on the platform host, without reading the settings', async () => {
+    tenant.isPlatformHost = true;
+    renderPage();
     expect(await screen.findByText('forbidden.title')).toBeTruthy();
-    auth.rights = { organization: 'reader' };
-    rerenderPage();
-    expect(await screen.findByText('auth.sync.lastSynced')).toBeTruthy();
-    auth.rights = { users: 'admin' };
-    rerenderPage();
-    expect(await screen.findByText('forbidden.title')).toBeTruthy();
+    expect(api.get).not.toHaveBeenCalled();
+  });
+
+  // The hooks run before the refusal: a right or a host that changes between two renders changes
+  // nothing in their order (a real useQuery; React would throw on a different hook count).
+  it('opens and closes as the right or the host changes, with the same hooks', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      auth.rights = { users: 'admin' };
+      api.get.mockResolvedValue({ data: settings({}) });
+      const { rerenderPage } = renderPage();
+      expect(await screen.findByText('forbidden.title')).toBeTruthy();
+      auth.rights = { organization: 'reader' };
+      rerenderPage();
+      expect(await screen.findByText('auth.sync.lastSynced')).toBeTruthy();
+      tenant.isPlatformHost = true;
+      rerenderPage();
+      expect(await screen.findByText('forbidden.title')).toBeTruthy();
+      tenant.isPlatformHost = false;
+      rerenderPage();
+      expect(await screen.findByText('auth.sync.lastSynced')).toBeTruthy();
+      auth.rights = { users: 'admin' };
+      rerenderPage();
+      expect(await screen.findByText('forbidden.title')).toBeTruthy();
+      const hookErrors = errors.mock.calls.filter((call) => /hook/i.test(String(call[0])));
+      expect(hookErrors).toEqual([]);
+    } finally {
+      errors.mockRestore();
+    }
   });
 });
