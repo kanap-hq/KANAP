@@ -49,8 +49,9 @@ export function matchCatalogAliases<T extends { code?: unknown; label?: unknown;
   return options.filter((option) => (option.shippedLabels ?? []).some((label) => normalizeAlias(label) === key));
 }
 
+/** A name as compared with what a person writes: case aside, a run of white space read as one space. Accents count. */
 export function normalizeAlias(value: unknown): string {
-  return String(value ?? '').trim().toLowerCase();
+  return String(value ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
 /** Slug of a name: accents stripped, lowercase, non-alphanumerics folded to `_`. Empty when nothing usable remains. */
