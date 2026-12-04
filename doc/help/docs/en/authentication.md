@@ -24,7 +24,7 @@ Connect Kadratis to your Microsoft Entra ID tenant for SSO:
 
 The **Microsoft Entra ID** card shows its state on the right:
 
-- **Connected to contoso.com since 12 Nov 2026**: the domain of the account that made the connection, and the day it was made. For a connection made before Kadratis kept them, the line gives only what is known, down to **Connected**. The card also shows the **Directory (tenant) ID**, read-only.
+- **Connected to Contoso (contoso.com) since 12 Nov 2026**: the name of the Microsoft directory, the domain of the account that made the connection, and the day it was made. Without the name (Microsoft did not give it), the line gives the domain; **Reconnect** fills it in. For a connection made before Kadratis kept them, the line gives only what is known, down to **Connected**. The card also shows the **Directory (tenant) ID**, read-only.
 - **Not connected**: local authentication only.
 - **The Microsoft application of this installation is not configured**: the workspace is connected, but the installation no longer has its Microsoft application (see [Microsoft Entra SSO](on-premise/sso-entra.md)). Microsoft sign-in and the directory sync stop, and **Disconnect** is the only action left.
 

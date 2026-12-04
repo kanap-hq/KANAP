@@ -274,7 +274,9 @@ export class EntraController {
     }
 
     if (mode === 'setup') {
-      await this.handleSetupCallback(tenantId, tenant.slug, tid, claims, req, res);
+      // The directory's name for the Authentication page; none when Microsoft does not answer in time.
+      const directoryName = await this.entra.fetchOrganizationName(accessToken);
+      await this.handleSetupCallback(tenantId, tenant.slug, tid, claims, req, res, directoryName);
       return;
     }
 
@@ -667,6 +669,7 @@ export class EntraController {
     claims: any,
     req: any,
     res: Response,
+    directoryName: string | null = null,
   ) {
     await withTenant(this.dataSource, tenantId, async (manager) => {
       // A connection changes the directory sign-ins check: it waits for the sign-ins in progress.
@@ -678,7 +681,9 @@ export class EntraController {
           entra_tenant_id: entraTenantId,
           sso_enabled: true as any,
           entra_metadata: {
+            // `display_name` is the person who connected; `directory_name` the directory's own name.
             ...(claims?.name ? { display_name: claims.name } : {}),
+            ...(directoryName ? { directory_name: directoryName } : {}),
             ...(claims?.email || claims?.preferred_username
               ? { primary_domain: String(claims.email || claims.preferred_username).split('@')[1] || null }
               : {}),

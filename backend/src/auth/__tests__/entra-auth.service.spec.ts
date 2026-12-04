@@ -293,7 +293,32 @@ async function testStateNamesTheWorkspaceBySealedReference() {
   });
 }
 
+/**
+ * The directory's name at the connection: `organization.displayName`, read with the sign-in token
+ * and a short wait; any failure (a refusal, no answer in time) gives no name instead of an error.
+ */
+async function testOrganizationNameIsReadWithAShortWaitAndNeverFails() {
+  const service = createService();
+  const calls: Array<{ url: string; token: string; timeoutMs?: number }> = [];
+  (service as any).logger = { warn: () => undefined };
+  (service as any).fetchJsonWithAuth = async (url: string, _label: string, token: string, timeoutMs?: number) => {
+    calls.push({ url, token, timeoutMs });
+    return { value: [{ displayName: '  Contoso  ' }] };
+  };
+  assert.equal(await service.fetchOrganizationName('token-1'), 'Contoso');
+  assert.equal(calls[0].url, 'https://graph.microsoft.com/v1.0/organization?$select=displayName');
+  assert.equal(calls[0].token, 'token-1');
+  assert.ok(calls[0].timeoutMs !== undefined && calls[0].timeoutMs > 0 && calls[0].timeoutMs <= 5000, 'a short wait');
+
+  (service as any).fetchJsonWithAuth = async () => { throw new Error('Graph /organization timed out'); };
+  assert.equal(await service.fetchOrganizationName('token-1'), null, 'no answer in time: no name');
+  (service as any).fetchJsonWithAuth = async () => ({ value: [{ displayName: '' }] });
+  assert.equal(await service.fetchOrganizationName('token-1'), null, 'an empty name: no name');
+  assert.equal(await service.fetchOrganizationName(null), null, 'no token: no call');
+}
+
 async function run() {
+  await testOrganizationNameIsReadWithAShortWaitAndNeverFails();
   await testBuildAuthorizationUrlEmbedsNonceInSignedState();
   await testVerifyStateRequiresTheStatePurposeMarker();
   await testLoginHandoffKeepsItsOwnMarkerAndKey();

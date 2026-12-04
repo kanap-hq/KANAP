@@ -99,6 +99,8 @@ type GraphProfile = DirectoryProfile;
 /** Fields KANAP reads from a Graph user. accountEnabled needs application permissions. */
 const GRAPH_ME_SELECT = 'id,givenName,surname,displayName,jobTitle,businessPhones,mobilePhone,department,companyName,preferredLanguage';
 const GRAPH_USERS_SELECT = `${GRAPH_ME_SELECT},accountEnabled`;
+/** The wait for the directory's name at the connection: past it, the connection is kept without the name. */
+const ORGANIZATION_NAME_TIMEOUT_MS = 3000;
 /** Reporting line, id only: the manager is matched to a KANAP user by object id. */
 const GRAPH_MANAGER_EXPAND = encodeURIComponent('manager($select=id)');
 
@@ -173,7 +175,7 @@ export class EntraAuthService {
     });
   }
 
-  private async fetchJsonWithAuth<T>(urlString: string, label: string, accessToken: string): Promise<T> {
+  private async fetchJsonWithAuth<T>(urlString: string, label: string, accessToken: string, timeoutMs?: number): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       try {
         const url = new URL(urlString);
@@ -204,6 +206,7 @@ export class EntraAuthService {
           },
         );
         req.on('error', (err) => reject(err));
+        if (timeoutMs) req.setTimeout(timeoutMs, () => req.destroy(new Error(`${label} timed out`)));
         req.end();
       } catch (err) {
         reject(err);
@@ -605,6 +608,27 @@ export class EntraAuthService {
       accessToken,
       'debug',
     );
+  }
+
+  /**
+   * The name of the directory (`organization.displayName`), read with the sign-in token: User.Read
+   * may read it. A short wait, and null on any failure: the name never holds up a connection.
+   */
+  async fetchOrganizationName(accessToken: string | null | undefined, timeoutMs = ORGANIZATION_NAME_TIMEOUT_MS): Promise<string | null> {
+    if (!accessToken) return null;
+    try {
+      const body = await this.fetchJsonWithAuth<{ value?: Array<{ displayName?: unknown }> }>(
+        'https://graph.microsoft.com/v1.0/organization?$select=displayName',
+        'Graph /organization',
+        accessToken,
+        timeoutMs,
+      );
+      const name = body?.value?.[0]?.displayName;
+      return typeof name === 'string' && name.trim() ? name.trim() : null;
+    } catch (err: any) {
+      this.logger.warn(`Graph organization name fetch failed: ${err?.message || err}`);
+      return null;
+    }
   }
 
   /**

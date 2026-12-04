@@ -14,9 +14,9 @@ const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 const t = vi.hoisted(() => (key: string, options?: Record<string, unknown>) => {
   if (options?.name) return `${key} [${String(options.name)}]`;
   if (options?.count !== undefined) return `${key} (${String(options.count)})`;
-  // The status line of the card: the domain and the day it was given, empty when not given.
-  if (key.startsWith('auth.entra.') && (options?.domain !== undefined || options?.date !== undefined)) {
-    return `${key} [${String(options.domain ?? '')}|${String(options.date ?? '')}]`;
+  // The status line of the card: the directory and the day it was given, empty when not given.
+  if (key.startsWith('auth.entra.') && (options?.directory !== undefined || options?.date !== undefined)) {
+    return `${key} [${String(options.directory ?? '')}|${String(options.date ?? '')}]`;
   }
   return key;
 });
@@ -106,12 +106,19 @@ afterEach(() => {
 });
 
 describe('AdminAuthPage status line', () => {
-  it('names the domain and the day of the connection', async () => {
+  it('names the directory, its domain and the day of the connection, never the person who made it', async () => {
+    api.get.mockResolvedValue({ data: settings({}, { display_name: 'Alice Martin', directory_name: 'Contoso', primary_domain: 'contoso.com', connected_at: '2026-11-12T10:00:00Z' }) });
+    renderPage();
+    expect(await screen.findByText('auth.entra.connectedToSince [Contoso (contoso.com)|12 Nov 2026]')).toBeTruthy();
+    expect(screen.queryByText(/Alice Martin/)).toBeNull();
+    expect((screen.getByLabelText('auth.entra.tenantId') as HTMLInputElement).value).toBe('directory');
+    expect(screen.getByLabelText('auth.entra.tenantId').hasAttribute('readonly')).toBe(true);
+  });
+
+  it('says the domain and the day when Microsoft gave no directory name', async () => {
     api.get.mockResolvedValue({ data: settings({}, { display_name: 'Alice Martin', primary_domain: 'contoso.com', connected_at: '2026-11-12T10:00:00Z' }) });
     renderPage();
     expect(await screen.findByText('auth.entra.connectedToSince [contoso.com|12 Nov 2026]')).toBeTruthy();
-    expect((screen.getByLabelText('auth.entra.tenantId') as HTMLInputElement).value).toBe('directory');
-    expect(screen.getByLabelText('auth.entra.tenantId').hasAttribute('readonly')).toBe(true);
   });
 
   it('says what is known of a connection made before the domain and the day were kept', async () => {

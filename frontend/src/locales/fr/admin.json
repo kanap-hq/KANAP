@@ -2312,8 +2312,8 @@
       "appMissing": "L'application Microsoft de cette installation n'est pas configurée",
       "connected": "Connecté",
       "connectedSince": "Connecté depuis le {{date}}",
-      "connectedTo": "Connecté à {{domain}}",
-      "connectedToSince": "Connecté à {{domain}} depuis le {{date}}",
+      "connectedTo": "Connecté à {{directory}}",
+      "connectedToSince": "Connecté à {{directory}} depuis le {{date}}",
       "notConnected": "Non connecté",
       "tenantId": "Identifiant du répertoire (tenant)",
       "title": "Microsoft Entra ID"

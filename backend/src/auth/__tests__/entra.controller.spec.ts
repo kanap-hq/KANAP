@@ -946,7 +946,55 @@ async function testFailedRoundTripIsLoggedWithoutAddresses() {
   }
 }
 
+/**
+ * The connection keeps the directory's name read from Microsoft beside the person's name, and is
+ * made the same when the name could not be read (no `directory_name`).
+ */
+async function testSetupKeepsTheDirectoryNameWhenMicrosoftGivesIt() {
+  for (const directoryName of ['Contoso', null]) {
+    const patches: any[] = [];
+    let redirected = '';
+    const { dataSource } = createMockDataSource({ findOne: async () => null });
+    const controller = new EntraController(
+      {
+        peekState: () => ({ mode: 'setup', tenantId: 'tenant-1' }),
+        handleCallback: async () => ({
+          mode: 'setup', tenantId: 'tenant-1', redirectTo: '/', accessToken: 'token-1',
+          claims: { tid: 'directory-1', name: 'Alice Martin', email: 'alice@contoso.com' },
+        }),
+        fetchOrganizationName: async (token: string) => {
+          assert.equal(token, 'token-1');
+          return directoryName;
+        },
+      } as any,
+      {
+        findById: async (id: string) => ({ id, slug: 'alpha', sso_provider: 'none', entra_tenant_id: null }),
+        updateTenant: async (_id: string, patch: any) => { patches.push(patch); },
+      } as any,
+      {} as any,
+      {} as any,
+      dataSource as any,
+      { log: async () => undefined } as any,
+      {} as any,
+      fakeDirectorySync(managerSyncCalls) as any,
+      securityEvents as any,
+    );
+    await controller.callback(
+      { ...browser, query: { code: 'c', state: 's' } },
+      { cookie: () => undefined, redirect: (url: string) => { redirected = url; } } as any,
+    );
+    assert.match(redirected, /\/admin\/auth\?setup=success$/, String(directoryName));
+    assert.equal(patches.length, 1, 'the connection is saved');
+    assert.equal(patches[0].entra_tenant_id, 'directory-1');
+    assert.equal(patches[0].entra_metadata.display_name, 'Alice Martin', 'the person who connected');
+    assert.equal(patches[0].entra_metadata.primary_domain, 'contoso.com');
+    if (directoryName) assert.equal(patches[0].entra_metadata.directory_name, 'Contoso');
+    else assert.equal('directory_name' in patches[0].entra_metadata, false, 'no name when Microsoft did not give it');
+  }
+}
+
 async function run() {
+  await withEnv({ APP_ENV: 'development', NODE_ENV: undefined }, testSetupKeepsTheDirectoryNameWhenMicrosoftGivesIt);
   // A local development host keeps the redirect on that host in development mode only
   // (common/url.ts); the other modes are covered in common/__tests__/app-links.spec.ts.
   await withEnv({ APP_ENV: 'development', NODE_ENV: undefined }, testHandleLoginCallbackRedirectsToTenantSessionHandoff);

@@ -51,7 +51,10 @@ type AuthSettings = {
   sso_provider: 'none' | 'entra' | string;
   entra_tenant_id: string | null;
   sso_enabled: boolean;
-  /** Kept on the return from Microsoft: `primary_domain`, `connected_at` (absent on older connections). */
+  /**
+   * Kept on the return from Microsoft: `directory_name` (the directory's name), `primary_domain`,
+   * `connected_at`; each may be absent (an older connection, Microsoft not answering in time).
+   */
   entra_metadata: Record<string, any> | null;
   directory_sync: DirectorySyncInfo | null;
   disconnect?: DisconnectSummary | null;
@@ -68,20 +71,27 @@ function isConnected(settings: AuthSettings | undefined | null): boolean {
   return settings?.sso_provider === 'entra' && !!settings.entra_tenant_id;
 }
 
+function metadataText(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
 /**
  * The card's status line. The installation without its Microsoft application wins; a connection
- * names the domain and the day it was made, each only when the server kept it.
+ * names the directory ("Contoso (contoso.com)", its name or its domain alone) and the day it was
+ * made, each only when the server kept it.
  */
 function entraStatus(settings: AuthSettings, appConfigured: boolean, t: Translate, locale: string): ConnectionStatus {
   if (!appConfigured) return { tone: 'danger', text: t('auth.entra.appMissing') };
   if (!isConnected(settings)) return { tone: 'neutral', text: t('auth.entra.notConnected') };
   const metadata = settings.entra_metadata ?? {};
-  const domain = typeof metadata.primary_domain === 'string' ? metadata.primary_domain.trim() : '';
+  const name = metadataText(metadata.directory_name);
+  const domain = metadataText(metadata.primary_domain);
+  const directory = name && domain ? `${name} (${domain})` : name || domain;
   const date = typeof metadata.connected_at === 'string'
     ? formatShortInstantDate(metadata.connected_at, locale, { year: 'always' })
     : '';
-  const key = domain && date ? 'connectedToSince' : domain ? 'connectedTo' : date ? 'connectedSince' : 'connected';
-  return { tone: 'success', text: t(`auth.entra.${key}`, { ...(domain ? { domain } : {}), ...(date ? { date } : {}) }) };
+  const key = directory && date ? 'connectedToSince' : directory ? 'connectedTo' : date ? 'connectedSince' : 'connected';
+  return { tone: 'success', text: t(`auth.entra.${key}`, { ...(directory ? { directory } : {}), ...(date ? { date } : {}) }) };
 }
 
 export default function AdminAuthPage() {
