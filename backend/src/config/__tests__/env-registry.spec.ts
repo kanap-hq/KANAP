@@ -513,7 +513,7 @@ function testConfigurationReference() {
     assert.ok(rows.every(({ cells }) => cells.length === 3), `${language}: three columns`);
     for (const variable of example) {
       const row = rows.find(({ first }) => first.startsWith(`\`${variable.name}\``))!;
-      assert.equal(row.cells[1], referenceDescription(variable, language).replace(/\|/g, '\\|'), `${language}: ${variable.name} description`);
+      assert.equal(row.cells[1], tableCell(referenceDescription(variable, language)), `${language}: ${variable.name} description`);
       if (variable.screen) assert.ok(row.cells[1].includes(`**${settingsPagePath(variable.screen, language)}**`), `${language}: ${variable.name} names its page`);
       if (variable.takesEffect === 'immediate' || variable.takesEffect === 'next-run') {
         assert.ok(row.cells[1].includes(ENV_LABELS.pages.reference.takesEffect[variable.takesEffect][language]!), `${language}: ${variable.name} says when a change applies`);
@@ -534,7 +534,7 @@ function testSettingsMap() {
     assert.equal(rows.filter(({ first }) => first !== words.columns.page[language]).length, listed.length, `${language}: one row per page`);
     for (const page of listed) {
       const scope = pageScope(page)!;
-      const mine = rows.filter(({ first }) => first === pageCell(page, language).replace(/\|/g, '\\|'));
+      const mine = rows.filter(({ first }) => first === tableCell(pageCell(page, language)));
       assert.equal(mine.length, 1, `${language}: ${page.id} once`);
       assert.equal(mine[0].cells.length, 4, `${language}: four columns`);
       assert.ok(mine[0].first.includes(`**${page.label[language]}**`) && page.menu[language].every((item) => mine[0].first.includes(item)), `${language}: ${page.id} with its menu path in one cell`);
