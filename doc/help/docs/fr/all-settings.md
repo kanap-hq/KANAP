@@ -40,3 +40,5 @@ La liste ne montre que les pages que vos rôles vous permettent d'ouvrir, exacte
 - Sur l'hôte de la plateforme, la liste ne contient que les pages de l'installation et de la plateforme.
 
 Rien ne se modifie depuis cette page : elle mène seulement aux pages où les paramètres se règlent.
+
+[Où se règle quoi](settings-map.md) liste les mêmes pages dans ce manuel, avec leurs réglages et le droit qu'il faut pour les modifier.

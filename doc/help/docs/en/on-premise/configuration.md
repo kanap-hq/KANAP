@@ -1,6 +1,6 @@
 # On-premise configuration
 
-This guide covers the environment variables of an on-premise installation.
+This guide covers the environment variables of an on-premise installation. [Configuration reference](configuration-reference.md) lists every variable, with its default and when a change applies.
 A full template is available at `infra/.env.onprem.example`. Copy it to `.env` in the repository root and make it readable by its owner only (`chmod 600 .env`): it holds every secret of the installation.
 
 A change to `.env` takes effect when the API container is created again. Run this after every change:

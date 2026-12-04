@@ -9,6 +9,7 @@ Kadratis can be deployed on-premise in **single-tenant mode**. You provide your 
 - **[AI-assisted installation](installation-ai.md):** One-prompt installation using a coding AI agent
 - **[Configuration](configuration.md):** Environment variables reference, start-up log lines, background jobs, firewall rules
 - **[Configuration file](configuration-file.md):** The values Kadratis read at start and where each one comes from, in the application
+- **[Configuration reference](configuration-reference.md):** Every variable of the `.env` file, with its default and when a change applies
 - **[Operations](operations.md):** Versions and upgrades, backup and restore, monitoring, troubleshooting
 - **[Microsoft Entra SSO](sso-entra.md):** Optional single sign-on with Microsoft Entra ID
 

@@ -15,12 +15,29 @@ import {
   MANUAL_BLOCK_START,
   ONPREM_EXAMPLE_FILE,
   manualConfigurationFile,
+  manualReferenceFile,
+  referenceDescription,
+  referenceFormerNames,
+  referenceSections,
+  renderConfigurationReference,
   renderEnvReferenceFiles,
   renderManualBlock,
   renderOnPremExample,
   runEnvReferenceCommand,
   sectionVariables,
 } from '../env-registry-render';
+import { markdownTable, tableCell } from '../markdown-table';
+import {
+  SETTINGS_PAGES,
+  describeRuleForManual,
+  manualLink,
+  manualSettingsMapFile,
+  pageScope,
+  renderSettingsMap,
+  pageCell,
+  settingsPagePath,
+} from '../settings-map-render';
+import { parseHelpPage } from '../../ai/ai-help-manual.service';
 import { backendPath } from '../../common/__tests__/backend-root';
 import { INSTALLATION_DOMAINS } from '../../installation/installation-domains';
 import { SETTINGS_ENCRYPTION_SECRET_FORMER_VARIABLE, SETTINGS_ENCRYPTION_SECRET_VARIABLE } from '../../installation/settings-encryption-secret';
@@ -448,6 +465,102 @@ function testCommand() {
   }
 }
 
+/** The first cell of each row of the tables of a page, under the `## ` heading it sits in. */
+function tableRows(page: string): { heading: string; first: string; cells: string[] }[] {
+  let heading = '';
+  const rows: { heading: string; first: string; cells: string[] }[] = [];
+  for (const line of page.split('\n')) {
+    if (line.startsWith('## ')) heading = line.slice(3);
+    if (!line.startsWith('| ') || /^\|---/.test(line)) continue;
+    const cells = line.slice(2, -2).split(/(?<!\\) \| /);
+    rows.push({ heading, first: cells[0], cells });
+  }
+  return rows;
+}
+
+/** A Markdown table cell holds one line, with its column separators escaped. */
+function testTableCells() {
+  assert.equal(tableCell('a | b\nc'), 'a \\| b c');
+  assert.equal(tableCell('already \\| escaped'), 'already \\| escaped');
+  assert.deepEqual(markdownTable(['A', 'B'], [['x|y', 'two\nlines']]), ['| A | B |', '|---|---|', '| x\\|y | two lines |']);
+}
+
+/** The configuration reference: each variable of the example once, each former name once, no secret value. */
+function testConfigurationReference() {
+  const example = referenceSections().flatMap(({ variables }) => variables);
+  const former = referenceFormerNames().map(({ variable }) => variable.name);
+  assert.deepEqual(former.sort(), ['AI_SETTINGS_ENCRYPTION_SECRET', 'PUBLIC_APP_URL', 'SMTP_PASS'], 'the former names an installation on your own servers may use');
+  for (const { variable, replacedBy } of referenceFormerNames()) assert.ok(replacedBy?.aliases.includes(variable.name), `${variable.name} names what replaces it`);
+  // Every variable an operator of an installation sets is on the page, or the registry says why the example leaves it out.
+  for (const variable of ENV_REGISTRY.filter((entry) => entry.kind === 'operator' && entry.modes.includes('onprem') && !entry.family)) {
+    assert.ok(example.includes(variable) || (variable.example.state === 'absent' && variable.example.why), `${variable.name} is on the reference page`);
+  }
+  for (const language of ENV_LANGUAGES) {
+    const page = renderConfigurationReference(language);
+    const rows = tableRows(page);
+    const names = rows.map(({ first }) => /^`([A-Z][A-Z0-9_*]*)`/.exec(first)?.[1]).filter((name): name is string => !!name);
+    assert.deepEqual(names, [...example.map((variable) => variable.name), ...referenceFormerNames().map(({ variable }) => variable.name)], `${language}: each variable once, in the order of the example, then the former names`);
+    const headings = page.split('\n').filter((line) => line.startsWith('## ')).map((line) => line.slice(3));
+    assert.deepEqual(headings, [...referenceSections().map(({ section }) => ENV_LABELS.pages.reference.sections[section.id][language]), ENV_LABELS.pages.reference.deprecated.title[language]], `${language}: the sections of the example, in their order`);
+    for (const variable of ENV_REGISTRY.filter((entry) => entry.secret || entry.credentialsInValue)) {
+      const value = variable.example.state === 'absent' ? '' : variable.example.value;
+      if (value) assert.ok(!page.includes(value), `${language}: no value of ${variable.name}`);
+      const row = rows.find(({ first }) => first.startsWith(`\`${variable.name}\``));
+      if (!row || variable.kind === 'deprecated') continue;
+      assert.ok(row.first.endsWith(`(${ENV_LABELS.pages.reference.secret[language]})`), `${language}: ${variable.name} is marked secret`);
+      assert.ok(!row.cells[2].includes('`'), `${language}: ${variable.name} shows no literal default`);
+    }
+    assert.ok(rows.every(({ cells }) => cells.length === 3), `${language}: three columns`);
+    for (const variable of example) {
+      const row = rows.find(({ first }) => first.startsWith(`\`${variable.name}\``))!;
+      assert.equal(row.cells[1], referenceDescription(variable, language).replace(/\|/g, '\\|'), `${language}: ${variable.name} description`);
+      if (variable.screen) assert.ok(row.cells[1].includes(`**${settingsPagePath(variable.screen, language)}**`), `${language}: ${variable.name} names its page`);
+      if (variable.takesEffect === 'immediate' || variable.takesEffect === 'next-run') {
+        assert.ok(row.cells[1].includes(ENV_LABELS.pages.reference.takesEffect[variable.takesEffect][language]!), `${language}: ${variable.name} says when a change applies`);
+      }
+      if (variable.takesEffect === 'first-start' && language === 'en') assert.match(row.cells[1], /first start/, `${variable.name}: its description says it is read at the first start`);
+    }
+    assert.ok(page.includes(ENV_LABELS.pages.reference.takesEffect.restart[language]!), `${language}: the page states the usual moment once`);
+  }
+}
+
+/** "Where each setting lives": each page of the registry but the platform's once, under its scope, with a link that leads somewhere. */
+function testSettingsMap() {
+  const listed = SETTINGS_PAGES.pages.filter((page) => pageScope(page) !== null);
+  assert.deepEqual(SETTINGS_PAGES.pages.filter((page) => pageScope(page) === null).map((page) => page.id).sort(), SETTINGS_PAGES.pages.filter((page) => page.id.startsWith('platform.')).map((page) => page.id).sort(), 'only the platform pages are left out');
+  for (const language of ENV_LANGUAGES) {
+    const words = ENV_LABELS.pages.settingsMap;
+    const rows = tableRows(renderSettingsMap(language, readRepo));
+    assert.equal(rows.filter(({ first }) => first !== words.columns.page[language]).length, listed.length, `${language}: one row per page`);
+    for (const page of listed) {
+      const scope = pageScope(page)!;
+      const mine = rows.filter(({ first }) => first === pageCell(page, language).replace(/\|/g, '\\|'));
+      assert.equal(mine.length, 1, `${language}: ${page.id} once`);
+      assert.equal(mine[0].cells.length, 4, `${language}: four columns`);
+      assert.ok(mine[0].first.includes(`**${page.label[language]}**`) && page.menu[language].every((item) => mine[0].first.includes(item)), `${language}: ${page.id} with its menu path in one cell`);
+      assert.equal(mine[0].heading, words.scopes[scope][language], `${language}: ${page.id} under its scope`);
+      const link = /\]\(([^)#]+)(?:#([^)]+))?\)$/.exec(mine[0].cells[3]);
+      assert.ok(link, `${language}: ${page.id} links to the manual`);
+      const target = `doc/help/docs/${language}/${link[1]}`;
+      assert.ok(fs.existsSync(path.join(REPO_ROOT, target)), `${language}: ${page.id} links to ${target}, which exists`);
+      if (link[2]) {
+        const sections = parseHelpPage(language, link[1].replace(/\.md$/, ''), readRepo(target)).sections.map((section) => section.id);
+        assert.ok(sections.includes(link[2]), `${language}: ${page.id} links to the section ${link[2]} of ${target}`);
+      }
+    }
+  }
+  // A section the page does not have stops the command, naming the page.
+  assert.throws(() => manualLink({ page: 'my-account', section: 'No such section' }, 'fr', readRepo), /doc\/help\/docs\/en\/my-account\.md has no section/);
+  // A change of the registry the page was not written from makes it differ.
+  const renamed: typeof SETTINGS_PAGES = { ...SETTINGS_PAGES, pages: SETTINGS_PAGES.pages.map((page) => (page.id === 'org.users' ? { ...page, label: { ...page.label, en: 'People' } } : page)) };
+  assert.notEqual(renderSettingsMap('en', readRepo, renamed), readRepo(manualSettingsMapFile('en')), 'a change of the registry makes the page differ');
+  // The words of a rule, nested groups in parentheses, access to all data last.
+  assert.equal(
+    describeRuleForManual({ kind: 'allOf', rules: [{ kind: 'fullDataAccess' }, { kind: 'anyOf', rules: [{ kind: 'level', resource: 'budget', level: 'admin' }, { kind: 'administrator' }] }] }, 'onprem', 'en'),
+    '(Budget: Admin or the Administrator role) and access to all data',
+  );
+}
+
 const FORBIDDEN: [RegExp, string][] = [
   [/Plaid/, 'Plaid (the assistant is Kad)'],
   [/\bKANAP\b/, 'KANAP outside an identifier (the product is Kadratis)'],
@@ -496,13 +609,24 @@ function testTexts() {
   assertCleanText(renderOnPremExample(), ONPREM_EXAMPLE_FILE);
   for (const language of ENV_LANGUAGES) assertCleanText(renderManualBlock(language), `block ${language}`);
   assertCleanText(readRepo('backend/.env.example'), 'backend/.env.example');
+  // The fixed texts of the two manual pages: every leaf in the four languages.
+  const pageTexts = (node: unknown, where: string): void => {
+    if (node && typeof node === 'object' && 'en' in node) need(node as Partial<Record<string, string>>, where);
+    else for (const [key, child] of Object.entries(node as Record<string, unknown>)) pageTexts(child, `${where}.${key}`);
+  };
+  pageTexts(ENV_LABELS.pages, 'pages');
+  for (const section of ENV_EXAMPLE_SECTIONS) need(ENV_LABELS.pages.reference.sections[section.id], `pages.reference.sections.${section.id}`);
+  for (const language of ENV_LANGUAGES) {
+    assertCleanText(renderConfigurationReference(language), manualReferenceFile(language));
+    assertCleanText(renderSettingsMap(language, readRepo), manualSettingsMapFile(language));
+  }
   // Last, so that the checks above run while translations are pending.
   assert.equal(missing.length, 0, `${missing.length} texts of env-registry.labels.json lack a language, first: ${missing.slice(0, 5).join(', ')}`);
 }
 
 function run(): void {
   const failures: string[] = [];
-  for (const test of [testCoverage, testRegistryShape, testProducedFiles, testCommand, testTexts]) {
+  for (const test of [testCoverage, testRegistryShape, testProducedFiles, testCommand, testTableCells, testConfigurationReference, testSettingsMap, testTexts]) {
     try {
       test();
     } catch (error) {

@@ -15,7 +15,7 @@
 //
 // Glossary and nav labels: a translated page is listed when a term of its language changed since
 // its last commit (glossary.json, or the language's nav.json) and the page still contains the
-// former wording. Added and removed terms need no work, nor a wording another term still uses.
+// former wording outside code. Added and removed terms need no work, nor a wording another term still uses.
 //
 // Not covered: a translated page edited alone (a typo) after an English change that was never
 // translated counts as up to date.
@@ -61,6 +61,22 @@ function navLabels(json, prefix = '', out = {}) {
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const contains = (page, term) => new RegExp(`(?<![\\p{L}\\p{N}])${escape(term)}(?![\\p{L}\\p{N}])`, 'iu').test(page);
+
+// The wording of a page: code blocks and code spans hold identifiers (a `tenants` table), which a
+// renamed label does not change.
+function wording(page) {
+  let fence = null;
+  const lines = page.split('\n').filter((line) => {
+    const mark = /^\s*(`{3,}|~{3,})/.exec(line);
+    if (mark) {
+      if (!fence) fence = mark[1][0];
+      else if (mark[1][0] === fence) fence = null;
+      return false;
+    }
+    return !fence;
+  });
+  return lines.join('\n').replace(/(`+)[\s\S]*?\1/g, '');
+}
 
 export function translationStatus(root) {
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20 });
@@ -139,7 +155,7 @@ export function translationStatus(root) {
       if (commits.length > 0 || dirty.has(english)) {
         status.stale.push({ locale, page, commits: dirty.has(english) ? ['uncommitted', ...commits] : commits });
       }
-      const text = readFileSync(join(root, target), 'utf8');
+      const text = wording(readFileSync(join(root, target), 'utf8'));
       for (const source of sources(locale)) {
         const terms = changedTerms(from, source).filter((term) => contains(text, term.from));
         if (terms.length > 0) status.terms.push({ locale, page, source: source.source, terms });

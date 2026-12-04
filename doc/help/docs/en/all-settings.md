@@ -40,3 +40,5 @@ The list shows only the pages you can open with your roles, exactly as the menus
 - On the platform host, the list holds the installation and platform pages only.
 
 Nothing is changed from this page: it only leads to the pages where the settings are made.
+
+[Where each setting lives](settings-map.md) lists the same pages in this manual, with their settings and the right needed to change them.

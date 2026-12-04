@@ -1,6 +1,6 @@
 # Fichier de configuration
 
-La page Fichier de configuration montre les variables d'environnement de l'installation, d'où vient chaque valeur et, quand elle n'est pas secrète, la valeur. Elle répond à « quelle valeur Kadratis utilise-t-il ? » sans ouvrir le serveur. La page est en lecture seule.
+La page Fichier de configuration montre les variables d'environnement de l'installation, d'où vient chaque valeur et, quand elle n'est pas secrète, la valeur. Elle répond à « quelle valeur Kadratis utilise-t-il ? » sans ouvrir le serveur. La page est en lecture seule. La [Référence de la configuration](configuration-reference.md) décrit chaque variable.
 
 ## Où la trouver
 

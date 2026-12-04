@@ -9,6 +9,7 @@ Kadratis puede desplegarse on-premise en **modo de un solo espacio de trabajo** 
 - **[Instalación asistida por IA](installation-ai.md):** instalación con un solo prompt mediante un agente de programación con IA
 - **[Configuración](configuration.md):** referencia de las variables de entorno, líneas de arranque, trabajos en segundo plano y reglas de cortafuegos
 - **[Archivo de configuración](configuration-file.md):** los valores que Kadratis leyó al iniciar y el origen de cada uno, en la aplicación
+- **[Referencia de la configuración](configuration-reference.md):** cada variable del archivo `.env`, con su valor predeterminado y el momento en que se aplica un cambio
 - **[Operaciones](operations.md):** versiones y actualizaciones, copia de seguridad y restauración, monitorización y solución de problemas
 - **[SSO con Microsoft Entra](sso-entra.md):** inicio de sesión único opcional con Microsoft Entra ID
 

@@ -23,7 +23,7 @@ Son los cinco pasos del mosaico **Sus cinco primeros pasos** de la página de in
 
 **Panorama IT > Aplicaciones**
 
-**Qué hacer.** Importe la lista de sus aplicaciones, o créelas una a una.
+**Qué hacer.** Importe la lista de sus aplicaciones o créelas una a una.
 
 - **Importar un archivo.** Haga clic en **Importar** y luego en **Descargar un ejemplo**: un libro con algunas aplicaciones y lo que admite cada columna. Rellene las suyas e **importe** el archivo.
 - **Crear una aplicación.** Haga clic en **Nueva aplicación**, escriba su nombre en el título y pulse Intro. Rellene el panel de propiedades y haga clic en **Listo**. **Cancelar** la descarta.

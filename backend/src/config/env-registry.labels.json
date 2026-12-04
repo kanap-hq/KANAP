@@ -295,5 +295,109 @@
     "AI_AGENT_VISION_MAX_IMAGE_BYTES": { "en": "the value stored for the installation, else 20971520 (20 MiB)", "fr": "la valeur enregistrée pour l'installation, sinon 20971520 (20 Mio)", "de": "der für die Installation gespeicherte Wert, sonst 20971520 (20 MiB)", "es": "el valor guardado para la instalación; si no, 20971520 (20 MiB)" },
     "STRIPE_API_VERSION": { "en": "the version the code is written for", "fr": "la version pour laquelle le code est écrit", "de": "die Version, für die der Code geschrieben ist", "es": "la versión para la que está escrito el código" },
     "TRIAL_MAIL_FOUNDER_ADDRESS": { "en": "the address built into the code", "fr": "l'adresse inscrite dans le code", "de": "die im Code hinterlegte Adresse", "es": "la dirección incluida en el código" }
+  },
+  "pages": {
+    "reference": {
+      "title": { "en": "Configuration reference", "fr": "Référence de la configuration", "de": "Konfigurationsreferenz", "es": "Referencia de la configuración" },
+      "intro": {
+        "en": "This page lists every variable you can set in the `.env` file of an installation on your own servers. The variables are grouped by subject, in the order of the full example on the [Configuration](configuration.md) page, which explains how to choose the values. In the application, the [Configuration file](configuration-file.md) page shows the values in use and where each one comes from.",
+        "fr": "Cette page liste chaque variable que vous pouvez définir dans le fichier `.env` d'une installation sur vos propres serveurs. Les variables sont regroupées par sujet, dans l'ordre de l'exemple complet de la page [Configuration](configuration.md), qui explique comment choisir les valeurs. Dans l'application, la page [Fichier de configuration](configuration-file.md) montre les valeurs en vigueur et l'origine de chacune.",
+        "de": "Diese Seite listet jede Variable auf, die Sie in der Datei `.env` einer Installation auf Ihren eigenen Servern setzen können. Die Variablen sind nach Thema gruppiert, in der Reihenfolge des vollständigen Beispiels der Seite [Konfiguration](configuration.md), die erklärt, wie Sie die Werte wählen. In der Anwendung zeigt die Seite [Konfigurationsdatei](configuration-file.md) die verwendeten Werte und woher jeder stammt.",
+        "es": "Esta página enumera cada variable que puede definir en el archivo `.env` de una instalación en sus propios servidores. Las variables se agrupan por tema, en el orden del ejemplo completo de la página [Configuración](configuration.md), que explica cómo elegir los valores. En la aplicación, la página [Archivo de configuración](configuration-file.md) muestra los valores en uso y de dónde procede cada uno."
+      },
+      "notes": {
+        "en": "The description says when a change applies at another moment. A secret variable holds a key or a password: its value never appears here. When a page of Kadratis also offers the setting, the description names it. A value set in the file wins: the page then shows it read only.",
+        "fr": "La description dit quand un changement s'applique à un autre moment. Une variable secrète contient une clé ou un mot de passe : sa valeur n'apparaît jamais ici. Quand une page de Kadratis propose aussi le réglage, la description la nomme. Une valeur définie dans le fichier l'emporte : la page l'affiche alors en lecture seule.",
+        "de": "Die Beschreibung nennt es, wenn eine Änderung zu einem anderen Zeitpunkt wirkt. Eine geheime Variable enthält einen Schlüssel oder ein Passwort: Ihr Wert erscheint hier nie. Bietet auch eine Seite von Kadratis die Einstellung an, nennt die Beschreibung diese Seite. Ein in der Datei gesetzter Wert hat Vorrang: Die Seite zeigt ihn dann schreibgeschützt.",
+        "es": "La descripción indica cuándo un cambio se aplica en otro momento. Una variable secreta contiene una clave o una contraseña: su valor nunca aparece aquí. Cuando una página de Kadratis también ofrece el ajuste, la descripción la nombra. Un valor definido en el archivo prevalece: la página lo muestra entonces en solo lectura."
+      },
+      "columns": {
+        "variable": { "en": "Variable", "fr": "Variable", "de": "Variable", "es": "Variable" },
+        "description": { "en": "Description", "fr": "Description", "de": "Beschreibung", "es": "Descripción" },
+        "default": { "en": "Default", "fr": "Valeur par défaut", "de": "Standardwert", "es": "Valor predeterminado" }
+      },
+      "secret": { "en": "secret", "fr": "secret", "de": "geheim", "es": "secreto" },
+      "screen": { "en": "Also set on the page {page}.", "fr": "Aussi réglable sur la page {page}.", "de": "Auch auf der Seite {page} einstellbar.", "es": "También se ajusta en la página {page}." },
+      "takesEffect": {
+        "restart": { "en": "A change in the file applies when the API container is recreated.", "fr": "Un changement dans le fichier s'applique à la recréation du conteneur de l'API.", "de": "Eine Änderung in der Datei wirkt beim Neuerstellen des API-Containers.", "es": "Un cambio en el archivo se aplica al recrear el contenedor de la API." },
+        "immediate": { "en": "A value set on the page applies at once.", "fr": "Une valeur réglée sur la page s'applique aussitôt.", "de": "Ein auf der Seite gesetzter Wert gilt sofort.", "es": "Un valor definido en la página se aplica de inmediato." },
+        "next-run": { "en": "A value set on the page applies at the next run.", "fr": "Une valeur réglée sur la page s'applique à la prochaine exécution.", "de": "Ein auf der Seite gesetzter Wert gilt beim nächsten Lauf.", "es": "Un valor definido en la página se aplica en la próxima ejecución." }
+      },
+      "sections": {
+        "deployment-mode": { "en": "Deployment mode", "fr": "Mode de déploiement", "de": "Bereitstellungsmodus", "es": "Modo de despliegue" },
+        "tenant": { "en": "Workspace", "fr": "Espace de travail", "de": "Arbeitsbereich", "es": "Espacio de trabajo" },
+        "admin": { "en": "First administrator", "fr": "Premier administrateur", "de": "Erster Administrator", "es": "Primer administrador" },
+        "security": { "en": "Secrets and token keys", "fr": "Secrets et clés des jetons", "de": "Geheimnisse und Token-Schlüssel", "es": "Secretos y claves de los tokens" },
+        "run-mode": { "en": "Run mode", "fr": "Mode d'exécution", "de": "Betriebsmodus", "es": "Modo de ejecución" },
+        "app-url": { "en": "Application address", "fr": "Adresse de l'application", "de": "Adresse der Anwendung", "es": "Dirección de la aplicación" },
+        "cors": { "en": "CORS", "fr": "CORS", "de": "CORS", "es": "CORS" },
+        "client-address": { "en": "Client address behind the proxy", "fr": "Adresse du client derrière le proxy", "de": "Client-Adresse hinter dem Proxy", "es": "Dirección del cliente detrás del proxy" },
+        "database": { "en": "Database", "fr": "Base de données", "de": "Datenbank", "es": "Base de datos" },
+        "certificates": { "en": "Internal certificate authority", "fr": "Autorité de certification interne", "de": "Interne Zertifizierungsstelle", "es": "Autoridad de certificación interna" },
+        "storage": { "en": "Storage", "fr": "Stockage", "de": "Speicher", "es": "Almacenamiento" },
+        "email": { "en": "Email", "fr": "E-mail", "de": "E-Mail", "es": "Correo electrónico" },
+        "sso": { "en": "Microsoft Entra sign-in", "fr": "Connexion Microsoft Entra", "de": "Microsoft-Entra-Anmeldung", "es": "Inicio de sesión con Microsoft Entra" },
+        "technology-catalog": { "en": "Technology catalog", "fr": "Catalogue des technologies", "de": "Technologiekatalog", "es": "Catálogo de tecnologías" },
+        "vulnerabilities": { "en": "Vulnerabilities", "fr": "Vulnérabilités", "de": "Schwachstellen", "es": "Vulnerabilidades" },
+        "excel-imports": { "en": "Excel imports", "fr": "Imports Excel", "de": "Excel-Importe", "es": "Importaciones de Excel" },
+        "exchange-rates": { "en": "Exchange rates", "fr": "Taux de change", "de": "Wechselkurse", "es": "Tipos de cambio" },
+        "ai": { "en": "AI features", "fr": "Fonctions d'IA", "de": "KI-Funktionen", "es": "Funciones de IA" },
+        "ai-tuning": { "en": "AI limits", "fr": "Limites de l'IA", "de": "KI-Grenzen", "es": "Límites de la IA" },
+        "security-boundaries": { "en": "Outbound addresses and exports", "fr": "Adresses sortantes et exports", "de": "Ausgehende Adressen und Exporte", "es": "Direcciones salientes y exportaciones" },
+        "advanced": { "en": "Advanced", "fr": "Avancé", "de": "Erweitert", "es": "Avanzado" },
+        "start-up": { "en": "Start-up and migrations", "fr": "Démarrage et migrations", "de": "Start und Migrationen", "es": "Arranque y migraciones" },
+        "email-tuning": { "en": "Email queue", "fr": "File d'attente des e-mails", "de": "E-Mail-Warteschlange", "es": "Cola de correo" },
+        "capacity": { "en": "Capacity", "fr": "Capacité", "de": "Kapazität", "es": "Capacidad" },
+        "database-tuning": { "en": "Database connections", "fr": "Connexions à la base de données", "de": "Datenbankverbindungen", "es": "Conexiones a la base de datos" }
+      },
+      "deprecated": {
+        "title": { "en": "Former names", "fr": "Anciens noms", "de": "Frühere Namen", "es": "Nombres anteriores" },
+        "intro": { "en": "Kadratis still reads these former names. Rename each one to the variable that replaces it.", "fr": "Kadratis lit encore ces anciens noms. Renommez chacun avec le nom de la variable qui le remplace.", "de": "Kadratis liest diese früheren Namen weiterhin. Benennen Sie jeden in die Variable um, die ihn ersetzt.", "es": "Kadratis todavía lee estos nombres anteriores. Cambie cada uno por el nombre de la variable que lo sustituye." },
+        "formerName": { "en": "Former name", "fr": "Ancien nom", "de": "Früherer Name", "es": "Nombre anterior" },
+        "replacedBy": { "en": "Replaced by", "fr": "Remplacé par", "de": "Ersetzt durch", "es": "Sustituido por" }
+      }
+    },
+    "settingsMap": {
+      "title": { "en": "Where each setting lives", "fr": "Où se règle quoi", "de": "Wo welche Einstellung liegt", "es": "Dónde se ajusta cada parámetro" },
+      "intro": {
+        "en": "Settings live at four levels:\n\n- **My account**: what applies to you alone, such as your profile and your notifications.\n- **Modules**: the settings of one module, under its own menu, such as the budget columns or the portfolio scoring criteria.\n- **Administration**: what applies to the whole organization, such as users, roles and authentication.\n- **Installation**: what applies to the installation itself, such as email and scheduled tasks. On your own servers, the Administrator role with access to all data sets it. On the cloud service, the operator of the service does.\n\nThe [All settings](all-settings.md) page of the application leads to the same pages, filtered by your rights. The tables below give, for each page, its menu path, the settings it holds, the right needed to change them and the page of this manual that describes it.",
+        "fr": "Les paramètres se règlent à quatre niveaux :\n\n- **Mon compte** : ce qui ne concerne que vous, comme votre profil et vos notifications.\n- **Modules** : les paramètres d'un module, sous son propre menu, comme les colonnes budgétaires ou les critères d'évaluation du portefeuille.\n- **Administration** : ce qui vaut pour toute l'organisation, comme les utilisateurs, les rôles et l'authentification.\n- **Installation** : ce qui vaut pour l'installation elle-même, comme l'e-mail et les tâches planifiées. Sur vos propres serveurs, le rôle Administrateur avec accès à toutes les données les règle. Sur le service cloud, c'est l'exploitant du service.\n\nLa page [Tous les paramètres](all-settings.md) de l'application mène aux mêmes pages, filtrées selon vos droits. Les tables ci-dessous donnent, pour chaque page, son chemin de menu, les réglages qu'elle porte, le droit qu'il faut pour les modifier et la page de ce manuel qui la décrit.",
+        "de": "Einstellungen liegen auf vier Ebenen:\n\n- **Mein Konto**: was nur Sie betrifft, etwa Ihr Profil und Ihre Benachrichtigungen.\n- **Module**: die Einstellungen eines Moduls, unter seinem eigenen Menü, etwa die Budgetspalten oder die Bewertungskriterien des Portfolios.\n- **Administration**: was für die ganze Organisation gilt, etwa Benutzer, Rollen und Authentifizierung.\n- **Installation**: was für die Installation selbst gilt, etwa E-Mail und geplante Aufgaben. Auf Ihren eigenen Servern legt sie die Rolle Administrator mit Zugriff auf alle Daten fest. Im Cloud-Dienst tut es der Betreiber des Dienstes.\n\nDie Seite [Alle Einstellungen](all-settings.md) der Anwendung führt zu denselben Seiten, gefiltert nach Ihren Rechten. Die Tabellen unten nennen für jede Seite ihren Menüpfad, die Einstellungen, die sie enthält, das Recht, das zum Ändern nötig ist, und die Seite dieses Handbuchs, die sie beschreibt.",
+        "es": "Los parámetros se ajustan en cuatro niveles:\n\n- **Mi cuenta**: lo que solo le concierne a usted, como su perfil y sus notificaciones.\n- **Módulos**: los parámetros de un módulo, bajo su propio menú, como las columnas presupuestarias o los criterios de evaluación del portafolio.\n- **Administración**: lo que vale para toda la organización, como los usuarios, los roles y la autenticación.\n- **Instalación**: lo que vale para la propia instalación, como el correo electrónico y las tareas programadas. En sus propios servidores, los ajusta el rol Administrador con acceso a todos los datos. En el servicio en la nube, lo hace el operador del servicio.\n\nLa página [Toda la configuración](all-settings.md) de la aplicación lleva a las mismas páginas, filtradas según sus derechos. Las tablas siguientes indican, para cada página, su ruta de menú, los ajustes que contiene, el derecho necesario para modificarlos y la página de este manual que la describe."
+      },
+      "platformNote": {
+        "en": "The platform host of the cloud service has pages of its own, used by the operator of the service. They are not listed here.",
+        "fr": "L'hôte de la plateforme du service cloud a ses propres pages, qui servent à l'exploitant du service. Elles ne figurent pas ici.",
+        "de": "Der Plattform-Host des Cloud-Dienstes hat eigene Seiten, die der Betreiber des Dienstes nutzt. Sie sind hier nicht aufgeführt.",
+        "es": "El host de la plataforma del servicio en la nube tiene sus propias páginas, que usa el operador del servicio. No figuran aquí."
+      },
+      "scopes": {
+        "person": { "en": "My account", "fr": "Mon compte", "de": "Mein Konto", "es": "Mi cuenta" },
+        "module": { "en": "Modules", "fr": "Modules", "de": "Module", "es": "Módulos" },
+        "organization": { "en": "Administration", "fr": "Administration", "de": "Administration", "es": "Administración" },
+        "installation": { "en": "Installation", "fr": "Installation", "de": "Installation", "es": "Instalación" }
+      },
+      "columns": {
+        "page": { "en": "Page", "fr": "Page", "de": "Seite", "es": "Página" },
+        "settings": { "en": "Settings", "fr": "Réglages", "de": "Einstellungen", "es": "Ajustes" },
+        "right": { "en": "Right needed to change them", "fr": "Droit pour les modifier", "de": "Recht zum Ändern", "es": "Derecho para modificarlos" },
+        "manual": { "en": "Manual", "fr": "Manuel", "de": "Handbuch", "es": "Manual" }
+      },
+      "cloudOnly": { "en": "cloud only", "fr": "cloud seulement", "de": "nur Cloud", "es": "solo en la nube" },
+      "onpremOnly": { "en": "on-premise only", "fr": "sur site seulement", "de": "nur On-Premise", "es": "solo en local" },
+      "installationSetting": { "en": "installation", "fr": "installation", "de": "Installation", "es": "instalación" },
+      "rules": {
+        "signedIn": { "en": "any signed-in person", "fr": "toute personne connectée", "de": "jede angemeldete Person", "es": "cualquier persona con sesión iniciada" },
+        "administrator": { "en": "the Administrator role", "fr": "le rôle Administrateur", "de": "die Rolle Administrator", "es": "el rol Administrador" },
+        "platformAdmin": { "en": "a platform administrator", "fr": "un administrateur de la plateforme", "de": "ein Plattformadministrator", "es": "un administrador de la plataforma" },
+        "fullDataAccess": { "en": "access to all data", "fr": "l'accès à toutes les données", "de": "Zugriff auf alle Daten", "es": "acceso a todos los datos" },
+        "level": { "en": "{resource}: {level}", "fr": "{resource} : {level}", "de": "{resource}: {level}", "es": "{resource}: {level}" },
+        "and": { "en": "and", "fr": "et", "de": "und", "es": "y" },
+        "or": { "en": "or", "fr": "ou", "de": "oder", "es": "o" },
+        "aiAgentsInstance": { "en": "AI agents offered by the installation", "fr": "des agents IA proposés par l'installation", "de": "von der Installation angebotene KI-Agenten", "es": "agentes IA ofrecidos por la instalación" },
+        "libraryManage": { "en": "the right to manage the library, given on each library", "fr": "le droit de gérer la bibliothèque, donné sur chaque bibliothèque", "de": "das Recht, die Bibliothek zu verwalten, je Bibliothek vergeben", "es": "el derecho de gestionar la biblioteca, otorgado en cada biblioteca" },
+        "localPassword": { "en": "an account with a password of its own", "fr": "un compte avec son propre mot de passe", "de": "ein Konto mit eigenem Passwort", "es": "una cuenta con contraseña propia" }
+      }
+    }
   }
 }

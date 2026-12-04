@@ -9,6 +9,7 @@ Kadratis lässt sich On-Premise im **Single-Tenant-Modus** betreiben. Sie stelle
 - **[KI-gestützte Installation](installation-ai.md):** Installation mit einem einzigen Prompt durch einen KI-Coding-Agenten
 - **[Konfiguration](configuration.md):** Referenz der Umgebungsvariablen, Startzeilen im Protokoll, Hintergrundjobs, Firewall-Regeln
 - **[Konfigurationsdatei](configuration-file.md):** Die Werte, die Kadratis beim Start gelesen hat, und ihre Herkunft, in der Anwendung
+- **[Konfigurationsreferenz](configuration-reference.md):** Jede Variable der Datei `.env`, mit ihrem Standardwert und dem Zeitpunkt, zu dem eine Änderung wirkt
 - **[Betrieb](operations.md):** Versionen und Upgrades, Sicherung und Wiederherstellung, Monitoring, Fehlerbehebung
 - **[Microsoft Entra SSO](sso-entra.md):** Optionales Single Sign-On mit Microsoft Entra ID
 
