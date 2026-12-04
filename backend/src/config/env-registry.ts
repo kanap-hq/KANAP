@@ -696,9 +696,12 @@ export type EnvReferencePageTexts = {
   title: EnvText;
   intro: EnvText;
   notes: EnvText;
-  columns: Record<'variable' | 'description' | 'default' | 'takesEffect' | 'screen', EnvText>;
+  columns: Record<'variable' | 'description' | 'default', EnvText>;
   secret: EnvText;
-  takesEffect: Record<EnvTakesEffect, EnvText>;
+  /** The sentence that names the page that also sets a variable: `{page}` is its menu path. */
+  screen: EnvText;
+  /** The usual moment, said once, and the sentences of the values a page also sets. A first-start variable says it in its description. */
+  takesEffect: Record<Exclude<EnvTakesEffect, 'first-start'>, EnvText>;
   sections: Record<EnvExampleSectionId, EnvText>;
   deprecated: { title: EnvText; intro: EnvText; formerName: EnvText; replacedBy: EnvText };
 };

@@ -150,21 +150,35 @@ function referenceName(variable: EnvVariable, language: EnvLanguage): string {
   return `\`${variable.name}\`${isSecret(variable) ? ` (${envText(REFERENCE.secret, language)})` : ''}`;
 }
 
+/**
+ * The description, then when a change applies if not at the restart (the moment the page states
+ * once), then the page that also sets the variable.
+ */
+export function referenceDescription(variable: EnvVariable, language: EnvLanguage): string {
+  const description = envDescription(variable.name, language);
+  const parts = [/[.!?)]$/.test(description) ? description : `${description}.`];
+  // A first-start variable says it in its own description (checked by the spec).
+  if (variable.takesEffect === 'immediate' || variable.takesEffect === 'next-run') parts.push(envText(REFERENCE.takesEffect[variable.takesEffect], language));
+  if (variable.screen) parts.push(envText(REFERENCE.screen, language).replace('{page}', `**${settingsPagePath(variable.screen, language)}**`));
+  return parts.join(' ');
+}
+
 /** `on-premise/configuration-reference.md` in one language. */
 export function renderConfigurationReference(language: EnvLanguage): string {
   const words = (text: EnvText) => envText(text, language);
-  const header = (['variable', 'description', 'default', 'takesEffect', 'screen'] as const).map((column) => words(REFERENCE.columns[column]));
-  const lines = [`# ${words(REFERENCE.title)}`, '', REFERENCE_NOTE, '', words(REFERENCE.intro), '', words(REFERENCE.notes)];
+  const header = (['variable', 'description', 'default'] as const).map((column) => words(REFERENCE.columns[column]));
+  const lines = [
+    `# ${words(REFERENCE.title)}`, '', REFERENCE_NOTE, '', words(REFERENCE.intro), '',
+    `${words(REFERENCE.takesEffect.restart)} ${words(REFERENCE.notes)}`,
+  ];
   for (const { section, variables } of referenceSections()) {
     const note = envText(ENV_LABELS.sections[section.id]?.note, language);
     lines.push('', `## ${words(REFERENCE.sections[section.id])}`, '');
     if (note) lines.push(note, '');
     lines.push(...markdownTable(header, variables.map((variable) => [
       referenceName(variable, language),
-      envDescription(variable.name, language),
+      referenceDescription(variable, language),
       referenceDefault(variable, language),
-      variable.takesEffect ? words(REFERENCE.takesEffect[variable.takesEffect]) : '',
-      variable.screen ? settingsPagePath(variable.screen, language) : '',
     ])));
   }
   const former = referenceFormerNames();

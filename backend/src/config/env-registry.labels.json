@@ -306,24 +306,22 @@
         "es": "Esta página enumera cada variable que puede definir en el archivo `.env` de una instalación en sus propios servidores. Las variables se agrupan por tema, en el orden del ejemplo completo de la página [Configuración](configuration.md), que explica cómo elegir los valores. En la aplicación, la página [Archivo de configuración](configuration-file.md) muestra los valores en uso y de dónde procede cada uno."
       },
       "notes": {
-        "en": "A secret variable holds a key or a password: its value never appears here. When a page of Kadratis also offers the setting, the last column names that page. A value set in the file wins: the page then shows it read only.",
-        "fr": "Une variable secrète contient une clé ou un mot de passe : sa valeur n'apparaît jamais ici. Quand une page de Kadratis propose aussi le réglage, la dernière colonne la nomme. Une valeur définie dans le fichier l'emporte : la page l'affiche alors en lecture seule.",
-        "de": "Eine geheime Variable enthält einen Schlüssel oder ein Passwort: Ihr Wert erscheint hier nie. Bietet auch eine Seite von Kadratis die Einstellung an, nennt die letzte Spalte diese Seite. Ein in der Datei gesetzter Wert hat Vorrang: Die Seite zeigt ihn dann schreibgeschützt.",
-        "es": "Una variable secreta contiene una clave o una contraseña: su valor nunca aparece aquí. Cuando una página de Kadratis también ofrece el ajuste, la última columna la nombra. Un valor definido en el archivo prevalece: la página lo muestra entonces en solo lectura."
+        "en": "The description says when a change applies at another moment. A secret variable holds a key or a password: its value never appears here. When a page of Kadratis also offers the setting, the description names it. A value set in the file wins: the page then shows it read only.",
+        "fr": "La description dit quand un changement s'applique à un autre moment. Une variable secrète contient une clé ou un mot de passe : sa valeur n'apparaît jamais ici. Quand une page de Kadratis propose aussi le réglage, la description la nomme. Une valeur définie dans le fichier l'emporte : la page l'affiche alors en lecture seule.",
+        "de": "Die Beschreibung nennt es, wenn eine Änderung zu einem anderen Zeitpunkt wirkt. Eine geheime Variable enthält einen Schlüssel oder ein Passwort: Ihr Wert erscheint hier nie. Bietet auch eine Seite von Kadratis die Einstellung an, nennt die Beschreibung diese Seite. Ein in der Datei gesetzter Wert hat Vorrang: Die Seite zeigt ihn dann schreibgeschützt.",
+        "es": "La descripción indica cuándo un cambio se aplica en otro momento. Una variable secreta contiene una clave o una contraseña: su valor nunca aparece aquí. Cuando una página de Kadratis también ofrece el ajuste, la descripción la nombra. Un valor definido en el archivo prevalece: la página lo muestra entonces en solo lectura."
       },
       "columns": {
         "variable": { "en": "Variable", "fr": "Variable", "de": "Variable", "es": "Variable" },
         "description": { "en": "Description", "fr": "Description", "de": "Beschreibung", "es": "Descripción" },
-        "default": { "en": "Default", "fr": "Valeur par défaut", "de": "Standardwert", "es": "Valor predeterminado" },
-        "takesEffect": { "en": "Takes effect", "fr": "Prise d'effet", "de": "Wirksam", "es": "Entra en vigor" },
-        "screen": { "en": "Also set on", "fr": "Aussi réglable dans", "de": "Auch einstellbar unter", "es": "También se ajusta en" }
+        "default": { "en": "Default", "fr": "Valeur par défaut", "de": "Standardwert", "es": "Valor predeterminado" }
       },
       "secret": { "en": "secret", "fr": "secret", "de": "geheim", "es": "secreto" },
+      "screen": { "en": "Also set on the page {page}.", "fr": "Aussi réglable sur la page {page}.", "de": "Auch auf der Seite {page} einstellbar.", "es": "También se ajusta en la página {page}." },
       "takesEffect": {
-        "restart": { "en": "When the API container is recreated", "fr": "À la recréation du conteneur de l'API", "de": "Beim Neuerstellen des API-Containers", "es": "Al recrear el contenedor de la API" },
-        "first-start": { "en": "At the first start only", "fr": "Au premier démarrage seulement", "de": "Nur beim ersten Start", "es": "Solo en el primer arranque" },
-        "immediate": { "en": "File: when the API container is recreated. Page: at once.", "fr": "Fichier : à la recréation du conteneur de l'API. Page : aussitôt.", "de": "Datei: beim Neuerstellen des API-Containers. Seite: sofort.", "es": "Archivo: al recrear el contenedor de la API. Página: de inmediato." },
-        "next-run": { "en": "File: when the API container is recreated. Page: at the next run.", "fr": "Fichier : à la recréation du conteneur de l'API. Page : à la prochaine exécution.", "de": "Datei: beim Neuerstellen des API-Containers. Seite: beim nächsten Lauf.", "es": "Archivo: al recrear el contenedor de la API. Página: en la próxima ejecución." }
+        "restart": { "en": "A change in the file applies when the API container is recreated.", "fr": "Un changement dans le fichier s'applique à la recréation du conteneur de l'API.", "de": "Eine Änderung in der Datei wirkt beim Neuerstellen des API-Containers.", "es": "Un cambio en el archivo se aplica al recrear el contenedor de la API." },
+        "immediate": { "en": "A value set on the page applies at once.", "fr": "Une valeur réglée sur la page s'applique aussitôt.", "de": "Ein auf der Seite gesetzter Wert gilt sofort.", "es": "Un valor definido en la página se aplica de inmediato." },
+        "next-run": { "en": "A value set on the page applies at the next run.", "fr": "Une valeur réglée sur la page s'applique à la prochaine exécution.", "de": "Ein auf der Seite gesetzter Wert gilt beim nächsten Lauf.", "es": "Un valor definido en la página se aplica en la próxima ejecución." }
       },
       "sections": {
         "deployment-mode": { "en": "Deployment mode", "fr": "Mode de déploiement", "de": "Bereitstellungsmodus", "es": "Modo de despliegue" },

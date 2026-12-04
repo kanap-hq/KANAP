@@ -6,6 +6,13 @@
   padding: 0.5em 1em;
 }
 
+/* A name in code in the first column of a table (a variable, a permission) never breaks */
+.md-typeset table:not([class]) td:first-child code {
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
 /* Permission codes styling */
 .md-typeset code {
   background-color: var(--md-code-bg-color);

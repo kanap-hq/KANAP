@@ -16,6 +16,7 @@ import {
   ONPREM_EXAMPLE_FILE,
   manualConfigurationFile,
   manualReferenceFile,
+  referenceDescription,
   referenceFormerNames,
   referenceSections,
   renderConfigurationReference,
@@ -509,10 +510,17 @@ function testConfigurationReference() {
       assert.ok(row.first.endsWith(`(${ENV_LABELS.pages.reference.secret[language]})`), `${language}: ${variable.name} is marked secret`);
       assert.ok(!row.cells[2].includes('`'), `${language}: ${variable.name} shows no literal default`);
     }
-    for (const variable of example.filter((entry) => entry.screen)) {
+    assert.ok(rows.every(({ cells }) => cells.length === 3), `${language}: three columns`);
+    for (const variable of example) {
       const row = rows.find(({ first }) => first.startsWith(`\`${variable.name}\``))!;
-      assert.equal(row.cells[4], settingsPagePath(variable.screen!, language), `${language}: ${variable.name} names its page`);
+      assert.equal(row.cells[1], referenceDescription(variable, language).replace(/\|/g, '\\|'), `${language}: ${variable.name} description`);
+      if (variable.screen) assert.ok(row.cells[1].includes(`**${settingsPagePath(variable.screen, language)}**`), `${language}: ${variable.name} names its page`);
+      if (variable.takesEffect === 'immediate' || variable.takesEffect === 'next-run') {
+        assert.ok(row.cells[1].includes(ENV_LABELS.pages.reference.takesEffect[variable.takesEffect][language]!), `${language}: ${variable.name} says when a change applies`);
+      }
+      if (variable.takesEffect === 'first-start' && language === 'en') assert.match(row.cells[1], /first start/, `${variable.name}: its description says it is read at the first start`);
     }
+    assert.ok(page.includes(ENV_LABELS.pages.reference.takesEffect.restart[language]!), `${language}: the page states the usual moment once`);
   }
 }
 

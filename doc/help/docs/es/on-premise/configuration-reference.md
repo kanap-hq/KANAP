@@ -4,285 +4,285 @@
 
 Esta página enumera cada variable que puede definir en el archivo `.env` de una instalación en sus propios servidores. Las variables se agrupan por tema, en el orden del ejemplo completo de la página [Configuración](configuration.md), que explica cómo elegir los valores. En la aplicación, la página [Archivo de configuración](configuration-file.md) muestra los valores en uso y de dónde procede cada uno.
 
-Una variable secreta contiene una clave o una contraseña: su valor nunca aparece aquí. Cuando una página de Kadratis también ofrece el ajuste, la última columna la nombra. Un valor definido en el archivo prevalece: la página lo muestra entonces en solo lectura.
+Un cambio en el archivo se aplica al recrear el contenedor de la API. La descripción indica cuándo un cambio se aplica en otro momento. Una variable secreta contiene una clave o una contraseña: su valor nunca aparece aquí. Cuando una página de Kadratis también ofrece el ajuste, la descripción la nombra. Un valor definido en el archivo prevalece: la página lo muestra entonces en solo lectura.
 
 ## Modo de despliegue
 
-| Variable | Descripción | Valor predeterminado | Entra en vigor | También se ajusta en |
-|---|---|---|---|---|
-| `DEPLOYMENT_MODE` | single-tenant para una instalación en sus propios servidores, multi-tenant para la nube. Cualquier otro valor detiene la API. | `multi-tenant` | Al recrear el contenedor de la API |  |
+| Variable | Descripción | Valor predeterminado |
+|---|---|---|
+| `DEPLOYMENT_MODE` | single-tenant para una instalación en sus propios servidores, multi-tenant para la nube. Cualquier otro valor detiene la API. | `multi-tenant` |
 
 ## Espacio de trabajo
 
 Defínalas antes del primer arranque.
 
-| Variable | Descripción | Valor predeterminado | Entra en vigor | También se ajusta en |
-|---|---|---|---|---|
-| `DEFAULT_TENANT_SLUG` | Nombre corto del espacio de trabajo que sirve una instalación single-tenant. Cambiarlo después crea un segundo espacio de trabajo, vacío. | `default` | Al recrear el contenedor de la API |  |
-| `DEFAULT_TENANT_NAME` | Nombre de su organización en el primer arranque. Cámbielo después en la página Personalización de la administración. | `My Organization` | Solo en el primer arranque |  |
-| `DEFAULT_TENANT_LANGUAGE` | Idioma de las dimensiones analíticas con las que empieza el espacio de trabajo (en, fr, de o es), leído solo en el primer arranque. | `en` | Solo en el primer arranque |  |
+| Variable | Descripción | Valor predeterminado |
+|---|---|---|
+| `DEFAULT_TENANT_SLUG` | Nombre corto del espacio de trabajo que sirve una instalación single-tenant. Cambiarlo después crea un segundo espacio de trabajo, vacío. | `default` |
+| `DEFAULT_TENANT_NAME` | Nombre de su organización en el primer arranque. Cámbielo después en la página Personalización de la administración. | `My Organization` |
+| `DEFAULT_TENANT_LANGUAGE` | Idioma de las dimensiones analíticas con las que empieza el espacio de trabajo (en, fr, de o es), leído solo en el primer arranque. | `en` |
 
 ## Primer administrador
 
 No cambian nada mientras exista un administrador activo. Sustituya la contraseña de ejemplo por un valor propio de 12 caracteres o más.
 
-| Variable | Descripción | Valor predeterminado | Entra en vigor | También se ajusta en |
-|---|---|---|---|---|
-| `ADMIN_EMAIL` | Correo de la primera cuenta de administrador, creada en el primer arranque, y creada o restablecida en un arranque posterior cuando no queda ningún administrador activo. |  | Al recrear el contenedor de la API |  |
-| `ADMIN_PASSWORD` (secreto) | Contraseña de la primera cuenta de administrador, de 12 caracteres o más, definida cuando la cuenta se crea o no tiene ninguna. Con un valor de ejemplo, la API avisa en cada arranque hasta que se cambia la contraseña. |  | Al recrear el contenedor de la API |  |
+| Variable | Descripción | Valor predeterminado |
+|---|---|---|
+| `ADMIN_EMAIL` | Correo de la primera cuenta de administrador, creada en el primer arranque, y creada o restablecida en un arranque posterior cuando no queda ningún administrador activo. |  |
+| `ADMIN_PASSWORD` (secreto) | Contraseña de la primera cuenta de administrador, de 12 caracteres o más, definida cuando la cuenta se crea o no tiene ninguna. Con un valor de ejemplo, la API avisa en cada arranque hasta que se cambia la contraseña. |  |
 
 ## Secretos y claves de los tokens
 
 Genere JWT_SECRET con: openssl rand -hex 32
 
-| Variable | Descripción | Valor predeterminado | Entra en vigor | También se ajusta en |
-|---|---|---|---|---|
-| `JWT_SECRET` (secreto) | Secreto que firma los tokens de sesión. Cada familia de tokens deriva de él su propia clave cuando su propia variable no está definida. |  | Al recrear el contenedor de la API |  |
-| `PASSWORD_RESET_SECRET` (secreto) | Clave de los enlaces de restablecimiento de contraseña. Cambiarla invalida los enlaces ya enviados. | una clave derivada de JWT_SECRET | Al recrear el contenedor de la API |  |
-| `ENTRA_STATE_SECRET` (secreto) | Clave de los estados de inicio de sesión de Microsoft Entra. Cambiarla interrumpe los inicios de sesión en curso. | una clave derivada de JWT_SECRET | Al recrear el contenedor de la API |  |
-| `MCP_OAUTH_CODE_SECRET` (secreto) | Clave de los códigos de autorización de las conexiones MCP. Cambiarla invalida los códigos en curso de intercambio. | una clave derivada de JWT_SECRET | Al recrear el contenedor de la API |  |
-| `MCP_ACCESS_TOKEN_SECRET` (secreto) | Clave de los tokens de acceso de las conexiones MCP. Los clientes conectados obtienen un nuevo token con su token de renovación. | una clave derivada de JWT_SECRET | Al recrear el contenedor de la API |  |
-| `CREATION_TOKEN_SECRET` (secreto) | Clave de la opción «Cancelar la creación» de un registro recién creado. Cambiarla pone fin a esa opción para los registros que se están creando. | una clave derivada de JWT_SECRET | Al recrear el contenedor de la API |  |
-| `PROVISIONING_TOKEN_SECRET` (secreto) | Clave de los tokens de aprovisionamiento emitidos por un servicio externo a Kadratis. Defínala solo junto con ese servicio. |  | Al recrear el contenedor de la API |  |
+| Variable | Descripción | Valor predeterminado |
+|---|---|---|
+| `JWT_SECRET` (secreto) | Secreto que firma los tokens de sesión. Cada familia de tokens deriva de él su propia clave cuando su propia variable no está definida. |  |
+| `PASSWORD_RESET_SECRET` (secreto) | Clave de los enlaces de restablecimiento de contraseña. Cambiarla invalida los enlaces ya enviados. | una clave derivada de JWT_SECRET |
+| `ENTRA_STATE_SECRET` (secreto) | Clave de los estados de inicio de sesión de Microsoft Entra. Cambiarla interrumpe los inicios de sesión en curso. | una clave derivada de JWT_SECRET |
+| `MCP_OAUTH_CODE_SECRET` (secreto) | Clave de los códigos de autorización de las conexiones MCP. Cambiarla invalida los códigos en curso de intercambio. | una clave derivada de JWT_SECRET |
+| `MCP_ACCESS_TOKEN_SECRET` (secreto) | Clave de los tokens de acceso de las conexiones MCP. Los clientes conectados obtienen un nuevo token con su token de renovación. | una clave derivada de JWT_SECRET |
+| `CREATION_TOKEN_SECRET` (secreto) | Clave de la opción «Cancelar la creación» de un registro recién creado. Cambiarla pone fin a esa opción para los registros que se están creando. | una clave derivada de JWT_SECRET |
+| `PROVISIONING_TOKEN_SECRET` (secreto) | Clave de los tokens de aprovisionamiento emitidos por un servicio externo a Kadratis. Defínala solo junto con ese servicio. |  |
 
 ## Modo de ejecución
 
 Defina APP_ENV=production en cuanto los usuarios accedan a Kadratis por HTTPS.
 
-| Variable | Descripción | Valor predeterminado | Entra en vigor | También se ajusta en |
-|---|---|---|---|---|
-| `APP_ENV` | Modo de ejecución: production exige APP_BASE_URL y CORS_ORIGINS al arrancar y marca siempre la cookie de sesión como Secure. development es para un puesto de trabajo. | sin definir: reglas de producción, con avisos al iniciar en lugar de rechazos | Al recrear el contenedor de la API |  |
+| Variable | Descripción | Valor predeterminado |
+|---|---|---|
+| `APP_ENV` | Modo de ejecución: production exige APP_BASE_URL y CORS_ORIGINS al arrancar y marca siempre la cookie de sesión como Secure. development es para un puesto de trabajo. | sin definir: reglas de producción, con avisos al iniciar en lugar de rechazos |
 
 ## Dirección de la aplicación
 
-| Variable | Descripción | Valor predeterminado | Entra en vigor | También se ajusta en |
-|---|---|---|---|---|
-| `APP_BASE_URL` | Dirección en la que los usuarios abren Kadratis. Los enlaces de los correos y las redirecciones de inicio de sesión se construyen a partir de ella. |  | Al recrear el contenedor de la API |  |
+| Variable | Descripción | Valor predeterminado |
+|---|---|---|
+| `APP_BASE_URL` | Dirección en la que los usuarios abren Kadratis. Los enlaces de los correos y las redirecciones de inicio de sesión se construyen a partir de ella. |  |
 
 ## CORS
 
-| Variable | Descripción | Valor predeterminado | Entra en vigor | También se ajusta en |
-|---|---|---|---|---|
-| `CORS_ORIGINS` | Orígenes de navegador autorizados a llamar a la API, separados por comas. En una instalación, la dirección exacta que abren los usuarios. |  | Al recrear el contenedor de la API |  |
+| Variable | Descripción | Valor predeterminado |
+|---|---|---|
+| `CORS_ORIGINS` | Orígenes de navegador autorizados a llamar a la API, separados por comas. En una instalación, la dirección exacta que abren los usuarios. |  |
 
 ## Dirección del cliente detrás del proxy
 
 true: un proxy inverso delante de la API. false: nada delante.
 
-| Variable | Descripción | Valor predeterminado | Entra en vigor | También se ajusta en |
-|---|---|---|---|---|
-| `RATE_LIMIT_TRUST_PROXY` | Cuántos proxies inversos hay delante de la API: true para uno, false para ninguno, o un número hasta 3. Los límites de inicio de sesión y de solicitudes leen la dirección del cliente a través de ellos. | un proxy en single-tenant, con un aviso al iniciar; ninguno en multi-tenant | Al recrear el contenedor de la API |  |
+| Variable | Descripción | Valor predeterminado |
+|---|---|---|
+| `RATE_LIMIT_TRUST_PROXY` | Cuántos proxies inversos hay delante de la API: true para uno, false para ninguno, o un número hasta 3. Los límites de inicio de sesión y de solicitudes leen la dirección del cliente a través de ellos. | un proxy en single-tenant, con un aviso al iniciar; ninguno en multi-tenant |
 
 ## Base de datos
 
 Un rol de aplicación dedicado, no postgres. sslmode: disable (mismo servidor), require (certificado público), no-verify (certificado privado).
 
-| Variable | Descripción | Valor predeterminado | Entra en vigor | También se ajusta en |
-|---|---|---|---|---|
-| `DATABASE_URL` (secreto) | Dirección de conexión de PostgreSQL, con el rol, su contraseña, la base de datos y el sslmode. |  | Al recrear el contenedor de la API |  |
+| Variable | Descripción | Valor predeterminado |
+|---|---|---|
+| `DATABASE_URL` (secreto) | Dirección de conexión de PostgreSQL, con el rol, su contraseña, la base de datos y el sslmode. |  |
 
 ## Autoridad de certificación interna
 
-| Variable | Descripción | Valor predeterminado | Entra en vigor | También se ajusta en |
-|---|---|---|---|---|
-| `NODE_EXTRA_CA_CERTS` | Archivo PEM de la autoridad de certificación de su empresa, para un relé SMTP, PostgreSQL o un almacenamiento S3 con un certificado interno. |  | Al recrear el contenedor de la API |  |
+| Variable | Descripción | Valor predeterminado |
+|---|---|---|
+| `NODE_EXTRA_CA_CERTS` | Archivo PEM de la autoridad de certificación de su empresa, para un relé SMTP, PostgreSQL o un almacenamiento S3 con un certificado interno. |  |
 
 ## Almacenamiento
 
 S3_FORCE_PATH_STYLE: true para RustFS, MinIO, Garage; false para AWS S3 y R2. S3_REGION: nbg1 si no está definida.
 
-| Variable | Descripción | Valor predeterminado | Entra en vigor | También se ajusta en |
-|---|---|---|---|---|
-| `S3_ENDPOINT` | Dirección del almacenamiento de objetos compatible con S3. |  | Al recrear el contenedor de la API |  |
-| `S3_BUCKET` | Bucket que contiene los archivos. Debe existir antes del primer arranque. |  | Al recrear el contenedor de la API |  |
-| `S3_REGION` | Región del almacenamiento de objetos. | `nbg1` | Al recrear el contenedor de la API |  |
-| `AWS_ACCESS_KEY_ID` (secreto) | Clave de acceso del almacenamiento de objetos. |  | Al recrear el contenedor de la API |  |
-| `AWS_SECRET_ACCESS_KEY` (secreto) | Clave secreta del almacenamiento de objetos. |  | Al recrear el contenedor de la API |  |
-| `S3_FORCE_PATH_STYLE` | true pone el bucket en la ruta de cada dirección (RustFS, MinIO, Garage); false en el nombre de host (AWS S3, Cloudflare R2). | `false` | Al recrear el contenedor de la API |  |
-| `FILES_STORAGE` | Almacenamiento de los archivos. s3 es el único: cualquier otro valor también usa S3. | `s3` | Al recrear el contenedor de la API |  |
+| Variable | Descripción | Valor predeterminado |
+|---|---|---|
+| `S3_ENDPOINT` | Dirección del almacenamiento de objetos compatible con S3. |  |
+| `S3_BUCKET` | Bucket que contiene los archivos. Debe existir antes del primer arranque. |  |
+| `S3_REGION` | Región del almacenamiento de objetos. | `nbg1` |
+| `AWS_ACCESS_KEY_ID` (secreto) | Clave de acceso del almacenamiento de objetos. |  |
+| `AWS_SECRET_ACCESS_KEY` (secreto) | Clave secreta del almacenamiento de objetos. |  |
+| `S3_FORCE_PATH_STYLE` | true pone el bucket en la ruta de cada dirección (RustFS, MinIO, Garage); false en el nombre de host (AWS S3, Cloudflare R2). | `false` |
+| `FILES_STORAGE` | Almacenamiento de los archivos. s3 es el único: cualquier otro valor también usa S3. | `s3` |
 
 ## Correo electrónico
 
 SMTP solo funciona en single-tenant y tiene prioridad sobre Resend cuando ambos están definidos.
 
-| Variable | Descripción | Valor predeterminado | Entra en vigor | También se ajusta en |
-|---|---|---|---|---|
-| `RESEND_API_KEY` (secreto) | Clave de API de Resend, para enviar el correo a través de este servicio. | la clave guardada para la instalación, si la hay | Archivo: al recrear el contenedor de la API. Página: de inmediato. | Administración > Instalación > Correo electrónico |
-| `RESEND_FROM_EMAIL` | Remitente de los correos enviados a través de Resend. | el remitente guardado para la instalación; si no, Kadratis <no-reply@kadratis.com> | Archivo: al recrear el contenedor de la API. Página: de inmediato. | Administración > Instalación > Correo electrónico |
-| `SMTP_HOST` | Host del relé SMTP. SMTP solo funciona en las instalaciones single-tenant. | el servidor guardado para la instalación, si lo hay | Archivo: al recrear el contenedor de la API. Página: de inmediato. | Administración > Instalación > Correo electrónico |
-| `SMTP_PORT` | Puerto del relé SMTP. | el valor guardado para la instalación; si no, 587 | Archivo: al recrear el contenedor de la API. Página: de inmediato. | Administración > Instalación > Correo electrónico |
-| `SMTP_SECURE` | true abre la conexión en TLS (puerto 465). false la inicia en texto claro y la pasa a TLS cuando el relé lo ofrece. | el valor guardado para la instalación; si no, true en el puerto 465 y false en otro caso | Archivo: al recrear el contenedor de la API. Página: de inmediato. | Administración > Instalación > Correo electrónico |
-| `SMTP_USER` | Usuario del relé SMTP. Defínalo junto con SMTP_PASSWORD, o ninguno de los dos. | el usuario guardado para la instalación, si lo hay | Archivo: al recrear el contenedor de la API. Página: de inmediato. | Administración > Instalación > Correo electrónico |
-| `SMTP_PASSWORD` (secreto) | Contraseña del relé SMTP. | la contraseña guardada para la instalación, si la hay | Archivo: al recrear el contenedor de la API. Página: de inmediato. | Administración > Instalación > Correo electrónico |
-| `SMTP_FROM` | Remitente de los correos enviados a través del relé SMTP. | el remitente guardado para la instalación, si lo hay | Archivo: al recrear el contenedor de la API. Página: de inmediato. | Administración > Instalación > Correo electrónico |
+| Variable | Descripción | Valor predeterminado |
+|---|---|---|
+| `RESEND_API_KEY` (secreto) | Clave de API de Resend, para enviar el correo a través de este servicio. Un valor definido en la página se aplica de inmediato. También se ajusta en la página **Administración > Instalación > Correo electrónico**. | la clave guardada para la instalación, si la hay |
+| `RESEND_FROM_EMAIL` | Remitente de los correos enviados a través de Resend. Un valor definido en la página se aplica de inmediato. También se ajusta en la página **Administración > Instalación > Correo electrónico**. | el remitente guardado para la instalación; si no, Kadratis <no-reply@kadratis.com> |
+| `SMTP_HOST` | Host del relé SMTP. SMTP solo funciona en las instalaciones single-tenant. Un valor definido en la página se aplica de inmediato. También se ajusta en la página **Administración > Instalación > Correo electrónico**. | el servidor guardado para la instalación, si lo hay |
+| `SMTP_PORT` | Puerto del relé SMTP. Un valor definido en la página se aplica de inmediato. También se ajusta en la página **Administración > Instalación > Correo electrónico**. | el valor guardado para la instalación; si no, 587 |
+| `SMTP_SECURE` | true abre la conexión en TLS (puerto 465). false la inicia en texto claro y la pasa a TLS cuando el relé lo ofrece. Un valor definido en la página se aplica de inmediato. También se ajusta en la página **Administración > Instalación > Correo electrónico**. | el valor guardado para la instalación; si no, true en el puerto 465 y false en otro caso |
+| `SMTP_USER` | Usuario del relé SMTP. Defínalo junto con SMTP_PASSWORD, o ninguno de los dos. Un valor definido en la página se aplica de inmediato. También se ajusta en la página **Administración > Instalación > Correo electrónico**. | el usuario guardado para la instalación, si lo hay |
+| `SMTP_PASSWORD` (secreto) | Contraseña del relé SMTP. Un valor definido en la página se aplica de inmediato. También se ajusta en la página **Administración > Instalación > Correo electrónico**. | la contraseña guardada para la instalación, si la hay |
+| `SMTP_FROM` | Remitente de los correos enviados a través del relé SMTP. Un valor definido en la página se aplica de inmediato. También se ajusta en la página **Administración > Instalación > Correo electrónico**. | el remitente guardado para la instalación, si lo hay |
 
 ## Inicio de sesión con Microsoft Entra
 
-| Variable | Descripción | Valor predeterminado | Entra en vigor | También se ajusta en |
-|---|---|---|---|---|
-| `ENTRA_CLIENT_ID` | Id. de aplicación (cliente) del registro de aplicación de Microsoft Entra. | el id. guardado para la instalación, si lo hay | Archivo: al recrear el contenedor de la API. Página: de inmediato. | Administración > Autenticación |
-| `ENTRA_CLIENT_SECRET` (secreto) | Secreto de cliente del registro de aplicación de Microsoft Entra. | el secreto guardado para la instalación, si lo hay | Archivo: al recrear el contenedor de la API. Página: de inmediato. | Administración > Autenticación |
-| `ENTRA_AUTHORITY` | Autoridad de inicio de sesión de Microsoft Entra, con el id. de su directorio (inquilino). | la autoridad guardada para la instalación, si la hay | Archivo: al recrear el contenedor de la API. Página: de inmediato. | Administración > Autenticación |
-| `ENTRA_REDIRECT_URI` | Dirección a la que vuelve Microsoft Entra después del inicio de sesión: la dirección de la instalación seguida de /api/auth/entra/callback. | la dirección guardada para la instalación; si no, APP_BASE_URL seguida de /api/auth/entra/callback | Archivo: al recrear el contenedor de la API. Página: de inmediato. | Administración > Autenticación |
-| `ENTRA_ENRICH_PROFILE` | false: el inicio de sesión ya no lee el perfil de la persona en Microsoft Graph. | `true` | Al recrear el contenedor de la API |  |
+| Variable | Descripción | Valor predeterminado |
+|---|---|---|
+| `ENTRA_CLIENT_ID` | Id. de aplicación (cliente) del registro de aplicación de Microsoft Entra. Un valor definido en la página se aplica de inmediato. También se ajusta en la página **Administración > Autenticación**. | el id. guardado para la instalación, si lo hay |
+| `ENTRA_CLIENT_SECRET` (secreto) | Secreto de cliente del registro de aplicación de Microsoft Entra. Un valor definido en la página se aplica de inmediato. También se ajusta en la página **Administración > Autenticación**. | el secreto guardado para la instalación, si lo hay |
+| `ENTRA_AUTHORITY` | Autoridad de inicio de sesión de Microsoft Entra, con el id. de su directorio (inquilino). Un valor definido en la página se aplica de inmediato. También se ajusta en la página **Administración > Autenticación**. | la autoridad guardada para la instalación, si la hay |
+| `ENTRA_REDIRECT_URI` | Dirección a la que vuelve Microsoft Entra después del inicio de sesión: la dirección de la instalación seguida de /api/auth/entra/callback. Un valor definido en la página se aplica de inmediato. También se ajusta en la página **Administración > Autenticación**. | la dirección guardada para la instalación; si no, APP_BASE_URL seguida de /api/auth/entra/callback |
+| `ENTRA_ENRICH_PROFILE` | false: el inicio de sesión ya no lee el perfil de la persona en Microsoft Graph. | `true` |
 
 ## Catálogo de tecnologías
 
-| Variable | Descripción | Valor predeterminado | Entra en vigor | También se ajusta en |
-|---|---|---|---|---|
-| `TECHNOLOGY_CATALOG_SYNC_ENABLED` | Lee cada día en endoflife.date las versiones y las fechas de fin de soporte de los productos del catálogo de los que proceden sus tecnologías. | el valor guardado para la instalación; si no, false en local y true en la nube | Archivo: al recrear el contenedor de la API. Página: de inmediato. | Administración > Instalación > Fuentes externas |
-| `ENDOFLIFE_API_BASE_URL` | Dirección de una réplica de la API v1 de endoflife.date. | `https://endoflife.date/api/v1` | Al recrear el contenedor de la API |  |
+| Variable | Descripción | Valor predeterminado |
+|---|---|---|
+| `TECHNOLOGY_CATALOG_SYNC_ENABLED` | Lee cada día en endoflife.date las versiones y las fechas de fin de soporte de los productos del catálogo de los que proceden sus tecnologías. Un valor definido en la página se aplica de inmediato. También se ajusta en la página **Administración > Instalación > Fuentes externas**. | el valor guardado para la instalación; si no, false en local y true en la nube |
+| `ENDOFLIFE_API_BASE_URL` | Dirección de una réplica de la API v1 de endoflife.date. | `https://endoflife.date/api/v1` |
 
 ## Vulnerabilidades
 
-| Variable | Descripción | Valor predeterminado | Entra en vigor | También se ajusta en |
-|---|---|---|---|---|
-| `VULNERABILITY_FEED_ENABLED` | Lee cada 6 horas las vulnerabilidades publicadas de sus tecnologías y sus señales de explotación. | el valor guardado para la instalación; si no, false en local y true en la nube | Archivo: al recrear el contenedor de la API. Página: de inmediato. | Administración > Instalación > Fuentes externas |
-| `NVD_API_KEY` (secreto) | Clave de la API de la NVD, que eleva el ritmo de 5 a 50 solicitudes por 30 segundos. | la clave guardada para la instalación, si la hay | Archivo: al recrear el contenedor de la API. Página: de inmediato. | Administración > Instalación > Fuentes externas |
-| `NVD_API_BASE_URL` | Dirección de una réplica de la API CVE 2.0 de la NVD. | `https://services.nvd.nist.gov/rest/json/cves/2.0` | Al recrear el contenedor de la API |  |
-| `KEV_FEED_URL` | Dirección de una réplica del catálogo de la CISA de vulnerabilidades explotadas conocidas. | la réplica en GitHub de la CISA (raw.githubusercontent.com) | Al recrear el contenedor de la API |  |
-| `EPSS_FEED_URL` | Dirección de una réplica de las puntuaciones EPSS del día. | `https://epss.empiricalsecurity.com/epss_scores-current.csv.gz` | Al recrear el contenedor de la API |  |
-| `EUVD_BASE_URL` | Dirección de una réplica de la base de datos europea de vulnerabilidades de la ENISA. | `https://euvdservices.enisa.europa.eu` | Al recrear el contenedor de la API |  |
-| `CVE_LIST_FEED_ENABLED` | Lee la lista CVE.org con las demás fuentes. false la desactiva solo a ella. | el valor guardado para la instalación; si no, el de las vulnerabilidades | Archivo: al recrear el contenedor de la API. Página: de inmediato. | Administración > Instalación > Fuentes externas |
-| `CVE_LIST_EXPORT_URL` | Réplica de la exportación completa de la lista CVE.org: una dirección http(s) o la ruta de un archivo en el contenedor api. |  | Al recrear el contenedor de la API |  |
-| `CVE_LIST_RELEASES_URL` | Dirección de la API de releases de GitHub de la lista CVE.org. Cámbiela solo detrás de un proxy que la reescriba. | `https://api.github.com/repos/CVEProject/cvelistV5/releases` | Al recrear el contenedor de la API |  |
-| `CVE_LIST_DOWNLOAD_URL` | Dirección desde la que se descargan los archivos de las releases de la lista CVE.org. Cámbiela solo detrás de un proxy que la reescriba. | `https://github.com/CVEProject/cvelistV5/releases/download` | Al recrear el contenedor de la API |  |
+| Variable | Descripción | Valor predeterminado |
+|---|---|---|
+| `VULNERABILITY_FEED_ENABLED` | Lee cada 6 horas las vulnerabilidades publicadas de sus tecnologías y sus señales de explotación. Un valor definido en la página se aplica de inmediato. También se ajusta en la página **Administración > Instalación > Fuentes externas**. | el valor guardado para la instalación; si no, false en local y true en la nube |
+| `NVD_API_KEY` (secreto) | Clave de la API de la NVD, que eleva el ritmo de 5 a 50 solicitudes por 30 segundos. Un valor definido en la página se aplica de inmediato. También se ajusta en la página **Administración > Instalación > Fuentes externas**. | la clave guardada para la instalación, si la hay |
+| `NVD_API_BASE_URL` | Dirección de una réplica de la API CVE 2.0 de la NVD. | `https://services.nvd.nist.gov/rest/json/cves/2.0` |
+| `KEV_FEED_URL` | Dirección de una réplica del catálogo de la CISA de vulnerabilidades explotadas conocidas. | la réplica en GitHub de la CISA (raw.githubusercontent.com) |
+| `EPSS_FEED_URL` | Dirección de una réplica de las puntuaciones EPSS del día. | `https://epss.empiricalsecurity.com/epss_scores-current.csv.gz` |
+| `EUVD_BASE_URL` | Dirección de una réplica de la base de datos europea de vulnerabilidades de la ENISA. | `https://euvdservices.enisa.europa.eu` |
+| `CVE_LIST_FEED_ENABLED` | Lee la lista CVE.org con las demás fuentes. false la desactiva solo a ella. Un valor definido en la página se aplica de inmediato. También se ajusta en la página **Administración > Instalación > Fuentes externas**. | el valor guardado para la instalación; si no, el de las vulnerabilidades |
+| `CVE_LIST_EXPORT_URL` | Réplica de la exportación completa de la lista CVE.org: una dirección http(s) o la ruta de un archivo en el contenedor api. |  |
+| `CVE_LIST_RELEASES_URL` | Dirección de la API de releases de GitHub de la lista CVE.org. Cámbiela solo detrás de un proxy que la reescriba. | `https://api.github.com/repos/CVEProject/cvelistV5/releases` |
+| `CVE_LIST_DOWNLOAD_URL` | Dirección desde la que se descargan los archivos de las releases de la lista CVE.org. Cámbiela solo detrás de un proxy que la reescriba. | `https://github.com/CVEProject/cvelistV5/releases/download` |
 
 ## Importaciones de Excel
 
-| Variable | Descripción | Valor predeterminado | Entra en vigor | También se ajusta en |
-|---|---|---|---|---|
-| `IMPORT_XLSX` | Las importaciones leen libros de Excel además de archivos CSV. false solo acepta archivos CSV. | `true` | Al recrear el contenedor de la API |  |
+| Variable | Descripción | Valor predeterminado |
+|---|---|---|
+| `IMPORT_XLSX` | Las importaciones leen libros de Excel además de archivos CSV. false solo acepta archivos CSV. | `true` |
 
 ## Tipos de cambio
 
-| Variable | Descripción | Valor predeterminado | Entra en vigor | También se ajusta en |
-|---|---|---|---|---|
-| `FX_SPOT_API_KEY` (secreto) | Clave del servicio de tipos de cambio, cuando la necesita. |  | Al recrear el contenedor de la API |  |
-| `FX_SPOT_BASE_URL` | Dirección del servicio que da los tipos de cambio actuales. | `https://open.er-api.com/v6/latest` | Al recrear el contenedor de la API |  |
-| `FX_SPOT_CACHE_TTL_MS` | Milisegundos que se conserva un tipo de cambio actual antes de volver a leerlo. | 2592000000 (30 días) | Al recrear el contenedor de la API |  |
-| `FX_LOGIN_REFRESH_INTERVAL_MS` | Milisegundos entre dos actualizaciones de los tipos de cambio iniciadas por un inicio de sesión. | 30 días | Al recrear el contenedor de la API |  |
-| `FX_LOGIN_REFRESH_INTERVAL_DAYS` | Días entre dos actualizaciones de los tipos de cambio iniciadas por un inicio de sesión, cuando FX_LOGIN_REFRESH_INTERVAL_MS no está definida. | `30` | Al recrear el contenedor de la API |  |
-| `WB_BASE_URL` | Dirección de la API del Banco Mundial, la fuente de los tipos de cambio anuales. | `https://api.worldbank.org/v2` | Al recrear el contenedor de la API |  |
-| `WB_CSV_URL` | Dirección del archivo CSV del Banco Mundial con los tipos de cambio anuales. | la descarga CSV del indicador PA.NUS.FCRF del Banco Mundial | Al recrear el contenedor de la API |  |
-| `WB_CACHE_DIR` | Carpeta que conserva el archivo CSV del Banco Mundial entre dos lecturas. | una carpeta del directorio temporal | Al recrear el contenedor de la API |  |
-| `WB_CACHE_TTL_MS` | Milisegundos que se conserva una respuesta de la API del Banco Mundial. | 21600000 (6 horas) | Al recrear el contenedor de la API |  |
-| `WB_CSV_CACHE_TTL_MS` | Milisegundos que se conserva el archivo CSV del Banco Mundial antes de volver a descargarlo. | 2592000000 (30 días) | Al recrear el contenedor de la API |  |
-| `WB_RETRY_DELAY_MS` | Milisegundos antes de un nuevo intento cuando la API del Banco Mundial no responde. |  | Al recrear el contenedor de la API |  |
+| Variable | Descripción | Valor predeterminado |
+|---|---|---|
+| `FX_SPOT_API_KEY` (secreto) | Clave del servicio de tipos de cambio, cuando la necesita. |  |
+| `FX_SPOT_BASE_URL` | Dirección del servicio que da los tipos de cambio actuales. | `https://open.er-api.com/v6/latest` |
+| `FX_SPOT_CACHE_TTL_MS` | Milisegundos que se conserva un tipo de cambio actual antes de volver a leerlo. | 2592000000 (30 días) |
+| `FX_LOGIN_REFRESH_INTERVAL_MS` | Milisegundos entre dos actualizaciones de los tipos de cambio iniciadas por un inicio de sesión. | 30 días |
+| `FX_LOGIN_REFRESH_INTERVAL_DAYS` | Días entre dos actualizaciones de los tipos de cambio iniciadas por un inicio de sesión, cuando FX_LOGIN_REFRESH_INTERVAL_MS no está definida. | `30` |
+| `WB_BASE_URL` | Dirección de la API del Banco Mundial, la fuente de los tipos de cambio anuales. | `https://api.worldbank.org/v2` |
+| `WB_CSV_URL` | Dirección del archivo CSV del Banco Mundial con los tipos de cambio anuales. | la descarga CSV del indicador PA.NUS.FCRF del Banco Mundial |
+| `WB_CACHE_DIR` | Carpeta que conserva el archivo CSV del Banco Mundial entre dos lecturas. | una carpeta del directorio temporal |
+| `WB_CACHE_TTL_MS` | Milisegundos que se conserva una respuesta de la API del Banco Mundial. | 21600000 (6 horas) |
+| `WB_CSV_CACHE_TTL_MS` | Milisegundos que se conserva el archivo CSV del Banco Mundial antes de volver a descargarlo. | 2592000000 (30 días) |
+| `WB_RETRY_DELAY_MS` | Milisegundos antes de un nuevo intento cuando la API del Banco Mundial no responde. |  |
 
 ## Funciones de IA
 
 Con BRAVE_SEARCH_API_KEY, cada búsqueda web envía sus palabras a Brave Search.
 
-| Variable | Descripción | Valor predeterminado | Entra en vigor | También se ajusta en |
-|---|---|---|---|---|
-| `AI_CHAT_ENABLED` | Activa Kad, el asistente conversacional, para la instalación. | `false` | Al recrear el contenedor de la API |  |
-| `AI_MCP_ENABLED` | Activa el servidor MCP: las claves de API y las conexiones de los asistentes de IA. | `false` | Al recrear el contenedor de la API |  |
-| `AI_SETTINGS_ENABLED` | Abre la página Inteligencia artificial de la administración (proveedores, modelos) y los agentes. | `false` | Al recrear el contenedor de la API |  |
-| `SETTINGS_ENCRYPTION_SECRET` (secreto) | Secreto que cifra los secretos que guarda Kadratis: claves de los proveedores de IA, tokens de las conexiones, clave de la búsqueda web, contraseña SMTP, clave de Resend. Cambiarlo los vuelve ilegibles. |  | Al recrear el contenedor de la API |  |
-| `BRAVE_SEARCH_API_KEY` (secreto) | Clave de la API de Brave Search, que permite a Kad buscar en la web. Cada búsqueda envía sus palabras a Brave. | la clave guardada para la instalación, si la hay | Archivo: al recrear el contenedor de la API. Página: de inmediato. | Administración > Inteligencia artificial > Kad |
+| Variable | Descripción | Valor predeterminado |
+|---|---|---|
+| `AI_CHAT_ENABLED` | Activa Kad, el asistente conversacional, para la instalación. | `false` |
+| `AI_MCP_ENABLED` | Activa el servidor MCP: las claves de API y las conexiones de los asistentes de IA. | `false` |
+| `AI_SETTINGS_ENABLED` | Abre la página Inteligencia artificial de la administración (proveedores, modelos) y los agentes. | `false` |
+| `SETTINGS_ENCRYPTION_SECRET` (secreto) | Secreto que cifra los secretos que guarda Kadratis: claves de los proveedores de IA, tokens de las conexiones, clave de la búsqueda web, contraseña SMTP, clave de Resend. Cambiarlo los vuelve ilegibles. |  |
+| `BRAVE_SEARCH_API_KEY` (secreto) | Clave de la API de Brave Search, que permite a Kad buscar en la web. Cada búsqueda envía sus palabras a Brave. Un valor definido en la página se aplica de inmediato. También se ajusta en la página **Administración > Inteligencia artificial > Kad**. | la clave guardada para la instalación, si la hay |
 
 ## Límites de la IA
 
-| Variable | Descripción | Valor predeterminado | Entra en vigor | También se ajusta en |
-|---|---|---|---|---|
-| `AI_CHAT_MAX_TOKENS` | Respuesta más larga de Kad, en tokens. | el valor guardado para la instalación; si no, 16384 | Archivo: al recrear el contenedor de la API. Página: de inmediato. | Administración > Inteligencia artificial > Kad |
-| `AI_CHAT_REASONING_MAX_TOKENS` | Respuesta más larga de Kad con un modelo de razonamiento, en tokens. | 16384, y nunca menos que la respuesta más larga de Kad (AI_CHAT_MAX_TOKENS; si no, el valor guardado para la instalación) | Al recrear el contenedor de la API |  |
-| `AI_CHAT_PROVIDER_TIMEOUT_MS` | Milisegundos que Kad espera a su proveedor de IA, cuando el modelo no fija un límite propio. | `300000` | Al recrear el contenedor de la API |  |
-| `AI_CHAT_MAX_TOOL_ITERATIONS` | Número máximo de llamadas a herramientas que Kad hace para una respuesta. | `40` | Al recrear el contenedor de la API |  |
-| `AI_CHAT_SEARCH_ALL_NO_PROGRESS_CALL_THRESHOLD` | Búsquedas sin un resultado nuevo tras las cuales Kad deja de buscar para una respuesta. | `4` | Al recrear el contenedor de la API |  |
-| `AI_RETENTION_PURGE_GRACE_DAYS` | Días que se conserva una conversación pasado su periodo de retención antes de eliminarla. | `30` | Al recrear el contenedor de la API |  |
-| `AI_AGENT_NEED_BUILDER_MAX_TOKENS` | Agentes: respuesta más larga, en tokens, del paso que describe la necesidad de un ticket. | `5000` | Al recrear el contenedor de la API |  |
-| `AI_AGENT_KNOWLEDGE_PLANNER_MAX_TOKENS` | Agentes: respuesta más larga, en tokens, del paso que planifica la búsqueda en la base de conocimiento. | `4000` | Al recrear el contenedor de la API |  |
-| `AI_AGENT_KNOWLEDGE_INTERPRETER_MAX_TOKENS` | Agentes: respuesta más larga, en tokens, del paso que lee el conocimiento encontrado. | `4000` | Al recrear el contenedor de la API |  |
-| `AI_AGENT_ACTION_PLANNER_MAX_TOKENS` | Agentes: respuesta más larga, en tokens, del paso que planifica las acciones. | `6000` | Al recrear el contenedor de la API |  |
-| `AI_AGENT_ADMINISTRATIVE_REPLY_MAX_TOKENS` | Agentes: respuesta administrativa más larga, en tokens. | `3000` | Al recrear el contenedor de la API |  |
-| `AI_AGENT_SYNTHESIS_MAX_TOKENS` | Agentes: respuesta al solicitante más larga, en tokens. | `8000` | Al recrear el contenedor de la API |  |
-| `AI_AGENT_TECHNICIAN_BRIEF_MAX_TOKENS` | Agentes: nota para el técnico más larga, en tokens. | `3000` | Al recrear el contenedor de la API |  |
-| `AI_AGENT_DIAGNOSTIC_BRIEF_MAX_TOKENS` | Agentes: nota de diagnóstico más larga, en tokens. | `6000` | Al recrear el contenedor de la API |  |
-| `AI_AGENT_VISION_EXTRACTION_MAX_TOKENS` | Agentes: lectura más larga de las capturas de pantalla de un ticket, en tokens. | `12000` | Al recrear el contenedor de la API |  |
-| `AI_AGENT_ACTION_PLANNER_TIMEOUT_MS` | Agentes: milisegundos que el paso que planifica las acciones y la respuesta administrativa esperan al modelo, cuando el modelo no fija un límite propio. | `120000` | Al recrear el contenedor de la API |  |
-| `AI_AGENT_DIAGNOSTIC_BRIEF_TIMEOUT_MS` | Agentes: milisegundos que la nota de diagnóstico espera al modelo, cuando el modelo no fija un límite propio. | `120000` | Al recrear el contenedor de la API |  |
-| `AI_AGENT_KNOWLEDGE_LLM_TIMEOUT_MS` | Agentes: milisegundos que los pasos de conocimiento y el paso que describe la necesidad de un ticket esperan al modelo, cuando el modelo no fija un límite propio. | `120000` | Al recrear el contenedor de la API |  |
-| `AI_AGENT_REPLY_SYNTHESIS_TIMEOUT_MS` | Agentes: milisegundos que las respuestas y la nota para el técnico esperan al modelo, cuando el modelo no fija un límite propio. | `120000` | Al recrear el contenedor de la API |  |
-| `AI_AGENT_VISION_EXTRACTION_TIMEOUT_MS` | Agentes: milisegundos que la lectura de las capturas de pantalla espera al modelo, cuando el modelo no fija un límite propio. | `120000` | Al recrear el contenedor de la API |  |
-| `AI_AGENT_VISION_MAX_IMAGES` | Agentes: número máximo de capturas de pantalla leídas por ticket. | el valor guardado para la instalación; si no, 5; 10 como máximo | Archivo: al recrear el contenedor de la API. Página: de inmediato. | Administración > Inteligencia artificial > Kad |
-| `AI_AGENT_VISION_MAX_IMAGE_BYTES` | Agentes: captura de pantalla más grande que se lee, en bytes. | el valor guardado para la instalación; si no, 20971520 (20 MiB) | Archivo: al recrear el contenedor de la API. Página: de inmediato. | Administración > Inteligencia artificial > Kad |
-| `AI_AGENT_INGESTION_PROCESS_BUDGET_MS` | Agentes: milisegundos de tratamiento de tickets por ejecución de la tarea del centro de servicios. | `210000` | Al recrear el contenedor de la API |  |
-| `AI_AGENT_MONITORING_PROCESS_BUDGET_MS` | Agentes: milisegundos de tratamiento de alertas por ejecución de la tarea de monitorización. | `210000` | Al recrear el contenedor de la API |  |
-| `AI_AGENT_ACTION_PLANNER` | Agentes: 0 desactiva el paso que planifica las acciones. | `on` | Al recrear el contenedor de la API |  |
-| `AI_AGENT_DIAGNOSTIC_BRIEF` | Agentes: 0 desactiva la nota de diagnóstico. | `on` | Al recrear el contenedor de la API |  |
-| `AI_AGENT_KNOWLEDGE_LLM_PLANNER` | Agentes: 0 desactiva el modelo en la planificación de la búsqueda en la base de conocimiento. | `on` | Al recrear el contenedor de la API |  |
-| `AI_AGENT_NEED_BUILDER_LLM` | Agentes: 0 desactiva el modelo en la descripción de la necesidad de un ticket. | `on` | Al recrear el contenedor de la API |  |
-| `AI_AGENT_REPLY_SYNTHESIS` | Agentes: 0 desactiva las respuestas redactadas por el modelo. | `on` | Al recrear el contenedor de la API |  |
+| Variable | Descripción | Valor predeterminado |
+|---|---|---|
+| `AI_CHAT_MAX_TOKENS` | Respuesta más larga de Kad, en tokens. Un valor definido en la página se aplica de inmediato. También se ajusta en la página **Administración > Inteligencia artificial > Kad**. | el valor guardado para la instalación; si no, 16384 |
+| `AI_CHAT_REASONING_MAX_TOKENS` | Respuesta más larga de Kad con un modelo de razonamiento, en tokens. | 16384, y nunca menos que la respuesta más larga de Kad (AI_CHAT_MAX_TOKENS; si no, el valor guardado para la instalación) |
+| `AI_CHAT_PROVIDER_TIMEOUT_MS` | Milisegundos que Kad espera a su proveedor de IA, cuando el modelo no fija un límite propio. | `300000` |
+| `AI_CHAT_MAX_TOOL_ITERATIONS` | Número máximo de llamadas a herramientas que Kad hace para una respuesta. | `40` |
+| `AI_CHAT_SEARCH_ALL_NO_PROGRESS_CALL_THRESHOLD` | Búsquedas sin un resultado nuevo tras las cuales Kad deja de buscar para una respuesta. | `4` |
+| `AI_RETENTION_PURGE_GRACE_DAYS` | Días que se conserva una conversación pasado su periodo de retención antes de eliminarla. | `30` |
+| `AI_AGENT_NEED_BUILDER_MAX_TOKENS` | Agentes: respuesta más larga, en tokens, del paso que describe la necesidad de un ticket. | `5000` |
+| `AI_AGENT_KNOWLEDGE_PLANNER_MAX_TOKENS` | Agentes: respuesta más larga, en tokens, del paso que planifica la búsqueda en la base de conocimiento. | `4000` |
+| `AI_AGENT_KNOWLEDGE_INTERPRETER_MAX_TOKENS` | Agentes: respuesta más larga, en tokens, del paso que lee el conocimiento encontrado. | `4000` |
+| `AI_AGENT_ACTION_PLANNER_MAX_TOKENS` | Agentes: respuesta más larga, en tokens, del paso que planifica las acciones. | `6000` |
+| `AI_AGENT_ADMINISTRATIVE_REPLY_MAX_TOKENS` | Agentes: respuesta administrativa más larga, en tokens. | `3000` |
+| `AI_AGENT_SYNTHESIS_MAX_TOKENS` | Agentes: respuesta al solicitante más larga, en tokens. | `8000` |
+| `AI_AGENT_TECHNICIAN_BRIEF_MAX_TOKENS` | Agentes: nota para el técnico más larga, en tokens. | `3000` |
+| `AI_AGENT_DIAGNOSTIC_BRIEF_MAX_TOKENS` | Agentes: nota de diagnóstico más larga, en tokens. | `6000` |
+| `AI_AGENT_VISION_EXTRACTION_MAX_TOKENS` | Agentes: lectura más larga de las capturas de pantalla de un ticket, en tokens. | `12000` |
+| `AI_AGENT_ACTION_PLANNER_TIMEOUT_MS` | Agentes: milisegundos que el paso que planifica las acciones y la respuesta administrativa esperan al modelo, cuando el modelo no fija un límite propio. | `120000` |
+| `AI_AGENT_DIAGNOSTIC_BRIEF_TIMEOUT_MS` | Agentes: milisegundos que la nota de diagnóstico espera al modelo, cuando el modelo no fija un límite propio. | `120000` |
+| `AI_AGENT_KNOWLEDGE_LLM_TIMEOUT_MS` | Agentes: milisegundos que los pasos de conocimiento y el paso que describe la necesidad de un ticket esperan al modelo, cuando el modelo no fija un límite propio. | `120000` |
+| `AI_AGENT_REPLY_SYNTHESIS_TIMEOUT_MS` | Agentes: milisegundos que las respuestas y la nota para el técnico esperan al modelo, cuando el modelo no fija un límite propio. | `120000` |
+| `AI_AGENT_VISION_EXTRACTION_TIMEOUT_MS` | Agentes: milisegundos que la lectura de las capturas de pantalla espera al modelo, cuando el modelo no fija un límite propio. | `120000` |
+| `AI_AGENT_VISION_MAX_IMAGES` | Agentes: número máximo de capturas de pantalla leídas por ticket. Un valor definido en la página se aplica de inmediato. También se ajusta en la página **Administración > Inteligencia artificial > Kad**. | el valor guardado para la instalación; si no, 5; 10 como máximo |
+| `AI_AGENT_VISION_MAX_IMAGE_BYTES` | Agentes: captura de pantalla más grande que se lee, en bytes. Un valor definido en la página se aplica de inmediato. También se ajusta en la página **Administración > Inteligencia artificial > Kad**. | el valor guardado para la instalación; si no, 20971520 (20 MiB) |
+| `AI_AGENT_INGESTION_PROCESS_BUDGET_MS` | Agentes: milisegundos de tratamiento de tickets por ejecución de la tarea del centro de servicios. | `210000` |
+| `AI_AGENT_MONITORING_PROCESS_BUDGET_MS` | Agentes: milisegundos de tratamiento de alertas por ejecución de la tarea de monitorización. | `210000` |
+| `AI_AGENT_ACTION_PLANNER` | Agentes: 0 desactiva el paso que planifica las acciones. | `on` |
+| `AI_AGENT_DIAGNOSTIC_BRIEF` | Agentes: 0 desactiva la nota de diagnóstico. | `on` |
+| `AI_AGENT_KNOWLEDGE_LLM_PLANNER` | Agentes: 0 desactiva el modelo en la planificación de la búsqueda en la base de conocimiento. | `on` |
+| `AI_AGENT_NEED_BUILDER_LLM` | Agentes: 0 desactiva el modelo en la descripción de la necesidad de un ticket. | `on` |
+| `AI_AGENT_REPLY_SYNTHESIS` | Agentes: 0 desactiva las respuestas redactadas por el modelo. | `on` |
 
 ## Direcciones salientes y exportaciones
 
-| Variable | Descripción | Valor predeterminado | Entra en vigor | También se ajusta en |
-|---|---|---|---|---|
-| `SSRF_ALLOWED_HOSTS` | Hosts o direcciones privados a los que el servidor puede llamar de todos modos, separados por comas (un GLPI interno, por ejemplo). Cualquier otra dirección privada sigue rechazada. |  | Al recrear el contenedor de la API |  |
-| `EXPORT_ALLOWED_IMAGE_HOSTS` | Hosts de los que las exportaciones de documentos pueden obtener imágenes, separados por comas, además de la propia dirección de la aplicación. |  | Al recrear el contenedor de la API |  |
-| `EXPORT_ALLOW_LOOPBACK_IMAGE_HOSTS` | true permite que las exportaciones de documentos obtengan imágenes del propio servidor (localhost). | true en modo desarrollo, false en otro caso | Al recrear el contenedor de la API |  |
-| `EXPORT_MEDIA_BASE_URL` | Dirección respecto a la cual las exportaciones de documentos resuelven los enlaces de imagen relativos. | la dirección de APP_URL; si no, APP_BASE_URL; si no, PUBLIC_APP_URL | Al recrear el contenedor de la API |  |
+| Variable | Descripción | Valor predeterminado |
+|---|---|---|
+| `SSRF_ALLOWED_HOSTS` | Hosts o direcciones privados a los que el servidor puede llamar de todos modos, separados por comas (un GLPI interno, por ejemplo). Cualquier otra dirección privada sigue rechazada. |  |
+| `EXPORT_ALLOWED_IMAGE_HOSTS` | Hosts de los que las exportaciones de documentos pueden obtener imágenes, separados por comas, además de la propia dirección de la aplicación. |  |
+| `EXPORT_ALLOW_LOOPBACK_IMAGE_HOSTS` | true permite que las exportaciones de documentos obtengan imágenes del propio servidor (localhost). | true en modo desarrollo, false en otro caso |
+| `EXPORT_MEDIA_BASE_URL` | Dirección respecto a la cual las exportaciones de documentos resuelven los enlaces de imagen relativos. | la dirección de APP_URL; si no, APP_BASE_URL; si no, PUBLIC_APP_URL |
 
 ## Avanzado
 
-| Variable | Descripción | Valor predeterminado | Entra en vigor | También se ajusta en |
-|---|---|---|---|---|
-| `JWT_ACCESS_TOKEN_TTL` | Duración de un token de acceso: un número seguido de s, m, h o d. | `15m` | Al recrear el contenedor de la API |  |
-| `JWT_REFRESH_TOKEN_TTL` | Duración de una sesión sin actividad: un número seguido de s, m, h o d. | el valor guardado para la instalación; si no, 4h | Archivo: al recrear el contenedor de la API. Página: de inmediato. | Administración > Instalación > Seguridad |
-| `PASSWORD_RESET_TTL` | Duración de un enlace de restablecimiento de contraseña: un número de segundos o una duración como 30m o 2h. | el valor guardado para la instalación; si no, 1h | Archivo: al recrear el contenedor de la API. Página: de inmediato. | Administración > Instalación > Seguridad |
-| `INVITE_LINK_TTL` | Duración del enlace que define la contraseña en un correo de invitación: un número de segundos o una duración como 72h o 7d. | el valor guardado para la instalación; si no, 7d | Archivo: al recrear el contenedor de la API. Página: de inmediato. | Administración > Instalación > Seguridad |
-| `JWT_LEGACY_ACCESS_TOKEN_DEADLINE` | Instante hasta el que se siguen aceptando los tokens de acceso emitidos por versiones anteriores (ISO 8601 con un desfase horario). No la defina, salvo que todavía funcione una instancia anterior. |  | Al recrear el contenedor de la API |  |
-| `RATE_LIMIT_ENABLED` | Límites de intentos de inicio de sesión y de solicitudes por dirección de cliente. false los desactiva. | `true` | Al recrear el contenedor de la API |  |
-| `LOG_LEVEL` | debug o verbose añade al registro los detalles de cada ejecución de trabajo programado. |  | Al recrear el contenedor de la API |  |
-| `NO_COLOR` | Cualquier valor no vacío desactiva los colores del registro en un terminal. |  | Al recrear el contenedor de la API |  |
-| `ATTACHMENT_CLEANUP_DRY_RUN` | true: la limpieza de adjuntos huérfanos enumera los archivos que eliminaría y no elimina ninguno. | `false` | Al recrear el contenedor de la API |  |
+| Variable | Descripción | Valor predeterminado |
+|---|---|---|
+| `JWT_ACCESS_TOKEN_TTL` | Duración de un token de acceso: un número seguido de s, m, h o d. | `15m` |
+| `JWT_REFRESH_TOKEN_TTL` | Duración de una sesión sin actividad: un número seguido de s, m, h o d. Un valor definido en la página se aplica de inmediato. También se ajusta en la página **Administración > Instalación > Seguridad**. | el valor guardado para la instalación; si no, 4h |
+| `PASSWORD_RESET_TTL` | Duración de un enlace de restablecimiento de contraseña: un número de segundos o una duración como 30m o 2h. Un valor definido en la página se aplica de inmediato. También se ajusta en la página **Administración > Instalación > Seguridad**. | el valor guardado para la instalación; si no, 1h |
+| `INVITE_LINK_TTL` | Duración del enlace que define la contraseña en un correo de invitación: un número de segundos o una duración como 72h o 7d. Un valor definido en la página se aplica de inmediato. También se ajusta en la página **Administración > Instalación > Seguridad**. | el valor guardado para la instalación; si no, 7d |
+| `JWT_LEGACY_ACCESS_TOKEN_DEADLINE` | Instante hasta el que se siguen aceptando los tokens de acceso emitidos por versiones anteriores (ISO 8601 con un desfase horario). No la defina, salvo que todavía funcione una instancia anterior. |  |
+| `RATE_LIMIT_ENABLED` | Límites de intentos de inicio de sesión y de solicitudes por dirección de cliente. false los desactiva. | `true` |
+| `LOG_LEVEL` | debug o verbose añade al registro los detalles de cada ejecución de trabajo programado. |  |
+| `NO_COLOR` | Cualquier valor no vacío desactiva los colores del registro en un terminal. |  |
+| `ATTACHMENT_CLEANUP_DRY_RUN` | true: la limpieza de adjuntos huérfanos enumera los archivos que eliminaría y no elimina ninguno. | `false` |
 
 ## Arranque y migraciones
 
-| Variable | Descripción | Valor predeterminado | Entra en vigor | También se ajusta en |
-|---|---|---|---|---|
-| `SKIP_MIGRATIONS` | true (o 1, yes, y, on) deja las migraciones de la base de datos a un paso aparte: ni el script de arranque ni la API las ejecutan. | `false` | Al recrear el contenedor de la API |  |
-| `MIGRATION_MAX_ATTEMPTS` | Intentos de llegar a la base de datos antes de que las migraciones desistan al arrancar. | `30` | Al recrear el contenedor de la API |  |
-| `MIGRATION_RETRY_DELAY_MS` | Milisegundos entre dos intentos de llegar a la base de datos al arrancar. | `2000` | Al recrear el contenedor de la API |  |
-| `DEBUG_MIGRATIONS` | Cualquier valor no vacío añade al registro los detalles de un intento de migración fallido. |  | Al recrear el contenedor de la API |  |
-| `INTEGRATED_DOCS_AUTO_ROLLOUT` | Repara al arrancar los documentos vinculados a solicitudes y proyectos: off (el valor predeterminado) nunca, if-needed cuando los recuentos difieren, always en cada arranque. | `off` | Al recrear el contenedor de la API |  |
-| `INTEGRATED_DOCS_AUTO_ROLLOUT_STRICT` | true detiene el arranque cuando esa reparación falla, en lugar de anotar el fallo en el registro. | `false` | Al recrear el contenedor de la API |  |
-| `INTEGRATED_DOCS_BATCH_SIZE` | Documentos reparados por tanda en esa reparación. | `100` | Al recrear el contenedor de la API |  |
-| `INTEGRATED_DOCS_BATCH_PAUSE_MS` | Milisegundos de pausa entre dos tandas de esa reparación. | `0` | Al recrear el contenedor de la API |  |
-| `INTEGRATED_DOCS_VERIFY_BATCH_SIZE` | Documentos comprobados por tanda después de esa reparación. | `200` | Al recrear el contenedor de la API |  |
+| Variable | Descripción | Valor predeterminado |
+|---|---|---|
+| `SKIP_MIGRATIONS` | true (o 1, yes, y, on) deja las migraciones de la base de datos a un paso aparte: ni el script de arranque ni la API las ejecutan. | `false` |
+| `MIGRATION_MAX_ATTEMPTS` | Intentos de llegar a la base de datos antes de que las migraciones desistan al arrancar. | `30` |
+| `MIGRATION_RETRY_DELAY_MS` | Milisegundos entre dos intentos de llegar a la base de datos al arrancar. | `2000` |
+| `DEBUG_MIGRATIONS` | Cualquier valor no vacío añade al registro los detalles de un intento de migración fallido. |  |
+| `INTEGRATED_DOCS_AUTO_ROLLOUT` | Repara al arrancar los documentos vinculados a solicitudes y proyectos: off (el valor predeterminado) nunca, if-needed cuando los recuentos difieren, always en cada arranque. | `off` |
+| `INTEGRATED_DOCS_AUTO_ROLLOUT_STRICT` | true detiene el arranque cuando esa reparación falla, en lugar de anotar el fallo en el registro. | `false` |
+| `INTEGRATED_DOCS_BATCH_SIZE` | Documentos reparados por tanda en esa reparación. | `100` |
+| `INTEGRATED_DOCS_BATCH_PAUSE_MS` | Milisegundos de pausa entre dos tandas de esa reparación. | `0` |
+| `INTEGRATED_DOCS_VERIFY_BATCH_SIZE` | Documentos comprobados por tanda después de esa reparación. | `200` |
 
 ## Cola de correo
 
-| Variable | Descripción | Valor predeterminado | Entra en vigor | También se ajusta en |
-|---|---|---|---|---|
-| `EMAIL_QUEUE_MIN_INTERVAL_MS` | Intervalo mínimo, en milisegundos, entre dos correos enviados. | 700 con Resend, 2100 con SMTP | Al recrear el contenedor de la API |  |
-| `EMAIL_RATE_LIMIT_MAX_RETRIES` | Reintentos de un correo que Resend rechazó por su ritmo de envío. | `5` | Al recrear el contenedor de la API |  |
-| `EMAIL_RATE_LIMIT_RETRY_BASE_MS` | Milisegundos antes del primero de esos reintentos, duplicados en cada uno. | `1500` | Al recrear el contenedor de la API |  |
-| `EMAIL_RATE_LIMIT_RETRY_MAX_MS` | Espera más larga entre dos de esos reintentos, en milisegundos. | `30000` | Al recrear el contenedor de la API |  |
-| `EMAIL_RATE_LIMIT_RETRY_JITTER_MS` | Milisegundos aleatorios añadidos a cada espera entre esos reintentos. | `250` | Al recrear el contenedor de la API |  |
+| Variable | Descripción | Valor predeterminado |
+|---|---|---|
+| `EMAIL_QUEUE_MIN_INTERVAL_MS` | Intervalo mínimo, en milisegundos, entre dos correos enviados. | 700 con Resend, 2100 con SMTP |
+| `EMAIL_RATE_LIMIT_MAX_RETRIES` | Reintentos de un correo que Resend rechazó por su ritmo de envío. | `5` |
+| `EMAIL_RATE_LIMIT_RETRY_BASE_MS` | Milisegundos antes del primero de esos reintentos, duplicados en cada uno. | `1500` |
+| `EMAIL_RATE_LIMIT_RETRY_MAX_MS` | Espera más larga entre dos de esos reintentos, en milisegundos. | `30000` |
+| `EMAIL_RATE_LIMIT_RETRY_JITTER_MS` | Milisegundos aleatorios añadidos a cada espera entre esos reintentos. | `250` |
 
 ## Capacidad
 
-| Variable | Descripción | Valor predeterminado | Entra en vigor | También se ajusta en |
-|---|---|---|---|---|
-| `API_WORKERS` | Procesos de la API en el contenedor de la API, de 1 a 16. Cada uno usa hasta unos 300 MB bajo carga. | `1` | Al recrear el contenedor de la API |  |
-| `DB_POOL_MAX` | Conexiones a la base de datos por proceso de la API, 2 como mínimo. | `20` | Al recrear el contenedor de la API |  |
-| `SHUTDOWN_DRAIN_TIMEOUT_MS` | Milisegundos que se conceden, al detener, a las solicitudes en curso, sus notificaciones, los trabajos en ejecución y los correos en cola (120000 como máximo). | `20000` | Al recrear el contenedor de la API |  |
-| `OPS_METRICS_TOKEN` (secreto) | Token que abre GET /api/ops/metrics a una herramienta de monitorización, de 24 caracteres o más. |  | Al recrear el contenedor de la API |  |
+| Variable | Descripción | Valor predeterminado |
+|---|---|---|
+| `API_WORKERS` | Procesos de la API en el contenedor de la API, de 1 a 16. Cada uno usa hasta unos 300 MB bajo carga. | `1` |
+| `DB_POOL_MAX` | Conexiones a la base de datos por proceso de la API, 2 como mínimo. | `20` |
+| `SHUTDOWN_DRAIN_TIMEOUT_MS` | Milisegundos que se conceden, al detener, a las solicitudes en curso, sus notificaciones, los trabajos en ejecución y los correos en cola (120000 como máximo). | `20000` |
+| `OPS_METRICS_TOKEN` (secreto) | Token que abre GET /api/ops/metrics a una herramienta de monitorización, de 24 caracteres o más. |  |
 
 ## Conexiones a la base de datos
 
-| Variable | Descripción | Valor predeterminado | Entra en vigor | También se ajusta en |
-|---|---|---|---|---|
-| `DB_POOL_MIN` | Conexiones a la base de datos que cada proceso de la API mantiene abiertas. | `2` | Al recrear el contenedor de la API |  |
-| `DB_POOL_IDLE_TIMEOUT` | Milisegundos tras los cuales se cierra una conexión a la base de datos sin usar. | `30000` | Al recrear el contenedor de la API |  |
-| `DB_POOL_CONNECTION_TIMEOUT` | Milisegundos que la API espera una nueva conexión a la base de datos. | `10000` | Al recrear el contenedor de la API |  |
-| `DB_APP_NAME` | Nombre que la API da a sus conexiones en PostgreSQL (application_name). | `cio-api` | Al recrear el contenedor de la API |  |
-| `DB_LOCK_TIMEOUT_MS` | Milisegundos que una solicitud espera un bloqueo de la base de datos (0: sin límite). | `5000` | Al recrear el contenedor de la API |  |
-| `DB_STATEMENT_TIMEOUT_MS` | Milisegundos que puede ejecutarse una sentencia de base de datos de una solicitud (0: sin límite). | `30000` | Al recrear el contenedor de la API |  |
-| `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS` | Milisegundos que una transacción de una solicitud puede quedar inactiva (0: sin límite). | `60000` | Al recrear el contenedor de la API |  |
+| Variable | Descripción | Valor predeterminado |
+|---|---|---|
+| `DB_POOL_MIN` | Conexiones a la base de datos que cada proceso de la API mantiene abiertas. | `2` |
+| `DB_POOL_IDLE_TIMEOUT` | Milisegundos tras los cuales se cierra una conexión a la base de datos sin usar. | `30000` |
+| `DB_POOL_CONNECTION_TIMEOUT` | Milisegundos que la API espera una nueva conexión a la base de datos. | `10000` |
+| `DB_APP_NAME` | Nombre que la API da a sus conexiones en PostgreSQL (application_name). | `cio-api` |
+| `DB_LOCK_TIMEOUT_MS` | Milisegundos que una solicitud espera un bloqueo de la base de datos (0: sin límite). | `5000` |
+| `DB_STATEMENT_TIMEOUT_MS` | Milisegundos que puede ejecutarse una sentencia de base de datos de una solicitud (0: sin límite). | `30000` |
+| `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS` | Milisegundos que una transacción de una solicitud puede quedar inactiva (0: sin límite). | `60000` |
 
 ## Nombres anteriores
 
