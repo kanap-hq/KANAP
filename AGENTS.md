@@ -335,8 +335,10 @@ or subscriptions must work in both modes.
 - Flags: `backend/src/config/features.ts` (single source of truth).
 - A new environment variable gets its entry in `backend/src/config/env-registry.ts` (with its
   descriptions in `env-registry.labels.json`), then `npm run env:generate` in `backend/` rewrites
-  `infra/.env.onprem.example` and the example block of the on-premise configuration pages. A spec
-  fails otherwise.
+  `infra/.env.onprem.example`, the example block of the on-premise configuration pages and the
+  two generated manual pages, `on-premise/configuration-reference.md` and `settings-map.md`. A spec
+  fails otherwise. A change of the settings pages registry (`frontend/src/settings/pages`) also
+  reruns it, after `WRITE_AI_SETTINGS_PAGES=1` has rewritten the server's mirror.
 - Gates: `backend/src/common/feature-gates.ts` (`throwFeatureDisabled()`, `MultiTenantOnlyGuard`, ...).
 - Frontend: `GET /api/config/public` → `useFeatures()` in `frontend/src/config/FeaturesContext.tsx`.
 - A new gate needs: backend gate + config endpoint + frontend route/nav gate + an update of the
