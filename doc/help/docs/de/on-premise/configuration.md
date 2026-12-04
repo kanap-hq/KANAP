@@ -391,7 +391,7 @@ Der Befehl gibt nichts aus, wenn alles in Ordnung ist. Eine Zeile, die mit `Warn
 
 Siehe den eigenen Leitfaden: [Microsoft Entra SSO](sso-entra.md).
 
-Er behandelt die App-Registrierung, die delegierten und die Anwendungsberechtigungen sowie die tägliche Verzeichnissynchronisierung, die Benutzerattribute aktualisiert und aus dem Verzeichnis entfernte Konten deaktiviert. Die Variablen sind `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_AUTHORITY` und `ENTRA_REDIRECT_URI`; alle vier sind nötig. Ist `ENTRA_CLIENT_ID` ohne eine der drei anderen gesetzt, nennt die API die fehlenden in einer `[CONFIG]`-Warnung beim Start. Die API braucht ausgehenden Zugriff auf `login.microsoftonline.com` und `graph.microsoft.com`.
+Er behandelt die App-Registrierung, die delegierten und die Anwendungsberechtigungen sowie die tägliche Verzeichnissynchronisierung, die Benutzerattribute aktualisiert und aus dem Verzeichnis entfernte Konten deaktiviert. Die Variablen sind `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_AUTHORITY` und `ENTRA_REDIRECT_URI`; alle vier sind nötig. Sie lassen sich auch unter **Administration → Authentifizierung** eingeben, und die Datei hat Vorrang vor der Seite. Legt die Datei einige davon fest, aber nicht alle, nennt die API die fehlenden in einer `[CONFIG]`-Warnung beim Start. Ohne `ENTRA_REDIRECT_URI` ist der Umleitungs-URI `APP_BASE_URL`, gefolgt von `/api/auth/entra/callback`. Die API braucht ausgehenden Zugriff auf `login.microsoftonline.com` und `graph.microsoft.com`.
 
 ## Optional: KI-Funktionen
 
@@ -673,7 +673,7 @@ S3_FORCE_PATH_STYLE=false
 # SMTP_PASSWORD=
 # SMTP_FROM=Kadratis <noreply@your-domain.com>
 
-# SSO (optional: Microsoft Entra ID, alle vier sind gemeinsam erforderlich)
+# SSO (optional: Microsoft Entra ID, alle vier gemeinsam; On-Premise auch unter Administration > Authentifizierung einstellbar)
 # ENTRA_CLIENT_ID=
 # ENTRA_CLIENT_SECRET=
 # ENTRA_AUTHORITY=https://login.microsoftonline.com/<tenant-id>

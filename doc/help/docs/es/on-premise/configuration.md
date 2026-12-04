@@ -391,7 +391,7 @@ El comando no muestra nada cuando todo está bien. Una línea que empieza por `W
 
 Consulte la guía dedicada: [SSO con Microsoft Entra](sso-entra.md).
 
-Trata el registro de la aplicación, los permisos delegados y de aplicación, y la sincronización diaria del directorio, que actualiza los atributos de los usuarios y desactiva las cuentas eliminadas del directorio. Las variables son `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_AUTHORITY` y `ENTRA_REDIRECT_URI`; las cuatro son necesarias. Cuando `ENTRA_CLIENT_ID` está definida sin una de las otras tres, la API nombra las que faltan en una advertencia `[CONFIG]` al arrancar. La API necesita acceso saliente a `login.microsoftonline.com` y `graph.microsoft.com`.
+Trata el registro de la aplicación, los permisos delegados y de aplicación, y la sincronización diaria del directorio, que actualiza los atributos de los usuarios y desactiva las cuentas eliminadas del directorio. Las variables son `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_AUTHORITY` y `ENTRA_REDIRECT_URI`; las cuatro son necesarias. También pueden introducirse en **Administración → Autenticación**, y el archivo prevalece sobre la página. Cuando el archivo define algunas pero no todas, la API nombra las que faltan en una advertencia `[CONFIG]` al arrancar. Sin `ENTRA_REDIRECT_URI`, el URI de redirección es `APP_BASE_URL` seguido de `/api/auth/entra/callback`. La API necesita acceso saliente a `login.microsoftonline.com` y `graph.microsoft.com`.
 
 ## Opcional: funciones de IA
 
@@ -673,7 +673,7 @@ S3_FORCE_PATH_STYLE=false
 # SMTP_PASSWORD=
 # SMTP_FROM=Kadratis <noreply@your-domain.com>
 
-# SSO (opcional: Microsoft Entra ID, las cuatro son obligatorias juntas)
+# SSO (opcional: Microsoft Entra ID, las cuatro juntas; en local también se configura en Administración > Autenticación)
 # ENTRA_CLIENT_ID=
 # ENTRA_CLIENT_SECRET=
 # ENTRA_AUTHORITY=https://login.microsoftonline.com/<tenant-id>

@@ -23,7 +23,7 @@ Las variables están agrupadas por tema (despliegue, direcciones, inicio de sesi
 | Origen | Significado |
 |--------|-------------|
 | **Definido en el archivo** | El archivo `.env` define la variable. Ninguna página de Kadratis puede cambiarla. |
-| **Introducido en pantalla** | El valor se introdujo en una página de la instalación (Correo electrónico, Seguridad, la clave de búsqueda web y los límites de Kad) y el archivo no lo define. |
+| **Introducido en pantalla** | El valor se introdujo en una página de la instalación (Correo electrónico, Seguridad, la clave de búsqueda web y los límites de Kad, la aplicación de Microsoft de Autenticación) y el archivo no lo define. |
 | **Valor por defecto** | Ni el archivo ni una página lo definen: Kadratis usa su valor por defecto. |
 
 «El valor del archivo de configuración no se puede leer y se ignora» bajo una línea significa que el archivo define un valor que Kadratis no acepta, por ejemplo una duración que no sabe leer. En su lugar se aplica el valor introducido en pantalla o el valor por defecto.

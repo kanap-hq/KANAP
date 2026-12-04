@@ -391,7 +391,7 @@ The command prints nothing when all is well. A line that starts with `Warning: I
 
 See the dedicated guide: [Microsoft Entra SSO](sso-entra.md).
 
-It covers the app registration, the delegated and application permissions, and the daily directory sync that refreshes user attributes and disables accounts removed from the directory. The variables are `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_AUTHORITY` and `ENTRA_REDIRECT_URI`; all four are needed. When `ENTRA_CLIENT_ID` is set without one of the other three, the API names the missing ones in a `[CONFIG]` warning at start. The API needs outbound access to `login.microsoftonline.com` and `graph.microsoft.com`.
+It covers the app registration, the delegated and application permissions, and the daily directory sync that refreshes user attributes and disables accounts removed from the directory. The variables are `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_AUTHORITY` and `ENTRA_REDIRECT_URI`; all four are needed. They can also be entered on **Administration → Authentication**, and the file wins over the page. When the file sets some of them but not all, the API names the missing ones in a `[CONFIG]` warning at start. Without `ENTRA_REDIRECT_URI`, the redirect URI is `APP_BASE_URL` followed by `/api/auth/entra/callback`. The API needs outbound access to `login.microsoftonline.com` and `graph.microsoft.com`.
 
 ## Optional: AI features
 
@@ -673,7 +673,7 @@ S3_FORCE_PATH_STYLE=false
 # SMTP_PASSWORD=
 # SMTP_FROM=Kadratis <noreply@your-domain.com>
 
-# SSO (optional: Microsoft Entra ID, all four are required together)
+# SSO (optional: Microsoft Entra ID, all four together; on site also set on Administration > Authentication)
 # ENTRA_CLIENT_ID=
 # ENTRA_CLIENT_SECRET=
 # ENTRA_AUTHORITY=https://login.microsoftonline.com/<tenant-id>
