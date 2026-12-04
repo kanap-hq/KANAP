@@ -2,6 +2,8 @@ import * as assert from 'node:assert/strict';
 import 'reflect-metadata';
 import { PublicController } from '../public.controller';
 import { Features } from '../../config/features';
+import { ENTRA_INSTALLATION_DOMAIN } from '../../installation/entra-installation-settings.domain';
+import { installationSettingsSnapshot } from '../../installation/installation-settings.snapshot';
 
 /**
  * `GET /public/tenant-info` tells the sign-in page whether "Sign in with Microsoft" works for the
@@ -37,6 +39,21 @@ async function main() {
 
   assert.equal((await infoFor(NOT_CONNECTED, true)).microsoftSignIn, false, 'a workspace not connected');
   assert.equal((await infoFor(CONNECTED, false)).microsoftSignIn, false, 'an installation without Microsoft sign-in');
+
+  // The application saved on the installation's Authentication page turns the button on without a
+  // restart, as the snapshot of the process follows it; removed, the button goes.
+  for (const name of ['ENTRA_CLIENT_ID', 'ENTRA_CLIENT_SECRET', 'ENTRA_AUTHORITY', 'ENTRA_REDIRECT_URI']) delete process.env[name];
+  const apply = (row: Record<string, unknown> | null) => {
+    installationSettingsSnapshot.setRow('entra', row);
+    installationSettingsSnapshot.applyFeatures(ENTRA_INSTALLATION_DOMAIN, Features as unknown as Record<string, unknown>);
+  };
+  apply({
+    client_id: 'screen-id', client_secret: 'screen-secret', authority: 'https://login.microsoftonline.com/organizations',
+    redirect_uri: 'https://kadratis.example.com/api/auth/entra/callback',
+  });
+  assert.equal((await controller(CONNECTED).tenantInfo({ tenant: { id: 't1', slug: 'acme' } })).microsoftSignIn, true, 'saved on the screen');
+  apply({ client_id: 'screen-id', client_secret: null, authority: 'https://login.microsoftonline.com/organizations', redirect_uri: 'https://kadratis.example.com/cb' });
+  assert.equal((await controller(CONNECTED).tenantInfo({ tenant: { id: 't1', slug: 'acme' } })).microsoftSignIn, false, 'an application without its secret');
   console.log('tenant-info-microsoft-sign-in.spec: ok');
 }
 
