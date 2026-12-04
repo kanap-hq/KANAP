@@ -147,8 +147,8 @@ export async function inRequest<T>(party: Party, tenantId: string, fn: (manager:
  * Whether the backend waits on a lock held by another session of the application role (the
  * parties, the work they started). A VACUUM aside: autovacuum, or one run by hand, that truncates
  * the end of a table holds it in ACCESS EXCLUSIVE for a moment and gives way to the waiters, so
- * a party that meets it is on its way, not blocked by the choreography. Its row in
- * pg_stat_activity names no user (autovacuum) or another one.
+ * a party that meets it is on its way, not blocked by the choreography. Its session names no
+ * user (autovacuum) or another one.
  */
 export async function isBlocked(pid: number): Promise<boolean> {
   const [row] = await dataSource.query(
