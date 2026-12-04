@@ -22,7 +22,8 @@ export type InstallationFeature =
   | 'EMAIL_ENABLED'
   | 'VULNERABILITY_FEED_ENABLED'
   | 'CVE_LIST_FEED_ENABLED'
-  | 'TECHNOLOGY_CATALOG_SYNC_ENABLED';
+  | 'TECHNOLOGY_CATALOG_SYNC_ENABLED'
+  | 'ENTRA_SSO';
 /** The deployment modes a setting may exist in (`modes`). */
 export type InstallationModeName = 'single-tenant' | 'multi-tenant';
 
@@ -32,6 +33,8 @@ export type InstallationDefaultContext = {
   value(key: string): InstallationSettingValue | null;
   /** Whether the file sets a variable of the group, readable or not (`group`). */
   groupInFile(group: string): boolean;
+  /** The environment the domain is resolved with: a default derived from a variable outside the domain. */
+  env: NodeJS.ProcessEnv;
 };
 
 type Default<T> = T | ((context: InstallationDefaultContext) => T);
@@ -325,6 +328,7 @@ export function resolveDomain(
     singleTenant,
     value: (key) => resolved.get(key)?.value ?? null,
     groupInFile: (group) => groupsInFile.has(group),
+    env,
   };
   for (const declaration of declarations) {
     const file = files.get(declaration.key)!;

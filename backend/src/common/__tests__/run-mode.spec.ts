@@ -259,21 +259,25 @@ function testConfigValueWarnings() {
   });
 }
 
-// Microsoft Entra sign-in needs four variables; the feature turns on with ENTRA_CLIENT_ID alone.
+// The file sets the Microsoft application as a whole: one variable set without the others gives a
+// line naming the missing ones. On site the return address defaults to APP_BASE_URL + the callback.
 function testEntraWarning() {
   const entra = (extra: Record<string, string | undefined>) => configured(extra).warnings.filter((warning) => warning.includes('ENTRA_'));
   const alone = entra({ ENTRA_CLIENT_ID: 'client-id' });
   assert.equal(alone.length, 1, alone.join(' | '));
   assert.ok(alone[0].startsWith('[CONFIG] '), alone[0]);
-  for (const name of ['ENTRA_CLIENT_SECRET', 'ENTRA_AUTHORITY', 'ENTRA_REDIRECT_URI']) assert.ok(alone[0].includes(name), `${name} named: ${alone[0]}`);
-  const oneMissing = entra({ ENTRA_CLIENT_ID: 'client-id', ENTRA_CLIENT_SECRET: 'secret', ENTRA_AUTHORITY: 'https://login.example.test/tenant' });
-  assert.equal(oneMissing.length, 1);
-  assert.ok(oneMissing[0].includes('ENTRA_REDIRECT_URI') && !oneMissing[0].includes('ENTRA_CLIENT_SECRET') && !oneMissing[0].includes('ENTRA_AUTHORITY,'), oneMissing[0]);
-  assert.ok(!oneMissing[0].includes('secret'), 'no value in the line');
-  // Blank values count as missing; all four, or none, give no line.
+  for (const name of ['ENTRA_CLIENT_SECRET', 'ENTRA_AUTHORITY']) assert.ok(alone[0].includes(name), `${name} named: ${alone[0]}`);
+  assert.ok(!alone[0].includes('ENTRA_REDIRECT_URI'), 'the return address defaults to the address of the installation');
+  const withoutAddress = entra({ ENTRA_CLIENT_ID: 'client-id', ENTRA_CLIENT_SECRET: 'secret', ENTRA_AUTHORITY: 'https://login.example.test/tenant', APP_BASE_URL: 'not-an-address' });
+  assert.equal(withoutAddress.length, 1);
+  assert.ok(withoutAddress[0].includes('set without ENTRA_REDIRECT_URI:'), withoutAddress[0]);
+  assert.ok(!withoutAddress[0].includes('secret') && !withoutAddress[0].includes('login.example.test'), 'no value in the line');
+  // Any of the four starts the check; blank values count as missing.
+  assert.ok(entra({ ENTRA_CLIENT_SECRET: 'secret' })[0]?.includes('ENTRA_CLIENT_ID'));
   assert.equal(entra({ ENTRA_CLIENT_ID: 'client-id', ENTRA_CLIENT_SECRET: ' ', ENTRA_AUTHORITY: 'a', ENTRA_REDIRECT_URI: 'b' }).length, 1);
+  assert.deepEqual(entra({ ENTRA_CLIENT_ID: 'client-id', ENTRA_CLIENT_SECRET: 'secret', ENTRA_AUTHORITY: 'a' }), []);
   assert.deepEqual(entra({ ENTRA_CLIENT_ID: 'client-id', ENTRA_CLIENT_SECRET: 'secret', ENTRA_AUTHORITY: 'a', ENTRA_REDIRECT_URI: 'b' }), []);
-  assert.deepEqual(entra({ ENTRA_CLIENT_SECRET: 'secret' }), []);
+  assert.deepEqual(entra({}), []);
 }
 
 testModeMatrix();
