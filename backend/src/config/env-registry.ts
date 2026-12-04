@@ -4,8 +4,9 @@
  * `config/__tests__/env-registry.spec.ts`: every variable the API reads has its entry, and every
  * entry is read somewhere.
  *
- * It produces `infra/.env.onprem.example` and the example block of the on-premise configuration
- * pages of the manual (`env-registry-render.ts`, `npm run env:generate` in `backend/`). A new
+ * It produces `infra/.env.onprem.example`, the example block of the on-premise configuration
+ * pages of the manual and their configuration reference pages (`env-registry-render.ts`,
+ * `npm run env:generate` in `backend/`). A new
  * variable gets its entry here and its description in `env-registry.labels.json`, then
  * `npm run env:generate`.
  *
@@ -687,6 +688,34 @@ export type EnvLabels = {
   sections: Record<string, { title: EnvText; note?: EnvText }>;
   entries: Record<string, EnvText>;
   defaults: Record<string, EnvText>;
+  /** The fixed texts of the two manual pages the command writes (`env-registry-render.ts`, `settings-map-render.ts`). */
+  pages: { reference: EnvReferencePageTexts; settingsMap: SettingsMapPageTexts };
+};
+
+export type EnvReferencePageTexts = {
+  title: EnvText;
+  intro: EnvText;
+  notes: EnvText;
+  columns: Record<'variable' | 'description' | 'default' | 'takesEffect' | 'screen', EnvText>;
+  secret: EnvText;
+  takesEffect: Record<EnvTakesEffect, EnvText>;
+  sections: Record<EnvExampleSectionId, EnvText>;
+  deprecated: { title: EnvText; intro: EnvText; formerName: EnvText; replacedBy: EnvText };
+};
+
+export type SettingsMapPageTexts = {
+  title: EnvText;
+  intro: EnvText;
+  platformNote: EnvText;
+  scopes: Record<'person' | 'module' | 'organization' | 'installation', EnvText>;
+  columns: Record<'page' | 'menu' | 'settings' | 'right' | 'manual', EnvText>;
+  cloudOnly: EnvText;
+  onpremOnly: EnvText;
+  installationSetting: EnvText;
+  rules: Record<
+    'signedIn' | 'administrator' | 'platformAdmin' | 'fullDataAccess' | 'level' | 'and' | 'or' | 'aiAgentsInstance' | 'libraryManage' | 'localPassword',
+    EnvText
+  >;
 };
 
 export const ENV_LABELS: EnvLabels = labelsJson as unknown as EnvLabels;
