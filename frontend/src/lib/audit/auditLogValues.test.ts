@@ -1804,3 +1804,19 @@ describe('lists written again whole', () => {
       .toEqual(['Costed lines › Dev › Quantity | 2 | 3']);
   });
 });
+
+describe('the Microsoft connection in the history of the Authentication page', () => {
+  it('shows the directory id as the value Microsoft gives, not as a record of ours', () => {
+    expect(formatAuditValue(otherUuid, 'entra_tenant_id', context({ table: 'tenants' })).text).toBe(otherUuid);
+    expect(formatAuditValue(otherUuid, 'consented_directory', context({ table: 'tenants' })).text).toBe(otherUuid);
+    expect(formatAuditValue(otherUuid, 'entra_tenant_id', context({ table: 'users' })).text).toBe('Identifier');
+  });
+
+  it('names the password the administrator set at the disconnect, in every language', () => {
+    for (const locale of ['en', 'fr', 'de', 'es']) {
+      const label = auditFieldLabel('own_password_set', i18n.getFixedT(locale, 'admin') as unknown as Translate, 'tenants');
+      expect(label, locale).toBe(valueAt(ADMIN[locale], 'auditLogs.fields.own_password_set'));
+      expect(label, locale).not.toBe('own_password_set');
+    }
+  });
+});

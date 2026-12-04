@@ -4198,10 +4198,10 @@
           "open": null,
           "change": null,
           "label": {
-            "en": "Tenant ID",
-            "fr": "ID tenant",
-            "de": "Mandant-ID",
-            "es": "ID del espacio de trabajo"
+            "en": "Directory (tenant) ID",
+            "fr": "Identifiant du répertoire (tenant)",
+            "de": "Verzeichnis-ID (Mandant)",
+            "es": "ID de directorio (inquilino)"
           }
         },
         {
