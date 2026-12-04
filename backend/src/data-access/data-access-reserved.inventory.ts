@@ -716,6 +716,13 @@ export const DATA_ACCESS_RESERVED_ROUTES: DataAccessReservedEntry[] = [
     allowed: {},
   },
   {
+    file: 'installation/installation-entra.controller.ts',
+    controller: 'InstallationEntraController',
+    reservedClass: 'installation settings (the operator of the installation): an installation setting (spec §2.7)',
+    reserved: ['get', 'test', 'update'],
+    allowed: {},
+  },
+  {
     file: 'audit/settings-history/settings-history.controller.ts',
     controller: 'SettingsHistoryController',
     reserved: [],
