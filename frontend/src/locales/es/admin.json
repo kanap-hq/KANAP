@@ -1249,6 +1249,8 @@
       "smtp_from": "Remitente SMTP",
       "resend_api_key_set": "Clave de API de Resend definida",
       "resend_api_key_replaced": "Clave de API de Resend reemplazada",
+      "client_secret_set": "Secreto de cliente definido",
+      "client_secret_replaced": "Secreto de cliente reemplazado",
       "resend_from_email": "Remitente de Resend",
       "links": "Enlaces",
       "attachments": "Adjuntos",
@@ -2032,7 +2034,8 @@
       "user_time_monthly_aggregates": "Totales mensuales de tiempo",
       "users": "Usuarios",
       "vulnerability_notifications": "Correos de vulnerabilidades enviados",
-      "working_day_profiles": "Calendarios laborales"
+      "working_day_profiles": "Calendarios laborales",
+      "installation_entra_settings": "Aplicación de Microsoft de la instalación"
     },
     "title": "Registro de auditoría",
     "values": {
@@ -2348,6 +2351,26 @@
       "alreadyRunning": "Ya hay una sincronización en curso.",
       "daily": "Sincronización diaria",
       "off": "La sincronización diaria está desactivada. El inicio de sesión con Microsoft sigue funcionando."
+    },
+    "application": {
+      "title": "Aplicación de Microsoft Entra",
+      "clientId": "Id. de aplicación (cliente)",
+      "clientIdHint": "En el centro de administración de Microsoft Entra: Registros de aplicaciones, su aplicación, página Información general.",
+      "clientSecret": "Secreto de cliente",
+      "clientSecretHint": "En el centro de administración de Microsoft Entra: Registros de aplicaciones, su aplicación, Certificados y secretos. Copie la columna Valor, que solo se muestra al crear el secreto.",
+      "authority": "Autoridad",
+      "authorityHint": "https://login.microsoftonline.com/ seguido del id. de directorio (inquilino) de la página Información general de la aplicación. Con organizations en lugar del id., cualquier directorio de Microsoft puede iniciar sesión.",
+      "redirectUri": "URI de redirección",
+      "redirectUriHint": "Registre esta dirección en la aplicación, en Autenticación, plataforma Web. Vacía: la dirección de la instalación seguida de /api/auth/entra/callback.",
+      "fileHint": "Estos valores vienen de ENTRA_CLIENT_ID, ENTRA_CLIENT_SECRET, ENTRA_AUTHORITY y ENTRA_REDIRECT_URI en el archivo de configuración. Para configurarlos aquí, quite esas líneas del archivo y reinicie {{product}}.",
+      "fileMissing": "El archivo de configuración no define {{names}}: el inicio de sesión con Microsoft no funciona hasta que lo haga.",
+      "secretUnreadable": "El secreto guardado no se puede leer con la clave de cifrado actual. Introdúzcalo de nuevo.",
+      "removeMessage": "Se eliminan su id., su secreto, su autoridad y su URI de redirección. Nadie puede iniciar sesión con Microsoft hasta que se vuelva a configurar una aplicación.",
+      "testToken": "Microsoft emitió un token para la aplicación",
+      "testMetadata": "La autoridad respondió. El secreto se comprueba en el primer inicio de sesión, o aquí con el id. de su directorio en la autoridad",
+      "loadFailed": "No se pudo cargar la aplicación de Microsoft.",
+      "saveFailed": "No se pudo guardar la aplicación de Microsoft.",
+      "testFailed": "No se pudo ejecutar la prueba."
     }
   },
   "billing": {

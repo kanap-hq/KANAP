@@ -203,7 +203,7 @@ const NOISE_FIELDS = new Set(['search_vector', 'search_text', 'content_plain', '
 const NUMBER_IDENTIFIER_FIELDS = new Set(['account_number', 'consolidation_account_number']);
 
 /** Ids of another system, shaped as a UUID: the value itself, as its screen shows it, never a record of ours. */
-const EXTERNAL_UUID_FIELDS = new Set(['tenants.entra_tenant_id', 'tenants.consented_directory']);
+const EXTERNAL_UUID_FIELDS = new Set(['tenants.entra_tenant_id', 'tenants.consented_directory', 'installation_entra_settings.client_id']);
 
 /**
  * Tables whose old entries hold the record of another table, and read as that table's entries do: a
@@ -1046,6 +1046,10 @@ const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: s
     key: 'portfolio:settings.phaseTemplates.dialog.milestoneNamePlaceholder', fallback: 'Milestone name',
   },
   'tenants.entra_tenant_id': { key: 'admin:auth.entra.tenantId', fallback: 'Directory (tenant) ID' },
+  // The installation's Microsoft application, named as its card on the Authentication page names it.
+  'installation_entra_settings.client_id': { key: 'admin:auth.application.clientId', fallback: 'Application (client) ID' },
+  'installation_entra_settings.authority': { key: 'admin:auth.application.authority', fallback: 'Authority' },
+  'installation_entra_settings.redirect_uri': { key: 'admin:auth.application.redirectUri', fallback: 'Redirect URI' },
   // The Netbox matches, named as the Netbox page names its sections.
   'ai_adapter_configs.role_map': { key: 'it:pages.netbox.mappings.roles', fallback: 'Netbox roles' },
   'ai_adapter_configs.site_map': { key: 'it:pages.netbox.mappings.sites', fallback: 'Netbox sites' },

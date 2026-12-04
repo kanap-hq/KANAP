@@ -19,12 +19,14 @@ import {
 } from '../../components/settings';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
-import { useDataAccessAdmin } from '../../auth/dataAccess';
+import { useDataAccessAdmin, useDataAccessLimited } from '../../auth/dataAccess';
 import { useTenant } from '../../tenant/TenantContext';
 import ForbiddenPage from '../ForbiddenPage';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { useFeatures } from '../../config/FeaturesContext';
 import { KanapDialog } from '../../components/design';
+import EntraApplicationCard from '../../components/admin/EntraApplicationCard';
+import { isInstallationOperator } from './adminMenu';
 
 type DirectorySyncInfo = {
   /** The daily sync of the workspace; off, nothing syncs it and "Sync now" is refused. */
@@ -100,7 +102,7 @@ function entraStatus(settings: AuthSettings, appConfigured: boolean, t: Translat
 
 export default function AdminAuthPage() {
   const { t } = useTranslation(['admin', 'common', 'validation']);
-  const { hasLevel } = useAuth();
+  const { hasLevel, claims } = useAuth();
   const { isPlatformHost } = useTenant();
   const canRead = !isPlatformHost && hasLevel('organization', 'reader');
   // The actions lead to writing the persons of the whole workspace: Disconnect and Sync now write
@@ -110,8 +112,11 @@ export default function AdminAuthPage() {
   // Sync now only when they administer users with access to all data.
   const unscopedUsersAdmin = useDataAccessAdmin();
   const canWritePersons = hasLevel('organization', 'admin') && unscopedUsersAdmin;
-  const { config } = useFeatures();
+  const { config, isSingleTenant } = useFeatures();
   const appConfigured = !!config.features.sso;
+  // On site the operator of the installation sets its Microsoft application here.
+  const dataAccessLimited = useDataAccessLimited();
+  const installationOperator = isSingleTenant && isInstallationOperator({ singleTenant: true, platformHost: isPlatformHost, claims, dataAccessLimited });
   const pageExists = useSettingsPageFeatures().sso;
 
   const [cardError, setCardError] = React.useState<string | null>(null);
@@ -155,7 +160,8 @@ export default function AdminAuthPage() {
   });
 
   // The page exists with the installation's Microsoft application, or for a workspace connected to
-  // Microsoft (it then says the application is missing). Its route is always registered: the
+  // Microsoft (it then says the application is missing), and always on site, where the operator of
+  // the installation sets the application on it. Its route is always registered: the
   // connection is known only once the session is read, which the protected routes wait for.
   // Elsewhere it goes home, as an unknown address does.
   if (!pageExists) {
@@ -379,6 +385,7 @@ export default function AdminAuthPage() {
                 </SettingField>
               )}
             </ConnectionCard>
+            {installationOperator && <EntraApplicationCard />}
             {connected && appConfigured && sync && (
               <SettingsSection variant="flat" title={t('auth.sync.title')} hint={t('auth.sync.description')}>
                 <Stack spacing={1}>

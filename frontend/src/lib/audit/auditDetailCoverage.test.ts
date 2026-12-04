@@ -219,9 +219,10 @@ const IDENTIFIER_FIELDS = new Set<string>([
 
 /**
  * Ids of another system shaped as a UUID, shown as the value they are (as the page shows it): the
- * Microsoft directory the workspace signs in with, held by no record of ours.
+ * Microsoft directory the workspace signs in with and the installation's Microsoft application,
+ * held by no record of ours.
  */
-const EXTERNAL_ID_FIELDS = new Set<string>(['tenants.entra_tenant_id', 'tenants.consented_directory']);
+const EXTERNAL_ID_FIELDS = new Set<string>(['tenants.entra_tenant_id', 'tenants.consented_directory', 'installation_entra_settings.client_id']);
 
 /**
  * The fields of the field table whose ids the server names (`GET /audit-logs/:id`): the fields of a
