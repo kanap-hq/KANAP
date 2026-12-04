@@ -52,6 +52,12 @@ const ENV_SUMMARY = APPLICATION_ENVIRONMENTS;
 /** An empty value, in every column. */
 const EMPTY_CELL = '—';
 
+/**
+ * The empty value inside a cell's link, grey as LinkCellRenderer draws it. The colour sits on a span
+ * because the grid stylesheet makes every link of a cell inherit the text colour.
+ */
+const EmptyDash = () => <Box component="span" sx={{ color: 'text.secondary' }}>{EMPTY_CELL}</Box>;
+
 type AppInstanceSummary = {
   id: string;
   environment: string;
@@ -500,6 +506,7 @@ export default function ApplicationsPage() {
       const arr = Array.isArray(params?.value) ? params.value as string[] : [];
       const first = arr[0] || '';
       const extra = arr.length > 1 ? ` +${arr.length - 1}` : '';
+      const text = `${first}${extra}`;
       return (
         <Link
           href={buildAppHref(params.data as AppRow, 'ownership')}
@@ -508,7 +515,7 @@ export default function ApplicationsPage() {
           underline="none"
           color="inherit"
         >
-          {`${first}${extra}` || EMPTY_CELL}
+          {text || <EmptyDash />}
         </Link>
       );
     };
@@ -520,6 +527,7 @@ export default function ApplicationsPage() {
       const arr = Array.isArray(params?.value) ? params.value as string[] : [];
       const firstTwo = arr.slice(0, 2);
       const extra = arr.length > 2 ? ` +${arr.length - 2}` : '';
+      const text = firstTwo.join(', ') + extra;
       return (
         <Link
           href={buildAppHref(params.data as AppRow, 'compliance')}
@@ -528,7 +536,7 @@ export default function ApplicationsPage() {
           underline="none"
           color="inherit"
         >
-          {firstTwo.join(', ') + extra || EMPTY_CELL}
+          {text || <EmptyDash />}
         </Link>
       );
     };
@@ -545,7 +553,7 @@ export default function ApplicationsPage() {
       if (field === 'capex_count') { first = data?.capex_first_description; count = data?.capex_count; }
       if (field === 'contracts_count') { first = data?.contracts_first_name; count = data?.contracts_count; }
       const extra = count && count > 1 ? ` +${count - 1}` : '';
-      const title = first || '';
+      const text = (first || '') + (extra || '');
       return (
         <Link
           href={buildAppHref(data as AppRow, tab)}
@@ -554,7 +562,7 @@ export default function ApplicationsPage() {
           underline="none"
           color="inherit"
         >
-          {((first || '') + (extra || '')) || EMPTY_CELL}
+          {text || <EmptyDash />}
         </Link>
       );
     };
@@ -567,7 +575,7 @@ export default function ApplicationsPage() {
       const count = kind === 'suites' ? (data?.suites_count || 0) : (data?.components_count || 0);
       const first = kind === 'suites' ? (data?.first_suite_name || null) : (data?.first_component_name || null);
       const extra = count && count > 1 ? ` +${count - 1}` : '';
-      const title = first || '';
+      const text = (first || '') + (extra || '');
       const href = kind === 'suites' ? buildSuiteHref(data) : buildAppHref(data as AppRow, 'relations');
       return (
         <Link
@@ -577,7 +585,7 @@ export default function ApplicationsPage() {
           underline="none"
           color="inherit"
         >
-          {((first || '') + (extra || '')) || EMPTY_CELL}
+          {text || <EmptyDash />}
         </Link>
       );
     };

@@ -427,6 +427,44 @@ describe('ApplicationsPage', () => {
     const countries = draw(residency, ['FR', 'DE', 'US']);
     expect(countries.getByText('FR, DE +1')).toBeInTheDocument();
   });
+
+  it.each(['light', 'dark'] as const)('draws the dash of every empty cell in the secondary text colour (%s)', (mode) => {
+    renderPage();
+    const theme = createAppTheme(mode);
+    const columns = lastProps().columns;
+    const row = { id: 'a-1', name: 'Payroll', supplier_name: null, suites_count: 0, components_count: 0, spend_count: 0 };
+    const dashColour = (field: string, value: unknown) => {
+      const Cell = columns.find((column) => column.field === field)!.cellRenderer!;
+      // Inside a grid cell, under the grid's own rule that makes a cell's links inherit the text colour.
+      const drawn = render(
+        <ThemeProvider theme={theme}>
+          <style>{'.ag-theme-quartz .ag-cell a { color: inherit !important; }'}</style>
+          <div className="ag-theme-quartz" style={{ color: 'rgb(1, 2, 3)' }}>
+            <div className="ag-cell">
+              <MemoryRouter><Cell value={value} data={row} colDef={{ field }} /></MemoryRouter>
+            </div>
+          </div>
+        </ThemeProvider>,
+      );
+      const colour = window.getComputedStyle(drawn.getByText('—')).color;
+      drawn.unmount();
+      return colour;
+    };
+
+    const supplier = dashColour('supplier_name', null);
+    expect(supplier).not.toBe('');
+    expect(supplier).not.toBe('rgb(1, 2, 3)');
+    for (const [field, value] of [
+      ['data_residency', []],
+      ['owners_business', []],
+      ['owners_it', []],
+      ['suites_count', 0],
+      ['components_count', 0],
+      ['spend_count', 0],
+    ] as const) {
+      expect([field, dashColour(field, value)]).toEqual([field, supplier]);
+    }
+  });
 });
 
 const LIFECYCLE = [
