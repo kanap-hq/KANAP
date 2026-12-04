@@ -95,6 +95,13 @@ test('a renamed term is listed only for the pages that still use the former word
   assert.deepEqual(r.status().terms, []);
 });
 
+test('a former wording left only in code is no wording to change', (t) => {
+  const r = repo(t);
+  r.commit(r.page('fr', 'Ouvrez la page.\n\n```sql\nSELECT * FROM vue;\n```\n\nLa table `vue`.'));
+  r.commit({ 'frontend/src/locales/fr/nav.json': { sidebar: { overview: 'Aperçu' } } });
+  assert.deepEqual(r.status().terms, []);
+});
+
 test('glossary changes count per language', (t) => {
   const r = repo(t);
   r.commit({ ...r.page('es', 'Cree una solicitud.') });
