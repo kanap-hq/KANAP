@@ -9,7 +9,7 @@ Configure single sign-on (SSO) for your organization. This page is only availabl
 - Route: `/admin/auth`
 - Permission: `organization:reader` to view. Every action needs `organization:admin`, `users:admin` and access to all data
 
-Organization at Reader or Admin level shows the connection and the sync results, with no action. The actions change the accounts of the whole workspace, or lead to a sync that does: a connection to another directory, then the sync, disables the linked accounts that directory does not know. **Connect**, **Reconnect**, **Test sign-in**, **Grant access in Microsoft Entra**, **Sync now** and **Disconnect** need Organization at Admin level, `users:admin` and access to all data.
+Organization at Reader or Admin level shows the connection, the sync results and the buttons, inactive. **Disconnect** and **Sync now** appear only to people with `users:admin` and access to all data. The actions change the accounts of the whole workspace, or lead to a sync that does: a connection to another directory, then the sync, disables the linked accounts that directory does not know. **Connect**, **Reconnect**, **Test sign-in**, **Grant access in Microsoft Entra**, **Sync now** and **Disconnect** need Organization at Admin level, `users:admin` and access to all data.
 
 ## Microsoft Entra ID
 
@@ -22,8 +22,11 @@ Connect Kadratis to your Microsoft Entra ID tenant for SSO:
 
 ## SSO status
 
-- **Connected**: shows your Entra tenant ID
-- **Not connected**: local authentication only
+The **Microsoft Entra ID** card shows its state on the right:
+
+- **Connected to contoso.com since 12 Nov 2026**: the domain of the account that made the connection, and the day it was made. For a connection made before Kadratis kept them, the line gives only what is known, down to **Connected**. The card also shows the directory's **Tenant ID**, read-only.
+- **Not connected**: local authentication only.
+- **The Microsoft application of this installation is not configured**: the workspace is connected, but the installation no longer has its Microsoft application (see [Microsoft Entra SSO](on-premise/sso-entra.md)). Microsoft sign-in and the directory sync stop, and **Disconnect** is the only action left.
 
 ## Actions
 
@@ -31,7 +34,7 @@ Connect Kadratis to your Microsoft Entra ID tenant for SSO:
 |--------|-------------|
 | **Connect** | Start the Microsoft Entra setup flow |
 | **Reconnect** | Re-run the setup flow (shown when already connected) |
-| **Test sign-in** | Test SSO login with your Microsoft account |
+| **Test sign-in** | Sign in with your Microsoft account to check the connection (shown when connected) |
 | **Disconnect** | Remove the connection. Every Microsoft Entra account becomes a local account. See [Disconnecting](#disconnecting) |
 
 While the workspace is not connected, **Sign in with Microsoft** on the sign-in page is greyed out, with **Sign-in with Microsoft is not set up for this workspace.** on hover. An installation without Microsoft sign-in shows no such button.
@@ -44,7 +47,7 @@ After the disconnect, every account linked to Microsoft is a local account: it k
 
 ## Daily directory sync
 
-This block appears below the Entra card once single sign-on is connected. Every night at 03:00 server time, Kadratis refreshes names, titles, phones, departments and companies from Microsoft Entra, refreshes the manager of the people who are contributors, and disables accounts that were removed or deactivated in the directory. The workspace's last active administrator stays active, even when the directory removed or deactivated them: their account becomes a local account, and they get access back with **Forgot password** on the sign-in page.
+This section appears below the Entra card once single sign-on is connected. Every night at 03:00 server time, Kadratis refreshes names, titles, phones, departments and companies from Microsoft Entra, refreshes the manager of the people who are contributors, and disables accounts that were removed or deactivated in the directory. The workspace's last active administrator stays active, even when the directory removed or deactivated them: their account becomes a local account, and they get access back with **Forgot password** on the sign-in page.
 
 Departments and companies are matched by name against records that already exist in Kadratis. Nothing is created automatically. Empty values in the directory never clear what is already stored in Kadratis.
 
