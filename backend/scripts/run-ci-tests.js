@@ -268,16 +268,18 @@ function discover() {
 // parts there and back (1, 2, 3, 3, 2, 1, ...), so no part gets two of the
 // longest by chance; a path that no longer exists fails the runner's spec.
 const SLOW_SPECS = [
-  'src/demo-data/__tests__/demo-data.e2e.integration.spec.ts',
-  'src/audit/__tests__/audit-writer-anchors.spec.ts',
   'src/ai/__tests__/ai-query-registry-contract.integration.spec.ts',
   'src/assets/__tests__/asset-csv-export.integration.spec.ts',
   'src/applications/__tests__/applications-bulk-update.integration.spec.ts',
+  'src/demo-data/__tests__/demo-data.e2e.integration.spec.ts',
+  'src/demo-data/__tests__/demo-data.e2e-language-es.integration.spec.ts',
+  'src/demo-data/__tests__/demo-data.e2e-language-de.integration.spec.ts',
   'src/spend/__tests__/budget-list-differential.integration.spec.ts',
   'src/ai/__tests__/ai-application-bulk-edit.integration.spec.ts',
   'src/data-access/__tests__/data-access-plaid-mcp.spec.ts',
   'src/spend/__tests__/budget-aggregate-differential.integration.spec.ts',
   'src/ai/__tests__/ai-budget-line-bulk-edit.integration.spec.ts',
+  'src/demo-data/__tests__/demo-data.e2e-language-fr.integration.spec.ts',
   'src/common/__tests__/updated-at.history.integration.spec.ts',
   'src/common/__tests__/list-filter-contract.integration.spec.ts',
   'src/demo-data/__tests__/demo-data.service.integration.spec.ts',

@@ -246,8 +246,8 @@ Tool-specific or private notes live in each tool's local files, never here.
   specs, they refuse a developer's `appdb`, and the runner leaves them out of a run on it.
 - Exclusive specs touch what the whole PostgreSQL server shares. They run first, one at a time,
   while no other lane runs a database spec. The runner finds them by pattern, in the code of the
-  spec and of the `__tests__` helpers it imports (it does not read their comments): roles, databases, `ALTER SYSTEM`, `pg_reload_conf`,
-  `CHECKPOINT`, `pg_terminate_backend`, `pg_cancel_backend`, `pg_stat_reset`, and reads of
+  spec and of the `__tests__` helpers it imports (it does not read their comments): roles,
+  databases, `ALTER SYSTEM`, `pg_reload_conf`, `CHECKPOINT`, `pg_terminate_backend`, `pg_cancel_backend`, `pg_stat_reset`, and reads of
   `pg_stat_activity` or `pg_locks` that filter neither on a `pid` nor on the current database.
   Add `// @exclusive-db-spec: <reason>` when a spec depends on the whole server in a way no
   pattern sees (an assertion that holds only when nothing else runs, a server-wide statement in
