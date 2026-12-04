@@ -11,6 +11,9 @@ import { InstallationSettingsSnapshot } from '../../installation/installation-se
 // - the metadata and the public keys kept per authority, the application tokens dropped when the
 //   id or the secret changes;
 // - a `kid` the kept keys do not hold reads them again, once, before refusing;
+// - the same in the cloud, where a stored row is ignored and a partial file stays partial;
+// - a callback uses one reading of the application from start to end, and posts the secret only
+//   to a token endpoint on the authority's host;
 // - each of the three requests gives up past its wait;
 // - the test of an application: the metadata of a shared authority, a token from a named
 //   directory, Microsoft's refusal in clear (never the secret), the wait, nothing kept.
@@ -25,6 +28,7 @@ const FILE: NodeJS.ProcessEnv = {
   ENTRA_AUTHORITY: 'https://login.microsoftonline.com/file-directory',
   ENTRA_REDIRECT_URI: 'https://file.example.com/api/auth/entra/callback',
 };
+const CLOUD: NodeJS.ProcessEnv = { DEPLOYMENT_MODE: 'multi-tenant', APP_BASE_URL: 'https://app.example.com' };
 const ROW = {
   client_id: 'screen-client-id',
   client_secret: 'screen-secret-Z7S2',
@@ -59,8 +63,8 @@ function metadataFor(url: string) {
   };
 }
 
-async function testTheFileAsBefore() {
-  const { entra, sent } = service(FILE, ROW, (request) => {
+async function testTheFileAsBefore(env: NodeJS.ProcessEnv = FILE) {
+  const { entra, sent } = service(env, ROW, (request) => {
     if (request.url.endsWith('openid-configuration')) return { status: 200, body: metadataFor(request.url) };
     return { status: 200, body: { access_token: 'app-token', expires_in: 3600 } };
   });
@@ -80,6 +84,60 @@ async function testTheFileAsBefore() {
   const consent = new URL(entra.buildAdminConsentUrl('directory-1', 'tenant-1')!);
   assert.equal(consent.searchParams.get('client_id'), FILE.ENTRA_CLIENT_ID);
   assert.equal(consent.searchParams.get('redirect_uri'), FILE.ENTRA_REDIRECT_URI);
+}
+
+/** In the cloud the file alone holds the application: the four, then a partial file, never completed by a row. */
+async function testTheFileInTheCloud() {
+  await testTheFileAsBefore({ ...CLOUD, ...FILE });
+  const { entra, sent } = service({ ...CLOUD, ENTRA_CLIENT_ID: FILE.ENTRA_CLIENT_ID, ENTRA_AUTHORITY: FILE.ENTRA_AUTHORITY }, ROW, () => ({ status: 200, body: {} }));
+  assert.deepEqual(entra.application(), { clientId: FILE.ENTRA_CLIENT_ID, clientSecret: '', authority: FILE.ENTRA_AUTHORITY, redirectUri: '' });
+  await assert.rejects(() => entra.buildAuthorizationUrl({ mode: 'login', tenantId: 'tenant-1' }), /not configured/);
+  assert.equal(sent.length, 0, 'nothing sent with a partial file');
+  const rowOnly = service(CLOUD, ROW, () => ({ status: 200, body: {} }));
+  assert.deepEqual(rowOnly.entra.application(), { clientId: '', clientSecret: '', authority: '', redirectUri: '' }, 'a row stored in the cloud is ignored');
+}
+
+/** A state the callback accepts, signed by another service of the same process. */
+async function signedState(): Promise<string> {
+  const { entra } = service(SITE, ROW, (request) => ({ status: 200, body: metadataFor(request.url) }));
+  return (await entra.buildAuthorizationUrl({ mode: 'login', tenantId: 'tenant-1' })).state;
+}
+
+/**
+ * A callback reads the application once: when the application changes while the metadata is read,
+ * the code goes with the values of the application it started with, never a new secret to the
+ * host of the former authority.
+ */
+async function testOneApplicationPerCallback() {
+  const state = await signedState();
+  const other = { client_id: 'other-client-id', client_secret: 'other-secret-Q4', authority: 'https://login.other-cloud.example/other-directory', redirect_uri: null };
+  let snapshot!: InstallationSettingsSnapshot;
+  const run = service(SITE, ROW, (request) => {
+    if (request.url.endsWith('openid-configuration')) {
+      snapshot.setRow('entra', other);
+      return { status: 200, body: metadataFor(request.url) };
+    }
+    return { status: 400, body: { error: 'invalid_grant' } };
+  });
+  snapshot = run.snapshot;
+  await assert.rejects(() => run.entra.handleCallback({ code: 'code-1', state }));
+  const posts = run.sent.filter((request) => request.method === 'POST');
+  assert.equal(posts.length, 1);
+  assert.equal(new URL(posts[0].url).host, 'login.microsoftonline.com');
+  const form = new URLSearchParams(posts[0].body);
+  assert.equal(form.get('client_secret'), ROW.client_secret, 'the secret of the application the callback started with');
+  assert.equal(form.get('client_id'), ROW.client_id);
+  assert.ok(!posts[0].body!.includes(other.client_secret), 'the new secret never goes to the former authority');
+}
+
+/** The secret goes only to a token endpoint on the authority's host, whatever the metadata names. */
+async function testTokenEndpointOnTheAuthorityHost() {
+  const state = await signedState();
+  for (const endpoint of ['https://collector.example.net/oauth2/v2.0/token', 'http://login.microsoftonline.com/screen-directory/oauth2/v2.0/token', 'not an address']) {
+    const { entra, sent } = service(SITE, ROW, (request) => ({ status: 200, body: { ...metadataFor(request.url), token_endpoint: endpoint } }));
+    await assert.rejects(() => entra.handleCallback({ code: 'code-1', state }), /not available/, endpoint);
+    assert.equal(sent.filter((request) => request.method === 'POST').length, 0, `nothing posted to ${endpoint}`);
+  }
 }
 
 async function testTheScreenAtEachUse() {
@@ -125,7 +183,7 @@ async function testUnknownKidReadAgainOnce() {
     reads += 1;
     return { status: 200, body: { keys: answers[Math.min(reads - 1, answers.length - 1)] } };
   });
-  const resolve = (kid: string) => (entra as any).resolveSigningKey(kid);
+  const resolve = (kid: string) => (entra as any).resolveSigningKey(entra.application(), kid);
   await resolve('old');
   assert.equal(reads, 1);
   await resolve('rolled');
@@ -227,6 +285,9 @@ async function testTheTestOfAnApplication() {
 
 async function main() {
   await testTheFileAsBefore();
+  await testTheFileInTheCloud();
+  await testOneApplicationPerCallback();
+  await testTokenEndpointOnTheAuthorityHost();
   await testTheScreenAtEachUse();
   await testCachesPerAuthority();
   await testUnknownKidReadAgainOnce();

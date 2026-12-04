@@ -194,6 +194,17 @@ function authorityBase(authority: string): string {
   return authority.replace(/\/+$/, '').replace(/\/v2\.0$/, '');
 }
 
+/** Whether `endpoint` sits on the scheme, host and port of `authority` (an https address, checked on write). */
+function sameHost(endpoint: string, authority: string): boolean {
+  try {
+    const a = new URL(endpoint);
+    const b = new URL(authority);
+    return a.protocol === b.protocol && a.host === b.host;
+  } catch {
+    return false;
+  }
+}
+
 function wellKnownUrl(authority: string): string {
   return `${authorityBase(authority)}/v2.0/.well-known/openid-configuration`;
 }
@@ -262,14 +273,6 @@ export class EntraAuthService {
     return sendRequest(url, options, label, timeoutMs);
   }
 
-  private getClientId(): string {
-    return this.application().clientId;
-  }
-
-  private getRedirectUri(): string {
-    return this.application().redirectUri;
-  }
-
   private async fetchJson<T>(urlString: string, label: string, timeoutMs = this.requestTimeoutMs): Promise<T> {
     const { status, body } = await this.send(urlString, { method: 'GET' }, label, timeoutMs);
     if (status < 200 || status >= 300) throw new GraphAccessError(`${label} request failed (${status})`, status);
@@ -315,9 +318,13 @@ export class EntraAuthService {
     return parsed as T;
   }
 
-  /** The metadata of the authority that applies, read once per authority. */
-  private async loadMetadata(): Promise<OpenIdConfiguration> {
-    const { authority, clientId, clientSecret, redirectUri } = this.application();
+  /**
+   * The metadata of `app`'s authority, read once per authority. An operation reads `application()`
+   * once and hands the same value to every step, so a change of the application during the
+   * operation never mixes the values of two applications.
+   */
+  private async loadMetadata(app: EntraApplication): Promise<OpenIdConfiguration> {
+    const { authority, clientId, clientSecret, redirectUri } = app;
     if (!authority || !clientId || !clientSecret || !redirectUri) {
       this.logger.warn('Entra auth is not fully configured: the Microsoft application of the installation is incomplete');
       throw new BadRequestException('Entra authentication is not configured');
@@ -334,13 +341,13 @@ export class EntraAuthService {
     return promise;
   }
 
-  /** The public keys of the authority that applies, read once per authority unless `fresh`. */
-  private async loadJwks(fresh = false): Promise<JwksResponse> {
-    const metadata = await this.loadMetadata();
+  /** The public keys of `app`'s authority, read once per authority unless `fresh`. */
+  private async loadJwks(app: EntraApplication, fresh = false): Promise<JwksResponse> {
+    const metadata = await this.loadMetadata(app);
     if (!metadata.jwks_uri) {
       throw new BadRequestException('Entra JWKS endpoint is not configured');
     }
-    const key = authorityBase(this.application().authority);
+    const key = authorityBase(app.authority);
     const cached = this.jwksPromises.get(key);
     if (cached && !fresh) return cached;
     const promise = this.fetchJson<JwksResponse>(metadata.jwks_uri, 'Entra JWKS').catch((err) => {
@@ -356,9 +363,9 @@ export class EntraAuthService {
    * The public key of `kid`. Microsoft rolls its keys: a `kid` the kept keys do not hold reads them
    * again, once, before the token is refused.
    */
-  private async resolveSigningKey(kid: string): Promise<KeyObject> {
-    let jwk = (await this.loadJwks()).keys.find((k) => k.kid === kid);
-    if (!jwk) jwk = (await this.loadJwks(true)).keys.find((k) => k.kid === kid);
+  private async resolveSigningKey(app: EntraApplication, kid: string): Promise<KeyObject> {
+    let jwk = (await this.loadJwks(app)).keys.find((k) => k.kid === kid);
+    if (!jwk) jwk = (await this.loadJwks(app, true)).keys.find((k) => k.kid === kid);
     if (!jwk) {
       throw new BadRequestException('Unable to validate Entra token (unknown kid)');
     }
@@ -595,9 +602,9 @@ export class EntraAuthService {
   }
 
   async buildAuthorizationUrl(params: { mode: EntraMode; tenantId: string; redirectTo?: string }) {
-    const metadata = await this.loadMetadata();
-    const clientId = this.getClientId();
-    const redirectUri = this.getRedirectUri();
+    const app = this.application();
+    const metadata = await this.loadMetadata(app);
+    const { clientId, redirectUri } = app;
     if (!metadata.authorization_endpoint) throw new BadRequestException('Entra authorization endpoint missing');
 
     const nonce = randomBytes(16).toString('hex');
@@ -637,9 +644,15 @@ export class EntraAuthService {
       throw new BadRequestException('Missing code or state');
     }
 
-    const metadata = await this.loadMetadata();
-    const { clientId, clientSecret, redirectUri } = this.application();
+    const app = this.application();
+    const metadata = await this.loadMetadata(app);
+    const { clientId, clientSecret, redirectUri } = app;
     if (!metadata.token_endpoint) throw new BadRequestException('Entra token endpoint missing');
+    // The secret goes only to the authority's own host, whatever the metadata names.
+    if (!sameHost(metadata.token_endpoint, app.authority)) {
+      this.logger.error('Entra metadata names a token endpoint outside the host of the authority: the secret is not sent');
+      throw new BadRequestException('Entra authentication is not available');
+    }
 
     const parsedState = this.verifyState(stateRaw);
 
@@ -677,7 +690,7 @@ export class EntraAuthService {
     }
     if (!kid) throw new BadRequestException('Entra token missing kid');
 
-    const key = await this.resolveSigningKey(kid);
+    const key = await this.resolveSigningKey(app, kid);
     let claims: any;
     try {
       // Verify signature and audience first
@@ -909,8 +922,7 @@ export class EntraAuthService {
    * audit entry written at the return.
    */
   buildAdminConsentUrl(entraTenantId: string, kanapTenantId: string, userId?: string | null): string | null {
-    const clientId = this.getClientId();
-    const redirectUri = this.getRedirectUri();
+    const { clientId, redirectUri } = this.application();
     if (!clientId || !redirectUri) return null;
     const params = new URLSearchParams({
       client_id: clientId,
