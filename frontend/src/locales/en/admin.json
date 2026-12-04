@@ -1210,6 +1210,7 @@
       "payment": "Payment",
       "sso_provider": "Single sign-on provider",
       "accounts_made_local": "Accounts switched to password sign-in",
+      "own_password_set": "Administrator set their own password",
       "consented_directory": "Directory that gave consent",
       "directory_sync_consent": "Directory sync consent",
       "logo_version": "Logo version",
@@ -2314,7 +2315,7 @@
       "connectedTo": "Connected to {{domain}}",
       "connectedToSince": "Connected to {{domain}} since {{date}}",
       "notConnected": "Not connected",
-      "tenantId": "Tenant ID",
+      "tenantId": "Directory (tenant) ID",
       "title": "Microsoft Entra ID"
     },
     "messages": {
@@ -2330,14 +2331,18 @@
       "description": "Every night, names, titles, phones, departments and companies are refreshed from Microsoft Entra, and accounts removed or deactivated in the directory are disabled. This requires a one-time approval by a Microsoft Entra administrator.",
       "consentNeeded": "Not authorized yet. A Microsoft Entra administrator must grant {{product}} permission to read directory users.",
       "grantAccess": "Grant access in Microsoft Entra",
-      "lastSynced": "Last synced {{date}}: {{synced}} accounts refreshed, {{disabled}} disabled.",
+      "lastSynced": "Last synced {{date}}: {{refreshed}}, {{disabled}}.",
+      "accountsRefreshed_one": "{{count}} account refreshed",
+      "accountsRefreshed_other": "{{count}} accounts refreshed",
+      "accountsDisabled_one": "{{count}} disabled",
+      "accountsDisabled_other": "{{count}} disabled",
       "keptAdministrator": "Account kept active (last administrator): {{name}}",
       "error": "The last sync failed: {{message}}",
       "syncNow": "Sync now",
       "syncing": "Syncing…",
       "consentSuccess": "Access granted. The first sync is running.",
       "consentError": "Microsoft did not grant access. Ask a Microsoft Entra administrator to approve the request.",
-      "resultOk": "Sync complete: {{synced}} accounts refreshed, {{disabled}} disabled.",
+      "resultOk": "Sync complete: {{refreshed}}, {{disabled}}.",
       "alreadyRunning": "A sync is already running."
     }
   },

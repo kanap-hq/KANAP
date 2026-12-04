@@ -61,4 +61,21 @@ describe('locale plurals', () => {
     expect(i18n.t('admin:dataAccess.counters.limited', { lng, count, value: String(count) })).toBe(limited);
     expect(i18n.t('admin:dataAccess.counters.withoutCompany', { lng, count, value: String(count) })).toBe(withoutCompany);
   });
+
+  it.each([
+    ['en', 1, 'Sync complete: 1 account refreshed, 1 disabled.'],
+    ['en', 2, 'Sync complete: 2 accounts refreshed, 2 disabled.'],
+    ['fr', 1, 'Synchronisation terminée : 1 compte actualisé, 1 désactivé.'],
+    ['fr', 2, 'Synchronisation terminée : 2 comptes actualisés, 2 désactivés.'],
+    ['de', 1, 'Synchronisierung abgeschlossen: 1 Konto aktualisiert, 1 deaktiviert.'],
+    ['de', 2, 'Synchronisierung abgeschlossen: 2 Konten aktualisiert, 2 deaktiviert.'],
+    ['es', 1, 'Sincronización completada: 1 cuenta actualizada, 1 desactivada.'],
+    ['es', 2, 'Sincronización completada: 2 cuentas actualizadas, 2 desactivadas.'],
+  ])('words the counts of a directory sync in %s for %i', (lng, count, sentence) => {
+    const t = i18n.getFixedT(lng, 'admin');
+    expect(t('auth.sync.resultOk', {
+      refreshed: t('auth.sync.accountsRefreshed', { count }),
+      disabled: t('auth.sync.accountsDisabled', { count }),
+    })).toBe(sentence);
+  });
 });

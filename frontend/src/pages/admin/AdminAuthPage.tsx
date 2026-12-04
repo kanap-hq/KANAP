@@ -2,7 +2,8 @@ import React from 'react';
 import { Alert, Button, Stack, TextField, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
+import { useSettingsPageFeatures } from '../../settings/useSettingsPageFeatures';
 import { useLocale } from '../../i18n/useLocale';
 import { formatShortDateTime, formatShortInstantDate } from '../../lib/dateFormat';
 import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
@@ -97,6 +98,7 @@ export default function AdminAuthPage() {
   const canWritePersons = hasLevel('organization', 'admin') && unscopedUsersAdmin;
   const { config } = useFeatures();
   const appConfigured = !!config.features.sso;
+  const pageExists = useSettingsPageFeatures().sso;
 
   const [cardError, setCardError] = React.useState<string | null>(null);
   const [syncError, setSyncError] = React.useState<string | null>(null);
@@ -131,9 +133,16 @@ export default function AdminAuthPage() {
       const res = await api.get('/admin/auth/settings');
       return res.data;
     },
-    enabled: canRead,
+    enabled: canRead && pageExists,
   });
 
+  // The page exists with the installation's Microsoft application, or for a workspace connected to
+  // Microsoft (it then says the application is missing). Its route is always registered: the
+  // connection is known only once the session is read, which the protected routes wait for.
+  // Elsewhere it goes home, as an unknown address does.
+  if (!pageExists) {
+    return <Navigate to="/" replace />;
+  }
   if (!canRead) {
     return <ForbiddenPage />;
   }
@@ -252,6 +261,12 @@ export default function AdminAuthPage() {
     </>
   );
 
+  // The two counts of a sync, each with its own plural.
+  const syncCounts = (refreshed: number, disabled: number) => ({
+    refreshed: t('auth.sync.accountsRefreshed', { count: refreshed }),
+    disabled: t('auth.sync.accountsDisabled', { count: disabled }),
+  });
+
   // The state of the last sync, in one line: when it ran and what it did, or what it waits for.
   const syncState = !sync ? null : sync.status === 'ok' ? (
     sync.last_success_at || sync.kept_administrator ? (
@@ -260,8 +275,7 @@ export default function AdminAuthPage() {
           sync.last_success_at
             ? t('auth.sync.lastSynced', {
                 date: formatShortDateTime(sync.last_success_at, locale),
-                synced: sync.synced ?? 0,
-                disabled: (sync.disabled ?? 0) + (sync.removed ?? 0),
+                ...syncCounts(sync.synced ?? 0, (sync.disabled ?? 0) + (sync.removed ?? 0)),
               })
             : null,
           sync.kept_administrator ? t('auth.sync.keptAdministrator', { name: sync.kept_administrator }) : null,
@@ -280,7 +294,7 @@ export default function AdminAuthPage() {
       ? (
         <ConnectionNotice tone={syncResult.status === 'ok' || syncResult.status === 'already_running' ? 'success' : 'error'}>
           {syncResult.status === 'ok'
-            ? t('auth.sync.resultOk', { synced: syncResult.synced, disabled: syncResult.disabled + syncResult.removed })
+            ? t('auth.sync.resultOk', syncCounts(syncResult.synced, syncResult.disabled + syncResult.removed))
             : syncResult.status === 'already_running'
             ? t('auth.sync.alreadyRunning')
             : syncResult.status === 'consent_required'

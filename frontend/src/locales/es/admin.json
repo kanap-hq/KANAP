@@ -1210,6 +1210,7 @@
       "payment": "Pago",
       "sso_provider": "Proveedor de inicio de sesión único",
       "accounts_made_local": "Cuentas pasadas al inicio de sesión con contraseña",
+      "own_password_set": "Contraseña propia definida por el administrador",
       "consented_directory": "Directorio que dio su consentimiento",
       "directory_sync_consent": "Consentimiento de sincronización del directorio",
       "logo_version": "Versión del logotipo",
@@ -2314,7 +2315,7 @@
       "connectedTo": "Conectado a {{domain}}",
       "connectedToSince": "Conectado a {{domain}} desde el {{date}}",
       "notConnected": "No conectado",
-      "tenantId": "ID del espacio de trabajo",
+      "tenantId": "ID de directorio (inquilino)",
       "title": "Microsoft Entra ID"
     },
     "messages": {
@@ -2330,14 +2331,18 @@
       "description": "Cada noche se actualizan nombres, cargos, teléfonos, departamentos y empresas desde Microsoft Entra, y se desactivan las cuentas eliminadas o desactivadas en el directorio. Esto requiere una aprobación única por parte de un administrador de Microsoft Entra.",
       "consentNeeded": "Aún no autorizado. Un administrador de Microsoft Entra debe conceder a {{product}} permiso para leer los usuarios del directorio.",
       "grantAccess": "Conceder acceso en Microsoft Entra",
-      "lastSynced": "Última sincronización {{date}}: {{synced}} cuentas actualizadas, {{disabled}} desactivadas.",
+      "lastSynced": "Última sincronización {{date}}: {{refreshed}}, {{disabled}}.",
+      "accountsRefreshed_one": "{{count}} cuenta actualizada",
+      "accountsRefreshed_other": "{{count}} cuentas actualizadas",
+      "accountsDisabled_one": "{{count}} desactivada",
+      "accountsDisabled_other": "{{count}} desactivadas",
       "keptAdministrator": "Cuenta mantenida activa (último administrador): {{name}}",
       "error": "La última sincronización falló: {{message}}",
       "syncNow": "Sincronizar ahora",
       "syncing": "Sincronizando…",
       "consentSuccess": "Acceso concedido. La primera sincronización está en curso.",
       "consentError": "Microsoft no concedió el acceso. Pida a un administrador de Microsoft Entra que apruebe la solicitud.",
-      "resultOk": "Sincronización completada: {{synced}} cuentas actualizadas, {{disabled}} desactivadas.",
+      "resultOk": "Sincronización completada: {{refreshed}}, {{disabled}}.",
       "alreadyRunning": "Ya hay una sincronización en curso."
     }
   },

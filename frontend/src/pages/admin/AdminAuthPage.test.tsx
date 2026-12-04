@@ -27,6 +27,8 @@ const auth = vi.hoisted(() => {
   const state = {
     rights: null as null | Record<string, string>,
     dataAccess: null as null | { mode: string },
+    // The workspace is connected to Microsoft (`/auth/me`).
+    tenantAuth: { sso_provider: 'entra', sso_enabled: true },
     hasLevel: (resource: string, level: string) => {
       if (!state.rights) return true;
       const rank: Record<string, number> = { reader: 1, contributor: 2, member: 3, admin: 4 };

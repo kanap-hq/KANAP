@@ -532,7 +532,7 @@ All gates read from `useFeatures()` hook (provided by `FeaturesContext.tsx`).
 |-----------|----------------|
 | `config.features.email` | `/forgot-password`: redirects to `/login` if email is off |
 | `config.features.billing` | `/admin/billing`, `/admin/choose-plan`: not rendered |
-| `config.features.sso`, or the workspace connected to Microsoft (`tenantAuth.sso_provider === 'entra'`, `useSettingsPageFeatures`) | `/admin/auth`: not rendered otherwise. Without the Microsoft application a connected workspace keeps the page, which says so and offers Disconnect; the server reads the same for the page's history and `find_setting` (`workspaceSettingsFeatureFlags`) |
+| `config.features.sso`, or the workspace connected to Microsoft (`tenantAuth.sso_provider === 'entra'`, `useSettingsPageFeatures`) | `/admin/auth`: always registered, the page decides once the session is read (`AdminAuthPage`); otherwise it goes home. Without the Microsoft application a connected workspace keeps the page, which says so and offers Disconnect; the server reads the same for the page's history and `find_setting` (`workspaceSettingsFeatureFlags`) |
 | `!isSingleTenant` | `/admin/tenants`, `/admin/trials`, `/admin/coa-templates`, `/admin/standard-accounts`, `/admin/ops-dashboard`, `/admin/platform-ai`: not rendered |
 | `/admin/sample-data` | Always registered. The page refuses itself (`ForbiddenPage`) when the flag is off (on-premise), for a non-Administrator or on the platform host. A direct page load never falls to the catch-all |
 

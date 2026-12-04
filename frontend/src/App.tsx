@@ -243,7 +243,6 @@ function RouteLoadingFallback() {
 
 function AppRoutes() {
   const { config, isLoading: featuresLoading, isSingleTenant } = useFeatures();
-  const pageFeatures = useSettingsPageFeatures();
   const routeChildren = React.useMemo(() => (
       <>
         <Route path="/login" element={<LoginPage />} />
@@ -350,7 +349,8 @@ function AppRoutes() {
           <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
           {config.features.billing && <Route path="/admin/billing" element={<BillingCenter />} />}
           {config.features.billing && <Route path="/admin/choose-plan" element={<Navigate to="/admin/billing" replace />} />}
-          {pageFeatures.sso && <Route path="/admin/auth" element={<AdminAuthPage />} />}
+          {/* Always registered: the page decides once the session is read (a workspace connected to Microsoft keeps it). */}
+          <Route path="/admin/auth" element={<AdminAuthPage />} />
           <Route path="/admin/ai" element={<AdminAiPage />} />
           <Route path="/admin/ai-models" element={<AdminAiModelsPage />} />
           <Route path="/admin/ai-usage" element={<AdminAiUsagePage />} />
@@ -456,7 +456,7 @@ function AppRoutes() {
           page load before it decides between the app and /login. */}
       <Route path="*" element={<Navigate to="/" replace />} />
       </>
-  ), [config, isSingleTenant, pageFeatures]);
+  ), [config, isSingleTenant]);
   const routeObjects = React.useMemo(() => createRoutesFromChildren(routeChildren), [routeChildren]);
   // One element per route set: the routes render again only when the shown location changes.
   const routes = React.useMemo(() => <Routes>{routeChildren}</Routes>, [routeChildren]);
