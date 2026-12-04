@@ -210,8 +210,8 @@ Tool-specific or private notes live in each tool's local files, never here.
   the frontend modules the backend specs import; only the six specs that read the user manual,
   plus the frontend build and tests (the locale dash test reads it), for `doc/help/docs/`; the
   frontend build and tests for `frontend/` and `backend/fixtures/`; the on-premise builds when
-  either suite runs, except for the manual alone. A change under `.github/` runs everything. A required
-  job that is not needed is skipped, which counts as passed. The script checks of
+  either suite runs, except for the manual alone. A change under `.github/` runs everything. A test job
+  that is not needed is skipped; the required check that gathers it still runs and passes. The script checks of
   `build (onprem)` (licenses, lockfiles, release, queue scripts, docs translation status) always run. A new
   spec that reads files outside its own tree must be added to the rules of `ci-changes.sh`.
 - The node tests of the sample data fixture (`backend/fixtures/fromage-co/__tests__/*.test.mjs`) and of
