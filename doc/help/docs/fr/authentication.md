@@ -1,6 +1,6 @@
 # Authentification
 
-Configurez le single sign-on (SSO) pour votre organisation. Cette page n'est disponible que lorsque la fonctionnalité SSO est activée et n'est pas accessible depuis l'hôte platform-admin.
+Configurez le single sign-on (SSO) pour votre organisation. Cette page est disponible lorsque la fonctionnalité SSO est activée, ou lorsque l'espace de travail est connecté à Microsoft, et elle n'est pas accessible depuis l'hôte platform-admin.
 
 ## Où la trouver
 
@@ -9,7 +9,7 @@ Configurez le single sign-on (SSO) pour votre organisation. Cette page n'est dis
 - Route : `/admin/auth`
 - Autorisation : `organization:reader` pour consulter. Chaque action nécessite `organization:admin`, `users:admin` et l'accès à toutes les données
 
-Le niveau Lecteur ou Administrateur d'Organisation montre la connexion et les résultats de synchronisation, sans aucune action. Les actions modifient les comptes de tout l'espace de travail, ou mènent à une synchronisation qui le fait : une connexion à un autre annuaire, suivie de la synchronisation, désactive les comptes liés que cet annuaire ne connaît pas. **Connecter**, **Reconnecter**, **Tester la connexion**, **Autoriser dans Microsoft Entra**, **Synchroniser maintenant** et **Déconnecter** nécessitent Organisation au niveau Administrateur, `users:admin` et l'accès à toutes les données.
+Le niveau Lecteur ou Administrateur d'Organisation montre la connexion, les résultats de synchronisation, les boutons et l'interrupteur, inactifs. **Déconnecter** et **Synchroniser maintenant** n'apparaissent qu'aux personnes qui ont `users:admin` et l'accès à toutes les données. Les actions modifient les comptes de tout l'espace de travail, ou mènent à une synchronisation qui le fait : une connexion à un autre annuaire, suivie de la synchronisation, désactive les comptes liés que cet annuaire ne connaît pas. **Connecter**, **Reconnecter**, **Tester la connexion**, **Autoriser dans Microsoft Entra**, **Synchroniser maintenant**, l'interrupteur sous **Synchronisation de l'annuaire** et **Déconnecter** nécessitent Organisation au niveau Administrateur, `users:admin` et l'accès à toutes les données.
 
 ## Microsoft Entra ID
 
@@ -22,8 +22,11 @@ Connectez Kadratis à votre tenant Microsoft Entra ID pour le SSO :
 
 ## Statut SSO
 
-- **Connecté** : Affiche votre ID de tenant Entra
-- **Non connecté** : Authentification locale uniquement
+La carte **Microsoft Entra ID** indique son état à droite :
+
+- **Connecté à Contoso (contoso.com) depuis le 12 nov. 2026** : le nom du répertoire Microsoft, le domaine du compte qui a établi la connexion, et le jour où elle l'a été. Sans le nom (Microsoft ne l'a pas donné), la ligne donne le domaine ; **Reconnecter** le complète. Pour une connexion établie avant que Kadratis ne les conserve, la ligne ne donne que ce qui est connu, jusqu'à **Connecté** seul. La carte montre aussi l'**Identifiant du répertoire (tenant)**, en lecture seule.
+- **Non connecté** : authentification locale uniquement.
+- **L'application Microsoft de cette installation n'est pas configurée** : l'espace de travail est connecté, mais l'installation n'a plus son application Microsoft (voir [SSO Microsoft Entra](on-premise/sso-entra.md)). La connexion avec Microsoft et la synchronisation de l'annuaire s'arrêtent, et **Déconnecter** est la seule action qui reste.
 
 ## Actions
 
@@ -31,7 +34,7 @@ Connectez Kadratis à votre tenant Microsoft Entra ID pour le SSO :
 |--------|-------------|
 | **Connecter** | Lancer le flux de configuration Microsoft Entra |
 | **Reconnecter** | Relancer le flux de configuration (affiché lorsque déjà connecté) |
-| **Tester la connexion** | Tester la connexion SSO avec votre compte Microsoft |
+| **Tester la connexion** | Se connecter avec votre compte Microsoft pour vérifier la connexion (affiché une fois connecté) |
 | **Déconnecter** | Retire la connexion. Chaque compte Microsoft Entra devient un compte local. Voir [Déconnexion](#deconnexion) |
 
 Tant que l'espace de travail n'est pas connecté, **Se connecter avec Microsoft** sur la page de connexion est grisé, avec **La connexion avec Microsoft n'est pas configurée pour cet espace de travail.** au survol. Une installation sans connexion Microsoft n'affiche pas ce bouton.
@@ -44,7 +47,7 @@ Après la déconnexion, chaque compte relié à Microsoft est un compte local : 
 
 ## Synchronisation quotidienne de l'annuaire
 
-Ce bloc apparaît sous la carte Entra une fois le single sign-on connecté. Chaque nuit à 03h00 (heure du serveur), Kadratis actualise les noms, postes, téléphones, départements et sociétés depuis Microsoft Entra, actualise le responsable des personnes qui sont contributeurs, et désactive les comptes supprimés ou désactivés dans l'annuaire. Le dernier administrateur actif de l'espace de travail reste actif, même quand l'annuaire l'a supprimé ou désactivé : son compte devient un compte local, et il retrouve l'accès avec **Mot de passe oublié** sur la page de connexion.
+Cette section apparaît sous la carte Entra une fois le single sign-on connecté. Chaque nuit à 03h00 (heure du serveur), Kadratis actualise les noms, postes, téléphones, départements et sociétés depuis Microsoft Entra, actualise le responsable des personnes qui sont contributeurs, et désactive les comptes supprimés ou désactivés dans l'annuaire. Le dernier administrateur actif de l'espace de travail reste actif, même quand l'annuaire l'a supprimé ou désactivé : son compte devient un compte local, et il retrouve l'accès avec **Mot de passe oublié** sur la page de connexion.
 
 Les départements et les sociétés sont rapprochés par leur nom des enregistrements qui existent déjà dans Kadratis. Rien n'est créé automatiquement. Les valeurs vides de l'annuaire n'effacent jamais ce qui est déjà stocké dans Kadratis.
 
@@ -59,6 +62,7 @@ La synchronisation nécessite une approbation unique par un administrateur Micro
 | **La dernière synchronisation a échoué : {message}** | La dernière exécution ne s'est pas terminée. Le message provient de Microsoft. |
 | **Synchroniser maintenant** | Lance la synchronisation immédiatement au lieu d'attendre la nuit. Affiche **Synchronisation terminée : N comptes actualisés, N désactivés.** |
 | **Une synchronisation est déjà en cours.** | Une autre synchronisation de l'espace de travail est en cours (celle de la nuit, ou celle lancée par un autre administrateur). **Synchroniser maintenant** ne fait rien ; réessayez une fois qu'elle est terminée. |
+| L'interrupteur sous **Synchronisation de l'annuaire** | Active ou désactive la synchronisation quotidienne. Activée par défaut ; il s'enregistre seul. Désactivée, aucune synchronisation ne tourne pour l'espace de travail : ni celle de la nuit, ni la première après l'autorisation, et **Synchroniser maintenant** est inactif. La connexion par Microsoft continue de fonctionner. La ligne d'état affiche alors **Synchronisation quotidienne désactivée. La connexion par Microsoft continue de fonctionner.** Chaque changement figure dans l'historique de la page. |
 
 Les étapes de configuration de l'enregistrement d'application Entra sont décrites dans [SSO Microsoft Entra](on-premise/sso-entra.md).
 

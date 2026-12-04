@@ -1210,6 +1210,8 @@
       "payment": "Payment",
       "sso_provider": "Single sign-on provider",
       "accounts_made_local": "Accounts switched to password sign-in",
+      "own_password_set": "Administrator set their own password",
+      "directory_sync_enabled": "Daily directory sync",
       "consented_directory": "Directory that gave consent",
       "directory_sync_consent": "Directory sync consent",
       "logo_version": "Logo version",
@@ -2308,33 +2310,44 @@
       "ownPassword": "Your new password"
     },
     "entra": {
+      "appMissing": "The Microsoft application of this installation is not configured",
       "connected": "Connected",
-      "disconnectedDescription": "Single sign-on is not connected for this workspace.",
-      "tenantId": "Tenant ID",
+      "connectedSince": "Connected since {{date}}",
+      "connectedTo": "Connected to {{directory}}",
+      "connectedToSince": "Connected to {{directory}} since {{date}}",
+      "notConnected": "Not connected",
+      "tenantId": "Directory (tenant) ID",
       "title": "Microsoft Entra ID"
     },
     "messages": {
       "connectStartFailed": "Failed to start the connection flow.",
       "disconnectFailed": "Failed to disconnect single sign-on.",
       "loadFailed": "Failed to load authentication settings.",
+      "saveFailed": "The daily sync choice could not be saved.",
       "setupSuccess": "Microsoft Entra ID is now connected to this workspace.",
       "setupFailed": "Connecting Microsoft Entra ID failed: {{reason}}"
     },
     "title": "Authentication",
     "sync": {
-      "title": "Daily directory sync",
+      "title": "Directory sync",
       "description": "Every night, names, titles, phones, departments and companies are refreshed from Microsoft Entra, and accounts removed or deactivated in the directory are disabled. This requires a one-time approval by a Microsoft Entra administrator.",
       "consentNeeded": "Not authorized yet. A Microsoft Entra administrator must grant {{product}} permission to read directory users.",
       "grantAccess": "Grant access in Microsoft Entra",
-      "lastSynced": "Last synced {{date}}: {{synced}} accounts refreshed, {{disabled}} disabled.",
+      "lastSynced": "Last synced {{date}}: {{refreshed}}, {{disabled}}.",
+      "accountsRefreshed_one": "{{count}} account refreshed",
+      "accountsRefreshed_other": "{{count}} accounts refreshed",
+      "accountsDisabled_one": "{{count}} disabled",
+      "accountsDisabled_other": "{{count}} disabled",
       "keptAdministrator": "Account kept active (last administrator): {{name}}",
       "error": "The last sync failed: {{message}}",
       "syncNow": "Sync now",
       "syncing": "Syncing…",
       "consentSuccess": "Access granted. The first sync is running.",
       "consentError": "Microsoft did not grant access. Ask a Microsoft Entra administrator to approve the request.",
-      "resultOk": "Sync complete: {{synced}} accounts refreshed, {{disabled}} disabled.",
-      "alreadyRunning": "A sync is already running."
+      "resultOk": "Sync complete: {{refreshed}}, {{disabled}}.",
+      "alreadyRunning": "A sync is already running.",
+      "daily": "Daily sync",
+      "off": "Daily sync is off. Microsoft sign-in still works."
     }
   },
   "billing": {

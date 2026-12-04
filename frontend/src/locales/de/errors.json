@@ -506,6 +506,7 @@
   "LOCAL_PASSWORD_REQUIRED": "Legen Sie zuerst ein Passwort mit mindestens 8 Zeichen für Ihr eigenes Konto fest.",
   "SSO_NOT_CONNECTED": "Die Anmeldung mit Microsoft ist für diesen Arbeitsbereich nicht verbunden.",
   "DIRECTORY_SYNC_RUNNING": "Eine Synchronisierung läuft bereits.",
+  "DIRECTORY_SYNC_OFF": "Die tägliche Verzeichnissynchronisierung ist für diesen Arbeitsbereich ausgeschaltet.",
   "NO_ACCESS": "Diesem Konto wurde noch kein Zugriff gewährt. Wenden Sie sich an einen Administrator.",
   "assignment_duplicate": "Dieser Server hat diese Rolle in dieser Bereitstellung bereits.",
   "assignment_inherited": "Wird bereits über {{cluster}} auf diesem Server betrieben.",

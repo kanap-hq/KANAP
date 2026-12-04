@@ -121,6 +121,7 @@ export const ORGANIZATION_SETTINGS_PAGES: SettingsPageEntry[] = [
       'admin:auth.actions.connect',
       'admin:auth.actions.testSignIn',
       'admin:auth.sync.syncNow',
+      'admin:auth.sync.daily',
     ],
     open: organizationReader,
     change: directoryWriter,

@@ -532,7 +532,7 @@ All gates read from `useFeatures()` hook (provided by `FeaturesContext.tsx`).
 |-----------|----------------|
 | `config.features.email` | `/forgot-password`: redirects to `/login` if email is off |
 | `config.features.billing` | `/admin/billing`, `/admin/choose-plan`: not rendered |
-| `config.features.sso` | `/admin/auth`: not rendered |
+| `config.features.sso`, or the workspace connected to Microsoft (`tenantAuth.sso_provider === 'entra'`, `useSettingsPageFeatures`) | `/admin/auth`: always registered, the page decides once the session is read (`AdminAuthPage`); otherwise it goes home. Without the Microsoft application a connected workspace keeps the page, which says so and offers Disconnect; the server reads the same for the page's history and `find_setting` (`workspaceSettingsFeatureFlags`) |
 | `!isSingleTenant` | `/admin/tenants`, `/admin/trials`, `/admin/coa-templates`, `/admin/standard-accounts`, `/admin/ops-dashboard`, `/admin/platform-ai`: not rendered |
 | `/admin/sample-data` | Always registered. The page refuses itself (`ForbiddenPage`) when the flag is off (on-premise), for a non-Administrator or on the platform host. A direct page load never falls to the catch-all |
 
@@ -542,7 +542,7 @@ All gates read from `useFeatures()` hook (provided by `FeaturesContext.tsx`).
 |-----------|--------|
 | `adminPlace()` (`pages/admin/adminMenu.ts`) | The Administration menu is one list, `ADMIN_MENU`, read by the side menu and by `/admin` (first permitted entry). Its groups show on a workspace host of the cloud, on the platform host (`isPlatformHost && !isSingleTenant`) or on site. The **Installation** group shows on site and on the platform host, to `isInstallationOperator` only |
 | `!config.features.billing` | Billing nav item filtered out |
-| `!config.features.sso` | Auth/SSO nav item filtered out |
+| `!config.features.sso` and the workspace not connected to Microsoft | Auth/SSO nav item filtered out |
 | `config.features.billing` | `SubscriptionBanner` hidden when this is false |
 | `!isPlatformHost && !isSingleTenant && config.features.sampleData && claims?.isGlobalAdmin` | **Sample data** admin nav item (after Branding) added; absent otherwise |
 

@@ -1210,6 +1210,8 @@
       "payment": "Zahlung",
       "sso_provider": "Single-Sign-on-Anbieter",
       "accounts_made_local": "Auf Passwortanmeldung umgestellte Konten",
+      "own_password_set": "Eigenes Passwort des Administrators festgelegt",
+      "directory_sync_enabled": "Tägliche Verzeichnissynchronisierung",
       "consented_directory": "Verzeichnis, das zugestimmt hat",
       "directory_sync_consent": "Zustimmung zur Verzeichnissynchronisierung",
       "logo_version": "Logo-Version",
@@ -2308,33 +2310,44 @@
       "ownPassword": "Ihr neues Passwort"
     },
     "entra": {
+      "appMissing": "Die Microsoft-Anwendung dieser Installation ist nicht eingerichtet",
       "connected": "Verbunden",
-      "disconnectedDescription": "Single Sign-On ist für diesen Arbeitsbereich nicht verbunden.",
-      "tenantId": "Mandant-ID",
+      "connectedSince": "Verbunden seit {{date}}",
+      "connectedTo": "Verbunden mit {{directory}}",
+      "connectedToSince": "Verbunden mit {{directory}} seit {{date}}",
+      "notConnected": "Nicht verbunden",
+      "tenantId": "Verzeichnis-ID (Mandant)",
       "title": "Microsoft Entra ID"
     },
     "messages": {
       "connectStartFailed": "Der Verbindungsvorgang konnte nicht gestartet werden.",
       "disconnectFailed": "Single Sign-On konnte nicht getrennt werden.",
       "loadFailed": "Authentifizierungseinstellungen konnten nicht geladen werden.",
+      "saveFailed": "Die Auswahl zur täglichen Synchronisierung konnte nicht gespeichert werden.",
       "setupSuccess": "Microsoft Entra ID ist jetzt mit diesem Arbeitsbereich verbunden.",
       "setupFailed": "Die Verbindung mit Microsoft Entra ID ist fehlgeschlagen: {{reason}}"
     },
     "title": "Authentifizierung",
     "sync": {
-      "title": "Tägliche Verzeichnissynchronisierung",
+      "title": "Verzeichnissynchronisierung",
       "description": "Jede Nacht werden Namen, Titel, Telefonnummern, Abteilungen und Unternehmen aus Microsoft Entra aktualisiert und Konten deaktiviert, die im Verzeichnis entfernt oder deaktiviert wurden. Dafür ist eine einmalige Genehmigung durch einen Microsoft Entra-Administrator erforderlich.",
       "consentNeeded": "Noch nicht autorisiert. Ein Microsoft Entra-Administrator muss {{product}} die Berechtigung erteilen, Verzeichnisbenutzer zu lesen.",
       "grantAccess": "Zugriff in Microsoft Entra gewähren",
-      "lastSynced": "Zuletzt synchronisiert {{date}}: {{synced}} Konten aktualisiert, {{disabled}} deaktiviert.",
+      "lastSynced": "Zuletzt synchronisiert {{date}}: {{refreshed}}, {{disabled}}.",
+      "accountsRefreshed_one": "{{count}} Konto aktualisiert",
+      "accountsRefreshed_other": "{{count}} Konten aktualisiert",
+      "accountsDisabled_one": "{{count}} deaktiviert",
+      "accountsDisabled_other": "{{count}} deaktiviert",
       "keptAdministrator": "Konto aktiv gelassen (letzter Administrator): {{name}}",
       "error": "Die letzte Synchronisierung ist fehlgeschlagen: {{message}}",
       "syncNow": "Jetzt synchronisieren",
       "syncing": "Synchronisierung…",
       "consentSuccess": "Zugriff gewährt. Die erste Synchronisierung läuft.",
       "consentError": "Microsoft hat den Zugriff nicht gewährt. Bitten Sie einen Microsoft Entra-Administrator, die Anfrage zu genehmigen.",
-      "resultOk": "Synchronisierung abgeschlossen: {{synced}} Konten aktualisiert, {{disabled}} deaktiviert.",
-      "alreadyRunning": "Eine Synchronisierung läuft bereits."
+      "resultOk": "Synchronisierung abgeschlossen: {{refreshed}}, {{disabled}}.",
+      "alreadyRunning": "Eine Synchronisierung läuft bereits.",
+      "daily": "Tägliche Synchronisierung",
+      "off": "Die tägliche Synchronisierung ist ausgeschaltet. Die Anmeldung mit Microsoft funktioniert weiterhin."
     }
   },
   "billing": {

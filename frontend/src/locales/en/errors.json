@@ -506,6 +506,7 @@
   "LOCAL_PASSWORD_REQUIRED": "Set a password of at least 8 characters for your own account first.",
   "SSO_NOT_CONNECTED": "Microsoft sign-in is not connected for this workspace.",
   "DIRECTORY_SYNC_RUNNING": "A sync is already running.",
+  "DIRECTORY_SYNC_OFF": "The daily directory sync is off for this workspace.",
   "NO_ACCESS": "This account has not been granted access yet. Ask an administrator.",
   "assignment_duplicate": "This server already has this role on this deployment.",
   "assignment_inherited": "Already hosted by this server through {{cluster}}.",

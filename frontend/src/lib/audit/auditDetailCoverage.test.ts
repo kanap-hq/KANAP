@@ -215,10 +215,13 @@ const IDENTIFIER_FIELDS = new Set<string>([
   // platform, whom no reader of the workspace may name.
   'tenants_admin.frozen_by',
   'tenants_admin.deletion_requested_by',
-  // The Microsoft directory the workspace signs in with: an id of Microsoft's, held by no record.
-  'tenants.entra_tenant_id',
-  'tenants.consented_directory',
 ]);
+
+/**
+ * Ids of another system shaped as a UUID, shown as the value they are (as the page shows it): the
+ * Microsoft directory the workspace signs in with, held by no record of ours.
+ */
+const EXTERNAL_ID_FIELDS = new Set<string>(['tenants.entra_tenant_id', 'tenants.consented_directory']);
 
 /**
  * The fields of the field table whose ids the server names (`GET /audit-logs/:id`): the fields of a
@@ -358,7 +361,8 @@ function unread(table: string, payload: WriterPayload): string[] {
       if (JSON_TEXT.test(text) || /^\s*[[{]/.test(text)) out.push(`${table}.${field}: json`);
       // No id is ever shown, wherever it sits in the value (a list, a nested object, a list of
       // objects); free text that reads as an id (a description) stays as written.
-      if (uuidsIn(value).some((id) => text.toLowerCase().includes(id.toLowerCase()))) out.push(`${table}.${field}: uuid`);
+      if (!EXTERNAL_ID_FIELDS.has(`${auditReadTable(table)}.${field}`)
+        && uuidsIn(value).some((id) => text.toLowerCase().includes(id.toLowerCase()))) out.push(`${table}.${field}: uuid`);
       // Every stored string, wherever it sits (an element of a list, a field of an element).
       // A report's CSV table (`table`) is sent as its report's own key: it reads as sent.
       const asSent = table === 'export' && field === 'query' && isObject(value) ? new Set(Object.entries(value).filter(([key]) => EXPORT_VALUES_AS_SENT.has(key)).map(([, item]) => String(item))) : new Set<string>();

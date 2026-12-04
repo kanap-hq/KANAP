@@ -4198,10 +4198,10 @@
           "open": null,
           "change": null,
           "label": {
-            "en": "Tenant ID",
-            "fr": "ID tenant",
-            "de": "Mandant-ID",
-            "es": "ID del espacio de trabajo"
+            "en": "Directory (tenant) ID",
+            "fr": "Identifiant du répertoire (tenant)",
+            "de": "Verzeichnis-ID (Mandant)",
+            "es": "ID de directorio (inquilino)"
           }
         },
         {
@@ -4238,6 +4238,18 @@
             "fr": "Synchroniser maintenant",
             "de": "Jetzt synchronisieren",
             "es": "Sincronizar ahora"
+          }
+        },
+        {
+          "key": "admin:auth.sync.daily",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Daily sync",
+            "fr": "Synchronisation quotidienne",
+            "de": "Tägliche Synchronisierung",
+            "es": "Sincronización diaria"
           }
         }
       ]

@@ -371,7 +371,7 @@ export const DATA_ACCESS_RESERVED_ROUTES: DataAccessReservedEntry[] = [
     // directory sync disables people, writes on persons of the whole workspace (spec §2.7).
     file: 'auth/admin-auth.controller.ts',
     controller: 'AdminAuthController',
-    reserved: ['disconnect', 'runDirectorySync'],
+    reserved: ['disconnect', 'runDirectorySync', 'setDirectorySync'],
     allowed: {
       getSettings: 'the workspace\'s sign-in settings and the account counts of the disconnect confirmation (no budget data); its writes are reserved', // GET settings
     },

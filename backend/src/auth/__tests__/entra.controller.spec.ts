@@ -850,6 +850,7 @@ async function testConsentEntryNamesTheAdministratorWhoOpenedIt() {
         h.entra,
         {} as any,
         {} as any,
+        {} as any,
       );
       // What PermissionGuard and the tenant interceptor leave for an Administrator: the consent
       // address is for who may run the sync only.
@@ -885,9 +886,10 @@ async function testSyncNowWhileAnotherRunsIsAConflict() {
   flags.ENTRA_SSO = true;
   try {
     const answering = (status: string) => new AdminAuthController(
-      {} as any,
+      { findById: async () => WORKSPACE_A } as any,
       {} as any,
       { syncTenant: async () => ({ status, message: null, synced: 0, disabled: 0, removed: 0, managers_updated: 0, managers_unresolved: 0, kept_administrator: null }) } as any,
+      {} as any,
       {} as any,
     );
     const req = { tenant: { id: WORKSPACE_A.id }, user: { sub: 'user-admin-1' } };
@@ -898,6 +900,80 @@ async function testSyncNowWhileAnotherRunsIsAConflict() {
   } finally {
     flags.ENTRA_SSO = previous;
   }
+}
+
+const SYNC_OFF = { ...WORKSPACE_A, entra_metadata: { directory_sync: { enabled: false, status: 'ok' } } };
+
+/** Daily sync off: the sync answers "off" and "Sync now" is refused with its code. */
+async function testSyncNowIsRefusedWhenTheDailySyncIsOff() {
+  const flags = Features as { ENTRA_SSO: boolean };
+  const previous = flags.ENTRA_SSO;
+  flags.ENTRA_SSO = true;
+  try {
+    const controller = new AdminAuthController(
+      {} as any,
+      {} as any,
+      { syncTenant: async () => ({ status: 'off', message: null, synced: 0, disabled: 0, removed: 0 }) } as any,
+      {} as any,
+      {} as any,
+    );
+    const refusal = await controller.runDirectorySync({ tenant: { id: WORKSPACE_A.id } }).then(() => null, (error: any) => error);
+    assert.equal(refusal?.getStatus?.(), 409);
+    assert.equal(refusal?.getResponse?.().code, 'DIRECTORY_SYNC_OFF');
+  } finally {
+    flags.ENTRA_SSO = previous;
+  }
+}
+
+/** Daily sync off: the consent is recorded, the first sync after it does not run. */
+async function testConsentStartsNoSyncWhenTheDailySyncIsOff() {
+  const h = consentHarness([SYNC_OFF, WORKSPACE_B]);
+  await h.back({ state: h.consentState(SYNC_OFF), admin_consent: 'True', tenant: WORKSPACE_A.entra_tenant_id });
+  assert.equal(h.auditEntries.length, 1, 'the consent is recorded');
+  assert.deepEqual(h.syncs, [], 'no sync');
+  assert.deepEqual(h.redirects, ['http://alpha.lvh.me/admin/auth?consent=success']);
+}
+
+/**
+ * The switch writes the choice and one audit entry when it changes, none when it is the same, and
+ * refuses a workspace that is not connected.
+ */
+async function testDailySyncSwitchWritesAndAudits() {
+  // `stored`: the choice before, or null for a workspace not connected (the UPDATE finds no row).
+  const harness = (stored: boolean | null) => {
+    const writes: boolean[] = [];
+    const entries: any[] = [];
+    const controller = new AdminAuthController(
+      {
+        setDirectorySyncEnabled: async (_id: string, enabled: boolean) => { writes.push(enabled); return stored; },
+      } as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      { log: async (entry: any) => { entries.push(entry); } } as any,
+    );
+    return { controller, writes, entries };
+  };
+  const req = (body: unknown) => [{ tenant: { id: WORKSPACE_A.id }, user: { sub: 'user-admin-1' }, queryRunner: { manager: {} } }, body] as const;
+
+  const off = harness(true);
+  assert.deepEqual(await off.controller.setDirectorySync(...req({ enabled: false }) as [any, any]), { enabled: false });
+  assert.deepEqual(off.writes, [false]);
+  assert.equal(off.entries.length, 1);
+  assert.equal(off.entries[0].table, 'tenants');
+  assert.equal(off.entries[0].recordId, WORKSPACE_A.id);
+  assert.deepEqual(off.entries[0].before, { directory_sync_enabled: true });
+  assert.deepEqual(off.entries[0].after, { directory_sync_enabled: false });
+  assert.equal(off.entries[0].userId, 'user-admin-1');
+
+  const same = harness(false);
+  await same.controller.setDirectorySync(...req({ enabled: false }) as [any, any]);
+  assert.equal(same.entries.length, 0, 'no entry when nothing changes');
+
+  const notConnected = harness(null);
+  const refusal = await notConnected.controller.setDirectorySync(...req({ enabled: false }) as [any, any]).then(() => null, (error: any) => error);
+  assert.equal(refusal?.getResponse?.().code, 'SSO_NOT_CONNECTED');
+  assert.equal(notConnected.entries.length, 0, 'no entry');
 }
 
 /** Runs `fn` with the given environment values, then restores them. */
@@ -946,7 +1022,56 @@ async function testFailedRoundTripIsLoggedWithoutAddresses() {
   }
 }
 
+/**
+ * The connection keeps the directory's name read from Microsoft beside the person's name, and is
+ * made the same when the name could not be read (no `directory_name`).
+ */
+async function testSetupKeepsTheDirectoryNameWhenMicrosoftGivesIt() {
+  for (const directoryName of ['Contoso', null]) {
+    const patches: any[] = [];
+    let redirected = '';
+    const { dataSource } = createMockDataSource({ findOne: async () => null });
+    const controller = new EntraController(
+      {
+        peekState: () => ({ mode: 'setup', tenantId: 'tenant-1' }),
+        handleCallback: async () => ({
+          mode: 'setup', tenantId: 'tenant-1', redirectTo: '/', accessToken: 'token-1',
+          claims: { tid: 'directory-1', name: 'Alice Martin', email: 'alice@contoso.com' },
+        }),
+        fetchOrganizationName: async (token: string) => {
+          assert.equal(token, 'token-1');
+          return directoryName;
+        },
+      } as any,
+      {
+        findById: async (id: string) => ({ id, slug: 'alpha', sso_provider: 'none', entra_tenant_id: null }),
+        updateTenant: async (_id: string, patch: any) => { patches.push(patch); },
+      } as any,
+      {} as any,
+      {} as any,
+      dataSource as any,
+      { log: async () => undefined } as any,
+      {} as any,
+      fakeDirectorySync(managerSyncCalls) as any,
+      securityEvents as any,
+    );
+    await controller.callback(
+      { ...browser, query: { code: 'c', state: 's' } },
+      { cookie: () => undefined, redirect: (url: string) => { redirected = url; } } as any,
+    );
+    assert.match(redirected, /\/admin\/auth\?setup=success$/, String(directoryName));
+    assert.equal(patches.length, 1, 'the connection is saved');
+    assert.equal(patches[0].entra_tenant_id, 'directory-1');
+    assert.equal(patches[0].entra_metadata.display_name, 'Alice Martin', 'the person who connected');
+    assert.equal(patches[0].entra_metadata.primary_domain, 'contoso.com');
+    if (directoryName) assert.equal(patches[0].entra_metadata.directory_name, 'Contoso');
+    else assert.equal('directory_name' in patches[0].entra_metadata, false, 'no name when Microsoft did not give it');
+    assert.equal('directory_sync' in patches[0].entra_metadata, false, 'a sync never turned off starts anew');
+  }
+}
+
 async function run() {
+  await withEnv({ APP_ENV: 'development', NODE_ENV: undefined }, testSetupKeepsTheDirectoryNameWhenMicrosoftGivesIt);
   // A local development host keeps the redirect on that host in development mode only
   // (common/url.ts); the other modes are covered in common/__tests__/app-links.spec.ts.
   await withEnv({ APP_ENV: 'development', NODE_ENV: undefined }, testHandleLoginCallbackRedirectsToTenantSessionHandoff);
@@ -956,6 +1081,12 @@ async function run() {
   await testStartLoginDoesNotSetNonceCookie();
   await testStartLoginWithoutConnectionReturnsToTheSignInPage();
   await testSyncNowWhileAnotherRunsIsAConflict();
+  await testSyncNowIsRefusedWhenTheDailySyncIsOff();
+  await testDailySyncSwitchWritesAndAudits();
+  await withEnv(
+    { APP_ENV: 'development', NODE_ENV: undefined, ENTRA_STATE_SECRET: 'entra-controller-spec-state-secret' },
+    testConsentStartsNoSyncWhenTheDailySyncIsOff,
+  );
   testDisconnectHasTheBulkWriteWaits();
   await testRefusedSsoSessionsAreRecorded();
   await withEnv({ APP_ENV: 'development', NODE_ENV: undefined }, testFailedSsoRoundTripsAreRecordedInATrustedTenant);

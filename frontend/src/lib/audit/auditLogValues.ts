@@ -202,6 +202,9 @@ const NOISE_FIELDS = new Set(['search_vector', 'search_text', 'content_plain', '
 /** Numeric identifiers a thousands separator would misread (an account number is not a quantity). */
 const NUMBER_IDENTIFIER_FIELDS = new Set(['account_number', 'consolidation_account_number']);
 
+/** Ids of another system, shaped as a UUID: the value itself, as its screen shows it, never a record of ours. */
+const EXTERNAL_UUID_FIELDS = new Set(['tenants.entra_tenant_id', 'tenants.consented_directory']);
+
 /**
  * Tables whose old entries hold the record of another table, and read as that table's entries do: a
  * former task of a budget line or a contract is a task (its writers log under `tasks` now).
@@ -1042,7 +1045,7 @@ const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: s
   'portfolio_phase_templates.milestone_name': {
     key: 'portfolio:settings.phaseTemplates.dialog.milestoneNamePlaceholder', fallback: 'Milestone name',
   },
-  'tenants.entra_tenant_id': { key: 'admin:auth.entra.tenantId', fallback: 'Tenant ID' },
+  'tenants.entra_tenant_id': { key: 'admin:auth.entra.tenantId', fallback: 'Directory (tenant) ID' },
   // The Netbox matches, named as the Netbox page names its sections.
   'ai_adapter_configs.role_map': { key: 'it:pages.netbox.mappings.roles', fallback: 'Netbox roles' },
   'ai_adapter_configs.site_map': { key: 'it:pages.netbox.mappings.sites', fallback: 'Netbox sites' },
@@ -2677,6 +2680,7 @@ export function formatAuditValue(value: unknown, field: string, given: AuditValu
     const date = dateText(text, context.locale);
     if (date) return { text: date };
     if (UUID_PATTERN.test(text)) {
+      if (EXTERNAL_UUID_FIELDS.has(`${context.table ? auditReadTable(context.table) : ''}.${field}`)) return { text };
       const served = referencedText(context, text);
       if (served) return served;
       const neighbour = neighbourName(context.snapshot, field);

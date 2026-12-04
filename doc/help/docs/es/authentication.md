@@ -1,6 +1,6 @@
 # Autenticación
 
-Configure el inicio de sesión único (SSO) para su organización. Esta página solo está disponible cuando la funcionalidad SSO está habilitada y no es accesible desde el host de administración de la plataforma.
+Configure el inicio de sesión único (SSO) para su organización. Esta página está disponible cuando la funcionalidad SSO está habilitada, o cuando el espacio de trabajo está conectado a Microsoft, y no es accesible desde el host de administración de la plataforma.
 
 ## Dónde encontrarla
 
@@ -9,7 +9,7 @@ Configure el inicio de sesión único (SSO) para su organización. Esta página 
 - Ruta URL: `/admin/auth`
 - Permiso: `organization:reader` para ver. Cada acción requiere `organization:admin`, `users:admin` y acceso a todos los datos
 
-Organización en el nivel Lector o Administrador muestra la conexión y los resultados de la sincronización, sin ninguna acción. Las acciones cambian las cuentas de todo el espacio de trabajo, o llevan a una sincronización que lo hace: una conexión a otro directorio, seguida de la sincronización, desactiva las cuentas vinculadas que ese directorio no conoce. **Conectar**, **Reconectar**, **Probar inicio de sesión**, **Conceder acceso en Microsoft Entra**, **Sincronizar ahora** y **Desconectar** requieren Organización en el nivel Administrador, `users:admin` y acceso a todos los datos.
+Organización en el nivel Lector o Administrador muestra la conexión, los resultados de la sincronización, los botones y el interruptor, inactivos. **Desconectar** y **Sincronizar ahora** solo aparecen a las personas con `users:admin` y acceso a todos los datos. Las acciones cambian las cuentas de todo el espacio de trabajo, o llevan a una sincronización que lo hace: una conexión a otro directorio, seguida de la sincronización, desactiva las cuentas vinculadas que ese directorio no conoce. **Conectar**, **Reconectar**, **Probar inicio de sesión**, **Conceder acceso en Microsoft Entra**, **Sincronizar ahora**, el interruptor bajo **Sincronización del directorio** y **Desconectar** requieren Organización en el nivel Administrador, `users:admin` y acceso a todos los datos.
 
 ## Microsoft Entra ID
 
@@ -22,8 +22,11 @@ Conecte Kadratis a su inquilino de Microsoft Entra ID para SSO:
 
 ## Estado del SSO
 
-- **Conectado**: Muestra su ID de inquilino de Entra
-- **No conectado**: Solo autenticación local
+La tarjeta **Microsoft Entra ID** muestra su estado a la derecha:
+
+- **Conectado a Contoso (contoso.com) desde el 12 nov 2026**: el nombre del directorio de Microsoft, el dominio de la cuenta que estableció la conexión, y el día en que se estableció. Sin el nombre (Microsoft no lo dio), la línea da el dominio; **Reconectar** lo completa. Para una conexión establecida antes de que Kadratis los guardara, la línea solo da lo que se conoce, hasta **Conectado** solo. La tarjeta también muestra el **ID de directorio (inquilino)**, de solo lectura.
+- **No conectado**: solo autenticación local.
+- **La aplicación de Microsoft de esta instalación no está configurada**: el espacio de trabajo está conectado, pero la instalación ya no tiene su aplicación de Microsoft (consulte [SSO con Microsoft Entra](on-premise/sso-entra.md)). El inicio de sesión con Microsoft y la sincronización del directorio se detienen, y **Desconectar** es la única acción que queda.
 
 ## Acciones
 
@@ -31,7 +34,7 @@ Conecte Kadratis a su inquilino de Microsoft Entra ID para SSO:
 |--------|-------------|
 | **Conectar** | Iniciar el flujo de configuración de Microsoft Entra |
 | **Reconectar** | Volver a ejecutar el flujo de configuración (se muestra cuando ya está conectado) |
-| **Probar inicio de sesión** | Probar el inicio de sesión SSO con su cuenta de Microsoft |
+| **Probar inicio de sesión** | Iniciar sesión con su cuenta de Microsoft para comprobar la conexión (se muestra cuando está conectado) |
 | **Desconectar** | Elimina la conexión. Cada cuenta de Microsoft Entra pasa a ser una cuenta local. Consulte [Desconexión](#desconexion) |
 
 Mientras el espacio de trabajo no está conectado, **Iniciar sesión con Microsoft** en la página de inicio de sesión aparece atenuado, con **El inicio de sesión con Microsoft no está configurado para este espacio de trabajo.** al pasar el cursor. Una instalación sin inicio de sesión con Microsoft no muestra este botón.
@@ -44,7 +47,7 @@ Tras la desconexión, cada cuenta vinculada a Microsoft es una cuenta local: con
 
 ## Sincronización diaria del directorio
 
-Este bloque aparece debajo de la tarjeta de Entra una vez conectado el inicio de sesión único. Cada noche a las 03:00 hora del servidor, Kadratis actualiza nombres, cargos, teléfonos, departamentos y empresas desde Microsoft Entra, actualiza el responsable de las personas que son colaboradores, y desactiva las cuentas eliminadas o desactivadas en el directorio. El último administrador activo del espacio de trabajo sigue activo, aunque el directorio lo haya eliminado o desactivado: su cuenta pasa a ser una cuenta local y recupera el acceso con **Contraseña olvidada** en la página de inicio de sesión.
+Esta sección aparece debajo de la tarjeta de Entra una vez conectado el inicio de sesión único. Cada noche a las 03:00 hora del servidor, Kadratis actualiza nombres, cargos, teléfonos, departamentos y empresas desde Microsoft Entra, actualiza el responsable de las personas que son colaboradores, y desactiva las cuentas eliminadas o desactivadas en el directorio. El último administrador activo del espacio de trabajo sigue activo, aunque el directorio lo haya eliminado o desactivado: su cuenta pasa a ser una cuenta local y recupera el acceso con **Contraseña olvidada** en la página de inicio de sesión.
 
 Los departamentos y las empresas se comparan por nombre con los registros que ya existen en Kadratis. No se crea nada automáticamente. Los valores vacíos del directorio nunca borran lo que ya está almacenado en Kadratis.
 
@@ -59,6 +62,7 @@ La sincronización necesita una aprobación única por parte de un administrador
 | **La última sincronización falló: {mensaje}** | La última ejecución no se completó. El mensaje proviene de Microsoft. |
 | **Sincronizar ahora** | Ejecuta la sincronización de inmediato en lugar de esperar a esta noche. Informa **Sincronización completada: N cuentas actualizadas, N desactivadas.** |
 | **Ya hay una sincronización en curso.** | Otra sincronización del espacio de trabajo está en curso (la nocturna, o una iniciada por otro administrador). **Sincronizar ahora** no hace nada; vuelva a intentarlo cuando haya terminado. |
+| El interruptor bajo **Sincronización del directorio** | Activa o desactiva la sincronización diaria. Activada por defecto; se guarda solo. Desactivada, no se ejecuta ninguna sincronización para el espacio de trabajo: ni la nocturna, ni la primera tras la aprobación, y **Sincronizar ahora** queda inactivo. El inicio de sesión con Microsoft sigue funcionando. La línea de estado muestra entonces **La sincronización diaria está desactivada. El inicio de sesión con Microsoft sigue funcionando.** Cada cambio aparece en el historial de la página. |
 
 Los pasos de configuración del registro de aplicación de Entra están en [SSO con Microsoft Entra](on-premise/sso-entra.md).
 

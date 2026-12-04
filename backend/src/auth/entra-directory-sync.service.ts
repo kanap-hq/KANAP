@@ -32,7 +32,16 @@ const DIRECTORY_SYNC_LOCK_NAMESPACE = 0x45445359;
 /** The accounts the sync refreshes or disables. */
 const SYNCED_STATUSES = ['enabled', 'invited', 'contact'];
 
-export type DirectorySyncStatus = 'ok' | 'consent_required' | 'error' | 'already_running';
+export type DirectorySyncStatus = 'ok' | 'consent_required' | 'error' | 'already_running' | 'off';
+
+/**
+ * The workspace's daily directory sync is on (`entra_metadata.directory_sync.enabled`, absent
+ * means on). Off, no run syncs it: the nightly task, the first sync after the consent and "Sync
+ * now". Microsoft sign-in still refreshes each person's own profile.
+ */
+export function directorySyncOn(entraMetadata: unknown): boolean {
+  return (entraMetadata as any)?.directory_sync?.enabled !== false;
+}
 
 export type TenantSyncResult = {
   status: DirectorySyncStatus;
@@ -94,7 +103,8 @@ export class EntraDirectorySyncService implements OnModuleInit {
 
     const tenants: Array<{ id: string; slug: string }> = await this.dataSource.query(
       `SELECT id, slug FROM tenants
-       WHERE status = 'active' AND sso_provider = 'entra' AND sso_enabled = true AND entra_tenant_id IS NOT NULL`,
+       WHERE status = 'active' AND sso_provider = 'entra' AND sso_enabled = true AND entra_tenant_id IS NOT NULL
+         AND COALESCE(entra_metadata->'directory_sync'->>'enabled', 'true') <> 'false'`,
     );
 
     const summary = {
@@ -112,6 +122,8 @@ export class EntraDirectorySyncService implements OnModuleInit {
     for (const tenant of tenants) {
       try {
         const result = await this.syncTenant(tenant.id);
+        // Turned off since the list was read.
+        if (result.status === 'off') continue;
         if (result.status === 'already_running') {
           summary.alreadyRunning++;
           continue;
@@ -143,6 +155,7 @@ export class EntraDirectorySyncService implements OnModuleInit {
     if (!tenant || tenant.sso_provider !== 'entra' || !tenant.entra_tenant_id) {
       return { ...emptyResult('error'), message: 'SSO_NOT_CONFIGURED' };
     }
+    if (!directorySyncOn(tenant.entra_metadata)) return emptyResult('off');
     const outcome = await this.whileHoldingSyncLock(tenantId, (runner) => this.runTenantSync(tenant, runner));
     return outcome ?? emptyResult('already_running');
   }
@@ -467,6 +480,8 @@ export class EntraDirectorySyncService implements OnModuleInit {
       await this.tenants.setEntraMetadataKey(tenant.id, 'directory_sync', directory_sync, {
         manager,
         whenEntraTenantId: tenant.entra_tenant_id,
+        // The workspace's choice, set meanwhile maybe: never the run's to change.
+        keep: ['enabled'],
       });
     } catch (err: any) {
       this.logger.warn(`[${ENTRA_DIRECTORY_SYNC_TASK}] could not record status for tenant ${tenant.id}: ${err?.message || err}`);

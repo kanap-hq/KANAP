@@ -1210,6 +1210,8 @@
       "payment": "Paiement",
       "sso_provider": "Fournisseur d'authentification unique",
       "accounts_made_local": "Comptes passés à la connexion par mot de passe",
+      "own_password_set": "Mot de passe défini par l'administrateur pour son compte",
+      "directory_sync_enabled": "Synchronisation quotidienne de l'annuaire",
       "consented_directory": "Annuaire ayant donné son consentement",
       "directory_sync_consent": "Consentement à la synchronisation de l'annuaire",
       "logo_version": "Version du logo",
@@ -2308,33 +2310,44 @@
       "ownPassword": "Votre nouveau mot de passe"
     },
     "entra": {
+      "appMissing": "L'application Microsoft de cette installation n'est pas configurée",
       "connected": "Connecté",
-      "disconnectedDescription": "L'authentification unique n'est pas connectée pour cet espace de travail.",
-      "tenantId": "ID tenant",
+      "connectedSince": "Connecté depuis le {{date}}",
+      "connectedTo": "Connecté à {{directory}}",
+      "connectedToSince": "Connecté à {{directory}} depuis le {{date}}",
+      "notConnected": "Non connecté",
+      "tenantId": "Identifiant du répertoire (tenant)",
       "title": "Microsoft Entra ID"
     },
     "messages": {
       "connectStartFailed": "Impossible de démarrer le flux de connexion.",
       "disconnectFailed": "Impossible de déconnecter l'authentification unique.",
       "loadFailed": "Impossible de charger les paramètres d'authentification.",
+      "saveFailed": "Le choix de la synchronisation quotidienne n'a pas pu être enregistré.",
       "setupSuccess": "Microsoft Entra ID est maintenant connecté à cet espace de travail.",
       "setupFailed": "La connexion à Microsoft Entra ID a échoué : {{reason}}"
     },
     "title": "Authentification",
     "sync": {
-      "title": "Synchronisation quotidienne de l'annuaire",
+      "title": "Synchronisation de l'annuaire",
       "description": "Chaque nuit, les noms, titres, téléphones, départements et entreprises sont actualisés depuis Microsoft Entra, et les comptes supprimés ou désactivés dans l'annuaire sont désactivés. Cela nécessite une approbation unique par un administrateur Microsoft Entra.",
       "consentNeeded": "Pas encore autorisé. Un administrateur Microsoft Entra doit autoriser {{product}} à lire les utilisateurs de l'annuaire.",
       "grantAccess": "Autoriser dans Microsoft Entra",
-      "lastSynced": "Dernière synchronisation {{date}} : {{synced}} comptes actualisés, {{disabled}} désactivés.",
+      "lastSynced": "Dernière synchronisation {{date}} : {{refreshed}}, {{disabled}}.",
+      "accountsRefreshed_one": "{{count}} compte actualisé",
+      "accountsRefreshed_other": "{{count}} comptes actualisés",
+      "accountsDisabled_one": "{{count}} désactivé",
+      "accountsDisabled_other": "{{count}} désactivés",
       "keptAdministrator": "Compte gardé actif (dernier administrateur) : {{name}}",
       "error": "La dernière synchronisation a échoué : {{message}}",
       "syncNow": "Synchroniser maintenant",
       "syncing": "Synchronisation…",
       "consentSuccess": "Accès accordé. La première synchronisation est en cours.",
       "consentError": "Microsoft n'a pas accordé l'accès. Demandez à un administrateur Microsoft Entra d'approuver la demande.",
-      "resultOk": "Synchronisation terminée : {{synced}} comptes actualisés, {{disabled}} désactivés.",
-      "alreadyRunning": "Une synchronisation est déjà en cours."
+      "resultOk": "Synchronisation terminée : {{refreshed}}, {{disabled}}.",
+      "alreadyRunning": "Une synchronisation est déjà en cours.",
+      "daily": "Synchronisation quotidienne",
+      "off": "Synchronisation quotidienne désactivée. La connexion par Microsoft continue de fonctionner."
     }
   },
   "billing": {

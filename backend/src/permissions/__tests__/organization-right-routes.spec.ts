@@ -33,6 +33,7 @@ const ROUTES: Array<[string, any, string, Kind]> = [
   ['GET audit-logs/:id', AuditLogsController, 'getById', 'read'],
   ['GET admin/auth/settings', AdminAuthController, 'getSettings', 'read'],
   ['POST admin/auth/directory-sync', AdminAuthController, 'runDirectorySync', 'both'],
+  ['POST admin/auth/directory-sync/settings', AdminAuthController, 'setDirectorySync', 'both'],
   ['POST admin/auth/disconnect', AdminAuthController, 'disconnect', 'both'],
   ['POST auth/entra/setup/start', EntraController, 'startSetup', 'both'],
   ['GET auth/entra/setup/start', EntraController, 'startSetupGet', 'both'],
@@ -155,6 +156,7 @@ async function testConsentAddressForWhoMayWritePersons() {
     const controller = new AdminAuthController(
       { findById: async () => tenant } as any,
       { buildAdminConsentUrl: () => 'https://login.example.test/adminconsent' } as any,
+      {} as any,
       {} as any,
       {} as any,
     );

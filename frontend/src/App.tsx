@@ -70,6 +70,7 @@ const MasterDataFreezePage = React.lazy(() => import('./pages/admin/master-data/
 const MasterDataCopyPage = React.lazy(() => import('./pages/admin/master-data/MasterDataCopyPage'));
 import { useTenant } from './tenant/TenantContext';
 import { FeaturesProvider, useFeatures } from './config/FeaturesContext';
+import { useSettingsPageFeatures } from './settings/useSettingsPageFeatures';
 const CoaPage = React.lazy(() => import('./pages/coa/CoaPage'));
 const ApplicationsPage = React.lazy(() => import('./pages/it/ApplicationsPage'));
 const ApplicationWorkspacePage = React.lazy(() => import('./pages/it/ApplicationWorkspacePage'));
@@ -154,6 +155,7 @@ export function AdminDefaultRedirect({ group }: { group?: AdminGroup }) {
   const { hasLevel, claims } = useAuth();
   const dataAccessLimited = useDataAccessLimited();
   const { config, isSingleTenant } = useFeatures();
+  const pageFeatures = useSettingsPageFeatures();
   const { isPlatformHost } = useTenant();
   const aiCapabilities = useAiCapabilities();
 
@@ -171,7 +173,7 @@ export function AdminDefaultRedirect({ group }: { group?: AdminGroup }) {
     claims,
     hasLevel,
     dataAccessLimited,
-    features: config.features,
+    features: pageFeatures,
     aiSettingsAvailable,
     canShowIntegrations: aiSettingsAvailable || hasLevel('infrastructure', 'admin'),
   }, group);
@@ -347,7 +349,8 @@ function AppRoutes() {
           <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
           {config.features.billing && <Route path="/admin/billing" element={<BillingCenter />} />}
           {config.features.billing && <Route path="/admin/choose-plan" element={<Navigate to="/admin/billing" replace />} />}
-          {config.features.sso && <Route path="/admin/auth" element={<AdminAuthPage />} />}
+          {/* Always registered: the page decides once the session is read (a workspace connected to Microsoft keeps it). */}
+          <Route path="/admin/auth" element={<AdminAuthPage />} />
           <Route path="/admin/ai" element={<AdminAiPage />} />
           <Route path="/admin/ai-models" element={<AdminAiModelsPage />} />
           <Route path="/admin/ai-usage" element={<AdminAiUsagePage />} />

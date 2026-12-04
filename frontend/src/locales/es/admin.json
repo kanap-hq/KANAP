@@ -1210,6 +1210,8 @@
       "payment": "Pago",
       "sso_provider": "Proveedor de inicio de sesión único",
       "accounts_made_local": "Cuentas pasadas al inicio de sesión con contraseña",
+      "own_password_set": "Contraseña propia definida por el administrador",
+      "directory_sync_enabled": "Sincronización diaria del directorio",
       "consented_directory": "Directorio que dio su consentimiento",
       "directory_sync_consent": "Consentimiento de sincronización del directorio",
       "logo_version": "Versión del logotipo",
@@ -2308,33 +2310,44 @@
       "ownPassword": "Su nueva contraseña"
     },
     "entra": {
+      "appMissing": "La aplicación de Microsoft de esta instalación no está configurada",
       "connected": "Conectado",
-      "disconnectedDescription": "El inicio de sesión único no está conectado para este espacio de trabajo.",
-      "tenantId": "ID del espacio de trabajo",
+      "connectedSince": "Conectado desde el {{date}}",
+      "connectedTo": "Conectado a {{directory}}",
+      "connectedToSince": "Conectado a {{directory}} desde el {{date}}",
+      "notConnected": "No conectado",
+      "tenantId": "ID de directorio (inquilino)",
       "title": "Microsoft Entra ID"
     },
     "messages": {
       "connectStartFailed": "No se pudo iniciar el flujo de conexión.",
       "disconnectFailed": "No se pudo desconectar el inicio de sesión único.",
       "loadFailed": "No se pudo cargar la configuración de autenticación.",
+      "saveFailed": "No se pudo guardar la opción de sincronización diaria.",
       "setupSuccess": "Microsoft Entra ID ya está conectado a este espacio de trabajo.",
       "setupFailed": "La conexión con Microsoft Entra ID falló: {{reason}}"
     },
     "title": "Autenticación",
     "sync": {
-      "title": "Sincronización diaria del directorio",
+      "title": "Sincronización del directorio",
       "description": "Cada noche se actualizan nombres, cargos, teléfonos, departamentos y empresas desde Microsoft Entra, y se desactivan las cuentas eliminadas o desactivadas en el directorio. Esto requiere una aprobación única por parte de un administrador de Microsoft Entra.",
       "consentNeeded": "Aún no autorizado. Un administrador de Microsoft Entra debe conceder a {{product}} permiso para leer los usuarios del directorio.",
       "grantAccess": "Conceder acceso en Microsoft Entra",
-      "lastSynced": "Última sincronización {{date}}: {{synced}} cuentas actualizadas, {{disabled}} desactivadas.",
+      "lastSynced": "Última sincronización {{date}}: {{refreshed}}, {{disabled}}.",
+      "accountsRefreshed_one": "{{count}} cuenta actualizada",
+      "accountsRefreshed_other": "{{count}} cuentas actualizadas",
+      "accountsDisabled_one": "{{count}} desactivada",
+      "accountsDisabled_other": "{{count}} desactivadas",
       "keptAdministrator": "Cuenta mantenida activa (último administrador): {{name}}",
       "error": "La última sincronización falló: {{message}}",
       "syncNow": "Sincronizar ahora",
       "syncing": "Sincronizando…",
       "consentSuccess": "Acceso concedido. La primera sincronización está en curso.",
       "consentError": "Microsoft no concedió el acceso. Pida a un administrador de Microsoft Entra que apruebe la solicitud.",
-      "resultOk": "Sincronización completada: {{synced}} cuentas actualizadas, {{disabled}} desactivadas.",
-      "alreadyRunning": "Ya hay una sincronización en curso."
+      "resultOk": "Sincronización completada: {{refreshed}}, {{disabled}}.",
+      "alreadyRunning": "Ya hay una sincronización en curso.",
+      "daily": "Sincronización diaria",
+      "off": "La sincronización diaria está desactivada. El inicio de sesión con Microsoft sigue funcionando."
     }
   },
   "billing": {
