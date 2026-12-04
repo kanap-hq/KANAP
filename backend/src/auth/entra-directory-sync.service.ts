@@ -32,7 +32,7 @@ const DIRECTORY_SYNC_LOCK_NAMESPACE = 0x45445359;
 /** The accounts the sync refreshes or disables. */
 const SYNCED_STATUSES = ['enabled', 'invited', 'contact'];
 
-export type DirectorySyncStatus = 'ok' | 'consent_required' | 'error' | 'already_running';
+export type DirectorySyncStatus = 'ok' | 'consent_required' | 'error' | 'already_running' | 'off';
 
 /**
  * The workspace's daily directory sync is on (`entra_metadata.directory_sync.enabled`, absent
@@ -122,6 +122,8 @@ export class EntraDirectorySyncService implements OnModuleInit {
     for (const tenant of tenants) {
       try {
         const result = await this.syncTenant(tenant.id);
+        // Turned off since the list was read.
+        if (result.status === 'off') continue;
         if (result.status === 'already_running') {
           summary.alreadyRunning++;
           continue;
@@ -153,6 +155,7 @@ export class EntraDirectorySyncService implements OnModuleInit {
     if (!tenant || tenant.sso_provider !== 'entra' || !tenant.entra_tenant_id) {
       return { ...emptyResult('error'), message: 'SSO_NOT_CONFIGURED' };
     }
+    if (!directorySyncOn(tenant.entra_metadata)) return emptyResult('off');
     const outcome = await this.whileHoldingSyncLock(tenantId, (runner) => this.runTenantSync(tenant, runner));
     return outcome ?? emptyResult('already_running');
   }

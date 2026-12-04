@@ -101,6 +101,7 @@ const GRAPH_ME_SELECT = 'id,givenName,surname,displayName,jobTitle,businessPhone
 const GRAPH_USERS_SELECT = `${GRAPH_ME_SELECT},accountEnabled`;
 /** The wait for the directory's name at the connection: past it, the connection is kept without the name. */
 const ORGANIZATION_NAME_TIMEOUT_MS = 3000;
+const ORGANIZATION_NAME_MAX_LENGTH = 256;
 /** Reporting line, id only: the manager is matched to a KANAP user by object id. */
 const GRAPH_MANAGER_EXPAND = encodeURIComponent('manager($select=id)');
 
@@ -179,6 +180,9 @@ export class EntraAuthService {
     return new Promise<T>((resolve, reject) => {
       try {
         const url = new URL(urlString);
+        // The whole request, name resolution and connection included, within `timeoutMs`.
+        const signal = timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined;
+        signal?.addEventListener('abort', () => reject(new Error(`${label} timed out`)), { once: true });
         const req = https.request(
           url,
           {
@@ -186,6 +190,7 @@ export class EntraAuthService {
             headers: {
               Authorization: `Bearer ${accessToken}`,
             },
+            signal,
           },
           (res) => {
             const status = res.statusCode ?? 0;
@@ -206,7 +211,6 @@ export class EntraAuthService {
           },
         );
         req.on('error', (err) => reject(err));
-        if (timeoutMs) req.setTimeout(timeoutMs, () => req.destroy(new Error(`${label} timed out`)));
         req.end();
       } catch (err) {
         reject(err);
@@ -624,7 +628,7 @@ export class EntraAuthService {
         timeoutMs,
       );
       const name = body?.value?.[0]?.displayName;
-      return typeof name === 'string' && name.trim() ? name.trim() : null;
+      return typeof name === 'string' && name.trim() ? name.trim().slice(0, ORGANIZATION_NAME_MAX_LENGTH) : null;
     } catch (err: any) {
       this.logger.warn(`Graph organization name fetch failed: ${err?.message || err}`);
       return null;

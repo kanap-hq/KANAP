@@ -2329,7 +2329,7 @@
     },
     "title": "Authentication",
     "sync": {
-      "title": "Daily directory sync",
+      "title": "Directory sync",
       "description": "Every night, names, titles, phones, departments and companies are refreshed from Microsoft Entra, and accounts removed or deactivated in the directory are disabled. This requires a one-time approval by a Microsoft Entra administrator.",
       "consentNeeded": "Not authorized yet. A Microsoft Entra administrator must grant {{product}} permission to read directory users.",
       "grantAccess": "Grant access in Microsoft Entra",

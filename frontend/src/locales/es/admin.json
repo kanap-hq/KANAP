@@ -2329,7 +2329,7 @@
     },
     "title": "Autenticación",
     "sync": {
-      "title": "Sincronización diaria del directorio",
+      "title": "Sincronización del directorio",
       "description": "Cada noche se actualizan nombres, cargos, teléfonos, departamentos y empresas desde Microsoft Entra, y se desactivan las cuentas eliminadas o desactivadas en el directorio. Esto requiere una aprobación única por parte de un administrador de Microsoft Entra.",
       "consentNeeded": "Aún no autorizado. Un administrador de Microsoft Entra debe conceder a {{product}} permiso para leer los usuarios del directorio.",
       "grantAccess": "Conceder acceso en Microsoft Entra",

@@ -338,15 +338,62 @@ async function testSyncLeavesTheAccountsAlone(c: Ctx) {
   assert.deepEqual(await statuses(c.ds, w), { ada: 'enabled', bob: 'enabled' });
 }
 
+function switchDailySync(c: Ctx, w: Workspace, actorId: string, enabled: boolean) {
+  return inTenant(c.ds, w.tenantId, (manager) => c.admin.setDirectorySync(request(w, actorId, manager) as any, { enabled } as any));
+}
+
+async function tenantHistory(c: Ctx, w: Workspace) {
+  return inTenant(c.ds, w.tenantId, (manager) =>
+    manager.query(`SELECT source_ref, before_json, after_json FROM audit_log WHERE tenant_id = $1 AND table_name = 'tenants' ORDER BY created_at`, [w.tenantId]),
+  );
+}
+
+/** A reconnection reads the choice on the workspace's locked row: a choice made meanwhile stands. */
+async function testReconnectKeepsTheDailySyncChoice(c: Ctx) {
+  const w = await workspace(c.ds);
+  const ada = await w.user('ada', { admin: true });
+  // The connection's callback loaded the workspace (sync on), then the choice changes during the Graph call.
+  await switchDailySync(c, w, ada, false);
+  await (c.entraController as any).handleSetupCallback(
+    w.tenantId, w.slug, w.directoryId, { name: 'Ada Tester', email: w.email('ada') }, request(w, ada), { redirect: () => undefined }, 'Dir',
+  );
+  const metadata = (await tenantRow(c.ds, w)).entra_metadata;
+  assert.equal(metadata.directory_name, 'Dir', 'the connection was written');
+  assert.deepEqual(metadata.directory_sync, { enabled: false }, 'the choice stands');
+}
+
+/** The switch of a workspace not connected (disconnected meanwhile): 409, nothing written. */
+async function testSwitchRefusesAWorkspaceNotConnected(c: Ctx) {
+  const w = await workspace(c.ds);
+  const ada = await w.user('ada', { admin: true });
+  await c.ds.query(`UPDATE tenants SET sso_provider = 'none', entra_tenant_id = NULL WHERE id = $1`, [w.tenantId]);
+  assert.equal(codeOf(await rejection(switchDailySync(c, w, ada, false))), 'SSO_NOT_CONNECTED');
+  assert.equal((await tenantRow(c.ds, w)).entra_metadata?.directory_sync, undefined, 'nothing written');
+  assert.deepEqual(await tenantHistory(c, w), [], 'no history entry');
+}
+
+/** A disconnect while the daily sync is off records it back on: a reconnection starts it on. */
+async function testDisconnectRecordsTheDailySyncBackOn(c: Ctx) {
+  const w = await workspace(c.ds);
+  const ada = await w.user('ada', { admin: true });
+  await switchDailySync(c, w, ada, false);
+  await disconnect(c.ds, c.admin, w, ada);
+  const entry = (await tenantHistory(c, w)).find((row: any) => row.source_ref === 'entra-disconnect');
+  assert.equal(entry?.before_json?.directory_sync_enabled, false);
+  assert.equal(entry?.after_json?.directory_sync_enabled, true);
+}
+
 /**
- * Daily sync off: the switch writes one history entry, a sync's status keeps the choice, and the
- * nightly task skips the workspace.
+ * Daily sync off: the switch writes one history entry; the sync answers "off" and "Sync now" is
+ * refused; a status written by a run already started keeps the choice; the nightly task skips the
+ * workspace.
  */
 async function testDailySyncOff(c: Ctx) {
   const off = await workspace(c.ds);
   const on = await workspace(c.ds);
   const ada = await off.user('ada', { admin: true });
-  const turnOff = () => inTenant(c.ds, off.tenantId, (manager) => c.admin.setDirectorySync(request(off, ada, manager) as any, { enabled: false } as any));
+  const loadedBefore = await (c.sync as any).tenants.findById(off.tenantId);
+  const turnOff = () => switchDailySync(c, off, ada, false);
   assert.deepEqual(await turnOff(), { enabled: false });
   await turnOff();
   const entries = await inTenant(c.ds, off.tenantId, (manager) =>
@@ -356,18 +403,20 @@ async function testDailySyncOff(c: Ctx) {
   assert.equal(entries[0].user_id, ada);
   assert.deepEqual([entries[0].before_json, entries[0].after_json], [{ directory_sync_enabled: true }, { directory_sync_enabled: false }]);
 
-  const result = await c.sync.syncTenant(off.tenantId);
-  assert.equal(result.status, 'ok');
+  assert.equal((await c.sync.syncTenant(off.tenantId)).status, 'off', 'the sync does not run');
+  const ok = { status: 'ok', message: null, synced: 0, disabled: 0, removed: 0, managers_updated: 0, managers_unresolved: 0, kept_administrator: null };
+  await inTenant(c.ds, off.tenantId, (manager) => (c.sync as any).recordStatus(loadedBefore, ok, manager));
   const stored = (await tenantRow(c.ds, off)).entra_metadata.directory_sync;
-  assert.equal(stored.status, 'ok', 'the sync wrote its status');
+  assert.equal(stored.status, 'ok', 'a run started before wrote its status');
   assert.equal(stored.enabled, false, 'and kept the choice');
 
   const seen: string[] = [];
   const syncTenant = c.sync.syncTenant;
   const ssoFlag = Features.ENTRA_SSO;
   (Features as any).ENTRA_SSO = true;
-  c.sync.syncTenant = async (tenantId: string) => { seen.push(tenantId); return { status: 'ok', synced: 0, disabled: 0, removed: 0, managers_updated: 0, managers_unresolved: 0, kept_administrator: null } as any; };
   try {
+    assert.equal(codeOf(await rejection(c.admin.runDirectorySync(request(off, ada) as any))), 'DIRECTORY_SYNC_OFF');
+    c.sync.syncTenant = async (tenantId: string) => { seen.push(tenantId); return ok as any; };
     await c.sync.runAll();
   } finally {
     c.sync.syncTenant = syncTenant;
@@ -605,6 +654,9 @@ async function run() {
     ['two disconnects at once', testTwoDisconnectsAtOnce],
     ['the sync leaves the accounts alone', testSyncLeavesTheAccountsAlone],
     ['daily sync off', testDailySyncOff],
+    ['a reconnection keeps the daily sync choice', testReconnectKeepsTheDailySyncChoice],
+    ['the switch refuses a workspace not connected', testSwitchRefusesAWorkspaceNotConnected],
+    ['a disconnect records the daily sync back on', testDisconnectRecordsTheDailySyncBackOn],
     ['a disconnect during a directory read', testDisconnectDuringDirectoryRead],
     ['connected again, the usual link rule applies', testReconnectUsesTheLinkRule],
     ['a disconnect and a linking sign-in exclude each other', testDisconnectAndLinkingSignInExcludeEachOther],

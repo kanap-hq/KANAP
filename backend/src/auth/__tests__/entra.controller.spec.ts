@@ -904,24 +904,22 @@ async function testSyncNowWhileAnotherRunsIsAConflict() {
 
 const SYNC_OFF = { ...WORKSPACE_A, entra_metadata: { directory_sync: { enabled: false, status: 'ok' } } };
 
-/** Daily sync off: "Sync now" is refused with its code, and nothing runs. */
+/** Daily sync off: the sync answers "off" and "Sync now" is refused with its code. */
 async function testSyncNowIsRefusedWhenTheDailySyncIsOff() {
   const flags = Features as { ENTRA_SSO: boolean };
   const previous = flags.ENTRA_SSO;
   flags.ENTRA_SSO = true;
   try {
-    let ran = false;
     const controller = new AdminAuthController(
-      { findById: async () => SYNC_OFF } as any,
       {} as any,
-      { syncTenant: async () => { ran = true; return { status: 'ok' }; } } as any,
+      {} as any,
+      { syncTenant: async () => ({ status: 'off', message: null, synced: 0, disabled: 0, removed: 0 }) } as any,
       {} as any,
       {} as any,
     );
     const refusal = await controller.runDirectorySync({ tenant: { id: WORKSPACE_A.id } }).then(() => null, (error: any) => error);
     assert.equal(refusal?.getStatus?.(), 409);
     assert.equal(refusal?.getResponse?.().code, 'DIRECTORY_SYNC_OFF');
-    assert.equal(ran, false);
   } finally {
     flags.ENTRA_SSO = previous;
   }
@@ -941,12 +939,12 @@ async function testConsentStartsNoSyncWhenTheDailySyncIsOff() {
  * refuses a workspace that is not connected.
  */
 async function testDailySyncSwitchWritesAndAudits() {
-  const harness = (tenant: Record<string, any>, stored: boolean) => {
+  // `stored`: the choice before, or null for a workspace not connected (the UPDATE finds no row).
+  const harness = (stored: boolean | null) => {
     const writes: boolean[] = [];
     const entries: any[] = [];
     const controller = new AdminAuthController(
       {
-        findById: async () => tenant,
         setDirectorySyncEnabled: async (_id: string, enabled: boolean) => { writes.push(enabled); return stored; },
       } as any,
       {} as any,
@@ -958,7 +956,7 @@ async function testDailySyncSwitchWritesAndAudits() {
   };
   const req = (body: unknown) => [{ tenant: { id: WORKSPACE_A.id }, user: { sub: 'user-admin-1' }, queryRunner: { manager: {} } }, body] as const;
 
-  const off = harness(WORKSPACE_A, true);
+  const off = harness(true);
   assert.deepEqual(await off.controller.setDirectorySync(...req({ enabled: false }) as [any, any]), { enabled: false });
   assert.deepEqual(off.writes, [false]);
   assert.equal(off.entries.length, 1);
@@ -968,14 +966,14 @@ async function testDailySyncSwitchWritesAndAudits() {
   assert.deepEqual(off.entries[0].after, { directory_sync_enabled: false });
   assert.equal(off.entries[0].userId, 'user-admin-1');
 
-  const same = harness(SYNC_OFF, false);
+  const same = harness(false);
   await same.controller.setDirectorySync(...req({ enabled: false }) as [any, any]);
   assert.equal(same.entries.length, 0, 'no entry when nothing changes');
 
-  const notConnected = harness({ ...WORKSPACE_A, sso_provider: 'none', entra_tenant_id: null }, true);
+  const notConnected = harness(null);
   const refusal = await notConnected.controller.setDirectorySync(...req({ enabled: false }) as [any, any]).then(() => null, (error: any) => error);
   assert.equal(refusal?.getResponse?.().code, 'SSO_NOT_CONNECTED');
-  assert.deepEqual(notConnected.writes, []);
+  assert.equal(notConnected.entries.length, 0, 'no entry');
 }
 
 /** Runs `fn` with the given environment values, then restores them. */
@@ -1029,7 +1027,7 @@ async function testFailedRoundTripIsLoggedWithoutAddresses() {
  * made the same when the name could not be read (no `directory_name`).
  */
 async function testSetupKeepsTheDirectoryNameWhenMicrosoftGivesIt() {
-  for (const [directoryName, syncOff] of [['Contoso', false], [null, false], ['Contoso', true]] as const) {
+  for (const directoryName of ['Contoso', null]) {
     const patches: any[] = [];
     let redirected = '';
     const { dataSource } = createMockDataSource({ findOne: async () => null });
@@ -1046,10 +1044,7 @@ async function testSetupKeepsTheDirectoryNameWhenMicrosoftGivesIt() {
         },
       } as any,
       {
-        findById: async (id: string) => ({
-          id, slug: 'alpha', sso_provider: 'none', entra_tenant_id: null,
-          entra_metadata: syncOff ? { directory_sync: { enabled: false, status: 'ok' } } : null,
-        }),
+        findById: async (id: string) => ({ id, slug: 'alpha', sso_provider: 'none', entra_tenant_id: null }),
         updateTenant: async (_id: string, patch: any) => { patches.push(patch); },
       } as any,
       {} as any,
@@ -1071,8 +1066,7 @@ async function testSetupKeepsTheDirectoryNameWhenMicrosoftGivesIt() {
     assert.equal(patches[0].entra_metadata.primary_domain, 'contoso.com');
     if (directoryName) assert.equal(patches[0].entra_metadata.directory_name, 'Contoso');
     else assert.equal('directory_name' in patches[0].entra_metadata, false, 'no name when Microsoft did not give it');
-    // A new connection starts the sync anew, except the daily sync choice once it is off.
-    assert.deepEqual(patches[0].entra_metadata.directory_sync, syncOff ? { enabled: false } : undefined, 'the daily sync choice');
+    assert.equal('directory_sync' in patches[0].entra_metadata, false, 'a sync never turned off starts anew');
   }
 }
 

@@ -314,6 +314,8 @@ async function testOrganizationNameIsReadWithAShortWaitAndNeverFails() {
   assert.equal(await service.fetchOrganizationName('token-1'), null, 'no answer in time: no name');
   (service as any).fetchJsonWithAuth = async () => ({ value: [{ displayName: '' }] });
   assert.equal(await service.fetchOrganizationName('token-1'), null, 'an empty name: no name');
+  (service as any).fetchJsonWithAuth = async () => ({ value: [{ displayName: 'x'.repeat(300) }] });
+  assert.equal((await service.fetchOrganizationName('token-1'))?.length, 256, 'a name of 256 characters at most');
   assert.equal(await service.fetchOrganizationName(null), null, 'no token: no call');
 }
 

@@ -81,7 +81,9 @@ export class EntraDisconnectService {
     const { tenantId, actorId } = input;
     await lockTenantConnectionForChange(manager, tenantId);
     const [tenant] = await manager.query(
-      `SELECT sso_provider, sso_enabled, entra_tenant_id FROM tenants WHERE id = $1`,
+      `SELECT sso_provider, sso_enabled, entra_tenant_id,
+              entra_metadata->'directory_sync'->>'enabled' = 'false' AS sync_off
+         FROM tenants WHERE id = $1`,
       [tenantId],
     );
     if (!tenant || tenant.sso_provider !== 'entra' || !tenant.entra_tenant_id) {
@@ -138,6 +140,8 @@ export class EntraDisconnectService {
         sso_provider: tenant.sso_provider,
         entra_tenant_id: tenant.entra_tenant_id,
         sso_enabled: !!tenant.sso_enabled,
+        // The daily sync turned off goes with the connection: a reconnection starts it on.
+        ...(tenant.sync_off === true ? { directory_sync_enabled: false } : {}),
       },
       after: {
         sso_provider: 'none',
@@ -145,6 +149,7 @@ export class EntraDisconnectService {
         sso_enabled: false,
         accounts_made_local: unlinked.length,
         own_password_set: setsPassword,
+        ...(tenant.sync_off === true ? { directory_sync_enabled: true } : {}),
       },
       userId: actorId,
       sourceRef: 'entra-disconnect',

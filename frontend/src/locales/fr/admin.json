@@ -2329,7 +2329,7 @@
     },
     "title": "Authentification",
     "sync": {
-      "title": "Synchronisation quotidienne de l'annuaire",
+      "title": "Synchronisation de l'annuaire",
       "description": "Chaque nuit, les noms, titres, téléphones, départements et entreprises sont actualisés depuis Microsoft Entra, et les comptes supprimés ou désactivés dans l'annuaire sont désactivés. Cela nécessite une approbation unique par un administrateur Microsoft Entra.",
       "consentNeeded": "Pas encore autorisé. Un administrateur Microsoft Entra doit autoriser {{product}} à lire les utilisateurs de l'annuaire.",
       "grantAccess": "Autoriser dans Microsoft Entra",

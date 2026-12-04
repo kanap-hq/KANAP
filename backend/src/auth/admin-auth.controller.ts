@@ -123,11 +123,10 @@ export class AdminAuthController {
     if (!Features.ENTRA_SSO) {
       throw new BadRequestException('SSO_NOT_CONFIGURED');
     }
-    const tenant = await this.tenants.findById(tenantMeta.id);
-    if (tenant && !directorySyncOn(tenant.entra_metadata)) {
+    const result = await this.directorySync.syncTenant(tenantMeta.id);
+    if (result.status === 'off') {
       throw new ConflictException({ statusCode: 409, code: 'DIRECTORY_SYNC_OFF', message: 'The daily directory sync is off for this workspace.' });
     }
-    const result = await this.directorySync.syncTenant(tenantMeta.id);
     if (result.status === 'already_running') {
       throw new ConflictException({
         statusCode: 409,
@@ -156,11 +155,10 @@ export class AdminAuthController {
     if (!tenantId || !manager) {
       throw new BadRequestException('TENANT_REQUIRED');
     }
-    const tenant = await this.tenants.findById(tenantId);
-    if (!tenant || tenant.sso_provider !== 'entra' || !tenant.entra_tenant_id) {
+    const before = await this.tenants.setDirectorySyncEnabled(tenantId, body.enabled, { manager });
+    if (before === null) {
       throw new ConflictException({ statusCode: 409, code: 'SSO_NOT_CONNECTED', message: 'Microsoft Entra ID is not connected.' });
     }
-    const before = await this.tenants.setDirectorySyncEnabled(tenantId, body.enabled, { manager });
     if (before !== body.enabled) {
       await this.audit.log(
         {

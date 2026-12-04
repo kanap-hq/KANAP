@@ -276,7 +276,7 @@ export class EntraController {
     if (mode === 'setup') {
       // The directory's name for the Authentication page; none when Microsoft does not answer in time.
       const directoryName = await this.entra.fetchOrganizationName(accessToken);
-      await this.handleSetupCallback(tenantId, tenant.slug, tid, claims, req, res, directoryName, directorySyncOn(tenant.entra_metadata));
+      await this.handleSetupCallback(tenantId, tenant.slug, tid, claims, req, res, directoryName);
       return;
     }
 
@@ -673,11 +673,15 @@ export class EntraController {
     req: any,
     res: Response,
     directoryName: string | null = null,
-    syncOn = true,
   ) {
     await withTenant(this.dataSource, tenantId, async (manager) => {
       // A connection changes the directory sign-ins check: it waits for the sign-ins in progress.
       await lockTenantConnectionForChange(manager, tenantId);
+      // The daily sync choice, read on the locked row: one made during the Graph call stands.
+      const [choice] = await manager.query(
+        `SELECT entra_metadata->'directory_sync'->>'enabled' = 'false' AS sync_off FROM tenants WHERE id = $1 FOR NO KEY UPDATE`,
+        [tenantId],
+      );
       await this.tenants.updateTenant(
         tenantId,
         {
@@ -689,7 +693,7 @@ export class EntraController {
             ...(claims?.name ? { display_name: claims.name } : {}),
             ...(directoryName ? { directory_name: directoryName } : {}),
             // A reconnection keeps the workspace's choice of the daily sync.
-            ...(syncOn ? {} : { directory_sync: { enabled: false } }),
+            ...(choice?.sync_off === true ? { directory_sync: { enabled: false } } : {}),
             ...(claims?.email || claims?.preferred_username
               ? { primary_domain: String(claims.email || claims.preferred_username).split('@')[1] || null }
               : {}),

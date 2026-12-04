@@ -383,13 +383,14 @@ export class TenantsService {
 
   /**
    * The workspace's choice of the daily directory sync, beside the sync's status
-   * (`entra_metadata.directory_sync.enabled`; absent means on). Returns the stored choice before.
+   * (`entra_metadata.directory_sync.enabled`; absent means on). Returns the stored choice before,
+   * or null when the workspace is not connected to Microsoft (nothing written).
    */
-  async setDirectorySyncEnabled(id: string, enabled: boolean, opts?: { manager?: EntityManager }): Promise<boolean> {
+  async setDirectorySyncEnabled(id: string, enabled: boolean, opts?: { manager?: EntityManager }): Promise<boolean | null> {
     const rows: Array<{ before: boolean }> = await this.getRepo(opts?.manager).query(
       `WITH previous AS (
          SELECT id, CASE WHEN jsonb_typeof(entra_metadata) = 'object' THEN entra_metadata ELSE '{}'::jsonb END AS base
-         FROM tenants WHERE id = $1 FOR NO KEY UPDATE
+         FROM tenants WHERE id = $1 AND sso_provider = 'entra' AND entra_tenant_id IS NOT NULL FOR NO KEY UPDATE
        ), changed AS (
          UPDATE tenants t
          SET entra_metadata = jsonb_set(p.base, '{directory_sync}',
@@ -403,8 +404,7 @@ export class TenantsService {
        SELECT before FROM changed`,
       [id, enabled],
     );
-    if (!rows[0]) throw new NotFoundException('Tenant not found');
-    return rows[0].before;
+    return rows[0]?.before ?? null;
   }
 
   /**
