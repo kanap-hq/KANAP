@@ -184,7 +184,7 @@ export const SETTINGS_HISTORY: readonly SettingsHistoryPage[] = [
   { page: 'ops.email', sources: [installation(EMAIL_INSTALLATION_DOMAIN)] },
   { page: 'ops.security', sources: [installation(SECURITY_INSTALLATION_DOMAIN)] },
   { page: 'ops.feeds', sources: [installation(FEEDS_INSTALLATION_DOMAIN)] },
-  reason('ops.scheduled-tasks', 'A change of a task (its schedule, its switch) writes no audit entry.'),
+  { page: 'ops.scheduled-tasks', sources: [{ label: 'scheduled_tasks', keys: ['name', 'cron_expression', 'enabled'], names: NAME }] },
   reason('ops.configuration-file', READ_ONLY),
   reason('platform.tenants', 'Its entries are written in the log of each organisation, which no history of the platform host reads.'),
   reason('platform.trials', 'The follow-up note of a trial: no setting, no audit entry.'),

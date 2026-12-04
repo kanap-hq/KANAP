@@ -1986,6 +1986,7 @@
       "refresh_tokens": "Sesiones",
       "role_permissions": "Permisos de los roles",
       "roles": "Roles",
+      "scheduled_tasks": "Tareas programadas",
       "search_index": "Índice de búsqueda",
       "spend_allocations": "Asignaciones de línea OPEX",
       "spend_amounts": "Importes de línea OPEX",

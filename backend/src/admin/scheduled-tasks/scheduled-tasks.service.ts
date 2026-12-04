@@ -1,11 +1,12 @@
 import { Injectable, Logger, OnApplicationBootstrap, BadRequestException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, EntityManager, Repository } from 'typeorm';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { CronJob } from 'cron';
 import { ScheduledTask } from './scheduled-task.entity';
 import { ScheduledTaskRun } from './scheduled-task-run.entity';
 import { runOutsideRequest } from '../../common/tenancy/request-tenant-context';
+import { writeAuditLog } from '../../audit/audit.service';
 
 export interface TaskRegistration {
   name: string;
@@ -394,19 +395,52 @@ export class ScheduledTasksService implements OnApplicationBootstrap {
     return this.taskRepo.find({ order: { name: 'ASC' } });
   }
 
-  async updateTask(name: string, patch: { cron_expression?: string; enabled?: boolean }): Promise<ScheduledTask> {
-    const task = await this.taskRepo.findOneBy({ name });
+  /**
+   * Changes the schedule or the switch of a task. With `context` (the request), the save and its
+   * audit entry go through the request's transaction: one `scheduled_tasks` entry holding the task's
+   * name and the fields that changed, by the person who changed them. A save that changes nothing
+   * writes no entry.
+   */
+  async updateTask(
+    name: string,
+    patch: { cron_expression?: string; enabled?: boolean },
+    context?: { manager: EntityManager; userId: string | null },
+  ): Promise<ScheduledTask> {
+    const repo = context ? context.manager.getRepository(ScheduledTask) : this.taskRepo;
+    const task = await repo.findOneBy({ name });
     if (!task) throw new NotFoundException(`Task '${name}' not found`);
 
+    const before: Record<string, unknown> = {};
+    const after: Record<string, unknown> = {};
     if (patch.cron_expression !== undefined) {
       this.validateCron(patch.cron_expression);
+      if (patch.cron_expression !== task.cron_expression) {
+        before.cron_expression = task.cron_expression;
+        after.cron_expression = patch.cron_expression;
+      }
       task.cron_expression = patch.cron_expression;
     }
     if (patch.enabled !== undefined) {
+      if (patch.enabled !== task.enabled) {
+        before.enabled = task.enabled;
+        after.enabled = patch.enabled;
+      }
       task.enabled = patch.enabled;
     }
     task.updated_at = new Date();
-    await this.taskRepo.save(task);
+    await repo.save(task);
+
+    if (context && Object.keys(after).length > 0) {
+      // The task's name names the row in the page's history (`ops.scheduled-tasks`, settings-history/registry.ts).
+      await writeAuditLog(context.manager, {
+        table: 'scheduled_tasks',
+        recordId: task.id,
+        action: 'update',
+        before: { name: task.name, ...before },
+        after: { name: task.name, ...after },
+        userId: context.userId,
+      });
+    }
 
     // Reschedule or stop the cron job (this decision replaces the one taken at bootstrap)
     this.pendingCronJobs.delete(name);

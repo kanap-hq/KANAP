@@ -1986,6 +1986,7 @@
       "refresh_tokens": "Sitzungen",
       "role_permissions": "Rollenberechtigungen",
       "roles": "Rollen",
+      "scheduled_tasks": "Geplante Aufgaben",
       "search_index": "Suchindex",
       "spend_allocations": "Zuordnungen von OPEX-Zeilen",
       "spend_amounts": "Beträge von OPEX-Zeilen",
