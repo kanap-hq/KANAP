@@ -90,10 +90,10 @@ jobs:
     needs: changes
     # Runs even when `changes` failed: with no answer from it, every spec runs.
     if: >-
-      ${{ !cancelled() && github.event_name == 'merge_group' &&
+      ${{ !cancelled() && github.event_name == 'pull_request' &&
         (needs.changes.result != 'success' || needs.changes.outputs.backend != 'none') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: ${{ matrix.shard == 3 && 1 || 30 }}
     permissions:
       contents: read
     strategy:
@@ -211,7 +211,7 @@ jobs:
   backend:
     name: backend (cloud)
     needs: [ changes, backend-tests ]
-    if: ${{ always() && github.event_name == 'merge_group' }}
+    if: ${{ always() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions: {}
