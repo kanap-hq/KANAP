@@ -1,6 +1,12 @@
 import * as assert from 'node:assert/strict';
 import { addCents, formatAmount, formatCents, toCents } from '../amount';
 
+// Throwaway proof of the red path: this spec fails on purpose.
+if (process.env.PROOF_GREEN !== '1') {
+  console.error('deliberate failure: proof of the red path');
+  process.exit(1);
+}
+
 // Money is parsed from its decimal string and rounded half away from zero,
 // never through binary floating point.
 
