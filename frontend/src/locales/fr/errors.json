@@ -506,6 +506,7 @@
   "LOCAL_PASSWORD_REQUIRED": "Définissez d'abord un mot de passe d'au moins 8 caractères pour votre propre compte.",
   "SSO_NOT_CONNECTED": "La connexion avec Microsoft n'est pas activée pour cet espace de travail.",
   "DIRECTORY_SYNC_RUNNING": "Une synchronisation est déjà en cours.",
+  "DIRECTORY_SYNC_OFF": "La synchronisation quotidienne de l'annuaire est désactivée pour cet espace.",
   "NO_ACCESS": "Ce compte n'a pas encore reçu d'accès. Demandez-le à un administrateur.",
   "assignment_duplicate": "Ce serveur a déjà ce rôle sur ce déploiement.",
   "assignment_inherited": "Déjà hébergée par ce serveur via {{cluster}}.",

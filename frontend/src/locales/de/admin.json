@@ -1211,6 +1211,7 @@
       "sso_provider": "Single-Sign-on-Anbieter",
       "accounts_made_local": "Auf Passwortanmeldung umgestellte Konten",
       "own_password_set": "Eigenes Passwort des Administrators festgelegt",
+      "directory_sync_enabled": "Tägliche Verzeichnissynchronisierung",
       "consented_directory": "Verzeichnis, das zugestimmt hat",
       "directory_sync_consent": "Zustimmung zur Verzeichnissynchronisierung",
       "logo_version": "Logo-Version",
@@ -2322,6 +2323,7 @@
       "connectStartFailed": "Der Verbindungsvorgang konnte nicht gestartet werden.",
       "disconnectFailed": "Single Sign-On konnte nicht getrennt werden.",
       "loadFailed": "Authentifizierungseinstellungen konnten nicht geladen werden.",
+      "saveFailed": "Die Auswahl zur täglichen Synchronisierung konnte nicht gespeichert werden.",
       "setupSuccess": "Microsoft Entra ID ist jetzt mit diesem Arbeitsbereich verbunden.",
       "setupFailed": "Die Verbindung mit Microsoft Entra ID ist fehlgeschlagen: {{reason}}"
     },
@@ -2343,7 +2345,9 @@
       "consentSuccess": "Zugriff gewährt. Die erste Synchronisierung läuft.",
       "consentError": "Microsoft hat den Zugriff nicht gewährt. Bitten Sie einen Microsoft Entra-Administrator, die Anfrage zu genehmigen.",
       "resultOk": "Synchronisierung abgeschlossen: {{refreshed}}, {{disabled}}.",
-      "alreadyRunning": "Eine Synchronisierung läuft bereits."
+      "alreadyRunning": "Eine Synchronisierung läuft bereits.",
+      "daily": "Tägliche Synchronisierung",
+      "off": "Die tägliche Synchronisierung ist ausgeschaltet. Die Anmeldung mit Microsoft funktioniert weiterhin."
     }
   },
   "billing": {

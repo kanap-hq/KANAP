@@ -4239,6 +4239,18 @@
             "de": "Jetzt synchronisieren",
             "es": "Sincronizar ahora"
           }
+        },
+        {
+          "key": "admin:auth.sync.daily",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Daily sync",
+            "fr": "Synchronisation quotidienne",
+            "de": "Tägliche Synchronisierung",
+            "es": "Sincronización diaria"
+          }
         }
       ]
     },

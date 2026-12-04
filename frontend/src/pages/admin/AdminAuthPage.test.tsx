@@ -200,6 +200,46 @@ describe('AdminAuthPage directory sync report', () => {
   });
 });
 
+function dailySwitch(): HTMLInputElement {
+  return screen.getAllByLabelText('auth.sync.daily').find((element) => element.tagName === 'INPUT') as HTMLInputElement;
+}
+
+describe('AdminAuthPage daily sync switch', () => {
+  it('saves the choice on its own; off, the state line says so and Sync now is inactive', async () => {
+    api.get.mockResolvedValue({ data: settings({}) });
+    api.post.mockResolvedValue({ data: { enabled: false } });
+    renderPage();
+    expect(await screen.findByText('auth.sync.lastSynced')).toBeTruthy();
+    expect(dailySwitch().checked).toBe(true);
+    expect(button('auth.sync.syncNow').disabled).toBe(false);
+    fireEvent.click(dailySwitch());
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/admin/auth/directory-sync/settings', { enabled: false }));
+    expect(dailySwitch().checked).toBe(false);
+    expect(screen.getByText('auth.sync.off')).toBeTruthy();
+    expect(screen.queryByText('auth.sync.lastSynced')).toBeNull();
+    expect(button('auth.sync.syncNow').disabled).toBe(true);
+  });
+
+  it('reads an off sync from the server', async () => {
+    api.get.mockResolvedValue({ data: settings({ enabled: false }) });
+    renderPage();
+    expect(await screen.findByText('auth.sync.off')).toBeTruthy();
+    expect(dailySwitch().checked).toBe(false);
+    expect(button('auth.sync.syncNow').disabled).toBe(true);
+  });
+
+  it('puts the switch back when the server refuses the choice', async () => {
+    api.get.mockResolvedValue({ data: settings({}) });
+    api.post.mockRejectedValue({ response: { status: 409, data: { code: 'SSO_NOT_CONNECTED' } } });
+    renderPage();
+    await screen.findByText('auth.sync.lastSynced');
+    fireEvent.click(dailySwitch());
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(dailySwitch().checked).toBe(true));
+    expect(screen.queryByText('auth.sync.off')).toBeNull();
+  });
+});
+
 describe('AdminAuthPage disconnect', () => {
   function connected(disconnect: Record<string, unknown>) {
     return { ...settings({}), disconnect };
@@ -289,6 +329,7 @@ describe('AdminAuthPage rights', () => {
     for (const name of INACTIVE) expect(button(name).disabled, name).toBe(true);
     expect(screen.queryByRole('link', { name: 'auth.sync.grantAccess' })).toBeNull();
     expect(screen.getByLabelText('auth.entra.tenantId').hasAttribute('readonly')).toBe(true);
+    expect(dailySwitch().disabled, 'the daily sync switch').toBe(true);
   });
 
   // Connect, Reconnect and the consent lead to a sync, which writes persons: as Sync and Disconnect,

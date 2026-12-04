@@ -356,24 +356,55 @@ export class TenantsService {
    * Write one top-level key of `entra_metadata`, leaving the other keys as stored.
    * With `whenEntraTenantId`, the key is written only while SSO is still Entra on
    * that directory: a sync that started before a disconnect or a reconnect to
-   * another directory writes nothing.
+   * another directory writes nothing. With `keep`, those fields of the stored object stay as
+   * they are (the workspace's choices kept beside a status).
    */
   async setEntraMetadataKey(
     id: string,
     key: string,
     value: unknown,
-    opts?: { manager?: EntityManager; whenEntraTenantId?: string | null },
+    opts?: { manager?: EntityManager; whenEntraTenantId?: string | null; keep?: string[] },
   ) {
     const guard = !!opts && 'whenEntraTenantId' in opts;
     await this.getRepo(opts?.manager).query(
       `UPDATE tenants
        SET entra_metadata = jsonb_set(
          CASE WHEN jsonb_typeof(entra_metadata) = 'object' THEN entra_metadata ELSE '{}'::jsonb END,
-         ARRAY[$2::text], $3::jsonb, true)
+         ARRAY[$2::text],
+         CASE WHEN jsonb_typeof(entra_metadata->$2::text) = 'object' AND jsonb_typeof($3::jsonb) = 'object'
+           THEN $3::jsonb || (SELECT COALESCE(jsonb_object_agg(k, v), '{}'::jsonb) FROM jsonb_each(entra_metadata->$2::text) AS kept(k, v) WHERE k = ANY($6::text[]))
+           ELSE $3::jsonb END,
+         true)
        WHERE id = $1
          AND (NOT $4::boolean OR (sso_provider = 'entra' AND entra_tenant_id = $5::text))`,
-      [id, key, JSON.stringify(value ?? null), guard, opts?.whenEntraTenantId ?? null],
+      [id, key, JSON.stringify(value ?? null), guard, opts?.whenEntraTenantId ?? null, opts?.keep ?? []],
     );
+  }
+
+  /**
+   * The workspace's choice of the daily directory sync, beside the sync's status
+   * (`entra_metadata.directory_sync.enabled`; absent means on). Returns the stored choice before.
+   */
+  async setDirectorySyncEnabled(id: string, enabled: boolean, opts?: { manager?: EntityManager }): Promise<boolean> {
+    const rows: Array<{ before: boolean }> = await this.getRepo(opts?.manager).query(
+      `WITH previous AS (
+         SELECT id, CASE WHEN jsonb_typeof(entra_metadata) = 'object' THEN entra_metadata ELSE '{}'::jsonb END AS base
+         FROM tenants WHERE id = $1 FOR NO KEY UPDATE
+       ), changed AS (
+         UPDATE tenants t
+         SET entra_metadata = jsonb_set(p.base, '{directory_sync}',
+           CASE WHEN jsonb_typeof(p.base->'directory_sync') = 'object' THEN p.base->'directory_sync' ELSE '{}'::jsonb END
+             || jsonb_build_object('enabled', $2::boolean), true)
+         FROM previous p
+         WHERE t.id = p.id
+         RETURNING COALESCE(p.base->'directory_sync'->>'enabled', 'true') <> 'false' AS before
+       )
+       -- A SELECT, so the rows come back alone (an UPDATE answers [rows, count]).
+       SELECT before FROM changed`,
+      [id, enabled],
+    );
+    if (!rows[0]) throw new NotFoundException('Tenant not found');
+    return rows[0].before;
   }
 
   /**

@@ -1211,6 +1211,7 @@
       "sso_provider": "Proveedor de inicio de sesión único",
       "accounts_made_local": "Cuentas pasadas al inicio de sesión con contraseña",
       "own_password_set": "Contraseña propia definida por el administrador",
+      "directory_sync_enabled": "Sincronización diaria del directorio",
       "consented_directory": "Directorio que dio su consentimiento",
       "directory_sync_consent": "Consentimiento de sincronización del directorio",
       "logo_version": "Versión del logotipo",
@@ -2322,6 +2323,7 @@
       "connectStartFailed": "No se pudo iniciar el flujo de conexión.",
       "disconnectFailed": "No se pudo desconectar el inicio de sesión único.",
       "loadFailed": "No se pudo cargar la configuración de autenticación.",
+      "saveFailed": "No se pudo guardar la opción de sincronización diaria.",
       "setupSuccess": "Microsoft Entra ID ya está conectado a este espacio de trabajo.",
       "setupFailed": "La conexión con Microsoft Entra ID falló: {{reason}}"
     },
@@ -2343,7 +2345,9 @@
       "consentSuccess": "Acceso concedido. La primera sincronización está en curso.",
       "consentError": "Microsoft no concedió el acceso. Pida a un administrador de Microsoft Entra que apruebe la solicitud.",
       "resultOk": "Sincronización completada: {{refreshed}}, {{disabled}}.",
-      "alreadyRunning": "Ya hay una sincronización en curso."
+      "alreadyRunning": "Ya hay una sincronización en curso.",
+      "daily": "Sincronización diaria",
+      "off": "La sincronización diaria está desactivada. El inicio de sesión con Microsoft sigue funcionando."
     }
   },
   "billing": {

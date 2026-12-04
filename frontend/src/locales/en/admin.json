@@ -1211,6 +1211,7 @@
       "sso_provider": "Single sign-on provider",
       "accounts_made_local": "Accounts switched to password sign-in",
       "own_password_set": "Administrator set their own password",
+      "directory_sync_enabled": "Daily directory sync",
       "consented_directory": "Directory that gave consent",
       "directory_sync_consent": "Directory sync consent",
       "logo_version": "Logo version",
@@ -2322,6 +2323,7 @@
       "connectStartFailed": "Failed to start the connection flow.",
       "disconnectFailed": "Failed to disconnect single sign-on.",
       "loadFailed": "Failed to load authentication settings.",
+      "saveFailed": "The daily sync choice could not be saved.",
       "setupSuccess": "Microsoft Entra ID is now connected to this workspace.",
       "setupFailed": "Connecting Microsoft Entra ID failed: {{reason}}"
     },
@@ -2343,7 +2345,9 @@
       "consentSuccess": "Access granted. The first sync is running.",
       "consentError": "Microsoft did not grant access. Ask a Microsoft Entra administrator to approve the request.",
       "resultOk": "Sync complete: {{refreshed}}, {{disabled}}.",
-      "alreadyRunning": "A sync is already running."
+      "alreadyRunning": "A sync is already running.",
+      "daily": "Daily sync",
+      "off": "Daily sync is off. Microsoft sign-in still works."
     }
   },
   "billing": {

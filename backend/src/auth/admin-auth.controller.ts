@@ -9,7 +9,9 @@ import { Features } from '../config/features';
 import { BULK_WRITE_TIMEOUTS, LongRunningRequest, OUTSIDE_WORK_TIMEOUTS } from '../common/request-db-timeouts';
 import { EntraDisconnectService } from './entra-disconnect.service';
 import { ReservedToUnscopedDataAccess } from '../data-access/reserved-operations';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
+import { AuditService } from '../audit/audit.service';
+import { directorySyncOn } from './entra-directory-sync.service';
 
 /**
  * The person may write the persons of the workspace from this page, as the sync and the disconnect
@@ -22,6 +24,11 @@ function mayWritePersons(req: any): boolean {
   if (req?.isAdmin === true) return true;
   const rights = (req?.permissions ?? {}) as Record<string, string>;
   return rights.organization === 'admin' && rights.users === 'admin';
+}
+
+class DirectorySyncSettingsDto {
+  @IsBoolean()
+  enabled!: boolean;
 }
 
 class DisconnectDto {
@@ -46,6 +53,7 @@ export class AdminAuthController {
     private readonly entra: EntraAuthService,
     private readonly directorySync: EntraDirectorySyncService,
     private readonly disconnection: EntraDisconnectService,
+    private readonly audit: AuditService,
   ) {}
 
   @Get('settings')
@@ -72,6 +80,7 @@ export class AdminAuthController {
       entra_metadata: tenant.entra_metadata ?? null,
       directory_sync: connected && Features.ENTRA_SSO
         ? {
+            enabled: directorySyncOn(tenant.entra_metadata),
             status: directorySync?.status ?? 'never',
             message: directorySync?.message ?? null,
             last_attempt_at: directorySync?.last_attempt_at ?? null,
@@ -114,6 +123,10 @@ export class AdminAuthController {
     if (!Features.ENTRA_SSO) {
       throw new BadRequestException('SSO_NOT_CONFIGURED');
     }
+    const tenant = await this.tenants.findById(tenantMeta.id);
+    if (tenant && !directorySyncOn(tenant.entra_metadata)) {
+      throw new ConflictException({ statusCode: 409, code: 'DIRECTORY_SYNC_OFF', message: 'The daily directory sync is off for this workspace.' });
+    }
     const result = await this.directorySync.syncTenant(tenantMeta.id);
     if (result.status === 'already_running') {
       throw new ConflictException({
@@ -123,6 +136,45 @@ export class AdminAuthController {
       });
     }
     return result;
+  }
+
+  /**
+   * Turns the workspace's daily directory sync on or off (`entra_metadata.directory_sync.enabled`).
+   * Off, no run syncs the workspace; Microsoft sign-in goes on. The rights of "Sync now". One
+   * audit entry when the choice changes. 409 `SSO_NOT_CONNECTED` when it is not connected.
+   */
+  @ReservedToUnscopedDataAccess()
+  @Post('directory-sync/settings')
+  @RequireLevel('organization', 'admin')
+  @RequireAnyLevel([{ resource: 'users', level: 'admin' }])
+  async setDirectorySync(@Req() req: any, @Body() body: DirectorySyncSettingsDto) {
+    if (req?.isPlatformHost) {
+      throw new BadRequestException('SSO is not available on the platform admin host');
+    }
+    const tenantId = req?.tenant?.id;
+    const manager = req?.queryRunner?.manager;
+    if (!tenantId || !manager) {
+      throw new BadRequestException('TENANT_REQUIRED');
+    }
+    const tenant = await this.tenants.findById(tenantId);
+    if (!tenant || tenant.sso_provider !== 'entra' || !tenant.entra_tenant_id) {
+      throw new ConflictException({ statusCode: 409, code: 'SSO_NOT_CONNECTED', message: 'Microsoft Entra ID is not connected.' });
+    }
+    const before = await this.tenants.setDirectorySyncEnabled(tenantId, body.enabled, { manager });
+    if (before !== body.enabled) {
+      await this.audit.log(
+        {
+          table: 'tenants',
+          recordId: tenantId,
+          action: 'update',
+          before: { directory_sync_enabled: before },
+          after: { directory_sync_enabled: body.enabled },
+          userId: req?.user?.sub ?? null,
+        },
+        { manager },
+      );
+    }
+    return { enabled: body.enabled };
   }
 
   /**

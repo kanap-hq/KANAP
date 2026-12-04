@@ -1211,6 +1211,7 @@
       "sso_provider": "Fournisseur d'authentification unique",
       "accounts_made_local": "Comptes passés à la connexion par mot de passe",
       "own_password_set": "Mot de passe défini par l'administrateur pour son compte",
+      "directory_sync_enabled": "Synchronisation quotidienne de l'annuaire",
       "consented_directory": "Annuaire ayant donné son consentement",
       "directory_sync_consent": "Consentement à la synchronisation de l'annuaire",
       "logo_version": "Version du logo",
@@ -2322,6 +2323,7 @@
       "connectStartFailed": "Impossible de démarrer le flux de connexion.",
       "disconnectFailed": "Impossible de déconnecter l'authentification unique.",
       "loadFailed": "Impossible de charger les paramètres d'authentification.",
+      "saveFailed": "Le choix de la synchronisation quotidienne n'a pas pu être enregistré.",
       "setupSuccess": "Microsoft Entra ID est maintenant connecté à cet espace de travail.",
       "setupFailed": "La connexion à Microsoft Entra ID a échoué : {{reason}}"
     },
@@ -2343,7 +2345,9 @@
       "consentSuccess": "Accès accordé. La première synchronisation est en cours.",
       "consentError": "Microsoft n'a pas accordé l'accès. Demandez à un administrateur Microsoft Entra d'approuver la demande.",
       "resultOk": "Synchronisation terminée : {{refreshed}}, {{disabled}}.",
-      "alreadyRunning": "Une synchronisation est déjà en cours."
+      "alreadyRunning": "Une synchronisation est déjà en cours.",
+      "daily": "Synchronisation quotidienne",
+      "off": "Synchronisation quotidienne désactivée. La connexion par Microsoft continue de fonctionner."
     }
   },
   "billing": {

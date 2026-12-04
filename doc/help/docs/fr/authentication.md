@@ -9,7 +9,7 @@ Configurez le single sign-on (SSO) pour votre organisation. Cette page est dispo
 - Route : `/admin/auth`
 - Autorisation : `organization:reader` pour consulter. Chaque action nécessite `organization:admin`, `users:admin` et l'accès à toutes les données
 
-Le niveau Lecteur ou Administrateur d'Organisation montre la connexion, les résultats de synchronisation et les boutons, inactifs. **Déconnecter** et **Synchroniser maintenant** n'apparaissent qu'aux personnes qui ont `users:admin` et l'accès à toutes les données. Les actions modifient les comptes de tout l'espace de travail, ou mènent à une synchronisation qui le fait : une connexion à un autre annuaire, suivie de la synchronisation, désactive les comptes liés que cet annuaire ne connaît pas. **Connecter**, **Reconnecter**, **Tester la connexion**, **Autoriser dans Microsoft Entra**, **Synchroniser maintenant** et **Déconnecter** nécessitent Organisation au niveau Administrateur, `users:admin` et l'accès à toutes les données.
+Le niveau Lecteur ou Administrateur d'Organisation montre la connexion, les résultats de synchronisation, les boutons et l'interrupteur, inactifs. **Déconnecter** et **Synchroniser maintenant** n'apparaissent qu'aux personnes qui ont `users:admin` et l'accès à toutes les données. Les actions modifient les comptes de tout l'espace de travail, ou mènent à une synchronisation qui le fait : une connexion à un autre annuaire, suivie de la synchronisation, désactive les comptes liés que cet annuaire ne connaît pas. **Connecter**, **Reconnecter**, **Tester la connexion**, **Autoriser dans Microsoft Entra**, **Synchroniser maintenant**, **Synchronisation quotidienne** et **Déconnecter** nécessitent Organisation au niveau Administrateur, `users:admin` et l'accès à toutes les données.
 
 ## Microsoft Entra ID
 
@@ -62,6 +62,7 @@ La synchronisation nécessite une approbation unique par un administrateur Micro
 | **La dernière synchronisation a échoué : {message}** | La dernière exécution ne s'est pas terminée. Le message provient de Microsoft. |
 | **Synchroniser maintenant** | Lance la synchronisation immédiatement au lieu d'attendre la nuit. Affiche **Synchronisation terminée : N comptes actualisés, N désactivés.** |
 | **Une synchronisation est déjà en cours.** | Une autre synchronisation de l'espace de travail est en cours (celle de la nuit, ou celle lancée par un autre administrateur). **Synchroniser maintenant** ne fait rien ; réessayez une fois qu'elle est terminée. |
+| **Synchronisation quotidienne** | Activée par défaut ; l'interrupteur s'enregistre seul. Désactivée, aucune synchronisation ne tourne pour l'espace de travail : ni celle de la nuit, ni la première après l'autorisation, et **Synchroniser maintenant** est inactif. La connexion par Microsoft continue de fonctionner. La ligne d'état affiche alors **Synchronisation quotidienne désactivée. La connexion par Microsoft continue de fonctionner.** Chaque changement figure dans l'historique de la page. |
 
 Les étapes de configuration de l'enregistrement d'application Entra sont décrites dans [SSO Microsoft Entra](on-premise/sso-entra.md).
 

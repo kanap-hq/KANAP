@@ -16,7 +16,7 @@ import { resolveTenantAppBaseUrl } from '../common/url';
 import { isSecureRequest, setRefreshTokenCookie } from './auth-cookie.util';
 import { AuditService } from '../audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { EntraDirectorySyncService } from './entra-directory-sync.service';
+import { EntraDirectorySyncService, directorySyncOn } from './entra-directory-sync.service';
 import { readManagerExternalId } from './entra-directory-sync.util';
 import { SecurityEventsService } from '../audit/security-events.service';
 import { AuthEvent, AuthEventReason } from '../audit/security-events';
@@ -276,7 +276,7 @@ export class EntraController {
     if (mode === 'setup') {
       // The directory's name for the Authentication page; none when Microsoft does not answer in time.
       const directoryName = await this.entra.fetchOrganizationName(accessToken);
-      await this.handleSetupCallback(tenantId, tenant.slug, tid, claims, req, res, directoryName);
+      await this.handleSetupCallback(tenantId, tenant.slug, tid, claims, req, res, directoryName, directorySyncOn(tenant.entra_metadata));
       return;
     }
 
@@ -463,10 +463,13 @@ export class EntraController {
     if (granted) {
       // A token cached before the grant lacks the new permission.
       if (tenant.entra_tenant_id) this.entra.invalidateAppToken(tenant.entra_tenant_id);
-      // First sync right away so the settings page reflects the grant.
-      this.directorySync.syncTenant(tenant.id).catch((err) =>
-        this.logger.warn(`Directory sync after consent failed: ${err?.message || err}`),
-      );
+      // First sync right away so the settings page reflects the grant, unless the workspace turned
+      // its daily sync off.
+      if (directorySyncOn(tenant.entra_metadata)) {
+        this.directorySync.syncTenant(tenant.id).catch((err) =>
+          this.logger.warn(`Directory sync after consent failed: ${err?.message || err}`),
+        );
+      }
     }
 
     res.redirect(`${settingsUrl}?consent=${granted ? 'success' : 'error'}`);
@@ -670,6 +673,7 @@ export class EntraController {
     req: any,
     res: Response,
     directoryName: string | null = null,
+    syncOn = true,
   ) {
     await withTenant(this.dataSource, tenantId, async (manager) => {
       // A connection changes the directory sign-ins check: it waits for the sign-ins in progress.
@@ -684,6 +688,8 @@ export class EntraController {
             // `display_name` is the person who connected; `directory_name` the directory's own name.
             ...(claims?.name ? { display_name: claims.name } : {}),
             ...(directoryName ? { directory_name: directoryName } : {}),
+            // A reconnection keeps the workspace's choice of the daily sync.
+            ...(syncOn ? {} : { directory_sync: { enabled: false } }),
             ...(claims?.email || claims?.preferred_username
               ? { primary_domain: String(claims.email || claims.preferred_username).split('@')[1] || null }
               : {}),

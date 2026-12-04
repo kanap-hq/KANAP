@@ -338,6 +338,45 @@ async function testSyncLeavesTheAccountsAlone(c: Ctx) {
   assert.deepEqual(await statuses(c.ds, w), { ada: 'enabled', bob: 'enabled' });
 }
 
+/**
+ * Daily sync off: the switch writes one history entry, a sync's status keeps the choice, and the
+ * nightly task skips the workspace.
+ */
+async function testDailySyncOff(c: Ctx) {
+  const off = await workspace(c.ds);
+  const on = await workspace(c.ds);
+  const ada = await off.user('ada', { admin: true });
+  const turnOff = () => inTenant(c.ds, off.tenantId, (manager) => c.admin.setDirectorySync(request(off, ada, manager) as any, { enabled: false } as any));
+  assert.deepEqual(await turnOff(), { enabled: false });
+  await turnOff();
+  const entries = await inTenant(c.ds, off.tenantId, (manager) =>
+    manager.query(`SELECT user_id, before_json, after_json FROM audit_log WHERE tenant_id = $1 AND table_name = 'tenants'`, [off.tenantId]),
+  );
+  assert.equal(entries.length, 1, 'one entry, for the change only');
+  assert.equal(entries[0].user_id, ada);
+  assert.deepEqual([entries[0].before_json, entries[0].after_json], [{ directory_sync_enabled: true }, { directory_sync_enabled: false }]);
+
+  const result = await c.sync.syncTenant(off.tenantId);
+  assert.equal(result.status, 'ok');
+  const stored = (await tenantRow(c.ds, off)).entra_metadata.directory_sync;
+  assert.equal(stored.status, 'ok', 'the sync wrote its status');
+  assert.equal(stored.enabled, false, 'and kept the choice');
+
+  const seen: string[] = [];
+  const syncTenant = c.sync.syncTenant;
+  const ssoFlag = Features.ENTRA_SSO;
+  (Features as any).ENTRA_SSO = true;
+  c.sync.syncTenant = async (tenantId: string) => { seen.push(tenantId); return { status: 'ok', synced: 0, disabled: 0, removed: 0, managers_updated: 0, managers_unresolved: 0, kept_administrator: null } as any; };
+  try {
+    await c.sync.runAll();
+  } finally {
+    c.sync.syncTenant = syncTenant;
+    (Features as any).ENTRA_SSO = ssoFlag;
+  }
+  assert.ok(!seen.includes(off.tenantId), 'the nightly task skips the workspace');
+  assert.ok(seen.includes(on.tenantId), 'and runs for the others');
+}
+
 /** A disconnect while the sync reads the directory: the accounts it made local stay enabled and local. */
 async function testDisconnectDuringDirectoryRead(c: Ctx) {
   const w = await workspace(c.ds);
@@ -565,6 +604,7 @@ async function run() {
     ['an administrator with a password keeps it', testAdministratorWithPasswordKeepsIt],
     ['two disconnects at once', testTwoDisconnectsAtOnce],
     ['the sync leaves the accounts alone', testSyncLeavesTheAccountsAlone],
+    ['daily sync off', testDailySyncOff],
     ['a disconnect during a directory read', testDisconnectDuringDirectoryRead],
     ['connected again, the usual link rule applies', testReconnectUsesTheLinkRule],
     ['a disconnect and a linking sign-in exclude each other', testDisconnectAndLinkingSignInExcludeEachOther],

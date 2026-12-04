@@ -155,7 +155,7 @@ export const SETTINGS_HISTORY: readonly SettingsHistoryPage[] = [
   ] },
   { page: 'org.auth', sources: [{
     label: 'tenants',
-    keys: ['sso_provider', 'sso_enabled', 'entra_tenant_id', 'directory_sync_consent', 'consented_directory', 'accounts_made_local', 'own_password_set'],
+    keys: ['sso_provider', 'sso_enabled', 'entra_tenant_id', 'directory_sync_consent', 'consented_directory', 'accounts_made_local', 'own_password_set', 'directory_sync_enabled'],
   }] },
   { page: 'org.branding', sources: [{
     label: 'tenants',

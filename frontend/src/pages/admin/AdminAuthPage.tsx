@@ -1,6 +1,8 @@
 import React from 'react';
-import { Alert, Button, Stack, TextField, Typography } from '@mui/material';
-import { useQuery } from '@tanstack/react-query';
+import { Alert, Button, Stack, Switch, TextField, Typography } from '@mui/material';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSettingsAutosave } from '../../components/settings/useSettingsAutosave';
+import { isTransientSaveFailure } from '../../hooks/useAutosave';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { useSettingsPageFeatures } from '../../settings/useSettingsPageFeatures';
@@ -25,6 +27,8 @@ import { useFeatures } from '../../config/FeaturesContext';
 import { KanapDialog } from '../../components/design';
 
 type DirectorySyncInfo = {
+  /** The daily sync of the workspace; off, nothing syncs it and "Sync now" is refused. */
+  enabled: boolean;
   status: 'never' | 'ok' | 'consent_required' | 'error' | string;
   message: string | null;
   last_attempt_at: string | null;
@@ -119,6 +123,10 @@ export default function AdminAuthPage() {
   const [disconnectError, setDisconnectError] = React.useState<string | null>(null);
   const [syncing, setSyncing] = React.useState(false);
   const [syncResult, setSyncResult] = React.useState<SyncRunResult | null>(null);
+  // The daily sync switch as last chosen here, until the page reads it again.
+  const [dailyChoice, setDailyChoice] = React.useState<boolean | null>(null);
+  const autosave = useSettingsAutosave();
+  const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const locale = useLocale();
   // Landing back from the Microsoft admin-consent screen (?consent=success|error)
@@ -184,6 +192,22 @@ export default function AdminAuthPage() {
 
   const connected = isConnected(data);
   const sync = data?.directory_sync ?? null;
+  const dailyOn = dailyChoice ?? sync?.enabled !== false;
+
+  const onDailySync = (checked: boolean) => {
+    setDailyChoice(checked);
+    autosave.choose('directory_sync_enabled', async () => {
+      try {
+        await api.post('/admin/auth/directory-sync/settings', { enabled: checked });
+        queryClient.setQueryData<AuthSettings>(['admin-auth-settings'], (prev) =>
+          prev?.directory_sync ? { ...prev, directory_sync: { ...prev.directory_sync, enabled: checked } } : prev);
+      } catch (failure) {
+        if (!isTransientSaveFailure(failure)) setDailyChoice(null);
+        throw failure;
+      }
+    });
+  };
+  const dailyFailure = autosave.errorOf('directory_sync_enabled');
 
   const handleSyncNow = async () => {
     setSyncError(null);
@@ -278,7 +302,9 @@ export default function AdminAuthPage() {
   });
 
   // The state of the last sync, in one line: when it ran and what it did, or what it waits for.
-  const syncState = !sync ? null : sync.status === 'ok' ? (
+  const syncState = !sync ? null : !dailyOn ? (
+    <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t('auth.sync.off')}</Typography>
+  ) : sync.status === 'ok' ? (
     sync.last_success_at || sync.kept_administrator ? (
       <Typography sx={{ fontSize: 13, color: 'kanap.text.primary' }}>
         {[
@@ -324,6 +350,7 @@ export default function AdminAuthPage() {
         title={t('auth.title')}
         history={<SettingsHistoryButton pageId="org.auth" />}
         readOnly={!canWritePersons}
+        status={autosave.status}
         loading={isLoading}
         error={isError ? getApiErrorMessage(error, t, t('auth.messages.loadFailed')) : undefined}
       >
@@ -353,6 +380,20 @@ export default function AdminAuthPage() {
             </ConnectionCard>
             {connected && appConfigured && sync && (
               <SettingsSection variant="flat" title={t('auth.sync.title')} hint={t('auth.sync.description')}>
+                <SettingField
+                  label={t('auth.sync.daily')}
+                  error={dailyFailure ? getApiErrorMessage(dailyFailure, t, t('auth.messages.saveFailed')) : null}
+                >
+                  {({ readOnly, aria }) => (
+                    <Switch
+                      size="small"
+                      checked={dailyOn}
+                      disabled={readOnly}
+                      onChange={(event) => onDailySync(event.target.checked)}
+                      inputProps={{ 'aria-label': t('auth.sync.daily'), ...aria }}
+                    />
+                  )}
+                </SettingField>
                 <Stack spacing={1}>
                   {syncState}
                   {syncNotice}
@@ -367,7 +408,7 @@ export default function AdminAuthPage() {
                       </Button>
                     )}
                     {unscopedUsersAdmin && (
-                      <Button variant="action" onClick={handleSyncNow} disabled={!canWritePersons || syncing || disconnecting}>
+                      <Button variant="action" onClick={handleSyncNow} disabled={!canWritePersons || !dailyOn || syncing || disconnecting}>
                         {syncing ? t('auth.sync.syncing') : t('auth.sync.syncNow')}
                       </Button>
                     )}

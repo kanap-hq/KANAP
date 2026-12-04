@@ -9,7 +9,7 @@ Configure single sign-on (SSO) for your organization. This page is available whe
 - Route: `/admin/auth`
 - Permission: `organization:reader` to view. Every action needs `organization:admin`, `users:admin` and access to all data
 
-Organization at Reader or Admin level shows the connection, the sync results and the buttons, inactive. **Disconnect** and **Sync now** appear only to people with `users:admin` and access to all data. The actions change the accounts of the whole workspace, or lead to a sync that does: a connection to another directory, then the sync, disables the linked accounts that directory does not know. **Connect**, **Reconnect**, **Test sign-in**, **Grant access in Microsoft Entra**, **Sync now** and **Disconnect** need Organization at Admin level, `users:admin` and access to all data.
+Organization at Reader or Admin level shows the connection, the sync results, the buttons and the switch, inactive. **Disconnect** and **Sync now** appear only to people with `users:admin` and access to all data. The actions change the accounts of the whole workspace, or lead to a sync that does: a connection to another directory, then the sync, disables the linked accounts that directory does not know. **Connect**, **Reconnect**, **Test sign-in**, **Grant access in Microsoft Entra**, **Sync now**, **Daily sync** and **Disconnect** need Organization at Admin level, `users:admin` and access to all data.
 
 ## Microsoft Entra ID
 
@@ -62,6 +62,7 @@ The sync needs a one-time approval by a Microsoft Entra administrator. Until it 
 | **The last sync failed: {message}** | The last run did not complete. The message comes from Microsoft. |
 | **Sync now** | Runs the sync immediately instead of waiting for tonight. Reports **Sync complete: N accounts refreshed, N disabled.** |
 | **A sync is already running.** | Another sync of the workspace is in progress (the nightly one, or one started by another administrator). **Sync now** does nothing; try again once it has finished. |
+| **Daily sync** | On by default; the switch saves on its own. Off, no sync runs for the workspace: not the nightly one, not the first one after the approval, and **Sync now** is inactive. Microsoft sign-in keeps working. The state line then shows **Daily sync is off. Microsoft sign-in still works.** Each change appears in the page's history. |
 
 Setup steps for the Entra app registration are in [Microsoft Entra SSO](on-premise/sso-entra.md).
 

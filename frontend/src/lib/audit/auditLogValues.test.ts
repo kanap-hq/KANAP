@@ -1812,11 +1812,13 @@ describe('the Microsoft connection in the history of the Authentication page', (
     expect(formatAuditValue(otherUuid, 'entra_tenant_id', context({ table: 'users' })).text).toBe('Identifier');
   });
 
-  it('names the password the administrator set at the disconnect, in every language', () => {
-    for (const locale of ['en', 'fr', 'de', 'es']) {
-      const label = auditFieldLabel('own_password_set', i18n.getFixedT(locale, 'admin') as unknown as Translate, 'tenants');
-      expect(label, locale).toBe(valueAt(ADMIN[locale], 'auditLogs.fields.own_password_set'));
-      expect(label, locale).not.toBe('own_password_set');
+  it('names the password the administrator set at the disconnect and the daily sync choice, in every language', () => {
+    for (const field of ['own_password_set', 'directory_sync_enabled']) {
+      for (const locale of ['en', 'fr', 'de', 'es']) {
+        const label = auditFieldLabel(field, i18n.getFixedT(locale, 'admin') as unknown as Translate, 'tenants');
+        expect(label, `${field} ${locale}`).toBe(valueAt(ADMIN[locale], `auditLogs.fields.${field}`));
+        expect(label, `${field} ${locale}`).not.toBe(field);
+      }
     }
   });
 });
