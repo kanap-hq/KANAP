@@ -145,13 +145,11 @@ async function testPasswordResetLinksAreHs256Only() {
 
 function createEntraService() {
   return new EntraAuthService({
-    get: (key: string) => ({
-      ENTRA_CLIENT_ID: 'client-id-1',
-      ENTRA_CLIENT_SECRET: 'client-secret-1',
-      ENTRA_REDIRECT_URI: 'https://kanap.example.test/api/auth/entra/callback',
-      ENTRA_AUTHORITY: 'https://login.microsoftonline.com/organizations',
-    } as Record<string, string>)[key],
-  } as any);
+    ENTRA_CLIENT_ID: 'client-id-1',
+    ENTRA_CLIENT_SECRET: 'client-secret-1',
+    ENTRA_REDIRECT_URI: 'https://kanap.example.test/api/auth/entra/callback',
+    ENTRA_AUTHORITY: 'https://login.microsoftonline.com/organizations',
+  });
 }
 
 function isBadRequest(error: unknown) {

@@ -399,10 +399,25 @@ export const ENV_REGISTRY: readonly EnvVariable[] = [
   entry('EMAIL_OVERRIDE', { domain: 'email', modes: BOTH, kind: 'tooling', reason: 'tooling' }),
 
   // Microsoft Entra ID.
-  entry('ENTRA_CLIENT_ID', { domain: 'entra', modes: BOTH, kind: 'operator', example: commented('sso', '') }),
-  entry('ENTRA_CLIENT_SECRET', { domain: 'entra', modes: BOTH, kind: 'operator', secret: true, example: commented('sso', '') }),
-  entry('ENTRA_AUTHORITY', { domain: 'entra', modes: BOTH, kind: 'operator', example: commented('sso', 'https://login.microsoftonline.com/<tenant-id>') }),
-  entry('ENTRA_REDIRECT_URI', { domain: 'entra', modes: BOTH, kind: 'operator', example: commented('sso', 'https://kadratis.your-domain.com/api/auth/entra/callback') }),
+  // Microsoft Entra application: on site also set on Administration > Authentication; a file that
+  // sets one of the four holds the four.
+  entry('ENTRA_CLIENT_ID', {
+    domain: 'entra', modes: BOTH, kind: 'operator', takesEffect: 'immediate', default: 'the ID stored for the installation, if any', screen: 'org.auth',
+    example: commented('sso', ''),
+  }),
+  entry('ENTRA_CLIENT_SECRET', {
+    domain: 'entra', modes: BOTH, kind: 'operator', secret: true, takesEffect: 'immediate', default: 'the secret stored for the installation, if any',
+    screen: 'org.auth', example: commented('sso', ''),
+  }),
+  entry('ENTRA_AUTHORITY', {
+    domain: 'entra', modes: BOTH, kind: 'operator', takesEffect: 'immediate', default: 'the authority stored for the installation, if any', screen: 'org.auth',
+    example: commented('sso', 'https://login.microsoftonline.com/<tenant-id>'),
+  }),
+  entry('ENTRA_REDIRECT_URI', {
+    domain: 'entra', modes: BOTH, kind: 'operator', takesEffect: 'immediate',
+    default: 'the address stored for the installation, else APP_BASE_URL followed by /api/auth/entra/callback', screen: 'org.auth',
+    example: commented('sso', 'https://kadratis.your-domain.com/api/auth/entra/callback'),
+  }),
   entry('ENTRA_ENRICH_PROFILE', {
     domain: 'entra', modes: BOTH, kind: 'operator', default: 'true',
     example: commented('sso', 'true', ['false: the sign-in no longer reads the profile of the person in Microsoft Graph.']),

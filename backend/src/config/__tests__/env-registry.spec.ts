@@ -37,7 +37,8 @@ const readRepo = (file: string) => fs.readFileSync(path.join(REPO_ROOT, file), '
  * file builds its names from, when they are not written whole anywhere.
  */
 const DYNAMIC_READERS: Record<string, { names: readonly string[]; builtFrom?: string; why?: string }> = {
-  'src/common/env.ts': { names: ['ADMIN_EMAIL', 'ADMIN_PASSWORD', 'DEFAULT_TENANT_SLUG', 'JWT_SECRET', 'DATABASE_URL', 'ENTRA_CLIENT_SECRET', 'ENTRA_AUTHORITY', 'ENTRA_REDIRECT_URI'] },
+  'src/common/env.ts': { names: ['ADMIN_EMAIL', 'ADMIN_PASSWORD', 'DEFAULT_TENANT_SLUG', 'JWT_SECRET', 'DATABASE_URL', 'ENTRA_CLIENT_ID', 'ENTRA_CLIENT_SECRET', 'ENTRA_AUTHORITY', 'ENTRA_REDIRECT_URI'] },
+  'src/installation/entra-installation-settings.domain.ts': { names: ['APP_BASE_URL', 'PUBLIC_APP_URL'] },
   'src/common/url.ts': { names: ['APP_BASE_URL', 'PUBLIC_APP_URL', 'APP_URL'] },
   'src/common/request-db-timeouts.ts': { names: ['DB_LOCK_TIMEOUT_MS', 'DB_STATEMENT_TIMEOUT_MS', 'DB_IDLE_IN_TRANSACTION_TIMEOUT_MS'] },
   'src/auth/token-secret.util.ts': {
@@ -104,6 +105,7 @@ const NOT_VARIABLES: Record<string, string> = {
   XDG_CONFIG_HOME: 'system variable copied into the environment of the document converter',
   AI_WEB_SEARCH_READY: 'switch of Features that the installation settings recompute (installation/installation-settings.ts)',
   EMAIL_ENABLED: 'switch of Features that the installation settings recompute (installation/installation-settings.ts)',
+  ENTRA_SSO: 'switch of Features that the installation settings recompute (installation/installation-settings.ts)',
 };
 
 const VARIABLE_LITERAL = /['"]([A-Z][A-Z0-9]*_[A-Z0-9_]+)['"]/g;
@@ -337,6 +339,7 @@ function testCoverage() {
 const AI_INSTALLATION_SCREEN = new Set(['BRAVE_SEARCH_API_KEY', 'AI_CHAT_MAX_TOKENS', 'AI_AGENT_VISION_MAX_IMAGES', 'AI_AGENT_VISION_MAX_IMAGE_BYTES']);
 const SECURITY_INSTALLATION_SCREEN = new Set(['JWT_REFRESH_TOKEN_TTL', 'PASSWORD_RESET_TTL', 'INVITE_LINK_TTL']);
 const FEEDS_INSTALLATION_SCREEN = new Set(['VULNERABILITY_FEED_ENABLED', 'CVE_LIST_FEED_ENABLED', 'TECHNOLOGY_CATALOG_SYNC_ENABLED', 'NVD_API_KEY']);
+const ENTRA_INSTALLATION_SCREEN = new Set(['ENTRA_CLIENT_ID', 'ENTRA_CLIENT_SECRET', 'ENTRA_AUTHORITY', 'ENTRA_REDIRECT_URI']);
 const EMAIL_INSTALLATION_SCREEN = new Set([
   'RESEND_API_KEY', 'RESEND_FROM_EMAIL', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_USER', 'SMTP_PASSWORD', 'SMTP_PASS', 'SMTP_FROM',
 ]);
@@ -350,12 +353,14 @@ function testRegistryShape() {
     assert.equal(variable.family, label.includes('*'), label);
     assert.ok(variable.modes.length > 0, `${label}: modes`);
     // The installation's settings set on a screen: AI on the Kad page, e-mail on the Email page, the
-    // session and link durations on the Security page, the feeds' switches and key on the External feeds page.
+    // session and link durations on the Security page, the feeds' switches and key on the External feeds page,
+    // the Microsoft application on the Authentication page (on site).
     const screen = AI_INSTALLATION_SCREEN.has(label)
       ? 'org.ai'
       : EMAIL_INSTALLATION_SCREEN.has(label) ? 'ops.email'
         : SECURITY_INSTALLATION_SCREEN.has(label) ? 'ops.security'
-          : FEEDS_INSTALLATION_SCREEN.has(label) ? 'ops.feeds' : null;
+          : FEEDS_INSTALLATION_SCREEN.has(label) ? 'ops.feeds'
+            : ENTRA_INSTALLATION_SCREEN.has(label) ? 'org.auth' : null;
     assert.equal(variable.screen, screen, `${label}: screen`);
     if (!variable.family) {
       const families = ENV_REGISTRY.filter((other) => other.family && envNamePattern(other.name).test(label)).map((other) => other.name);

@@ -687,5 +687,16 @@
   "nvd_api_key_missing": "Geben Sie einen NVD-Schlüssel zum Testen ein.",
   "CURRENT_PASSWORD_INVALID": "Das aktuelle Passwort ist nicht korrekt.",
   "PASSWORD_TOO_SHORT": "Das Passwort muss mindestens 8 Zeichen lang sein.",
-  "PASSWORD_UNCHANGED": "Das neue Passwort muss sich vom aktuellen unterscheiden."
+  "PASSWORD_UNCHANGED": "Das neue Passwort muss sich vom aktuellen unterscheiden.",
+  "entra_authority_invalid": "Die Autorität muss eine https-Adresse sein, etwa https://login.microsoftonline.com/<tenant-id>.",
+  "entra_redirect_uri_invalid": "Die Umleitungs-URI muss eine http- oder https-Adresse sein.",
+  "entra_test_incomplete": "Geben Sie für den Test die Anwendungs-ID, den geheimen Clientschlüssel und die Autorität ein.",
+  "entra_test_timeout": "Microsoft hat nicht rechtzeitig geantwortet.",
+  "entra_test_unreachable": "Microsoft ist vom Server aus nicht erreichbar.",
+  "entra_test_authority_refused": "Microsoft kennt diese Autorität nicht.",
+  "entra_test_secret_expired": "Der geheime Clientschlüssel ist abgelaufen. Erstellen Sie in der Anwendung einen neuen und geben Sie ihn hier ein.",
+  "entra_test_secret_invalid": "Microsoft hat den geheimen Clientschlüssel abgelehnt. Geben Sie den Wert des Geheimnisses ein, nicht seine ID.",
+  "entra_test_application_unknown": "Microsoft kennt diese Anwendungs-ID im Verzeichnis der Autorität nicht.",
+  "entra_test_directory_unknown": "Microsoft kennt das Verzeichnis der Autorität nicht.",
+  "entra_test_refused": "Microsoft hat die Anwendung abgelehnt."
 }

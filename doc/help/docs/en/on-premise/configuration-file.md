@@ -23,7 +23,7 @@ The variables are grouped by subject (deployment, addresses, sign-in and tokens,
 | Origin | Meaning |
 |--------|---------|
 | **Set in the file** | The `.env` file sets the variable. A page of Kadratis cannot change it. |
-| **Set on the screen** | The value was entered on a page of the installation (Email, Security, the web search key and limits of Kad) and the file does not set it. |
+| **Set on the screen** | The value was entered on a page of the installation (Email, Security, the web search key and limits of Kad, the Microsoft application of Authentication) and the file does not set it. |
 | **Default value** | Neither the file nor a page sets it: Kadratis uses its default. |
 
 "The value in the configuration file cannot be read and is ignored" under a line means the file sets a value Kadratis does not accept, such as a duration it cannot read. The value entered on the screen, or the default, applies instead.

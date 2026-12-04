@@ -43,3 +43,12 @@ export class MultiTenantOnlyGuard implements CanActivate {
     return true;
   }
 }
+
+/** The route exists on site only: 404 in the cloud. */
+@Injectable()
+export class SingleTenantOnlyGuard implements CanActivate {
+  canActivate(): boolean {
+    if (!Features.SINGLE_TENANT) throw new NotFoundException();
+    return true;
+  }
+}

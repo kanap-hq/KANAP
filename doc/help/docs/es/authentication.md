@@ -1,6 +1,6 @@
 # Autenticación
 
-Configure el inicio de sesión único (SSO) para su organización. Esta página está disponible cuando la funcionalidad SSO está habilitada, o cuando el espacio de trabajo está conectado a Microsoft, y no es accesible desde el host de administración de la plataforma.
+Configure el inicio de sesión único (SSO) para su organización. En una instalación on-premise, esta página está siempre disponible. En la nube, está disponible cuando la funcionalidad SSO está habilitada, o cuando el espacio de trabajo está conectado a Microsoft. No es accesible desde el host de administración de la plataforma.
 
 ## Dónde encontrarla
 
@@ -10,6 +10,8 @@ Configure el inicio de sesión único (SSO) para su organización. Esta página 
 - Permiso: `organization:reader` para ver. Cada acción requiere `organization:admin`, `users:admin` y acceso a todos los datos
 
 Organización en el nivel Lector o Administrador muestra la conexión, los resultados de la sincronización, los botones y el interruptor, inactivos. **Desconectar** y **Sincronizar ahora** solo aparecen a las personas con `users:admin` y acceso a todos los datos. Las acciones cambian las cuentas de todo el espacio de trabajo, o llevan a una sincronización que lo hace: una conexión a otro directorio, seguida de la sincronización, desactiva las cuentas vinculadas que ese directorio no conoce. **Conectar**, **Reconectar**, **Probar inicio de sesión**, **Conceder acceso en Microsoft Entra**, **Sincronizar ahora**, el interruptor bajo **Sincronización del directorio** y **Desconectar** requieren Organización en el nivel Administrador, `users:admin` y acceso a todos los datos.
+
+En una instalación on-premise, la tarjeta **Aplicación de Microsoft Entra** aparece debajo para el Administrador con acceso a todos los datos, que gestiona la instalación. Nadie más la ve.
 
 ## Microsoft Entra ID
 
@@ -26,7 +28,32 @@ La tarjeta **Microsoft Entra ID** muestra su estado a la derecha:
 
 - **Conectado a Contoso (contoso.com) desde el 12 nov 2026**: el nombre del directorio de Microsoft, el dominio de la cuenta que estableció la conexión, y el día en que se estableció. Sin el nombre (Microsoft no lo dio), la línea da el dominio; **Reconectar** lo completa. Para una conexión establecida antes de que Kadratis los guardara, la línea solo da lo que se conoce, hasta **Conectado** solo. La tarjeta también muestra el **ID de directorio (inquilino)**, de solo lectura.
 - **No conectado**: solo autenticación local.
-- **La aplicación de Microsoft de esta instalación no está configurada**: el espacio de trabajo está conectado, pero la instalación ya no tiene su aplicación de Microsoft (consulte [SSO con Microsoft Entra](on-premise/sso-entra.md)). El inicio de sesión con Microsoft y la sincronización del directorio se detienen, y **Desconectar** es la única acción que queda.
+- **La aplicación de Microsoft de esta instalación no está configurada**: la instalación no tiene aplicación de Microsoft, o le falta alguno de sus cuatro valores (consulte [La aplicación de Microsoft de la instalación](#la-aplicacion-de-microsoft-de-la-instalacion)). El inicio de sesión con Microsoft y la sincronización del directorio se detienen. Un espacio de trabajo conectado conserva **Desconectar** como única acción.
+
+## La aplicación de Microsoft de la instalación
+
+En una instalación on-premise, la tarjeta **Aplicación de Microsoft Entra** contiene la aplicación que su organización registró en Microsoft Entra para Kadratis. Todos los espacios de trabajo de la instalación inician sesión a través de ella. Los pasos para registrarla están en [SSO con Microsoft Entra](on-premise/sso-entra.md).
+
+| Campo | Dónde encontrar el valor |
+|-------|--------------------------|
+| **Id. de aplicación (cliente)** | Centro de administración de Microsoft Entra, **Registros de aplicaciones**, su aplicación, página **Información general**. |
+| **Secreto de cliente** | **Certificados y secretos** de la aplicación. Copie la columna **Valor**, que solo se muestra al crear el secreto. |
+| **Autoridad** | `https://login.microsoftonline.com/` seguido del **Id. de directorio (inquilino)** de la página **Información general** de la aplicación. |
+| **URI de redirección** | La dirección que se registra en la aplicación, en **Autenticación**, plataforma **Web**. Si se deja vacío, Kadratis usa la dirección de la instalación seguida de `/api/auth/entra/callback`, mostrada en gris en el campo. |
+
+**Guardar** escribe los cuatro valores y los aplica al momento: el botón **Iniciar sesión con Microsoft**, el menú y la tarjeta **Microsoft Entra ID** se actualizan sin reinicio. El inicio de sesión con Microsoft funciona cuando se conocen los cuatro. El secreto de cliente no se vuelve a mostrar: un secreto guardado se muestra como puntos con **Reemplazar**. Se conserva para la autoridad con la que se introdujo, así que una nueva autoridad lo vuelve a pedir. Para quitar la aplicación, vacíe todos los campos, elija **Guardar** y confirme.
+
+**Probar** comprueba los valores de la tarjeta, guardados o no, y no guarda nada:
+
+- Cuando la autoridad nombra su directorio, Kadratis pide a Microsoft un token de la aplicación. Así se comprueban juntos el id. y el secreto. Una línea verde indica **Microsoft emitió un token para la aplicación**.
+- Con `organizations` o `common` en lugar del directorio, Kadratis solo lee la autoridad. El secreto se comprueba en el primer inicio de sesión.
+- Si falla, la tarjeta indica el motivo (por ejemplo **El secreto de cliente ha caducado**), seguido del mensaje de Microsoft.
+
+Kadratis almacena el secreto cifrado con `SETTINGS_ENCRYPTION_SECRET`. Sin esa variable en el archivo de configuración, la tarjeta no puede guardar un secreto y lo indica bajo el campo. Si la clave de cifrado cambia, el secreto guardado deja de poder leerse y la tarjeta lo vuelve a pedir.
+
+El archivo de configuración prevalece. En cuanto define una de las variables `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_AUTHORITY` o `ENTRA_REDIRECT_URI`, la tarjeta muestra los valores del archivo, bloqueados, y nombra las variables que faltan en el archivo. **Probar** sigue funcionando. Para definir los valores en esta página, quite esas líneas del archivo y reinicie Kadratis.
+
+Cada guardado aparece en el historial de la página y en el registro de auditoría, sin el secreto.
 
 ## Acciones
 

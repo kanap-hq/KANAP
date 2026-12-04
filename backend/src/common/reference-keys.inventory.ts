@@ -95,6 +95,7 @@ export const UNKEYED_REFERENCE_COLUMNS: Readonly<Record<string, string>> = {
   // Identifiers of other systems.
   'ai_api_keys.oauth_client_id': EXTERNAL,
   'asset_external_links.external_id': EXTERNAL,
+  'installation_entra_settings.client_id': EXTERNAL,
   'location_sub_items.external_id': EXTERNAL,
   'subscriptions.default_payment_method_id': EXTERNAL,
   'subscriptions.latest_invoice_id': EXTERNAL,

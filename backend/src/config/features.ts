@@ -15,7 +15,9 @@ export const Features = {
   DEPLOYMENT_MODE: deploymentMode,
   SINGLE_TENANT: isSingleTenant,
   STRIPE_BILLING: !isSingleTenant && !!process.env.STRIPE_SECRET_KEY,
-  ENTRA_SSO: !!process.env.ENTRA_CLIENT_ID,
+  // The Microsoft application complete: its id, its secret, the authority and the return address (the
+  // file, else on site the installation's Authentication page).
+  ENTRA_SSO: installationFeatures.ENTRA_SSO === true,
   // An e-mail transport with what it needs (the file, else the installation's Email page).
   EMAIL_ENABLED: installationFeatures.EMAIL_ENABLED === true,
   AI_CHAT_ENABLED: parseBoolean(process.env.AI_CHAT_ENABLED),

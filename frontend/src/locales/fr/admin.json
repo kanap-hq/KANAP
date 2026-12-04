@@ -1249,6 +1249,8 @@
       "smtp_from": "Expéditeur SMTP",
       "resend_api_key_set": "Clé d'API Resend définie",
       "resend_api_key_replaced": "Clé d'API Resend remplacée",
+      "client_secret_set": "Secret client défini",
+      "client_secret_replaced": "Secret client remplacé",
       "resend_from_email": "Expéditeur Resend",
       "links": "Liens",
       "attachments": "Pièces jointes",
@@ -2033,7 +2035,8 @@
       "user_time_monthly_aggregates": "Totaux mensuels du temps",
       "users": "Utilisateurs",
       "vulnerability_notifications": "E-mails de vulnérabilités envoyés",
-      "working_day_profiles": "Calendriers de jours ouvrés"
+      "working_day_profiles": "Calendriers de jours ouvrés",
+      "installation_entra_settings": "Application Microsoft de l'installation"
     },
     "title": "Journal d'audit",
     "values": {
@@ -2349,6 +2352,27 @@
       "alreadyRunning": "Une synchronisation est déjà en cours.",
       "daily": "Synchronisation quotidienne",
       "off": "Synchronisation quotidienne désactivée. La connexion par Microsoft continue de fonctionner."
+    },
+    "application": {
+      "title": "Application Microsoft Entra",
+      "clientId": "ID d'application (client)",
+      "clientIdHint": "Dans le centre d'administration Microsoft Entra : Inscriptions d'applications, votre application, page Vue d'ensemble.",
+      "clientSecret": "Secret client",
+      "clientSecretHint": "Dans le centre d'administration Microsoft Entra : Inscriptions d'applications, votre application, Certificats et secrets. Copiez la colonne Valeur, affichée une seule fois à la création du secret.",
+      "authority": "Autorité",
+      "authorityHint": "https://login.microsoftonline.com/ suivi de l'ID de l'annuaire (locataire) de la page Vue d'ensemble de l'application. Avec organizations à la place de l'ID, tout annuaire Microsoft peut se connecter.",
+      "redirectUri": "URI de redirection",
+      "redirectUriHint": "Inscrivez cette adresse dans l'application, sous Authentification, plateforme Web. Vide : l'adresse de l'installation suivie de /api/auth/entra/callback.",
+      "fileHint": "Ces valeurs viennent de ENTRA_CLIENT_ID, ENTRA_CLIENT_SECRET, ENTRA_AUTHORITY et ENTRA_REDIRECT_URI dans le fichier de configuration. Pour les régler ici, retirez ces lignes du fichier et redémarrez {{product}}.",
+      "fileMissing": "Le fichier de configuration ne définit pas {{names}} : la connexion avec Microsoft ne fonctionne pas tant qu'il ne le fait pas.",
+      "secretUnreadable": "Le secret enregistré ne peut pas être lu avec la clé de chiffrement actuelle. Saisissez-le de nouveau.",
+      "removeTitle": "Retirer l'application Microsoft Entra ?",
+      "removeMessage": "Son ID, son secret, son autorité et son URI de redirection sont supprimés. Personne ne peut se connecter avec Microsoft tant qu'une application n'est pas de nouveau réglée.",
+      "testToken": "Microsoft a délivré un jeton à l'application",
+      "testMetadata": "L'autorité a répondu. Le secret est vérifié à la première connexion, ou ici avec l'ID de votre annuaire dans l'autorité",
+      "loadFailed": "L'application Microsoft n'a pas pu être chargée.",
+      "saveFailed": "L'application Microsoft n'a pas pu être enregistrée.",
+      "testFailed": "Le test n'a pas pu être lancé."
     }
   },
   "billing": {

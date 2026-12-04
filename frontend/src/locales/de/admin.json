@@ -1249,6 +1249,8 @@
       "smtp_from": "SMTP-Absender",
       "resend_api_key_set": "Resend-API-Schlüssel gesetzt",
       "resend_api_key_replaced": "Resend-API-Schlüssel ersetzt",
+      "client_secret_set": "Geheimer Clientschlüssel festgelegt",
+      "client_secret_replaced": "Geheimer Clientschlüssel ersetzt",
       "resend_from_email": "Resend-Absender",
       "links": "Links",
       "attachments": "Anhänge",
@@ -2033,7 +2035,8 @@
       "user_time_monthly_aggregates": "Monatliche Zeitsummen",
       "users": "Benutzer",
       "vulnerability_notifications": "Gesendete Schwachstellen-E-Mails",
-      "working_day_profiles": "Arbeitstagekalender"
+      "working_day_profiles": "Arbeitstagekalender",
+      "installation_entra_settings": "Microsoft-Anwendung der Installation"
     },
     "title": "Audit-Protokoll",
     "values": {
@@ -2349,6 +2352,27 @@
       "alreadyRunning": "Eine Synchronisierung läuft bereits.",
       "daily": "Tägliche Synchronisierung",
       "off": "Die tägliche Synchronisierung ist ausgeschaltet. Die Anmeldung mit Microsoft funktioniert weiterhin."
+    },
+    "application": {
+      "title": "Microsoft Entra-Anwendung",
+      "clientId": "Anwendungs-ID (Client-ID)",
+      "clientIdHint": "Im Microsoft Entra Admin Center: App-Registrierungen, Ihre Anwendung, Seite Übersicht.",
+      "clientSecret": "Geheimer Clientschlüssel",
+      "clientSecretHint": "Im Microsoft Entra Admin Center: App-Registrierungen, Ihre Anwendung, Zertifikate & Geheimnisse. Kopieren Sie die Spalte Wert, die nur beim Erstellen des Geheimnisses angezeigt wird.",
+      "authority": "Autorität",
+      "authorityHint": "https://login.microsoftonline.com/, gefolgt von der Verzeichnis-ID (Mandanten-ID) auf der Übersichtsseite der Anwendung. Mit organizations anstelle der ID kann sich jedes Microsoft-Verzeichnis anmelden.",
+      "redirectUri": "Umleitungs-URI",
+      "redirectUriHint": "Tragen Sie diese Adresse in der Anwendung ein, unter Authentifizierung, Plattform Web. Leer: die Adresse der Installation, gefolgt von /api/auth/entra/callback.",
+      "fileHint": "Diese Werte stammen aus ENTRA_CLIENT_ID, ENTRA_CLIENT_SECRET, ENTRA_AUTHORITY und ENTRA_REDIRECT_URI in der Konfigurationsdatei. Um sie hier einzustellen, entfernen Sie diese Zeilen aus der Datei und starten Sie {{product}} neu.",
+      "fileMissing": "Die Konfigurationsdatei setzt {{names}} nicht: Die Anmeldung mit Microsoft funktioniert erst, wenn sie es tut.",
+      "secretUnreadable": "Das gespeicherte Geheimnis kann mit dem aktuellen Verschlüsselungsschlüssel nicht gelesen werden. Geben Sie es erneut ein.",
+      "removeTitle": "Microsoft Entra-Anwendung entfernen?",
+      "removeMessage": "ID, Geheimnis, Autorität und Umleitungs-URI werden gelöscht. Niemand kann sich mit Microsoft anmelden, bis wieder eine Anwendung eingestellt ist.",
+      "testToken": "Microsoft hat der Anwendung ein Token ausgestellt",
+      "testMetadata": "Die Autorität hat geantwortet. Das Geheimnis wird bei der ersten Anmeldung geprüft, oder hier mit der ID Ihres Verzeichnisses in der Autorität",
+      "loadFailed": "Die Microsoft-Anwendung konnte nicht geladen werden.",
+      "saveFailed": "Die Microsoft-Anwendung konnte nicht gespeichert werden.",
+      "testFailed": "Der Test konnte nicht ausgeführt werden."
     }
   },
   "billing": {

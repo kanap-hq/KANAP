@@ -23,7 +23,7 @@ Les variables sont groupées par sujet (déploiement, adresses, connexion et jet
 | Origine | Signification |
 |---------|---------------|
 | **Défini dans le fichier** | Le fichier `.env` définit la variable. Aucune page de Kadratis ne peut la changer. |
-| **Saisi à l'écran** | La valeur a été saisie sur une page de l'installation (Courriel, Sécurité, la clé de recherche web et les limites de Kad) et le fichier ne la définit pas. |
+| **Saisi à l'écran** | La valeur a été saisie sur une page de l'installation (Courriel, Sécurité, la clé de recherche web et les limites de Kad, l'application Microsoft d'Authentification) et le fichier ne la définit pas. |
 | **Valeur par défaut** | Ni le fichier ni une page ne la définissent : Kadratis utilise sa valeur par défaut. |
 
 « La valeur du fichier de configuration est illisible et ignorée » sous une ligne signifie que le fichier définit une valeur que Kadratis n'accepte pas, par exemple une durée qu'il ne sait pas lire. La valeur saisie à l'écran, ou la valeur par défaut, s'applique à sa place.

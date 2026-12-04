@@ -1,5 +1,6 @@
 import { AI_INSTALLATION_DOMAIN } from '../../installation/ai-installation-settings.domain';
 import { EMAIL_INSTALLATION_DOMAIN } from '../../installation/email-installation-settings.domain';
+import { ENTRA_INSTALLATION_DOMAIN } from '../../installation/entra-installation-settings.domain';
 import { FEEDS_INSTALLATION_DOMAIN } from '../../installation/feeds-installation-settings.domain';
 import type { InstallationDomain } from '../../installation/installation-settings';
 import { SECURITY_INSTALLATION_DOMAIN } from '../../installation/security-installation-settings.domain';
@@ -153,10 +154,14 @@ export const SETTINGS_HISTORY: readonly SettingsHistoryPage[] = [
     { label: 'tenants', keys: BILLING },
     { label: 'subscriptions', keys: ['plan_name', 'subscription_type', 'payment_mode', 'collection_method', 'status', 'currency', 'amount', 'trial_end', 'cancel_at', 'scheduled_change'] },
   ] },
-  { page: 'org.auth', sources: [{
-    label: 'tenants',
-    keys: ['sso_provider', 'sso_enabled', 'entra_tenant_id', 'directory_sync_consent', 'consented_directory', 'accounts_made_local', 'own_password_set', 'directory_sync_enabled'],
-  }] },
+  { page: 'org.auth', sources: [
+    {
+      label: 'tenants',
+      keys: ['sso_provider', 'sso_enabled', 'entra_tenant_id', 'directory_sync_consent', 'consented_directory', 'accounts_made_local', 'own_password_set', 'directory_sync_enabled'],
+    },
+    // The Microsoft application of the installation, set on site by its operator on this page.
+    installation(ENTRA_INSTALLATION_DOMAIN, { installation: true }),
+  ] },
   { page: 'org.branding', sources: [{
     label: 'tenants',
     keys: ['name', 'primary_color_light', 'primary_color_dark', 'use_logo_in_dark', 'use_workspace_name', 'has_logo', 'has_dark_logo', 'logo_replaced', 'dark_logo_replaced'],
