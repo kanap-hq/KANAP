@@ -2164,7 +2164,7 @@ export default function RoadmapGenerator({ onApplied }: Props) {
           <Typography variant="subtitle1" sx={{ fontWeight: 500 }}>
             {t('planning.roadmap.title')}
           </Typography>
-          <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} flexWrap="wrap">
+          <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} flexWrap="wrap" useFlexGap>
             <DateEUField
               label={t('planning.roadmap.fields.startDate')}
               valueYmd={startDate}
