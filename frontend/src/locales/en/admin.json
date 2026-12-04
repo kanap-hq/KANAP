@@ -1984,6 +1984,7 @@
       "refresh_tokens": "Sessions",
       "role_permissions": "Role permissions",
       "roles": "Roles",
+      "scheduled_tasks": "Scheduled tasks",
       "search_index": "Search index",
       "spend_allocations": "OPEX line allocations",
       "spend_amounts": "OPEX line amounts",

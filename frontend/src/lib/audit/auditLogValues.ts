@@ -974,6 +974,8 @@ const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: s
   'tenants.network_zone': { key: 'it:pages.settings.columns.networkZone', fallback: 'Network zone' },
   'technologies.vendor': { key: 'auditLogs.fields.vendor_id', fallback: 'Vendor' },
   'installation_email_settings.provider': { key: 'admin:emailSettings.choice.label', fallback: 'Send through' },
+  'scheduled_tasks.name': { key: 'admin:scheduledTasks.columns.name', fallback: 'Name' },
+  'scheduled_tasks.cron_expression': { key: 'admin:scheduledTasks.columns.schedule', fallback: 'Schedule' },
   'portfolio_criteria.values': { key: 'portfolio:settings.scoring.dialog.scaleValues', fallback: 'Scale values (in order)' },
   'applications.owners': { key: 'auditLogs.fields.owner_ids', fallback: 'Owners' },
   'applications.companies': { key: 'auditLogs.fields.company_ids', fallback: 'Companies' },

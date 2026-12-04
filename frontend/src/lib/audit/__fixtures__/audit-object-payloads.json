@@ -5690,6 +5690,32 @@
       }
     }
   ],
+  "scheduled_tasks": [
+    {
+      "writer": "admin/scheduled-tasks/scheduled-tasks.service.ts#ScheduledTasksService.updateTask",
+      "action": "update",
+      "before": {
+        "name": "nvd-feed",
+        "cron_expression": "0 3 * * *"
+      },
+      "after": {
+        "name": "nvd-feed",
+        "cron_expression": "0 4 * * *"
+      }
+    },
+    {
+      "writer": "admin/scheduled-tasks/scheduled-tasks.service.ts#ScheduledTasksService.updateTask",
+      "action": "update",
+      "before": {
+        "name": "nvd-feed",
+        "enabled": true
+      },
+      "after": {
+        "name": "nvd-feed",
+        "enabled": false
+      }
+    }
+  ],
   "spend_items": [
     {
       "writer": "spend/budget-column-operations.ts#writeColumnCopyRun",
