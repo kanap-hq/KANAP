@@ -33,7 +33,7 @@ const runner = require(backendPath('scripts', 'run-ci-tests.js')) as {
   parseShard: (value?: string) => { index: number; count: number };
   shardOf: (file: string, count: number) => number;
   selectShard: (files: string[], shard: { index: number; count: number } | null) => string[];
-  SLOW_SPECS: string[];
+  SLOW_SPECS: Array<[string, number]>;
 };
 
 function withEnv<T>(env: Record<string, string | undefined>, fn: () => T): T {
@@ -283,10 +283,27 @@ function testShards() {
     for (const part of parts) assert.ok(part.length > 0, `n=${count}: no empty part on the real list`);
     const reversed = runner.selectShard([...specs].reverse(), { index: 2, count });
     assert.deepEqual([...reversed].sort(), [...parts[1]].sort(), `n=${count}: the order of discovery changes nothing`);
-    const dealt = runner.SLOW_SPECS.map((file) => runner.shardOf(file, count));
-    assert.deepEqual(dealt.slice(0, 2 * count), [...Array.from({ length: count }, (_, i) => i + 1), ...Array.from({ length: count }, (_, i) => count - i)]);
+    // The slow specs, slowest first, each to the part with the least slow time: the slowest ones
+    // open the parts in turn, and the parts' slow time differs by no more than the slowest spec.
+    const dealt = runner.SLOW_SPECS.map(([file]) => runner.shardOf(file, count));
+    assert.deepEqual(dealt.slice(0, count), Array.from({ length: count }, (_, i) => i + 1), `n=${count}: the slowest open the parts`);
+    const sums = Array.from({ length: count }, (_, i) => runner.SLOW_SPECS.filter((_, j) => dealt[j] === i + 1).reduce((t, [, s]) => t + s, 0));
+    assert.ok(Math.max(...sums) - Math.min(...sums) <= runner.SLOW_SPECS[0][1], `n=${count}: slow time per part ${sums.join(', ')}`);
   }
-  for (const file of runner.SLOW_SPECS) assert.ok(specs.includes(file), `${file} is a discovered spec`);
+  // An example on three parts: 100, 60, 50, 40 and 30 s give 100 | 60 + 30 | 50 + 40.
+  const own = runner.SLOW_SPECS.slice(0, 5).map(([file], i) => [file, [100, 60, 50, 40, 30][i]] as [string, number]);
+  const saved = runner.SLOW_SPECS.splice(0, runner.SLOW_SPECS.length, ...own);
+  try {
+    assert.deepEqual(own.map(([file]) => runner.shardOf(file, 3)), [1, 2, 3, 3, 2]);
+  } finally {
+    runner.SLOW_SPECS.splice(0, runner.SLOW_SPECS.length, ...saved);
+  }
+  for (const [file, seconds] of runner.SLOW_SPECS) {
+    assert.ok(specs.includes(file), `${file} is a discovered spec`);
+    assert.ok(seconds >= 45, `${file}: 45 s or more`);
+  }
+  const listed = runner.SLOW_SPECS.map(([, seconds]) => seconds);
+  assert.deepEqual(listed, [...listed].sort((a, b) => b - a), 'SLOW_SPECS lists the slowest first');
   assert.equal(runner.selectShard(specs, null), specs, 'without --shard every spec runs');
 
   assert.deepEqual(runner.parseShard('2/3'), { index: 2, count: 3 });
