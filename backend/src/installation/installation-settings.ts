@@ -171,6 +171,8 @@ export type InstallationDomain = {
   /** The table, also the audit table name. */
   table: string;
   settings: readonly InstallationSettingDeclaration[];
+  /** The modes where a value stored in the database applies (all when absent): elsewhere only the file and the default count. */
+  storedModes?: readonly InstallationModeName[];
   /** The switches of `Features` the domain sets, from its resolved values and the deployment mode. */
   features?: (
     value: (key: string) => InstallationSettingValue | null,
@@ -322,6 +324,7 @@ export function resolveDomain(
   const resolved: ResolvedDomain = new Map();
   const singleTenant = installationDeploymentMode(env).singleTenant;
   const declarations = declarationsIn(domain, singleTenant);
+  const storedApplies = !domain.storedModes || domain.storedModes.includes(singleTenant ? 'single-tenant' : 'multi-tenant');
   const files = new Map(declarations.map((declaration) => [declaration.key, fileValue(declaration, env)] as const));
   const groupsInFile = new Set(declarations.filter((declaration) => files.get(declaration.key)!.present).flatMap(groupsOf));
   const context: InstallationDefaultContext = {
@@ -333,12 +336,12 @@ export function resolveDomain(
   for (const declaration of declarations) {
     const file = files.get(declaration.key)!;
     const fallback = defaultValue(declaration, context);
-    const stored = databaseValue(declaration, row);
+    const stored = storedApplies ? databaseValue(declaration, row) : null;
     const base = {
       declaration,
       defaultValue: fallback,
       fileUnreadable: file.present && !file.readable,
-      storedUnreadable: declaration.type === 'secret' && storedUnreadable.has(declaration.key),
+      storedUnreadable: storedApplies && declaration.type === 'secret' && storedUnreadable.has(declaration.key),
     };
     if (file.present && file.readable) {
       resolved.set(declaration.key, { ...base, value: file.value, source: 'file', locked: true });

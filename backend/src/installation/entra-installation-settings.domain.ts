@@ -61,12 +61,14 @@ export function entraApplicationComplete(value: (key: string) => InstallationSet
  * id, its secret, the sign-in authority and the return address. One group: as soon as the file
  * sets one of the four variables, the four are read from the file only (the missing ones stay
  * missing). Set on the screen on site only (the routes answer 404 in the cloud, where the file
- * holds it); read in both modes, so the cloud reads the file as before. The secret goes only to the
+ * holds it, and a row stored there is ignored: `storedModes`). The secret goes only to the
  * authority it was entered for. `ENTRA_STATE_SECRET` and `ENTRA_ENRICH_PROFILE` stay in the file.
  */
 export const ENTRA_INSTALLATION_DOMAIN: InstallationDomain = {
   name: 'entra',
   table: 'installation_entra_settings',
+  // In the cloud the file alone holds the application: a stored row is ignored.
+  storedModes: ['single-tenant'],
   settings: [
     { key: 'client_id', column: 'client_id', env: 'ENTRA_CLIENT_ID', type: 'string', maxLength: 200, default: null, group: 'entra' },
     {

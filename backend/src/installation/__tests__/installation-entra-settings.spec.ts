@@ -83,6 +83,21 @@ function testResolution() {
   assert.deepEqual(nothing.values, { client_id: null, client_secret: null, authority: null, redirect_uri: 'https://kadratis.example.com/api/auth/entra/callback' });
   assert.equal(nothing.sso, false);
   assert.equal(resolved(CLOUD).values.redirect_uri, null, 'the cloud sets it in the file');
+
+  // In the cloud only the file counts: a stored row is ignored, readable or not.
+  const cloudRow = resolved(CLOUD, ROW);
+  assert.deepEqual(cloudRow.values, { client_id: null, client_secret: null, authority: null, redirect_uri: null });
+  assert.deepEqual(cloudRow.sources, { client_id: 'default', client_secret: 'default', authority: 'default', redirect_uri: 'default' });
+  assert.equal(cloudRow.sso, false, 'a row stored in the cloud never turns Microsoft sign-in on');
+  assert.equal(resolveDomain(ENTRA_INSTALLATION_DOMAIN, ROW, CLOUD, new Set(['client_secret'])).get('client_secret')!.storedUnreadable, false);
+  const cloudFile = resolved({ ...CLOUD, ...FILE }, ROW);
+  assert.deepEqual(cloudFile.values, {
+    client_id: FILE.ENTRA_CLIENT_ID, client_secret: FILE.ENTRA_CLIENT_SECRET, authority: FILE.ENTRA_AUTHORITY, redirect_uri: FILE.ENTRA_REDIRECT_URI,
+  });
+  assert.equal(cloudFile.sso, true);
+  const cloudPartial = resolved({ ...CLOUD, ENTRA_CLIENT_ID: FILE.ENTRA_CLIENT_ID, ENTRA_AUTHORITY: FILE.ENTRA_AUTHORITY }, ROW);
+  assert.deepEqual(cloudPartial.values, { client_id: FILE.ENTRA_CLIENT_ID, client_secret: null, authority: FILE.ENTRA_AUTHORITY, redirect_uri: null });
+  assert.equal(cloudPartial.sso, false, 'a partial file in the cloud: off, never completed by a row');
   assert.equal(defaultEntraRedirectUri({ APP_BASE_URL: 'not an address', PUBLIC_APP_URL: 'http://intranet:8080/x' }), 'http://intranet:8080/api/auth/entra/callback');
   assert.equal(defaultEntraRedirectUri({}), null);
 

@@ -228,6 +228,9 @@ async function testNothingToResolveTouchesTheDatabase() {
  */
 async function testTheRunFollowsTheApplication() {
   for (const name of ['ENTRA_CLIENT_ID', 'ENTRA_CLIENT_SECRET', 'ENTRA_AUTHORITY', 'ENTRA_REDIRECT_URI']) delete process.env[name];
+  // On site: in the cloud a stored application is ignored (the file alone holds it).
+  const previousMode = process.env.DEPLOYMENT_MODE;
+  process.env.DEPLOYMENT_MODE = 'single-tenant';
   const queries: string[] = [];
   const service = new EntraDirectorySyncService(
     { query: async (sql: string) => { queries.push(sql); return []; } } as any,
@@ -250,6 +253,8 @@ async function testTheRunFollowsTheApplication() {
     assert.deepEqual(await service.runAll(), { skipped: 'entra_not_configured', tenantsProcessed: 0 });
   } finally {
     apply(null);
+    if (previousMode === undefined) delete process.env.DEPLOYMENT_MODE;
+    else process.env.DEPLOYMENT_MODE = previousMode;
   }
 }
 

@@ -43,6 +43,8 @@ async function main() {
   // The application saved on the installation's Authentication page turns the button on without a
   // restart, as the snapshot of the process follows it; removed, the button goes.
   for (const name of ['ENTRA_CLIENT_ID', 'ENTRA_CLIENT_SECRET', 'ENTRA_AUTHORITY', 'ENTRA_REDIRECT_URI']) delete process.env[name];
+  // On site: in the cloud a stored application is ignored, and the button stays off.
+  process.env.DEPLOYMENT_MODE = 'single-tenant';
   const apply = (row: Record<string, unknown> | null) => {
     installationSettingsSnapshot.setRow('entra', row);
     installationSettingsSnapshot.applyFeatures(ENTRA_INSTALLATION_DOMAIN, Features as unknown as Record<string, unknown>);
@@ -54,6 +56,12 @@ async function main() {
   assert.equal((await controller(CONNECTED).tenantInfo({ tenant: { id: 't1', slug: 'acme' } })).microsoftSignIn, true, 'saved on the screen');
   apply({ client_id: 'screen-id', client_secret: null, authority: 'https://login.microsoftonline.com/organizations', redirect_uri: 'https://kadratis.example.com/cb' });
   assert.equal((await controller(CONNECTED).tenantInfo({ tenant: { id: 't1', slug: 'acme' } })).microsoftSignIn, false, 'an application without its secret');
+  process.env.DEPLOYMENT_MODE = 'multi-tenant';
+  apply({
+    client_id: 'screen-id', client_secret: 'screen-secret', authority: 'https://login.microsoftonline.com/organizations',
+    redirect_uri: 'https://kadratis.example.com/api/auth/entra/callback',
+  });
+  assert.equal((await controller(CONNECTED).tenantInfo({ tenant: { id: 't1', slug: 'acme' } })).microsoftSignIn, false, 'a row stored in the cloud');
   console.log('tenant-info-microsoft-sign-in.spec: ok');
 }
 
